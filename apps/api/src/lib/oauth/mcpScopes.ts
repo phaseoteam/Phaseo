@@ -1,9 +1,11 @@
-import { GATEWAY_ACCESS_SCOPE } from "@/lib/authz/capabilities";
+import { CONNECTIONS_USE_SCOPE, GATEWAY_ACCESS_SCOPE } from "@/lib/authz/capabilities";
 
 export const PHASEO_MCP_RESOURCE = "https://mcp.phaseo.app/mcp";
 
-// Read-only scopes used by the Phaseo MCP's catalogue and usage tools.
+// Scopes used by the Phaseo MCP's catalogue and usage tools, plus connections:use
+// for the person's connected MCP servers. Valid only on tokens bound to the MCP.
 export const RESOURCE_BOUND_MCP_SCOPES = [
+	CONNECTIONS_USE_SCOPE,
 	"models:read",
 	"providers:read",
 	"pricing:read",

@@ -4,6 +4,8 @@ export type PhaseoEnv = Omit<Cloudflare.Env, "INFERENCE_RUNS"> & {
 	OPENAI_APPS_CHALLENGE_TOKEN?: string;
 	GOOGLE_CONNECTED_APPS_VERIFICATION?: string;
 	PHASEO_WEB_BASE_URL: string;
+	/** "true" lists the tools of the person's connected MCP servers (Settings > Connections). */
+	MCP_HUB_ENABLED?: string;
 };
 
 export type GatewayMeter = {
