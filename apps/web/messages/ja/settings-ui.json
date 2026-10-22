@@ -4851,7 +4851,8 @@
 		"newClassifier": "新しい分類器",
 		"classifier": "分類器",
 		"budgets": "予算",
-		"security": "キーのセキュリティ"
+		"security": "キーのセキュリティ",
+		"connections": "接続"
 	},
 	"passwordStrength": {
 		"labels": {
@@ -5084,7 +5085,8 @@
 		"budgets": "予算",
 		"keys": "キー",
 		"keySecurity": "キーのセキュリティ",
-		"slack": "Slack"
+		"slack": "Slack",
+		"connections": "接続"
 	},
 	"settingsAvailability": {
 		"title": "設定は一時的に利用できません",
@@ -8353,5 +8355,45 @@
 		"failedRequest": "失敗: リクエストが変更されています",
 		"failedSignature": "失敗: 署名が無効です",
 		"failedKey": "失敗: 不明な鍵"
+	},
+	"connections": {
+		"toolPrefix": "ツールは {prefix}… として表示されます",
+		"title": "接続",
+		"description": "Linear や Notion などの MCP サーバーを一度接続すれば、Phaseo を通じてどの MCP クライアントからでもツールを使えます。",
+		"unavailable": "このワークスペースではまだ接続を利用できません。",
+		"connectedNotice": "接続しました。ツールが Phaseo MCP サーバーに表示されるようになりました。",
+		"serverHeading": "あなたの Phaseo MCP サーバー",
+		"serverHelp": "このサーバーを Claude Code、Codex、Cursor などの MCP クライアントに追加してください。ここで接続したすべてのサーバーのツールが表示されます。",
+		"personalNote": "接続は個人用です。使えるのはあなただけで、ツールは各サービスのあなた自身のアカウントで実行されます。",
+		"connectedHeading": "接続済み",
+		"empty": "まだ何も接続されていません。",
+		"status": {
+			"active": "接続済み",
+			"needs_reauth": "再ログインが必要",
+			"revoked": "取り消し済み"
+		},
+		"catalogHeading": "サーバーを接続",
+		"notes": {
+			"atlassianAdmin": "先にサイト管理者が Phaseo を許可する必要があります。"
+		},
+		"connect": "接続",
+		"connecting": "接続中…",
+		"reconnect": "再接続",
+		"urlLabel": "サーバー URL",
+		"nameLabel": "名前",
+		"addByUrl": "URL で追加",
+		"disconnect": "接続を解除",
+		"disconnectTitle": "{name} の接続を解除しますか?",
+		"disconnectBody": "ツールは MCP クライアントから消え、Phaseo はサーバーにアクセスの取り消しを依頼します。",
+		"cancel": "キャンセル",
+		"errors": {
+			"generic": "そのサーバーに接続できませんでした。",
+			"access_denied": "ログインがキャンセルされました。",
+			"state_expired": "ログインに時間がかかりすぎました。もう一度お試しください。",
+			"state_invalid": "このログインリンクは使用済みです。もう一度お試しください。",
+			"session_mismatch": "接続を開始した本人として Phaseo にログインしてください。",
+			"sign_in_required": "Phaseo にログインしてから、もう一度お試しください。",
+			"disconnect": "接続を解除できませんでした。もう一度お試しください。"
+		}
 	}
 }

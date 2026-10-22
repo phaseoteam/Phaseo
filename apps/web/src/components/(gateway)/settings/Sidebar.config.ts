@@ -27,6 +27,7 @@ import {
 	SlidersHorizontal,
 	Tags,
 	Wallet,
+	Plug,
 } from "lucide-react";
 
 export type NavItem = {
@@ -67,6 +68,7 @@ export type SettingsNavigationOptions = {
 	showClassifiers?: boolean;
 	showWorkloadIdentity?: boolean;
 	showSlackAgent?: boolean;
+	showConnections?: boolean;
 	showInternal?: boolean;
 	showOAuthApps?: boolean;
 	providerMode?: boolean;
@@ -306,6 +308,13 @@ const BASE_SETTINGS_SIDEBAR: NavGroup[] = [
 				match: ["/settings/byok"],
 			},
 			{
+				href: "/settings/connections",
+				label: "Connections",
+				icon: Plug,
+				badge: "Beta",
+				match: ["/settings/connections"],
+			},
+			{
 				href: "/settings/presets",
 				label: "Presets",
 				icon: Workflow,
@@ -375,6 +384,7 @@ export function getSettingsSidebar(options?: SettingsNavigationOptions): NavGrou
 	const showClassifiers = options?.showClassifiers ?? false;
 	const showWorkloadIdentity = options?.showWorkloadIdentity ?? false;
 	const showSlackAgent = options?.showSlackAgent ?? false;
+	const showConnections = options?.showConnections ?? false;
 	const showInternal = options?.showInternal ?? false;
 	const groups = BASE_SETTINGS_SIDEBAR.map((group) => ({
 		...group,
@@ -386,6 +396,7 @@ export function getSettingsSidebar(options?: SettingsNavigationOptions): NavGrou
 				(showEnterprise ? true : item.href !== "/settings/workspaces/enterprise") &&
 				(showClassifiers ? true : item.href !== "/settings/classifiers") &&
 				(showSlackAgent ? true : item.href !== "/settings/slack") &&
+				(showConnections ? true : item.href !== "/settings/connections") &&
 				(showInternal ? true : !item.href.startsWith("/settings/internal/")),
 			)
 			.map((item) => ({

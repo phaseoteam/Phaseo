@@ -36,6 +36,8 @@ export const WORKLOAD_IDENTITY_GATE =
 	process.env.PUBLIC_STATSIG_WORKLOAD_IDENTITY_GATE ?? "gateway_workload_identity";
 export const SLACK_AGENT_GATE =
 	process.env.PUBLIC_STATSIG_SLACK_AGENT_GATE ?? "slack_agent";
+export const MCP_CONNECTIONS_GATE =
+	process.env.PUBLIC_STATSIG_MCP_CONNECTIONS_GATE ?? "mcp_connections";
 export const PRESET_EXPERIMENTS_GATE =
 	process.env.PUBLIC_STATSIG_PRESET_EXPERIMENTS_GATE ?? "preset_experiments";
 export const SAML_SSO_GATE =

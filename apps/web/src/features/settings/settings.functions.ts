@@ -15,13 +15,14 @@ const loadSettingsLayout = createServerFn({ method: "GET" }).handler(async () =>
 	const initialData = await fetchSettingsLayoutInitialData();
 	const account = await getServerAccountContext();
 	if (!initialData.signedIn) return { signedIn: false as const };
-	const [showWebhooks, showEnterprise, showAutoRouting, showClassifiers, showSlackAgent, showWorkloadIdentity] = await Promise.all([
+	const [showWebhooks, showEnterprise, showAutoRouting, showClassifiers, showSlackAgent, showWorkloadIdentity, showConnections] = await Promise.all([
 		flags.webhookSettingsEnabled(),
 		flags.enterpriseSelfServePreviewEnabled(),
 		flags.autoRoutingFlag(),
 		flags.requestClassifiersFlag().catch(() => false),
 		flags.slackAgentSettingsEnabled(),
 		flags.workloadIdentityFlag().catch(() => false),
+		flags.mcpConnectionsFlag().catch(() => false),
 	]);
 	const { isThirdPartyOAuthEnabled } = await import("@/lib/oauth/thirdPartyOAuth");
 	return {
@@ -36,6 +37,7 @@ const loadSettingsLayout = createServerFn({ method: "GET" }).handler(async () =>
 		showClassifiers,
 		showSlackAgent,
 		showWorkloadIdentity,
+		showConnections,
 		showOAuthApps: isThirdPartyOAuthEnabled(),
 		showInternal: initialData.accountContext?.isInternalAdmin === true,
 		providerMode: initialData.accountContext?.providerMode === true,
@@ -68,6 +70,7 @@ const SETTINGS_FLAGS = [
 	"autoRouting",
 	"batchApi",
 	"enterpriseSelfServe",
+	"mcpConnections",
 	"modelSuccessorRedirect",
 	"requestClassifiers",
 	"slackAgent",
@@ -93,6 +96,7 @@ export const getSettingsFlag = createServerFn({ method: "GET" })
 			autoRouting: () => flags.autoRoutingFlag(),
 			batchApi: () => flags.batchApiFlag(),
 			enterpriseSelfServe: () => flags.enterpriseSelfServePreviewEnabled(),
+			mcpConnections: () => flags.mcpConnectionsFlag(),
 			modelSuccessorRedirect: () => flags.modelSuccessorRedirectFlag(),
 			requestClassifiers: () => flags.requestClassifiersFlag(),
 			slackAgent: () => flags.slackAgentSettingsEnabled(),

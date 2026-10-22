@@ -4851,7 +4851,8 @@
 		"newClassifier": "Neuer Klassifikator",
 		"classifier": "Klassifikator",
 		"budgets": "Budgets",
-		"security": "Schlüsselsicherheit"
+		"security": "Schlüsselsicherheit",
+		"connections": "Verbindungen"
 	},
 	"passwordStrength": {
 		"labels": {
@@ -5084,7 +5085,8 @@
 		"budgets": "Budgets",
 		"keys": "Schlüssel",
 		"keySecurity": "Schlüsselsicherheit",
-		"slack": "Slack"
+		"slack": "Slack",
+		"connections": "Verbindungen"
 	},
 	"settingsAvailability": {
 		"title": "Die Einstellungen sind vorübergehend nicht verfügbar",
@@ -8353,5 +8355,45 @@
 		"failedRequest": "Fehlgeschlagen: Anfrage verändert",
 		"failedSignature": "Fehlgeschlagen: Signatur ungültig",
 		"failedKey": "Fehlgeschlagen: Schlüssel unbekannt"
+	},
+	"connections": {
+		"toolPrefix": "Tools erscheinen als {prefix}…",
+		"title": "Verbindungen",
+		"description": "Verbinde MCP-Server wie Linear oder Notion einmal und nutze ihre Tools dann über Phaseo in jedem MCP-Client.",
+		"unavailable": "Verbindungen sind für diesen Workspace noch nicht verfügbar.",
+		"connectedNotice": "Verbunden. Die Tools erscheinen jetzt auf deinem Phaseo-MCP-Server.",
+		"serverHeading": "Dein Phaseo-MCP-Server",
+		"serverHelp": "Füge diesen Server zu Claude Code, Codex, Cursor oder einem anderen MCP-Client hinzu. Er zeigt die Tools aller Server, die du hier verbindest.",
+		"personalNote": "Verbindungen sind persönlich. Nur du kannst sie nutzen, und Tools laufen mit deinem eigenen Konto beim jeweiligen Dienst.",
+		"connectedHeading": "Verbunden",
+		"empty": "Noch nichts verbunden.",
+		"status": {
+			"active": "Verbunden",
+			"needs_reauth": "Erneut anmelden",
+			"revoked": "Widerrufen"
+		},
+		"catalogHeading": "Server verbinden",
+		"notes": {
+			"atlassianAdmin": "Ein Site-Admin muss Phaseo zuerst zulassen."
+		},
+		"connect": "Verbinden",
+		"connecting": "Verbinde…",
+		"reconnect": "Neu verbinden",
+		"urlLabel": "Server-URL",
+		"nameLabel": "Name",
+		"addByUrl": "Per URL hinzufügen",
+		"disconnect": "Trennen",
+		"disconnectTitle": "{name} trennen?",
+		"disconnectBody": "Die Tools verschwinden aus deinen MCP-Clients, und Phaseo bittet den Server, den Zugriff zu widerrufen.",
+		"cancel": "Abbrechen",
+		"errors": {
+			"generic": "Dieser Server konnte nicht verbunden werden.",
+			"access_denied": "Die Anmeldung wurde abgebrochen.",
+			"state_expired": "Die Anmeldung hat zu lange gedauert. Versuche es erneut.",
+			"state_invalid": "Dieser Anmeldelink wurde bereits verwendet. Versuche es erneut.",
+			"session_mismatch": "Melde dich bei Phaseo als die Person an, die die Verbindung gestartet hat.",
+			"sign_in_required": "Melde dich bei Phaseo an und versuche es erneut.",
+			"disconnect": "Trennen fehlgeschlagen. Versuche es erneut."
+		}
 	}
 }
