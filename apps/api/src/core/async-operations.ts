@@ -4,7 +4,9 @@
 
 import { getSupabaseAdmin } from "@/runtime/env";
 
-export type AsyncOperationKind = "video" | "batch" | "music";
+// "response": a background Responses request (OpenAI `background: true`), see core/response-finalization.
+// gateway_set_async_operation_status only takes video and batch, so response status is written with upsert.
+export type AsyncOperationKind = "video" | "batch" | "music" | "response";
 const ASYNC_OPERATION_L1_TTL_MS = 1_000;
 
 export type AsyncOperationRecord = {

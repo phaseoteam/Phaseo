@@ -5,6 +5,7 @@
 // Transformation functions between IR and OpenAI Responses API format
 
 import type { IRChatRequest, IRChatResponse, IRMessage, IRContentPart, IRChoice, IRUsage, IRTool, IRToolResult } from "@core/ir";
+import { readAsyncResponseStatus } from "@core/ir";
 import { isIRNativeToolDefinition } from "@core/nativeTools";
 import { readGatewayStop } from "@core/finish-reason";
 import { applyResponsesRequestQuirks, applyResponsesResponseQuirks } from "./responses-quirks";
@@ -1078,6 +1079,10 @@ export function openAIResponsesToIR(
 		choices.push(choice);
 	}
 
+	// A background request the provider has queued or is still running: no output yet, and no
+	// finish reason (it has not finished).
+	const asyncStatus = readAsyncResponseStatus(json);
+
 	// If no choices were extracted, create a default one
 	if (choices.length === 0) {
 		choices.push({
@@ -1086,7 +1091,7 @@ export function openAIResponsesToIR(
 				role: "assistant",
 				content: [],
 			},
-			finishReason: "stop",
+			finishReason: asyncStatus ? null : "stop",
 		});
 	}
 
@@ -1108,6 +1113,7 @@ export function openAIResponsesToIR(
 		usage,
 		serviceTier: json.service_tier,
 		systemFingerprint: json.system_fingerprint,
+		...(asyncStatus ? { asyncStatus } : {}),
 	};
 }
 

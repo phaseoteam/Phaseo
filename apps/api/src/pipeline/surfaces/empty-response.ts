@@ -20,6 +20,8 @@ export type EmptyResponseDiagnostics = {
 };
 
 export function hasUsableIRChatResponse(response: IRChatResponse | undefined): boolean {
+	// A queued or running background response has no output yet by design; the client polls for it.
+	if (response?.asyncStatus) return true;
 	if (!response?.choices?.length) return false;
 	return response.choices.some((choice) => {
 		if (choice.message?.refusal?.trim()) return true;

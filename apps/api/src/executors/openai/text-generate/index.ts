@@ -899,12 +899,17 @@ async function executeOpenAIProvider(args: ExecutorExecuteArgs): Promise<Executo
 	// (https://developers.openai.com/api/docs/guides/audio-chat-completions), so a
 	// non-streaming audio request is sent as one: its JSON body is read by bufferStreamToIR.
 	const chatAudioOutput = route === "chat" && requestsChatAudioOutput(irWithRequestMetadata);
-	const upstreamStreams = !(chatAudioOutput && !irWithRequestMetadata.stream);
+	// A buffered background request is answered at once with a queued response (JSON). Streaming
+	// it would hold the connection until the job finishes, and the 2h / 8h windows reject stream.
+	const backgroundSubmit = route === "responses" && irWithRequestMetadata.background === true && !irWithRequestMetadata.stream;
+	const upstreamStreams = !(chatAudioOutput && !irWithRequestMetadata.stream) && !backgroundSubmit;
 	requestPayload.stream = upstreamStreams;
 	// Responses requests always go upstream with store: false (documented on the
 	// Responses endpoint page). Chat Completions does not store by default, so
 	// store is only sent there when the client set it, and then as false.
-	if (route === "responses" || (args.ir as IRChatRequest).store !== undefined) requestPayload.store = false;
+	// Background mode is the exception: OpenAI only runs it on a stored response, which is how
+	// GET /v1/responses/{id} can return it later (zero data retention requests never get here).
+	if (route === "responses" || (args.ir as IRChatRequest).store !== undefined) requestPayload.store = backgroundSubmit;
 	if (
 		route === "responses"
 		&& isOpenAIProviderOffer(args.providerId)
@@ -999,6 +1004,30 @@ async function executeOpenAIProvider(args: ExecutorExecuteArgs): Promise<Executo
 			timing: {
 				latencyMs: undefined,
 				generationMs: undefined,
+				requestBuildMs,
+				upstreamFetchStartMs: upstreamHeadersStartMs,
+				upstreamHeadersMs,
+			},
+		};
+	}
+
+	if (backgroundSubmit) {
+		const json = await res.json();
+		const ir = openAIResponsesToIR(json, args.requestId, (args.ir as IRChatRequest).model, args.providerId);
+		(ir as any).rawResponse = json;
+		const usageMeters = normalizeTextUsageForPricing(ir?.usage ?? json?.usage);
+		if (usageMeters) bill.usage = usageMeters;
+		return {
+			kind: "completed",
+			ir,
+			bill,
+			upstream: res,
+			keySource: keyInfo.source,
+			byokKeyId: keyInfo.byokId,
+			mappedRequest,
+			rawResponse: json,
+			timing: {
+				generationMs: Math.max(0, Date.now() - selectedDispatchAtMs),
 				requestBuildMs,
 				upstreamFetchStartMs: upstreamHeadersStartMs,
 				upstreamHeadersMs,
