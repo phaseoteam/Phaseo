@@ -818,6 +818,90 @@ paths:
                 $ref: '#/components/schemas/ResponsesResponse'
         '429':
           $ref: '#/components/responses/UpstreamRateLimited'
+  /responses/{response_id}:
+    get:
+      tags:
+        - Gateway
+      operationId: getResponse
+      summary: Récupérer une réponse en arrière-plan
+      description: 'Renvoie une réponse créée avec `background: true`, avec son statut actuel. Tant qu’elle est en file d’attente ou en cours, output est vide et usage vaut null ; une fois terminée, elle a la même forme qu’une réponse synchrone. Seules les réponses en arrière-plan créées dans l’espace de travail de l’appelant peuvent être récupérées.'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: L’ID de réponse Phaseo renvoyé lors de la création de la réponse en arrière-plan.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Réponse en arrière-plan
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: Non autorisé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Aucune réponse en arrière-plan avec cet ID dans votre espace de travail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Le fournisseur est injoignable ; la tâche n’est pas affectée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /responses/{response_id}/cancel:
+    post:
+      tags:
+        - Gateway
+      operationId: cancelResponse
+      summary: Annuler une réponse en arrière-plan
+      description: 'Annule une réponse créée avec `background: true` et la renvoie avec son statut actuel. Une tâche déjà terminée est renvoyée inchangée. L’utilisation antérieure à l’arrêt de la tâche est facturée.'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: L’ID de réponse Phaseo renvoyé lors de la création de la réponse en arrière-plan.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Réponse en arrière-plan
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: Non autorisé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Aucune réponse en arrière-plan avec cet ID dans votre espace de travail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Le fournisseur est injoignable ; la tâche n’est pas affectée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /async/{kind}/{id}/ws:
     get:
       x-beta: true
@@ -13661,6 +13745,44 @@ components:
             - type: object
         background:
           type: boolean
+          description: 'Exécute la requête en arrière-plan : la réponse revient immédiatement avec le statut queued et l’ID de réponse qui permet de la récupérer ou de l’annuler. stream doit valoir false ou ne pas être défini. Indisponible pour les espaces de travail qui exigent une conservation zéro des données.'
+        background_options:
+          type: object
+          description: Options d’une requête en arrière-plan sur OpenAI. Définir l’une d’elles achemine la requête uniquement vers OpenAI.
+          additionalProperties: false
+          properties:
+            completion_window:
+              type: string
+              description: Délai dans lequel OpenAI vise à terminer la tâche. soonest (la valeur par défaut) est facturé au prix Standard ; 2h est facturé 30 % et 8h 40 % sous le prix Standard, uniquement sur openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra et openai/gpt-6-luna. 2h et 8h exigent background true, stream false et un service_tier non défini, auto, default ou standard.
+              enum:
+                - soonest
+                - 2h
+                - 8h
+            continuation_id:
+              type: string
+              minLength: 1
+              maxLength: 256
+              description: Identifie une suite de requêtes en arrière-plan liées. Réutilisez-le, avec le même modèle et la même fenêtre de réalisation, dans les requêtes suivantes pour obtenir une priorité plus élevée dans la file d’attente.
+        webhook:
+          type: object
+          description: Notifications webhook pour une réponse en arrière-plan. Exige background true.
+          required:
+            - endpoint_id
+          additionalProperties: false
+          properties:
+            endpoint_id:
+              type: string
+              description: Un endpoint webhook de votre espace de travail.
+            events:
+              type: array
+              description: Événements à envoyer. S’il est omis, les événements auxquels l’endpoint est abonné sont utilisés. response.completed est aussi envoyé pour les réponses incomplètes.
+              items:
+                type: string
+                enum:
+                  - response.completed
+                  - response.failed
+                  - response.cancelled
+                  - response.status_changed
         include:
           type: array
           items:
@@ -13776,6 +13898,7 @@ components:
       properties:
         id:
           type: string
+          description: L’ID de réponse Phaseo. Pour une réponse en arrière-plan, utilisez-le pour la récupérer ou l’annuler.
         object:
           type: string
         created:
@@ -13789,12 +13912,20 @@ components:
         nativeResponseId:
           type: string
           nullable: true
+          description: L’ID propre au fournisseur pour cette réponse.
+        background:
+          type: boolean
+          description: true pour une réponse créée avec background true.
         status:
           type: string
+          description: Statut de la réponse. queued et in_progress ne concernent que les réponses en arrière-plan ; tant qu’une réponse en arrière-plan a l’un de ces statuts, output est vide et usage vaut null. cancelled signifie qu’une réponse en arrière-plan a été annulée.
           enum:
+            - queued
+            - in_progress
             - completed
             - failed
             - incomplete
+            - cancelled
         finish_reason:
           type: string
           nullable: true
@@ -13831,7 +13962,9 @@ components:
         type:
           type: string
         usage:
-          $ref: '#/components/schemas/Usage'
+          allOf:
+            - $ref: '#/components/schemas/Usage'
+          nullable: true
     ResponsesInputItem:
       type: object
       description: Élément d’entrée de Responses API.
@@ -27209,6 +27342,10 @@ components:
         - batch.failed
         - batch.cancelled
         - batch.expired
+        - response.status_changed
+        - response.completed
+        - response.failed
+        - response.cancelled
     WebhookEndpointInput:
       type: object
       properties:

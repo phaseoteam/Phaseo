@@ -1,0 +1,233 @@
+---
+icon: "hourglass"
+title: "Respostas em segundo plano"
+badge: "Beta"
+description: "Execute uma solicitação de Responses em segundo plano, obtenha ou cancele pelo ID e pague menos na OpenAI com uma janela de conclusão de 2h ou 8h."
+---
+
+Defina `background: true` em `POST /v1/responses` para receber na hora um ID de resposta e buscar a resposta depois. Na OpenAI, adicione `background_options.completion_window` com `2h` ou `8h` para pagar 30% ou 40% menos quando o resultado pode esperar.
+
+<CodeGroup>
+```bash curl
+curl https://api.phaseo.app/v1/responses \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "openai/gpt-6.2-sol",
+    "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+    "max_output_tokens": 4000,
+    "background": true,
+    "background_options": { "completion_window": "8h" }
+  }'
+```
+
+```ts TypeScript
+import OpenAI from "openai";
+
+const client = new OpenAI({
+	apiKey: process.env.PHASEO_API_KEY,
+	baseURL: "https://api.phaseo.app/v1",
+});
+
+const job = await client.responses.create({
+	model: "openai/gpt-6.2-sol",
+	input: "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+	max_output_tokens: 4000,
+	background: true,
+	// Spread so this compiles whether or not your SDK version types background_options
+	...({ background_options: { completion_window: "8h" } } as object),
+});
+
+console.log(job.id, job.status); // store job.id, status is "queued"
+```
+
+```python Python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["PHASEO_API_KEY"],
+    base_url="https://api.phaseo.app/v1",
+)
+
+job = client.responses.create(
+    model="openai/gpt-6.2-sol",
+    input="Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+    max_output_tokens=4000,
+    background=True,
+    extra_body={"background_options": {"completion_window": "8h"}},
+)
+
+print(job.id, job.status)  # store job.id, status is "queued"
+```
+</CodeGroup>
+
+A resposta é um objeto de Responses ainda sem saída:
+
+```json
+{
+  "id": "RESPONSE_ID",
+  "object": "response",
+  "model": "openai/gpt-6.2-sol",
+  "status": "queued",
+  "background": true,
+  "output": [],
+  "usage": null,
+  "nativeResponseId": "resp_..."
+}
+```
+
+Guarde `id`: é o ID de resposta da Phaseo e o único ID aceito pelos endpoints de obtenção e cancelamento. `nativeResponseId` é o ID próprio da OpenAI, para solicitações de suporte.
+
+## Escolha uma janela de conclusão
+
+| `completion_window` | Preço | A OpenAI pretende concluir em | A Phaseo cancela o job se não terminar após |
+| --- | --- | --- | --- |
+| `soonest` (padrão) | Standard | O quanto antes | 6 horas |
+| `2h` | 30% abaixo do Standard | 2 horas | 24 horas |
+| `8h` | 40% abaixo do Standard | 8 horas | 48 horas |
+
+A janela é uma meta, não um prazo: um job `2h` pode terminar em minutos ou passar de duas horas. Como ilustração, uma tarifa de saída de US$ 10 por milhão de tokens passa a US$ 7 com `2h` e a US$ 6 com `8h`.
+
+As janelas `2h` e `8h` rodam somente na OpenAI, para estes modelos:
+
+- `openai/gpt-6.2-astra`
+- `openai/gpt-6.2-sol`
+- `openai/gpt-6.1-terra`
+- `openai/gpt-6-luna`
+
+Qualquer outro modelo retorna `400 validation_error` com o motivo `background_window_unsupported`. As variantes Pro não estão incluídas. Qualquer `background_options`, inclusive `soonest`, roteia a solicitação somente para a OpenAI, então os outros provedores que servem o modelo são ignorados.
+
+Uma janela `2h` ou `8h` também exige:
+
+- `background: true`;
+- `stream` não definido ou `false`;
+- `service_tier` não definido, ou `auto`, `default` ou `standard`. A Phaseo envia `service_tier: "default"` para a OpenAI, porque a OpenAI só dá desconto no processamento Standard.
+
+## Obtenha o resultado
+
+Consulte `GET /v1/responses/{id}` até `status` ser `completed`, `failed`, `incomplete` ou `cancelled`. Enquanto o job está `queued` ou `in_progress`, `output` fica vazio e `usage` é `null`. Um job concluído tem o mesmo formato de uma resposta síncrona de Responses, e `model` é o ID de modelo da Phaseo que você enviou.
+
+<CodeGroup>
+```bash curl
+curl https://api.phaseo.app/v1/responses/$RESPONSE_ID \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+```ts TypeScript
+let response = await client.responses.retrieve(job.id);
+while (response.status === "queued" || response.status === "in_progress") {
+	await new Promise((resolve) => setTimeout(resolve, 60_000));
+	response = await client.responses.retrieve(job.id);
+}
+console.log(response.status, response.output_text);
+```
+
+```python Python
+import time
+
+response = client.responses.retrieve(job.id)
+while response.status in ("queued", "in_progress"):
+    time.sleep(60)
+    response = client.responses.retrieve(job.id)
+print(response.status, response.output_text)
+```
+</CodeGroup>
+
+Consulte mais ou menos a cada minuto com `soonest` e a cada poucos minutos com `2h` e `8h`. Só é possível obter respostas em segundo plano, e só com uma chave do espaço de trabalho que as criou: qualquer outro ID retorna `404 not_found`.
+
+## Cancele um job
+
+Envie `POST /v1/responses/{id}/cancel`. A resposta é o objeto de resposta com seu status atual; cancelar um job que já terminou o retorna sem alterações.
+
+```bash
+curl -X POST https://api.phaseo.app/v1/responses/$RESPONSE_ID/cancel \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+Você paga pelos tokens que o job usou antes de parar. Um job cancelado sem uso não custa nada.
+
+## Receba um webhook quando terminar
+
+Adicione `webhook` à solicitação para ser notificado em vez de consultar. `endpoint_id` é um endpoint de webhook do seu espaço de trabalho; veja [Criar endpoint de webhook](../api-reference/endpoint/webhook-endpoints-create.mdx).
+
+```json
+{
+  "model": "openai/gpt-6.2-sol",
+  "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+  "background": true,
+  "background_options": { "completion_window": "8h" },
+  "webhook": {
+    "endpoint_id": "YOUR_ENDPOINT_ID",
+    "events": ["response.completed", "response.failed", "response.cancelled"]
+  }
+}
+```
+
+| Evento | Enviado quando |
+| --- | --- |
+| `response.completed` | O job chega a `completed` ou `incomplete` |
+| `response.failed` | O job chega a `failed` |
+| `response.cancelled` | O job chega a `cancelled` |
+| `response.status_changed` | O status do job muda |
+
+Omita `events` para usar os eventos que o endpoint assina. `webhook` só é aceito com `background: true`. As entregas são assinadas e repetidas do mesmo jeito que os webhooks de vídeo e de lote; veja [Verifique e confirme as entregas](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). Obtenha a resposta com `GET /v1/responses/{id}` para ler a saída.
+
+## Continue uma sequência de solicitações
+
+A Phaseo não armazena respostas, então `previous_response_id` retorna `400 validation_error` (`unsupported_param`). Para uma solicitação seguinte, envie a conversa inteira em `input`, incluindo os itens de saída da resposta anterior.
+
+Em sequências de várias solicitações em segundo plano, defina `background_options.continuation_id` (até 256 caracteres) na primeira solicitação e reutilize-o, com o mesmo modelo e a mesma janela, em cada solicitação seguinte. A OpenAI dá maior prioridade na fila às solicitações com uma continuação conhecida.
+
+```json
+{
+  "model": "openai/gpt-6.2-sol",
+  "input": [
+    { "role": "user", "content": "Write a migration plan for moving our job queue from Redis to PostgreSQL." },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [{ "type": "output_text", "text": "1. Inventory the queues..." }]
+    },
+    { "role": "user", "content": "Add a rollback section." }
+  ],
+  "background": true,
+  "background_options": {
+    "completion_window": "8h",
+    "continuation_id": "migration-plan-42"
+  }
+}
+```
+
+## Como funciona a cobrança
+
+A Phaseo reserva crédito quando você envia o job e cobra uma única vez quando ele termina, quer você o obtenha ou não: os jobs que ninguém busca são consultados até terminarem.
+
+- **A reserva** cobre o custo máximo: um limite superior da entrada (um token por byte do corpo da solicitação) mais `max_output_tokens`, ou o limite de saída do modelo se você não o definir. Defina `max_output_tokens` para manter a reserva pequena. A reserva conta nos limites de gasto e de solicitações da chave de API até o job ser liquidado.
+- **A cobrança** usa o uso real do job. Ela recebe o desconto da janela quando a OpenAI informa que executou o job com processamento Standard; caso contrário, valem os preços Standard. Um job com falha ou cancelado sem uso libera a reserva.
+- **Os jobs que passam do tempo de cancelamento** da tabela de janelas são cancelados, e o uso que tiveram é cobrado.
+- **As solicitações BYOK** funcionam: a OpenAI cobra da sua própria chave, e a taxa BYOK se aplica.
+
+Se a reserva for recusada, a Phaseo cancela o job na OpenAI e retorna `402 insufficient_funds` (crédito insuficiente) ou `429` (um limite de gasto da chave de API, do departamento ou do espaço de trabalho).
+
+## O que muda na OpenAI
+
+- As solicitações com janela `2h` ou `8h` compartilham o limite de taxa de Batch da OpenAI, não o limite Standard do modelo.
+- As entradas de cache de prompt gravadas por solicitações `2h` e `8h` não podem ser reutilizadas por solicitações Standard.
+- O primeiro token pode chegar horas depois do envio.
+- A OpenAI guarda temporariamente uma resposta em segundo plano, criptografada, até ela terminar, mesmo que a Phaseo envie `store: false`. Espaços de trabalho que exigem retenção zero de dados recebem `400 invalid_request` em qualquer solicitação em segundo plano.
+
+## Erros
+
+| Status | Código | Causa |
+| --- | --- | --- |
+| 400 | `validation_error` | Uma janela `2h` ou `8h` sem `background: true` ("A completion window requires background to be true."), com `stream: true` ("A completion window requires stream to be false.") ou com um `service_tier` diferente de `auto`, `default` ou `standard`. Um valor desconhecido de `completion_window` falha na validação do esquema. |
+| 400 | `validation_error`, motivo `background_window_unsupported` | Não há rota da OpenAI para este modelo e esta janela. |
+| 400 | `validation_error`, palavra-chave `unsupported_param` | `previous_response_id` ou `conversation` está definido. |
+| 400 | `invalid_request` | O espaço de trabalho exige retenção zero de dados. |
+| 402 | `insufficient_funds` | A reserva é maior que o seu crédito disponível. |
+| 429 | `key_limit_exceeded` ou `spend_rule_blocked` | A reserva ultrapassaria um limite da chave de API, do departamento ou do espaço de trabalho. |
+| 404 | `not_found` | `GET` ou `cancel` com um ID que não é uma resposta em segundo plano do seu espaço de trabalho. |
+| 502 | `upstream_error` | Não foi possível contatar a OpenAI ao obter ou cancelar. Repita a solicitação; o job não é afetado. |
+
+A referência completa dos campos está em [Criar uma resposta](../api-reference/endpoint/responses.mdx).

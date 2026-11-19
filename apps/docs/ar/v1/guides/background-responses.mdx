@@ -1,0 +1,233 @@
+---
+icon: "hourglass"
+title: "الاستجابات في الخلفية"
+badge: "Beta"
+description: "شغّل طلب Responses في الخلفية، واجلبه أو ألغه بمعرّفه، وادفع أقل على OpenAI باستخدام نافذة إكمال 2h أو 8h."
+---
+
+عيّن `background: true` في `POST /v1/responses` لتحصل على معرّف الاستجابة فورًا وتجلب النتيجة لاحقًا. على OpenAI، أضف `background_options.completion_window` بالقيمة `2h` أو `8h` لتدفع أقل بنسبة 30% أو 40% عندما تحتمل النتيجة الانتظار.
+
+<CodeGroup>
+```bash curl
+curl https://api.phaseo.app/v1/responses \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "openai/gpt-6.2-sol",
+    "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+    "max_output_tokens": 4000,
+    "background": true,
+    "background_options": { "completion_window": "8h" }
+  }'
+```
+
+```ts TypeScript
+import OpenAI from "openai";
+
+const client = new OpenAI({
+	apiKey: process.env.PHASEO_API_KEY,
+	baseURL: "https://api.phaseo.app/v1",
+});
+
+const job = await client.responses.create({
+	model: "openai/gpt-6.2-sol",
+	input: "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+	max_output_tokens: 4000,
+	background: true,
+	// Spread so this compiles whether or not your SDK version types background_options
+	...({ background_options: { completion_window: "8h" } } as object),
+});
+
+console.log(job.id, job.status); // store job.id, status is "queued"
+```
+
+```python Python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["PHASEO_API_KEY"],
+    base_url="https://api.phaseo.app/v1",
+)
+
+job = client.responses.create(
+    model="openai/gpt-6.2-sol",
+    input="Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+    max_output_tokens=4000,
+    background=True,
+    extra_body={"background_options": {"completion_window": "8h"}},
+)
+
+print(job.id, job.status)  # store job.id, status is "queued"
+```
+</CodeGroup>
+
+الرد كائن Responses بلا مخرجات بعد:
+
+```json
+{
+  "id": "RESPONSE_ID",
+  "object": "response",
+  "model": "openai/gpt-6.2-sol",
+  "status": "queued",
+  "background": true,
+  "output": [],
+  "usage": null,
+  "nativeResponseId": "resp_..."
+}
+```
+
+احفظ `id`: فهو معرّف استجابة Phaseo، والمعرّف الوحيد الذي تقبله نقطتا نهاية الجلب والإلغاء. أما `nativeResponseId` فهو معرّف OpenAI الخاص، لطلبات الدعم.
+
+## اختر نافذة الإكمال
+
+| `completion_window` | السعر | تسعى OpenAI للإنهاء خلال | تلغي Phaseo المهمة إن لم تنته بعد |
+| --- | --- | --- | --- |
+| `soonest` (الافتراضي) | Standard | في أقرب وقت ممكن | 6 ساعات |
+| `2h` | أقل من Standard بنسبة 30% | ساعتين | 24 ساعة |
+| `8h` | أقل من Standard بنسبة 40% | 8 ساعات | 48 ساعة |
+
+النافذة هدف وليست موعدًا نهائيًا: قد تنتهي مهمة `2h` في دقائق أو تتجاوز الساعتين. على سبيل المثال، يصبح سعر مخرجات قدره 10 $ لكل مليون token مساويًا 7 $ مع `2h` و6 $ مع `8h`.
+
+تعمل النافذتان `2h` و`8h` على OpenAI فقط، لهذه النماذج:
+
+- `openai/gpt-6.2-astra`
+- `openai/gpt-6.2-sol`
+- `openai/gpt-6.1-terra`
+- `openai/gpt-6-luna`
+
+يعيد أي نموذج آخر `400 validation_error` مع السبب `background_window_unsupported`. لا تشمل القائمة إصدارات Pro. أي `background_options`، بما فيها `soonest`، توجّه الطلب إلى OpenAI فقط، فيُتخطّى المزوّدون الآخرون الذين يقدّمون النموذج.
+
+تتطلب نافذة `2h` أو `8h` أيضًا:
+
+- `background: true`؛
+- أن تكون `stream` غير محددة أو `false`؛
+- أن تكون `service_tier` غير محددة، أو `auto` أو `default` أو `standard`. ترسل Phaseo القيمة `service_tier: "default"` إلى OpenAI، لأن OpenAI لا تخصم إلا المعالجة Standard.
+
+## اجلب النتيجة
+
+استطلع `GET /v1/responses/{id}` حتى تصبح `status` إحدى القيم `completed` أو `failed` أو `incomplete` أو `cancelled`. ما دامت المهمة `queued` أو `in_progress` يكون `output` فارغًا وتكون قيمة `usage` هي `null`. للمهمة المنتهية شكل رد Responses المتزامن نفسه، ويكون `model` هو معرّف نموذج Phaseo الذي أرسلته.
+
+<CodeGroup>
+```bash curl
+curl https://api.phaseo.app/v1/responses/$RESPONSE_ID \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+```ts TypeScript
+let response = await client.responses.retrieve(job.id);
+while (response.status === "queued" || response.status === "in_progress") {
+	await new Promise((resolve) => setTimeout(resolve, 60_000));
+	response = await client.responses.retrieve(job.id);
+}
+console.log(response.status, response.output_text);
+```
+
+```python Python
+import time
+
+response = client.responses.retrieve(job.id)
+while response.status in ("queued", "in_progress"):
+    time.sleep(60)
+    response = client.responses.retrieve(job.id)
+print(response.status, response.output_text)
+```
+</CodeGroup>
+
+استطلع مرة كل دقيقة تقريبًا مع `soonest`، وكل بضع دقائق مع `2h` و`8h`. لا يمكن جلب إلا الاستجابات في الخلفية، وبمفتاح من مساحة العمل التي أنشأتها فقط: أي معرّف آخر يعيد `404 not_found`.
+
+## ألغِ مهمة
+
+أرسل `POST /v1/responses/{id}/cancel`. الرد هو كائن الاستجابة بحالته الحالية؛ وإلغاء مهمة انتهت بالفعل يعيدها دون تغيير.
+
+```bash
+curl -X POST https://api.phaseo.app/v1/responses/$RESPONSE_ID/cancel \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+تدفع مقابل الـ tokens التي استخدمتها المهمة قبل توقفها. المهمة الملغاة التي لا استخدام لها مجانية.
+
+## استلم Webhook عند انتهاء المهمة
+
+أضف `webhook` إلى الطلب لتصلك إشعارات بدل الاستطلاع. `endpoint_id` هو نقطة نهاية Webhook في مساحة عملك؛ راجع [إنشاء نقطة نهاية webhook](../api-reference/endpoint/webhook-endpoints-create.mdx).
+
+```json
+{
+  "model": "openai/gpt-6.2-sol",
+  "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+  "background": true,
+  "background_options": { "completion_window": "8h" },
+  "webhook": {
+    "endpoint_id": "YOUR_ENDPOINT_ID",
+    "events": ["response.completed", "response.failed", "response.cancelled"]
+  }
+}
+```
+
+| الحدث | يُرسل عندما |
+| --- | --- |
+| `response.completed` | تصل المهمة إلى `completed` أو `incomplete` |
+| `response.failed` | تصل المهمة إلى `failed` |
+| `response.cancelled` | تصل المهمة إلى `cancelled` |
+| `response.status_changed` | تتغير حالة المهمة |
+
+احذف `events` لاستخدام الأحداث التي تشترك فيها نقطة النهاية. لا يُقبل `webhook` إلا مع `background: true`. تُوقَّع عمليات التسليم ويُعاد إرسالها بالطريقة نفسها المتبعة في Webhooks الفيديو والدفعات؛ راجع [تحقّق من التسليمات وأكّدها](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). اجلب الاستجابة باستخدام `GET /v1/responses/{id}` لقراءة مخرجاتها.
+
+## تابع سلسلة من الطلبات
+
+لا تخزّن Phaseo الاستجابات، لذا يعيد `previous_response_id` الخطأ `400 validation_error` (`unsupported_param`). في طلب المتابعة، أرسل المحادثة كاملة في `input`، بما فيها عناصر مخرجات الاستجابة السابقة.
+
+في سلاسل الطلبات المتعددة في الخلفية، عيّن `background_options.continuation_id` (حتى 256 حرفًا) في الطلب الأول، وأعد استخدامه مع النموذج نفسه والنافذة نفسها في كل طلب متابعة. تمنح OpenAI الطلبات ذات الاستمرارية المعروفة أولوية أعلى في الطابور.
+
+```json
+{
+  "model": "openai/gpt-6.2-sol",
+  "input": [
+    { "role": "user", "content": "Write a migration plan for moving our job queue from Redis to PostgreSQL." },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [{ "type": "output_text", "text": "1. Inventory the queues..." }]
+    },
+    { "role": "user", "content": "Add a rollback section." }
+  ],
+  "background": true,
+  "background_options": {
+    "completion_window": "8h",
+    "continuation_id": "migration-plan-42"
+  }
+}
+```
+
+## كيف تعمل الفوترة
+
+تحجز Phaseo رصيدًا عند إرسال المهمة وتحتسب الرسوم مرة واحدة عند انتهائها، سواء جلبتها أم لا: تُستطلع المهام التي لا يجلبها أحد حتى تنتهي.
+
+- **الحجز** يغطي أقصى تكلفة: حدًّا أعلى للمدخلات (token واحد لكل بايت من جسم الطلب) مضافًا إليه `max_output_tokens`، أو حد مخرجات النموذج إن لم تعيّنه. عيّن `max_output_tokens` ليبقى الحجز صغيرًا. يُحتسب الحجز ضمن حدود الإنفاق والطلبات لمفتاح API حتى تسوية المهمة.
+- **الرسوم** تعتمد على الاستخدام الفعلي للمهمة. تحصل على خصم النافذة عندما تُبلغ OpenAI بأنها شغّلت المهمة بالمعالجة Standard؛ وإلا تُطبَّق أسعار Standard. المهمة الفاشلة أو الملغاة التي لا استخدام لها تحرّر الحجز.
+- **المهام التي تتجاوز وقت الإلغاء** في جدول النوافذ تُلغى، ويُحتسب أي استخدام كان لها.
+- **طلبات BYOK** تعمل: تفوتر OpenAI مفتاحك الخاص، وتُطبَّق رسوم BYOK.
+
+إذا رُفض الحجز، تلغي Phaseo المهمة لدى OpenAI وتعيد `402 insufficient_funds` (رصيد غير كافٍ) أو `429` (حد إنفاق لمفتاح API أو للقسم أو لمساحة العمل).
+
+## ما الذي يتغير لدى OpenAI
+
+- تتشارك الطلبات ذات النافذة `2h` أو `8h` حد معدل Batch لدى OpenAI، لا حد Standard الخاص بالنموذج.
+- لا يمكن لطلبات Standard إعادة استخدام إدخالات ذاكرة التخزين المؤقت للموجّهات التي كتبتها طلبات `2h` و`8h`.
+- قد يصل أول token بعد ساعات من الإرسال.
+- تحتفظ OpenAI بالاستجابة في الخلفية مؤقتًا، مشفّرة، حتى تنتهي، مع أن Phaseo ترسل `store: false`. تتلقى مساحات العمل التي تشترط عدم الاحتفاظ بالبيانات الخطأ `400 invalid_request` لأي طلب في الخلفية.
+
+## الأخطاء
+
+| الحالة | الرمز | السبب |
+| --- | --- | --- |
+| 400 | `validation_error` | نافذة `2h` أو `8h` دون `background: true` ("A completion window requires background to be true.")، أو مع `stream: true` ("A completion window requires stream to be false.")، أو مع `service_tier` غير `auto` أو `default` أو `standard`. تفشل أي قيمة غير معروفة لـ `completion_window` في التحقق من المخطط. |
+| 400 | `validation_error`، السبب `background_window_unsupported` | لا يوجد مسار OpenAI لهذا النموذج وهذه النافذة. |
+| 400 | `validation_error`، الكلمة المفتاحية `unsupported_param` | تم تعيين `previous_response_id` أو `conversation`. |
+| 400 | `invalid_request` | تشترط مساحة العمل عدم الاحتفاظ بالبيانات. |
+| 402 | `insufficient_funds` | الحجز أكبر من رصيدك المتاح. |
+| 429 | `key_limit_exceeded` أو `spend_rule_blocked` | سيتجاوز الحجز حدًّا لمفتاح API أو للقسم أو لمساحة العمل. |
+| 404 | `not_found` | `GET` أو `cancel` بمعرّف ليس استجابة في الخلفية في مساحة عملك. |
+| 502 | `upstream_error` | تعذّر الوصول إلى OpenAI أثناء الجلب أو الإلغاء. أعد محاولة الطلب؛ لم تتأثر المهمة. |
+
+المرجع الكامل للحقول في [إنشاء استجابة](../api-reference/endpoint/responses.mdx).

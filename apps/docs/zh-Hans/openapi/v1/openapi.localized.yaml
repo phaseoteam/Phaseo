@@ -818,6 +818,90 @@ paths:
                 $ref: '#/components/schemas/ResponsesResponse'
         '429':
           $ref: '#/components/responses/UpstreamRateLimited'
+  /responses/{response_id}:
+    get:
+      tags:
+        - Gateway
+      operationId: getResponse
+      summary: 获取后台响应
+      description: '返回使用 `background: true` 创建的响应及其当前状态。排队或处理中时，output 为空，usage 为 null；完成后与同步响应的结构相同。只能获取在调用方工作区中创建的后台响应。'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: 创建后台响应时返回的 Phaseo 响应 ID。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 后台响应
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: 未授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 你的工作区中没有此 ID 的后台响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 无法连接提供商；任务不受影响
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /responses/{response_id}/cancel:
+    post:
+      tags:
+        - Gateway
+      operationId: cancelResponse
+      summary: 取消后台响应
+      description: '取消使用 `background: true` 创建的响应，并返回其当前状态。已经结束的任务按原样返回。任务停止前产生的用量会计费。'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: 创建后台响应时返回的 Phaseo 响应 ID。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 后台响应
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: 未授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 你的工作区中没有此 ID 的后台响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 无法连接提供商；任务不受影响
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /async/{kind}/{id}/ws:
     get:
       x-beta: true
@@ -13661,6 +13745,44 @@ components:
             - type: object
         background:
           type: boolean
+          description: 在后台运行请求：回复立即返回，状态为 queued，并附带用于获取或取消它的响应 ID。stream 必须为 false 或不设置。要求零数据保留的工作区不可用。
+        background_options:
+          type: object
+          description: OpenAI 后台请求的选项。设置其中任意一项后，请求只会路由到 OpenAI。
+          additionalProperties: false
+          properties:
+            completion_window:
+              type: string
+              description: OpenAI 计划在多长时间内完成任务。soonest（默认）按 Standard 价格计费；2h 比 Standard 低 30%，8h 低 40%，仅适用于 openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra 和 openai/gpt-6-luna。2h 和 8h 要求 background 为 true、stream 为 false，且 service_tier 未设置或为 auto、default、standard。
+              enum:
+                - soonest
+                - 2h
+                - 8h
+            continuation_id:
+              type: string
+              minLength: 1
+              maxLength: 256
+              description: 标识一组相关的后台请求。在后续请求中以相同的模型和完成窗口重复使用它，可获得更高的队列优先级。
+        webhook:
+          type: object
+          description: 后台响应的 Webhook 通知。要求 background 为 true。
+          required:
+            - endpoint_id
+          additionalProperties: false
+          properties:
+            endpoint_id:
+              type: string
+              description: 你工作区中的 Webhook 端点。
+            events:
+              type: array
+              description: 要发送的事件。省略时使用端点已订阅的事件。不完整的响应也会发送 response.completed。
+              items:
+                type: string
+                enum:
+                  - response.completed
+                  - response.failed
+                  - response.cancelled
+                  - response.status_changed
         include:
           type: array
           items:
@@ -13776,6 +13898,7 @@ components:
       properties:
         id:
           type: string
+          description: Phaseo 响应 ID。对于后台响应，用它来获取或取消该响应。
         object:
           type: string
         created:
@@ -13789,12 +13912,20 @@ components:
         nativeResponseId:
           type: string
           nullable: true
+          description: 提供商为此响应分配的 ID。
+        background:
+          type: boolean
+          description: 使用 background true 创建的响应为 true。
         status:
           type: string
+          description: 响应状态。queued 和 in_progress 仅适用于后台响应；后台响应处于其中任一状态时，output 为空，usage 为 null。cancelled 表示后台响应已被取消。
           enum:
+            - queued
+            - in_progress
             - completed
             - failed
             - incomplete
+            - cancelled
         finish_reason:
           type: string
           nullable: true
@@ -13831,7 +13962,9 @@ components:
         type:
           type: string
         usage:
-          $ref: '#/components/schemas/Usage'
+          allOf:
+            - $ref: '#/components/schemas/Usage'
+          nullable: true
     ResponsesInputItem:
       type: object
       description: Responses API 输入项。
@@ -27209,6 +27342,10 @@ components:
         - batch.failed
         - batch.cancelled
         - batch.expired
+        - response.status_changed
+        - response.completed
+        - response.failed
+        - response.cancelled
     WebhookEndpointInput:
       type: object
       properties:

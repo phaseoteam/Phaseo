@@ -818,6 +818,90 @@ paths:
                 $ref: '#/components/schemas/ResponsesResponse'
         '429':
           $ref: '#/components/responses/UpstreamRateLimited'
+  /responses/{response_id}:
+    get:
+      tags:
+        - Gateway
+      operationId: getResponse
+      summary: Hintergrundantwort abrufen
+      description: 'Gibt eine mit `background: true` erstellte Antwort mit ihrem aktuellen Status zurück. Solange sie wartet oder läuft, ist output leer und usage null; danach hat sie dieselbe Form wie eine synchrone Antwort. Abrufbar sind nur Hintergrundantworten, die im Workspace des Aufrufers erstellt wurden.'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: Die Phaseo-Antwort-ID, die beim Erstellen der Hintergrundantwort zurückgegeben wurde.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Hintergrundantwort
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: Nicht autorisiert
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Keine Hintergrundantwort mit dieser ID in deinem Workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Der Anbieter war nicht erreichbar; der Job ist davon nicht betroffen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /responses/{response_id}/cancel:
+    post:
+      tags:
+        - Gateway
+      operationId: cancelResponse
+      summary: Hintergrundantwort abbrechen
+      description: 'Bricht eine mit `background: true` erstellte Antwort ab und gibt sie mit ihrem aktuellen Status zurück. Ein bereits beendeter Job wird unverändert zurückgegeben. Die Nutzung bis zum Abbruch wird berechnet.'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: Die Phaseo-Antwort-ID, die beim Erstellen der Hintergrundantwort zurückgegeben wurde.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Hintergrundantwort
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: Nicht autorisiert
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Keine Hintergrundantwort mit dieser ID in deinem Workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Der Anbieter war nicht erreichbar; der Job ist davon nicht betroffen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /async/{kind}/{id}/ws:
     get:
       x-beta: true
@@ -13661,6 +13745,44 @@ components:
             - type: object
         background:
           type: boolean
+          description: 'Führt die Anfrage im Hintergrund aus: Die Antwort kommt sofort mit dem Status queued und der Antwort-ID zurück, mit der du sie abrufen oder abbrechen kannst. stream muss false oder nicht gesetzt sein. Nicht verfügbar für Workspaces, die Zero Data Retention verlangen.'
+        background_options:
+          type: object
+          description: Optionen für eine Hintergrundanfrage bei OpenAI. Sobald eine davon gesetzt ist, wird die Anfrage nur an OpenAI geroutet.
+          additionalProperties: false
+          properties:
+            completion_window:
+              type: string
+              description: Wie schnell OpenAI den Job abschließen will. soonest (Standardwert) wird zu Standard-Preisen berechnet; 2h kostet 30 % und 8h 40 % weniger als Standard, nur bei openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra und openai/gpt-6-luna. 2h und 8h erfordern background true, stream false und service_tier nicht gesetzt, auto, default oder standard.
+              enum:
+                - soonest
+                - 2h
+                - 8h
+            continuation_id:
+              type: string
+              minLength: 1
+              maxLength: 256
+              description: Kennzeichnet eine Folge zusammengehöriger Hintergrundanfragen. Verwende sie bei Folgeanfragen mit demselben Modell und demselben Abschlussfenster erneut, um in der Warteschlange höher priorisiert zu werden.
+        webhook:
+          type: object
+          description: Webhook-Benachrichtigungen für eine Hintergrundantwort. Erfordert background true.
+          required:
+            - endpoint_id
+          additionalProperties: false
+          properties:
+            endpoint_id:
+              type: string
+              description: Ein Webhook-Endpunkt in deinem Workspace.
+            events:
+              type: array
+              description: Zu sendende Ereignisse. Fehlt das Feld, gelten die Ereignisse, die der Endpunkt abonniert hat. response.completed wird auch für unvollständige Antworten gesendet.
+              items:
+                type: string
+                enum:
+                  - response.completed
+                  - response.failed
+                  - response.cancelled
+                  - response.status_changed
         include:
           type: array
           items:
@@ -13776,6 +13898,7 @@ components:
       properties:
         id:
           type: string
+          description: Die Phaseo-Antwort-ID. Bei einer Hintergrundantwort rufst du sie damit ab oder brichst sie ab.
         object:
           type: string
         created:
@@ -13789,12 +13912,20 @@ components:
         nativeResponseId:
           type: string
           nullable: true
+          description: Die eigene ID des Anbieters für diese Antwort.
+        background:
+          type: boolean
+          description: true bei einer Antwort, die mit background true erstellt wurde.
         status:
           type: string
+          description: Status der Antwort. queued und in_progress gibt es nur bei Hintergrundantworten; solange eine Hintergrundantwort einen davon hat, ist output leer und usage null. cancelled bedeutet, dass eine Hintergrundantwort abgebrochen wurde.
           enum:
+            - queued
+            - in_progress
             - completed
             - failed
             - incomplete
+            - cancelled
         finish_reason:
           type: string
           nullable: true
@@ -13831,7 +13962,9 @@ components:
         type:
           type: string
         usage:
-          $ref: '#/components/schemas/Usage'
+          allOf:
+            - $ref: '#/components/schemas/Usage'
+          nullable: true
     ResponsesInputItem:
       type: object
       description: Eingabeelement der Responses API.
@@ -27209,6 +27342,10 @@ components:
         - batch.failed
         - batch.cancelled
         - batch.expired
+        - response.status_changed
+        - response.completed
+        - response.failed
+        - response.cancelled
     WebhookEndpointInput:
       type: object
       properties:

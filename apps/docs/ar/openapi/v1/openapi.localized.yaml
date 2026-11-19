@@ -818,6 +818,90 @@ paths:
                 $ref: '#/components/schemas/ResponsesResponse'
         '429':
           $ref: '#/components/responses/UpstreamRateLimited'
+  /responses/{response_id}:
+    get:
+      tags:
+        - Gateway
+      operationId: getResponse
+      summary: جلب استجابة في الخلفية
+      description: 'يعيد استجابة أُنشئت باستخدام `background: true` مع حالتها الحالية. أثناء انتظارها في الطابور أو تنفيذها يكون output فارغًا وتكون قيمة usage هي null؛ وبعد انتهائها يكون لها شكل الاستجابة المتزامنة نفسه. لا يمكن جلب إلا الاستجابات في الخلفية التي أُنشئت في مساحة عمل الجهة المستدعية.'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: معرّف استجابة Phaseo الذي أُعيد عند إنشاء الاستجابة في الخلفية.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: استجابة في الخلفية
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: غير مصرّح به
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: لا توجد استجابة في الخلفية بهذا المعرّف في مساحة عملك
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: تعذّر الوصول إلى المزوّد؛ لم تتأثر المهمة
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /responses/{response_id}/cancel:
+    post:
+      tags:
+        - Gateway
+      operationId: cancelResponse
+      summary: إلغاء استجابة في الخلفية
+      description: 'يلغي استجابة أُنشئت باستخدام `background: true` ويعيدها مع حالتها الحالية. تُعاد المهمة التي انتهت بالفعل دون تغيير. يُحتسب الاستخدام الذي سبق توقف المهمة.'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: معرّف استجابة Phaseo الذي أُعيد عند إنشاء الاستجابة في الخلفية.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: استجابة في الخلفية
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: غير مصرّح به
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: لا توجد استجابة في الخلفية بهذا المعرّف في مساحة عملك
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: تعذّر الوصول إلى المزوّد؛ لم تتأثر المهمة
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /async/{kind}/{id}/ws:
     get:
       x-beta: true
@@ -13661,6 +13745,44 @@ components:
             - type: object
         background:
           type: boolean
+          description: 'يشغّل الطلب في الخلفية: يعود الرد فورًا بالحالة queued ومعرّف الاستجابة المستخدم لجلبها أو إلغائها. يتطلب أن تكون قيمة stream هي false أو غير محددة. غير متاح لمساحات العمل التي تشترط عدم الاحتفاظ بالبيانات.'
+        background_options:
+          type: object
+          description: خيارات طلب في الخلفية على OpenAI. يؤدي تعيين أي منها إلى توجيه الطلب إلى OpenAI فقط.
+          additionalProperties: false
+          properties:
+            completion_window:
+              type: string
+              description: المدة التي تسعى OpenAI لإنهاء المهمة خلالها. تُحتسب soonest (القيمة الافتراضية) بأسعار Standard؛ وتُحتسب 2h بسعر أقل من Standard بنسبة 30% و8h بنسبة 40%، على openai/gpt-6.2-astra وopenai/gpt-6.2-sol وopenai/gpt-6.1-terra وopenai/gpt-6-luna فقط. تتطلب 2h و8h أن تكون background هي true وstream هي false، وأن تكون service_tier غير محددة أو auto أو default أو standard.
+              enum:
+                - soonest
+                - 2h
+                - 8h
+            continuation_id:
+              type: string
+              minLength: 1
+              maxLength: 256
+              description: يعرّف سلسلة من الطلبات المترابطة في الخلفية. أعد استخدامه في طلبات المتابعة، مع النموذج نفسه ونافذة الإكمال نفسها، للحصول على أولوية أعلى في الطابور.
+        webhook:
+          type: object
+          description: إشعارات Webhook لاستجابة في الخلفية. يتطلب أن تكون background هي true.
+          required:
+            - endpoint_id
+          additionalProperties: false
+          properties:
+            endpoint_id:
+              type: string
+              description: نقطة نهاية Webhook في مساحة عملك.
+            events:
+              type: array
+              description: الأحداث المطلوب إرسالها. عند حذفه تُستخدم الأحداث التي تشترك فيها نقطة النهاية. يُرسل response.completed أيضًا للاستجابات غير المكتملة.
+              items:
+                type: string
+                enum:
+                  - response.completed
+                  - response.failed
+                  - response.cancelled
+                  - response.status_changed
         include:
           type: array
           items:
@@ -13776,6 +13898,7 @@ components:
       properties:
         id:
           type: string
+          description: معرّف استجابة Phaseo. في الاستجابة في الخلفية، استخدمه لجلب الاستجابة أو إلغائها.
         object:
           type: string
         created:
@@ -13789,12 +13912,20 @@ components:
         nativeResponseId:
           type: string
           nullable: true
+          description: المعرّف الخاص بالمزوّد لهذه الاستجابة.
+        background:
+          type: boolean
+          description: تكون true للاستجابة التي أُنشئت باستخدام background true.
         status:
           type: string
+          description: حالة الاستجابة. تنطبق queued وin_progress على الاستجابات في الخلفية فقط؛ وما دامت الاستجابة في الخلفية في إحداهما يكون output فارغًا وتكون قيمة usage هي null. تعني cancelled أن استجابة في الخلفية أُلغيت.
           enum:
+            - queued
+            - in_progress
             - completed
             - failed
             - incomplete
+            - cancelled
         finish_reason:
           type: string
           nullable: true
@@ -13831,7 +13962,9 @@ components:
         type:
           type: string
         usage:
-          $ref: '#/components/schemas/Usage'
+          allOf:
+            - $ref: '#/components/schemas/Usage'
+          nullable: true
     ResponsesInputItem:
       type: object
       description: عنصر إدخال في Responses API.
@@ -27209,6 +27342,10 @@ components:
         - batch.failed
         - batch.cancelled
         - batch.expired
+        - response.status_changed
+        - response.completed
+        - response.failed
+        - response.cancelled
     WebhookEndpointInput:
       type: object
       properties:

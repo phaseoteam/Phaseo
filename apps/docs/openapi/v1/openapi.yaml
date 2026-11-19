@@ -842,6 +842,102 @@ paths:
                 $ref: '#/components/schemas/ResponsesResponse'
         '429':
           $ref: '#/components/responses/UpstreamRateLimited'
+  /responses/{response_id}:
+    get:
+      tags:
+        - Gateway
+      operationId: getResponse
+      summary: Retrieve background response
+      description: >-
+        Returns a response created with `background: true`, with its current
+        status. While it is queued or in progress, output is empty and usage is
+        null; once finished it has the same shape as a synchronous response.
+        Only background responses created in the caller's workspace can be
+        retrieved.
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: >-
+            The Phaseo response ID returned when the background response was
+            created.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Background response
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No background response with this ID in your workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: The provider could not be reached; the job is unaffected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /responses/{response_id}/cancel:
+    post:
+      tags:
+        - Gateway
+      operationId: cancelResponse
+      summary: Cancel background response
+      description: >-
+        Cancels a response created with `background: true` and returns it with
+        its current status. A job that has already finished is returned
+        unchanged. Usage before the job stopped is charged.
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: >-
+            The Phaseo response ID returned when the background response was
+            created.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Background response
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No background response with this ID in your workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: The provider could not be reached; the job is unaffected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /async/{kind}/{id}/ws:
     get:
       x-beta: true
@@ -14572,6 +14668,64 @@ components:
             - type: object
         background:
           type: boolean
+          description: >-
+            Runs the request in the background: the reply returns at once with
+            status queued and the response ID used to retrieve or cancel it.
+            Requires stream to be false or unset. Not available to workspaces
+            that require zero data retention.
+        background_options:
+          type: object
+          description: >-
+            Options for a background request on OpenAI. Setting any of them
+            routes the request only to OpenAI.
+          additionalProperties: false
+          properties:
+            completion_window:
+              type: string
+              description: >-
+                How soon OpenAI aims to finish the job. soonest (the default) is
+                billed at Standard prices; 2h is billed 30% and 8h 40% below
+                Standard, on openai/gpt-6.2-astra, openai/gpt-6.2-sol,
+                openai/gpt-6.1-terra and openai/gpt-6-luna only. 2h and 8h
+                require background true, stream false, and service_tier unset,
+                auto, default or standard.
+              enum:
+                - soonest
+                - 2h
+                - 8h
+            continuation_id:
+              type: string
+              minLength: 1
+              maxLength: 256
+              description: >-
+                Identifies a run of related background requests. Reuse it, with
+                the same model and completion window, on follow-up requests for
+                higher queue priority.
+        webhook:
+          type: object
+          description: >-
+            Webhook notifications for a background response. Requires
+            background true.
+          required:
+            - endpoint_id
+          additionalProperties: false
+          properties:
+            endpoint_id:
+              type: string
+              description: A webhook endpoint in your workspace.
+            events:
+              type: array
+              description: >-
+                Events to send. When omitted, the endpoint's subscribed events
+                are used. response.completed is also sent for incomplete
+                responses.
+              items:
+                type: string
+                enum:
+                  - response.completed
+                  - response.failed
+                  - response.cancelled
+                  - response.status_changed
         include:
           type: array
           items:
@@ -14709,6 +14863,9 @@ components:
       properties:
         id:
           type: string
+          description: >-
+            The Phaseo response ID. For a background response, use it to
+            retrieve or cancel the response.
         object:
           type: string
         created:
@@ -14722,12 +14879,24 @@ components:
         nativeResponseId:
           type: string
           nullable: true
+          description: The provider's own ID for this response.
+        background:
+          type: boolean
+          description: True for a response created with background true.
         status:
           type: string
+          description: >-
+            Response status. queued and in_progress apply only to background
+            responses; while a background response has one of them, output is
+            empty and usage is null. cancelled means a background response was
+            cancelled.
           enum:
+            - queued
+            - in_progress
             - completed
             - failed
             - incomplete
+            - cancelled
         finish_reason:
           type: string
           nullable: true
@@ -14764,7 +14933,9 @@ components:
         type:
           type: string
         usage:
-          $ref: '#/components/schemas/Usage'
+          allOf:
+            - $ref: '#/components/schemas/Usage'
+          nullable: true
     ResponsesInputItem:
       type: object
       description: Responses API input item.
@@ -28697,6 +28868,10 @@ components:
         - batch.failed
         - batch.cancelled
         - batch.expired
+        - response.status_changed
+        - response.completed
+        - response.failed
+        - response.cancelled
     WebhookEndpointInput:
       type: object
       properties:

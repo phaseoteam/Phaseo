@@ -818,6 +818,90 @@ paths:
                 $ref: '#/components/schemas/ResponsesResponse'
         '429':
           $ref: '#/components/responses/UpstreamRateLimited'
+  /responses/{response_id}:
+    get:
+      tags:
+        - Gateway
+      operationId: getResponse
+      summary: バックグラウンド応答を取得
+      description: '`background: true` で作成した応答を、現在のステータスとともに返します。キュー待ちまたは処理中の間は output が空で usage は null です。完了後は同期応答と同じ形になります。取得できるのは、呼び出し元のワークスペースで作成したバックグラウンド応答だけです。'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: バックグラウンド応答の作成時に返された Phaseo の応答 ID。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: バックグラウンド応答
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: 認証されていません
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: このワークスペースに、この ID のバックグラウンド応答はありません
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: プロバイダーに接続できませんでした。ジョブには影響しません
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /responses/{response_id}/cancel:
+    post:
+      tags:
+        - Gateway
+      operationId: cancelResponse
+      summary: バックグラウンド応答をキャンセル
+      description: '`background: true` で作成した応答をキャンセルし、現在のステータスとともに返します。すでに終了したジョブは変更されずに返されます。ジョブが停止するまでの使用量は課金されます。'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: バックグラウンド応答の作成時に返された Phaseo の応答 ID。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: バックグラウンド応答
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: 認証されていません
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: このワークスペースに、この ID のバックグラウンド応答はありません
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: プロバイダーに接続できませんでした。ジョブには影響しません
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /async/{kind}/{id}/ws:
     get:
       x-beta: true
@@ -13661,6 +13745,44 @@ components:
             - type: object
         background:
           type: boolean
+          description: リクエストをバックグラウンドで実行します。応答はすぐに、ステータス queued と、取得やキャンセルに使う応答 ID を含めて返ります。stream は false にするか未設定にする必要があります。データ保持ゼロを必須とするワークスペースでは使えません。
+        background_options:
+          type: object
+          description: OpenAI でのバックグラウンドリクエストのオプション。いずれかを設定すると、リクエストは OpenAI にのみルーティングされます。
+          additionalProperties: false
+          properties:
+            completion_window:
+              type: string
+              description: OpenAI がジョブを完了する目標時間。soonest（デフォルト）は Standard 料金で課金されます。2h は Standard より 30%、8h は 40% 安く課金され、対象は openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra、openai/gpt-6-luna のみです。2h と 8h には background true、stream false、および service_tier が未設定か auto、default、standard のいずれかであることが必要です。
+              enum:
+                - soonest
+                - 2h
+                - 8h
+            continuation_id:
+              type: string
+              minLength: 1
+              maxLength: 256
+              description: 関連する一連のバックグラウンドリクエストを識別します。後続のリクエストで同じモデルと同じ完了ウィンドウとともに再利用すると、キューでの優先度が上がります。
+        webhook:
+          type: object
+          description: バックグラウンド応答の Webhook 通知。background true が必要です。
+          required:
+            - endpoint_id
+          additionalProperties: false
+          properties:
+            endpoint_id:
+              type: string
+              description: ワークスペース内の Webhook エンドポイント。
+            events:
+              type: array
+              description: 送信するイベント。省略すると、エンドポイントが購読しているイベントが使われます。response.completed は incomplete の応答でも送信されます。
+              items:
+                type: string
+                enum:
+                  - response.completed
+                  - response.failed
+                  - response.cancelled
+                  - response.status_changed
         include:
           type: array
           items:
@@ -13776,6 +13898,7 @@ components:
       properties:
         id:
           type: string
+          description: Phaseo の応答 ID。バックグラウンド応答では、応答の取得やキャンセルに使います。
         object:
           type: string
         created:
@@ -13789,12 +13912,20 @@ components:
         nativeResponseId:
           type: string
           nullable: true
+          description: この応答に対するプロバイダー独自の ID。
+        background:
+          type: boolean
+          description: background true で作成した応答では true。
         status:
           type: string
+          description: 応答のステータス。queued と in_progress はバックグラウンド応答にのみ使われ、そのいずれかの間は output が空で usage は null です。cancelled はバックグラウンド応答がキャンセルされたことを示します。
           enum:
+            - queued
+            - in_progress
             - completed
             - failed
             - incomplete
+            - cancelled
         finish_reason:
           type: string
           nullable: true
@@ -13831,7 +13962,9 @@ components:
         type:
           type: string
         usage:
-          $ref: '#/components/schemas/Usage'
+          allOf:
+            - $ref: '#/components/schemas/Usage'
+          nullable: true
     ResponsesInputItem:
       type: object
       description: Responses API の入力項目です。
@@ -27209,6 +27342,10 @@ components:
         - batch.failed
         - batch.cancelled
         - batch.expired
+        - response.status_changed
+        - response.completed
+        - response.failed
+        - response.cancelled
     WebhookEndpointInput:
       type: object
       properties:

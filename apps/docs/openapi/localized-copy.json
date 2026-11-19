@@ -13130,7 +13130,196 @@
 			"hi": "जब वर्कस्पेस या कोई गार्डरेल शून्य डेटा संग्रह माँगता है, तो क्या पुष्टि की गई `safety` डेटा नीति वाले रूट भी इस्तेमाल किए जा सकते हैं। डिफ़ॉल्ट false है। जब तक सुरक्षा हेतु संग्रह की अनुमति नहीं है, इसका कोई प्रभाव नहीं होता। जो अनुरोध स्वयं `provider.require_zero_data_retention` सेट करता है, उसे अब भी केवल शून्य डेटा संग्रह वाले रूट मिलते हैं। Phaseo से साइन इन करने वाले ऐप इसे केवल false पर सेट कर सकते हैं।",
 			"ja": "ワークスペースまたはガードレールがゼロデータ保持を必須にしているとき、確認済みの `safety` データポリシーを持つルートも使用できるかどうか。既定値は false です。安全目的の保持が許可されていない間は効果がありません。リクエスト自体が `provider.require_zero_data_retention` を指定した場合は、引き続きゼロデータ保持のルートのみが使われます。 Phaseo でサインインするアプリは false にしか設定できません。",
 			"zh-Hans": "当工作区或护栏要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。请求本身设置了 `provider.require_zero_data_retention` 时，仍只会使用零数据留存路由。 通过 Phaseo 登录的应用只能将其设为 false。",
-			"ar": "عندما تشترط مساحة العمل أو ضابط حماية عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح. الطلب الذي يضبط `provider.require_zero_data_retention` بنفسه يحصل دائمًا على مسارات عدم الاحتفاظ بالبيانات فقط. التطبيقات التي تسجّل الدخول عبر Phaseo يمكنها ضبطه على false فقط."
+			"ar": "عندما تشترط مساحة العمل أو ضابط حماية عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح. الطلب الذي يضبط `provider.require_zero_data_retention` بنفسه يحصل دائمًا على مسارات عدم الاحتفاظ بالبيانات فقط. التطبيقات التي تسجّل الدخول عبر Phaseo يمكنها ضبطه على false فقط.",
+		"Retrieve background response": {
+			"es": "Obtener una respuesta en segundo plano",
+			"fr": "Récupérer une réponse en arrière-plan",
+			"de": "Hintergrundantwort abrufen",
+			"pt-BR": "Obter uma resposta em segundo plano",
+			"hi": "बैकग्राउंड जवाब प्राप्त करें",
+			"ja": "バックグラウンド応答を取得",
+			"zh-Hans": "获取后台响应",
+			"ar": "جلب استجابة في الخلفية"
+		},
+		"Returns a response created with `background: true`, with its current status. While it is queued or in progress, output is empty and usage is null; once finished it has the same shape as a synchronous response. Only background responses created in the caller's workspace can be retrieved.": {
+			"es": "Devuelve una respuesta creada con `background: true`, con su estado actual. Mientras está en cola o en curso, output está vacío y usage es null; al terminar tiene la misma forma que una respuesta síncrona. Solo se pueden obtener las respuestas en segundo plano creadas en el espacio de trabajo de quien llama.",
+			"fr": "Renvoie une réponse créée avec `background: true`, avec son statut actuel. Tant qu’elle est en file d’attente ou en cours, output est vide et usage vaut null ; une fois terminée, elle a la même forme qu’une réponse synchrone. Seules les réponses en arrière-plan créées dans l’espace de travail de l’appelant peuvent être récupérées.",
+			"de": "Gibt eine mit `background: true` erstellte Antwort mit ihrem aktuellen Status zurück. Solange sie wartet oder läuft, ist output leer und usage null; danach hat sie dieselbe Form wie eine synchrone Antwort. Abrufbar sind nur Hintergrundantworten, die im Workspace des Aufrufers erstellt wurden.",
+			"pt-BR": "Retorna uma resposta criada com `background: true`, com seu status atual. Enquanto está na fila ou em andamento, output fica vazio e usage é null; depois de concluída, tem o mesmo formato de uma resposta síncrona. Só é possível obter respostas em segundo plano criadas no espaço de trabalho de quem faz a chamada.",
+			"hi": "`background: true` से बनाया गया जवाब उसकी मौजूदा स्थिति के साथ लौटाता है। कतार में या प्रगति पर रहने तक output खाली रहता है और usage null होता है; पूरा होने के बाद इसका स्वरूप सिंक्रोनस जवाब जैसा ही होता है। केवल कॉल करने वाले के वर्कस्पेस में बने बैकग्राउंड जवाब ही प्राप्त किए जा सकते हैं।",
+			"ja": "`background: true` で作成した応答を、現在のステータスとともに返します。キュー待ちまたは処理中の間は output が空で usage は null です。完了後は同期応答と同じ形になります。取得できるのは、呼び出し元のワークスペースで作成したバックグラウンド応答だけです。",
+			"zh-Hans": "返回使用 `background: true` 创建的响应及其当前状态。排队或处理中时，output 为空，usage 为 null；完成后与同步响应的结构相同。只能获取在调用方工作区中创建的后台响应。",
+			"ar": "يعيد استجابة أُنشئت باستخدام `background: true` مع حالتها الحالية. أثناء انتظارها في الطابور أو تنفيذها يكون output فارغًا وتكون قيمة usage هي null؛ وبعد انتهائها يكون لها شكل الاستجابة المتزامنة نفسه. لا يمكن جلب إلا الاستجابات في الخلفية التي أُنشئت في مساحة عمل الجهة المستدعية."
+		},
+		"The Phaseo response ID returned when the background response was created.": {
+			"es": "El ID de respuesta de Phaseo devuelto al crear la respuesta en segundo plano.",
+			"fr": "L’ID de réponse Phaseo renvoyé lors de la création de la réponse en arrière-plan.",
+			"de": "Die Phaseo-Antwort-ID, die beim Erstellen der Hintergrundantwort zurückgegeben wurde.",
+			"pt-BR": "O ID de resposta da Phaseo retornado quando a resposta em segundo plano foi criada.",
+			"hi": "बैकग्राउंड जवाब बनाते समय लौटाई गई Phaseo जवाब ID।",
+			"ja": "バックグラウンド応答の作成時に返された Phaseo の応答 ID。",
+			"zh-Hans": "创建后台响应时返回的 Phaseo 响应 ID。",
+			"ar": "معرّف استجابة Phaseo الذي أُعيد عند إنشاء الاستجابة في الخلفية."
+		},
+		"Background response": {
+			"es": "Respuesta en segundo plano",
+			"fr": "Réponse en arrière-plan",
+			"de": "Hintergrundantwort",
+			"pt-BR": "Resposta em segundo plano",
+			"hi": "बैकग्राउंड जवाब",
+			"ja": "バックグラウンド応答",
+			"zh-Hans": "后台响应",
+			"ar": "استجابة في الخلفية"
+		},
+		"No background response with this ID in your workspace": {
+			"es": "No hay ninguna respuesta en segundo plano con este ID en tu espacio de trabajo",
+			"fr": "Aucune réponse en arrière-plan avec cet ID dans votre espace de travail",
+			"de": "Keine Hintergrundantwort mit dieser ID in deinem Workspace",
+			"pt-BR": "Nenhuma resposta em segundo plano com este ID no seu espaço de trabalho",
+			"hi": "आपके वर्कस्पेस में इस ID वाला कोई बैकग्राउंड जवाब नहीं है",
+			"ja": "このワークスペースに、この ID のバックグラウンド応答はありません",
+			"zh-Hans": "你的工作区中没有此 ID 的后台响应",
+			"ar": "لا توجد استجابة في الخلفية بهذا المعرّف في مساحة عملك"
+		},
+		"The provider could not be reached; the job is unaffected": {
+			"es": "No se pudo contactar con el proveedor; el trabajo no se ve afectado",
+			"fr": "Le fournisseur est injoignable ; la tâche n’est pas affectée",
+			"de": "Der Anbieter war nicht erreichbar; der Job ist davon nicht betroffen",
+			"pt-BR": "Não foi possível contatar o provedor; o job não é afetado",
+			"hi": "प्रोवाइडर तक नहीं पहुँचा जा सका; जॉब पर कोई असर नहीं पड़ा",
+			"ja": "プロバイダーに接続できませんでした。ジョブには影響しません",
+			"zh-Hans": "无法连接提供商；任务不受影响",
+			"ar": "تعذّر الوصول إلى المزوّد؛ لم تتأثر المهمة"
+		},
+		"Cancel background response": {
+			"es": "Cancelar una respuesta en segundo plano",
+			"fr": "Annuler une réponse en arrière-plan",
+			"de": "Hintergrundantwort abbrechen",
+			"pt-BR": "Cancelar uma resposta em segundo plano",
+			"hi": "बैकग्राउंड जवाब रद्द करें",
+			"ja": "バックグラウンド応答をキャンセル",
+			"zh-Hans": "取消后台响应",
+			"ar": "إلغاء استجابة في الخلفية"
+		},
+		"Cancels a response created with `background: true` and returns it with its current status. A job that has already finished is returned unchanged. Usage before the job stopped is charged.": {
+			"es": "Cancela una respuesta creada con `background: true` y la devuelve con su estado actual. Un trabajo que ya terminó se devuelve sin cambios. Se cobra el uso anterior a la detención del trabajo.",
+			"fr": "Annule une réponse créée avec `background: true` et la renvoie avec son statut actuel. Une tâche déjà terminée est renvoyée inchangée. L’utilisation antérieure à l’arrêt de la tâche est facturée.",
+			"de": "Bricht eine mit `background: true` erstellte Antwort ab und gibt sie mit ihrem aktuellen Status zurück. Ein bereits beendeter Job wird unverändert zurückgegeben. Die Nutzung bis zum Abbruch wird berechnet.",
+			"pt-BR": "Cancela uma resposta criada com `background: true` e a retorna com seu status atual. Um job que já terminou é retornado sem alterações. O uso anterior à interrupção do job é cobrado.",
+			"hi": "`background: true` से बनाए गए जवाब को रद्द करता है और उसे उसकी मौजूदा स्थिति के साथ लौटाता है। पहले ही पूरा हो चुका जॉब बिना बदलाव के लौटाया जाता है। जॉब रुकने से पहले हुए उपयोग का शुल्क लिया जाता है।",
+			"ja": "`background: true` で作成した応答をキャンセルし、現在のステータスとともに返します。すでに終了したジョブは変更されずに返されます。ジョブが停止するまでの使用量は課金されます。",
+			"zh-Hans": "取消使用 `background: true` 创建的响应，并返回其当前状态。已经结束的任务按原样返回。任务停止前产生的用量会计费。",
+			"ar": "يلغي استجابة أُنشئت باستخدام `background: true` ويعيدها مع حالتها الحالية. تُعاد المهمة التي انتهت بالفعل دون تغيير. يُحتسب الاستخدام الذي سبق توقف المهمة."
+		},
+		"Runs the request in the background: the reply returns at once with status queued and the response ID used to retrieve or cancel it. Requires stream to be false or unset. Not available to workspaces that require zero data retention.": {
+			"es": "Ejecuta la solicitud en segundo plano: la respuesta llega de inmediato con el estado queued y el ID de respuesta que sirve para obtenerla o cancelarla. Requiere que stream sea false o no esté definido. No está disponible para espacios de trabajo que exigen cero retención de datos.",
+			"fr": "Exécute la requête en arrière-plan : la réponse revient immédiatement avec le statut queued et l’ID de réponse qui permet de la récupérer ou de l’annuler. stream doit valoir false ou ne pas être défini. Indisponible pour les espaces de travail qui exigent une conservation zéro des données.",
+			"de": "Führt die Anfrage im Hintergrund aus: Die Antwort kommt sofort mit dem Status queued und der Antwort-ID zurück, mit der du sie abrufen oder abbrechen kannst. stream muss false oder nicht gesetzt sein. Nicht verfügbar für Workspaces, die Zero Data Retention verlangen.",
+			"pt-BR": "Executa a solicitação em segundo plano: a resposta volta na hora com o status queued e o ID de resposta usado para obtê-la ou cancelá-la. Exige stream como false ou não definido. Indisponível para espaços de trabalho que exigem retenção zero de dados.",
+			"hi": "अनुरोध को बैकग्राउंड में चलाता है: जवाब तुरंत queued स्थिति और उस जवाब ID के साथ लौटता है जिससे उसे प्राप्त या रद्द किया जाता है। stream का false होना या सेट न होना ज़रूरी है। ज़ीरो डेटा रिटेंशन माँगने वाले वर्कस्पेस के लिए उपलब्ध नहीं है।",
+			"ja": "リクエストをバックグラウンドで実行します。応答はすぐに、ステータス queued と、取得やキャンセルに使う応答 ID を含めて返ります。stream は false にするか未設定にする必要があります。データ保持ゼロを必須とするワークスペースでは使えません。",
+			"zh-Hans": "在后台运行请求：回复立即返回，状态为 queued，并附带用于获取或取消它的响应 ID。stream 必须为 false 或不设置。要求零数据保留的工作区不可用。",
+			"ar": "يشغّل الطلب في الخلفية: يعود الرد فورًا بالحالة queued ومعرّف الاستجابة المستخدم لجلبها أو إلغائها. يتطلب أن تكون قيمة stream هي false أو غير محددة. غير متاح لمساحات العمل التي تشترط عدم الاحتفاظ بالبيانات."
+		},
+		"Options for a background request on OpenAI. Setting any of them routes the request only to OpenAI.": {
+			"es": "Opciones para una solicitud en segundo plano en OpenAI. Si defines cualquiera de ellas, la solicitud se enruta solo a OpenAI.",
+			"fr": "Options d’une requête en arrière-plan sur OpenAI. Définir l’une d’elles achemine la requête uniquement vers OpenAI.",
+			"de": "Optionen für eine Hintergrundanfrage bei OpenAI. Sobald eine davon gesetzt ist, wird die Anfrage nur an OpenAI geroutet.",
+			"pt-BR": "Opções para uma solicitação em segundo plano na OpenAI. Definir qualquer uma delas roteia a solicitação somente para a OpenAI.",
+			"hi": "OpenAI पर बैकग्राउंड अनुरोध के विकल्प। इनमें से कोई भी सेट करने पर अनुरोध केवल OpenAI को रूट होता है।",
+			"ja": "OpenAI でのバックグラウンドリクエストのオプション。いずれかを設定すると、リクエストは OpenAI にのみルーティングされます。",
+			"zh-Hans": "OpenAI 后台请求的选项。设置其中任意一项后，请求只会路由到 OpenAI。",
+			"ar": "خيارات طلب في الخلفية على OpenAI. يؤدي تعيين أي منها إلى توجيه الطلب إلى OpenAI فقط."
+		},
+		"How soon OpenAI aims to finish the job. soonest (the default) is billed at Standard prices; 2h is billed 30% and 8h 40% below Standard, on openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra and openai/gpt-6-luna only. 2h and 8h require background true, stream false, and service_tier unset, auto, default or standard.": {
+			"es": "En cuánto tiempo pretende OpenAI terminar el trabajo. soonest (el valor predeterminado) se cobra a precios Standard; 2h se cobra un 30 % y 8h un 40 % por debajo de Standard, solo en openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra y openai/gpt-6-luna. 2h y 8h requieren background true, stream false y service_tier sin definir, auto, default o standard.",
+			"fr": "Délai dans lequel OpenAI vise à terminer la tâche. soonest (la valeur par défaut) est facturé au prix Standard ; 2h est facturé 30 % et 8h 40 % sous le prix Standard, uniquement sur openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra et openai/gpt-6-luna. 2h et 8h exigent background true, stream false et un service_tier non défini, auto, default ou standard.",
+			"de": "Wie schnell OpenAI den Job abschließen will. soonest (Standardwert) wird zu Standard-Preisen berechnet; 2h kostet 30 % und 8h 40 % weniger als Standard, nur bei openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra und openai/gpt-6-luna. 2h und 8h erfordern background true, stream false und service_tier nicht gesetzt, auto, default oder standard.",
+			"pt-BR": "Em quanto tempo a OpenAI pretende concluir o job. soonest (o padrão) é cobrado a preços Standard; 2h é cobrado 30% e 8h 40% abaixo do Standard, somente em openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra e openai/gpt-6-luna. 2h e 8h exigem background true, stream false e service_tier não definido, auto, default ou standard.",
+			"hi": "OpenAI जॉब को कितनी जल्दी पूरा करने का लक्ष्य रखता है। soonest (डिफ़ॉल्ट) पर Standard कीमतें लगती हैं; 2h पर Standard से 30% और 8h पर 40% कम शुल्क लगता है, केवल openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra और openai/gpt-6-luna पर। 2h और 8h के लिए background true, stream false, और service_tier का सेट न होना या auto, default या standard होना ज़रूरी है।",
+			"ja": "OpenAI がジョブを完了する目標時間。soonest（デフォルト）は Standard 料金で課金されます。2h は Standard より 30%、8h は 40% 安く課金され、対象は openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra、openai/gpt-6-luna のみです。2h と 8h には background true、stream false、および service_tier が未設定か auto、default、standard のいずれかであることが必要です。",
+			"zh-Hans": "OpenAI 计划在多长时间内完成任务。soonest（默认）按 Standard 价格计费；2h 比 Standard 低 30%，8h 低 40%，仅适用于 openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra 和 openai/gpt-6-luna。2h 和 8h 要求 background 为 true、stream 为 false，且 service_tier 未设置或为 auto、default、standard。",
+			"ar": "المدة التي تسعى OpenAI لإنهاء المهمة خلالها. تُحتسب soonest (القيمة الافتراضية) بأسعار Standard؛ وتُحتسب 2h بسعر أقل من Standard بنسبة 30% و8h بنسبة 40%، على openai/gpt-6.2-astra وopenai/gpt-6.2-sol وopenai/gpt-6.1-terra وopenai/gpt-6-luna فقط. تتطلب 2h و8h أن تكون background هي true وstream هي false، وأن تكون service_tier غير محددة أو auto أو default أو standard."
+		},
+		"Identifies a run of related background requests. Reuse it, with the same model and completion window, on follow-up requests for higher queue priority.": {
+			"es": "Identifica una serie de solicitudes en segundo plano relacionadas. Reutilízalo, con el mismo modelo y la misma ventana de finalización, en las solicitudes de seguimiento para obtener mayor prioridad en la cola.",
+			"fr": "Identifie une suite de requêtes en arrière-plan liées. Réutilisez-le, avec le même modèle et la même fenêtre de réalisation, dans les requêtes suivantes pour obtenir une priorité plus élevée dans la file d’attente.",
+			"de": "Kennzeichnet eine Folge zusammengehöriger Hintergrundanfragen. Verwende sie bei Folgeanfragen mit demselben Modell und demselben Abschlussfenster erneut, um in der Warteschlange höher priorisiert zu werden.",
+			"pt-BR": "Identifica uma sequência de solicitações em segundo plano relacionadas. Reutilize-o, com o mesmo modelo e a mesma janela de conclusão, nas solicitações seguintes para ter maior prioridade na fila.",
+			"hi": "संबंधित बैकग्राउंड अनुरोधों की एक शृंखला की पहचान करता है। कतार में ऊँची प्राथमिकता के लिए फ़ॉलो-अप अनुरोधों में इसे उसी मॉडल और उसी कंप्लीशन विंडो के साथ दोबारा इस्तेमाल करें।",
+			"ja": "関連する一連のバックグラウンドリクエストを識別します。後続のリクエストで同じモデルと同じ完了ウィンドウとともに再利用すると、キューでの優先度が上がります。",
+			"zh-Hans": "标识一组相关的后台请求。在后续请求中以相同的模型和完成窗口重复使用它，可获得更高的队列优先级。",
+			"ar": "يعرّف سلسلة من الطلبات المترابطة في الخلفية. أعد استخدامه في طلبات المتابعة، مع النموذج نفسه ونافذة الإكمال نفسها، للحصول على أولوية أعلى في الطابور."
+		},
+		"Webhook notifications for a background response. Requires background true.": {
+			"es": "Notificaciones por webhook para una respuesta en segundo plano. Requiere background true.",
+			"fr": "Notifications webhook pour une réponse en arrière-plan. Exige background true.",
+			"de": "Webhook-Benachrichtigungen für eine Hintergrundantwort. Erfordert background true.",
+			"pt-BR": "Notificações por webhook para uma resposta em segundo plano. Exige background true.",
+			"hi": "बैकग्राउंड जवाब के लिए वेबहुक सूचनाएँ। background true होना ज़रूरी है।",
+			"ja": "バックグラウンド応答の Webhook 通知。background true が必要です。",
+			"zh-Hans": "后台响应的 Webhook 通知。要求 background 为 true。",
+			"ar": "إشعارات Webhook لاستجابة في الخلفية. يتطلب أن تكون background هي true."
+		},
+		"A webhook endpoint in your workspace.": {
+			"es": "Un endpoint de webhook de tu espacio de trabajo.",
+			"fr": "Un endpoint webhook de votre espace de travail.",
+			"de": "Ein Webhook-Endpunkt in deinem Workspace.",
+			"pt-BR": "Um endpoint de webhook do seu espaço de trabalho.",
+			"hi": "आपके वर्कस्पेस का एक वेबहुक एंडपॉइंट।",
+			"ja": "ワークスペース内の Webhook エンドポイント。",
+			"zh-Hans": "你工作区中的 Webhook 端点。",
+			"ar": "نقطة نهاية Webhook في مساحة عملك."
+		},
+		"Events to send. When omitted, the endpoint's subscribed events are used. response.completed is also sent for incomplete responses.": {
+			"es": "Eventos que se envían. Si se omite, se usan los eventos a los que está suscrito el endpoint. response.completed también se envía para respuestas incompletas.",
+			"fr": "Événements à envoyer. S’il est omis, les événements auxquels l’endpoint est abonné sont utilisés. response.completed est aussi envoyé pour les réponses incomplètes.",
+			"de": "Zu sendende Ereignisse. Fehlt das Feld, gelten die Ereignisse, die der Endpunkt abonniert hat. response.completed wird auch für unvollständige Antworten gesendet.",
+			"pt-BR": "Eventos a enviar. Se omitido, são usados os eventos que o endpoint assina. response.completed também é enviado para respostas incompletas.",
+			"hi": "भेजे जाने वाले इवेंट। छोड़ देने पर एंडपॉइंट के सब्सक्राइब किए गए इवेंट इस्तेमाल होते हैं। अधूरे जवाबों के लिए भी response.completed भेजा जाता है।",
+			"ja": "送信するイベント。省略すると、エンドポイントが購読しているイベントが使われます。response.completed は incomplete の応答でも送信されます。",
+			"zh-Hans": "要发送的事件。省略时使用端点已订阅的事件。不完整的响应也会发送 response.completed。",
+			"ar": "الأحداث المطلوب إرسالها. عند حذفه تُستخدم الأحداث التي تشترك فيها نقطة النهاية. يُرسل response.completed أيضًا للاستجابات غير المكتملة."
+		},
+		"The Phaseo response ID. For a background response, use it to retrieve or cancel the response.": {
+			"es": "El ID de respuesta de Phaseo. En una respuesta en segundo plano, úsalo para obtenerla o cancelarla.",
+			"fr": "L’ID de réponse Phaseo. Pour une réponse en arrière-plan, utilisez-le pour la récupérer ou l’annuler.",
+			"de": "Die Phaseo-Antwort-ID. Bei einer Hintergrundantwort rufst du sie damit ab oder brichst sie ab.",
+			"pt-BR": "O ID de resposta da Phaseo. Em uma resposta em segundo plano, use-o para obtê-la ou cancelá-la.",
+			"hi": "Phaseo जवाब ID। बैकग्राउंड जवाब में, इसका इस्तेमाल जवाब को प्राप्त या रद्द करने के लिए करें।",
+			"ja": "Phaseo の応答 ID。バックグラウンド応答では、応答の取得やキャンセルに使います。",
+			"zh-Hans": "Phaseo 响应 ID。对于后台响应，用它来获取或取消该响应。",
+			"ar": "معرّف استجابة Phaseo. في الاستجابة في الخلفية، استخدمه لجلب الاستجابة أو إلغائها."
+		},
+		"The provider's own ID for this response.": {
+			"es": "El ID propio del proveedor para esta respuesta.",
+			"fr": "L’ID propre au fournisseur pour cette réponse.",
+			"de": "Die eigene ID des Anbieters für diese Antwort.",
+			"pt-BR": "O ID próprio do provedor para esta resposta.",
+			"hi": "इस जवाब के लिए प्रोवाइडर की अपनी ID।",
+			"ja": "この応答に対するプロバイダー独自の ID。",
+			"zh-Hans": "提供商为此响应分配的 ID。",
+			"ar": "المعرّف الخاص بالمزوّد لهذه الاستجابة."
+		},
+		"True for a response created with background true.": {
+			"es": "true para una respuesta creada con background true.",
+			"fr": "true pour une réponse créée avec background true.",
+			"de": "true bei einer Antwort, die mit background true erstellt wurde.",
+			"pt-BR": "true para uma resposta criada com background true.",
+			"hi": "background true से बनाए गए जवाब के लिए true।",
+			"ja": "background true で作成した応答では true。",
+			"zh-Hans": "使用 background true 创建的响应为 true。",
+			"ar": "تكون true للاستجابة التي أُنشئت باستخدام background true."
+		},
+		"Response status. queued and in_progress apply only to background responses; while a background response has one of them, output is empty and usage is null. cancelled means a background response was cancelled.": {
+			"es": "Estado de la respuesta. queued e in_progress solo se aplican a respuestas en segundo plano; mientras una respuesta en segundo plano tiene uno de ellos, output está vacío y usage es null. cancelled indica que se canceló una respuesta en segundo plano.",
+			"fr": "Statut de la réponse. queued et in_progress ne concernent que les réponses en arrière-plan ; tant qu’une réponse en arrière-plan a l’un de ces statuts, output est vide et usage vaut null. cancelled signifie qu’une réponse en arrière-plan a été annulée.",
+			"de": "Status der Antwort. queued und in_progress gibt es nur bei Hintergrundantworten; solange eine Hintergrundantwort einen davon hat, ist output leer und usage null. cancelled bedeutet, dass eine Hintergrundantwort abgebrochen wurde.",
+			"pt-BR": "Status da resposta. queued e in_progress se aplicam apenas a respostas em segundo plano; enquanto uma resposta em segundo plano tem um deles, output fica vazio e usage é null. cancelled indica que uma resposta em segundo plano foi cancelada.",
+			"hi": "जवाब की स्थिति। queued और in_progress केवल बैकग्राउंड जवाबों पर लागू होते हैं; जब तक किसी बैकग्राउंड जवाब की स्थिति इनमें से कोई हो, output खाली रहता है और usage null होता है। cancelled का अर्थ है कि बैकग्राउंड जवाब रद्द किया गया।",
+			"ja": "応答のステータス。queued と in_progress はバックグラウンド応答にのみ使われ、そのいずれかの間は output が空で usage は null です。cancelled はバックグラウンド応答がキャンセルされたことを示します。",
+			"zh-Hans": "响应状态。queued 和 in_progress 仅适用于后台响应；后台响应处于其中任一状态时，output 为空，usage 为 null。cancelled 表示后台响应已被取消。",
+			"ar": "حالة الاستجابة. تنطبق queued وin_progress على الاستجابات في الخلفية فقط؛ وما دامت الاستجابة في الخلفية في إحداهما يكون output فارغًا وتكون قيمة usage هي null. تعني cancelled أن استجابة في الخلفية أُلغيت."
 		}
 	},
 	"GET /apps": {
