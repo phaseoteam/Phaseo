@@ -38,6 +38,7 @@ import { normalizeGatewayPlugins, resolveGatewayPlugins } from "@/plugins/normal
 import { findUnknownGatewayPluginIds } from "@/plugins/registry";
 import { applyServerToolPlugins } from "@/plugins/server-tool-plugins";
 import { resolveHostedTools } from "./hostedTools";
+import { filterBackgroundWindowCandidates, isDiscountedCompletionWindow } from "@core/background-windows";
 import { validateSynchronousTextServiceTierRequest } from "./serviceTierValidation";
 import { withoutNullTextParams } from "./textParamPolicy";
 import { applyPresetPromptTemplate, capabilityViewOfTemplatedRequest, collectTemplateVariableTargets, extractPromptReference, withoutMessagesPlaceholder, type PromptTemplateApplication } from "./promptTemplate";
@@ -1788,6 +1789,35 @@ async function runBeforeRequest(
 		}
 		enabledProviders = hostedTools.providers;
 		mergedBody = hostedTools.body;
+	}
+	if (endpoint === "responses" && enabledProviders.length > 0) {
+		const windowRouting = filterBackgroundWindowCandidates(mergedBody, enabledProviders);
+		if (windowRouting.window && windowRouting.providers.length === 0) {
+			const discounted = isDiscountedCompletionWindow(windowRouting.window);
+			return {
+				ok: false,
+				response: err("validation_error", {
+					reason: "background_window_unsupported",
+					description: discounted
+						? `Model "${resolvedModel || model}" has no provider that runs the ${windowRouting.window} background completion window. It is available on OpenAI for GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra and GPT-6 Luna.`
+						: `Model "${resolvedModel || model}" has no provider that accepts background_options. Remove it, or choose a model served by OpenAI.`,
+					error_type: "user",
+					error_origin: "user",
+					details: [{
+						message: "No provider serving this model supports this background_options value.",
+						path: ["background_options", "completion_window"],
+						keyword: "background_window_unsupported",
+						params: { completion_window: windowRouting.window, model: resolvedModel || model },
+					}],
+					request_id: requestId,
+					workspace_id: workspaceId,
+				}),
+			};
+		}
+		for (const providerId of windowRouting.droppedProviderIds) {
+			providerEnablementDropped.push({ providerId, reason: "background_window_unsupported" });
+		}
+		enabledProviders = windowRouting.providers;
 	}
     const providerEnablementDiagnostics: ProviderEnablementDiagnostics = {
         capability: normalizedCapability,

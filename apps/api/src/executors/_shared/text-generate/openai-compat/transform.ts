@@ -13,6 +13,7 @@ import { getProviderQuirks } from "./quirks";
 import { applyPromptCacheFieldPolicy, cacheMarkFields, promptCacheBreakpointValue } from "./prompt-cache-policy";
 import { normalizeProviderId } from "@/lib/config/providerAliases";
 import { normalizeTextProviderServiceTier } from "@providers/textProfiles";
+import { isDiscountedCompletionWindow, routeSupportsBackgroundOptions } from "@core/background-windows";
 import { imageDetailForProvider } from "./media-parts";
 import {
 	canReplayReasoning,
@@ -432,6 +433,16 @@ export function irToOpenAIResponses(
 	if (ir.serviceTier !== undefined) {
 		// The provider's own name for the tier (OpenAI, Azure and DeepInfra call standard "default").
 		request.service_tier = normalizeTextProviderServiceTier(actualProviderId ?? providerId ?? "", ir.serviceTier) ?? ir.serviceTier;
+	}
+	// Routing only sends background_options to routes that run them (see core/background-windows).
+	if (ir.backgroundOptions && routeSupportsBackgroundOptions(actualProviderId ?? providerId)) {
+		const { completionWindow, continuationId } = ir.backgroundOptions;
+		request.background_options = {
+			...(completionWindow ? { completion_window: completionWindow } : {}),
+			...(continuationId ? { continuation_id: continuationId } : {}),
+		};
+		// The discount applies only on Standard processing; "auto" could pick another tier.
+		if (isDiscountedCompletionWindow(completionWindow)) request.service_tier = "default";
 	}
 	if (ir.store !== undefined) request.store = ir.store;
 	// CreateResponse's stream_options only defines include_obfuscation. Chat's include_usage is

@@ -132,6 +132,7 @@ function normalizeResponsesRequestForWebSocket(request: Record<string, any>): Re
 	delete next.stream;
 	delete next.stream_options;
 	delete next.background;
+	delete next.background_options;
 	// Enforce non-store for ZDR-style behavior in gateway-managed mode.
 	next.store = false;
 	return next;

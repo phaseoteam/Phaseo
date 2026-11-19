@@ -7,6 +7,7 @@ import { lazySchema } from "./lazy-schema";
 import type { Endpoint } from "./types";
 import { NativeDecisionsBodySchema, DecisionProviderOptionsSchema, DECISION_QUESTION_CEILING, LOCATE_REQUIRES_TEXT_STATE } from "./decisions";
 import { parseAsyncWebhookConfig } from "./async-notifications";
+import { BACKGROUND_COMPLETION_WINDOWS, validateBackgroundOptions } from "./background-windows";
 import {
 	ANTHROPIC_NATIVE_ADVISOR_TOOL_TYPES,
 	ANTHROPIC_NATIVE_WEB_FETCH_TOOL_TYPES,
@@ -315,6 +316,10 @@ export const ResponsesSchema = lazySchema(() => z.object({
     input: z.union([z.string(), z.array(z.any()), z.record(z.string(), z.any())]),
     session_id: z.string().trim().min(1).max(256).optional(),
     background: z.boolean().optional(),
+    background_options: z.object({
+        completion_window: z.enum(BACKGROUND_COMPLETION_WINDOWS).optional(),
+        continuation_id: z.string().trim().min(1).max(256).optional(),
+    }).strict().optional(),
     include: z.array(z.string()).optional(),
     instructions: z.string().optional(),
     max_output_tokens: z.number().int().positive().optional(),
@@ -359,6 +364,9 @@ export const ResponsesSchema = lazySchema(() => z.object({
     routing: ProviderRoutingSchema,
 }).passthrough().superRefine((obj, ctx) => {
     validateResponsesInputAssistantPhase((obj as any).input, ctx);
+    for (const issue of validateBackgroundOptions(obj as Record<string, unknown>)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: issue.path, message: issue.message });
+    }
 }).transform((obj) => {
     const next: any = { ...obj };
     if (!("prompt_cache_key" in next)) {

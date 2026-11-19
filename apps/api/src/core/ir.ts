@@ -9,6 +9,8 @@
 // 3. Support multimodal content (text, images, audio, video)
 // 4. Support reasoning/thinking (MiniMax-style interleaved thinking)
 
+import type { BackgroundOptions } from "./background-windows";
+
 // ============================================================================
 // CONTENT PRIMITIVES
 // ============================================================================
@@ -359,6 +361,8 @@ export type IRChatRequest = {
 		version?: string;
 	};
 	background?: boolean;
+	/** OpenAI Responses `background_options` (completion window, continuation ID). */
+	backgroundOptions?: BackgroundOptions;
 	serviceTier?: string;
 	geo?: IRGeoPreferences;
 	promptCacheKey?: string;
