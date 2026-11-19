@@ -12,12 +12,17 @@ const loadPriceCardMock = vi.fn();
 const recordUsageAndChargeMock = vi.fn();
 const syncRollupMock = vi.fn();
 const requestUpdates: Array<Record<string, unknown>> = [];
+const recordFactMock = vi.fn();
 
 vi.mock("@core/async-operations", () => ({
 	getAsyncOperation: (...args: unknown[]) => getAsyncOperationMock(...args),
 	upsertAsyncOperation: (...args: unknown[]) => upsertAsyncOperationMock(...args),
 	isAsyncOperationBilled: (...args: unknown[]) => isAsyncOperationBilledMock(...args),
 	markAsyncOperationBilled: (...args: unknown[]) => markAsyncOperationBilledMock(...args),
+}));
+vi.mock("@core/async-job-facts", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@core/async-job-facts")>()),
+	recordAsyncJobFact: (...args: unknown[]) => recordFactMock(...args),
 }));
 vi.mock("@core/wallet-reservations", () => ({
 	reserveWalletCredits: vi.fn(),
@@ -97,6 +102,7 @@ const completed = (serviceTier = "default") => ({ id: "resp_native", object: "re
 beforeEach(() => {
 	vi.clearAllMocks();
 	requestUpdates.length = 0;
+	recordFactMock.mockResolvedValue(true);
 	isAsyncOperationBilledMock.mockResolvedValue(false);
 	markAsyncOperationBilledMock.mockResolvedValue(true);
 	loadPriceCardMock.mockResolvedValue(card);
@@ -105,6 +111,29 @@ beforeEach(() => {
 });
 
 describe("finalizeBackgroundResponse", () => {
+	it("records the job's time to result once it finishes, from the provider's timestamps", async () => {
+		getAsyncOperationMock.mockResolvedValue(record());
+		await finalizeBackgroundResponse({
+			workspaceId: "ws_1", responseId: "req_bg",
+			upstream: { ...completed("default"), created_at: 1_763_546_400, completed_at: 1_763_546_400 + 3 * 3600 },
+		});
+		expect(recordFactMock).toHaveBeenCalledTimes(1);
+		expect(recordFactMock.mock.calls[0][0]).toMatchObject({
+			workspace_id: "ws_1", kind: "response", internal_id: "req_bg", provider_slug: "openai",
+			model_slug: "openai/gpt-6.2-astra", api_model_id: "openai/gpt-6.2-astra", async_tier: "background_8h",
+			outcome: "completed", turnaround_ms: 3 * 3600 * 1000, timing_source: "upstream", within_window: true,
+		});
+
+		// A job still running records nothing; a billed job is not recorded again.
+		recordFactMock.mockClear();
+		getAsyncOperationMock.mockResolvedValue(record());
+		await finalizeBackgroundResponse({ workspaceId: "ws_1", responseId: "req_bg", upstream: { ...completed(), status: "in_progress" } });
+		getAsyncOperationMock.mockResolvedValue(record({}, { status: "completed", billedAt: "2026-11-19T01:00:00Z" }));
+		await finalizeBackgroundResponse({ workspaceId: "ws_1", responseId: "req_bg", upstream: completed() });
+		expect(recordFactMock).not.toHaveBeenCalled();
+	});
+
+
 	it("bills an 8h job at 0.6x Standard when the provider ran it on Standard processing, once", async () => {
 		getAsyncOperationMock.mockResolvedValue(record());
 		const result = await finalizeBackgroundResponse({ workspaceId: "ws_1", responseId: "req_bg", upstream: completed("default") });

@@ -30,6 +30,7 @@ const state = vi.hoisted(() => ({
 	keyUsageCalls: [] as Array<{ name: string; args: Record<string, unknown> }>,
 	captureResult: null as Record<string, unknown> | null,
 	releaseError: null as Error | null,
+	facts: [] as Array<Record<string, unknown>>,
 }));
 
 function resetState() {
@@ -46,6 +47,7 @@ function resetState() {
 	state.keyUsageCalls = [];
 	state.captureResult = null;
 	state.releaseError = null;
+	state.facts = [];
 }
 
 vi.mock("@core/batch-jobs", () => ({
@@ -57,6 +59,15 @@ vi.mock("@core/batch-jobs", () => ({
 	}),
 	setBatchJobStatus: vi.fn(async (workspaceId: string, batchId: string, status: string, metaPatch: Record<string, unknown>) => {
 		state.statusCalls.push({ workspaceId, batchId, status, metaPatch });
+	}),
+}));
+
+vi.mock("@core/async-job-facts", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@core/async-job-facts")>()),
+	resolveAsyncJobModelSlug: vi.fn(async (provider: string, model: string) => (model ? `resolved:${provider}/${model}` : null)),
+	recordAsyncJobFact: vi.fn(async (row: Record<string, unknown> | null) => {
+		if (row) state.facts.push(row);
+		return Boolean(row);
 	}),
 }));
 
@@ -361,6 +372,32 @@ describe("batch-finalization", () => {
 	beforeEach(() => {
 		resetState();
 		vi.unstubAllGlobals();
+	});
+
+	it("records a terminal batch's time to result once, from the provider's timestamps", async () => {
+		const created = Date.parse("2026-11-19T10:00:00.000Z");
+		state.record = {
+			workspaceId: "ws_batch_test", batchId: "batch_expired_fact", status: "expired",
+			meta: {
+				provider: "openai", model: "gpt-6.2-sol", status: "expired", completionWindow: "24h",
+				createdAt: created - 1000, providerDispatchedAtMs: created,
+				providerCreatedAtMs: created, providerCompletedAtMs: created + 24 * 3600_000 + 60_000,
+				requestCounts: { total: 3, completed: 0, failed: 0 },
+			},
+		};
+		const { finalizeBatchJob } = await import("./batch-finalization");
+		await finalizeBatchJob({ workspaceId: "ws_batch_test", batchId: "batch_expired_fact", status: "expired" });
+		expect(state.facts).toEqual([expect.objectContaining({
+			kind: "batch", internal_id: "batch_expired_fact", provider_slug: "openai",
+			model_slug: "resolved:openai/gpt-6.2-sol", api_model_id: "gpt-6.2-sol", async_tier: "batch",
+			outcome: "expired", request_count: 3, turnaround_ms: 24 * 3600_000 + 60_000, timing_source: "upstream",
+			window_ms: 24 * 3600_000, within_window: false,
+		})]);
+
+		// Read again once billed: nothing more is recorded.
+		state.alreadyBilled = true;
+		await finalizeBatchJob({ workspaceId: "ws_batch_test", batchId: "batch_expired_fact", status: "expired" });
+		expect(state.facts).toHaveLength(1);
 	});
 
 	it("charges completed partial-success batches from output JSONL and marks them billed", async () => {

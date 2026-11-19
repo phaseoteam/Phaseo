@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { setupRuntimeFromEnv, teardownTestRuntime } from "../../tests/helpers/runtime";
 
 import {
+	batchMetaFromProviderPayload,
 	buildProviderCancelPath,
 	buildProviderBatchApiUrl,
 	buildProviderFileMetadataPath,
@@ -299,4 +300,15 @@ describe("batch provider status normalization", () => {
 		]);
 	});
 
+
+	it("keeps the provider's own submit and finish times on the job meta", () => {
+		expect(batchMetaFromProviderPayload({ id: "batch_1", status: "completed", created_at: 1_763_546_400, in_progress_at: 1_763_546_500, completed_at: 1_763_550_000 }, { provider: "openai" }))
+			.toMatchObject({ providerCreatedAtMs: 1_763_546_400_000, providerCompletedAtMs: 1_763_550_000_000 });
+		const anthropic = normalizeProviderBatchPayload("anthropic", { id: "msgbatch_1", processing_status: "ended", created_at: "2026-11-19T10:00:00Z", ended_at: "2026-11-19T11:00:00Z" });
+		expect(batchMetaFromProviderPayload(anthropic, { provider: "anthropic" }))
+			.toMatchObject({ providerCreatedAtMs: Date.parse("2026-11-19T10:00:00Z"), providerCompletedAtMs: Date.parse("2026-11-19T11:00:00Z") });
+		// A later read without timestamps keeps the ones already recorded.
+		expect(batchMetaFromProviderPayload({ id: "batch_1", status: "completed" }, { provider: "openai", providerCreatedAtMs: 5, providerCompletedAtMs: 9 }))
+			.toMatchObject({ providerCreatedAtMs: 5, providerCompletedAtMs: 9 });
+	});
 });

@@ -9,6 +9,7 @@ const getJobMock = vi.fn();
 const saveJobMock = vi.fn();
 const finalizeMock = vi.fn();
 const releaseMock = vi.fn();
+const recordFactMock = vi.fn();
 
 vi.mock("@core/async-operations", () => ({
 	claimAsyncOperationsForReconciliation: (...args: unknown[]) => claimMock(...args),
@@ -20,6 +21,10 @@ vi.mock("@core/background-responses", async (importOriginal) => ({
 	callUpstreamResponse: (...args: unknown[]) => callUpstreamMock(...args),
 	getBackgroundResponseJob: (...args: unknown[]) => getJobMock(...args),
 	saveBackgroundResponseJob: (...args: unknown[]) => saveJobMock(...args),
+}));
+vi.mock("@core/async-job-facts", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@core/async-job-facts")>()),
+	recordAsyncJobFact: (...args: unknown[]) => recordFactMock(...args),
 }));
 vi.mock("@core/response-finalization", () => ({ finalizeBackgroundResponse: (...args: unknown[]) => finalizeMock(...args) }));
 vi.mock("@core/wallet-reservations", () => ({ releaseWalletReservation: (...args: unknown[]) => releaseMock(...args) }));
@@ -69,6 +74,7 @@ beforeEach(() => {
 	updateReconciliationMock.mockResolvedValue(undefined);
 	saveJobMock.mockResolvedValue(undefined);
 	markBilledMock.mockResolvedValue(true);
+	recordFactMock.mockResolvedValue(true);
 	releaseMock.mockResolvedValue({ applied: true, alreadyApplied: false, status: "released" });
 });
 
@@ -122,6 +128,22 @@ describe("response reconciliation", () => {
 
 		expect(callUpstreamMock).toHaveBeenCalledWith(expect.objectContaining({ action: "cancel" }));
 		expect(outcome).toMatchObject({ cancelledOverdue: true, finalized: true });
+		// Recorded as an expiry (not a customer cancel) before finalization writes its own fact.
+		expect(recordFactMock).toHaveBeenCalledTimes(1);
+		expect(recordFactMock.mock.calls[0][0]).toMatchObject({
+			kind: "response", internal_id: "req_abc", async_tier: "background_2h", outcome: "expired", timing_source: "observed", within_window: false,
+		});
+		expect(recordFactMock.mock.invocationCallOrder[0]).toBeLessThan(finalizeMock.mock.invocationCallOrder[0]!);
+	});
+
+	it("records nothing itself when an overdue job finished before the cancel", async () => {
+		callUpstreamMock.mockResolvedValue(upstream(200, { id: "resp_123", status: "completed" }));
+		finalizeMock.mockResolvedValue({ status: "completed", charged: true, costNanos: 1, reason: "captured" });
+		getJobMock.mockResolvedValue(job({ status: "completed", billedAt: "2026-11-19T10:00:00Z" }));
+
+		await reconcileBackgroundResponseJob(job({}, { completionWindow: "2h", createdAt: Date.now() - 25 * HOUR }));
+
+		expect(recordFactMock).not.toHaveBeenCalled();
 	});
 
 	it("closes a job the provider no longer has and releases its hold", async () => {
@@ -134,6 +156,9 @@ describe("response reconciliation", () => {
 		expect(saveJobMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: "failed" }));
 		expect(markBilledMock).toHaveBeenCalledWith("ws_1", "response", "req_abc");
 		expect(finalizeMock).not.toHaveBeenCalled();
+		expect(recordFactMock).toHaveBeenCalledWith(expect.objectContaining({
+			kind: "response", internal_id: "req_abc", async_tier: "background_8h", outcome: "failed", timing_source: "observed", within_window: false,
+		}));
 	});
 
 	it("keeps going when one job fails and schedules a retry for it", async () => {

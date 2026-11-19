@@ -10,6 +10,7 @@
 //      Customer webhooks for the job are sent once its status is written (core/response-user-webhooks).
 
 import { isAsyncOperationBilled, markAsyncOperationBilled, type AsyncOperationRecord } from "@core/async-operations";
+import { buildResponseJobFact, recordAsyncJobFact } from "@core/async-job-facts";
 import {
 	BACKGROUND_RESPONSE_USAGE_MARKER,
 	RESPONSE_CAPTURE_REQUEST_ID_PREFIX,
@@ -225,6 +226,17 @@ async function billTerminalBackgroundResponse(args: {
 	let meters: Record<string, any> | null = null;
 	let pricedUsage: Record<string, any> | null = null;
 	const finalizedAt = meta.finalizedAt ?? new Date().toISOString();
+	// Time to result, once per job: the fact's unique key ignores a retry's second write (and a
+	// fact the reconciler already wrote for a job it cancelled or lost). finalizedAt is kept from
+	// the first finalization, so a retry observes the same completion time.
+	const finalizedAtMs = Date.parse(finalizedAt);
+	await recordAsyncJobFact(buildResponseJobFact({
+		record,
+		meta,
+		status,
+		upstream: args.upstream,
+		observedAtMs: Number.isFinite(finalizedAtMs) ? finalizedAtMs : Date.now(),
+	}));
 	const upstreamServiceTier = typeof args.upstream.service_tier === "string" ? args.upstream.service_tier : null;
 	const priced = await priceResponseUsage({ record, meta, upstream: args.upstream });
 	const progress: Partial<ResponseJobMeta> = { finalizedAt, upstreamServiceTier };

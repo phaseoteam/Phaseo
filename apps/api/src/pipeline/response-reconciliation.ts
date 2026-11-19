@@ -19,9 +19,11 @@ import {
 	getBackgroundResponseJob,
 	isTerminalResponseStatus,
 	readResponseJobMeta,
+	readResponseJobStatus,
 	saveBackgroundResponseJob,
 	type ResponseJobMeta,
 } from "@core/background-responses";
+import { buildResponseJobFact, recordAsyncJobFact } from "@core/async-job-facts";
 import { finalizeBackgroundResponse } from "@core/response-finalization";
 import { dispatchBackgroundResponseWebhooks } from "@core/response-user-webhooks";
 import { releaseWalletReservation } from "@core/wallet-reservations";
@@ -108,6 +110,12 @@ async function closeMissingResponseJob(record: AsyncOperationRecord, httpStatus:
 		meta: { billingReason: `upstream_missing_${httpStatus}`, charged: false, finalizedAt: new Date().toISOString() },
 	});
 	await markAsyncOperationBilled(record.workspaceId, RESPONSE_ASYNC_KIND, record.internalId);
+	// Time to result: the job never produced one (a fact already written for it is kept).
+	if (meta) {
+		await recordAsyncJobFact(buildResponseJobFact({
+			record, meta, status, upstream: null, observedAtMs: Date.now(), outcome: "failed",
+		}));
+	}
 	// A job the provider lost sends response.failed (it never reached a result).
 	dispatchBackgroundResponseWebhooks({ record, status });
 	console.error("background_response_upstream_missing", {
@@ -152,6 +160,14 @@ export async function reconcileBackgroundResponseJob(record: AsyncOperationRecor
 	if (!call.response.ok) throw new Error(`background_response_upstream_http_${call.response.status}`);
 	const upstream = await call.response.json() as Record<string, any>;
 	outcome.cancelledOverdue = overdue;
+	if (overdue && readResponseJobStatus(upstream?.status) === "cancelled") {
+		// The gateway cancelled it for running far past its window: an expiry, not a customer cancel.
+		// Written before finalization so its "cancelled" fact is ignored. A job that finished just
+		// before the cancel comes back completed and is recorded as such by finalization.
+		await recordAsyncJobFact(buildResponseJobFact({
+			record, meta, status: "cancelled", upstream: null, observedAtMs: Date.now(), outcome: "expired",
+		}));
+	}
 
 	const finalized = await finalizeBackgroundResponse({
 		workspaceId: record.workspaceId,

@@ -245,6 +245,7 @@ jobs:
                   node --test supabase/tests/benchmark-sources.test.mjs
                   node --test supabase/tests/benchmark-reader-functions.test.mjs
                   pnpm exec tsx --test "scripts/benchmark-sources/**/*.test.ts"
+                  node supabase/tests/async-job-turnaround.test.mjs
                   node scripts/tests/workspace-provisioning.mjs
                   pnpm exec tsx apps/web/scripts/catalogue/enumSnapshot.test.ts
                   pnpm exec tsx --test scripts/model-status-rules.test.ts
