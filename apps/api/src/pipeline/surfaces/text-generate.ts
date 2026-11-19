@@ -1290,7 +1290,7 @@ async function runTextGeneratePipelineInner(
 		// handle (no output), which the client polls with GET /v1/responses/{id}.
 		const backgroundSubmit = endpoint === "responses" && ir.background === true && !requestedStream;
 		if (backgroundSubmit && pre.ctx.zeroDataRetention === true) {
-			// The provider has to store a background response so it can be retrieved later.
+			// OpenAI temporarily stores background responses even with store: false or ZDR.
 			const header = timing.timer.header();
 			pre.ctx.timing = timing.timer.snapshot();
 			return await handleError({
@@ -1298,7 +1298,7 @@ async function runTextGeneratePipelineInner(
 				res: createJsonErrorResponse(
 					400,
 					"invalid_request",
-					"Background responses are stored by the provider until retrieved, so they cannot run with zero data retention. Remove background, or turn off require_zero_data_retention.",
+					"Background responses are held temporarily by the provider until they finish, so they cannot run with zero data retention. Remove background, or turn off require_zero_data_retention.",
 				),
 				endpoint,
 				ctx: pre.ctx,

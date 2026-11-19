@@ -37,7 +37,7 @@ beforeAll(() => setupTestRuntime());
 afterAll(() => teardownTestRuntime());
 
 describe("OpenAI background submission", () => {
-	it("submits without streaming, stored, and returns the queued handle", async () => {
+	it("submits without streaming, unstored, and returns the queued handle", async () => {
 		const mock = installFetchMock([{
 			match: (url) => url === "https://api.openai.com/v1/responses",
 			response: jsonResponse({
@@ -50,7 +50,7 @@ describe("OpenAI background submission", () => {
 
 		expect(mock.calls).toHaveLength(1);
 		expect(mock.calls[0]?.bodyJson).toMatchObject({
-			background: true, stream: false, store: true, service_tier: "default", background_options: { completion_window: "8h" },
+			background: true, stream: false, store: false, service_tier: "default", background_options: { completion_window: "8h" },
 		});
 		expect(result.kind).toBe("completed");
 		if (result.kind !== "completed") return;

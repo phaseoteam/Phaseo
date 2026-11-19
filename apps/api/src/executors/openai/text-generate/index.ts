@@ -907,9 +907,9 @@ async function executeOpenAIProvider(args: ExecutorExecuteArgs): Promise<Executo
 	// Responses requests always go upstream with store: false (documented on the
 	// Responses endpoint page). Chat Completions does not store by default, so
 	// store is only sent there when the client set it, and then as false.
-	// Background mode is the exception: OpenAI only runs it on a stored response, which is how
-	// GET /v1/responses/{id} can return it later (zero data retention requests never get here).
-	if (route === "responses" || (args.ir as IRChatRequest).store !== undefined) requestPayload.store = backgroundSubmit;
+	// Background mode keeps store: false too: OpenAI holds a background response temporarily
+	// (encrypted) until it is retrieved either way (probed 2026-11-19: store:false job retrievable).
+	if (route === "responses" || (args.ir as IRChatRequest).store !== undefined) requestPayload.store = false;
 	if (
 		route === "responses"
 		&& isOpenAIProviderOffer(args.providerId)
