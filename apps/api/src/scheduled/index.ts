@@ -32,6 +32,7 @@ import { hasSpendReportActivity, runSpendReportsQueue } from "@/pipeline/notific
 import { reconcileSpendBlockEntries } from "@core/spend-blocks";
 import { enqueueModelDeprecationNotifications, runNotificationDeliveryJob } from "@/pipeline/notifications/notification-delivery";
 import { runVideoReconciliationJob } from "@/pipeline/video-reconciliation";
+import { runResponseReconciliationJob } from "@/pipeline/response-reconciliation";
 import { runGatewayIoRetentionBillingJob } from "@/pipeline/audit/io-retention-billing";
 import { runBatchProviderWebhookReplayJob } from "@/routes/internal/batch-webhooks.helpers";
 import { runRealtimeSessionReconciliationJob } from "@core/realtime-sessions";
@@ -308,6 +309,28 @@ async function handleBatchReconciliationScheduledEvent(event: ScheduledControlle
 			workerId: `scheduled:batch:${event.scheduledTime}:shard-${shardIndex}-of-${shardCount}`,
 		});
 		console.log("batch_reconciliation_completed", summary);
+	} finally {
+		clearRuntime();
+	}
+}
+
+async function handleResponseReconciliationScheduledEvent(event: ScheduledController, env: GatewayBindings): Promise<void> {
+	if (!toBool(env.RESPONSE_RECONCILIATION_ENABLED, true)) {
+		return;
+	}
+
+	const limit = toInt(env.RESPONSE_RECONCILIATION_LIMIT, 200);
+	const concurrency = toInt(env.RESPONSE_RECONCILIATION_CONCURRENCY, 8);
+	const leaseSeconds = toInt(env.RESPONSE_RECONCILIATION_LEASE_SECONDS, 120);
+	configureRuntime(env);
+	try {
+		const summary = await runResponseReconciliationJob({
+			limit,
+			concurrency,
+			leaseSeconds,
+			workerId: `scheduled:response:${event.scheduledTime}`,
+		});
+		if (summary.jobsScanned > 0) console.log("response_reconciliation_completed", summary);
 	} finally {
 		clearRuntime();
 	}
@@ -980,6 +1003,11 @@ export async function handleScheduledEvent(event: ScheduledController, env: Gate
 				await jobs.run("batch_reconciliation", () => handleBatchReconciliationScheduledEvent(event, env), toBool(env.BATCH_RECONCILIATION_ENABLED, true));
 			} catch (error) {
 				console.error("batch_reconciliation_scheduled_failed", serializeError(error));
+			}
+			try {
+				await jobs.run("response_reconciliation", () => handleResponseReconciliationScheduledEvent(event, env), toBool(env.RESPONSE_RECONCILIATION_ENABLED, true));
+			} catch (error) {
+				console.error("response_reconciliation_scheduled_failed", serializeError(error));
 			}
 			try {
 				await jobs.run("realtime_session_reconciliation", () => handleRealtimeSessionReconciliationScheduledEvent(event, env), toBool(env.REALTIME_SESSION_RECONCILIATION_ENABLED, true));
