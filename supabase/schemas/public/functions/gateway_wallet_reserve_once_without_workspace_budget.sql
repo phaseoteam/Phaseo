@@ -117,7 +117,7 @@ begin
       v_day_cost, v_week_cost, v_month_cost
     from private.key_spend_items(p_workspace_id, least(v_day_start, v_week_start, v_month_start), array[p_key_id]) usage;
 
-    -- Video create audit rows have zero cost until completion. Count the unpaid
+    -- Video and background response create audit rows have zero cost until completion. Count the unpaid
     -- portion of each reservation under the same key lock as admission. Captured
     -- reservations bridge the gap until the final request audit is persisted.
     -- Active holds remain exposure across budget-window boundaries.
@@ -138,7 +138,8 @@ begin
           and (gr.success is true or gr.cost_nanos > 0)
       ) a on true
       where r.workspace_id = p_workspace_id and r.key_id = p_key_id
-        and (r.reservation_id like 'video_hold:%' or r.reservation_id like 'free_model_hold:%')
+        and (r.reservation_id like 'video_hold:%' or r.reservation_id like 'free_model_hold:%'
+          or r.reservation_id like 'response_hold:%')
         and r.status in ('held', 'reserved', 'captured')
         and (r.status in ('held', 'reserved') or r.created_at >= least(v_day_start, v_week_start, v_month_start))
         -- A captured video whose debit is recorded counts through the debit, at its time
@@ -232,7 +233,8 @@ begin
   where workspace_id = p_workspace_id
   returning * into v_wallet;
 
-  if p_key_id is not null and p_reservation_id not like 'video_hold:%' and p_reservation_id not like 'free_model_hold:%' then
+  if p_key_id is not null and p_reservation_id not like 'video_hold:%' and p_reservation_id not like 'free_model_hold:%'
+    and p_reservation_id not like 'response_hold:%' then
     insert into public.gateway_requests (
       workspace_id, request_id, endpoint, model_id, provider,
       status_code, success, usage, cost_nanos, currency, key_id

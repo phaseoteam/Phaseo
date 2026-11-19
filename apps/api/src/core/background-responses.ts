@@ -9,6 +9,7 @@
 import { getAsyncOperation, upsertAsyncOperation, type AsyncOperationRecord } from "@core/async-operations";
 import { estimateInputTokenUpperBound } from "@core/batch-reservations";
 import { reserveWalletCredits } from "@core/wallet-reservations";
+import { keyIdIsOAuthClientId } from "@core/request-key";
 import {
 	DISCOUNTED_WINDOW_PRICING_PLAN,
 	deriveDiscountedWindowPriceCard,
@@ -27,6 +28,13 @@ import { loadByokKey } from "@providers/byok";
 export const RESPONSE_ASYNC_KIND = "response" as const;
 export const RESPONSE_RESERVATION_PREFIX = "response_hold:";
 export const RESPONSE_CAPTURE_REQUEST_ID_PREFIX = "response_capture";
+/**
+ * Set on a background response's gateway_requests.usage. The spend functions use it to skip the
+ * row's cost once the job's async_job_charge debit is recorded (it counts through the debit).
+ */
+export const BACKGROUND_RESPONSE_USAGE_MARKER = "background_response";
+// gateway_wallet_reservations.key_id is a keys row UUID.
+const KEY_ROW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const RESPONSE_HOLD_ESTIMATE_STRATEGY = "utf8_input_upper_bound_plus_max_output_v1";
 const RESPONSE_PROVIDER_TIMEOUT_MS = 30_000;
 
@@ -186,6 +194,10 @@ export async function reserveBackgroundResponseCredits(args: {
 	completionWindow: BackgroundCompletionWindow | null | undefined;
 	routeMaxOutputTokens?: number | null;
 	isByok: boolean;
+	/** The request key; the hold counts against its spend and request limits (like a video hold). */
+	keyId?: string | null;
+	/** The request key reference; an OAuth access token (`oauth_…`) has no key row to count against. */
+	apiKeyRef?: string | null;
 }): Promise<ResponseHoldResult> {
 	const skip = (status: string, estimate: ResponseHoldEstimate | null = null): ResponseHoldResult =>
 		({ reservationId: null, held: false, amountNanos: 0, status, estimate, denial: null });
@@ -213,11 +225,13 @@ export async function reserveBackgroundResponseCredits(args: {
 	const amountNanos = Math.max(0, Math.ceil(Number(byok.totalNanos ?? 0) || 0));
 	if (amountNanos <= 0) return skip("skip_zero_cost", quote.estimate);
 	const reservationId = `${RESPONSE_RESERVATION_PREFIX}${args.responseId}`;
+	const keyId = !keyIdIsOAuthClientId(args.apiKeyRef) && args.keyId && KEY_ROW_ID.test(args.keyId) ? args.keyId : null;
 	const reserved = await reserveWalletCredits({
 		workspaceId: args.workspaceId,
 		reservationId,
 		amountNanos,
 		holdRefId: args.responseId,
+		...(keyId ? { keyId, requestCount: 1 } : {}),
 	});
 	const held = reserved.status === "held" && (reserved.applied || reserved.alreadyApplied);
 	return {

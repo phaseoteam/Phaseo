@@ -11,6 +11,7 @@
 
 import { isAsyncOperationBilled, markAsyncOperationBilled, type AsyncOperationRecord } from "@core/async-operations";
 import {
+	BACKGROUND_RESPONSE_USAGE_MARKER,
 	RESPONSE_CAPTURE_REQUEST_ID_PREFIX,
 	getBackgroundResponseJob,
 	isTerminalResponseStatus,
@@ -131,6 +132,7 @@ async function syncGatewayRequest(args: {
 		const usage: Record<string, unknown> = {
 			...(row.usage && typeof row.usage === "object" && !Array.isArray(row.usage) ? row.usage as Record<string, unknown> : {}),
 			...(args.meters ?? {}),
+			[BACKGROUND_RESPONSE_USAGE_MARKER]: true,
 			background_status: args.status,
 			cost_usd: args.costNanos / 1e9,
 		};

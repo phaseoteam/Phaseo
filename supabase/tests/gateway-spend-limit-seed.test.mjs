@@ -87,7 +87,9 @@ try {
     const definition = (await schema(path)).trim();
     const carrier = path === 'private/functions/unbilled_spend.sql'
       ? await readFile(new URL('../migrations/20261111145919_bound_spend_warning_sweep_work.sql', import.meta.url), 'utf8')
-      : ['private/functions/key_spend_items.sql', 'private/functions/budget_spend_items.sql'].includes(path)
+      : path === 'private/functions/budget_spend_items.sql'
+      ? await readFile(new URL('../migrations/20261119091300_response_holds_count_against_key_limits.sql', import.meta.url), 'utf8')
+      : path === 'private/functions/key_spend_items.sql'
       ? await readFile(new URL('../migrations/20261110182228_realtime_spend_counts_at_debit_time.sql', import.meta.url), 'utf8')
       : usageMigration;
     const expected = path === 'private/functions/unbilled_spend.sql' ? definition.replace(/\r\n/g, '\n').split('$function$')[1] : definition;

@@ -13,6 +13,7 @@ import type { IRAsyncResponseStatus, IRChatResponse } from "@core/ir";
 import { upsertAsyncOperation } from "@core/async-operations";
 import { readBackgroundOptions } from "@core/background-windows";
 import {
+	BACKGROUND_RESPONSE_USAGE_MARKER,
 	RESPONSE_ASYNC_KIND,
 	cancelUpstreamResponseQuietly,
 	reserveBackgroundResponseCredits,
@@ -121,6 +122,8 @@ export async function handleBackgroundResponseSubmit(
 			completionWindow: options?.completionWindow ?? null,
 			routeMaxOutputTokens: routeMaxOutputTokens(ctx, result),
 			isByok: keySource === "byok",
+			keyId: ctx.meta.apiKeyId ?? ctx.keyId ?? null,
+			apiKeyRef: ctx.meta.apiKeyRef ?? null,
 		});
 	} catch (error) {
 		console.error("background_response_hold_failed", {
@@ -215,7 +218,7 @@ export async function handleBackgroundResponseSubmit(
 				usage: {},
 				reservation: result.providerRateLimitReservation,
 			}).catch((error) => console.warn("background_response_provider_tokens_failed", { requestId: ctx.requestId, error }));
-			await handleSuccessAudit(ctx, result, false, {}, 0, 0, "USD", null, result.upstream.status, nativeId, payload);
+			await handleSuccessAudit(ctx, result, false, { [BACKGROUND_RESPONSE_USAGE_MARKER]: true }, 0, 0, "USD", null, result.upstream.status, nativeId, payload);
 		} catch (error) {
 			console.error("background_response_audit_failed", {
 				requestId: ctx.requestId,

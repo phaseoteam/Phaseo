@@ -131,6 +131,8 @@ describe("handleBackgroundResponseSubmit", () => {
 		const expectedHold = inputTokens * 3_000 + 1000 * 18_000;
 		expect(reserveWalletCreditsMock).toHaveBeenCalledWith({
 			workspaceId: "ws_1", reservationId: "response_hold:req_bg", amountNanos: expectedHold, holdRefId: "req_bg",
+			// Counted against the key's limits like a video hold (one request).
+			keyId: "11111111-1111-4111-8111-111111111111", requestCount: 1,
 		});
 		expect(upsertAsyncOperationMock).toHaveBeenCalledWith(expect.objectContaining({
 			workspaceId: "ws_1", kind: "response", internalId: "req_bg", requestId: "req_bg", sessionId: "sess_1",
@@ -152,6 +154,23 @@ describe("handleBackgroundResponseSubmit", () => {
 		await handleBackgroundResponseSubmit(makeCtx(body), makeResult(), "queued");
 		const inputTokens = new TextEncoder().encode(JSON.stringify(body)).byteLength + 16;
 		expect(reserveWalletCreditsMock).toHaveBeenCalledWith(expect.objectContaining({ amountNanos: inputTokens * 5_000 + 128_000 * 30_000 }));
+	});
+
+	it("holds an OAuth access token's request at workspace level (it has no key row)", async () => {
+		const body = { model: "openai/gpt-6.2-astra", input: "hi", background: true, max_output_tokens: 10 };
+		const ctx = makeCtx(body);
+		ctx.meta.apiKeyRef = "oauth_client_1";
+		await handleBackgroundResponseSubmit(ctx, makeResult(), "queued");
+		const args = reserveWalletCreditsMock.mock.calls[0]![0] as Record<string, unknown>;
+		expect(args.keyId).toBeUndefined();
+		expect(args.requestCount).toBeUndefined();
+	});
+
+	it("marks the request row as a background response for the spend functions", async () => {
+		const body = { model: "openai/gpt-6.2-astra", input: "hi", background: true, max_output_tokens: 10 };
+		await handleBackgroundResponseSubmit(makeCtx(body), makeResult(), "queued");
+		await vi.waitFor(() => expect(handleSuccessAuditMock).toHaveBeenCalled());
+		expect(handleSuccessAuditMock.mock.calls[0]![3]).toEqual({ background_response: true });
 	});
 
 	it("cancels the job upstream and returns 402 when the hold is refused", async () => {
