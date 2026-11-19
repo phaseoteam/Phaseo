@@ -13765,24 +13765,19 @@ components:
               description: يعرّف سلسلة من الطلبات المترابطة في الخلفية. أعد استخدامه في طلبات المتابعة، مع النموذج نفسه ونافذة الإكمال نفسها، للحصول على أولوية أعلى في الطابور.
         webhook:
           type: object
-          description: إشعارات Webhook لاستجابة في الخلفية. يتطلب أن تكون background هي true.
+          description: إشعارات Webhook لاستجابة في الخلفية. يتطلب أن تكون background هي true وأن تكون stream هي false أو غير محددة؛ وإلا يعيد الطلب 400 validation_error.
           required:
             - endpoint_id
           additionalProperties: false
           properties:
             endpoint_id:
               type: string
-              description: نقطة نهاية Webhook في مساحة عملك.
+              description: نقطة نهاية Webhook نشطة في مساحة عملك. تعيد نقطة النهاية غير المعروفة أو غير النشطة 400 validation_error مع السبب response_webhook_endpoint_not_found_or_inactive.
             events:
               type: array
-              description: الأحداث المطلوب إرسالها. عند حذفه تُستخدم الأحداث التي تشترك فيها نقطة النهاية. يُرسل response.completed أيضًا للاستجابات غير المكتملة.
+              description: 'الأحداث المطلوب إرسالها: response.status_changed وresponse.completed (يُرسل أيضًا للاستجابات غير المكتملة) وresponse.failed وresponse.cancelled. تُقبل أيضًا أحداث job.* العامة والمراحل دون بادئة مثل completed. عند حذفه تُستخدم الأحداث التي تشترك فيها نقطة النهاية؛ ولا تشترك نقاط النهاية الجديدة في أحداث response.*، لذا اذكرها هنا أو أضفها إلى نقطة النهاية.'
               items:
                 type: string
-                enum:
-                  - response.completed
-                  - response.failed
-                  - response.cancelled
-                  - response.status_changed
         include:
           type: array
           items:

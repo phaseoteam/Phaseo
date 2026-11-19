@@ -13765,24 +13765,19 @@ components:
               description: Identifica uma sequência de solicitações em segundo plano relacionadas. Reutilize-o, com o mesmo modelo e a mesma janela de conclusão, nas solicitações seguintes para ter maior prioridade na fila.
         webhook:
           type: object
-          description: Notificações por webhook para uma resposta em segundo plano. Exige background true.
+          description: Notificações por webhook para uma resposta em segundo plano. Exige background true e stream false ou não definido; caso contrário, a solicitação retorna 400 validation_error.
           required:
             - endpoint_id
           additionalProperties: false
           properties:
             endpoint_id:
               type: string
-              description: Um endpoint de webhook do seu espaço de trabalho.
+              description: Um endpoint de webhook ativo do seu espaço de trabalho. Um endpoint desconhecido ou inativo retorna 400 validation_error com o motivo response_webhook_endpoint_not_found_or_inactive.
             events:
               type: array
-              description: Eventos a enviar. Se omitido, são usados os eventos que o endpoint assina. response.completed também é enviado para respostas incompletas.
+              description: 'Eventos a enviar: response.status_changed, response.completed (também enviado para respostas incompletas), response.failed e response.cancelled. Eventos genéricos job.* e fases sem prefixo como completed também são aceitos. Se omitido, são usados os eventos que o endpoint assina; endpoints novos não assinam eventos response.*, então liste-os aqui ou adicione-os ao endpoint.'
               items:
                 type: string
-                enum:
-                  - response.completed
-                  - response.failed
-                  - response.cancelled
-                  - response.status_changed
         include:
           type: array
           items:

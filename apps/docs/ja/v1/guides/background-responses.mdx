@@ -169,9 +169,39 @@ curl -X POST https://api.phaseo.app/v1/responses/$RESPONSE_ID/cancel \
 | `response.completed` | ジョブが `completed` または `incomplete` になったとき |
 | `response.failed` | ジョブが `failed` になったとき |
 | `response.cancelled` | ジョブが `cancelled` になったとき |
-| `response.status_changed` | ジョブのステータスが変わったとき |
+| `response.status_changed` | ジョブのステータスが変わったとき（最終ステータスへの変化を含む） |
 
-`events` を省略すると、エンドポイントが購読しているイベントが使われます。`webhook` は `background: true` の場合にのみ受け付けられます。配信は動画とバッチの Webhook と同じ方法で署名・再試行されます。[配信を検証して確認応答する](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries)を参照してください。出力を読むには、`GET /v1/responses/{id}` で応答を取得します。
+終了したジョブは、`response.status_changed` と最終イベントの両方を送信します。作成、進捗、期限切れのイベントはありません。実行時間が長すぎて Phaseo がキャンセルしたジョブは `response.cancelled` を、OpenAI 側に存在しなくなったジョブは `response.failed` を送信します。
+
+`webhook` には `background: true` と、未設定または `false` の `stream` が必要で、`endpoint_id` はワークスペース内の有効なエンドポイントでなければなりません。`events` には汎用の `job.*` イベントや、`completed` のような接頭辞なしのフェーズも指定できます。`canceled` は `cancelled` として扱われます。
+
+`events` を省略すると、エンドポイントが購読しているイベントが使われます。新しいエンドポイントは `response.*` イベントを購読していないため、リクエストでイベントを指定するか、エンドポイントに `response.*` イベント（または対応する `job.*` イベント）を追加してください。
+
+### ペイロードを読む
+
+配信には動画とバッチの Webhook と同じエンベロープが使われ、署名と再試行の方法も同じです。[配信を検証して確認応答する](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries)を参照してください。`data.id` は Phaseo の応答 ID、`data.status` はジョブのステータスです。そのため `incomplete` のジョブは、`data.status: "incomplete"` を含む `response.completed` として届きます。`data.billing` には確保額と、ジョブの精算後は課金額が表示されます。`response.status_changed` には `status_change` も含まれます。省略した例:
+
+```json
+{
+  "id": "EVENT_ID",
+  "type": "response.status_changed",
+  "created_at": 1763510400,
+  "delivery": { "key": "response.status_changed:in_progress:completed", "attempt": 1, "max_attempts": 4 },
+  "data": {
+    "id": "RESPONSE_ID",
+    "object": "response",
+    "kind": "response",
+    "status": "completed",
+    "model": "openai/gpt-6.2-sol",
+    "completion_window": "8h",
+    "polling_url": "https://api.phaseo.app/v1/responses/RESPONSE_ID",
+    "billing": { "currency": "usd", "estimated_user_cost": "0.07", "settled_user_cost": "0.02", "state": "settled" }
+  },
+  "status_change": { "previous_status": "in_progress", "status": "completed" }
+}
+```
+
+Webhook には出力は含まれません。出力を読むには `GET /v1/responses/{id}` で応答を取得してください。
 
 ## 複数リクエストの処理を続ける
 
@@ -224,6 +254,8 @@ Phaseo はジョブの送信時にクレジットを確保し、ジョブの終�
 | 400 | `validation_error` | `2h` または `8h` のウィンドウで、`background: true` がない（"A completion window requires background to be true."）、`stream: true` が指定されている（"A completion window requires stream to be false."）、または `service_tier` が `auto`、`default`、`standard` 以外。`completion_window` の不明な値はスキーマ検証で失敗します。 |
 | 400 | `validation_error`、理由 `background_window_unsupported` | このモデルとウィンドウに対応する OpenAI のルートがありません。 |
 | 400 | `validation_error`、キーワード `unsupported_param` | `previous_response_id` または `conversation` が設定されています。 |
+| 400 | `validation_error` | `background: true` なしの `webhook`（"webhook requires background to be true."）、または `stream: true` 付きの `webhook`（"webhook requires stream to be false."）。 |
+| 400 | `validation_error`、理由 `response_webhook_endpoint_not_found_or_inactive` | `webhook.endpoint_id` がワークスペース内の有効な Webhook エンドポイントではありません。 |
 | 400 | `invalid_request` | ワークスペースがデータ保持ゼロを必須としています。 |
 | 402 | `insufficient_funds` | 確保額が利用可能なクレジットを超えています。 |
 | 429 | `key_limit_exceeded` または `spend_rule_blocked` | 確保額が API キー、部門、ワークスペースの上限を超えます。 |

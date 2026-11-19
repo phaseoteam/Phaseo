@@ -169,9 +169,39 @@ Adicione `webhook` à solicitação para ser notificado em vez de consultar. `en
 | `response.completed` | O job chega a `completed` ou `incomplete` |
 | `response.failed` | O job chega a `failed` |
 | `response.cancelled` | O job chega a `cancelled` |
-| `response.status_changed` | O status do job muda |
+| `response.status_changed` | O status do job muda, inclusive para um status final |
 
-Omita `events` para usar os eventos que o endpoint assina. `webhook` só é aceito com `background: true`. As entregas são assinadas e repetidas do mesmo jeito que os webhooks de vídeo e de lote; veja [Verifique e confirme as entregas](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). Obtenha a resposta com `GET /v1/responses/{id}` para ler a saída.
+Um job concluído envia tanto `response.status_changed` quanto seu evento final. Não há eventos de criação, progresso ou expiração: um job que a Phaseo cancela por demorar demais envia `response.cancelled`, e um job que a OpenAI não tem mais envia `response.failed`.
+
+`webhook` exige `background: true` e `stream` não definido ou `false`, e `endpoint_id` precisa ser um endpoint ativo do seu espaço de trabalho. `events` também aceita eventos genéricos `job.*` e fases sem prefixo como `completed`; `canceled` é lido como `cancelled`.
+
+Omita `events` para usar os eventos que o endpoint assina. Endpoints novos não assinam eventos `response.*`, então liste os eventos na solicitação ou adicione ao endpoint os eventos `response.*`, ou os eventos `job.*` correspondentes.
+
+### Leia o payload
+
+As entregas usam o mesmo envelope dos webhooks de vídeo e de lote, e são assinadas e repetidas do mesmo jeito; veja [Verifique e confirme as entregas](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). `data.id` é o ID de resposta da Phaseo e `data.status` é o status do job, então um job `incomplete` chega como `response.completed` com `data.status: "incomplete"`. `data.billing` mostra a reserva e, depois que o job é liquidado, a cobrança. `response.status_changed` também traz `status_change`. Um exemplo resumido:
+
+```json
+{
+  "id": "EVENT_ID",
+  "type": "response.status_changed",
+  "created_at": 1763510400,
+  "delivery": { "key": "response.status_changed:in_progress:completed", "attempt": 1, "max_attempts": 4 },
+  "data": {
+    "id": "RESPONSE_ID",
+    "object": "response",
+    "kind": "response",
+    "status": "completed",
+    "model": "openai/gpt-6.2-sol",
+    "completion_window": "8h",
+    "polling_url": "https://api.phaseo.app/v1/responses/RESPONSE_ID",
+    "billing": { "currency": "usd", "estimated_user_cost": "0.07", "settled_user_cost": "0.02", "state": "settled" }
+  },
+  "status_change": { "previous_status": "in_progress", "status": "completed" }
+}
+```
+
+Os webhooks não incluem a saída: obtenha a resposta com `GET /v1/responses/{id}` para lê-la.
 
 ## Continue uma sequência de solicitações
 
@@ -224,6 +254,8 @@ Se a reserva for recusada, a Phaseo cancela o job na OpenAI e retorna `402 insuf
 | 400 | `validation_error` | Uma janela `2h` ou `8h` sem `background: true` ("A completion window requires background to be true."), com `stream: true` ("A completion window requires stream to be false.") ou com um `service_tier` diferente de `auto`, `default` ou `standard`. Um valor desconhecido de `completion_window` falha na validação do esquema. |
 | 400 | `validation_error`, motivo `background_window_unsupported` | Não há rota da OpenAI para este modelo e esta janela. |
 | 400 | `validation_error`, palavra-chave `unsupported_param` | `previous_response_id` ou `conversation` está definido. |
+| 400 | `validation_error` | `webhook` sem `background: true` ("webhook requires background to be true.") ou com `stream: true` ("webhook requires stream to be false."). |
+| 400 | `validation_error`, motivo `response_webhook_endpoint_not_found_or_inactive` | `webhook.endpoint_id` não é um endpoint de webhook ativo do seu espaço de trabalho. |
 | 400 | `invalid_request` | O espaço de trabalho exige retenção zero de dados. |
 | 402 | `insufficient_funds` | A reserva é maior que o seu crédito disponível. |
 | 429 | `key_limit_exceeded` ou `spend_rule_blocked` | A reserva ultrapassaria um limite da chave de API, do departamento ou do espaço de trabalho. |

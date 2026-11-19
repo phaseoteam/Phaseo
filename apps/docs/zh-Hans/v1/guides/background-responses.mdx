@@ -169,9 +169,39 @@ curl -X POST https://api.phaseo.app/v1/responses/$RESPONSE_ID/cancel \
 | `response.completed` | 任务变为 `completed` 或 `incomplete` |
 | `response.failed` | 任务变为 `failed` |
 | `response.cancelled` | 任务变为 `cancelled` |
-| `response.status_changed` | 任务状态发生变化 |
+| `response.status_changed` | 任务状态发生变化，包括变为最终状态 |
 
-省略 `events` 时，使用端点已订阅的事件。只有在 `background: true` 时才接受 `webhook`。投递的签名和重试方式与视频和批处理 Webhook 相同；参见[验证并确认投递](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries)。要读取输出，请用 `GET /v1/responses/{id}` 获取响应。
+已结束的任务会同时发送 `response.status_changed` 和最终事件。没有创建、进度或过期事件：因运行过久被 Phaseo 取消的任务发送 `response.cancelled`，OpenAI 已不再保有的任务发送 `response.failed`。
+
+`webhook` 要求 `background: true`，且 `stream` 不设置或为 `false`；`endpoint_id` 必须是你工作区中处于启用状态的端点。`events` 也接受通用的 `job.*` 事件和 `completed` 这样不带前缀的阶段；`canceled` 会被视为 `cancelled`。
+
+省略 `events` 时，使用端点已订阅的事件。新端点默认不订阅 `response.*` 事件，因此请在请求中列出事件，或为端点添加 `response.*` 事件或对应的 `job.*` 事件。
+
+### 读取载荷
+
+投递使用与视频和批处理 Webhook 相同的信封，签名和重试方式也相同；参见[验证并确认投递](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries)。`data.id` 是 Phaseo 响应 ID，`data.status` 是任务状态，因此 `incomplete` 任务会以 `response.completed` 送达，并带有 `data.status: "incomplete"`。`data.billing` 显示预留额度，任务结算后还会显示扣费。`response.status_changed` 还包含 `status_change`。精简示例：
+
+```json
+{
+  "id": "EVENT_ID",
+  "type": "response.status_changed",
+  "created_at": 1763510400,
+  "delivery": { "key": "response.status_changed:in_progress:completed", "attempt": 1, "max_attempts": 4 },
+  "data": {
+    "id": "RESPONSE_ID",
+    "object": "response",
+    "kind": "response",
+    "status": "completed",
+    "model": "openai/gpt-6.2-sol",
+    "completion_window": "8h",
+    "polling_url": "https://api.phaseo.app/v1/responses/RESPONSE_ID",
+    "billing": { "currency": "usd", "estimated_user_cost": "0.07", "settled_user_cost": "0.02", "state": "settled" }
+  },
+  "status_change": { "previous_status": "in_progress", "status": "completed" }
+}
+```
+
+Webhook 不包含输出：要读取输出，请用 `GET /v1/responses/{id}` 获取响应。
 
 ## 继续多请求流程
 
@@ -224,6 +254,8 @@ Phaseo 在你提交任务时预留额度，并在任务结束时只扣费一次�
 | 400 | `validation_error` | `2h` 或 `8h` 窗口未设置 `background: true`（"A completion window requires background to be true."）、设置了 `stream: true`（"A completion window requires stream to be false."），或 `service_tier` 不是 `auto`、`default` 或 `standard`。未知的 `completion_window` 值无法通过 schema 校验。 |
 | 400 | `validation_error`，原因 `background_window_unsupported` | 此模型和窗口没有可用的 OpenAI 路由。 |
 | 400 | `validation_error`，关键字 `unsupported_param` | 设置了 `previous_response_id` 或 `conversation`。 |
+| 400 | `validation_error` | `webhook` 未配合 `background: true`（"webhook requires background to be true."），或与 `stream: true` 一起使用（"webhook requires stream to be false."）。 |
+| 400 | `validation_error`，原因 `response_webhook_endpoint_not_found_or_inactive` | `webhook.endpoint_id` 不是你工作区中处于启用状态的 Webhook 端点。 |
 | 400 | `invalid_request` | 工作区要求零数据保留。 |
 | 402 | `insufficient_funds` | 预留额度超过你的可用额度。 |
 | 429 | `key_limit_exceeded` 或 `spend_rule_blocked` | 预留额度将超过 API 密钥、部门或工作区的限制。 |

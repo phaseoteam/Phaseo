@@ -169,9 +169,39 @@ Füge der Anfrage `webhook` hinzu, um benachrichtigt zu werden, statt abzufragen
 | `response.completed` | Der Job `completed` oder `incomplete` erreicht |
 | `response.failed` | Der Job `failed` erreicht |
 | `response.cancelled` | Der Job `cancelled` erreicht |
-| `response.status_changed` | Sich der Status des Jobs ändert |
+| `response.status_changed` | Sich der Status des Jobs ändert, auch in einen Endstatus |
 
-Lass `events` weg, um die Ereignisse zu verwenden, die der Endpunkt abonniert hat. `webhook` wird nur mit `background: true` akzeptiert. Zustellungen werden wie bei Video- und Batch-Webhooks signiert und wiederholt; siehe [Zustellungen prüfen und bestätigen](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). Rufe die Antwort mit `GET /v1/responses/{id}` ab, um ihre Ausgabe zu lesen.
+Ein beendeter Job sendet sowohl `response.status_changed` als auch sein Endereignis. Es gibt keine Ereignisse für Erstellung, Fortschritt oder Ablauf: Ein Job, den Phaseo wegen zu langer Laufzeit abbricht, sendet `response.cancelled`, und ein Job, den OpenAI nicht mehr hat, sendet `response.failed`.
+
+`webhook` braucht `background: true` und `stream` nicht gesetzt oder `false`, und `endpoint_id` muss ein aktiver Endpunkt in deinem Workspace sein. `events` akzeptiert auch generische `job.*`-Ereignisse und Phasen ohne Präfix wie `completed`; `canceled` wird als `cancelled` gelesen.
+
+Lass `events` weg, um die Ereignisse zu verwenden, die der Endpunkt abonniert hat. Neue Endpunkte haben keine `response.*`-Ereignisse abonniert; gib die Ereignisse also in der Anfrage an oder füge dem Endpunkt die `response.*`-Ereignisse oder passende `job.*`-Ereignisse hinzu.
+
+### Die Nutzlast lesen
+
+Zustellungen verwenden denselben Umschlag wie Video- und Batch-Webhooks und werden genauso signiert und wiederholt; siehe [Zustellungen prüfen und bestätigen](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). `data.id` ist die Phaseo-Antwort-ID und `data.status` der Status des Jobs, ein `incomplete`-Job kommt also als `response.completed` mit `data.status: "incomplete"` an. `data.billing` zeigt die Reservierung und nach der Abrechnung des Jobs die Kosten. `response.status_changed` enthält zusätzlich `status_change`. Ein gekürztes Beispiel:
+
+```json
+{
+  "id": "EVENT_ID",
+  "type": "response.status_changed",
+  "created_at": 1763510400,
+  "delivery": { "key": "response.status_changed:in_progress:completed", "attempt": 1, "max_attempts": 4 },
+  "data": {
+    "id": "RESPONSE_ID",
+    "object": "response",
+    "kind": "response",
+    "status": "completed",
+    "model": "openai/gpt-6.2-sol",
+    "completion_window": "8h",
+    "polling_url": "https://api.phaseo.app/v1/responses/RESPONSE_ID",
+    "billing": { "currency": "usd", "estimated_user_cost": "0.07", "settled_user_cost": "0.02", "state": "settled" }
+  },
+  "status_change": { "previous_status": "in_progress", "status": "completed" }
+}
+```
+
+Webhooks enthalten keine Ausgabe: Rufe die Antwort mit `GET /v1/responses/{id}` ab, um sie zu lesen.
 
 ## Eine Folge von Anfragen fortsetzen
 
@@ -224,6 +254,8 @@ Wird die Reservierung abgelehnt, bricht Phaseo den Job bei OpenAI ab und gibt `4
 | 400 | `validation_error` | Ein Fenster `2h` oder `8h` ohne `background: true` ("A completion window requires background to be true."), mit `stream: true` ("A completion window requires stream to be false.") oder mit einem anderen `service_tier` als `auto`, `default` oder `standard`. Ein unbekannter Wert für `completion_window` scheitert an der Schemaprüfung. |
 | 400 | `validation_error`, Grund `background_window_unsupported` | Keine OpenAI-Route für dieses Modell und Fenster. |
 | 400 | `validation_error`, Schlüsselwort `unsupported_param` | `previous_response_id` oder `conversation` ist gesetzt. |
+| 400 | `validation_error` | `webhook` ohne `background: true` ("webhook requires background to be true.") oder mit `stream: true` ("webhook requires stream to be false."). |
+| 400 | `validation_error`, Grund `response_webhook_endpoint_not_found_or_inactive` | `webhook.endpoint_id` ist kein aktiver Webhook-Endpunkt in deinem Workspace. |
 | 400 | `invalid_request` | Der Workspace verlangt Zero Data Retention. |
 | 402 | `insufficient_funds` | Die Reservierung übersteigt dein verfügbares Guthaben. |
 | 429 | `key_limit_exceeded` oder `spend_rule_blocked` | Die Reservierung würde ein Limit des API-Schlüssels, der Abteilung oder des Workspace überschreiten. |

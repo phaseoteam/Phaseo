@@ -169,9 +169,39 @@ Ajoutez `webhook` à la requête pour être notifié au lieu d’interroger. `en
 | `response.completed` | La tâche atteint `completed` ou `incomplete` |
 | `response.failed` | La tâche atteint `failed` |
 | `response.cancelled` | La tâche atteint `cancelled` |
-| `response.status_changed` | Le statut de la tâche change |
+| `response.status_changed` | Le statut de la tâche change, y compris vers un statut final |
 
-Omettez `events` pour utiliser les événements auxquels l’endpoint est abonné. `webhook` n’est accepté qu’avec `background: true`. Les livraisons sont signées et relancées comme les webhooks vidéo et batch ; voir [Vérifier et confirmer les livraisons](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). Récupérez la réponse avec `GET /v1/responses/{id}` pour lire sa sortie.
+Une tâche terminée envoie à la fois `response.status_changed` et son événement final. Il n’y a pas d’événements de création, de progression ni d’expiration : une tâche que Phaseo annule parce qu’elle dure trop longtemps envoie `response.cancelled`, et une tâche qu’OpenAI ne possède plus envoie `response.failed`.
+
+`webhook` exige `background: true` et un `stream` non défini ou à `false`, et `endpoint_id` doit être un endpoint actif de votre espace de travail. `events` accepte aussi les événements génériques `job.*` et les phases sans préfixe comme `completed` ; `canceled` est lu comme `cancelled`.
+
+Omettez `events` pour utiliser les événements auxquels l’endpoint est abonné. Les nouveaux endpoints ne sont pas abonnés aux événements `response.*` : listez donc les événements dans la requête, ou ajoutez à l’endpoint les événements `response.*`, ou les événements `job.*` correspondants.
+
+### Lire la charge utile
+
+Les livraisons utilisent la même enveloppe que les webhooks vidéo et batch, et sont signées et relancées de la même façon ; voir [Vérifier et confirmer les livraisons](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). `data.id` est l’ID de réponse Phaseo et `data.status` est le statut de la tâche : une tâche `incomplete` arrive donc comme `response.completed` avec `data.status: "incomplete"`. `data.billing` indique la réserve et, une fois la tâche réglée, le montant facturé. `response.status_changed` contient aussi `status_change`. Un exemple abrégé :
+
+```json
+{
+  "id": "EVENT_ID",
+  "type": "response.status_changed",
+  "created_at": 1763510400,
+  "delivery": { "key": "response.status_changed:in_progress:completed", "attempt": 1, "max_attempts": 4 },
+  "data": {
+    "id": "RESPONSE_ID",
+    "object": "response",
+    "kind": "response",
+    "status": "completed",
+    "model": "openai/gpt-6.2-sol",
+    "completion_window": "8h",
+    "polling_url": "https://api.phaseo.app/v1/responses/RESPONSE_ID",
+    "billing": { "currency": "usd", "estimated_user_cost": "0.07", "settled_user_cost": "0.02", "state": "settled" }
+  },
+  "status_change": { "previous_status": "in_progress", "status": "completed" }
+}
+```
+
+Les webhooks ne contiennent pas la sortie : récupérez la réponse avec `GET /v1/responses/{id}` pour la lire.
 
 ## Poursuivre une suite de requêtes
 
@@ -224,6 +254,8 @@ Si la réserve est refusée, Phaseo annule la tâche chez OpenAI et renvoie `402
 | 400 | `validation_error` | Une fenêtre `2h` ou `8h` sans `background: true` ("A completion window requires background to be true."), avec `stream: true` ("A completion window requires stream to be false.") ou avec un `service_tier` autre que `auto`, `default` ou `standard`. Une valeur inconnue de `completion_window` échoue à la validation du schéma. |
 | 400 | `validation_error`, motif `background_window_unsupported` | Aucune route OpenAI pour ce modèle et cette fenêtre. |
 | 400 | `validation_error`, mot-clé `unsupported_param` | `previous_response_id` ou `conversation` est défini. |
+| 400 | `validation_error` | `webhook` sans `background: true` ("webhook requires background to be true.") ou avec `stream: true` ("webhook requires stream to be false."). |
+| 400 | `validation_error`, motif `response_webhook_endpoint_not_found_or_inactive` | `webhook.endpoint_id` n’est pas un endpoint webhook actif de votre espace de travail. |
 | 400 | `invalid_request` | L’espace de travail exige une conservation zéro des données. |
 | 402 | `insufficient_funds` | La réserve dépasse votre crédit disponible. |
 | 429 | `key_limit_exceeded` ou `spend_rule_blocked` | La réserve dépasserait une limite de la clé d’API, du département ou de l’espace de travail. |

@@ -13765,24 +13765,19 @@ components:
               description: 関連する一連のバックグラウンドリクエストを識別します。後続のリクエストで同じモデルと同じ完了ウィンドウとともに再利用すると、キューでの優先度が上がります。
         webhook:
           type: object
-          description: バックグラウンド応答の Webhook 通知。background true が必要です。
+          description: バックグラウンド応答の Webhook 通知。background true と、false または未設定の stream が必要です。満たさない場合、リクエストは 400 validation_error を返します。
           required:
             - endpoint_id
           additionalProperties: false
           properties:
             endpoint_id:
               type: string
-              description: ワークスペース内の Webhook エンドポイント。
+              description: ワークスペース内の有効な Webhook エンドポイント。不明または無効なエンドポイントでは、理由 response_webhook_endpoint_not_found_or_inactive 付きの 400 validation_error が返ります。
             events:
               type: array
-              description: 送信するイベント。省略すると、エンドポイントが購読しているイベントが使われます。response.completed は incomplete の応答でも送信されます。
+              description: '送信するイベント: response.status_changed、response.completed（incomplete の応答でも送信）、response.failed、response.cancelled。汎用の job.* イベントや、completed のような接頭辞なしのフェーズも指定できます。省略すると、エンドポイントが購読しているイベントが使われます。新しいエンドポイントは response.* イベントを購読していないため、ここで指定するか、エンドポイントに追加してください。'
               items:
                 type: string
-                enum:
-                  - response.completed
-                  - response.failed
-                  - response.cancelled
-                  - response.status_changed
         include:
           type: array
           items:

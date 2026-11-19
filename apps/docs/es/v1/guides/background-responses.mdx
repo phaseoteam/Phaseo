@@ -169,9 +169,39 @@ Añade `webhook` a la solicitud para recibir una notificación en lugar de consu
 | `response.completed` | El trabajo llega a `completed` o `incomplete` |
 | `response.failed` | El trabajo llega a `failed` |
 | `response.cancelled` | El trabajo llega a `cancelled` |
-| `response.status_changed` | Cambia el estado del trabajo |
+| `response.status_changed` | El estado del trabajo cambia, incluido el paso a un estado final |
 
-Omite `events` para usar los eventos a los que está suscrito el endpoint. `webhook` solo se acepta con `background: true`. Las entregas se firman y se reintentan igual que los webhooks de vídeo y de lotes; consulta [Verifica y confirma las entregas](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). Obtén la respuesta con `GET /v1/responses/{id}` para leer su salida.
+Un trabajo terminado envía tanto `response.status_changed` como su evento final. No hay eventos de creación, progreso ni caducidad: un trabajo que Phaseo cancela por tardar demasiado envía `response.cancelled`, y un trabajo que OpenAI ya no tiene envía `response.failed`.
+
+`webhook` necesita `background: true` y `stream` sin definir o en `false`, y `endpoint_id` debe ser un endpoint activo de tu espacio de trabajo. `events` también acepta eventos genéricos `job.*` y fases sin prefijo como `completed`; `canceled` se interpreta como `cancelled`.
+
+Omite `events` para usar los eventos a los que está suscrito el endpoint. Los endpoints nuevos no están suscritos a los eventos `response.*`, así que indica los eventos en la solicitud o añade al endpoint los eventos `response.*`, o los eventos `job.*` equivalentes.
+
+### Lee la carga útil
+
+Las entregas usan el mismo sobre que los webhooks de vídeo y de lotes, y se firman y reintentan igual; consulta [Verifica y confirma las entregas](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). `data.id` es el ID de respuesta de Phaseo y `data.status` es el estado del trabajo, así que un trabajo `incomplete` llega como `response.completed` con `data.status: "incomplete"`. `data.billing` muestra la retención y, cuando el trabajo se liquida, el cobro. `response.status_changed` incluye además `status_change`. Un ejemplo abreviado:
+
+```json
+{
+  "id": "EVENT_ID",
+  "type": "response.status_changed",
+  "created_at": 1763510400,
+  "delivery": { "key": "response.status_changed:in_progress:completed", "attempt": 1, "max_attempts": 4 },
+  "data": {
+    "id": "RESPONSE_ID",
+    "object": "response",
+    "kind": "response",
+    "status": "completed",
+    "model": "openai/gpt-6.2-sol",
+    "completion_window": "8h",
+    "polling_url": "https://api.phaseo.app/v1/responses/RESPONSE_ID",
+    "billing": { "currency": "usd", "estimated_user_cost": "0.07", "settled_user_cost": "0.02", "state": "settled" }
+  },
+  "status_change": { "previous_status": "in_progress", "status": "completed" }
+}
+```
+
+Los webhooks no incluyen la salida: obtén la respuesta con `GET /v1/responses/{id}` para leerla.
 
 ## Continúa una ejecución de varias solicitudes
 
@@ -224,6 +254,8 @@ Si se rechaza la retención, Phaseo cancela el trabajo en OpenAI y devuelve `402
 | 400 | `validation_error` | Una ventana `2h` u `8h` sin `background: true` ("A completion window requires background to be true."), con `stream: true` ("A completion window requires stream to be false.") o con un `service_tier` distinto de `auto`, `default` o `standard`. Un valor desconocido de `completion_window` falla la validación del esquema. |
 | 400 | `validation_error`, motivo `background_window_unsupported` | No hay ninguna ruta de OpenAI para este modelo y esta ventana. |
 | 400 | `validation_error`, palabra clave `unsupported_param` | Se ha definido `previous_response_id` o `conversation`. |
+| 400 | `validation_error` | `webhook` sin `background: true` ("webhook requires background to be true.") o con `stream: true` ("webhook requires stream to be false."). |
+| 400 | `validation_error`, motivo `response_webhook_endpoint_not_found_or_inactive` | `webhook.endpoint_id` no es un endpoint de webhook activo de tu espacio de trabajo. |
 | 400 | `invalid_request` | El espacio de trabajo exige cero retención de datos. |
 | 402 | `insufficient_funds` | La retención supera tu crédito disponible. |
 | 429 | `key_limit_exceeded` o `spend_rule_blocked` | La retención superaría un límite de la clave de API, del departamento o del espacio de trabajo. |

@@ -13765,24 +13765,19 @@ components:
               description: 标识一组相关的后台请求。在后续请求中以相同的模型和完成窗口重复使用它，可获得更高的队列优先级。
         webhook:
           type: object
-          description: 后台响应的 Webhook 通知。要求 background 为 true。
+          description: 后台响应的 Webhook 通知。要求 background 为 true，且 stream 为 false 或不设置；否则请求返回 400 validation_error。
           required:
             - endpoint_id
           additionalProperties: false
           properties:
             endpoint_id:
               type: string
-              description: 你工作区中的 Webhook 端点。
+              description: 你工作区中处于启用状态的 Webhook 端点。未知或未启用的端点会返回 400 validation_error，原因为 response_webhook_endpoint_not_found_or_inactive。
             events:
               type: array
-              description: 要发送的事件。省略时使用端点已订阅的事件。不完整的响应也会发送 response.completed。
+              description: 要发送的事件：response.status_changed、response.completed（不完整的响应也会发送）、response.failed 和 response.cancelled。也接受通用的 job.* 事件和 completed 这样不带前缀的阶段。省略时使用端点已订阅的事件；新端点默认不订阅 response.* 事件，因此请在此列出，或将其添加到端点。
               items:
                 type: string
-                enum:
-                  - response.completed
-                  - response.failed
-                  - response.cancelled
-                  - response.status_changed
         include:
           type: array
           items:

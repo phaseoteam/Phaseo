@@ -13765,24 +13765,19 @@ components:
               description: Identifie une suite de requêtes en arrière-plan liées. Réutilisez-le, avec le même modèle et la même fenêtre de réalisation, dans les requêtes suivantes pour obtenir une priorité plus élevée dans la file d’attente.
         webhook:
           type: object
-          description: Notifications webhook pour une réponse en arrière-plan. Exige background true.
+          description: Notifications webhook pour une réponse en arrière-plan. Exige background true et un stream à false ou non défini ; sinon, la requête renvoie 400 validation_error.
           required:
             - endpoint_id
           additionalProperties: false
           properties:
             endpoint_id:
               type: string
-              description: Un endpoint webhook de votre espace de travail.
+              description: Un endpoint webhook actif de votre espace de travail. Un endpoint inconnu ou inactif renvoie 400 validation_error avec le motif response_webhook_endpoint_not_found_or_inactive.
             events:
               type: array
-              description: Événements à envoyer. S’il est omis, les événements auxquels l’endpoint est abonné sont utilisés. response.completed est aussi envoyé pour les réponses incomplètes.
+              description: 'Événements à envoyer : response.status_changed, response.completed (aussi envoyé pour les réponses incomplètes), response.failed et response.cancelled. Les événements génériques job.* et les phases sans préfixe comme completed sont aussi acceptés. S’il est omis, les événements auxquels l’endpoint est abonné sont utilisés ; les nouveaux endpoints ne sont pas abonnés aux événements response.*, listez-les donc ici ou ajoutez-les à l’endpoint.'
               items:
                 type: string
-                enum:
-                  - response.completed
-                  - response.failed
-                  - response.cancelled
-                  - response.status_changed
         include:
           type: array
           items:

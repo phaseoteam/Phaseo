@@ -170,9 +170,39 @@ Add `webhook` to the request to be notified instead of polling. `endpoint_id` is
 | `response.completed` | The job reaches `completed` or `incomplete` |
 | `response.failed` | The job reaches `failed` |
 | `response.cancelled` | The job reaches `cancelled` |
-| `response.status_changed` | The job's status changes |
+| `response.status_changed` | The job's status changes, including into a final status |
 
-Leave out `events` to use the events the endpoint subscribes to. `webhook` is accepted only with `background: true`. Deliveries are signed and retried the same way as video and batch webhooks; see [Verify and acknowledge deliveries](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). Fetch the response with `GET /v1/responses/{id}` to read its output.
+A finished job sends both `response.status_changed` and its final event. There are no created, progress or expired events: a job that Phaseo cancels for running too long sends `response.cancelled`, and a job that OpenAI no longer has sends `response.failed`.
+
+`webhook` needs `background: true` and `stream` unset or `false`, and `endpoint_id` must be an active endpoint in your workspace. `events` also accepts generic `job.*` events and bare phases such as `completed`; `canceled` is read as `cancelled`.
+
+Leave out `events` to use the events the endpoint subscribes to. New endpoints aren't subscribed to `response.*` events, so either list the events in the request or add the `response.*` events, or matching `job.*` events, to the endpoint.
+
+### Read the payload
+
+Deliveries use the same envelope as video and batch webhooks and are signed and retried the same way; see [Verify and acknowledge deliveries](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). `data.id` is the Phaseo response ID and `data.status` is the job's status, so an `incomplete` job arrives as `response.completed` with `data.status: "incomplete"`. `data.billing` shows the hold and, once the job is settled, the charge. `response.status_changed` also carries `status_change`. An abridged example:
+
+```json
+{
+  "id": "EVENT_ID",
+  "type": "response.status_changed",
+  "created_at": 1763510400,
+  "delivery": { "key": "response.status_changed:in_progress:completed", "attempt": 1, "max_attempts": 4 },
+  "data": {
+    "id": "RESPONSE_ID",
+    "object": "response",
+    "kind": "response",
+    "status": "completed",
+    "model": "openai/gpt-6.2-sol",
+    "completion_window": "8h",
+    "polling_url": "https://api.phaseo.app/v1/responses/RESPONSE_ID",
+    "billing": { "currency": "usd", "estimated_user_cost": "0.07", "settled_user_cost": "0.02", "state": "settled" }
+  },
+  "status_change": { "previous_status": "in_progress", "status": "completed" }
+}
+```
+
+Webhooks don't include the output: fetch the response with `GET /v1/responses/{id}` to read it.
 
 ## Continue a multi-request run
 
@@ -225,6 +255,8 @@ If the hold is refused, Phaseo cancels the job at OpenAI and returns `402 insuff
 | 400 | `validation_error` | A `2h` or `8h` window without `background: true` ("A completion window requires background to be true."), with `stream: true` ("A completion window requires stream to be false."), or with a `service_tier` other than `auto`, `default` or `standard`. An unknown `completion_window` value fails schema validation. |
 | 400 | `validation_error`, reason `background_window_unsupported` | No OpenAI route for this model and window. |
 | 400 | `validation_error`, keyword `unsupported_param` | `previous_response_id` or `conversation` is set. |
+| 400 | `validation_error` | `webhook` without `background: true` ("webhook requires background to be true.") or with `stream: true` ("webhook requires stream to be false."). |
+| 400 | `validation_error`, reason `response_webhook_endpoint_not_found_or_inactive` | `webhook.endpoint_id` isn't an active webhook endpoint in your workspace. |
 | 400 | `invalid_request` | The workspace requires zero data retention. |
 | 402 | `insufficient_funds` | The hold is more than your available credit. |
 | 429 | `key_limit_exceeded` or `spend_rule_blocked` | The hold would exceed an API key, department or workspace limit. |

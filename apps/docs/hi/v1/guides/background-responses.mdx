@@ -169,9 +169,39 @@ curl -X POST https://api.phaseo.app/v1/responses/$RESPONSE_ID/cancel \
 | `response.completed` | जॉब `completed` या `incomplete` पर पहुँचता है |
 | `response.failed` | जॉब `failed` पर पहुँचता है |
 | `response.cancelled` | जॉब `cancelled` पर पहुँचता है |
-| `response.status_changed` | जॉब की स्थिति बदलती है |
+| `response.status_changed` | जॉब की स्थिति बदलती है, अंतिम स्थिति में जाने पर भी |
 
-एंडपॉइंट के सब्सक्राइब किए गए इवेंट इस्तेमाल करने के लिए `events` छोड़ दें। `webhook` केवल `background: true` के साथ स्वीकार होता है। डिलीवरी पर हस्ताक्षर और दोबारा प्रयास वीडियो और बैच वेबहुक की तरह ही होते हैं; देखें [डिलीवरी सत्यापित करें और स्वीकार करें](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries)। आउटपुट पढ़ने के लिए `GET /v1/responses/{id}` से जवाब प्राप्त करें।
+पूरा हुआ जॉब `response.status_changed` और अपना अंतिम इवेंट, दोनों भेजता है। बनने, प्रगति या समाप्ति के कोई इवेंट नहीं हैं: जिस जॉब को Phaseo बहुत देर तक चलने के कारण रद्द करता है, वह `response.cancelled` भेजता है, और जो जॉब OpenAI के पास अब नहीं है, वह `response.failed` भेजता है।
+
+`webhook` के लिए `background: true` और `stream` का सेट न होना या `false` होना ज़रूरी है, और `endpoint_id` आपके वर्कस्पेस का सक्रिय एंडपॉइंट होना चाहिए। `events` सामान्य `job.*` इवेंट और `completed` जैसे बिना प्रीफ़िक्स वाले चरण भी स्वीकार करता है; `canceled` को `cancelled` माना जाता है।
+
+एंडपॉइंट के सब्सक्राइब किए गए इवेंट इस्तेमाल करने के लिए `events` छोड़ दें। नए एंडपॉइंट `response.*` इवेंट के लिए सब्सक्राइब नहीं होते, इसलिए या तो अनुरोध में इवेंट सूचीबद्ध करें या एंडपॉइंट में `response.*` इवेंट, या मेल खाते `job.*` इवेंट, जोड़ें।
+
+### पेलोड पढ़ें
+
+डिलीवरी वीडियो और बैच वेबहुक जैसे ही एनवेलप का इस्तेमाल करती हैं, और उन पर हस्ताक्षर व दोबारा प्रयास भी उसी तरह होते हैं; देखें [डिलीवरी सत्यापित करें और स्वीकार करें](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries)। `data.id` Phaseo जवाब ID है और `data.status` जॉब की स्थिति है, इसलिए `incomplete` जॉब `data.status: "incomplete"` के साथ `response.completed` के रूप में आता है। `data.billing` होल्ड दिखाता है और, जॉब का निपटान होने पर, शुल्क भी। `response.status_changed` में `status_change` भी होता है। एक संक्षिप्त उदाहरण:
+
+```json
+{
+  "id": "EVENT_ID",
+  "type": "response.status_changed",
+  "created_at": 1763510400,
+  "delivery": { "key": "response.status_changed:in_progress:completed", "attempt": 1, "max_attempts": 4 },
+  "data": {
+    "id": "RESPONSE_ID",
+    "object": "response",
+    "kind": "response",
+    "status": "completed",
+    "model": "openai/gpt-6.2-sol",
+    "completion_window": "8h",
+    "polling_url": "https://api.phaseo.app/v1/responses/RESPONSE_ID",
+    "billing": { "currency": "usd", "estimated_user_cost": "0.07", "settled_user_cost": "0.02", "state": "settled" }
+  },
+  "status_change": { "previous_status": "in_progress", "status": "completed" }
+}
+```
+
+वेबहुक में आउटपुट नहीं होता: उसे पढ़ने के लिए `GET /v1/responses/{id}` से जवाब प्राप्त करें।
 
 ## कई अनुरोधों वाली प्रक्रिया जारी रखें
 
@@ -224,6 +254,8 @@ Phaseo जवाब संग्रहीत नहीं करता, इस�
 | 400 | `validation_error` | `2h` या `8h` विंडो `background: true` के बिना ("A completion window requires background to be true."), `stream: true` के साथ ("A completion window requires stream to be false."), या `auto`, `default` या `standard` के अलावा किसी `service_tier` के साथ। `completion_window` का अज्ञात मान स्कीमा सत्यापन में विफल होता है। |
 | 400 | `validation_error`, कारण `background_window_unsupported` | इस मॉडल और विंडो के लिए कोई OpenAI रूट नहीं है। |
 | 400 | `validation_error`, कीवर्ड `unsupported_param` | `previous_response_id` या `conversation` सेट है। |
+| 400 | `validation_error` | `background: true` के बिना `webhook` ("webhook requires background to be true.") या `stream: true` के साथ `webhook` ("webhook requires stream to be false.")। |
+| 400 | `validation_error`, कारण `response_webhook_endpoint_not_found_or_inactive` | `webhook.endpoint_id` आपके वर्कस्पेस का सक्रिय वेबहुक एंडपॉइंट नहीं है। |
 | 400 | `invalid_request` | वर्कस्पेस ज़ीरो डेटा रिटेंशन माँगता है। |
 | 402 | `insufficient_funds` | होल्ड आपके उपलब्ध क्रेडिट से ज़्यादा है। |
 | 429 | `key_limit_exceeded` या `spend_rule_blocked` | होल्ड API कुंजी, विभाग या वर्कस्पेस की सीमा पार कर देगा। |

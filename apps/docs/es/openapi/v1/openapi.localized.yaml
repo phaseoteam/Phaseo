@@ -13765,24 +13765,19 @@ components:
               description: Identifica una serie de solicitudes en segundo plano relacionadas. Reutilízalo, con el mismo modelo y la misma ventana de finalización, en las solicitudes de seguimiento para obtener mayor prioridad en la cola.
         webhook:
           type: object
-          description: Notificaciones por webhook para una respuesta en segundo plano. Requiere background true.
+          description: Notificaciones por webhook para una respuesta en segundo plano. Requiere background true y stream en false o sin definir; si no, la solicitud devuelve 400 validation_error.
           required:
             - endpoint_id
           additionalProperties: false
           properties:
             endpoint_id:
               type: string
-              description: Un endpoint de webhook de tu espacio de trabajo.
+              description: Un endpoint de webhook activo de tu espacio de trabajo. Un endpoint desconocido o inactivo devuelve 400 validation_error con el motivo response_webhook_endpoint_not_found_or_inactive.
             events:
               type: array
-              description: Eventos que se envían. Si se omite, se usan los eventos a los que está suscrito el endpoint. response.completed también se envía para respuestas incompletas.
+              description: 'Eventos que se envían: response.status_changed, response.completed (también para respuestas incompletas), response.failed y response.cancelled. También se aceptan eventos genéricos job.* y fases sin prefijo como completed. Si se omite, se usan los eventos a los que está suscrito el endpoint; los endpoints nuevos no están suscritos a los eventos response.*, así que indícalos aquí o añádelos al endpoint.'
               items:
                 type: string
-                enum:
-                  - response.completed
-                  - response.failed
-                  - response.cancelled
-                  - response.status_changed
         include:
           type: array
           items:

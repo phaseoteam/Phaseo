@@ -14705,27 +14705,30 @@ components:
           type: object
           description: >-
             Webhook notifications for a background response. Requires
-            background true.
+            background true and stream false or unset; otherwise the request
+            returns 400 validation_error.
           required:
             - endpoint_id
           additionalProperties: false
           properties:
             endpoint_id:
               type: string
-              description: A webhook endpoint in your workspace.
+              description: >-
+                An active webhook endpoint in your workspace. An unknown or
+                inactive endpoint returns 400 validation_error with reason
+                response_webhook_endpoint_not_found_or_inactive.
             events:
               type: array
               description: >-
-                Events to send. When omitted, the endpoint's subscribed events
-                are used. response.completed is also sent for incomplete
-                responses.
+                Events to send: response.status_changed, response.completed
+                (also sent for incomplete responses), response.failed and
+                response.cancelled. Generic job.* events and bare phases such as
+                completed are also accepted. When omitted, the endpoint's
+                subscribed events are used; new endpoints are not subscribed to
+                response.* events, so list them here or add them to the
+                endpoint.
               items:
                 type: string
-                enum:
-                  - response.completed
-                  - response.failed
-                  - response.cancelled
-                  - response.status_changed
         include:
           type: array
           items:

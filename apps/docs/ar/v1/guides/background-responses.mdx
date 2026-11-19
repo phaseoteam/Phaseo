@@ -169,9 +169,39 @@ curl -X POST https://api.phaseo.app/v1/responses/$RESPONSE_ID/cancel \
 | `response.completed` | تصل المهمة إلى `completed` أو `incomplete` |
 | `response.failed` | تصل المهمة إلى `failed` |
 | `response.cancelled` | تصل المهمة إلى `cancelled` |
-| `response.status_changed` | تتغير حالة المهمة |
+| `response.status_changed` | تتغير حالة المهمة، بما في ذلك انتقالها إلى حالة نهائية |
 
-احذف `events` لاستخدام الأحداث التي تشترك فيها نقطة النهاية. لا يُقبل `webhook` إلا مع `background: true`. تُوقَّع عمليات التسليم ويُعاد إرسالها بالطريقة نفسها المتبعة في Webhooks الفيديو والدفعات؛ راجع [تحقّق من التسليمات وأكّدها](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). اجلب الاستجابة باستخدام `GET /v1/responses/{id}` لقراءة مخرجاتها.
+ترسل المهمة المنتهية `response.status_changed` وحدثها النهائي كليهما. لا توجد أحداث للإنشاء أو التقدم أو انتهاء الصلاحية: المهمة التي تلغيها Phaseo لأنها استغرقت وقتًا طويلًا ترسل `response.cancelled`، والمهمة التي لم تعد لدى OpenAI ترسل `response.failed`.
+
+يتطلب `webhook` القيمة `background: true` وأن تكون `stream` غير محددة أو `false`، ويجب أن يكون `endpoint_id` نقطة نهاية نشطة في مساحة عملك. يقبل `events` أيضًا أحداث `job.*` العامة والمراحل دون بادئة مثل `completed`؛ وتُقرأ `canceled` على أنها `cancelled`.
+
+احذف `events` لاستخدام الأحداث التي تشترك فيها نقطة النهاية. لا تشترك نقاط النهاية الجديدة في أحداث `response.*`، لذا اذكر الأحداث في الطلب أو أضف إلى نقطة النهاية أحداث `response.*` أو أحداث `job.*` المطابقة.
+
+### اقرأ الحمولة
+
+تستخدم عمليات التسليم الغلاف نفسه المستخدم في Webhooks الفيديو والدفعات، وتُوقَّع ويُعاد إرسالها بالطريقة نفسها؛ راجع [تحقّق من التسليمات وأكّدها](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries). `data.id` هو معرّف استجابة Phaseo و`data.status` هي حالة المهمة، لذا تصل المهمة `incomplete` على شكل `response.completed` مع `data.status: "incomplete"`. يعرض `data.billing` الحجز، ثم الرسوم بعد تسوية المهمة. ويحمل `response.status_changed` أيضًا `status_change`. مثال مختصر:
+
+```json
+{
+  "id": "EVENT_ID",
+  "type": "response.status_changed",
+  "created_at": 1763510400,
+  "delivery": { "key": "response.status_changed:in_progress:completed", "attempt": 1, "max_attempts": 4 },
+  "data": {
+    "id": "RESPONSE_ID",
+    "object": "response",
+    "kind": "response",
+    "status": "completed",
+    "model": "openai/gpt-6.2-sol",
+    "completion_window": "8h",
+    "polling_url": "https://api.phaseo.app/v1/responses/RESPONSE_ID",
+    "billing": { "currency": "usd", "estimated_user_cost": "0.07", "settled_user_cost": "0.02", "state": "settled" }
+  },
+  "status_change": { "previous_status": "in_progress", "status": "completed" }
+}
+```
+
+لا تتضمن Webhooks المخرجات: اجلب الاستجابة باستخدام `GET /v1/responses/{id}` لقراءتها.
 
 ## تابع سلسلة من الطلبات
 
@@ -224,6 +254,8 @@ curl -X POST https://api.phaseo.app/v1/responses/$RESPONSE_ID/cancel \
 | 400 | `validation_error` | نافذة `2h` أو `8h` دون `background: true` ("A completion window requires background to be true.")، أو مع `stream: true` ("A completion window requires stream to be false.")، أو مع `service_tier` غير `auto` أو `default` أو `standard`. تفشل أي قيمة غير معروفة لـ `completion_window` في التحقق من المخطط. |
 | 400 | `validation_error`، السبب `background_window_unsupported` | لا يوجد مسار OpenAI لهذا النموذج وهذه النافذة. |
 | 400 | `validation_error`، الكلمة المفتاحية `unsupported_param` | تم تعيين `previous_response_id` أو `conversation`. |
+| 400 | `validation_error` | `webhook` دون `background: true` ("webhook requires background to be true.") أو مع `stream: true` ("webhook requires stream to be false."). |
+| 400 | `validation_error`، السبب `response_webhook_endpoint_not_found_or_inactive` | `webhook.endpoint_id` ليس نقطة نهاية Webhook نشطة في مساحة عملك. |
 | 400 | `invalid_request` | تشترط مساحة العمل عدم الاحتفاظ بالبيانات. |
 | 402 | `insufficient_funds` | الحجز أكبر من رصيدك المتاح. |
 | 429 | `key_limit_exceeded` أو `spend_rule_blocked` | سيتجاوز الحجز حدًّا لمفتاح API أو للقسم أو لمساحة العمل. |

@@ -13765,24 +13765,19 @@ components:
               description: Kennzeichnet eine Folge zusammengehöriger Hintergrundanfragen. Verwende sie bei Folgeanfragen mit demselben Modell und demselben Abschlussfenster erneut, um in der Warteschlange höher priorisiert zu werden.
         webhook:
           type: object
-          description: Webhook-Benachrichtigungen für eine Hintergrundantwort. Erfordert background true.
+          description: Webhook-Benachrichtigungen für eine Hintergrundantwort. Erfordert background true und stream false oder nicht gesetzt; sonst gibt die Anfrage 400 validation_error zurück.
           required:
             - endpoint_id
           additionalProperties: false
           properties:
             endpoint_id:
               type: string
-              description: Ein Webhook-Endpunkt in deinem Workspace.
+              description: Ein aktiver Webhook-Endpunkt in deinem Workspace. Ein unbekannter oder inaktiver Endpunkt gibt 400 validation_error mit dem Grund response_webhook_endpoint_not_found_or_inactive zurück.
             events:
               type: array
-              description: Zu sendende Ereignisse. Fehlt das Feld, gelten die Ereignisse, die der Endpunkt abonniert hat. response.completed wird auch für unvollständige Antworten gesendet.
+              description: 'Zu sendende Ereignisse: response.status_changed, response.completed (auch für unvollständige Antworten), response.failed und response.cancelled. Generische job.*-Ereignisse und Phasen ohne Präfix wie completed werden ebenfalls akzeptiert. Fehlt das Feld, gelten die Ereignisse, die der Endpunkt abonniert hat; neue Endpunkte haben keine response.*-Ereignisse abonniert, gib sie also hier an oder füge sie dem Endpunkt hinzu.'
               items:
                 type: string
-                enum:
-                  - response.completed
-                  - response.failed
-                  - response.cancelled
-                  - response.status_changed
         include:
           type: array
           items:
