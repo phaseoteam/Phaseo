@@ -54,9 +54,9 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_provider_async_turnaround (
     aggregate.async_tier,
     aggregate.jobs,
     aggregate.completed_jobs,
-    case when aggregate.jobs >= aggregate.min_jobs then round(aggregate.p50_turnaround_ms, 0) else null end,
-    case when aggregate.jobs >= aggregate.min_jobs then round(aggregate.p90_turnaround_ms, 0) else null end,
-    case when aggregate.jobs >= aggregate.min_jobs and aggregate.windowed_jobs > 0
+    case when aggregate.completed_jobs >= aggregate.min_jobs then round(aggregate.p50_turnaround_ms, 0) else null end,
+    case when aggregate.completed_jobs >= aggregate.min_jobs then round(aggregate.p90_turnaround_ms, 0) else null end,
+    case when aggregate.windowed_jobs >= aggregate.min_jobs
       then round(aggregate.within_window_jobs / aggregate.windowed_jobs * 100, 2)
       else null end,
     aggregate.last_completed_at
@@ -66,7 +66,7 @@ $function$;
 
 GRANT EXECUTE ON FUNCTION "public"."get_v2_model_provider_async_turnaround"(text, integer, integer) TO "service_role";
 
-COMMENT ON FUNCTION "public"."get_v2_model_provider_async_turnaround"(text, integer, integer) IS 'Time to result for async jobs (background Responses windows, provider Batch) per provider and async tier: P50/P90 turnaround of completed jobs and the share of finished, failed or expired jobs completed inside their window. Percentiles and share are null below p_min_jobs.';
+COMMENT ON FUNCTION "public"."get_v2_model_provider_async_turnaround"(text, integer, integer) IS 'Time to result for async jobs (background Responses windows, provider Batch) per provider and async tier: P50/P90 turnaround of completed jobs and the share of finished, failed or expired jobs completed inside their window. Percentiles are null below p_min_jobs completed jobs; the share is null below p_min_jobs non-cancelled jobs.';
 
 REVOKE ALL ON FUNCTION "public"."get_v2_model_provider_async_turnaround"(text, integer, integer) FROM "postgres";
 
