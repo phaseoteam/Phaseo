@@ -183,10 +183,11 @@ export type ResponseHoldResult = {
 };
 
 /**
- * Holds the upper-bound cost of a background response. A workspace-level hold: the wallet RPCs
- * give a hold with a key ID batch semantics (placeholder usage rows per request), so key limits
- * apply when the job is billed, on the request's own row, not to the hold.
- * TODO(PHA-606): teach the wallet RPCs a response_hold prefix so key limits see the hold too.
+ * Holds the upper-bound cost of a background response. Like a video hold, it carries the request
+ * key (one request), so the key's spend and request limits and key/department budgets count it
+ * until it settles; the wallet RPCs treat `response_hold:` like `video_hold:` and create no batch
+ * placeholder rows for it (migration 20261119091300). An OAuth access token has no key row, so
+ * its hold is workspace-level.
  */
 export async function reserveBackgroundResponseCredits(args: {
 	workspaceId: string;
