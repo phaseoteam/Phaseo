@@ -23,6 +23,7 @@ import {
 	type ResponseJobMeta,
 } from "@core/background-responses";
 import { finalizeBackgroundResponse } from "@core/response-finalization";
+import { dispatchBackgroundResponseWebhooks } from "@core/response-user-webhooks";
 import { releaseWalletReservation } from "@core/wallet-reservations";
 
 export type ResponseReconciliationSummary = {
@@ -101,11 +102,14 @@ async function closeMissingResponseJob(record: AsyncOperationRecord, httpStatus:
 			releaseRefId: record.internalId,
 		});
 	}
+	const status = isTerminalResponseStatus(record.status) ? record.status : "failed";
 	await saveBackgroundResponseJob(record, {
-		status: isTerminalResponseStatus(record.status) ? record.status : "failed",
+		status,
 		meta: { billingReason: `upstream_missing_${httpStatus}`, charged: false, finalizedAt: new Date().toISOString() },
 	});
 	await markAsyncOperationBilled(record.workspaceId, RESPONSE_ASYNC_KIND, record.internalId);
+	// A job the provider lost sends response.failed (it never reached a result).
+	dispatchBackgroundResponseWebhooks({ record, status });
 	console.error("background_response_upstream_missing", {
 		workspaceId: record.workspaceId,
 		responseId: record.internalId,

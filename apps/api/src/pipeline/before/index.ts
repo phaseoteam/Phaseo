@@ -580,8 +580,8 @@ async function runBeforeRequest(
         return { ok: false, response: err("gateway_error", { reason: "legacy_speed_model_resolution_failed", request_id: requestId, workspace_id: workspaceId }) };
     }
 
-	if (endpoint === "video.generation" && body?.webhook?.endpointId) {
-		const webhookEndpoint = await timer.span("validateVideoWebhookEndpoint", () =>
+	if ((endpoint === "video.generation" || endpoint === "responses") && body?.webhook?.endpointId) {
+		const webhookEndpoint = await timer.span("validateAsyncWebhookEndpoint", () =>
 			getWebhookEndpointSigningConfig({
 				workspaceId,
 				endpointId: body.webhook.endpointId,
@@ -591,7 +591,9 @@ async function runBeforeRequest(
 			return {
 				ok: false,
 				response: err("validation_error", {
-					reason: "video_webhook_endpoint_not_found_or_inactive",
+					reason: endpoint === "responses"
+						? "response_webhook_endpoint_not_found_or_inactive"
+						: "video_webhook_endpoint_not_found_or_inactive",
 					message: "webhook.endpoint_id must reference an active webhook endpoint in this workspace.",
 					request_id: requestId,
 					workspace_id: workspaceId,

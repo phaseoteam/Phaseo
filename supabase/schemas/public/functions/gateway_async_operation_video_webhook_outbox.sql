@@ -9,13 +9,13 @@ declare
   v_current text := lower(coalesce(new.status, ''));
   v_terminal_phase text;
 begin
-  if new.kind not in ('video', 'batch')
+  if new.kind not in ('video', 'batch', 'response')
      or new.meta->'webhook' is null
      or new.meta->'webhook' = 'null'::jsonb then
     return new;
   end if;
 
-  if tg_op = 'INSERT' then
+  if tg_op = 'INSERT' and new.kind <> 'response' then
     perform public.enqueue_gateway_async_webhook_delivery(
       new.workspace_id, new.kind, new.internal_id,
       new.kind || '.created', new.kind || '.created', 'created', null, null, v_current
@@ -34,14 +34,25 @@ begin
   );
   end if;
 
-  v_terminal_phase := case v_current
-    when 'completed' then 'completed'
-    when 'failed' then 'failed'
-    when 'cancelled' then 'cancelled'
-    when 'canceled' then 'cancelled'
-    when 'expired' then 'expired'
-    else null
-  end;
+  if new.kind = 'response' then
+    v_terminal_phase := case v_current
+      when 'completed' then 'completed'
+      when 'incomplete' then 'completed'
+      when 'failed' then 'failed'
+      when 'cancelled' then 'cancelled'
+      when 'canceled' then 'cancelled'
+      else null
+    end;
+  else
+    v_terminal_phase := case v_current
+      when 'completed' then 'completed'
+      when 'failed' then 'failed'
+      when 'cancelled' then 'cancelled'
+      when 'canceled' then 'cancelled'
+      when 'expired' then 'expired'
+      else null
+    end;
+  end if;
   if v_terminal_phase is not null then
     perform public.enqueue_gateway_async_webhook_delivery(
       new.workspace_id, new.kind, new.internal_id,

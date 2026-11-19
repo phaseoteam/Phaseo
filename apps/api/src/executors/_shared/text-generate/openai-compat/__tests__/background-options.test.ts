@@ -29,6 +29,19 @@ describe("Responses background_options on the wire", () => {
 		expect(request.service_tier).toBeUndefined();
 	});
 
+	it("never forwards the gateway-only webhook", () => {
+		const request = irToOpenAIResponses(
+			ir({
+				backgroundOptions: { completionWindow: "2h" },
+				rawRequest: { background: true, webhook: { endpoint_id: "we_1", events: ["response.completed"] } },
+			} as Partial<IRChatRequest>),
+			"gpt-6.2-sol",
+			"openai",
+		);
+		expect(request.background).toBe(true);
+		expect(request).not.toHaveProperty("webhook");
+	});
+
 	it("never sends background_options to another provider", () => {
 		const request = irToOpenAIResponses(ir({ backgroundOptions: { completionWindow: "2h" } }), "gpt-6.2-sol", "azure");
 		expect(request.background_options).toBeUndefined();

@@ -166,6 +166,24 @@ describe("handleBackgroundResponseSubmit", () => {
 		expect(args.requestCount).toBeUndefined();
 	});
 
+	it("stores the parsed request webhook on the job, and none when the request has none", async () => {
+		const webhook = { endpointId: "we_1", secret: null, events: ["response.completed"] };
+		await handleBackgroundResponseSubmit(
+			makeCtx({ model: "openai/gpt-6.2-astra", input: "hi", background: true, max_output_tokens: 10, webhook }),
+			makeResult(),
+			"queued",
+		);
+		expect(upsertAsyncOperationMock).toHaveBeenCalledWith(expect.objectContaining({
+			kind: "response",
+			status: "queued",
+			meta: expect.objectContaining({ webhook }),
+		}));
+
+		upsertAsyncOperationMock.mockClear();
+		await handleBackgroundResponseSubmit(makeCtx({ model: "openai/gpt-6.2-astra", input: "hi", background: true, max_output_tokens: 10 }), makeResult(), "queued");
+		expect((upsertAsyncOperationMock.mock.calls[0]![0] as { meta: Record<string, unknown> }).meta).not.toHaveProperty("webhook");
+	});
+
 	it("marks the request row as a background response for the spend functions", async () => {
 		const body = { model: "openai/gpt-6.2-astra", input: "hi", background: true, max_output_tokens: 10 };
 		await handleBackgroundResponseSubmit(makeCtx(body), makeResult(), "queued");

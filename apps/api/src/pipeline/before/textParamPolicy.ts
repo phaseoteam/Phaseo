@@ -236,6 +236,8 @@ const TEXT_ENDPOINT_REGISTRY: Record<TextEndpoint, EndpointParamRegistry> = {
 			"truncation",
 			"background",
 			"background_options",
+			// Gateway-only: customer webhook for a background response (no canonical param, never forwarded).
+			"webhook",
 			"user",
 			"meta",
 			"echo_upstream_request",

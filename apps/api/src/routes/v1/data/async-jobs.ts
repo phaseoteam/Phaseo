@@ -32,7 +32,8 @@ export function parseAsyncWebsocketOptions(url: URL): {
 
 function toTerminalStatus(value: unknown): "completed" | "failed" | "cancelled" | null {
 	const normalized = String(value ?? "").trim().toLowerCase();
-	if (normalized === "completed") return "completed";
+	// "incomplete": a background response that stopped early is finished too.
+	if (normalized === "completed" || normalized === "incomplete") return "completed";
 	if (normalized === "failed") return "failed";
 	if (normalized === "cancelled") return "cancelled";
 	return null;

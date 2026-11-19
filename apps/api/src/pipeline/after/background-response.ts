@@ -30,6 +30,10 @@ import { enrichSuccessPayload, formatClientPayload } from "./payload";
 import { loadProviderPricing } from "./pricing";
 import { withServedModel } from "./served-model";
 
+function isWebhookConfig(value: unknown): value is Record<string, unknown> {
+	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
 export function backgroundResponseStatus(ctx: PipelineContext, result: RequestResult): IRAsyncResponseStatus | undefined {
 	if (ctx.endpoint !== "responses" || ctx.stream) return undefined;
 	return (result.ir as IRChatResponse | undefined)?.asyncStatus;
@@ -159,6 +163,9 @@ export async function handleBackgroundResponseSubmit(
 		reservationStatus: hold.status,
 		estimate: hold.estimate,
 		createdAt: Date.now(),
+		// The parsed request webhook ({ endpointId, events }), stored as video stores it; the
+		// gateway_async_operations outbox and core/response-user-webhooks read it from here.
+		...(isWebhookConfig(body.webhook) ? { webhook: body.webhook } : {}),
 	};
 	try {
 		await upsertAsyncOperation({

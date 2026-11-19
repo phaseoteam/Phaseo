@@ -54,6 +54,41 @@ describe("ResponsesSchema background_options", () => {
 	});
 });
 
+describe("ResponsesSchema webhook", () => {
+	const body = { model: "openai/gpt-6.2-sol", input: "hi", background: true };
+	const issues = (value: Record<string, unknown>) => {
+		const parsed = ResponsesSchema.safeParse(value);
+		return parsed.success ? [] : parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+	};
+
+	it("accepts an endpoint webhook on a background request and parses it like video", () => {
+		const parsed = ResponsesSchema.safeParse({ ...body, webhook: { endpoint_id: "we_1", events: ["response.completed", "response.canceled"] } });
+		expect(parsed.success).toBe(true);
+		expect((parsed as { data: Record<string, unknown> }).data.webhook).toEqual({
+			endpointId: "we_1",
+			secret: null,
+			events: ["response.completed", "response.cancelled"],
+		});
+		const withoutEvents = ResponsesSchema.safeParse({ ...body, webhook: { endpoint_id: "we_1" } });
+		expect((withoutEvents as { data: Record<string, unknown> }).data.webhook).toEqual({ endpointId: "we_1", secret: null, events: [] });
+	});
+
+	it("requires background: true and no streaming", () => {
+		const { background: _background, ...foreground } = body;
+		expect(issues({ ...foreground, webhook: { endpoint_id: "we_1" } })).toEqual(["webhook: webhook requires background to be true."]);
+		expect(issues({ ...body, background: false, webhook: { endpoint_id: "we_1" } })).toEqual(["webhook: webhook requires background to be true."]);
+		expect(issues({ ...body, stream: true, webhook: { endpoint_id: "we_1" } })).toEqual(["webhook: webhook requires stream to be false."]);
+	});
+
+	it("rejects unknown keys, a URL instead of an endpoint and unsupported events", () => {
+		expect(issues({ ...body, webhook: { endpoint_id: "we_1", secret: "whsec" } }).length).toBeGreaterThan(0);
+		expect(issues({ ...body, webhook: { url: "https://example.com/hook" } }).length).toBeGreaterThan(0);
+		expect(issues({ ...body, webhook: { endpoint_id: "" } }).length).toBeGreaterThan(0);
+		expect(issues({ ...body, webhook: { endpoint_id: "we_1", events: ["response.progress"] } }).length).toBeGreaterThan(0);
+		expect(issues({ ...body, webhook: { endpoint_id: "we_1", events: ["video.completed"] } }).length).toBeGreaterThan(0);
+	});
+});
+
 describe("routing", () => {
 	it("serves discounted windows only on OpenAI for the beta models", () => {
 		expect(routeSupportsDiscountedWindow("openai", "gpt-6.2-sol")).toBe(true);

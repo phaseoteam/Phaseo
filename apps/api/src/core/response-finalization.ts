@@ -7,7 +7,7 @@
 //      none), updates the submission's gateway_requests row, and marks the job billed once.
 //      Idempotent: the computed cost is kept on the job so a retry settles the same amount, the
 //      wallet RPCs are once-only per reservation / charge ID, and billed_at stops later finalizers.
-// TODO(PHA-606): a reconciliation cron for jobs nobody polls, and webhook forwarding.
+//      Customer webhooks for the job are sent once its status is written (core/response-user-webhooks).
 
 import { isAsyncOperationBilled, markAsyncOperationBilled, type AsyncOperationRecord } from "@core/async-operations";
 import {
@@ -22,6 +22,7 @@ import {
 	type ResponseJobMeta,
 	type ResponseJobStatus,
 } from "@core/background-responses";
+import { dispatchBackgroundResponseWebhooks } from "@core/response-user-webhooks";
 import { releaseWalletReservation, settleWalletReservation } from "@core/wallet-reservations";
 import { syncWorkspaceUsageRollupForRequest } from "@core/workspace-usage-rollups";
 import { normalizeTextUsageForPricing } from "@executors/_shared/usage/text";
@@ -188,10 +189,26 @@ export async function finalizeBackgroundResponse(args: {
 		// A stale read never moves a finished job back.
 		if (record.status !== status && !isTerminalResponseStatus(record.status)) {
 			await saveBackgroundResponseJob(record, { status });
+			dispatchBackgroundResponseWebhooks({ record, status });
 		}
 		return { status, charged: false, costNanos: 0, reason: "not_terminal" };
 	}
 
+	const result = await billTerminalBackgroundResponse({ ...args, status, record, meta });
+	// After billing, so the event carries the settled cost. Each event is sent once per job.
+	dispatchBackgroundResponseWebhooks({ record, status: result.status ?? status });
+	return result;
+}
+
+async function billTerminalBackgroundResponse(args: {
+	workspaceId: string;
+	responseId: string;
+	upstream: Record<string, any>;
+	status: ResponseJobStatus;
+	record: AsyncOperationRecord;
+	meta: ResponseJobMeta;
+}): Promise<FinalizeBackgroundResponseResult> {
+	const { status, record, meta } = args;
 	if (record.billedAt || await isAsyncOperationBilled(args.workspaceId, "response", args.responseId)) {
 		return {
 			status: readResponseJobStatus(record.status) ?? status,

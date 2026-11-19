@@ -75,6 +75,8 @@ export type ResponseJobMeta = {
 	reservationStatus: string;
 	estimate: ResponseHoldEstimate | null;
 	createdAt: number;
+	/** The request's parsed `webhook` (endpoint ID and events); absent when none was given. */
+	webhook?: Record<string, unknown>;
 	// Written on finalization.
 	finalizedAt?: string;
 	upstreamServiceTier?: string | null;

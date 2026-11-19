@@ -310,12 +310,29 @@ export const BatchSchema = lazySchema(() => z.object({
 }));
 export type BatchRequest = z.infer<typeof BatchSchema>;
 
+// Gateway-only webhook for a background response (never forwarded upstream). Same shape as video.
+const ResponseWebhookSchema = lazySchema(() => z.object({
+    endpoint_id: z.string().min(1),
+    events: z.array(z.string().min(1)).optional(),
+}).strict().transform((value, ctx) => {
+    const parsed = parseAsyncWebhookConfig("response", value);
+    if (!parsed) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Invalid response webhook configuration. Supported events: response.status_changed, response.completed, response.failed, response.cancelled.",
+        });
+        return z.NEVER;
+    }
+    return parsed;
+}));
+
 // Responses schema (OAI Responses API)
 export const ResponsesSchema = lazySchema(() => z.object({
     model: z.string().min(1),
     input: z.union([z.string(), z.array(z.any()), z.record(z.string(), z.any())]),
     session_id: z.string().trim().min(1).max(256).optional(),
     background: z.boolean().optional(),
+    webhook: ResponseWebhookSchema.optional(),
     background_options: z.object({
         completion_window: z.enum(BACKGROUND_COMPLETION_WINDOWS).optional(),
         continuation_id: z.string().trim().min(1).max(256).optional(),
@@ -366,6 +383,14 @@ export const ResponsesSchema = lazySchema(() => z.object({
     validateResponsesInputAssistantPhase((obj as any).input, ctx);
     for (const issue of validateBackgroundOptions(obj as Record<string, unknown>)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: issue.path, message: issue.message });
+    }
+    if ((obj as any).webhook !== undefined) {
+        if ((obj as any).background !== true) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["webhook"], message: "webhook requires background to be true." });
+        } else if ((obj as any).stream === true) {
+            // A streamed background response is not recorded as a job, so the webhook could never fire.
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["webhook"], message: "webhook requires stream to be false." });
+        }
     }
 }).transform((obj) => {
     const next: any = { ...obj };
