@@ -65,10 +65,12 @@ Each app keeps its own `components/ui/*.tsx` files as one-line re-exports, so co
 ## Using it in an app
 
 1. Add `"@phaseo/ui": "workspace:*"` to the app's dependencies. The app also needs the peer dependencies: `react`, `react-dom`, `@base-ui/react`, `class-variance-authority` and `lucide-react`, plus `cmdk` if it uses `@phaseo/ui/command`.
-2. Point Tailwind at the package source from the app's main CSS file, or the classes used only here are left out of the build:
+2. Point Tailwind at the package source from the app's main CSS file, or the classes used only here are left out of the build. `Callout` and `InlineChip` take their colour classes from `@phaseo/app-kit/ui-recipes`, so scan those recipe files too, or a `tone="critical"` callout loses its colours:
 
    ```css
    @source "<relative path to>/packages/shared/ui/src";
+   @source "<relative path to>/packages/shared/app-kit/src/ui-recipes/callout.ts";
+   @source "<relative path to>/packages/shared/app-kit/src/ui-recipes/inline-chip.ts";
    ```
 
 3. Next.js only: add `@phaseo/ui` to `transpilePackages` in `next.config.mjs`.
