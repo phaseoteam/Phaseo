@@ -22,7 +22,7 @@ import { WEB_QUERY_POLICIES } from "@/lib/query/policies";
 import { webQueryKeys } from "@/lib/query/queryKeys";
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "@/i18n/react";
-import { MONEY_LOCALE } from "@phaseo/app-kit/format";
+import { formatAutoRoutingPrice } from "./autoRoutingPrice";
 
 type ModelOption = { id: string; label: string; organisationId: string; organisationName: string; releaseDate: string | null; releaseTimestamp: number | null; providerCount: number; inputPrice: number | null; outputPrice: number | null };
 const TEXT_CAPABILITIES = new Set(["responses", "chat/completions", "chat.completions", "messages", "text.generate"]);
@@ -65,11 +65,7 @@ function buildModelOptions(models: GatewaySupportedModel[]): ModelOption[] {
 	return [...byId.values()].toSorted(compareModelOptions);
 }
 function matchesPattern(modelId: string, patterns: string[]): boolean { if (!patterns.length) return true; return patterns.some((pattern) => { const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*"); return new RegExp(`^${escaped}$`, "i").test(modelId); }); }
-function priceLabel(value: number | null): string {
-	return value === null
-		? "—"
-		: `${new Intl.NumberFormat(MONEY_LOCALE, { maximumFractionDigits: 2 }).format(value)}`;
-}
+const priceLabel = formatAutoRoutingPrice;
 function configurationFingerprint(value: { allowedPatterns: string[]; spendProfile: AutoRoutingSpendProfile; maxInputPricePerMillion: number | null; maxOutputPricePerMillion: number | null; objective: AutoRoutingObjective; allowFallbacks: boolean }) { return JSON.stringify([value.allowedPatterns, value.spendProfile, value.maxInputPricePerMillion, value.maxOutputPricePerMillion, value.objective, value.allowFallbacks]); }
 
 function EligibleModelList({ models, loading, error }: { models: ModelOption[]; loading: boolean; error: unknown }) {
