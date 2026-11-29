@@ -19,7 +19,7 @@ import {
 	Search,
 	SendHorizontal,
 	SquarePen,
-	Sparkles,
+	Lightbulb,
 	Star,
 	Trash2,
 	X,
@@ -2387,7 +2387,7 @@ export default function CouncilClient({
 																runIsRetryingSources
 															}
 														>
-											{synthesisBusy ? <RoomWorkingIndicator label={t("synthesisingIndicator")} size={16} showLabel={false} /> : <Sparkles className="mr-2 h-4 w-4" />}
+											{synthesisBusy ? <RoomWorkingIndicator label={t("synthesisingIndicator")} size={16} showLabel={false} /> : <Lightbulb className="mr-2 h-4 w-4" />}
 											{synthesisBusy ? t("synthesising") : selectedRun.isSynthesised ? t("resynthesise") : t("synthesize")}
 														</Button>
 													</div>
@@ -2420,7 +2420,7 @@ export default function CouncilClient({
 																					: section.key === "partial_coverage"
 																						? Clock3
 																						: section.key === "unique_insights"
-																							? Sparkles
+																							? Lightbulb
 																							: X;
 																		return (
 																			<div

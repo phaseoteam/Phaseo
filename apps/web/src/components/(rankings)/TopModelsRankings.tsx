@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { formatRoundedCount } from "@/lib/formatRoundedCount";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
-import { TrendingUp, TrendingDown, Minus, Sparkles } from "lucide-react";
+import { TrendingUp, TrendingDown, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
     Table,
@@ -72,7 +72,7 @@ export function TopModelsRankings({
             case "new":
                 return (
                     <Badge variant="secondary" className="text-xs">
-                        <Sparkles className="h-3 w-3 mr-1" />
+                        <Plus className="h-3 w-3 mr-1" />
                         {t("usageChangeNew")}
                     </Badge>
                 );

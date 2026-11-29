@@ -1,5 +1,5 @@
 import Link from "@/components/link";
-import { Calendar, Sparkles, TrendingUp, Check } from "lucide-react";
+import { Calendar, Boxes, TrendingUp, Check } from "lucide-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { apiProviderUpdatesQuery } from "../apiProvider.queries";
 import type { APIProviderRecentModel } from "@/lib/fetchers/api-providers/providerDataTypes";
@@ -137,7 +137,7 @@ export default function Updates({
 						<Empty>
 							<EmptyHeader>
 								<EmptyMedia variant="icon">
-									<Sparkles className="h-5 w-5" />
+									<Boxes className="h-5 w-5" />
 								</EmptyMedia>
 								<EmptyTitle>{t("noRecentModels")}</EmptyTitle>
 								<EmptyDescription>
@@ -174,7 +174,7 @@ export default function Updates({
 							<DisplayNumber value={recentModels.length} />
 						</div>
 						<p className="text-sm text-muted-foreground flex items-center justify-center gap-1">
-							<Sparkles className="h-3 w-3" />
+							<Boxes className="h-3 w-3" />
 							{t("totalModelsAvailable")}
 						</p>
 					</div>

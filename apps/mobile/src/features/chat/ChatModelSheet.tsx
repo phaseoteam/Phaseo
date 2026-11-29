@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react-native";
+import { Gift } from "lucide-react-native";
 import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { Badge, Chip, ChipRow, toast } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
@@ -96,7 +96,7 @@ export function ChatModelSheet({ chatId, models, settings, open, onClose }: { ch
       onQuery={(value) => { setQuery(value); setExpanded(false); }}
       controls={(
         <ChipRow>
-          <Chip label="Free" icon={Sparkles} selected={filters.free} onPress={() => setFilters((current) => ({ ...current, free: !current.free }))} />
+          <Chip label="Free" icon={Gift} selected={filters.free} onPress={() => setFilters((current) => ({ ...current, free: !current.free }))} />
           <Chip label="New" selected={filters.new} onPress={() => setFilters((current) => ({ ...current, new: !current.new }))} />
         </ChipRow>
       )}
