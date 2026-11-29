@@ -1,9 +1,10 @@
 import Link from "@/components/link";
 import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "@/i18n/react";
-import { AlertCircle, AudioLines, Braces, CheckCircle2, ChevronDown, CircleDot, FileAudio, FlaskConical, ImageIcon, MessageSquareText, Play, Search, ShieldCheck, Zap, Square, Video, XCircle } from "lucide-react";
+import { AudioLines, Braces, CheckCircle2, ChevronDown, CircleDot, FileAudio, FlaskConical, ImageIcon, MessageSquareText, Play, Search, ShieldCheck, Zap, Square, Video, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
@@ -155,7 +156,7 @@ export default function ModelTestPlaygroundClient({ models }: { models: GatewayS
 						<Picker title={t("providers")} description={activeProviders.length ? t("selectedCount", { count: activeProviders.length }) : t("allCompatibleProviders")} query={providerQuery} onQuery={setProviderQuery} items={filteredProviders} selected={activeProviders} onSelected={setSelectedProviders} />
 					</div>
 					{definition.parameters ? <Card><CardHeader className="pb-3"><div className="flex flex-wrap items-start justify-between gap-3"><div><CardTitle className="text-base">{t("quickTestPacks")}</CardTitle><CardDescription>{t("quickTestPacksDescription")}</CardDescription></div><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => setProbeIds(PARAMETER_PROBES.filter((probe) => probe.expect === "accept").map((probe) => probe.id))}>{t("valid")}</Button><Button size="sm" variant="outline" onClick={() => setProbeIds(PARAMETER_PROBES.map((probe) => probe.id))}><Zap className="mr-1 h-3.5 w-3.5" />{t("boundsAndInvalid")}</Button><Button size="sm" variant="ghost" onClick={() => setProbeIds([])}>{t("smokeOnly")}</Button></div></div></CardHeader><CardContent className="flex flex-wrap gap-2">{PARAMETER_PROBES.map((probe) => <button key={probe.id} onClick={() => setProbeIds((current) => current.includes(probe.id) ? current.filter((id) => id !== probe.id) : [...current, probe.id])} className={`rounded-md border px-3 py-1.5 text-xs ${probeIds.includes(probe.id) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{probe.label} · {t(("expectation." + probe.expect) as never)}</button>)}</CardContent></Card> : null}
-					{error ? <div className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"><AlertCircle className="h-4 w-4" />{error}</div> : null}
+					{error ? <Callout tone="critical" role="alert">{error}</Callout> : null}
 					<Results results={results} passed={passed} failed={failed} />
 				</main>
 			</div>

@@ -3,6 +3,7 @@ import { Loader2, Play } from "lucide-react";
 import { useTranslations } from "@/i18n/react";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { sdkCode } from "@/lib/chat/sdkExport";
@@ -145,14 +146,14 @@ export function TemplateRunResult({ state }: { state: TemplateRunState }) {
 	}
 	if (state.status === "no_credits") {
 		return (
-			<p className="rounded-md border border-destructive/40 p-3 text-sm text-destructive" role="alert">
+			<Callout tone="critical" role="alert">
 				{t("presetTemplate.runNoCredits")}{" "}
 				<Link href="/settings/credits" className="font-medium underline underline-offset-4">{t("presetTemplate.runAddCredits")}</Link>
-			</p>
+			</Callout>
 		);
 	}
 	if (state.status === "failed") {
-		return <p className="whitespace-pre-wrap rounded-md border border-destructive/40 p-3 text-sm text-destructive" role="alert">{state.message}</p>;
+		return <Callout tone="critical" role="alert"><span className="whitespace-pre-wrap">{state.message}</span></Callout>;
 	}
 	return null;
 }

@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "@/lib/navigation";
 import { ArrowLeft, Info } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
 import {
 	Dialog,
@@ -757,9 +758,9 @@ export default function CreditsPurchaseDialog({
 					</section>
 
 					{err && (
-					<div className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-sm text-destructive">
+					<Callout tone="critical" role="alert">
 							{err}
-						</div>
+						</Callout>
 					)}
 				</div>
 

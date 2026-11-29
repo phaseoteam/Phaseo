@@ -9,6 +9,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { Callout } from '@/components/ui/callout'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import {
@@ -298,11 +299,9 @@ export function MFAEnrollmentFlow({
                         </DialogHeader>
 
                         <div className="space-y-4 py-4">
-                            <div className="rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-900/50 dark:bg-green-900/10">
-                                <p className="text-sm text-green-900 dark:text-green-200">
+                            <Callout tone="success" role="status">
 									{s("phraseYouAposLlNeedYourAuthenticatorAppToSignInFromNowOnKeepASecureBackupOfTheAuthenticatorConfigurationBeforeChangingDevices")}
-                                </p>
-                            </div>
+                            </Callout>
 
                             <div className="flex justify-end">
                                 <Button onClick={handleComplete}>

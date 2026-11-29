@@ -2,6 +2,7 @@ import Link from "@/components/link";
 import { useState, useTransition } from "react";
 import { useTranslations } from "@/i18n/react";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -70,15 +71,9 @@ export default function NotifierClient() {
 			</div>
 
 			{result ? (
-				<p
-					className={
-						result.ok
-							? "rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-700"
-							: "rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700"
-					}
-				>
+				<Callout tone={result.ok ? "success" : "critical"} role={result.ok ? "status" : "alert"}>
 					{resultMessage}
-				</p>
+				</Callout>
 			) : null}
 
 			<Card>

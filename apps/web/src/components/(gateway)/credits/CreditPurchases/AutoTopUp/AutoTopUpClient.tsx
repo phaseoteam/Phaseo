@@ -10,6 +10,7 @@ import {
 	DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
@@ -668,9 +669,9 @@ export default function AutoTopUpClient({
 							</section>
 
 							{error && (
-								<div className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-sm text-destructive">
+								<Callout tone="critical" role="alert">
 									{error}
-								</div>
+								</Callout>
 							)}
 							</div>
 						</ScrollArea>

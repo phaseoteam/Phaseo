@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "@/i18n/react";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -474,10 +475,9 @@ export function PresetPromptTemplateEditor({
 							</div>
 						</div>
 					) : (
-						<div className="space-y-2 rounded-md border border-destructive/40 p-3">
-							<div className="text-sm font-medium">{t("presetTemplate.issuesTitle")}</div>
+						<Callout tone="critical" role="status" title={t("presetTemplate.issuesTitle")}>
 							<IssueList issues={preview.issues} />
-						</div>
+						</Callout>
 					)}
 					<PresetTemplateRun savedReference={savedReference} hasUnsavedChanges={hasUnsavedChanges} variables={preview.ok ? preview.values : null} />
 				</section>

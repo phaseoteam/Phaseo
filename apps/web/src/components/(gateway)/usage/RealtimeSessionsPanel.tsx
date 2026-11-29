@@ -6,6 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { ChevronLeft, ChevronRight, ChevronsLeft, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -108,7 +109,7 @@ export default function RealtimeSessionsPanel({ sessions, page, pageSize, hasMor
 				{selected && <><ProviderInspectorSheetHeader className="border-b pr-16"><ProviderInspectorSheetTitle>{t("realtimeCopy.realtimeSession")}</ProviderInspectorSheetTitle><ProviderInspectorSheetDescription>{selected.model_id} · {selected.voice ?? t("realtimeCopy.defaultVoice")}</ProviderInspectorSheetDescription><div className="mt-2"><Status session={selected} /></div></ProviderInspectorSheetHeader>
 				<ScrollArea className="min-h-0 flex-1" viewportClassName="h-full"><div className="space-y-4 p-6">
 					<div className="flex items-center gap-2"><span className="break-all font-mono text-xs">{selected.session_id}</span><CopyButton content={selected.session_id} variant="ghost" size="sm" aria-label={t("realtimeCopy.copyCopySessionID")} /></div>
-					{selected.status === "billing_unresolved" && <p role="status" className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-sm">{t("realtimeCopy.unresolvedWarning")}</p>}
+					{selected.status === "billing_unresolved" && <Callout tone="warning" role="status">{t("realtimeCopy.unresolvedWarning")}</Callout>}
 					<DetailSection title={t("realtimeCopy.copyBilling")}><DetailKeyValueGrid items={[
 						{ label: t("realtimeCopy.copyCharged"), value: money(selected, selected.captured_nanos) }, { label: t("realtimeCopy.copyCurrentlyHeld"), value: money(selected, held(selected)) },
 						{ label: t("realtimeCopy.copyReleased"), value: money(selected, selected.released_nanos) }, { label: selected.final_cost_nanos == null ? t("realtimeCopy.copyEstimatedCost") : t("realtimeCopy.finalCost"), value: money(selected, selected.final_cost_nanos ?? selected.estimated_cost_nanos) },

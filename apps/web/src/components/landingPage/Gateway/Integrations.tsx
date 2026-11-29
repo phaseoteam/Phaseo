@@ -12,6 +12,7 @@ import {
 	TerminalSquare,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Logo } from "@/components/Logo";
 
 export function Integrations() {
@@ -220,13 +221,9 @@ const result = await client.chat.completions.create({
 								</div>
 							</div>
 
-							<div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-4 dark:border-emerald-900/70 dark:bg-emerald-950/30">
-								<p className="flex items-start gap-2 text-sm text-emerald-900 dark:text-emerald-100">
-									<ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-									<span>
-										{t("landingGaps.migrationHelp")}</span>
-								</p>
-							</div>
+							<Callout tone="success" icon={ShieldCheck}>
+								{t("landingGaps.migrationHelp")}
+							</Callout>
 						</CardContent>
 					</Card>
 

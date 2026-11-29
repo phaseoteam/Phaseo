@@ -1,10 +1,11 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
-import { ArrowUpRight, Ban, ChevronLeft, ChevronRight, CircleCheck, Clock3, Info, PanelRight } from "lucide-react";
+import { ArrowUpRight, Ban, ChevronLeft, ChevronRight, CircleCheck, Clock3, PanelRight } from "lucide-react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Link } from "@/i18n/navigation";
 import { Logo } from "@/components/Logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ParameterHoverChip } from "@/components/(data)/model/pricing/ParameterHoverChip";
@@ -581,15 +582,9 @@ export function ProviderModelDetailsSheet({
 											{params.map((param) => <ParameterHoverChip key={param} param={param} />)}
 										</div>
 									) : (
-										<div className="rounded-md border border-amber-200/80 bg-amber-50/60 px-3 py-3 dark:border-amber-900/70 dark:bg-amber-950/20">
-											<div className="flex items-start gap-2">
-												<Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />
-												<div>
-													<p className="text-sm font-medium text-foreground">{tQuickstart("supportNotDocumented")}</p>
-													<p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tQuickstart("supportNotDocumentedDescription")}</p>
-												</div>
-											</div>
-										</div>
+										<Callout tone="warning" title={tQuickstart("supportNotDocumented")}>
+											{tQuickstart("supportNotDocumentedDescription")}
+										</Callout>
 									)}
 								</InspectorSection>
 							</div>

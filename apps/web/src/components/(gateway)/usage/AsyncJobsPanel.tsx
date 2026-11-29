@@ -23,6 +23,7 @@ import {
 } from "@/features/gateway/usage/server-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import {
 	ProviderInspectorSheet,
 	ProviderInspectorSheetContent,
@@ -1169,12 +1170,11 @@ function AsyncJobDetailSheet({
 												{formattedRequestError?.message ?? job.request_error_message}
 											</div>
 											{formattedRequestError?.hint ? (
-												<div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-									<div className="mb-1 font-medium text-amber-900">{s("Hint")}</div>
+												<Callout tone="warning" title={s("Hint")}>
 													<div className="whitespace-pre-wrap break-words">
 														{formattedRequestError.hint}
 													</div>
-												</div>
+												</Callout>
 											) : null}
 											{formattedRequestError?.generationId ? (
 												<div className="flex items-center gap-2 text-xs text-muted-foreground">

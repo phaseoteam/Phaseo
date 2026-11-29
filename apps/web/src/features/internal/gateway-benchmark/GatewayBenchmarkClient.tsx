@@ -11,6 +11,7 @@ import type {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import {
 	Card,
 	CardContent,
@@ -370,9 +371,9 @@ function LiveStreamPane({
 				</div>
 
 				{state.error ? (
-					<div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+					<Callout tone="critical" role="alert">
 						{t("providerError", { message: state.error })}
-					</div>
+					</Callout>
 				) : null}
 			</CardContent>
 		</Card>
@@ -861,9 +862,9 @@ export default function GatewayBenchmarkClient() {
 													) : null}
 													<FramePreview result={result} />
 													{result.error ? (
-														<div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+														<Callout tone="critical" role="status">
 															{result.error}
-														</div>
+														</Callout>
 													) : null}
 												</div>
 											) : null,

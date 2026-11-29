@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { localizedInternalCatalogError } from "@/i18n/internal-catalog-errors";
@@ -155,7 +156,7 @@ export default function ModelSuccessorRoutingPanel({ modelId }: { modelId: strin
 				</div>
 			) : null}
 			{error ? (
-				<p className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>
+				<Callout tone="critical" role="alert">{error}</Callout>
 			) : null}
 		</div>
 	);

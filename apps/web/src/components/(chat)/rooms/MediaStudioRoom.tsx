@@ -30,6 +30,7 @@ import {
 	type NonTextRoomId,
 } from "@/lib/indexeddb/chatRoomHistory";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import {
 	Dialog,
 	DialogContent,
@@ -1912,14 +1913,11 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 
 			<div className="flex min-h-0 flex-1 flex-col overflow-auto overscroll-contain px-4 py-5 md:px-6">
 				{hasPendingEntries ? (
-					<div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200">
-						<CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-						<p>
-							{isImageRoom
-								? t("mediaStudio.imageGenerationInProgress")
-								: t("mediaStudio.videoGenerationInProgress")}
-						</p>
-					</div>
+					<Callout tone="warning" role="status" className="mb-4">
+						{isImageRoom
+							? t("mediaStudio.imageGenerationInProgress")
+							: t("mediaStudio.videoGenerationInProgress")}
+					</Callout>
 				) : null}
 				{entries.length === 0 ? (
 					<RoomEmptyState
@@ -2257,12 +2255,9 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 						</p>
 					) : null}
 					{infoNotice ? (
-						<div className="rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 dark:border-blue-900/50 dark:bg-blue-950/20">
-							<div className="flex items-start gap-2">
-								<Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" />
-								<p className="text-xs text-blue-800 dark:text-blue-100">{infoNotice}</p>
-							</div>
-						</div>
+						<Callout tone="info" role="status">
+							{infoNotice}
+						</Callout>
 					) : null}
 					{error ? <RoomErrorNotice error={error} /> : null}
 					<RoomComposerSurface className="flex flex-col gap-1 px-2 py-1 sm:flex-row sm:items-center">
