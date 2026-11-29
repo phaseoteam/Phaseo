@@ -103,6 +103,7 @@ import {
 	Trash2,
 	X,
 } from "lucide-react";
+import { copyWithTextarea } from "@/lib/clipboard";
 
 type ModerationHistoryPayload = {
 	conversationId?: string;
@@ -898,24 +899,7 @@ export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) 
 	const copyText = (value: string): boolean => {
 		const nextValue = value;
 		if (!nextValue.trim()) return false;
-		try {
-			const textArea = document.createElement("textarea");
-			textArea.value = nextValue;
-			textArea.setAttribute("readonly", "");
-			textArea.style.position = "fixed";
-			textArea.style.left = "-9999px";
-			textArea.style.top = "0";
-			textArea.style.opacity = "0";
-			document.body.appendChild(textArea);
-			textArea.focus();
-			textArea.select();
-			textArea.setSelectionRange(0, textArea.value.length);
-			const copied = document.execCommand("copy");
-			document.body.removeChild(textArea);
-			if (copied) return true;
-		} catch {
-			// fall through to prompt fallback
-		}
+		if (copyWithTextarea(nextValue)) return true;
 
 		window.prompt("Copy text:", nextValue);
 		return false;
