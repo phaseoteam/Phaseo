@@ -25,7 +25,7 @@ import {
 	Clock3,
 	Globe2,
 	Route,
-	Sparkles,
+	ListChecks,
 	Type as TypeIcon,
 	Layers3,
 	CalendarDays,
@@ -1557,7 +1557,7 @@ export default function ModelsTableDisplay({
 			<AccordionItem value="features" className="border-border/70">
 				<AccordionTrigger className="px-2 py-3 text-sm no-underline hover:no-underline">
 					<span className="flex items-center gap-2">
-						<Sparkles className="h-4 w-4 text-muted-foreground" />
+						<ListChecks className="h-4 w-4 text-muted-foreground" />
 						{tFilters("features")}
 					</span>
 				</AccordionTrigger>

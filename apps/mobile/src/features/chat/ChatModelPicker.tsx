@@ -1,6 +1,6 @@
 import { LegendList } from "@legendapp/list/react-native";
 import { useRouter } from "expo-router";
-import { Check, Search, Sparkles, Star, X } from "lucide-react-native";
+import { Check, Search, Gift, Star, X } from "lucide-react-native";
 import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Logo } from "@/components/Logo";
@@ -162,7 +162,7 @@ export function ChatModelPicker({ chatId }: { chatId: string | null }) {
       ) : null}
       <View className="px-4 pb-2"><SearchField value={query} onChangeText={setQuery} placeholder="Search models, labs or providers" /></View>
       <ChipRow className="pb-2">
-        <Chip label="Free" icon={Sparkles} selected={filters.free} onPress={() => setFilters((current) => ({ ...current, free: !current.free }))} />
+        <Chip label="Free" icon={Gift} selected={filters.free} onPress={() => setFilters((current) => ({ ...current, free: !current.free }))} />
         <Chip label="New" selected={filters.new} onPress={() => setFilters((current) => ({ ...current, new: !current.new }))} />
       </ChipRow>
       {isLoading ? <SkeletonRows /> : error && !options.length ? <ErrorState error={error} onRetry={refetch} /> : (

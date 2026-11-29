@@ -1,6 +1,6 @@
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Link } from "@/i18n/navigation";
-import { ArrowRight, ShieldCheck, Sparkles, Workflow } from "lucide-react";
+import { ArrowRight, ShieldCheck, Boxes, Workflow } from "lucide-react";
 import { Logo } from "@/components/Logo";
 
 
@@ -105,7 +105,7 @@ export default function ExperimentalFeatureCards() {
 		body: tCopy("copy070"),
 		href: "/models",
 		cta: tCopy("copy071"),
-		icon: Sparkles,
+		icon: Boxes,
 		type: "models" as const,
 	},
 	{

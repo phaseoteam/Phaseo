@@ -2,7 +2,7 @@ import USvsChinaCard from "./USvsChina";
 import OpenVsClosedCard from "./OpenvsClosed";
 import OrgsOverTimeCard from "./OrgsOverTime";
 import FamilyForecastCard from "./FamilyForecast";
-import { Sparkles } from "lucide-react";
+import { TrendingUp } from "lucide-react";
 import { useTranslations } from "@/i18n/react";
 
 export default function TrendsStrip() {
@@ -12,7 +12,7 @@ export default function TrendsStrip() {
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<div className="space-y-2 text-left">
 					<div className="inline-flex items-center gap-2 rounded-md border border-zinc-200 bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/80 dark:text-zinc-400">
-						<Sparkles className="h-3.5 w-3.5" />
+						<TrendingUp className="h-3.5 w-3.5" />
 						{t("eyebrow")}
 					</div>
 					<h2 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">

@@ -10,7 +10,7 @@ import {
 	Heart,
 	Search,
 	Scale,
-	Sparkles,
+	Lightbulb,
 } from "lucide-react";
 
 import { OrbSpecimen } from "@/components/acknowledgements/orbSpecimen";
@@ -160,7 +160,7 @@ function Demo({ type, translate }: { type: NonNullable<Acknowledgement["demo"]>;
 		return (
 			<div className="flex items-center gap-5 rounded-xl border border-zinc-200/80 bg-zinc-50 px-5 py-4 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/40 dark:text-zinc-300">
 			<Search className="h-5 w-5" aria-hidden="true" />
-			<Sparkles className="h-5 w-5" aria-hidden="true" />
+			<Lightbulb className="h-5 w-5" aria-hidden="true" />
 			<Code2 className="h-5 w-5" aria-hidden="true" />
 			<ArrowRight className="h-5 w-5" aria-hidden="true" />
 			</div>

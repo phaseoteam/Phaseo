@@ -4,7 +4,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Trophy,
 	TrendingUp,
-	Sparkles,
 	Target,
 	Zap,
 	DollarSign,
@@ -67,7 +66,7 @@ export default function InsightsSection({
 	return (
 		<div className="space-y-6">
 			<div className="flex items-center gap-2">
-				<Sparkles className="h-5 w-5 text-muted-foreground" />
+				<TrendingUp className="h-5 w-5 text-muted-foreground" />
 				<h2 className="text-xl font-semibold">{t("strings.Insights & Trends" as never)}</h2>
 			</div>
 
