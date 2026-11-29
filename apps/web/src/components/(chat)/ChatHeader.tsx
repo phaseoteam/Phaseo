@@ -32,6 +32,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -2385,17 +2386,18 @@ export function ChatHeader({
 												</Button>
 											</div>
 											{importResult && (
-												<div className={`rounded-lg border px-3 py-3 ${
-													importResult.type === 'success'
-														? 'border-green-200 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950 dark:text-green-200'
-														: importResult.type === 'error'
-														? 'border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200'
-														: 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200'
-												}`}>
-													<p className="text-sm font-medium">
-														{importResult.message}
-													</p>
-												</div>
+												<Callout
+													tone={
+														importResult.type === 'success'
+															? 'success'
+															: importResult.type === 'error'
+															? 'critical'
+															: 'info'
+													}
+													role={importResult.type === 'error' ? 'alert' : 'status'}
+												>
+													{importResult.message}
+												</Callout>
 											)}
 										</div>
 									)}

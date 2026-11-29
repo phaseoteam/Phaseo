@@ -8,6 +8,7 @@ import { useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
 import { reauthorizeCliScopesAction } from "@/features/settings/authorized-apps/actions";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useLocalizedOAuthScopes } from "@/components/(gateway)/oauth/useLocalizedOAuthScopes";
@@ -87,9 +88,9 @@ export default function ReauthorizeDialog({ authorizationId, appName, homepageUr
 									</Button>
 								</>
 							) : (
-								<div className="mt-2 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+								<Callout tone="success" className="mt-2">
 									{s("phraseAllAvailableCLIPermissionsAreCurrentlyAuthorized")}
-								</div>
+								</Callout>
 							)}
 						</div>
 						<div className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 p-3">

@@ -18,6 +18,7 @@ import {
 	ProviderInspectorSheetTitle,
 } from "@/components/(data)/model/pricing/ProviderInspectorSheet";
 import { Badge } from "@/components/ui/badge";
+import { Callout } from "@/components/ui/callout";
 import { Separator } from "@/components/ui/separator";
 import {
 	Table,
@@ -360,14 +361,17 @@ export default function UpstreamRequestsTable({
 									/>
 								</div>
 								{inspected.error_message ? (
-									<div className="my-4 rounded-lg border border-rose-500/25 bg-rose-500/5 p-3 text-sm text-rose-600">
-										<div className="font-medium">
-											{inspected.error_code ??
-												inspected.error_type ??
-												t("strings.upstreamError" as never)}
-										</div>
-										<div className="mt-1">{inspected.error_message}</div>
-									</div>
+									<Callout
+										tone="critical"
+										title={
+											inspected.error_code ??
+											inspected.error_type ??
+											t("strings.upstreamError" as never)
+										}
+										className="my-4"
+									>
+										{inspected.error_message}
+									</Callout>
 								) : null}
 								<section className="my-5 space-y-2">
 									<h3 className="text-sm font-semibold">{t("usageGaps.copyAttempts")}</h3>

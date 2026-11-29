@@ -3,6 +3,7 @@ import { useSearch } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -332,9 +333,9 @@ export default function ProviderAuditPage() {
 					</div>
 				</div>
 			) : (
-				<div className="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+				<Callout tone="success">
 					{t("noPricingGaps")}
-				</div>
+				</Callout>
 			)}
 
 			{filteredProviders.length === 0 ? (

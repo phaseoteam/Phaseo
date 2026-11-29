@@ -21,7 +21,6 @@ import {
 	ChevronRight,
 	Clock3,
 	FlaskConical,
-	Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TAP_TARGET_20 } from "@/lib/tapTargets";
@@ -2932,25 +2931,13 @@ export default function ProviderCard({
 		</div>
 	) : !hasPlanPricing ? (
 		isInternalTestingProvider ? (
-			<div className="rounded-xl border border-sky-200/80 bg-sky-50/60 px-3 py-2.5 text-xs text-sky-900 dark:border-sky-900/70 dark:bg-sky-950/30 dark:text-sky-100">
-				<div className="inline-flex items-center gap-1.5 font-semibold">
-					<FlaskConical className="h-3.5 w-3.5" />
-										{tProvider("statuses.internalTesting")}
-				</div>
-				<p className="mt-1 text-[11px] leading-snug text-sky-800/90 dark:text-sky-200/90">
-								{tProvider("statusDescriptions.internalTesting")}
-				</p>
-			</div>
+			<Callout tone="info" icon={FlaskConical} title={tProvider("statuses.internalTesting")} className="px-3 py-2.5">
+				{tProvider("statusDescriptions.internalTesting")}
+			</Callout>
 		) : isComingSoonProvider ? (
-			<div className="rounded-xl border border-blue-200/80 bg-blue-50/60 px-3 py-2.5 text-xs text-blue-900 dark:border-blue-900/70 dark:bg-blue-950/30 dark:text-blue-100">
-				<div className="inline-flex items-center gap-1.5 font-semibold">
-					<Clock3 className="h-3.5 w-3.5" />
-										{tProvider("statuses.comingSoon")}
-				</div>
-				<p className="mt-1 text-[11px] leading-snug text-blue-800/90 dark:text-blue-200/90">
-								{tProvider("comingSoonTierPricingDescription")}
-				</p>
-			</div>
+			<Callout tone="info" icon={Clock3} title={tProvider("statuses.comingSoon")} className="px-3 py-2.5">
+				{tProvider("comingSoonTierPricingDescription")}
+			</Callout>
 		) : (
 			<div className="rounded-xl border border-dashed border-zinc-200/80 bg-zinc-50/60 px-3 py-2.5 text-xs text-muted-foreground dark:border-zinc-800 dark:bg-zinc-900/30">
 				{tProvider("noPricingForSelectedTier")}
@@ -3931,17 +3918,9 @@ export default function ProviderCard({
 										</div>
 									</div>
 								) : (
-									<div className="rounded-lg border border-amber-200/80 bg-amber-50/60 px-3 py-3 dark:border-amber-900/70 dark:bg-amber-950/20">
-										<div className="flex items-start gap-2">
-											<Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />
-											<div>
-												<p className="text-sm font-medium text-foreground">{tQuickstart("supportNotDocumented")}</p>
-												<p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-													{tQuickstart("supportNotDocumentedDescription")}
-												</p>
-											</div>
-										</div>
-									</div>
+									<Callout tone="warning" title={tQuickstart("supportNotDocumented")}>
+										{tQuickstart("supportNotDocumentedDescription")}
+									</Callout>
 								)}
 							</section>
 						</div>

@@ -56,6 +56,7 @@ import {
 import { extractResponseText } from "@/components/(chat)/chatPayload";
 import { fetchChatWebApi } from "@/lib/web-api/client";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import {
 	Command,
 	CommandEmpty,
@@ -2391,13 +2392,13 @@ export default function CouncilClient({
 														</Button>
 													</div>
 													{showSynthesisError ? (
-														<div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+														<Callout tone="critical" role="alert">
 										{t("synthesisQuorumError")}
-														</div>
+														</Callout>
 													) : synthesisNeedsQuorum ? (
-														<div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+														<Callout tone="info">
 										{t("synthesisQuorumPending")}
-														</div>
+														</Callout>
 													) : null}
 												</div>
 
@@ -2744,9 +2745,9 @@ export default function CouncilClient({
 							) : null}
 
 							{errorMessage ? (
-								<div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+								<Callout tone="critical" role="alert">
 									{localizeCouncilError(errorMessage)}
-								</div>
+								</Callout>
 							) : null}
 						</div>
 					) : isHydratingInitialRun ? (
@@ -2793,9 +2794,9 @@ export default function CouncilClient({
 									))}
 								</div>
 								{errorMessage ? (
-									<div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+									<Callout tone="critical" role="alert">
 										{localizeCouncilError(errorMessage)}
-									</div>
+									</Callout>
 								) : null}
 								<div className="hidden space-y-5">
 									<div className="space-y-2">
@@ -3027,9 +3028,9 @@ export default function CouncilClient({
 									</div>
 
 										{errorMessage ? (
-											<div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+											<Callout tone="critical" role="alert">
 												{localizeCouncilError(errorMessage)}
-											</div>
+											</Callout>
 										) : null}
 								</div>
 							</div>

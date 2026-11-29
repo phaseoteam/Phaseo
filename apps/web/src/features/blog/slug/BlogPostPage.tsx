@@ -15,6 +15,7 @@ import {
 	CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { buttonVariants } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 // announcements.ts reads the content folder, so the server-only paths load it lazily.
 import { isAnnouncementPublished } from "@/lib/content/announcementDates";
 import { loadCompiledAnnouncement } from "@/components/announcements/compiledAnnouncements";
@@ -190,9 +191,9 @@ export function BlogPostPage() {
 					<hr className="border-zinc-200 dark:border-zinc-800" />
 
 					{!locale.startsWith("en-") && post.contentLocale !== locale ? (
-						<div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
+						<Callout tone="info">
 							{t("englishBodyNotice")}
-						</div>
+						</Callout>
 					) : null}
 					<div><Content components={announcementMdxComponents} /></div>
 					{post.faq.length ? (

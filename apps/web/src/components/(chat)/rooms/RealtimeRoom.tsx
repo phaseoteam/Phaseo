@@ -7,7 +7,6 @@ import { Link } from "@/i18n/navigation";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import type { ReactNode } from "react";
 import {
-	AlertTriangle,
 	BadgeDollarSign,
 	Check,
 	ChevronDown,
@@ -22,6 +21,7 @@ import {
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import {
 	Dialog,
 	DialogContent,
@@ -3546,20 +3546,17 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 								) : null}
 
 								{budgetState !== "normal" ? (
-									<div className="flex w-full items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
-										<AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-										<p>
-											{budgetState === "extension_needed"
-												? t("realtimeBudgetExtensionWarning")
-												: t("realtimeBudgetExhaustedWarning")}
-										</p>
-									</div>
+									<Callout tone="warning" role="status" className="w-full">
+										{budgetState === "extension_needed"
+											? t("realtimeBudgetExtensionWarning")
+											: t("realtimeBudgetExhaustedWarning")}
+									</Callout>
 								) : null}
 
 								{error ? (
-									<div className="w-full rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+									<Callout tone="critical" role="alert" className="w-full">
 										{error}
-									</div>
+									</Callout>
 								) : null}
 							</div>
 						) : (

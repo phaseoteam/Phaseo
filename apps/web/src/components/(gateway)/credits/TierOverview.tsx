@@ -1,8 +1,9 @@
 import { DisplayMoneyMessage } from "./DisplayMoneyMessage";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Callout } from "@/components/ui/callout";
 import { Progress } from "@/components/ui/progress";
-import { TrendingUp, TrendingDown, ExternalLink, Sparkles } from "lucide-react";
+import { TrendingUp, TrendingDown, ExternalLink, PiggyBank } from "lucide-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { creditsTierSummaryQuery } from "./creditsTierSummary.functions";
 import { cn } from "@/lib/utils";
@@ -139,14 +140,9 @@ export default function TierOverview({ workspaceId }: Props) {
 
 					{/* Savings for Enterprise */}
 					{isEnterprise && estimatedSavings > 0 && (
-						<div className="rounded-lg bg-emerald-50 p-3 dark:bg-emerald-950/30">
-							<div className="flex items-center gap-2 text-sm">
-								<Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-								<span className="font-medium text-emerald-900 dark:text-emerald-100">
-									{<DisplayMoneyMessage messageKey={"savingVsBasic"} amount={estimatedSavings} />}
-								</span>
-							</div>
-						</div>
+						<Callout tone="success" icon={PiggyBank}>
+							{<DisplayMoneyMessage messageKey={"savingVsBasic"} amount={estimatedSavings} />}
+						</Callout>
 					)}
 
 					{/* Learn More Link */}
@@ -218,11 +214,9 @@ export default function TierOverview({ workspaceId }: Props) {
 
 					{/* Grace Period Notice (for Enterprise users at risk) */}
 					{!HIDE_ENTERPRISE_REFERENCES && isEnterprise && mtd < enterpriseThreshold && (
-						<div className="rounded-lg border border-orange-200 bg-orange-50 p-3 dark:border-orange-900 dark:bg-orange-950/30">
-							<p className="text-sm text-orange-900 dark:text-orange-100">
-								<strong>{t("headsUp")}</strong> {t("spendingBelowThreshold")}
-							</p>
-						</div>
+						<Callout tone="warning" title={t("headsUp")}>
+							{t("spendingBelowThreshold")}
+						</Callout>
 					)}
 				</CardContent>
 			</Card>
