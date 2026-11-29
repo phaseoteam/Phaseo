@@ -15,7 +15,7 @@ import {
 	Music2,
 	RotateCcw,
 	ShieldAlert,
-	Sparkles,
+	Play,
 	TerminalSquare,
 	Trash2,
 } from "lucide-react";
@@ -2695,7 +2695,7 @@ export default function ModelPlayground({
 							}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{audioIsGenerating ? t("actions.generating") : audioGenerateLabel}
 						</Button>
 						{audioError ? (
@@ -2752,7 +2752,7 @@ export default function ModelPlayground({
 							disabled={!hasImagePrompt || imageIsGenerating || !resolvedImageModelId}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{imageIsGenerating
 								? t("actions.generating")
 								: t("actions.generateImage")}
@@ -2822,7 +2822,7 @@ export default function ModelPlayground({
 							disabled={!hasVideoPrompt || videoIsGenerating || !resolvedVideoModelId}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{videoIsGenerating
 								? t("actions.generating")
 								: t("actions.generateVideo")}
@@ -2900,7 +2900,7 @@ export default function ModelPlayground({
 							}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{embeddingsIsGenerating
 								? t("actions.generating")
 								: t("actions.generateEmbeddings")}
@@ -2974,7 +2974,7 @@ export default function ModelPlayground({
 							}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{moderationIsGenerating
 								? t("actions.generating")
 								: t("actions.runModeration")}
@@ -3136,7 +3136,7 @@ export default function ModelPlayground({
 									disabled={!hasPrompt || isGenerating || !resolvedTextModelId}
 									className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 								>
-									<Sparkles className="h-4 w-4" />
+									<Play className="h-4 w-4" />
 										{isGenerating
 											? t("actions.generating")
 											: t("actions.generate")}

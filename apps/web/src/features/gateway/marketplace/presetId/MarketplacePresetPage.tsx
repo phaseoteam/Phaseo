@@ -1,7 +1,7 @@
 import Link from "@/components/link";
 import type { PageMetadata } from "@/lib/seo/metadataTypes";
 import { getLocale, getTranslations } from "@/i18n/server";
-import { ArrowLeft, BadgeCheck, Box, ChevronRight, CalendarDays, GitFork, Layers3, Route, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Box, ChevronRight, CalendarDays, GitFork, Layers3, Route, ShieldCheck, Globe } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -57,7 +57,7 @@ export default function MarketplacePresetPage() {
 				<div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
 					<div className="min-w-0 space-y-10">
 						<header className="space-y-5">
-							<div className="flex flex-wrap items-center gap-2"><Badge className="rounded-md"><Sparkles className="mr-1 size-3" />{t("publicPreset")}</Badge>{preset.source_preset_id ? <Badge variant="outline" className="rounded-md"><GitFork className="mr-1 size-3" />{t("fork")}</Badge> : null}</div>
+							<div className="flex flex-wrap items-center gap-2"><Badge className="rounded-md"><Globe className="mr-1 size-3" />{t("publicPreset")}</Badge>{preset.source_preset_id ? <Badge variant="outline" className="rounded-md"><GitFork className="mr-1 size-3" />{t("fork")}</Badge> : null}</div>
 							<h1 className="font-heading text-4xl font-semibold tracking-tight sm:text-5xl">{preset.name}</h1>
 							<p className="max-w-3xl text-base leading-7 text-muted-foreground">{preset.description ?? t("defaultPresetDescription")}</p>
 							<div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm"><Link href={`/gateway/marketplace/publishers/${encodeURIComponent(preset.publisher.handle)}`} className="flex items-center gap-2 hover:underline"><span className="flex size-8 items-center justify-center rounded-md border bg-muted/30 text-xs font-semibold">{preset.publisher.displayName.slice(0, 2).toUpperCase()}</span><span className="font-medium">{preset.publisher.displayName}</span><BadgeCheck className="size-4 text-muted-foreground" /><span className="text-muted-foreground">@{preset.publisher.handle}</span></Link><span className="flex items-center gap-1.5 text-muted-foreground"><GitFork className="size-4" />{preset.forkCount} {t("forks")} · {preset.descendantCount} {t("descendants")}</span></div>

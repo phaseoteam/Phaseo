@@ -11,7 +11,7 @@ import {
 	Inbox,
 	LifeBuoy,
 	LineChart,
-	Sparkles,
+	Lightbulb,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
@@ -127,7 +127,7 @@ const ISSUE_OPTIONS: IssueOption[] = [
 		helper:
 			"Open a GitHub issue with the workflow, expected behavior, and why it matters.",
 		recommendationKey: "github",
-		icon: Sparkles,
+		icon: Lightbulb,
 	},
 	{
 		value: "general",

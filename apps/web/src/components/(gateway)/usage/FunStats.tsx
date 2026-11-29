@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Trophy,
 	TrendingUp,
-	Sparkles,
+	Flame,
 	Target,
 	Zap,
 	DollarSign,
@@ -78,7 +78,7 @@ export default function FunStats({
 
 	if (streak) {
 		stats.push({
-			icon: Sparkles,
+			icon: Flame,
 			title: "Streak",
 			value: `${streak.days} ${t("strings.days" as never)}`,
 			subtitle: streak.description,
@@ -90,7 +90,7 @@ export default function FunStats({
 	return (
 		<div>
 			<div className="flex items-center gap-2 mb-4">
-				<Sparkles className="h-5 w-5 text-muted-foreground" />
+				<Flame className="h-5 w-5 text-muted-foreground" />
 				<h2 className="text-xl font-semibold">{t("strings.Insights & Trends" as never)}</h2>
 			</div>
 			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
