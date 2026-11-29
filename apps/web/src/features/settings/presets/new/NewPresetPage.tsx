@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Sparkles, ArrowLeft } from "lucide-react";
+import { SlidersHorizontal, ArrowLeft } from "lucide-react";
 import Link from "@/components/link";
 import PresetEditorContent from "../PresetEditorContent";
 import { useSuspenseQueries } from "@tanstack/react-query";
@@ -28,7 +28,7 @@ export default function NewPresetPage() {
 			</Link>
 
 			<Alert className="bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900/50">
-				<Sparkles className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+				<SlidersHorizontal className="h-5 w-5 text-blue-600 dark:text-blue-400" />
 				<AlertTitle className="text-blue-800 dark:text-blue-300">
 					{t("headers.createNewPreset")}
 				</AlertTitle>

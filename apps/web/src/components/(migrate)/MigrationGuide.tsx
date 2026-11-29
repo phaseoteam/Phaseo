@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "@/components/link";
-import { Sparkles } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/Logo";
 import CodeBlock from "@/components/(data)/model/quickstart/CodeBlock";
@@ -1504,7 +1504,7 @@ export function MigrationGuide() {
 							const logoId = SOURCE_LOGOS[option.id];
 							const icon =
 								option.id === "getting-started" ? (
-									<Sparkles className="h-4 w-4" />
+									<BookOpen className="h-4 w-4" />
 								) : null;
 							return (
 								<OptionCard

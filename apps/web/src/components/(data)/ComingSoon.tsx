@@ -1,7 +1,7 @@
 // components/common/ComingSoon.tsx
 import * as React from "react";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
-import { Sparkles, Hammer, Clock, Home, Info } from "lucide-react";
+import { Check, Hammer, Clock, Home, Info } from "lucide-react";
 import { motion } from "motion/react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -225,7 +225,7 @@ export default function ComingSoon({
 										key={i}
 										className="flex items-start gap-2 text-sm text-zinc-600 dark:text-zinc-400"
 									>
-										<Sparkles className="mt-0.5 h-4 w-4 flex-none" />
+										<Check className="mt-0.5 h-4 w-4 flex-none" />
 										<span>{f}</span>
 									</li>
 								))}

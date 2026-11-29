@@ -18,7 +18,7 @@ import {
 	Mic,
 	Music2,
 	Radio,
-	Sparkles,
+	Binary,
 	Subtitles,
 	Video,
 	Workflow,
@@ -516,7 +516,7 @@ const WORKLOADS = [
 	{ id: "transcription", icon: Subtitles, tone: "audio_stt" },
 	{ id: "music", icon: Music2, tone: "audio_music" },
 	{ id: "moderation", icon: BadgeCheck, tone: "moderations" },
-	{ id: "embeddings", icon: Sparkles, tone: "embeddings" },
+	{ id: "embeddings", icon: Binary, tone: "embeddings" },
 	{ id: "realtime", icon: Radio, tone: "rerank" },
 	{ id: "batch", icon: Workflow, tone: "file" },
 ] as const;

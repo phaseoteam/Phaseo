@@ -1,7 +1,7 @@
 import { useTranslations } from "@/i18n/react";
 import type { PageMetadata } from "@/lib/seo/metadataTypes";
 import Link from "@/components/link";
-import { ArrowRight, BarChart3, Check, Clock3, Gauge, Route, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, BarChart3, Check, Clock3, Gauge, Route, ShieldCheck, Info } from "lucide-react";
 
 import ShowFooterStyle from "@/components/layout/ShowFooterStyle";
 import { Button } from "@/components/ui/button";
@@ -166,7 +166,7 @@ export function PerformancePage() {
 								<MetricBar label={t("reliability")} value={profile.reliability} />
 							</div>
 						))}
-						<div className="flex items-start gap-2 border-t border-border/70 bg-muted/20 px-5 py-3 text-xs leading-5 text-muted-foreground"><Sparkles className="mt-0.5 size-3.5 shrink-0" />{t("tradeoffsNote")}</div>
+						<div className="flex items-start gap-2 border-t border-border/70 bg-muted/20 px-5 py-3 text-xs leading-5 text-muted-foreground"><Info className="mt-0.5 size-3.5 shrink-0" />{t("tradeoffsNote")}</div>
 					</div>
 				</PageSection>
 			</div>

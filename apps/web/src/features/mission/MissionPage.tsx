@@ -12,7 +12,7 @@ import {
 	LineChart,
 	Route,
 	ShieldCheck,
-	Sparkles,
+	Award,
 	Users,
 	Wallet,
 } from "lucide-react";
@@ -89,7 +89,7 @@ const principles = [
 		title: tx("Site.mission.technicalExcellence" as never),
 		description:
 			tx("Site.mission.technicalExcellenceBody" as never),
-		icon: Sparkles,
+		icon: Award,
 	},
 	{
 		title: tx("Site.mission.builtWithEveryone" as never),

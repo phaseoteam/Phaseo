@@ -18,7 +18,7 @@ import {
 	Moon,
 	Monitor,
 	MessageSquareMore,
-	Sparkles,
+	PanelBottom,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -266,7 +266,7 @@ export default function TeamSwitcher({
 								setIsProfileMenuOpen(false);
 							}}
 						>
-							<Sparkles className="h-4 w-4" />
+							<PanelBottom className="h-4 w-4" />
 							<span>{tUi("actionDockCopy.turnOnDock")}</span>
 						</DropdownMenuItem>
 					) : null}

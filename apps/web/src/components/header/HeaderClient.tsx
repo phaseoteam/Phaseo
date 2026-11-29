@@ -26,7 +26,7 @@ import {
 	MessageSquare,
 	MessageSquareMore,
 	Sun,
-	Sparkles,
+	PanelBottom,
 	Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -370,7 +370,7 @@ export default function HeaderClient({
 										setIsMobileNavOpen(false);
 									}}
 								>
-									<Sparkles className="h-4 w-4" />
+									<PanelBottom className="h-4 w-4" />
 									<span>{tDock("turnOnDock")}</span>
 								</DropdownMenuItem>
 							) : null}

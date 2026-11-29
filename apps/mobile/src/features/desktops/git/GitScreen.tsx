@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { ArrowDownToLine, ArrowUpFromLine, GitBranch, GitBranchPlus, GitPullRequest, GitPullRequestCreate, List, RefreshCw, ShieldOff, Sparkles } from "lucide-react-native";
+import { ArrowDownToLine, ArrowUpFromLine, GitBranch, GitBranchPlus, GitPullRequest, GitPullRequestCreate, List, RefreshCw, ShieldOff, PenLine } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -89,7 +89,7 @@ function Git({ client, desktopId, projectId, chatId, where }: { client: DesktopC
             <Section title="Commit" description={status.files.length ? "Commits what's staged on the computer, or every change when nothing is." : "Nothing to commit."}>
               <View className="gap-2 px-4 pt-1">
                 <TextField value={message} onChangeText={setMessage} placeholder="Commit message" multiline className="min-h-20" textAlignVertical="top" editable={!running} accessibilityLabel="Commit message" />
-                <Button className="self-start" label="Write message" icon={Sparkles} variant="outline" size="sm" disabled={Boolean(running) || !status.files.length} onPress={() => void writeMessage()} />
+                <Button className="self-start" label="Write message" icon={PenLine} variant="outline" size="sm" disabled={Boolean(running) || !status.files.length} onPress={() => void writeMessage()} />
                 <View className="flex-row gap-2">
                   <Button className="flex-1" label="Commit" variant="secondary" disabled={Boolean(running) || !message.trim() || !status.files.length} onPress={() => void commit(false)} />
                   <Button className="flex-1" label="Commit & push" disabled={Boolean(running) || !message.trim() || !status.files.length || !status.hasRemote} onPress={() => void commit(true)} />

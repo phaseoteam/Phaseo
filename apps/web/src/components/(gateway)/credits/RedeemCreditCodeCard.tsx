@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Callout } from "@/components/ui/callout";
 import { Spinner } from "@/components/ui/spinner";
-import { AlertTriangle, CheckCircle2, Info, Sparkles } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, Gift } from "lucide-react";
 import {
 	Select,
 	SelectContent,
@@ -206,7 +206,7 @@ export default function RedeemCreditCodeCard(props: Props) {
 			? CheckCircle2
 			: buttonState === "error"
 				? AlertTriangle
-				: Sparkles;
+				: Gift;
 
 	return (
 		<Card className={className}>

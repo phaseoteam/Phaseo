@@ -34,7 +34,7 @@ import {
 	Pin,
 	PinOff,
 	Search as SearchIcon,
-	Sparkles,
+	MessageSquareText,
 	Trophy,
 } from "lucide-react";
 import { DEFAULT_SEARCH_CAPABILITIES, getGlobalNavigationItems, isSearchDestinationEnabled, type SearchCapabilities } from "@/components/header/Search/Search.navigation";
@@ -590,7 +590,7 @@ function SearchBrowseIcon({
 	if (effectiveType === "action" || effectiveType === "context") {
 		return (
 			<div className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground">
-				{effectiveType === "context" ? <Sparkles className="size-3" /> : <Bolt className="size-3" />}
+				{effectiveType === "context" ? <MessageSquareText className="size-3" /> : <Bolt className="size-3" />}
 			</div>
 		);
 	}
