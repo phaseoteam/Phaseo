@@ -8,7 +8,23 @@ import { resolveProviderDisplayName } from "@/lib/providers/providerOffers";
 import Link from "@/components/link";
 import { useSearchParams } from "@/lib/navigation";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
-import { Bot, Braces, Copy, Database, GraduationCap, Info, ListFilter, LoaderCircle, MessageSquare, Package, ShieldCheck, ShieldQuestion, Terminal, Wrench, XCircle } from "lucide-react";
+import {
+	Bot,
+	Braces,
+	Copy,
+	Database,
+	GraduationCap,
+	Info,
+	ListFilter,
+	LoaderCircle,
+	MessageSquare,
+	Package,
+	ShieldCheck,
+	ShieldQuestion,
+	Terminal,
+	Wrench,
+	XCircle,
+} from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { buildOpenRequestInChatHref, canOpenRequestInChat } from "@/components/(chat)/chatMessageMetadata";
 import {
@@ -19,7 +35,6 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CopyButton } from "@/components/ui/copy-button";
-import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
 	ContextMenu,
@@ -27,11 +42,6 @@ import {
 	ContextMenuItem,
 	ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "@/components/ui/tooltip";
 import {
 	HoverCard,
 	HoverCardBody,
@@ -72,6 +82,14 @@ import {
 	ProviderInspectorSheet,
 	ProviderInspectorSheetContent,
 } from "@/components/(data)/model/pricing/ProviderInspectorSheet";
+import {
+	extractGuardrailEnforcement,
+	extractPluginExecutions,
+	extractSearchObservability,
+	extractWebFetchObservability,
+} from "./requestObservability";
+import { CopyableText, DetailRows, RequestHeader } from "./RequestDetailParts";
+
 const GenerationTraceView = dynamic(() => import("./GenerationTraceView").then((module) => module.GenerationTraceView));
 
 interface RequestDetailDialogProps {
@@ -203,418 +221,6 @@ function renderCodeBadge(value: string): React.ReactNode {
 			{value}
 		</code>
 	);
-}
-
-function extractGuardrailEnforcement(value: Record<string, unknown> | null): {
-	source: string | null;
-	action: string | null;
-	guardrailIds: string[];
-	detectionCount: number | null;
-	redactionCount: number | null;
-	detectors: Array<{
-		detectorId: string | null;
-		category: string | null;
-		variant: string | null;
-	}>;
-} | null {
-	const payload =
-		value?.guardrail_enforcement &&
-		typeof value.guardrail_enforcement === "object" &&
-		!Array.isArray(value.guardrail_enforcement)
-			? (value.guardrail_enforcement as Record<string, unknown>)
-			: null;
-	if (!payload) return null;
-
-	const normalizeStringList = (input: unknown): string[] =>
-		Array.isArray(input)
-			? input
-					.map((entry) => (typeof entry === "string" ? entry.trim() : ""))
-					.filter(Boolean)
-			: [];
-	const normalizeCount = (input: unknown): number | null => {
-		if (typeof input === "number" && Number.isFinite(input)) return input;
-		if (typeof input === "string" && input.trim()) {
-			const parsed = Number(input);
-			return Number.isFinite(parsed) ? parsed : null;
-		}
-		return null;
-	};
-
-	return {
-		source: typeof payload.source === "string" ? payload.source : null,
-		action:
-			typeof payload.action === "string"
-				? payload.action
-				: Array.isArray(payload.actions) && typeof payload.actions[0] === "string"
-					? String(payload.actions[0])
-					: null,
-		guardrailIds: normalizeStringList(
-			payload.guardrail_ids ?? payload.guardrailIds,
-		),
-		detectionCount: normalizeCount(
-			payload.detection_count ?? payload.detectionCount,
-		),
-		redactionCount: normalizeCount(
-			payload.redaction_count ?? payload.redactionCount,
-		),
-		detectors: Array.isArray(payload.detectors)
-			? payload.detectors.map((entry) => {
-					const record =
-						entry && typeof entry === "object" && !Array.isArray(entry)
-							? (entry as Record<string, unknown>)
-							: {};
-					return {
-						detectorId:
-							typeof record.detector_id === "string"
-								? record.detector_id
-								: typeof record.detectorId === "string"
-									? record.detectorId
-									: null,
-						category:
-							typeof record.category === "string" ? record.category : null,
-						variant:
-							typeof record.variant === "string" ? record.variant : null,
-					};
-			  })
-			: [],
-	};
-}
-
-function extractPluginExecutions(
-	value: Record<string, unknown> | null,
-): Array<{
-	id: string;
-	stage: string | null;
-	status: string | null;
-	changed: boolean;
-	attempted: boolean | null;
-	healed: boolean | null;
-	mode: string | null;
-	failureReason: string | null;
-	reason: string | null;
-	errorMessage: string | null;
-	transformsApplied: string[];
-	validationErrors: string[];
-}> {
-	const input = value?.plugin_executions;
-	if (!Array.isArray(input)) return [];
-
-	return input
-		.map((entry) => {
-			const record =
-				entry && typeof entry === "object" && !Array.isArray(entry)
-					? (entry as Record<string, unknown>)
-					: null;
-			if (!record || typeof record.id !== "string" || !record.id.trim()) {
-				return null;
-			}
-
-			const metadata =
-				record.metadata &&
-				typeof record.metadata === "object" &&
-				!Array.isArray(record.metadata)
-					? (record.metadata as Record<string, unknown>)
-					: null;
-
-			return {
-				id: record.id.trim(),
-				stage: typeof record.stage === "string" ? record.stage : null,
-				status: typeof record.status === "string" ? record.status : null,
-				changed: record.changed === true,
-				attempted:
-					typeof metadata?.attempted === "boolean"
-						? metadata.attempted
-						: null,
-				healed:
-					typeof metadata?.healed === "boolean" ? metadata.healed : null,
-				mode: typeof metadata?.mode === "string" ? metadata.mode : null,
-				failureReason:
-					typeof metadata?.failure_reason === "string"
-						? metadata.failure_reason
-						: null,
-				reason:
-					typeof metadata?.reason === "string" ? metadata.reason : null,
-				errorMessage:
-					typeof metadata?.error === "string" ? metadata.error : null,
-				transformsApplied: Array.isArray(metadata?.transforms_applied)
-					? metadata.transforms_applied
-							.map((item) => (typeof item === "string" ? item.trim() : ""))
-							.filter(Boolean)
-					: [],
-				validationErrors: Array.isArray(metadata?.validation_errors)
-					? metadata.validation_errors
-							.map((item) => (typeof item === "string" ? item.trim() : ""))
-							.filter(Boolean)
-					: [],
-			};
-		})
-		.filter(
-			(
-				entry,
-			): entry is {
-				id: string;
-				stage: string | null;
-				status: string | null;
-				changed: boolean;
-				attempted: boolean | null;
-				healed: boolean | null;
-				mode: string | null;
-				failureReason: string | null;
-				reason: string | null;
-				errorMessage: string | null;
-				transformsApplied: string[];
-				validationErrors: string[];
-			} => entry !== null,
-		);
-}
-
-function extractSearchObservability(
-	value: Record<string, unknown> | null,
-): {
-	usedNativeWebSearch: boolean;
-	usedManagedWebSearch: boolean;
-	resultCount: number;
-	citationCount: number;
-	nativeSearches: Array<{
-		type: string | null;
-		query: string | null;
-		status: string | null;
-	}>;
-	results: Array<{
-		type: string | null;
-		title: string | null;
-		url: string | null;
-		snippet: string | null;
-	}>;
-	citations: Array<{
-		type: string | null;
-		title: string | null;
-		url: string | null;
-		text: string | null;
-	}>;
-	managedSearches: Array<{
-		provider: string | null;
-		query: string | null;
-		requestId: string | null;
-		searchType: string | null;
-		resultCount: number;
-	}>;
-} | null {
-	const payload =
-		value?.search_observability &&
-		typeof value.search_observability === "object" &&
-		!Array.isArray(value.search_observability)
-			? (value.search_observability as Record<string, unknown>)
-			: null;
-	if (!payload) return null;
-
-	const normalizeCount = (input: unknown): number =>
-		typeof input === "number" && Number.isFinite(input)
-			? input
-			: typeof input === "string" && input.trim()
-				? Number(input) || 0
-				: 0;
-	const normalizeString = (input: unknown): string | null =>
-		typeof input === "string" && input.trim().length > 0 ? input.trim() : null;
-
-	const results = Array.isArray(payload.results)
-		? payload.results
-				.map((entry) => {
-					const record =
-						entry && typeof entry === "object" && !Array.isArray(entry)
-							? (entry as Record<string, unknown>)
-							: null;
-					if (!record) return null;
-					return {
-						type: normalizeString(record.type),
-						title: normalizeString(record.title),
-						url: normalizeString(record.url),
-						snippet: normalizeString(record.snippet),
-					};
-				})
-				.filter(
-					(
-						entry,
-					): entry is {
-						type: string | null;
-						title: string | null;
-						url: string | null;
-						snippet: string | null;
-					} => entry !== null,
-				)
-		: [];
-	const citations = Array.isArray(payload.citations)
-		? payload.citations
-				.map((entry) => {
-					const record =
-						entry && typeof entry === "object" && !Array.isArray(entry)
-							? (entry as Record<string, unknown>)
-							: null;
-					if (!record) return null;
-					return {
-						type: normalizeString(record.type),
-						title: normalizeString(record.title),
-						url: normalizeString(record.url),
-						text: normalizeString(record.text),
-					};
-				})
-				.filter(
-					(
-						entry,
-					): entry is {
-						type: string | null;
-						title: string | null;
-						url: string | null;
-						text: string | null;
-					} => entry !== null,
-				)
-		: [];
-	const nativeSearches = Array.isArray(payload.nativeSearches)
-		? payload.nativeSearches
-				.map((entry) => {
-					const record =
-						entry && typeof entry === "object" && !Array.isArray(entry)
-							? (entry as Record<string, unknown>)
-							: null;
-					if (!record) return null;
-					return {
-						type: normalizeString(record.type),
-						query: normalizeString(record.query),
-						status: normalizeString(record.status),
-					};
-				})
-				.filter(
-					(
-						entry,
-					): entry is {
-						type: string | null;
-						query: string | null;
-						status: string | null;
-					} => entry !== null,
-				)
-		: [];
-	const managedSearches = Array.isArray(payload.managedSearches)
-		? payload.managedSearches
-				.map((entry) => {
-					const record =
-						entry && typeof entry === "object" && !Array.isArray(entry)
-							? (entry as Record<string, unknown>)
-							: null;
-					if (!record) return null;
-					return {
-						provider: normalizeString(record.provider),
-						query: normalizeString(record.query),
-						requestId: normalizeString(record.requestId),
-						searchType: normalizeString(record.searchType),
-						resultCount: normalizeCount(record.resultCount),
-					};
-				})
-				.filter(
-					(
-						entry,
-					): entry is {
-						provider: string | null;
-						query: string | null;
-						requestId: string | null;
-						searchType: string | null;
-						resultCount: number;
-					} => entry !== null,
-				)
-		: [];
-
-	return {
-		usedNativeWebSearch: payload.usedNativeWebSearch === true,
-		usedManagedWebSearch: payload.usedManagedWebSearch === true,
-		resultCount: normalizeCount(payload.resultCount),
-		citationCount: normalizeCount(payload.citationCount),
-		nativeSearches,
-		results,
-		citations,
-		managedSearches,
-	};
-}
-
-function extractWebFetchObservability(
-	value: Record<string, unknown> | null,
-): {
-	requestCount: number;
-	fetches: Array<{
-		provider: string | null;
-		url: string | null;
-		finalUrl: string | null;
-		title: string | null;
-		status: number | null;
-		contentType: string | null;
-		returnedChars: number;
-		truncated: boolean;
-	}>;
-} | null {
-	const payload =
-		value?.web_fetch_observability &&
-		typeof value.web_fetch_observability === "object" &&
-		!Array.isArray(value.web_fetch_observability)
-			? (value.web_fetch_observability as Record<string, unknown>)
-			: null;
-	if (!payload) return null;
-
-	const normalizeCount = (input: unknown): number =>
-		typeof input === "number" && Number.isFinite(input)
-			? input
-			: typeof input === "string" && input.trim()
-				? Number(input) || 0
-				: 0;
-	const normalizeString = (input: unknown): string | null =>
-		typeof input === "string" && input.trim().length > 0 ? input.trim() : null;
-	const normalizeMaybeNumber = (input: unknown): number | null => {
-		if (typeof input === "number" && Number.isFinite(input)) return input;
-		if (typeof input === "string" && input.trim()) {
-			const value = Number(input);
-			if (Number.isFinite(value)) return value;
-		}
-		return null;
-	};
-
-	const fetches = Array.isArray(payload.fetches)
-		? payload.fetches
-				.map((entry) => {
-					const record =
-						entry && typeof entry === "object" && !Array.isArray(entry)
-							? (entry as Record<string, unknown>)
-							: null;
-					if (!record) return null;
-					return {
-						provider: normalizeString(record.provider),
-						url: normalizeString(record.url),
-						finalUrl: normalizeString(record.finalUrl ?? record.final_url),
-						title: normalizeString(record.title),
-						status: normalizeMaybeNumber(record.status),
-						contentType: normalizeString(record.contentType ?? record.content_type),
-						returnedChars: normalizeCount(record.returnedChars ?? record.returned_chars),
-						truncated: record.truncated === true,
-					};
-				})
-				.filter(
-					(
-						entry,
-					): entry is {
-						provider: string | null;
-						url: string | null;
-						finalUrl: string | null;
-						title: string | null;
-						status: number | null;
-						contentType: string | null;
-						returnedChars: number;
-						truncated: boolean;
-					} => entry !== null,
-				)
-		: [];
-
-	if (fetches.length === 0) return null;
-
-	return {
-		requestCount: normalizeCount(payload.requestCount),
-		fetches,
-	};
 }
 
 function formatCost(nanos: number | null | undefined): string {
@@ -779,43 +385,6 @@ function buildUsageSummary(usage: any): {
 				? input + output
 				: null;
 	return { input, output, total };
-}
-
-function RequestHeader({
-	request,
-	headerNavigation,
-	actions,
-}: {
-	request: RequestRow;
-	headerNavigation?: React.ReactNode;
-	actions?: React.ReactNode;
-}) {
-	const t = useTranslations("SettingsUI");
-	const locale = useLocale();
-	const format = useDisplayFormatters();
-	const timestamp = format.dateTime(request.created_at);
-	return (
-		<div>
-			{/* pr-14 keeps the actions clear of the dialog's close button. */}
-			<div className="flex items-start gap-3 px-5 py-4 pr-14 sm:px-6 sm:py-5 sm:pr-14">
-				<div className="min-w-0 flex-1">
-					<DialogTitle className="text-base font-semibold">{t("strings.Job details")}</DialogTitle>
-					<div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-						<span>{timestamp}</span>
-						<span aria-hidden="true">·</span>
-						<CopyableText value={request.request_id} ariaLabel={t("strings.Copy generation id" as never)} />
-					</div>
-				</div>
-				{actions || headerNavigation ? (
-					<div className="flex shrink-0 items-center gap-2">
-						{actions}
-						{headerNavigation}
-					</div>
-				) : null}
-			</div>
-			<Separator />
-		</div>
-	);
 }
 
 export default function RequestDetailDialog({
@@ -2732,46 +2301,6 @@ function GenerationSection({ title, children }: { title: string; children: React
 	);
 }
 
-function DetailRows({
-	items,
-}: {
-	items: Array<{ label: string; value: React.ReactNode; description?: string }>;
-}) {
-	const t = useTranslations("SettingsUI");
-	const aboutLabel = (label: string) =>
-		t("strings.About label" as never, { label } as never);
-
-	return (
-		<div className="space-y-2">
-			{items.map((item) => (
-				<div
-					key={item.label}
-					className="grid min-h-6 min-w-0 gap-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4"
-				>
-					<div className="flex items-center gap-1.5 text-[11px] leading-5 text-muted-foreground">
-						<span>{item.label}</span>
-						{item.description ? (
-							<Tooltip>
-								<TooltipTrigger asChild>
-									<button type="button" className="inline-flex shrink-0 text-muted-foreground hover:text-foreground" aria-label={aboutLabel(item.label)}>
-										<Info className="size-3" />
-									</button>
-								</TooltipTrigger>
-								<TooltipContent side="top" className="max-w-64 text-xs">
-									{item.description}
-								</TooltipContent>
-							</Tooltip>
-						) : null}
-					</div>
-					<div className="flex min-w-0 justify-start break-words text-left text-sm font-medium text-foreground sm:max-w-[18rem] sm:justify-end sm:text-right [&>div]:min-w-0 [&_code]:break-all">
-						{item.value}
-					</div>
-				</div>
-			))}
-		</div>
-	);
-}
-
 function titleCaseLabel(value: string): string {
 	return value.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
@@ -2805,36 +2334,6 @@ function DataPolicyIcon({ policy }: { policy: unknown }) {
 		return <ShieldCheck className={className} />;
 	}
 	return <ShieldQuestion className={className} />;
-}
-
-function CopyableText({ value, ariaLabel }: { value: string; ariaLabel: string }) {
-	const t = useTranslations("SettingsUI");
-	const [copied, setCopied] = React.useState(false);
-	const copy = React.useCallback(() => {
-		void navigator.clipboard
-			.writeText(value)
-			.then(() => {
-				setCopied(true);
-				window.setTimeout(() => setCopied(false), 1500);
-			})
-			.catch(() => setCopied(false));
-	}, [value]);
-
-	return (
-		<button
-			type="button"
-			onClick={copy}
-			className={cn(
-				"min-w-0 max-w-full truncate font-mono text-xs underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground",
-				copied ? "text-emerald-500" : "text-foreground",
-			)}
-			title={copied ? t("strings.copied" as never) : t("strings.Click to copy" as never)}
-			aria-label={ariaLabel}
-		>
-			{value}
-			<span className="sr-only" aria-live="polite">{copied ? t("strings.copied" as never) : ""}</span>
-		</button>
-	);
 }
 
 function UsageGroup({ title, meters }: { title: string; meters: UsageMeter[] }) {
