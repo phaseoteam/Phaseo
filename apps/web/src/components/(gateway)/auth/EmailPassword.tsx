@@ -103,7 +103,7 @@ export default function EmailPassword({
 						{t("emailDivider")}
 					</span>
 					{showLastUsed ? (
-						<span className="rounded-full border border-border bg-background px-2 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
+						<span className="rounded-[4px] border border-border bg-background px-2 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
 							{shared("lastUsed")}
 						</span>
 					) : null}

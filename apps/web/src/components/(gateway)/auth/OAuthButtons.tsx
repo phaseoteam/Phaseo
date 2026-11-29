@@ -199,7 +199,7 @@ export default function OAuthButtons({
 								aria-disabled={active || undefined}
 							>
 								{flow === "signin" && lastUsedProvider === id && !redirecting ? (
-									<span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-border bg-background px-2 py-0.5 text-[10px] font-medium leading-none text-muted-foreground shadow-sm">
+									<span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-[4px] border border-border bg-background px-2 py-0.5 text-[10px] font-medium leading-none text-muted-foreground shadow-sm">
 										{t("lastUsed")}
 									</span>
 								) : null}

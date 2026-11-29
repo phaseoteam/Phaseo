@@ -421,15 +421,15 @@ export default function PricingCalculator({
 		<div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:py-12">
 			<ToolPageHeader title={t("title")} description={t("description")}>
 					<div className="flex flex-wrap justify-center gap-2 text-xs text-muted-foreground">
-						<span className="inline-flex items-center gap-1 rounded-full border bg-background/70 px-2.5 py-1">
+						<span className="inline-flex items-center gap-1 rounded-md border bg-background/70 px-2.5 py-1">
 							<CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
 							{t("modelCount", { count: totalModelsCount })}
 						</span>
-						<span className="inline-flex items-center gap-1 rounded-full border bg-background/70 px-2.5 py-1">
+						<span className="inline-flex items-center gap-1 rounded-md border bg-background/70 px-2.5 py-1">
 							<CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
 							{t("providerCount", { count: providersCount })}
 						</span>
-						<span className="inline-flex items-center gap-1 rounded-full border bg-background/70 px-2.5 py-1">
+						<span className="inline-flex items-center gap-1 rounded-md border bg-background/70 px-2.5 py-1">
 							<CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
 							{t("timeWindowAware")}
 						</span>

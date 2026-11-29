@@ -171,7 +171,7 @@ export default function Banner({
 							</Button>
 								{banner.type === "success" && successCountdownSeconds != null ? (
 									<span
-										className="absolute -top-1 -right-1 min-w-4 h-4 rounded-full bg-zinc-900 text-white text-[10px] leading-none font-medium tabular-nums flex items-center justify-center px-1"
+										className="absolute -top-1 -right-1 min-w-4 h-4 rounded-[4px] bg-zinc-900 text-white text-[10px] leading-none font-medium tabular-nums flex items-center justify-center px-1"
 										aria-hidden="true"
 									>
 										{successCountdownSeconds}

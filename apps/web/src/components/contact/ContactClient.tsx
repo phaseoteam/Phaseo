@@ -235,7 +235,7 @@ function SupportTimeHint({ londonTimeLabel }: { londonTimeLabel?: string }) {
 	return (
 		<Tooltip>
 			<TooltipTrigger asChild>
-				<span className="inline-flex w-fit items-center rounded-full border border-border/60 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+				<span className="inline-flex w-fit items-center rounded-md border border-border/60 px-2.5 py-1 text-xs font-medium text-muted-foreground">
 				{t("yourTime", { time: localTimeLabel ?? t("checking") })}
 				</span>
 			</TooltipTrigger>

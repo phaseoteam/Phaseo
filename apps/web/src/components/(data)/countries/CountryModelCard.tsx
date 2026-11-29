@@ -142,7 +142,7 @@ export function CountryModelCard({
                     </div>
                     <div className="flex items-center gap-2">
                         {showDatePill && (
-                            <span className="rounded-full border border-zinc-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
+                            <span className="rounded-md border border-zinc-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
                                 {releaseDate}
                             </span>
                         )}

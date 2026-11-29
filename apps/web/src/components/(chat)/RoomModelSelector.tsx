@@ -419,7 +419,7 @@ export function RoomModelSelector({
 				{withComingSoonBadge ? (
 					<Badge
 						variant="outline"
-						className="h-4 rounded-full border-dashed px-1.5 text-[10px] font-medium"
+						className="h-4 rounded-[4px] border-dashed px-1.5 text-[10px] font-medium"
 					>
 						{t("comingSoon")}
 					</Badge>

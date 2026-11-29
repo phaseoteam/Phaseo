@@ -1659,7 +1659,7 @@ export function MigrationGuide() {
 													size="sm"
 													onClick={() => setAfterSurface(surfaceOption.id)}
 													aria-pressed={afterSurface === surfaceOption.id}
-													className="h-7 rounded-full px-3 text-xs"
+													className="h-7 rounded-md px-3 text-xs"
 												>
 													{translateCopy(surfaceOption.label)}
 												</Button>
