@@ -76,16 +76,16 @@ function LocalisationPreviewContent() {
 					</p>
 				</div>
 				<div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-					<span className="rounded-full border px-2.5 py-1">
+					<span className="rounded-md border px-2.5 py-1">
 						{locale}
 					</span>
-					<span className="rounded-full border px-2.5 py-1">
+					<span className="rounded-md border px-2.5 py-1">
 						{t(`reviewStates.${definition.reviewState}` as never)}
 					</span>
-					<span className="rounded-full border px-2.5 py-1">
+					<span className="rounded-md border px-2.5 py-1">
 						{definition.dir.toUpperCase()}
 					</span>
-					<span className="rounded-full border px-2.5 py-1">
+					<span className="rounded-md border px-2.5 py-1">
 						{t("appleLocaleCoverage", { covered: appleLocaleCount, total: appleAppStoreLocales.length })}
 					</span>
 				</div>

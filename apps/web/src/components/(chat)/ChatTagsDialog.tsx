@@ -235,7 +235,7 @@ export function ChatTagsDialog({
 								{selectedTags.map((tag) => (
 									<span
 										key={tag.id}
-										className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-1 text-xs"
+										className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-1 text-xs"
 									>
 										<span
 											className="h-2.5 w-2.5 rounded-full"

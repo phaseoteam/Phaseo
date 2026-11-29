@@ -732,7 +732,7 @@ export function QuickstartSection({ metrics }: QuickstartSectionProps) {
 											{LANGUAGE_LABELS[selectedLanguage]}
 										</span>
 										{LANGUAGE_BADGES[selectedLanguage] ? (
-											<span className="rounded-full border px-2 py-0.5 text-[0.6rem] uppercase text-slate-500 dark:text-slate-300">
+											<span className="rounded-[4px] border px-2 py-0.5 text-[0.6rem] uppercase text-slate-500 dark:text-slate-300">
 												{
 													LANGUAGE_BADGES[
 														selectedLanguage
@@ -759,7 +759,7 @@ export function QuickstartSection({ metrics }: QuickstartSectionProps) {
 													{LANGUAGE_LABELS[option]}
 												</span>
 												{LANGUAGE_BADGES[option] ? (
-													<span className="rounded-full border px-2 py-0.5 text-[0.6rem] uppercase text-slate-500 dark:text-slate-300">
+													<span className="rounded-[4px] border px-2 py-0.5 text-[0.6rem] uppercase text-slate-500 dark:text-slate-300">
 														{
 															LANGUAGE_BADGES[
 																option

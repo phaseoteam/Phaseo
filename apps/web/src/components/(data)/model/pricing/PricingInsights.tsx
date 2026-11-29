@@ -1426,7 +1426,7 @@ export default function PricingInsights({
 						<h3 className="text-sm font-semibold text-foreground">{t("historyTitle")}</h3>
 						<Tooltip delayDuration={120}>
 							<TooltipTrigger asChild>
-								<button type="button" className="rounded-full text-muted-foreground hover:text-foreground" aria-label={t("aboutTooltip")}>
+								<button type="button" className="rounded-md text-muted-foreground hover:text-foreground" aria-label={t("aboutTooltip")}>
 									<Info className="size-3.5" />
 								</button>
 							</TooltipTrigger>

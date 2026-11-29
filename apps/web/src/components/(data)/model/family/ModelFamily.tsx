@@ -69,7 +69,7 @@ export default function ModelFamily({ modelId, header, familyMembers }: Props) {
 									</div>
 								</div>
 								{isCurrent ? (
-									<span className="text-xs px-2 py-1 rounded-full bg-primary/10 text-primary border border-primary/30">
+									<span className="text-xs px-2 py-1 rounded-md bg-primary/10 text-primary border border-primary/30">
 										{t("currentModel")}
 									</span>
 								) : null}

@@ -315,7 +315,7 @@ export default function AutoTopUpClient({
 					{/* right-side check/default area */}
 					<div className="flex items-center gap-2">
 						{isDefault && (
-							<span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+							<span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
 								{text("default")}
 							</span>
 						)}

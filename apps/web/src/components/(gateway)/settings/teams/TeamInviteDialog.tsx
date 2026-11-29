@@ -143,19 +143,19 @@ export default function TeamInviteDialog({
 			: "bg-emerald-100 text-emerald-800 border-emerald-200";
 
 	const statusChip = isRevoked ? (
-		<span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-100 px-2.5 py-1 text-xs font-medium text-red-800">
+		<span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-100 px-2.5 py-1 text-xs font-medium text-red-800">
 			<XCircle className="h-3.5 w-3.5" /> {t("teams.statusRevoked")}
 		</span>
 	) : isExpired ? (
-		<span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-800">
+		<span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-800">
 			<XCircle className="h-3.5 w-3.5" /> {t("teams.statusExpired")}
 		</span>
 	) : isMaxed ? (
-		<span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800">
+		<span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800">
 			<XCircle className="h-3.5 w-3.5" /> {t("teams.statusMaxed")}
 		</span>
 	) : (
-		<span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800">
+		<span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800">
 			<CheckCircle2 className="h-3.5 w-3.5" /> {t("teams.statusActive")}
 		</span>
 	);
@@ -204,7 +204,7 @@ export default function TeamInviteDialog({
 						<div className="flex items-center gap-2">
 							{statusChip}
 							<span
-								className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium ${roleColour} capitalize`}
+								className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium ${roleColour} capitalize`}
 							>
 								<Shield className="h-3.5 w-3.5" />
 								{invite.role === "owner"
@@ -215,7 +215,7 @@ export default function TeamInviteDialog({
 											? t("labels.member")
 											: invite.role}
 							</span>
-							<span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700">
+							<span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700">
 								<Clock className="h-3.5 w-3.5" />
 								{expiresAt ? timeLeft : t("labels.noExpiry")}
 							</span>

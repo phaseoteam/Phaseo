@@ -28,7 +28,7 @@ const RECENT_COUNT_STEP = 5;
 
 function PreviewBadge({ label }: { label: string }) {
 	return (
-		<Badge className="rounded-full border-amber-300 bg-amber-100 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
+		<Badge className="rounded-[4px] border-amber-300 bg-amber-100 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
 			{label}
 		</Badge>
 	);

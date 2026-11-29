@@ -1824,7 +1824,7 @@ export default function ModelPricingClient({
                                 <Filter className="size-3.5" />
                                 {tProvider("filterButton")}
                                 {activeFilterCount > 0 ? (
-                                    <span className="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold text-primary">
+                                    <span className="rounded-[4px] bg-primary/10 px-1.5 text-[10px] font-semibold text-primary">
                                         {activeFilterCount}
                                     </span>
                                 ) : null}

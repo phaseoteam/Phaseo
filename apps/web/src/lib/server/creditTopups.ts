@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type Stripe from "stripe";
 import { TOP_UP_CURRENCY } from "@/lib/server/topUpValidation";
 import { normaliseCountryCode } from "@/lib/countryCodes";
+import { formatUsd } from "@phaseo/app-kit/format";
 
 // Credit top-ups started from the API or CLI (POST /v1/credits/topups in apps/api).
 // A workspace owner or admin reviews them on /settings/credits/topups/{id}:
@@ -59,7 +60,7 @@ export function hashCreditTopupToken(token: string): string {
 }
 
 export function formatTopupUsd(cents: number): string {
-	return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+	return formatUsd(cents / 100);
 }
 
 export function isTopupExpired(row: Pick<CreditTopupRow, "status" | "expires_at">, now = Date.now()): boolean {

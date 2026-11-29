@@ -172,7 +172,7 @@ export default function ComingSoon({
 							</div>
 							{etaText && (
 								<div
-									className="inline-flex items-center gap-1 rounded-full border border-zinc-200/70 bg-white/80 px-3 py-1 text-xs text-zinc-600 shadow-sm
+									className="inline-flex items-center gap-1 rounded-md border border-zinc-200/70 bg-white/80 px-3 py-1 text-xs text-zinc-600 shadow-sm
                                 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400"
 								>
 									<Clock className="h-3.5 w-3.5" />
@@ -184,7 +184,7 @@ export default function ComingSoon({
 									{tags.map((t) => (
 										<span
 											key={t}
-											className="rounded-full border border-zinc-200/70 bg-white/80 px-2.5 py-1 text-xs text-zinc-600 shadow-sm
+											className="rounded-md border border-zinc-200/70 bg-white/80 px-2.5 py-1 text-xs text-zinc-600 shadow-sm
                                  dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400"
 										>
 											{t}

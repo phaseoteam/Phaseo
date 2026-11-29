@@ -103,6 +103,7 @@ import {
 	Trash2,
 	X,
 } from "lucide-react";
+import { copyWithTextarea } from "@/lib/clipboard";
 
 type ModerationHistoryPayload = {
 	conversationId?: string;
@@ -898,24 +899,7 @@ export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) 
 	const copyText = (value: string): boolean => {
 		const nextValue = value;
 		if (!nextValue.trim()) return false;
-		try {
-			const textArea = document.createElement("textarea");
-			textArea.value = nextValue;
-			textArea.setAttribute("readonly", "");
-			textArea.style.position = "fixed";
-			textArea.style.left = "-9999px";
-			textArea.style.top = "0";
-			textArea.style.opacity = "0";
-			document.body.appendChild(textArea);
-			textArea.focus();
-			textArea.select();
-			textArea.setSelectionRange(0, textArea.value.length);
-			const copied = document.execCommand("copy");
-			document.body.removeChild(textArea);
-			if (copied) return true;
-		} catch {
-			// fall through to prompt fallback
-		}
+		if (copyWithTextarea(nextValue)) return true;
 
 		window.prompt("Copy text:", nextValue);
 		return false;
@@ -1703,7 +1687,7 @@ export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) 
 										<div className="space-y-3 py-1">
 											<div className="flex items-center justify-end">
 												<span
-													className={`rounded-full px-2 py-1 text-xs font-medium ${
+													className={`rounded-md px-2 py-1 text-xs font-medium ${
 														flagged
 															? "bg-destructive/10 text-destructive"
 															: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
@@ -2038,7 +2022,7 @@ export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) 
 								{imageUrl.trim() ? (
 									<button
 										type="button"
-										className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+										className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
 										onClick={() => setImageUrl("")}
 									>
 										<span className="max-w-[220px] truncate">{t("imageUrlAdded")}</span>
@@ -2048,7 +2032,7 @@ export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) 
 								{imageFile ? (
 									<button
 										type="button"
-										className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+										className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
 										onClick={() => {
 											setImageFile(null);
 											if (imageFileInputRef.current) {

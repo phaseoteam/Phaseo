@@ -152,7 +152,7 @@ export function BlogPostPage() {
 					<header className="mx-auto max-w-3xl space-y-4 text-center">
 						{isPreview ? (
 							<div className="flex justify-center">
-								<Badge className="rounded-full border-amber-300 bg-amber-100 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
+								<Badge className="rounded-md border-amber-300 bg-amber-100 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
 									{t("preview")}
 								</Badge>
 							</div>
