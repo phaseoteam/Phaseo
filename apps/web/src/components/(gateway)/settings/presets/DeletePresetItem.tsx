@@ -14,7 +14,7 @@ import {
 	DialogClose,
 } from "@/components/ui/dialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Trash2, Sparkles } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { deletePresetAction } from "@/features/settings/presets/actions";
 import { toast } from "sonner";
 import { useTranslations } from "@/i18n/react";
@@ -68,7 +68,7 @@ export default function DeletePresetItem({ p, open: controlledOpen, onOpenChange
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
-						<Sparkles className="h-5 w-5 text-blue-600" />
+						<Trash2 className="h-5 w-5 text-blue-600" />
 						{t("credits.Delete Preset" as never)}
 					</DialogTitle>
 					<DialogDescription>

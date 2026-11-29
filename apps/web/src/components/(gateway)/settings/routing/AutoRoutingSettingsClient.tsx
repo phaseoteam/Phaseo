@@ -3,7 +3,7 @@ import { useInvalidatePrivateSettings } from "../PrivateSettingsQuery";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronDown, DollarSign, Gauge, Layers3, Loader2, Plus, ShieldCheck, Sparkles, Trash2, Zap } from "lucide-react";
+import { Check, ChevronDown, DollarSign, Gauge, Layers3, Loader2, Plus, ShieldCheck, Award, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { updateAutoRoutingSettings } from "@/features/settings/routing/actions";
 import { Logo } from "@/components/Logo";
@@ -27,9 +27,9 @@ type ModelOption = { id: string; label: string; organisationId: string; organisa
 const TEXT_CAPABILITIES = new Set(["responses", "chat/completions", "chat.completions", "messages", "text.generate"]);
 const PATTERN_RE = /^[a-z0-9*][a-z0-9._:/*-]*$/;
 const MODEL_SORT_COLLATOR = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
-const OBJECTIVES: Array<{ value: AutoRoutingObjective; icon: typeof Sparkles }> = [
+const OBJECTIVES: Array<{ value: AutoRoutingObjective; icon: typeof Award }> = [
 	{ value: "balanced", icon: Layers3 },
-	{ value: "quality", icon: Sparkles },
+	{ value: "quality", icon: Award },
 	{ value: "cost", icon: DollarSign },
 	{ value: "latency", icon: Zap },
 ];

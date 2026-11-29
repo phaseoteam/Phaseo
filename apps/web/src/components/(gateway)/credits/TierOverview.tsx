@@ -2,7 +2,7 @@ import { DisplayMoneyMessage } from "./DisplayMoneyMessage";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { TrendingUp, TrendingDown, ExternalLink, Sparkles } from "lucide-react";
+import { TrendingUp, TrendingDown, ExternalLink, PiggyBank } from "lucide-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { creditsTierSummaryQuery } from "./creditsTierSummary.functions";
 import { cn } from "@/lib/utils";
@@ -141,7 +141,7 @@ export default function TierOverview({ workspaceId }: Props) {
 					{isEnterprise && estimatedSavings > 0 && (
 						<div className="rounded-lg bg-emerald-50 p-3 dark:bg-emerald-950/30">
 							<div className="flex items-center gap-2 text-sm">
-								<Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+								<PiggyBank className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
 								<span className="font-medium text-emerald-900 dark:text-emerald-100">
 									{<DisplayMoneyMessage messageKey={"savingVsBasic"} amount={estimatedSavings} />}
 								</span>
