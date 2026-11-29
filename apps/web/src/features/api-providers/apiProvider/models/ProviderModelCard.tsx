@@ -26,6 +26,7 @@ import type {
 	APIProviderModelListItem,
 	APIProviderModelPricingMeter,
 } from "@/lib/fetchers/api-providers/providerDataTypes";
+import { formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
 
 export function listify(value?: string[] | string | null): string[] {
 	if (!value) return [];
@@ -56,22 +57,8 @@ function organisationIdFor(model: APIProviderModelListItem): string | null {
 
 // Same "$2" / "$0.10" / "$0.000125" style as the catalogue model cards.
 function useUsdFormatter() {
-	const format = useDisplayFormatters();
-	return (value: number | null | undefined): string => {
-		if (value == null || !Number.isFinite(value)) return "—";
-		if (value === 0) return "$0";
-		if (value < 0.01) {
-			return format.number(value, { style: "currency", currency: "USD", maximumSignificantDigits: 3, notation: "standard" });
-		}
-		const integer = Math.abs(value - Math.round(value)) < 1e-9;
-		return format.number(value, {
-			style: "currency",
-			currency: "USD",
-			minimumFractionDigits: integer ? 0 : 2,
-			maximumFractionDigits: integer ? 0 : 3,
-			notation: "standard",
-		});
-	};
+	return (value: number | null | undefined): string =>
+		value == null || !Number.isFinite(value) ? "—" : formatUsdHeadlinePrice(value);
 }
 
 type MeterDisplay = { label: string; amount: number | null; unitLabel: string };

@@ -4,17 +4,11 @@ import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesP
 import type { SettingsSpendRuleOptions } from "@/lib/fetchers/internal/settingsTypes";
 import { cn } from "@/lib/utils";
 import type { SpendRuleScope } from "./spendRules";
+import { formatUsd } from "@phaseo/app-kit/format";
 
 /** USD the way the budgets and key pages show it: $12.50, with four places below a cent. */
 export function useSpendUsd() {
-	const format = useDisplayFormatters();
-	return (value: number) => format.number(value, {
-		style: "currency",
-		currency: "USD",
-		minimumFractionDigits: 2,
-		maximumFractionDigits: value > 0 && value < 0.01 ? 4 : 2,
-		notation: "standard",
-	});
+	return formatUsd;
 }
 
 export function useSpendPercent() {

@@ -19,10 +19,11 @@ import type {
 	SensitiveInfoRulePayload,
 } from "@/features/settings/guardrails/actions";
 import { validateSensitiveInfoRulePayload } from "./sensitiveInfoPreview";
+import { formatUsd as formatUsdAmount } from "@phaseo/app-kit/format";
 
 /** Nanodollars as US dollars: $12.50. */
 export function formatUsd(nanos: number): string {
-	return (nanos / 1e9).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+	return formatUsdAmount(nanos / 1e9);
 }
 
 // Pure state for the new-guardrail flow: start (name + what it does), configure (only the chosen
