@@ -363,6 +363,7 @@ export default function UpstreamRequestsTable({
 								{inspected.error_message ? (
 									<Callout
 										tone="critical"
+										role="status"
 										title={
 											inspected.error_code ??
 											inspected.error_type ??

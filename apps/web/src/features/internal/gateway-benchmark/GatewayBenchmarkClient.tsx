@@ -862,7 +862,7 @@ export default function GatewayBenchmarkClient() {
 													) : null}
 													<FramePreview result={result} />
 													{result.error ? (
-														<Callout tone="critical">
+														<Callout tone="critical" role="status">
 															{result.error}
 														</Callout>
 													) : null}
