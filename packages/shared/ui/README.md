@@ -15,22 +15,38 @@ Each app keeps its own `components/ui/*.tsx` files as one-line re-exports, so co
 |---|---|
 | `@phaseo/ui/cn` | `cn()`: joins class names, and later Tailwind classes override earlier ones |
 | `@phaseo/ui/base-ui-compat` | `renderAsChild`, which turns an `asChild` prop into Base UI's `render` prop |
+| `@phaseo/ui/accordion` | `Accordion` and its parts |
+| `@phaseo/ui/alert` | `Alert`, `AlertTitle`, `AlertDescription`, `AlertAction` |
+| `@phaseo/ui/alert-dialog` | `AlertDialog` and its parts |
+| `@phaseo/ui/avatar` | `Avatar` and its parts |
 | `@phaseo/ui/badge` | `Badge`, `badgeVariants` |
 | `@phaseo/ui/button` | `Button`, `buttonVariants` |
+| `@phaseo/ui/callout` | `Callout` (tones info, success, warning, critical) and `CALLOUT_TONES`. Use it for any inline notice, never a hand-built tinted box |
+| `@phaseo/ui/card` | `Card` and its parts |
 | `@phaseo/ui/checkbox` | `Checkbox` |
 | `@phaseo/ui/collapsible` | `Collapsible` and its parts |
 | `@phaseo/ui/command` | `Command`, `CommandDialog` and their parts (needs `cmdk`) |
+| `@phaseo/ui/context-menu` | `ContextMenu` and its parts |
 | `@phaseo/ui/dialog` | `Dialog` and its parts. `DialogContent`, `DialogFooter` take `closeLabel` |
 | `@phaseo/ui/dropdown-menu` | `DropdownMenu` and its parts |
+| `@phaseo/ui/empty` | `Empty` and its parts, for empty states |
+| `@phaseo/ui/hover-card` | `HoverCard` and its layout parts (`HoverCardHeader`, `HoverCardStats`, `HoverCardFacts` and so on) |
 | `@phaseo/ui/input` | `Input` |
 | `@phaseo/ui/input-group` | `InputGroup` and its parts |
 | `@phaseo/ui/kbd` | `Kbd`, `KbdGroup` |
+| `@phaseo/ui/label` | `Label` |
 | `@phaseo/ui/popover` | `Popover` and its parts |
+| `@phaseo/ui/progress` | `Progress` and its parts |
+| `@phaseo/ui/radio-group` | `RadioGroup`, `RadioGroupItem` |
 | `@phaseo/ui/scroll-area` | `ScrollArea`, `ScrollBar` |
 | `@phaseo/ui/select` | `Select` and its parts |
 | `@phaseo/ui/separator` | `Separator` |
+| `@phaseo/ui/sheet` | `Sheet` and its parts. `SheetContent` takes `closeLabel` |
 | `@phaseo/ui/skeleton` | `Skeleton` |
+| `@phaseo/ui/slider` | `Slider` |
+| `@phaseo/ui/spinner` | `Spinner`. Takes `label` (its accessible name) |
 | `@phaseo/ui/switch` | `Switch` |
+| `@phaseo/ui/table` | `Table` and its parts |
 | `@phaseo/ui/tabs` | `Tabs` and its parts |
 | `@phaseo/ui/textarea` | `Textarea` |
 | `@phaseo/ui/toggle` | `Toggle`, `toggleVariants` |
