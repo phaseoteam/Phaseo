@@ -39,6 +39,7 @@ import { useInvalidatePrivateSettings, useSettingsWrite } from "../PrivateSettin
 import { useLimitClock } from "../keys/useLimitClock";
 import { BUDGET_WINDOWS, budgetPercentFraction, budgetProjection, budgetSlots, budgetTone } from "./budgetForecast";
 import { parseBudgetLimitUsd, type BudgetInterval } from "./workspaceBudgets";
+import { formatUsd } from "@phaseo/app-kit/format";
 
 /** Anchor for one interval's row, e.g. /settings/budgets#budget-monthly. */
 export function budgetRowAnchor(interval: BudgetInterval): string {
@@ -121,14 +122,7 @@ function useRefreshAtBudgetReset(budgets: Array<Pick<SettingsWorkspaceBudget, "r
 }
 
 export function useUsd() {
-	const format = useDisplayFormatters();
-	return (value: number) => format.number(value, {
-		style: "currency",
-		currency: "USD",
-		minimumFractionDigits: 2,
-		maximumFractionDigits: value > 0 && value < 0.01 ? 4 : 2,
-		notation: "standard",
-	});
+	return formatUsd;
 }
 
 function BudgetRow({

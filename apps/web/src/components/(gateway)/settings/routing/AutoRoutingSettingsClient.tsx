@@ -22,6 +22,7 @@ import { WEB_QUERY_POLICIES } from "@/lib/query/policies";
 import { webQueryKeys } from "@/lib/query/queryKeys";
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "@/i18n/react";
+import { MONEY_LOCALE } from "@phaseo/app-kit/format";
 
 type ModelOption = { id: string; label: string; organisationId: string; organisationName: string; releaseDate: string | null; releaseTimestamp: number | null; providerCount: number; inputPrice: number | null; outputPrice: number | null };
 const TEXT_CAPABILITIES = new Set(["responses", "chat/completions", "chat.completions", "messages", "text.generate"]);
@@ -64,17 +65,16 @@ function buildModelOptions(models: GatewaySupportedModel[]): ModelOption[] {
 	return [...byId.values()].toSorted(compareModelOptions);
 }
 function matchesPattern(modelId: string, patterns: string[]): boolean { if (!patterns.length) return true; return patterns.some((pattern) => { const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*"); return new RegExp(`^${escaped}$`, "i").test(modelId); }); }
-function priceLabel(value: number | null, locale: string): string {
+function priceLabel(value: number | null): string {
 	return value === null
 		? "—"
-		: `$${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)}`;
+		: `${new Intl.NumberFormat(MONEY_LOCALE, { maximumFractionDigits: 2 }).format(value)}`;
 }
 function configurationFingerprint(value: { allowedPatterns: string[]; spendProfile: AutoRoutingSpendProfile; maxInputPricePerMillion: number | null; maxOutputPricePerMillion: number | null; objective: AutoRoutingObjective; allowFallbacks: boolean }) { return JSON.stringify([value.allowedPatterns, value.spendProfile, value.maxInputPricePerMillion, value.maxOutputPricePerMillion, value.objective, value.allowFallbacks]); }
 
 function EligibleModelList({ models, loading, error }: { models: ModelOption[]; loading: boolean; error: unknown }) {
 	const t = useTranslations("SettingsUI");
 	const s = (key: string) => t(`autoRouting.${key}` as never);
-	const locale = useLocale();
 	const viewportRef = useRef<HTMLDivElement>(null);
 	// TanStack Virtual intentionally exposes imperative functions tied to the scroll viewport.
 	// eslint-disable-next-line react-hooks/incompatible-library
@@ -99,7 +99,7 @@ function EligibleModelList({ models, loading, error }: { models: ModelOption[]; 
 						<li key={model.id} className="absolute left-0 top-0 flex h-[58px] w-full items-center gap-3 border-b px-3 last:border-b-0" style={{ transform: `translateY(${virtualRow.start}px)` }}>
 							<Logo id={model.organisationId} alt={model.organisationName} width={20} height={20} className="size-5 shrink-0 object-contain" />
 							<div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{model.label}</p><p className="truncate font-mono text-[10px] text-muted-foreground">{model.id}</p></div>
-							<div className="shrink-0 text-right"><p className="text-[11px] tabular-nums">{priceLabel(model.inputPrice, locale)} / {priceLabel(model.outputPrice, locale)}</p><p className="text-[10px] text-muted-foreground">{s("inputOutput")}</p></div>
+							<div className="shrink-0 text-right"><p className="text-[11px] tabular-nums">{priceLabel(model.inputPrice)} / {priceLabel(model.outputPrice)}</p><p className="text-[10px] text-muted-foreground">{s("inputOutput")}</p></div>
 						</li>
 					);
 				})}
@@ -149,7 +149,7 @@ export default function AutoRoutingSettingsClient({ initialData }: { initialData
 	const valid = validCustomLimits && (modelCatalogLoading || Boolean(modelCatalogError) || eligibleModels.length > 0);
 	const canEdit = initialData.canManage && !isPending;
 	const formatPrice = (value: number | null) =>
-		value === null ? s("noLimit") : priceLabel(value, locale);
+		value === null ? s("noLimit") : priceLabel(value);
 
 	function addPattern(value = patternDraft) {
 		const pattern = value.trim().toLowerCase();
