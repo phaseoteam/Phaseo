@@ -181,7 +181,7 @@ export default function ModelIdentifierControl({
 					}>
 						<span className="min-w-0 select-none truncate font-mono">{displayedIdentifier}</span>
 						{isDisplayingAlias ? (
-							<span className="shrink-0 rounded-full bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+							<span className="shrink-0 rounded-[4px] bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
 								{t("aliasIdentifier")}
 							</span>
 						) : null}

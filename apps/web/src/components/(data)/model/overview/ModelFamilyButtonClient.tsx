@@ -71,7 +71,7 @@ export default function ModelFamilyButtonClient({
 							</h3>
 							<Badge
 								variant="outline"
-								className="rounded-full px-2 py-0 text-[10px]"
+								className="rounded-[4px] px-2 py-0 text-[10px]"
 							>
 								{t("countBadge", { count })}
 							</Badge>

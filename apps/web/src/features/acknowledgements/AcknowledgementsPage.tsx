@@ -150,7 +150,7 @@ function Demo({ type, translate }: { type: NonNullable<Acknowledgement["demo"]>;
 				<Button size="sm">{translate("continue")}</Button>
 				<Button size="sm" variant="outline">{translate("review")}</Button>
 				<Button size="icon-sm" variant="ghost" aria-label={translate("searchExample")}><Search /></Button>
-				<span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+				<span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs text-zinc-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
 					<Check className="h-3 w-3" /> {translate("accessibleStates")}
 				</span>
 			</div>

@@ -68,7 +68,7 @@ export default function ExperimentalBuildSection() {
 					</div>
 
 					<div className="flex flex-col gap-3 sm:flex-row">
-						<Button asChild className="h-11 rounded-full px-5 text-sm font-semibold">
+						<Button asChild className="h-11 rounded-md px-5 text-sm font-semibold">
 							<Link href="/settings/keys">
 {tCopy("copy067")}
 <ArrowRight className="h-4 w-4" />
@@ -77,7 +77,7 @@ export default function ExperimentalBuildSection() {
 						<Button
 							asChild
 							variant="outline"
-							className="h-11 rounded-full px-5 text-sm font-semibold"
+							className="h-11 rounded-md px-5 text-sm font-semibold"
 						>
 							<Link href="/migrate">
 {tCopy("copy068")}

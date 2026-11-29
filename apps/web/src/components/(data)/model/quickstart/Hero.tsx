@@ -58,7 +58,7 @@ export default function Hero({ metadata }: HeroProps) {
 							aria-label={t("readDocsVersion", { version: DOCS_VERSION })}
 							className="inline-flex items-center"
 						>
-							<span className="text-xs rounded-full border px-2 py-0.5 font-medium">
+							<span className="text-xs rounded-md border px-2 py-0.5 font-medium">
 								{DOCS_VERSION}
 							</span>
 						</Link>

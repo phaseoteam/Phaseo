@@ -1537,10 +1537,10 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 										<div className="space-y-3 py-1">
 											<div className="flex flex-wrap items-center gap-2">
 												<h2 className="text-sm font-semibold">{t("projection2d")}</h2>
-												<span className="rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+												<span className="rounded-[4px] border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
 													{t("vectorCount", { count: vectorCount })}
 												</span>
-												<span className="rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+												<span className="rounded-[4px] border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
 													{t("dimensionCount", { count: dimensions })}
 												</span>
 											</div>
@@ -1837,7 +1837,7 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 								{imageUrl.trim() ? (
 									<button
 										type="button"
-										className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+										className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
 										onClick={() => setImageUrl("")}
 									>
 										<span className="max-w-[220px] truncate">{t("imageUrl")}</span>
@@ -1847,7 +1847,7 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 								{audioUrl.trim() ? (
 									<button
 										type="button"
-										className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+										className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
 										onClick={() => setAudioUrl("")}
 									>
 										<span className="max-w-[220px] truncate">{t("audioUrl")}</span>
@@ -1857,7 +1857,7 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 								{videoUrl.trim() ? (
 									<button
 										type="button"
-										className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+										className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
 										onClick={() => setVideoUrl("")}
 									>
 										<span className="max-w-[220px] truncate">{t("videoUrl")}</span>
@@ -1868,7 +1868,7 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 									<button
 										key={`${file.name}-${file.lastModified}-${index}`}
 										type="button"
-										className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+										className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
 										onClick={() =>
 											setFiles((prev) =>
 												prev.filter((_, fileIndex) => fileIndex !== index),

@@ -344,7 +344,7 @@ export function FooterStatusIndicator() {
 												</span>
 											</span>
 											<span
-												className={`mt-0.5 shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${componentStyle.text}`}
+												className={`mt-0.5 shrink-0 rounded-[4px] px-1.5 py-0.5 text-[10px] font-semibold ${componentStyle.text}`}
 											>
 											{t(`componentStates.${COMPONENT_STATE_KEYS[component.state]}` as never)}
 											</span>

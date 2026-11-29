@@ -2547,7 +2547,7 @@ aria-label={sidebarState === "expanded" ? t("collapseSidebar") : t("openSidebar"
 										{audioUrlInput.trim() ? (
 											<button
 												type="button"
-												className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+												className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
 												onClick={() => setAudioUrlInput("")}
 											>
 													<span className="max-w-[220px] truncate">{t("audioUrl")}</span>
@@ -2557,7 +2557,7 @@ aria-label={sidebarState === "expanded" ? t("collapseSidebar") : t("openSidebar"
 										{audioFile ? (
 											<button
 												type="button"
-												className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+												className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
 												onClick={() => setAudioFile(null)}
 											>
 												<span className="max-w-[220px] truncate">{audioFile.name}</span>
