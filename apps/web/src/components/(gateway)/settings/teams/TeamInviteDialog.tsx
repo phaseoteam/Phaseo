@@ -42,6 +42,7 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import { CopyButton } from "@/components/ui/copy-button";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface Invite {
 	id: string;
@@ -354,9 +355,7 @@ export default function TeamInviteDialog({
 													if (!res?.token) throw new Error();
 													return res.token;
 												})());
-											await navigator.clipboard.writeText(
-												tokenToCopy
-											);
+											if (!(await writeClipboardText(tokenToCopy))) throw new Error();
 										} catch {
 											setCopyError(t("teams.copyFailed"));
 										} finally {
@@ -378,11 +377,7 @@ export default function TeamInviteDialog({
 									<Button
 										type="button"
 										variant="outline"
-										onClick={() =>
-											navigator.clipboard.writeText(
-												inviteLink
-											)
-										}
+										onClick={() => void writeClipboardText(inviteLink)}
 									>
 										<LinkIcon className="mr-2 h-4 w-4" />
 										{t("teams.copyLink")}

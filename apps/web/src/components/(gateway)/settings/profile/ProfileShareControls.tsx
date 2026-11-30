@@ -19,6 +19,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@/components/ui/dialog"
+import { writeClipboardText } from "@/lib/clipboard"
 
 type Props = {
 	payload: ProfileShareCardPayload
@@ -39,7 +40,7 @@ export default function ProfileShareControls({ payload }: Props) {
 
 	async function copyShareLink() {
 		try {
-			await navigator.clipboard.writeText(sharePageUrl)
+			if (!(await writeClipboardText(sharePageUrl))) throw new Error("Clipboard write failed")
 			setCopied(true)
 			window.setTimeout(() => setCopied(false), 2000)
 		} catch {

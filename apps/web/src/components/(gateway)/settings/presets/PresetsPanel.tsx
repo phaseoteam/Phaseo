@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/empty";
 import { useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface PresetsPanelProps {
 	teamsWithPresets: any[];
@@ -51,7 +52,7 @@ export default function PresetsPanel({
 	function onCopyPresetReference(preset: any) {
 		const slug = String(preset.slug ?? preset.name ?? "").replace(/^@+/, "");
 		const reference = preset.visibility === "public" && workspacePublisherHandle ? `@${workspacePublisherHandle}/${slug}` : `@${slug}`;
-		navigator.clipboard.writeText(reference);
+		void writeClipboardText(reference);
 		toast.success(t("strings.Preset reference copied" as never), { duration: 2000 });
 	}
 

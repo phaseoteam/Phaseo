@@ -39,6 +39,7 @@ import {
 	type KeySecuritySortKey,
 	type KeySecurityStatus,
 } from "./keySecurityTable";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const NANOS_PER_USD = 1_000_000_000;
 /** The word typed to confirm a bulk revoke. It isn't translated, so it is the same in every language. */
@@ -215,7 +216,7 @@ export default function KeySecurityClient({ data }: { data: SettingsKeySecurityI
 
 	async function copyOwners(keys: KeySecurityKey[]) {
 		try {
-			await navigator.clipboard.writeText(keyOwnerCsv(keys));
+			if (!(await writeClipboardText(keyOwnerCsv(keys)))) throw new Error("Clipboard write failed");
 			toast.success(t("keySecurity.ownersCopied", { count: keys.length }));
 		} catch {
 			toast.error(t("keySecurity.copyFailed"));
