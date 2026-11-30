@@ -4,6 +4,7 @@
 -- successful requests in the last 75 days has any of them set. Passing null gives the same model
 -- ids without the join, which cost about 2 s per users leaderboard (1,467 random reads of the
 -- cold October partition).
+-- phaseo:allow-destructive-migration reason: the only DELETE is inside the existing body of refresh_public_model_user_usage_daily, which already clears and rebuilds its day window on each run; this migration deletes no rows.
 SET LOCAL check_function_bodies = off;
 
 create or replace function public.get_public_period_leaderboard(
