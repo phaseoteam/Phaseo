@@ -1,12 +1,12 @@
 import { useTranslations } from "@/i18n/react"
-import { type ReactNode, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { Logo } from "@/components/Logo"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DatePickerInput } from "@/components/ui/date-picker-input"
 import { SearchableSelect } from "@/components/ui/searchable-select"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { FieldRow } from "./FieldRow"
 import {
   Select,
   SelectContent,
@@ -92,30 +92,6 @@ function parseTypeList(value: string | null): string[] {
     .split(",")
     .map((item) => item.trim().toLowerCase())
     .filter((item): item is string => TYPE_OPTIONS.includes(item as any))
-}
-
-function FieldRow({
-  label,
-  description,
-  htmlFor,
-  children,
-}: {
-  label: string
-  description?: string
-  htmlFor?: string
-  children: ReactNode
-}) {
-  return (
-    <div className="grid gap-2 md:grid-cols-[220px_minmax(0,1fr)] md:items-start">
-      <div className="space-y-0.5">
-        <Label htmlFor={htmlFor} className="text-sm font-medium">{label}</Label>
-        {description ? (
-          <p className="text-xs text-muted-foreground">{description}</p>
-        ) : null}
-      </div>
-      <div>{children}</div>
-    </div>
-  )
 }
 
 export default function BasicTab({ model, onModelChange }: BasicTabProps) {

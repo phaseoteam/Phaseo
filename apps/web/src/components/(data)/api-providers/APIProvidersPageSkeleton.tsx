@@ -1,4 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { SidebarSkeleton } from "@/components/(data)/SidebarSkeleton";
 
 function ProviderCardSkeleton() {
 	return (
@@ -74,30 +75,13 @@ function ProviderCardsSkeletonGrid() {
 	);
 }
 
-function SidebarSkeleton() {
-	return (
-		<div className="space-y-4 px-4 py-2 pb-6">
-			{Array.from({ length: 3 }).map((_, index) => (
-				<div key={index} className="space-y-2">
-					<Skeleton className="h-4 w-32" />
-					<div className="space-y-1.5">
-						<Skeleton className="h-8 w-full rounded-md" />
-						<Skeleton className="h-8 w-full rounded-md" />
-						<Skeleton className="h-8 w-full rounded-md" />
-					</div>
-				</div>
-			))}
-		</div>
-	);
-}
-
 export function APIProvidersPageSkeleton({ title }: { title: string }) {
 	return (
 		<div className="flex w-full flex-1">
 			<aside className="hidden w-[20rem] shrink-0 border-r border-border/70 bg-background/95 lg:block">
 				<div className="sticky top-16 flex h-[calc(100dvh-4rem)] min-h-0 flex-col">
 					<div className="min-h-0 flex-1 overflow-hidden">
-						<SidebarSkeleton />
+						<SidebarSkeleton groups={3} />
 					</div>
 				</div>
 			</aside>

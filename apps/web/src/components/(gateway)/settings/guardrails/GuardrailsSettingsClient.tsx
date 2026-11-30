@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
 import {
 	Empty,
 	EmptyDescription,
@@ -35,6 +34,7 @@ import {
 } from "@/components/ui/select";
 import { Shield } from "lucide-react";
 import { useTranslations } from "@/i18n/react";
+import { getProviderLogoId } from "@/lib/providerLogoId";
 
 import {
 	type PromptInjectionAction,
@@ -106,16 +106,6 @@ function summarizeList(values: string[], limit = 3): string {
 	return `${values.slice(0, limit).join(", ")} +${values.length - limit}`;
 }
 
-function getProviderLogoId(providerId: string): string {
-	const id = String(providerId ?? "").trim();
-	if (!id) return "cloudflare";
-	const normalized = id.toLowerCase();
-	if (normalized === "bedrock" || normalized.includes("bedrock")) {
-		return "amazon-bedrock";
-	}
-	return normalized;
-}
-
 function normalizePromptInjectionAction(value: unknown): PromptInjectionAction {
 	const raw = String(value ?? "flag").toLowerCase();
 	if (raw === "redact") return "redact";
@@ -164,23 +154,6 @@ export default function GuardrailsSettingsClient(props: Props) {
 			guardrailMemberIdsByGuardrailId={guardrailMemberIdsByGuardrailId}
 			providerLabelById={providerLabelById}
 		/>
-	);
-}
-
-function ToggleRow(props: {
-	label: string;
-	description: string;
-	checked: boolean;
-	onCheckedChange: (checked: boolean) => void;
-}) {
-	return (
-		<div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/10 px-3 py-2">
-			<div className="min-w-0">
-				<p className="text-sm font-medium">{props.label}</p>
-				<p className="text-xs text-muted-foreground">{props.description}</p>
-			</div>
-			<Switch checked={props.checked} onCheckedChange={props.onCheckedChange} />
-		</div>
 	);
 }
 
