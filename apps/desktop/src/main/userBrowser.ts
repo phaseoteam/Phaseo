@@ -199,9 +199,17 @@ export class UserBrowser {
 	stop() { if (this.sweeper) clearInterval(this.sweeper); this.sweeper = undefined; }
 	async sweep() {
 		const idleMinutes = this.options.preferences().idleCloseMinutes, now = this.now();
+		const due = (tab: string, used: number) => Boolean(idleMinutes) && this.opened.has(tab) && !this.handoffs.has(tab) && now - used > idleMinutes * 60_000;
+		// Agent tabs never come to the front by themselves, so one in front is one the person is looking at. It stays, and
+		// its idle time starts again once they move on. A browser that can't say which tabs are in front closes none.
+		const { answered, front } = [...this.lastUsed].some(([tab, used]) => due(tab, used)) ? await this.inFront() : { answered: new Set<string>(), front: new Set<string>() };
 		for (const [tab, used] of this.lastUsed) {
 			if (this.handoffs.has(tab)) continue;
-			if (idleMinutes && this.opened.has(tab) && now - used > idleMinutes * 60_000) { await this.request(tab, "close").catch(() => undefined); this.forget(tab); continue; }
+			if (due(tab, used)) {
+				if (front.has(tab)) { this.lastUsed.set(tab, now); continue; }
+				if (!answered.has(tab.slice(0, tab.lastIndexOf(":")))) continue;
+				await this.request(tab, "close").catch(() => undefined); this.forget(tab); continue;
+			}
 			if (this.attachedTabs.has(tab) && now - used > detachAfterMs) { await this.request(tab, "detach").catch(() => undefined); this.detached(tab); }
 		}
 	}
@@ -428,6 +436,17 @@ export class UserBrowser {
 	}
 	private async press(tab: string, key: string, modifiers: string[] = []) { for (const event of keyPress(key, modifiers)) await this.cdp(tab, "Input.dispatchKeyEvent", event); }
 
+	/** Which of Phaseo's tabs are in front in their windows, and which browsers answered the question. */
+	private async inFront() {
+		const answered = new Set<string>(), front = new Set<string>();
+		await Promise.all(this.options.bridge.connected().map(async connection => {
+			const tabs = await connection.request("tabs").catch(() => undefined) as ExtensionTab[] | undefined;
+			if (!tabs) return;
+			answered.add(connection.name);
+			for (const tab of tabs) if (tab.active) front.add(`${connection.name}:${tab.id}`);
+		}));
+		return { answered, front };
+	}
 	/** The tabs a chat may use: its own and unclaimed lent ones, in every connected browser. */
 	private async tabs(chatId: string): Promise<UserBrowserTab[]> {
 		const lists = await Promise.all(this.options.bridge.connected().map(async connection => {

@@ -496,4 +496,21 @@ describe("UserBrowser", () => {
 		await user.sweep();
 		expect(calls.filter(call => call.op === "close").map(call => call.fields.tabId)).toEqual([1]);
 	});
+
+	it("keeps an idle agent tab open while the person is looking at it", async () => {
+		const { user, tabs, calls, advance } = setup({ preferences: { idleCloseMinutes: 5 } });
+		await user.forChat("chat").open({ url: "https://example.com/", timeoutMs: 0 });
+		tabs.get(1)!.active = true;
+		advance(6 * 60_000);
+		await user.sweep();
+		expect(calls.some(call => call.op === "close")).toBe(false);
+		// They move on: the tab closes once it has been idle the full time since.
+		tabs.get(1)!.active = false;
+		advance(4 * 60_000);
+		await user.sweep();
+		expect(calls.some(call => call.op === "close")).toBe(false);
+		advance(2 * 60_000);
+		await user.sweep();
+		expect(calls.filter(call => call.op === "close").map(call => call.fields.tabId)).toEqual([1]);
+	});
 });
