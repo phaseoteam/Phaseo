@@ -241,7 +241,9 @@ export async function loadBenchmarkRankings(env: Env) {
 			.select("benchmark_id,model_slug,score_numeric,other_info,source_link,updated_at,variant,result_key")
 			.or(`effective_to.is.null,effective_to.gt.${new Date().toISOString()}`)
 			.in("benchmark_id", RANKING_BENCHMARK_IDS).not("score_numeric", "is", null)
-			.order("result_id").range(offset, offset + 499);
+			// Benchmark first so each page walks v2_benchmark_results_benchmark_result_scored_idx;
+			// ordering by result_id alone made Postgres scan the whole table's primary key per page.
+			.order("benchmark_id").order("result_id").range(offset, offset + 499);
 		if (page.error) throw page.error;
 		scores.push(...(page.data ?? []));
 		if ((page.data ?? []).length < 500) break;

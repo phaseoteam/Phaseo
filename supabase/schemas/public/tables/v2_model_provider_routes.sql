@@ -58,6 +58,8 @@ CREATE INDEX v2_model_provider_routes_model_idx ON public.v2_model_provider_rout
 
 CREATE INDEX v2_model_provider_routes_provider_idx ON public.v2_model_provider_routes USING btree (provider_slug, status, routing_enabled);
 
+CREATE INDEX v2_model_provider_routes_provider_model_slug_idx ON public.v2_model_provider_routes USING btree (provider_model_slug);
+
 CREATE INDEX v2_model_provider_routes_stealth_idx ON public.v2_model_provider_routes USING btree (model_slug, provider_model_id)
   WHERE (is_stealth = true);
 
