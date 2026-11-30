@@ -12,6 +12,7 @@ import type { IRChatRequest, IRChatResponse, IRChoice, IRClaudeEffort, IRContent
 import { hasExplicitEffortMarkers, planClaudePerMessageEffort, type ClaudeEffortPlan } from "@core/claudePerMessageEffort";
 import { routeOutputTokenLimit } from "@core/route-token-limits";
 import { getBindings } from "@/runtime/env";
+import { anthropicUserProfileHeaders } from "@core/anthropic-user-profiles";
 import { resolveProviderKey } from "@providers/keys";
 import { azureAnthropicHeaders, azureAnthropicUrl, resolveAzureConfig, resolveAzureCredential } from "@providers/azure/config";
 import { upstreamTestHeaders } from "@providers/shared/testing";
@@ -287,7 +288,15 @@ export async function executeAnthropic(args: ExecutorExecuteArgs): Promise<Execu
 		: awsAuth ? `${awsAuth.baseUrl}/v1/messages` : `${anthropicBaseUrl()}/v1/messages`;
 	const headers = azureCredential ? { ...azureAnthropicHeaders(azureCredential.key, azureCredential.authType), ...baseHeaders } : awsAuth
 		? await buildAnthropicAwsHeaders(awsAuth, requestPayloadJson, baseHeaders)
-		: { "x-api-key": keyInfo.key, ...baseHeaders };
+		: {
+			"x-api-key": keyInfo.key,
+			...baseHeaders,
+			...await anthropicUserProfileHeaders({
+				providerId: args.providerId,
+				keySource: keyInfo.source,
+				workspaceId: args.workspaceId,
+			}),
+		};
 
 		const res = await fetchUpstream(args, url, {
 			method: "POST",

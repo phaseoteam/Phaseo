@@ -20,6 +20,9 @@ GATEWAY_PUBLIC_BASE_URL = "https://api.phaseo.app"
 CUSTOMER_RATE_LIMITS_ENABLED = "true"
 RATE_LIMIT_POLICIES_ENABLED = "true"
 SPEND_RULES_ENABLED = "false"
+# Per-workspace Anthropic user profiles on gateway-key Claude API requests. Off until the
+# customer-traffic Anthropic organization and its key are in place.
+ANTHROPIC_USER_PROFILES_ENABLED = "false"
 SPEND_RULE_BLOCKS_ENABLED = "false"
 GATEWAY_CREDIT_WRITEBACK_ENABLED = "true"
 GATEWAY_SPEND_LIMIT_DO_MODE = "shadow"

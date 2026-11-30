@@ -616,6 +616,22 @@ async function handleLowBalanceEmailScheduledEvent(env: GatewayBindings): Promis
 	}
 }
 
+// Copies Anthropic's restrictions and bans of workspace user profiles onto the stored rows every
+// 15 minutes; Anthropic sends no webhooks for them. Off unless ANTHROPIC_USER_PROFILES_ENABLED.
+async function handleAnthropicUserProfileEnforcementScheduledEvent(env: GatewayBindings): Promise<void> {
+	if (env.ANTHROPIC_USER_PROFILES_ENABLED !== "true") return;
+	configureRuntime(env);
+	try {
+		const { syncAnthropicUserProfileEnforcement } = await import("@core/anthropic-user-profiles");
+		const summary = await syncAnthropicUserProfileEnforcement();
+		if (summary.updated || summary.cleared || summary.unknownProfiles) {
+			console.log("anthropic_user_profile_enforcement_synced", summary);
+		}
+	} finally {
+		clearRuntime();
+	}
+}
+
 // Backfills and repairs the KV entries the gateway enforces spend blocks from.
 async function handleSpendBlockReconcileScheduledEvent(env: GatewayBindings): Promise<void> {
 	if (env.SPEND_RULES_ENABLED !== "true" || env.SPEND_RULE_BLOCKS_ENABLED !== "true") return;
@@ -922,6 +938,11 @@ export async function handleScheduledEvent(event: ScheduledController, env: Gate
 					await jobs.run("spend_block_reconcile", () => handleSpendBlockReconcileScheduledEvent(env), env.SPEND_RULES_ENABLED === "true" && env.SPEND_RULE_BLOCKS_ENABLED === "true");
 				} catch (error) {
 					console.error("spend_block_reconcile_scheduled_failed", serializeError(error));
+				}
+				try {
+					await jobs.run("anthropic_user_profile_enforcement", () => handleAnthropicUserProfileEnforcementScheduledEvent(env), env.ANTHROPIC_USER_PROFILES_ENABLED === "true");
+				} catch (error) {
+					console.error("anthropic_user_profile_enforcement_scheduled_failed", serializeError(error));
 				}
 			}
 			try {

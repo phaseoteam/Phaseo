@@ -130,6 +130,8 @@ export type GatewayBindings = {
 	ANTHROPIC_AWS_BASE_URL?: string;
 	ANTHROPIC_AWS_WORKSPACE_ID?: string;
     ANTHROPIC_BASE_URL?: string;
+    /** "true" sends a per-workspace anthropic-user-profile-id on gateway-key Claude API requests. */
+    ANTHROPIC_USER_PROFILES_ENABLED?: string;
     X_AI_API_KEY?: string;
     XAI_BASE_URL?: string;
     XAI_DEBUG_USAGE?: string;
