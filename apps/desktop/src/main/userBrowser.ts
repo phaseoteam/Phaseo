@@ -358,7 +358,7 @@ export class UserBrowser {
 			opened = [];
 			for (const popup of popups) { const shown = await this.run(popup, "({ url: location.href, title: document.title })", 3000).catch(() => undefined) as { url?: string; title?: string } | undefined; opened.push({ tabId: popup, url: redactUrl(String(shown?.url ?? "")), title: String(shown?.title ?? "") }); }
 		}
-		return { tabId: tab, browser: connection.browser, url: String(info?.url ?? ""), title: String(info?.title ?? ""), ...(dialog ? { dialog } : {}), ...(handoff ? { handoff } : {}), ...(opened ? { opened } : {}) };
+		return { tabId: tab, browser: connection.browser, url: redactUrl(String(info?.url ?? "")), title: String(info?.title ?? ""), ...(dialog ? { dialog } : {}), ...(handoff ? { handoff } : {}), ...(opened ? { opened } : {}) };
 	}
 	/** Waits until the page has loaded (or the timeout passes; it may keep loading after). */
 	private async settle(tab: string, timeoutMs: number, startWithin = 0) {

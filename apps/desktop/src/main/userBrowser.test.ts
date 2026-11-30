@@ -128,6 +128,12 @@ describe("UserBrowser", () => {
 		expect(other.snapshot?.kept).toBeUndefined();
 	});
 
+	it("masks secrets in the page address it reports", async () => {
+		const { user } = setup({ elements: form });
+		const page = await user.forChat("chat").open({ url: "https://shop.test/callback?token=abc123&q=shoes", timeoutMs: 0 });
+		expect(page.url).toBe("https://shop.test/callback?token=redacted&q=shoes");
+	});
+
 	it("stops a run at the first step that fails and says why", async () => {
 		const { user } = setup({ elements: form });
 		const tools = user.forChat("chat");

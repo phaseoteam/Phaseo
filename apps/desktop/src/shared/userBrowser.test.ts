@@ -72,7 +72,7 @@ describe("preferences", () => {
 		expect(agentBrowsers(both, undefined, "codex")).toEqual({ builtin: true, yours: false });
 		expect(agentBrowsers({ ...both, agentBrowser: "yours" }, undefined, "codex")).toEqual({ builtin: false, yours: false });
 		expect(agentBrowsers({ ...both, yourBrowser: { nativeAgents: true } }, undefined, "claude")).toEqual({ builtin: true, yours: true });
-		expect(() => validateYourBrowserPreferences({ nativeAgents: "yes" })).toThrow("Claude and ChatGPT");
+		expect(() => validateYourBrowserPreferences({ nativeAgents: "yes" })).toThrow("agent app chats");
 	});
 });
 

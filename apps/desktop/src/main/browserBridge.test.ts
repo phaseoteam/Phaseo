@@ -188,6 +188,10 @@ describe("the extension's background.js against the bridge", () => {
 		const opened = await edge.request("open", { url: "https://example.com/", chat: "chat-1", group: "Phaseo: Test", allowed: [], collapse: true }) as { id: number; lent: boolean; chat: string };
 		expect(opened).toMatchObject({ lent: false, chat: "chat-1" });
 		expect(await edge.request("tabs")).toEqual([expect.objectContaining({ id: opened.id, chat: "chat-1", lent: false })]);
+		// Two chats opening tabs at once both keep theirs.
+		const [second, third] = await Promise.all([edge.request("open", { url: "https://example.com/a", chat: "chat-2", allowed: [] }), edge.request("open", { url: "https://example.com/b", chat: "chat-3", allowed: [] })]) as { id: number }[];
+		expect(Object.keys(fake.session.agentTabs as object).map(Number)).toEqual(expect.arrayContaining([opened.id, second.id, third.id]));
+		for (const tab of [second, third]) await edge.request("close", { tabId: tab.id });
 		await expect(edge.request("open", { url: "https://other.test/", chat: "chat-1", allowed: ["example.com"] })).rejects.toThrow("allowed sites");
 
 		// DevTools commands reach the agent's own tab; other tabs and blocked methods are refused.

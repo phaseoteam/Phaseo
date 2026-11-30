@@ -52,6 +52,6 @@ export function validateYourBrowserPreferences(value: unknown): YourBrowserPrefe
 	const otherApps = input.otherApps ?? defaultYourBrowserPreferences.otherApps;
 	if (!(yourBrowserOtherApps as readonly unknown[]).includes(otherApps)) throw new Error("Choose what other apps may do in your browser.");
 	const nativeAgents = input.nativeAgents ?? defaultYourBrowserPreferences.nativeAgents;
-	if (typeof nativeAgents !== "boolean") throw new Error("Invalid Claude and ChatGPT chats setting.");
+	if (typeof nativeAgents !== "boolean") throw new Error("Invalid agent app chats setting.");
 	return { allowedSites, idleCloseMinutes: idle as number, collapseGroups: collapse, otherApps: otherApps as YourBrowserOtherApps, nativeAgents };
 }

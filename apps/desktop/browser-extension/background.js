@@ -29,7 +29,13 @@ async function state() {
 	const saved = await chrome.storage.session.get(["agentTabs", "lentTabs", "handoffs", "trails"]);
 	return { agentTabs: saved.agentTabs ?? {}, lentTabs: saved.lentTabs ?? {}, handoffs: saved.handoffs ?? {}, trails: saved.trails ?? {} };
 }
-async function update(change) { const current = await state(); change(current); await chrome.storage.session.set(current); return current; }
+// Changes run one at a time, so two that overlap (two chats opening tabs, Take back during an action) can't undo each other.
+let updates = Promise.resolve();
+function update(change) {
+	const run = updates.then(async () => { const current = await state(); change(current); await chrome.storage.session.set(current); return current; });
+	updates = run.catch(() => undefined);
+	return run;
+}
 async function allowedTab(tabId) { const { agentTabs, lentTabs } = await state(); return Boolean(agentTabs[tabId] || lentTabs[tabId]); }
 
 // ---- Handshake: the same HMACs as browserBridge.ts. ----
