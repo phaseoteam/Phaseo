@@ -96,7 +96,7 @@ export function YourBrowserSettings({ browser, disabled, set }: { browser: Brows
 		try { await navigator.clipboard.writeText(otherAppsConfig(next.otherApps.url, next.newApp.token)); setCopied(next.newApp.id); }
 		catch { setCopied(""); }
 	};
-	return <SettingsSection title="Your browser" label="Your browser" description="Agents use your own Chrome, Edge or Brave, signed in as you. They only see tabs they open (in the background, in a tab group per chat) and tabs you lend with the Phaseo toolbar button. Sign-ins, 2FA and payment details they weren't given are handed back to you.">
+	return <SettingsSection title="Your browser" label="Your browser" description="Agents use your own Chrome, Edge or Brave, signed in as you. They only see tabs they open (in the background, in a tab group per chat) and tabs you lend with the Phaseo toolbar button. Sign-ins, codes sent to your phone and payment details they weren't given are handed back to you. A code a site emails you, they can read from your inbox.">
 		{status && !status.available && <SettingsNote tone="muted">Your browser is still starting.</SettingsNote>}
 		{status?.error && <SettingsNote tone="error" role="alert">{status.error}</SettingsNote>}
 		<SettingsRow title="Extension" description={status?.extensionFolder

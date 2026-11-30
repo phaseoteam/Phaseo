@@ -26,7 +26,8 @@ you, for tasks that need your accounts, such as:
 - Agents never see or touch your other tabs.
 
 **When you're needed**
-- When a task needs a sign-in, a 2FA code, a passkey, a CAPTCHA, or card or bank details you didn't give it, the agent hands the tab back to you.
+- When a task needs a sign-in, a code sent to your phone, a passkey, a CAPTCHA, or card or bank details you didn't give it, the agent hands the tab back to you.
+- When a site you asked the agent to sign in to emails you a one-time code, the agent can open your inbox in a new tab, read that one message and type the code.
 - A card in the page and the toolbar wait until you click Continue. A web page can't click it for you.
 
 **Seeing what agents do**

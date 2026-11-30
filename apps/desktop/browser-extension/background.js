@@ -5,7 +5,7 @@
 // that Phaseo proves it too, and then carries out tab operations and DevTools commands, but only on:
 // - agent tabs: tabs Phaseo opened, in the background, in a tab group of the chat's own; and
 // - lent tabs: tabs you handed over with the toolbar button (click again to take one back).
-// The rest of your browsing is never listed or touched. When an agent needs you (a login, 2FA, card details it wasn't given) it hands the tab
+// The rest of your browsing is never listed or touched. When an agent needs you (a login, a code sent to your phone, card details it wasn't given) it hands the tab
 // back: a card in the page and the toolbar wait for a real click on Continue, which a page cannot fake.
 
 const PORTS = [47819, 47820, 47821, 47822, 47823];
