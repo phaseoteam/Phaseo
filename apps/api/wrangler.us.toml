@@ -21,9 +21,6 @@ RATE_LIMIT_POLICIES_ENABLED = "true"
 # Spend rule alerts (sweep_spend_rules every 5 minutes). Off until launch; only the
 # worker that runs the cron jobs (phaseo-gateway) acts on it.
 SPEND_RULES_ENABLED = "false"
-# Per-workspace Anthropic user profiles on gateway-key Claude API requests. Off until the
-# customer-traffic Anthropic organization and its key are in place.
-ANTHROPIC_USER_PROFILES_ENABLED = "false"
 SPEND_RULE_BLOCKS_ENABLED = "false"
 SPEND_REPORTS_ENABLED = "false"
 # Trust-ladder RPM per workspace from the tiers published to KV by phaseo-gateway.
