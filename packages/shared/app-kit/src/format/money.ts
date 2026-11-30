@@ -15,7 +15,7 @@ export function formatUsd(value: number | null | undefined): string {
 }
 
 /**
- * What one request, message or chat cost, with trailing zeros dropped: "$0", "$0.00004", "$0.1234", "$0.5". Six places
+ * What one request, message or chat cost, with trailing zeros dropped: "$0", "$0.00004", "$0.1234", "$0.5", "$1,234.5". Six places
  * below a cent and nine below a thousandth of a cent, so a small cost never looks free. The website's chat style.
  * Null for a negative or unreadable cost.
  */
@@ -29,7 +29,10 @@ export function formatUsdCost(value: unknown): string | null {
 	if (!Number.isFinite(amount) || amount < 0) return null;
 	if (amount === 0) return "$0";
 	if (amount >= 0.01) {
-		return `$${amount.toFixed(4).replace(/\.?0+$/, "")}`;
+		const [whole, fraction = ""] = amount.toFixed(4).split(".");
+		const trimmed = fraction.replace(/0+$/, "");
+		const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+		return `$${grouped}${trimmed ? `.${trimmed}` : ""}`;
 	}
 	if (amount >= 0.00001) {
 		return `$${amount.toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}`;
