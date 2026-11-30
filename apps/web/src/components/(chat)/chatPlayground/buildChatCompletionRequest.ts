@@ -3,7 +3,7 @@ import type { ChatSendPayload } from "@/components/(chat)/ChatConversation";
 import { replayInputPrefix } from "@/components/(chat)/chatLogImport";
 import { resolveChatReasoningSummary } from "@/components/(chat)/chatPayload";
 import { getOpenUIContext, OPENUI_FORMAT } from "@/components/(chat)/openui/openuiHelpers";
-import { prepareAttachments } from "@/components/(chat)/playground/attachment-utils";
+import type { prepareAttachments } from "@/components/(chat)/playground/attachment-utils";
 import {
 	DEFAULT_SERVER_TOOLS,
 	DEFAULT_SETTINGS,
@@ -43,6 +43,7 @@ type BuildChatCompletionRequestOptions = {
 	thread: ChatThread;
 	contextMessages: ChatMessage[];
 	sendPayload: ChatSendPayload | undefined;
+	preparedAttachments: Awaited<ReturnType<typeof prepareAttachments>>;
 	compareGroupId: string | undefined;
 	requestModelId: string | undefined;
 	personalization: PersonalizationSettings;
@@ -54,10 +55,11 @@ type BuildChatCompletionRequestOptions = {
 	resolveRequestModelIdForProvider: ChatModelCatalog["resolveRequestModelIdForProvider"];
 };
 
-export async function buildChatCompletionRequest({
+export function buildChatCompletionRequest({
 	thread,
 	contextMessages,
 	sendPayload,
+	preparedAttachments,
 	compareGroupId,
 	requestModelId,
 	personalization,
@@ -104,10 +106,6 @@ export async function buildChatCompletionRequest({
 	const base = resolvedBaseUrl
 		? normalizeBaseUrl(resolvedBaseUrl)
 		: undefined;
-	const preparedAttachments =
-		sendPayload?.attachments?.length
-			? await prepareAttachments(sendPayload.attachments)
-			: [];
 	const endpoint: UnifiedChatEndpoint = "responses";
 	const effectiveModelSettings = getEffectiveModelSettings(
 		thread,

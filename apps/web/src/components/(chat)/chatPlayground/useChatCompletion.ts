@@ -8,6 +8,7 @@ import {
 	extractResponseText,
 } from "@/components/(chat)/chatPayload";
 import { loadOpenUILibrary } from "@/components/(chat)/openui/loadOpenUI";
+import { prepareAttachments } from "@/components/(chat)/playground/attachment-utils";
 import {
 	APP_HEADERS,
 	extractTotalCostUsd,
@@ -97,6 +98,10 @@ export function useChatCompletion({
 			requestModelId?: string,
 			manageSendingState = true,
 		) => {
+			const preparedAttachments =
+				sendPayload?.attachments?.length
+					? await prepareAttachments(sendPayload.attachments)
+					: [];
 			const {
 				selectedModelId,
 				compareMeta,
@@ -109,10 +114,11 @@ export function useChatCompletion({
 				requestUsesGatewayDatetimeServerTool,
 				requestServerToolInputs,
 				requestedServiceTier,
-			} = await buildChatCompletionRequest({
+			} = buildChatCompletionRequest({
 				thread,
 				contextMessages,
 				sendPayload,
+				preparedAttachments,
 				compareGroupId,
 				requestModelId,
 				personalization,
