@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "@/i18n/react";
 import { Logo } from "@/components/Logo";
 import { SelfReportedBadge } from "@/components/(data)/benchmark/board/BenchmarkLeaderboard";
 import { benchmarkQuery } from "@/features/benchmarks/benchmarkId/page.queries";
-import { buildLeaderboard, formatBenchmarkValue, neighbourWindow, toBoardRows, visibleLabColour, type BenchmarkScale } from "@/lib/benchmarks/boardResults";
+import { boardEffort, buildLeaderboard, formatBenchmarkValue, neighbourWindow, toBoardRows, visibleLabColour, type BenchmarkScale } from "@/lib/benchmarks/boardResults";
 import { cn } from "@/lib/utils";
 
 /**
@@ -21,8 +21,8 @@ export function BenchmarkContext({ benchmarkId, modelId, scale, effort = null }:
 	const nearby = useMemo(() => {
 		if (!benchmark) return null;
 		const rows = toBoardRows(benchmark);
-		// Boards without effort data ignore the selection, as the profile does.
-		const atEffort = effort && rows.some((row) => row.effort === effort) ? effort : null;
+		// The same rule as the profile row, so the chart compares the result the row shows.
+		const atEffort = boardEffort(rows, effort);
 		const entries = buildLeaderboard(rows, { higherIsBetter: scale.higherIsBetter, effort: atEffort }).filter((entry) => entry.best.score != null);
 		// A board that doesn't list the model (the profile can be cached a little longer) would only show unrelated leaders.
 		if (!entries.some((entry) => entry.best.modelId === modelId)) return null;

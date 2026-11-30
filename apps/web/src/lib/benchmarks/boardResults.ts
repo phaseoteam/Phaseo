@@ -276,6 +276,15 @@ export function neighbourWindow(entries: LeaderboardEntry[], modelId: string, op
 }
 
 /**
+ * The effort to compare a board at, by the profile's rule: the selected effort applies only when an independent
+ * result reports it. A board whose only results at that effort are developer claims compares best configurations,
+ * as the profile row does.
+ */
+export function boardEffort(rows: Array<Pick<BoardRow, "effort" | "selfReported">>, effort: string | null | undefined): string | null {
+	return effort && rows.some((row) => !row.selfReported && row.effort === effort) ? effort : null;
+}
+
+/**
  * A lab colour that shows on both the light and the dark page. Dark greys (OpenAI's #333333) and pale colours
  * would vanish on one of them, so they return null and the caller uses the theme's foreground instead.
  */

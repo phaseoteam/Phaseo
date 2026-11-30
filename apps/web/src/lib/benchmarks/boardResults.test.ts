@@ -3,6 +3,7 @@ import {
 	activeChartAxis,
 	activeEffort,
 	boardColumns,
+	boardEffort,
 	boardSourceLink,
 	showEffortFilter,
 	buildLeaderboard,
@@ -233,6 +234,19 @@ describe("visibleLabColour", () => {
 		expect(visibleLabColour("#fff59d")).toBeNull();
 		expect(visibleLabColour("teal")).toBeNull();
 		expect(visibleLabColour(null)).toBeNull();
+	});
+});
+
+describe("boardEffort", () => {
+	it("compares at the selected effort only when an independent result reports it, as the profile does", () => {
+		// An untagged independent 70 and a "low" developer claim of 90: the profile shows 70 at "low", so the chart must not filter to the claim.
+		const boardRows = [row({ id: "a", modelId: "m", score: 70, effort: null }), row({ id: "b", modelId: "m", score: 90, effort: "low", selfReported: true })];
+		expect(boardEffort(boardRows, "low")).toBeNull();
+		const profileRows = [profile({ id: "a", benchmarkId: "x", score: 70 }), profile({ id: "b", benchmarkId: "x", score: 90, effort: "low", selfReported: true })];
+		expect(buildProfile(profileRows, "low")[0].primary.score).toBe(70);
+		expect(buildLeaderboard(boardRows, { higherIsBetter: true, effort: boardEffort(boardRows, "low") })[0].best.score).toBe(70);
+		expect(boardEffort([...boardRows, row({ id: "c", modelId: "n", score: 50, effort: "low" })], "low")).toBe("low");
+		expect(boardEffort(boardRows, null)).toBeNull();
 	});
 });
 
