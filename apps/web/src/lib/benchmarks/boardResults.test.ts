@@ -348,6 +348,11 @@ describe("groupByPublisher", () => {
 		expect(withoutSupersededIndexes(all).map((item) => item.benchmarkId)).toEqual(["aa-intelligence-index-v5"]);
 	});
 
+	it("keeps an index whose only result is text, since no shown version supersedes it", () => {
+		const textOnly = buildProfile([profile({ id: "eci", benchmarkId: "epoch-capabilities-index", score: null, scoreText: "n/a" })]);
+		expect(withoutSupersededIndexes(textOnly).map((item) => item.benchmarkId)).toEqual(["epoch-capabilities-index"]);
+	});
+
 	it("opens the featured publishers first, in their own order, even with a single result", () => {
 		const { featured, rest } = splitFeaturedPublishers(groupByPublisher(buildProfile([
 			...rows,

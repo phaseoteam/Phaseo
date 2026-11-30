@@ -547,8 +547,14 @@ export function headlineIndexes(benchmarks: ProfileBenchmark[]): IndexFigure[] {
  * effort, so v4 doesn't come back when v5 has no result at that effort.
  */
 export function withoutSupersededIndexes<T extends ProfileBenchmark>(benchmarks: T[], current: ProfileBenchmark[] = benchmarks): T[] {
-	const shown = new Set(headlineIndexes(current).map((figure) => figure.benchmark.benchmarkId));
-	return benchmarks.filter((item) => !isHeadlineIndex(item.benchmarkId) || shown.has(item.benchmarkId));
+	// Only another shown version of the same index supersedes a row; an index with no shown version (a text-only
+	// result) stays.
+	const shownByKey = new Map(headlineIndexes(current).map((figure) => [figure.key, figure.benchmark.benchmarkId] as const));
+	return benchmarks.filter((item) => {
+		const definition = INDEX_DEFINITIONS.find((candidate) => candidate.match(item.benchmarkId) !== null);
+		const shownId = definition ? shownByKey.get(definition.key) : undefined;
+		return shownId === undefined || shownId === item.benchmarkId;
+	});
 }
 
 export function isHeadlineIndex(benchmarkId: string) {
