@@ -88,6 +88,7 @@ import {
 } from "@/components/(chat)/RoomComposer";
 import { RoomWorkingIndicator } from "@/components/(chat)/RoomWorkingIndicator";
 import { RoomEmptyState } from "@/components/(chat)/RoomEmptyState";
+import { nowIso } from "@/components/(chat)/rooms/roomConversations";
 import {
 	PanelLeftClose,
 	PanelLeftOpen,
@@ -198,10 +199,6 @@ type VideoJobListItem = {
 
 const VIDEO_POLL_INTERVAL_MS = 2500;
 const VIDEO_POLL_INTERVAL_FAST_MS = 700;
-
-function nowIso() {
-	return new Date().toISOString();
-}
 
 function toLatestVideoEntry(entries: GenerationEntry[]): GenerationEntry[] {
 	if (entries.length <= 1) return entries;
