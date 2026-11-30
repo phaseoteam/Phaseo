@@ -28,6 +28,7 @@ import type {
 	APIProviderModelPricingMeter,
 } from "@/lib/fetchers/api-providers/providerDataTypes";
 import { formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
+import { writeClipboardText } from "@/lib/clipboard";
 
 export function listify(value?: string[] | string | null): string[] {
 	if (!value) return [];
@@ -390,7 +391,8 @@ function CopyPill({ value }: { value: string }) {
 		<button
 			type="button"
 			onClick={() => {
-				void navigator.clipboard?.writeText(value).then(() => {
+				void writeClipboardText(value).then((ok) => {
+					if (!ok) return;
 					setCopied(true);
 					window.setTimeout(() => setCopied(false), 1500);
 				});

@@ -85,6 +85,7 @@ import {
         DetailKeyValueGrid,
         DetailSection,
 } from "./DetailDialogPrimitives";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const RequestDetailDialog = dynamic(() => import("./RequestDetailDialog"));
 
@@ -961,7 +962,7 @@ export default function SessionsPanel({
 	}, [initialProviderMetadata]);
 
 	const copySessionId = React.useCallback((sessionId: string) => {
-		void navigator.clipboard.writeText(sessionId);
+		void writeClipboardText(sessionId);
 		setCopiedSessionId(sessionId);
 		window.setTimeout(() => {
 			setCopiedSessionId((current) => (current === sessionId ? null : current));

@@ -27,6 +27,7 @@ import {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const brandAssets = [
 	{ key: "wordmark", file: "wordmark", width: 1441, height: 300 },
@@ -184,10 +185,9 @@ export function BrandMenu({
 			const svgText = await fetchAssetSvg(asset.file, assetTheme);
 
 			if (format === "svg") {
-				if (!navigator.clipboard?.writeText) {
+				if (!(await writeClipboardText(svgText))) {
 					throw new Error("Clipboard access is unavailable");
 				}
-				await navigator.clipboard.writeText(svgText);
 			} else {
 				if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
 					throw new Error("PNG clipboard access is unavailable");

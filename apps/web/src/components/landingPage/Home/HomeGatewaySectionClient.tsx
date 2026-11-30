@@ -32,6 +32,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { getLocalizedDocsHref } from "@/lib/docs";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const BASE_URL = "https://api.phaseo.app/v1";
 
@@ -382,7 +383,7 @@ function InlineModelCodeBlock({
 	}, [language.shiki, snippet]);
 
 	const handleCopy = async () => {
-		await navigator.clipboard.writeText(snippet);
+		if (!(await writeClipboardText(snippet))) return;
 		setCopied(true);
 		window.setTimeout(() => setCopied(false), 1800);
 	};

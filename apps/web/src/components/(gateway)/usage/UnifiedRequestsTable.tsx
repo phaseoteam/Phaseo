@@ -91,6 +91,7 @@ import {
 import RequestLabelBadges from "./RequestLabelBadges";
 import type { RequestClassifierSummary } from "./requestClassifierLabels";
 import { MONEY_LOCALE } from "@/lib/displayPreferences";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const RequestDetailDialog = dynamic(() => import("./RequestDetailDialog"));
 
@@ -143,7 +144,7 @@ function RequestRowContextMenu({
 	);
 	const copyValue = async (label: string, value: string) => {
 		try {
-			await navigator.clipboard.writeText(value);
+			if (!(await writeClipboardText(value))) throw new Error("Clipboard write failed");
 			toast.success(tUi("actions.copied", { label }));
 		} catch {
 			toast.error(tUi("actions.copyFailed", { label }));
