@@ -22,7 +22,7 @@ Each app keeps its own `components/ui/*.tsx` files as one-line re-exports, so co
 | `@phaseo/ui/badge` | `Badge`, `badgeVariants` |
 | `@phaseo/ui/button` | `Button`, `buttonVariants` |
 | `@phaseo/ui/calendar` | `Calendar`, `CalendarDayButton`: a date grid. Pass a date-fns `locale` for other languages (needs `react-day-picker`) |
-| `@phaseo/ui/callout` | `Callout` (tones info, success, warning, critical) and `CALLOUT_TONES`. Use it for any inline notice, never a hand-built tinted box |
+| `@phaseo/ui/callout` | `Callout` (tones info, success, warning, critical; optional `action` for buttons, at the right on wide screens and under the text on narrow ones) and `CALLOUT_TONES`. Use it for any inline notice, never a hand-built tinted box |
 | `@phaseo/ui/card` | `Card` and its parts |
 | `@phaseo/ui/chart` | `ChartContainer`, `ChartTooltip`, `ChartTooltipContent`, `ChartLegend`, `ChartLegendContent`, `ChartStyle` and the `ChartConfig` type. `ChartTooltipContent` takes `formatNumber` for its values (needs `recharts`) |
 | `@phaseo/ui/checkbox` | `Checkbox` |

@@ -32,7 +32,6 @@ import {
 	FileSearch,
 	GripVertical,
 	ImagePlus,
-	Info,
 	Mic,
 	Paperclip,
 	Pencil,
@@ -81,6 +80,7 @@ import {
 	AttachmentTitle,
 } from "@/components/ui/attachment";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
 import {
 	Popover,
@@ -3161,27 +3161,23 @@ export function ChatConversationComposer(props: ChatConversationComposerProps) {
 					</div>
 				) : null}
 				{sendGateType === "auth" ? (
-					<div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300/70 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-700/70 dark:bg-amber-950/30 dark:text-amber-100">
-						<div className="flex items-start gap-2 text-sm">
-							<Info className="mt-0.5 h-4 w-4 shrink-0" />
-							<div className="space-y-0.5">
-								<p className="font-medium">
-									{tUi("chatComposer.createAccountPrompt")}
-								</p>
-								<p className="text-xs opacity-90">
-									{tUi("chatComposer.signUpPrompt")}
-								</p>
-							</div>
-						</div>
-						<div className="flex items-center gap-2">
-							<Button asChild size="sm">
-								<Link href={`/sign-up?returnUrl=${encodeURIComponent(authReturnUrl)}`}>{tUi("chatComposer.createAccount")}</Link>
-							</Button>
-							<Button asChild variant="outline" size="sm">
-								<Link href={`/sign-in?returnUrl=${encodeURIComponent(authReturnUrl)}`}>{tUi("chatComposer.signIn")}</Link>
-							</Button>
-						</div>
-					</div>
+					<Callout
+						tone="info"
+						role="status"
+						title={tUi("chatComposer.createAccountPrompt")}
+						action={
+							<>
+								<Button asChild size="sm">
+									<Link href={`/sign-up?returnUrl=${encodeURIComponent(authReturnUrl)}`}>{tUi("chatComposer.createAccount")}</Link>
+								</Button>
+								<Button asChild variant="outline" size="sm">
+									<Link href={`/sign-in?returnUrl=${encodeURIComponent(authReturnUrl)}`}>{tUi("chatComposer.signIn")}</Link>
+								</Button>
+							</>
+						}
+					>
+						{tUi("chatComposer.signUpPrompt")}
+					</Callout>
 				) : null}
 				{attachments.length > 0 ? (
 					renderAttachmentStrip()

@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
-import { AlertTriangle } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -186,25 +185,23 @@ export function PurchaseLocationStep({
 							</Callout>
 						) : null}
 						{preview.restrictedModels.length > 0 ? (
-							<section className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 dark:border-amber-800 dark:bg-amber-950/25">
-								<div className="flex gap-2 text-sm font-medium text-amber-950 dark:text-amber-100">
-									<AlertTriangle className="mt-0.5 size-4 shrink-0" />
-									<span>{preview.restrictedModels.length === 1
-										? text("restrictedOne", { country: countryName })
-										: text("restrictedMany", {
-											count: new Intl.NumberFormat(locale).format(preview.restrictedModels.length),
-											country: countryName,
-										})}</span>
-								</div>
+							<Callout
+								tone="warning"
+								title={preview.restrictedModels.length === 1
+									? text("restrictedOne", { country: countryName })
+									: text("restrictedMany", {
+										count: new Intl.NumberFormat(locale).format(preview.restrictedModels.length),
+										country: countryName,
+									})}
+							>
 								<ModelList models={preview.restrictedModels} tone="warning" />
-							</section>
+							</Callout>
 						) : null}
 						{preview.regionRestrictedModels.length > 0 ? (
-							<section className="rounded-lg border bg-muted/40 p-2.5 text-sm">
-								<div className="font-medium">{text("restrictedParts", { country: countryName })}</div>
-								<p className="mt-1 text-xs leading-5 text-muted-foreground">{text("regionalRestrictions")}</p>
+							<Callout tone="info" title={text("restrictedParts", { country: countryName })}>
+								<div className="text-xs leading-5">{text("regionalRestrictions")}</div>
 								<ModelList models={preview.regionRestrictedModels} tone="neutral" />
-							</section>
+							</Callout>
 						) : null}
 						<p className="text-xs leading-5 text-muted-foreground">{text("availabilityMayChange")}</p>
 						<div ref={acknowledgementRef}>
