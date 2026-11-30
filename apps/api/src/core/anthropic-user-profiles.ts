@@ -136,12 +136,21 @@ function readProfileRef(workspaceId: string): Promise<AnthropicUserProfileRef | 
 /**
  * Starts reading the workspace's profile as soon as the requested model is known, so a cold
  * isolate's KV or database read overlaps routing instead of delaying the call to Anthropic.
- * Only for Claude models: other requests never need it. Never creates a profile and never throws;
+ * Only for Anthropic's own Claude models: other requests never need it. Never creates a profile and never throws;
  * the executor decides whether the request is attributed.
  */
 export function prefetchAnthropicUserProfile(input: { workspaceId: string | null | undefined; model: string | null | undefined }): void {
-	if (!input.workspaceId || !input.model || !/claude/i.test(input.model) || !anthropicUserProfilesEnabled()) return;
+	if (!input.workspaceId || !isAnthropicClaudeModel(input.model) || !anthropicUserProfilesEnabled()) return;
 	readProfileRef(input.workspaceId).catch(() => undefined);
+}
+
+// "anthropic/<model>" (provider prefix already removed), or a bare Anthropic ID such as
+// "claude-opus-5-5". Another publisher's model with "claude" in its name has its own prefix.
+const ANTHROPIC_CLAUDE_MODEL_PATTERN = /^(?:anthropic\/|claude-[^/]*$)/i;
+
+/** Whether the requested model is one of Anthropic's own Claude models. */
+export function isAnthropicClaudeModel(model: string | null | undefined): boolean {
+	return typeof model === "string" && ANTHROPIC_CLAUDE_MODEL_PATTERN.test(model.trim());
 }
 
 /** Whether a request's profile is looked up: the flag is on and it is a gateway-key Claude API request. */

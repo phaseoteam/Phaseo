@@ -58,6 +58,7 @@ import {
 	__resetAnthropicUserProfilesForTests,
 	anthropicUserProfileCacheKey,
 	anthropicUserProfileHeaders,
+	isAnthropicClaudeModel,
 	prefetchAnthropicUserProfile,
 	provisionAnthropicUserProfile,
 	syncAnthropicUserProfileEnforcement,
@@ -154,6 +155,7 @@ describe("prefetchAnthropicUserProfile", () => {
 
 	it.each([
 		["a non-Claude model", { workspaceId: WORKSPACE, model: "openai/gpt-6.2" }, true],
+		["another publisher's model named after Claude", { workspaceId: WORKSPACE, model: "someorg/claude-distill-8b" }, true],
 		["no workspace", { workspaceId: null, model: "anthropic/claude-opus-5.5" }, true],
 		["the flag off", { workspaceId: WORKSPACE, model: "anthropic/claude-opus-5.5" }, false],
 	])("does nothing for %s", async (_label, input, on) => {
@@ -168,6 +170,20 @@ describe("prefetchAnthropicUserProfile", () => {
 		state.respond = () => ({ data: null, error: { message: "boom" } });
 		prefetchAnthropicUserProfile({ workspaceId: WORKSPACE, model: "claude-opus-5-5" });
 		await vi.waitFor(() => expect(state.queries).toHaveLength(1));
+	});
+});
+
+describe("isAnthropicClaudeModel", () => {
+	it.each([
+		["anthropic/claude-opus-5.5", true],
+		["Anthropic/claude-haiku-5.5", true],
+		["claude-opus-5-5", true],
+		["someorg/claude-distill-8b", false],
+		["openai/gpt-6.2", false],
+		["my-claude-clone", false],
+		["", false],
+	])("%s → %s", (model, expected) => {
+		expect(isAnthropicClaudeModel(model)).toBe(expected);
 	});
 });
 
