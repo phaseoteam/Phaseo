@@ -1,3 +1,4 @@
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useEffect, useMemo, useRef, useState, useTransition, type DragEvent as ReactDragEvent } from "react";
 import { useSettingsRouter as useRouter } from "../PrivateSettingsQuery";
 import {
@@ -613,7 +614,7 @@ export default function DynamicRoutesStudio({ initialData, demoMode = false }: {
 		);
 	}
 
-	if (!selectedRoute) return <div className="rounded-xl border border-dashed p-12 text-center"><Workflow className="mx-auto size-7 text-muted-foreground" /><h2 className="mt-4 text-lg font-semibold">{rs("createFirstTitle")}</h2><p className="mt-2 text-sm text-muted-foreground">{rs("createFirstDescription")}</p><Button className="mt-5" onClick={createRoute}><Plus className="size-4" />{rs("newRoute")}</Button></div>;
+	if (!selectedRoute) return <Empty className="rounded-xl border border-dashed border-border/80 p-8"><EmptyHeader><EmptyMedia variant="icon"><Workflow className="size-5" /></EmptyMedia><EmptyTitle><h2>{rs("createFirstTitle")}</h2></EmptyTitle><EmptyDescription>{rs("createFirstDescription")}</EmptyDescription></EmptyHeader><EmptyContent><Button onClick={createRoute}><Plus className="size-4" />{rs("newRoute")}</Button></EmptyContent></Empty>;
 
 	return (
 		<section className="flex min-h-0 flex-1 flex-col bg-background">

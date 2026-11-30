@@ -1,4 +1,5 @@
 
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import Link from "@/components/link";
@@ -1720,9 +1721,11 @@ export default function GuardrailEditorPageClient(props: {
 											})}
 										</div>
 									) : (
-										<div className="rounded-lg border border-dashed bg-background p-4 text-sm text-muted-foreground">
-											{tGuardrail("noCustomPatterns")}
-										</div>
+										<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+											<EmptyHeader>
+												<EmptyDescription>{tGuardrail("noCustomPatterns")}</EmptyDescription>
+											</EmptyHeader>
+										</Empty>
 									)}
 								</div>
 								<div className="rounded-xl border bg-muted/10 p-4 space-y-3">

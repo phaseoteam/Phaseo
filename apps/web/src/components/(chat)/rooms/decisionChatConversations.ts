@@ -5,6 +5,10 @@ import {
 } from "@/components/(chat)/playground/chat-playground-core";
 import { listRoomHistory } from "@/lib/indexeddb/chatRoomHistory";
 import {
+	createRoomConversationId,
+	truncateTitle,
+} from "@/components/(chat)/rooms/roomConversations";
+import {
 	getAllChatTags,
 	getAllChats,
 	type ChatTag,
@@ -35,13 +39,11 @@ export type DecisionHistoryPayload = Omit<DecisionRun, "isPending">;
 export type DecisionConversation = ChatThread;
 
 export function createConversationId(): string {
-	return `decisions-${crypto.randomUUID()}`;
+	return createRoomConversationId("decisions");
 }
 
 export function truncateConversationTitle(value: string, max = 72): string {
-	const trimmed = value.trim();
-	if (trimmed.length <= max) return trimmed;
-	return `${trimmed.slice(0, max - 3).trimEnd()}...`;
+	return truncateTitle(value, max);
 }
 
 export function createDecisionConversation(

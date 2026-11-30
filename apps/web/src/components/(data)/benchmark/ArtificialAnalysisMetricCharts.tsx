@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { localizedBenchmarkConfiguration, localizedArtificialAnalysisMetric } from "@/i18n/benchmark-display";
 import { useLocale, useTranslations } from "@/i18n/react";
 
@@ -150,7 +151,7 @@ function MetricChart({
 						</div>
 					</div>
 				</ScrollArea></TooltipProvider>
-			) : <p className="mt-4 flex h-32 items-center justify-center border border-dashed text-sm text-muted-foreground">{entries.length ? tx("Common.ui.benchmarkChartCopy.noModelsMatchThisSearch" as never) : tx("Common.ui.benchmarkChartCopy.noResultsAvailableForThisMetric" as never)}</p>}
+			) : <Empty size="compact" className="mt-4 h-32 rounded-md border border-dashed border-border/80"><EmptyHeader><EmptyDescription>{entries.length ? tx("Common.ui.benchmarkChartCopy.noModelsMatchThisSearch" as never) : tx("Common.ui.benchmarkChartCopy.noResultsAvailableForThisMetric" as never)}</EmptyDescription></EmptyHeader></Empty>}
 
 			<p className="mt-1 text-xs text-muted-foreground">{tx("Common.ui.benchmarkChartCopy.showingShownOfTotalModels", { shown: visibleEntries.length, total: filteredEntries.length })}</p>
 		</section>

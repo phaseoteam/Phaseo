@@ -1,4 +1,5 @@
 // Council sidebar: new and search actions plus the list of stored runs, with multi-select delete.
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { useTranslations } from "@/i18n/react";
 import { Check, Clock3, Search, SquarePen, Trash2 } from "lucide-react";
@@ -131,8 +132,12 @@ export function CouncilRunSidebar({
 						<ScrollArea className="min-h-0 flex-1 pr-2">
 							<SidebarMenu className="space-y-1">
 								{runs.length === 0 ? (
-									<li className="rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
-										{t("noStoredRuns")}
+									<li>
+										<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+											<EmptyHeader>
+												<EmptyDescription>{t("noStoredRuns")}</EmptyDescription>
+											</EmptyHeader>
+										</Empty>
 									</li>
 								) : (
 									runs.map((run) => (

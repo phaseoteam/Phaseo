@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, EmptyContent } from "@/components/ui/empty";
 import { useTranslations, useLocale } from "@/i18n/react";
 import { Link } from "@/i18n/navigation";
 import Image from "@/components/image";
@@ -79,19 +80,19 @@ export function WorksWithPage() {
 			</div>
 
 			{sortedApps.length === 0 ? (
-				<Card className="border-dashed">
-					<CardHeader>
-						<CardTitle>{t("emptyTitle")}</CardTitle>
-						<CardDescription>
+				<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+					<EmptyHeader>
+						<EmptyTitle>{t("emptyTitle")}</EmptyTitle>
+						<EmptyDescription>
 							{t("emptyDescription")}
-						</CardDescription>
-					</CardHeader>
-					<CardContent>
+						</EmptyDescription>
+					</EmptyHeader>
+					<EmptyContent>
 						<Button asChild>
 							<Link href="#contributing">{t("addApp")}</Link>
 						</Button>
-					</CardContent>
-				</Card>
+					</EmptyContent>
+				</Empty>
 			) : (
 				<div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
 					{sortedApps.map((app) => (

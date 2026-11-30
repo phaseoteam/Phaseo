@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import Link from "@/components/link";
@@ -742,9 +743,11 @@ export default function BroadcastDestinationCreateClient(props: {
 
 				<div className="space-y-5">
 					{ruleGroups.length === 0 ? (
-						<div className="rounded-md border border-dashed p-4 text-xs text-muted-foreground">
-							{t("broadcastControls.noRuleGroups")}
-						</div>
+						<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+							<EmptyHeader>
+								<EmptyDescription>{t("broadcastControls.noRuleGroups")}</EmptyDescription>
+							</EmptyHeader>
+						</Empty>
 					) : null}
 					{ruleGroups.map((group, groupIndex) => (
 						<div key={group.id} className="space-y-3 rounded-md border border-border/60 p-3">

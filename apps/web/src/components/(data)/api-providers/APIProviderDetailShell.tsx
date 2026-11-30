@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, EmptyContent, EmptyMedia } from "@/components/ui/empty";
 import type { UseSuspenseQueryOptions } from "@tanstack/react-query";
 import { ReactNode } from "react";
 import { useSuspenseQueries } from "@tanstack/react-query";
@@ -48,17 +49,15 @@ export default function APIProviderDetailShell({
 		return (
 			<div className="flex min-h-screen flex-col">
 				<div className="container mx-auto px-4 py-8">
-					<div className="rounded-lg border border-dashed bg-muted/30 p-6 text-center md:p-8">
-						<div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-muted">
-							<span className="text-xl">🏢</span>
-						</div>
-						<p className="text-base font-medium">
-							{t("missingTitle")}
-						</p>
-						<p className="mt-1 text-sm text-muted-foreground">
-							{t("missingDescription")}
-						</p>
-						<div className="mt-3">
+					<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+						<EmptyHeader>
+							<EmptyMedia variant="icon">
+								<span className="text-xl">🏢</span>
+							</EmptyMedia>
+							<EmptyTitle>{t("missingTitle")}</EmptyTitle>
+							<EmptyDescription>{t("missingDescription")}</EmptyDescription>
+						</EmptyHeader>
+						<EmptyContent>
 							<a
 								href="https://github.com/phaseoteam/Phaseo"
 								target="_blank"
@@ -81,8 +80,8 @@ export default function APIProviderDetailShell({
 									className="hidden dark:inline"
 								/>
 							</a>
-						</div>
-					</div>
+						</EmptyContent>
+					</Empty>
 				</div>
 			</div>
 		);

@@ -1,9 +1,9 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import Image from "@/components/image";
 import { IntentLink as Link } from "@/components/navigation/IntentLink";
 import { ChevronRight } from "lucide-react";
 import {
 	Card,
-	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
@@ -87,11 +87,11 @@ export default function HomeAnnouncementsSection() {
 						))}
 					</div>
 				) : (
-					<Card className="border-dashed">
-						<CardContent className="py-10 text-center text-sm text-zinc-600 dark:text-zinc-400">
-							{t("noPublishedPosts")}
-						</CardContent>
-					</Card>
+					<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+						<EmptyHeader>
+							<EmptyDescription>{t("noPublishedPosts")}</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				)}
 
 			</div>
