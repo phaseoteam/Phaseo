@@ -238,6 +238,7 @@ jobs:
                   node supabase/tests/rankings-distributions.test.mjs
                   node supabase/tests/decisions-rankings.test.mjs
                   node --test supabase/tests/models-page-cheapest-provider-pricing.test.mjs
+                  node supabase/tests/models-page-payload-snapshot.test.mjs
                   node supabase/tests/benchmark-direction-default.test.mjs
                   node supabase/tests/pricing-promotion-budgets.test.mjs
                   node supabase/tests/provider-service-tier-labels.test.mjs
