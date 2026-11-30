@@ -5,6 +5,7 @@ import type { UserBrowserTools } from "../shared/userBrowser";
 import type { YourBrowserOtherApps } from "../shared/yourBrowser";
 import { BrowserBridge, handshake, normalizeCode, type PairedBrowser } from "./browserBridge";
 import { OtherApps, type OtherApp, userBrowserMcpHandler } from "./userBrowserMcp";
+import { userBrowserTools } from "./threadTools";
 
 const origin = "chrome-extension://test-extension";
 let port = 48600 + Math.floor(Math.random() * 300);
@@ -37,6 +38,16 @@ async function call(url: string, body: string, headers: Record<string, string> =
 }
 
 describe("Your browser for other apps", () => {
+	it("lets only Phaseo's own chats fetch a code a site emails the person", async () => {
+		const { url, token } = await server("act");
+		bearer = token;
+		const listed = (await call(url, rpc("tools/list"))).json?.result?.tools as { name: string; description: string }[];
+		const external = listed.find(tool => tool.name === "user_browser_type")!.description;
+		expect(external).toContain("never one you guessed");
+		expect(external).not.toContain("emailed");
+		const own = userBrowserTools({} as UserBrowserTools, { images: true, emailCodes: true }).find(tool => tool.id === "user_browser_type")!.description;
+		expect(own).toContain("emailed it to them");
+	});
 	it("gives each app its own token, names it from what it sends when it connects, and removes it on its own", async () => {
 		let now = 1_000_000, saved: OtherApp[] = [], changes = 0;
 		const apps = new OtherApps([], { save: list => { saved = list; }, changed: () => { changes++; }, now: () => now });

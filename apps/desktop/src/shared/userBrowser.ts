@@ -4,8 +4,8 @@ import { browserAgentDefaults, browserAgentKeys, browserAgentModifiers, browserA
 /**
  * "Your browser": agents in the person's own Chrome, Edge or Brave through Phaseo's extension, with the person's logins.
  * Agents see only the tabs they opened and the tabs the person lends them from the extension's toolbar button, never the
- * rest of the person's browsing. Tabs open in the background in a tab group of the chat's own; logins, 2FA and payments
- * go back to the person with user_browser_handoff, and only a real click on Continue (in the page or the toolbar) ends it.
+ * rest of the person's browsing. Tabs open in the background in a tab group of the chat's own; logins, phone codes and payments
+ * go back to the person (a code a site emails them, the agent may read from their inbox) with user_browser_handoff, and only a real click on Continue (in the page or the toolbar) ends it.
  */
 
 /** A tab an agent may use: one it opened (owned by its chat) or one the person lent (unclaimed until a chat uses it). */
