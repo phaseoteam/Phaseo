@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, EmptyContent } from "@/components/ui/empty";
 import { Link } from "@/i18n/navigation";
 import { useSearch } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -62,7 +63,7 @@ export default function ModelsPage() {
 					return <Link key={filter.value} href={`?${query}`} aria-current={(attention ?? "") === filter.value ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-md border px-3 ${(attention ?? "") === filter.value ? "bg-muted font-medium" : "hover:bg-muted/40"}`}>{filter.label}</Link>;
 				})}
 			</nav>
-			{!rows.length ? <div className="rounded-lg border border-dashed px-4 py-12 text-center"><p className="font-medium">{t("noModels")}</p><p className="mt-1 text-sm text-muted-foreground">{t("tryDifferentSearch")}</p><Link href="/internal/data/models" className="mt-4 inline-flex min-h-11 items-center text-sm underline">{t("clearSearchFilters")}</Link></div> : null}
+			{!rows.length ? <Empty className="rounded-xl border border-dashed border-border/80 p-8"><EmptyHeader><EmptyTitle>{t("noModels")}</EmptyTitle><EmptyDescription>{t("tryDifferentSearch")}</EmptyDescription></EmptyHeader><EmptyContent><Link href="/internal/data/models" className="inline-flex min-h-11 items-center text-sm underline">{t("clearSearchFilters")}</Link></EmptyContent></Empty> : null}
 			<div className="grid gap-2 2xl:grid-cols-2">
 				{rows.map((row: any) => (
 					<Link

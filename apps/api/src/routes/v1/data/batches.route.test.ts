@@ -179,6 +179,11 @@ vi.mock("@core/batch-credentials", () => ({
 	reloadBatchCredential: vi.fn(async ({ providerId }: { providerId: string }) => ({ key: `test-${providerId}-key`, source: "gateway", byokKeyId: null })),
 }));
 
+vi.mock("@core/anthropic-user-profiles", () => ({
+	anthropicUserProfileHeaders: vi.fn(async ({ providerId, keySource, workspaceId }: { providerId: string; keySource?: string; workspaceId: string }) =>
+		providerId === "anthropic" && keySource === "gateway" ? { "anthropic-user-profile-id": `uprof_for_${workspaceId.replace(/[^A-Za-z0-9]/g, "")}` } : {}),
+}));
+
 vi.mock("@core/async-notifications", () => ({
 	dispatchAsyncWebhookEventInBackground: vi.fn((payload: Record<string, unknown>) => {
 		state.webhookEvents.push(payload);
@@ -1320,6 +1325,9 @@ describe("batchRoutes", () => {
 				},
 			],
 		});
+		// Gateway-key Anthropic batches carry the workspace's user profile; other providers never do.
+		expect(state.fetchCalls[1]?.headers["anthropic-user-profile-id"]).toBe("uprof_for_wsbatchtest");
+		expect(state.fetchCalls[0]?.headers["anthropic-user-profile-id"]).toBeUndefined();
 		expect(state.fetchCalls[1]?.bodyJson).toMatchObject({
 			requests: [
 				{

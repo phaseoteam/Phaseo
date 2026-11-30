@@ -11,7 +11,7 @@ import { codexNativeActions } from "./codexNativeActions";
 import { claudeNativeActions, claudeNativeModels } from "./claudeNativeActions";
 import { piNativeActions } from "./piNativeActions";
 import { copyFile, mkdir } from "node:fs/promises";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { openCodeNativeActions } from "./openCodeNativeActions";
 import { OpenCode } from "@opencode/client";
 import { Service } from "@opencode/client/service";
@@ -25,6 +25,10 @@ import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeImage, No
 import path from "node:path";
 import { BrowserHost } from "./browserHost";
 import { BrowserAgent } from "./browserAgent";
+import { BrowserBridge, type PairedBrowser } from "./browserBridge";
+import { UserBrowser } from "./userBrowser";
+import { OtherApps, otherAppsChat, otherAppsHandoffWaitMs, userBrowserMcpHandler } from "./userBrowserMcp";
+import type { UserBrowserStatus } from "../shared/userBrowser";
 import { htmlPreview, registerHtmlRenderScheme, serveHtmlRenders } from "./htmlRenders";
 import { htmlRenderUrl } from "../shared/htmlRender";
 import { BrowserRecordings } from "./browserRecordings";
@@ -198,6 +202,49 @@ const accountChecks = new Map<string, AbortController>();
 const accountStatusRuns = new Map<string, Promise<AccountStatus>>();
 const agentChecks = new Map<string, AbortController>();
 let credentialVault: SecretVault;
+let browserBridge: BrowserBridge | undefined;
+let userBrowserService: UserBrowser | undefined;
+/** The apps (Claude Code, Cursor…) allowed to use Your browser as an MCP server, each with its own token, kept in the vault. */
+const otherAppsKey = "user-browser-mcp-apps";
+let otherAppsList: OtherApps | undefined;
+const userBrowserExtensionFolder = () => path.join(app.getPath("userData"), "browser-extension");
+const userBrowserExtensionFiles = ["manifest.json", "background.js", "popup.html", "popup.js", "icon.png"];
+let bundledExtensionVersion: string | undefined;
+function userBrowserStatus(): UserBrowserStatus {
+	if (!browserBridge) return { available: false, listening: false, browsers: [] };
+	if (bundledExtensionVersion === undefined) { try { bundledExtensionVersion = String((JSON.parse(readFileSync(path.join(app.getAppPath(), "browser-extension", "manifest.json"), "utf8")) as { version?: unknown }).version ?? ""); } catch { bundledExtensionVersion = ""; } }
+	const status = browserBridge.status(), otherApps = workspaceRuntime?.store.getPreferences().browser.yourBrowser.otherApps ?? "off";
+	return { available: true, ...status, extensionFolder: userBrowserExtensionFolder(), ...(bundledExtensionVersion ? { extensionVersion: bundledExtensionVersion } : {}), ...(otherApps !== "off" && otherAppsList && status.port ? { otherApps: { url: `http://127.0.0.1:${status.port}/mcp`, apps: otherAppsList.list() } } : {}) };
+}
+ipcMain.handle("desktop:user-browser", async (event, command: unknown) => {
+	if (!senderWindow(event)) throw new Error("Untrusted browser request.");
+	const input = command && typeof command === "object" ? command as { type?: unknown; keyId?: unknown; id?: unknown } : {};
+	if (!browserBridge) throw new Error("Phaseo is still starting.");
+	switch (input.type) {
+		case "status": await browserBridge.start(); break;
+		case "pair": await browserBridge.start(); browserBridge.pair(); break;
+		case "cancel-pairing": browserBridge.cancelPairing(); break;
+		case "forget": if (typeof input.keyId !== "string") throw new Error("Invalid browser."); await browserBridge.forget(input.keyId); break;
+		case "connect-app": {
+			if (!otherAppsList) throw new Error("Phaseo is still starting.");
+			await browserBridge.start();
+			// The new app's token goes back once, to be copied into its settings; status never carries tokens.
+			return { ...userBrowserStatus(), newApp: otherAppsList.create() };
+		}
+		case "forget-app": if (typeof input.id !== "string") throw new Error("Invalid app."); otherAppsList?.remove(input.id); break;
+		case "setup": {
+			// The extension ships inside the app (perhaps in the asar), so it is copied to a folder the browser can load unpacked.
+			const folder = userBrowserExtensionFolder();
+			await mkdir(folder, { recursive: true });
+			for (const file of userBrowserExtensionFiles) await copyFile(path.join(app.getAppPath(), "browser-extension", file), path.join(folder, file));
+			await browserBridge.start();
+			void shell.openPath(folder);
+			break;
+		}
+		default: throw new Error("Unknown browser request.");
+	}
+	return userBrowserStatus();
+});
 let outsideAgents: OutsideAgentsMcp | undefined;
 let phoneService: PhoneService | undefined;
 let terminalService: TerminalService;
@@ -532,6 +579,8 @@ app.on("before-quit", event => {
 	shutdownStarted = true;
 	void stopCredentialHelper();
 	browserHost.downloads.close();
+	browserBridge?.close();
+	userBrowserService?.stop();
 	diagnostics.close();
 	missionService?.close();
 	if (settleTimer) clearInterval(settleTimer);
@@ -1581,6 +1630,29 @@ app.whenReady().then(() => {
 		return limitResetAt(await nativeAccountStatus(harness, account?.configDirectory ?? app.getPath("userData"), account, AbortSignal.timeout(30000)));
 	};
 	workspaceRuntime.browserTools = chatId => browserAgent.forChat(chatId);
+	// Your browser: the Phaseo extension in the person's Chrome, Edge or Brave connects to a localhost bridge; paired keys stay in the vault.
+	const userBrowserKeys = "user-browser-keys";
+	browserBridge = new BrowserBridge({
+		load: async () => { try { return JSON.parse(await vault.get(userBrowserKeys)) as PairedBrowser[]; } catch { return []; } },
+		save: async browsers => { if (browsers.length) await vault.set(userBrowserKeys, JSON.stringify(browsers)); else vault.remove(userBrowserKeys); },
+	});
+	const userBrowser = new UserBrowser({ bridge: browserBridge, preferences: () => workspaceRuntime.store.getPreferences().browser.yourBrowser, chatTitle: chatId => { if (chatId === otherAppsChat) return "Other apps"; try { return workspaceRuntime.store.getTask(chatId).title ?? ""; } catch { return ""; } } });
+	userBrowserService = userBrowser;
+	browserBridge.onEvent = (connection, message) => userBrowser.handleEvent(connection, message);
+	browserBridge.onChange = () => { const status = userBrowserStatus(); for (const window of BrowserWindow.getAllWindows()) window.webContents.send("desktop:user-browser-status", status); };
+	workspaceRuntime.userBrowserTools = chatId => userBrowser.forChat(chatId);
+	workspaceRuntime.userBrowserPaired = () => browserBridge!.hasPaired();
+	userBrowser.start();
+	// Other apps (Claude Code, Cursor…) may use Your browser as an MCP server at /mcp on the bridge's port, when Settings allows.
+	const apps = otherAppsList = new OtherApps([], {
+		save: list => { void (list.length ? vault.set(otherAppsKey, JSON.stringify(list)) : Promise.resolve(vault.remove(otherAppsKey))).catch(() => undefined); },
+		changed: () => browserBridge?.onChange?.(),
+	});
+	void vault.get(otherAppsKey).then(raw => { if (raw) apps.restore(JSON.parse(raw)); }, () => undefined).catch(() => undefined);
+	browserBridge.onHttp = userBrowserMcpHandler({ tools: () => userBrowser.forChat(otherAppsChat, { handoffWaitMs: otherAppsHandoffWaitMs }), mode: () => workspaceRuntime.store.getPreferences().browser.yourBrowser.otherApps, apps });
+	// The bridge listens once Your browser is chosen, a browser was paired before, or Settings asks for it.
+	const bridge = browserBridge;
+	void (async () => { if (workspaceRuntime.store.getPreferences().browser.agentBrowser !== "builtin" || await bridge.pairedCount()) await bridge.start(); })();
 	browserHost.profiles = { resolve: profile => knownBrowserProfile(workspaceRuntime.store.getPreferences().browser, profile), preferred: () => { const browser = workspaceRuntime.store.getPreferences().browser; return knownBrowserProfile(browser, browser.defaultProfile); } };
 	serveHtmlRenders();
 	workspaceRuntime.htmlPreview = request => htmlPreview(request, htmlRenderUrl(request.html, request.appearance));

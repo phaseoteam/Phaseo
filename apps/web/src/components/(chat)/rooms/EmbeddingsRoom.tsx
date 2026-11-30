@@ -114,6 +114,15 @@ import {
 	X,
 } from "lucide-react";
 import { copyWithTextarea } from "@/lib/clipboard";
+import {
+	buildRoomConversations,
+	createRoomConversationId,
+	groupConversations,
+	nowIso,
+	safeParsePinned,
+	truncateTitle,
+	type RoomConversation,
+} from "@/components/(chat)/rooms/roomConversations";
 
 type ScatterPoint = {
 	x: number;
@@ -160,39 +169,10 @@ type EmbeddingEntry = {
 	isPending?: boolean;
 };
 
-type EmbeddingConversation = {
-	id: string;
-	title: string;
-	updatedAt: string;
-	messageCount: number;
-	pinned: boolean;
-};
-
-type GroupedEmbeddingConversations = {
-	pinned: EmbeddingConversation[];
-	today: EmbeddingConversation[];
-	yesterday: EmbeddingConversation[];
-	week: EmbeddingConversation[];
-	month: EmbeddingConversation[];
-	older: EmbeddingConversation[];
-};
+type EmbeddingConversation = RoomConversation;
 
 const EMBEDDINGS_PINNED_STORAGE_KEY =
 	"ai-stats-embeddings-room-pinned-conversations-v1";
-
-function nowIso() {
-	return new Date().toISOString();
-}
-
-function createConversationId(): string {
-	return `embeddings-${crypto.randomUUID()}`;
-}
-
-function truncateTitle(value: string, max = 72): string {
-	const trimmed = value.trim();
-	if (trimmed.length <= max) return trimmed;
-	return `${trimmed.slice(0, max - 3).trimEnd()}...`;
-}
 
 function readFileAsDataUrl(file: File, errorMessage: string): Promise<string> {
 	return new Promise((resolve, reject) => {
@@ -352,97 +332,7 @@ function buildConversations(
 	entries: EmbeddingEntry[],
 	pinnedById: Record<string, boolean>,
 ): EmbeddingConversation[] {
-	const byId = new Map<string, EmbeddingConversation>();
-	for (const entry of entries) {
-		const existing = byId.get(entry.conversationId);
-		if (!existing) {
-			byId.set(entry.conversationId, {
-				id: entry.conversationId,
-				title: entry.conversationTitle,
-				updatedAt: entry.createdAt,
-				messageCount: 1,
-				pinned: Boolean(pinnedById[entry.conversationId]),
-			});
-			continue;
-		}
-		existing.messageCount += 1;
-		existing.pinned = Boolean(pinnedById[existing.id]);
-		if (entry.createdAt > existing.updatedAt) existing.updatedAt = entry.createdAt;
-		if (
-			(existing.title === "Past embeddings" || !existing.title.trim()) &&
-			entry.conversationTitle.trim()
-		) {
-			existing.title = entry.conversationTitle.trim();
-		}
-	}
-	return Array.from(byId.values()).sort((a, b) =>
-		b.updatedAt.localeCompare(a.updatedAt),
-	);
-}
-
-function groupConversations(
-	conversations: EmbeddingConversation[],
-	nowMs: number,
-): GroupedEmbeddingConversations {
-	const groups: GroupedEmbeddingConversations = {
-		pinned: [],
-		today: [],
-		yesterday: [],
-		week: [],
-		month: [],
-		older: [],
-	};
-	const now = new Date(nowMs);
-	const startOfToday = new Date(now);
-	startOfToday.setHours(0, 0, 0, 0);
-	const startOfYesterday = new Date(startOfToday);
-	startOfYesterday.setDate(startOfToday.getDate() - 1);
-	const startOfWeek = new Date(startOfToday);
-	const weekday = (startOfToday.getDay() + 6) % 7;
-	startOfWeek.setDate(startOfToday.getDate() - weekday);
-	const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-	const startOfTodayMs = startOfToday.getTime();
-	const startOfYesterdayMs = startOfYesterday.getTime();
-	const startOfWeekMs = startOfWeek.getTime();
-	const startOfMonthMs = startOfMonth.getTime();
-
-	for (const conversation of conversations) {
-		if (conversation.pinned) {
-			groups.pinned.push(conversation);
-			continue;
-		}
-		const updatedMs = Date.parse(conversation.updatedAt);
-		if (!Number.isFinite(updatedMs)) {
-			groups.older.push(conversation);
-			continue;
-		}
-		if (updatedMs >= startOfTodayMs) {
-			groups.today.push(conversation);
-		} else if (updatedMs >= startOfYesterdayMs) {
-			groups.yesterday.push(conversation);
-		} else if (updatedMs >= startOfWeekMs) {
-			groups.week.push(conversation);
-		} else if (updatedMs >= startOfMonthMs) {
-			groups.month.push(conversation);
-		} else {
-			groups.older.push(conversation);
-		}
-	}
-	return groups;
-}
-
-function safeParsePinned(value: string | null): Record<string, boolean> {
-	if (!value) return {};
-	try {
-		const parsed = JSON.parse(value) as Record<string, unknown>;
-		const normalized: Record<string, boolean> = {};
-		for (const [key, entry] of Object.entries(parsed)) {
-			if (entry === true) normalized[key] = true;
-		}
-		return normalized;
-	} catch {
-		return {};
-	}
+	return buildRoomConversations(entries, pinnedById, { defaultTitle: "Past embeddings" });
 }
 
 export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) {
@@ -640,7 +530,7 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 			if (nextConversations.length > 0) {
 				setActiveConversationId(nextConversations[0].id);
 			} else {
-				setActiveConversationId(createConversationId());
+				setActiveConversationId(createRoomConversationId("embeddings"));
 			}
 		});
 		return () => {
@@ -696,7 +586,7 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 
 	const startNewConversation = () => {
 		setModelId("");
-		setActiveConversationId(createConversationId());
+		setActiveConversationId(createRoomConversationId("embeddings"));
 		setTextInput("");
 		setImageUrl("");
 		setAudioUrl("");
@@ -819,7 +709,7 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 			const conversationId =
 				overrides?.forcedConversationId ??
 				activeConversationId ??
-				createConversationId();
+				createRoomConversationId("embeddings");
 			if (!activeConversationId) {
 				setActiveConversationId(conversationId);
 			}
@@ -949,7 +839,7 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 	const toggleTemporaryMode = () => {
 		if (!temporaryMode) {
 			setTemporaryMode(true);
-			setActiveConversationId(createConversationId());
+			setActiveConversationId(createRoomConversationId("embeddings"));
 			setTextInput("");
 			setImageUrl("");
 			setAudioUrl("");
@@ -968,7 +858,7 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 			nextEntries,
 			pinnedConversationIds,
 		);
-		setActiveConversationId(remainingConversations[0]?.id ?? createConversationId());
+		setActiveConversationId(remainingConversations[0]?.id ?? createRoomConversationId("embeddings"));
 		setTextInput("");
 		setImageUrl("");
 		setAudioUrl("");
@@ -1053,7 +943,7 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 				remainingEntries,
 				pinnedConversationIds,
 			);
-			setActiveConversationId(remainingConversations[0]?.id ?? createConversationId());
+			setActiveConversationId(remainingConversations[0]?.id ?? createRoomConversationId("embeddings"));
 		}
 	};
 

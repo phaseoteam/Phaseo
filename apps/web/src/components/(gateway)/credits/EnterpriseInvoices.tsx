@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import * as React from "react";
 import { toast } from "sonner";
 import {
@@ -167,9 +168,11 @@ export default function EnterpriseInvoices(props: {
 			</CardHeader>
 			<CardContent>
 				{invoices.length === 0 ? (
-					<div className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
-						{t("noInvoices")}
-					</div>
+					<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+						<EmptyHeader>
+							<EmptyDescription>{t("noInvoices")}</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				) : (
 					<div className="w-full overflow-x-auto">
 						<Table wrapInContainer={false} className="w-full text-sm table-fixed border-collapse">

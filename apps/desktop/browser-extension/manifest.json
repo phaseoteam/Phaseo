@@ -1,0 +1,13 @@
+{
+	"manifest_version": 3,
+	"name": "Phaseo",
+	"short_name": "Phaseo",
+	"version": "0.3.0",
+	"description": "Lets Phaseo agents use your browser with your logins: in background tabs they open, and in tabs you lend them.",
+	"minimum_chrome_version": "116",
+	"permissions": ["alarms", "debugger", "downloads", "storage", "tabGroups", "tabs", "webNavigation"],
+	"background": { "service_worker": "background.js" },
+	"action": { "default_title": "Phaseo", "default_popup": "popup.html", "default_icon": { "128": "icon.png" } },
+	"icons": { "128": "icon.png" },
+	"key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv87pPUPXksuMUtQ3BHKOf8LzpVEruERYCOMEpjZxC+01Eu425aWNHsJy73G0IcNggeLXS4QpDWgmzALBAygI8VBhFLOJ01vl5VUcnuIug26T2T8Ub4TQXsm/JHk6gzOwCIWiV3htVH28M0aUbRwgXGCn16KIrAqBzFOZFDOqA2Na/bLARsX4OPm8MagiUwbXaamJQ20MQ1ThNwKakSX1zHMAwhItK/Ks4W2J8Z3tXFuIkKVJ8+wyBmhnVsbglNxuuiR00i3emSlqAaDi8z+JCRBL0ywSQrb2f2OcbAD4/QFYfXLlsChyteNH/+f9jtA82SLOMScP+oXZlbPVxm8VoQIDAQAB"
+}

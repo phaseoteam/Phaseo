@@ -1,9 +1,14 @@
+import { defaultYourBrowserPreferences, validateYourBrowserPreferences, type YourBrowserPreferences } from "./yourBrowser";
 /**
  * Workspace preferences for links, the search engine, the agent's browser tools and browser profiles (Settings → Browser). Saved with the rest in WorkspacePreferences.browser.
  * openLinksIn is where links in chats and terminals open; Ctrl or Cmd held, or the middle button, opens the other one. searchEngine is what the address bar searches with; "custom" uses customSearchUrl.
- * agentTools offers agents the built-in browser's tools; a project's agentBrowserTools overrides it. profiles are the person's own browser profiles beside the built-in Default; defaultProfile is the one new tabs open in.
+ * agentTools offers agents browser tools at all; a project's agentBrowserTools overrides it. agentBrowser is which browser they get: Phaseo's built-in
+ * browser, the person's own (Your browser, through Phaseo's extension), or both. yourBrowser holds Your browser's settings. profiles are the person's own browser profiles beside the built-in Default; defaultProfile is the one new tabs open in.
  */
-export type BrowserPreferences = { openLinksIn: BrowserLinkTarget; searchEngine: BrowserSearchEngine; customSearchUrl: string; agentTools: boolean; profiles: BrowserProfile[]; defaultProfile: string };
+export type BrowserPreferences = { openLinksIn: BrowserLinkTarget; searchEngine: BrowserSearchEngine; customSearchUrl: string; agentTools: boolean; agentBrowser: AgentBrowserChoice; yourBrowser: YourBrowserPreferences; profiles: BrowserProfile[]; defaultProfile: string };
+export const agentBrowserChoices = ["builtin", "yours", "both"] as const;
+export type AgentBrowserChoice = typeof agentBrowserChoices[number];
+export const agentBrowserChoiceLabels: Record<AgentBrowserChoice, string> = { builtin: "Phaseo's browser", yours: "Your browser", both: "Both" };
 export type BrowserLinkTarget = "phaseo" | "system";
 export const browserSearchEngines = ["duckduckgo", "google", "bing", "brave", "kagi", "ecosia", "custom"] as const;
 export type BrowserSearchEngine = typeof browserSearchEngines[number];
@@ -14,7 +19,7 @@ export const defaultBrowserProfileId = "default";
 export const defaultBrowserProfileName = "Default";
 export const browserProfileLimits = { count: 24, name: 48 };
 export const customSearchUrlLimit = 2048;
-export const defaultBrowserPreferences: BrowserPreferences = { openLinksIn: "phaseo", searchEngine: "duckduckgo", customSearchUrl: "", agentTools: true, profiles: [], defaultProfile: defaultBrowserProfileId };
+export const defaultBrowserPreferences: BrowserPreferences = { openLinksIn: "phaseo", searchEngine: "duckduckgo", customSearchUrl: "", agentTools: true, agentBrowser: "both", yourBrowser: defaultYourBrowserPreferences, profiles: [], defaultProfile: defaultBrowserProfileId };
 
 /** Address bar search templates; %s is where the encoded search terms go. */
 export const browserSearchTemplates: Record<Exclude<BrowserSearchEngine, "custom">, string> = {
@@ -61,6 +66,17 @@ export function browserLinkTarget(setting: BrowserLinkTarget, url: string, event
 
 /** Whether agents in a project get the built-in browser's tools: the project's own choice, else the workspace setting. */
 export const agentBrowserToolsEnabled = (preferences: Pick<BrowserPreferences, "agentTools">, project?: { agentBrowserTools?: boolean }) => project?.agentBrowserTools ?? preferences.agentTools;
+/**
+ * Which browsers a chat's agent gets: none when browser tools are off, else the built-in one, the person's own, or both.
+ * Your browser goes to Phaseo's own agent (every API model); chats run by an agent with tools of its own (Claude, Codex and
+ * the other agent apps, harness other than "phaseo") get it only when yourBrowser.nativeAgents is on.
+ */
+export function agentBrowsers(preferences: Pick<BrowserPreferences, "agentTools" | "agentBrowser"> & { yourBrowser?: Pick<YourBrowserPreferences, "nativeAgents"> }, project?: { agentBrowserTools?: boolean }, harness?: string) {
+	if (!agentBrowserToolsEnabled(preferences, project)) return { builtin: false, yours: false };
+	const choice = preferences.agentBrowser ?? "builtin";
+	const allowed = harness === undefined || harness === "phaseo" || Boolean(preferences.yourBrowser?.nativeAgents);
+	return { builtin: choice !== "yours", yours: choice !== "builtin" && allowed };
+}
 
 /** Profile ids name partitions, so they are plain lowercase words. */
 export const validBrowserProfileId = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(value);
@@ -96,7 +112,7 @@ function validateProfiles(value: unknown): BrowserProfile[] {
 
 /** Preferences saved before a field existed omit it, so missing fields take their defaults; a present but invalid value throws. */
 export function validateBrowserPreferences(value: unknown): BrowserPreferences {
-	if (value === undefined) return { ...defaultBrowserPreferences, profiles: [] };
+	if (value === undefined) return { ...defaultBrowserPreferences, yourBrowser: { ...defaultYourBrowserPreferences, allowedSites: [] }, profiles: [] };
 	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid browser preferences.");
 	const input = value as Record<string, unknown>;
 	const openLinksIn = input.openLinksIn ?? defaultBrowserPreferences.openLinksIn;
@@ -109,8 +125,11 @@ export function validateBrowserPreferences(value: unknown): BrowserPreferences {
 	if ((custom || searchEngine === "custom") && !validSearchUrlTemplate(custom)) throw new Error("Enter an http or https search URL with %s where the search terms go.");
 	const agentTools = input.agentTools ?? defaultBrowserPreferences.agentTools;
 	if (typeof agentTools !== "boolean") throw new Error("Invalid agent browser setting.");
+	const agentBrowser = input.agentBrowser ?? defaultBrowserPreferences.agentBrowser;
+	if (!(agentBrowserChoices as readonly unknown[]).includes(agentBrowser)) throw new Error("Choose which browser agents use.");
+	const yourBrowser = validateYourBrowserPreferences(input.yourBrowser);
 	const profiles = input.profiles === undefined ? [] : validateProfiles(input.profiles);
 	const defaultProfile = input.defaultProfile ?? defaultBrowserProfileId;
 	if (defaultProfile !== defaultBrowserProfileId && !profiles.some(profile => profile.id === defaultProfile)) throw new Error("Choose a default browser profile that exists.");
-	return { openLinksIn, searchEngine: searchEngine as BrowserSearchEngine, customSearchUrl: custom, agentTools, profiles, defaultProfile: defaultProfile as string };
+	return { openLinksIn, searchEngine: searchEngine as BrowserSearchEngine, customSearchUrl: custom, agentTools, agentBrowser: agentBrowser as AgentBrowserChoice, yourBrowser, profiles, defaultProfile: defaultProfile as string };
 }

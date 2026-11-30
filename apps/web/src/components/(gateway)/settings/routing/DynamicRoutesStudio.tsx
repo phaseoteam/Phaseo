@@ -1,3 +1,4 @@
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useEffect, useMemo, useRef, useState, useTransition, type DragEvent as ReactDragEvent } from "react";
 import { useSettingsRouter as useRouter } from "../PrivateSettingsQuery";
 import {
@@ -81,6 +82,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { MONEY_LOCALE } from "@/lib/displayPreferences";
 import { writeClipboardText } from "@/lib/clipboard";
+import { getProviderLogoId } from "@/lib/providerLogoId";
 
 type StudioTab = "editor" | "versions" | "settings";
 type Provider = SettingsDynamicRoutesInitialData["providers"][number];
@@ -243,12 +245,6 @@ function WorkflowNodeCard({ data, selected }: { data: any; selected: boolean }) 
 
 const nodeTypes = { workflow: WorkflowNodeCard };
 
-function getProviderLogoId(providerId: string): string {
-	const normalized = providerId.trim().toLowerCase();
-	return normalized.includes("bedrock") ? "amazon-bedrock" : normalized || "phaseo";
-}
-
-
 function StudioSelect({ value, onChange, options, ariaLabel }: { value: string; onChange: (value: string) => void; options: Array<{ value: string; label: string }>; ariaLabel: string }) {
 	const selectedLabel = options.find((option) => option.value === value)?.label ?? value;
 	return (
@@ -279,7 +275,7 @@ function ProviderSelect({ value, onChange, providers }: { value: string; onChang
 			<SelectTrigger aria-label={t("preferredProvider")} className="h-9 w-full rounded-md border border-input bg-background">
 				<SelectValue>
 					<span className="flex min-w-0 items-center gap-2">
-						{selected ? <Logo id={getProviderLogoId(selected.id)} alt={selected.name} width={16} height={16} className="size-4 shrink-0 object-contain" /> : <Route className="size-4 shrink-0 text-muted-foreground" />}
+						{selected ? <Logo id={getProviderLogoId(selected.id, "phaseo")} alt={selected.name} width={16} height={16} className="size-4 shrink-0 object-contain" /> : <Route className="size-4 shrink-0 text-muted-foreground" />}
 						<span className="truncate">{selected?.name ?? t("anyProvider")}</span>
 					</span>
 				</SelectValue>
@@ -290,7 +286,7 @@ function ProviderSelect({ value, onChange, providers }: { value: string; onChang
 				</SelectItem>
 				{providers.map((provider) => (
 					<SelectItem key={provider.id} value={provider.id} label={provider.name}>
-						<span className="flex items-center gap-2"><Logo id={getProviderLogoId(provider.id)} alt={provider.name} width={16} height={16} className="size-4 shrink-0 object-contain" />{provider.name}</span>
+						<span className="flex items-center gap-2"><Logo id={getProviderLogoId(provider.id, "phaseo")} alt={provider.name} width={16} height={16} className="size-4 shrink-0 object-contain" />{provider.name}</span>
 					</SelectItem>
 				))}
 			</SelectContent>
@@ -618,7 +614,7 @@ export default function DynamicRoutesStudio({ initialData, demoMode = false }: {
 		);
 	}
 
-	if (!selectedRoute) return <div className="rounded-xl border border-dashed p-12 text-center"><Workflow className="mx-auto size-7 text-muted-foreground" /><h2 className="mt-4 text-lg font-semibold">{rs("createFirstTitle")}</h2><p className="mt-2 text-sm text-muted-foreground">{rs("createFirstDescription")}</p><Button className="mt-5" onClick={createRoute}><Plus className="size-4" />{rs("newRoute")}</Button></div>;
+	if (!selectedRoute) return <Empty className="rounded-xl border border-dashed border-border/80 p-8"><EmptyHeader><EmptyMedia variant="icon"><Workflow className="size-5" /></EmptyMedia><EmptyTitle><h2>{rs("createFirstTitle")}</h2></EmptyTitle><EmptyDescription>{rs("createFirstDescription")}</EmptyDescription></EmptyHeader><EmptyContent><Button onClick={createRoute}><Plus className="size-4" />{rs("newRoute")}</Button></EmptyContent></Empty>;
 
 	return (
 		<section className="flex min-h-0 flex-1 flex-col bg-background">

@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { formatLatency } from "@phaseo/app-kit/format";
 import * as React from "react";
 import { useTranslations } from "@/i18n/react";
@@ -808,7 +809,7 @@ export function GenerationTraceView({ request, ioLog, timelineItems, providerNam
 									</div>
 								))}
 							</CollapsibleContent>
-						</Collapsible> : <div className="rounded-md border border-dashed border-border/70 p-4 text-xs text-muted-foreground">{ioLogNotice ?? t("trace.noRetainedIOPayloadIsAvailableForThisRequest" as never)}</div>}
+						</Collapsible> : <Empty size="compact" className="rounded-md border border-dashed border-border/80"><EmptyHeader><EmptyDescription>{ioLogNotice ?? t("trace.noRetainedIOPayloadIsAvailableForThisRequest" as never)}</EmptyDescription></EmptyHeader></Empty>}
 					</div>
 				</LifecycleStep>
 			</div>

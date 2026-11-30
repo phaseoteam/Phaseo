@@ -104,6 +104,15 @@ import {
 	X,
 } from "lucide-react";
 import { copyWithTextarea } from "@/lib/clipboard";
+import {
+	buildRoomConversations,
+	createRoomConversationId,
+	groupConversations,
+	nowIso,
+	safeParsePinned,
+	truncateTitle,
+	type RoomConversation,
+} from "@/components/(chat)/rooms/roomConversations";
 
 type ModerationHistoryPayload = {
 	conversationId?: string;
@@ -135,22 +144,7 @@ type ModerationEntry = {
 	isPending?: boolean;
 };
 
-type ModerationConversation = {
-	id: string;
-	title: string;
-	updatedAt: string;
-	messageCount: number;
-	pinned: boolean;
-};
-
-type GroupedModerationConversations = {
-	pinned: ModerationConversation[];
-	today: ModerationConversation[];
-	yesterday: ModerationConversation[];
-	week: ModerationConversation[];
-	month: ModerationConversation[];
-	older: ModerationConversation[];
-};
+type ModerationConversation = RoomConversation;
 
 type ModerationCategoryViewMode = "combined" | "text" | "image";
 
@@ -321,20 +315,6 @@ async function fileToDataUrl(file: File, unsupportedFormat: string): Promise<str
 	return `data:${mimeType};base64,${bytesToBase64(bytes)}`;
 }
 
-function nowIso() {
-	return new Date().toISOString();
-}
-
-function createConversationId(): string {
-	return `moderation-${crypto.randomUUID()}`;
-}
-
-function truncateTitle(value: string, max = 72): string {
-	const trimmed = value.trim();
-	if (trimmed.length <= max) return trimmed;
-	return `${trimmed.slice(0, max - 3).trimEnd()}...`;
-}
-
 function toEntry(record: {
 	id: string;
 	createdAt: string;
@@ -470,97 +450,7 @@ function buildConversations(
 	entries: ModerationEntry[],
 	pinnedById: Record<string, boolean>,
 ): ModerationConversation[] {
-	const byId = new Map<string, ModerationConversation>();
-	for (const entry of entries) {
-		const existing = byId.get(entry.conversationId);
-		if (!existing) {
-			byId.set(entry.conversationId, {
-				id: entry.conversationId,
-				title: entry.conversationTitle,
-				updatedAt: entry.createdAt,
-				messageCount: 1,
-				pinned: Boolean(pinnedById[entry.conversationId]),
-			});
-			continue;
-		}
-		existing.messageCount += 1;
-		existing.pinned = Boolean(pinnedById[existing.id]);
-		if (entry.createdAt > existing.updatedAt) existing.updatedAt = entry.createdAt;
-		if (
-			(existing.title === "Past moderations" || !existing.title.trim()) &&
-			entry.conversationTitle.trim()
-		) {
-			existing.title = entry.conversationTitle.trim();
-		}
-	}
-	return Array.from(byId.values()).sort((a, b) =>
-		b.updatedAt.localeCompare(a.updatedAt),
-	);
-}
-
-function groupConversations(
-	conversations: ModerationConversation[],
-	nowMs: number,
-): GroupedModerationConversations {
-	const groups: GroupedModerationConversations = {
-		pinned: [],
-		today: [],
-		yesterday: [],
-		week: [],
-		month: [],
-		older: [],
-	};
-	const now = new Date(nowMs);
-	const startOfToday = new Date(now);
-	startOfToday.setHours(0, 0, 0, 0);
-	const startOfYesterday = new Date(startOfToday);
-	startOfYesterday.setDate(startOfToday.getDate() - 1);
-	const startOfWeek = new Date(startOfToday);
-	const weekday = (startOfToday.getDay() + 6) % 7;
-	startOfWeek.setDate(startOfToday.getDate() - weekday);
-	const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-	const startOfTodayMs = startOfToday.getTime();
-	const startOfYesterdayMs = startOfYesterday.getTime();
-	const startOfWeekMs = startOfWeek.getTime();
-	const startOfMonthMs = startOfMonth.getTime();
-
-	for (const conversation of conversations) {
-		if (conversation.pinned) {
-			groups.pinned.push(conversation);
-			continue;
-		}
-		const updatedMs = Date.parse(conversation.updatedAt);
-		if (!Number.isFinite(updatedMs)) {
-			groups.older.push(conversation);
-			continue;
-		}
-		if (updatedMs >= startOfTodayMs) {
-			groups.today.push(conversation);
-		} else if (updatedMs >= startOfYesterdayMs) {
-			groups.yesterday.push(conversation);
-		} else if (updatedMs >= startOfWeekMs) {
-			groups.week.push(conversation);
-		} else if (updatedMs >= startOfMonthMs) {
-			groups.month.push(conversation);
-		} else {
-			groups.older.push(conversation);
-		}
-	}
-	return groups;
-}
-
-function safeParsePinned(value: string | null): Record<string, boolean> {
-	if (!value) return {};
-	try {
-		const parsed = JSON.parse(value) as Record<string, unknown>;
-		const normalized: Record<string, boolean> = {};
-		for (const [key, entry] of Object.entries(parsed)) {
-			if (entry === true) normalized[key] = true;
-		}
-		return normalized;
-	} catch {
-		return {};
-	}
+	return buildRoomConversations(entries, pinnedById, { defaultTitle: "Past moderations" });
 }
 
 export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) {
@@ -732,7 +622,7 @@ export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) 
 			if (nextConversations.length > 0) {
 				setActiveConversationId(nextConversations[0].id);
 			} else {
-				setActiveConversationId(createConversationId());
+				setActiveConversationId(createRoomConversationId("moderation"));
 			}
 		});
 		return () => {
@@ -756,7 +646,7 @@ export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) 
 
 	const startNewConversation = () => {
 		setModelId("");
-		setActiveConversationId(createConversationId());
+		setActiveConversationId(createRoomConversationId("moderation"));
 		setText("");
 		setImageUrl("");
 		setImageFile(null);
@@ -766,7 +656,7 @@ export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) 
 	const toggleTemporaryMode = () => {
 		if (!temporaryMode) {
 			setTemporaryMode(true);
-			setActiveConversationId(createConversationId());
+			setActiveConversationId(createRoomConversationId("moderation"));
 			setText("");
 			setImageUrl("");
 			setImageFile(null);
@@ -780,7 +670,7 @@ export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) 
 			nextEntries,
 			pinnedConversationIds,
 		);
-		setActiveConversationId(remainingConversations[0]?.id ?? createConversationId());
+		setActiveConversationId(remainingConversations[0]?.id ?? createRoomConversationId("moderation"));
 		setText("");
 		setImageUrl("");
 		setImageFile(null);
@@ -892,7 +782,7 @@ export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) 
 				remainingEntries,
 				pinnedConversationIds,
 			);
-			setActiveConversationId(remainingConversations[0]?.id ?? createConversationId());
+			setActiveConversationId(remainingConversations[0]?.id ?? createRoomConversationId("moderation"));
 		}
 	};
 
@@ -1066,7 +956,7 @@ export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) 
 			const conversationId =
 				overrides?.forcedConversationId ??
 				activeConversationId ??
-				createConversationId();
+				createRoomConversationId("moderation");
 			if (!activeConversationId) {
 				setActiveConversationId(conversationId);
 			}

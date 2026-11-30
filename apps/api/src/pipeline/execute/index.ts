@@ -1329,6 +1329,12 @@ async function attemptProviderWithIR(
 					ctx.meta.routingTiming[`${attemptPrefix}_request_build`] = Math.max(0, executorResult.timing.requestBuildMs);
 				}
 			}
+			if (typeof executorResult.timing.userProfileMs === "number") {
+				timing.timer.record(`${attemptPrefix}_user_profile`, executorResult.timing.userProfileMs);
+				if (firstDispatchHere && ctx.meta.routingTiming) {
+					ctx.meta.routingTiming[`${attemptPrefix}_user_profile`] = Math.max(0, executorResult.timing.userProfileMs);
+				}
+			}
 			if (typeof executorResult.timing.upstreamFetchStartMs === "number") {
 				// An executor that reports its own dispatch clock: same first-dispatch snapshot.
 				ctx.meta.routingTiming ??= timing.timer.snapshot();

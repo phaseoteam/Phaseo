@@ -1,5 +1,6 @@
-// Form fields for the guardrail editor: sections, toggle rows and the searchable multi-select with its chips.
+// Form fields for the guardrail editor: sections and the searchable multi-select with its chips.
 
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useTranslations } from "@/i18n/react";
@@ -14,7 +15,6 @@ import {
 } from "@/components/ui/command";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Switch } from "@/components/ui/switch";
 import {
 	Popover,
 	PopoverContent,
@@ -225,36 +225,6 @@ export function SelectionCombobox(props: {
 	);
 }
 
-export function ToggleRow(props: {
-	label: string;
-	description: string;
-	checked: boolean;
-	onCheckedChange: (checked: boolean) => void;
-	flat?: boolean;
-}) {
-	if (props.flat) {
-		return (
-			<div className="flex items-center justify-between gap-4 py-4">
-				<div className="min-w-0">
-					<p className="text-sm font-medium">{props.label}</p>
-					<p className="text-sm text-muted-foreground">{props.description}</p>
-				</div>
-				<Switch checked={props.checked} onCheckedChange={props.onCheckedChange} />
-			</div>
-		);
-	}
-
-	return (
-		<div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/10 px-3 py-2">
-			<div className="min-w-0">
-				<p className="text-sm font-medium">{props.label}</p>
-				<p className="text-xs text-muted-foreground">{props.description}</p>
-			</div>
-			<Switch checked={props.checked} onCheckedChange={props.onCheckedChange} />
-		</div>
-	);
-}
-
 export function EditorSection(props: {
 	title: string;
 	description: string;
@@ -300,9 +270,11 @@ export function BoundedSelectionList(props: {
 
 	if (!props.items.length) {
 		return (
-			<div className="rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground">
-				{props.empty}
-			</div>
+			<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+				<EmptyHeader>
+					<EmptyDescription>{props.empty}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 
@@ -356,10 +328,13 @@ export function SelectedItemBadges(props: {
 	compact?: boolean;
 }) {
 	if (!props.items.length) {
+		if (props.compact) return <div className="text-xs text-muted-foreground">{props.empty}</div>;
 		return (
-			<div className={props.compact ? "text-xs text-muted-foreground" : "rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground"}>
-				{props.empty}
-			</div>
+			<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+				<EmptyHeader>
+					<EmptyDescription>{props.empty}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 

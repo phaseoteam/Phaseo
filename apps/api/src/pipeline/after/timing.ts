@@ -74,6 +74,7 @@ const ROUTING_STEP_SPANS = {
 	attempt_prompt_cache_key: "attempt_1_prompt_cache_key",
 	attempt_executor_to_dispatch: "attempt_1_executor_to_dispatch", // executor call to its first fetch
 	attempt_request_build: "attempt_1_request_build", // part of attempt_executor_to_dispatch, as the executor reports it
+	attempt_user_profile: "attempt_1_user_profile", // part of attempt_executor_to_dispatch: Anthropic user profile wait
 } as const;
 
 /**

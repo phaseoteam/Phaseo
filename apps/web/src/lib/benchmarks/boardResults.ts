@@ -8,6 +8,7 @@
  */
 
 import { formatUsdCost, formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
+import { formatPercentPoints } from "@/lib/format/percent";
 
 /** A signed score in dollars: the shared money helpers format magnitudes, so the minus sign goes in front. */
 function signedUsd(value: number, format: (magnitude: number) => string): string {
@@ -60,11 +61,6 @@ function fixed(value: number, locale: string, maximumFractionDigits: number, min
 	return new Intl.NumberFormat(locale, { maximumFractionDigits, minimumFractionDigits }).format(value);
 }
 
-/** A percentage given in points (57.3 for 57.3%), with the locale's percent sign and spacing. */
-export function formatPercent(value: number, locale: string, maximumFractionDigits: number) {
-	return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits }).format(value / 100);
-}
-
 export function formatDuration(seconds: number, locale: string) {
 	if (Math.abs(seconds) < 60) return `${fixed(seconds, locale, seconds < 10 ? 2 : 1)} s`;
 	if (Math.abs(seconds) < 3600) return `${fixed(seconds / 60, locale, 1)} min`;
@@ -78,7 +74,7 @@ export function formatTokenCount(value: number, locale: string) {
 /** A score in the benchmark's unit: 57.3%, 0.43%, 1,526, $0.781, 1.93 s, 33.7K. */
 export function formatBenchmarkValue(value: number, scale: Pick<BenchmarkScale, "unit" | "type">, locale: string): string {
 	switch (unitKind(scale)) {
-		case "percent": return formatPercent(value, locale, Math.abs(value) < 1 && value !== 0 ? 2 : 1);
+		case "percent": return formatPercentPoints(value, locale, { maximumFractionDigits: Math.abs(value) < 1 && value !== 0 ? 2 : 1 });
 		case "elo": return fixed(value, locale, 0);
 		case "usd": return signedUsd(value, (magnitude) => formatUsdCost(magnitude) ?? "—");
 		case "gbp": return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 2 }).format(value);
@@ -96,7 +92,7 @@ export function formatInterval(low: number | null | undefined, high: number | nu
 	if (low == null || high == null) return null;
 	const kind = unitKind(scale);
 	// Each bound carries its own percent sign: locales differ on its position and spacing, so it can't be shared.
-	const format = (value: number) => kind === "percent" ? formatPercent(value, locale, 1) : kind === "elo" ? fixed(value, locale, 0) : formatBenchmarkValue(value, scale, locale);
+	const format = (value: number) => kind === "percent" ? formatPercentPoints(value, locale, { maximumFractionDigits: 1 }) : kind === "elo" ? fixed(value, locale, 0) : formatBenchmarkValue(value, scale, locale);
 	return `${format(low)}–${format(high)}`;
 }
 

@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/link";
 import { useSettingsWrite } from "../PrivateSettingsQuery";
@@ -145,7 +146,7 @@ function KeySection({ provider, mode, entries, modelOptions, apiKeyOptions, savi
 			</div>
 			<SortableContext items={entries.map((entry) => entry.id)} strategy={verticalListSortingStrategy}>
 				{entries.length === 0 ? (
-					<div className="flex min-h-24 items-center justify-center rounded-xl border border-dashed border-border/70 px-4 py-6 text-center"><div><KeyRound className="mx-auto h-4 w-4 text-muted-foreground" /><div className="mt-2 text-sm font-medium">{t("byokControls.noKeys", { mode: isPriority ? t("byokControls.prioritized") : t("byokControls.fallback") })}</div><p className="mt-1 text-xs text-muted-foreground">{t("byokControls.dropOrAdd")}</p></div></div>
+					<Empty size="compact" className="rounded-md border border-dashed border-border/80"><EmptyHeader><EmptyMedia variant="icon"><KeyRound className="h-5 w-5" /></EmptyMedia><EmptyTitle className="text-base">{t("byokControls.noKeys", { mode: isPriority ? t("byokControls.prioritized") : t("byokControls.fallback") })}</EmptyTitle><EmptyDescription>{t("byokControls.dropOrAdd")}</EmptyDescription></EmptyHeader></Empty>
 				) : (
 					<div className="space-y-2">{entries.map((entry, index) => <SortableKeyRow key={entry.id} entry={entry} index={index} count={entries.length} provider={provider} modelOptions={modelOptions} apiKeyOptions={apiKeyOptions} disabled={saving} expanded={expandedId === entry.id} onToggle={() => onToggle(entry.id)} onMove={(direction) => onMove(entry.id, direction)} />)}</div>
 				)}

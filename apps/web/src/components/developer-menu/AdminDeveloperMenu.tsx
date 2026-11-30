@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import Link from "@/components/link";
 import { usePathname } from "@/lib/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -130,10 +131,12 @@ function RouteCacheAction({ target }: { target: PageCacheTarget | null }) {
 
 	if (!target) {
 		return (
-			<div className="rounded-xl border border-dashed p-3">
-				<div className="text-sm font-medium">{t("noPageCacheMapping")}</div>
-				<p className="mt-1 text-xs text-muted-foreground">{t("useFullCacheControlCentre")}</p>
-			</div>
+			<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+				<EmptyHeader>
+					<EmptyTitle className="text-base">{t("noPageCacheMapping")}</EmptyTitle>
+					<EmptyDescription>{t("useFullCacheControlCentre")}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 	const resolvedTarget = target;

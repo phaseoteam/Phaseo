@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import React from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -282,7 +283,7 @@ const chartConfig: ChartConfig = {
 	}, [benchmark.id]);
 	const chart = (data: ScatterPoint[]) => {
 		if (data.length === 0) return (
-			<div className="flex h-full items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">{t("filteredEmpty")}</div>
+			<Empty size="compact" className="h-full rounded-md border border-dashed border-border/80"><EmptyHeader><EmptyDescription>{t("filteredEmpty")}</EmptyDescription></EmptyHeader></Empty>
 		);
 		const frontier = paretoData(data);
 		const yValues = data.flatMap((point) => point.errorY
@@ -350,9 +351,11 @@ const chartConfig: ChartConfig = {
 			</CardHeader>
 			<CardContent className="h-80 pt-2">
 				{scatterData.length > 0 ? chart(scatterData) : (
-					<div className="flex h-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-zinc-300 text-center text-sm text-muted-foreground dark:border-zinc-700">
-						{t("noScores")}
-					</div>
+					<Empty size="compact" className="h-full rounded-md border border-dashed border-border/80">
+						<EmptyHeader>
+							<EmptyDescription>{t("noScores")}</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				)}
 			</CardContent>
 		</Card>

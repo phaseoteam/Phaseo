@@ -1,4 +1,5 @@
 
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import Link from "@/components/link";
@@ -65,6 +66,8 @@ import {
 	validateSensitiveInfoRulePayload,
 } from "./sensitiveInfoPreview";
 import GuardrailCreateWizard from "./GuardrailCreateWizard";
+import { ToggleRow } from "../ToggleRow";
+import { getProviderLogoId } from "@/lib/providerLogoId";
 import { MAX_ASSIGNMENT_TARGETS } from "./guardrailAssignmentLimits";
 import { chunkAssignmentChange } from "./guardrailAssignments";
 import { parseSpendLimit, rateIssue, rateLimits, spendIssue, wizardKind, type WizardSection } from "./guardrailWizard";
@@ -78,7 +81,6 @@ import {
 	SelectionCombobox,
 	SelectionField,
 	type SelectionOption,
-	ToggleRow,
 	uniqStrings,
 } from "./GuardrailEditorFields";
 import {
@@ -226,16 +228,6 @@ function createCustomSensitiveInfoRule(
 		pattern: "",
 		flags: null,
 	};
-}
-
-function getProviderLogoId(providerId: string): string {
-	const id = String(providerId ?? "").trim();
-	if (!id) return "cloudflare";
-	const normalized = id.toLowerCase();
-	if (normalized === "bedrock" || normalized.includes("bedrock")) {
-		return "amazon-bedrock";
-	}
-	return normalized;
 }
 
 function formatProviderIdVariant(
@@ -1729,9 +1721,11 @@ export default function GuardrailEditorPageClient(props: {
 											})}
 										</div>
 									) : (
-										<div className="rounded-lg border border-dashed bg-background p-4 text-sm text-muted-foreground">
-											{tGuardrail("noCustomPatterns")}
-										</div>
+										<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+											<EmptyHeader>
+												<EmptyDescription>{tGuardrail("noCustomPatterns")}</EmptyDescription>
+											</EmptyHeader>
+										</Empty>
 									)}
 								</div>
 								<div className="rounded-xl border bg-muted/10 p-4 space-y-3">

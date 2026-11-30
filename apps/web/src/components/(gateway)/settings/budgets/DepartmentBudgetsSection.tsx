@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Callout } from "@/components/ui/callout";
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -73,7 +75,7 @@ export default function DepartmentBudgetsSection({ data }: { data: SettingsBudge
 				) : null}
 			</div>
 			{data.departmentBudgets === null ? (
-				<p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground">{t("departments.unavailable")}</p>
+				<Callout tone="warning">{t("departments.unavailable")}</Callout>
 			) : budgets.length ? (
 				<ul className="divide-y rounded-md border">
 					{budgets.map((budget) => (
@@ -88,13 +90,17 @@ export default function DepartmentBudgetsSection({ data }: { data: SettingsBudge
 					))}
 				</ul>
 			) : (
-				<p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground">
-					{departments.length
-						? t("departments.empty")
-						: t.rich("departments.noDepartments", {
-							link: (chunks) => <Link href="/settings/workspaces/enterprise/departments" className="underline underline-offset-3 hover:text-foreground">{chunks}</Link>,
-						})}
-				</p>
+				<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+					<EmptyHeader>
+						<EmptyDescription>
+							{departments.length
+								? t("departments.empty")
+								: t.rich("departments.noDepartments", {
+									link: (chunks) => <Link href="/settings/workspaces/enterprise/departments" className="underline underline-offset-3 hover:text-foreground">{chunks}</Link>,
+								})}
+						</EmptyDescription>
+					</EmptyHeader>
+				</Empty>
 			)}
 			<p className="text-xs text-muted-foreground">{t("departments.spendNote")}</p>
 			<DepartmentBudgetDialog editing={editing} budgets={budgets} departments={departments} onClose={() => setEditing(null)} />

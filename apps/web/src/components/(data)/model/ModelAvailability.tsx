@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { useTranslations, useLocale } from "@/i18n/react";
 import Image from "@/components/image";
 import { resolveProviderDisplayName } from "@/lib/providers/providerOffers";
@@ -17,10 +18,12 @@ function SectionEmpty({
 	description: string;
 }) {
 	return (
-		<div className="rounded-lg border border-dashed p-6 md:p-8 text-center bg-muted/30">
-			<p className="text-base font-medium">{title}</p>
-			<p className="mt-1 text-sm text-muted-foreground">{description}</p>
-		</div>
+		<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+			<EmptyHeader>
+				<EmptyTitle>{title}</EmptyTitle>
+				<EmptyDescription>{description}</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
 	);
 }
 

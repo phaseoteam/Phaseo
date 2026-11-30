@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { formatUsd } from "@phaseo/app-kit/format";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
@@ -424,13 +425,17 @@ export default function TeamsMembers({
 			</div>
 
 			{!activeWorkspaceId ? (
-				<div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
-					{s("phraseNoWorkspaceIsCurrentlySelected")}
-				</div>
+				<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+					<EmptyHeader>
+						<EmptyDescription>{s("phraseNoWorkspaceIsCurrentlySelected")}</EmptyDescription>
+					</EmptyHeader>
+				</Empty>
 			) : count === 0 ? (
-				<div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
-					{s("phraseNoMembersInWorkspaceYet", { workspace: activeWorkspaceName ?? s("this workspace") })}
-				</div>
+				<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+					<EmptyHeader>
+						<EmptyDescription>{s("phraseNoMembersInWorkspaceYet", { workspace: activeWorkspaceName ?? s("this workspace") })}</EmptyDescription>
+					</EmptyHeader>
+				</Empty>
 			) : (
 				<div className="overflow-hidden rounded-xl border bg-background">
 					<Table className="min-w-[720px]">

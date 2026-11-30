@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import Link from "@/components/link";
 import type { PageMetadata } from "@/lib/seo/metadataTypes";
 import { getLocale, getTranslations } from "@/i18n/server";
@@ -41,7 +42,7 @@ export default function MarketplacePresetPage() {
 			marketplaceAuthStatusQuery(),
 		],
 	});
-	if (!detail) return <div className="mx-auto min-h-[60vh] max-w-6xl px-5 py-12 sm:px-8"><Link href="/gateway/marketplace" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />{t("backToMarketplace")}</Link><div className="mt-8 rounded-lg border border-dashed p-12 text-center"><h1 className="font-heading text-2xl font-semibold">{t("presetNotAvailable")}</h1><p className="mt-2 text-sm text-muted-foreground">{t("privatePresetDescription")}</p></div></div>;
+	if (!detail) return <div className="mx-auto min-h-[60vh] max-w-6xl px-5 py-12 sm:px-8"><Link href="/gateway/marketplace" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />{t("backToMarketplace")}</Link><Empty className="mt-8 rounded-xl border border-dashed border-border/80 p-8"><EmptyHeader><EmptyTitle><h1>{t("presetNotAvailable")}</h1></EmptyTitle><EmptyDescription>{t("privatePresetDescription")}</EmptyDescription></EmptyHeader></Empty></div>;
 
 	const { preset, sourcePreset, versions } = detail;
 	const resolvedVersion = versions.find((version) => version.version_number === requestedVersion) ?? versions[0];

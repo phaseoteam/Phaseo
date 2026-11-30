@@ -1,5 +1,5 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useTranslations } from "@/i18n/react";
-import { Card } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import type {
 	ModelBenchmarkHighlight,
@@ -51,9 +51,11 @@ export default function ModelBenchmarks({
 	const otherBenchmarks = otherHighlights.length ? (
 		<ModelBenchmarksGrid highlights={otherHighlights} />
 	) : (
-		<Card className="border border-dashed bg-muted/30 p-6 text-center text-sm text-muted-foreground">
-			{t("noHighlights")}
-		</Card>
+		<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+			<EmptyHeader>
+				<EmptyDescription>{t("noHighlights")}</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
 	);
 
 	if (profile.length) {

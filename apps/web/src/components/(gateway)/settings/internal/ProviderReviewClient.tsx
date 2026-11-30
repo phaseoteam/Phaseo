@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import * as React from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
@@ -247,7 +248,7 @@ function ownershipProofLabel(provider: InternalProviderApplication): string {
 					</Card>;
 				})}
 					<QueuePagination page={applicationPage} pageSize={APPLICATION_PAGE_SIZE} total={filteredApplications.length} onPageChange={setApplicationPage} kind="applications" />
-				</div> : <div className="rounded-xl border border-dashed border-border/80 px-6 py-12 text-center"><p className="font-medium">{t("current.noApplications")}</p><p className="mt-1 text-sm text-muted-foreground">{t("current.searchApplicationsHelp")}</p></div>}
+				</div> : <Empty className="rounded-xl border border-dashed border-border/80 p-8"><EmptyHeader><EmptyTitle>{t("current.noApplications")}</EmptyTitle><EmptyDescription>{t("current.searchApplicationsHelp")}</EmptyDescription></EmptyHeader></Empty>}
 				{nextApplicationCursor ? <div className="flex flex-col items-center gap-2 border-t border-border/70 pt-4"><Button type="button" variant="outline" onClick={() => void loadMoreApplications()} disabled={loadingMoreApplications}>{loadingMoreApplications ? t("current.loadingApplications") : t("current.loadApplications")}</Button><p className="text-xs text-muted-foreground">{t("current.loadedOnly")}</p></div> : null}
 			</section>
 	</div>;

@@ -3,19 +3,25 @@ import { describe, expect, it } from "vitest";
 import { boundedValue, keyPress, selectScript, snapshotScript, targetScript, waitScript } from "./browserAgent";
 import { overlayControllerScript, overlayCursorScript, overlayZoomScript } from "./browserOverlay";
 
-type FakeElement = { tagName: string; type?: string; id?: string; value?: string; checked?: boolean; disabled?: boolean; isContentEditable?: boolean; innerText?: string; attributes?: Record<string, string>; parentElement?: FakeElement | null; nodeType: 1; rect?: { left: number; top: number; width: number; height: number } };
-/** Just enough DOM to run the agent's page scripts: selectors map to fixed elements. */
-function page(matches: Record<string, FakeElement[]>, all: FakeElement[] = [], text = "") {
-	const decorate = (element: FakeElement) => Object.assign(element, {
-		getAttribute: (name: string) => element.attributes?.[name] ?? null, scrollIntoView: () => undefined, focus: () => undefined,
-		getBoundingClientRect: () => element.rect ?? { left: 10, top: 20, width: 100, height: 40 }, parentElement: element.parentElement ?? null, labels: [],
+type FakeElement = { tagName: string; type?: string; id?: string; value?: string; checked?: boolean; disabled?: boolean; isContentEditable?: boolean; innerText?: string; attributes?: Record<string, string>; parentElement?: FakeElement | null; nodeType: 1; rect?: { left: number; top: number; width: number; height: number }; shadowRoot?: FakeRoot; contentDocument?: FakeRoot };
+/** A document or shadow root: selectors map to fixed elements; "*" lists every element (so hosts and frames are found). */
+type FakeRoot = { nodeType: 9 | 11; querySelectorAll: (selector: string) => FakeElement[]; documentElement?: unknown; body?: { innerText: string }; host?: FakeElement; defaultView?: { frameElement: FakeElement | null; parent?: unknown } };
+function root(matches: Record<string, FakeElement[]>, all: FakeElement[] = [], text = "", kind: { host?: FakeElement; frame?: FakeElement } = {}): FakeRoot {
+	const node: FakeRoot = kind.host ? { nodeType: 11, host: kind.host, querySelectorAll: () => [] } : { nodeType: 9, documentElement: { tagName: "HTML", nodeType: 1 }, body: { innerText: text }, defaultView: { frameElement: kind.frame ?? null }, querySelectorAll: () => [] };
+	const everything = [...new Set([...Object.values(matches).flat(), ...all])];
+	for (const element of everything) Object.assign(element, {
+		getAttribute: (name: string) => element.attributes?.[name] ?? null, scrollIntoView: () => undefined, focus: () => undefined, getRootNode: () => node,
+		getBoundingClientRect: () => element.rect ?? { left: 10, top: 20, width: 100, height: 40 }, parentElement: element.parentElement ?? null, labels: [], clientLeft: 0, clientTop: 0,
 	});
-	for (const element of [...Object.values(matches).flat(), ...all]) decorate(element);
-	const document = {
-		documentElement: { tagName: "HTML", nodeType: 1 }, body: { innerText: text },
-		querySelectorAll: (selector: string) => { if (selector === "!!") throw new SyntaxError("bad"); if (selector.startsWith("a[href],button")) return all; return matches[selector] ?? []; },
-	};
-	return { document, CSS: { escape: (value: string) => value }, getComputedStyle: () => ({ visibility: "visible", display: "block", opacity: "1" }), requestAnimationFrame: (callback: () => void) => setTimeout(callback, 0), setTimeout, getSelection: () => undefined };
+	// Shadow content belongs to its host's document, as in a browser.
+	for (const element of everything) Object.defineProperty(element, "ownerDocument", { configurable: true, get: () => kind.host ? (kind.host as { ownerDocument?: unknown }).ownerDocument : node });
+	node.querySelectorAll = (selector: string) => { if (selector === "!!") throw new SyntaxError("bad"); if (selector === "*") return everything; if (selector.startsWith("a[href],button")) return all; return matches[selector] ?? []; };
+	return node;
+}
+/** Just enough DOM to run the agent's page scripts. */
+function page(matches: Record<string, FakeElement[]>, all: FakeElement[] = [], text = "") {
+	const document = root(matches, all, text);
+	return { document, location: { href: "https://example.test/" }, URL, CSS: { escape: (value: string) => value }, getComputedStyle: () => ({ visibility: "visible", display: "block", opacity: "1" }), requestAnimationFrame: (callback: () => void) => setTimeout(callback, 0), setTimeout, getSelection: () => undefined };
 }
 const run = (code: string, context: object) => runInNewContext(code, context) as unknown;
 
@@ -66,6 +72,31 @@ describe("agent page scripts", () => {
 		expect(run(selectScript("#colour", ["r", "g"]), context)).toEqual({ error: "This <select> takes exactly one value." });
 		expect(run(selectScript("#colour", ["Blue"]), context)).toMatchObject({ error: expect.stringContaining("No option") });
 		expect(run(selectScript("#fake", ["x"]), context)).toMatchObject({ error: expect.stringContaining("not a native <select>") });
+	});
+	it("reaches into open shadow roots and same-origin frames, and names cross-origin frames", async () => {
+		// <checkout-form> with a shadow root holding the email field; a same-origin frame holding a Pay button; a cross-origin card frame.
+		const host: FakeElement = { tagName: "CHECKOUT-FORM", id: "checkout", nodeType: 1 };
+		const email: FakeElement = { tagName: "INPUT", type: "email", id: "email", nodeType: 1, attributes: { "aria-label": "Email" }, rect: { left: 5, top: 5, width: 50, height: 10 } };
+		host.shadowRoot = root({ "#email": [email] }, [email], "", { host });
+		const frame: FakeElement = { tagName: "IFRAME", id: "pay", nodeType: 1, rect: { left: 100, top: 200, width: 300, height: 100 } };
+		const pay: FakeElement = { tagName: "BUTTON", id: "go", innerText: "Pay", nodeType: 1, rect: { left: 10, top: 10, width: 40, height: 20 } };
+		const frameDocument = root({ "#go": [pay] }, [pay], "Pay now", { frame });
+		frame.contentDocument = frameDocument;
+		(frameDocument.defaultView as { parent?: unknown }).parent = { frameElement: null };
+		const card = { tagName: "IFRAME", id: "card", nodeType: 1, src: "https://js.stripe.test/card" } as FakeElement & { src: string };
+		const context = page({ "#checkout": [host], "#pay": [frame], "#card": [card] }, [], "Checkout");
+		const main = context.document;
+		const base = main.querySelectorAll;
+		main.querySelectorAll = (selector: string) => selector === "*" ? [host, frame, card] : selector === "iframe, frame" ? [frame, card] : base(selector);
+		const result = run(snapshotScript(2000, 300), context) as { text: string; elements: { selector: string; name: string }[] };
+		expect(result.elements).toEqual(expect.arrayContaining([expect.objectContaining({ selector: "#checkout >>> #email", name: "Email" }), expect.objectContaining({ selector: "#pay >>> #go", name: "Pay" })]));
+		expect(result.text).toContain("[Frame]\nPay now");
+		expect(result.text).toContain("Embedded page from js.stripe.test");
+		// A frame's element is clicked at its centre in the tab: the frame's offset plus the element's own.
+		expect(await run(targetScript("#pay >>> #go"), context)).toEqual({ x: 130, y: 220, editable: false });
+		expect(await run(targetScript("#checkout >>> #email"), context)).toEqual({ x: 30, y: 10, editable: true });
+		expect(await run(targetScript("#checkout >>> #missing"), context)).toMatchObject({ error: expect.stringContaining("No element matches") });
+		expect(await run(targetScript("#card >>> button"), context)).toMatchObject({ error: expect.stringContaining("Nothing to look inside") });
 	});
 	it("reports which wait condition is still missing", () => {
 		const spinner: FakeElement = { tagName: "DIV", nodeType: 1 };

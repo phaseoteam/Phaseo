@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import Link from "@/components/link";
@@ -263,11 +264,11 @@ export default function ModelProviderPerformanceTable({
 
 	if (!providers.length) {
 		return (
-			<div className="rounded-lg border border-dashed border-gray-300 bg-muted/20 p-6 text-center">
-				<p className="text-sm font-semibold text-muted-foreground">
-					{t("noProviderPerformanceData")}
-				</p>
-			</div>
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+				<EmptyHeader>
+					<EmptyDescription>{t("noProviderPerformanceData")}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 

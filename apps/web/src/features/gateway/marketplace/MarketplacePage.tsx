@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import Link from "@/components/link";
 import type { PageMetadata } from "@/lib/seo/metadataTypes";
 import { getTranslations } from "@/i18n/server";
@@ -68,4 +69,4 @@ function PresetProduct({ preset, t }: { preset: MarketplacePreset; t: ReturnType
 }
 
 function Publisher({ preset }: { preset: MarketplacePreset }) { return <Link href={`/gateway/marketplace/publishers/${encodeURIComponent(preset.publisher.handle)}`} className="inline-flex items-center gap-2 text-sm hover:underline"><span className="font-medium">{preset.publisher.displayName}</span><BadgeCheck className="size-3.5 text-muted-foreground" /><span className="text-muted-foreground">@{preset.publisher.handle}</span></Link>; }
-function EmptyState({ query, t }: { query: string; t: ReturnType<typeof useTranslations<"Product.gateway">> }) { return <div className="rounded-lg border border-dashed p-12 text-center"><div className="font-heading text-lg font-semibold">{query ? t("noMatchingPresets") : t("marketplaceReady")}</div><p className="mt-2 text-sm text-muted-foreground">{query ? t("tryDifferentPreset") : t("publicPresetsSoon")}</p></div>; }
+function EmptyState({ query, t }: { query: string; t: ReturnType<typeof useTranslations<"Product.gateway">> }) { return <Empty className="rounded-xl border border-dashed border-border/80 p-8"><EmptyHeader><EmptyTitle>{query ? t("noMatchingPresets") : t("marketplaceReady")}</EmptyTitle><EmptyDescription>{query ? t("tryDifferentPreset") : t("publicPresetsSoon")}</EmptyDescription></EmptyHeader></Empty>; }
