@@ -34,6 +34,9 @@ CREATE TABLE "public"."v2_benchmark_results" (
 ALTER TABLE "public"."v2_benchmark_results"
   ENABLE ROW LEVEL SECURITY;
 
+CREATE INDEX v2_benchmark_results_benchmark_result_scored_idx ON public.v2_benchmark_results USING btree (benchmark_id, result_id)
+  WHERE (score_numeric IS NOT NULL);
+
 CREATE INDEX v2_benchmark_results_model_idx ON public.v2_benchmark_results USING btree (model_slug, benchmark_id);
 
 CREATE INDEX v2_benchmark_results_rank_idx ON public.v2_benchmark_results USING btree (benchmark_id, rank, model_slug);
