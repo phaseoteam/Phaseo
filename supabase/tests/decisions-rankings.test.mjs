@@ -23,7 +23,7 @@ for (const [path, end] of [
   assert.ok(migration.includes(body), `${path} matches the migration`);
 }
 // The period leaderboard was last redefined when it stopped joining the request log.
-const periodMigration = await readFile(new URL('../migrations/20261130211100_leaderboard_drop_dead_request_join.sql', import.meta.url), 'utf8');
+const periodMigration = await readFile(new URL('../migrations/20261130220102_leaderboard_drop_dead_request_join.sql', import.meta.url), 'utf8');
 const periodSchema = await schema('functions/get_public_period_leaderboard.sql');
 assert.ok(periodMigration.includes(periodSchema.slice('create function'.length, periodSchema.indexOf('$$;'))), 'period leaderboard matches');
 // Reading gateway_requests here cost about 2 s per users leaderboard for columns the gateway never writes.
