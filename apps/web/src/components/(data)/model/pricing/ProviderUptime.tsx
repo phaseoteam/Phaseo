@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "@/i18n/react";
 import { cn } from "@/lib/utils";
+import { formatPercentPoints } from "@/lib/format/percent";
 import {
 	HoverCard,
 	HoverCardContent,
@@ -28,9 +29,9 @@ export function hasUptimeObservation(
 	return runtimeStats.uptimeDaily3d.some((entry) => entry.requests > 0);
 }
 
+/** An uptime in points with one decimal ("99.5%"); "--" when there is no figure. */
 export function formatPercent(value: number | null | undefined, locale: string): string {
-	if (value == null || !Number.isFinite(value)) return "--";
-	return new Intl.NumberFormat(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value / 100);
+	return formatPercentPoints(value, locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, invalidLabel: "--" });
 }
 
 function uptimeValueClass(value: number | null | undefined): string {

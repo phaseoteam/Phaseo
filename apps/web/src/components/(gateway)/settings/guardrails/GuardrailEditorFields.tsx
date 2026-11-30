@@ -1,4 +1,4 @@
-// Form fields for the guardrail editor: sections, toggle rows and the searchable multi-select with its chips.
+// Form fields for the guardrail editor: sections and the searchable multi-select with its chips.
 
 import { useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -14,7 +14,6 @@ import {
 } from "@/components/ui/command";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Switch } from "@/components/ui/switch";
 import {
 	Popover,
 	PopoverContent,
@@ -222,36 +221,6 @@ export function SelectionCombobox(props: {
 				</div>
 			</PopoverContent>
 		</Popover>
-	);
-}
-
-export function ToggleRow(props: {
-	label: string;
-	description: string;
-	checked: boolean;
-	onCheckedChange: (checked: boolean) => void;
-	flat?: boolean;
-}) {
-	if (props.flat) {
-		return (
-			<div className="flex items-center justify-between gap-4 py-4">
-				<div className="min-w-0">
-					<p className="text-sm font-medium">{props.label}</p>
-					<p className="text-sm text-muted-foreground">{props.description}</p>
-				</div>
-				<Switch checked={props.checked} onCheckedChange={props.onCheckedChange} />
-			</div>
-		);
-	}
-
-	return (
-		<div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/10 px-3 py-2">
-			<div className="min-w-0">
-				<p className="text-sm font-medium">{props.label}</p>
-				<p className="text-xs text-muted-foreground">{props.description}</p>
-			</div>
-			<Switch checked={props.checked} onCheckedChange={props.onCheckedChange} />
-		</div>
 	);
 }
 

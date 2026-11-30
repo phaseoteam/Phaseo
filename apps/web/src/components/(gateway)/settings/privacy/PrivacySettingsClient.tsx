@@ -31,6 +31,8 @@ import {
 import { Info, Shield } from "lucide-react";
 import type { DataContributionSettings } from "@/lib/fetchers/internal/settingsTypes";
 import { DataContributionSettingsCard } from "./DataContributionSettingsCard";
+import { ToggleRow } from "../ToggleRow";
+import { getProviderLogoId } from "@/lib/providerLogoId";
 
 import {
 	updateGlobalGuardrailsSettings,
@@ -75,16 +77,6 @@ function summarizeList(values: string[], allLabel: string, limit = 3): string {
 	if (!values.length) return allLabel;
 	if (values.length <= limit) return values.join(", ");
 	return `${values.slice(0, limit).join(", ")} +${values.length - limit}`;
-}
-
-function getProviderLogoId(providerId: string): string {
-	const id = String(providerId ?? "").trim();
-	if (!id) return "cloudflare";
-	const normalized = id.toLowerCase();
-	if (normalized === "bedrock" || normalized.includes("bedrock")) {
-		return "amazon-bedrock";
-	}
-	return normalized;
 }
 
 function applyProviderRestriction(
@@ -242,23 +234,6 @@ function SelectionDialog(props: {
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
-	);
-}
-
-function ToggleRow(props: {
-	label: string;
-	description: string;
-	checked: boolean;
-	onCheckedChange: (checked: boolean) => void;
-}) {
-	return (
-		<div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/10 px-3 py-2">
-			<div className="min-w-0">
-				<p className="text-sm font-medium">{props.label}</p>
-				<p className="text-xs text-muted-foreground">{props.description}</p>
-			</div>
-			<Switch checked={props.checked} onCheckedChange={props.onCheckedChange} />
-		</div>
 	);
 }
 

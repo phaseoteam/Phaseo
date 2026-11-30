@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { useTranslations } from "@/i18n/react"
 import { Plus } from "lucide-react"
 import { DatePickerInput } from "@/components/ui/date-picker-input"
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { SearchableSelect } from "@/components/ui/searchable-select"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { FieldRow } from "./FieldRow"
 
 import { Checkbox } from "@/components/ui/checkbox"
 import { createAdminBenchmark, fetchAdminModelEditorSource, fetchAdminModelFormOptions } from "@/lib/fetchers/internal/adminModelEditorClient"
@@ -26,21 +27,6 @@ interface BenchmarksTabProps {
   modelId: string
   onBenchmarksChange?: (benchmarks: BenchmarkResult[]) => void
   onPendingChange?: (state: { dirty: boolean; saving: boolean }) => void
-}
-
-function FieldRow({
-  label,
-  children,
-}: {
-  label: string
-  children: ReactNode
-}) {
-  return (
-    <div className="grid gap-2 md:grid-cols-[220px_minmax(0,1fr)] md:items-start">
-      <Label className="text-sm font-medium">{label}</Label>
-      <div>{children}</div>
-    </div>
-  )
 }
 
 export default function BenchmarksTab({ modelId, onBenchmarksChange, onPendingChange }: BenchmarksTabProps) {
@@ -197,12 +183,12 @@ export default function BenchmarksTab({ modelId, onBenchmarksChange, onPendingCh
               </Button>
             </div>
 
-            <FieldRow label={t("ends")}><DatePickerInput value={benchmark.effective_to?.slice(0, 10) ?? ""} onChange={(value) => updateBenchmark(benchmark.id, "effective_to", value ? `${value}T00:00:00Z` : null)} placeholder={t("noEndDate")} /></FieldRow>
-            <FieldRow label={t("benchmark")}>
+            <FieldRow bareLabel label={t("ends")}><DatePickerInput value={benchmark.effective_to?.slice(0, 10) ?? ""} onChange={(value) => updateBenchmark(benchmark.id, "effective_to", value ? `${value}T00:00:00Z` : null)} placeholder={t("noEndDate")} /></FieldRow>
+            <FieldRow bareLabel label={t("benchmark")}>
               <SearchableSelect label={t("benchmark")} value={benchmark.benchmark_id} options={availableBenchmarks.map((benchmark) => ({ value: benchmark.id, label: benchmark.name }))} onValueChange={(value) => updateBenchmark(benchmark.id, "benchmark_id", value)} />
             </FieldRow>
 
-            <FieldRow label={t("score")}>
+            <FieldRow bareLabel label={t("score")}>
               <Input
                 value={benchmark.score}
                 onChange={(e) => updateBenchmark(benchmark.id, "score", e.target.value)}
@@ -210,7 +196,7 @@ export default function BenchmarksTab({ modelId, onBenchmarksChange, onPendingCh
               />
             </FieldRow>
 
-            <FieldRow label={t("sourceLink")}>
+            <FieldRow bareLabel label={t("sourceLink")}>
               <Input
                 value={benchmark.source_link || ""}
                 onChange={(e) => updateBenchmark(benchmark.id, "source_link", e.target.value)}
@@ -218,7 +204,7 @@ export default function BenchmarksTab({ modelId, onBenchmarksChange, onPendingCh
               />
             </FieldRow>
 
-            <FieldRow label={t("variant")}>
+            <FieldRow bareLabel label={t("variant")}>
               <Input
                 value={benchmark.variant || ""}
                 onChange={(e) => updateBenchmark(benchmark.id, "variant", e.target.value)}
@@ -226,7 +212,7 @@ export default function BenchmarksTab({ modelId, onBenchmarksChange, onPendingCh
               />
             </FieldRow>
 
-            <FieldRow label={t("selfReported")}>
+            <FieldRow bareLabel label={t("selfReported")}>
               <label className="flex items-center gap-2 text-sm">
                 <Checkbox
                   checked={benchmark.is_self_reported}

@@ -1,10 +1,11 @@
 import { useTranslations } from "@/i18n/react"
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Copy, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DatePickerInput } from "@/components/ui/date-picker-input"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { FieldRow } from "./FieldRow"
 import {
   Select,
   SelectContent,
@@ -279,28 +280,6 @@ function toPayload(rule: PricingRuleEditor): PricingRulePayload {
     effective_to: rule.effective_to || null,
     match,
   }
-}
-
-function FieldRow({
-  label,
-  description,
-  children,
-}: {
-  label: string
-  description?: string
-  children: ReactNode
-}) {
-  return (
-    <div className="grid gap-2 md:grid-cols-[220px_minmax(0,1fr)] md:items-start">
-      <div className="space-y-0.5">
-        <Label className="text-sm font-medium">{label}</Label>
-        {description ? (
-          <p className="text-xs text-muted-foreground">{description}</p>
-        ) : null}
-      </div>
-      <div>{children}</div>
-    </div>
-  )
 }
 
 export default function PricingTab({ modelId, onPricingRulesChange }: PricingTabProps) {
