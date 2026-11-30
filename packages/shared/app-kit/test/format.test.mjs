@@ -305,7 +305,7 @@ test("token limits: in full, or short where space is tight", () => {
 test("usage dashboard formats: the website's usage page", () => {
 	assert.deepEqual([999, 12_345, 99_999, 100_000, 1_234_567].map(formatUsageNumber), ["999", "12,345", "99,999", "100K", "1.2M"]);
 	assert.deepEqual([0, 0.00412, 0.5, 12.5, 99.99, 1_234.5].map(formatUsageUsd), ["$0.00", "$0.00412", "$0.50", "$12.50", "$99.99", "$1,235"]);
-	assert.deepEqual([0, 0.005, 2.5, 1_200].map(formatUsageUsdAxis), ["$0.00", "$0.005", "$2.50", "$1,200"]);
+	assert.deepEqual([0, 0.005, 0.0001, 0.0002, 0.00015, 2.5, 1_200].map(formatUsageUsdAxis), ["$0.00", "$0.005", "$0.0001", "$0.0002", "$0.00015", "$2.50", "$1,200"]);
 	assert.equal(formatUsagePercent(0.1234), "12.3%");
 	assert.equal(formatUsageDeltaPercent(-12.34), "12.3");
 	assert.deepEqual([[150, 100], [50, 100], [5, 0], [0, 0]].map(([current, previous]) => usageDeltaPercent(current, previous)), [50, -50, 100, null]);

@@ -1,4 +1,7 @@
-import { formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
+import { formatUsdExact } from "@phaseo/app-kit/format";
+
+/** A published price with every digit it was published with: "$1.2341", "$0.075". */
+const exactPrice = (value: number): string => formatUsdExact(value) ?? "—";
 import { useTranslations } from "@/i18n/react";
 import Link from "@/components/link";
 import { JsonLdScript } from "@/components/seo/JsonLdScript";
@@ -39,13 +42,13 @@ export function ComparePairSummary({ locale, baseUrl, models, usage, peers, rela
 	const indexEntries = models.map((model) => index?.entries.find((entry) => entry.modelId === model.id) ?? null);
 	const throughput = models.map((model) => usage[model.id]?.throughputP50TokPerSec30m ?? null);
 	const routed = models.every((model) => model.providers.length > 0);
-	const price = (value: number | null) => (value == null ? notListed : formatUsdHeadlinePrice(value));
+	const price = (value: number | null) => (value == null ? notListed : exactPrice(value));
 	const tokens = (value: number | null) => (value == null ? notListed : t("tokens", { count: count.format(value) }));
 
 	const describe = (model: CompareViewModel, position: 0 | 1) => {
 		const parts = [t("modelFrom", { name: model.name, lab: model.lab.name })];
 		if (context[position] != null) parts.push(t("modelContext", { tokens: count.format(context[position]!) }));
-		if (input[position] != null && output[position] != null) parts.push(t("modelPrice", { input: formatUsdHeadlinePrice(input[position]!), output: formatUsdHeadlinePrice(output[position]!) }));
+		if (input[position] != null && output[position] != null) parts.push(t("modelPrice", { input: exactPrice(input[position]!), output: exactPrice(output[position]!) }));
 		return parts.join(" ");
 	};
 
@@ -54,7 +57,7 @@ export function ComparePairSummary({ locale, baseUrl, models, usage, peers, rela
 		// Each price is compared on its own, so a tie on one never names a winner for it.
 		const cheaperIn = input[0] === input[1] ? null : input[0]! < input[1]! ? 0 : 1;
 		const cheaperOut = output[0] === output[1] ? null : output[0]! < output[1]! ? 0 : 1;
-		const detail = t("faqCheaperDetail", { a: a.name, aIn: formatUsdHeadlinePrice(input[0]!), aOut: formatUsdHeadlinePrice(output[0]!), b: b.name, bIn: formatUsdHeadlinePrice(input[1]!), bOut: formatUsdHeadlinePrice(output[1]!) });
+		const detail = t("faqCheaperDetail", { a: a.name, aIn: exactPrice(input[0]!), aOut: exactPrice(output[0]!), b: b.name, bIn: exactPrice(input[1]!), bOut: exactPrice(output[1]!) });
 		const lead = cheaperIn === null && cheaperOut === null
 			? t("faqCheaperSame")
 			: cheaperIn === null

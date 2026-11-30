@@ -1,4 +1,4 @@
-import { formatUsdCost, formatUsdExact, formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
+import { formatUsdCost, formatUsdExact } from "@phaseo/app-kit/format";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -261,7 +261,7 @@ export function PricingReference({
 																	<span className="block text-[10px] font-medium text-muted-foreground">{tier.label}</span>
 																	<span className="block text-[10px] text-muted-foreground">{tier.detail}</span>
 																</span>
-																<span className="font-semibold tabular-nums">{formatUsdHeadlinePrice(row.value(rate))}</span>
+																<span className="font-semibold tabular-nums">{formatUsdExact(Number(row.value(rate).toFixed(6))) ?? "—"}</span>
 															</div>
 														))}
 													</div>

@@ -9,6 +9,6 @@ export function DisplayMoneyMessage({ messageKey, amount, currency = "USD" }: {
 }) {
  const t = useTranslations("SettingsUI.credits");
  const format = useDisplayFormatters();
- const formatted = currency.toUpperCase() === "USD" ? formatUsd(amount) : format.number(amount, { style: "currency", currency, notation: "standard" });
+ const formatted = currency.toUpperCase() === "USD" ? formatUsd(amount) : format.number(amount, { style: "currency", currency, maximumFractionDigits: 0, notation: "standard" });
  return <>{t(messageKey, { amount: formatted })}</>;
 }

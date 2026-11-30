@@ -7,7 +7,12 @@
  * fractions (0.76 for 76%), and only those get the fraction heuristic.
  */
 
-import { formatUsdCost, formatUsdPrice } from "@phaseo/app-kit/format";
+import { formatUsdCost, formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
+
+/** A signed score in dollars: the shared money helpers format magnitudes, so the minus sign goes in front. */
+function signedUsd(value: number, format: (magnitude: number) => string): string {
+	return value < 0 ? `-${format(-value)}` : format(value);
+}
 import type { BenchmarkPage } from "@/lib/fetchers/benchmarks/types";
 
 export type BenchmarkScale = {
@@ -75,13 +80,13 @@ export function formatBenchmarkValue(value: number, scale: Pick<BenchmarkScale, 
 	switch (unitKind(scale)) {
 		case "percent": return formatPercent(value, locale, Math.abs(value) < 1 && value !== 0 ? 2 : 1);
 		case "elo": return fixed(value, locale, 0);
-		case "usd": return formatUsdCost(value) ?? "—";
+		case "usd": return signedUsd(value, (magnitude) => formatUsdCost(magnitude) ?? "—");
 		case "gbp": return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 2 }).format(value);
 		case "seconds": return formatDuration(value, locale);
 		case "minutes": return `${fixed(value, locale, 1)} min`;
 		case "tokens": return formatTokenCount(value, locale);
 		case "tokensPerSecond": return `${fixed(value, locale, 0)} tok/s`;
-		case "usdPerMillionTokens": return `${formatUsdPrice(value, { allowZero: true }) ?? "—"}/1M`;
+		case "usdPerMillionTokens": return `${signedUsd(value, formatUsdHeadlinePrice)}/1M`;
 		case "plain": return fixed(value, locale, decimalsFor(value));
 		default: return `${fixed(value, locale, decimalsFor(value))} ${scale.unit}`;
 	}

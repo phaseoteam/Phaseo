@@ -1,4 +1,4 @@
-import { formatUsageUsdAxis, formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
+import { formatUsageUsdAxis, formatUsdExact } from "@phaseo/app-kit/format";
 import {
 	Fragment,
 	type KeyboardEvent,
@@ -209,11 +209,11 @@ function formatTokenCount(value: number, formatCount: (count: number) => string)
 	return formatCount(Math.round(value));
 }
 
-/** A weighted price per million tokens, headline style as on the /models cards: "$2.50", "$0.0035"; zero is the Free label. */
+/** A listed or weighted price per million tokens to six decimals, as before: "$2.50", "$0.01049"; zero is the Free label. */
 function formatUsdValue(value: number | null, freeLabel: string): string {
 	if (value == null || !Number.isFinite(value)) return "--";
 	if (value === 0) return freeLabel;
-	return formatUsdHeadlinePrice(value);
+	return formatUsdExact(Number(value.toFixed(6))) ?? "--";
 }
 
 function formatTimestampLabel(timestamp: string, locale: string, includeTime = false): string {
