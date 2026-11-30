@@ -23,6 +23,7 @@ export const phaseoToolsets: Record<string, { description: string; match: (id: s
 	issues: { description: "link, read and watch GitHub issues", match: id => /(^|_)issues?(_|$)/.test(id) },
 	scheduling: { description: "create and manage scheduled tasks", match: id => /scheduled_task|^schedule_task$/.test(id) },
 	browser: { description: "open, read and use web pages in this chat's browser", match: id => id.startsWith("browser_") },
+	your_browser: { description: "open, read and use pages in the person's own signed-in browser (tabs this chat opened or the person lent), and hand steps like sign-in back to them", match: id => id.startsWith("user_browser_") },
 	html: { description: "show an HTML page (a chart, diagram or mockup) inline in this chat", match: id => id.startsWith("html_") },
 	instructions: { description: "read or change the user's instructions for every chat", match: id => id.endsWith("_global_instructions") },
 };

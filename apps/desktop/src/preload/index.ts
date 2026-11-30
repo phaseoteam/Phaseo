@@ -23,6 +23,8 @@ const desktopApi: PhaseoDesktopApi = {
 	browserRecordingSave: (mimeType, data) => ipcRenderer.invoke("desktop:browser-recording-save", mimeType, data),
 	browserRecordingReveal: path => ipcRenderer.invoke("desktop:browser-recording-reveal", path),
 	browserProfileClear: profile => ipcRenderer.invoke("desktop:browser-profile-clear", profile),
+	userBrowser: command => ipcRenderer.invoke("desktop:user-browser", command),
+	onUserBrowserStatus: listener => { const subscription = (_event: Electron.IpcRendererEvent, status: Parameters<typeof listener>[0]) => listener(status); ipcRenderer.on("desktop:user-browser-status", subscription); return () => ipcRenderer.removeListener("desktop:user-browser-status", subscription); },
 	onBrowserAgentRecord: listener => { const subscription = (_event: Electron.IpcRendererEvent, request: Parameters<typeof listener>[0]) => listener(request); ipcRenderer.on("desktop:browser-agent-record", subscription); return () => ipcRenderer.removeListener("desktop:browser-agent-record", subscription); },
 	browserAgentRecorded: (requestId, recording, error) => ipcRenderer.invoke("desktop:browser-agent-recorded", requestId, recording ?? null, error),
 	onBrowserAgentTab: listener => { const subscription = (_event: Electron.IpcRendererEvent, tab: Parameters<typeof listener>[0]) => listener(tab); ipcRenderer.on("desktop:browser-agent-tab", subscription); return () => ipcRenderer.removeListener("desktop:browser-agent-tab", subscription); },
