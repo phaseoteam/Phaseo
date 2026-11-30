@@ -206,11 +206,9 @@ export default function TierOverview({ workspaceId }: Props) {
 					</div>
 
 					{/* Tier Explanation */}
-					<div className="rounded-lg border bg-muted/50 p-3">
-						<p className="text-sm text-muted-foreground">
-							<strong>{t("pricingWorks")}</strong> {t("pricingExplanation")}
-						</p>
-					</div>
+					<Callout tone="info">
+						<strong className="font-medium">{t("pricingWorks")}</strong> {t("pricingExplanation")}
+					</Callout>
 
 					{/* Grace Period Notice (for Enterprise users at risk) */}
 					{!HIDE_ENTERPRISE_REFERENCES && isEnterprise && mtd < enterpriseThreshold && (

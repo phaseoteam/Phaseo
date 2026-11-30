@@ -1,10 +1,11 @@
 import * as React from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
-import { Check, ChevronLeft, ChevronRight, CircleAlert, Clock3, Search, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Clock3, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { fetchMoreProviderApplicationsAction, reviewProviderApplicationAction } from "@/features/settings/internal/provider-review/actions";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -225,10 +226,9 @@ function ownershipProofLabel(provider: InternalProviderApplication): string {
 										<div className="min-w-0"><dt className="text-muted-foreground">{t("current.submitted")}</dt><dd className="mt-0.5 truncate font-medium">{provider.submitted_at ? formatDate(provider.submitted_at, locale) : tx("Common.status.unknown" as never)}</dd></div>
 										<div className="min-w-0"><dt className="text-muted-foreground">{tx("Common.ui.modelCreation.form.endpoint" as never)}</dt><dd className="mt-0.5 truncate font-medium">{provider.base_url || t("current.notConfigured")}</dd></div>
 									</dl>
-									<div className={cn("flex items-start gap-2 rounded-lg border px-3 py-2 text-xs", provider.technical_ready ? "border-emerald-200 bg-emerald-50/70 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:text-emerald-300" : "border-amber-200 bg-amber-50/70 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200")}>
-										{provider.technical_ready ? <Check className="mt-0.5 size-3.5 shrink-0" /> : <CircleAlert className="mt-0.5 size-3.5 shrink-0" />}
-										<div><p className="font-medium">{provider.technical_ready ? t("current.routeReady") : t("current.routeNeeded")}</p><p className="mt-0.5 leading-5">{readinessDescription}</p></div>
-									</div>
+									<Callout tone={provider.technical_ready ? "success" : "warning"} title={provider.technical_ready ? t("current.routeReady") : t("current.routeNeeded")}>
+										{readinessDescription}
+									</Callout>
 									{provider.review_reason ? <p className="text-xs text-rose-700 dark:text-rose-300">{t("current.reviewNote", { note: provider.review_reason })}</p> : null}
 								</div>
 								<div className="grid shrink-0 grid-cols-2 gap-2 xl:w-64">

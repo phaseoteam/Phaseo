@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Callout } from "@/components/ui/callout";
 import { useTranslations } from "@/i18n/react";
 
 const SUCCESS_BANNER_AUTO_DISMISS_MS = 10_000;
@@ -144,43 +144,36 @@ export default function Banner({
 	return (
 		<>
 			{banner ? (
-				<Card
-					className={`p-3 ${
-						banner.type === "success"
-							? "bg-green-50 text-green-800 border-green-500"
-							: banner.type === "info"
-								? "bg-blue-50 text-blue-800 border-blue-500"
-								: "bg-red-50 text-red-800 border-red-500"
-					}`}
-				>
-					<div className="flex items-center justify-between">
-						<div className="text-sm">{banner.message}</div>
-						<div className="flex items-center gap-2">
-							<div className="relative">
+				<Callout
+					tone={banner.type === "error" ? "critical" : banner.type}
+					role={banner.type === "error" ? "alert" : "status"}
+					action={
+						<div className="relative">
 							<Button
 								variant="ghost"
-								size="icon"
+								size="icon-sm"
 								onClick={dismissBanner}
 								aria-label={
 									banner.type === "success" && successCountdownSeconds != null
-						? t("dismissCountdown", { seconds: successCountdownSeconds })
-						: t("dismiss")
+										? t("dismissCountdown", { seconds: successCountdownSeconds })
+										: t("dismiss")
 								}
 							>
 								<X className="h-4 w-4" />
 							</Button>
-								{banner.type === "success" && successCountdownSeconds != null ? (
-									<span
-										className="absolute -top-1 -right-1 min-w-4 h-4 rounded-[4px] bg-zinc-900 text-white text-[10px] leading-none font-medium tabular-nums flex items-center justify-center px-1"
-										aria-hidden="true"
-									>
-										{successCountdownSeconds}
-									</span>
-								) : null}
-							</div>
+							{banner.type === "success" && successCountdownSeconds != null ? (
+								<span
+									className="absolute -top-1 -right-1 min-w-4 h-4 rounded-[4px] bg-zinc-900 text-white text-[10px] leading-none font-medium tabular-nums flex items-center justify-center px-1"
+									aria-hidden="true"
+								>
+									{successCountdownSeconds}
+								</span>
+							) : null}
 						</div>
-					</div>
-				</Card>
+					}
+				>
+					{banner.message}
+				</Callout>
 			) : null}
 		</>
 	);

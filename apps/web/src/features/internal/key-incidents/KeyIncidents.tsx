@@ -3,6 +3,7 @@ import { useTranslations } from "@/i18n/react";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -129,14 +130,16 @@ export function KeyIncidents({ incidents }: { incidents: KeyIncident[] }) {
 				</div>
 
 				{current && current.keys > 0 ? (
-					<div className="space-y-3 rounded-md border border-destructive/40 bg-destructive/5 p-4">
-						<p className="text-sm">{t("keyIncidents.warning", { name: nameOf(locationId) })}</p>
-						<label htmlFor="incident-confirm" className="text-sm font-medium">{t("keyIncidents.confirm", { id: locationId })}</label>
-						<Input id="incident-confirm" value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="off" placeholder={locationId} />
-						<Button type="button" variant="destructive" className="rounded-md" disabled={!canApply} onClick={apply}>
-							{action === "revoke" ? t("keyIncidents.applyRevoke", { keys: current.keys }) : t("keyIncidents.applyPause", { keys: current.keys })}
-						</Button>
-					</div>
+					<Callout tone="critical" role="status">
+						<div className="space-y-3">
+							<div>{t("keyIncidents.warning", { name: nameOf(locationId) })}</div>
+							<label htmlFor="incident-confirm" className="block font-medium">{t("keyIncidents.confirm", { id: locationId })}</label>
+							<Input id="incident-confirm" className="bg-background" value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="off" placeholder={locationId} />
+							<Button type="button" variant="destructive" className="rounded-md" disabled={!canApply} onClick={apply}>
+								{action === "revoke" ? t("keyIncidents.applyRevoke", { keys: current.keys }) : t("keyIncidents.applyPause", { keys: current.keys })}
+							</Button>
+						</div>
+					</Callout>
 				) : null}
 			</section>
 

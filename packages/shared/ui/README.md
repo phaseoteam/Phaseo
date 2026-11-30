@@ -21,7 +21,7 @@ Each app keeps its own `components/ui/*.tsx` files as one-line re-exports, so co
 | `@phaseo/ui/avatar` | `Avatar` and its parts |
 | `@phaseo/ui/badge` | `Badge`, `badgeVariants` |
 | `@phaseo/ui/button` | `Button`, `buttonVariants` |
-| `@phaseo/ui/callout` | `Callout` (tones info, success, warning, critical) and `CALLOUT_TONES`. Use it for any inline notice, never a hand-built tinted box |
+| `@phaseo/ui/callout` | `Callout` (tones info, success, warning, critical; optional `action` for buttons, at the right on wide screens and under the text on narrow ones) and `CALLOUT_TONES`. Use it for any inline notice, never a hand-built tinted box |
 | `@phaseo/ui/card` | `Card` and its parts |
 | `@phaseo/ui/checkbox` | `Checkbox` |
 | `@phaseo/ui/collapsible` | `Collapsible` and its parts |
