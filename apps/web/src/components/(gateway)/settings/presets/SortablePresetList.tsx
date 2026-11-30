@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import {
 	DndContext,
 	KeyboardSensor,
@@ -74,7 +75,7 @@ export function SortablePresetList({ items, onChange, defaultFirst = false, empt
 		if (from < 0 || to < 0) return;
 		onChange(arrayMove(items, from, to).map((item) => item.id));
 	}
-	if (!items.length) return <div className="rounded-md border border-dashed px-4 py-4 text-center text-sm text-muted-foreground">{emptyLabel}</div>;
+	if (!items.length) return <Empty size="compact" className="rounded-md border border-dashed border-border/80"><EmptyHeader><EmptyDescription>{emptyLabel}</EmptyDescription></EmptyHeader></Empty>;
 	return (
 		<DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
 			<SortableContext items={items.map((item) => item.id)} strategy={verticalListSortingStrategy}>

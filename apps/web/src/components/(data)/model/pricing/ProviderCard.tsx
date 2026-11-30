@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { formatUsdExact } from "@phaseo/app-kit/format";
 import { currentCatalogDataPolicy } from "@/lib/providers/catalogDataPolicy";
 import { localizedWorkspacePolicyReason } from "@/i18n/workspace-policy-messages";
@@ -1605,9 +1606,11 @@ export default function ProviderCard({
 				{tProvider("comingSoonTierPricingDescription")}
 			</Callout>
 		) : (
-			<div className="rounded-xl border border-dashed border-zinc-200/80 bg-zinc-50/60 px-3 py-2.5 text-xs text-muted-foreground dark:border-zinc-800 dark:bg-zinc-900/30">
-				{tProvider("noPricingForSelectedTier")}
-			</div>
+			<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+				<EmptyHeader>
+					<EmptyDescription>{tProvider("noPricingForSelectedTier")}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		)
 	) : isFreePlan ? (
 		<div className="py-3">

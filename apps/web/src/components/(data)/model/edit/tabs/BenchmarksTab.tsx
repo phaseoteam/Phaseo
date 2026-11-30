@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { type ReactNode, useEffect, useState } from "react"
 import { useTranslations } from "@/i18n/react"
 import { Plus } from "lucide-react"
@@ -182,9 +183,11 @@ export default function BenchmarksTab({ modelId, onBenchmarksChange, onPendingCh
       </div>
 
       {benchmarks.length === 0 ? (
-        <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-          {t("noBenchmarkEntries")}
-        </div>
+        <Empty size="compact" className="rounded-md border border-dashed border-border/80">
+          <EmptyHeader>
+            <EmptyDescription>{t("noBenchmarkEntries")}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : null}
 
       <div className="space-y-3">

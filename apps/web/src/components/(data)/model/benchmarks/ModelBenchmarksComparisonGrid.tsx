@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import React from "react";
 import Link from "@/components/link";
 import { Expand } from "lucide-react";
@@ -552,9 +553,11 @@ export function ModelBenchmarksComparisonGrid({
 								</BarChart>
 							</ResponsiveContainer>
 						) : (
-							<div className="flex h-full items-center justify-center rounded-md border border-dashed border-zinc-300 px-4 text-sm text-muted-foreground dark:border-zinc-700">
-								{tUi("benchmarkComparison.noNumericData")}
-							</div>
+							<Empty size="compact" className="h-full rounded-md border border-dashed border-border/80">
+								<EmptyHeader>
+									<EmptyDescription>{tUi("benchmarkComparison.noNumericData")}</EmptyDescription>
+								</EmptyHeader>
+							</Empty>
 						)}
 					</div>
 				</div>

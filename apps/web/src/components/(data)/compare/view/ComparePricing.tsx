@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useId, useState } from "react";
 import { useTranslations } from "@/i18n/react";
 import { ChevronDown } from "lucide-react";
@@ -200,7 +201,7 @@ export function ComparePricing({ models, tiers }: { models: CompareViewModel[]; 
 					{expanded ? other.map((line) => <CompareRow key={line.key} label={line.label} cells={cells(line)} />) : null}
 				</CompareGrid>
 			) : (
-				<p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">{t("noPricing")}</p>
+				<Empty size="compact" className="rounded-md border border-dashed border-border/80"><EmptyHeader><EmptyDescription>{t("noPricing")}</EmptyDescription></EmptyHeader></Empty>
 			)}
 			{other.length && main.length ? (
 				<Button

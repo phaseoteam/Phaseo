@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "@/components/link";
 import { BookOpen } from "lucide-react";
@@ -1543,9 +1544,11 @@ export function MigrationGuide() {
 							))}
 						</div>
 					) : (
-						<div className="rounded-xl border border-dashed border-border/60 p-4 text-sm text-muted-foreground">
-							{tAssistant("selectSourcePrompt")}
-						</div>
+						<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+							<EmptyHeader>
+								<EmptyDescription>{tAssistant("selectSourcePrompt")}</EmptyDescription>
+							</EmptyHeader>
+						</Empty>
 					)}
 				</section>
 			</div>

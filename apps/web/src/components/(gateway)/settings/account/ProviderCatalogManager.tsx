@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import * as React from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { localizedProviderCatalogMessage } from "@/i18n/provider-catalog-messages";
@@ -312,7 +313,7 @@ export default function ProviderCatalogManager({ providers, onDirtyChange }: { p
 	}
 
 	if (!availableProviders.length) return null;
-	if (!manageableProviders.length) return <section className="rounded-xl border border-dashed border-border/80 px-5 py-6"><p className="text-sm font-medium">{t("providerCatalogCopy.approvalHeading")}</p><p className="mt-1 text-sm text-muted-foreground">{t("providerCatalogCopy.approvalDescription")}</p></section>;
+	if (!manageableProviders.length) return <Empty className="rounded-xl border border-dashed border-border/80 p-8"><EmptyHeader><EmptyTitle>{t("providerCatalogCopy.approvalHeading")}</EmptyTitle><EmptyDescription>{t("providerCatalogCopy.approvalDescription")}</EmptyDescription></EmptyHeader></Empty>;
 	return <section className="space-y-5">
 		<div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
 			<div className="min-w-0"><h2 className="text-base font-semibold">{t("providerCatalogCopy.catalog")}</h2><p className="mt-0.5 truncate text-xs text-muted-foreground">{providerSlug}</p></div>

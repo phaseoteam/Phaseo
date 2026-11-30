@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useMemo, useState } from "react";
 import { useTranslations } from "@/i18n/react";
 import { Check, Plus, TagIcon, X } from "lucide-react";
@@ -258,9 +259,11 @@ export function ChatTagsDialog({
 								))}
 							</div>
 						) : (
-							<p className="rounded-md border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
-								{t("noTags")}
-							</p>
+							<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+								<EmptyHeader>
+									<EmptyDescription>{t("noTags")}</EmptyDescription>
+								</EmptyHeader>
+							</Empty>
 						)}
 					</div>
 				</div>

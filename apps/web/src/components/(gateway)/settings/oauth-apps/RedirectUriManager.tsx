@@ -146,7 +146,7 @@ export default function RedirectUriManager({
 			{redirectUris.length === 0 ? (
 				<Empty
 					size="compact"
-					className="rounded-lg border border-dashed border-border/80 p-6"
+					className="rounded-md border border-dashed border-border/80"
 				>
 					<EmptyHeader>
 						<EmptyMedia variant="icon">

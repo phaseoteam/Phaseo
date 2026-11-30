@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { formatLatency, formatUsdCost } from "@phaseo/app-kit/format";
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -2219,9 +2220,11 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 						})()}
 					</div>
 				) : (
-					<div className="flex min-h-[240px] items-center justify-center rounded-md border border-dashed border-border bg-muted/15 px-6 text-center text-sm text-muted-foreground">
-						{t("mediaStudio.videoEmptyState")}
-					</div>
+					<Empty className="min-h-[240px] rounded-xl border border-dashed border-border/80 p-8">
+						<EmptyHeader>
+							<EmptyDescription>{t("mediaStudio.videoEmptyState")}</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				)}
 			</div>
 

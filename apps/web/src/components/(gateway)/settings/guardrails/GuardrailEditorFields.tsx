@@ -1,5 +1,6 @@
 // Form fields for the guardrail editor: sections, toggle rows and the searchable multi-select with its chips.
 
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useTranslations } from "@/i18n/react";
@@ -300,9 +301,11 @@ export function BoundedSelectionList(props: {
 
 	if (!props.items.length) {
 		return (
-			<div className="rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground">
-				{props.empty}
-			</div>
+			<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+				<EmptyHeader>
+					<EmptyDescription>{props.empty}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 
@@ -356,10 +359,13 @@ export function SelectedItemBadges(props: {
 	compact?: boolean;
 }) {
 	if (!props.items.length) {
+		if (props.compact) return <div className="text-xs text-muted-foreground">{props.empty}</div>;
 		return (
-			<div className={props.compact ? "text-xs text-muted-foreground" : "rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground"}>
-				{props.empty}
-			</div>
+			<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+				<EmptyHeader>
+					<EmptyDescription>{props.empty}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 
