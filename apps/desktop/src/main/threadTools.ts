@@ -5,7 +5,7 @@ import { validateSchedule } from "../shared/missions";
 import { secretRequestTimeout, validateSecretRequest } from "../shared/secretRequests";
 import { browserAgentActions, browserAgentDefaults, browserAgentModifiers, validateBrowserAct, validateBrowserAppearance, validateBrowserClose, validateBrowserDialog, validateBrowserEvaluate, validateBrowserOpen, validateBrowserResize, validateBrowserSnapshot, validateBrowserTab, validateBrowserTarget, validateBrowserType, validateBrowserWait, type BrowserAgentTools } from "../shared/browserAgent";
 import { browserViewportPresets } from "../shared/browser";
-import { userBrowserActions, userBrowserDefaults, userBrowserStepActions, validateUserBrowserRun, validateUserBrowserUpload, validateUserBrowserAct, validateUserBrowserClose, validateUserBrowserEvaluate, validateUserBrowserHandoff, validateUserBrowserLog, validateUserBrowserOpen, validateUserBrowserSnapshot, validateUserBrowserTab, validateUserBrowserTarget, validateUserBrowserClick, validateUserBrowserType, validateUserBrowserWait, type UserBrowserTools } from "../shared/userBrowser";
+import { userBrowserActions, userBrowserDefaults, userBrowserStepActions, validateUserBrowserRun, validateUserBrowserUpload, validateUserBrowserAct, validateUserBrowserClose, validateUserBrowserEvaluate, validateUserBrowserHandoff, validateUserBrowserLog, validateUserBrowserOpen, validateUserBrowserSnapshot, validateUserBrowserTab, validateUserBrowserClick, validateUserBrowserType, validateUserBrowserWait, type UserBrowserTools } from "../shared/userBrowser";
 import { htmlRenderGuide, htmlRenderLimits, validateHtmlPreview, validateHtmlRender } from "../shared/htmlRender";
 
 function object(value: unknown): Record<string, unknown> {

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { UserBrowserTools } from "../shared/userBrowser";
-import type { BrowserAgentTools } from "./browserAgent";
+import type { BrowserAgentTools } from "../shared/browserAgent";
 import { WorkspaceRuntime } from "./workspaceRuntime";
 
 describe("which browsers a chat gets by default", () => {
