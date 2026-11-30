@@ -768,7 +768,7 @@ jobs:
 
             - name: Setup Go
               if: matrix.sdk == 'go'
-              uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+              uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
               with:
                   go-version: "1.23"
 
@@ -1391,7 +1391,7 @@ jobs:
                   python -m pip install -e packages/sdk/sdk-py -e packages/sdk/agent-sdk-py
             - name: Setup Go
               if: matrix.sdk == 'go'
-              uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+              uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
               with:
                   go-version: "1.24"
             - name: Setup .NET
