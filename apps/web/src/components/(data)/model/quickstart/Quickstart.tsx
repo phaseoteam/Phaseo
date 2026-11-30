@@ -42,6 +42,7 @@ import { captureProductEvent } from "@/lib/productAnalytics";
 import { getLocalizedDocsHref } from "@/lib/docs";
 import { useDisplayPreferences } from "@/components/providers/DisplayPreferencesProvider";
 import type { ByokOnlyProvider } from "./byokOnly";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface QuickstartProps {
 	mode?: "generation" | "model-metadata";
@@ -1926,9 +1927,7 @@ console.log(response);`
 								size="sm"
 								className="h-8 shrink-0 gap-1.5 rounded-md border-white/15 bg-white/5 px-3 text-xs text-zinc-200 hover:bg-white/10 hover:text-white"
 								onClick={async () => {
-									await navigator.clipboard.writeText(
-										"export PHASEO_API_KEY=your_key_here",
-									);
+									if (!(await writeClipboardText("export PHASEO_API_KEY=your_key_here"))) return;
 									setApiKeyCommandCopied(true);
 									captureProductEvent("quickstart_code_copied", {
 										code_kind: "api_key_environment",

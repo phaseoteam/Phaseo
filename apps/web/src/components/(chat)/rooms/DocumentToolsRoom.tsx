@@ -14,6 +14,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSidebar } from "@/components/ui/sidebar";
+import { writeClipboardText } from "@/lib/clipboard";
 
 export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; models: GatewaySupportedModel[] }) {
 	const t = useTranslations("Product.chatRooms");
@@ -118,7 +119,7 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 				</form>
 				{result && <section aria-label={t("newMainCopy.results")} aria-live="polite" className="min-w-0 space-y-4 border-t border-border pt-5">
 					<div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto text-sm font-medium">{t("newMainCopy.results")}</h2>
-						{isOcr && text && <Button variant="outline" size="sm" onClick={() => { void navigator.clipboard.writeText(text).catch(() => setError(t("newMainCopy.copyTextFailed"))); }}><Copy className="size-4" />{t("newMainCopy.copyText")}</Button>}
+						{isOcr && text && <Button variant="outline" size="sm" onClick={() => { void writeClipboardText(text).then((ok) => { if (!ok) setError(t("newMainCopy.copyTextFailed")); }); }}><Copy className="size-4" />{t("newMainCopy.copyText")}</Button>}
 						<Button variant="outline" size="sm" onClick={download}><Download className="size-4" />{t("newMainCopy.downloadJson")}</Button>
 					</div>
 					<p className="break-all text-xs text-muted-foreground">{result.model}</p>

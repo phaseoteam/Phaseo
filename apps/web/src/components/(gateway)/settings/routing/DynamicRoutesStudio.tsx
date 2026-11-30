@@ -80,6 +80,7 @@ import {
 } from "@/features/settings/routing/actions";
 import "@xyflow/react/dist/style.css";
 import { MONEY_LOCALE } from "@/lib/displayPreferences";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type StudioTab = "editor" | "versions" | "settings";
 type Provider = SettingsDynamicRoutesInitialData["providers"][number];
@@ -335,7 +336,7 @@ function NodeInspector({ node, providers, update, remove }: { node: DynamicRoute
 	const { options: modelOptions, loading: modelCatalogLoading, error: modelCatalogError } = useGatewayModelOptions();
 	const example = node.type === "condition" ? conditionTriggerExample(node) : "";
 	async function copyExample() {
-		await navigator.clipboard.writeText(example);
+		if (!(await writeClipboardText(example))) return;
 		setCopied(true);
 		window.setTimeout(() => setCopied(false), 1500);
 	}
