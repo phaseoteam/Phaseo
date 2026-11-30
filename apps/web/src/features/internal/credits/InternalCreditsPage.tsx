@@ -1,5 +1,6 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useLocale, useTranslations } from "@/i18n/react";
+import { useTranslations } from "@/i18n/react";
 import { getTranslations } from "@/i18n/server";
 import { creditGrantsQuery } from "../internalAdmin.functions";
 import { createCreditGrantAction } from "./actions";
@@ -11,7 +12,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import ExpiryDateTimeField from "./ExpiryDateTimeField";
 import CreditGrantEditDialog from "./CreditGrantEditDialog";
 import { DisplayDateTime } from "@/components/display/DisplayValue";
-import { MONEY_LOCALE } from "@/lib/displayPreferences";
 
 export async function getInternalCreditsMetadata() {
 	const t = await getTranslations("Product.internalTools.promoCredits");
@@ -20,17 +20,6 @@ export async function getInternalCreditsMetadata() {
 
 const BIGINT_ZERO = BigInt(0);
 const NANOS_PER_USD = BigInt(1_000_000_000);
-
-function formatUsdFromNanos(nanos: number | null | undefined, _locale: string): string {
-	const value = Number(nanos ?? 0);
-	const formatter = new Intl.NumberFormat(MONEY_LOCALE, {
-		style: "currency",
-		currency: "USD",
-		minimumFractionDigits: 2,
-		maximumFractionDigits: 2,
-	});
-	return formatter.format(Number.isFinite(value) ? value / 1_000_000_000 : 0);
-}
 
 function parseNanos(value: unknown): bigint {
 	if (typeof value === "bigint") return value;
@@ -43,19 +32,13 @@ function parseNanos(value: unknown): bigint {
 	return BIGINT_ZERO;
 }
 
-function formatUsdFromNanosBigInt(nanos: bigint, _locale: string): string {
-	return new Intl.NumberFormat(MONEY_LOCALE, {
-		style: "currency",
-		currency: "USD",
-		minimumFractionDigits: 2,
-		maximumFractionDigits: 2,
-	}).format(Number(nanos) / Number(NANOS_PER_USD));
+function formatUsdFromNanosBigInt(nanos: bigint): string {
+	return formatUsd(Number(nanos) / Number(NANOS_PER_USD));
 }
 
 // The admin gate runs in the credits layout route's beforeLoad; the server
 // function re-checks it before returning grants.
 export default function InternalCreditsPage() {
-	const locale = useLocale();
 	const t = useTranslations("Product.internalTools.promoCredits");
 	const { data: grants } = useSuspenseQuery(creditGrantsQuery());
 
@@ -158,7 +141,7 @@ export default function InternalCreditsPage() {
 						<div className="rounded-md border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
 							<p className="uppercase tracking-wide">{t("outstanding")}</p>
 							<p className="text-sm font-semibold text-foreground">
-								{formatUsdFromNanosBigInt(outstandingNanos, locale)}
+								{formatUsdFromNanosBigInt(outstandingNanos)}
 							</p>
 						</div>
 					</div>
@@ -183,7 +166,7 @@ export default function InternalCreditsPage() {
 								return (
 									<TableRow key={String(grant.id)} className="align-top [&>td]:align-top">
 										<TableCell className="py-2 pr-4 pl-0 font-medium">{String(grant.code ?? "-")}</TableCell>
-									<TableCell className="py-2 pr-4 pl-0">{formatUsdFromNanos(Number(grant.amount_nanos ?? 0), locale)}</TableCell>
+									<TableCell className="py-2 pr-4 pl-0">{formatUsd(Number(grant.amount_nanos ?? 0) / 1_000_000_000)}</TableCell>
 										<TableCell className="py-2 pr-4 pl-0">
 											{Number(grant.redemptions_count ?? 0)} / {Number(grant.max_redemptions ?? 0)}
 										</TableCell>

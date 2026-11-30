@@ -1,3 +1,4 @@
+import { formatUsdCost } from "@phaseo/app-kit/format";
 import { useLocale, useTranslations } from "@/i18n/react";
 
 import { useState, useTransition } from "react";
@@ -41,7 +42,9 @@ export default function RealtimeSessionsPanel({ sessions, page, pageSize, hasMor
 	const t = useTranslations("SettingsUI");
 	const locale = useLocale();
 	const number = (value: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
-	const money = (session: RealtimeSession, nanos: number) => new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: session.currency || "USD", minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(Number(nanos) / 1e9);
+	const money = (session: RealtimeSession, nanos: number) => (session.currency || "USD").toUpperCase() === "USD"
+		? formatUsdCost(Number(nanos) / 1e9) ?? "—"
+		: new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: session.currency, minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(Number(nanos) / 1e9);
 	const date = (value: string | null) => value ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" }).format(new Date(value)) + " UTC" : "—";
 	const duration = (session: RealtimeSession) => {
 		if (!session.ended_at) return session.connected_at ? t("realtimeCopy.copyInProgress") : "—";

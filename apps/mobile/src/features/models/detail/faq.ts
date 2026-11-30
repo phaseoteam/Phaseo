@@ -1,3 +1,4 @@
+import { formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
 import type { GatewayMetadata, ModelDetail, ProviderPricing } from "@/lib/api/models";
 import type { Lineage } from "./about";
 
@@ -79,6 +80,7 @@ function capabilityAnswer(model: string, label: string, support: ReturnType<type
 
 function formatCurrency(amount: number, currency: string) {
   const code = /^[A-Z]{3}$/.test(currency.trim().toUpperCase()) ? currency.trim().toUpperCase() : "USD";
+  if (code === "USD") return formatUsdHeadlinePrice(amount);
   const digits = amount === 0 ? 0 : amount < 0.0001 ? 8 : amount < 0.01 ? 4 : 2;
   return new Intl.NumberFormat("en-US", { style: "currency", currency: code, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
 }

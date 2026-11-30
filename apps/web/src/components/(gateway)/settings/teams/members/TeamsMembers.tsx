@@ -1,3 +1,4 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import React from "react";
@@ -19,7 +20,6 @@ import Link from "@/components/link";
 import { toast } from "sonner";
 import { useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
-import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { UserUsageChip } from "../../keys/UserUsageChip";
 
 import { Badge } from "@/components/ui/badge";
@@ -131,20 +131,6 @@ function roleBadge(role: string | undefined, s: (key: string) => string) {
 	}
 }
 
-function formatUsdFromNanos(
-	value: number | null | undefined,
-	formatNumber: ReturnType<typeof useDisplayFormatters>["number"]
-) {
-	const nanos = Number(value ?? 0);
-	if (!Number.isFinite(nanos)) return "--";
-	return formatNumber(nanos / 1_000_000_000, {
-		style: "currency",
-		currency: "USD",
-		minimumFractionDigits: 2,
-		maximumFractionDigits: 2,
-		notation: "standard",
-	});
-}
 
 export default function TeamsMembers({
 	membersByTeam,
@@ -157,7 +143,6 @@ export default function TeamsMembers({
 	samplePreview = false,
 	canManageWorkspace = false,
 }: Props) {
-	const format = useDisplayFormatters();
 	const router = useRouter();
 	const t = useTranslations("SettingsUI");
 	const s = React.useCallback(
@@ -534,7 +519,7 @@ export default function TeamsMembers({
 											</TableCell>
 											<TableCell className="px-4 py-3 text-sm text-muted-foreground">
 												<span className="font-mono tabular-nums">
-											{formatUsdFromNanos(member.spend_30d_nanos, format.number)}
+											{formatUsd(Number(member.spend_30d_nanos ?? 0) / 1_000_000_000)}
 												</span>
 											</TableCell>
 											<TableCell className="px-4 py-3 text-right">

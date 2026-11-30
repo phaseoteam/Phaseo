@@ -34,7 +34,6 @@ import { resolveModelVisibility } from "./modelVisibility";
 import {
 	buildPriceCardRows,
 	describePriceCardRow,
-	formatCardUsd,
 	priceCardTokenUnits,
 	type PriceCardLabels,
 } from "./priceCardRows";
@@ -75,7 +74,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useIsBlockedByWorkspace } from "./CatalogueModelAccessContext";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
-import { formatUsdHeadlinePrice, formatUsdPrice } from "@phaseo/app-kit/format";
+import { formatUsd, formatUsdExact, formatUsdHeadlinePrice, formatUsdPrice } from "@phaseo/app-kit/format";
 
 const MODALITY_DISPLAY_ORDER = [
 	"text",
@@ -249,21 +248,6 @@ function formatProviderStatusLabel(
 	return normalized
 		.replace(/_/g, " ")
 		.replace(/\b\w/g, (char) => char.toUpperCase());
-}
-
-function formatCostNanos(
-	value: number | null | undefined,
-	formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string,
-): string | null {
-	if (!Number.isFinite(value) || value === null || value === undefined || value < 0) {
-		return null;
-	}
-	return formatNumber(value / 1e9, {
-		style: "currency",
-		currency: "USD",
-		maximumFractionDigits: value / 1e9 >= 1 ? 2 : 5,
-		notation: "standard",
-	});
 }
 
 function normalizeFromPriceUnit(value: string | null | undefined): string | null {
@@ -523,7 +507,7 @@ function ModelCardImpl({
 		Number(model.router_requests_30d) > 0
 			? Number(model.router_requests_30d)
 			: null;
-	const routerSpend30d = formatCostNanos(model.router_spend_nanos_30d, format.number);
+	const routerSpend30d = model.router_spend_nanos_30d == null || !Number.isFinite(model.router_spend_nanos_30d) || model.router_spend_nanos_30d < 0 ? null : formatUsd(model.router_spend_nanos_30d / 1e9);
 	const rawProviderDetails = (model.gateway_provider_details ?? [])
 		.map((provider) => ({
 			id: String(provider.id ?? "").trim(),
@@ -914,7 +898,7 @@ function ModelCardImpl({
 			<>
 				{headline.input !== null ? (
 					<>
-						{formatCardUsd(headline.input)}{" "}
+						{formatUsdExact(headline.input)}{" "}
 						<span className="text-xs font-normal text-muted-foreground">{tPriceCard("in")}</span>
 					</>
 				) : null}
@@ -923,7 +907,7 @@ function ModelCardImpl({
 				) : null}
 				{headline.output !== null ? (
 					<>
-						{formatCardUsd(headline.output)}{" "}
+						{formatUsdExact(headline.output)}{" "}
 						<span className="text-xs font-normal text-muted-foreground">{tPriceCard("out")}</span>
 					</>
 				) : null}

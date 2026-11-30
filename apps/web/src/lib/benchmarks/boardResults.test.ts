@@ -4,7 +4,6 @@ import {
 	activeEffort,
 	boardColumns,
 	boardSourceLink,
-	formatUsd,
 	showEffortFilter,
 	buildLeaderboard,
 	benchmarkFreshness,
@@ -35,8 +34,8 @@ describe("formatBenchmarkValue", () => {
 		expect(formatBenchmarkValue(0.43, { unit: "%" }, locale)).toBe("0.43%");
 		expect(formatBenchmarkValue(0, { type: "percentage" }, locale)).toBe("0%");
 		expect(formatBenchmarkValue(1526.54, { unit: "Elo" }, locale)).toBe("1,527");
-		expect(formatBenchmarkValue(0.7806, { unit: "USD" }, locale)).toBe("$0.781");
-		expect(formatBenchmarkValue(12.5, { unit: "USD" }, locale)).toBe("$12.50");
+		expect(formatBenchmarkValue(0.7806, { unit: "USD" }, locale)).toBe("$0.7806");
+		expect(formatBenchmarkValue(12.5, { unit: "USD" }, locale)).toBe("$12.5");
 		expect(formatBenchmarkValue(0.0042, { unit: "USD" }, locale)).toBe("$0.0042");
 		expect(formatBenchmarkValue(1.925, { unit: "s" }, locale)).toBe("1.93 s");
 		expect(formatBenchmarkValue(95, { unit: "s" }, locale)).toBe("1.6 min");
@@ -61,11 +60,12 @@ describe("formatBenchmarkValue", () => {
 	});
 
 	it("keeps sub-cent costs distinct", () => {
-		expect([0.00001, 0.00002, 0.00003].map(formatUsd)).toEqual(["$0.00001", "$0.00002", "$0.00003"]);
-		expect(formatUsd(0.000123)).toBe("$0.00012");
-		expect(formatUsd(0)).toBe("$0.00");
-		expect(formatUsd(0.05)).toBe("$0.05");
-		const ticks = [0.00001, 0.00002, 0.00005, 0.0001].map(formatUsd);
+		const usd = (value: number) => formatBenchmarkValue(value, { unit: "USD" }, locale);
+		expect([0.00001, 0.00002, 0.00003].map(usd)).toEqual(["$0.00001", "$0.00002", "$0.00003"]);
+		expect(usd(0.000123)).toBe("$0.000123");
+		expect(usd(0)).toBe("$0");
+		expect(usd(0.05)).toBe("$0.05");
+		const ticks = [0.00001, 0.00002, 0.00005, 0.0001].map(usd);
 		expect(new Set(ticks).size).toBe(ticks.length);
 	});
 

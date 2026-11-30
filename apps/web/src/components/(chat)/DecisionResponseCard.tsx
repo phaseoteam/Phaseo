@@ -1,4 +1,4 @@
-import { formatLatency } from "@phaseo/app-kit/format";
+import { formatLatency, formatUsdCost } from "@phaseo/app-kit/format";
 import { useTranslations, useLocale } from "@/i18n/react";
 import { ChevronDown } from "lucide-react";
 import {
@@ -77,15 +77,6 @@ function formatPercent(value: number | undefined, locale = "en-GB"): string {
 function formatDecimal(value: number | undefined, locale = "en-GB"): string {
 	if (value === undefined) return "-";
 	return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
-}
-
-function formatUsd(value: string | undefined): string | null {
-	if (!value) return null;
-	const parsed = Number(value);
-	if (!Number.isFinite(parsed)) return `$${value}`;
-	if (parsed === 0) return "$0.00";
-	if (Math.abs(parsed) < 0.01) return `$${parsed.toFixed(8)}`;
-	return `$${parsed.toFixed(4).replace(/0+$/, "").replace(/\.$/, "")}`;
 }
 
 function parseDecisionResult(value: unknown): DecisionResult | null {
@@ -185,7 +176,7 @@ export function getDecisionResponseMetadata(
 	const parsedResult = parseDecisionResult(result);
 	const endToEndMs = parsedResult?.endToEndMs ?? null;
 	return {
-		costLabel: parsedResult ? formatUsd(parsedResult.totalCostUsd) : null,
+		costLabel: parsedResult?.totalCostUsd ? formatUsdCost(parsedResult.totalCostUsd) : null,
 		endToEndDisplay:
 			endToEndMs === null ? null : formatLatency(endToEndMs),
 		endToEndMs,

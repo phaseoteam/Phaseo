@@ -8,6 +8,8 @@ describe("formatAutoRoutingPrice", () => {
 		expect(formatAutoRoutingPrice(15)).toBe("$15");
 		expect(formatAutoRoutingPrice(1234.5)).toBe("$1,234.5");
 		expect(formatAutoRoutingPrice(0.125)).toBe("$0.13");
+		expect(formatAutoRoutingPrice(0.035)).toBe("$0.035");
+		expect(formatAutoRoutingPrice(0)).toBe("$0");
 	});
 
 	it("shows a dash when there is no price", () => {

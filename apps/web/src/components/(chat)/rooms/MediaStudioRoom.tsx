@@ -1,4 +1,4 @@
-import { formatLatency } from "@phaseo/app-kit/format";
+import { formatLatency, formatUsdCost } from "@phaseo/app-kit/format";
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
@@ -886,26 +886,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 	const notAvailable = t("mediaStudio.notAvailable");
 	const format = useDisplayFormatters();
 	const formatTimestamp = (value: string) => format.dateTime(value, { includeSeconds: true });
-	const formatCost = (costUsd: number | null | undefined) =>
-		typeof costUsd !== "number" || !Number.isFinite(costUsd)
-			? notAvailable
-			: format.number(costUsd, {
-				style: "currency",
-				currency: "USD",
-				minimumFractionDigits: 3,
-				maximumFractionDigits: 3,
-				notation: "standard",
-			});
-	const formatCostFull = (costUsd: number | null | undefined) =>
-		typeof costUsd !== "number" || !Number.isFinite(costUsd)
-			? notAvailable
-			: format.number(costUsd, {
-				style: "currency",
-				currency: "USD",
-				minimumFractionDigits: 2,
-				maximumFractionDigits: 9,
-				notation: "standard",
-			});
+	const formatCost = (costUsd: number | null | undefined) => formatUsdCost(costUsd) ?? notAvailable;
 	const isImageRoom = roomId === "image";
 	const { toggleSidebar, state: sidebarState } = useSidebar();
 	const filteredModels = useMemo(
@@ -2338,7 +2319,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 											<div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs text-muted-foreground">
 												<span>{t("mediaStudio.timestamp")}: {formatTimestamp(previewEntry.createdAt)}</span>
 												<span className="h-3 w-px bg-border" aria-hidden="true" />
-												<span>{t("mediaStudio.cost")}: {formatCostFull(previewEntry.costUsd)}</span>
+												<span>{t("mediaStudio.cost")}: {formatCost(previewEntry.costUsd)}</span>
 												<span className="h-3 w-px bg-border" aria-hidden="true" />
 												<span className="inline-flex items-center gap-1">
 													<span>{t("mediaStudio.generationTime")}: {formatDuration(previewEntry.durationMs, locale, notAvailable)}</span>
@@ -2485,7 +2466,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 											<div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs text-muted-foreground">
 												<span>{t("mediaStudio.timestamp")}: {formatTimestamp(previewEntry.createdAt)}</span>
 												<span className="h-3 w-px bg-border" aria-hidden="true" />
-												<span>{t("mediaStudio.cost")}: {formatCostFull(previewEntry.costUsd)}</span>
+												<span>{t("mediaStudio.cost")}: {formatCost(previewEntry.costUsd)}</span>
 												<span className="h-3 w-px bg-border" aria-hidden="true" />
 												<span className="inline-flex items-center gap-1">
 													<span>{t("mediaStudio.generationTime")}: {formatDuration(previewEntry.durationMs, locale, notAvailable)}</span>

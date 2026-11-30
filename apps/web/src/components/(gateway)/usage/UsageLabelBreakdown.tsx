@@ -1,3 +1,4 @@
+import { formatUsageUsd } from "@phaseo/app-kit/format";
 import * as React from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { ScanSearch, Tag } from "lucide-react";
@@ -27,7 +28,6 @@ import { usePrivateUsageQuery, usePrivateUsageRefresh } from "./PrivateUsageQuer
 import {
 	buildLabelKeyOptions,
 	CLASSIFIER_CALL_LABEL_KEY,
-	formatUsd,
 	type LabelKeyOption,
 	type RequestClassifierSummary,
 } from "./requestClassifierLabels";
@@ -186,7 +186,7 @@ export default function UsageLabelBreakdown({
 										<TableCell className="text-right font-mono">{numberFormat.format(row.requests)}</TableCell>
 										<TableCell className="text-right font-mono">{row.requests > 0 ? percentFormat.format(row.successfulRequests / row.requests) : "-"}</TableCell>
 										<TableCell className="text-right font-mono">{numberFormat.format(row.tokens)}</TableCell>
-										<TableCell className="text-right font-mono">{formatUsd(row.costNanos)}</TableCell>
+										<TableCell className="text-right font-mono">{formatUsageUsd(Number.isFinite(row.costNanos) ? row.costNanos / 1e9 : 0)}</TableCell>
 										<TableCell>
 											<div className="flex items-center justify-end gap-2">
 												<div className="h-1.5 w-20 overflow-hidden rounded-sm bg-muted" aria-hidden>
@@ -206,7 +206,7 @@ export default function UsageLabelBreakdown({
 									<TableCell className="text-right font-mono">{numberFormat.format(totalRequests)}</TableCell>
 									<TableCell />
 									<TableCell className="text-right font-mono">{numberFormat.format(totalTokens)}</TableCell>
-									<TableCell className="text-right font-mono">{formatUsd(totalCost)}</TableCell>
+									<TableCell className="text-right font-mono">{formatUsageUsd(Number.isFinite(totalCost) ? totalCost / 1e9 : 0)}</TableCell>
 									<TableCell />
 								</TableRow>
 							</TableFooter>

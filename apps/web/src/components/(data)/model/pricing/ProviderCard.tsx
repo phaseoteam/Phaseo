@@ -1,3 +1,4 @@
+import { formatUsdExact } from "@phaseo/app-kit/format";
 import { currentCatalogDataPolicy } from "@/lib/providers/catalogDataPolicy";
 import { localizedWorkspacePolicyReason } from "@/i18n/workspace-policy-messages";
 import { localizedPricingDisplayLabel } from "@/i18n/pricing-display";
@@ -44,7 +45,6 @@ import { buildParameterSupportSummary } from "@/components/(data)/model/pricing/
 import {
 	buildProviderSections,
 	buildProviderTablePriceSummaryForColumn,
-	fmtUSD,
 	type ProviderTablePriceColumn,
 	type ProviderTablePriceSummary,
 	type TokenTier,
@@ -1618,7 +1618,7 @@ export default function ProviderCard({
 						selectedPlanPriceClass,
 					)}
 				>
-					{fmtUSD(0)}
+					{formatUsdExact(0)}
 				</div>
 				<div className="mt-0.5 text-[10px] text-muted-foreground">
 					{tPricing("perMillionTokens")}
@@ -1785,7 +1785,7 @@ export default function ProviderCard({
 										<div className="flex items-baseline justify-end gap-2 text-right">
 											{hasComparison ? (
 												<span className="text-[11px] tabular-nums text-muted-foreground line-through">
-													{fmtUSD(tier.basePrice!)}
+													{formatUsdExact(tier.basePrice!) ?? "—"}
 												</span>
 											) : null}
 											<span
@@ -1794,7 +1794,7 @@ export default function ProviderCard({
 													selectedPlanPriceClass,
 												)}
 											>
-												{fmtUSD(tier.price)}
+												{formatUsdExact(tier.price) ?? "—"}
 											</span>
 											<span className="text-[10px] text-muted-foreground">
 												{formatRequestMeterUnit(tier.unitLabel, {
@@ -2346,13 +2346,13 @@ export default function ProviderCard({
 													<div>
 														<div className="text-[10px] font-medium text-muted-foreground">{tSections("offPeak")}</div>
 														<div className={cn("mt-0.5 text-xs font-semibold tabular-nums", !peakPricingActiveNow ? selectedPlanPriceClass : "text-foreground")}>
-															{fmtUSD(Number(rule.price_per_unit))}
+															{formatUsdExact(Number(rule.price_per_unit)) ?? "—"}
 														</div>
 													</div>
 													<div>
 														<div className="text-[10px] font-medium text-muted-foreground">{tSections("peak")}</div>
 														<div className={cn("mt-0.5 text-xs font-semibold tabular-nums", peakPricingActiveNow ? selectedPlanPriceClass : "text-foreground")}>
-															{fmtUSD(Number(windows[0]?.price_per_unit))}
+															{formatUsdExact(Number(windows[0]?.price_per_unit)) ?? "—"}
 														</div>
 													</div>
 												</div>

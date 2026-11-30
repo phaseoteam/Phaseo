@@ -1,3 +1,4 @@
+import { formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { useEffect, useRef, useState } from "react";
@@ -16,7 +17,7 @@ import type { SubscriptionPlanSummary as SubscriptionPlan } from "./subscription
 import { formatSubscriptionPrice, localizedSubscriptionPriceLabels, minimumPayableAmount, type SubscriptionPrice, type SubscriptionPriceLabels } from "@/lib/fetchers/subscription-plans/pricing";
 import { getLogoLabel } from "@/lib/logos";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
-import { apiMultiple, MIN_API_MULTIPLE, perMillionFractionDigits, summarizeUsage, USAGE_SOURCE_URL } from "@/lib/fetchers/subscription-plans/usage";
+import { apiMultiple, MIN_API_MULTIPLE, summarizeUsage, USAGE_SOURCE_URL } from "@/lib/fetchers/subscription-plans/usage";
 
 export type { SubscriptionPrice } from "@/lib/fetchers/subscription-plans/pricing";
 
@@ -394,7 +395,7 @@ export default function ModelSubscriptionsClient({
 	const usageLine = (plan: SubscriptionPlan): string | null => {
 		const cheapest = summarizeUsage(plan.usage)?.cheapest;
 		if (cheapest?.effective_usd_per_mtok == null) return null;
-		const perMillion = format.number(cheapest.effective_usd_per_mtok, { style: "currency", currency: "USD", notation: "standard", ...perMillionFractionDigits(cheapest.effective_usd_per_mtok) });
+		const perMillion = formatUsdHeadlinePrice(cheapest.effective_usd_per_mtok);
 		const multiple = apiMultiple(cheapest);
 		return [terms("usage_per_million", { price: perMillion }),
 			multiple == null || multiple < MIN_API_MULTIPLE ? null : terms("usage_times_cheaper", { value: format.number(multiple, { maximumFractionDigits: multiple >= 10 ? 0 : 1 }) })].filter(Boolean).join(" · ");

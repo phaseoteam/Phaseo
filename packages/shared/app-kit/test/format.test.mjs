@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatCompactAxisTick, formatRoundedCount } from "../src/format/counts.ts";
 import { formatDuration } from "../src/format/duration.ts";
-import { formatUsd, formatUsdCost, formatUsdHeadlinePrice, formatUsdPrice } from "../src/format/money.ts";
+import { formatUsd, formatUsdCost, formatUsdExact, formatUsdFixed, formatUsdHeadlinePrice, formatUsdPrice } from "../src/format/money.ts";
 import { formatLatency, formatTokenCount, formatTokenCountShort, formatTps } from "../src/format/units.ts";
 import { formatUsageDeltaPercent, formatUsageNumber, formatUsagePercent, formatUsageUsd, formatUsageUsdAxis, usageDeltaPercent } from "../src/format/usage.ts";
 import {
@@ -37,6 +37,41 @@ test("formatUsd: the website's budgets style, $ whatever the language", () => {
 		[Number.NaN, "—"],
 	];
 	for (const [value, expected] of cases) assert.equal(formatUsd(value), expected, `formatUsd(${value})`);
+});
+
+test("formatUsdFixed: a fixed number of decimals, for aligned columns and exports", () => {
+	const cases = [
+		[0, 5, "$0.00000"],
+		[0.0035, 5, "$0.00350"],
+		[0.000004, 6, "$0.000004"],
+		[1234.5, 2, "$1,234.50"],
+		[1234567, 5, "$1,234,567.00000"],
+		[-3, 2, "-$3.00"],
+		[2.999, 2, "$3.00"],
+		[null, 2, "—"],
+		[undefined, 5, "—"],
+		[Number.NaN, 5, "—"],
+	];
+	for (const [value, decimals, expected] of cases) assert.equal(formatUsdFixed(value, decimals), expected, `formatUsdFixed(${value}, ${decimals})`);
+});
+
+test("formatUsdExact: every published digit, whole dollars stay whole", () => {
+	const cases = [
+		[0, "$0"],
+		[8, "$8"],
+		[12.5, "$12.50"],
+		[0.075, "$0.075"],
+		[0.0004255, "$0.0004255"],
+		[0.12345, "$0.12345"],
+		[1234.5, "$1,234.50"],
+		[0.1 + 0.2, "$0.30"],
+		[4.2e-7, "$0.00000042"],
+		[-3, null],
+		[null, null],
+		[undefined, null],
+		[Number.NaN, null],
+	];
+	for (const [value, expected] of cases) assert.equal(formatUsdExact(value), expected, `formatUsdExact(${value})`);
 });
 
 test("formatUsdCost: the website chat's cost, trailing zeros dropped", () => {

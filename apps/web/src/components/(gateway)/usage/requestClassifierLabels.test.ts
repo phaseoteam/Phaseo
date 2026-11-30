@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildLabelKeyOptions, formatUsd, labelValueDisplay, type RequestClassifierSummary } from "./requestClassifierLabels";
+import { buildLabelKeyOptions, labelValueDisplay, type RequestClassifierSummary } from "./requestClassifierLabels";
 
 const classifiers: RequestClassifierSummary[] = [
 	{ id: "c1", name: "Department", enabled: true, dimensions: [{ key: "department", name: "Department", multiple: false, values: ["legal", "sales", "other"] }] },
@@ -48,14 +48,5 @@ describe("labelValueDisplay", () => {
 		expect(labelValueDisplay("phaseo.classifier", "c2", classifiers)).toBe("Intent");
 		expect(labelValueDisplay("phaseo.classifier", "gone", classifiers)).toBe("gone");
 		expect(labelValueDisplay("department", "c2", classifiers)).toBe("c2");
-	});
-});
-
-describe("formatUsd", () => {
-	it("formats money as US dollars with small amounts kept visible", () => {
-		expect(formatUsd(12_500_000_000)).toBe("$12.50");
-		expect(formatUsd(0)).toBe("$0.00");
-		expect(formatUsd(42_000)).toBe("$0.000042");
-		expect(formatUsd(1_234_567)).toBe("$0.0012");
 	});
 });

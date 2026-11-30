@@ -1,3 +1,4 @@
+import { formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
 import { useTranslations } from "@/i18n/react";
 import Link from "@/components/link";
 import { JsonLdScript } from "@/components/seo/JsonLdScript";
@@ -5,7 +6,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { localizePublicPath } from "@/lib/auth/localized-paths";
 import type { PublicLocale } from "@/i18n/routing";
 import { pairPath } from "./comparePairs";
-import { formatUsd, tokenPrice } from "./view/compareViewMath";
+import { tokenPrice } from "./view/compareViewMath";
 import type { ComparePeerBoard, CompareViewModel, CompareViewUsageByModel } from "./view/types";
 
 export type ComparePairLink = { models: [{ id: string; name: string }, { id: string; name: string }] };
@@ -38,13 +39,13 @@ export function ComparePairSummary({ locale, baseUrl, models, usage, peers, rela
 	const indexEntries = models.map((model) => index?.entries.find((entry) => entry.modelId === model.id) ?? null);
 	const throughput = models.map((model) => usage[model.id]?.throughputP50TokPerSec30m ?? null);
 	const routed = models.every((model) => model.providers.length > 0);
-	const price = (value: number | null) => (value == null ? notListed : formatUsd(value));
+	const price = (value: number | null) => (value == null ? notListed : formatUsdHeadlinePrice(value));
 	const tokens = (value: number | null) => (value == null ? notListed : t("tokens", { count: count.format(value) }));
 
 	const describe = (model: CompareViewModel, position: 0 | 1) => {
 		const parts = [t("modelFrom", { name: model.name, lab: model.lab.name })];
 		if (context[position] != null) parts.push(t("modelContext", { tokens: count.format(context[position]!) }));
-		if (input[position] != null && output[position] != null) parts.push(t("modelPrice", { input: formatUsd(input[position]!), output: formatUsd(output[position]!) }));
+		if (input[position] != null && output[position] != null) parts.push(t("modelPrice", { input: formatUsdHeadlinePrice(input[position]!), output: formatUsdHeadlinePrice(output[position]!) }));
 		return parts.join(" ");
 	};
 
@@ -53,7 +54,7 @@ export function ComparePairSummary({ locale, baseUrl, models, usage, peers, rela
 		// Each price is compared on its own, so a tie on one never names a winner for it.
 		const cheaperIn = input[0] === input[1] ? null : input[0]! < input[1]! ? 0 : 1;
 		const cheaperOut = output[0] === output[1] ? null : output[0]! < output[1]! ? 0 : 1;
-		const detail = t("faqCheaperDetail", { a: a.name, aIn: formatUsd(input[0]!), aOut: formatUsd(output[0]!), b: b.name, bIn: formatUsd(input[1]!), bOut: formatUsd(output[1]!) });
+		const detail = t("faqCheaperDetail", { a: a.name, aIn: formatUsdHeadlinePrice(input[0]!), aOut: formatUsdHeadlinePrice(output[0]!), b: b.name, bIn: formatUsdHeadlinePrice(input[1]!), bOut: formatUsdHeadlinePrice(output[1]!) });
 		const lead = cheaperIn === null && cheaperOut === null
 			? t("faqCheaperSame")
 			: cheaperIn === null

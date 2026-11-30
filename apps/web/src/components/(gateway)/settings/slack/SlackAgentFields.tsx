@@ -1,3 +1,4 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import type { ReactNode } from "react";
 import { Route, X } from "lucide-react";
 import { useTranslations } from "@/i18n/react";
@@ -18,7 +19,6 @@ import {
 	CUSTOM_PLAN,
 	DEFAULT_ANSWERS_PER_PERSON_HOUR,
 	DEFAULT_SLACK_AGENT_MODEL,
-	formatUsd,
 	isAutoModel,
 	MAX_ALLOWED_MODELS,
 	TURN_COST_LIMIT_USD,

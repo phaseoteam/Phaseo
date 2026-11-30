@@ -16,16 +16,6 @@ export const ECI_BENCHMARK_ID = "epoch-capabilities-index";
 
 export type Direction = "higher" | "lower";
 
-/** "$1.25", "$0.125", "$0.0625", "$10.00": compare always shows US dollars. */
-export function formatUsd(value: number): string {
-	return new Intl.NumberFormat("en-US", {
-		style: "currency",
-		currency: "USD",
-		minimumFractionDigits: value >= 1000 ? 0 : 2,
-		maximumFractionDigits: value >= 1000 ? 0 : 4,
-	}).format(value);
-}
-
 export function sortTiers(tiers: Iterable<string>): string[] {
 	const rank = (tier: string) => {
 		const index = TIER_ORDER.indexOf(tier);

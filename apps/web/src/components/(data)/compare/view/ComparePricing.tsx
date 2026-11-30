@@ -178,7 +178,7 @@ export function ComparePricing({ models, tiers }: { models: CompareViewModel[]; 
 		const best = bestIndices(costs, "lower");
 		return costs.map((cost, index) => (cost == null
 			? { content: t("notPriced"), text: "", muted: true }
-			: { content: format.usd(cost), text: String(cost), best: best.has(index) }));
+			: { content: format.cost(cost), text: String(cost), best: best.has(index) }));
 	};
 
 	const anyPriced = models.some((model) => model.pricing);
@@ -306,9 +306,9 @@ export function CompareCalculator({ models, tiers }: { models: CompareViewModel[
 									<span className="block h-full rounded-sm" style={{ width: `${(result.perMonth / max) * 100}%`, background: MODEL_COLOURS[index] }} />
 								) : null}
 							</span>
-							<span role="cell" className="text-right tabular-nums">{result.perRequest == null ? t("notPriced") : format.usd(result.perRequest)}</span>
+							<span role="cell" className="text-right tabular-nums">{result.perRequest == null ? t("notPriced") : format.cost(result.perRequest)}</span>
 							<span role="cell" className={cn("text-right tabular-nums", best.has(index) && "font-semibold text-emerald-600 dark:text-emerald-400")}>
-								{result.perMonth == null ? "–" : format.usd(result.perMonth)}
+								{result.perMonth == null ? "–" : format.amount(result.perMonth)}
 							</span>
 						</div>
 					))}

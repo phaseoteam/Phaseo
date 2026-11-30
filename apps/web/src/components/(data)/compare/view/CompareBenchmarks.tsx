@@ -1,3 +1,4 @@
+import { formatUsdCost } from "@phaseo/app-kit/format";
 import { Fragment, useMemo, useState } from "react";
 import { useTranslations } from "@/i18n/react";
 import { ChevronRight } from "lucide-react";
@@ -10,7 +11,6 @@ import {
 	defaultEffort,
 	ECI_BENCHMARK_ID,
 	effortLevels,
-	formatUsd,
 	groupBenchmarks,
 	intervalsOverlap,
 	pickResult,
@@ -32,7 +32,7 @@ function groupByCategory(benchmarks: CompareViewBenchmark[], otherLabel: string)
 }
 
 function scoreText(benchmark: CompareViewBenchmark, score: number): string {
-	if (/\(USD\)/.test(benchmark.name)) return formatUsd(score);
+	if (/\(USD\)/.test(benchmark.name)) return formatUsdCost(score) ?? "—";
 	if (benchmark.type === "percentage") return `${Number(score.toFixed(1))}%`;
 	return Math.abs(score) >= 100 ? score.toFixed(1) : String(Number(score.toFixed(2)));
 }

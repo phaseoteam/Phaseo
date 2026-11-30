@@ -1,8 +1,9 @@
+import { formatUsdCost } from "@phaseo/app-kit/format";
 import { useState } from "react";
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Button } from "@/components/ui/button";
-import { activeChartAxis, formatBenchmarkValue, formatUsd, utcDateFormat, type BenchmarkScale, type LeaderboardEntry } from "@/lib/benchmarks/boardResults";
+import { activeChartAxis, formatBenchmarkValue, utcDateFormat, type BenchmarkScale, type LeaderboardEntry } from "@/lib/benchmarks/boardResults";
 import { cn } from "@/lib/utils";
 
 type Point = { x: number; y: number; name: string; colour: string; top: boolean };
@@ -54,7 +55,7 @@ export function BenchmarkBoardChart({ entries, scale, axes }: { entries: Leaderb
 	});
 	// Ticks and release dates are UTC midnights; local formatting would show the previous month west of UTC.
 	const dateFormat = utcDateFormat(locale, { month: "short", year: "numeric" });
-	const formatX = (value: number) => (axis === "cost" ? formatUsd(value) : dateFormat.format(new Date(value)));
+	const formatX = (value: number) => (axis === "cost" ? formatUsdCost(value) ?? "—" : dateFormat.format(new Date(value)));
 	const formatY = (value: number) => formatBenchmarkValue(value, scale, locale);
 
 	return (

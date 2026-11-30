@@ -15,7 +15,7 @@ import type {
 	UsageRow,
 	UpcomingPricingChange,
 } from "./pricingHelpers";
-import { fmtUSD } from "./pricingHelpers";
+import { formatUsdExact, formatUsdFixed } from "@phaseo/app-kit/format";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 
 type PricingComparisonAccent = "batch" | "flex" | "free" | "priority" | "ultrafast" | null;
@@ -61,7 +61,7 @@ function renderComparisonPrices(
 	if (basePrice == null) {
 		return (
 			<span className={currentClass}>
-				{formatUsdAligned(currentPrice, decimals)}
+				{formatUsdFixed(currentPrice, decimals)}
 			</span>
 		);
 	}
@@ -69,10 +69,10 @@ function renderComparisonPrices(
 	return (
 		<>
 			<span className="text-xs font-medium text-muted-foreground line-through tabular-nums">
-				{formatUsdAligned(basePrice, decimals)}
+				{formatUsdFixed(basePrice, decimals)}
 			</span>
 			<span className={currentClass}>
-				{formatUsdAligned(currentPrice, decimals)}
+				{formatUsdFixed(currentPrice, decimals)}
 			</span>
 		</>
 	);
@@ -182,14 +182,9 @@ function formatPercentDelta(nextPrice: number, currentPrice?: number | null): st
 }
 
 function countUsdDecimals(value: number): number {
-	const formatted = fmtUSD(value);
+	const formatted = formatUsdExact(value) ?? "";
 	const dotIndex = formatted.indexOf(".");
 	return dotIndex === -1 ? 0 : formatted.length - dotIndex - 1;
-}
-
-function formatUsdAligned(value: number, decimals: number): string {
-	if (!Number.isFinite(value)) return fmtUSD(value);
-	return `$${value.toFixed(decimals)}`;
 }
 
 function formatTierConditionLabel(label: string): {
@@ -1061,7 +1056,7 @@ export function UpcomingPricingSection({
 									) : row.trend === "flat" ? (
 										<Minus className="h-3.5 w-3.5" />
 									) : null}
-									{fmtUSD(row.price)}
+									{formatUsdExact(row.price) ?? "—"}
 									{deltaPct ? (
 										<span className="text-[10px] font-medium text-muted-foreground">{deltaPct}</span>
 									) : null}
@@ -1071,7 +1066,7 @@ export function UpcomingPricingSection({
 							<div className="text-xs text-muted-foreground">
 								<span>{effectiveDate ?? "--"}</span>
 								{row.currentPrice != null ? (
-									<span className="text-muted-foreground"> · {t("was")} {fmtUSD(row.currentPrice)}</span>
+									<span className="text-muted-foreground"> · {t("was")} {formatUsdExact(row.currentPrice) ?? "—"}</span>
 								) : null}
 							</div>
 						</div>
