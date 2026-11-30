@@ -27,7 +27,7 @@ async function devtools(url: string) {
 	await new Promise((resolve, reject) => { ws.once("open", resolve); ws.once("error", reject); });
 	let next = 0;
 	const pending = new Map<number, (value: { result?: { result?: { value?: unknown } }; error?: unknown }) => void>();
-	ws.on("message", raw => { const message = JSON.parse(String(raw)); pending.get(message.id)?.(message); pending.delete(message.id); });
+	ws.on("message", raw => { const message = JSON.parse(String(raw)), resolve = typeof message.id === "number" ? pending.get(message.id) : undefined; if (typeof resolve !== "function") return; pending.delete(message.id); resolve(message); });
 	const send = (method: string, params: Record<string, unknown> = {}) => new Promise<{ result?: { result?: { value?: unknown } }; error?: unknown }>(resolve => { const id = ++next; pending.set(id, resolve); ws.send(JSON.stringify({ id, method, params })); });
 	const evaluate = async (expression: string) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
 	return { send, evaluate, close: () => ws.close() };
