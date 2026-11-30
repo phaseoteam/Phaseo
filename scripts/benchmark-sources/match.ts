@@ -112,7 +112,7 @@ export class ModelMatcher {
 		const slug = label.trim().toLowerCase();
 		if (this.models.has(slug)) {
 			const twins = this.isLive(slug) ? [] : [...(this.byKey.get(compactKey(withoutPath(slug))) ?? [])]
-				.filter((candidate) => candidate !== slug && this.isLive(candidate) && compactKey(candidate) === compactKey(slug));
+				.filter((candidate) => candidate !== slug && this.isLive(candidate) && samePublisher(candidate, slug) && compactKey(candidate) === compactKey(slug));
 			return { kind: "matched", modelSlug: twins.length === 1 ? twins[0] : slug, effort: explicitEffort ?? null, via: "exact" };
 		}
 		const whole = withoutPath(label);
@@ -153,6 +153,12 @@ export class ModelMatcher {
 		const model = this.models.get(slug);
 		return Boolean(model && !model.hidden && (model.status ?? "active") === "active");
 	}
+}
+
+/** Publisher segments compared exactly: "ac-me/solo" and "acme/solo" are different publishers' models. */
+function samePublisher(a: string, b: string) {
+	const publisher = (slug: string) => (slug.includes("/") ? slug.slice(0, slug.lastIndexOf("/")) : "");
+	return publisher(a) === publisher(b);
 }
 
 function add(map: Map<string, Set<string>>, key: string, value: string) {
