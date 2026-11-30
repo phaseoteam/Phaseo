@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, EmptyContent } from "@/components/ui/empty";
 import { useTranslations } from "@/i18n/react";
 import { ReactNode } from "react";
 import Image from "@/components/image";
@@ -27,14 +28,12 @@ export default function BenchmarkDetailShell({
 		return (
 			<div className="flex min-h-screen flex-col">
 				<div className="container mx-auto px-4 py-8">
-					<div className="rounded-lg border border-dashed bg-muted/30 p-6 text-center md:p-8">
-						<p className="text-base font-medium">
-							{t("unknownBenchmarkTitle")}
-						</p>
-						<p className="mt-1 text-sm text-muted-foreground">
-							{t("unknownBenchmarkDescription")}
-						</p>
-						<div className="mt-3">
+					<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+						<EmptyHeader>
+							<EmptyTitle>{t("unknownBenchmarkTitle")}</EmptyTitle>
+							<EmptyDescription>{t("unknownBenchmarkDescription")}</EmptyDescription>
+						</EmptyHeader>
+						<EmptyContent>
 							<a
 								href="https://github.com/phaseoteam/Phaseo"
 								target="_blank"
@@ -57,8 +56,8 @@ export default function BenchmarkDetailShell({
 									className="hidden dark:inline"
 								/>
 							</a>
-						</div>
-					</div>
+						</EmptyContent>
+					</Empty>
 				</div>
 			</div>
 		);

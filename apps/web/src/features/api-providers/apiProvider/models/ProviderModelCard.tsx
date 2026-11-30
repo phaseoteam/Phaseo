@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { ArrowUpRight, Ban, ChevronLeft, ChevronRight, CircleCheck, Clock3, PanelRight } from "lucide-react";
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -544,9 +545,11 @@ export function ProviderModelDetailsSheet({
 											})}
 										</dl>
 									) : (
-										<div className="rounded-md border border-dashed border-zinc-200/80 bg-zinc-50/60 px-3 py-2.5 text-xs text-muted-foreground dark:border-zinc-800 dark:bg-zinc-900/30">
-											{t("noPricing")}
-										</div>
+										<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+											<EmptyHeader>
+												<EmptyDescription>{t("noPricing")}</EmptyDescription>
+											</EmptyHeader>
+										</Empty>
 									)}
 								</InspectorSection>
 

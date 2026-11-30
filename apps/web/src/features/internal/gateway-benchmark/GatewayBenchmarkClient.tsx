@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import Link from "@/components/link";
 import { useState } from "react";
 import { useTranslations } from "@/i18n/react";
@@ -363,9 +364,11 @@ function LiveStreamPane({
 								</div>
 							))
 						) : (
-							<div className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-							{t("noStreamEvents")}
-							</div>
+							<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+								<EmptyHeader>
+									<EmptyDescription>{t("noStreamEvents")}</EmptyDescription>
+								</EmptyHeader>
+							</Empty>
 						)}
 					</div>
 				</div>

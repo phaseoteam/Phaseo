@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import {
 	Dialog,
 	DialogContent,
@@ -48,10 +49,6 @@ export function budgetRowAnchor(interval: BudgetInterval): string {
 
 type Editing = { interval: BudgetInterval; budget: SettingsWorkspaceBudget | null };
 
-function Notice({ children }: { children: ReactNode }) {
-	return <p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground">{children}</p>;
-}
-
 export default function BudgetsSettingsClient({
 	data,
 	renderBudgetActions,
@@ -64,7 +61,15 @@ export default function BudgetsSettingsClient({
 	const [editing, setEditing] = useState<Editing | null>(null);
 	const [deleting, setDeleting] = useState<SettingsWorkspaceBudget | null>(null);
 	useRefreshAtBudgetReset([...data.budgets, ...(data.departmentBudgets ?? [])]);
-	if (!data.workspaceId) return <Notice>{t("selectWorkspace")}</Notice>;
+	if (!data.workspaceId) {
+		return (
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+				<EmptyHeader>
+					<EmptyDescription>{t("selectWorkspace")}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
+		);
+	}
 	// The API always sends the database time; without it there is simply no projection.
 	const observedAt = Date.parse(data.observedAt) || 0;
 

@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import * as React from "react";
@@ -686,9 +687,11 @@ function SessionDetailSheet({
 								className="border-none bg-transparent p-0"
 							>
 								{requests.length === 0 ? (
-									<div className="rounded-lg border border-dashed px-4 py-8 text-sm text-muted-foreground">
-										{s("phraseNoRequestsFoundForThisSessionInTheSelectedPeriod")}
-									</div>
+									<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+										<EmptyHeader>
+											<EmptyDescription>{s("phraseNoRequestsFoundForThisSessionInTheSelectedPeriod")}</EmptyDescription>
+										</EmptyHeader>
+									</Empty>
 								) : (
 									<ScrollArea
 										className="w-full rounded-lg border"

@@ -392,7 +392,7 @@ export default function OAuthAppDetailPanel({
 			{canViewUsers === false ? (
 				<Card>
 					<CardContent className="pt-6">
-						<Empty size="compact" className="rounded-lg border border-dashed border-border/80 p-8">
+						<Empty size="compact" className="rounded-md border border-dashed border-border/80">
 							<EmptyHeader>
 								<EmptyMedia variant="icon">
 									<Users className="h-5 w-5" />
@@ -417,7 +417,7 @@ export default function OAuthAppDetailPanel({
 						{authorizations.length === 0 ? (
 							<Empty
 								size="compact"
-								className="rounded-lg border border-dashed border-border/80 p-8"
+								className="rounded-md border border-dashed border-border/80"
 							>
 								<EmptyHeader>
 									<EmptyMedia variant="icon">
@@ -465,7 +465,7 @@ export default function OAuthAppDetailPanel({
 						{userSummaries.length === 0 ? (
 							<Empty
 								size="compact"
-								className="rounded-lg border border-dashed border-border/80 p-8"
+								className="rounded-md border border-dashed border-border/80"
 							>
 								<EmptyHeader>
 									<EmptyMedia variant="icon">
@@ -552,7 +552,7 @@ export default function OAuthAppDetailPanel({
 						{recentRequests.length === 0 ? (
 							<Empty
 								size="compact"
-								className="rounded-lg border border-dashed border-border/80 p-8"
+								className="rounded-md border border-dashed border-border/80"
 							>
 								<EmptyHeader>
 									<EmptyMedia variant="icon">

@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import React from "react";
 import { Check, ExternalLink, Infinity, X } from "lucide-react";
 import { useSettingsRouter as useRouter } from "../PrivateSettingsQuery";
@@ -148,19 +149,25 @@ export default function TeamsAccessPanel({
 
 	if (!activeWorkspaceId) {
 		return (
-			<div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
-				{t("strings.phraseNoWorkspaceIsCurrentlySelected" as never)}
-			</div>
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+				<EmptyHeader>
+					<EmptyDescription>{t("strings.phraseNoWorkspaceIsCurrentlySelected" as never)}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 
 	if (!canManageWorkspace) {
 		return (
-			<div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
-				{t("teams.ownerAdminWorkspaceAccess", {
-					workspace: activeWorkspaceName ?? t("labels.workspace"),
-				})}
-			</div>
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+				<EmptyHeader>
+					<EmptyDescription>
+						{t("teams.ownerAdminWorkspaceAccess", {
+							workspace: activeWorkspaceName ?? t("labels.workspace"),
+						})}
+					</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 
@@ -179,11 +186,15 @@ export default function TeamsAccessPanel({
 					</Badge>
 				</div>
 				{requests.length === 0 ? (
-					<div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
-						{t("teams.noPendingRequests", {
-							workspace: activeWorkspaceName ?? t("labels.workspace"),
-						})}
-					</div>
+					<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+						<EmptyHeader>
+							<EmptyDescription>
+								{t("teams.noPendingRequests", {
+									workspace: activeWorkspaceName ?? t("labels.workspace"),
+								})}
+							</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				) : (
 					<div className="overflow-hidden rounded-xl border bg-background">
 						<Table className="min-w-[680px]">
@@ -258,11 +269,15 @@ export default function TeamsAccessPanel({
 					</div>
 				</div>
 				{invites.length === 0 ? (
-					<div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
-						{t("teams.noInvites", {
-							workspace: activeWorkspaceName ?? t("labels.workspace"),
-						})}
-					</div>
+					<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+						<EmptyHeader>
+							<EmptyDescription>
+								{t("teams.noInvites", {
+									workspace: activeWorkspaceName ?? t("labels.workspace"),
+								})}
+							</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				) : (
 					<div className="overflow-hidden rounded-xl border bg-background">
 						<Table className="min-w-[760px]">

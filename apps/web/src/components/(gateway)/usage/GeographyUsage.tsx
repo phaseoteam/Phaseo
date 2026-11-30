@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { formatUsageUsd } from "@phaseo/app-kit/format";
 import Image from "@/components/image";
 import Link from "@/components/link";
@@ -135,12 +136,14 @@ export function GeographyUsage({
 
 	return (
 		rows.length === 0 ? (
-			<div className="rounded-lg border border-dashed px-4 py-8">
-					<p className="text-sm font-medium">{t("strings.No geographic usage yet" as never)}</p>
-				<p className="mt-1 text-sm text-muted-foreground">
-					{t("strings.phraseCountriesWillAppearAfterRequestsInTheSelectedPeriodIncludeGeographicMetadata" as never)}
-				</p>
-			</div>
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+				<EmptyHeader>
+					<EmptyTitle>{t("strings.No geographic usage yet" as never)}</EmptyTitle>
+					<EmptyDescription>
+						{t("strings.phraseCountriesWillAppearAfterRequestsInTheSelectedPeriodIncludeGeographicMetadata" as never)}
+					</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		) : (
 			<>
 				<div className="space-y-3 md:hidden">

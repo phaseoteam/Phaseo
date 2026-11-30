@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { localizedInternalCatalogError } from "@/i18n/internal-catalog-errors";
 
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -456,7 +457,7 @@ export default function V2PricingEditor({ modelId, focusProviderId }: { modelId:
 						{offer.effective_to || offerDateState(offer) === "Scheduled" ? <p className="mt-3 text-xs font-normal text-muted-foreground">{formatOfferWindow(offer.effective_from, offer.effective_to, locale, dateLabels)}</p> : null}
 					</div>
 				</Button>)}
-				{!matchingOffers.length ? <div className="rounded-xl border border-dashed py-12 text-center"><h3 className="font-medium">{providerOffers.length ? tx("Common.ui.pricingEditorCopy.noMatchingPrices" as never) : tx("Common.ui.pricingEditorCopy.noPricesYet" as never)}</h3><p className="mt-2 text-sm text-muted-foreground">{providerOffers.length ? tx("Common.ui.pricingEditorCopy.tryADifferentTierOrClearTheFilter" as never) : tx("Common.ui.pricingEditorCopy.addAPriceGroupForThisProviderToGetStarted" as never)}</p></div> : null}
+				{!matchingOffers.length ? <Empty className="rounded-xl border border-dashed border-border/80 p-8"><EmptyHeader><EmptyTitle><h3>{providerOffers.length ? tx("Common.ui.pricingEditorCopy.noMatchingPrices" as never) : tx("Common.ui.pricingEditorCopy.noPricesYet" as never)}</h3></EmptyTitle><EmptyDescription>{providerOffers.length ? tx("Common.ui.pricingEditorCopy.tryADifferentTierOrClearTheFilter" as never) : tx("Common.ui.pricingEditorCopy.addAPriceGroupForThisProviderToGetStarted" as never)}</EmptyDescription></EmptyHeader></Empty> : null}
 			</div>
 		</> : null}
 

@@ -206,7 +206,7 @@ export default function WebhooksSettingsClient({ endpoints }: Props) {
 					})}
 				</div>
 			) : (
-				<Empty className="rounded-xl border border-dashed border-border/80 p-10">
+				<Empty className="rounded-xl border border-dashed border-border/80 p-8">
 					<EmptyHeader>
 						<EmptyMedia variant="icon"><Webhook className="size-5" /></EmptyMedia>
 						<EmptyTitle>{w("noEndpoints")}</EmptyTitle>

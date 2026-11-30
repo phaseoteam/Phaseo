@@ -1,5 +1,6 @@
 // The /models filter checkbox list and empty state.
 
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, EmptyContent, EmptyMedia } from "@/components/ui/empty";
 import {
 	useState,
 	type ReactNode,
@@ -29,32 +30,34 @@ export function ModelsEmptyState({
 	const tFilters = useTranslations("Catalogue.models.filtersUi");
 
 	return (
-		<div className="flex min-h-[22rem] items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/15 px-6 py-12 text-center">
-			<div className="flex max-w-sm flex-col items-center">
-				<span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+		<Empty className="min-h-[22rem] rounded-xl border border-dashed border-border/80 p-8">
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
 					<SearchX className="h-5 w-5" />
-				</span>
-				<h2 className="mt-4 text-lg font-semibold tracking-tight">
-					{t("noResults")}
-				</h2>
-				<p className="mt-1 text-sm text-muted-foreground">
+				</EmptyMedia>
+				<EmptyTitle>
+					<h2>{t("noResults")}</h2>
+				</EmptyTitle>
+				<EmptyDescription>
 					{hasActiveQuery
 						? t("tryDifferent")
 						: t("noModelsAvailableForView")}
-				</p>
-				{hasActiveQuery ? (
+				</EmptyDescription>
+			</EmptyHeader>
+			{hasActiveQuery ? (
+				<EmptyContent>
 					<Button
 						type="button"
 						size="sm"
-						className="mt-5 gap-2"
+						className="gap-2"
 						onClick={onReset}
 					>
 						<RotateCcw className="h-3.5 w-3.5" />
 						{tFilters("resetFiltersAndSearch")}
 					</Button>
-				) : null}
-			</div>
-		</div>
+				</EmptyContent>
+			) : null}
+		</Empty>
 	);
 }
 

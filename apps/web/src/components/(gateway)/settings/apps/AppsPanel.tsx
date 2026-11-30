@@ -341,7 +341,7 @@ export default function AppsPanel({ apps }: { apps: AppItem[] }) {
 
 	if (!sortedApps.length) {
 		return (
-			<Empty className="rounded-md border border-dashed border-border/80 p-8">
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
 				<EmptyHeader>
 					<EmptyMedia variant="icon">
 						<Blocks className="h-5 w-5" />
