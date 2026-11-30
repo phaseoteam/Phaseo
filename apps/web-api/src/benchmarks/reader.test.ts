@@ -36,4 +36,14 @@ describe("mapProfileRows", () => {
 		]);
 		expect(rows.map((row) => row.note)).toEqual([undefined, "Reported in the launch post", "Run by the editors"]);
 	});
+
+	it("keeps an interval that was only written into the dropped note", () => {
+		const [eci, columns] = mapProfileRows([
+			{ result_id: "eci", benchmark_id: "epoch-capabilities-index", score: "157.48", source_id: null, source_name: "Epoch AI Benchmarking Hub", is_self_reported: false, other_info: "Epoch AI model Claude Opus 4.7; 95% CI 155.65–159.46" },
+			{ result_id: "columns", benchmark_id: "epoch-capabilities-index", score: "150", source_id: null, source_name: "Epoch AI Benchmarking Hub", is_self_reported: false, other_info: "95% CI 1–2", ci_low: 148, ci_high: 152 },
+		]);
+		expect(eci).toMatchObject({ ciLow: 155.65, ciHigh: 159.46 });
+		expect(eci).not.toHaveProperty("note");
+		expect(columns).toMatchObject({ ciLow: 148, ciHigh: 152 });
+	});
 });

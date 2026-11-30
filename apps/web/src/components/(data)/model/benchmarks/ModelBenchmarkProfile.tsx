@@ -82,8 +82,11 @@ export function ModelBenchmarkIndexes({ benchmarks }: { benchmarks: ProfileBench
 	);
 }
 
-/** One benchmark result. Inside a publisher's section the row takes the short name and names no source, since the heading does. */
-function ProfileResultRow({ item, name, showSource = true }: { item: ProfileBenchmark; name?: string; showSource?: boolean }) {
+/**
+ * One benchmark result. Inside a publisher's section the row takes the short name and names no source, since the
+ * heading does. Speed, price and reliability rows leave out the rank but keep their configuration and alternatives.
+ */
+function ProfileResultRow({ item, name, showSource = true, showRank = true }: { item: ProfileBenchmark; name?: string; showSource?: boolean; showRank?: boolean }) {
 	const t = useTranslations("Catalogue.benchmarks.profile");
 	const boardT = useTranslations("Catalogue.benchmarks.board");
 	const tx = useTranslations();
@@ -115,7 +118,7 @@ function ProfileResultRow({ item, name, showSource = true }: { item: ProfileBenc
 					<span className="text-sm font-semibold tabular-nums">{item.primary.score == null ? item.primary.scoreText ?? "—" : formatBenchmarkValue(item.primary.score, item.scale, locale)}</span>
 					{interval ? <span className="block text-[11px] tabular-nums text-muted-foreground">{interval}</span> : null}
 				</div>
-				<div className="col-span-2 text-xs sm:col-span-1 sm:text-right"><RankText rank={item.rank} total={item.rankedModels} /></div>
+				<div className="col-span-2 text-xs sm:col-span-1 sm:text-right">{showRank ? <RankText rank={item.rank} total={item.rankedModels} /> : null}</div>
 			</div>
 			{item.selfReported?.score != null ? (
 				<p className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground">
@@ -178,23 +181,6 @@ function hostOf(url: string | undefined) {
 	}
 }
 
-/** Speed, price and reliability measurements: label and value, unranked, so they don't read as capability. */
-function PerformanceList({ items, names }: { items: ProfileBenchmark[]; names: string[] }) {
-	const locale = useLocale();
-	return (
-		<dl className="grid grid-cols-2 gap-x-6 gap-y-3 py-3 sm:grid-cols-3 lg:grid-cols-4">
-			{items.map((item) => (
-				<div key={item.benchmarkId} className="min-w-0">
-					<dt className="truncate text-xs text-muted-foreground">
-						<Link href={`/benchmarks/${item.benchmarkId}`} title={item.name} className="hover:text-foreground hover:underline">{publisherDisplayName(item.name, names)}</Link>
-					</dt>
-					<dd className="text-sm font-semibold tabular-nums">{item.primary.score == null ? item.primary.scoreText ?? "—" : formatBenchmarkValue(item.primary.score, item.scale, locale)}</dd>
-				</div>
-			))}
-		</dl>
-	);
-}
-
 function RoleHeading({ children }: { children: ReactNode }) {
 	return <h5 className="pt-4 text-xs font-medium text-muted-foreground">{children}</h5>;
 }
@@ -247,7 +233,8 @@ function PublisherSection({ group, expandAll, charts }: { group: PublisherGroup;
 			{group.performance.length ? (
 				<>
 					<RoleHeading>{t("publishers.performance")}</RoleHeading>
-					<PerformanceList items={group.performance} names={group.names} />
+					{/* Unranked, so speed and price don't read as capability; each keeps its configuration. */}
+					<ul className="md:grid md:grid-cols-2 md:gap-x-10">{group.performance.map((item) => <ProfileResultRow key={item.benchmarkId} item={item} name={name(item)} showSource={showSource} showRank={false} />)}</ul>
 				</>
 			) : null}
 			{charts ? (

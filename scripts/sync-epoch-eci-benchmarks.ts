@@ -64,8 +64,9 @@ async function main() {
 	if (benchmarkError) throw benchmarkError;
 	const rows = matched.map(({ row, model }, index) => {
 		const resultKey = `${model!.model_slug}:${BENCHMARK_ID}:${row.model}`;
-		const interval = Number.isFinite(row.ciLow) && Number.isFinite(row.ciHigh) && row.ciHigh > row.ciLow ? `; 95% CI ${row.ciLow.toFixed(2)}–${row.ciHigh.toFixed(2)}` : "";
-		return { result_id: stableUuid(`benchmark-result:${resultKey}`), model_slug: model!.model_slug, benchmark_id: BENCHMARK_ID, score: String(row.score), score_numeric: row.score, is_self_reported: false, other_info: `Epoch AI model ${row.model}${interval}`, source_link: "https://epoch.ai/eci", rank: index + 1, occur_idx: index, variant: null, result_key: resultKey, effective_to: null, updated_at: updatedAt };
+		const hasInterval = Number.isFinite(row.ciLow) && Number.isFinite(row.ciHigh) && row.ciHigh > row.ciLow;
+		const interval = hasInterval ? `; 95% CI ${row.ciLow.toFixed(2)}–${row.ciHigh.toFixed(2)}` : "";
+		return { result_id: stableUuid(`benchmark-result:${resultKey}`), model_slug: model!.model_slug, benchmark_id: BENCHMARK_ID, score: String(row.score), score_numeric: row.score, is_self_reported: false, other_info: `Epoch AI model ${row.model}${interval}`, ci_low: hasInterval ? row.ciLow : null, ci_high: hasInterval ? row.ciHigh : null, source_link: "https://epoch.ai/eci", rank: index + 1, occur_idx: index, variant: null, result_key: resultKey, effective_to: null, updated_at: updatedAt };
 	});
 	for (let index = 0; index < rows.length; index += 250) {
 		const { error } = await db.from("v2_benchmark_results").upsert(rows.slice(index, index + 250), { onConflict: "result_id" });
