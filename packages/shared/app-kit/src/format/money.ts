@@ -29,7 +29,7 @@ export function formatUsdCost(value: unknown): string | null {
 	if (!Number.isFinite(amount) || amount < 0) return null;
 	if (amount === 0) return "$0";
 	if (amount >= 0.01) {
-		const [whole, fraction = ""] = amount.toFixed(4).split(".");
+		const [whole = "0", fraction = ""] = amount.toFixed(4).split(".");
 		const trimmed = fraction.replace(/0+$/, "");
 		const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 		return `$${grouped}${trimmed ? `.${trimmed}` : ""}`;
