@@ -11,6 +11,7 @@ import { fetchModelPricingSources, publicPricingRouteIdentity } from "@/models/p
 import { publicProviderDisplayName, publicProviderPayload, STEALTH_PROVIDER_DISPLAY_NAME } from "@/models/provider-identity";
 import { buildFreeRouterCatalogueRow, fetchFreeRouterOverview } from "@/models/free-router";
 import { normalizeModelLicense } from "@/models/license";
+import { sharedModelPricingRows, sharedProviderAttemptHealthRows, sharedStealthProviderIds } from "@/models/shared-model-queries";
 import { withPublicCache, type PublicCachePolicy } from "@/http/cache";
 import { mapProfileRows } from "@/benchmarks/reader";
 import {
@@ -319,14 +320,8 @@ export function internalProviderFilters(
 	}))].sort();
 }
 
-async function stealthProviderIdsForModel(env: Env, modelId: string): Promise<Set<string>> {
-	const { data, error } = await getDataClient(env)
-		.from("v2_model_provider_routes")
-		.select("provider_slug")
-		.eq("model_slug", modelId)
-		.eq("is_stealth", true);
-	if (error) throw error;
-	return new Set((data ?? []).map((row) => String(row.provider_slug ?? "").trim()).filter(Boolean));
+function stealthProviderIdsForModel(env: Env, modelId: string): Promise<Set<string>> {
+	return sharedStealthProviderIds(env, modelId);
 }
 
 function mapUsageDailyRow(row: Record<string, unknown>, stealthProviderIds: ReadonlySet<string> = new Set()) {
@@ -1473,21 +1468,16 @@ publicModelsRouter.get("/:modelId/effective-pricing-daily", async (c) => {
  * RPC is not deployed yet or fails, the model page keeps its request-level uptime.
  */
 async function loadProviderAttemptHealth(
-	client: ReturnType<typeof getDataClient>,
+	env: Env,
 	modelId: string,
 	windowDays: number,
 ): Promise<ProviderAttemptHealth[]> {
 	try {
-		const result = await client.rpc("get_v2_model_provider_attempt_health", { p_model_slug: modelId, p_window_days: windowDays });
-		if (result.error) {
-			if (!isMissingAttemptHealthRpcError(result.error)) {
-				console.error("[web-api/models] provider attempt health failed", { modelId, error: result.error });
-			}
-			return [];
-		}
-		return parseAttemptHealthRows(result.data);
+		return parseAttemptHealthRows(await sharedProviderAttemptHealthRows(env, modelId, windowDays));
 	} catch (error) {
-		console.error("[web-api/models] provider attempt health failed", { modelId, error });
+		if (!isMissingAttemptHealthRpcError(error as { code?: string | null; message?: string | null })) {
+			console.error("[web-api/models] provider attempt health failed", { modelId, error });
+		}
 		return [];
 	}
 }
@@ -1509,7 +1499,7 @@ publicModelsRouter.get("/:modelId/provider-health", async (c) => {
 		const client = getDataClient(c.env);
 		const [v2, attemptHealthRows] = await Promise.all([
 			client.rpc("get_v2_model_provider_tier_health_metrics", { p_model_slug: modelId, p_window_days: windowDays, p_percentile: percentile / 100 }),
-			loadProviderAttemptHealth(client, modelId, windowDays),
+			loadProviderAttemptHealth(c.env, modelId, windowDays),
 		]);
 		let healthError = v2.error;
 		let healthData = v2.data;
@@ -1734,25 +1724,17 @@ publicModelsRouter.get("/:modelId/subscription-plans", async (c) => {
 publicModelsRouter.get("/:modelId/pricing", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
-		const client = getDataClient(c.env);
 		const requestedServiceTier = c.req.query("service_tier")?.trim().toLowerCase() || null;
-		const v2Pricing = await client.rpc("get_v2_model_pricing", {
-			p_model_slug: modelId,
-			p_region: c.req.query("region")?.trim().toLowerCase() || null,
-			p_service_tier: requestedServiceTier,
-		});
-		if (!v2Pricing.error && Array.isArray(v2Pricing.data)) {
-			const providers = publicProviderPayload(v2Pricing.data as Array<Record<string, unknown>>);
-			if (c.req.query("shape") === "source") {
-				return withPublicCache(c.json({
-					modelId,
-					provider_rows: providers.map((row) => row.provider).filter(Boolean),
-					pricing_rules: providers.flatMap((row) => Array.isArray(row.pricing_rules) ? row.pricing_rules : []),
-				}), sectionPolicy("pricing", modelId));
-			}
-			return withPublicCache(c.json({ modelId, providers }), sectionPolicy("pricing", modelId));
+		const pricingRows = await sharedModelPricingRows(c.env, modelId, c.req.query("region")?.trim().toLowerCase() || null, requestedServiceTier);
+		const providers = publicProviderPayload(pricingRows);
+		if (c.req.query("shape") === "source") {
+			return withPublicCache(c.json({
+				modelId,
+				provider_rows: providers.map((row) => row.provider).filter(Boolean),
+				pricing_rules: providers.flatMap((row) => Array.isArray(row.pricing_rules) ? row.pricing_rules : []),
+			}), sectionPolicy("pricing", modelId));
 		}
-		throw v2Pricing.error ?? new Error("V2 pricing query returned an invalid payload");
+		return withPublicCache(c.json({ modelId, providers }), sectionPolicy("pricing", modelId));
 	} catch (error) {
 		console.error("[web-api/models] pricing failed", { modelId, error });
 		return c.json({ error: "pricing_unavailable" }, 503);
@@ -1834,7 +1816,7 @@ publicModelsRouter.get("/:modelId/performance", async (c) => {
 				p_context_bucket: contextBucket,
 			}),
 			stealthProviderIdsForModel(c.env, modelId),
-			includeHealth ? loadProviderAttemptHealth(client, modelId, 3) : Promise.resolve([] as ProviderAttemptHealth[]),
+			includeHealth ? loadProviderAttemptHealth(c.env, modelId, 3) : Promise.resolve([] as ProviderAttemptHealth[]),
 		]);
 		let performance: Record<string, any> | null = null;
 		if (!v2.error && v2.data && !Array.isArray(v2.data) && typeof v2.data === "object") {

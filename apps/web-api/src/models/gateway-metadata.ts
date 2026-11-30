@@ -1,6 +1,7 @@
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { publicProviderDisplayName, publicProviderPayload } from "@/models/provider-identity";
+import { sharedModelPricingRows } from "@/models/shared-model-queries";
 
 type Row = Record<string, unknown>;
 
@@ -154,11 +155,8 @@ function availabilityReason(row: Row, capability: Row, provider: Row | null, now
 
 export async function fetchGatewayMetadataSource(env: Env, modelId: string): Promise<GatewayMetadataSource | null> {
 	const client = getDataClient(env);
-	const v2Pricing = await client.rpc("get_v2_model_pricing", {
-		p_model_slug: modelId,
-		p_region: null,
-		p_service_tier: "standard",
-	});
+	const v2Pricing = await sharedModelPricingRows(env, modelId, null, "standard")
+		.then((data) => ({ data, error: null }), (error: unknown) => ({ data: null, error }));
 	if (!v2Pricing.error && Array.isArray(v2Pricing.data)) {
 		const routeStatusResult = await client
 			.from("v2_model_provider_routes")
