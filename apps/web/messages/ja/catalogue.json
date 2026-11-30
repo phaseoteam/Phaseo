@@ -2259,7 +2259,8 @@
 				"arenaText": "Text Arena",
 				"arenaWebdev": "WebDev Arena",
 				"designArena": "Design Arena",
-				"agentArena": "Agent Arena Index"
+				"agentArena": "Agent Arena Index",
+				"valsIndex": "Vals Index"
 			},
 			"claimSource": "開発元の発表",
 			"showFewer": "表示を減らす",
@@ -2282,7 +2283,9 @@
 				"indexes": "インデックス",
 				"evaluations": "評価",
 				"performance": "速度・価格・信頼性",
-				"charts": "グラフ"
+				"charts": "グラフ",
+				"more": "その他のベンチマーク",
+				"moreCount": "{publishers, plural, other {# 件の発行元}}、{results, plural, other {# 件の結果}}"
 			},
 			"context": {
 				"show": "{benchmark} で近い順位のモデルと比較",

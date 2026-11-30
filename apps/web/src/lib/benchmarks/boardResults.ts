@@ -486,7 +486,7 @@ export function topPercent(rank: number | null | undefined, total: number | null
 // ---------------------------------------------------------------------------------------------
 // Headline indexes
 
-export type IndexKey = "aaIntelligence" | "aaCoding" | "aaAgentic" | "aaProgress" | "epochEci" | "arenaText" | "arenaWebdev" | "designArena" | "agentArena";
+export type IndexKey = "aaIntelligence" | "aaCoding" | "aaAgentic" | "aaProgress" | "epochEci" | "arenaText" | "arenaWebdev" | "designArena" | "valsIndex" | "agentArena";
 
 export const INDEX_DEFINITIONS: ReadonlyArray<{ key: IndexKey; publisher: string; match: (id: string) => number | null }> = [
 	{ key: "aaIntelligence", publisher: "Artificial Analysis", match: versioned(/^aa-intelligence-index-v(\d+)$/) },
@@ -494,9 +494,10 @@ export const INDEX_DEFINITIONS: ReadonlyArray<{ key: IndexKey; publisher: string
 	{ key: "aaAgentic", publisher: "Artificial Analysis", match: versioned(/^aa-agentic-index-v(\d+)$/) },
 	{ key: "aaProgress", publisher: "Artificial Analysis", match: exact("aa-progress-index-v1") },
 	{ key: "epochEci", publisher: "Epoch AI", match: exact("epoch-capabilities-index") },
+	{ key: "designArena", publisher: "Design Arena", match: exact("design-arena-overall") },
+	{ key: "valsIndex", publisher: "Vals AI", match: exact("vals-index") },
 	{ key: "arenaText", publisher: "Arena", match: exact("lmarena-text") },
 	{ key: "arenaWebdev", publisher: "Arena", match: exact("lmarena-webdev") },
-	{ key: "designArena", publisher: "Design Arena", match: exact("design-arena-overall") },
 	{ key: "agentArena", publisher: "Agent Arena", match: exact("agentarena-index") },
 ];
 
@@ -551,7 +552,7 @@ export function publisherRole(item: Pick<ProfileBenchmark, "benchmarkId" | "cate
 }
 
 /** Short forms publishers use in their own board names, beyond the publisher and source names. */
-const PUBLISHER_ALIASES: Record<string, string[]> = { "Artificial Analysis": ["AA"] };
+const PUBLISHER_ALIASES: Record<string, string[]> = { "Artificial Analysis": ["AA"], "Vals AI": ["Vals"] };
 
 function escapeRegExp(value: string) {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -568,10 +569,12 @@ export function publisherDisplayName(name: string, names: Array<string | null | 
 	if (!tags.length) return name;
 	const alternatives = tags.join("|");
 	const short = name.replace(new RegExp(`\\s*\\((?:${alternatives})(?: run)?\\)$`, "i"), "").trim();
-	// Only the publisher's own name (the first) goes from the front, and only when two words remain: a source
-	// can be named after its board ("FrontierMath Tiers 1–3"), and "Design Arena Overall" keeps its name.
+	// Only the publisher's own name (the first, or its short form: "Vals Science Index") goes from the front, and only
+	// when two words remain: a source can be named after its board ("FrontierMath Tiers 1–3"), and "Design Arena
+	// Overall" and "Vals Index" keep their names.
 	const publisher = names.find(Boolean);
-	const rest = publisher ? short.replace(new RegExp(`^${escapeRegExp(publisher)}\\s+`, "i"), "") : short;
+	const leading = publisher ? [publisher, ...(PUBLISHER_ALIASES[publisher] ?? [])].map(escapeRegExp).join("|") : null;
+	const rest = leading ? short.replace(new RegExp(`^(?:${leading})\\s+`, "i"), "") : short;
 	return (rest !== short && rest.split(/\s+/).length >= 2 ? rest : short) || name;
 }
 
@@ -591,6 +594,20 @@ export type PublisherGroup = {
 /** Fewest results a publisher without an index needs for its own section. */
 const MIN_PUBLISHER_SECTION = 3;
 
+/** The publishers whose sections the model page shows open, in this order; every other publisher starts collapsed. */
+export const FEATURED_PUBLISHERS = ["Artificial Analysis", "Epoch AI", "Design Arena", "Vals AI"] as const;
+
+function featuredOrder(group: PublisherGroup) {
+	const position = group.publisher ? (FEATURED_PUBLISHERS as readonly string[]).indexOf(group.publisher) : -1;
+	return position < 0 ? FEATURED_PUBLISHERS.length : position;
+}
+
+/** The featured publishers' sections, in `FEATURED_PUBLISHERS` order, and every other section in its usual order. */
+export function splitFeaturedPublishers(groups: PublisherGroup[]): { featured: PublisherGroup[]; rest: PublisherGroup[] } {
+	const featured = groups.filter((group) => featuredOrder(group) < FEATURED_PUBLISHERS.length).sort((a, b) => featuredOrder(a) - featuredOrder(b));
+	return { featured, rest: groups.filter((group) => !featured.includes(group)) };
+}
+
 function byReach(a: ProfileBenchmark, b: ProfileBenchmark) {
 	return (b.rankedModels ?? 0) - (a.rankedModels ?? 0) || a.name.localeCompare(b.name);
 }
@@ -605,7 +622,7 @@ function indexOrder(benchmarkId: string) {
  * speed, price and reliability measurements. Of a versioned index (AA Intelligence v4 and v5) only the
  * version the headline shows is kept. Publishers with a headline index come first, in the headline's
  * order, then by size. Results without a publisher, and those of publishers with only one or two
- * results, come next; a developer's own claims last.
+ * results, come next; a developer's own claims last. A featured publisher always keeps its own section.
  */
 export function groupByPublisher(benchmarks: ProfileBenchmark[]): PublisherGroup[] {
 	const groups = new Map<string, PublisherGroup>();
@@ -627,7 +644,7 @@ export function groupByPublisher(benchmarks: ProfileBenchmark[]): PublisherGroup
 	// A publisher with only a result or two and no index joins the other results, so a long tail of
 	// one-row sections doesn't bury the rest; those rows still name their source.
 	for (const [key, group] of groups) {
-		if (group.kind !== "publisher" || group.indexes.length || group.evaluations.length + group.performance.length >= MIN_PUBLISHER_SECTION) continue;
+		if (group.kind !== "publisher" || group.indexes.length || featuredOrder(group) < FEATURED_PUBLISHERS.length || group.evaluations.length + group.performance.length >= MIN_PUBLISHER_SECTION) continue;
 		groups.delete(key);
 		const other = groups.get("other") ?? { publisher: null, kind: "other" as const, names: [], indexes: [], evaluations: [], performance: [], count: 0 };
 		other.evaluations.push(...group.evaluations);

@@ -2259,7 +2259,8 @@
 				"arenaText": "Text Arena",
 				"arenaWebdev": "WebDev Arena",
 				"designArena": "Design Arena",
-				"agentArena": "Agent Arena Index"
+				"agentArena": "Agent Arena Index",
+				"valsIndex": "Vals Index"
 			},
 			"claimSource": "Developer's report",
 			"showFewer": "Show fewer",
@@ -2282,7 +2283,9 @@
 				"indexes": "Indexes",
 				"evaluations": "Evaluations",
 				"performance": "Speed, price and reliability",
-				"charts": "Charts"
+				"charts": "Charts",
+				"more": "More benchmarks",
+				"moreCount": "{publishers, plural, one {# publisher} other {# publishers}}, {results, plural, one {# result} other {# results}}"
 			},
 			"context": {
 				"show": "Compare with nearby models on {benchmark}",

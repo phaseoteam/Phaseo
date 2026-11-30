@@ -2259,7 +2259,8 @@
 				"arenaText": "Text Arena",
 				"arenaWebdev": "WebDev Arena",
 				"designArena": "Design Arena",
-				"agentArena": "Agent Arena Index"
+				"agentArena": "Agent Arena Index",
+				"valsIndex": "Vals Index"
 			},
 			"claimSource": "开发者报告",
 			"showFewer": "收起",
@@ -2282,7 +2283,9 @@
 				"indexes": "指数",
 				"evaluations": "评测",
 				"performance": "速度、价格与可靠性",
-				"charts": "图表"
+				"charts": "图表",
+				"more": "更多基准测试",
+				"moreCount": "{publishers, plural, other {# 个发布方}}，{results, plural, other {# 项结果}}"
 			},
 			"context": {
 				"show": "与 {benchmark} 上排名相近的模型比较",

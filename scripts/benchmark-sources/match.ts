@@ -106,8 +106,14 @@ export class ModelMatcher {
 		// A catalogue model may itself end in a word that reads as an effort ("Qwen4 Max", "…-thinking"), so the whole
 		// label is tried before an effort is split off.
 		// A label that is exactly a catalogue slug names that model, even when a near-duplicate slug shares its key.
+		// A disabled or hidden stub ("anthropic/claude-opus-4-7" beside "anthropic/claude-opus-4.7") gives way to the one
+		// live model that shares its key, so its scores reach the model page.
 		const slug = label.trim().toLowerCase();
-		if (this.models.has(slug)) return { kind: "matched", modelSlug: slug, effort: explicitEffort ?? null, via: "exact" };
+		if (this.models.has(slug)) {
+			const live = this.isLive(slug) ? null : this.pick(this.byKey.get(compactKey(withoutPath(slug))));
+			const modelSlug = live?.kind === "matched" && this.isLive(live.modelSlug) ? live.modelSlug : slug;
+			return { kind: "matched", modelSlug, effort: explicitEffort ?? null, via: "exact" };
+		}
 		const whole = withoutPath(label);
 		const attempts: Array<[string, string | null, "exact" | "base"]> = [[whole, explicitEffort ?? null, "exact"]];
 		const { base, effort } = splitEffort(label);
@@ -137,12 +143,14 @@ export class ModelMatcher {
 		if (!slugs?.size) return { kind: "unmatched", candidates: [] };
 		const all = [...slugs];
 		if (all.length === 1) return { kind: "matched", modelSlug: all[0], effort: null };
-		const live = all.filter((slug) => {
-			const model = this.models.get(slug);
-			return model && !model.hidden && (model.status ?? "active") === "active";
-		});
+		const live = all.filter((slug) => this.isLive(slug));
 		if (live.length === 1) return { kind: "matched", modelSlug: live[0], effort: null };
 		return { kind: "unmatched", candidates: all.sort() };
+	}
+
+	private isLive(slug: string) {
+		const model = this.models.get(slug);
+		return Boolean(model && !model.hidden && (model.status ?? "active") === "active");
 	}
 }
 

@@ -23,6 +23,7 @@ import {
 	headlineIndexes,
 	profileEfforts,
 	publisherDisplayName,
+	splitFeaturedPublishers,
 	withoutSupersededIndexes,
 	rowEffort,
 	topPercent,
@@ -202,26 +203,30 @@ function RoleHeading({ children }: { children: ReactNode }) {
 	return <h5 className="pt-4 text-xs font-medium text-muted-foreground">{children}</h5>;
 }
 
-function PublisherSection({ group, expandAll, charts }: { group: PublisherGroup; expandAll: boolean; charts?: ReactNode }) {
+function usePublisherTitle(group: PublisherGroup) {
 	const t = useTranslations("Catalogue.benchmarks.profile");
-	const [showAll, setShowAll] = useState(false);
-	const title = group.publisher ?? (group.kind === "claims" ? t("publishers.claims") : t("publishers.other"));
-	// Indexes always show; evaluations fill the rest of the preview, at least four.
-	const preview = Math.max(CATEGORY_PREVIEW - group.indexes.length, 4);
-	const collapsible = !expandAll && group.evaluations.length > preview;
-	const evaluations = showAll || !collapsible ? group.evaluations : group.evaluations.slice(0, preview);
-	const roles = [group.indexes, group.evaluations, group.performance].filter((items) => items.length).length;
+	return group.publisher ?? (group.kind === "claims" ? t("publishers.claims") : t("publishers.other"));
+}
+
+function PublisherTitle({ group }: { group: PublisherGroup }) {
+	const t = useTranslations("Catalogue.benchmarks.profile");
+	const title = usePublisherTitle(group);
+	return (
+		<span className="flex min-w-0 items-center gap-2 text-base font-semibold">
+			{group.publisher ? <PublisherLogo publisher={group.publisher} size="md" /> : null}
+			<span className="truncate">{title}</span>
+			<span className="shrink-0 text-xs font-normal text-muted-foreground">{t("resultsCount", { count: group.count })}</span>
+		</span>
+	);
+}
+
+function PublisherSection({ group, expandAll, charts }: { group: PublisherGroup; expandAll: boolean; charts?: ReactNode }) {
+	const title = usePublisherTitle(group);
 	const host = hostOf(group.url);
-	const showSource = group.kind !== "publisher";
-	const name = (item: ProfileBenchmark) => (group.kind === "publisher" ? publisherDisplayName(item.name, group.names) : undefined);
 	return (
 		<section aria-label={title}>
 			<div className="flex items-baseline justify-between gap-4 border-b pb-2">
-				<h4 className="flex min-w-0 items-center gap-2 text-base font-semibold">
-					{group.publisher ? <PublisherLogo publisher={group.publisher} size="md" /> : null}
-					<span className="truncate">{title}</span>
-					<span className="shrink-0 text-xs font-normal text-muted-foreground">{t("resultsCount", { count: group.count })}</span>
-				</h4>
+				<h4 className="min-w-0"><PublisherTitle group={group} /></h4>
 				{host ? (
 					<a href={group.url} target="_blank" rel="noopener noreferrer" className="hidden shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline sm:inline-flex">
 						{host}
@@ -229,6 +234,58 @@ function PublisherSection({ group, expandAll, charts }: { group: PublisherGroup;
 					</a>
 				) : null}
 			</div>
+			<PublisherResults group={group} expandAll={expandAll} charts={charts} />
+		</section>
+	);
+}
+
+/**
+ * Every publisher past the featured ones, each collapsed to its heading until opened. A search opens every
+ * publisher with a match, so no result hides behind a closed row.
+ */
+function MorePublishers({ groups, expandAll, chartsFor }: { groups: PublisherGroup[]; expandAll: boolean; chartsFor: (publisher: string | null) => ReactNode }) {
+	const t = useTranslations("Catalogue.benchmarks.profile");
+	const [open, setOpen] = useState<string[]>([]);
+	const keyOf = (group: PublisherGroup) => group.publisher ?? group.kind;
+	const results = groups.reduce((total, group) => total + group.count, 0);
+	return (
+		<section aria-labelledby="more-publishers-heading">
+			<h4 id="more-publishers-heading" className="flex items-baseline gap-2 border-b pb-2 text-base font-semibold">
+				{t("publishers.more")}
+				<span className="text-xs font-normal text-muted-foreground">{t("publishers.moreCount", { publishers: groups.length, results })}</span>
+			</h4>
+			<Accordion type="multiple" value={expandAll ? groups.map(keyOf) : open} onValueChange={(value: string[]) => { if (!expandAll) setOpen(value); }}>
+				{groups.map((group) => (
+					<AccordionItem key={keyOf(group)} value={keyOf(group)}>
+						<AccordionTrigger className="py-3 hover:no-underline"><PublisherTitle group={group} /></AccordionTrigger>
+						<AccordionContent disableAnimation className="pb-4">
+							{group.url ? (
+								<a href={group.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline">
+									{hostOf(group.url)}
+									<ArrowUpRight className="size-3" />
+								</a>
+							) : null}
+							<PublisherResults group={group} expandAll={expandAll} charts={chartsFor(group.publisher)} />
+						</AccordionContent>
+					</AccordionItem>
+				))}
+			</Accordion>
+		</section>
+	);
+}
+
+function PublisherResults({ group, expandAll, charts }: { group: PublisherGroup; expandAll: boolean; charts?: ReactNode }) {
+	const t = useTranslations("Catalogue.benchmarks.profile");
+	const [showAll, setShowAll] = useState(false);
+	// Indexes always show; evaluations fill the rest of the preview, at least four.
+	const preview = Math.max(CATEGORY_PREVIEW - group.indexes.length, 4);
+	const collapsible = !expandAll && group.evaluations.length > preview;
+	const evaluations = showAll || !collapsible ? group.evaluations : group.evaluations.slice(0, preview);
+	const roles = [group.indexes, group.evaluations, group.performance].filter((items) => items.length).length;
+	const showSource = group.kind !== "publisher";
+	const name = (item: ProfileBenchmark) => (group.kind === "publisher" ? publisherDisplayName(item.name, group.names) : undefined);
+	return (
+		<>
 			{group.kind === "claims" ? <p className="pt-2 text-xs text-muted-foreground">{t("publishers.claimsNote")}</p> : null}
 			{group.indexes.length ? (
 				<>
@@ -263,7 +320,7 @@ function PublisherSection({ group, expandAll, charts }: { group: PublisherGroup;
 					</AccordionItem>
 				</Accordion>
 			) : null}
-		</section>
+		</>
 	);
 }
 
@@ -287,6 +344,7 @@ export function ModelBenchmarkProfile({ rows, charts = [], modelId }: { rows: Pr
 	const filtered = normalizedQuery ? benchmarks.filter((item) => `${item.name} ${item.benchmarkId} ${item.primary.publisher ?? ""}`.toLocaleLowerCase().includes(normalizedQuery)) : benchmarks;
 	const groups = groupByCategory(filtered);
 	const publishers = groupByPublisher(filtered);
+	const { featured, rest } = splitFeaturedPublishers(publishers);
 	const hasClaims = benchmarks.some((item) => item.selfReported);
 	// Each publisher's charts go in its section; charts whose publisher has no section here go at the end.
 	const placedCharts = new Set(view === "publisher" ? publishers.flatMap((group) => (group.publisher ? [group.publisher] : [])) : []);
@@ -331,7 +389,8 @@ export function ModelBenchmarkProfile({ rows, charts = [], modelId }: { rows: Pr
 					<p className="py-6 text-sm text-muted-foreground">{effort && !normalizedQuery ? t("noEffortResults") : t("noMatches")}</p>
 				) : view === "publisher" ? (
 					<div className="space-y-10">
-						{publishers.map((group) => <PublisherSection key={group.publisher ?? group.kind} group={group} expandAll={Boolean(normalizedQuery)} charts={chartsFor(group.publisher)} />)}
+						{featured.map((group) => <PublisherSection key={group.publisher ?? group.kind} group={group} expandAll={Boolean(normalizedQuery)} charts={chartsFor(group.publisher)} />)}
+						{rest.length ? <MorePublishers groups={rest} expandAll={Boolean(normalizedQuery)} chartsFor={chartsFor} /> : null}
 					</div>
 				) : (
 					<div className="grid gap-x-10 gap-y-8 xl:grid-cols-2">

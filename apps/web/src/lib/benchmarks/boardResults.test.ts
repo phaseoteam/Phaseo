@@ -17,6 +17,7 @@ import {
 	formatInterval,
 	groupByCategory,
 	groupByPublisher,
+	splitFeaturedPublishers,
 	neighbourWindow,
 	headlineIndexes,
 	normalizeCategory,
@@ -327,6 +328,17 @@ describe("groupByPublisher", () => {
 		expect(current).toContain("aa-gpqa-diamond");
 	});
 
+	it("opens the featured publishers first, in their own order, even with a single result", () => {
+		const { featured, rest } = splitFeaturedPublishers(groupByPublisher(buildProfile([
+			...rows,
+			profile({ id: "vals", benchmarkId: "vals-index", benchmarkName: "Vals Index", score: 61, sourceId: "vals-index", publisher: "Vals AI", category: "general" }),
+			profile({ id: "design", benchmarkId: "design-arena-website", benchmarkName: "Design Arena: Website", score: 1300, sourceId: "design-arena", publisher: "Design Arena", category: "creative" }),
+		])));
+		expect(featured.map((group) => group.publisher)).toEqual(["Artificial Analysis", "Design Arena", "Vals AI"]);
+		expect(featured.find((group) => group.publisher === "Design Arena")?.evaluations.map((item) => item.benchmarkId)).toEqual(["design-arena-website"]);
+		expect(rest.map((group) => group.publisher ?? group.kind)).toEqual(["Arena", "other", "claims"]);
+	});
+
 	it("names roles", () => {
 		expect(publisherRole({ benchmarkId: "aa-openness-index", category: "general" })).toBe("index");
 		expect(publisherRole({ benchmarkId: "aa-intelligence-index-cost-v4", category: "cost" })).toBe("performance");
@@ -336,6 +348,13 @@ describe("groupByPublisher", () => {
 
 describe("publisherDisplayName", () => {
 	const aa = ["Artificial Analysis", "Artificial Analysis evaluations"];
+	it("drops Vals' short tag from either end, but keeps the Vals Index whole", () => {
+		const vals = ["Vals AI", "Vals AI LegalBench"];
+		expect(publisherDisplayName("LegalBench (Vals)", vals)).toBe("LegalBench");
+		expect(publisherDisplayName("Vals TaxEval v2", vals)).toBe("TaxEval v2");
+		expect(publisherDisplayName("Vals Multimodal Index v1.2", vals)).toBe("Multimodal Index v1.2");
+		expect(publisherDisplayName("Vals Index", vals)).toBe("Vals Index");
+	});
 	it("drops the publisher tag inside its own section", () => {
 		expect(publisherDisplayName("GPQA Diamond (AA)", aa)).toBe("GPQA Diamond");
 		expect(publisherDisplayName("Output speed (Artificial Analysis)", aa)).toBe("Output speed");

@@ -2259,7 +2259,8 @@
 				"arenaText": "Text Arena",
 				"arenaWebdev": "WebDev Arena",
 				"designArena": "Design Arena",
-				"agentArena": "Agent Arena Index"
+				"agentArena": "Agent Arena Index",
+				"valsIndex": "Vals Index"
 			},
 			"claimSource": "تقرير المطوّر",
 			"showFewer": "عرض أقل",
@@ -2282,7 +2283,9 @@
 				"indexes": "المؤشرات",
 				"evaluations": "التقييمات",
 				"performance": "السرعة والسعر والموثوقية",
-				"charts": "الرسوم البيانية"
+				"charts": "الرسوم البيانية",
+				"more": "المزيد من المعايير",
+				"moreCount": "{publishers, plural, zero {# ناشر} one {ناشر واحد} two {ناشران} few {# ناشرين} many {# ناشرًا} other {# ناشر}}، {results, plural, zero {# نتيجة} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}"
 			},
 			"context": {
 				"show": "قارن بالنماذج القريبة في {benchmark}",

@@ -16,6 +16,9 @@ const models = [
 	{ model_slug: "google/gemini-4-neon-preview", name: "Gemini 4 Neon", status: "retired", hidden: true },
 	{ model_slug: "acme/twin", name: "Twin", status: "active", hidden: false },
 	{ model_slug: "other/twin", name: "Twin", status: "active", hidden: false },
+	{ model_slug: "anthropic/claude-opus-4.7", name: "Claude Opus 4.7", status: "active", hidden: false },
+	{ model_slug: "anthropic/claude-opus-4-7", name: "Claude Opus 4 7", status: "disabled", hidden: false },
+	{ model_slug: "anthropic/claude-opus-3-9", name: "Claude Opus 3 9", status: "retired", hidden: false },
 ];
 const matcher = new ModelMatcher(models, [{ alias_slug: "openai/gpt-6.2-astra-latest", model_slug: "openai/gpt-6.2-astra" }], [
 	{ source_id: "demo", label: "mystery model", model_slug: "qwen/qwen4-max", effort: null, ignored: false },
@@ -52,6 +55,11 @@ describe("ModelMatcher", () => {
 		assert.equal((matcher.match("demo", "Gemini 4 Neon") as { modelSlug: string }).modelSlug, "google/gemini-4-neon");
 		assert.deepEqual(matcher.match("demo", "Twin"), { kind: "unmatched", candidates: ["acme/twin", "other/twin"] });
 		assert.equal((matcher.match("demo", "acme/twin") as { modelSlug: string }).modelSlug, "acme/twin");
+	});
+	it("sends a label naming a disabled stub's slug to the live model of the same name", () => {
+		assert.deepEqual(matcher.match("demo", "anthropic/claude-opus-4-7"), { kind: "matched", modelSlug: "anthropic/claude-opus-4.7", effort: null, via: "exact" });
+		// With no live twin, the stub still takes its own label.
+		assert.equal((matcher.match("demo", "anthropic/claude-opus-3-9") as { modelSlug: string }).modelSlug, "anthropic/claude-opus-3-9");
 	});
 	it("handles release dates without crossing them", () => {
 		assert.equal((matcher.match("demo", "qwen3.8-max-0902") as { modelSlug: string }).modelSlug, "qwen/qwen3.8-max-0902");

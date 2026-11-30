@@ -2259,7 +2259,8 @@
 				"arenaText": "Text Arena",
 				"arenaWebdev": "WebDev Arena",
 				"designArena": "Design Arena",
-				"agentArena": "Agent Arena Index"
+				"agentArena": "Agent Arena Index",
+				"valsIndex": "Vals Index"
 			},
 			"claimSource": "डेवलपर की रिपोर्ट",
 			"showFewer": "कम दिखाएँ",
@@ -2282,7 +2283,9 @@
 				"indexes": "सूचकांक",
 				"evaluations": "मूल्यांकन",
 				"performance": "गति, मूल्य और विश्वसनीयता",
-				"charts": "चार्ट"
+				"charts": "चार्ट",
+				"more": "और बेंचमार्क",
+				"moreCount": "{publishers, plural, one {# प्रकाशक} other {# प्रकाशक}}, {results, plural, one {# परिणाम} other {# परिणाम}}"
 			},
 			"context": {
 				"show": "{benchmark} पर आसपास के मॉडल से तुलना करें",
