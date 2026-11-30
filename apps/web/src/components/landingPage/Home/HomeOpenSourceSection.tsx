@@ -26,6 +26,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const CTA_TICKER_PAIRS = [
 	{
@@ -404,9 +405,7 @@ function FirstPromptCodeBlock({
 	}, []);
 
 	const handleCopy = async () => {
-		await navigator.clipboard.writeText(
-			activeSnippet.code(copyModelId ?? modelId)
-		);
+		if (!(await writeClipboardText(activeSnippet.code(copyModelId ?? modelId)))) return;
 		if (copyResetTimeoutRef.current) {
 			window.clearTimeout(copyResetTimeoutRef.current);
 		}

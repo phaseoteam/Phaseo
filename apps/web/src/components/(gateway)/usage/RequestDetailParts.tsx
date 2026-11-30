@@ -17,6 +17,7 @@ import {
 	RequestRow,
 } from "@/features/gateway/usage/server-actions";
 import { cn } from "@/lib/utils";
+import { writeClipboardText } from "@/lib/clipboard";
 
 export function RequestHeader({
 	request,
@@ -99,13 +100,14 @@ export function CopyableText({ value, ariaLabel }: { value: string; ariaLabel: s
 	const t = useTranslations("SettingsUI");
 	const [copied, setCopied] = React.useState(false);
 	const copy = React.useCallback(() => {
-		void navigator.clipboard
-			.writeText(value)
-			.then(() => {
-				setCopied(true);
-				window.setTimeout(() => setCopied(false), 1500);
-			})
-			.catch(() => setCopied(false));
+		void writeClipboardText(value).then((ok) => {
+			if (!ok) {
+				setCopied(false);
+				return;
+			}
+			setCopied(true);
+			window.setTimeout(() => setCopied(false), 1500);
+		});
 	}, [value]);
 
 	return (

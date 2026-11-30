@@ -14,6 +14,7 @@ import { CompareCalculator, ComparePricing } from "./ComparePricing";
 import { CompareProviders } from "./CompareProviders";
 import { activeTier, applyRoute, buildVerdicts, type RouteChoice } from "./compareViewMath";
 import type { CompareView as CompareViewData, CompareViewUsageByModel } from "./types";
+import { writeClipboardText } from "@/lib/clipboard";
 
 export function CompareView({
 	view,
@@ -47,7 +48,7 @@ export function CompareView({
 
 	const copyLink = async () => {
 		try {
-			await navigator.clipboard.writeText(window.location.href);
+			if (!(await writeClipboardText(window.location.href))) throw new Error("Clipboard write failed");
 			setCopied(true);
 			window.setTimeout(() => setCopied(false), 2000);
 		} catch {

@@ -138,6 +138,7 @@ import {
 	subscribeToPricingTimezoneMode,
 } from "./pricingTimeWindows";
 import { renderCompactTierSummary, renderSecondaryTierSummary, renderTablePriceSummary } from "./ProviderTierSummary";
+import { writeClipboardText } from "@/lib/clipboard";
 
 export { getProviderTableDiscountBadge } from "./providerDiscounts";
 
@@ -1454,7 +1455,7 @@ export default function ProviderCard({
 	};
 	const copyInspectorValue = async (value: string) => {
 		try {
-			await navigator.clipboard.writeText(value);
+			if (!(await writeClipboardText(value))) throw new Error("Clipboard write failed");
 			setCopiedInspectorValue(value);
 			window.setTimeout(() => {
 				setCopiedInspectorValue((current) => (current === value ? null : current));

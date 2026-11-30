@@ -16,6 +16,7 @@ import { AlertTriangle, Copy, Check } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface RegenerateSecretDialogProps {
 	clientId: string;
@@ -63,7 +64,7 @@ export default function RegenerateSecretDialog({
 
 	const copySecret = () => {
 		if (newSecret) {
-			navigator.clipboard.writeText(newSecret);
+			void writeClipboardText(newSecret);
 			setCopied(true);
 			toast.success(t("credits.New client secret copied to clipboard" as never));
 			setTimeout(() => setCopied(false), 2000);

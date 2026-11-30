@@ -38,6 +38,7 @@ import {
 	type PriceCardLabels,
 } from "./priceCardRows";
 import { PriceCardRowList } from "./PriceCardRowList";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type ModelCardLike = Omit<ModelCardType, "gateway_status"> & {
 	gateway_status?:
@@ -933,7 +934,7 @@ function ModelCardImpl({
 
 	const copyModelId = async () => {
 		try {
-			await navigator.clipboard.writeText(displayModelId);
+			if (!(await writeClipboardText(displayModelId))) throw new Error("Clipboard write failed");
 			setCopied(true);
 			setTimeout(() => setCopied(false), 1400);
 		} catch {

@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Logo } from "@/components/Logo";
+import { writeClipboardText } from "@/lib/clipboard";
 
 export function Integrations() {
 	const t = useTranslations("SettingsUI");
@@ -137,7 +138,7 @@ const result = await client.chat.completions.create({
 
 	const handleCopy = async () => {
 		if (!activeSnippet) return;
-		await navigator.clipboard.writeText(activeSnippet.code);
+		if (!(await writeClipboardText(activeSnippet.code))) return;
 		setCopied(true);
 		setTimeout(() => setCopied(false), 2000);
 	};

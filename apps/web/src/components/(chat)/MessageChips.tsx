@@ -5,6 +5,7 @@ import { chipCopyText, chipLabel, linkLabel, type Chip } from "@phaseo/app-kit/m
 import { InlineChip } from "@phaseo/ui/inline-chip";
 import { GitHubBrandIcon } from "@/components/icons/SocialBrandIcons";
 import { useTranslations } from "@/i18n/react";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type Translate = ReturnType<typeof useTranslations<"Common.ui.messageChips">>;
 const useChipTranslations = () => useTranslations("Common.ui.messageChips");
@@ -18,14 +19,7 @@ function Said({ kind }: { kind: Chip["kind"] }) {
 
 type Copied = "pathCopied" | "commitCopied" | "branchCopied";
 function copy(t: Translate, text: string, copied: Copied) {
-	if (typeof navigator === "undefined" || !navigator.clipboard) {
-		toast.error(t("copyFailed"));
-		return;
-	}
-	void navigator.clipboard.writeText(text).then(
-		() => toast.success(t(copied)),
-		() => toast.error(t("copyFailed")),
-	);
+	void writeClipboardText(text).then((ok) => (ok ? toast.success(t(copied)) : toast.error(t("copyFailed"))));
 }
 
 const openInNewTab = (href: string) => void window.open(href, "_blank", "noopener,noreferrer");

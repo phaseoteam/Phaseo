@@ -46,6 +46,7 @@ import OAuthScopeSelector from "./OAuthScopeSelector";
 import { normalizeOAuthScopes } from "@/lib/oauth/scopes";
 import { updateOAuthAppScopesAction } from "@/features/settings/oauth-apps/actions";
 import { localizedSettingsError } from "@/i18n/error-messages";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface OAuthAppDetailPanelProps {
 	oauthApp: any;
@@ -179,7 +180,7 @@ export default function OAuthAppDetailPanel({
 	}, [recentRequests]);
 
 	const copyClientId = () => {
-		navigator.clipboard.writeText(oauthApp.client_id);
+		void writeClipboardText(oauthApp.client_id);
 		setCopiedId(true);
 		toast.success(t("strings.Client ID copied to clipboard" as never));
 		setTimeout(() => setCopiedId(false), 2000);

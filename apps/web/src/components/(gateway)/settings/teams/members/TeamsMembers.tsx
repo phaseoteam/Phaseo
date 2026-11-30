@@ -60,6 +60,7 @@ import {
 	removeMember,
 	updateMemberRole,
 } from "@/features/settings/teams/memberActions";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface Member {
 	user_id: string;
@@ -385,7 +386,7 @@ export default function TeamsMembers({
 
 	const copyUserId = async (userId: string) => {
 		try {
-			await navigator.clipboard.writeText(userId);
+			if (!(await writeClipboardText(userId))) throw new Error("Clipboard write failed");
 			toast.success(s("Copied user ID"));
 		} catch {
 			toast.error(s("Unable to copy user ID"));

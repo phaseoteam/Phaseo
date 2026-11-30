@@ -54,6 +54,7 @@ import {
 import { APP_CATEGORY_VISUALS } from "./appCategoryVisuals";
 import EditAppDialog from "./EditAppDialog";
 import MergeAppDialog from "./MergeAppDialog";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type AppItem = {
 	id: string;
@@ -303,10 +304,9 @@ export default function AppsPanel({ apps }: { apps: AppItem[] }) {
 					<DropdownMenuItem
 						className="rounded-md"
 						onClick={() => {
-							navigator.clipboard
-								.writeText(attributionHeaders)
-														.then(() => toast.success(s("Attribution headers copied")))
-														.catch(() => toast.error(s("Failed to copy headers")));
+							void writeClipboardText(attributionHeaders).then((ok) =>
+								ok ? toast.success(s("Attribution headers copied")) : toast.error(s("Failed to copy headers")),
+							);
 						}}
 					>
 						<Copy className="mr-2 size-4" />
