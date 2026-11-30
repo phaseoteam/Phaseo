@@ -6,6 +6,16 @@ import { createAdminClient } from "../apps/web/src/utils/supabase/admin";
 import { decodePublicData, publicDataManifest } from "./artificial-analysis/public-page";
 import { PROGRESS_INDEX_ID, PROGRESS_INDEX_URL, progressIndexRows, staleProgressResultIds } from "./artificial-analysis/progress-index";
 
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+/** `{ source_id }` when the source is registered in v2_benchmark_sources, else nothing, so a missing registry row can't fail the write. */
+async function registeredSource(db: AdminClient, sourceId: string): Promise<{ source_id?: string }> {
+	const { data, error } = await db.from("v2_benchmark_sources").select("source_id").eq("source_id", sourceId).maybeSingle();
+	if (error) throw error;
+	if (!data) console.warn(`Benchmark source ${sourceId} is not registered yet; the boards keep their current source.`);
+	return data ? { source_id: sourceId } : {};
+}
+
 for (const file of ["apps/web/.env.local", ".env.local", ".env"]) {
 	if (existsSync(resolve(file))) loadEnvFile(resolve(file));
 }
@@ -53,7 +63,8 @@ async function main() {
 	if (activeError) throw activeError;
 	const stale = staleProgressResultIds((active ?? []).map((row) => row.result_id), results.map((row) => row.result_id));
 
-	const { error: benchmarkError } = await db.from("v2_benchmarks").upsert({ benchmark_id: PROGRESS_INDEX_ID, name: "Artificial Analysis Progress Index v1", category: "general", ascending_order: true, benchmark_type: "numerical", link: PROGRESS_INDEX_URL, total_models: new Set(rows.map((row) => row.modelSlug)).size, updated_at: updatedAt }, { onConflict: "benchmark_id" });
+	const source = await registeredSource(db, "artificial-analysis");
+	const { error: benchmarkError } = await db.from("v2_benchmarks").upsert({ benchmark_id: PROGRESS_INDEX_ID, name: "Artificial Analysis Progress Index v1", category: "general", ascending_order: true, benchmark_type: "numerical", link: PROGRESS_INDEX_URL, ...source, total_models: new Set(rows.map((row) => row.modelSlug)).size, updated_at: updatedAt }, { onConflict: "benchmark_id" });
 	if (benchmarkError) throw benchmarkError;
 	for (let index = 0; index < results.length; index += 250) {
 		const { error } = await db.from("v2_benchmark_results").upsert(results.slice(index, index + 250), { onConflict: "result_id" });

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+	publisherShortName,
 	activeChartAxis,
 	activeEffort,
 	boardColumns,
+	rowsAtProfileEffort,
 	boardSourceLink,
 	showEffortFilter,
 	buildLeaderboard,
@@ -15,12 +17,19 @@ import {
 	formatBenchmarkValue,
 	formatInterval,
 	groupByCategory,
+	groupByPublisher,
+	splitFeaturedPublishers,
+	neighbourWindow,
 	headlineIndexes,
 	normalizeCategory,
 	profileEfforts,
+	publisherDisplayName,
+	publisherRole,
 	sortEfforts,
 	topPercent,
 	unitKind,
+	visibleLabColour,
+	withoutSupersededIndexes,
 	utcDateFormat,
 	type BoardRow,
 	type ProfileRow,
@@ -213,6 +222,183 @@ describe("buildProfile", () => {
 			["aaIntelligence", "aa-intelligence-index-v5", 2],
 			["arenaText", "lmarena-text", 1],
 		]);
+	});
+});
+
+describe("visibleLabColour", () => {
+	it("keeps mid colours and drops ones that vanish on a light or dark page", () => {
+		expect(visibleLabColour("#d97757")).toBe("#d97757");
+		expect(visibleLabColour("000000")).toBeNull();
+		expect(visibleLabColour("#ffffff")).toBeNull();
+		expect(visibleLabColour("#0a0a0a")).toBeNull();
+		expect(visibleLabColour("#333333")).toBeNull();
+		expect(visibleLabColour("#4285F4")).toBe("#4285F4");
+		expect(visibleLabColour("#fff59d")).toBeNull();
+		expect(visibleLabColour("teal")).toBeNull();
+		expect(visibleLabColour(null)).toBeNull();
+	});
+});
+
+describe("rowsAtProfileEffort", () => {
+	it("ranks each model by the result its own profile row shows, whatever the other models report", () => {
+		const boardRows = [
+			// m: an untagged independent 70 and a "low" developer claim of 90. Its profile shows 70 at "low".
+			row({ id: "a", modelId: "m", score: 70, effort: null }),
+			row({ id: "b", modelId: "m", score: 90, effort: "low", selfReported: true }),
+			// n reports efforts: only its "low" result counts.
+			row({ id: "c", modelId: "n", score: 50, effort: "low" }),
+			row({ id: "d", modelId: "n", score: 95, effort: "high" }),
+			// o reports efforts but not "low": it leaves the board, as the benchmark leaves its profile.
+			row({ id: "e", modelId: "o", score: 99, effort: "high" }),
+			// p has only claims: its claim at "low" counts.
+			row({ id: "f", modelId: "p", score: 60, effort: "low", selfReported: true }),
+			row({ id: "g", modelId: "p", score: 80, effort: "high", selfReported: true }),
+		];
+		const board = buildLeaderboard(rowsAtProfileEffort(boardRows, "low"), { higherIsBetter: true });
+		expect(board.map((entry) => [entry.best.modelId, entry.best.score])).toEqual([["m", 70], ["p", 60], ["n", 50]]);
+		const profileRows = [profile({ id: "a", benchmarkId: "x", score: 70 }), profile({ id: "b", benchmarkId: "x", score: 90, effort: "low", selfReported: true })];
+		expect(buildProfile(profileRows, "low")[0].primary.score).toBe(70);
+		expect(rowsAtProfileEffort(boardRows, null)).toBe(boardRows);
+	});
+});
+
+describe("neighbourWindow", () => {
+	const board = buildLeaderboard(Array.from({ length: 20 }, (_, index) => row({ id: String(index), modelId: `m${index}`, modelName: `M${index}`, score: 100 - index })), { higherIsBetter: true });
+
+	it("centres on the model and fills from the other side at the edges", () => {
+		expect(neighbourWindow(board, "m10", { around: 2 }).entries.map(({ entry }) => entry.best.modelId)).toEqual(["m8", "m9", "m10", "m11", "m12"]);
+		expect(neighbourWindow(board, "m0", { around: 2 }).entries.map(({ entry }) => entry.best.modelId)).toEqual(["m0", "m1", "m2", "m3", "m4"]);
+		expect(neighbourWindow(board, "m19", { around: 2 }).entries.map(({ entry }) => entry.best.modelId)).toEqual(["m15", "m16", "m17", "m18", "m19"]);
+		expect(neighbourWindow(board, "missing", { around: 1 }).entries.map(({ entry }) => entry.best.modelId)).toEqual(["m0", "m1", "m2"]);
+		expect(neighbourWindow(board, "m10").total).toBe(20);
+	});
+
+	it("gives the better score the longer bar in either direction", () => {
+		const [best, , worst] = neighbourWindow(board, "m1", { around: 1 }).entries;
+		expect([best.width, worst.width]).toEqual([100, 15]);
+		const lower = neighbourWindow(board, "m1", { around: 1, higherIsBetter: false }).entries;
+		expect([lower[0].width, lower[2].width]).toEqual([15, 100]);
+	});
+});
+
+describe("groupByPublisher", () => {
+	const aa = { publisher: "Artificial Analysis", sourceName: "Artificial Analysis evaluations", sourceUrl: "https://artificialanalysis.ai/evaluations" };
+	const rows = [
+		profile({ id: "ii4", benchmarkId: "aa-intelligence-index-v4", benchmarkName: "Artificial Analysis Intelligence Index", score: 40.7, category: "general", rank: 31, rankedModels: 397, ...aa }),
+		profile({ id: "ii5", benchmarkId: "aa-intelligence-index-v5", benchmarkName: "Artificial Analysis Intelligence Index", score: 44, category: "general", rank: 9, rankedModels: 139, ...aa }),
+		profile({ id: "coding", benchmarkId: "aa-coding-index-v4", benchmarkName: "Artificial Analysis Coding Index", score: 73.6, category: "coding", ...aa }),
+		profile({ id: "gpqa", benchmarkId: "aa-gpqa-diamond", benchmarkName: "GPQA Diamond (AA)", score: 91.4, sourceId: "artificial-analysis", category: "science", rankedModels: 261, ...aa }),
+		profile({ id: "hle", benchmarkId: "aa-hle", benchmarkName: "Humanity's Last Exam (AA)", score: 42.3, sourceId: "artificial-analysis", category: "reasoning", rankedModels: 283, ...aa }),
+		profile({ id: "speed", benchmarkId: "aa-output-speed", benchmarkName: "Output speed (Artificial Analysis)", score: 82, sourceId: "artificial-analysis", category: "speed", ...aa }),
+		profile({ id: "arena", benchmarkId: "lmarena-text", benchmarkName: "LMArena Text", score: 1501, sourceId: "lmarena", publisher: "Arena", category: "general", rankedModels: 263 }),
+		profile({ id: "curated", benchmarkId: "old-eval", benchmarkName: "Old eval", score: 50, category: "general" }),
+		profile({ id: "clock", benchmarkId: "clockbench", benchmarkName: "ClockBench", score: 15, sourceId: "clockbench", publisher: "ClockBench", category: "reasoning", rankedModels: 32 }),
+		profile({ id: "claim", benchmarkId: "swe", benchmarkName: "SWE-bench", score: 70, selfReported: true, category: "coding" }),
+	];
+	const groups = groupByPublisher(buildProfile(rows));
+
+	it("keeps a publisher's indexes, evaluations and measurements together, newest index version only", () => {
+		const [first] = groups;
+		expect(first.publisher).toBe("Artificial Analysis");
+		expect(first.indexes.map((item) => item.benchmarkId)).toEqual(["aa-intelligence-index-v5", "aa-coding-index-v4"]);
+		expect(first.evaluations.map((item) => item.benchmarkId)).toEqual(["aa-hle", "aa-gpqa-diamond"]);
+		expect(first.performance.map((item) => item.benchmarkId)).toEqual(["aa-output-speed"]);
+		expect(first.url).toBe("https://artificialanalysis.ai/evaluations");
+		expect(first.count).toBe(5);
+	});
+
+	it("orders publishers by headline index, then puts small publishers, unattributed results and claims last", () => {
+		expect(groups.map((group) => group.publisher ?? group.kind)).toEqual(["Artificial Analysis", "Arena", "other", "claims"]);
+		expect(groups.find((group) => group.kind === "other")?.evaluations.map((item) => item.benchmarkId)).toEqual(["clockbench", "old-eval"]);
+	});
+
+	it("keeps small publishers' speed and price unranked and drops older index versions anywhere", () => {
+		const merged = groupByPublisher(buildProfile([
+			profile({ id: "v4", benchmarkId: "aa-intelligence-index-v4", benchmarkName: "Intelligence Index", score: 40, category: "general" }),
+			profile({ id: "v5", benchmarkId: "aa-intelligence-index-v5", benchmarkName: "Intelligence Index", score: 44, category: "general" }),
+			profile({ id: "ttft", benchmarkId: "tiny-ttft", benchmarkName: "TTFT", score: 2, sourceId: "tiny", publisher: "Tiny", category: "speed", rank: 5, rankedModels: 9 }),
+		]));
+		const other = merged.find((group) => group.kind === "other")!;
+		expect(other.evaluations.map((item) => item.benchmarkId)).toEqual(["aa-intelligence-index-v5"]);
+		expect(other.performance.map((item) => item.benchmarkId)).toEqual(["tiny-ttft"]);
+	});
+
+	it("keeps unattributed and self-reported speed results unranked", () => {
+		const groups = groupByPublisher(buildProfile([
+			profile({ id: "speed", benchmarkId: "plain-speed", benchmarkName: "Speed", score: 50, category: "speed", rank: 2, rankedModels: 9 }),
+			profile({ id: "claim", benchmarkId: "claimed-speed", benchmarkName: "Claimed speed", score: 60, selfReported: true, category: "speed" }),
+		]));
+		expect(groups.find((group) => group.kind === "other")?.performance.map((item) => item.benchmarkId)).toEqual(["plain-speed"]);
+		expect(groups.find((group) => group.kind === "claims")?.performance.map((item) => item.benchmarkId)).toEqual(["claimed-speed"]);
+	});
+
+	it("drops superseded index versions before any search or grouping", () => {
+		const current = withoutSupersededIndexes(buildProfile(rows)).map((item) => item.benchmarkId);
+		expect(current).not.toContain("aa-intelligence-index-v4");
+		expect(current).toContain("aa-intelligence-index-v5");
+		expect(current).toContain("aa-gpqa-diamond");
+	});
+
+	it("keeps v4 out at an effort v5 lacks", () => {
+		const versions = [
+			profile({ id: "v4", benchmarkId: "aa-intelligence-index-v4", score: 40, effort: "low" }),
+			profile({ id: "v5", benchmarkId: "aa-intelligence-index-v5", score: 44, effort: "max" }),
+		];
+		const all = buildProfile(versions);
+		expect(withoutSupersededIndexes(buildProfile(versions, "low"), all).map((item) => item.benchmarkId)).toEqual([]);
+		expect(withoutSupersededIndexes(all).map((item) => item.benchmarkId)).toEqual(["aa-intelligence-index-v5"]);
+	});
+
+	it("keeps an index whose only result is text, since no shown version supersedes it", () => {
+		const textOnly = buildProfile([profile({ id: "eci", benchmarkId: "epoch-capabilities-index", score: null, scoreText: "n/a" })]);
+		expect(withoutSupersededIndexes(textOnly).map((item) => item.benchmarkId)).toEqual(["epoch-capabilities-index"]);
+	});
+
+	it("opens the featured publishers first, in their own order, even with a single result", () => {
+		const { featured, rest } = splitFeaturedPublishers(groupByPublisher(buildProfile([
+			...rows,
+			profile({ id: "vals", benchmarkId: "vals-index", benchmarkName: "Vals Index", score: 61, sourceId: "vals-index", publisher: "Vals AI", category: "general" }),
+			profile({ id: "design", benchmarkId: "design-arena-website", benchmarkName: "Design Arena: Website", score: 1300, sourceId: "design-arena", publisher: "Intelligence (formerly Design Arena)", category: "creative" }),
+		])));
+		expect(featured.map((group) => group.publisher)).toEqual(["Artificial Analysis", "Intelligence (formerly Design Arena)", "Vals AI"]);
+		expect(featured.find((group) => group.publisher === "Intelligence (formerly Design Arena)")?.evaluations.map((item) => item.benchmarkId)).toEqual(["design-arena-website"]);
+		expect(rest.map((group) => group.publisher ?? group.kind)).toEqual(["Arena", "other", "claims"]);
+	});
+
+	it("names roles", () => {
+		expect(publisherRole({ benchmarkId: "aa-openness-index", category: "general" })).toBe("index");
+		expect(publisherRole({ benchmarkId: "aa-intelligence-index-cost-v4", category: "cost" })).toBe("performance");
+		expect(publisherRole({ benchmarkId: "aa-gpqa-diamond", category: "science" })).toBe("evaluation");
+	});
+});
+
+describe("publisherDisplayName", () => {
+	const aa = ["Artificial Analysis", "Artificial Analysis evaluations"];
+	it("drops Vals' short tag from either end, but keeps the Vals Index whole", () => {
+		const vals = ["Vals AI", "Vals AI LegalBench"];
+		expect(publisherDisplayName("LegalBench (Vals)", vals)).toBe("LegalBench");
+		expect(publisherDisplayName("Vals TaxEval v2", vals)).toBe("TaxEval v2");
+		expect(publisherDisplayName("Vals Multimodal Index v1.2", vals)).toBe("Multimodal Index v1.2");
+		expect(publisherDisplayName("Vals Index", vals)).toBe("Vals Index");
+	});
+	it("drops the publisher tag inside its own section", () => {
+		expect(publisherDisplayName("GPQA Diamond (AA)", aa)).toBe("GPQA Diamond");
+		expect(publisherDisplayName("Output speed (Artificial Analysis)", aa)).toBe("Output speed");
+		expect(publisherDisplayName("Artificial Analysis Coding Index", aa)).toBe("Coding Index");
+		expect(publisherDisplayName("AIME 2026 (MathArena run)", ["MathArena (SRI Lab, ETH Zurich)", "MathArena"])).toBe("AIME 2026");
+	});
+
+	it("drops a former name for the short form", () => {
+		expect(publisherShortName("Intelligence (formerly Design Arena)")).toBe("Intelligence");
+		expect(publisherShortName("MathArena (SRI Lab, ETH Zurich)")).toBe("MathArena (SRI Lab, ETH Zurich)");
+	});
+
+	it("keeps names that would lose their meaning", () => {
+		expect(publisherDisplayName("AA-LCR v1.1", aa)).toBe("AA-LCR v1.1");
+		expect(publisherDisplayName("Design Arena Overall", ["Design Arena"])).toBe("Design Arena Overall");
+		expect(publisherDisplayName("Artificial Analysis", aa)).toBe("Artificial Analysis");
+		expect(publisherDisplayName("LMArena Text", ["Arena", "Arena leaderboards"])).toBe("LMArena Text");
+		expect(publisherDisplayName("FrontierMath Tiers 1–3", ["Epoch AI", "FrontierMath"])).toBe("FrontierMath Tiers 1–3");
 	});
 });
 

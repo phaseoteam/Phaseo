@@ -2194,7 +2194,11 @@
 			"chartHelpLower": "Cada ponto é um modelo na sua melhor configuração. Menor é melhor.",
 			"chartAxis": "Eixo do gráfico",
 			"axisCost": "Custo",
-			"axisRelease": "Data de lançamento"
+			"axisRelease": "Data de lançamento",
+			"moreFromPublisher": "Mais de {publisher}",
+			"allFromPublisher": "Todos os {count} rankings",
+			"indexTag": "Índice",
+			"modelCount": "{count, plural, one {{formatted} modelo} other {{formatted} modelos}}"
 		},
 		"directory": {
 			"recentlyUpdated": "Atualizados recentemente",
@@ -2255,7 +2259,8 @@
 				"arenaText": "Text Arena",
 				"arenaWebdev": "WebDev Arena",
 				"designArena": "Design Arena",
-				"agentArena": "Agent Arena Index"
+				"agentArena": "Agent Arena Index",
+				"valsIndex": "Vals Index"
 			},
 			"claimSource": "Relatório do desenvolvedor",
 			"showFewer": "Mostrar menos",
@@ -2267,7 +2272,29 @@
 			"bestEffort": "Melhor por benchmark",
 			"independentFirst": "Resultados independentes aparecem primeiro. Quando o desenvolvedor também publicou uma pontuação, ela aparece abaixo como autodeclarada.",
 			"noEffortResults": "Nenhum resultado com este esforço.",
-			"noMatches": "Nenhum benchmark corresponde à sua busca."
+			"noMatches": "Nenhum benchmark corresponde à sua busca.",
+			"groupBy": "Agrupar resultados por",
+			"byPublisher": "Publicador",
+			"byCategory": "Categoria",
+			"publishers": {
+				"other": "Outros resultados independentes",
+				"claims": "Informados pelo desenvolvedor",
+				"claimsNote": "Pontuações publicadas pelo desenvolvedor do modelo, ainda sem resultado independente.",
+				"indexes": "Índices",
+				"evaluations": "Avaliações",
+				"performance": "Velocidade, preço e confiabilidade",
+				"charts": "Gráficos",
+				"more": "Mais benchmarks",
+				"moreCount": "{publishers, plural, one {# editor} other {# editores}}, {results, plural, one {# resultado} other {# resultados}}"
+			},
+			"context": {
+				"show": "Comparar com modelos próximos em {benchmark}",
+				"hide": "Ocultar modelos próximos em {benchmark}",
+				"summary": "Modelos próximos, de {total} classificados",
+				"lowerIsBetter": "menor é melhor",
+				"fullLeaderboard": "Ranking completo",
+				"unavailable": "O ranking não está disponível no momento."
+			}
 		}
 	},
 	"rankings": {

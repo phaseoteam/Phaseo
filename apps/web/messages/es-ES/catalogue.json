@@ -2194,7 +2194,11 @@
 			"chartHelpLower": "Cada punto es un modelo en su mejor configuración. Más bajo es mejor.",
 			"chartAxis": "Eje del gráfico",
 			"axisCost": "Coste",
-			"axisRelease": "Fecha de lanzamiento"
+			"axisRelease": "Fecha de lanzamiento",
+			"moreFromPublisher": "Más de {publisher}",
+			"allFromPublisher": "Las {count} clasificaciones",
+			"indexTag": "Índice",
+			"modelCount": "{count, plural, one {{formatted} modelo} other {{formatted} modelos}}"
 		},
 		"directory": {
 			"recentlyUpdated": "Actualizados recientemente",
@@ -2255,7 +2259,8 @@
 				"arenaText": "Text Arena",
 				"arenaWebdev": "WebDev Arena",
 				"designArena": "Design Arena",
-				"agentArena": "Agent Arena Index"
+				"agentArena": "Agent Arena Index",
+				"valsIndex": "Vals Index"
 			},
 			"claimSource": "Informe del desarrollador",
 			"showFewer": "Mostrar menos",
@@ -2267,7 +2272,29 @@
 			"bestEffort": "Mejor por benchmark",
 			"independentFirst": "Los resultados independientes aparecen primero. Si el desarrollador también publicó una puntuación, aparece debajo como autodeclarada.",
 			"noEffortResults": "No hay resultados con este esfuerzo.",
-			"noMatches": "Ningún benchmark coincide con tu búsqueda."
+			"noMatches": "Ningún benchmark coincide con tu búsqueda.",
+			"groupBy": "Agrupar resultados por",
+			"byPublisher": "Editor",
+			"byCategory": "Categoría",
+			"publishers": {
+				"other": "Otros resultados independientes",
+				"claims": "Declarados por el desarrollador",
+				"claimsNote": "Puntuaciones publicadas por el desarrollador del modelo, aún sin resultado independiente.",
+				"indexes": "Índices",
+				"evaluations": "Evaluaciones",
+				"performance": "Velocidad, precio y fiabilidad",
+				"charts": "Gráficos",
+				"more": "Más benchmarks",
+				"moreCount": "{publishers, plural, one {# editor} other {# editores}}, {results, plural, one {# resultado} other {# resultados}}"
+			},
+			"context": {
+				"show": "Comparar con modelos cercanos en {benchmark}",
+				"hide": "Ocultar modelos cercanos en {benchmark}",
+				"summary": "Modelos cercanos, de {total} clasificados",
+				"lowerIsBetter": "menos es mejor",
+				"fullLeaderboard": "Clasificación completa",
+				"unavailable": "La clasificación no está disponible en este momento."
+			}
 		}
 	},
 	"rankings": {

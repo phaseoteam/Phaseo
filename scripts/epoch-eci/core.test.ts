@@ -54,6 +54,13 @@ test("parses quoted Epoch ECI rows and orders them by score", () => {
 	assert.equal(rows[1].model, "Model, One");
 });
 
+test("treats an empty interval cell as missing, not zero", () => {
+	const [empty, zero] = parseEpochEciCsv("Model,Display name,eci,eci_ci_low,eci_ci_high\nA,A,20,,21\nB,B,10,0,12\n");
+	assert.ok(Number.isNaN(empty.ciLow));
+	assert.equal(empty.ciHigh, 21);
+	assert.equal(zero.ciLow, 0);
+});
+
 test("matches only a unique normalized Phaseo model name", () => {
 	const [match] = matchEpochRows([{ model_slug: "lab/model-one", name: "Model One" }], [{ model: "model-one", displayName: "Model One", score: 12, ciLow: 11, ciHigh: 13, releaseDate: "", organisation: "Lab" }]).matches;
 	assert.equal(match.model?.model_slug, "lab/model-one");

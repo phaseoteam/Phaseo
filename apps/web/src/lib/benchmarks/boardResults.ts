@@ -246,6 +246,72 @@ export function buildLeaderboard(rows: BoardRow[], options: { higherIsBetter: bo
 	});
 }
 
+/**
+ * The leaderboard around one model: up to `around` entries either side (more on one side at the top or bottom),
+ * each with a bar width in percent. Bars are scaled within the window, so close scores still look different, and
+ * the better score always gets the longer bar. When the model isn't on the board, the top of the board is shown.
+ */
+export function neighbourWindow(entries: LeaderboardEntry[], modelId: string, options: { around?: number; higherIsBetter?: boolean } = {}) {
+	const around = options.around ?? 5;
+	const higherIsBetter = options.higherIsBetter ?? true;
+	const span = around * 2 + 1;
+	const index = Math.max(0, entries.findIndex((entry) => entry.best.modelId === modelId));
+	const end = Math.min(entries.length, Math.max(index - around, 0) + span);
+	const start = Math.max(0, end - span);
+	const slice = entries.slice(start, end).filter((entry) => entry.best.score != null);
+	const scores = slice.map((entry) => entry.best.score!);
+	const low = Math.min(...scores);
+	const high = Math.max(...scores);
+	return {
+		total: entries.length,
+		entries: slice.map((entry) => {
+			const position = high === low ? 1 : (entry.best.score! - low) / (high - low);
+			return { entry, width: Math.round(15 + 85 * (higherIsBetter ? position : 1 - position)) };
+		}),
+	};
+}
+
+/**
+ * A board's rows at the selected effort by the model profile's rule, applied to each model on its own, so a
+ * model's entry is the result its own profile row shows. A model whose independent results report efforts keeps
+ * only those at the selected effort (none: it leaves the board, as the benchmark leaves its profile). A model
+ * whose independent results report none keeps them all. A model with only developer claims keeps its claims at
+ * that effort, else all of them.
+ */
+export function rowsAtProfileEffort<T extends Pick<BoardRow, "modelId" | "effort" | "selfReported">>(rows: T[], effort: string | null | undefined): T[] {
+	if (!effort) return rows;
+	const byModel = new Map<string, T[]>();
+	for (const row of rows) byModel.set(row.modelId, [...(byModel.get(row.modelId) ?? []), row]);
+	return [...byModel.values()].flatMap((modelRows) => {
+		const independent = modelRows.filter((row) => !row.selfReported);
+		const claims = modelRows.filter((row) => row.selfReported);
+		const claimsAtEffort = claims.filter((row) => row.effort === effort);
+		if (independent.some((row) => row.effort)) {
+			const atEffort = independent.filter((row) => row.effort === effort);
+			return atEffort.length ? [...atEffort, ...claimsAtEffort] : [];
+		}
+		if (independent.length) return [...independent, ...claimsAtEffort];
+		return claimsAtEffort.length ? claimsAtEffort : claims;
+	});
+}
+
+/**
+ * A lab colour that shows on both the light and the dark page. Dark greys (OpenAI's #333333) and pale colours
+ * would vanish on one of them, so they return null and the caller uses the theme's foreground instead.
+ */
+export function visibleLabColour(colour: string | null | undefined): string | null {
+	const hex = colour?.trim().match(/^#?([\da-f]{6})$/i)?.[1];
+	if (!hex) return null;
+	const [red, green, blue] = [0, 2, 4].map((offset) => {
+		const channel = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
+		return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+	});
+	const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+	// At least 2:1 contrast against both a near-black page (luminance about 0.005) and a white one.
+	const contrast = (lighter: number, darker: number) => (lighter + 0.05) / (darker + 0.05);
+	return contrast(luminance, 0.005) >= 2 && contrast(1, luminance) >= 2 ? `#${hex}` : null;
+}
+
 export type BoardColumns = { effort: boolean; harness: boolean; config: boolean; interval: boolean; cost: boolean; tokens: boolean; duration: boolean; selfReported: boolean };
 
 export function boardColumns(rows: BoardRow[]): BoardColumns {
@@ -431,7 +497,7 @@ export function topPercent(rank: number | null | undefined, total: number | null
 // ---------------------------------------------------------------------------------------------
 // Headline indexes
 
-export type IndexKey = "aaIntelligence" | "aaCoding" | "aaAgentic" | "aaProgress" | "epochEci" | "arenaText" | "arenaWebdev" | "designArena" | "agentArena";
+export type IndexKey = "aaIntelligence" | "aaCoding" | "aaAgentic" | "aaProgress" | "epochEci" | "arenaText" | "arenaWebdev" | "designArena" | "valsIndex" | "agentArena";
 
 export const INDEX_DEFINITIONS: ReadonlyArray<{ key: IndexKey; publisher: string; match: (id: string) => number | null }> = [
 	{ key: "aaIntelligence", publisher: "Artificial Analysis", match: versioned(/^aa-intelligence-index-v(\d+)$/) },
@@ -439,10 +505,11 @@ export const INDEX_DEFINITIONS: ReadonlyArray<{ key: IndexKey; publisher: string
 	{ key: "aaAgentic", publisher: "Artificial Analysis", match: versioned(/^aa-agentic-index-v(\d+)$/) },
 	{ key: "aaProgress", publisher: "Artificial Analysis", match: exact("aa-progress-index-v1") },
 	{ key: "epochEci", publisher: "Epoch AI", match: exact("epoch-capabilities-index") },
-	{ key: "arenaText", publisher: "LMArena", match: exact("lmarena-text") },
-	{ key: "arenaWebdev", publisher: "LMArena", match: exact("lmarena-webdev") },
-	{ key: "designArena", publisher: "Design Arena", match: exact("design-arena-overall") },
-	{ key: "agentArena", publisher: "Agent Arena", match: exact("agentarena-index") },
+	{ key: "designArena", publisher: "Intelligence (formerly Design Arena)", match: exact("design-arena-overall") },
+	{ key: "valsIndex", publisher: "Vals AI", match: exact("vals-index") },
+	{ key: "arenaText", publisher: "Arena", match: exact("lmarena-text") },
+	{ key: "arenaWebdev", publisher: "Arena", match: exact("lmarena-webdev") },
+	{ key: "agentArena", publisher: "Arena", match: exact("agentarena-index") },
 ];
 
 function versioned(pattern: RegExp) {
@@ -470,8 +537,158 @@ export function headlineIndexes(benchmarks: ProfileBenchmark[]): IndexFigure[] {
 	});
 }
 
+/**
+ * The profile without older versions of a headline index (AA Intelligence v4 when v5 is shown), wherever they sit.
+ * `current` decides which version is current: pass the unfiltered profile when `benchmarks` is filtered to an
+ * effort, so v4 doesn't come back when v5 has no result at that effort.
+ */
+export function withoutSupersededIndexes<T extends ProfileBenchmark>(benchmarks: T[], current: ProfileBenchmark[] = benchmarks): T[] {
+	// Only another shown version of the same index supersedes a row; an index with no shown version (a text-only
+	// result) stays.
+	const shownByKey = new Map(headlineIndexes(current).map((figure) => [figure.key, figure.benchmark.benchmarkId] as const));
+	return benchmarks.filter((item) => {
+		const definition = INDEX_DEFINITIONS.find((candidate) => candidate.match(item.benchmarkId) !== null);
+		const shownId = definition ? shownByKey.get(definition.key) : undefined;
+		return shownId === undefined || shownId === item.benchmarkId;
+	});
+}
+
 export function isHeadlineIndex(benchmarkId: string) {
 	return INDEX_DEFINITIONS.some((definition) => definition.match(benchmarkId) !== null);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Publishers (model page)
+
+/** What a result is within its publisher's set: a summary index, an evaluation, or a speed, price or reliability measurement. */
+export type PublisherRole = "index" | "evaluation" | "performance";
+
+/** Measurements of a deployment rather than of capability; ranking a model on them next to evaluations misleads. */
+const PERFORMANCE_CATEGORIES = new Set<BenchmarkCategory>(["speed", "cost", "reliability", "usage"]);
+
+export function publisherRole(item: Pick<ProfileBenchmark, "benchmarkId" | "category">): PublisherRole {
+	if (PERFORMANCE_CATEGORIES.has(item.category)) return "performance";
+	if (isHeadlineIndex(item.benchmarkId) || /(^|-)index(-v\d+)?$/.test(item.benchmarkId)) return "index";
+	return "evaluation";
+}
+
+/** Short forms publishers use in their own board names, beyond the publisher and source names. */
+const PUBLISHER_ALIASES: Record<string, string[]> = { "Artificial Analysis": ["AA"], "Vals AI": ["Vals"] };
+
+function escapeRegExp(value: string) {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * A board's name inside its publisher's section, without the publisher tag that tells it apart in the
+ * benchmarks index: "GPQA Diamond (AA)" is "GPQA Diamond", "AIME 2026 (MathArena run)" is "AIME 2026",
+ * "Artificial Analysis Coding Index" is "Coding Index". Names that are only the publisher stay as they are.
+ * `names` starts with the publisher's name, then its source names.
+ */
+export function publisherDisplayName(name: string, names: Array<string | null | undefined>): string {
+	const tags = [...new Set(names.flatMap((value) => (value ? [value, ...(PUBLISHER_ALIASES[value] ?? [])] : [])))].map(escapeRegExp);
+	if (!tags.length) return name;
+	const alternatives = tags.join("|");
+	const short = name.replace(new RegExp(`\\s*\\((?:${alternatives})(?: run)?\\)$`, "i"), "").trim();
+	// Only the publisher's own name (the first, or its short form: "Vals Science Index") goes from the front, and only
+	// when two words remain: a source can be named after its board ("FrontierMath Tiers 1–3"), and "Design Arena
+	// Overall" and "Vals Index" keep their names.
+	const publisher = names.find(Boolean);
+	const leading = publisher ? [publisher, ...(PUBLISHER_ALIASES[publisher] ?? [])].map(escapeRegExp).join("|") : null;
+	const rest = leading ? short.replace(new RegExp(`^(?:${leading})\\s+`, "i"), "") : short;
+	return (rest !== short && rest.split(/\s+/).length >= 2 ? rest : short) || name;
+}
+
+/** A publisher's name without its former name, for tight spaces: "Intelligence (formerly Design Arena)" is "Intelligence". */
+export function publisherShortName(publisher: string): string {
+	return publisher.replace(/\s*\(formerly [^)]*\)$/, "") || publisher;
+}
+
+export type PublisherGroup = {
+	/** The publisher's name; `null` for results with no publisher (hand-entered) or a developer's own claims. */
+	publisher: string | null;
+	kind: "publisher" | "other" | "claims";
+	/** Every name the publisher's boards may be tagged with, for `publisherDisplayName`. */
+	names: string[];
+	url?: string;
+	indexes: ProfileBenchmark[];
+	evaluations: ProfileBenchmark[];
+	performance: ProfileBenchmark[];
+	count: number;
+};
+
+/** Fewest results a publisher without an index needs for its own section. */
+const MIN_PUBLISHER_SECTION = 3;
+
+/** The publishers whose sections the model page shows open, in this order; every other publisher starts collapsed. */
+export const FEATURED_PUBLISHERS = ["Artificial Analysis", "Epoch AI", "Intelligence (formerly Design Arena)", "Vals AI"] as const;
+
+function featuredOrder(group: PublisherGroup) {
+	const position = group.publisher ? (FEATURED_PUBLISHERS as readonly string[]).indexOf(group.publisher) : -1;
+	return position < 0 ? FEATURED_PUBLISHERS.length : position;
+}
+
+/** The featured publishers' sections, in `FEATURED_PUBLISHERS` order, and every other section in its usual order. */
+export function splitFeaturedPublishers(groups: PublisherGroup[]): { featured: PublisherGroup[]; rest: PublisherGroup[] } {
+	const featured = groups.filter((group) => featuredOrder(group) < FEATURED_PUBLISHERS.length).sort((a, b) => featuredOrder(a) - featuredOrder(b));
+	return { featured, rest: groups.filter((group) => !featured.includes(group)) };
+}
+
+function byReach(a: ProfileBenchmark, b: ProfileBenchmark) {
+	return (b.rankedModels ?? 0) - (a.rankedModels ?? 0) || a.name.localeCompare(b.name);
+}
+
+function indexOrder(benchmarkId: string) {
+	const position = INDEX_DEFINITIONS.findIndex((definition) => definition.match(benchmarkId) !== null);
+	return position < 0 ? INDEX_DEFINITIONS.length : position;
+}
+
+/**
+ * One section per publisher. Each lists the publisher's indexes, then its evaluations, then its
+ * speed, price and reliability measurements. Of a versioned index (AA Intelligence v4 and v5) only the
+ * version the headline shows is kept. Publishers with a headline index come first, in the headline's
+ * order, then by size. Results without a publisher, and those of publishers with only one or two
+ * results, come next; a developer's own claims last. A featured publisher always keeps its own section.
+ */
+export function groupByPublisher(benchmarks: ProfileBenchmark[]): PublisherGroup[] {
+	const groups = new Map<string, PublisherGroup>();
+	for (const item of benchmarks) {
+		const publisher = item.primary.selfReported ? null : item.primary.publisher ?? item.primary.sourceName ?? null;
+		const kind: PublisherGroup["kind"] = publisher ? "publisher" : item.primary.selfReported ? "claims" : "other";
+		const key = publisher ? `publisher:${publisher}` : kind;
+		let group = groups.get(key);
+		if (!group) {
+			group = { publisher, kind, names: [], url: publisher ? item.primary.sourceUrl : undefined, indexes: [], evaluations: [], performance: [], count: 0 };
+			groups.set(key, group);
+		}
+		for (const name of [item.primary.publisher, item.primary.sourceName]) if (name && !group.names.includes(name)) group.names.push(name);
+		// Speed and price stay unranked in any group; only an attributed board counts as a publisher's index.
+		const classified = publisherRole(item);
+		const role = classified === "index" && kind !== "publisher" ? "evaluation" : classified;
+		group[role === "index" ? "indexes" : role === "performance" ? "performance" : "evaluations"].push(item);
+	}
+	// A publisher with only a result or two and no index joins the other results, so a long tail of
+	// one-row sections doesn't bury the rest; those rows still name their source.
+	for (const [key, group] of groups) {
+		if (group.kind !== "publisher" || group.indexes.length || featuredOrder(group) < FEATURED_PUBLISHERS.length || group.evaluations.length + group.performance.length >= MIN_PUBLISHER_SECTION) continue;
+		groups.delete(key);
+		const other = groups.get("other") ?? { publisher: null, kind: "other" as const, names: [], indexes: [], evaluations: [], performance: [], count: 0 };
+		other.evaluations.push(...group.evaluations);
+		other.performance.push(...group.performance);
+		groups.set("other", other);
+	}
+	// Older versions of a headline index go wherever they landed: an unattributed v4 sits in evaluations.
+	const shown = new Set(headlineIndexes(benchmarks).map((figure) => figure.benchmark.benchmarkId));
+	const current = (item: ProfileBenchmark) => !isHeadlineIndex(item.benchmarkId) || shown.has(item.benchmarkId);
+	const result = [...groups.values()].map((group) => {
+		const indexes = group.indexes.filter(current).sort((a, b) => indexOrder(a.benchmarkId) - indexOrder(b.benchmarkId) || byReach(a, b));
+		const evaluations = group.evaluations.filter(current).sort(byReach);
+		const performance = group.performance.filter(current).sort((a, b) => a.name.localeCompare(b.name));
+		return { ...group, indexes, evaluations, performance, count: indexes.length + evaluations.length + performance.length };
+	}).filter((group) => group.count > 0);
+	const lead = (group: PublisherGroup) => Math.min(...group.indexes.map((item) => indexOrder(item.benchmarkId)), INDEX_DEFINITIONS.length);
+	const tier = (group: PublisherGroup) => (group.kind === "publisher" ? 0 : group.kind === "other" ? 1 : 2);
+	return result.sort((a, b) => tier(a) - tier(b) || lead(a) - lead(b) || b.count - a.count || (a.publisher ?? "").localeCompare(b.publisher ?? ""));
 }
 
 // ---------------------------------------------------------------------------------------------

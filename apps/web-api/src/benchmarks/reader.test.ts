@@ -26,4 +26,24 @@ describe("mapProfileRows", () => {
 		expect(row).not.toHaveProperty("harness");
 		expect(row).not.toHaveProperty("config");
 	});
+
+	it("keeps notes only on rows without a publisher and on developers' claims", () => {
+		const base = { benchmark_id: "aa-intelligence-index-v4", benchmark_name: "Artificial Analysis Intelligence Index", score: "40.7", source_id: null };
+		const rows = mapProfileRows([
+			{ ...base, result_id: "index", is_self_reported: false, source_name: "Artificial Analysis evaluations", other_info: "Claude Opus 4.7 (Max); Artificial Analysis ID e9a0" },
+			{ ...base, result_id: "claim", is_self_reported: true, source_name: "Artificial Analysis evaluations", other_info: "Reported in the launch post" },
+			{ ...base, result_id: "curated", is_self_reported: false, source_name: null, other_info: "Run by the editors" },
+		]);
+		expect(rows.map((row) => row.note)).toEqual([undefined, "Reported in the launch post", "Run by the editors"]);
+	});
+
+	it("keeps an interval that was only written into the dropped note", () => {
+		const [eci, columns] = mapProfileRows([
+			{ result_id: "eci", benchmark_id: "epoch-capabilities-index", score: "157.48", source_id: null, source_name: "Epoch AI Benchmarking Hub", is_self_reported: false, other_info: "Epoch AI model Claude Opus 4.7; 95% CI 155.65–159.46" },
+			{ result_id: "columns", benchmark_id: "epoch-capabilities-index", score: "150", source_id: null, source_name: "Epoch AI Benchmarking Hub", is_self_reported: false, other_info: "95% CI 1–2", ci_low: 148, ci_high: 152 },
+		]);
+		expect(eci).toMatchObject({ ciLow: 155.65, ciHigh: 159.46 });
+		expect(eci).not.toHaveProperty("note");
+		expect(columns).toMatchObject({ ciLow: 148, ciHigh: 152 });
+	});
 });

@@ -2194,7 +2194,11 @@
 			"chartHelpLower": "Chaque point est un modèle dans sa meilleure configuration. Plus bas, c'est mieux.",
 			"chartAxis": "Axe du graphique",
 			"axisCost": "Coût",
-			"axisRelease": "Date de sortie"
+			"axisRelease": "Date de sortie",
+			"moreFromPublisher": "Plus de {publisher}",
+			"allFromPublisher": "Les {count} classements",
+			"indexTag": "Indice",
+			"modelCount": "{count, plural, one {{formatted} modèle} other {{formatted} modèles}}"
 		},
 		"directory": {
 			"recentlyUpdated": "Mis à jour récemment",
@@ -2255,7 +2259,8 @@
 				"arenaText": "Text Arena",
 				"arenaWebdev": "WebDev Arena",
 				"designArena": "Design Arena",
-				"agentArena": "Agent Arena Index"
+				"agentArena": "Agent Arena Index",
+				"valsIndex": "Vals Index"
 			},
 			"claimSource": "Rapport du développeur",
 			"showFewer": "Afficher moins",
@@ -2267,7 +2272,29 @@
 			"bestEffort": "Meilleur par benchmark",
 			"independentFirst": "Les résultats indépendants apparaissent en premier. Si le développeur a aussi publié un score, il figure en dessous comme autodéclaré.",
 			"noEffortResults": "Aucun résultat pour cet effort.",
-			"noMatches": "Aucun benchmark ne correspond à votre recherche."
+			"noMatches": "Aucun benchmark ne correspond à votre recherche.",
+			"groupBy": "Regrouper les résultats par",
+			"byPublisher": "Éditeur",
+			"byCategory": "Catégorie",
+			"publishers": {
+				"other": "Autres résultats indépendants",
+				"claims": "Déclarés par le développeur",
+				"claimsNote": "Scores publiés par le développeur du modèle, sans résultat indépendant pour l'instant.",
+				"indexes": "Indices",
+				"evaluations": "Évaluations",
+				"performance": "Vitesse, prix et fiabilité",
+				"charts": "Graphiques",
+				"more": "Autres benchmarks",
+				"moreCount": "{publishers, plural, one {# éditeur} other {# éditeurs}}, {results, plural, one {# résultat} other {# résultats}}"
+			},
+			"context": {
+				"show": "Comparer aux modèles proches sur {benchmark}",
+				"hide": "Masquer les modèles proches sur {benchmark}",
+				"summary": "Modèles proches, sur {total} classés",
+				"lowerIsBetter": "plus bas est meilleur",
+				"fullLeaderboard": "Classement complet",
+				"unavailable": "Le classement n'est pas disponible pour le moment."
+			}
 		}
 	},
 	"rankings": {

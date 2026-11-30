@@ -2194,7 +2194,11 @@
 			"chartHelpLower": "كل نقطة نموذج بأفضل إعداد له. الأقل أفضل.",
 			"chartAxis": "محور الرسم البياني",
 			"axisCost": "التكلفة",
-			"axisRelease": "تاريخ الإصدار"
+			"axisRelease": "تاريخ الإصدار",
+			"moreFromPublisher": "المزيد من {publisher}",
+			"allFromPublisher": "كل لوحات الصدارة ({count})",
+			"indexTag": "مؤشر",
+			"modelCount": "{count, plural, zero {{formatted} نموذج} one {نموذج واحد} two {نموذجان} few {{formatted} نماذج} many {{formatted} نموذجًا} other {{formatted} نموذج}}"
 		},
 		"directory": {
 			"recentlyUpdated": "المحدَّثة مؤخرًا",
@@ -2255,7 +2259,8 @@
 				"arenaText": "Text Arena",
 				"arenaWebdev": "WebDev Arena",
 				"designArena": "Design Arena",
-				"agentArena": "Agent Arena Index"
+				"agentArena": "Agent Arena Index",
+				"valsIndex": "Vals Index"
 			},
 			"claimSource": "تقرير المطوّر",
 			"showFewer": "عرض أقل",
@@ -2267,7 +2272,29 @@
 			"bestEffort": "الأفضل لكل معيار",
 			"independentFirst": "تظهر النتائج المستقلة أولًا. إذا نشر المطوّر درجة أيضًا، فإنها تظهر أسفلها على أنها معلنة ذاتيًا.",
 			"noEffortResults": "لا توجد نتائج بهذا الجهد.",
-			"noMatches": "لا توجد معايير تطابق بحثك."
+			"noMatches": "لا توجد معايير تطابق بحثك.",
+			"groupBy": "تجميع النتائج حسب",
+			"byPublisher": "الناشر",
+			"byCategory": "الفئة",
+			"publishers": {
+				"other": "نتائج مستقلة أخرى",
+				"claims": "مُعلنة من المطوّر",
+				"claimsNote": "نتائج نشرها مطوّر النموذج، دون نتيجة مستقلة بعد.",
+				"indexes": "المؤشرات",
+				"evaluations": "التقييمات",
+				"performance": "السرعة والسعر والموثوقية",
+				"charts": "الرسوم البيانية",
+				"more": "المزيد من المعايير",
+				"moreCount": "{publishers, plural, zero {# ناشر} one {ناشر واحد} two {ناشران} few {# ناشرين} many {# ناشرًا} other {# ناشر}}، {results, plural, zero {# نتيجة} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}"
+			},
+			"context": {
+				"show": "قارن بالنماذج القريبة في {benchmark}",
+				"hide": "إخفاء النماذج القريبة في {benchmark}",
+				"summary": "النماذج القريبة، من أصل {total} نموذجًا مصنفًا",
+				"lowerIsBetter": "الأقل أفضل",
+				"fullLeaderboard": "لوحة الصدارة كاملة",
+				"unavailable": "لوحة الصدارة غير متاحة الآن."
+			}
 		}
 	},
 	"rankings": {

@@ -2194,7 +2194,11 @@
 			"chartHelpLower": "Jeder Punkt ist ein Modell in seiner besten Konfiguration. Niedriger ist besser.",
 			"chartAxis": "Diagrammachse",
 			"axisCost": "Kosten",
-			"axisRelease": "Veröffentlichungsdatum"
+			"axisRelease": "Veröffentlichungsdatum",
+			"moreFromPublisher": "Mehr von {publisher}",
+			"allFromPublisher": "Alle {count} Ranglisten",
+			"indexTag": "Index",
+			"modelCount": "{count, plural, one {{formatted} Modell} other {{formatted} Modelle}}"
 		},
 		"directory": {
 			"recentlyUpdated": "Zuletzt aktualisiert",
@@ -2255,7 +2259,8 @@
 				"arenaText": "Text Arena",
 				"arenaWebdev": "WebDev Arena",
 				"designArena": "Design Arena",
-				"agentArena": "Agent Arena Index"
+				"agentArena": "Agent Arena Index",
+				"valsIndex": "Vals Index"
 			},
 			"claimSource": "Bericht des Entwicklers",
 			"showFewer": "Weniger anzeigen",
@@ -2267,7 +2272,29 @@
 			"bestEffort": "Bester Wert je Benchmark",
 			"independentFirst": "Unabhängige Ergebnisse stehen zuerst. Hat der Entwickler ebenfalls einen Wert veröffentlicht, steht er darunter als selbst gemeldet.",
 			"noEffortResults": "Keine Ergebnisse für diesen Aufwand.",
-			"noMatches": "Keine Benchmarks passen zu deiner Suche."
+			"noMatches": "Keine Benchmarks passen zu deiner Suche.",
+			"groupBy": "Ergebnisse gruppieren nach",
+			"byPublisher": "Herausgeber",
+			"byCategory": "Kategorie",
+			"publishers": {
+				"other": "Weitere unabhängige Ergebnisse",
+				"claims": "Vom Entwickler angegeben",
+				"claimsNote": "Werte, die der Entwickler des Modells veröffentlicht hat, noch ohne unabhängiges Ergebnis.",
+				"indexes": "Indizes",
+				"evaluations": "Evaluierungen",
+				"performance": "Geschwindigkeit, Preis und Zuverlässigkeit",
+				"charts": "Diagramme",
+				"more": "Weitere Benchmarks",
+				"moreCount": "{publishers, plural, one {# Herausgeber} other {# Herausgeber}}, {results, plural, one {# Ergebnis} other {# Ergebnisse}}"
+			},
+			"context": {
+				"show": "Mit Modellen in der Nähe auf {benchmark} vergleichen",
+				"hide": "Modelle in der Nähe auf {benchmark} ausblenden",
+				"summary": "Modelle in der Nähe, von {total} bewerteten",
+				"lowerIsBetter": "niedriger ist besser",
+				"fullLeaderboard": "Vollständige Rangliste",
+				"unavailable": "Die Rangliste ist gerade nicht verfügbar."
+			}
 		}
 	},
 	"rankings": {

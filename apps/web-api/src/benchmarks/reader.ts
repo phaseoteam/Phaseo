@@ -103,6 +103,15 @@ export function mapDirectoryRows(rows: Row[]): BenchmarkDirectoryEntry[] {
 	});
 }
 
+/** A "95% CI 155.65–159.46" interval written into a note, as [low, high]. */
+function noteInterval(value: unknown): [number, number] | undefined {
+	const match = text(value)?.match(/95% CI (-?[\d.]+)\s*[–-]\s*(-?[\d.]+)/);
+	if (!match) return undefined;
+	const low = Number(match[1]);
+	const high = Number(match[2]);
+	return Number.isFinite(low) && Number.isFinite(high) && high > low ? [low, high] : undefined;
+}
+
 export function mapProfileRows(rows: Row[]): ModelBenchmarkProfileRow[] {
 	return rows.flatMap((row) => {
 		const id = text(row.result_id);
@@ -129,11 +138,14 @@ export function mapProfileRows(rows: Row[]): ModelBenchmarkProfileRow[] {
 			harness: text(row.harness),
 			config: text(row.config),
 			variant: text(row.variant),
-			// Scraped rows carry their configuration and attribution in other_info, already shown as columns.
-			note: row.source_id ? undefined : text(row.other_info),
+			// Scraped rows carry their configuration and attribution in other_info, already shown as columns. So do a
+			// publisher's own rows synced before sources existed (an index on a board tagged with its source); a
+			// developer's claim keeps its note.
+			note: row.source_id || (row.source_name && row.is_self_reported !== true) ? undefined : text(row.other_info),
 			link: text(row.source_link),
-			ciLow: number(row.ci_low),
-			ciHigh: number(row.ci_high),
+			// Older synced rows (ECI) keep their interval only in that note; read it before the note is dropped.
+			ciLow: number(row.ci_low) ?? noteInterval(row.other_info)?.[0],
+			ciHigh: number(row.ci_high) ?? noteInterval(row.other_info)?.[1],
 			costUsd: number(row.cost_usd),
 			durationSeconds: number(row.duration_seconds),
 			outputTokens: number(row.output_tokens),

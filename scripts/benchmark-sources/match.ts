@@ -106,8 +106,15 @@ export class ModelMatcher {
 		// A catalogue model may itself end in a word that reads as an effort ("Qwen4 Max", "…-thinking"), so the whole
 		// label is tried before an effort is split off.
 		// A label that is exactly a catalogue slug names that model, even when a near-duplicate slug shares its key.
+		// A disabled or hidden stub ("anthropic/claude-opus-4-7" beside "anthropic/claude-opus-4.7") gives way to the one
+		// live model of the same publisher whose slug differs only in punctuation, so its scores reach the model page.
+		// Another publisher's model with the same name ("other/twin" for "acme/twin") is never taken.
 		const slug = label.trim().toLowerCase();
-		if (this.models.has(slug)) return { kind: "matched", modelSlug: slug, effort: explicitEffort ?? null, via: "exact" };
+		if (this.models.has(slug)) {
+			const twins = this.isLive(slug) ? [] : [...(this.byKey.get(compactKey(withoutPath(slug))) ?? [])]
+				.filter((candidate) => candidate !== slug && this.isLive(candidate) && samePublisher(candidate, slug) && compactKey(candidate) === compactKey(slug));
+			return { kind: "matched", modelSlug: twins.length === 1 ? twins[0] : slug, effort: explicitEffort ?? null, via: "exact" };
+		}
 		const whole = withoutPath(label);
 		const attempts: Array<[string, string | null, "exact" | "base"]> = [[whole, explicitEffort ?? null, "exact"]];
 		const { base, effort } = splitEffort(label);
@@ -137,13 +144,21 @@ export class ModelMatcher {
 		if (!slugs?.size) return { kind: "unmatched", candidates: [] };
 		const all = [...slugs];
 		if (all.length === 1) return { kind: "matched", modelSlug: all[0], effort: null };
-		const live = all.filter((slug) => {
-			const model = this.models.get(slug);
-			return model && !model.hidden && (model.status ?? "active") === "active";
-		});
+		const live = all.filter((slug) => this.isLive(slug));
 		if (live.length === 1) return { kind: "matched", modelSlug: live[0], effort: null };
 		return { kind: "unmatched", candidates: all.sort() };
 	}
+
+	private isLive(slug: string) {
+		const model = this.models.get(slug);
+		return Boolean(model && !model.hidden && (model.status ?? "active") === "active");
+	}
+}
+
+/** Publisher segments compared exactly: "ac-me/solo" and "acme/solo" are different publishers' models. */
+function samePublisher(a: string, b: string) {
+	const publisher = (slug: string) => (slug.includes("/") ? slug.slice(0, slug.lastIndexOf("/")) : "");
+	return publisher(a) === publisher(b);
 }
 
 function add(map: Map<string, Set<string>>, key: string, value: string) {

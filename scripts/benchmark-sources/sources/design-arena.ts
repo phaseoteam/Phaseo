@@ -90,9 +90,9 @@ export function parseDesignArena(board: Board, response: Response): SourceObserv
 export const designArena: BenchmarkSource = {
 	id: "design-arena",
 	name: "Design Arena",
-	publisher: "Design Arena",
+	publisher: "Intelligence (formerly Design Arena)",
 	url: `${SITE}/leaderboard`,
-	attribution: "Design Arena (designarena.ai)",
+	attribution: "Intelligence, formerly Design Arena (designarena.ai)",
 	minRows: 1480,
 	benchmarks: DESIGN_ARENA_BOARDS.map(definition),
 	async fetch(ctx) {

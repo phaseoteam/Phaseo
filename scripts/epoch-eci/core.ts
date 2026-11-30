@@ -39,8 +39,10 @@ export function parseEpochEciCsv(input: string): EpochEciRow[] {
 	const column = (name: string) => headers.indexOf(name);
 	return rows.flatMap((row) => {
 		const score = Number(row[column("eci")]);
-		const ciLow = Number(row[column("eci_ci_low")]);
-		const ciHigh = Number(row[column("eci_ci_high")]);
+		// An empty cell is a missing bound, not zero (Number("") is 0); NaN fails the sync's interval check.
+		const bound = (name: string) => { const cell = row[column(name)]?.trim(); return cell ? Number(cell) : Number.NaN; };
+		const ciLow = bound("eci_ci_low");
+		const ciHigh = bound("eci_ci_high");
 		const model = row[column("Model")]?.trim();
 		const displayName = row[column("Display name")]?.trim() || model;
 		if (!model || !displayName || !Number.isFinite(score)) return [];

@@ -6,6 +6,7 @@ import type { BenchmarkPage } from "@/lib/fetchers/benchmarks/types";
 import { benchmarkFreshness, boardSourceLink, buildLeaderboard, chartAxes, normalizeCategory, toBoardRows, unitKind, unitLabel, utcDateFormat } from "@/lib/benchmarks/boardResults";
 import { BenchmarkBoardChart } from "./BenchmarkBoardChart";
 import { BenchmarkLeaderboard } from "./BenchmarkLeaderboard";
+import { PublisherBoards } from "./PublisherBoards";
 
 /** The benchmark page for any leaderboard that isn't one of the dedicated dashboards. */
 export function BenchmarkBoard({ benchmark }: { benchmark: BenchmarkPage }) {
@@ -74,6 +75,8 @@ export function BenchmarkBoard({ benchmark }: { benchmark: BenchmarkPage }) {
 					<Callout tone="info" title={t("noResultsTitle")}>{t("noResultsDescription")}</Callout>
 				</section>
 			)}
+
+			<PublisherBoards benchmarkId={benchmark.id} publisher={source?.publisher ?? source?.name} sourceId={source?.id} />
 		</div>
 	);
 }
