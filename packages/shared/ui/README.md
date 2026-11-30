@@ -21,12 +21,16 @@ Each app keeps its own `components/ui/*.tsx` files as one-line re-exports, so co
 | `@phaseo/ui/avatar` | `Avatar` and its parts |
 | `@phaseo/ui/badge` | `Badge`, `badgeVariants` |
 | `@phaseo/ui/button` | `Button`, `buttonVariants` |
+| `@phaseo/ui/calendar` | `Calendar`, `CalendarDayButton`: a date grid. Pass a date-fns `locale` for other languages (needs `react-day-picker`) |
 | `@phaseo/ui/callout` | `Callout` (tones info, success, warning, critical) and `CALLOUT_TONES`. Use it for any inline notice, never a hand-built tinted box |
 | `@phaseo/ui/card` | `Card` and its parts |
+| `@phaseo/ui/chart` | `ChartContainer`, `ChartTooltip`, `ChartTooltipContent`, `ChartLegend`, `ChartLegendContent`, `ChartStyle` and the `ChartConfig` type. `ChartTooltipContent` takes `formatNumber` for its values (needs `recharts`) |
 | `@phaseo/ui/checkbox` | `Checkbox` |
 | `@phaseo/ui/collapsible` | `Collapsible` and its parts |
 | `@phaseo/ui/command` | `Command`, `CommandDialog` and their parts (needs `cmdk`) |
 | `@phaseo/ui/context-menu` | `ContextMenu` and its parts |
+| `@phaseo/ui/copy-button` | `CopyButton`: an icon button that copies `content` and shows a tick. Takes `copy` to swap the clipboard writer (needs `motion`) |
+| `@phaseo/ui/date-picker-input` | `DatePickerInput`: a `YYYY-MM-DD` value picked from a calendar popover. Takes `locale`, `pickDateLabel` and `formatDate` (needs `react-day-picker`) |
 | `@phaseo/ui/dialog` | `Dialog` and its parts. `DialogContent`, `DialogFooter` take `closeLabel` |
 | `@phaseo/ui/dropdown-menu` | `DropdownMenu` and its parts |
 | `@phaseo/ui/empty` | `Empty` and its parts, for empty states |
@@ -44,6 +48,7 @@ Each app keeps its own `components/ui/*.tsx` files as one-line re-exports, so co
 | `@phaseo/ui/sheet` | `Sheet` and its parts. `SheetContent` takes `closeLabel` |
 | `@phaseo/ui/skeleton` | `Skeleton` |
 | `@phaseo/ui/slider` | `Slider` |
+| `@phaseo/ui/sonner` | `Toaster` for `sonner` toasts. Takes `theme` (`light`, `dark` or `system`) (needs `sonner`) |
 | `@phaseo/ui/spinner` | `Spinner`. Takes `label` (its accessible name) |
 | `@phaseo/ui/switch` | `Switch` |
 | `@phaseo/ui/table` | `Table` and its parts |
@@ -64,7 +69,7 @@ Each app keeps its own `components/ui/*.tsx` files as one-line re-exports, so co
 
 ## Using it in an app
 
-1. Add `"@phaseo/ui": "workspace:*"` to the app's dependencies. The app also needs the peer dependencies: `react`, `react-dom`, `@base-ui/react`, `class-variance-authority` and `lucide-react`, plus `cmdk` if it uses `@phaseo/ui/command`.
+1. Add `"@phaseo/ui": "workspace:*"` to the app's dependencies. The app also needs the peer dependencies: `react`, `react-dom`, `@base-ui/react`, `class-variance-authority` and `lucide-react`, plus `cmdk` if it uses `@phaseo/ui/command`, `recharts` for `chart`, `sonner` for `sonner`, `react-day-picker` for `calendar` and `date-picker-input`, and `motion` for `copy-button`.
 2. Point Tailwind at the package source from the app's main CSS file, or the classes used only here are left out of the build. `Callout` and `InlineChip` take their colour classes from `@phaseo/app-kit/ui-recipes`, so scan those recipe files too, or a `tone="critical"` callout loses its colours:
 
    ```css
