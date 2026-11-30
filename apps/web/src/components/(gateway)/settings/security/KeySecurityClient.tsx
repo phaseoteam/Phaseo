@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { CircleCheck, CircleDashed, ClipboardCopy, Clock, Hourglass, Network, PauseCircle, ShieldAlert, ShieldOff, Trash2, Wallet, MapPin } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -256,26 +257,39 @@ export default function KeySecurityClient({ data }: { data: SettingsKeySecurityI
 	const notices = data.incidents?.length ? (
 		<section className="space-y-3" aria-label={t("keySecurity.incident.label")}>
 			{data.incidents.map((incident) => (
-				<div key={incident.id} role="alert" className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm">
-					<div className="flex items-center gap-2 font-medium">
-						<ShieldAlert className="size-4 text-destructive" />
-						<KeyStorageLogo id={incident.location_id} />
-						{incident.action === "revoke"
-							? t("keySecurity.incident.revoked", { count: incident.keys, name: nameOf(incident.location_id) })
-							: t("keySecurity.incident.paused", { count: incident.keys, name: nameOf(incident.location_id) })}
+				<Callout
+					key={incident.id}
+					tone="critical"
+					role="alert"
+					icon={ShieldAlert}
+					title={
+						<span className="inline-flex items-center gap-2">
+							<KeyStorageLogo id={incident.location_id} />
+							{incident.action === "revoke"
+								? t("keySecurity.incident.revoked", { count: incident.keys, name: nameOf(incident.location_id) })
+								: t("keySecurity.incident.paused", { count: incident.keys, name: nameOf(incident.location_id) })}
+						</span>
+					}
+					action={
+						<>
+							<Button asChild size="sm" className="rounded-md"><Link href="/settings/keys">{t("keySecurity.incident.replace")}</Link></Button>
+							{incident.source_url ? (
+								<Button asChild size="sm" variant="outline" className="rounded-md">
+									<a href={incident.source_url} target="_blank" rel="noreferrer">{t("keySecurity.incident.source", { name: nameOf(incident.location_id) })}</a>
+								</Button>
+							) : null}
+						</>
+					}
+				>
+					<div className="space-y-2">
+						<div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+							<DisplayDate value={incident.applied_at} />
+							<span>{incident.title}</span>
+						</div>
+						<div>{incident.customer_message}</div>
+						<div>{incident.action === "revoke" ? t("keySecurity.incident.revokedNext") : t("keySecurity.incident.pausedNext")}</div>
 					</div>
-					<p className="text-muted-foreground"><DisplayDate value={incident.applied_at} /> · {incident.title}</p>
-					<p>{incident.customer_message}</p>
-					<p>{incident.action === "revoke" ? t("keySecurity.incident.revokedNext") : t("keySecurity.incident.pausedNext")}</p>
-					<div className="flex flex-wrap gap-2 pt-1">
-						<Button asChild size="sm" className="rounded-md"><Link href="/settings/keys">{t("keySecurity.incident.replace")}</Link></Button>
-						{incident.source_url ? (
-							<Button asChild size="sm" variant="outline" className="rounded-md">
-								<a href={incident.source_url} target="_blank" rel="noreferrer">{t("keySecurity.incident.source", { name: nameOf(incident.location_id) })}</a>
-							</Button>
-						) : null}
-					</div>
-				</div>
+				</Callout>
 			))}
 		</section>
 	) : null;

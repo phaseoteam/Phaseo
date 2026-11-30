@@ -3,6 +3,7 @@ import Link from "@/components/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/Logo";
+import { Callout } from "@/components/ui/callout";
 import {
 	Table,
 	TableBody,
@@ -25,16 +26,11 @@ type AnnouncementCalloutProps = {
 	children: ReactNode;
 };
 
-const CALLOUT_TONE_CLASSNAME: Record<
-	NonNullable<AnnouncementCalloutProps["tone"]>,
-	string
-> = {
-	info: "border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100",
-	success:
-		"border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100",
-	warning:
-		"border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100",
-};
+// MDX wraps a callout's text in the post's `p` and `ul` components, which carry body-copy spacing
+// and colour. Inside the callout they take the callout's size and colour, and paragraphs are
+// spaced by the callout's own rule (a gap between paragraphs, none above the first).
+const CALLOUT_BODY_CLASSNAME =
+	"[&_p]:mt-0 [&_p]:text-sm [&_p]:leading-6 [&_p]:text-current [&_ul]:mt-2 [&_ul]:text-sm [&_ul]:leading-6 [&_ul]:text-current";
 
 function AnnouncementCallout({
 	title,
@@ -42,15 +38,9 @@ function AnnouncementCallout({
 	children,
 }: AnnouncementCalloutProps) {
 	return (
-		<div
-			className={cn(
-				"my-6 rounded-xl border px-4 py-3",
-				CALLOUT_TONE_CLASSNAME[tone]
-			)}
-		>
-			{title ? <p className="mb-1 text-sm font-semibold">{title}</p> : null}
-			<div className="text-sm leading-7">{children}</div>
-		</div>
+		<Callout tone={tone} title={title} className="my-6">
+			<div className={CALLOUT_BODY_CLASSNAME}>{children}</div>
+		</Callout>
 	);
 }
 

@@ -313,16 +313,13 @@ export default function ProviderAuditPage() {
 			</div>
 
 			{filteredAlerts.length > 0 ? (
-				<div className="rounded-md border border-red-200 bg-red-50 px-4 py-3">
-					<div className="text-sm font-medium text-red-700">
-						{t("pricingGapsAlert", { count: filteredAlerts.reduce((sum, alert) => sum + alert.count, 0) })}
-					</div>
+				<Callout tone="critical" title={t("pricingGapsAlert", { count: filteredAlerts.reduce((sum, alert) => sum + alert.count, 0) })}>
 					<div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
 						{filteredAlerts.map((alert) => (
 							<Link
 								key={alert.providerId}
 								href={`/internal/audit/providers?provider=${encodeURIComponent(alert.providerId)}&gaps=1`}
-								className="rounded border border-red-200 bg-white px-3 py-2 text-sm hover:bg-red-50"
+								className="rounded border border-red-200 bg-background px-3 py-2 text-sm text-foreground no-underline! hover:bg-red-50 dark:border-red-900/60 dark:hover:bg-red-950/40"
 							>
 								<div className="font-medium">{alert.providerName}</div>
 								<div className="text-xs text-muted-foreground">
@@ -331,7 +328,7 @@ export default function ProviderAuditPage() {
 							</Link>
 						))}
 					</div>
-				</div>
+				</Callout>
 			) : (
 				<Callout tone="success">
 					{t("noPricingGaps")}

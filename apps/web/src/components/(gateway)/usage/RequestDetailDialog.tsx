@@ -26,6 +26,7 @@ import {
 	XCircle,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { buildOpenRequestInChatHref, canOpenRequestInChat } from "@/components/(chat)/chatMessageMetadata";
 import {
 	Dialog,
@@ -1069,16 +1070,13 @@ export default function RequestDetailDialog({
 						>
 						<div>
 						{!request.success && (request.error_code || request.error_message) ? (
-							<div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm">
-								<div className="mb-2 flex items-center gap-2 font-medium text-rose-900">
-									<XCircle className="h-4 w-4" />
-									{s("Error details")}
-								</div>
-								<div className="space-y-1 text-rose-900/90">
+							<Callout tone="critical" icon={XCircle} title={s("Error details")}>
+								<div className="text-pretty">
+								<div className="space-y-1">
 									{request.error_code ? (
 										<div>
 										<span className="font-medium">{s("Code:")}</span>{" "}
-											<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+											<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 												{request.error_code}
 											</code>
 										</div>
@@ -1091,21 +1089,21 @@ export default function RequestDetailDialog({
 									) : null}
 								</div>
 								{formattedGatewayError?.hint ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 										<div className="mb-1 font-medium">{s("Hint:")}</div>
 										<div>{formattedGatewayError.hint}</div>
 									</div>
 								) : null}
 								{formattedGatewayError?.generationId ? (
-									<div className="mt-3 flex items-center gap-2 text-rose-950/90">
+									<div className="mt-3 flex items-center gap-2 text-red-950/90 dark:text-red-100/90">
 										<span className="font-medium">{s("Generation ID:")}</span>
-										<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+										<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 											{formattedGatewayError.generationId}
 										</code>
 										<CopyButton
 											size="sm"
 											variant="ghost"
-											className="text-rose-900/80 hover:text-rose-950"
+											className="text-red-900/80 hover:text-red-950 dark:text-red-100/80 dark:hover:text-red-50"
 											content={formattedGatewayError.generationId}
 										aria-label={s("Copy generation id")}
 										/>
@@ -1115,16 +1113,16 @@ export default function RequestDetailDialog({
 								formattedGatewayError?.attemptCount != null ||
 								failedProviders.length > 0 ||
 								failedStatuses.length > 0 ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Routing failure summary")}</div>
 										<div className="space-y-1 text-sm">
 											{formattedGatewayError?.reason ? (
 												<div>
 										<span className="font-medium">{s("Reason:")}</span>{" "}
-													<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+													<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{formattedGatewayError.reason}
 													</code>
-													<span className="ml-2 text-rose-950/80">
+													<span className="ml-2 text-red-950/80 dark:text-red-100/80">
 														{formatDiagnosticLabel(formattedGatewayError.reason)}
 													</span>
 												</div>
@@ -1152,16 +1150,16 @@ export default function RequestDetailDialog({
 								) : null}
 								{formattedGatewayError?.providerFailureCategory ||
 								formattedGatewayError?.providerFailureProvider ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Provider diagnostics")}</div>
 										<div className="space-y-1 text-sm">
 											{formattedGatewayError.providerFailureCategory ? (
 												<div>
 										<span className="font-medium">{s("Category:")}</span>{" "}
-													<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+													<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{formattedGatewayError.providerFailureCategory}
 													</code>
-													<span className="ml-2 text-rose-950/80">
+													<span className="ml-2 text-red-950/80 dark:text-red-100/80">
 														{formatDiagnosticLabel(
 															formattedGatewayError.providerFailureCategory
 														)}
@@ -1189,13 +1187,13 @@ export default function RequestDetailDialog({
 									</div>
 								) : null}
 								{formattedGatewayError?.upstreamError ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Upstream error")}</div>
 										<div className="space-y-1 text-sm">
 											{formattedGatewayError.upstreamError.code ? (
 												<div>
 														<span className="font-medium">{s("Code:")}</span>{" "}
-													<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+													<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{formattedGatewayError.upstreamError.code}
 													</code>
 												</div>
@@ -1215,7 +1213,7 @@ export default function RequestDetailDialog({
 											{formattedGatewayError.upstreamError.param ? (
 												<div>
 										<span className="font-medium">{s("Param:")}</span>{" "}
-													<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+													<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{formattedGatewayError.upstreamError.param}
 													</code>
 												</div>
@@ -1224,13 +1222,13 @@ export default function RequestDetailDialog({
 									</div>
 								) : null}
 								{formattedFailureSample.length > 0 ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Failure sample")}</div>
 										<div className="space-y-2">
 											{formattedFailureSample.map((sample, index) => (
 												<div
 													key={`${sample.provider ?? "unknown"}-${sample.status ?? "na"}-${index}`}
-													className="rounded-lg border border-rose-200/70 bg-white/70 p-3 text-sm"
+													className="rounded-lg border border-red-200/70 bg-background/60 dark:border-red-900/60 p-3 text-sm"
 												>
 													<div className="flex flex-wrap items-center gap-2">
 														<span className="font-medium">
@@ -1240,12 +1238,12 @@ export default function RequestDetailDialog({
 														: s("Unknown provider")}
 														</span>
 														{sample.status != null ? (
-															<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+															<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																HTTP {sample.status}
 															</code>
 														) : null}
 														{sample.upstreamErrorCode ? (
-															<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+															<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																{sample.upstreamErrorCode}
 															</code>
 														) : null}
@@ -1259,7 +1257,7 @@ export default function RequestDetailDialog({
 													{sample.upstreamErrorDescription &&
 													sample.upstreamErrorDescription !==
 														sample.upstreamErrorMessage ? (
-														<div className="mt-1 text-rose-950/80">
+														<div className="mt-1 text-red-950/80 dark:text-red-100/80">
 													<span className="font-medium">{s("Detail:")}</span>{" "}
 															{sample.upstreamErrorDescription}
 														</div>
@@ -1270,11 +1268,11 @@ export default function RequestDetailDialog({
 									</div>
 								) : null}
 								{providerCandidateDiagnostics ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Provider candidates")}</div>
 										<div className="grid gap-2 sm:grid-cols-3">
 											<div>
-												<div className="text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Known providers")}
 												</div>
 												<div className="font-mono text-sm">
@@ -1282,7 +1280,7 @@ export default function RequestDetailDialog({
 												</div>
 											</div>
 											<div>
-												<div className="text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Providers supporting endpoint")}
 												</div>
 												<div className="font-mono text-sm">
@@ -1290,7 +1288,7 @@ export default function RequestDetailDialog({
 												</div>
 											</div>
 											<div>
-												<div className="text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Candidates")}
 												</div>
 												<div className="font-mono text-sm">
@@ -1301,7 +1299,7 @@ export default function RequestDetailDialog({
 										{providerCandidateDiagnostics.droppedUnsupportedEndpoint.length >
 										0 ? (
 											<div className="mt-3">
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Unsupported endpoints")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1309,7 +1307,7 @@ export default function RequestDetailDialog({
 														(endpoint) => (
 															<code
 																key={endpoint}
-																className="rounded bg-rose-100 px-1.5 py-0.5 text-xs"
+																className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs"
 															>
 																{endpoint}
 															</code>
@@ -1320,14 +1318,14 @@ export default function RequestDetailDialog({
 										) : null}
 										{providerCandidateDiagnostics.droppedMissingAdapter.length > 0 ? (
 											<div className="mt-3 space-y-2">
-												<div className="text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Missing adapters")}
 												</div>
 												{providerCandidateDiagnostics.droppedMissingAdapter.map(
 													(entry, index) => (
 														<div
 															key={`${entry.providerId ?? "unknown"}-${entry.endpoint ?? "unknown"}-${index}`}
-															className="rounded-lg border border-rose-200/70 bg-white/70 p-2 text-sm"
+															className="rounded-lg border border-red-200/70 bg-background/60 dark:border-red-900/60 p-2 text-sm"
 														>
 															<span className="font-medium">
 																{entry.providerId
@@ -1338,8 +1336,8 @@ export default function RequestDetailDialog({
 															{entry.endpoint ? (
 																<>
 																	{" "}
-													<span className="text-rose-950/70">{s("Endpoint")}:</span>{" "}
-																	<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+													<span className="text-red-950/70 dark:text-red-100/70">{s("Endpoint")}:</span>{" "}
+																	<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																		{entry.endpoint}
 																	</code>
 																</>
@@ -1352,19 +1350,19 @@ export default function RequestDetailDialog({
 									</div>
 								) : null}
 								{providerEnablement ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Provider enablement")}</div>
 										{providerEnablement.capability ? (
 											<div className="mb-2">
 										<span className="font-medium">{s("Capability:")}</span>{" "}
-												<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+												<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 													{providerEnablement.capability}
 												</code>
 											</div>
 										) : null}
 										<div className="grid gap-3 sm:grid-cols-2">
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Before")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1372,18 +1370,18 @@ export default function RequestDetailDialog({
 														providerEnablement.providersBefore.map((providerId) => (
 															<code
 																key={providerId}
-																className="rounded bg-rose-100 px-1.5 py-0.5 text-xs"
+																className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs"
 															>
 																{providerNames?.get(providerId) ?? providerId}
 															</code>
 														))
 													) : (
-														<span className="text-sm text-rose-950/70">-</span>
+														<span className="text-sm text-red-950/70 dark:text-red-100/70">-</span>
 													)}
 												</div>
 											</div>
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("After")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1391,26 +1389,26 @@ export default function RequestDetailDialog({
 														providerEnablement.providersAfter.map((providerId) => (
 															<code
 																key={providerId}
-																className="rounded bg-rose-100 px-1.5 py-0.5 text-xs"
+																className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs"
 															>
 																{providerNames?.get(providerId) ?? providerId}
 															</code>
 														))
 													) : (
-														<span className="text-sm text-rose-950/70">-</span>
+														<span className="text-sm text-red-950/70 dark:text-red-100/70">-</span>
 													)}
 												</div>
 											</div>
 										</div>
 										{providerEnablement.dropped.length > 0 ? (
 											<div className="mt-3 space-y-2">
-												<div className="text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Dropped providers")}
 												</div>
 												{providerEnablement.dropped.map((entry, index) => (
 													<div
 														key={`${entry.providerId ?? "unknown"}-${entry.reason ?? "unknown"}-${index}`}
-														className="rounded-lg border border-rose-200/70 bg-white/70 p-2 text-sm"
+														className="rounded-lg border border-red-200/70 bg-background/60 dark:border-red-900/60 p-2 text-sm"
 													>
 														<div className="font-medium">
 															{entry.providerId
@@ -1419,8 +1417,8 @@ export default function RequestDetailDialog({
 														: s("Unknown provider")}
 														</div>
 														{entry.reason ? (
-															<div className="mt-1 text-rose-950/80">
-																<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+															<div className="mt-1 text-red-950/80 dark:text-red-100/80">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																	{entry.reason}
 																</code>
 																<span className="ml-2">
@@ -1435,17 +1433,17 @@ export default function RequestDetailDialog({
 									</div>
 								) : null}
 								{workspacePolicyDiagnostics ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Workspace policy")}</div>
 										<div className="grid gap-2 sm:grid-cols-2">
 											<div>
 												<span className="font-medium">{s("Resolved model:")}</span>{" "}
 												{workspacePolicyDiagnostics.resolvedModel ? (
-													<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+													<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{workspacePolicyDiagnostics.resolvedModel}
 													</code>
 												) : (
-													<span className="text-rose-950/70">-</span>
+													<span className="text-red-950/70 dark:text-red-100/70">-</span>
 												)}
 											</div>
 											<div>
@@ -1458,7 +1456,7 @@ export default function RequestDetailDialog({
 										</div>
 										<div className="mt-3 grid gap-3 sm:grid-cols-2">
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Active guardrails")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1467,12 +1465,12 @@ export default function RequestDetailDialog({
 															(guardrailId) => renderCodeBadge(guardrailId),
 														)
 													) : (
-														<span className="text-sm text-rose-950/70">-</span>
+														<span className="text-sm text-red-950/70 dark:text-red-100/70">-</span>
 													)}
 												</div>
 											</div>
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Allowed models")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1481,12 +1479,12 @@ export default function RequestDetailDialog({
 															(modelId) => renderCodeBadge(modelId),
 														)
 													) : (
-										<span className="text-sm text-rose-950/70">{s("All models")}</span>
+										<span className="text-sm text-red-950/70 dark:text-red-100/70">{s("All models")}</span>
 													)}
 												</div>
 											</div>
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Provider allowlist")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1496,12 +1494,12 @@ export default function RequestDetailDialog({
 																renderProviderBadge(providerId, providerNames),
 														)
 													) : (
-										<span className="text-sm text-rose-950/70">{s("All providers")}</span>
+										<span className="text-sm text-red-950/70 dark:text-red-100/70">{s("All providers")}</span>
 													)}
 												</div>
 											</div>
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Provider blocklist")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1511,12 +1509,12 @@ export default function RequestDetailDialog({
 																renderProviderBadge(providerId, providerNames),
 														)
 													) : (
-														<span className="text-sm text-rose-950/70">-</span>
+														<span className="text-sm text-red-950/70 dark:text-red-100/70">-</span>
 													)}
 												</div>
 											</div>
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Request provider only")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1526,12 +1524,12 @@ export default function RequestDetailDialog({
 																renderProviderBadge(providerId, providerNames),
 														)
 													) : (
-														<span className="text-sm text-rose-950/70">-</span>
+														<span className="text-sm text-red-950/70 dark:text-red-100/70">-</span>
 													)}
 												</div>
 											</div>
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Request provider ignore")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1541,7 +1539,7 @@ export default function RequestDetailDialog({
 																renderProviderBadge(providerId, providerNames),
 														)
 													) : (
-														<span className="text-sm text-rose-950/70">-</span>
+														<span className="text-sm text-red-950/70 dark:text-red-100/70">-</span>
 													)}
 												</div>
 											</div>
@@ -1552,18 +1550,18 @@ export default function RequestDetailDialog({
 								(routingDiagnostics.filterStages.length > 0 ||
 									consideredProviders.length > 0 ||
 									rankedProviders.length > 0) ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Routing diagnostics")}</div>
 										{consideredProviders.length > 0 ? (
 											<div className="mb-3">
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Providers considered")}
 												</div>
 												<div className="flex flex-wrap gap-2">
 													{consideredProviders.map((provider, index) => (
 														<div
 															key={`${provider.providerId ?? "provider"}-${index}`}
-															className="rounded border border-rose-200/70 bg-white/80 px-2 py-1 text-xs"
+															className="rounded border border-red-200/70 bg-background/60 dark:border-red-900/60 px-2 py-1 text-xs"
 														>
 															<div className="font-medium">
 																{provider.providerId
@@ -1571,7 +1569,7 @@ export default function RequestDetailDialog({
 																		provider.providerId
 														: s("Unknown provider")}
 															</div>
-															<div className="text-rose-950/80">
+															<div className="text-red-950/80 dark:text-red-100/80">
 																{[
 																	provider.providerStatus,
 																	provider.providerRoutingStatus,
@@ -1589,14 +1587,14 @@ export default function RequestDetailDialog({
 										) : null}
 										{rankedProviders.length > 0 ? (
 											<div className="mb-3">
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Ranked providers")}
 												</div>
 												<div className="space-y-2">
 													{rankedProviders.slice(0, 5).map((provider, index) => (
 														<div
 															key={`${provider.providerId ?? "ranked"}-${index}`}
-															className="rounded-lg border border-rose-200/70 bg-white/80 p-2 text-sm"
+															className="rounded-lg border border-red-200/70 bg-background/60 dark:border-red-900/60 p-2 text-sm"
 														>
 															<div className="flex flex-wrap items-center justify-between gap-2">
 																<div className="font-medium">
@@ -1605,51 +1603,51 @@ export default function RequestDetailDialog({
 																			provider.providerId
 														: s("Unknown provider")}
 																</div>
-																<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 													{s("Score")}: {formatScoreValue(provider.score)}
 																</code>
 															</div>
 															{provider.apiModelId || provider.providerModelSlug ? (
 																<div className="mt-2 flex flex-wrap gap-1">
 																	{provider.apiModelId ? (
-																		<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+																		<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																			{provider.apiModelId}
 																		</code>
 																	) : null}
 																	{provider.providerModelSlug ? (
-																		<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+																		<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																			{provider.providerModelSlug}
 																		</code>
 																	) : null}
 																</div>
 															) : null}
-															<div className="mt-2 flex flex-wrap gap-2 text-xs text-rose-950/80">
-																<code className="rounded bg-rose-100 px-1.5 py-0.5">
+															<div className="mt-2 flex flex-wrap gap-2 text-xs text-red-950/80 dark:text-red-100/80">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Success rate")}: {formatScoreValue(provider.scoreFactors.successRate)}
 																</code>
-																<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Latency")}: {formatScoreValue(provider.scoreFactors.latencyScore)}
 																</code>
-																<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Tail latency")}: {formatScoreValue(provider.scoreFactors.tailLatencyScore)}
 																</code>
-																<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Throughput")}: {formatScoreValue(provider.scoreFactors.throughputScore)}
 																</code>
-																<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Price")}: {formatScoreValue(provider.scoreFactors.priceScore)}
 																</code>
-																<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Token fit")}: {formatScoreValue(provider.scoreFactors.tokenAffinity)}
 																</code>
 																{provider.scoreFactors.cacheBoostMultiplier != null &&
 																provider.scoreFactors.cacheBoostMultiplier > 1 ? (
-																	<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																	<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Cache boost")}: {formatScoreValue(provider.scoreFactors.cacheBoostMultiplier)}
 																	</code>
 																) : null}
 																{provider.breaker ? (
-																	<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																	<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Circuit breaker")}: {provider.breaker}
 																	</code>
 																) : null}
@@ -1663,7 +1661,7 @@ export default function RequestDetailDialog({
 											{routingDiagnostics.filterStages.map((stage, index) => (
 												<div
 													key={`${stage.stage ?? "stage"}-${index}`}
-													className="rounded-lg border border-rose-200/70 bg-white/70 p-3 text-sm"
+													className="rounded-lg border border-red-200/70 bg-background/60 dark:border-red-900/60 p-3 text-sm"
 												>
 													<div className="flex flex-wrap items-center gap-2">
 									<span className="font-medium">
@@ -1672,12 +1670,12 @@ export default function RequestDetailDialog({
 											: m("Stage number", { number: index + 1 })}
 														</span>
 														{stage.beforeCount != null ? (
-															<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+															<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{s("Before")}: {stage.beforeCount}
 															</code>
 														) : null}
 														{stage.afterCount != null ? (
-															<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+															<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{s("After")}: {stage.afterCount}
 															</code>
 														) : null}
@@ -1687,7 +1685,7 @@ export default function RequestDetailDialog({
 															{stage.droppedProviders.map((entry, entryIndex) => (
 																<div
 																	key={`${entry.providerId ?? "unknown"}-${entry.reason ?? "unknown"}-${entryIndex}`}
-																	className="rounded border border-rose-200/70 bg-white/80 p-2"
+																	className="rounded border border-red-200/70 bg-background/60 dark:border-red-900/60 p-2"
 																>
 																	<div className="font-medium">
 																		{entry.providerId
@@ -1696,8 +1694,8 @@ export default function RequestDetailDialog({
 															: s("Unknown provider")}
 																	</div>
 																	{entry.reason ? (
-																		<div className="mt-1 text-rose-950/80">
-																			<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+																		<div className="mt-1 text-red-950/80 dark:text-red-100/80">
+																			<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																				{entry.reason}
 																			</code>
 																			<span className="ml-2">
@@ -1714,7 +1712,8 @@ export default function RequestDetailDialog({
 										</div>
 									</div>
 								) : null}
-							</div>
+								</div>
+							</Callout>
 						) : null}
 
 						{guardrailEnforcement ? (
