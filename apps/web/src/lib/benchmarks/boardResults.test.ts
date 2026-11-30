@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	publisherShortName,
 	activeChartAxis,
 	activeEffort,
 	boardColumns,
@@ -357,10 +358,10 @@ describe("groupByPublisher", () => {
 		const { featured, rest } = splitFeaturedPublishers(groupByPublisher(buildProfile([
 			...rows,
 			profile({ id: "vals", benchmarkId: "vals-index", benchmarkName: "Vals Index", score: 61, sourceId: "vals-index", publisher: "Vals AI", category: "general" }),
-			profile({ id: "design", benchmarkId: "design-arena-website", benchmarkName: "Design Arena: Website", score: 1300, sourceId: "design-arena", publisher: "Design Arena", category: "creative" }),
+			profile({ id: "design", benchmarkId: "design-arena-website", benchmarkName: "Design Arena: Website", score: 1300, sourceId: "design-arena", publisher: "Intelligence (formerly Design Arena)", category: "creative" }),
 		])));
-		expect(featured.map((group) => group.publisher)).toEqual(["Artificial Analysis", "Design Arena", "Vals AI"]);
-		expect(featured.find((group) => group.publisher === "Design Arena")?.evaluations.map((item) => item.benchmarkId)).toEqual(["design-arena-website"]);
+		expect(featured.map((group) => group.publisher)).toEqual(["Artificial Analysis", "Intelligence (formerly Design Arena)", "Vals AI"]);
+		expect(featured.find((group) => group.publisher === "Intelligence (formerly Design Arena)")?.evaluations.map((item) => item.benchmarkId)).toEqual(["design-arena-website"]);
 		expect(rest.map((group) => group.publisher ?? group.kind)).toEqual(["Arena", "other", "claims"]);
 	});
 
@@ -385,6 +386,11 @@ describe("publisherDisplayName", () => {
 		expect(publisherDisplayName("Output speed (Artificial Analysis)", aa)).toBe("Output speed");
 		expect(publisherDisplayName("Artificial Analysis Coding Index", aa)).toBe("Coding Index");
 		expect(publisherDisplayName("AIME 2026 (MathArena run)", ["MathArena (SRI Lab, ETH Zurich)", "MathArena"])).toBe("AIME 2026");
+	});
+
+	it("drops a former name for the short form", () => {
+		expect(publisherShortName("Intelligence (formerly Design Arena)")).toBe("Intelligence");
+		expect(publisherShortName("MathArena (SRI Lab, ETH Zurich)")).toBe("MathArena (SRI Lab, ETH Zurich)");
 	});
 
 	it("keeps names that would lose their meaning", () => {

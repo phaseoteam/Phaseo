@@ -509,11 +509,11 @@ export const INDEX_DEFINITIONS: ReadonlyArray<{ key: IndexKey; publisher: string
 	{ key: "aaAgentic", publisher: "Artificial Analysis", match: versioned(/^aa-agentic-index-v(\d+)$/) },
 	{ key: "aaProgress", publisher: "Artificial Analysis", match: exact("aa-progress-index-v1") },
 	{ key: "epochEci", publisher: "Epoch AI", match: exact("epoch-capabilities-index") },
-	{ key: "designArena", publisher: "Design Arena", match: exact("design-arena-overall") },
+	{ key: "designArena", publisher: "Intelligence (formerly Design Arena)", match: exact("design-arena-overall") },
 	{ key: "valsIndex", publisher: "Vals AI", match: exact("vals-index") },
 	{ key: "arenaText", publisher: "Arena", match: exact("lmarena-text") },
 	{ key: "arenaWebdev", publisher: "Arena", match: exact("lmarena-webdev") },
-	{ key: "agentArena", publisher: "Agent Arena", match: exact("agentarena-index") },
+	{ key: "agentArena", publisher: "Arena", match: exact("agentarena-index") },
 ];
 
 function versioned(pattern: RegExp) {
@@ -603,6 +603,11 @@ export function publisherDisplayName(name: string, names: Array<string | null | 
 	return (rest !== short && rest.split(/\s+/).length >= 2 ? rest : short) || name;
 }
 
+/** A publisher's name without its former name, for tight spaces: "Intelligence (formerly Design Arena)" is "Intelligence". */
+export function publisherShortName(publisher: string): string {
+	return publisher.replace(/\s*\(formerly [^)]*\)$/, "") || publisher;
+}
+
 export type PublisherGroup = {
 	/** The publisher's name; `null` for results with no publisher (hand-entered) or a developer's own claims. */
 	publisher: string | null;
@@ -620,7 +625,7 @@ export type PublisherGroup = {
 const MIN_PUBLISHER_SECTION = 3;
 
 /** The publishers whose sections the model page shows open, in this order; every other publisher starts collapsed. */
-export const FEATURED_PUBLISHERS = ["Artificial Analysis", "Epoch AI", "Design Arena", "Vals AI"] as const;
+export const FEATURED_PUBLISHERS = ["Artificial Analysis", "Epoch AI", "Intelligence (formerly Design Arena)", "Vals AI"] as const;
 
 function featuredOrder(group: PublisherGroup) {
 	const position = group.publisher ? (FEATURED_PUBLISHERS as readonly string[]).indexOf(group.publisher) : -1;

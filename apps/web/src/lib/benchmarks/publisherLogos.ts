@@ -20,7 +20,7 @@ const PUBLISHER_LOGOS: Readonly<Record<string, string>> = {
 	"Contra": "/logos/benchmark-publishers/contra.png",
 	"Cursor": "/logos/benchmark-publishers/cursor.svg",
 	"Datacurve": "/logos/benchmark-publishers/datacurve.svg",
-	"Design Arena": "/logos/benchmark-publishers/design-arena.svg",
+	"Intelligence (formerly Design Arena)": "/logos/benchmark-publishers/design-arena.svg",
 	"Dubesor": "/logos/benchmark-publishers/dubesor.ico",
 	"DuelLab": "/logos/benchmark-publishers/duellab.svg",
 	"Dylan Fetch": "/logos/benchmark-publishers/dylan-fetch.svg",

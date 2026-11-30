@@ -23,6 +23,7 @@ import {
 	headlineIndexes,
 	profileEfforts,
 	publisherDisplayName,
+	publisherShortName,
 	splitFeaturedPublishers,
 	withoutSupersededIndexes,
 	rowEffort,
@@ -79,7 +80,7 @@ export function ModelBenchmarkIndexes({ benchmarks }: { benchmarks: ProfileBench
 							<span className="truncate">{t(`indexes.${key}`)}</span>
 							<ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
 						</span>
-						<span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><PublisherLogo publisher={publisher} className="size-4 p-px" /><span className="truncate">{publisher}</span></span>
+						<span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><PublisherLogo publisher={publisher} className="size-4 p-px" /><span className="truncate">{publisherShortName(publisher)}</span></span>
 						<span className="mt-2 block text-2xl font-semibold tracking-tight tabular-nums">{formatBenchmarkValue(benchmark.primary.score!, benchmark.scale, locale)}</span>
 						<span className="mt-0.5 block text-xs"><RankText rank={benchmark.rank} total={benchmark.rankedModels} /></span>
 					</Link>
