@@ -2283,6 +2283,14 @@
 				"evaluations": "Evaluations",
 				"performance": "Speed, price and reliability",
 				"charts": "Charts"
+			},
+			"context": {
+				"show": "Compare with nearby models on {benchmark}",
+				"hide": "Hide nearby models on {benchmark}",
+				"summary": "Nearby models, out of {total} ranked",
+				"lowerIsBetter": "lower is better",
+				"fullLeaderboard": "Full leaderboard",
+				"unavailable": "The leaderboard isn't available right now."
 			}
 		}
 	},

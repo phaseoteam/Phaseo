@@ -2283,6 +2283,14 @@
 				"evaluations": "評価",
 				"performance": "速度・価格・信頼性",
 				"charts": "グラフ"
+			},
+			"context": {
+				"show": "{benchmark} で近い順位のモデルと比較",
+				"hide": "{benchmark} の近い順位のモデルを隠す",
+				"summary": "近い順位のモデル（全 {total} モデル中）",
+				"lowerIsBetter": "低いほど良い",
+				"fullLeaderboard": "リーダーボード全体",
+				"unavailable": "現在リーダーボードを表示できません。"
 			}
 		}
 	},

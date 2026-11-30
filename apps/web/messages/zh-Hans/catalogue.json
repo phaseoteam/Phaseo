@@ -2283,6 +2283,14 @@
 				"evaluations": "评测",
 				"performance": "速度、价格与可靠性",
 				"charts": "图表"
+			},
+			"context": {
+				"show": "与 {benchmark} 上排名相近的模型比较",
+				"hide": "隐藏 {benchmark} 上排名相近的模型",
+				"summary": "排名相近的模型（共 {total} 个上榜）",
+				"lowerIsBetter": "越低越好",
+				"fullLeaderboard": "完整排行榜",
+				"unavailable": "排行榜暂时无法显示。"
 			}
 		}
 	},

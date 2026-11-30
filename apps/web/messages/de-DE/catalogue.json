@@ -2283,6 +2283,14 @@
 				"evaluations": "Evaluierungen",
 				"performance": "Geschwindigkeit, Preis und Zuverlässigkeit",
 				"charts": "Diagramme"
+			},
+			"context": {
+				"show": "Mit Modellen in der Nähe auf {benchmark} vergleichen",
+				"hide": "Modelle in der Nähe auf {benchmark} ausblenden",
+				"summary": "Modelle in der Nähe, von {total} bewerteten",
+				"lowerIsBetter": "niedriger ist besser",
+				"fullLeaderboard": "Vollständige Rangliste",
+				"unavailable": "Die Rangliste ist gerade nicht verfügbar."
 			}
 		}
 	},

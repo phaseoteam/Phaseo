@@ -62,7 +62,7 @@ export default function ModelBenchmarks({
 			...(hasArtificialAnalysis ? [{ publisher: "Artificial Analysis", content: <ArtificialAnalysisBenchmarks highlights={highlightCards} results={benchmarkResults} rankSummaries={rankSummaries} loadRankings modelId={modelId} modelName={modelName} /> }] : []),
 			...(hasEpochCapabilitiesIndex ? [{ publisher: "Epoch AI", content: <EpochCapabilitiesIndex highlights={highlightCards} ranking={epochRanking ? { ...epochRanking, entries: selectEpochLeaderboardEntries(epochRanking.entries, modelId) } : undefined} modelId={modelId} /> }] : []),
 		];
-		return <ModelBenchmarkProfile rows={profile} charts={charts} />;
+		return <ModelBenchmarkProfile rows={profile} charts={charts} modelId={modelId} />;
 	}
 
 	return (

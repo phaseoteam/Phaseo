@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { ArrowUpRight, ChevronDown, Search } from "lucide-react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { ArrowUpRight, ChartBarBig, ChevronDown, Search } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { localizedBenchmarkConfiguration } from "@/i18n/benchmark-display";
@@ -10,6 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { ResultNote, SelfReportedBadge } from "@/components/(data)/benchmark/board/BenchmarkLeaderboard";
+import { PublisherLogo } from "@/components/(data)/benchmark/PublisherLogo";
+import { BenchmarkContext } from "./BenchmarkContext";
 import {
 	activeEffort,
 	buildProfile,
@@ -33,6 +35,9 @@ const BEST = "best";
 const CATEGORY_PREVIEW = 8;
 
 type Translator = ReturnType<typeof useTranslations>;
+
+/** The model the profile belongs to, so any row can open its neighbours on that benchmark. */
+const ProfileModel = createContext<string | undefined>(undefined);
 
 function configurationLabel(row: ProfileRow, tx: Translator) {
 	const effort = rowEffort(row);
@@ -72,7 +77,7 @@ export function ModelBenchmarkIndexes({ benchmarks }: { benchmarks: ProfileBench
 							<span className="truncate">{t(`indexes.${key}`)}</span>
 							<ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
 						</span>
-						<span className="block truncate text-xs text-muted-foreground">{publisher}</span>
+						<span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><PublisherLogo publisher={publisher} className="size-4 p-px" /><span className="truncate">{publisher}</span></span>
 						<span className="mt-2 block text-2xl font-semibold tracking-tight tabular-nums">{formatBenchmarkValue(benchmark.primary.score!, benchmark.scale, locale)}</span>
 						<span className="mt-0.5 block text-xs"><RankText rank={benchmark.rank} total={benchmark.rankedModels} /></span>
 					</Link>
@@ -92,14 +97,17 @@ function ProfileResultRow({ item, name, showSource = true, showRank = true }: { 
 	const tx = useTranslations();
 	const locale = useLocale();
 	const [open, setOpen] = useState(false);
+	const modelId = useContext(ProfileModel);
+	const [inContext, setInContext] = useState(false);
+	const canCompare = Boolean(modelId) && item.primary.score != null && (item.rankedModels ?? 0) > 1;
 	const primaryConfig = configurationLabel(item.primary, tx);
 	const sourceHref = item.primary.link ?? item.primary.sourceUrl;
 	// A curated result can link its report without a registered source; cite the linked site then.
 	const source = showSource ? citationLabel(item.primary.publisher ?? item.primary.sourceName, sourceHref) : null;
 	const interval = item.primary.score == null ? null : formatInterval(item.primary.ciLow, item.primary.ciHigh, item.scale, locale);
 	return (
-		<li className="border-b py-3">
-			<div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_7rem_9rem]">
+		<li className={cn("border-b py-3", inContext && "md:col-span-2")}>
+			<div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_6rem_11rem]">
 				<div className="min-w-0">
 					<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 						<Link href={`/benchmarks/${item.benchmarkId}`} title={name && name !== item.name ? item.name : undefined} className="truncate text-sm font-medium hover:underline">{name ?? item.name}</Link>
@@ -118,8 +126,16 @@ function ProfileResultRow({ item, name, showSource = true, showRank = true }: { 
 					<span className="text-sm font-semibold tabular-nums">{item.primary.score == null ? item.primary.scoreText ?? "—" : formatBenchmarkValue(item.primary.score, item.scale, locale)}</span>
 					{interval ? <span className="block text-[11px] tabular-nums text-muted-foreground">{interval}</span> : null}
 				</div>
-				<div className="col-span-2 text-xs sm:col-span-1 sm:text-right">{showRank ? <RankText rank={item.rank} total={item.rankedModels} /> : null}</div>
+				<div className="col-span-2 flex items-start gap-1 text-xs sm:col-span-1 sm:justify-end">
+					<span className="flex-1 sm:flex-none">{showRank ? <RankText rank={item.rank} total={item.rankedModels} /> : null}</span>
+					{canCompare ? (
+						<button type="button" aria-expanded={inContext} aria-label={inContext ? t("context.hide", { benchmark: name ?? item.name }) : t("context.show", { benchmark: name ?? item.name })} title={inContext ? t("context.hide", { benchmark: name ?? item.name }) : t("context.show", { benchmark: name ?? item.name })} onClick={() => setInContext((value) => !value)} className={cn("-mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", inContext && "bg-muted text-foreground")}>
+							<ChartBarBig className="size-3.5" />
+						</button>
+					) : null}
+				</div>
 			</div>
+			{inContext && modelId ? <BenchmarkContext benchmarkId={item.benchmarkId} modelId={modelId} scale={item.scale} /> : null}
 			{item.selfReported?.score != null ? (
 				<p className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground">
 					<SelfReportedBadge />
@@ -200,7 +216,8 @@ function PublisherSection({ group, expandAll, charts }: { group: PublisherGroup;
 	return (
 		<section aria-label={title}>
 			<div className="flex items-baseline justify-between gap-4 border-b pb-2">
-				<h4 className="flex min-w-0 items-baseline gap-2 text-base font-semibold">
+				<h4 className="flex min-w-0 items-center gap-2 text-base font-semibold">
+					{group.publisher ? <PublisherLogo publisher={group.publisher} size="md" /> : null}
 					<span className="truncate">{title}</span>
 					<span className="shrink-0 text-xs font-normal text-muted-foreground">{t("resultsCount", { count: group.count })}</span>
 				</h4>
@@ -252,7 +269,7 @@ function PublisherSection({ group, expandAll, charts }: { group: PublisherGroup;
 type ProfileView = "publisher" | "category";
 
 /** The model's indexes, then every benchmark result grouped by publisher (or by category). */
-export function ModelBenchmarkProfile({ rows, charts = [] }: { rows: ProfileRow[]; charts?: PublisherCharts[] }) {
+export function ModelBenchmarkProfile({ rows, charts = [], modelId }: { rows: ProfileRow[]; charts?: PublisherCharts[]; modelId?: string }) {
 	const t = useTranslations("Catalogue.benchmarks.profile");
 	const gridT = useTranslations("Catalogue.models.detail.benchmarkGrid");
 	const tx = useTranslations();
@@ -278,6 +295,7 @@ export function ModelBenchmarkProfile({ rows, charts = [] }: { rows: ProfileRow[
 	const looseCharts = charts.filter((chart) => !placedCharts.has(chart.publisher));
 
 	return (
+		<ProfileModel.Provider value={modelId}>
 		<div className="space-y-8">
 			<ModelBenchmarkIndexes benchmarks={all} />
 			<section aria-labelledby="benchmark-results-heading" className="space-y-4">
@@ -330,5 +348,6 @@ export function ModelBenchmarkProfile({ rows, charts = [] }: { rows: ProfileRow[
 				</section>
 			) : null}
 		</div>
+		</ProfileModel.Provider>
 	);
 }

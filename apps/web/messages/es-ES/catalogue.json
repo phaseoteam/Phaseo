@@ -2283,6 +2283,14 @@
 				"evaluations": "Evaluaciones",
 				"performance": "Velocidad, precio y fiabilidad",
 				"charts": "Gráficos"
+			},
+			"context": {
+				"show": "Comparar con modelos cercanos en {benchmark}",
+				"hide": "Ocultar modelos cercanos en {benchmark}",
+				"summary": "Modelos cercanos, de {total} clasificados",
+				"lowerIsBetter": "menos es mejor",
+				"fullLeaderboard": "Clasificación completa",
+				"unavailable": "La clasificación no está disponible en este momento."
 			}
 		}
 	},

@@ -16,6 +16,7 @@ import {
 	formatInterval,
 	groupByCategory,
 	groupByPublisher,
+	neighbourWindow,
 	headlineIndexes,
 	normalizeCategory,
 	profileEfforts,
@@ -24,6 +25,7 @@ import {
 	sortEfforts,
 	topPercent,
 	unitKind,
+	visibleLabColour,
 	utcDateFormat,
 	type BoardRow,
 	type ProfileRow,
@@ -216,6 +218,39 @@ describe("buildProfile", () => {
 			["aaIntelligence", "aa-intelligence-index-v5", 2],
 			["arenaText", "lmarena-text", 1],
 		]);
+	});
+});
+
+describe("visibleLabColour", () => {
+	it("keeps mid colours and drops ones that vanish on a light or dark page", () => {
+		expect(visibleLabColour("#d97757")).toBe("#d97757");
+		expect(visibleLabColour("000000")).toBeNull();
+		expect(visibleLabColour("#ffffff")).toBeNull();
+		expect(visibleLabColour("#0a0a0a")).toBeNull();
+		expect(visibleLabColour("#333333")).toBeNull();
+		expect(visibleLabColour("#4285F4")).toBe("#4285F4");
+		expect(visibleLabColour("#fff59d")).toBeNull();
+		expect(visibleLabColour("teal")).toBeNull();
+		expect(visibleLabColour(null)).toBeNull();
+	});
+});
+
+describe("neighbourWindow", () => {
+	const board = buildLeaderboard(Array.from({ length: 20 }, (_, index) => row({ id: String(index), modelId: `m${index}`, modelName: `M${index}`, score: 100 - index })), { higherIsBetter: true });
+
+	it("centres on the model and fills from the other side at the edges", () => {
+		expect(neighbourWindow(board, "m10", { around: 2 }).entries.map(({ entry }) => entry.best.modelId)).toEqual(["m8", "m9", "m10", "m11", "m12"]);
+		expect(neighbourWindow(board, "m0", { around: 2 }).entries.map(({ entry }) => entry.best.modelId)).toEqual(["m0", "m1", "m2", "m3", "m4"]);
+		expect(neighbourWindow(board, "m19", { around: 2 }).entries.map(({ entry }) => entry.best.modelId)).toEqual(["m15", "m16", "m17", "m18", "m19"]);
+		expect(neighbourWindow(board, "missing", { around: 1 }).entries.map(({ entry }) => entry.best.modelId)).toEqual(["m0", "m1", "m2"]);
+		expect(neighbourWindow(board, "m10").total).toBe(20);
+	});
+
+	it("gives the better score the longer bar in either direction", () => {
+		const [best, , worst] = neighbourWindow(board, "m1", { around: 1 }).entries;
+		expect([best.width, worst.width]).toEqual([100, 15]);
+		const lower = neighbourWindow(board, "m1", { around: 1, higherIsBetter: false }).entries;
+		expect([lower[0].width, lower[2].width]).toEqual([15, 100]);
 	});
 });
 

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { benchmarkDirectoryQuery } from "@/features/benchmarks/page.queries";
+import { PublisherLogo } from "@/components/(data)/benchmark/PublisherLogo";
 import { normalizeCategory, publisherDisplayName, publisherRole, type PublisherRole } from "@/lib/benchmarks/boardResults";
 
 const LIMIT = 12;
@@ -38,8 +39,8 @@ export function PublisherBoards({ benchmarkId, publisher, sourceId }: { benchmar
 	const allHref = singleSource ? `/benchmarks?source=${encodeURIComponent(sourceId)}` : `/benchmarks?search=${encodeURIComponent(publisher)}`;
 	return (
 		<section id="publisher-boards" aria-labelledby="publisher-boards-heading" className="scroll-mt-36">
-			<div className="flex items-baseline justify-between gap-4 border-b pb-2">
-				<h2 id="publisher-boards-heading" className="text-base font-semibold">{t("moreFromPublisher", { publisher })}</h2>
+			<div className="flex items-center justify-between gap-4 border-b pb-2">
+				<h2 id="publisher-boards-heading" className="flex items-center gap-2 text-base font-semibold"><PublisherLogo publisher={publisher} size="md" />{t("moreFromPublisher", { publisher })}</h2>
 				{boards.length > LIMIT ? (
 					<Link href={allHref} className="shrink-0 text-xs text-muted-foreground hover:text-foreground hover:underline">
 						{t("allFromPublisher", { count: boards.length + 1 })}

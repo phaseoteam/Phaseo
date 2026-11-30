@@ -250,6 +250,48 @@ export function buildLeaderboard(rows: BoardRow[], options: { higherIsBetter: bo
 	});
 }
 
+/**
+ * The leaderboard around one model: up to `around` entries either side (more on one side at the top or bottom),
+ * each with a bar width in percent. Bars are scaled within the window, so close scores still look different, and
+ * the better score always gets the longer bar. When the model isn't on the board, the top of the board is shown.
+ */
+export function neighbourWindow(entries: LeaderboardEntry[], modelId: string, options: { around?: number; higherIsBetter?: boolean } = {}) {
+	const around = options.around ?? 5;
+	const higherIsBetter = options.higherIsBetter ?? true;
+	const span = around * 2 + 1;
+	const index = Math.max(0, entries.findIndex((entry) => entry.best.modelId === modelId));
+	const end = Math.min(entries.length, Math.max(index - around, 0) + span);
+	const start = Math.max(0, end - span);
+	const slice = entries.slice(start, end).filter((entry) => entry.best.score != null);
+	const scores = slice.map((entry) => entry.best.score!);
+	const low = Math.min(...scores);
+	const high = Math.max(...scores);
+	return {
+		total: entries.length,
+		entries: slice.map((entry) => {
+			const position = high === low ? 1 : (entry.best.score! - low) / (high - low);
+			return { entry, width: Math.round(15 + 85 * (higherIsBetter ? position : 1 - position)) };
+		}),
+	};
+}
+
+/**
+ * A lab colour that shows on both the light and the dark page. Dark greys (OpenAI's #333333) and pale colours
+ * would vanish on one of them, so they return null and the caller uses the theme's foreground instead.
+ */
+export function visibleLabColour(colour: string | null | undefined): string | null {
+	const hex = colour?.trim().match(/^#?([\da-f]{6})$/i)?.[1];
+	if (!hex) return null;
+	const [red, green, blue] = [0, 2, 4].map((offset) => {
+		const channel = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
+		return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+	});
+	const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+	// At least 2:1 contrast against both a near-black page (luminance about 0.005) and a white one.
+	const contrast = (lighter: number, darker: number) => (lighter + 0.05) / (darker + 0.05);
+	return contrast(luminance, 0.005) >= 2 && contrast(1, luminance) >= 2 ? `#${hex}` : null;
+}
+
 export type BoardColumns = { effort: boolean; harness: boolean; config: boolean; interval: boolean; cost: boolean; tokens: boolean; duration: boolean; selfReported: boolean };
 
 export function boardColumns(rows: BoardRow[]): BoardColumns {

@@ -2283,6 +2283,14 @@
 				"evaluations": "मूल्यांकन",
 				"performance": "गति, मूल्य और विश्वसनीयता",
 				"charts": "चार्ट"
+			},
+			"context": {
+				"show": "{benchmark} पर आसपास के मॉडल से तुलना करें",
+				"hide": "{benchmark} पर आसपास के मॉडल छिपाएँ",
+				"summary": "आसपास के मॉडल, कुल {total} रैंक वाले मॉडल में से",
+				"lowerIsBetter": "कम बेहतर है",
+				"fullLeaderboard": "पूरा लीडरबोर्ड",
+				"unavailable": "लीडरबोर्ड अभी उपलब्ध नहीं है।"
 			}
 		}
 	},
