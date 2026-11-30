@@ -12,7 +12,7 @@ import type { IRChatRequest, IRChatResponse, IRChoice, IRClaudeEffort, IRContent
 import { hasExplicitEffortMarkers, planClaudePerMessageEffort, type ClaudeEffortPlan } from "@core/claudePerMessageEffort";
 import { routeOutputTokenLimit } from "@core/route-token-limits";
 import { getBindings } from "@/runtime/env";
-import { anthropicUserProfileHeaders } from "@core/anthropic-user-profiles";
+import { anthropicUserProfileApplies, anthropicUserProfileHeaders } from "@core/anthropic-user-profiles";
 import { resolveProviderKey } from "@providers/keys";
 import { azureAnthropicHeaders, azureAnthropicUrl, resolveAzureConfig, resolveAzureCredential } from "@providers/azure/config";
 import { upstreamTestHeaders } from "@providers/shared/testing";
@@ -286,17 +286,18 @@ export async function executeAnthropic(args: ExecutorExecuteArgs): Promise<Execu
 	const url = azureConfig
 		? azureAnthropicUrl(azureConfig.baseUrl)
 		: awsAuth ? `${awsAuth.baseUrl}/v1/messages` : `${anthropicBaseUrl()}/v1/messages`;
+	// How long this request waited for its Anthropic user profile, reported as a routing step.
+	let userProfileMs: number | undefined;
 	const headers = azureCredential ? { ...azureAnthropicHeaders(azureCredential.key, azureCredential.authType), ...baseHeaders } : awsAuth
 		? await buildAnthropicAwsHeaders(awsAuth, requestPayloadJson, baseHeaders)
-		: {
-			"x-api-key": keyInfo.key,
-			...baseHeaders,
-			...await anthropicUserProfileHeaders({
-				providerId: args.providerId,
-				keySource: keyInfo.source,
-				workspaceId: args.workspaceId,
-			}),
-		};
+		: await (async () => {
+			const profileInput = { providerId: args.providerId, keySource: keyInfo.source, workspaceId: args.workspaceId };
+			const profileStartMs = Date.now();
+			const profileHeaders = await anthropicUserProfileHeaders(profileInput);
+			if (anthropicUserProfileApplies(profileInput)) userProfileMs = Math.max(0, Date.now() - profileStartMs);
+			return { "x-api-key": keyInfo.key, ...baseHeaders, ...profileHeaders };
+		})();
+	const profileTiming = userProfileMs === undefined ? undefined : { userProfileMs };
 
 		const res = await fetchUpstream(args, url, {
 			method: "POST",
@@ -323,6 +324,7 @@ export async function executeAnthropic(args: ExecutorExecuteArgs): Promise<Execu
                                 keySource: keyInfo.source,
                                 byokKeyId: keyInfo.byokId,
                                 mappedRequest,
+                                timing: profileTiming,
                         };
                 }
 
@@ -375,6 +377,7 @@ export async function executeAnthropic(args: ExecutorExecuteArgs): Promise<Execu
                                 keySource: keyInfo.source,
                                 byokKeyId: keyInfo.byokId,
                                 mappedRequest,
+                                timing: profileTiming,
                         };
                 } else {
                         // Buffer streaming response into a final snapshot
@@ -405,6 +408,7 @@ export async function executeAnthropic(args: ExecutorExecuteArgs): Promise<Execu
                                 mappedRequest,
                                 rawResponse: message,
                                 timing: {
+                                        ...profileTiming,
                                         latencyMs: firstFrameMs ?? undefined,
 										generationMs: totalMs ?? undefined,
                                 },

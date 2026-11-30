@@ -151,6 +151,8 @@ export type ExecutorCompletedResult = {
 		generationMs?: number;
 		upstreamStartMs?: number;
 		requestBuildMs?: number;
+		/** Wait for the workspace's Anthropic user profile before dispatch; set only when it was looked up. */
+		userProfileMs?: number;
 		upstreamFetchStartMs?: number;
 		selectedUpstreamFetchStartMs?: number;
 		upstreamHeadersMs?: number;
@@ -186,6 +188,8 @@ export type ExecutorStreamingResult = {
 		generationMs?: number;
 		upstreamStartMs?: number;
 		requestBuildMs?: number;
+		/** Wait for the workspace's Anthropic user profile before dispatch; set only when it was looked up. */
+		userProfileMs?: number;
 		upstreamFetchStartMs?: number;
 		selectedUpstreamFetchStartMs?: number;
 		upstreamHeadersMs?: number;

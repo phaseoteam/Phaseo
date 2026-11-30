@@ -58,6 +58,7 @@ import {
 	__resetAnthropicUserProfilesForTests,
 	anthropicUserProfileCacheKey,
 	anthropicUserProfileHeaders,
+	prefetchAnthropicUserProfile,
 	provisionAnthropicUserProfile,
 	syncAnthropicUserProfileEnforcement,
 } from "./anthropic-user-profiles";
@@ -129,6 +130,44 @@ describe("anthropicUserProfileHeaders", () => {
 		state.respond = () => ({ data: null, error: { message: "boom" } });
 		vi.spyOn(console, "error").mockImplementation(() => undefined);
 		expect(await anthropicUserProfileHeaders({ providerId: "anthropic", keySource: "gateway", workspaceId: WORKSPACE })).toEqual({});
+	});
+});
+
+describe("prefetchAnthropicUserProfile", () => {
+	it("warms the cache for Claude models so the executor does not wait on the read", async () => {
+		enabled();
+		state.respond = () => ({ data: { profile_id: PROFILE, status: "active", enforcement_status: "unrestricted" }, error: null });
+		prefetchAnthropicUserProfile({ workspaceId: WORKSPACE, model: "anthropic/claude-opus-5.5" });
+		await vi.waitFor(() => expect(state.cache.has(anthropicUserProfileCacheKey(WORKSPACE))).toBe(true));
+		expect(await anthropicUserProfileHeaders({ providerId: "anthropic", keySource: "gateway", workspaceId: WORKSPACE }))
+			.toEqual({ [ANTHROPIC_USER_PROFILE_HEADER]: PROFILE });
+		expect(state.queries).toHaveLength(1);
+	});
+
+	it("never creates a profile itself", async () => {
+		enabled();
+		prefetchAnthropicUserProfile({ workspaceId: WORKSPACE, model: "anthropic/claude-opus-5.5" });
+		await vi.waitFor(() => expect(state.cache.has(anthropicUserProfileCacheKey(WORKSPACE))).toBe(true));
+		expect(state.background).toHaveLength(0);
+		expect(state.rpcCalls).toHaveLength(0);
+	});
+
+	it.each([
+		["a non-Claude model", { workspaceId: WORKSPACE, model: "openai/gpt-6.2" }, true],
+		["no workspace", { workspaceId: null, model: "anthropic/claude-opus-5.5" }, true],
+		["the flag off", { workspaceId: WORKSPACE, model: "anthropic/claude-opus-5.5" }, false],
+	])("does nothing for %s", async (_label, input, on) => {
+		if (on) enabled();
+		prefetchAnthropicUserProfile(input);
+		await Promise.resolve();
+		expect(state.queries).toHaveLength(0);
+	});
+
+	it("swallows a failed read", async () => {
+		enabled();
+		state.respond = () => ({ data: null, error: { message: "boom" } });
+		prefetchAnthropicUserProfile({ workspaceId: WORKSPACE, model: "claude-opus-5-5" });
+		await vi.waitFor(() => expect(state.queries).toHaveLength(1));
 	});
 });
 

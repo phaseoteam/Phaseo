@@ -21,6 +21,7 @@ import {
 } from "./requestModelFallbacks";
 import { reviewedMcpRunMatches } from "./mcp-inference";
 import { Timer } from "../telemetry/timer";
+import { prefetchAnthropicUserProfile } from "@core/anthropic-user-profiles";
 import { resolveCapabilityFromEndpoint } from "@/lib/config/capabilityToEndpoints";
 import { validateCapabilities } from "./capabilityValidation";
 import { isDebugAllowed } from "../debug";
@@ -585,6 +586,8 @@ async function runBeforeRequest(
     const m = await timer.span("guardModel", () => guardModel(body, workspaceId, requestId));
     if (!m.ok) return m as { ok: false; response: Response };
     const { model, stream } = m.value;
+    // Overlaps a cold isolate's Anthropic user profile read with routing (no-op unless enabled).
+    prefetchAnthropicUserProfile({ workspaceId, model });
 	if (isAutoRouterModel(model) && !(await timer.span("checkAutoRoutingFeatureGate", () => isAutoRoutingAccessEnabled(a.value)))) {
 		return {
 			ok: false,

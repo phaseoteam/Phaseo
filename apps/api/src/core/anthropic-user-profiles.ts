@@ -4,7 +4,8 @@
 //   organization. With a user profile (uprof_) per workspace on each request, an Anthropic
 //   restriction or ban applies to that workspace instead of to every Phaseo customer.
 //   https://platform.claude.com/docs/en/manage-claude/user-profiles
-// How: The executor reads the workspace's profile ID from a tiered cache and sends it as
+// How: Once the model is known the request pipeline starts reading the workspace's profile ID
+//   from a tiered cache, and the executor joins that read and sends the ID as
 //   `anthropic-user-profile-id`. A workspace without one is served unattributed while a
 //   background task creates its profile. A scheduled sync copies Anthropic's enforcement
 //   status onto the stored rows, because Anthropic sends no webhooks for it.
@@ -115,7 +116,14 @@ async function cacheProfileRef(workspaceId: string, ref: AnthropicUserProfileRef
  */
 export async function resolveAnthropicUserProfile(workspaceId: string): Promise<AnthropicUserProfileRef | null> {
 	if (!workspaceId || !anthropicUserProfilesEnabled()) return null;
-	const ref = await tieredRead<AnthropicUserProfileRef>({
+	const ref = await readProfileRef(workspaceId);
+	if (!ref?.profileId) scheduleProvisioning(workspaceId);
+	return ref;
+}
+
+function readProfileRef(workspaceId: string): Promise<AnthropicUserProfileRef | null> {
+	// Concurrent reads of one key share a single load, so the executor's read joins a prefetch.
+	return tieredRead<AnthropicUserProfileRef>({
 		key: anthropicUserProfileCacheKey(workspaceId),
 		loader: () => loadProfileRef(workspaceId),
 		l1FreshMs: CACHE_L1_FRESH_MS,
@@ -123,8 +131,22 @@ export async function resolveAnthropicUserProfile(workspaceId: string): Promise<
 		l3: CACHE_L3,
 		validate: isProfileRef,
 	});
-	if (!ref?.profileId) scheduleProvisioning(workspaceId);
-	return ref;
+}
+
+/**
+ * Starts reading the workspace's profile as soon as the requested model is known, so a cold
+ * isolate's KV or database read overlaps routing instead of delaying the call to Anthropic.
+ * Only for Claude models: other requests never need it. Never creates a profile and never throws;
+ * the executor decides whether the request is attributed.
+ */
+export function prefetchAnthropicUserProfile(input: { workspaceId: string | null | undefined; model: string | null | undefined }): void {
+	if (!input.workspaceId || !input.model || !/claude/i.test(input.model) || !anthropicUserProfilesEnabled()) return;
+	readProfileRef(input.workspaceId).catch(() => undefined);
+}
+
+/** Whether a request's profile is looked up: the flag is on and it is a gateway-key Claude API request. */
+export function anthropicUserProfileApplies(input: { providerId: string; keySource: string | undefined }): boolean {
+	return CLAUDE_API_PROVIDER_IDS.has(input.providerId) && input.keySource === "gateway" && anthropicUserProfilesEnabled();
 }
 
 /**
@@ -138,7 +160,7 @@ export async function anthropicUserProfileHeaders(input: {
 	keySource: string | undefined;
 	workspaceId: string;
 }): Promise<Record<string, string>> {
-	if (!CLAUDE_API_PROVIDER_IDS.has(input.providerId) || input.keySource !== "gateway") return {};
+	if (!anthropicUserProfileApplies(input)) return {};
 	try {
 		const ref = await resolveAnthropicUserProfile(input.workspaceId);
 		return ref?.profileId ? { [ANTHROPIC_USER_PROFILE_HEADER]: ref.profileId } : {};

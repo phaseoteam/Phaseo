@@ -238,6 +238,7 @@ describe("routing steps", () => {
 				attempt_1_prompt_cache_key: 1.26,
 				attempt_1_executor_to_dispatch: 15,
 				attempt_1_request_build: 0.7,
+				attempt_1_user_profile: 4.2,
 				// A later attempt, the upstream call itself and the executor total: never stored.
 				attempt_2_breaker: 9,
 				attempt_1_upstream_headers: 800,
@@ -261,6 +262,7 @@ describe("routing steps", () => {
 			attempt_prompt_cache_key: 1.3,
 			attempt_executor_to_dispatch: 15,
 			attempt_request_build: 0.7,
+			attempt_user_profile: 4.2,
 		});
 	});
 
