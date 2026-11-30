@@ -89,6 +89,7 @@ import {
 	extractWebFetchObservability,
 } from "./requestObservability";
 import { CopyableText, DetailRows, RequestHeader } from "./RequestDetailParts";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const GenerationTraceView = dynamic(() => import("./GenerationTraceView").then((module) => module.GenerationTraceView));
 
@@ -893,7 +894,7 @@ export default function RequestDetailDialog({
 						<CopyableText value={request.session_id} ariaLabel={s("Copy session id")} />
 					</ContextMenuTrigger>
 					<ContextMenuContent className="w-48 rounded-md">
-						<ContextMenuItem onClick={() => void navigator.clipboard.writeText(request.session_id!)}>
+						<ContextMenuItem onClick={() => void writeClipboardText(request.session_id!)}>
 							<Copy />
 							{s("Copy Session ID")}
 						</ContextMenuItem>

@@ -24,6 +24,7 @@ import {
   type TextProtocol,
 } from "@/lib/chat/sdkExport";
 import { cn } from "@/lib/utils";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type Integration = {
   id: SdkSample;
@@ -126,10 +127,9 @@ export function RoomSdkExport({ request: requestOverride }: { request?: SdkReque
   };
   const copyCode = () => {
     const generation = ++copyGeneration.current;
-    void navigator.clipboard.writeText(code).then(
-      () => { if (copyGeneration.current === generation) setNotice(tCopy("copyCopied")); },
-      () => { if (copyGeneration.current === generation) setNotice(tCopy("clipboardFailed")); },
-    );
+    void writeClipboardText(code).then((ok) => {
+      if (copyGeneration.current === generation) setNotice(tCopy(ok ? "copyCopied" : "clipboardFailed"));
+    });
   };
 
   return (

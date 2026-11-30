@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useTranslations } from "@/i18n/react";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const SKILL_URL =
 	"https://github.com/phaseoteam/Phaseo/blob/main/.agents/skills/openrouter-to-phaseo-migration/SKILL.md";
@@ -36,7 +37,7 @@ export function AgentMigrationPrompt() {
 
 	async function copyPrompt() {
 		try {
-			await navigator.clipboard.writeText(OPENROUTER_AGENT_PROMPT);
+			if (!(await writeClipboardText(OPENROUTER_AGENT_PROMPT))) throw new Error("Clipboard write failed");
 			setCopied(true);
 		} catch {
 			setCopied(false);

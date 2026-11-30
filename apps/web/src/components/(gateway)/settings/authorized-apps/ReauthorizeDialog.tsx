@@ -12,6 +12,7 @@ import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useLocalizedOAuthScopes } from "@/components/(gateway)/oauth/useLocalizedOAuthScopes";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface ReauthorizeDialogProps {
 	authorizationId: string;
@@ -32,7 +33,7 @@ export default function ReauthorizeDialog({ authorizationId, appName, homepageUr
 	const router = useRouter();
 
 	const copyCliCommand = async () => {
-		await navigator.clipboard.writeText("phaseo login");
+		if (!(await writeClipboardText("phaseo login"))) return;
 		toast.success(s("Copied phaseo login"));
 	};
 	const toggleAdditionalScope = (scope: string, checked: boolean) => {

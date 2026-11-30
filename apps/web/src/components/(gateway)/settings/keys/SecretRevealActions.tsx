@@ -27,6 +27,7 @@ import {
 import { OnePasswordSaveButton } from "./OnePasswordSaveButton";
 import { getBrowserAccessToken } from "@/lib/fetchers/internal/accountAuthClient";
 import { fetchAccountWebApi } from "@/lib/web-api/client";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type SecretKind = "api-key" | "management-key";
 
@@ -69,7 +70,7 @@ function CopyTextButton({
 
 	async function copy() {
 		try {
-			await navigator.clipboard.writeText(value);
+			if (!(await writeClipboardText(value))) throw new Error("Clipboard write failed");
 			setCopied(true);
 			window.setTimeout(() => setCopied(false), 2000);
 			onCopied?.();
@@ -167,10 +168,11 @@ export function SecretRevealActions({
 								<DropdownMenuItem
 									key={snippet.id}
 									onClick={() => {
-										void navigator.clipboard
-											.writeText(snippet.value)
-											.then(() => toast.success(`Copied ${snippet.label}`))
-											.catch(() => toast.error(t("strings.Could not copy config" as never)));
+										void writeClipboardText(snippet.value).then((ok) =>
+											ok
+												? toast.success(`Copied ${snippet.label}`)
+												: toast.error(t("strings.Could not copy config" as never)),
+										);
 									}}
 									className="rounded-lg"
 								>

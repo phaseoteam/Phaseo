@@ -26,6 +26,7 @@ import { useTranslations } from '@/i18n/react'
 import { localizedSettingsError } from '@/i18n/error-messages'
 import { Loader2, QrCode, Key, CheckCircle2, Copy } from 'lucide-react'
 import Image from '@/components/image'
+import { writeClipboardText } from '@/lib/clipboard'
 
 type EnrollmentStep = 'authenticate' | 'qr-code' | 'verify' | 'success'
 
@@ -84,7 +85,7 @@ export function MFAEnrollmentFlow({
     const copySecret = async () => {
         if (!secret) return
         try {
-            await navigator.clipboard.writeText(secret)
+            if (!(await writeClipboardText(secret))) throw new Error('Clipboard write failed')
             setSecretCopied(true)
             toast.success(s('Secret copied to clipboard'))
             setTimeout(() => setSecretCopied(false), 2000)

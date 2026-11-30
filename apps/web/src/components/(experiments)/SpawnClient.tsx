@@ -36,6 +36,7 @@ import {
 } from "@/lib/experiments/spawnManifest";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/i18n/react";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type CopyTarget = "spawn-command" | "bootstrap-command";
 
@@ -158,7 +159,7 @@ export default function SpawnClient() {
 			return;
 		}
 		try {
-			await navigator.clipboard.writeText(value);
+			if (!(await writeClipboardText(value))) throw new Error("Clipboard write failed");
 			setCopyFeedback({
 				target,
 				status: "success",

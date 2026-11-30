@@ -4,6 +4,7 @@ import { Check, Copy, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { writeClipboardText } from "@/lib/clipboard";
 
 export default function WebhookSecretNotice({
 	endpointId,
@@ -18,7 +19,7 @@ export default function WebhookSecretNotice({
 
 	async function copy(value: string, label: string) {
 		try {
-			await navigator.clipboard.writeText(value);
+			if (!(await writeClipboardText(value))) throw new Error("Clipboard write failed");
 			setCopied(true);
 			window.setTimeout(() => setCopied(false), 1800);
 			toast.success(w("copiedLabel", { label }));

@@ -16,6 +16,7 @@ import {
 	normalizeTeamSsoSettingsInput,
 	type TeamSsoSettingsRow,
 } from "@/lib/auth/teamSsoSettings";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type Props = {
 	workspaceId: string;
@@ -81,7 +82,7 @@ export default function WorkspaceSamlSettingsCard({
 
 	async function copyMetadataUrl() {
 		if (!metadataUrl) return;
-		await navigator.clipboard.writeText(metadataUrl);
+		if (!(await writeClipboardText(metadataUrl))) return;
 	toast.success(t("saml.urlCopied"));
 	}
 
