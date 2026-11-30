@@ -9,48 +9,184 @@ import { overlayWorld, type BrowserHost } from "./browserHost";
 import { pngPixels } from "./capturePixels";
 import { javascriptLiteral } from "./javascriptLiteral";
 
-/** Page scripts run in the overlay's isolated world: the page's own scripts can neither see nor replace them. */
+/**
+ * Page scripts run in the overlay's isolated world: the page's own scripts can neither see nor replace them. Pages build
+ * forms inside web components and same-origin frames, so selectors reach into both: " >>> " steps into the open shadow
+ * root or the same-origin frame of the element before it (snapshots list such selectors). Cross-origin frames (payment
+ * and sign-in widgets, usually) stay out of reach and are only named.
+ */
 const helpers = `const __visible = element => { const rect = element.getBoundingClientRect(); if (rect.width <= 0 || rect.height <= 0) return false; const style = getComputedStyle(element); return style.visibility !== "hidden" && style.display !== "none" && style.opacity !== "0"; };
-const __unique = selector => { try { return document.querySelectorAll(selector).length === 1; } catch { return false; } };
-const __selector = element => {
-	if (element.id && __unique("#" + CSS.escape(element.id))) return "#" + CSS.escape(element.id);
+const __unique = (selector, root = document) => { try { return root.querySelectorAll(selector).length === 1; } catch { return false; } };
+const __frame = element => element.tagName === "IFRAME" || element.tagName === "FRAME";
+const __inside = element => { if (element.shadowRoot) return element.shadowRoot; if (__frame(element)) { try { const inner = element.contentDocument; if (inner && inner.documentElement) return inner; } catch { /* Cross-origin. */ } } return null; };
+/** The document, then every open shadow root and same-origin frame document inside it (at most 200). */
+const __roots = () => { const roots = [document]; for (let index = 0; index < roots.length && roots.length < 200; index++) for (const element of roots[index].querySelectorAll("*")) { const inner = __inside(element); if (inner) roots.push(inner); } return roots; };
+const __local = element => {
+	const root = element.getRootNode();
+	if (element.id && __unique("#" + CSS.escape(element.id), root)) return "#" + CSS.escape(element.id);
 	const parts = [];
-	for (let node = element; node && node.nodeType === 1 && node !== document.documentElement; node = node.parentElement) {
-		if (node !== element && node.id && __unique("#" + CSS.escape(node.id))) { parts.unshift("#" + CSS.escape(node.id)); break; }
+	for (let node = element; node && node.nodeType === 1 && node !== root.documentElement; node = node.parentElement) {
+		if (node !== element && node.id && __unique("#" + CSS.escape(node.id), root)) { parts.unshift("#" + CSS.escape(node.id)); break; }
 		let part = node.tagName.toLowerCase();
-		const parent = node.parentElement;
+		const parent = node.parentElement || (node.parentNode && node.parentNode.nodeType === 11 ? node.parentNode : null);
 		if (parent) { const same = Array.from(parent.children).filter(child => child.tagName === node.tagName); if (same.length > 1) part += ":nth-of-type(" + (same.indexOf(node) + 1) + ")"; }
 		parts.unshift(part);
 	}
 	return parts.join(" > ");
 };
+const __selector = element => {
+	const parts = [__local(element)];
+	for (let root = element.getRootNode(); root && root !== document;) { const host = root.host || (root.defaultView && root.defaultView.frameElement); if (!host) break; parts.unshift(__local(host)); root = host.getRootNode(); }
+	return parts.join(" >>> ");
+};
 const __settle = () => new Promise(resolve => { let done = false; const finish = () => { if (!done) { done = true; resolve(); } }; requestAnimationFrame(() => requestAnimationFrame(finish)); setTimeout(finish, 120); });
+const __norm = value => String(value || "").replace(/\\s+/g, " ").trim().toLowerCase();
+/** Of these elements, the innermost: those with no other one inside them. */
+const __innermost = elements => elements.filter(element => !elements.some(other => other !== element && element.contains(other)));
+/**
+ * One step of a selector. Besides CSS, the text forms agents know from Playwright: text=Name (contains, any case) or
+ * text="Name" (the whole text), and css:has-text("Name"); each matches the innermost elements with that text.
+ */
+const __query = (root, step) => {
+	const text = /^text=(?:"(.*)"|'(.*)'|(.*))$/s.exec(step), has = /^(.*?):has-text\\((?:"(.*)"|'(.*)')\\)$/s.exec(step);
+	if (text || has) {
+		const wanted = __norm(text ? text[1] ?? text[2] ?? text[3] : has[2] ?? has[3]), whole = Boolean(text && (text[1] !== undefined || text[2] !== undefined));
+		const base = has && has[1].trim() ? has[1].trim() : "*";
+		return __innermost(Array.from(root.querySelectorAll(base)).filter(element => { if (!__visible(element)) return false; const shown = __norm(element.innerText || element.textContent); return whole ? shown === wanted : shown.includes(wanted); }));
+	}
+	return Array.from(root.querySelectorAll(step));
+};
+/** Every element the last step of a selector matches, inside the roots its earlier steps lead to. */
+const __findAll = selector => {
+	const steps = String(selector).split(" >>> ");
+	let root = document;
+	for (let index = 0; index < steps.length; index++) {
+		let matches; try { matches = __query(root, steps[index]); } catch { return { error: "That selector is not valid CSS." }; }
+		if (index === steps.length - 1) return { elements: Array.from(matches) };
+		if (matches.length !== 1) return { elements: [] };
+		root = __inside(matches[0]);
+		if (!root) return { error: "Nothing to look inside: " + steps[index] + " has no open shadow root or same-origin frame." };
+	}
+	return { elements: [] };
+};
 const __find = selector => {
-	let matches; try { matches = document.querySelectorAll(selector); } catch { return { error: "That selector is not valid CSS." }; }
-	if (!matches.length) return { error: "No element matches that selector. Call browser_snapshot for the page's current elements." };
-	if (matches.length > 1) return { error: matches.length + " elements match that selector. Use one that matches only the element you mean; browser_snapshot lists unique selectors." };
-	return { element: matches[0] };
+	const found = __findAll(selector); if (found.error) return found;
+	if (!found.elements.length) return { error: "No element matches that selector. Call browser_snapshot for the page's current elements." };
+	if (found.elements.length > 1) return { error: found.elements.length + " elements match that selector. Use one that matches only the element you mean; browser_snapshot lists unique selectors." };
+	return { element: found.elements[0] };
+};
+/** The page's visible text, then each web component's and same-origin frame's (innerText leaves both out), and the cross-origin frames by site. */
+const __text = () => {
+	const clean = value => String(value || "").replace(/[ \\t]+\\n/g, "\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
+	const parts = [clean((document.body || document.documentElement).innerText)];
+	for (const root of __roots()) {
+		if (root.nodeType === 11 && root.host && __visible(root.host)) { const text = clean(Array.from(root.children || []).filter(child => child.tagName !== "STYLE" && child.tagName !== "SCRIPT").map(child => child.innerText || "").join("\\n")); if (text) parts.push(text); }
+		if (root !== document && root.nodeType === 9 && root.body && root.defaultView && root.defaultView.frameElement && __visible(root.defaultView.frameElement)) { const text = clean(root.body.innerText); if (text) parts.push("[Frame]\\n" + text); }
+		for (const frame of root.querySelectorAll("iframe, frame")) {
+			if (__inside(frame) || !__visible(frame)) continue;
+			let site = ""; try { site = new URL(frame.src, location.href).host; } catch { /* No address. */ }
+			parts.push("[Embedded page from " + (site || "another site") + ": it can't be read or used. If the person needs to fill it in, hand it to them.]");
+		}
+	}
+	return parts.filter(Boolean).join("\\n\\n");
+};
+/** An element's centre in the tab's viewport, adding the offsets of the frames it sits in. */
+const __centre = element => {
+	const rect = element.getBoundingClientRect();
+	let x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+	for (let view = element.ownerDocument.defaultView; view && view.frameElement; view = view.parent) { const frame = view.frameElement, box = frame.getBoundingClientRect(); x += box.left + frame.clientLeft; y += box.top + frame.clientTop; }
+	return { x: Math.round(x), y: Math.round(y), width: rect.width, height: rect.height };
+};
+/**
+ * The events a real mouse makes, for tabs where input events can't be sent (in the background): the pointer leaves
+ * what it was over and enters the element and each of its ancestors (so menus that open on hover open), moves, and
+ * for a click presses and releases (focusing what it lands on) and clicks; a double click does that twice and then
+ * dblclick; a right click ends in contextmenu. It lands on what is topmost at the element's centre when that is inside
+ * the element, as a real pointer would.
+ */
+const __pointer = (element, kind) => {
+	const doc = element.ownerDocument, view = doc.defaultView, rect = element.getBoundingClientRect();
+	const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2, root = element.getRootNode();
+	let hit = typeof root.elementFromPoint === "function" ? root.elementFromPoint(x, y) : null;
+	if (!hit || !(hit === element || element.contains(hit))) hit = element;
+	const chain = start => { const list = []; for (let node = start; node; node = node.assignedSlot || node.parentElement || (node.parentNode && node.parentNode.host) || null) list.push(node); return list; };
+	const fire = (target, type, extra = {}) => { const init = { bubbles: true, cancelable: true, composed: true, view, clientX: x, clientY: y, screenX: x, screenY: y, ...extra }; return target.dispatchEvent(type.startsWith("pointer") ? new PointerEvent(type, { pointerId: 1, pointerType: "mouse", isPrimary: true, ...init }) : new MouseEvent(type, init)); };
+	const before = (view.__phaseoPointer || []).filter(node => node.isConnected), after = chain(hit);
+	if (before[0] !== hit) {
+		if (before[0]) { fire(before[0], "pointerout"); fire(before[0], "mouseout"); }
+		for (const node of before) if (!after.includes(node)) { fire(node, "pointerleave", { bubbles: false }); fire(node, "mouseleave", { bubbles: false }); }
+		fire(hit, "pointerover"); fire(hit, "mouseover");
+		for (const node of after.slice().reverse()) if (!before.includes(node)) { fire(node, "pointerenter", { bubbles: false }); fire(node, "mouseenter", { bubbles: false }); }
+	}
+	view.__phaseoPointer = after;
+	fire(hit, "pointermove"); fire(hit, "mousemove");
+	if (kind === "hover") return;
+	const button = kind === "right" ? 2 : 0, buttons = kind === "right" ? 2 : 1;
+	const press = detail => {
+		fire(hit, "pointerdown", { button, buttons });
+		if (fire(hit, "mousedown", { button, buttons, detail })) { const focusable = hit.closest("a[href],button,input,select,textarea,summary,[tabindex],[contenteditable='true'],[contenteditable='']"); if (focusable && typeof focusable.focus === "function") focusable.focus(); }
+		fire(hit, "pointerup", { button, buttons: 0 }); fire(hit, "mouseup", { button, buttons: 0, detail });
+	};
+	if (kind === "right") { press(1); fire(hit, "contextmenu", { button: 2, buttons: 0 }); return; }
+	press(1); fire(hit, "click", { button: 0, buttons: 0, detail: 1 });
+	if (kind === "double") { press(2); fire(hit, "click", { button: 0, buttons: 0, detail: 2 }); fire(hit, "dblclick", { button: 0, buttons: 0, detail: 2 }); }
 };`;
 
-export function snapshotScript(maxCharacters: number, maxElements: number) {
+/** The helpers every page script starts with (__visible, __selector, __find, __settle), for scripts written elsewhere. */
+export const pageHelpers = helpers;
+
+/**
+ * The page's text and the elements an agent can act on. With marks, each element says whether it sits in the site's
+ * header, navigation, sidebar or footer (chrome), so a caller short of room can leave those out first, and times the
+ * page shows only as "2 days ago" get their date in a list after the text.
+ */
+export function snapshotScript(maxCharacters: number, maxElements: number, marks = false) {
 	return `(() => { ${helpers}
 	const roles = { A: "link", BUTTON: "button", SELECT: "combobox", TEXTAREA: "textbox", SUMMARY: "button" };
 	const inputRoles = { checkbox: "checkbox", radio: "radio", button: "button", submit: "button", reset: "button", range: "slider", search: "searchbox" };
 	const roleOf = element => element.getAttribute("role") || (element.tagName === "INPUT" ? inputRoles[element.type] || "textbox" : roles[element.tagName]) || (element.isContentEditable ? "textbox" : "generic");
 	const clean = value => String(value || "").trim().replace(/\\s+/g, " ").slice(0, 200);
 	const nameOf = element => clean(element.getAttribute("aria-label") || (element.labels && element.labels[0] && element.labels[0].innerText) || element.getAttribute("placeholder") || element.getAttribute("title") || element.getAttribute("alt") || element.innerText || (element.type === "submit" || element.type === "button" ? element.value : ""));
-	const query = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=checkbox],[role=radio],[role=tab],[role=menuitem],[role=option],[role=switch],[role=textbox],[role=combobox],[contenteditable=""],[contenteditable=true]';
+	// Controls by tag and role, then what pages make clickable without either: elements with a click handler attribute,
+	// in the tab order, opening a popup, or with a tooltip in a grid (a cell to double-click, say).
+	const query = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=checkbox],[role=radio],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option],[role=switch],[role=textbox],[role=combobox],[role=searchbox],[role=slider],[role=spinbutton],[role=treeitem],[contenteditable=""],[contenteditable=true],[onclick],[tabindex]:not([tabindex="-1"]),[aria-haspopup]:not([aria-haspopup=false]),[draggable=true],[role=gridcell][title],[role=cell][title]';
+	// And, in page order among them, the outermost element styled with a pointer cursor that none of those covers (a
+	// clickable card or label made of divs), up to 200 of them.
+	const found = []; let pointers = 0;
+	for (const root of __roots()) {
+		const listed = new Set(root.querySelectorAll(query));
+		for (const element of root.querySelectorAll("*")) {
+		if (listed.has(element)) { found.push(element); listed.delete(element); continue; }
+		if (pointers >= 200 || !element.parentElement || element.parentElement.closest(query) || element.closest("svg")) continue;
+		if (getComputedStyle(element).cursor !== "pointer" || getComputedStyle(element.parentElement).cursor === "pointer") continue;
+		if (!__norm(element.innerText || element.getAttribute("aria-label") || element.getAttribute("title"))) continue;
+		found.push(element); pointers++;
+		}
+		// Anything the query matched that "*" didn't reach.
+		found.push(...listed);
+	}
 	const elements = [];
-	for (const element of document.querySelectorAll(query)) {
+	for (const element of found) {
 		if (elements.length >= ${maxElements}) break;
 		if (!__visible(element)) continue;
 		const item = { selector: __selector(element), role: roleOf(element), name: nameOf(element), tag: element.tagName.toLowerCase() };
 		// Passwords and hidden values never leave the page.
 		if ((element.tagName === "INPUT" && element.type !== "password") || element.tagName === "TEXTAREA" || element.tagName === "SELECT") { if (element.type === "checkbox" || element.type === "radio") item.value = element.checked ? "checked" : "unchecked"; else if (element.value) item.value = clean(element.value); }
 		if (element.disabled) item.disabled = true;
+		if (${marks} && element.closest("header,nav,footer,aside,[role=banner],[role=navigation],[role=contentinfo],[role=complementary]")) item.chrome = true;
 		elements.push(item);
 	}
-	const text = String((document.body || document.documentElement).innerText || "").replace(/[ \\t]+\\n/g, "\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
+	let text = __text();
+	if (${marks}) {
+		const times = [];
+		for (const element of __roots().flatMap(root => Array.from(root.querySelectorAll("time[datetime],relative-time[datetime]")))) {
+			if (times.length >= 10 || !__visible(element)) continue;
+			const shown = clean(element.innerText || (element.shadowRoot && element.shadowRoot.textContent)), when = element.getAttribute("datetime");
+			if (shown && when && !/\\b(19|20)\\d\\d\\b/.test(shown)) times.push(shown + ": " + when);
+		}
+		// First, so a long page's cut doesn't drop them.
+		if (times.length) text = "[Times on this page, first to last]\\n" + times.join("\\n") + "\\n\\n" + text;
+	}
 	return { text: text.slice(0, ${maxCharacters}), truncated: text.length > ${maxCharacters}, elements };
 })()`;
 }
@@ -61,11 +197,11 @@ export function targetScript(selector: string) {
 	const element = found.element;
 	element.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
 	await __settle();
-	const rect = element.getBoundingClientRect();
-	if (rect.width <= 0 || rect.height <= 0) return { error: "That element is not visible." };
+	const centre = __centre(element);
+	if (centre.width <= 0 || centre.height <= 0) return { error: "That element is not visible." };
 	if (element.disabled) return { error: "That element is disabled." };
 	const editable = element.isContentEditable || element.tagName === "TEXTAREA" || (element.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "reset", "file", "image", "range", "color"].includes(element.type));
-	return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2), editable };
+	return { x: centre.x, y: centre.y, editable };
 })()`;
 }
 /** Focuses the element and selects its contents, so typed text replaces them. */
@@ -73,15 +209,33 @@ export const selectContentsScript = (selector: string) => `(() => { ${helpers}
 	const found = __find(${javascriptLiteral(selector)}); if (found.error) return false;
 	const element = found.element; element.focus();
 	if (typeof element.select === "function") element.select();
-	else { const range = document.createRange(); range.selectNodeContents(element); const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); }
+	else { const range = element.ownerDocument.createRange(); range.selectNodeContents(element); const selection = element.ownerDocument.getSelection(); selection.removeAllRanges(); selection.addRange(range); }
 	return true;
 })()`;
-/** Without the DevTools protocol: clicks or types through the DOM. */
-const domClickScript = (selector: string) => `(() => { ${helpers} const found = __find(${javascriptLiteral(selector)}); if (found.error) return found.error; found.element.focus(); found.element.click(); return ""; })()`;
-const domTypeScript = (selector: string, text: string, clear: boolean) => `(() => { ${helpers}
+/** Without the DevTools protocol's input events: points at, clicks, double-clicks or right-clicks an element through the DOM. */
+export type PointerKind = "click" | "double" | "right" | "hover";
+export const domPointerScript = (selector: string, kind: PointerKind) => `(() => { ${helpers} const found = __find(${javascriptLiteral(selector)}); if (found.error) return found.error; __pointer(found.element, ${javascriptLiteral(kind)}); return ""; })()`;
+export const domClickScript = (selector: string) => domPointerScript(selector, "click");
+/**
+ * The one element showing this text, for a name no listed element has (a menu label that is a plain span, say): the
+ * innermost visible element whose whole text is the name, else whose text starts with it, else contains it.
+ */
+export const textTargetScript = (name: string) => `(() => { ${helpers}
+	// textContent first (no layout), then only those survivors are checked for being visible.
+	const __textTarget = true, wanted = __norm(${javascriptLiteral(name)}), skip = ["HTML", "HEAD", "SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"];
+	const all = __roots().flatMap(root => Array.from(root.querySelectorAll("*"))).filter(element => !skip.includes(element.tagName) && __norm(element.textContent).includes(wanted) && __visible(element));
+	const shown = new Map(all.map(element => [element, __norm(element.innerText || element.textContent)]));
+	for (const test of [text => text === wanted, text => text.startsWith(wanted), text => wanted.length >= 3 && text.includes(wanted)]) {
+		const matches = __innermost(all.filter(element => test(shown.get(element))));
+		if (matches.length === 1) return { selector: __selector(matches[0]), name: String(matches[0].innerText || matches[0].textContent || "").replace(/\\s+/g, " ").trim().slice(0, 200) };
+		if (matches.length > 1) return { count: matches.length };
+	}
+	return { count: 0 };
+})()`;
+export const domTypeScript = (selector: string, text: string, clear: boolean) => `(() => { ${helpers}
 	const found = __find(${javascriptLiteral(selector)}); if (found.error) return found.error;
 	const element = found.element, text = ${javascriptLiteral(text)}; element.focus();
-	if (element.isContentEditable) { if (${clear}) element.textContent = ""; document.execCommand("insertText", false, text); return ""; }
+	if (element.isContentEditable) { if (${clear}) element.textContent = ""; element.ownerDocument.execCommand("insertText", false, text); return ""; }
 	const prototype = element.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
 	Object.getOwnPropertyDescriptor(prototype, "value").set.call(element, (${clear} ? "" : element.value) + text);
 	element.dispatchEvent(new Event("input", { bubbles: true })); element.dispatchEvent(new Event("change", { bubbles: true }));
@@ -103,13 +257,13 @@ export const selectScript = (selector: string, values: string[]) => `(() => { ${
 /** Whether the page shows (or no longer shows) an element, and contains some text. */
 export const waitScript = (selector: string | undefined, state: "visible" | "hidden", text: string | undefined) => `(() => { ${helpers}
 	const selector = ${javascriptLiteral(selector ?? null)}, text = ${javascriptLiteral(text ?? null)};
-	if (selector !== null) { let shown = false; try { shown = Array.from(document.querySelectorAll(selector)).some(__visible); } catch { return { error: "That selector is not valid CSS." }; } if (shown !== (${javascriptLiteral(state)} === "visible")) return { selector: false }; }
-	if (text !== null && !String((document.body || document.documentElement).innerText || "").includes(text)) return { text: false };
+	if (selector !== null) { const found = __findAll(selector); if (found.error && found.error.includes("not valid CSS")) return found; const shown = (found.elements || []).some(__visible); if (shown !== (${javascriptLiteral(state)} === "visible")) return { selector: false }; }
+	if (text !== null && !__text().includes(text)) return { text: false };
 	return { done: true };
 })()`;
-const focusScript = (selector: string) => `(() => { ${helpers} const found = __find(${javascriptLiteral(selector)}); if (found.error) return found.error; found.element.focus(); return ""; })()`;
+export const focusScript = (selector: string) => `(() => { ${helpers} const found = __find(${javascriptLiteral(selector)}); if (found.error) return found.error; found.element.focus(); return ""; })()`;
 const viewportCentreScript = "({ x: Math.round(innerWidth / 2), y: Math.round(innerHeight / 2) })";
-const scrollScript = (selector: string | undefined, deltaX: number, deltaY: number) => `(() => { ${helpers}
+export const scrollScript = (selector: string | undefined, deltaX: number, deltaY: number) => `(() => { ${helpers}
 	const selector = ${javascriptLiteral(selector ?? null)}; let target = document.scrollingElement || document.documentElement;
 	if (selector !== null) { const found = __find(selector); if (found.error) return found.error; target = found.element; }
 	target.scrollBy(${deltaX}, ${deltaY}); return "";

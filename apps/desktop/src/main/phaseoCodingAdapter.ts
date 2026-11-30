@@ -26,6 +26,7 @@ import type { BackgroundCommands } from "./backgroundCommands";
 import { readFilePreview } from "./projectFiles";
 import { appGitArgs } from "./appGit";
 import { approvalRule, commandAllowed, imageResultsToMessages, phaseoOrchestrationPrompt, runPhaseoTurn, type PhaseoReview } from "./phaseoTurn";
+import { userBrowserApproval } from "../shared/userBrowser";
 
 const run = promisify(execFile);
 const planGuide = "You are in Plan mode. Research the project with the read-only tools (read_file, list_files, search_files, find_files) but do not change anything. When you understand the task, call propose_plan with a concrete plan. Ask with ask_user if a decision is genuinely the person's to make.";
@@ -188,7 +189,12 @@ export class PhaseoCodingAdapter implements AgentAdapter {
 		// Outside Code mode, full access does not cover tools that act on the world: MCP servers and the browser always ask.
 		const outsideCode = turn.task.mode !== "code" || !turn.live.writable;
 		if (turn.labels[call.name]) return rules.has(`tool:${call.name}`) ? { approve: true } : { title: turn.labels[call.name], details: details(call.input), always: approvalRule(call, "tool"), ask: outsideCode };
-		if (threadToolLabels[call.name]) return { title: threadToolLabel(call.name, call.input), details: details(call.input), ask: (outsideCode && call.name.startsWith("browser_")) || alwaysAskThreadTools.has(call.name) };
+		if (threadToolLabels[call.name]) {
+			// In the person's browser, an earlier "allow on this site" covers later actions there.
+			const site = await userBrowserApproval(turn.callbacks.threads?.userBrowser, call.name, call.input, rule => rules.has(rule));
+			if (site.approve) return { approve: true };
+			return { title: threadToolLabel(call.name, call.input), details: details(call.input), ...(site.always ? { always: site.always } : {}), ask: (outsideCode && /^(user_)?browser_/.test(call.name)) || alwaysAskThreadTools.has(call.name) };
+		}
 		return { title: call.name, details: details(call.input), ask: outsideCode };
 	}
 
