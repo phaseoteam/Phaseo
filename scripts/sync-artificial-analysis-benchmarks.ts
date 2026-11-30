@@ -5,6 +5,16 @@ import { loadEnvFile } from "node:process";
 import { createAdminClient } from "../apps/web/src/utils/supabase/admin";
 import { METRICS, benchmarkId, databaseModelMappings, fetchModels, matchModels, mergeResults, metricValue, methodologyVersionFromHtml, resultsForConfigurations, type CatalogModel, type MappingConfig } from "./artificial-analysis/core";
 
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+/** `{ source_id }` when the source is registered in v2_benchmark_sources, else nothing, so a missing registry row can't fail the write. */
+async function registeredSource(db: AdminClient, sourceId: string): Promise<{ source_id?: string }> {
+	const { data, error } = await db.from("v2_benchmark_sources").select("source_id").eq("source_id", sourceId).maybeSingle();
+	if (error) throw error;
+	if (!data) console.warn(`Benchmark source ${sourceId} is not registered yet; the boards keep their current source.`);
+	return data ? { source_id: sourceId } : {};
+}
+
 /** The registered benchmark source for Artificial Analysis (v2_benchmark_sources), shared with its evaluations scraper. */
 const ARTIFICIAL_ANALYSIS_SOURCE_ID = "artificial-analysis";
 
@@ -96,8 +106,11 @@ async function main() {
 	if (error) throw error;
 	// Tag the index boards with the Artificial Analysis source so they sit with its evaluations on model and benchmark
 	// pages. The snapshot function leaves source_id alone, so a new major version arrives untagged.
-	const { error: tagError } = await db.from("v2_benchmarks").update({ source_id: ARTIFICIAL_ANALYSIS_SOURCE_ID }).in("benchmark_id", activeBenchmarkIds).is("source_id", null);
-	if (tagError) throw tagError;
+	const tag = await registeredSource(db, ARTIFICIAL_ANALYSIS_SOURCE_ID);
+	if (tag.source_id) {
+		const { error: tagError } = await db.from("v2_benchmarks").update(tag).in("benchmark_id", activeBenchmarkIds).is("source_id", null);
+		if (tagError) throw tagError;
+	}
 
 	console.log("Synchronized matched database models. Public caches expire under their normal TTLs.");
 }

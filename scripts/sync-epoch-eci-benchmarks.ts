@@ -5,6 +5,16 @@ import { loadEnvFile } from "node:process";
 import { createAdminClient } from "../apps/web/src/utils/supabase/admin";
 import { matchEpochRows, parseEpochEciCsv, staleEpochResultIds } from "./epoch-eci/core";
 
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+/** `{ source_id }` when the source is registered in v2_benchmark_sources, else nothing, so a missing registry row can't fail the write. */
+async function registeredSource(db: AdminClient, sourceId: string): Promise<{ source_id?: string }> {
+	const { data, error } = await db.from("v2_benchmark_sources").select("source_id").eq("source_id", sourceId).maybeSingle();
+	if (error) throw error;
+	if (!data) console.warn(`Benchmark source ${sourceId} is not registered yet; the boards keep their current source.`);
+	return data ? { source_id: sourceId } : {};
+}
+
 const BENCHMARK_ID = "epoch-capabilities-index";
 const SOURCE_URL = "https://epoch.ai/data/eci_scores.csv";
 
@@ -60,7 +70,8 @@ async function main() {
 	if (!process.argv.includes("--write")) { console.log("Dry run complete. Use --write to update the database catalog."); return; }
 
 	const updatedAt = report.fetchedAt;
-	const { error: benchmarkError } = await db.from("v2_benchmarks").upsert({ benchmark_id: BENCHMARK_ID, name: "Epoch Capabilities Index", category: "general", ascending_order: true, benchmark_type: "numerical", link: "https://epoch.ai/eci", source_id: "epoch-tasks", total_models: matched.length, updated_at: updatedAt }, { onConflict: "benchmark_id" });
+	const source = await registeredSource(db, "epoch-tasks");
+	const { error: benchmarkError } = await db.from("v2_benchmarks").upsert({ benchmark_id: BENCHMARK_ID, name: "Epoch Capabilities Index", category: "general", ascending_order: true, benchmark_type: "numerical", link: "https://epoch.ai/eci", ...source, total_models: matched.length, updated_at: updatedAt }, { onConflict: "benchmark_id" });
 	if (benchmarkError) throw benchmarkError;
 	const rows = matched.map(({ row, model }, index) => {
 		const resultKey = `${model!.model_slug}:${BENCHMARK_ID}:${row.model}`;

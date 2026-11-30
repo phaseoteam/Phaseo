@@ -250,6 +250,17 @@ describe("groupByPublisher", () => {
 		expect(groups.find((group) => group.kind === "other")?.evaluations.map((item) => item.benchmarkId)).toEqual(["clockbench", "old-eval"]);
 	});
 
+	it("keeps small publishers' speed and price unranked and drops older index versions anywhere", () => {
+		const merged = groupByPublisher(buildProfile([
+			profile({ id: "v4", benchmarkId: "aa-intelligence-index-v4", benchmarkName: "Intelligence Index", score: 40, category: "general" }),
+			profile({ id: "v5", benchmarkId: "aa-intelligence-index-v5", benchmarkName: "Intelligence Index", score: 44, category: "general" }),
+			profile({ id: "ttft", benchmarkId: "tiny-ttft", benchmarkName: "TTFT", score: 2, sourceId: "tiny", publisher: "Tiny", category: "speed", rank: 5, rankedModels: 9 }),
+		]));
+		const other = merged.find((group) => group.kind === "other")!;
+		expect(other.evaluations.map((item) => item.benchmarkId)).toEqual(["aa-intelligence-index-v5"]);
+		expect(other.performance.map((item) => item.benchmarkId)).toEqual(["tiny-ttft"]);
+	});
+
 	it("names roles", () => {
 		expect(publisherRole({ benchmarkId: "aa-openness-index", category: "general" })).toBe("index");
 		expect(publisherRole({ benchmarkId: "aa-intelligence-index-cost-v4", category: "cost" })).toBe("performance");

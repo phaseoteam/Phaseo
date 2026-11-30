@@ -14,10 +14,14 @@ const ROLE_ORDER: Record<PublisherRole, number> = { index: 0, evaluation: 1, per
 export function PublisherBoards({ benchmarkId, publisher, sourceId }: { benchmarkId: string; publisher?: string | null; sourceId?: string | null }) {
 	const t = useTranslations("Catalogue.benchmarks.board");
 	const locale = useLocale();
+	// Client-side on purpose: an optional section at the end of the page shouldn't put the whole directory into every
+	// board's server render, so it appears once the cached directory loads.
 	const { data: directory = [] } = useQuery({ ...benchmarkDirectoryQuery(), enabled: Boolean(publisher) });
 	if (!publisher) return null;
+	// The directory's publisher has no name fallback, so a source without a publisher matches by its id.
+	const sameSource = (entry: { publisher?: string; sourceId?: string }) => (entry.publisher ? entry.publisher === publisher : Boolean(sourceId) && entry.sourceId === sourceId);
 	const boards = directory
-		.filter((entry) => entry.publisher === publisher && entry.id !== benchmarkId)
+		.filter((entry) => sameSource(entry) && entry.id !== benchmarkId)
 		.map((entry) => ({ entry, role: publisherRole({ benchmarkId: entry.id, category: normalizeCategory(entry.category) }) }))
 		.sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || b.entry.models - a.entry.models || a.entry.name.localeCompare(b.entry.name));
 	if (!boards.length) return null;

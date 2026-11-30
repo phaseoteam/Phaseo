@@ -571,15 +571,17 @@ export function groupByPublisher(benchmarks: ProfileBenchmark[]): PublisherGroup
 		if (group.kind !== "publisher" || group.indexes.length || group.evaluations.length + group.performance.length >= MIN_PUBLISHER_SECTION) continue;
 		groups.delete(key);
 		const other = groups.get("other") ?? { publisher: null, kind: "other" as const, names: [], indexes: [], evaluations: [], performance: [], count: 0 };
-		other.evaluations.push(...group.evaluations, ...group.performance);
+		other.evaluations.push(...group.evaluations);
+		other.performance.push(...group.performance);
 		groups.set("other", other);
 	}
+	// Older versions of a headline index go wherever they landed: an unattributed v4 sits in evaluations.
 	const shown = new Set(headlineIndexes(benchmarks).map((figure) => figure.benchmark.benchmarkId));
-	const superseded = (item: ProfileBenchmark) => isHeadlineIndex(item.benchmarkId) && !shown.has(item.benchmarkId);
+	const current = (item: ProfileBenchmark) => !isHeadlineIndex(item.benchmarkId) || shown.has(item.benchmarkId);
 	const result = [...groups.values()].map((group) => {
-		const indexes = group.indexes.filter((item) => !superseded(item)).sort((a, b) => indexOrder(a.benchmarkId) - indexOrder(b.benchmarkId) || byReach(a, b));
-		const evaluations = group.evaluations.sort(byReach);
-		const performance = group.performance.sort((a, b) => a.name.localeCompare(b.name));
+		const indexes = group.indexes.filter(current).sort((a, b) => indexOrder(a.benchmarkId) - indexOrder(b.benchmarkId) || byReach(a, b));
+		const evaluations = group.evaluations.filter(current).sort(byReach);
+		const performance = group.performance.filter(current).sort((a, b) => a.name.localeCompare(b.name));
 		return { ...group, indexes, evaluations, performance, count: indexes.length + evaluations.length + performance.length };
 	}).filter((group) => group.count > 0);
 	const lead = (group: PublisherGroup) => Math.min(...group.indexes.map((item) => indexOrder(item.benchmarkId)), INDEX_DEFINITIONS.length);

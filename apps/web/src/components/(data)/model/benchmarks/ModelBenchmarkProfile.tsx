@@ -241,7 +241,7 @@ function PublisherSection({ group, expandAll, charts }: { group: PublisherGroup;
 				<Accordion type="single" className="mt-2 border-t">
 					<AccordionItem value="charts" className="border-0">
 						<AccordionTrigger className="py-3 text-sm font-medium hover:no-underline">{t("publishers.charts")}</AccordionTrigger>
-						<AccordionContent className="space-y-8 pt-1">{charts}</AccordionContent>
+						<AccordionContent disableAnimation className="space-y-8 pt-1">{charts}</AccordionContent>
 					</AccordionItem>
 				</Accordion>
 			) : null}
@@ -286,7 +286,7 @@ export function ModelBenchmarkProfile({ rows, charts = [] }: { rows: ProfileRow[
 						<h3 id="benchmark-results-heading" className="text-lg font-semibold">{t("allResults")}</h3>
 						<p className="text-sm text-muted-foreground">{t("resultsCount", { count: benchmarks.length })}</p>
 					</div>
-					<div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap">
+					<div className="flex w-full min-w-0 flex-wrap gap-2 sm:flex-1 sm:justify-end">
 						<ToggleGroup type="single" variant="outline" spacing={0} value={view} onValueChange={(value: string) => { if (value === "publisher" || value === "category") setView(value); }} aria-label={t("groupBy")} className="shrink-0">
 							<ToggleGroupItem value="publisher" className="px-3">{t("byPublisher")}</ToggleGroupItem>
 							<ToggleGroupItem value="category" className="px-3">{t("byCategory")}</ToggleGroupItem>
@@ -324,7 +324,7 @@ export function ModelBenchmarkProfile({ rows, charts = [] }: { rows: ProfileRow[
 					<Accordion className="border-t" type="single">
 						<AccordionItem value="dashboards" className="border-0">
 							<AccordionTrigger className="py-4 text-lg font-semibold hover:no-underline">{gridT("dashboardCharts")}</AccordionTrigger>
-							<AccordionContent className="space-y-8 pt-1">{looseCharts.map((chart) => <div key={chart.publisher}>{chart.content}</div>)}</AccordionContent>
+							<AccordionContent disableAnimation className="space-y-8 pt-1">{looseCharts.map((chart) => <div key={chart.publisher}>{chart.content}</div>)}</AccordionContent>
 						</AccordionItem>
 					</Accordion>
 				</section>
