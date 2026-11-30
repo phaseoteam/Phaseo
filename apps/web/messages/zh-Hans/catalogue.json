@@ -2194,7 +2194,11 @@
 			"chartHelpLower": "每个点代表一个模型的最佳配置。越低越好。",
 			"chartAxis": "图表坐标轴",
 			"axisCost": "成本",
-			"axisRelease": "发布日期"
+			"axisRelease": "发布日期",
+			"moreFromPublisher": "{publisher} 的更多榜单",
+			"allFromPublisher": "全部 {count} 个榜单",
+			"indexTag": "指数",
+			"modelCount": "{count, plural, other {{formatted} 个模型}}"
 		},
 		"directory": {
 			"recentlyUpdated": "最近更新",
@@ -2267,7 +2271,19 @@
 			"bestEffort": "各基准最佳",
 			"independentFirst": "独立结果优先显示。如果开发者也公布了分数，会作为自报分数显示在下方。",
 			"noEffortResults": "此强度下没有结果。",
-			"noMatches": "没有与搜索匹配的基准。"
+			"noMatches": "没有与搜索匹配的基准。",
+			"groupBy": "结果分组方式",
+			"byPublisher": "发布方",
+			"byCategory": "类别",
+			"publishers": {
+				"other": "其他独立结果",
+				"claims": "开发者自报",
+				"claimsNote": "模型开发者公布的分数，尚无独立结果。",
+				"indexes": "指数",
+				"evaluations": "评测",
+				"performance": "速度、价格与可靠性",
+				"charts": "图表"
+			}
 		}
 	},
 	"rankings": {

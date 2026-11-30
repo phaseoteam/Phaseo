@@ -56,27 +56,13 @@ export default function ModelBenchmarks({
 		</Card>
 	);
 
-	const dashboards = <>
-		<ArtificialAnalysisBenchmarks highlights={highlightCards} results={benchmarkResults} rankSummaries={rankSummaries} loadRankings modelId={modelId} modelName={modelName} />
-		<EpochCapabilitiesIndex highlights={highlightCards} ranking={epochRanking ? { ...epochRanking, entries: selectEpochLeaderboardEntries(epochRanking.entries, modelId) } : undefined} modelId={modelId} />
-	</>;
-
 	if (profile.length) {
-		return (
-			<div className="space-y-8">
-				<ModelBenchmarkProfile rows={profile} />
-				{hasKeyBenchmark ? (
-					<section aria-label={t("dashboardCharts")}>
-						<Accordion className="border-t" type="single">
-							<AccordionItem value="dashboards" className="border-0">
-								<AccordionTrigger className="py-4 text-lg font-semibold hover:no-underline">{t("dashboardCharts")}</AccordionTrigger>
-								<AccordionContent className="space-y-8 pt-1">{dashboards}</AccordionContent>
-							</AccordionItem>
-						</Accordion>
-					</section>
-				) : null}
-			</div>
-		);
+		// Each publisher's dashboard sits in that publisher's section of the profile.
+		const charts = [
+			...(hasArtificialAnalysis ? [{ publisher: "Artificial Analysis", content: <ArtificialAnalysisBenchmarks highlights={highlightCards} results={benchmarkResults} rankSummaries={rankSummaries} loadRankings modelId={modelId} modelName={modelName} /> }] : []),
+			...(hasEpochCapabilitiesIndex ? [{ publisher: "Epoch AI", content: <EpochCapabilitiesIndex highlights={highlightCards} ranking={epochRanking ? { ...epochRanking, entries: selectEpochLeaderboardEntries(epochRanking.entries, modelId) } : undefined} modelId={modelId} /> }] : []),
+		];
+		return <ModelBenchmarkProfile rows={profile} charts={charts} />;
 	}
 
 	return (

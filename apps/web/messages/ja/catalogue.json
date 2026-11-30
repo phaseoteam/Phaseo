@@ -2194,7 +2194,11 @@
 			"chartHelpLower": "各点は最良構成のモデルです。低いほど良い。",
 			"chartAxis": "グラフの軸",
 			"axisCost": "コスト",
-			"axisRelease": "リリース日"
+			"axisRelease": "リリース日",
+			"moreFromPublisher": "{publisher} のその他のリーダーボード",
+			"allFromPublisher": "全 {count} 件",
+			"indexTag": "インデックス",
+			"modelCount": "{count, plural, other {{formatted} モデル}}"
 		},
 		"directory": {
 			"recentlyUpdated": "最近の更新順",
@@ -2267,7 +2271,19 @@
 			"bestEffort": "ベンチマークごとの最良値",
 			"independentFirst": "独立した結果を先に表示します。開発元もスコアを公表している場合は、その下に自己申告として表示します。",
 			"noEffortResults": "このエフォートの結果はありません。",
-			"noMatches": "検索に一致するベンチマークはありません。"
+			"noMatches": "検索に一致するベンチマークはありません。",
+			"groupBy": "結果のグループ化",
+			"byPublisher": "公開元",
+			"byCategory": "カテゴリ",
+			"publishers": {
+				"other": "その他の独立した結果",
+				"claims": "開発者の自己申告",
+				"claimsNote": "モデルの開発者が公表したスコアです。独立した結果はまだありません。",
+				"indexes": "インデックス",
+				"evaluations": "評価",
+				"performance": "速度・価格・信頼性",
+				"charts": "グラフ"
+			}
 		}
 	},
 	"rankings": {

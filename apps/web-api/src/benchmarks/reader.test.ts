@@ -26,4 +26,14 @@ describe("mapProfileRows", () => {
 		expect(row).not.toHaveProperty("harness");
 		expect(row).not.toHaveProperty("config");
 	});
+
+	it("keeps notes only on rows without a publisher and on developers' claims", () => {
+		const base = { benchmark_id: "aa-intelligence-index-v4", benchmark_name: "Artificial Analysis Intelligence Index", score: "40.7", source_id: null };
+		const rows = mapProfileRows([
+			{ ...base, result_id: "index", is_self_reported: false, source_name: "Artificial Analysis evaluations", other_info: "Claude Opus 4.7 (Max); Artificial Analysis ID e9a0" },
+			{ ...base, result_id: "claim", is_self_reported: true, source_name: "Artificial Analysis evaluations", other_info: "Reported in the launch post" },
+			{ ...base, result_id: "curated", is_self_reported: false, source_name: null, other_info: "Run by the editors" },
+		]);
+		expect(rows.map((row) => row.note)).toEqual([undefined, "Reported in the launch post", "Run by the editors"]);
+	});
 });

@@ -53,7 +53,7 @@ async function main() {
 	if (activeError) throw activeError;
 	const stale = staleProgressResultIds((active ?? []).map((row) => row.result_id), results.map((row) => row.result_id));
 
-	const { error: benchmarkError } = await db.from("v2_benchmarks").upsert({ benchmark_id: PROGRESS_INDEX_ID, name: "Artificial Analysis Progress Index v1", category: "general", ascending_order: true, benchmark_type: "numerical", link: PROGRESS_INDEX_URL, total_models: new Set(rows.map((row) => row.modelSlug)).size, updated_at: updatedAt }, { onConflict: "benchmark_id" });
+	const { error: benchmarkError } = await db.from("v2_benchmarks").upsert({ benchmark_id: PROGRESS_INDEX_ID, name: "Artificial Analysis Progress Index v1", category: "general", ascending_order: true, benchmark_type: "numerical", link: PROGRESS_INDEX_URL, source_id: "artificial-analysis", total_models: new Set(rows.map((row) => row.modelSlug)).size, updated_at: updatedAt }, { onConflict: "benchmark_id" });
 	if (benchmarkError) throw benchmarkError;
 	for (let index = 0; index < results.length; index += 250) {
 		const { error } = await db.from("v2_benchmark_results").upsert(results.slice(index, index + 250), { onConflict: "result_id" });

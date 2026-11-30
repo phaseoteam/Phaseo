@@ -2194,7 +2194,11 @@
 			"chartHelpLower": "Each point is a model at its best configuration. Lower is better.",
 			"chartAxis": "Chart axis",
 			"axisCost": "Cost",
-			"axisRelease": "Release date"
+			"axisRelease": "Release date",
+			"moreFromPublisher": "More from {publisher}",
+			"allFromPublisher": "All {count} boards",
+			"indexTag": "Index",
+			"modelCount": "{count, plural, one {{formatted} model} other {{formatted} models}}"
 		},
 		"directory": {
 			"recentlyUpdated": "Recently updated",
@@ -2267,7 +2271,19 @@
 			"bestEffort": "Best per benchmark",
 			"independentFirst": "Independent results are shown first. Where the developer also published a score, it appears underneath as self-reported.",
 			"noEffortResults": "No results at this effort.",
-			"noMatches": "No benchmarks match your search."
+			"noMatches": "No benchmarks match your search.",
+			"groupBy": "Group results by",
+			"byPublisher": "Publisher",
+			"byCategory": "Category",
+			"publishers": {
+				"other": "Other independent results",
+				"claims": "Developer-reported",
+				"claimsNote": "Scores the model's developer published, with no independent result yet.",
+				"indexes": "Indexes",
+				"evaluations": "Evaluations",
+				"performance": "Speed, price and reliability",
+				"charts": "Charts"
+			}
 		}
 	},
 	"rankings": {

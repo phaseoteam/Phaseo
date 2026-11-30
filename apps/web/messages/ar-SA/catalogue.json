@@ -2194,7 +2194,11 @@
 			"chartHelpLower": "كل نقطة نموذج بأفضل إعداد له. الأقل أفضل.",
 			"chartAxis": "محور الرسم البياني",
 			"axisCost": "التكلفة",
-			"axisRelease": "تاريخ الإصدار"
+			"axisRelease": "تاريخ الإصدار",
+			"moreFromPublisher": "المزيد من {publisher}",
+			"allFromPublisher": "كل لوحات الصدارة ({count})",
+			"indexTag": "مؤشر",
+			"modelCount": "{count, plural, zero {{formatted} نموذج} one {نموذج واحد} two {نموذجان} few {{formatted} نماذج} many {{formatted} نموذجًا} other {{formatted} نموذج}}"
 		},
 		"directory": {
 			"recentlyUpdated": "المحدَّثة مؤخرًا",
@@ -2267,7 +2271,19 @@
 			"bestEffort": "الأفضل لكل معيار",
 			"independentFirst": "تظهر النتائج المستقلة أولًا. إذا نشر المطوّر درجة أيضًا، فإنها تظهر أسفلها على أنها معلنة ذاتيًا.",
 			"noEffortResults": "لا توجد نتائج بهذا الجهد.",
-			"noMatches": "لا توجد معايير تطابق بحثك."
+			"noMatches": "لا توجد معايير تطابق بحثك.",
+			"groupBy": "تجميع النتائج حسب",
+			"byPublisher": "الناشر",
+			"byCategory": "الفئة",
+			"publishers": {
+				"other": "نتائج مستقلة أخرى",
+				"claims": "مُعلنة من المطوّر",
+				"claimsNote": "نتائج نشرها مطوّر النموذج، دون نتيجة مستقلة بعد.",
+				"indexes": "المؤشرات",
+				"evaluations": "التقييمات",
+				"performance": "السرعة والسعر والموثوقية",
+				"charts": "الرسوم البيانية"
+			}
 		}
 	},
 	"rankings": {

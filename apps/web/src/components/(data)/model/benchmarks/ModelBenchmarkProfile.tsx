@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowUpRight, ChevronDown, Search } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { ResultNote, SelfReportedBadge } from "@/components/(data)/benchmark/board/BenchmarkLeaderboard";
 import {
 	activeEffort,
@@ -15,12 +17,15 @@ import {
 	formatBenchmarkValue,
 	formatInterval,
 	groupByCategory,
+	groupByPublisher,
 	headlineIndexes,
 	profileEfforts,
+	publisherDisplayName,
 	rowEffort,
 	topPercent,
 	type ProfileBenchmark,
 	type ProfileRow,
+	type PublisherGroup,
 } from "@/lib/benchmarks/boardResults";
 import { cn } from "@/lib/utils";
 
@@ -77,7 +82,8 @@ export function ModelBenchmarkIndexes({ benchmarks }: { benchmarks: ProfileBench
 	);
 }
 
-function ProfileResultRow({ item }: { item: ProfileBenchmark }) {
+/** One benchmark result. Inside a publisher's section the row takes the short name and names no source, since the heading does. */
+function ProfileResultRow({ item, name, showSource = true }: { item: ProfileBenchmark; name?: string; showSource?: boolean }) {
 	const t = useTranslations("Catalogue.benchmarks.profile");
 	const boardT = useTranslations("Catalogue.benchmarks.board");
 	const tx = useTranslations();
@@ -86,21 +92,23 @@ function ProfileResultRow({ item }: { item: ProfileBenchmark }) {
 	const primaryConfig = configurationLabel(item.primary, tx);
 	const sourceHref = item.primary.link ?? item.primary.sourceUrl;
 	// A curated result can link its report without a registered source; cite the linked site then.
-	const source = citationLabel(item.primary.publisher ?? item.primary.sourceName, sourceHref);
+	const source = showSource ? citationLabel(item.primary.publisher ?? item.primary.sourceName, sourceHref) : null;
 	const interval = item.primary.score == null ? null : formatInterval(item.primary.ciLow, item.primary.ciHigh, item.scale, locale);
 	return (
 		<li className="border-b py-3">
 			<div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_7rem_9rem]">
 				<div className="min-w-0">
 					<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-						<Link href={`/benchmarks/${item.benchmarkId}`} className="truncate text-sm font-medium hover:underline">{item.name}</Link>
+						<Link href={`/benchmarks/${item.benchmarkId}`} title={name && name !== item.name ? item.name : undefined} className="truncate text-sm font-medium hover:underline">{name ?? item.name}</Link>
 						{item.primary.selfReported ? <SelfReportedBadge /> : null}
 					</div>
-					<p className="mt-0.5 truncate text-xs text-muted-foreground">
-						{primaryConfig}
-						{primaryConfig && source ? ", " : ""}
-						{source ? (sourceHref ? <a href={sourceHref} target="_blank" rel="noopener noreferrer" className="hover:text-foreground hover:underline">{source}</a> : source) : null}
-					</p>
+					{primaryConfig || source ? (
+						<p className="mt-0.5 truncate text-xs text-muted-foreground">
+							{primaryConfig}
+							{primaryConfig && source ? ", " : ""}
+							{source ? (sourceHref ? <a href={sourceHref} target="_blank" rel="noopener noreferrer" className="hover:text-foreground hover:underline">{source}</a> : source) : null}
+						</p>
+					) : null}
 					<ResultNote note={item.primary.note} />
 				</div>
 				<div className="text-right">
@@ -158,10 +166,110 @@ function CategoryGroup({ category, items, expandAll }: { category: string; items
 	);
 }
 
-/** The model's indexes, then every benchmark result grouped by category. */
-export function ModelBenchmarkProfile({ rows }: { rows: ProfileRow[] }) {
+/** A publisher's own charts (the Artificial Analysis and Epoch dashboards), shown in its section. */
+export type PublisherCharts = { publisher: string; content: ReactNode };
+
+function hostOf(url: string | undefined) {
+	if (!url) return null;
+	try {
+		return new URL(url).hostname.replace(/^www\./, "");
+	} catch {
+		return null;
+	}
+}
+
+/** Speed, price and reliability measurements: label and value, unranked, so they don't read as capability. */
+function PerformanceList({ items, names }: { items: ProfileBenchmark[]; names: string[] }) {
+	const locale = useLocale();
+	return (
+		<dl className="grid grid-cols-2 gap-x-6 gap-y-3 py-3 sm:grid-cols-3 lg:grid-cols-4">
+			{items.map((item) => (
+				<div key={item.benchmarkId} className="min-w-0">
+					<dt className="truncate text-xs text-muted-foreground">
+						<Link href={`/benchmarks/${item.benchmarkId}`} title={item.name} className="hover:text-foreground hover:underline">{publisherDisplayName(item.name, names)}</Link>
+					</dt>
+					<dd className="text-sm font-semibold tabular-nums">{item.primary.score == null ? item.primary.scoreText ?? "—" : formatBenchmarkValue(item.primary.score, item.scale, locale)}</dd>
+				</div>
+			))}
+		</dl>
+	);
+}
+
+function RoleHeading({ children }: { children: ReactNode }) {
+	return <h5 className="pt-4 text-xs font-medium text-muted-foreground">{children}</h5>;
+}
+
+function PublisherSection({ group, expandAll, charts }: { group: PublisherGroup; expandAll: boolean; charts?: ReactNode }) {
 	const t = useTranslations("Catalogue.benchmarks.profile");
+	const [showAll, setShowAll] = useState(false);
+	const title = group.publisher ?? (group.kind === "claims" ? t("publishers.claims") : t("publishers.other"));
+	// Indexes always show; evaluations fill the rest of the preview, at least four.
+	const preview = Math.max(CATEGORY_PREVIEW - group.indexes.length, 4);
+	const collapsible = !expandAll && group.evaluations.length > preview;
+	const evaluations = showAll || !collapsible ? group.evaluations : group.evaluations.slice(0, preview);
+	const roles = [group.indexes, group.evaluations, group.performance].filter((items) => items.length).length;
+	const host = hostOf(group.url);
+	const showSource = group.kind !== "publisher";
+	const name = (item: ProfileBenchmark) => (group.kind === "publisher" ? publisherDisplayName(item.name, group.names) : undefined);
+	return (
+		<section aria-label={title}>
+			<div className="flex items-baseline justify-between gap-4 border-b pb-2">
+				<h4 className="flex min-w-0 items-baseline gap-2 text-base font-semibold">
+					<span className="truncate">{title}</span>
+					<span className="shrink-0 text-xs font-normal text-muted-foreground">{t("resultsCount", { count: group.count })}</span>
+				</h4>
+				{host ? (
+					<a href={group.url} target="_blank" rel="noopener noreferrer" className="hidden shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline sm:inline-flex">
+						{host}
+						<ArrowUpRight className="size-3" />
+					</a>
+				) : null}
+			</div>
+			{group.kind === "claims" ? <p className="pt-2 text-xs text-muted-foreground">{t("publishers.claimsNote")}</p> : null}
+			{group.indexes.length ? (
+				<>
+					{roles > 1 ? <RoleHeading>{t("publishers.indexes")}</RoleHeading> : null}
+					<ul className="md:grid md:grid-cols-2 md:gap-x-10">{group.indexes.map((item) => <ProfileResultRow key={item.benchmarkId} item={item} name={name(item)} showSource={showSource} />)}</ul>
+				</>
+			) : null}
+			{group.evaluations.length ? (
+				<>
+					{roles > 1 ? <RoleHeading>{t("publishers.evaluations")}</RoleHeading> : null}
+					<ul className="md:grid md:grid-cols-2 md:gap-x-10">{evaluations.map((item) => <ProfileResultRow key={item.benchmarkId} item={item} name={name(item)} showSource={showSource} />)}</ul>
+					{collapsible ? (
+						<Button variant="ghost" size="sm" className="mt-1" onClick={() => setShowAll((value) => !value)}>
+							{showAll ? t("showFewer") : t("showAllInCategory", { count: group.count })}
+							<ChevronDown className={cn("transition-transform", showAll && "rotate-180")} />
+						</Button>
+					) : null}
+				</>
+			) : null}
+			{group.performance.length ? (
+				<>
+					<RoleHeading>{t("publishers.performance")}</RoleHeading>
+					<PerformanceList items={group.performance} names={group.names} />
+				</>
+			) : null}
+			{charts ? (
+				<Accordion type="single" className="mt-2 border-t">
+					<AccordionItem value="charts" className="border-0">
+						<AccordionTrigger className="py-3 text-sm font-medium hover:no-underline">{t("publishers.charts")}</AccordionTrigger>
+						<AccordionContent className="space-y-8 pt-1">{charts}</AccordionContent>
+					</AccordionItem>
+				</Accordion>
+			) : null}
+		</section>
+	);
+}
+
+type ProfileView = "publisher" | "category";
+
+/** The model's indexes, then every benchmark result grouped by publisher (or by category). */
+export function ModelBenchmarkProfile({ rows, charts = [] }: { rows: ProfileRow[]; charts?: PublisherCharts[] }) {
+	const t = useTranslations("Catalogue.benchmarks.profile");
+	const gridT = useTranslations("Catalogue.models.detail.benchmarkGrid");
 	const tx = useTranslations();
+	const [view, setView] = useState<ProfileView>("publisher");
 	const [selectedEffort, setEffort] = useState<string | null>(null);
 	const [query, setQuery] = useState("");
 	const efforts = useMemo(() => profileEfforts(rows), [rows]);
@@ -172,7 +280,15 @@ export function ModelBenchmarkProfile({ rows }: { rows: ProfileRow[] }) {
 	const normalizedQuery = query.trim().toLocaleLowerCase();
 	const filtered = normalizedQuery ? benchmarks.filter((item) => `${item.name} ${item.benchmarkId} ${item.primary.publisher ?? ""}`.toLocaleLowerCase().includes(normalizedQuery)) : benchmarks;
 	const groups = groupByCategory(filtered);
+	const publishers = groupByPublisher(filtered);
 	const hasClaims = benchmarks.some((item) => item.selfReported);
+	// Each publisher's charts go in its section; charts whose publisher has no section here go at the end.
+	const placedCharts = new Set(view === "publisher" ? publishers.flatMap((group) => (group.publisher ? [group.publisher] : [])) : []);
+	const chartsFor = (publisher: string | null) => {
+		const matching = charts.filter((chart) => chart.publisher === publisher);
+		return matching.length ? <>{matching.map((chart) => <div key={chart.publisher}>{chart.content}</div>)}</> : undefined;
+	};
+	const looseCharts = charts.filter((chart) => !placedCharts.has(chart.publisher));
 
 	return (
 		<div className="space-y-8">
@@ -183,8 +299,12 @@ export function ModelBenchmarkProfile({ rows }: { rows: ProfileRow[] }) {
 						<h3 id="benchmark-results-heading" className="text-lg font-semibold">{t("allResults")}</h3>
 						<p className="text-sm text-muted-foreground">{t("resultsCount", { count: benchmarks.length })}</p>
 					</div>
-					<div className="flex w-full gap-2 sm:w-auto">
-						<div className="relative flex-1 sm:w-56 sm:flex-none">
+					<div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap">
+						<ToggleGroup type="single" variant="outline" spacing={0} value={view} onValueChange={(value: string) => { if (value === "publisher" || value === "category") setView(value); }} aria-label={t("groupBy")} className="shrink-0">
+							<ToggleGroupItem value="publisher" className="px-3">{t("byPublisher")}</ToggleGroupItem>
+							<ToggleGroupItem value="category" className="px-3">{t("byCategory")}</ToggleGroupItem>
+						</ToggleGroup>
+						<div className="relative min-w-40 flex-1 sm:w-56 sm:flex-none">
 							<Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 							<Input aria-label={t("searchBenchmarks")} placeholder={t("searchBenchmarks")} value={query} onChange={(event) => setQuery(event.target.value)} className="pl-9" />
 						</div>
@@ -200,14 +320,28 @@ export function ModelBenchmarkProfile({ rows }: { rows: ProfileRow[] }) {
 					</div>
 				</div>
 				{hasClaims ? <Callout tone="info">{t("independentFirst")}</Callout> : null}
-				{groups.length ? (
+				{!groups.length ? (
+					<p className="py-6 text-sm text-muted-foreground">{effort && !normalizedQuery ? t("noEffortResults") : t("noMatches")}</p>
+				) : view === "publisher" ? (
+					<div className="space-y-10">
+						{publishers.map((group) => <PublisherSection key={group.publisher ?? group.kind} group={group} expandAll={Boolean(normalizedQuery)} charts={chartsFor(group.publisher)} />)}
+					</div>
+				) : (
 					<div className="grid gap-x-10 gap-y-8 xl:grid-cols-2">
 						{groups.map((group) => <CategoryGroup key={group.category} category={group.category} items={group.items} expandAll={Boolean(normalizedQuery)} />)}
 					</div>
-				) : (
-					<p className="py-6 text-sm text-muted-foreground">{effort && !normalizedQuery ? t("noEffortResults") : t("noMatches")}</p>
 				)}
 			</section>
+			{looseCharts.length ? (
+				<section aria-label={gridT("dashboardCharts")}>
+					<Accordion className="border-t" type="single">
+						<AccordionItem value="dashboards" className="border-0">
+							<AccordionTrigger className="py-4 text-lg font-semibold hover:no-underline">{gridT("dashboardCharts")}</AccordionTrigger>
+							<AccordionContent className="space-y-8 pt-1">{looseCharts.map((chart) => <div key={chart.publisher}>{chart.content}</div>)}</AccordionContent>
+						</AccordionItem>
+					</Accordion>
+				</section>
+			) : null}
 		</div>
 	);
 }

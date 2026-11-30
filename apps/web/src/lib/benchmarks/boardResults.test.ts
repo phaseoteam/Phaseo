@@ -15,9 +15,12 @@ import {
 	formatBenchmarkValue,
 	formatInterval,
 	groupByCategory,
+	groupByPublisher,
 	headlineIndexes,
 	normalizeCategory,
 	profileEfforts,
+	publisherDisplayName,
+	publisherRole,
 	sortEfforts,
 	topPercent,
 	unitKind,
@@ -213,6 +216,62 @@ describe("buildProfile", () => {
 			["aaIntelligence", "aa-intelligence-index-v5", 2],
 			["arenaText", "lmarena-text", 1],
 		]);
+	});
+});
+
+describe("groupByPublisher", () => {
+	const aa = { publisher: "Artificial Analysis", sourceName: "Artificial Analysis evaluations", sourceUrl: "https://artificialanalysis.ai/evaluations" };
+	const rows = [
+		profile({ id: "ii4", benchmarkId: "aa-intelligence-index-v4", benchmarkName: "Artificial Analysis Intelligence Index", score: 40.7, category: "general", rank: 31, rankedModels: 397, ...aa }),
+		profile({ id: "ii5", benchmarkId: "aa-intelligence-index-v5", benchmarkName: "Artificial Analysis Intelligence Index", score: 44, category: "general", rank: 9, rankedModels: 139, ...aa }),
+		profile({ id: "coding", benchmarkId: "aa-coding-index-v4", benchmarkName: "Artificial Analysis Coding Index", score: 73.6, category: "coding", ...aa }),
+		profile({ id: "gpqa", benchmarkId: "aa-gpqa-diamond", benchmarkName: "GPQA Diamond (AA)", score: 91.4, sourceId: "artificial-analysis", category: "science", rankedModels: 261, ...aa }),
+		profile({ id: "hle", benchmarkId: "aa-hle", benchmarkName: "Humanity's Last Exam (AA)", score: 42.3, sourceId: "artificial-analysis", category: "reasoning", rankedModels: 283, ...aa }),
+		profile({ id: "speed", benchmarkId: "aa-output-speed", benchmarkName: "Output speed (Artificial Analysis)", score: 82, sourceId: "artificial-analysis", category: "speed", ...aa }),
+		profile({ id: "arena", benchmarkId: "lmarena-text", benchmarkName: "LMArena Text", score: 1501, sourceId: "lmarena", publisher: "Arena", category: "general", rankedModels: 263 }),
+		profile({ id: "curated", benchmarkId: "old-eval", benchmarkName: "Old eval", score: 50, category: "general" }),
+		profile({ id: "clock", benchmarkId: "clockbench", benchmarkName: "ClockBench", score: 15, sourceId: "clockbench", publisher: "ClockBench", category: "reasoning", rankedModels: 32 }),
+		profile({ id: "claim", benchmarkId: "swe", benchmarkName: "SWE-bench", score: 70, selfReported: true, category: "coding" }),
+	];
+	const groups = groupByPublisher(buildProfile(rows));
+
+	it("keeps a publisher's indexes, evaluations and measurements together, newest index version only", () => {
+		const [first] = groups;
+		expect(first.publisher).toBe("Artificial Analysis");
+		expect(first.indexes.map((item) => item.benchmarkId)).toEqual(["aa-intelligence-index-v5", "aa-coding-index-v4"]);
+		expect(first.evaluations.map((item) => item.benchmarkId)).toEqual(["aa-hle", "aa-gpqa-diamond"]);
+		expect(first.performance.map((item) => item.benchmarkId)).toEqual(["aa-output-speed"]);
+		expect(first.url).toBe("https://artificialanalysis.ai/evaluations");
+		expect(first.count).toBe(5);
+	});
+
+	it("orders publishers by headline index, then puts small publishers, unattributed results and claims last", () => {
+		expect(groups.map((group) => group.publisher ?? group.kind)).toEqual(["Artificial Analysis", "Arena", "other", "claims"]);
+		expect(groups.find((group) => group.kind === "other")?.evaluations.map((item) => item.benchmarkId)).toEqual(["clockbench", "old-eval"]);
+	});
+
+	it("names roles", () => {
+		expect(publisherRole({ benchmarkId: "aa-openness-index", category: "general" })).toBe("index");
+		expect(publisherRole({ benchmarkId: "aa-intelligence-index-cost-v4", category: "cost" })).toBe("performance");
+		expect(publisherRole({ benchmarkId: "aa-gpqa-diamond", category: "science" })).toBe("evaluation");
+	});
+});
+
+describe("publisherDisplayName", () => {
+	const aa = ["Artificial Analysis", "Artificial Analysis evaluations"];
+	it("drops the publisher tag inside its own section", () => {
+		expect(publisherDisplayName("GPQA Diamond (AA)", aa)).toBe("GPQA Diamond");
+		expect(publisherDisplayName("Output speed (Artificial Analysis)", aa)).toBe("Output speed");
+		expect(publisherDisplayName("Artificial Analysis Coding Index", aa)).toBe("Coding Index");
+		expect(publisherDisplayName("AIME 2026 (MathArena run)", ["MathArena (SRI Lab, ETH Zurich)", "MathArena"])).toBe("AIME 2026");
+	});
+
+	it("keeps names that would lose their meaning", () => {
+		expect(publisherDisplayName("AA-LCR v1.1", aa)).toBe("AA-LCR v1.1");
+		expect(publisherDisplayName("Design Arena Overall", ["Design Arena"])).toBe("Design Arena Overall");
+		expect(publisherDisplayName("Artificial Analysis", aa)).toBe("Artificial Analysis");
+		expect(publisherDisplayName("LMArena Text", ["Arena", "Arena leaderboards"])).toBe("LMArena Text");
+		expect(publisherDisplayName("FrontierMath Tiers 1–3", ["Epoch AI", "FrontierMath"])).toBe("FrontierMath Tiers 1–3");
 	});
 });
 

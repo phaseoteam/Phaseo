@@ -129,8 +129,10 @@ export function mapProfileRows(rows: Row[]): ModelBenchmarkProfileRow[] {
 			harness: text(row.harness),
 			config: text(row.config),
 			variant: text(row.variant),
-			// Scraped rows carry their configuration and attribution in other_info, already shown as columns.
-			note: row.source_id ? undefined : text(row.other_info),
+			// Scraped rows carry their configuration and attribution in other_info, already shown as columns. So do a
+			// publisher's own rows synced before sources existed (an index on a board tagged with its source); a
+			// developer's claim keeps its note.
+			note: row.source_id || (row.source_name && row.is_self_reported !== true) ? undefined : text(row.other_info),
 			link: text(row.source_link),
 			ciLow: number(row.ci_low),
 			ciHigh: number(row.ci_high),
