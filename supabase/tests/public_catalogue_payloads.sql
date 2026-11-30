@@ -11,7 +11,8 @@ declare
 begin
   if not exists (
     select 1 from pg_proc
-    where oid = 'public.get_public_models_page_payload(text,text,text)'::regprocedure
+    -- The live build carries it; the RPC itself serves the snapshot or calls the live build.
+    where oid = 'public.get_public_models_page_payload_live(text,text,text)'::regprocedure
       and 'work_mem=16MB' = any(proconfig)
   ) then
     raise exception 'Catalogue work memory must be scoped to the payload RPC';
@@ -94,6 +95,8 @@ begin
 
   if has_function_privilege('anon', 'public.get_public_models_page_payload(text,text,text)', 'EXECUTE')
     or has_function_privilege('authenticated', 'public.get_public_models_page_payload(text,text,text)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.get_public_models_page_payload_live(text,text,text)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.get_public_models_page_payload_live(text,text,text)', 'EXECUTE')
     or has_function_privilege('anon', 'public.get_public_monitor_rows_payload()', 'EXECUTE')
     or has_function_privilege('authenticated', 'public.get_public_monitor_rows_payload()', 'EXECUTE') then
     raise exception 'Bulk payload RPCs must remain service-role only';

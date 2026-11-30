@@ -7,38 +7,26 @@ CREATE OR REPLACE FUNCTION public.get_public_models_page_payload (
   LANGUAGE sql
   STABLE
   SET search_path TO 'public'
-  SET work_mem TO '16MB'
   AS $function$
-  select case when p_region is null and p_service_tier is null then (
-    select coalesce(
-      jsonb_agg(
-        payload || jsonb_build_object('organisation_colour',
-          coalesce(nullif(lab.colour, ''), nullif(lab.metadata->>'colour', '')),
-          'license', nullif(btrim(model.license), ''))
-        order by nullif(payload->>'primary_timestamp', '')::numeric desc nulls last,
-          model.created_at desc nulls last, position
-      ), '[]'::jsonb
-    )
-    from public.get_public_models_page_rows() with ordinality as rows(payload, position)
-    left join public.v2_models model on model.model_slug = payload->>'model_id'
-    left join public.v2_labs lab on lab.lab_slug = payload->>'organisation_id'
-    where p_organisation_id is null or payload->>'organisation_id' = p_organisation_id
-  ) else (
-    select coalesce(
-      jsonb_agg(
-        payload || jsonb_build_object('organisation_colour',
-          coalesce(nullif(lab.colour, ''), nullif(lab.metadata->>'colour', '')),
-          'license', nullif(btrim(model.license), ''))
-        order by nullif(payload->>'primary_timestamp', '')::numeric desc nulls last,
-          model.created_at desc nulls last, position
-      ), '[]'::jsonb
-    )
-    from public.get_v2_public_models_page_rows(p_region, p_service_tier)
-      with ordinality as rows(payload, position)
-    left join public.v2_models model on model.model_slug = payload->>'model_id'
-    left join public.v2_labs lab on lab.lab_slug = payload->>'organisation_id'
-    where p_organisation_id is null or payload->>'organisation_id' = p_organisation_id
-  ) end;
+  -- The unfiltered payload comes from the snapshot private.refresh_public_models_page_snapshot
+  -- keeps current (about 1 s to build); an organisation filter keeps the snapshot's order.
+  -- Region and service tier filters, and an expired or missing snapshot, build it live. So does a
+  -- snapshot built before the latest write to a table the page reads: callers cache the result
+  -- under the catalogue revision that write produced, so it must never be pre-write data.
+  select coalesce(
+    (
+      select case when p_organisation_id is null then snapshot.payload else coalesce((
+        select jsonb_agg(item.value order by item.ordinality)
+        from jsonb_array_elements(snapshot.payload) with ordinality as item(value, ordinality)
+        where item.value->>'organisation_id' = p_organisation_id
+      ), '[]'::jsonb) end
+      from private.public_models_page_snapshot snapshot
+      where p_region is null and p_service_tier is null
+        and snapshot.singleton and snapshot.valid_until > now()
+        and snapshot.input_signature = private.public_models_page_input_signature()
+    ),
+    public.get_public_models_page_payload_live(p_region, p_service_tier, p_organisation_id)
+  );
 $function$;
 
 GRANT EXECUTE ON FUNCTION "public"."get_public_models_page_payload"(text, text, text) TO "service_role";
