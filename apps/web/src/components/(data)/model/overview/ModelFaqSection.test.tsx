@@ -167,7 +167,7 @@ describe("ModelFaqSection", () => {
 		expect(html).toContain("Input Text Tokens at $0.50 per 1M tokens");
 		expect(html).toContain("Output Text Tokens at $1.50 per 1M tokens");
 		expect(html).toContain("Output Image at $0.04 per image");
-		expect(html).toContain("Output Video Tokens at $2.00 per 1M tokens");
+		expect(html).toContain("Output Video Tokens at $2 per 1M tokens");
 		expect(html).toContain("lowest base rates currently recorded across providers");
 		expect(html).toContain('aria-expanded="false"');
 		expect(html).toContain("grid-rows-[0fr]");

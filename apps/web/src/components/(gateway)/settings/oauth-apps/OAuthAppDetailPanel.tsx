@@ -1,4 +1,4 @@
-import { formatLatency } from "@phaseo/app-kit/format";
+import { formatLatency, formatUsd, formatUsdCost } from "@phaseo/app-kit/format";
 import React, { useMemo, useState } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -101,13 +101,6 @@ function parseRedirectUris(value: unknown): string[] {
 		}
 	}
 	return [];
-}
-
-function formatCostUsd(nanos: number | null | undefined): string {
-	const value = Number(nanos ?? 0) / 1e9;
-	if (!Number.isFinite(value)) return "$0";
-	if (value === 0) return "$0";
-	return value < 0.01 ? `$${value.toFixed(4)}` : `$${value.toFixed(2)}`;
 }
 
 function formatRelative(timestamp: string | null | undefined): string {
@@ -529,7 +522,7 @@ export default function OAuthAppDetailPanel({
 														{summary.errorCount}
 													</TableCell>
 													<TableCell className="text-right tabular-nums">
-														{formatCostUsd(summary.totalCostNanos)}
+														{formatUsd(Number(summary.totalCostNanos ?? 0) / 1e9)}
 													</TableCell>
 													<TableCell className="text-right text-muted-foreground">
 														{formatRelative(summary.lastUsedAt)}
@@ -633,7 +626,7 @@ export default function OAuthAppDetailPanel({
 															)}
 														</TableCell>
 														<TableCell className="text-right tabular-nums text-xs">
-															{formatCostUsd(request.cost_nanos)}
+															{formatUsdCost(Number(request.cost_nanos ?? 0) / 1e9) ?? "$0"}
 														</TableCell>
 														<TableCell className="text-right tabular-nums text-xs text-muted-foreground">
 															{request.latency_ms ? formatLatency(request.latency_ms) : "--"}

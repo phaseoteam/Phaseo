@@ -1,3 +1,4 @@
+import { formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
@@ -887,7 +888,7 @@ export function MonitorDataTable({
 			if (route.inputPrice !== null && route.outputPrice !== null) return `${formatRate(route.inputPrice)} / ${formatRate(route.outputPrice)}`;
 			if (route.inputPrice !== null) return formatRate(route.inputPrice);
 			if (route.outputPrice !== null) return formatRate(route.outputPrice);
-			if (route.usagePrice !== undefined && route.usageUnit) return `${formatUsagePrice(route.usagePrice)} / ${route.usageUnit}`;
+			if (route.usagePrice !== undefined && route.usageUnit) return `${formatUsdHeadlinePrice(route.usagePrice)} / ${route.usageUnit}`;
 			return null;
 		};
 		const routeLogo = (route: ProviderRoute, size: "sm" | "md" = "md") => (
@@ -912,7 +913,7 @@ export function MonitorDataTable({
 							route.inputPrice !== null ? { key: "input", label: hoverT("rowInput"), value: hoverT("perMillion", { price: formatRate(route.inputPrice) }) } : null,
 							route.outputPrice !== null ? { key: "output", label: hoverT("rowOutput"), value: hoverT("perMillion", { price: formatRate(route.outputPrice) }) } : null,
 							route.usagePrice !== undefined && route.usageUnit
-								? { key: "usage", label: sectionsT("from"), value: `${formatUsagePrice(route.usagePrice)} / ${route.usageUnit}` }
+								? { key: "usage", label: sectionsT("from"), value: `${formatUsdHeadlinePrice(route.usagePrice)} / ${route.usageUnit}` }
 								: null,
 						]}
 					/>
@@ -986,16 +987,6 @@ export function MonitorDataTable({
 			</div>
 		);
 	};
-
-	// Per-unit charges can be fractions of a cent, so keep three significant digits.
-	const formatUsagePrice = (value: number) => format.number(value, {
-		style: "currency",
-		currency: "USD",
-		...(value > 0 && value < 0.01
-			? { maximumSignificantDigits: 3 }
-			: { minimumFractionDigits: 2, maximumFractionDigits: 3 }),
-		notation: "standard",
-	});
 
 	const renderPriceRange = (prices: number[]) => {
 		if (!prices.length) {
@@ -1179,7 +1170,7 @@ export function MonitorDataTable({
 				{usage.map(({ price, unit }) => (
 					<div key={unit} className="leading-tight">
 						<span className="mr-1 font-sans text-[10px] text-muted-foreground">{sectionsT("from")}</span>
-						{formatUsagePrice(price)}
+						{formatUsdHeadlinePrice(price)}
 						<div className="font-sans text-[10px] text-muted-foreground">/ {unit}</div>
 					</div>
 				))}

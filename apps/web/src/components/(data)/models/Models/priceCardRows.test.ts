@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
 	buildPriceCardRows,
 	describePriceCardRow,
-	formatCardUsd,
 	parsePriceMeterLabel,
 	parsePriceValue,
 	priceCardTokenUnits,
@@ -176,16 +175,5 @@ describe("buildPriceCardRows", () => {
 	it("reports whether every priced row is per 1M tokens", () => {
 		expect(priceCardTokenUnits(buildPriceCardRows([{ id: "a", label: "Input", value: "$1 / 1M tokens" }]))).toBe("all");
 		expect(priceCardTokenUnits(buildPriceCardRows([{ id: "a", label: "Output Image", value: "$0.04 / image" }]))).toBe("none");
-	});
-});
-
-describe("formatCardUsd", () => {
-	it("formats US dollars and never rounds sub-cent prices up", () => {
-		expect(formatCardUsd(2)).toBe("$2");
-		expect(formatCardUsd(12.5)).toBe("$12.50");
-		expect(formatCardUsd(0.0375)).toBe("$0.0375");
-		expect(formatCardUsd(0.001239)).toBe("$0.001239");
-		expect(formatCardUsd(0.0012399999)).toBe("$0.00123999");
-		expect(formatCardUsd(0)).toBe("$0");
 	});
 });

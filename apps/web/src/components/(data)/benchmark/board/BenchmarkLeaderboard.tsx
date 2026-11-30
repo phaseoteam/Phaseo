@@ -1,3 +1,4 @@
+import { formatUsdCost } from "@phaseo/app-kit/format";
 import { Fragment, useMemo, useState } from "react";
 import { ChevronDown, ExternalLink, Search } from "lucide-react";
 import { useQueryState } from "nuqs";
@@ -17,7 +18,6 @@ import {
 	formatDuration,
 	formatInterval,
 	formatTokenCount,
-	formatUsd,
 	showEffortFilter,
 	sortEfforts,
 	unitLabel,
@@ -79,7 +79,7 @@ export function BenchmarkLeaderboard({ rows, scale }: { rows: BoardRow[]; scale:
 		{columns.effort ? <TableCell className="text-sm text-muted-foreground">{effortLabel(row.effort)}</TableCell> : null}
 		{columns.harness ? <TableCell className="max-w-40 truncate text-sm text-muted-foreground" title={row.harness ?? undefined}>{row.harness ?? "—"}</TableCell> : null}
 		{columns.config ? <TableCell className="max-w-40 truncate text-sm text-muted-foreground" title={row.config ?? undefined}>{row.config ?? "—"}</TableCell> : null}
-		{columns.cost ? <TableCell className="text-right text-sm tabular-nums">{row.costUsd == null ? "—" : formatUsd(row.costUsd)}</TableCell> : null}
+		{columns.cost ? <TableCell className="text-right text-sm tabular-nums">{formatUsdCost(row.costUsd) ?? "—"}</TableCell> : null}
 		{columns.tokens ? <TableCell className="text-right text-sm tabular-nums">{row.outputTokens == null ? "—" : formatTokenCount(row.outputTokens, locale)}</TableCell> : null}
 		{columns.duration ? <TableCell className="text-right text-sm tabular-nums">{row.durationSeconds == null ? "—" : formatDuration(row.durationSeconds, locale)}</TableCell> : null}
 		<TableCell className="w-8 px-1">{row.link ? <a href={row.link} target="_blank" rel="noopener noreferrer" aria-label={t("openResult", { model: row.modelName })} className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><ExternalLink className="size-3.5" /></a> : null}</TableCell>

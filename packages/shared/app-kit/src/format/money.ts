@@ -15,7 +15,7 @@ export function formatUsd(value: number | null | undefined): string {
 }
 
 /**
- * What one request, message or chat cost, with trailing zeros dropped: "$0", "$0.00004", "$0.1234", "$0.5". Six places
+ * What one request, message or chat cost, with trailing zeros dropped: "$0", "$0.00004", "$0.1234", "$0.5", "$1,234.5". Six places
  * below a cent and nine below a thousandth of a cent, so a small cost never looks free. The website's chat style.
  * Null for a negative or unreadable cost.
  */
@@ -29,7 +29,10 @@ export function formatUsdCost(value: unknown): string | null {
 	if (!Number.isFinite(amount) || amount < 0) return null;
 	if (amount === 0) return "$0";
 	if (amount >= 0.01) {
-		return `$${amount.toFixed(4).replace(/\.?0+$/, "")}`;
+		const [whole = "0", fraction = ""] = amount.toFixed(4).split(".");
+		const trimmed = fraction.replace(/0+$/, "");
+		const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+		return `$${grouped}${trimmed ? `.${trimmed}` : ""}`;
 	}
 	if (amount >= 0.00001) {
 		return `$${amount.toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}`;
@@ -71,4 +74,48 @@ export function formatUsdHeadlinePrice(value: number): string {
 	if (value < 0.01) return `$${headlineSmall.format(value)}`;
 	const integer = Math.abs(value - Math.round(value)) < 1e-9;
 	return `$${(integer ? headlineWhole : headlineCents).format(value)}`;
+}
+
+const fixedFormatters = new Map<number, Intl.NumberFormat>();
+
+/**
+ * An amount with a fixed number of decimals, for columns that line up and for exported figures: formatUsdFixed(0.0035, 5)
+ * is "$0.00350", formatUsdFixed(1234.5, 2) is "$1,234.50". A missing amount is "—".
+ */
+export function formatUsdFixed(value: number | null | undefined, decimals: number): string {
+	if (value == null || !Number.isFinite(value)) return "—";
+	let formatter = fixedFormatters.get(decimals);
+	if (!formatter) {
+		formatter = new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD", minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+		fixedFormatters.set(decimals, formatter);
+	}
+	return formatter.format(value);
+}
+
+/** Decimal places in the shortest form of a number ("0.0004255" → 7, "4.2e-7" → 8). */
+function decimalPlaces(value: number): number {
+	const [mantissa = "", exponent] = String(value).toLowerCase().split("e");
+	const fraction = mantissa.split(".")[1]?.length ?? 0;
+	return Math.max(0, fraction - Number(exponent ?? 0));
+}
+
+/**
+ * A published price with every digit it was published with, so it is never rounded against the customer and a cheap
+ * rate never reads as free: "$8", "$12.50", "$0.075", "$0.01049", "$0.0004255". Null for a negative or missing price.
+ */
+export function formatUsdExact(value: number | null | undefined): string | null {
+	if (value == null || !Number.isFinite(value) || value < 0) return null;
+	// Drop binary floating-point noise (0.1 + 0.2) without touching published digits: 15 significant digits is all a
+	// double holds exactly, so no published digit is lost.
+	const price = Number(value.toPrecision(15));
+	const decimals = decimalPlaces(price);
+	// Intl allows at most 100 fraction digits; a positive price that needs more is not shown rather than shown as $0.00.
+	if (decimals > 100) return null;
+	return new Intl.NumberFormat(MONEY_LOCALE, {
+		style: "currency",
+		currency: "USD",
+		// Whole dollars stay whole ("$8"); anything else shows cents at least ("$12.50").
+		minimumFractionDigits: decimals === 0 ? 0 : 2,
+		maximumFractionDigits: Math.max(2, decimals),
+	}).format(price);
 }

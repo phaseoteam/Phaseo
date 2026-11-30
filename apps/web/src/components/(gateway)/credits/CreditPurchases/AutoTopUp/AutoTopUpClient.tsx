@@ -1,3 +1,4 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import React, { useMemo, useState, useEffect } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Link } from "@/i18n/navigation";
@@ -33,7 +34,6 @@ import {
 } from "@/features/settings/credits/actions";
 import { toast } from "sonner";
 import { CreditCard, Info, Loader2, ShieldCheck } from "lucide-react";
-import { MONEY_LOCALE } from "@/lib/displayPreferences";
 
 interface PaymentMethodCard {
 	brand?: string | null;
@@ -69,11 +69,6 @@ interface Props {
 
 const MFA_BYPASS_CONFIRMATION = "I ACCEPT THE RISK";
 
-const fmtUSD = (v: number, _locale: string) =>
-	new Intl.NumberFormat(MONEY_LOCALE, {
-		style: "currency",
-		currency: "USD",
-	}).format(v);
 
 const toNumber = (value: string, locale: string): number | "" => {
 	if (value === "") return "";
@@ -131,7 +126,7 @@ export default function AutoTopUpClient({
 	const t = useTranslations("SettingsUI");
 	const text = (key: string) => t(`credits.autoTopUpPanel.${key}` as never);
 	const riskConfirmationPhrase = text("riskConfirmationPhrase");
-	const minimumTopUpText = text("minimumTopUp").replace("{amount}", fmtUSD(5, locale));
+	const minimumTopUpText = text("minimumTopUp").replace("{amount}", formatUsd(5));
 	// Compute current "best" default PM based on provided stripeInfo
 	const initialDefaultPm = useMemo(
 		() => getDefaultPmId(stripeInfo),
@@ -756,7 +751,7 @@ export default function AutoTopUpClient({
 					<div className="rounded-lg border border-border bg-muted/20 p-2.5">
 						<div className="text-xs text-muted-foreground">{text("triggersAt")}</div>
 						<div className="font-medium">
-							{minBefore === "" ? "—" : fmtUSD(Number(minBefore), locale)}
+							{minBefore === "" ? "—" : formatUsd(Number(minBefore))}
 						</div>
 					</div>
 					<div className="rounded-lg border border-border bg-muted/20 p-2.5">
@@ -766,7 +761,7 @@ export default function AutoTopUpClient({
 						<div className="font-medium">
 							{topUpAmount === ""
 								? "—"
-								: fmtUSD(Number(topUpAmount), locale)}
+								: formatUsd(Number(topUpAmount))}
 						</div>
 					</div>
 				</div>

@@ -21,7 +21,7 @@ const textOf = (html: string) => {
 describe("LabelFilterSummary", () => {
 	it("is one plain line with the count and spend", () => {
 		const html = render({ requestCount: 1, totalCostNanos: 26_980 });
-		expect(textOf(html)).toBe("1 request · $0.000027 spent");
+		expect(textOf(html)).toBe("1 request · $0.00003 spent");
 		expect(html).not.toMatch(/uppercase|font-mono|rounded-(lg|xl|full)/);
 	});
 

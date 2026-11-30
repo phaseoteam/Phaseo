@@ -1,3 +1,4 @@
+import { formatUsdExact } from "@phaseo/app-kit/format";
 import type { ProviderPricing } from "@/lib/fetchers/models/getModelPricing";
 import { audienceLabel, withoutAudienceConditions } from "@/lib/pricing/promotionAudience";
 import {
@@ -184,11 +185,6 @@ export type ProviderTablePriceSummary = {
 };
 
 /* ---------- small utils ---------- */
-export function fmtUSD(n: number, max = 6) {
-    if (!isFinite(n)) return "—";
-    const s = n.toFixed(max);
-    return "$" + s.replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
-}
 export function fmtCompact(n: number) {
     if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}b`;
     if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}m`;
@@ -1610,7 +1606,7 @@ function createTablePriceCandidate(args: {
         price: normalizedRate.price,
         formattedPrice:
             normalizedRate.formattedPrice ??
-            (normalizedRate.price === 0 ? "Free" : fmtUSD(normalizedRate.price)),
+            (normalizedRate.price === 0 ? "Free" : formatUsdExact(normalizedRate.price) ?? "—"),
         unitLabel: normalizedRate.unitLabel,
         unitShortLabel: formatTableUnitShortLabel(normalizedRate.unitLabel),
         sortValue: normalizedRate.sortValue,

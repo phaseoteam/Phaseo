@@ -7,7 +7,12 @@
  * fractions (0.76 for 76%), and only those get the fraction heuristic.
  */
 
-import { MONEY_LOCALE } from "@/lib/displayPreferences";
+import { formatUsdCost, formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
+
+/** A signed score in dollars: the shared money helpers format magnitudes, so the minus sign goes in front. */
+function signedUsd(value: number, format: (magnitude: number) => string): string {
+	return value < 0 ? `-${format(-value)}` : format(value);
+}
 import type { BenchmarkPage } from "@/lib/fetchers/benchmarks/types";
 
 export type BenchmarkScale = {
@@ -55,14 +60,6 @@ function fixed(value: number, locale: string, maximumFractionDigits: number, min
 	return new Intl.NumberFormat(locale, { maximumFractionDigits, minimumFractionDigits }).format(value);
 }
 
-export function formatUsd(value: number) {
-	const magnitude = Math.abs(value);
-	// Sub-cent costs keep two significant digits, so $0.00001 and $0.00002 stay distinct instead of rounding to $0.00.
-	if (magnitude > 0 && magnitude < 0.01) return new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD", maximumSignificantDigits: 2 }).format(value);
-	const digits = magnitude === 0 ? 2 : magnitude < 1 ? 3 : 2;
-	return new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: digits }).format(value);
-}
-
 /** A percentage given in points (57.3 for 57.3%), with the locale's percent sign and spacing. */
 export function formatPercent(value: number, locale: string, maximumFractionDigits: number) {
 	return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits }).format(value / 100);
@@ -83,13 +80,13 @@ export function formatBenchmarkValue(value: number, scale: Pick<BenchmarkScale, 
 	switch (unitKind(scale)) {
 		case "percent": return formatPercent(value, locale, Math.abs(value) < 1 && value !== 0 ? 2 : 1);
 		case "elo": return fixed(value, locale, 0);
-		case "usd": return formatUsd(value);
+		case "usd": return signedUsd(value, (magnitude) => formatUsdCost(magnitude) ?? "—");
 		case "gbp": return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 2 }).format(value);
 		case "seconds": return formatDuration(value, locale);
 		case "minutes": return `${fixed(value, locale, 1)} min`;
 		case "tokens": return formatTokenCount(value, locale);
 		case "tokensPerSecond": return `${fixed(value, locale, 0)} tok/s`;
-		case "usdPerMillionTokens": return `${formatUsd(value)}/1M`;
+		case "usdPerMillionTokens": return `${signedUsd(value, formatUsdHeadlinePrice)}/1M`;
 		case "plain": return fixed(value, locale, decimalsFor(value));
 		default: return `${fixed(value, locale, decimalsFor(value))} ${scale.unit}`;
 	}

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { formatUsd } from "./entityCardFormat";
+import { formatUsdExact as formatUsd } from "@phaseo/app-kit/format";
 
-describe("formatUsd", () => {
+// Entity cards show prices with formatUsdExact.
+describe("formatUsdExact on entity cards", () => {
 	it("shows a published price with every digit it was published with, never rounded", () => {
 		expect(formatUsd(0.0004255)).toBe("$0.0004255");
 		expect(formatUsd(0.01049)).toBe("$0.01049");

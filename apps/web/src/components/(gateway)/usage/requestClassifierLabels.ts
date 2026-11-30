@@ -78,16 +78,6 @@ export function labelValueDisplay(key: string, value: string, classifiers: Reque
 	return classifiers.find((classifier) => classifier.id === value)?.name ?? value;
 }
 
-/** Money as `$12.50` whatever the reader's locale; amounts under a cent keep two significant digits (`$0.000042`). */
-export function formatUsd(nanos: number): string {
-	const dollars = Number.isFinite(nanos) ? nanos / 1e9 : 0;
-	const small = dollars !== 0 && Math.abs(dollars) < 0.01;
-	return new Intl.NumberFormat("en-US", small
-		? { style: "currency", currency: "USD", maximumSignificantDigits: 2 }
-		: { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 },
-	).format(dollars);
-}
-
 /** Params that pick one request, an open request sheet or a page; a label link drops them and keeps the rest (time range, other filters). */
 const LABEL_LINK_DROPPED_PARAMS = ["label_key", "label_value", "label_op", "req", "request", "cursor", "page"];
 

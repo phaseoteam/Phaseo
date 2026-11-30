@@ -1,6 +1,6 @@
+import { formatUsdExact } from "@phaseo/app-kit/format";
 import {
 	compareTokenTiers,
-	fmtUSD,
 	tokenRangeFromConditions,
 	type TokenTier,
 } from "./pricingHelpers";
@@ -68,8 +68,8 @@ export function CacheWritePricing({
 											{localizeLabel(range ? `${range} input tokens` : "All usage")}
 										</dt>
 										<dd className="flex shrink-0 flex-wrap justify-end gap-x-1.5 text-xs tabular-nums">
-											{hasComparison ? <s className="text-muted-foreground">{fmtUSD(tier.basePer1M!)}</s> : null}
-											<span className={`font-semibold ${valueClassName ?? "text-foreground"}`}>{tier.per1M === 0 ? freeLabel : fmtUSD(tier.per1M)}</span>
+											{hasComparison ? <s className="text-muted-foreground">{formatUsdExact(tier.basePer1M!) ?? "—"}</s> : null}
+											<span className={`font-semibold ${valueClassName ?? "text-foreground"}`}>{tier.per1M === 0 ? freeLabel : formatUsdExact(tier.per1M) ?? "—"}</span>
 										</dd>
 									</div>
 								);

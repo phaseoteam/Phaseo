@@ -1,3 +1,4 @@
+import { formatUsdCost } from "@phaseo/app-kit/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/link";
 import { useTranslations } from "@/i18n/react";
@@ -233,10 +234,7 @@ function extractThroughputTokensPerSecond(
 }
 
 function formatCost(totalCostUsd: string | null): string {
-	if (!totalCostUsd) return "$0.000000";
-	const asNumber = Number.parseFloat(totalCostUsd);
-	if (!Number.isFinite(asNumber)) return "$0.000000";
-	return `$${asNumber.toFixed(6)}`;
+	return formatUsdCost(totalCostUsd ?? 0) ?? "$0";
 }
 
 function parseSseFrame(frame: string): SseFrame {

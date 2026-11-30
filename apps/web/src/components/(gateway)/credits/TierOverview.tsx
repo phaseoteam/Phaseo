@@ -1,3 +1,4 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import { DisplayMoneyMessage } from "./DisplayMoneyMessage";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,24 +10,8 @@ import { creditsTierSummaryQuery } from "./creditsTierSummary.functions";
 import { cn } from "@/lib/utils";
 import Link from "@/components/link";
 import { useTranslations } from "@/i18n/react";
-import { DisplayNumber } from "@/components/display/DisplayValue";
 
 const HIDE_ENTERPRISE_REFERENCES = true;
-
-function money(amount: number, currency: string = "USD") {
-	return (
-		<DisplayNumber
-			value={amount}
-			options={{
-				style: "currency",
-				currency,
-				minimumFractionDigits: 0,
-				maximumFractionDigits: 0,
-				notation: "standard",
-			}}
-		/>
-	);
-}
 
 interface Props {
 	workspaceId?: string;
@@ -107,7 +92,7 @@ export default function TierOverview({ workspaceId }: Props) {
 						<span className="text-sm text-muted-foreground">
 							{t("lastMonthSpend")}
 						</span>
-						<span className="font-semibold">{money(lastMonth)}</span>
+						<span className="font-semibold">{formatUsd(lastMonth)}</span>
 					</div>
 
 					{/* This Month Progress */}
@@ -166,7 +151,7 @@ export default function TierOverview({ workspaceId }: Props) {
 					<div className="space-y-2">
 						<div className="flex items-center justify-between">
 							<span className="text-sm text-muted-foreground">{t("thisMonth")}</span>
-							<span className="text-2xl font-bold">{money(mtd)}</span>
+							<span className="text-2xl font-bold">{formatUsd(mtd)}</span>
 						</div>
 						{lastMonth > 0 && (
 							<div className="flex items-center gap-1 text-xs">
@@ -201,7 +186,7 @@ export default function TierOverview({ workspaceId }: Props) {
 					<div className="space-y-1">
 						<div className="flex items-center justify-between">
 							<span className="text-sm text-muted-foreground">{t("lastMonth")}</span>
-							<span className="font-semibold">{money(lastMonth)}</span>
+							<span className="font-semibold">{formatUsd(lastMonth)}</span>
 						</div>
 					</div>
 

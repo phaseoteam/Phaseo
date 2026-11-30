@@ -1,8 +1,9 @@
+import { formatUsdExact, formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { formatSubscriptionPlanMessage, getSubscriptionPlansMessagesFor } from "@/i18n/subscription-plans";
 import { formatSubscriptionPrice, localizedSubscriptionPriceLabels, type SubscriptionPrice } from "@/lib/fetchers/subscription-plans/pricing";
-import { apiMultiple, MIN_API_MULTIPLE, monthlyAmountFractionDigits, perMillionFractionDigits, type SubscriptionPlanUsage } from "@/lib/fetchers/subscription-plans/usage";
+import { apiMultiple, MIN_API_MULTIPLE, type SubscriptionPlanUsage } from "@/lib/fetchers/subscription-plans/usage";
 import { sortSubscriptionPlanPricesForDisplay } from "@/components/(data)/model/pricing/ModelSubscriptionsClient";
 
 /** Formatting shared by the subscription plan pages: prices, token counts and token value. */
@@ -24,15 +25,16 @@ export function useSubscriptionFormat() {
 	return {
 		locale,
 		messages,
-		price: (price: SubscriptionPrice) => formatSubscriptionPrice(price, (amount, currency) => money(amount, currency, Number.isInteger(amount) ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : { maximumFractionDigits: 8 }), priceLabels),
+		price: (price: SubscriptionPrice) => formatSubscriptionPrice(price, (amount, currency) => (currency.toUpperCase() === "USD" ? formatUsdExact(amount) : null)
+			?? money(amount, currency, Number.isInteger(amount) ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : { maximumFractionDigits: 8 }), priceLabels),
 		/** "$20 / month" from a monthly USD amount. */
-		perMonth: (usd: number) => `${money(usd, "USD", monthlyAmountFractionDigits(usd))} / ${priceLabels.period?.(1, "month") ?? "month"}`,
+		perMonth: (usd: number) => `${formatUsdHeadlinePrice(usd)} / ${priceLabels.period?.(1, "month") ?? "month"}`,
 		/**
 		 * A monthly price split into its account and per-seat parts: "$20 / month", "$25 / Seat / month",
 		 * or "$80 + $40 / Seat / month", so one seat's total never reads as the whole plan's price.
 		 */
 		monthlyCharges: (account: number, seat: number) => {
-			const amount = (usd: number) => money(usd, "USD", monthlyAmountFractionDigits(usd));
+			const amount = formatUsdHeadlinePrice;
 			const month = priceLabels.period?.(1, "month") ?? "month";
 			if (seat <= 0) return `${amount(account)} / ${month}`;
 			const perSeat = `${amount(seat)} / ${priceLabels.seat ?? "seat"} / ${month}`;
@@ -41,7 +43,7 @@ export function useSubscriptionFormat() {
 		/** The plan's first price in display order (fixed monthly USD first), or null. */
 		primaryPrice: (prices: SubscriptionPrice[] | null | undefined) => sortSubscriptionPlanPricesForDisplay(prices ?? [])[0] ?? null,
 		tokens: (value: number) => format.number(value, { notation: "compact", maximumFractionDigits: value >= 1e9 ? 1 : 0 }),
-		perMillion: (value: number | null | undefined) => value == null ? null : money(value, "USD", perMillionFractionDigits(value)),
+		perMillion: (value: number | null | undefined) => value == null ? null : formatUsdHeadlinePrice(value),
 		multiple: (row: Pick<SubscriptionPlanUsage, "share_of_api_price">) => {
 			const multiple = apiMultiple(row);
 			if (multiple == null || multiple < MIN_API_MULTIPLE) return null;

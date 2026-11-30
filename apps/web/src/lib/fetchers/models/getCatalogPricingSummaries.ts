@@ -1,3 +1,4 @@
+import { formatUsdPrice } from "@phaseo/app-kit/format";
 import { fetchPublicWebApi } from "@/lib/web-api/client";
 
 type PricingRuleRow = {
@@ -138,17 +139,8 @@ function getStandardSideAndLabel(
     return { side: null, label: null };
 }
 
-function formatPriceAmount(value: number): string {
-    if (!Number.isFinite(value) || value < 0) return "$0";
-    if (value === 0) return "$0";
-    if (value < 0.001) return `$${value.toFixed(4)}`;
-    if (value < 0.1) return `$${value.toFixed(3)}`;
-    if (value < 1) return `$${value.toFixed(2)}`;
-    return `$${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
-}
-
 function formatDetailValue(price: number, unit: string): string {
-    const amount = formatPriceAmount(price);
+    const amount = formatUsdPrice(price, { allowZero: true }) ?? "$0";
     if (unit === "1M tokens") return `${amount} / 1M tokens`;
     return `${amount} / ${unit}`;
 }

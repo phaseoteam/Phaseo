@@ -4,9 +4,9 @@ import { GroupedInputPrice } from "./GroupedInputPrice";
 import { CacheWritePricing, groupCacheWriteTiers } from "./CacheWritePricing";
 import React from "react";
 import { cn } from "@/lib/utils";
+import { formatUsdExact } from "@phaseo/app-kit/format";
 import {
 	compareTokenTiers,
-	fmtUSD,
 	type ProviderTablePriceSummary,
 	type TokenTier,
 } from "@/components/(data)/model/pricing/pricingHelpers";
@@ -80,7 +80,7 @@ export function renderCompactTierSummary(
 										: "text-transparent",
 								)}
 							>
-								{hasComparison ? fmtUSD(tier.basePer1M!) : null}
+								{hasComparison ? formatUsdExact(tier.basePer1M!) ?? "—" : null}
 							</span>
 						) : null}
 						<span
@@ -89,7 +89,7 @@ export function renderCompactTierSummary(
 								valueClassName,
 							)}
 						>
-							{tier.per1M === 0 ? freeLabel : fmtUSD(tier.per1M)}
+							{tier.per1M === 0 ? freeLabel : formatUsdExact(tier.per1M) ?? "—"}
 						</span>
 						<span className="whitespace-nowrap text-left text-[10px] text-muted-foreground">
 							{l(conditions[index])}
@@ -146,7 +146,7 @@ export function renderSecondaryTierSummary(
 										: "text-transparent",
 								)}
 							>
-								{hasComparison ? fmtUSD(tier.basePer1M!) : null}
+								{hasComparison ? formatUsdExact(tier.basePer1M!) ?? "—" : null}
 							</span>
 						) : null}
 						<span
@@ -155,7 +155,7 @@ export function renderSecondaryTierSummary(
 								valueClassName,
 							)}
 						>
-							{tier.per1M === 0 ? freeLabel : fmtUSD(tier.per1M)}
+							{tier.per1M === 0 ? freeLabel : formatUsdExact(tier.per1M) ?? "—"}
 						</span>
 						<span className="min-w-0 break-words text-left text-[10px] text-muted-foreground">
 							{l(conditions[index])}

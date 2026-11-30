@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatCompactAxisTick, formatRoundedCount } from "../src/format/counts.ts";
 import { formatDuration } from "../src/format/duration.ts";
-import { formatUsd, formatUsdCost, formatUsdHeadlinePrice, formatUsdPrice } from "../src/format/money.ts";
+import { formatUsd, formatUsdCost, formatUsdExact, formatUsdFixed, formatUsdHeadlinePrice, formatUsdPrice } from "../src/format/money.ts";
 import { formatLatency, formatTokenCount, formatTokenCountShort, formatTps } from "../src/format/units.ts";
 import { formatUsageDeltaPercent, formatUsageNumber, formatUsagePercent, formatUsageUsd, formatUsageUsdAxis, usageDeltaPercent } from "../src/format/usage.ts";
 import {
@@ -39,6 +39,41 @@ test("formatUsd: the website's budgets style, $ whatever the language", () => {
 	for (const [value, expected] of cases) assert.equal(formatUsd(value), expected, `formatUsd(${value})`);
 });
 
+test("formatUsdFixed: a fixed number of decimals, for aligned columns and exports", () => {
+	const cases = [
+		[0, 5, "$0.00000"],
+		[0.0035, 5, "$0.00350"],
+		[0.000004, 6, "$0.000004"],
+		[1234.5, 2, "$1,234.50"],
+		[1234567, 5, "$1,234,567.00000"],
+		[-3, 2, "-$3.00"],
+		[2.999, 2, "$3.00"],
+		[null, 2, "—"],
+		[undefined, 5, "—"],
+		[Number.NaN, 5, "—"],
+	];
+	for (const [value, decimals, expected] of cases) assert.equal(formatUsdFixed(value, decimals), expected, `formatUsdFixed(${value}, ${decimals})`);
+});
+
+test("formatUsdExact: every published digit, whole dollars stay whole", () => {
+	const cases = [
+		[0, "$0"],
+		[8, "$8"],
+		[12.5, "$12.50"],
+		[0.075, "$0.075"],
+		[0.0004255, "$0.0004255"],
+		[0.12345, "$0.12345"],
+		[1234.5, "$1,234.50"],
+		[0.1 + 0.2, "$0.30"],
+		[4.2e-7, "$0.00000042"],
+		[-3, null],
+		[null, null],
+		[undefined, null],
+		[Number.NaN, null],
+	];
+	for (const [value, expected] of cases) assert.equal(formatUsdExact(value), expected, `formatUsdExact(${value})`);
+});
+
 test("formatUsdCost: the website chat's cost, trailing zeros dropped", () => {
 	const cases = [
 		[0, "$0"],
@@ -49,7 +84,10 @@ test("formatUsdCost: the website chat's cost, trailing zeros dropped", () => {
 		[0.0035, "$0.0035"],
 		[0.00004, "$0.00004"],
 		[0.000004, "$0.000004"],
-		[1234.5, "$1234.5"],
+		[1234.5, "$1,234.5"],
+		[1234567.891, "$1,234,567.891"],
+		[100, "$100"],
+		[10, "$10"],
 		["0.25", "$0.25"],
 		[-1, null],
 		[Number.NaN, null],
@@ -267,7 +305,7 @@ test("token limits: in full, or short where space is tight", () => {
 test("usage dashboard formats: the website's usage page", () => {
 	assert.deepEqual([999, 12_345, 99_999, 100_000, 1_234_567].map(formatUsageNumber), ["999", "12,345", "99,999", "100K", "1.2M"]);
 	assert.deepEqual([0, 0.00412, 0.5, 12.5, 99.99, 1_234.5].map(formatUsageUsd), ["$0.00", "$0.00412", "$0.50", "$12.50", "$99.99", "$1,235"]);
-	assert.deepEqual([0, 0.005, 2.5, 1_200].map(formatUsageUsdAxis), ["$0.00", "$0.005", "$2.50", "$1,200"]);
+	assert.deepEqual([0, 0.005, 0.0001, 0.0002, 0.00015, 2.5, 1_200].map(formatUsageUsdAxis), ["$0.00", "$0.005", "$0.0001", "$0.0002", "$0.00015", "$2.50", "$1,200"]);
 	assert.equal(formatUsagePercent(0.1234), "12.3%");
 	assert.equal(formatUsageDeltaPercent(-12.34), "12.3");
 	assert.deepEqual([[150, 100], [50, 100], [5, 0], [0, 0]].map(([current, previous]) => usageDeltaPercent(current, previous)), [50, -50, 100, null]);

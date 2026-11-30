@@ -10,7 +10,6 @@ import {
 	providerLines,
 	doSameJob,
 	effortLevels,
-	formatUsd,
 	groupBenchmarks,
 	activeTier,
 	applyRoute,
@@ -75,17 +74,9 @@ const speech = model("eleven-labs/eleven-v3", {
 	},
 });
 
-describe("formatUsd", () => {
+describe("timeValue", () => {
 	it("reads zone-less catalogue dates as UTC", () => {
 		expect(new Date(timeValue("2024-10-01T00:00:00")!).getUTCMonth()).toBe(9);
-	});
-
-	it("shows US dollars without a US prefix", () => {
-		expect(formatUsd(1.25)).toBe("$1.25");
-		expect(formatUsd(10)).toBe("$10.00");
-		expect(formatUsd(0.125)).toBe("$0.125");
-		expect(formatUsd(0.0625)).toBe("$0.0625");
-		expect(formatUsd(12_345.6)).toBe("$12,346");
 	});
 });
 

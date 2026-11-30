@@ -1,3 +1,4 @@
+import { formatUsageUsd } from "@phaseo/app-kit/format";
 import Image from "@/components/image";
 import Link from "@/components/link";
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -73,13 +74,7 @@ export function GeographyUsage({
 			maximumFractionDigits: 1,
 			notation: "standard",
 		})}%`;
-	const formatSpend = (value: number | undefined) =>
-		format.number((value ?? 0) / 1e9, {
-			style: "currency",
-			currency: "USD",
-			maximumFractionDigits: 4,
-			notation: "standard",
-		});
+	const formatSpend = (value: number | undefined) => formatUsageUsd((value ?? 0) / 1e9);
 	const formatLatency = (value: number | null | undefined) => format.latency(value) ?? "—";
 	const totalRequests = rows.reduce((sum, row) => sum + row.requests, 0);
 	if (publicView) {

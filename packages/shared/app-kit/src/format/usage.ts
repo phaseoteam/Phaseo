@@ -26,9 +26,10 @@ export function formatUsagePercent(value: number): string {
 	return `${(value * 100).toFixed(1)}%`;
 }
 
-/** Spend on a chart axis: "$0.005" below a cent, otherwise as formatUsageUsd. */
+/** Spend on a chart axis: two significant digits below a cent ("$0.005", "$0.00015"), otherwise as formatUsageUsd. */
+const axisBelowCent = new Intl.NumberFormat("en", { maximumSignificantDigits: 2 });
 export function formatUsageUsdAxis(value: number): string {
-	if (value > 0 && value < 0.01) return `$${value.toFixed(3)}`;
+	if (value > 0 && value < 0.01) return `$${axisBelowCent.format(value)}`;
 	return formatUsageUsd(value);
 }
 

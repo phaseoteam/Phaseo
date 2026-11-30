@@ -1,4 +1,4 @@
-import { formatLatency, formatTps } from "@phaseo/app-kit/format";
+import { formatLatency, formatTps, formatUsdCost } from "@phaseo/app-kit/format";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import React from "react";
@@ -223,11 +223,6 @@ function renderCodeBadge(value: string): React.ReactNode {
 			{value}
 		</code>
 	);
-}
-
-function formatCost(nanos: number | null | undefined): string {
-	const dollars = Number(nanos ?? 0) / 1e9;
-	return `$${dollars.toFixed(5)}`;
 }
 
 function formatThroughput(value: number | string | null | undefined): string {
@@ -598,7 +593,7 @@ export default function RequestDetailDialog({
 														? { key: "finish", label: s("Finish Reason"), value: attemptFinishReason }
 														: null,
 													attemptCostNanos > 0
-														? { key: "cost", label: s("Cost"), value: <span className="font-mono">{formatCost(attemptCostNanos)}</span> }
+														? { key: "cost", label: s("Cost"), value: <span className="font-mono">{formatUsdCost(Number(attemptCostNanos ?? 0) / 1e9) ?? "—"}</span> }
 														: null,
 													attemptFailed && attemptErrorCode
 														? { key: "error-code", label: tCards("errorCode"), value: <code className="break-all font-mono text-[11px]">{attemptErrorCode}</code> }
@@ -2171,7 +2166,7 @@ export default function RequestDetailDialog({
 									{ label: timelineTiming.generationMs !== null ? s("Provider latency") : s("Provider duration"), value: <span className="font-mono">{timelineTiming.providerMs !== null ? formatLatency(timingLatency) : "-"}</span> },
 									{ label: s("Generation time"), value: <span className="font-mono">{timelineTiming.generationMs !== null ? formatLatency(timingGeneration) : "-"}</span> },
 									{ label: s("Throughput"), value: <span className="font-mono">{formatThroughput(request.throughput)}</span> },
-									{ label: s("Cost"), value: <span className="font-mono">{formatCost(request.cost_nanos)}</span> },
+									{ label: s("Cost"), value: <span className="font-mono">{formatUsdCost(Number(request.cost_nanos ?? 0) / 1e9) ?? "—"}</span> },
 									{ label: s("Tokens"), value: <span className="font-mono">{usageSummary.input != null || usageSummary.output != null ? `${formatUsageNumber(usageSummary.input ?? 0, format.number)} → ${formatUsageNumber(usageSummary.output ?? 0, format.number)}` : "-"}</span> },
 									{ label: s("Stop reason"), value: request.finish_reason || "-" },
 								]}

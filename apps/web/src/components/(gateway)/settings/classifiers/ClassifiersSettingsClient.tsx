@@ -1,3 +1,4 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import type { ReactNode } from "react";
 import { Tags } from "lucide-react";
 import { useTranslations } from "@/i18n/react";
@@ -5,7 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import type { SettingsClassifier, SettingsClassifiersInitialData } from "@/lib/fetchers/internal/settingsTypes";
-import { formatPercent, formatUsd } from "./classifierForm";
+import { formatPercent } from "./classifierForm";
 
 function Notice({ children }: { children: ReactNode }) {
 	return <p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground">{children}</p>;

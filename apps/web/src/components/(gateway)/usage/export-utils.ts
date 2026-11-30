@@ -127,14 +127,6 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
- * Format cost in USD with appropriate precision
- */
-export function formatCost(nanos: number | null | undefined): string {
-	const dollars = Number(nanos ?? 0) / 1e9;
-	return `$${dollars.toFixed(5)}`;
-}
-
-/**
  * Format number with commas
  */
 export function formatNumber(num: number | null | undefined): string {
