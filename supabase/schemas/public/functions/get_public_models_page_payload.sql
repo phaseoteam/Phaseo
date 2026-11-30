@@ -10,7 +10,9 @@ CREATE OR REPLACE FUNCTION public.get_public_models_page_payload (
   AS $function$
   -- The unfiltered payload comes from the snapshot private.refresh_public_models_page_snapshot
   -- keeps current (about 1 s to build); an organisation filter keeps the snapshot's order.
-  -- Region and service tier filters, and an expired or missing snapshot, build it live.
+  -- Region and service tier filters, and an expired or missing snapshot, build it live. So does a
+  -- snapshot built before the latest write to a table the page reads: callers cache the result
+  -- under the catalogue revision that write produced, so it must never be pre-write data.
   select coalesce(
     (
       select case when p_organisation_id is null then snapshot.payload else coalesce((
@@ -21,6 +23,7 @@ CREATE OR REPLACE FUNCTION public.get_public_models_page_payload (
       from private.public_models_page_snapshot snapshot
       where p_region is null and p_service_tier is null
         and snapshot.singleton and snapshot.valid_until > now()
+        and snapshot.input_signature = private.public_models_page_input_signature()
     ),
     public.get_public_models_page_payload_live(p_region, p_service_tier, p_organisation_id)
   );

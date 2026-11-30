@@ -96,7 +96,15 @@ await db.exec(`insert into public.v2_models values ('a/three')`);
 await db.exec(`select pg_stat_force_next_flush()`).catch(() => {});
 const after = (await one('select private.public_models_page_input_signature() s')).s;
 if (before !== after) {
+  // Until the cron rebuilds, a read after the write must not be answered from the older snapshot:
+  // web-api caches it under the catalogue revision the write produced.
+  const callsBeforeRead = await liveCalls();
+  await db.exec(`update private.public_models_page_snapshot set payload = '[{"model_id":"pre-write"}]'`);
+  assert.deepEqual((await payload()).map((row) => row.model_id), ['a/one', 'b/one', 'a/two'], 'a read after a write builds live');
+  assert.equal(await liveCalls(), callsBeforeRead + 1);
   assert.equal((await one('select private.refresh_public_models_page_snapshot() r')).r, true, 'a write triggers a rebuild');
+  assert.deepEqual((await payload()).map((row) => row.model_id), ['a/one', 'b/one', 'a/two'], 'rebuilt snapshot is served');
+  assert.equal(await liveCalls(), callsBeforeRead + 2, 'the rebuild builds once, then reads are served from it');
 } else {
   console.log('note: this PGlite build does not flush table statistics; write detection is covered on Postgres only');
   assert.equal((await one('select private.refresh_public_models_page_snapshot(true) r')).r, true, 'forced rebuild');
@@ -125,7 +133,9 @@ const grants = await one(`select
   has_function_privilege('service_role', 'private.refresh_public_models_page_snapshot(boolean)', 'execute') svc_refresh,
   has_function_privilege('anon', 'public.get_public_models_page_payload(text, text, text)', 'execute') anon_rpc,
   has_function_privilege('service_role', 'public.get_public_models_page_payload(text, text, text)', 'execute') svc_rpc,
-  has_table_privilege('service_role', 'private.public_models_page_snapshot', 'select') svc_read`);
-assert.deepEqual(grants, { svc_refresh: false, anon_rpc: false, svc_rpc: true, svc_read: true });
+  has_table_privilege('service_role', 'private.public_models_page_snapshot', 'select') svc_read,
+  has_function_privilege('service_role', 'private.public_models_page_input_signature()', 'execute') svc_signature,
+  has_function_privilege('anon', 'private.public_models_page_input_signature()', 'execute') anon_signature`);
+assert.deepEqual(grants, { svc_refresh: false, anon_rpc: false, svc_rpc: true, svc_read: true, svc_signature: true, anon_signature: false });
 
 console.log('Models page snapshot: live fallback, skip when unchanged, organisation order, region/tier bypass, write and price-boundary rebuilds, expiry and grants passed.');

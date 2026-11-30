@@ -4,7 +4,8 @@
 -- revision moved about 214 times an hour (mostly benchmark syncs, which the page does not read),
 -- so most requests rebuilt it. A minute cron now rebuilds the unfiltered payload only when a table
 -- the page reads was written, or a price or route effective time passed, and the RPC serves it
--- from the snapshot. Region and tier filters, and a missing or expired snapshot, build it live.
+-- from the snapshot. Region and tier filters, a missing or expired snapshot, and a snapshot older than
+-- the latest write to a page table (checked on every read) build it live.
 SET LOCAL check_function_bodies = off;
 
 CREATE TABLE "private"."public_models_page_snapshot" (
@@ -75,13 +76,14 @@ REVOKE ALL ON FUNCTION "public"."get_public_models_page_payload_live"(text, text
 CREATE OR REPLACE FUNCTION private.public_models_page_input_signature ()
   RETURNS text
   LANGUAGE sql
-  VOLATILE
+  STABLE
   SECURITY DEFINER
   SET search_path TO ''
   AS $function$
   -- Cumulative write counters of every table the models page payload reads. Any insert, update
   -- or delete changes them, whether or not the writer touched updated_at; a statistics reset
-  -- changes them too, which only costs one extra rebuild.
+  -- changes them too, which only costs one extra rebuild. The payload RPC compares them on
+  -- every read, so a write is never answered from a snapshot built before it.
   select string_agg(
     stats.relname || ':' || (stats.n_tup_ins + stats.n_tup_upd + stats.n_tup_del)::text,
     ',' order by stats.relname
@@ -93,6 +95,8 @@ CREATE OR REPLACE FUNCTION private.public_models_page_input_signature ()
       'v2_provider_regions', 'v2_providers', 'v2_route_capabilities', 'v2_route_variants'
     );
 $function$;
+
+GRANT EXECUTE ON FUNCTION "private"."public_models_page_input_signature"() TO "service_role";
 
 REVOKE ALL ON FUNCTION "private"."public_models_page_input_signature"() FROM PUBLIC;
 
@@ -178,7 +182,9 @@ CREATE OR REPLACE FUNCTION public.get_public_models_page_payload (
   AS $function$
   -- The unfiltered payload comes from the snapshot private.refresh_public_models_page_snapshot
   -- keeps current (about 1 s to build); an organisation filter keeps the snapshot's order.
-  -- Region and service tier filters, and an expired or missing snapshot, build it live.
+  -- Region and service tier filters, and an expired or missing snapshot, build it live. So does a
+  -- snapshot built before the latest write to a table the page reads: callers cache the result
+  -- under the catalogue revision that write produced, so it must never be pre-write data.
   select coalesce(
     (
       select case when p_organisation_id is null then snapshot.payload else coalesce((
@@ -189,6 +195,7 @@ CREATE OR REPLACE FUNCTION public.get_public_models_page_payload (
       from private.public_models_page_snapshot snapshot
       where p_region is null and p_service_tier is null
         and snapshot.singleton and snapshot.valid_until > now()
+        and snapshot.input_signature = private.public_models_page_input_signature()
     ),
     public.get_public_models_page_payload_live(p_region, p_service_tier, p_organisation_id)
   );
