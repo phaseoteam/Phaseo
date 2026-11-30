@@ -516,6 +516,12 @@ export function headlineIndexes(benchmarks: ProfileBenchmark[]): IndexFigure[] {
 	});
 }
 
+/** The profile without older versions of a headline index (AA Intelligence v4 when v5 is shown), wherever they sit. */
+export function withoutSupersededIndexes<T extends ProfileBenchmark>(benchmarks: T[]): T[] {
+	const shown = new Set(headlineIndexes(benchmarks).map((figure) => figure.benchmark.benchmarkId));
+	return benchmarks.filter((item) => !isHeadlineIndex(item.benchmarkId) || shown.has(item.benchmarkId));
+}
+
 export function isHeadlineIndex(benchmarkId: string) {
 	return INDEX_DEFINITIONS.some((definition) => definition.match(benchmarkId) !== null);
 }
@@ -604,7 +610,9 @@ export function groupByPublisher(benchmarks: ProfileBenchmark[]): PublisherGroup
 			groups.set(key, group);
 		}
 		for (const name of [item.primary.publisher, item.primary.sourceName]) if (name && !group.names.includes(name)) group.names.push(name);
-		const role = kind === "publisher" ? publisherRole(item) : "evaluation";
+		// Speed and price stay unranked in any group; only an attributed board counts as a publisher's index.
+		const classified = publisherRole(item);
+		const role = classified === "index" && kind !== "publisher" ? "evaluation" : classified;
 		group[role === "index" ? "indexes" : role === "performance" ? "performance" : "evaluations"].push(item);
 	}
 	// A publisher with only a result or two and no index joins the other results, so a long tail of

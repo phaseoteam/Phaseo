@@ -23,6 +23,7 @@ import {
 	headlineIndexes,
 	profileEfforts,
 	publisherDisplayName,
+	withoutSupersededIndexes,
 	rowEffort,
 	topPercent,
 	type ProfileBenchmark,
@@ -36,8 +37,8 @@ const CATEGORY_PREVIEW = 8;
 
 type Translator = ReturnType<typeof useTranslations>;
 
-/** The model the profile belongs to, so any row can open its neighbours on that benchmark. */
-const ProfileModel = createContext<string | undefined>(undefined);
+/** The model the profile belongs to and the effort it shows, so any row can open its neighbours on that benchmark. */
+const ProfileModel = createContext<{ modelId?: string; effort: string | null }>({ effort: null });
 
 function configurationLabel(row: ProfileRow, tx: Translator) {
 	const effort = rowEffort(row);
@@ -97,7 +98,7 @@ function ProfileResultRow({ item, name, showSource = true, showRank = true }: { 
 	const tx = useTranslations();
 	const locale = useLocale();
 	const [open, setOpen] = useState(false);
-	const modelId = useContext(ProfileModel);
+	const { modelId, effort } = useContext(ProfileModel);
 	const [inContext, setInContext] = useState(false);
 	const canCompare = Boolean(modelId) && item.primary.score != null && (item.rankedModels ?? 0) > 1;
 	const primaryConfig = configurationLabel(item.primary, tx);
@@ -135,7 +136,7 @@ function ProfileResultRow({ item, name, showSource = true, showRank = true }: { 
 					) : null}
 				</div>
 			</div>
-			{inContext && modelId ? <BenchmarkContext benchmarkId={item.benchmarkId} modelId={modelId} scale={item.scale} /> : null}
+			{inContext && modelId ? <BenchmarkContext benchmarkId={item.benchmarkId} modelId={modelId} scale={item.scale} effort={effort} /> : null}
 			{item.selfReported?.score != null ? (
 				<p className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground">
 					<SelfReportedBadge />
@@ -280,7 +281,8 @@ export function ModelBenchmarkProfile({ rows, charts = [], modelId }: { rows: Pr
 	// New rows may not offer the last choice; fall back to best effort rather than filtering everything out.
 	const effort = activeEffort(efforts, selectedEffort);
 	const all = useMemo(() => buildProfile(rows), [rows]);
-	const benchmarks = useMemo(() => (effort ? buildProfile(rows, effort) : all), [rows, effort, all]);
+	// Older index versions go before search, so searching "v4" can't bring back a superseded version and both views agree.
+	const benchmarks = useMemo(() => withoutSupersededIndexes(effort ? buildProfile(rows, effort) : all), [rows, effort, all]);
 	const normalizedQuery = query.trim().toLocaleLowerCase();
 	const filtered = normalizedQuery ? benchmarks.filter((item) => `${item.name} ${item.benchmarkId} ${item.primary.publisher ?? ""}`.toLocaleLowerCase().includes(normalizedQuery)) : benchmarks;
 	const groups = groupByCategory(filtered);
@@ -295,7 +297,7 @@ export function ModelBenchmarkProfile({ rows, charts = [], modelId }: { rows: Pr
 	const looseCharts = charts.filter((chart) => !placedCharts.has(chart.publisher));
 
 	return (
-		<ProfileModel.Provider value={modelId}>
+		<ProfileModel.Provider value={{ modelId, effort }}>
 		<div className="space-y-8">
 			<ModelBenchmarkIndexes benchmarks={all} />
 			<section aria-labelledby="benchmark-results-heading" className="space-y-4">

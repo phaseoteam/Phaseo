@@ -4,23 +4,30 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Logo } from "@/components/Logo";
+import { SelfReportedBadge } from "@/components/(data)/benchmark/board/BenchmarkLeaderboard";
 import { benchmarkQuery } from "@/features/benchmarks/benchmarkId/page.queries";
 import { buildLeaderboard, formatBenchmarkValue, neighbourWindow, toBoardRows, visibleLabColour, type BenchmarkScale } from "@/lib/benchmarks/boardResults";
 import { cn } from "@/lib/utils";
 
 /**
  * A result in context: the models ranked just above and below this one on the benchmark, each with its lab's logo
- * and a bar in the lab's colour, and this model highlighted. Loaded when the row is opened.
+ * and a bar in the lab's colour, and this model highlighted. Loaded when the row is opened. With an effort selected,
+ * a board that reports efforts compares at that effort, matching the score shown in the row.
  */
-export function BenchmarkContext({ benchmarkId, modelId, scale }: { benchmarkId: string; modelId: string; scale: BenchmarkScale }) {
+export function BenchmarkContext({ benchmarkId, modelId, scale, effort = null }: { benchmarkId: string; modelId: string; scale: BenchmarkScale; effort?: string | null }) {
 	const t = useTranslations("Catalogue.benchmarks.profile");
 	const locale = useLocale();
 	const { data: benchmark, isPending, isError } = useQuery(benchmarkQuery(benchmarkId, {}));
 	const nearby = useMemo(() => {
 		if (!benchmark) return null;
-		const entries = buildLeaderboard(toBoardRows(benchmark), { higherIsBetter: scale.higherIsBetter }).filter((entry) => entry.best.score != null);
+		const rows = toBoardRows(benchmark);
+		// Boards without effort data ignore the selection, as the profile does.
+		const atEffort = effort && rows.some((row) => row.effort === effort) ? effort : null;
+		const entries = buildLeaderboard(rows, { higherIsBetter: scale.higherIsBetter, effort: atEffort }).filter((entry) => entry.best.score != null);
+		// A board that doesn't list the model (the profile can be cached a little longer) would only show unrelated leaders.
+		if (!entries.some((entry) => entry.best.modelId === modelId)) return null;
 		return neighbourWindow(entries, modelId, { higherIsBetter: scale.higherIsBetter });
-	}, [benchmark, modelId, scale.higherIsBetter]);
+	}, [benchmark, modelId, scale.higherIsBetter, effort]);
 
 	if (isPending) return <div className="h-40 animate-pulse rounded-md bg-muted/40" aria-busy />;
 	if (isError || !nearby || !nearby.entries.length) return <p className="py-3 text-xs text-muted-foreground">{t("context.unavailable")}</p>;
@@ -40,6 +47,7 @@ export function BenchmarkContext({ benchmarkId, modelId, scale }: { benchmarkId:
 							<span className="flex min-w-0 items-center gap-1.5">
 								{entry.best.organisationId ? <Logo id={entry.best.organisationId} alt="" width={14} height={14} className="size-3.5 shrink-0" /> : null}
 								{current ? <span className="truncate">{entry.best.modelName}</span> : <Link href={`/models/${entry.best.modelId}`} className="truncate hover:underline">{entry.best.modelName}</Link>}
+									{entry.best.selfReported ? <SelfReportedBadge /> : null}
 							</span>
 							<span className="h-2 overflow-hidden rounded-full bg-muted">
 								{/* A lab without a colour, or one too dark or light for this page, takes the text colour. */}

@@ -26,6 +26,7 @@ import {
 	topPercent,
 	unitKind,
 	visibleLabColour,
+	withoutSupersededIndexes,
 	utcDateFormat,
 	type BoardRow,
 	type ProfileRow,
@@ -294,6 +295,22 @@ describe("groupByPublisher", () => {
 		const other = merged.find((group) => group.kind === "other")!;
 		expect(other.evaluations.map((item) => item.benchmarkId)).toEqual(["aa-intelligence-index-v5"]);
 		expect(other.performance.map((item) => item.benchmarkId)).toEqual(["tiny-ttft"]);
+	});
+
+	it("keeps unattributed and self-reported speed results unranked", () => {
+		const groups = groupByPublisher(buildProfile([
+			profile({ id: "speed", benchmarkId: "plain-speed", benchmarkName: "Speed", score: 50, category: "speed", rank: 2, rankedModels: 9 }),
+			profile({ id: "claim", benchmarkId: "claimed-speed", benchmarkName: "Claimed speed", score: 60, selfReported: true, category: "speed" }),
+		]));
+		expect(groups.find((group) => group.kind === "other")?.performance.map((item) => item.benchmarkId)).toEqual(["plain-speed"]);
+		expect(groups.find((group) => group.kind === "claims")?.performance.map((item) => item.benchmarkId)).toEqual(["claimed-speed"]);
+	});
+
+	it("drops superseded index versions before any search or grouping", () => {
+		const current = withoutSupersededIndexes(buildProfile(rows)).map((item) => item.benchmarkId);
+		expect(current).not.toContain("aa-intelligence-index-v4");
+		expect(current).toContain("aa-intelligence-index-v5");
+		expect(current).toContain("aa-gpqa-diamond");
 	});
 
 	it("names roles", () => {
