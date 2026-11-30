@@ -107,12 +107,13 @@ export class ModelMatcher {
 		// label is tried before an effort is split off.
 		// A label that is exactly a catalogue slug names that model, even when a near-duplicate slug shares its key.
 		// A disabled or hidden stub ("anthropic/claude-opus-4-7" beside "anthropic/claude-opus-4.7") gives way to the one
-		// live model that shares its key, so its scores reach the model page.
+		// live model of the same publisher whose slug differs only in punctuation, so its scores reach the model page.
+		// Another publisher's model with the same name ("other/twin" for "acme/twin") is never taken.
 		const slug = label.trim().toLowerCase();
 		if (this.models.has(slug)) {
-			const live = this.isLive(slug) ? null : this.pick(this.byKey.get(compactKey(withoutPath(slug))));
-			const modelSlug = live?.kind === "matched" && this.isLive(live.modelSlug) ? live.modelSlug : slug;
-			return { kind: "matched", modelSlug, effort: explicitEffort ?? null, via: "exact" };
+			const twins = this.isLive(slug) ? [] : [...(this.byKey.get(compactKey(withoutPath(slug))) ?? [])]
+				.filter((candidate) => candidate !== slug && this.isLive(candidate) && compactKey(candidate) === compactKey(slug));
+			return { kind: "matched", modelSlug: twins.length === 1 ? twins[0] : slug, effort: explicitEffort ?? null, via: "exact" };
 		}
 		const whole = withoutPath(label);
 		const attempts: Array<[string, string | null, "exact" | "base"]> = [[whole, explicitEffort ?? null, "exact"]];

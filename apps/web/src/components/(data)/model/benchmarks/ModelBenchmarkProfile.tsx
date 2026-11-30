@@ -339,7 +339,8 @@ export function ModelBenchmarkProfile({ rows, charts = [], modelId }: { rows: Pr
 	const effort = activeEffort(efforts, selectedEffort);
 	const all = useMemo(() => buildProfile(rows), [rows]);
 	// Older index versions go before search, so searching "v4" can't bring back a superseded version and both views agree.
-	const benchmarks = useMemo(() => withoutSupersededIndexes(effort ? buildProfile(rows, effort) : all), [rows, effort, all]);
+	// The current version comes from every result, so an effort filter can't bring back v4 when v5 lacks that effort.
+	const benchmarks = useMemo(() => withoutSupersededIndexes(effort ? buildProfile(rows, effort) : all, all), [rows, effort, all]);
 	const normalizedQuery = query.trim().toLocaleLowerCase();
 	const filtered = normalizedQuery ? benchmarks.filter((item) => `${item.name} ${item.benchmarkId} ${item.primary.publisher ?? ""}`.toLocaleLowerCase().includes(normalizedQuery)) : benchmarks;
 	const groups = groupByCategory(filtered);

@@ -6,13 +6,13 @@ import { useLocale, useTranslations } from "@/i18n/react";
 import { Logo } from "@/components/Logo";
 import { SelfReportedBadge } from "@/components/(data)/benchmark/board/BenchmarkLeaderboard";
 import { benchmarkQuery } from "@/features/benchmarks/benchmarkId/page.queries";
-import { boardEffort, buildLeaderboard, formatBenchmarkValue, neighbourWindow, toBoardRows, visibleLabColour, type BenchmarkScale } from "@/lib/benchmarks/boardResults";
+import { buildLeaderboard, formatBenchmarkValue, neighbourWindow, rowsAtProfileEffort, toBoardRows, visibleLabColour, type BenchmarkScale } from "@/lib/benchmarks/boardResults";
 import { cn } from "@/lib/utils";
 
 /**
  * A result in context: the models ranked just above and below this one on the benchmark, each with its lab's logo
  * and a bar in the lab's colour, and this model highlighted. Loaded when the row is opened. With an effort selected,
- * a board that reports efforts compares at that effort, matching the score shown in the row.
+ * each model is compared by the profile's effort rule, so this model's entry matches the score shown in the row.
  */
 export function BenchmarkContext({ benchmarkId, modelId, scale, effort = null }: { benchmarkId: string; modelId: string; scale: BenchmarkScale; effort?: string | null }) {
 	const t = useTranslations("Catalogue.benchmarks.profile");
@@ -21,9 +21,8 @@ export function BenchmarkContext({ benchmarkId, modelId, scale, effort = null }:
 	const nearby = useMemo(() => {
 		if (!benchmark) return null;
 		const rows = toBoardRows(benchmark);
-		// The same rule as the profile row, so the chart compares the result the row shows.
-		const atEffort = boardEffort(rows, effort);
-		const entries = buildLeaderboard(rows, { higherIsBetter: scale.higherIsBetter, effort: atEffort }).filter((entry) => entry.best.score != null);
+		// Each model by the profile row's effort rule, so every entry is the result that model's own row shows.
+		const entries = buildLeaderboard(rowsAtProfileEffort(rows, effort), { higherIsBetter: scale.higherIsBetter }).filter((entry) => entry.best.score != null);
 		// A board that doesn't list the model (the profile can be cached a little longer) would only show unrelated leaders.
 		if (!entries.some((entry) => entry.best.modelId === modelId)) return null;
 		return neighbourWindow(entries, modelId, { higherIsBetter: scale.higherIsBetter });

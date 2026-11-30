@@ -19,6 +19,8 @@ const models = [
 	{ model_slug: "anthropic/claude-opus-4.7", name: "Claude Opus 4.7", status: "active", hidden: false },
 	{ model_slug: "anthropic/claude-opus-4-7", name: "Claude Opus 4 7", status: "disabled", hidden: false },
 	{ model_slug: "anthropic/claude-opus-3-9", name: "Claude Opus 3 9", status: "retired", hidden: false },
+	{ model_slug: "acme/solo", name: "Solo", status: "disabled", hidden: false },
+	{ model_slug: "other/solo", name: "Solo", status: "active", hidden: false },
 ];
 const matcher = new ModelMatcher(models, [{ alias_slug: "openai/gpt-6.2-astra-latest", model_slug: "openai/gpt-6.2-astra" }], [
 	{ source_id: "demo", label: "mystery model", model_slug: "qwen/qwen4-max", effort: null, ignored: false },
@@ -60,6 +62,8 @@ describe("ModelMatcher", () => {
 		assert.deepEqual(matcher.match("demo", "anthropic/claude-opus-4-7"), { kind: "matched", modelSlug: "anthropic/claude-opus-4.7", effort: null, via: "exact" });
 		// With no live twin, the stub still takes its own label.
 		assert.equal((matcher.match("demo", "anthropic/claude-opus-3-9") as { modelSlug: string }).modelSlug, "anthropic/claude-opus-3-9");
+		// Another publisher's live model of the same name is never taken.
+		assert.equal((matcher.match("demo", "acme/solo") as { modelSlug: string }).modelSlug, "acme/solo");
 	});
 	it("handles release dates without crossing them", () => {
 		assert.equal((matcher.match("demo", "qwen3.8-max-0902") as { modelSlug: string }).modelSlug, "qwen/qwen3.8-max-0902");

@@ -276,12 +276,27 @@ export function neighbourWindow(entries: LeaderboardEntry[], modelId: string, op
 }
 
 /**
- * The effort to compare a board at, by the profile's rule: the selected effort applies only when an independent
- * result reports it. A board whose only results at that effort are developer claims compares best configurations,
- * as the profile row does.
+ * A board's rows at the selected effort by the model profile's rule, applied to each model on its own, so a
+ * model's entry is the result its own profile row shows. A model whose independent results report efforts keeps
+ * only those at the selected effort (none: it leaves the board, as the benchmark leaves its profile). A model
+ * whose independent results report none keeps them all. A model with only developer claims keeps its claims at
+ * that effort, else all of them.
  */
-export function boardEffort(rows: Array<Pick<BoardRow, "effort" | "selfReported">>, effort: string | null | undefined): string | null {
-	return effort && rows.some((row) => !row.selfReported && row.effort === effort) ? effort : null;
+export function rowsAtProfileEffort<T extends Pick<BoardRow, "modelId" | "effort" | "selfReported">>(rows: T[], effort: string | null | undefined): T[] {
+	if (!effort) return rows;
+	const byModel = new Map<string, T[]>();
+	for (const row of rows) byModel.set(row.modelId, [...(byModel.get(row.modelId) ?? []), row]);
+	return [...byModel.values()].flatMap((modelRows) => {
+		const independent = modelRows.filter((row) => !row.selfReported);
+		const claims = modelRows.filter((row) => row.selfReported);
+		const claimsAtEffort = claims.filter((row) => row.effort === effort);
+		if (independent.some((row) => row.effort)) {
+			const atEffort = independent.filter((row) => row.effort === effort);
+			return atEffort.length ? [...atEffort, ...claimsAtEffort] : [];
+		}
+		if (independent.length) return [...independent, ...claimsAtEffort];
+		return claimsAtEffort.length ? claimsAtEffort : claims;
+	});
 }
 
 /**
@@ -526,9 +541,13 @@ export function headlineIndexes(benchmarks: ProfileBenchmark[]): IndexFigure[] {
 	});
 }
 
-/** The profile without older versions of a headline index (AA Intelligence v4 when v5 is shown), wherever they sit. */
-export function withoutSupersededIndexes<T extends ProfileBenchmark>(benchmarks: T[]): T[] {
-	const shown = new Set(headlineIndexes(benchmarks).map((figure) => figure.benchmark.benchmarkId));
+/**
+ * The profile without older versions of a headline index (AA Intelligence v4 when v5 is shown), wherever they sit.
+ * `current` decides which version is current: pass the unfiltered profile when `benchmarks` is filtered to an
+ * effort, so v4 doesn't come back when v5 has no result at that effort.
+ */
+export function withoutSupersededIndexes<T extends ProfileBenchmark>(benchmarks: T[], current: ProfileBenchmark[] = benchmarks): T[] {
+	const shown = new Set(headlineIndexes(current).map((figure) => figure.benchmark.benchmarkId));
 	return benchmarks.filter((item) => !isHeadlineIndex(item.benchmarkId) || shown.has(item.benchmarkId));
 }
 

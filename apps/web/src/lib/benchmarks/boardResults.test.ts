@@ -3,7 +3,7 @@ import {
 	activeChartAxis,
 	activeEffort,
 	boardColumns,
-	boardEffort,
+	rowsAtProfileEffort,
 	boardSourceLink,
 	showEffortFilter,
 	buildLeaderboard,
@@ -238,16 +238,26 @@ describe("visibleLabColour", () => {
 	});
 });
 
-describe("boardEffort", () => {
-	it("compares at the selected effort only when an independent result reports it, as the profile does", () => {
-		// An untagged independent 70 and a "low" developer claim of 90: the profile shows 70 at "low", so the chart must not filter to the claim.
-		const boardRows = [row({ id: "a", modelId: "m", score: 70, effort: null }), row({ id: "b", modelId: "m", score: 90, effort: "low", selfReported: true })];
-		expect(boardEffort(boardRows, "low")).toBeNull();
+describe("rowsAtProfileEffort", () => {
+	it("ranks each model by the result its own profile row shows, whatever the other models report", () => {
+		const boardRows = [
+			// m: an untagged independent 70 and a "low" developer claim of 90. Its profile shows 70 at "low".
+			row({ id: "a", modelId: "m", score: 70, effort: null }),
+			row({ id: "b", modelId: "m", score: 90, effort: "low", selfReported: true }),
+			// n reports efforts: only its "low" result counts.
+			row({ id: "c", modelId: "n", score: 50, effort: "low" }),
+			row({ id: "d", modelId: "n", score: 95, effort: "high" }),
+			// o reports efforts but not "low": it leaves the board, as the benchmark leaves its profile.
+			row({ id: "e", modelId: "o", score: 99, effort: "high" }),
+			// p has only claims: its claim at "low" counts.
+			row({ id: "f", modelId: "p", score: 60, effort: "low", selfReported: true }),
+			row({ id: "g", modelId: "p", score: 80, effort: "high", selfReported: true }),
+		];
+		const board = buildLeaderboard(rowsAtProfileEffort(boardRows, "low"), { higherIsBetter: true });
+		expect(board.map((entry) => [entry.best.modelId, entry.best.score])).toEqual([["m", 70], ["p", 60], ["n", 50]]);
 		const profileRows = [profile({ id: "a", benchmarkId: "x", score: 70 }), profile({ id: "b", benchmarkId: "x", score: 90, effort: "low", selfReported: true })];
 		expect(buildProfile(profileRows, "low")[0].primary.score).toBe(70);
-		expect(buildLeaderboard(boardRows, { higherIsBetter: true, effort: boardEffort(boardRows, "low") })[0].best.score).toBe(70);
-		expect(boardEffort([...boardRows, row({ id: "c", modelId: "n", score: 50, effort: "low" })], "low")).toBe("low");
-		expect(boardEffort(boardRows, null)).toBeNull();
+		expect(rowsAtProfileEffort(boardRows, null)).toBe(boardRows);
 	});
 });
 
@@ -326,6 +336,16 @@ describe("groupByPublisher", () => {
 		expect(current).not.toContain("aa-intelligence-index-v4");
 		expect(current).toContain("aa-intelligence-index-v5");
 		expect(current).toContain("aa-gpqa-diamond");
+	});
+
+	it("keeps v4 out at an effort v5 lacks", () => {
+		const versions = [
+			profile({ id: "v4", benchmarkId: "aa-intelligence-index-v4", score: 40, effort: "low" }),
+			profile({ id: "v5", benchmarkId: "aa-intelligence-index-v5", score: 44, effort: "max" }),
+		];
+		const all = buildProfile(versions);
+		expect(withoutSupersededIndexes(buildProfile(versions, "low"), all).map((item) => item.benchmarkId)).toEqual([]);
+		expect(withoutSupersededIndexes(all).map((item) => item.benchmarkId)).toEqual(["aa-intelligence-index-v5"]);
 	});
 
 	it("opens the featured publishers first, in their own order, even with a single result", () => {
