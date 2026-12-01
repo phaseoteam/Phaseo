@@ -4,6 +4,7 @@ import { completeSystemOne } from "@executors/_shared/decisions/systemone";
 import { fetchUpstream } from "@executors/_shared/timing/upstream";
 import { openAICompatHeaders, openAICompatUrl, resolveOpenAICompatKey } from "@providers/openai-compatible/config";
 import { upstreamTestHeaders } from "@providers/shared/testing";
+import { logReceiptOutcome, tapEmpirioLabsReceipt } from "../receipts";
 
 function invalid(args: ExecutorExecuteArgs, message: string): ExecutorResult {
 	return { kind: "completed", terminal: true, localClientError: true,
@@ -28,11 +29,17 @@ export const executor: ProviderExecutor = async args => {
 	if (longContext !== undefined && longContext !== "fast" && longContext !== "full") return invalid(args, "long_context must be fast or full.");
 	const body = { model, state: ir.state, questions: ir.questions, ...(longContext === undefined ? {} : { long_context: longContext }) };
 	const keyInfo = resolveOpenAICompatKey({ ...args, forceGatewayKey: args.meta.forceGatewayKey });
+	const requestBody = JSON.stringify(body);
 	const upstream = await fetchUpstream(args, openAICompatUrl("empiriolabs", "/decisions"), {
-		method: "POST", headers: openAICompatHeaders("empiriolabs", keyInfo.key, upstreamTestHeaders(args.meta)), body: JSON.stringify(body),
+		method: "POST", headers: openAICompatHeaders("empiriolabs", keyInfo.key, upstreamTestHeaders(args.meta)), body: requestBody,
 	});
-	const result = await completeSystemOne(args, upstream, keyInfo,
-		args.meta.returnUpstreamRequest || args.meta.echoUpstreamRequest ? JSON.stringify(body) : undefined);
+	// The receipt signs the exact bytes, so the body is read through the check before parsing.
+	const tapped = upstream.ok
+		? tapEmpirioLabsReceipt(upstream, requestBody, { onResult: (check) => logReceiptOutcome(args.requestId, check) })
+		: null;
+	const completed = await completeSystemOne(args, tapped?.response ?? upstream, keyInfo,
+		args.meta.returnUpstreamRequest || args.meta.echoUpstreamRequest ? requestBody : undefined);
+	const result = tapped ? { ...completed, providerReceipt: tapped.receipt } : completed;
 	// Decisions bill the full state and questions once, using input tokens only.
 	// All input modalities share Aplomb's input-token rate.
 	if (result.kind === "completed" && result.upstream.ok && result.rawResponse?.usage?.output_tokens !== 0) {

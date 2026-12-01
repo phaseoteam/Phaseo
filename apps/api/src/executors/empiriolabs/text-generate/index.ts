@@ -3,6 +3,7 @@ import type { ExecutorExecuteArgs, ExecutorResult } from "@executors/types";
 import { executeOpenAIWire } from "@executors/_shared/text-generate/openai-compat";
 import { buildTextExecutor, cherryPickIRParams } from "@executors/_shared/text-generate/shared";
 import type { ProviderExecutor } from "../../types";
+import { logReceiptOutcome, tapEmpirioLabsReceipt } from "../receipts";
 
 export function preprocess(ir: IRChatRequest, args: ExecutorExecuteArgs): IRChatRequest {
 	return cherryPickIRParams(ir, args.capabilityParams);
@@ -24,6 +25,9 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	return executeOpenAIWire(args, {
 		forceChat: args.endpoint !== "responses",
 		useClientStreamingMode: true,
+		tapReceipt: (res, requestBody) => tapEmpirioLabsReceipt(res, requestBody, {
+			onResult: (result) => logReceiptOutcome(args.requestId, result),
+		}),
 	});
 }
 
