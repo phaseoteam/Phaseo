@@ -76,6 +76,7 @@ import {
 import { formatRoomError, type RoomErrorTranslator } from "@/lib/chat/formatRoomError";
 import UsageEntityLink from "./UsageEntityLink";
 import { providerAttemptTimelineDuration, responseTimelineTiming } from "./responseTimeline";
+import { readProviderReceipt } from "./providerReceipt";
 import { readLifecycleJournal } from "./OrderedLifecycleEvents";
 import RequestClassificationsSection from "./RequestClassificationsSection";
 import type { RequestClassifierSummary } from "./requestClassifierLabels";
@@ -954,6 +955,9 @@ export default function RequestDetailDialog({
 	const trainingPolicyItem = requestDetailItems.find((item) => item.label === s("Data policy"));
 	// Zero data retention kept this request out of the I/O log, from the workspace, a key guardrail or the request itself.
 	const ioLogSkippedForZeroDataRetention = ioLog?.reason === "zero_data_retention";
+	// The provider's signed receipt, checked by the gateway (EmpirioLabs); absent for other providers.
+	const providerReceipt = readProviderReceipt(request.detail_metadata);
+	const receiptText = (key: string, values?: Record<string, string>) => t(`inferenceReceipt.${key}` as never, values as never);
 	const dataPolicyItems = [
 		...(trainingPolicyItem
 			? [{
@@ -978,6 +982,19 @@ export default function RequestDetailDialog({
 				</span>
 			),
 		},
+		...(providerReceipt
+			? [{
+				label: receiptText("label"),
+				description: providerReceipt.keyId && providerReceipt.signedAt
+					? `${receiptText("description")} ${receiptText("detail", { provider: providerName, keyId: providerReceipt.keyId, date: format.dateTime(providerReceipt.signedAt, { includeSeconds: true }) })}`
+					: receiptText("description"),
+				value: (
+					<span className={providerReceipt.tone === "critical" ? "text-destructive" : providerReceipt.tone === "muted" ? "font-normal text-muted-foreground" : undefined}>
+						{receiptText(providerReceipt.valueKey)}
+					</span>
+				),
+			}]
+			: []),
 	];
 	const technicalDetailItems = selectDetailItems([
 		"Request ID",

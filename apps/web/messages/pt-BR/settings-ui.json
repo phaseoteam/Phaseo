@@ -8269,5 +8269,18 @@
 			"spendActionRequired": "Escolha o que acontece no limite para continuar.",
 			"spendCountingRequired": "Escolha como o limite conta para continuar."
 		}
+	},
+	"inferenceReceipt": {
+		"label": "Recibo de inferência",
+		"description": "A assinatura do provedor nesta resposta, verificada pela Phaseo com a solicitação exata enviada e a resposta exata recebida.",
+		"detail": "Chave {provider} {keyId}, assinada em {date}.",
+		"verified": "Verificado",
+		"notSigned": "Não assinado pelo provedor",
+		"notChecked": "Não verificado",
+		"failed": "Falhou",
+		"failedResponse": "Falhou: resposta alterada",
+		"failedRequest": "Falhou: solicitação alterada",
+		"failedSignature": "Falhou: assinatura inválida",
+		"failedKey": "Falhou: chave desconhecida"
 	}
 }

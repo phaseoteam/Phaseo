@@ -8269,5 +8269,18 @@
 			"spendActionRequired": "اختر ما يحدث عند الحد للمتابعة.",
 			"spendCountingRequired": "اختر طريقة عدّ الحد للمتابعة."
 		}
+	},
+	"inferenceReceipt": {
+		"label": "إيصال الاستدلال",
+		"description": "توقيع المزوّد على هذه الاستجابة، وقد تحققت منه Phaseo مقابل الطلب الدقيق الذي أرسلته والاستجابة الدقيقة التي تلقتها.",
+		"detail": "مفتاح {provider} {keyId}، تم التوقيع في {date}.",
+		"verified": "تم التحقق",
+		"notSigned": "غير موقّع من المزوّد",
+		"notChecked": "لم يتم التحقق",
+		"failed": "فشل",
+		"failedResponse": "فشل: تم تغيير الاستجابة",
+		"failedRequest": "فشل: تم تغيير الطلب",
+		"failedSignature": "فشل: التوقيع غير صالح",
+		"failedKey": "فشل: مفتاح غير معروف"
 	}
 }
