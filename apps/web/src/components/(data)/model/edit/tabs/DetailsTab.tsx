@@ -1,8 +1,8 @@
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useLocale, useTranslations } from "@/i18n/react"
 import { DatePickerInput } from "@/components/ui/date-picker-input"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { FieldRow } from "./FieldRow"
 import { fetchAdminModelEditorSource } from "@/lib/fetchers/internal/adminModelEditorClient"
 import type { ModelData } from "../ModelEditDialog"
 import ModelLinksEditor, {
@@ -80,28 +80,6 @@ function createEmptyDetailValues(): Record<DetailFieldKey, string> {
     parameter_count: "",
     training_tokens: "",
   }
-}
-
-function FieldRow({
-  label,
-  description,
-  children,
-}: {
-  label: string
-  description?: string
-  children: ReactNode
-}) {
-  return (
-    <div className="grid gap-2 md:grid-cols-[220px_minmax(0,1fr)] md:items-start">
-      <div className="space-y-0.5">
-        <Label className="text-sm font-medium">{label}</Label>
-        {description ? (
-          <p className="text-xs text-muted-foreground">{description}</p>
-        ) : null}
-      </div>
-      <div>{children}</div>
-    </div>
-  )
 }
 
 export default function DetailsTab({

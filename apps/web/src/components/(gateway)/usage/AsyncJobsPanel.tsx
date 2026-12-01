@@ -1,4 +1,5 @@
-import { formatLatency } from "@phaseo/app-kit/format";
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
+import { formatLatency, formatUsdCost } from "@phaseo/app-kit/format";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import * as React from "react";
@@ -23,6 +24,7 @@ import {
 } from "@/features/gateway/usage/server-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import {
 	ProviderInspectorSheet,
 	ProviderInspectorSheetContent,
@@ -75,7 +77,6 @@ import {
         DetailMetricTile,
         DetailSection,
 } from "./DetailDialogPrimitives";
-import { MONEY_LOCALE } from "@/lib/displayPreferences";
 
 const RequestDetailDialog = dynamic(() => import("./RequestDetailDialog"));
 
@@ -221,9 +222,7 @@ function formatMoneyFromNanos(value: number | null | undefined, locale: string):
 }
 
 function formatMoneyFromUsd(value: number | null | undefined, _locale: string): string {
-	if (value == null || !Number.isFinite(value)) return "-";
-	const digits = value !== 0 && Math.abs(value) < 0.00001 ? 9 : 5;
-	return new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+	return formatUsdCost(value) ?? "-";
 }
 
 function formatMilliseconds(value: number | null | undefined, locale: string): string {
@@ -1169,12 +1168,11 @@ function AsyncJobDetailSheet({
 												{formattedRequestError?.message ?? job.request_error_message}
 											</div>
 											{formattedRequestError?.hint ? (
-												<div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-									<div className="mb-1 font-medium text-amber-900">{s("Hint")}</div>
+												<Callout tone="warning" title={s("Hint")}>
 													<div className="whitespace-pre-wrap break-words">
 														{formattedRequestError.hint}
 													</div>
-												</div>
+												</Callout>
 											) : null}
 											{formattedRequestError?.generationId ? (
 												<div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -1658,9 +1656,11 @@ function AsyncJobDetailSheet({
 
 							<DetailSection title={s("Webhook attempts")}>
 								{job.webhook_attempts.length === 0 ? (
-									<div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
-										{t("strings.phraseNoWebhookAttemptsRecordedYet")}
-									</div>
+									<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+										<EmptyHeader>
+											<EmptyDescription>{t("strings.phraseNoWebhookAttemptsRecordedYet")}</EmptyDescription>
+										</EmptyHeader>
+									</Empty>
 								) : (
 									<ScrollArea
 										className="w-full rounded-lg border"
@@ -2059,9 +2059,11 @@ export default function AsyncJobsPanel({
 				}}
 			/>
 		) : jobs.length === 0 ? (
-			<div className="rounded-lg border border-dashed px-4 py-8 text-sm text-muted-foreground">
-				{resolvedEmptyMessage}
-			</div>
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+				<EmptyHeader>
+					<EmptyDescription>{resolvedEmptyMessage}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		) : (
 			<div className="overflow-hidden rounded-lg border">
 				<ScrollArea

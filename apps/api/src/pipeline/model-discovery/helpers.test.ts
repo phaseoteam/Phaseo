@@ -458,6 +458,15 @@ describe("extractDiscoveredModels", () => {
 		] } });
 	});
 
+	it("reads Liquid AI's decision models by name", () => {
+		const models = extractListedModels("liquid-ai", { models: [
+			{ name: "d1.2-ultra", description: "", release_date: "2026-11-11", input_modalities: ["text", "image", "audio"] },
+			{ name: "d1-ultra", description: "", release_date: "2026-10-14", input_modalities: ["text", "image"] },
+		] });
+
+		expect(models.map((model) => model.id)).toEqual(["d1-ultra", "d1.2-ultra"]);
+	});
+
 	it("extracts model pricing from top-level array responses", () => {
 		const models = extractDiscoveredModels("together", [
 			{
@@ -471,6 +480,19 @@ describe("extractDiscoveredModels", () => {
 			id: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
 			pricingDetails: { pricing: { input: 0.88, output: 0.88 } },
 		});
+	});
+
+	it("keeps only Prime Intellect's self-hosted models, not resold gateway ones", () => {
+		const models = extractDiscoveredModels("prime-intellect", {
+			object: "list",
+			data: [
+				{ id: "anthropic/claude-fable-5", serving: "gateway" },
+				{ id: "thinkingmachines/inkling-2-mini", serving: "hosted" },
+				{ id: "qwen/qwen3.8-27b" },
+			],
+		});
+
+		expect(models.map((model) => model.id).sort()).toEqual(["qwen/qwen3.8-27b", "thinkingmachines/inkling-2-mini"]);
 	});
 
 	it("keeps AtlasCloud text models now that its /models omits categories", () => {

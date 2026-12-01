@@ -1,3 +1,4 @@
+import type { UserBrowserStatus } from "./userBrowser";
 import type { BrowserDownload, BrowserDownloadCommand } from "./browserDownloads";
 import type { KeybindingEntry } from "./keybindings";
 import type { BrowserAgentTabOpened, BrowserCapture, BrowserCommand, BrowserKey, BrowserLocalServer, BrowserOpenTab, BrowserPick, BrowserRecording, BrowserState } from "./browser";
@@ -68,6 +69,9 @@ export type PhaseoDesktopApi = {
 	browserRecordingReveal: (path: string) => Promise<void>;
 	/** Deletes a browser profile's cookies, site storage and cache (Settings → Browser, after the person confirms). */
 	browserProfileClear: (profile: string) => Promise<void>;
+	/** Your browser (Settings → Browser): status, pairing a browser with a code, forgetting one, and copying out the extension. */
+	userBrowser: (command: { type: "status" | "pair" | "cancel-pairing" | "setup" | "connect-app" } | { type: "forget"; keyId: string } | { type: "forget-app"; id: string }) => Promise<UserBrowserStatus>;
+	onUserBrowserStatus: (listener: (status: UserBrowserStatus) => void) => () => void;
 	/** A page an agent opened in one of a chat's browser tabs. */
 	onBrowserAgentTab: (listener: (tab: BrowserAgentTabOpened) => void) => () => void;
 	/** An agent asks the window to start or stop recording a tab; the window answers with browserAgentRecorded. */

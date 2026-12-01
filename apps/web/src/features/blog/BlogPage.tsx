@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import type { PageMetadata } from "@/lib/seo/metadataTypes";
 import { Link } from "@/i18n/navigation";
 import { Pin } from "lucide-react";
@@ -77,7 +78,7 @@ function isPreviewPost(post: AnnouncementSummary): boolean {
 
 function PreviewBadge({ label }: { label: string }) {
 	return (
-		<Badge className="rounded-full border-amber-300 bg-amber-100 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
+		<Badge className="rounded-[4px] border-amber-300 bg-amber-100 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
 			{label}
 		</Badge>
 	);
@@ -222,10 +223,12 @@ export function BlogPage() {
 				</header>
 
 				{posts.length === 0 ? (
-					<div className="rounded-2xl border border-dashed border-zinc-300 p-8 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
-						<p>{t("emptyTitle")}</p>
-						<p>{t("emptyDescription")}</p>
-					</div>
+					<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+						<EmptyHeader>
+							<EmptyTitle>{t("emptyTitle")}</EmptyTitle>
+							<EmptyDescription>{t("emptyDescription")}</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				) : (
 					<>
 						<section className="space-y-4">
@@ -271,9 +274,11 @@ export function BlogPage() {
 							{filteredPosts.length > 0 ? (
 								<BlogRecentPosts posts={recentPosts} />
 							) : (
-								<div className="rounded-2xl border border-dashed border-zinc-300 p-8 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
-									{t("emptyCategory")}
-								</div>
+								<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+									<EmptyHeader>
+										<EmptyDescription>{t("emptyCategory")}</EmptyDescription>
+									</EmptyHeader>
+								</Empty>
 							)}
 						</section>
 					</>

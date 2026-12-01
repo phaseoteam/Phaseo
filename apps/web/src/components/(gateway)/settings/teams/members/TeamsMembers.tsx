@@ -1,3 +1,5 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
+import { formatUsd } from "@phaseo/app-kit/format";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import React from "react";
@@ -19,7 +21,6 @@ import Link from "@/components/link";
 import { toast } from "sonner";
 import { useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
-import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { UserUsageChip } from "../../keys/UserUsageChip";
 
 import { Badge } from "@/components/ui/badge";
@@ -60,6 +61,7 @@ import {
 	removeMember,
 	updateMemberRole,
 } from "@/features/settings/teams/memberActions";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface Member {
 	user_id: string;
@@ -131,20 +133,6 @@ function roleBadge(role: string | undefined, s: (key: string) => string) {
 	}
 }
 
-function formatUsdFromNanos(
-	value: number | null | undefined,
-	formatNumber: ReturnType<typeof useDisplayFormatters>["number"]
-) {
-	const nanos = Number(value ?? 0);
-	if (!Number.isFinite(nanos)) return "--";
-	return formatNumber(nanos / 1_000_000_000, {
-		style: "currency",
-		currency: "USD",
-		minimumFractionDigits: 2,
-		maximumFractionDigits: 2,
-		notation: "standard",
-	});
-}
 
 export default function TeamsMembers({
 	membersByTeam,
@@ -157,7 +145,6 @@ export default function TeamsMembers({
 	samplePreview = false,
 	canManageWorkspace = false,
 }: Props) {
-	const format = useDisplayFormatters();
 	const router = useRouter();
 	const t = useTranslations("SettingsUI");
 	const s = React.useCallback(
@@ -400,7 +387,7 @@ export default function TeamsMembers({
 
 	const copyUserId = async (userId: string) => {
 		try {
-			await navigator.clipboard.writeText(userId);
+			if (!(await writeClipboardText(userId))) throw new Error("Clipboard write failed");
 			toast.success(s("Copied user ID"));
 		} catch {
 			toast.error(s("Unable to copy user ID"));
@@ -438,13 +425,17 @@ export default function TeamsMembers({
 			</div>
 
 			{!activeWorkspaceId ? (
-				<div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
-					{s("phraseNoWorkspaceIsCurrentlySelected")}
-				</div>
+				<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+					<EmptyHeader>
+						<EmptyDescription>{s("phraseNoWorkspaceIsCurrentlySelected")}</EmptyDescription>
+					</EmptyHeader>
+				</Empty>
 			) : count === 0 ? (
-				<div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
-					{s("phraseNoMembersInWorkspaceYet", { workspace: activeWorkspaceName ?? s("this workspace") })}
-				</div>
+				<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+					<EmptyHeader>
+						<EmptyDescription>{s("phraseNoMembersInWorkspaceYet", { workspace: activeWorkspaceName ?? s("this workspace") })}</EmptyDescription>
+					</EmptyHeader>
+				</Empty>
 			) : (
 				<div className="overflow-hidden rounded-xl border bg-background">
 					<Table className="min-w-[720px]">
@@ -534,7 +525,7 @@ export default function TeamsMembers({
 											</TableCell>
 											<TableCell className="px-4 py-3 text-sm text-muted-foreground">
 												<span className="font-mono tabular-nums">
-											{formatUsdFromNanos(member.spend_30d_nanos, format.number)}
+											{formatUsd(Number(member.spend_30d_nanos ?? 0) / 1_000_000_000)}
 												</span>
 											</TableCell>
 											<TableCell className="px-4 py-3 text-right">

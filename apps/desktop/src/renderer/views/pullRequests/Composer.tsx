@@ -68,9 +68,9 @@ export function Composer({ view, projectId, pending, onAction, openReviewRequest
 	const label = comments.length ? `Review pull request, ${comments.length} ${comments.length === 1 ? "comment" : "comments"} pending` : reviewStarted ? "Review pull request" : "Comment on pull request";
 
 	return <Popover open={open} onOpenChange={next => { if (next) setRequested(reviewStarted ? "review" : "comment"); setOpen(next); }}>
-		<Tip label={label}><PopoverTrigger render={<Button size="icon" variant="outline" className="relative rounded-full border-border/60 bg-background/80 text-foreground shadow-sm backdrop-blur-md hover:border-border hover:bg-background" aria-label={label} data-pull-request-composer="" />}>
+		<Tip label={label}><PopoverTrigger render={<Button size="icon" variant="outline" className="relative rounded-md border-border/60 bg-background/80 text-foreground shadow-sm backdrop-blur-md hover:border-border hover:bg-background" aria-label={label} data-pull-request-composer="" />}>
 			<MessageSquare className="size-4" />
-			{comments.length > 0 && <span aria-hidden className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold text-white tabular-nums">{comments.length}</span>}
+			{comments.length > 0 && <span aria-hidden className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-[4px] bg-info px-1 text-3xs font-semibold text-white tabular-nums">{comments.length}</span>}
 		</PopoverTrigger></Tip>
 		<PopoverContent side="top" align="end" sideOffset={8} className="w-96 gap-3 p-3" aria-label="Pull request composer" initialFocus={mode === "review" ? reviewRef : commentRef}>
 			<div className="flex items-center justify-between gap-2">

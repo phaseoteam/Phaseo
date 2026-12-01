@@ -5,6 +5,7 @@ import { useCatalogDraft } from "@/components/(data)/useCatalogDraft";
 import { UnsavedChangesGuard } from "@/components/(data)/UnsavedChangesGuard";
 import { Loader2, Plus, Settings2, Fingerprint, List, Megaphone, Trophy, CreditCard, Network, CircleDollarSign, History, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Textarea } from "@/components/ui/textarea";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Input } from "@/components/ui/input";
@@ -499,14 +500,14 @@ export default function ModelLegacyEditor({
 			</section>
 
 			{error ? (
-				<div role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+				<Callout tone="critical" role="alert">
 					{error}
-				</div>
+				</Callout>
 			) : null}
 			{savedMessage ? (
-				<div role="status" className="rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-700">
+				<Callout tone="success" role="status">
 					{savedMessage}
-				</div>
+				</Callout>
 			) : null}
 
 			{activeSection !== "pricing" ? <div className="sticky bottom-3 z-20 flex items-center justify-between gap-3 rounded-lg border bg-background/95 p-3 shadow-lg backdrop-blur sm:bottom-4">

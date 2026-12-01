@@ -12,7 +12,8 @@ import { usageKind } from "../shared/usageLedger";
 import { autopilotOwner, chatSpend } from "../shared/chatSpend";
 import { answerForm, answerQuestions, autopilotBrief, autopilotModel, judgeTurn, reviewAction, reviewPlan, type AutopilotCall, type TurnVerdict } from "./autopilot";
 import type { AgentForm } from "../shared/agentForms";
-import { agentBrowserToolsEnabled } from "../shared/browserPreferences";
+import { agentBrowsers } from "../shared/browserPreferences";
+import { userBrowserApproval, type UserBrowserTools } from "../shared/userBrowser";
 import { autoSettleRules, settingsProject, settleScriptTarget, worktreeCreateScripts, type ProjectScript, type ProjectUpdate } from "../shared/projectSettings";
 import { runProjectCommand } from "./runProjectCommand";
 import { mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -165,6 +166,12 @@ export class WorkspaceRuntime {
 	private readonly settledByTurn = new Set<string>();
 	/** The browser tools for one chat, on its own browser tabs; set by the app once it has a window. */
 	browserTools?: (chatId: string) => BrowserAgentTools;
+	/** The tools in the person's own browser for one chat (Your browser); set by the app once the extension bridge runs. */
+	userBrowserTools?: (chatId: string) => UserBrowserTools;
+	/** Whether a browser is paired with Your browser. With Both chosen, its tools are only offered once one is, so chats don't carry tools they can't use. */
+	userBrowserPaired?: () => boolean;
+	/** Sites each chat's agent may act on in the person's browser without asking again ("allow on this site"), until the app quits. */
+	private readonly userBrowserGrants = new Map<string, Set<string>>();
 	/** html_preview's hidden-window render; set by the app once it is ready. */
 	htmlPreview?: (request: HtmlPreviewRequest) => Promise<HtmlPreviewResult>;
 	/** The running turn of each chat, so a tool can add to its timeline (html_render). */
@@ -643,11 +650,15 @@ export class WorkspaceRuntime {
 		const tools = { ...this.threads.forThread(parentId), moveToWorktree: (request: WorktreeMove) => this.moveToWorktree(parentId, request), ...this.store.getTask(parentId).harness === "claude" ? { backgroundWait: async (ids: string[], waiting: boolean) => { const work = this.backgroundWork.get(parentId); if (!work) throw new Error("This chat has no running turn."); return work.wait(ids, waiting); } } : {}, ...code ? { requestSecret: (input: SecretRequestInput, signal?: AbortSignal) => this.requestSecret(parentId, input, signal) } : {}, ...this.factoryTools ? { factory: this.factoryTools(parentId) } : {}, ...this.triageProject(parentId) ? { draftIssue: (draft: unknown) => this.draftIssue(parentId, draft) } : {} };
 		const global = this.globalInstructions, instructions = global ? { globalInstructions: { read: () => global.read(), save: (content: string, expectedHash: string) => global.save({ content, expectedHash }) } } : {};
 		const html = this.htmlPreview ? { html: { preview: this.htmlPreview, render: async (request: HtmlRenderRequest) => this.htmlRender(parentId, request) } } : {};
-		return this.browserTools && this.agentBrowserTools(parentId) ? { ...tools, ...html, ...instructions, browser: this.browserTools(parentId) } : { ...tools, ...html, ...instructions }; }
-	/** Whether a chat's agent gets the built-in browser's tools (Settings → Browser, or its project's own choice). Off, they are not offered at all. */
-	private agentBrowserTools(chatId: string) {
-		const task = this.store.getTask(chatId);
-		return agentBrowserToolsEnabled(this.store.getPreferences().browser, task.projectId ? settingsProject(this.store.getProjects(), task.projectId)?.settings : undefined);
+		const browsers = this.agentBrowsers(parentId);
+		return { ...tools, ...html, ...instructions, ...this.browserTools && browsers.builtin ? { browser: this.browserTools(parentId) } : {}, ...this.userBrowserTools && browsers.yours ? { userBrowser: this.userBrowserTools(parentId) } : {} }; }
+	/** Which browsers a chat's agent gets (Settings → Browser, or its project's own on/off choice). Off, no browser tools are offered at all. */
+	private agentBrowsers(chatId: string) {
+		const task = this.store.getTask(chatId), browser = this.store.getPreferences().browser;
+		const browsers = agentBrowsers(browser, task.projectId ? settingsProject(this.store.getProjects(), task.projectId)?.settings : undefined, task.harness);
+		// Both: Phaseo's browser covers the chat until a browser is paired. Your browser alone keeps its tools, which say how to pair one.
+		if (browsers.yours && browser.agentBrowser === "both" && this.userBrowserPaired && !this.userBrowserPaired()) return { ...browsers, yours: false };
+		return browsers;
 	}
 	private readonly moving = new Set<string>();
 	/**
@@ -1468,15 +1479,25 @@ export class WorkspaceRuntime {
 			if (task.accountId && this.credentialChanges.has(task.accountId)) throw new Error("Wait for this account's credential change to finish.");
 			// Every mode gets the orchestration server; adapters admit only it in Chat. OpenCode denies every tool in Chat, and gets it
 			// elsewhere on a service of its own for the turn (see OpenCodeAdapter).
-			if (task.harness !== "phaseo" && !(task.harness === "opencode" && task.mode === "chat")) orchestration = await this.orchestratorMcp.session(this.threadTools(id), (name, args) => new Promise(resolve => {
+			if (task.harness !== "phaseo" && !(task.harness === "opencode" && task.mode === "chat")) orchestration = await this.orchestratorMcp.session(this.threadTools(id), async (name, args) => {
+				const early = this.store.getTask(id);
+				if (this.closing || early.status === "interrupted") return false;
+				if (early.permissionMode === "full-access" && !alwaysAskThreadTools.has(name)) return true;
+				// In the person's browser, an earlier "allow on this site" covers later actions there.
+				const site = name.startsWith("user_browser_") ? await userBrowserApproval(this.userBrowserTools?.(id), name, args, rule => this.userBrowserGrants.get(id)?.has(rule) ?? false) : {};
+				if (site.approve) return true;
+				return new Promise<boolean>(resolve => {
 				const current = this.store.getTask(id);
 				if (this.closing || current.status === "interrupted") { resolve(false); return; }
-				if (current.permissionMode === "full-access" && !alwaysAskThreadTools.has(name)) { resolve(true); return; }
 				const approvalId = randomUUID();
-				this.approvals.set(approvalId, { taskId: id, resolve: decision => resolve(decision === "accept") });
-				current.status = "waiting"; current.approvals ??= []; current.approvals.push({ id: approvalId, method: threadToolLabel(name, args), description: `${name.startsWith("browser_") ? "Allow the agent to use this chat's browser?" : "Allow this thread action with this chat's project and permissions?"}\n\n${JSON.stringify(args, null, 2).slice(0, 8000)}` });
+				this.approvals.set(approvalId, { taskId: id, resolve: decision => {
+					if (decision === "always" && site.always) { const grants = this.userBrowserGrants.get(id) ?? new Set<string>(); grants.add(site.always.rule); this.userBrowserGrants.set(id, grants); }
+					resolve(decision === "accept" || (decision === "always" && Boolean(site.always)));
+				} });
+				current.status = "waiting"; current.approvals ??= []; current.approvals.push({ id: approvalId, method: threadToolLabel(name, args), ...(site.always ? { always: site.always.label } : {}), description: `${name.startsWith("user_browser_") ? "Allow the agent to use your browser, signed in as you?" : name.startsWith("browser_") ? "Allow the agent to use this chat's browser?" : "Allow this thread action with this chat's project and permissions?"}\n\n${JSON.stringify(args, null, 2).slice(0, 8000)}` });
 				this.store.saveTask(current); this.broadcast();
-			}), task.harness === "cursor" ? async (questions, signal) => {
+				});
+			}, task.harness === "cursor" ? async (questions, signal) => {
 				const askUser = asker.ask; if (!askUser) throw new Error("Questions are not available yet.");
 				// Cursor's MCP client fails a tool call after 60 seconds; a question still open by then is answered by message instead.
 				const deadline = AbortSignal.timeout(cursorQuestionWindowMs);

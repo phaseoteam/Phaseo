@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import Link from "@/components/link";
 import { useState } from "react";
 import { useTranslations } from "@/i18n/react";
@@ -11,6 +12,7 @@ import type {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import {
 	Card,
 	CardContent,
@@ -362,17 +364,19 @@ function LiveStreamPane({
 								</div>
 							))
 						) : (
-							<div className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-							{t("noStreamEvents")}
-							</div>
+							<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+								<EmptyHeader>
+									<EmptyDescription>{t("noStreamEvents")}</EmptyDescription>
+								</EmptyHeader>
+							</Empty>
 						)}
 					</div>
 				</div>
 
 				{state.error ? (
-					<div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+					<Callout tone="critical" role="alert">
 						{t("providerError", { message: state.error })}
-					</div>
+					</Callout>
 				) : null}
 			</CardContent>
 		</Card>
@@ -861,9 +865,9 @@ export default function GatewayBenchmarkClient() {
 													) : null}
 													<FramePreview result={result} />
 													{result.error ? (
-														<div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+														<Callout tone="critical" role="status">
 															{result.error}
-														</div>
+														</Callout>
 													) : null}
 												</div>
 											) : null,

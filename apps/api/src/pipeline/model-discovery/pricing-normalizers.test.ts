@@ -18,6 +18,26 @@ describe("normalizeProviderModelPricing", () => {
 		});
 	});
 
+	it("normalizes the per-token prices in Pareto Inference and NEAR AI model lists", () => {
+		// Shapes from their public /v1/models responses.
+		expect(
+			normalizeProviderModelPricing("pareto-inference", {
+				id: "deepseek/deepseek-v4.1-flash",
+				pricing: { prompt: "0.00000021", completion: "0.00000084", input_cache_read: "0.0000000042" },
+			}),
+		).toEqual({
+			currency: "USD",
+			unit: "per_1m_tokens",
+			meters: { cached_read_text_tokens: 0.0042, input_text_tokens: 0.21, output_text_tokens: 0.84 },
+		});
+		expect(
+			normalizeProviderModelPricing("nearai", {
+				id: "z-ai/glm-5.3",
+				pricing: { input: 1, output: 3.2, prompt: "0.000001", completion: "0.0000032" },
+			})?.meters,
+		).toMatchObject({ input_text_tokens: 1, output_text_tokens: 3.2 });
+	});
+
 	it("normalizes nested USD prices from Venice", () => {
 		expect(
 			normalizeProviderModelPricing("venice", {

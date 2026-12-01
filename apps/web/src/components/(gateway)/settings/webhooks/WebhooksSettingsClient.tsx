@@ -33,6 +33,7 @@ import {
 } from "@/features/settings/webhooks/actions";
 import { getWebhookEventLabel } from "./webhook-events";
 import WebhookSecretNotice from "./WebhookSecretNotice";
+import { writeClipboardText } from "@/lib/clipboard";
 
 export type WebhookEndpoint = {
 	id: string;
@@ -60,7 +61,7 @@ export default function WebhooksSettingsClient({ endpoints }: Props) {
 	const t = useTranslations("SettingsUI");
 	const w = useTranslations("Product.webhookControls");
 	async function copyToClipboard(value: string, label: string) {
-		try { await navigator.clipboard.writeText(value); toast.success(w("copiedLabel", { label })); }
+		try { if (!(await writeClipboardText(value))) throw new Error("Clipboard write failed"); toast.success(w("copiedLabel", { label })); }
 		catch { toast.error(w("copyFailed", { label })); }
 	}
 	const eventLabels = {
@@ -205,7 +206,7 @@ export default function WebhooksSettingsClient({ endpoints }: Props) {
 					})}
 				</div>
 			) : (
-				<Empty className="rounded-xl border border-dashed border-border/80 p-10">
+				<Empty className="rounded-xl border border-dashed border-border/80 p-8">
 					<EmptyHeader>
 						<EmptyMedia variant="icon"><Webhook className="size-5" /></EmptyMedia>
 						<EmptyTitle>{w("noEndpoints")}</EmptyTitle>

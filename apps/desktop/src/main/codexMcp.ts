@@ -9,7 +9,9 @@ export function codexMcpConfig(connections: McpConnection[], task: Pick<Task, "p
 	return Object.fromEntries(connections.map(connection => [`mcp_servers.${nativeMcpName(connection)}`, {
 		...(connection.transport === "stdio" ? { command: connection.executable, args: connection.arguments, env: { ELECTRON_RUN_AS_NODE: "1" } } : { url: connection.url, ...(connection.headers ? { http_headers: connection.headers } : {}) }),
 		// Codex's default 60 s tool timeout would cut wait_thread short; it waits up to an hour.
-		...(connection.orchestration ? { tool_timeout_sec: 3660 } : {}),
+		// Phaseo asks the person itself before any orchestration tool that needs it (orchestratorMcp.ts), so Codex asking again
+		// ("Allow phaseo_…?") on every call would only double the prompts.
+		...(connection.orchestration ? { tool_timeout_sec: 3660, default_tools_approval_mode: "approve" } : {}),
 		enabled: codexMcpEnabled(connection, task),
 	}]));
 }

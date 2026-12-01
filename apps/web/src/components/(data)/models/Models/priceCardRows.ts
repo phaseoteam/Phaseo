@@ -254,19 +254,3 @@ export function describePriceCardRow(row: PriceCardRow, labels: PriceCardLabels)
 	return { key: row.key, label, note, value };
 }
 
-/**
- * A US-dollar amount for the card headline: "$2", "$12.50", "$0.0375".
- * Sub-cent amounts keep their significant digits and are cut, never rounded up.
- */
-export function formatCardUsd(value: number): string {
-	if (value === 0) return "$0";
-	const integer = Math.abs(value - Math.round(value)) < 1e-9;
-	const options: Intl.NumberFormatOptions & { roundingMode?: "trunc" } = value < 0.01
-		? { maximumSignificantDigits: 6, roundingMode: "trunc" }
-		: {
-				minimumFractionDigits: integer ? 0 : 2,
-				maximumFractionDigits: integer ? 0 : 4,
-				roundingMode: "trunc",
-			};
-	return `$${value.toLocaleString("en-US", options)}`;
-}

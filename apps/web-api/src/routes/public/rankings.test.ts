@@ -129,6 +129,11 @@ describe("public rankings routes", () => {
 		const response = await app.request("https://phaseo.app/api/_web/rankings/benchmarks/openai%2Fgpt-test", {}, env);
 
 		expect(response.status).toBe(200);
+		// Benchmark-first order lets each page walk v2_benchmark_results_benchmark_result_scored_idx.
+		const indexPages = fetchMock.mock.calls.map(([input]) => decodeURIComponent(String(input)))
+			.filter((url) => url.includes("/v2_benchmark_results?") && url.includes("score_numeric=not.is.null"));
+		expect(indexPages.length).toBeGreaterThan(0);
+		for (const url of indexPages) expect(url).toContain("order=benchmark_id.asc,result_id.asc");
 		expect(response.headers.get("cloudflare-cdn-cache-control")).toBe("public, max-age=900, stale-while-revalidate=900, stale-if-error=3600");
 		expect(response.headers.get("cache-tag")).toBe("web-api-ranking-metadata,web-api-benchmarks,web-api-model-benchmarks");
 		await expect(response.json()).resolves.toEqual({

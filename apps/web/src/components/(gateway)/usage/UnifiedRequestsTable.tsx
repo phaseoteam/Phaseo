@@ -1,4 +1,4 @@
-import { formatLatency, formatTps } from "@phaseo/app-kit/format";
+import { formatLatency, formatTps, formatUsdFixed } from "@phaseo/app-kit/format";
 import React, { useState, useEffect, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { privateUsageOptions } from "@/lib/query/privateUsage";
@@ -90,7 +90,7 @@ import {
 
 import RequestLabelBadges from "./RequestLabelBadges";
 import type { RequestClassifierSummary } from "./requestClassifierLabels";
-import { MONEY_LOCALE } from "@/lib/displayPreferences";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const RequestDetailDialog = dynamic(() => import("./RequestDetailDialog"));
 
@@ -143,7 +143,7 @@ function RequestRowContextMenu({
 	);
 	const copyValue = async (label: string, value: string) => {
 		try {
-			await navigator.clipboard.writeText(value);
+			if (!(await writeClipboardText(value))) throw new Error("Clipboard write failed");
 			toast.success(tUi("actions.copied", { label }));
 		} catch {
 			toast.error(tUi("actions.copyFailed", { label }));
@@ -219,9 +219,9 @@ function isInteractiveRowTarget(target: EventTarget | null): boolean {
 	);
 }
 
-function formatCost(nanos: number | null | undefined, _locale: string): string {
-	const dollars = Number(nanos ?? 0) / 1e9;
-	return new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD", minimumFractionDigits: 5, maximumFractionDigits: 5 }).format(dollars);
+/** A request's cost in the log's aligned column (and its export): five decimals, "$0.00350". */
+function formatCost(nanos: number | null | undefined): string {
+	return formatUsdFixed(Number(nanos ?? 0) / 1e9, 5);
 }
 
 function getModelDetailsHref(modelId: string | null): string | null {
@@ -925,7 +925,7 @@ export default function UnifiedRequestsTable({
 					[tUi("metrics.usage")]: usageSummary,
 					[tUi("requestsTable.inputTokens")]: formatUsageNumber(inputTokens),
 					[tUi("requestsTable.outputTokens")]: formatUsageNumber(outputTokens),
-					[tUi("metrics.cost")]: formatCost(row.cost_nanos, locale),
+					[tUi("metrics.cost")]: formatCost(row.cost_nanos),
 					[tUi("requestsTable.generationMs")]: row.generation_ms || row.latency_ms || "-",
 					[tUi("requestsTable.finishReason")]: row.finish_reason || "-",
 					[tUi("select.status")]: row.success ? tUi("status.success") : tUi("status.error"),
@@ -1254,7 +1254,7 @@ export default function UnifiedRequestsTable({
 													key="cost"
 													className="py-2 text-right font-mono text-xs"
 												>
-													{formatCost(row.cost_nanos, locale)}
+													{formatCost(row.cost_nanos)}
 												</TableCell>
 											),
 											speed: (

@@ -15,6 +15,7 @@ import {
 	type FeedbackSubmitResult,
 } from "@/lib/feedbackRequests";
 import { cn } from "@/lib/utils";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type Props = {
 	token: string;
@@ -64,7 +65,7 @@ function RewardCode({ code, messages }: { code: string; messages: FeedbackMessag
 					variant="outline"
 					size="sm"
 					onClick={() => {
-						void navigator.clipboard.writeText(code).then(() => setCopied(true), () => undefined);
+						void writeClipboardText(code).then((ok) => { if (ok) setCopied(true); });
 					}}
 				>
 					{copied ? <Check className="mr-1.5 size-4" /> : <Copy className="mr-1.5 size-4" />}

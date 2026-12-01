@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import * as React from "react";
@@ -53,7 +54,7 @@ import {
 } from "@/components/ui/table";
 import { TimestampHoverCard } from "@/components/display/TimestampHoverCard";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
-import { formatUsd } from "@phaseo/app-kit/format";
+import { formatUsd, formatUsdCost, formatUsdFixed } from "@phaseo/app-kit/format";
 import { registerUsageViewRefresher } from "@/lib/gateway/usage/refreshBus";
 import { usePrivateUsageRefresh } from "./PrivateUsageQuery";
 import { formatErrorListSummary } from "@/lib/gateway/usage/errorListSummary";
@@ -85,12 +86,14 @@ import {
         DetailKeyValueGrid,
         DetailSection,
 } from "./DetailDialogPrimitives";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const RequestDetailDialog = dynamic(() => import("./RequestDetailDialog"));
 
+/** A cost in a table column: five aligned decimals, "-" when missing. */
 function formatMoneyFromNanos(value: number | null | undefined): string {
 	if (value == null || !Number.isFinite(value)) return "-";
-	return `$${(value / 1e9).toFixed(5)}`;
+	return formatUsdFixed(value / 1e9, 5);
 }
 
 function formatDuration(milliseconds: number): string {
@@ -540,7 +543,7 @@ function SessionDetailSheet({
 		{ label: s("Duration"), value: formatDuration(sessionDuration) },
 		{ label: s("Input tokens"), value: loading ? "…" : formatUsageNumber(tokenTotals.input) },
 		{ label: s("Output tokens"), value: loading ? "…" : formatUsageNumber(tokenTotals.output) },
-		{ label: s("Cost"), value: formatMoneyFromNanos(session.total_cost_nanos) },
+		{ label: s("Cost"), value: session.total_cost_nanos == null ? "-" : formatUsdCost(session.total_cost_nanos / 1e9) ?? "-" },
 		{
 			label: s("Success rate"),
 			value:
@@ -684,9 +687,11 @@ function SessionDetailSheet({
 								className="border-none bg-transparent p-0"
 							>
 								{requests.length === 0 ? (
-									<div className="rounded-lg border border-dashed px-4 py-8 text-sm text-muted-foreground">
-										{s("phraseNoRequestsFoundForThisSessionInTheSelectedPeriod")}
-									</div>
+									<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+										<EmptyHeader>
+											<EmptyDescription>{s("phraseNoRequestsFoundForThisSessionInTheSelectedPeriod")}</EmptyDescription>
+										</EmptyHeader>
+									</Empty>
 								) : (
 									<ScrollArea
 										className="w-full rounded-lg border"
@@ -961,7 +966,7 @@ export default function SessionsPanel({
 	}, [initialProviderMetadata]);
 
 	const copySessionId = React.useCallback((sessionId: string) => {
-		void navigator.clipboard.writeText(sessionId);
+		void writeClipboardText(sessionId);
 		setCopiedSessionId(sessionId);
 		window.setTimeout(() => {
 			setCopiedSessionId((current) => (current === sessionId ? null : current));

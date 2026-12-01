@@ -1,31 +1,17 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import { DisplayMoneyMessage } from "./DisplayMoneyMessage";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Callout } from "@/components/ui/callout";
 import { Progress } from "@/components/ui/progress";
-import { TrendingUp, TrendingDown, ExternalLink, Sparkles } from "lucide-react";
+import { TrendingUp, TrendingDown, ExternalLink, PiggyBank } from "lucide-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { creditsTierSummaryQuery } from "./creditsTierSummary.functions";
 import { cn } from "@/lib/utils";
 import Link from "@/components/link";
 import { useTranslations } from "@/i18n/react";
-import { DisplayNumber } from "@/components/display/DisplayValue";
 
 const HIDE_ENTERPRISE_REFERENCES = true;
-
-function money(amount: number, currency: string = "USD") {
-	return (
-		<DisplayNumber
-			value={amount}
-			options={{
-				style: "currency",
-				currency,
-				minimumFractionDigits: 0,
-				maximumFractionDigits: 0,
-				notation: "standard",
-			}}
-		/>
-	);
-}
 
 interface Props {
 	workspaceId?: string;
@@ -106,7 +92,7 @@ export default function TierOverview({ workspaceId }: Props) {
 						<span className="text-sm text-muted-foreground">
 							{t("lastMonthSpend")}
 						</span>
-						<span className="font-semibold">{money(lastMonth)}</span>
+						<span className="font-semibold">{formatUsd(lastMonth)}</span>
 					</div>
 
 					{/* This Month Progress */}
@@ -139,14 +125,9 @@ export default function TierOverview({ workspaceId }: Props) {
 
 					{/* Savings for Enterprise */}
 					{isEnterprise && estimatedSavings > 0 && (
-						<div className="rounded-lg bg-emerald-50 p-3 dark:bg-emerald-950/30">
-							<div className="flex items-center gap-2 text-sm">
-								<Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-								<span className="font-medium text-emerald-900 dark:text-emerald-100">
-									{<DisplayMoneyMessage messageKey={"savingVsBasic"} amount={estimatedSavings} />}
-								</span>
-							</div>
-						</div>
+						<Callout tone="success" icon={PiggyBank}>
+							{<DisplayMoneyMessage messageKey={"savingVsBasic"} amount={estimatedSavings} />}
+						</Callout>
 					)}
 
 					{/* Learn More Link */}
@@ -170,7 +151,7 @@ export default function TierOverview({ workspaceId }: Props) {
 					<div className="space-y-2">
 						<div className="flex items-center justify-between">
 							<span className="text-sm text-muted-foreground">{t("thisMonth")}</span>
-							<span className="text-2xl font-bold">{money(mtd)}</span>
+							<span className="text-2xl font-bold">{formatUsd(mtd)}</span>
 						</div>
 						{lastMonth > 0 && (
 							<div className="flex items-center gap-1 text-xs">
@@ -205,24 +186,20 @@ export default function TierOverview({ workspaceId }: Props) {
 					<div className="space-y-1">
 						<div className="flex items-center justify-between">
 							<span className="text-sm text-muted-foreground">{t("lastMonth")}</span>
-							<span className="font-semibold">{money(lastMonth)}</span>
+							<span className="font-semibold">{formatUsd(lastMonth)}</span>
 						</div>
 					</div>
 
 					{/* Tier Explanation */}
-					<div className="rounded-lg border bg-muted/50 p-3">
-						<p className="text-sm text-muted-foreground">
-							<strong>{t("pricingWorks")}</strong> {t("pricingExplanation")}
-						</p>
-					</div>
+					<Callout tone="info">
+						<strong className="font-medium">{t("pricingWorks")}</strong> {t("pricingExplanation")}
+					</Callout>
 
 					{/* Grace Period Notice (for Enterprise users at risk) */}
 					{!HIDE_ENTERPRISE_REFERENCES && isEnterprise && mtd < enterpriseThreshold && (
-						<div className="rounded-lg border border-orange-200 bg-orange-50 p-3 dark:border-orange-900 dark:bg-orange-950/30">
-							<p className="text-sm text-orange-900 dark:text-orange-100">
-								<strong>{t("headsUp")}</strong> {t("spendingBelowThreshold")}
-							</p>
-						</div>
+						<Callout tone="warning" title={t("headsUp")}>
+							{t("spendingBelowThreshold")}
+						</Callout>
 					)}
 				</CardContent>
 			</Card>

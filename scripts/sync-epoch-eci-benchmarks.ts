@@ -5,6 +5,16 @@ import { loadEnvFile } from "node:process";
 import { createAdminClient } from "../apps/web/src/utils/supabase/admin";
 import { matchEpochRows, parseEpochEciCsv, staleEpochResultIds } from "./epoch-eci/core";
 
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+/** `{ source_id }` when the source is registered in v2_benchmark_sources, else nothing, so a missing registry row can't fail the write. */
+async function registeredSource(db: AdminClient, sourceId: string): Promise<{ source_id?: string }> {
+	const { data, error } = await db.from("v2_benchmark_sources").select("source_id").eq("source_id", sourceId).maybeSingle();
+	if (error) throw error;
+	if (!data) console.warn(`Benchmark source ${sourceId} is not registered yet; the boards keep their current source.`);
+	return data ? { source_id: sourceId } : {};
+}
+
 const BENCHMARK_ID = "epoch-capabilities-index";
 const SOURCE_URL = "https://epoch.ai/data/eci_scores.csv";
 
@@ -60,12 +70,14 @@ async function main() {
 	if (!process.argv.includes("--write")) { console.log("Dry run complete. Use --write to update the database catalog."); return; }
 
 	const updatedAt = report.fetchedAt;
-	const { error: benchmarkError } = await db.from("v2_benchmarks").upsert({ benchmark_id: BENCHMARK_ID, name: "Epoch Capabilities Index", category: "general", ascending_order: true, benchmark_type: "numerical", link: "https://epoch.ai/eci", total_models: matched.length, updated_at: updatedAt }, { onConflict: "benchmark_id" });
+	const source = await registeredSource(db, "epoch-tasks");
+	const { error: benchmarkError } = await db.from("v2_benchmarks").upsert({ benchmark_id: BENCHMARK_ID, name: "Epoch Capabilities Index", category: "general", ascending_order: true, benchmark_type: "numerical", link: "https://epoch.ai/eci", ...source, total_models: matched.length, updated_at: updatedAt }, { onConflict: "benchmark_id" });
 	if (benchmarkError) throw benchmarkError;
 	const rows = matched.map(({ row, model }, index) => {
 		const resultKey = `${model!.model_slug}:${BENCHMARK_ID}:${row.model}`;
-		const interval = Number.isFinite(row.ciLow) && Number.isFinite(row.ciHigh) && row.ciHigh > row.ciLow ? `; 95% CI ${row.ciLow.toFixed(2)}–${row.ciHigh.toFixed(2)}` : "";
-		return { result_id: stableUuid(`benchmark-result:${resultKey}`), model_slug: model!.model_slug, benchmark_id: BENCHMARK_ID, score: String(row.score), score_numeric: row.score, is_self_reported: false, other_info: `Epoch AI model ${row.model}${interval}`, source_link: "https://epoch.ai/eci", rank: index + 1, occur_idx: index, variant: null, result_key: resultKey, effective_to: null, updated_at: updatedAt };
+		const hasInterval = Number.isFinite(row.ciLow) && Number.isFinite(row.ciHigh) && row.ciHigh > row.ciLow;
+		const interval = hasInterval ? `; 95% CI ${row.ciLow.toFixed(2)}–${row.ciHigh.toFixed(2)}` : "";
+		return { result_id: stableUuid(`benchmark-result:${resultKey}`), model_slug: model!.model_slug, benchmark_id: BENCHMARK_ID, score: String(row.score), score_numeric: row.score, is_self_reported: false, other_info: `Epoch AI model ${row.model}${interval}`, ci_low: hasInterval ? row.ciLow : null, ci_high: hasInterval ? row.ciHigh : null, source_link: "https://epoch.ai/eci", rank: index + 1, occur_idx: index, variant: null, result_key: resultKey, effective_to: null, updated_at: updatedAt };
 	});
 	for (let index = 0; index < rows.length; index += 250) {
 		const { error } = await db.from("v2_benchmark_results").upsert(rows.slice(index, index + 250), { onConflict: "result_id" });

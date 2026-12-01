@@ -1,3 +1,4 @@
+import { formatUsdExact } from "@phaseo/app-kit/format";
 import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
 import { Archive, ArrowLeft, ArrowRight, Ban, ChevronRight, ExternalLink, FileAudio, FileImage, Megaphone, Rocket, ShieldCheck, type LucideIcon } from "lucide-react-native";
@@ -174,6 +175,7 @@ export function VerificationBlock({ outputTypes }: { outputTypes: string[] }) {
 }
 
 const money = (amount: number, currency: string) => {
+  if (currency.toUpperCase() === "USD") return formatUsdExact(amount) ?? "—";
   try { return new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount); } catch { return `${amount} ${currency}`; }
 };
 

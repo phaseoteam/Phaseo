@@ -8,24 +8,45 @@
 	"exports": {
 		"./cn": "./src/cn.ts",
 		"./base-ui-compat": "./src/base-ui-compat.tsx",
+		"./accordion": "./src/accordion.tsx",
+		"./alert": "./src/alert.tsx",
+		"./alert-dialog": "./src/alert-dialog.tsx",
+		"./avatar": "./src/avatar.tsx",
 		"./badge": "./src/badge.tsx",
 		"./button": "./src/button.tsx",
+		"./calendar": "./src/calendar.tsx",
+		"./callout": "./src/callout.tsx",
+		"./card": "./src/card.tsx",
+		"./chart": "./src/chart.tsx",
 		"./checkbox": "./src/checkbox.tsx",
 		"./collapsible": "./src/collapsible.tsx",
 		"./command": "./src/command.tsx",
+		"./context-menu": "./src/context-menu.tsx",
+		"./copy-button": "./src/copy-button.tsx",
+		"./date-picker-input": "./src/date-picker-input.tsx",
 		"./dialog": "./src/dialog.tsx",
 		"./dropdown-menu": "./src/dropdown-menu.tsx",
+		"./empty": "./src/empty.tsx",
+		"./hover-card": "./src/hover-card.tsx",
 		"./inline-chip": "./src/inline-chip.tsx",
 		"./input": "./src/input.tsx",
 		"./input-group": "./src/input-group.tsx",
 		"./kbd": "./src/kbd.tsx",
+		"./label": "./src/label.tsx",
 		"./number-input": "./src/number-input.tsx",
 		"./popover": "./src/popover.tsx",
+		"./progress": "./src/progress.tsx",
+		"./radio-group": "./src/radio-group.tsx",
 		"./scroll-area": "./src/scroll-area.tsx",
 		"./select": "./src/select.tsx",
 		"./separator": "./src/separator.tsx",
+		"./sheet": "./src/sheet.tsx",
 		"./skeleton": "./src/skeleton.tsx",
+		"./slider": "./src/slider.tsx",
+		"./sonner": "./src/sonner.tsx",
+		"./spinner": "./src/spinner.tsx",
 		"./switch": "./src/switch.tsx",
+		"./table": "./src/table.tsx",
 		"./tabs": "./src/tabs.tsx",
 		"./textarea": "./src/textarea.tsx",
 		"./toggle": "./src/toggle.tsx",
@@ -57,7 +78,11 @@
 		"@tiptap/extension-text": "^3.31.4",
 		"@tiptap/extensions": "^3.31.4",
 		"@tiptap/pm": "^3.31.4",
-		"@tiptap/react": "^3.31.4"
+		"@tiptap/react": "^3.31.4",
+		"motion": "^13.1.1",
+		"react-day-picker": "^10.0.1",
+		"recharts": "^3.10.1",
+		"sonner": "^2.0.7"
 	},
 	"peerDependenciesMeta": {
 		"cmdk": {
@@ -86,6 +111,18 @@
 		},
 		"@tiptap/react": {
 			"optional": true
+		},
+		"motion": {
+			"optional": true
+		},
+		"react-day-picker": {
+			"optional": true
+		},
+		"recharts": {
+			"optional": true
+		},
+		"sonner": {
+			"optional": true
 		}
 	},
 	"devDependencies": {
@@ -104,8 +141,12 @@
 		"class-variance-authority": "^0.7.1",
 		"cmdk": "1.1.1",
 		"lucide-react": "^1.17.0",
+		"motion": "13.1.1",
 		"react": "19.3.0",
+		"react-day-picker": "10.0.1",
 		"react-dom": "19.3.0",
+		"recharts": "3.10.1",
+		"sonner": "2.0.7",
 		"typescript": "catalog:"
 	}
 }

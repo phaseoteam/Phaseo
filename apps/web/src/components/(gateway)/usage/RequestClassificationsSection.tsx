@@ -1,3 +1,4 @@
+import { formatUsdCost } from "@phaseo/app-kit/format";
 import type { ReactNode } from "react";
 import Link from "@/components/link";
 import { useSearchParams } from "@/lib/navigation";
@@ -8,7 +9,6 @@ import { cn } from "@/lib/utils";
 import {
 	CLASSIFIER_CALL_LABEL_KEY,
 	classifierDimensionsByKey,
-	formatUsd,
 	labelFilterHref,
 	type RequestClassifierSummary,
 } from "./requestClassifierLabels";
@@ -180,7 +180,7 @@ export default function RequestClassificationsSection({
 									outcome.labels.length && problem ? problem : null,
 									outcome.status === "session_cache" ? t("statusSessionCache") : null,
 									outcome.model ? modelName(outcome.model) : null,
-									outcome.costNanos != null ? formatUsd(outcome.costNanos) : null,
+									outcome.costNanos != null ? formatUsdCost(outcome.costNanos / 1e9) : null,
 								].filter((part): part is string => Boolean(part)).map((part, partIndex) => (
 									<span key={partIndex} className="flex items-center gap-1.5">
 										{partIndex > 0 ? <span aria-hidden>·</span> : null}

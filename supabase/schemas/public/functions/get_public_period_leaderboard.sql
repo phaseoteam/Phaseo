@@ -45,13 +45,15 @@ begin
     join public.reporting_model_user_usage_daily d on d.day_bucket >= w.full_from and d.day_bucket < w.full_to
     where p_metric = 'users'
     union all
-    -- Match the actor identity and model normalization used by the daily user rollup.
+    -- Match the actor identity and model normalization used by the daily user rollup. The gateway
+    -- never writes gateway_requests.api_model_id, pricing_plan or is_free_variant, so they are
+    -- passed as null rather than read through a join on the request log's cold partitions.
     select e.is_current,
       public.public_leaderboard_model_id(
         coalesce(fact.routed_model_slug, fact.requested_model_slug),
         coalesce(fact.routed_model_slug, fact.requested_model_slug, fact.requested_model_input),
-        fact.requested_model_input, fact.routed_model_slug, authoritative.api_model_id,
-        route.provider_slug, authoritative.pricing_plan, authoritative.is_free_variant),
+        fact.requested_model_input, fact.routed_model_slug, null,
+        route.provider_slug, null, null),
       md5('public-model-user:' || coalesce(
         nullif(fact.safe_metadata->>'oauth_user_id', '')::uuid::text,
         nullif(fact.end_user_id, ''), fact.workspace_id::text, fact.key_id::text
@@ -59,8 +61,6 @@ begin
     from edges e
     join public.reporting_request_facts fact on fact.occurred_at >= e.start_at and fact.occurred_at < e.end_at
     left join public.v2_model_provider_routes route on route.provider_model_id = fact.provider_model_id
-    left join public.gateway_requests authoritative on authoritative.id = fact.gateway_request_id
-      and authoritative.created_at = fact.gateway_request_created_at
     where p_metric = 'users' and fact.success is true
   ), totals as (
     select q.model_id, coalesce(sum(q.value) filter (where q.is_current), 0) as current,

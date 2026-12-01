@@ -1,11 +1,10 @@
-import { capabilityPrivacyDecision } from "./capabilityPrivacyDecision";
 
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import Link from "@/components/link";
 import { useSettingsRouter as useRouter } from "../PrivateSettingsQuery";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useEffect, useMemo, useState } from "react";
 import { parseAsArrayOf, parseAsString, useQueryState } from "nuqs";
 import { toast } from "sonner";
 import { localizedSettingsError } from "@/i18n/error-messages";
@@ -24,17 +23,8 @@ import {
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Command,
-	CommandEmpty,
-	CommandGroup,
-	CommandInput,
-	CommandItem,
-	CommandList,
-} from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -50,15 +40,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import {
-	Popover,
-	PopoverContent,
-	PopoverDescription,
-	PopoverHeader,
-	PopoverTitle,
-	PopoverTrigger,
-} from "@/components/ui/popover";
-import { Check, ChevronLeft, KeyRound, Trash2, UserRound, X } from "lucide-react";
+import { ChevronLeft, KeyRound, Trash2, UserRound } from "lucide-react";
 
 import {
 	createGuardrail,
@@ -79,18 +61,36 @@ import {
 } from "./guardrailPreview";
 import {
 	buildSensitiveInfoPreview,
-	getDefaultSensitiveInfoRules,
 	getSensitiveInfoRuleDefinitions,
 	normalizeSensitiveInfoAction,
 	validateSensitiveInfoRulePayload,
 } from "./sensitiveInfoPreview";
 import GuardrailCreateWizard from "./GuardrailCreateWizard";
+import { ToggleRow } from "../ToggleRow";
+import { getProviderLogoId } from "@/lib/providerLogoId";
 import { MAX_ASSIGNMENT_TARGETS } from "./guardrailAssignmentLimits";
 import { chunkAssignmentChange } from "./guardrailAssignments";
 import { parseSpendLimit, rateIssue, rateLimits, spendIssue, wizardKind, type WizardSection } from "./guardrailWizard";
 import RateGuardrailSection from "./RateGuardrailSection";
 import SpendGuardrailSection from "./SpendGuardrailSection";
 import type { RateCounting, SpendAction, SpendCounting, SpendPeriod } from "@/features/settings/guardrails/actions";
+import {
+	BoundedSelectionList,
+	EditorSection,
+	SelectedItemBadges,
+	SelectionCombobox,
+	SelectionField,
+	type SelectionOption,
+	uniqStrings,
+} from "./GuardrailEditorFields";
+import {
+	type ActiveProviderModel,
+	type PreviewModelProviderState,
+	buildModelAvailabilityReason,
+	buildProviderReason,
+	formatModelPreviewTitle,
+	normalizeSensitiveInfoRules,
+} from "./guardrailEditorPreview";
 
 const GUARDRAIL_SECTION_IDS = new Set([
 	"access",
@@ -117,20 +117,6 @@ type ProviderOption = {
 	familyId: string;
 	offerLabel: string | null;
 	offerScope: ProviderOfferScope | null;
-};
-type ActiveProviderModel = {
-	providerId: string;
-	apiModelId: string;
-	internalModelId: string | null;
-	internalModelName?: string | null;
-	organisationId?: string | null;
-	organisationName?: string | null;
-	providerPolicy?: {
-		zeroDataRetention: boolean;
-		dataPolicyTier: string;
-		dataPolicyConfidence: string;
-	};
-	capabilities?: Array<{ id: string; dataPolicy: Record<string, unknown> | null }>;
 };
 type KeyOption = { id: string; name: string; prefix: string; status: string };
 type MemberOption = { id: string; name: string; role: string };
@@ -192,10 +178,6 @@ async function assignWizardLevels(guardrailId: string, levels: { workspaceAssign
 	}
 }
 
-function uniqStrings(items: string[]): string[] {
-	return Array.from(new Set(items.filter(Boolean)));
-}
-
 function getHandlingState(args: {
 	enabled: boolean;
 	action: PromptInjectionAction | SensitiveInfoAction;
@@ -223,83 +205,11 @@ function getHandlingLabel(
 	return translate("Block");
 }
 
-function buildModelAvailabilityReason(args: {
-	modelAllowed: boolean;
-	modelMode: ProviderRestrictionMode;
-	selectedModelIds: string[];
-	providerStates: PreviewModelProviderState[];
-	translate: (key: string) => string;
-}): string | null {
-	if (args.modelAllowed && args.providerStates.some((state) => state.accessible)) {
-		return null;
-	}
-	if (!args.modelAllowed) {
-		if (args.modelMode === "allowlist") {
-			return args.selectedModelIds.length > 0
-				? args.translate("availabilityExcludedModelAllowlist")
-				: args.translate("availabilityNoModelAllowlistSelection");
-		}
-		if (args.modelMode === "blocklist") {
-			return args.translate("availabilityExcludedModelBlocklist");
-		}
-	}
-	const reasonCodes = new Set(args.providerStates.map((state) => state.reasonCode));
-	if (reasonCodes.size === 1) {
-		const [reasonCode] = reasonCodes;
-		if (reasonCode === "zdr_required") return args.translate("availabilityZdrNotVerified");
-		if (reasonCode === "data_policy_unknown") return args.translate("availabilityDataPolicyUnknown");
-		if (reasonCode === "data_policy_unverified") return args.translate("availabilityDataPolicyUnverified");
-		if (reasonCode === "logging_disabled") return args.translate("availabilityLoggingDisabled");
-		if (reasonCode === "training_disabled") return args.translate("availabilityTrainingDisabled");
-		if (reasonCode === "provider_restriction") return args.translate("availabilityProviderRestriction");
-	}
-	if (reasonCodes.size === 1 && reasonCodes.has("available")) {
-		return args.translate("availabilityNoProviderRoutable");
-	}
-	return args.translate("availabilityNoProviderMatches");
-}
-
 function normalizePromptInjectionAction(value: unknown): PromptInjectionAction {
 	const raw = String(value ?? "flag").toLowerCase();
 	if (raw === "redact") return "redact";
 	if (raw === "block") return "block";
 	return "flag";
-}
-
-function normalizeSensitiveInfoRules(
-	value: SensitiveInfoRulePayload[] | null | undefined,
-	defaultAction: SensitiveInfoAction,
-): SensitiveInfoRulePayload[] {
-	if (!Array.isArray(value) || value.length === 0) {
-		return getDefaultSensitiveInfoRules(defaultAction);
-	}
-	const allowedIds = new Set(getSensitiveInfoRuleDefinitions().map((rule) => rule.id));
-	const normalized: SensitiveInfoRulePayload[] = [];
-	for (const rule of value) {
-		if (rule.kind === "custom") {
-			normalized.push({
-				id: String(rule.id ?? "").trim(),
-				kind: "custom",
-				enabled: Boolean(rule.enabled),
-				action: normalizeSensitiveInfoAction(rule.action),
-				name: String(rule.name ?? "").trim(),
-				pattern: String(rule.pattern ?? ""),
-				flags:
-					typeof rule.flags === "string" && rule.flags.trim().length > 0
-						? rule.flags.trim().toLowerCase()
-						: null,
-			});
-			continue;
-		}
-		if (!allowedIds.has(rule.id)) continue;
-		normalized.push({
-			id: rule.id,
-			kind: "builtin",
-			enabled: Boolean(rule.enabled),
-			action: normalizeSensitiveInfoAction(rule.action),
-		});
-	}
-	return normalized;
 }
 
 function createCustomSensitiveInfoRule(
@@ -318,16 +228,6 @@ function createCustomSensitiveInfoRule(
 		pattern: "",
 		flags: null,
 	};
-}
-
-function getProviderLogoId(providerId: string): string {
-	const id = String(providerId ?? "").trim();
-	if (!id) return "cloudflare";
-	const normalized = id.toLowerCase();
-	if (normalized === "bedrock" || normalized.includes("bedrock")) {
-		return "amazon-bedrock";
-	}
-	return normalized;
 }
 
 function formatProviderIdVariant(
@@ -350,255 +250,6 @@ function formatProviderIdVariant(
 		.join(" ") || standardLabel;
 }
 
-function formatModelPreviewTitle(args: {
-	organisationName: string | null | undefined;
-	organisationId: string | null | undefined;
-	internalModelName: string | null | undefined;
-	internalModelId: string | null | undefined;
-	apiModelId: string;
-}): string {
-	const orgLabel =
-		typeof args.organisationName === "string" && args.organisationName.trim().length > 0
-			? args.organisationName.trim()
-			: typeof args.organisationId === "string" && args.organisationId.trim().length > 0
-				? args.organisationId.trim()
-				: null;
-	const modelLabel =
-		typeof args.internalModelName === "string" && args.internalModelName.trim().length > 0
-			? args.internalModelName.trim()
-			: typeof args.internalModelId === "string" && args.internalModelId.trim().length > 0
-				? args.internalModelId.split("/").slice(1).join("/").trim() ||
-					args.internalModelId.trim()
-				: args.apiModelId.trim();
-	return orgLabel ? `${orgLabel}: ${modelLabel}` : modelLabel;
-}
-
-type SelectionOption = { value: string; label: string; group?: string; variant?: string };
-
-function SelectionCombobox(props: {
-	title: string;
-	description?: string;
-	options: SelectionOption[];
-	selected: string[];
-	onChange: (next: string[]) => void;
-	renderLeading?: (opt: SelectionOption) => React.ReactNode;
-	trigger: React.ReactNode;
-	inlineGroups?: boolean;
-	groupActions?: boolean;
-}) {
-	const t = useTranslations("SettingsUI");
-	const g = useTranslations("SettingsUI.guardrailEditorCopy");
-	const [open, setOpen] = useState(false);
-	const [query, setQuery] = useState("");
-
-	const filtered = useMemo(() => {
-		const q = query.trim().toLowerCase();
-		if (!q) return props.options;
-		return props.options.filter(
-			(opt) =>
-				opt.label.toLowerCase().includes(q) ||
-				opt.value.toLowerCase().includes(q),
-		);
-	}, [props.options, query]);
-
-	const selectedSet = useMemo(() => new Set(props.selected), [props.selected]);
-	const filteredValues = useMemo(() => filtered.map((opt) => opt.value), [filtered]);
-	const allFilteredSelected =
-		filteredValues.length > 0 && filteredValues.every((value) => selectedSet.has(value));
-	const groupedOptions = useMemo(() => {
-		const groups = new Map<string, SelectionOption[]>();
-		for (const option of props.options) {
-			const group = option.group?.trim() || "";
-			groups.set(group, [...(groups.get(group) ?? []), option]);
-		}
-		return Array.from(groups.entries());
-	}, [props.options]);
-	const inlineFamilies = useMemo(() => {
-		const families = new Map<string, SelectionOption[]>();
-		for (const option of filtered) {
-			const family = option.group?.trim() || option.label;
-			families.set(family, [...(families.get(family) ?? []), option]);
-		}
-		return Array.from(families.entries());
-	}, [filtered]);
-
-	function toggleSelection(value: string) {
-		if (props.selected.includes(value)) {
-			props.onChange(props.selected.filter((v) => v !== value));
-			return;
-		}
-		props.onChange([...props.selected, value]);
-	}
-
-	return (
-		<Popover open={open} onOpenChange={(next) => {
-			setOpen(next);
-			if (!next) setQuery("");
-		}}>
-			<PopoverTrigger asChild>{props.trigger}</PopoverTrigger>
-			<PopoverContent align="end" className="w-[min(420px,calc(100vw-2rem))] gap-0 overflow-hidden rounded-xl p-0">
-				<PopoverHeader className="border-b px-3 py-2.5">
-					<div className="flex items-center justify-between gap-3">
-						<PopoverTitle className="text-sm font-medium">{props.title}</PopoverTitle>
-						<span className="text-xs tabular-nums text-muted-foreground">
-							{g("selectedCount", { count: props.selected.length })}
-						</span>
-					</div>
-					{props.description ? <PopoverDescription className="sr-only">{props.description}</PopoverDescription> : null}
-				</PopoverHeader>
-				<Command className="rounded-none p-0" shouldFilter={!props.inlineGroups}>
-					<CommandInput
-						placeholder={t("guardrailsControls.search" as never)}
-						value={query}
-						onValueChange={setQuery}
-						wrapperClassName="border-b p-2"
-					/>
-					<CommandList className="max-h-72 p-1">
-						{props.inlineGroups ? (
-							inlineFamilies.length ? (
-								<div className="divide-y">
-									{inlineFamilies.map(([family, options]) => (
-										<div key={family} role="group" aria-label={family} className="flex min-h-10 items-center gap-2 px-2 py-1.5">
-											{props.renderLeading && options[0] ? <span className="shrink-0">{props.renderLeading(options[0])}</span> : null}
-											<span className="min-w-0 flex-1 truncate text-sm font-medium">{family}</span>
-											<div className="flex shrink-0 flex-wrap justify-end gap-1">
-												{options.map((option) => {
-													const checked = selectedSet.has(option.value);
-													return (
-														<button
-															key={option.value}
-															type="button"
-															aria-pressed={checked}
-															onClick={() => toggleSelection(option.value)}
-															className={`inline-flex h-6 items-center gap-1 rounded-md border px-2 text-xs transition-colors ${checked ? "border-foreground bg-foreground text-background" : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"}`}
-														>
-															{checked ? <Check className="size-3" /> : null}
-															{option.variant ?? option.label}
-														</button>
-													);
-												})}
-											</div>
-										</div>
-									))}
-								</div>
-							) : (
-								<div className="py-6 text-center text-sm text-muted-foreground">{t("strings.phraseNoMatches" as never)}</div>
-							)
-						) : (
-							<>
-							<CommandEmpty>{t("strings.phraseNoMatches" as never)}</CommandEmpty>
-							{groupedOptions.map(([group, options]) => {
-								const groupValues = options.map((option) => option.value);
-								const allGroupSelected = groupValues.every((value) => selectedSet.has(value));
-								const anyGroupSelected = groupValues.some((value) => selectedSet.has(value));
-								return (
-							<CommandGroup
-								key={group || "all"}
-								heading={group ? (
-									<div className="flex items-center justify-between gap-2">
-										<span className="truncate">{group}</span>
-										{props.groupActions ? (
-											<span className="flex shrink-0 items-center gap-1">
-												<Button
-													type="button"
-													variant="ghost"
-													size="xs"
-													disabled={allGroupSelected}
-													onMouseDown={(event) => event.preventDefault()}
-													onClick={() => props.onChange(uniqStrings([...props.selected, ...groupValues]))}
-													className="h-5 px-1.5 text-[11px] text-foreground disabled:opacity-35"
-												>
-										{t("guardrailsControls.all" as never)}
-												</Button>
-												<Button
-													type="button"
-													variant="ghost"
-													size="xs"
-													disabled={!anyGroupSelected}
-													onMouseDown={(event) => event.preventDefault()}
-													onClick={() => props.onChange(props.selected.filter((value) => !groupValues.includes(value)))}
-													className="h-5 px-1.5 text-[11px] text-foreground disabled:opacity-35"
-												>
-										{t("strings.Clear" as never)}
-												</Button>
-											</span>
-										) : null}
-									</div>
-								) : undefined}
-							>
-								{options.map((opt) => {
-									const checked = selectedSet.has(opt.value);
-									return (
-										<CommandItem
-											key={opt.value}
-											value={opt.value}
-											keywords={[opt.label, opt.group ?? ""]}
-											data-checked={checked}
-											onSelect={() => toggleSelection(opt.value)}
-											className="min-h-8 rounded-md px-2 py-1.5 [&>svg:last-child]:hidden"
-										>
-											<span className={`flex size-4 shrink-0 items-center justify-center rounded-sm border ${checked ? "border-foreground bg-foreground text-background" : "border-border text-transparent"}`}>
-												<Check className="size-3" />
-											</span>
-											{props.renderLeading ? <span className="shrink-0">{props.renderLeading(opt)}</span> : null}
-											<span className="min-w-0 flex-1 truncate">{opt.label}</span>
-										</CommandItem>
-									);
-								})}
-							</CommandGroup>
-								);
-							})}
-							</>
-						)}
-					</CommandList>
-				</Command>
-				<div className="flex items-center justify-between gap-2 border-t px-2 py-1.5">
-					<Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={!props.selected.length} onClick={() => props.onChange([])}>
-						{t("strings.Clear" as never)}
-					</Button>
-					{filteredValues.length ? (
-						<Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => props.onChange(allFilteredSelected ? props.selected.filter((value) => !filteredValues.includes(value)) : uniqStrings([...props.selected, ...filteredValues]))}>
-											{allFilteredSelected
-											? g("deselectMatches")
-											: g("selectMatches")}
-						</Button>
-					) : null}
-				</div>
-			</PopoverContent>
-		</Popover>
-	);
-}
-
-function ToggleRow(props: {
-	label: string;
-	description: string;
-	checked: boolean;
-	onCheckedChange: (checked: boolean) => void;
-	flat?: boolean;
-}) {
-	if (props.flat) {
-		return (
-			<div className="flex items-center justify-between gap-4 py-4">
-				<div className="min-w-0">
-					<p className="text-sm font-medium">{props.label}</p>
-					<p className="text-sm text-muted-foreground">{props.description}</p>
-				</div>
-				<Switch checked={props.checked} onCheckedChange={props.onCheckedChange} />
-			</div>
-		);
-	}
-
-	return (
-		<div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/10 px-3 py-2">
-			<div className="min-w-0">
-				<p className="text-sm font-medium">{props.label}</p>
-				<p className="text-xs text-muted-foreground">{props.description}</p>
-			</div>
-			<Switch checked={props.checked} onCheckedChange={props.onCheckedChange} />
-		</div>
-	);
-}
-
 const SECTION_HEADINGS: Record<"access" | "prompt-injection" | "sensitive-info" | "rate", (s: (key: string) => string, rate: (key: string) => string) => { title: string; description: string }> = {
 	rate: (_s, rate) => ({ title: rate("title"), description: rate("description") }),
 	access: (s) => ({ title: s("Access"), description: s("phraseControlPrivacyProviderAccessAndModelAccess") }),
@@ -616,233 +267,6 @@ function WizardSectionHeading(props: { title: string; description: string }) {
 	);
 }
 
-function EditorSection(props: {
-	title: string;
-	description: string;
-	children: React.ReactNode;
-	compact?: boolean;
-}) {
-	if (props.compact) {
-		return <section className="min-w-0 space-y-4">{props.children}</section>;
-	}
-
-	return (
-		<section className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8">
-			<div className="space-y-1">
-				<h3 className="text-sm font-semibold">{props.title}</h3>
-				<p className="text-sm text-muted-foreground">{props.description}</p>
-			</div>
-			<div className="min-w-0 space-y-4">{props.children}</div>
-		</section>
-	);
-}
-
-function BoundedSelectionList(props: {
-	items: Array<{
-		id: string;
-		title: string;
-		subtitle?: string;
-		leading?: React.ReactNode;
-		trailing?: React.ReactNode;
-	}>;
-	empty: string;
-	heightClassName?: string;
-	compact?: boolean;
-}) {
-	const viewportRef = useRef<HTMLDivElement>(null);
-	// TanStack Virtual intentionally exposes imperative functions tied to the scroll viewport.
-	// eslint-disable-next-line react-hooks/incompatible-library
-	const rowVirtualizer = useVirtualizer({
-		count: props.items.length,
-		getScrollElement: () => viewportRef.current,
-		estimateSize: () => (props.compact ? 49 : 57),
-		overscan: 8,
-	});
-
-	if (!props.items.length) {
-		return (
-			<div className="rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground">
-				{props.empty}
-			</div>
-		);
-	}
-
-	return (
-		<ScrollArea
-			className={`rounded-lg border bg-background ${props.heightClassName ?? "h-56"}`}
-			viewportRef={viewportRef}
-		>
-			<ul className="relative" style={{ height: rowVirtualizer.getTotalSize() }}>
-				{rowVirtualizer.getVirtualItems().map((virtualRow) => {
-					const item = props.items[virtualRow.index];
-					if (!item) return null;
-					return (
-					<li
-						key={item.id}
-						data-index={virtualRow.index}
-						ref={rowVirtualizer.measureElement}
-						className={`absolute left-0 top-0 flex w-full items-center justify-between border-b px-3 ${
-							props.compact ? "gap-2.5 py-2" : "gap-3 py-2.5"
-						}`}
-						style={{ transform: `translateY(${virtualRow.start}px)` }}
-					>
-						<div className={`min-w-0 flex items-center ${props.compact ? "gap-2.5" : "gap-3"}`}>
-							{item.leading ? <div className="shrink-0">{item.leading}</div> : null}
-							<div className="min-w-0">
-								<div className="truncate text-sm font-medium">{item.title}</div>
-								{item.subtitle ? (
-									<div className="truncate text-xs text-muted-foreground">
-										{item.subtitle}
-									</div>
-								) : null}
-							</div>
-						</div>
-						{item.trailing ? <div className="shrink-0">{item.trailing}</div> : null}
-					</li>
-					);
-				})}
-			</ul>
-		</ScrollArea>
-	);
-}
-
-function SelectedItemBadges(props: {
-	items: Array<{
-		id: string;
-		title: string;
-		leading?: React.ReactNode;
-	}>;
-	onRemove: (id: string) => void;
-	empty: string;
-	compact?: boolean;
-}) {
-	if (!props.items.length) {
-		return (
-			<div className={props.compact ? "text-xs text-muted-foreground" : "rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground"}>
-				{props.empty}
-			</div>
-		);
-	}
-
-	return (
-		<div className={`flex flex-wrap ${props.compact ? "gap-1.5" : "gap-2"}`}>
-			{props.items.map((item) => (
-				<button
-					key={item.id}
-					type="button"
-					onClick={() => props.onRemove(item.id)}
-					className={`group inline-flex items-center border bg-background transition-colors hover:border-rose-200 hover:bg-rose-50 ${props.compact ? "gap-1.5 rounded-md px-2 py-1 text-xs" : "gap-2 rounded-full px-3 py-1.5 text-sm"}`}
-					aria-label={`Remove ${item.title}`}
-				>
-					<span className="relative flex h-4 w-4 items-center justify-center">
-						<span className="absolute transition-opacity group-hover:opacity-0">
-							{item.leading ?? (
-								<KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
-							)}
-						</span>
-						<X className="absolute h-3.5 w-3.5 text-rose-600 opacity-0 transition-opacity group-hover:opacity-100" />
-					</span>
-					<span className="max-w-[240px] truncate">{item.title}</span>
-				</button>
-			))}
-		</div>
-	);
-}
-
-function SelectionField(props: {
-	label: string;
-	description: string;
-	pickerTitle: string;
-	pickerDescription?: string;
-	options: Array<{ value: string; label: string }>;
-	selected: string[];
-	onChange: (next: string[]) => void;
-	selectedItems: Array<{
-		id: string;
-		title: string;
-		leading?: React.ReactNode;
-	}>;
-	onRemove: (id: string) => void;
-	empty: string;
-	triggerLabel: string;
-	renderLeading?: (opt: { value: string; label: string }) => React.ReactNode;
-	disabled?: boolean;
-	accessory?: React.ReactNode;
-	inlineGroups?: boolean;
-	groupActions?: boolean;
-}) {
-	return (
-		<div className="space-y-2">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<div className="space-y-1">
-					<Label>{props.label}</Label>
-					<p className="text-xs text-muted-foreground">{props.description}</p>
-				</div>
-				<SelectionCombobox
-					title={props.pickerTitle}
-					description={props.pickerDescription}
-					options={props.options}
-					selected={props.selected}
-					onChange={props.onChange}
-					renderLeading={props.renderLeading}
-					inlineGroups={props.inlineGroups}
-					groupActions={props.groupActions}
-					trigger={
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							disabled={props.disabled}
-							className="h-8 min-w-[148px]"
-						>
-							{props.triggerLabel}
-						</Button>
-					}
-				/>
-			</div>
-			{props.accessory}
-			<SelectedItemBadges
-				items={props.selectedItems}
-				empty={props.empty}
-				onRemove={props.onRemove}
-				compact
-			/>
-		</div>
-	);
-}
-
-type PreviewModelProviderState = {
-	providerId: string;
-	accessible: boolean;
-	reason: string;
-	reasonCode: "available" | "provider_restriction" | "model_restriction" | "zdr_required" | "data_policy_unknown" | "data_policy_unverified" | "logging_disabled" | "training_disabled";
-};
-
-
-function buildProviderReason(args: {
-	row: ActiveProviderModel;
-	providerAllowed: boolean;
-	modelAllowed: boolean;
-	privacyZdrOnly: boolean;
-	privacyEnableInputOutputLogging: boolean;
-	privacyEnablePaidMayTrain: boolean;
-	privacyEnableFreeMayTrain: boolean;
-	accountProviderAllowed: boolean;
-	accountModelAllowed: boolean;
-}): { reasonCode: PreviewModelProviderState["reasonCode"] } {
-	if (!args.accountProviderAllowed) return { reasonCode: "provider_restriction" };
-	if (!args.accountModelAllowed) return { reasonCode: "model_restriction" };
-	if (!args.providerAllowed) {
-		return { reasonCode: "provider_restriction" };
-	}
-	if (!args.modelAllowed) return { reasonCode: "model_restriction" };
-	const capabilities = args.row?.capabilities?.length ? args.row.capabilities : [{ id: "inference", dataPolicy: null }];
-	const decisions = capabilities.map((capability) => capabilityPrivacyDecision({ ...args, capability }));
-	if (decisions.some((decision) => decision.accessible)) {
-		return { reasonCode: "available" };
-	}
-	return { reasonCode: decisions[0]!.reasonCode };
-}
 
 export default function GuardrailEditorPageClient(props: {
 	accountPolicy: import("@/lib/fetchers/internal/settingsTypes").AccountPrivacyPolicy;
@@ -2297,9 +1721,11 @@ export default function GuardrailEditorPageClient(props: {
 											})}
 										</div>
 									) : (
-										<div className="rounded-lg border border-dashed bg-background p-4 text-sm text-muted-foreground">
-											{tGuardrail("noCustomPatterns")}
-										</div>
+										<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+											<EmptyHeader>
+												<EmptyDescription>{tGuardrail("noCustomPatterns")}</EmptyDescription>
+											</EmptyHeader>
+										</Empty>
 									)}
 								</div>
 								<div className="rounded-xl border bg-muted/10 p-4 space-y-3">

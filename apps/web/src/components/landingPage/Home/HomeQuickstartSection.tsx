@@ -18,7 +18,7 @@ import {
 	Mic,
 	Music2,
 	Radio,
-	Sparkles,
+	Binary,
 	Subtitles,
 	Video,
 	Workflow,
@@ -386,7 +386,7 @@ function UptimeVisual({ variant = "default" }: { variant?: QuickstartVariant }) 
 							</div>
 						))}
 						<div className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
-							<div className="inline-flex items-center gap-2 rounded-full border border-zinc-200/80 bg-white px-3 py-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:border-zinc-800 dark:bg-zinc-950 dark:shadow-none">
+							<div className="inline-flex items-center gap-2 rounded-md border border-zinc-200/80 bg-white px-3 py-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:border-zinc-800 dark:bg-zinc-950 dark:shadow-none">
 								<span className="relative h-[18px] w-[18px] shrink-0">
 									<Logo
 									id="anthropic"
@@ -516,7 +516,7 @@ const WORKLOADS = [
 	{ id: "transcription", icon: Subtitles, tone: "audio_stt" },
 	{ id: "music", icon: Music2, tone: "audio_music" },
 	{ id: "moderation", icon: BadgeCheck, tone: "moderations" },
-	{ id: "embeddings", icon: Sparkles, tone: "embeddings" },
+	{ id: "embeddings", icon: Binary, tone: "embeddings" },
 	{ id: "realtime", icon: Radio, tone: "rerank" },
 	{ id: "batch", icon: Workflow, tone: "file" },
 ] as const;
@@ -689,7 +689,7 @@ function ObservabilityVisual() {
 								</div>
 								<div className="flex items-center justify-end self-center text-right">
 									<span
-										className={`inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${request.statusTone}`}
+										className={`inline-flex rounded-[4px] px-1.5 py-0.5 text-[10px] font-semibold leading-none ${request.statusTone}`}
 									>
 										{request.status}
 									</span>

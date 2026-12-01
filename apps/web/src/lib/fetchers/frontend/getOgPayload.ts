@@ -1,3 +1,4 @@
+import { formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
 import type { ModelOverviewPage } from "@/lib/fetchers/models/getModel";
 import type { PricingRule, ProviderPricing } from "@/lib/fetchers/models/getModelPricing";
 import { audienceLabel, withoutAudienceConditions } from "@/lib/pricing/promotionAudience";
@@ -40,12 +41,6 @@ const OG_METER_NAMES = {
 	input: new Set(["input_tokens", "input_text_tokens"]),
 	output: new Set(["output_tokens", "output_text_tokens"]),
 } as const;
-
-function formatOgPrice(value: number): string {
-	if (value === 0) return "$0";
-	if (value < 0.01) return `$${value.toFixed(3).replace(/0+$/, "").replace(/\.$/, "")}`;
-	return `$${value.toFixed(2)}`;
-}
 
 function formatOgContext(value: number): string {
 	if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(value % 1_000_000 === 0 ? 0 : 2).replace(/\.0+$/, "")}M`;
@@ -266,8 +261,8 @@ export function buildModelOgStats(model: ModelOverviewPage | null, pricing: Prov
 	if (inputPrice != null) {
 		stats.push({
 			label: "INPUT",
-			value: formatOgPrice(inputPrice.value),
-			...(inputPrice.originalValue == null ? {} : { originalValue: formatOgPrice(inputPrice.originalValue) }),
+			value: formatUsdHeadlinePrice(inputPrice.value),
+			...(inputPrice.originalValue == null ? {} : { originalValue: formatUsdHeadlinePrice(inputPrice.originalValue) }),
 			helper: inputPrice.audience ? `per 1M tokens in ${inputPrice.audience}` : "per 1M tokens",
 			promotion: inputPrice.promotion,
 		});
@@ -276,8 +271,8 @@ export function buildModelOgStats(model: ModelOverviewPage | null, pricing: Prov
 	if (outputPrice != null) {
 		stats.push({
 			label: "OUTPUT",
-			value: formatOgPrice(outputPrice.value),
-			...(outputPrice.originalValue == null ? {} : { originalValue: formatOgPrice(outputPrice.originalValue) }),
+			value: formatUsdHeadlinePrice(outputPrice.value),
+			...(outputPrice.originalValue == null ? {} : { originalValue: formatUsdHeadlinePrice(outputPrice.originalValue) }),
 			helper: outputPrice.audience ? `per 1M tokens in ${outputPrice.audience}` : "per 1M tokens",
 			promotion: outputPrice.promotion,
 		});

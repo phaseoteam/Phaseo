@@ -27,6 +27,7 @@ import {
 	type ChartShareTheme,
 } from "@/lib/share/renderChartShareImage";
 import { cn } from "@/lib/utils";
+import { writeClipboardText } from "@/lib/clipboard";
 
 /** CSS size a share render must fill: the chart area of the image. */
 export type ChartShareRenderSize = { width: number; height: number };
@@ -347,7 +348,7 @@ export default function ChartShareButton({ renderForShare, series, targetRef, ta
 		},
 		copyLink: async () => {
 			try {
-				await navigator.clipboard.writeText(buildChartShareUrl(target, "copy_link"));
+				if (!(await writeClipboardText(buildChartShareUrl(target, "copy_link")))) throw new Error("Clipboard write failed");
 				flash("link");
 				track("copy_link");
 			} catch {

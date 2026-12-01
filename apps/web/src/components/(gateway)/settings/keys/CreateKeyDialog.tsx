@@ -11,6 +11,7 @@ import {
 	DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { createApiKeyAction } from "@/features/settings/keys/actions";
@@ -132,9 +133,9 @@ export default function CreateKeyDialog({
 					<DialogDescription>
 						{t("strings.phraseCreateANewAPIKeyForAWorkspace" as never)}
 					</DialogDescription>
-					<p className="rounded-md bg-destructive/10 px-3 py-2 text-sm leading-5 text-destructive">
+					<Callout tone="warning">
 						{t("strings.phraseTheKeyWillBeShownOnlyOnceCopyItAndStoreItSomewhereSafe" as never)}
-					</p>
+					</Callout>
 				</DialogHeader>
 
 				{!plainKey ? (

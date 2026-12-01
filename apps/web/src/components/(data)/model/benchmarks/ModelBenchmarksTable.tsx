@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import React, { useState } from "react";
 import Link from "@/components/link";
 import { ExternalLink, ChevronDown, ChevronRight } from "lucide-react";
@@ -49,9 +50,11 @@ export function ModelBenchmarksTable({ grouped }: ModelBenchmarksTableProps) {
 
 	if (!Object.keys(grouped).length) {
 		return (
-			<div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-				{t("noHistory")}
-			</div>
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+				<EmptyHeader>
+					<EmptyDescription>{t("noHistory")}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 

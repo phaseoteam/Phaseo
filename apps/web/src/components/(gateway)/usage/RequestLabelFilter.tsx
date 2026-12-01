@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useTranslations } from "@/i18n/react";
 import { parseAsString, useQueryStates } from "nuqs";
-import { Check, Sparkles, Tag, X } from "lucide-react";
+import { Check, ScanSearch, Tag, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -161,7 +161,7 @@ export default function RequestLabelFilter({
 													</span>
 													{option.kind === "classifier" && option.classifierName ? (
 														<span className="max-w-[120px] shrink-0 truncate text-[11px] text-muted-foreground" title={t("classifierHint", { name: option.classifierName })}>
-															<Sparkles className="mr-1 inline size-3 align-[-2px]" aria-hidden />
+															<ScanSearch className="mr-1 inline size-3 align-[-2px]" aria-hidden />
 															{option.classifierName}
 														</span>
 													) : null}

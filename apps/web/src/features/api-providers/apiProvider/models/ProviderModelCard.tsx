@@ -1,10 +1,12 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useState, type MouseEvent, type ReactNode } from "react";
-import { ArrowUpRight, Ban, ChevronLeft, ChevronRight, CircleCheck, Clock3, Info, PanelRight } from "lucide-react";
+import { ArrowUpRight, Ban, ChevronLeft, ChevronRight, CircleCheck, Clock3, PanelRight } from "lucide-react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Link } from "@/i18n/navigation";
 import { Logo } from "@/components/Logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ParameterHoverChip } from "@/components/(data)/model/pricing/ParameterHoverChip";
@@ -26,6 +28,8 @@ import type {
 	APIProviderModelListItem,
 	APIProviderModelPricingMeter,
 } from "@/lib/fetchers/api-providers/providerDataTypes";
+import { formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
+import { writeClipboardText } from "@/lib/clipboard";
 
 export function listify(value?: string[] | string | null): string[] {
 	if (!value) return [];
@@ -56,22 +60,8 @@ function organisationIdFor(model: APIProviderModelListItem): string | null {
 
 // Same "$2" / "$0.10" / "$0.000125" style as the catalogue model cards.
 function useUsdFormatter() {
-	const format = useDisplayFormatters();
-	return (value: number | null | undefined): string => {
-		if (value == null || !Number.isFinite(value)) return "—";
-		if (value === 0) return "$0";
-		if (value < 0.01) {
-			return format.number(value, { style: "currency", currency: "USD", maximumSignificantDigits: 3, notation: "standard" });
-		}
-		const integer = Math.abs(value - Math.round(value)) < 1e-9;
-		return format.number(value, {
-			style: "currency",
-			currency: "USD",
-			minimumFractionDigits: integer ? 0 : 2,
-			maximumFractionDigits: integer ? 0 : 3,
-			notation: "standard",
-		});
-	};
+	return (value: number | null | undefined): string =>
+		value == null || !Number.isFinite(value) ? "—" : formatUsdHeadlinePrice(value);
 }
 
 type MeterDisplay = { label: string; amount: number | null; unitLabel: string };
@@ -402,7 +392,8 @@ function CopyPill({ value }: { value: string }) {
 		<button
 			type="button"
 			onClick={() => {
-				void navigator.clipboard?.writeText(value).then(() => {
+				void writeClipboardText(value).then((ok) => {
+					if (!ok) return;
 					setCopied(true);
 					window.setTimeout(() => setCopied(false), 1500);
 				});
@@ -554,9 +545,11 @@ export function ProviderModelDetailsSheet({
 											})}
 										</dl>
 									) : (
-										<div className="rounded-md border border-dashed border-zinc-200/80 bg-zinc-50/60 px-3 py-2.5 text-xs text-muted-foreground dark:border-zinc-800 dark:bg-zinc-900/30">
-											{t("noPricing")}
-										</div>
+										<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+											<EmptyHeader>
+												<EmptyDescription>{t("noPricing")}</EmptyDescription>
+											</EmptyHeader>
+										</Empty>
 									)}
 								</InspectorSection>
 
@@ -594,15 +587,9 @@ export function ProviderModelDetailsSheet({
 											{params.map((param) => <ParameterHoverChip key={param} param={param} />)}
 										</div>
 									) : (
-										<div className="rounded-md border border-amber-200/80 bg-amber-50/60 px-3 py-3 dark:border-amber-900/70 dark:bg-amber-950/20">
-											<div className="flex items-start gap-2">
-												<Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />
-												<div>
-													<p className="text-sm font-medium text-foreground">{tQuickstart("supportNotDocumented")}</p>
-													<p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tQuickstart("supportNotDocumentedDescription")}</p>
-												</div>
-											</div>
-										</div>
+										<Callout tone="warning" title={tQuickstart("supportNotDocumented")}>
+											{tQuickstart("supportNotDocumentedDescription")}
+										</Callout>
 									)}
 								</InspectorSection>
 							</div>

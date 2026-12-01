@@ -1,6 +1,6 @@
 import { useTranslations, useFormatter } from "@/i18n/react";
 import { DisplayDateTime } from "@/components/display/DisplayValue";
-import { formatUsd } from "@/components/(gateway)/settings/slack/slackAgentForm";
+import { formatUsd } from "@phaseo/app-kit/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { SlackAgentInstallation, SlackAgentInstallationStatus } from "./types";

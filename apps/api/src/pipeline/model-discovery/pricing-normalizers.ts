@@ -242,7 +242,9 @@ export function normalizeProviderModelPricing(providerId: string, modelDetails: 
 		case "ai21":
 		case "aion-labs":
 		case "inception":
-		case "nextbit": {
+		case "nearai":
+		case "nextbit":
+		case "pareto-inference": {
 			const pricing = asRecord(model.pricing);
 			return pricing ? promptCompletionPricing(pricing, true) : null;
 		}

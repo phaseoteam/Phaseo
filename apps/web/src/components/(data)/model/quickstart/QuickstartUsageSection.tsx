@@ -43,6 +43,7 @@ import { getTierFilterMeta } from "@/lib/models/tierFilterStyles";
 import { cn } from "@/lib/utils";
 import { captureProductEvent } from "@/lib/productAnalytics";
 import { getLocalizedDocsHref } from "@/lib/docs";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type LanguageFamilyOption = {
 	id: string;
@@ -316,7 +317,7 @@ function MiniCopyButton({
 			aria-label={copied ? codeCopiedText : copyText}
 			title={copied ? copiedText : copyText}
 			onClick={async () => {
-				await navigator.clipboard.writeText(content);
+				if (!(await writeClipboardText(content))) return;
 				setCopied(true);
 				onCopy();
 			}}
@@ -774,7 +775,7 @@ export function QuickstartUsageSection({
 										className="h-auto min-h-8 max-w-full justify-start gap-2 rounded-md px-2.5 py-1.5 font-mono text-xs"
 											onClick={async () => {
 												onSelectModelIdentifier(identifier);
-												await navigator.clipboard.writeText(identifier);
+												if (!(await writeClipboardText(identifier))) return;
 												captureProductEvent("quickstart_model_id_copied", {
 													model_id: analyticsModelId,
 													selected_model_id: identifier,

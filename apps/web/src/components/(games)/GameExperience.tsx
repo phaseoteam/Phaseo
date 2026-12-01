@@ -1,3 +1,4 @@
+import { formatUsdPrice } from "@phaseo/app-kit/format";
 import Link from "@/components/link";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -401,14 +402,7 @@ function ResultCard({
 function PriceleGame({ puzzle }: { puzzle: PricelePuzzle }) {
 	const tAuditCopy = useTranslations();
   const t = useTranslations("Product.games");
-  const format = useDisplayFormatters();
-  const formatPrice = (value: number) =>
-    format.number(value, {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 6,
-      notation: "standard",
-    });
+  const formatPrice = (value: number) => formatUsdPrice(value, { allowZero: true }) ?? "—";
   const [state, setState] = useState<GuessState<PriceleResult>>(() =>
     readGameState("pricele", puzzle.puzzleId, { guesses: [], answer: null })
   );

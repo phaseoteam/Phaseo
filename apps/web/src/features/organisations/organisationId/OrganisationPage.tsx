@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, EmptyContent, EmptyMedia } from "@/components/ui/empty";
 import OrganisationPageContent from "@/components/(data)/organisation/OrganisationOverview";
 import { fetchFrontendOrganisation } from "@/lib/fetchers/frontend/fetchPublicCatalog";
 import Image from "@/components/image";
@@ -132,17 +133,15 @@ export default function OrganisationPage() {
 		return (
 			<div className="flex min-h-screen flex-col">
 				<div className="container mx-auto px-4 py-8">
-					<div className="rounded-lg border border-dashed p-6 md:p-8 text-center bg-muted/30">
-						<div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-muted">
-							<span className="text-xl">🏢</span>
-						</div>
-						<p className="text-base font-medium">
-							{t("unknownLabTitle")}
-						</p>
-						<p className="mt-1 text-sm text-muted-foreground">
-							{t("unknownLabDescription")}
-						</p>
-						<div className="mt-3">
+					<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+						<EmptyHeader>
+							<EmptyMedia variant="icon">
+								<span className="text-xl">🏢</span>
+							</EmptyMedia>
+							<EmptyTitle>{t("unknownLabTitle")}</EmptyTitle>
+							<EmptyDescription>{t("unknownLabDescription")}</EmptyDescription>
+						</EmptyHeader>
+						<EmptyContent>
 							<a
 								href="https://github.com/phaseoteam/Phaseo/issues/new"
 								target="_blank"
@@ -165,8 +164,8 @@ export default function OrganisationPage() {
 									className="hidden dark:inline"
 								/>
 							</a>
-						</div>
-					</div>
+						</EmptyContent>
+					</Empty>
 				</div>
 			</div>
 		);

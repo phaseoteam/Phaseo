@@ -11,6 +11,7 @@ import {
 	DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Plus, ShieldAlert } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { createManagementKeyAction } from "@/features/settings/management-api-keys/actions";
@@ -179,10 +180,9 @@ export default function CreateManagementKeyDialog({
 					<DialogDescription>
 						{t("strings.phraseChooseTheMinimumAccessThisManagementAPIKeyNeeds" as never)}
 					</DialogDescription>
-					<p className="rounded-md bg-amber-500/10 px-3 py-2 text-sm leading-5 text-amber-700 dark:text-amber-400">
-						<strong>{t("keys.keyShownOnce")}</strong>{" "}
+					<Callout tone="warning" title={t("keys.keyShownOnce")}>
 						{t("strings.phraseAndGrantsElevatedPrivilegesStoreItSecurely" as never)}
-					</p>
+					</Callout>
 				</DialogHeader>
 
 				{!plainKey ? (

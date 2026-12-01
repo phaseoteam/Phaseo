@@ -1,3 +1,4 @@
+import { formatUsdCost } from "@phaseo/app-kit/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/link";
 import { useTranslations } from "@/i18n/react";
@@ -15,7 +16,7 @@ import {
 	Music2,
 	RotateCcw,
 	ShieldAlert,
-	Sparkles,
+	Play,
 	TerminalSquare,
 	Trash2,
 } from "lucide-react";
@@ -233,10 +234,7 @@ function extractThroughputTokensPerSecond(
 }
 
 function formatCost(totalCostUsd: string | null): string {
-	if (!totalCostUsd) return "$0.000000";
-	const asNumber = Number.parseFloat(totalCostUsd);
-	if (!Number.isFinite(asNumber)) return "$0.000000";
-	return `$${asNumber.toFixed(6)}`;
+	return formatUsdCost(totalCostUsd ?? 0) ?? "$0";
 }
 
 function parseSseFrame(frame: string): SseFrame {
@@ -2695,7 +2693,7 @@ export default function ModelPlayground({
 							}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{audioIsGenerating ? t("actions.generating") : audioGenerateLabel}
 						</Button>
 						{audioError ? (
@@ -2752,7 +2750,7 @@ export default function ModelPlayground({
 							disabled={!hasImagePrompt || imageIsGenerating || !resolvedImageModelId}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{imageIsGenerating
 								? t("actions.generating")
 								: t("actions.generateImage")}
@@ -2822,7 +2820,7 @@ export default function ModelPlayground({
 							disabled={!hasVideoPrompt || videoIsGenerating || !resolvedVideoModelId}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{videoIsGenerating
 								? t("actions.generating")
 								: t("actions.generateVideo")}
@@ -2900,7 +2898,7 @@ export default function ModelPlayground({
 							}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{embeddingsIsGenerating
 								? t("actions.generating")
 								: t("actions.generateEmbeddings")}
@@ -2974,7 +2972,7 @@ export default function ModelPlayground({
 							}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{moderationIsGenerating
 								? t("actions.generating")
 								: t("actions.runModeration")}
@@ -3136,7 +3134,7 @@ export default function ModelPlayground({
 									disabled={!hasPrompt || isGenerating || !resolvedTextModelId}
 									className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 								>
-									<Sparkles className="h-4 w-4" />
+									<Play className="h-4 w-4" />
 										{isGenerating
 											? t("actions.generating")
 											: t("actions.generate")}

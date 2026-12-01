@@ -358,7 +358,7 @@ function ThemePresetPicker({
 					<p className="mt-1 text-sm leading-relaxed text-muted-foreground">
 						{t("preferencesCopy.presetHelp")}</p>
 				</div>
-				<span className="rounded-full border border-border/70 bg-muted/30 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+				<span className="rounded-md border border-border/70 bg-muted/30 px-2.5 py-1 text-xs font-medium text-muted-foreground">
 					{activePreset ? activePreset.nameKey === "phaseo" ? "Phaseo" : t(`preferencesCopy.${activePreset.nameKey}`) : t("preferencesCopy.custom")}
 				</span>
 			</div>

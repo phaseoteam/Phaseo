@@ -4,6 +4,7 @@
 //
 // Links inside a card never preload their page (`prefetch={false}`): a card
 // opens on every hover, and preloading each linked page would multiply that.
+import { formatUsdExact } from "@phaseo/app-kit/format";
 import type * as React from "react";
 import { Boxes, Gauge, Layers } from "lucide-react";
 import { Logo } from "@/components/Logo";
@@ -36,7 +37,6 @@ import {
 	formatRankChange,
 	formatShare,
 	formatTokensCompact,
-	formatUsd,
 } from "./entityCardFormat";
 
 type Translate = ReturnType<typeof useTranslations>;
@@ -232,8 +232,8 @@ function ModelView({ card }: { card: ModelEntityCard }) {
 			/>
 			<HoverCardStats
 				items={[
-					{ key: "input", label: t("statInput"), value: tokenPriced(card.inputPriceUnit) ? formatUsd(card.inputPrice) ?? "–" : "–" },
-					{ key: "output", label: t("statOutput"), value: tokenPriced(card.outputPriceUnit) ? formatUsd(card.outputPrice) ?? "–" : "–" },
+					{ key: "input", label: t("statInput"), value: tokenPriced(card.inputPriceUnit) ? formatUsdExact(card.inputPrice) ?? "–" : "–" },
+					{ key: "output", label: t("statOutput"), value: tokenPriced(card.outputPriceUnit) ? formatUsdExact(card.outputPrice) ?? "–" : "–" },
 					{ key: "context", label: t("statContext"), value: formatTokensCompact(card.context, locale) ?? "–" },
 					{ key: "providers", label: t("statProviders"), value: t("providersValue", { active: card.providers.active, total: card.providers.total }) },
 				]}

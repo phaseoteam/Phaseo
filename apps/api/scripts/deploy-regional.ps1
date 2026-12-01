@@ -43,6 +43,7 @@ $regionalSecretNames = @(
     "PHALA_BASE_URL",
     "PRIMALABS_API_KEY",
     "PRIMALABS_BASE_URL",
+    "GATEWAY_PROVIDER_KEYS",
     "LG_EXAONE_PLATFORM",
     "LG_EXAONE_BASE_URL",
     "MISTRAL_API_KEY",

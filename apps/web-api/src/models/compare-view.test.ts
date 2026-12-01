@@ -243,6 +243,23 @@ describe("composeCompareView benchmarks", () => {
 		expect(cost.results["anthropic/claude-opus-5.5"][0].variant).toBe("Low");
 	});
 
+	it("puts hand-entered fractions and synced percentage points on one scale", () => {
+		const benchmark = { id: "arc-agi-2", name: "ARC-AGI-2", type: "percentage", ascending_order: true };
+		const mixed = composeCompareView(["lab/curated", "lab/synced"], {
+			models: [
+				{ model_id: "lab/curated", name: "Curated", organisation_id: "lab", benchmark_results: [{ benchmark_id: "arc-agi-2", score: "0.76", benchmark }] },
+				{ model_id: "lab/synced", name: "Synced", organisation_id: "lab", benchmark_results: [{ benchmark_id: "arc-agi-2", score: 1, source_id: "arc-prize", benchmark }] },
+			],
+			providerRows: [],
+			pricingRows: [],
+			modelPlans: [],
+			plans: [],
+		}, NOW);
+		const arc = mixed.benchmarks.find((item) => item.id === "arc-agi-2")!;
+		expect(arc.results["lab/curated"][0].score).toBe(76);
+		expect(arc.results["lab/synced"][0].score).toBe(1);
+	});
+
 	it("parses variant text from each source", () => {
 		expect(parseVariant("Claude 4.5 Sonnet (Reasoning); Artificial Analysis ID 9", "artificial-analysis")).toBe("Reasoning");
 		expect(parseVariant("With Thinking, Pass @ 1", "lab")).toBe("With Thinking, Pass @ 1");
@@ -253,5 +270,32 @@ describe("composeCompareView benchmarks", () => {
 		expect(parseEffort("With Thinking")).toBeNull();
 		expect(parseConfidenceInterval("Epoch AI model; 95% CI 145.20–148.40")).toEqual([145.2, 148.4]);
 		expect(parseConfidenceInterval("no interval")).toBeNull();
+	});
+});
+
+describe("composeCompareView benchmarks from scraped leaderboards", () => {
+	const benchmark = { id: "gpqa-diamond-vals", name: "GPQA Diamond (Vals)", category: "science", ascending_order: true, type: "percentage" };
+	const scraped = {
+		models: [
+			{ model_id: "lab/a", name: "A", benchmark_results: [
+				{ benchmark_id: benchmark.id, score: 84, is_self_reported: false, source_id: "vals-gpqa", effort: "high", other_info: "measured on the creator's API", benchmark },
+				{ benchmark_id: benchmark.id, score: 88, is_self_reported: true, benchmark },
+			] },
+			{ model_id: "lab/b", name: "B", benchmark_results: [{ benchmark_id: benchmark.id, score: 80, is_self_reported: false, source_id: "vals-gpqa", harness: "Claude Code", benchmark }] },
+		],
+		providerRows: [],
+		pricingRows: [],
+		modelPlans: [],
+		plans: [],
+	} as unknown as ComparisonSources;
+	const result = composeCompareView(["lab/a", "lab/b"], scraped, NOW).benchmarks[0];
+
+	it("keeps a board with one developer claim among independent results independent", () => {
+		expect(result.source).toBe("independent");
+	});
+
+	it("reads effort and harness from their columns rather than the note", () => {
+		expect(result.results["lab/a"].find((item) => !item.selfReported)).toMatchObject({ variant: "high", effort: "high" });
+		expect(result.results["lab/b"][0].variant).toBe("Claude Code");
 	});
 });

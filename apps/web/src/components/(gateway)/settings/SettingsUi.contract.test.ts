@@ -172,7 +172,10 @@ describe("settings UI contracts", () => {
 
 		expect(editorSource).toContain('pickerTitle={t("strings.Select Providers" as never)}');
 		expect(editorSource).toContain('pickerTitle={s("Models")}');
-		expect(editorSource).toContain("function SelectionCombobox");
+		const fieldsSource = readSource(
+			"src/components/(gateway)/settings/guardrails/GuardrailEditorFields.tsx",
+		);
+		expect(fieldsSource).toContain("function SelectionCombobox");
 		expect(editorSource).not.toContain(
 			'disabled={form.providerRestrictionMode === "none"}',
 		);

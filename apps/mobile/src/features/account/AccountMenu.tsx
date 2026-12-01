@@ -3,8 +3,31 @@ import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import { useFocusEffect, usePathname, useRouter, type Href } from "expo-router";
 import {
-  Activity, Bell, BookOpen, Bug, ChartNoAxesColumn, ExternalLink, FileText, Gauge, HardDrive, Info, KeyRound, LogOut, MessageSquareText, Monitor, Palette, Plus, Scale,
-  Shield, ShieldAlert, ShieldCheck, Sparkles, UserX, Users, Wallet, type LucideIcon,
+  Activity,
+  Bell,
+  BookOpen,
+  Bug,
+  ChartNoAxesColumn,
+  ExternalLink,
+  FileText,
+  Gauge,
+  HardDrive,
+  Info,
+  KeyRound,
+  LogOut,
+  MessageSquareText,
+  Monitor,
+  Palette,
+  Plus,
+  Scale,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Megaphone,
+  UserX,
+  Users,
+  Wallet,
+  type LucideIcon,
 } from "lucide-react-native";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -37,7 +60,7 @@ const ITEMS = {
   analytics: { href: "/account/analytics", title: "App analytics", icon: ChartNoAxesColumn },
   chats: { href: "/account/chats", title: "Chats on this device", icon: HardDrive },
   status: { href: "/account/status", title: "Status", icon: Activity },
-  whatsNew: { href: "/account/whats-new", title: "What's new", icon: Sparkles },
+  whatsNew: { href: "/account/whats-new", title: "What's new", icon: Megaphone },
   feedback: { href: "/account/feedback", title: "Send feedback", icon: MessageSquareText },
   triage: { href: "/account/triage", title: "Triage a bug", icon: Bug },
   licences: { href: "/account/licences", title: "Open source licences", icon: Scale },

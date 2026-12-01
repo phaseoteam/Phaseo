@@ -60,6 +60,7 @@ isActionDockHiddenForSession,
 	useActionDockEnabled,
 	type ActionDockCorner,
 } from "@/lib/actionDockPreferences";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type ActionDockProps = {
 	userId: string;
@@ -208,31 +209,9 @@ function calculateDragVelocity(samples: DragSample[]): DragPoint {
 	};
 }
 
-async function writeClipboardText(value: string) {
-	try {
-		if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
-		await navigator.clipboard.writeText(value);
-		return;
-	} catch {
-		const textarea = document.createElement("textarea");
-		textarea.value = value;
-		textarea.setAttribute("readonly", "");
-		textarea.style.position = "fixed";
-		textarea.style.top = "0";
-		textarea.style.left = "-9999px";
-		document.body.appendChild(textarea);
-		try {
-			textarea.select();
-			if (!document.execCommand("copy")) throw new Error("Clipboard write failed");
-		} finally {
-			textarea.remove();
-		}
-	}
-}
-
 async function copyText(value: string, label: string, tx: DockTranslator) {
 	try {
-		await writeClipboardText(value);
+		if (!(await writeClipboardText(value))) throw new Error("Clipboard write failed");
 		toast.success(tx("Common.ui.actions.copied" as never, ({ label }) as never), { description: tx("Common.ui.actionDockCopy.readyToPaste" as never) });
 	} catch {
 		toast.error(tx("Common.ui.actions.copyFailed" as never, ({ label }) as never));

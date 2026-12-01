@@ -1,3 +1,4 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import { DisplayMoneyMessage } from "./DisplayMoneyMessage";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -18,13 +19,13 @@ import { DisplayNumber } from "@/components/display/DisplayValue";
 const HIDE_ENTERPRISE_REFERENCES = true;
 
 function money(amount: number, currency: string) {
+	if (currency.toUpperCase() === "USD") return formatUsd(amount);
 	return (
 		<DisplayNumber
 			value={amount}
 			options={{
 				style: "currency",
 				currency,
-				maximumFractionDigits: 0,
 				notation: "standard",
 			}}
 		/>

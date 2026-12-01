@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/i18n/react";
 import { captureProductEvent } from "@/lib/productAnalytics";
 import { type AgentPromptOptions, buildAgentPrompt } from "./agentPrompt";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface AgentPromptPanelProps extends AgentPromptOptions {
 	analyticsModelId: string;
@@ -40,7 +41,7 @@ export function AgentPromptPanel({
 						className="h-8 shrink-0 gap-1.5 rounded-md px-3 text-xs"
 						onClick={async () => {
 							try {
-								await navigator.clipboard.writeText(prompt);
+								if (!(await writeClipboardText(prompt))) throw new Error("Clipboard write failed");
 								setCopied(true);
 								captureProductEvent("quickstart_agent_prompt_copied", {
 									endpoint: endpointPath ?? "",

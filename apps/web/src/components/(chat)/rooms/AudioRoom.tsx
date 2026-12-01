@@ -118,6 +118,16 @@ import {
 	Trash2,
 	X,
 } from "lucide-react";
+import { copyWithTextarea } from "@/lib/clipboard";
+import {
+	buildRoomConversations,
+	createRoomConversationId,
+	groupConversations,
+	nowIso,
+	safeParsePinned,
+	truncateTitle,
+	type RoomConversation,
+} from "@/components/(chat)/rooms/roomConversations";
 
 type AudioMode = "speech" | "transcription" | "translation" | "music";
 type AudioRoomId = Extract<
@@ -172,23 +182,7 @@ type AudioEntry = {
 	raw?: unknown;
 };
 
-type AudioConversation = {
-	id: string;
-	title: string;
-	mode: AudioMode;
-	updatedAt: string;
-	messageCount: number;
-	pinned: boolean;
-};
-
-type GroupedAudioConversations = {
-	pinned: AudioConversation[];
-	today: AudioConversation[];
-	yesterday: AudioConversation[];
-	week: AudioConversation[];
-	month: AudioConversation[];
-	older: AudioConversation[];
-};
+type AudioConversation = RoomConversation & { mode: AudioMode };
 
 const AUDIO_MODE_SUPPORT_FALLBACK: AudioModeSupport = {
 	speech: true,
@@ -199,20 +193,6 @@ const AUDIO_MODE_SUPPORT_FALLBACK: AudioModeSupport = {
 
 const MUSIC_POLL_INTERVAL_MS = 2_500;
 const MUSIC_POLL_MAX_ATTEMPTS = 36;
-
-function nowIso() {
-	return new Date().toISOString();
-}
-
-function createConversationId(roomId: AudioRoomId): string {
-	return `${roomId}-${crypto.randomUUID()}`;
-}
-
-function truncateTitle(value: string, max = 72): string {
-	const trimmed = value.trim();
-	if (trimmed.length <= max) return trimmed;
-	return `${trimmed.slice(0, max - 3).trimEnd()}...`;
-}
 
 function modeLabelKey(mode: AudioMode) {
 	if (mode === "speech") return "modeSpeech" as const;
@@ -865,99 +845,13 @@ function buildConversations(
 	entries: AudioEntry[],
 	pinnedById: Record<string, boolean>,
 ): AudioConversation[] {
-	const byId = new Map<string, AudioConversation>();
-	for (const entry of entries) {
-		const existing = byId.get(entry.conversationId);
-		if (!existing) {
-			byId.set(entry.conversationId, {
-				id: entry.conversationId,
-				title: entry.conversationTitle,
-				mode: entry.conversationMode ?? entry.mode,
-				updatedAt: entry.createdAt,
-				messageCount: 1,
-				pinned: Boolean(pinnedById[entry.conversationId]),
-			});
-			continue;
-		}
-		existing.messageCount += 1;
-		existing.pinned = Boolean(pinnedById[existing.id]);
-		existing.mode = existing.mode ?? entry.conversationMode ?? entry.mode;
-		if (entry.createdAt > existing.updatedAt) existing.updatedAt = entry.createdAt;
-		if (
-			(existing.title === "Past conversions" || !existing.title.trim()) &&
-			entry.conversationTitle.trim()
-		) {
-			existing.title = entry.conversationTitle.trim();
-		}
-	}
-	return Array.from(byId.values()).sort((a, b) =>
-		b.updatedAt.localeCompare(a.updatedAt),
-	);
-}
-
-function groupConversations(
-	conversations: AudioConversation[],
-	nowMs: number,
-): GroupedAudioConversations {
-	const groups: GroupedAudioConversations = {
-		pinned: [],
-		today: [],
-		yesterday: [],
-		week: [],
-		month: [],
-		older: [],
-	};
-	const now = new Date(nowMs);
-	const startOfToday = new Date(now);
-	startOfToday.setHours(0, 0, 0, 0);
-	const startOfYesterday = new Date(startOfToday);
-	startOfYesterday.setDate(startOfToday.getDate() - 1);
-	const startOfWeek = new Date(startOfToday);
-	const weekday = (startOfToday.getDay() + 6) % 7;
-	startOfWeek.setDate(startOfToday.getDate() - weekday);
-	const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-	const startOfTodayMs = startOfToday.getTime();
-	const startOfYesterdayMs = startOfYesterday.getTime();
-	const startOfWeekMs = startOfWeek.getTime();
-	const startOfMonthMs = startOfMonth.getTime();
-
-	for (const conversation of conversations) {
-		if (conversation.pinned) {
-			groups.pinned.push(conversation);
-			continue;
-		}
-		const updatedMs = Date.parse(conversation.updatedAt);
-		if (!Number.isFinite(updatedMs)) {
-			groups.older.push(conversation);
-			continue;
-		}
-		if (updatedMs >= startOfTodayMs) {
-			groups.today.push(conversation);
-		} else if (updatedMs >= startOfYesterdayMs) {
-			groups.yesterday.push(conversation);
-		} else if (updatedMs >= startOfWeekMs) {
-			groups.week.push(conversation);
-		} else if (updatedMs >= startOfMonthMs) {
-			groups.month.push(conversation);
-		} else {
-			groups.older.push(conversation);
-		}
-	}
-	return groups;
-}
-
-function safeParsePinned(value: string | null): Record<string, boolean> {
-	if (!value) return {};
-	try {
-		const parsed = JSON.parse(value) as Record<string, unknown>;
-		const normalized: Record<string, boolean> = {};
-		for (const [key, entry] of Object.entries(parsed)) {
-			if (entry === true) normalized[key] = true;
-		}
-		return normalized;
-	} catch {
-		return {};
-	}
+	return buildRoomConversations(entries, pinnedById, {
+		defaultTitle: "Past conversions",
+		initExtra: (entry) => ({ mode: entry.conversationMode ?? entry.mode }),
+		mergeExtra: (conversation, entry) => {
+			conversation.mode = conversation.mode ?? entry.conversationMode ?? entry.mode;
+		},
+	});
 }
 
 type AudioRoomProps = {
@@ -1224,7 +1118,7 @@ export function AudioRoom({
 				if (nextConversations.length > 0) {
 					setActiveConversationId(nextConversations[0].id);
 				} else {
-					setActiveConversationId(createConversationId(roomId));
+					setActiveConversationId(createRoomConversationId(roomId));
 				}
 			},
 		);
@@ -1249,7 +1143,7 @@ export function AudioRoom({
 
 	const startNewConversation = () => {
 		setModelId("");
-		setActiveConversationId(createConversationId(roomId));
+		setActiveConversationId(createRoomConversationId(roomId));
 		setTextInput("");
 		setMusicLyricsInput("");
 		setShowMusicLyricsInput(false);
@@ -1262,7 +1156,7 @@ export function AudioRoom({
 	const toggleTemporaryMode = () => {
 		if (!temporaryMode) {
 			setTemporaryMode(true);
-			setActiveConversationId(createConversationId(roomId));
+			setActiveConversationId(createRoomConversationId(roomId));
 			setTextInput("");
 			setMusicLyricsInput("");
 			setShowMusicLyricsInput(false);
@@ -1281,7 +1175,7 @@ export function AudioRoom({
 			pinnedConversationIds,
 		);
 		setActiveConversationId(
-			remainingConversations[0]?.id ?? createConversationId(roomId),
+			remainingConversations[0]?.id ?? createRoomConversationId(roomId),
 		);
 		setTextInput("");
 		setMusicLyricsInput("");
@@ -1404,7 +1298,7 @@ export function AudioRoom({
 				pinnedConversationIds,
 			);
 			setActiveConversationId(
-				remainingConversations[0]?.id ?? createConversationId(roomId),
+				remainingConversations[0]?.id ?? createRoomConversationId(roomId),
 			);
 		}
 	};
@@ -1412,24 +1306,7 @@ export function AudioRoom({
 	const copyText = (value: string): boolean => {
 		const nextValue = value;
 		if (!nextValue.trim()) return false;
-		try {
-			const textArea = document.createElement("textarea");
-			textArea.value = nextValue;
-			textArea.setAttribute("readonly", "");
-			textArea.style.position = "fixed";
-			textArea.style.left = "-9999px";
-			textArea.style.top = "0";
-			textArea.style.opacity = "0";
-			document.body.appendChild(textArea);
-			textArea.focus();
-			textArea.select();
-			textArea.setSelectionRange(0, textArea.value.length);
-			const copied = document.execCommand("copy");
-			document.body.removeChild(textArea);
-			if (copied) return true;
-		} catch {
-			// final fallback below
-		}
+		if (copyWithTextarea(nextValue)) return true;
 
 		window.prompt("Copy text:", nextValue);
 		return false;
@@ -1570,7 +1447,7 @@ export function AudioRoom({
 		const conversationId =
 			overrides?.forcedConversationId ??
 			activeConversationId ??
-			createConversationId(roomId);
+			createRoomConversationId(roomId);
 		const lockedConversationMode = conversationModeById.get(conversationId);
 		const targetMode = lockedConversationMode ?? requestedMode;
 		const targetModeSupport =
@@ -2563,7 +2440,7 @@ aria-label={sidebarState === "expanded" ? t("collapseSidebar") : t("openSidebar"
 										{audioUrlInput.trim() ? (
 											<button
 												type="button"
-												className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+												className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
 												onClick={() => setAudioUrlInput("")}
 											>
 													<span className="max-w-[220px] truncate">{t("audioUrl")}</span>
@@ -2573,7 +2450,7 @@ aria-label={sidebarState === "expanded" ? t("collapseSidebar") : t("openSidebar"
 										{audioFile ? (
 											<button
 												type="button"
-												className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+												className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
 												onClick={() => setAudioFile(null)}
 											>
 												<span className="max-w-[220px] truncate">{audioFile.name}</span>

@@ -1,4 +1,5 @@
-import { formatLatency } from "@phaseo/app-kit/format";
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
+import { formatLatency, formatUsdCost } from "@phaseo/app-kit/format";
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
@@ -30,6 +31,7 @@ import {
 	type NonTextRoomId,
 } from "@/lib/indexeddb/chatRoomHistory";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import {
 	Dialog,
 	DialogContent,
@@ -87,6 +89,7 @@ import {
 } from "@/components/(chat)/RoomComposer";
 import { RoomWorkingIndicator } from "@/components/(chat)/RoomWorkingIndicator";
 import { RoomEmptyState } from "@/components/(chat)/RoomEmptyState";
+import { nowIso } from "@/components/(chat)/rooms/roomConversations";
 import {
 	PanelLeftClose,
 	PanelLeftOpen,
@@ -197,10 +200,6 @@ type VideoJobListItem = {
 
 const VIDEO_POLL_INTERVAL_MS = 2500;
 const VIDEO_POLL_INTERVAL_FAST_MS = 700;
-
-function nowIso() {
-	return new Date().toISOString();
-}
 
 function toLatestVideoEntry(entries: GenerationEntry[]): GenerationEntry[] {
 	if (entries.length <= 1) return entries;
@@ -885,26 +884,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 	const notAvailable = t("mediaStudio.notAvailable");
 	const format = useDisplayFormatters();
 	const formatTimestamp = (value: string) => format.dateTime(value, { includeSeconds: true });
-	const formatCost = (costUsd: number | null | undefined) =>
-		typeof costUsd !== "number" || !Number.isFinite(costUsd)
-			? notAvailable
-			: format.number(costUsd, {
-				style: "currency",
-				currency: "USD",
-				minimumFractionDigits: 3,
-				maximumFractionDigits: 3,
-				notation: "standard",
-			});
-	const formatCostFull = (costUsd: number | null | undefined) =>
-		typeof costUsd !== "number" || !Number.isFinite(costUsd)
-			? notAvailable
-			: format.number(costUsd, {
-				style: "currency",
-				currency: "USD",
-				minimumFractionDigits: 2,
-				maximumFractionDigits: 9,
-				notation: "standard",
-			});
+	const formatCost = (costUsd: number | null | undefined) => formatUsdCost(costUsd) ?? notAvailable;
 	const isImageRoom = roomId === "image";
 	const { toggleSidebar, state: sidebarState } = useSidebar();
 	const filteredModels = useMemo(
@@ -1912,14 +1892,11 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 
 			<div className="flex min-h-0 flex-1 flex-col overflow-auto overscroll-contain px-4 py-5 md:px-6">
 				{hasPendingEntries ? (
-					<div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200">
-						<CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-						<p>
-							{isImageRoom
-								? t("mediaStudio.imageGenerationInProgress")
-								: t("mediaStudio.videoGenerationInProgress")}
-						</p>
-					</div>
+					<Callout tone="warning" role="status" className="mb-4">
+						{isImageRoom
+							? t("mediaStudio.imageGenerationInProgress")
+							: t("mediaStudio.videoGenerationInProgress")}
+					</Callout>
 				) : null}
 				{entries.length === 0 ? (
 					<RoomEmptyState
@@ -2243,9 +2220,11 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 						})()}
 					</div>
 				) : (
-					<div className="flex min-h-[240px] items-center justify-center rounded-md border border-dashed border-border bg-muted/15 px-6 text-center text-sm text-muted-foreground">
-						{t("mediaStudio.videoEmptyState")}
-					</div>
+					<Empty className="min-h-[240px] rounded-xl border border-dashed border-border/80 p-8">
+						<EmptyHeader>
+							<EmptyDescription>{t("mediaStudio.videoEmptyState")}</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				)}
 			</div>
 
@@ -2257,12 +2236,9 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 						</p>
 					) : null}
 					{infoNotice ? (
-						<div className="rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 dark:border-blue-900/50 dark:bg-blue-950/20">
-							<div className="flex items-start gap-2">
-								<Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" />
-								<p className="text-xs text-blue-800 dark:text-blue-100">{infoNotice}</p>
-							</div>
-						</div>
+						<Callout tone="info" role="status">
+							{infoNotice}
+						</Callout>
 					) : null}
 					{error ? <RoomErrorNotice error={error} /> : null}
 					<RoomComposerSurface className="flex flex-col gap-1 px-2 py-1 sm:flex-row sm:items-center">
@@ -2343,7 +2319,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 											<div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs text-muted-foreground">
 												<span>{t("mediaStudio.timestamp")}: {formatTimestamp(previewEntry.createdAt)}</span>
 												<span className="h-3 w-px bg-border" aria-hidden="true" />
-												<span>{t("mediaStudio.cost")}: {formatCostFull(previewEntry.costUsd)}</span>
+												<span>{t("mediaStudio.cost")}: {formatCost(previewEntry.costUsd)}</span>
 												<span className="h-3 w-px bg-border" aria-hidden="true" />
 												<span className="inline-flex items-center gap-1">
 													<span>{t("mediaStudio.generationTime")}: {formatDuration(previewEntry.durationMs, locale, notAvailable)}</span>
@@ -2490,7 +2466,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 											<div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs text-muted-foreground">
 												<span>{t("mediaStudio.timestamp")}: {formatTimestamp(previewEntry.createdAt)}</span>
 												<span className="h-3 w-px bg-border" aria-hidden="true" />
-												<span>{t("mediaStudio.cost")}: {formatCostFull(previewEntry.costUsd)}</span>
+												<span>{t("mediaStudio.cost")}: {formatCost(previewEntry.costUsd)}</span>
 												<span className="h-3 w-px bg-border" aria-hidden="true" />
 												<span className="inline-flex items-center gap-1">
 													<span>{t("mediaStudio.generationTime")}: {formatDuration(previewEntry.durationMs, locale, notAvailable)}</span>

@@ -1,7 +1,7 @@
 // components/common/ComingSoon.tsx
 import * as React from "react";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
-import { Sparkles, Hammer, Clock, Home, Info } from "lucide-react";
+import { Check, Hammer, Clock, Home, Info } from "lucide-react";
 import { motion } from "motion/react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -172,7 +172,7 @@ export default function ComingSoon({
 							</div>
 							{etaText && (
 								<div
-									className="inline-flex items-center gap-1 rounded-full border border-zinc-200/70 bg-white/80 px-3 py-1 text-xs text-zinc-600 shadow-sm
+									className="inline-flex items-center gap-1 rounded-md border border-zinc-200/70 bg-white/80 px-3 py-1 text-xs text-zinc-600 shadow-sm
                                 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400"
 								>
 									<Clock className="h-3.5 w-3.5" />
@@ -184,7 +184,7 @@ export default function ComingSoon({
 									{tags.map((t) => (
 										<span
 											key={t}
-											className="rounded-full border border-zinc-200/70 bg-white/80 px-2.5 py-1 text-xs text-zinc-600 shadow-sm
+											className="rounded-md border border-zinc-200/70 bg-white/80 px-2.5 py-1 text-xs text-zinc-600 shadow-sm
                                  dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400"
 										>
 											{t}
@@ -225,7 +225,7 @@ export default function ComingSoon({
 										key={i}
 										className="flex items-start gap-2 text-sm text-zinc-600 dark:text-zinc-400"
 									>
-										<Sparkles className="mt-0.5 h-4 w-4 flex-none" />
+										<Check className="mt-0.5 h-4 w-4 flex-none" />
 										<span>{f}</span>
 									</li>
 								))}

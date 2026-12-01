@@ -272,7 +272,7 @@ describe("buildProviderSections", () => {
 		expect(buildProviderTablePriceSummary(sections, "input").primary).toMatchObject({
 			label: "video",
 			price: 0.6,
-			formattedPrice: "$0.6",
+			formattedPrice: "$0.60",
 			unitLabel: "Per minute",
 			unitShortLabel: "/min",
 		});
@@ -772,7 +772,7 @@ describe("buildProviderSections", () => {
 		const columns = buildProviderTablePriceColumns([sections]);
 		expect(columns.map((column) => column.label)).toEqual(["Input", "Text Output", "Image Output"]);
 		expect(buildProviderTablePriceSummaryForColumn(sections, columns[0]!)).toMatchObject({
-			primary: { formattedPrice: "$1.5", modality: "multimodal", label: "Text, Image, Video" },
+			primary: { formattedPrice: "$1.50", modality: "multimodal", label: "Text, Image, Video" },
 			secondary: null, extraCount: 0, sortValue: 1.5,
 		});
 	});
@@ -914,8 +914,8 @@ describe("buildProviderSections", () => {
 		expect(column).toMatchObject({ label: "Output", headerUnitLabel: "$/min" });
 		const summary = buildProviderTablePriceSummaryForColumn(sections, column!);
 		expect(summary).toMatchObject({
-			primary: { formattedPrice: "$3.6" },
-			secondary: { formattedPrice: "$7.2" },
+			primary: { formattedPrice: "$3.60" },
+			secondary: { formattedPrice: "$7.20" },
 		});
 		expect(summary.sortValue).toBeCloseTo(3.6);
 	});

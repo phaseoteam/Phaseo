@@ -5,6 +5,7 @@ import type { KeyDetailData } from "@/lib/fetchers/internal/fetchSettingsKeyDeta
 import { forecastLimitWindow, formatLimitResetCountdown, type LimitWindow } from "@/lib/gateway/usage/limitForecast";
 import { useLimitClock } from "./useLimitClock";
 import { KeyLimitAlertShortcut } from "../spend-rules/SpendAlertShortcuts";
+import { formatUsd } from "@phaseo/app-kit/format";
 
 type KeyLimits = Pick<
 	KeyDetailData["key"],
@@ -41,16 +42,7 @@ export function KeyUsageSummary({
 	const now = useLimitClock() ?? observedAt;
 	if (usage === null) return <p className="text-sm text-muted-foreground">{t("keyDetail.usageUnavailable")}</p>;
 
-	const usd = (nanos: number) => {
-		const value = nanos / 1e9;
-		return format.number(value, {
-			style: "currency",
-			currency: "USD",
-			minimumFractionDigits: 2,
-			maximumFractionDigits: value > 0 && value < 0.01 ? 4 : 2,
-			notation: "standard",
-		});
-	};
+	const usd = (nanos: number) => formatUsd(nanos / 1e9);
 
 	return <div className="grid gap-4 md:grid-cols-3">
 		{PERIODS.map((period) => {

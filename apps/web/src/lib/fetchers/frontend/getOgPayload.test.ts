@@ -85,7 +85,7 @@ test("uses the discounted price while preserving the Standard list price", () =>
 		{
 			label: "INPUT",
 			value: "$0.50",
-			originalValue: "$1.00",
+			originalValue: "$1",
 			helper: "per 1M tokens",
 			promotion: "50% off",
 		},
@@ -115,7 +115,7 @@ test("uses the highest-priority active promotion before comparing prices", () =>
 		{
 			label: "INPUT",
 			value: "$0.75",
-			originalValue: "$1.00",
+			originalValue: "$1",
 			helper: "per 1M tokens",
 			promotion: "25% off",
 		},
@@ -143,7 +143,7 @@ test("only uses primary token meters and derives the baseline priority", () => {
 		{
 			label: "INPUT",
 			value: "$0.50",
-			originalValue: "$1.00",
+			originalValue: "$1",
 			helper: "per 1M tokens",
 			promotion: "50% off",
 		},
@@ -173,8 +173,8 @@ test("treats a price limited to one app as a promotion of the list price and hea
 	];
 
 	expect(buildModelOgStats(model, pricing)).toEqual(expect.arrayContaining([
-		{ label: "INPUT", value: "$6.00", originalValue: "$8.00", helper: "per 1M tokens in Claude Code", promotion: "25% off" },
-		{ label: "OUTPUT", value: "$30.00", originalValue: "$40.00", helper: "per 1M tokens in Claude Code", promotion: "25% off" },
+		{ label: "INPUT", value: "$6", originalValue: "$8", helper: "per 1M tokens in Claude Code", promotion: "25% off" },
+		{ label: "OUTPUT", value: "$30", originalValue: "$40", helper: "per 1M tokens in Claude Code", promotion: "25% off" },
 	]));
 	const promotion = buildModelOgPromotion(pricing);
 	expect(promotion).toEqual({ label: "25% off", endsAt: "2099-11-11T23:59:00Z", audience: "Claude Code" });
@@ -206,8 +206,8 @@ test("finds a promotion when another provider shares the same list price", () =>
 	];
 
 	expect(buildModelOgStats(model, pricing)).toEqual(expect.arrayContaining([
-		{ label: "INPUT", value: "$7.20", originalValue: "$8.00", helper: "per 1M tokens", promotion: "10% off" },
-		{ label: "OUTPUT", value: "$36.00", originalValue: "$40.00", helper: "per 1M tokens", promotion: "10% off" },
+		{ label: "INPUT", value: "$7.20", originalValue: "$8", helper: "per 1M tokens", promotion: "10% off" },
+		{ label: "OUTPUT", value: "$36", originalValue: "$40", helper: "per 1M tokens", promotion: "10% off" },
 	]));
 	expect(buildModelOgPromotion(pricing)).toEqual({ label: "10% off", endsAt: "2099-11-12T00:00:00Z" });
 });

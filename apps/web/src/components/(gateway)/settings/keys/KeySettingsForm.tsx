@@ -39,7 +39,8 @@ function formatPositiveNumber(value: unknown) {
 	return Number.isFinite(number) && number > 0 ? String(number) : "";
 }
 
-function formatUsd(value: unknown) {
+/** A cost limit in nanodollars as the dollar text its input field starts with: "12.5", or "" for none. */
+function nanosToUsdInput(value: unknown) {
 	const number = Number(value ?? 0);
 	return Number.isFinite(number) && number > 0
 		? String(number / NANOS_PER_USD)
@@ -51,9 +52,9 @@ function initialLimits(key: any): LimitsForm {
 		dailyRequests: formatPositiveNumber(key?.daily_limit_requests),
 		weeklyRequests: formatPositiveNumber(key?.weekly_limit_requests),
 		monthlyRequests: formatPositiveNumber(key?.monthly_limit_requests),
-		dailyCostUsd: formatUsd(key?.daily_limit_cost_nanos),
-		weeklyCostUsd: formatUsd(key?.weekly_limit_cost_nanos),
-		monthlyCostUsd: formatUsd(key?.monthly_limit_cost_nanos),
+		dailyCostUsd: nanosToUsdInput(key?.daily_limit_cost_nanos),
+		weeklyCostUsd: nanosToUsdInput(key?.weekly_limit_cost_nanos),
+		monthlyCostUsd: nanosToUsdInput(key?.monthly_limit_cost_nanos),
 	};
 }
 

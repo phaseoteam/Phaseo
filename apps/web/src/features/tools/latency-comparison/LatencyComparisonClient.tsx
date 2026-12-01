@@ -3,6 +3,7 @@ import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -1350,9 +1351,9 @@ export default function LatencyComparisonClient() {
 								{latestResult && (
 									<>
 										{latestResult.gateway.error ? (
-											<div className="p-3 bg-red-500/10 border border-red-500 rounded text-sm text-red-500">
-												<strong>{t("error")}:</strong> {latestResult.gateway.error}
-											</div>
+											<Callout tone="critical" role="alert" title={t("error")}>
+												{latestResult.gateway.error}
+											</Callout>
 										) : (
 											<div className="space-y-2 mb-4">
 												<div className="flex justify-between text-sm">
@@ -1394,9 +1395,9 @@ export default function LatencyComparisonClient() {
 								{latestResult && (
 									<>
 										{latestResult.openai.error ? (
-											<div className="p-3 bg-red-500/10 border border-red-500 rounded text-sm text-red-500">
-												<strong>{t("error")}:</strong> {latestResult.openai.error}
-											</div>
+											<Callout tone="critical" role="alert" title={t("error")}>
+												{latestResult.openai.error}
+											</Callout>
 										) : (
 											<div className="space-y-2 mb-4">
 												<div className="flex justify-between text-sm">

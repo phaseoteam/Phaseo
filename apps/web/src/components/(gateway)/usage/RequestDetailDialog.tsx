@@ -1,4 +1,4 @@
-import { formatLatency, formatTps } from "@phaseo/app-kit/format";
+import { formatLatency, formatTps, formatUsdCost } from "@phaseo/app-kit/format";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import React from "react";
@@ -8,8 +8,25 @@ import { resolveProviderDisplayName } from "@/lib/providers/providerOffers";
 import Link from "@/components/link";
 import { useSearchParams } from "@/lib/navigation";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
-import { Bot, Braces, Copy, Database, GraduationCap, Info, ListFilter, LoaderCircle, MessageSquare, Package, ShieldCheck, ShieldQuestion, Terminal, Wrench, XCircle } from "lucide-react";
+import {
+	Bot,
+	Braces,
+	Copy,
+	Database,
+	GraduationCap,
+	Info,
+	ListFilter,
+	LoaderCircle,
+	MessageSquare,
+	Package,
+	ShieldCheck,
+	ShieldQuestion,
+	Terminal,
+	Wrench,
+	XCircle,
+} from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { buildOpenRequestInChatHref, canOpenRequestInChat } from "@/components/(chat)/chatMessageMetadata";
 import {
 	Dialog,
@@ -19,7 +36,6 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CopyButton } from "@/components/ui/copy-button";
-import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
 	ContextMenu,
@@ -27,11 +43,6 @@ import {
 	ContextMenuItem,
 	ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "@/components/ui/tooltip";
 import {
 	HoverCard,
 	HoverCardBody,
@@ -72,6 +83,15 @@ import {
 	ProviderInspectorSheet,
 	ProviderInspectorSheetContent,
 } from "@/components/(data)/model/pricing/ProviderInspectorSheet";
+import {
+	extractGuardrailEnforcement,
+	extractPluginExecutions,
+	extractSearchObservability,
+	extractWebFetchObservability,
+} from "./requestObservability";
+import { CopyableText, DetailRows, RequestHeader } from "./RequestDetailParts";
+import { writeClipboardText } from "@/lib/clipboard";
+
 const GenerationTraceView = dynamic(() => import("./GenerationTraceView").then((module) => module.GenerationTraceView));
 
 interface RequestDetailDialogProps {
@@ -203,423 +223,6 @@ function renderCodeBadge(value: string): React.ReactNode {
 			{value}
 		</code>
 	);
-}
-
-function extractGuardrailEnforcement(value: Record<string, unknown> | null): {
-	source: string | null;
-	action: string | null;
-	guardrailIds: string[];
-	detectionCount: number | null;
-	redactionCount: number | null;
-	detectors: Array<{
-		detectorId: string | null;
-		category: string | null;
-		variant: string | null;
-	}>;
-} | null {
-	const payload =
-		value?.guardrail_enforcement &&
-		typeof value.guardrail_enforcement === "object" &&
-		!Array.isArray(value.guardrail_enforcement)
-			? (value.guardrail_enforcement as Record<string, unknown>)
-			: null;
-	if (!payload) return null;
-
-	const normalizeStringList = (input: unknown): string[] =>
-		Array.isArray(input)
-			? input
-					.map((entry) => (typeof entry === "string" ? entry.trim() : ""))
-					.filter(Boolean)
-			: [];
-	const normalizeCount = (input: unknown): number | null => {
-		if (typeof input === "number" && Number.isFinite(input)) return input;
-		if (typeof input === "string" && input.trim()) {
-			const parsed = Number(input);
-			return Number.isFinite(parsed) ? parsed : null;
-		}
-		return null;
-	};
-
-	return {
-		source: typeof payload.source === "string" ? payload.source : null,
-		action:
-			typeof payload.action === "string"
-				? payload.action
-				: Array.isArray(payload.actions) && typeof payload.actions[0] === "string"
-					? String(payload.actions[0])
-					: null,
-		guardrailIds: normalizeStringList(
-			payload.guardrail_ids ?? payload.guardrailIds,
-		),
-		detectionCount: normalizeCount(
-			payload.detection_count ?? payload.detectionCount,
-		),
-		redactionCount: normalizeCount(
-			payload.redaction_count ?? payload.redactionCount,
-		),
-		detectors: Array.isArray(payload.detectors)
-			? payload.detectors.map((entry) => {
-					const record =
-						entry && typeof entry === "object" && !Array.isArray(entry)
-							? (entry as Record<string, unknown>)
-							: {};
-					return {
-						detectorId:
-							typeof record.detector_id === "string"
-								? record.detector_id
-								: typeof record.detectorId === "string"
-									? record.detectorId
-									: null,
-						category:
-							typeof record.category === "string" ? record.category : null,
-						variant:
-							typeof record.variant === "string" ? record.variant : null,
-					};
-			  })
-			: [],
-	};
-}
-
-function extractPluginExecutions(
-	value: Record<string, unknown> | null,
-): Array<{
-	id: string;
-	stage: string | null;
-	status: string | null;
-	changed: boolean;
-	attempted: boolean | null;
-	healed: boolean | null;
-	mode: string | null;
-	failureReason: string | null;
-	reason: string | null;
-	errorMessage: string | null;
-	transformsApplied: string[];
-	validationErrors: string[];
-}> {
-	const input = value?.plugin_executions;
-	if (!Array.isArray(input)) return [];
-
-	return input
-		.map((entry) => {
-			const record =
-				entry && typeof entry === "object" && !Array.isArray(entry)
-					? (entry as Record<string, unknown>)
-					: null;
-			if (!record || typeof record.id !== "string" || !record.id.trim()) {
-				return null;
-			}
-
-			const metadata =
-				record.metadata &&
-				typeof record.metadata === "object" &&
-				!Array.isArray(record.metadata)
-					? (record.metadata as Record<string, unknown>)
-					: null;
-
-			return {
-				id: record.id.trim(),
-				stage: typeof record.stage === "string" ? record.stage : null,
-				status: typeof record.status === "string" ? record.status : null,
-				changed: record.changed === true,
-				attempted:
-					typeof metadata?.attempted === "boolean"
-						? metadata.attempted
-						: null,
-				healed:
-					typeof metadata?.healed === "boolean" ? metadata.healed : null,
-				mode: typeof metadata?.mode === "string" ? metadata.mode : null,
-				failureReason:
-					typeof metadata?.failure_reason === "string"
-						? metadata.failure_reason
-						: null,
-				reason:
-					typeof metadata?.reason === "string" ? metadata.reason : null,
-				errorMessage:
-					typeof metadata?.error === "string" ? metadata.error : null,
-				transformsApplied: Array.isArray(metadata?.transforms_applied)
-					? metadata.transforms_applied
-							.map((item) => (typeof item === "string" ? item.trim() : ""))
-							.filter(Boolean)
-					: [],
-				validationErrors: Array.isArray(metadata?.validation_errors)
-					? metadata.validation_errors
-							.map((item) => (typeof item === "string" ? item.trim() : ""))
-							.filter(Boolean)
-					: [],
-			};
-		})
-		.filter(
-			(
-				entry,
-			): entry is {
-				id: string;
-				stage: string | null;
-				status: string | null;
-				changed: boolean;
-				attempted: boolean | null;
-				healed: boolean | null;
-				mode: string | null;
-				failureReason: string | null;
-				reason: string | null;
-				errorMessage: string | null;
-				transformsApplied: string[];
-				validationErrors: string[];
-			} => entry !== null,
-		);
-}
-
-function extractSearchObservability(
-	value: Record<string, unknown> | null,
-): {
-	usedNativeWebSearch: boolean;
-	usedManagedWebSearch: boolean;
-	resultCount: number;
-	citationCount: number;
-	nativeSearches: Array<{
-		type: string | null;
-		query: string | null;
-		status: string | null;
-	}>;
-	results: Array<{
-		type: string | null;
-		title: string | null;
-		url: string | null;
-		snippet: string | null;
-	}>;
-	citations: Array<{
-		type: string | null;
-		title: string | null;
-		url: string | null;
-		text: string | null;
-	}>;
-	managedSearches: Array<{
-		provider: string | null;
-		query: string | null;
-		requestId: string | null;
-		searchType: string | null;
-		resultCount: number;
-	}>;
-} | null {
-	const payload =
-		value?.search_observability &&
-		typeof value.search_observability === "object" &&
-		!Array.isArray(value.search_observability)
-			? (value.search_observability as Record<string, unknown>)
-			: null;
-	if (!payload) return null;
-
-	const normalizeCount = (input: unknown): number =>
-		typeof input === "number" && Number.isFinite(input)
-			? input
-			: typeof input === "string" && input.trim()
-				? Number(input) || 0
-				: 0;
-	const normalizeString = (input: unknown): string | null =>
-		typeof input === "string" && input.trim().length > 0 ? input.trim() : null;
-
-	const results = Array.isArray(payload.results)
-		? payload.results
-				.map((entry) => {
-					const record =
-						entry && typeof entry === "object" && !Array.isArray(entry)
-							? (entry as Record<string, unknown>)
-							: null;
-					if (!record) return null;
-					return {
-						type: normalizeString(record.type),
-						title: normalizeString(record.title),
-						url: normalizeString(record.url),
-						snippet: normalizeString(record.snippet),
-					};
-				})
-				.filter(
-					(
-						entry,
-					): entry is {
-						type: string | null;
-						title: string | null;
-						url: string | null;
-						snippet: string | null;
-					} => entry !== null,
-				)
-		: [];
-	const citations = Array.isArray(payload.citations)
-		? payload.citations
-				.map((entry) => {
-					const record =
-						entry && typeof entry === "object" && !Array.isArray(entry)
-							? (entry as Record<string, unknown>)
-							: null;
-					if (!record) return null;
-					return {
-						type: normalizeString(record.type),
-						title: normalizeString(record.title),
-						url: normalizeString(record.url),
-						text: normalizeString(record.text),
-					};
-				})
-				.filter(
-					(
-						entry,
-					): entry is {
-						type: string | null;
-						title: string | null;
-						url: string | null;
-						text: string | null;
-					} => entry !== null,
-				)
-		: [];
-	const nativeSearches = Array.isArray(payload.nativeSearches)
-		? payload.nativeSearches
-				.map((entry) => {
-					const record =
-						entry && typeof entry === "object" && !Array.isArray(entry)
-							? (entry as Record<string, unknown>)
-							: null;
-					if (!record) return null;
-					return {
-						type: normalizeString(record.type),
-						query: normalizeString(record.query),
-						status: normalizeString(record.status),
-					};
-				})
-				.filter(
-					(
-						entry,
-					): entry is {
-						type: string | null;
-						query: string | null;
-						status: string | null;
-					} => entry !== null,
-				)
-		: [];
-	const managedSearches = Array.isArray(payload.managedSearches)
-		? payload.managedSearches
-				.map((entry) => {
-					const record =
-						entry && typeof entry === "object" && !Array.isArray(entry)
-							? (entry as Record<string, unknown>)
-							: null;
-					if (!record) return null;
-					return {
-						provider: normalizeString(record.provider),
-						query: normalizeString(record.query),
-						requestId: normalizeString(record.requestId),
-						searchType: normalizeString(record.searchType),
-						resultCount: normalizeCount(record.resultCount),
-					};
-				})
-				.filter(
-					(
-						entry,
-					): entry is {
-						provider: string | null;
-						query: string | null;
-						requestId: string | null;
-						searchType: string | null;
-						resultCount: number;
-					} => entry !== null,
-				)
-		: [];
-
-	return {
-		usedNativeWebSearch: payload.usedNativeWebSearch === true,
-		usedManagedWebSearch: payload.usedManagedWebSearch === true,
-		resultCount: normalizeCount(payload.resultCount),
-		citationCount: normalizeCount(payload.citationCount),
-		nativeSearches,
-		results,
-		citations,
-		managedSearches,
-	};
-}
-
-function extractWebFetchObservability(
-	value: Record<string, unknown> | null,
-): {
-	requestCount: number;
-	fetches: Array<{
-		provider: string | null;
-		url: string | null;
-		finalUrl: string | null;
-		title: string | null;
-		status: number | null;
-		contentType: string | null;
-		returnedChars: number;
-		truncated: boolean;
-	}>;
-} | null {
-	const payload =
-		value?.web_fetch_observability &&
-		typeof value.web_fetch_observability === "object" &&
-		!Array.isArray(value.web_fetch_observability)
-			? (value.web_fetch_observability as Record<string, unknown>)
-			: null;
-	if (!payload) return null;
-
-	const normalizeCount = (input: unknown): number =>
-		typeof input === "number" && Number.isFinite(input)
-			? input
-			: typeof input === "string" && input.trim()
-				? Number(input) || 0
-				: 0;
-	const normalizeString = (input: unknown): string | null =>
-		typeof input === "string" && input.trim().length > 0 ? input.trim() : null;
-	const normalizeMaybeNumber = (input: unknown): number | null => {
-		if (typeof input === "number" && Number.isFinite(input)) return input;
-		if (typeof input === "string" && input.trim()) {
-			const value = Number(input);
-			if (Number.isFinite(value)) return value;
-		}
-		return null;
-	};
-
-	const fetches = Array.isArray(payload.fetches)
-		? payload.fetches
-				.map((entry) => {
-					const record =
-						entry && typeof entry === "object" && !Array.isArray(entry)
-							? (entry as Record<string, unknown>)
-							: null;
-					if (!record) return null;
-					return {
-						provider: normalizeString(record.provider),
-						url: normalizeString(record.url),
-						finalUrl: normalizeString(record.finalUrl ?? record.final_url),
-						title: normalizeString(record.title),
-						status: normalizeMaybeNumber(record.status),
-						contentType: normalizeString(record.contentType ?? record.content_type),
-						returnedChars: normalizeCount(record.returnedChars ?? record.returned_chars),
-						truncated: record.truncated === true,
-					};
-				})
-				.filter(
-					(
-						entry,
-					): entry is {
-						provider: string | null;
-						url: string | null;
-						finalUrl: string | null;
-						title: string | null;
-						status: number | null;
-						contentType: string | null;
-						returnedChars: number;
-						truncated: boolean;
-					} => entry !== null,
-				)
-		: [];
-
-	if (fetches.length === 0) return null;
-
-	return {
-		requestCount: normalizeCount(payload.requestCount),
-		fetches,
-	};
-}
-
-function formatCost(nanos: number | null | undefined): string {
-	const dollars = Number(nanos ?? 0) / 1e9;
-	return `$${dollars.toFixed(5)}`;
 }
 
 function formatThroughput(value: number | string | null | undefined): string {
@@ -779,43 +382,6 @@ function buildUsageSummary(usage: any): {
 				? input + output
 				: null;
 	return { input, output, total };
-}
-
-function RequestHeader({
-	request,
-	headerNavigation,
-	actions,
-}: {
-	request: RequestRow;
-	headerNavigation?: React.ReactNode;
-	actions?: React.ReactNode;
-}) {
-	const t = useTranslations("SettingsUI");
-	const locale = useLocale();
-	const format = useDisplayFormatters();
-	const timestamp = format.dateTime(request.created_at);
-	return (
-		<div>
-			{/* pr-14 keeps the actions clear of the dialog's close button. */}
-			<div className="flex items-start gap-3 px-5 py-4 pr-14 sm:px-6 sm:py-5 sm:pr-14">
-				<div className="min-w-0 flex-1">
-					<DialogTitle className="text-base font-semibold">{t("strings.Job details")}</DialogTitle>
-					<div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-						<span>{timestamp}</span>
-						<span aria-hidden="true">·</span>
-						<CopyableText value={request.request_id} ariaLabel={t("strings.Copy generation id" as never)} />
-					</div>
-				</div>
-				{actions || headerNavigation ? (
-					<div className="flex shrink-0 items-center gap-2">
-						{actions}
-						{headerNavigation}
-					</div>
-				) : null}
-			</div>
-			<Separator />
-		</div>
-	);
 }
 
 export default function RequestDetailDialog({
@@ -1027,7 +593,7 @@ export default function RequestDetailDialog({
 														? { key: "finish", label: s("Finish Reason"), value: attemptFinishReason }
 														: null,
 													attemptCostNanos > 0
-														? { key: "cost", label: s("Cost"), value: <span className="font-mono">{formatCost(attemptCostNanos)}</span> }
+														? { key: "cost", label: s("Cost"), value: <span className="font-mono">{formatUsdCost(Number(attemptCostNanos ?? 0) / 1e9) ?? "—"}</span> }
 														: null,
 													attemptFailed && attemptErrorCode
 														? { key: "error-code", label: tCards("errorCode"), value: <code className="break-all font-mono text-[11px]">{attemptErrorCode}</code> }
@@ -1324,7 +890,7 @@ export default function RequestDetailDialog({
 						<CopyableText value={request.session_id} ariaLabel={s("Copy session id")} />
 					</ContextMenuTrigger>
 					<ContextMenuContent className="w-48 rounded-md">
-						<ContextMenuItem onClick={() => void navigator.clipboard.writeText(request.session_id!)}>
+						<ContextMenuItem onClick={() => void writeClipboardText(request.session_id!)}>
 							<Copy />
 							{s("Copy Session ID")}
 						</ContextMenuItem>
@@ -1500,16 +1066,13 @@ export default function RequestDetailDialog({
 						>
 						<div>
 						{!request.success && (request.error_code || request.error_message) ? (
-							<div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm">
-								<div className="mb-2 flex items-center gap-2 font-medium text-rose-900">
-									<XCircle className="h-4 w-4" />
-									{s("Error details")}
-								</div>
-								<div className="space-y-1 text-rose-900/90">
+							<Callout tone="critical" icon={XCircle} title={s("Error details")}>
+								<div className="text-pretty">
+								<div className="space-y-1">
 									{request.error_code ? (
 										<div>
 										<span className="font-medium">{s("Code:")}</span>{" "}
-											<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+											<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 												{request.error_code}
 											</code>
 										</div>
@@ -1522,21 +1085,21 @@ export default function RequestDetailDialog({
 									) : null}
 								</div>
 								{formattedGatewayError?.hint ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 										<div className="mb-1 font-medium">{s("Hint:")}</div>
 										<div>{formattedGatewayError.hint}</div>
 									</div>
 								) : null}
 								{formattedGatewayError?.generationId ? (
-									<div className="mt-3 flex items-center gap-2 text-rose-950/90">
+									<div className="mt-3 flex items-center gap-2 text-red-950/90 dark:text-red-100/90">
 										<span className="font-medium">{s("Generation ID:")}</span>
-										<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+										<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 											{formattedGatewayError.generationId}
 										</code>
 										<CopyButton
 											size="sm"
 											variant="ghost"
-											className="text-rose-900/80 hover:text-rose-950"
+											className="text-red-900/80 hover:text-red-950 dark:text-red-100/80 dark:hover:text-red-50"
 											content={formattedGatewayError.generationId}
 										aria-label={s("Copy generation id")}
 										/>
@@ -1546,16 +1109,16 @@ export default function RequestDetailDialog({
 								formattedGatewayError?.attemptCount != null ||
 								failedProviders.length > 0 ||
 								failedStatuses.length > 0 ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Routing failure summary")}</div>
 										<div className="space-y-1 text-sm">
 											{formattedGatewayError?.reason ? (
 												<div>
 										<span className="font-medium">{s("Reason:")}</span>{" "}
-													<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+													<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{formattedGatewayError.reason}
 													</code>
-													<span className="ml-2 text-rose-950/80">
+													<span className="ml-2 text-red-950/80 dark:text-red-100/80">
 														{formatDiagnosticLabel(formattedGatewayError.reason)}
 													</span>
 												</div>
@@ -1583,16 +1146,16 @@ export default function RequestDetailDialog({
 								) : null}
 								{formattedGatewayError?.providerFailureCategory ||
 								formattedGatewayError?.providerFailureProvider ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Provider diagnostics")}</div>
 										<div className="space-y-1 text-sm">
 											{formattedGatewayError.providerFailureCategory ? (
 												<div>
 										<span className="font-medium">{s("Category:")}</span>{" "}
-													<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+													<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{formattedGatewayError.providerFailureCategory}
 													</code>
-													<span className="ml-2 text-rose-950/80">
+													<span className="ml-2 text-red-950/80 dark:text-red-100/80">
 														{formatDiagnosticLabel(
 															formattedGatewayError.providerFailureCategory
 														)}
@@ -1620,13 +1183,13 @@ export default function RequestDetailDialog({
 									</div>
 								) : null}
 								{formattedGatewayError?.upstreamError ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Upstream error")}</div>
 										<div className="space-y-1 text-sm">
 											{formattedGatewayError.upstreamError.code ? (
 												<div>
 														<span className="font-medium">{s("Code:")}</span>{" "}
-													<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+													<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{formattedGatewayError.upstreamError.code}
 													</code>
 												</div>
@@ -1646,7 +1209,7 @@ export default function RequestDetailDialog({
 											{formattedGatewayError.upstreamError.param ? (
 												<div>
 										<span className="font-medium">{s("Param:")}</span>{" "}
-													<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+													<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{formattedGatewayError.upstreamError.param}
 													</code>
 												</div>
@@ -1655,13 +1218,13 @@ export default function RequestDetailDialog({
 									</div>
 								) : null}
 								{formattedFailureSample.length > 0 ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Failure sample")}</div>
 										<div className="space-y-2">
 											{formattedFailureSample.map((sample, index) => (
 												<div
 													key={`${sample.provider ?? "unknown"}-${sample.status ?? "na"}-${index}`}
-													className="rounded-lg border border-rose-200/70 bg-white/70 p-3 text-sm"
+													className="rounded-lg border border-red-200/70 bg-background/60 dark:border-red-900/60 p-3 text-sm"
 												>
 													<div className="flex flex-wrap items-center gap-2">
 														<span className="font-medium">
@@ -1671,12 +1234,12 @@ export default function RequestDetailDialog({
 														: s("Unknown provider")}
 														</span>
 														{sample.status != null ? (
-															<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+															<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																HTTP {sample.status}
 															</code>
 														) : null}
 														{sample.upstreamErrorCode ? (
-															<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+															<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																{sample.upstreamErrorCode}
 															</code>
 														) : null}
@@ -1690,7 +1253,7 @@ export default function RequestDetailDialog({
 													{sample.upstreamErrorDescription &&
 													sample.upstreamErrorDescription !==
 														sample.upstreamErrorMessage ? (
-														<div className="mt-1 text-rose-950/80">
+														<div className="mt-1 text-red-950/80 dark:text-red-100/80">
 													<span className="font-medium">{s("Detail:")}</span>{" "}
 															{sample.upstreamErrorDescription}
 														</div>
@@ -1701,11 +1264,11 @@ export default function RequestDetailDialog({
 									</div>
 								) : null}
 								{providerCandidateDiagnostics ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Provider candidates")}</div>
 										<div className="grid gap-2 sm:grid-cols-3">
 											<div>
-												<div className="text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Known providers")}
 												</div>
 												<div className="font-mono text-sm">
@@ -1713,7 +1276,7 @@ export default function RequestDetailDialog({
 												</div>
 											</div>
 											<div>
-												<div className="text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Providers supporting endpoint")}
 												</div>
 												<div className="font-mono text-sm">
@@ -1721,7 +1284,7 @@ export default function RequestDetailDialog({
 												</div>
 											</div>
 											<div>
-												<div className="text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Candidates")}
 												</div>
 												<div className="font-mono text-sm">
@@ -1732,7 +1295,7 @@ export default function RequestDetailDialog({
 										{providerCandidateDiagnostics.droppedUnsupportedEndpoint.length >
 										0 ? (
 											<div className="mt-3">
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Unsupported endpoints")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1740,7 +1303,7 @@ export default function RequestDetailDialog({
 														(endpoint) => (
 															<code
 																key={endpoint}
-																className="rounded bg-rose-100 px-1.5 py-0.5 text-xs"
+																className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs"
 															>
 																{endpoint}
 															</code>
@@ -1751,14 +1314,14 @@ export default function RequestDetailDialog({
 										) : null}
 										{providerCandidateDiagnostics.droppedMissingAdapter.length > 0 ? (
 											<div className="mt-3 space-y-2">
-												<div className="text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Missing adapters")}
 												</div>
 												{providerCandidateDiagnostics.droppedMissingAdapter.map(
 													(entry, index) => (
 														<div
 															key={`${entry.providerId ?? "unknown"}-${entry.endpoint ?? "unknown"}-${index}`}
-															className="rounded-lg border border-rose-200/70 bg-white/70 p-2 text-sm"
+															className="rounded-lg border border-red-200/70 bg-background/60 dark:border-red-900/60 p-2 text-sm"
 														>
 															<span className="font-medium">
 																{entry.providerId
@@ -1769,8 +1332,8 @@ export default function RequestDetailDialog({
 															{entry.endpoint ? (
 																<>
 																	{" "}
-													<span className="text-rose-950/70">{s("Endpoint")}:</span>{" "}
-																	<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+													<span className="text-red-950/70 dark:text-red-100/70">{s("Endpoint")}:</span>{" "}
+																	<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																		{entry.endpoint}
 																	</code>
 																</>
@@ -1783,19 +1346,19 @@ export default function RequestDetailDialog({
 									</div>
 								) : null}
 								{providerEnablement ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Provider enablement")}</div>
 										{providerEnablement.capability ? (
 											<div className="mb-2">
 										<span className="font-medium">{s("Capability:")}</span>{" "}
-												<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+												<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 													{providerEnablement.capability}
 												</code>
 											</div>
 										) : null}
 										<div className="grid gap-3 sm:grid-cols-2">
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Before")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1803,18 +1366,18 @@ export default function RequestDetailDialog({
 														providerEnablement.providersBefore.map((providerId) => (
 															<code
 																key={providerId}
-																className="rounded bg-rose-100 px-1.5 py-0.5 text-xs"
+																className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs"
 															>
 																{providerNames?.get(providerId) ?? providerId}
 															</code>
 														))
 													) : (
-														<span className="text-sm text-rose-950/70">-</span>
+														<span className="text-sm text-red-950/70 dark:text-red-100/70">-</span>
 													)}
 												</div>
 											</div>
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("After")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1822,26 +1385,26 @@ export default function RequestDetailDialog({
 														providerEnablement.providersAfter.map((providerId) => (
 															<code
 																key={providerId}
-																className="rounded bg-rose-100 px-1.5 py-0.5 text-xs"
+																className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs"
 															>
 																{providerNames?.get(providerId) ?? providerId}
 															</code>
 														))
 													) : (
-														<span className="text-sm text-rose-950/70">-</span>
+														<span className="text-sm text-red-950/70 dark:text-red-100/70">-</span>
 													)}
 												</div>
 											</div>
 										</div>
 										{providerEnablement.dropped.length > 0 ? (
 											<div className="mt-3 space-y-2">
-												<div className="text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Dropped providers")}
 												</div>
 												{providerEnablement.dropped.map((entry, index) => (
 													<div
 														key={`${entry.providerId ?? "unknown"}-${entry.reason ?? "unknown"}-${index}`}
-														className="rounded-lg border border-rose-200/70 bg-white/70 p-2 text-sm"
+														className="rounded-lg border border-red-200/70 bg-background/60 dark:border-red-900/60 p-2 text-sm"
 													>
 														<div className="font-medium">
 															{entry.providerId
@@ -1850,8 +1413,8 @@ export default function RequestDetailDialog({
 														: s("Unknown provider")}
 														</div>
 														{entry.reason ? (
-															<div className="mt-1 text-rose-950/80">
-																<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+															<div className="mt-1 text-red-950/80 dark:text-red-100/80">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																	{entry.reason}
 																</code>
 																<span className="ml-2">
@@ -1866,17 +1429,17 @@ export default function RequestDetailDialog({
 									</div>
 								) : null}
 								{workspacePolicyDiagnostics ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Workspace policy")}</div>
 										<div className="grid gap-2 sm:grid-cols-2">
 											<div>
 												<span className="font-medium">{s("Resolved model:")}</span>{" "}
 												{workspacePolicyDiagnostics.resolvedModel ? (
-													<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+													<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{workspacePolicyDiagnostics.resolvedModel}
 													</code>
 												) : (
-													<span className="text-rose-950/70">-</span>
+													<span className="text-red-950/70 dark:text-red-100/70">-</span>
 												)}
 											</div>
 											<div>
@@ -1889,7 +1452,7 @@ export default function RequestDetailDialog({
 										</div>
 										<div className="mt-3 grid gap-3 sm:grid-cols-2">
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Active guardrails")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1898,12 +1461,12 @@ export default function RequestDetailDialog({
 															(guardrailId) => renderCodeBadge(guardrailId),
 														)
 													) : (
-														<span className="text-sm text-rose-950/70">-</span>
+														<span className="text-sm text-red-950/70 dark:text-red-100/70">-</span>
 													)}
 												</div>
 											</div>
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Allowed models")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1912,12 +1475,12 @@ export default function RequestDetailDialog({
 															(modelId) => renderCodeBadge(modelId),
 														)
 													) : (
-										<span className="text-sm text-rose-950/70">{s("All models")}</span>
+										<span className="text-sm text-red-950/70 dark:text-red-100/70">{s("All models")}</span>
 													)}
 												</div>
 											</div>
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Provider allowlist")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1927,12 +1490,12 @@ export default function RequestDetailDialog({
 																renderProviderBadge(providerId, providerNames),
 														)
 													) : (
-										<span className="text-sm text-rose-950/70">{s("All providers")}</span>
+										<span className="text-sm text-red-950/70 dark:text-red-100/70">{s("All providers")}</span>
 													)}
 												</div>
 											</div>
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Provider blocklist")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1942,12 +1505,12 @@ export default function RequestDetailDialog({
 																renderProviderBadge(providerId, providerNames),
 														)
 													) : (
-														<span className="text-sm text-rose-950/70">-</span>
+														<span className="text-sm text-red-950/70 dark:text-red-100/70">-</span>
 													)}
 												</div>
 											</div>
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Request provider only")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1957,12 +1520,12 @@ export default function RequestDetailDialog({
 																renderProviderBadge(providerId, providerNames),
 														)
 													) : (
-														<span className="text-sm text-rose-950/70">-</span>
+														<span className="text-sm text-red-950/70 dark:text-red-100/70">-</span>
 													)}
 												</div>
 											</div>
 											<div>
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 												{s("Request provider ignore")}
 												</div>
 												<div className="flex flex-wrap gap-2">
@@ -1972,7 +1535,7 @@ export default function RequestDetailDialog({
 																renderProviderBadge(providerId, providerNames),
 														)
 													) : (
-														<span className="text-sm text-rose-950/70">-</span>
+														<span className="text-sm text-red-950/70 dark:text-red-100/70">-</span>
 													)}
 												</div>
 											</div>
@@ -1983,18 +1546,18 @@ export default function RequestDetailDialog({
 								(routingDiagnostics.filterStages.length > 0 ||
 									consideredProviders.length > 0 ||
 									rankedProviders.length > 0) ? (
-									<div className="mt-3 rounded-xl border border-rose-300/60 bg-white/50 p-3 text-rose-950">
+									<div className="mt-3 rounded-xl border border-red-200/70 bg-background/60 p-3 text-red-950 dark:border-red-900/60 dark:text-red-50">
 									<div className="mb-2 font-medium">{s("Routing diagnostics")}</div>
 										{consideredProviders.length > 0 ? (
 											<div className="mb-3">
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Providers considered")}
 												</div>
 												<div className="flex flex-wrap gap-2">
 													{consideredProviders.map((provider, index) => (
 														<div
 															key={`${provider.providerId ?? "provider"}-${index}`}
-															className="rounded border border-rose-200/70 bg-white/80 px-2 py-1 text-xs"
+															className="rounded border border-red-200/70 bg-background/60 dark:border-red-900/60 px-2 py-1 text-xs"
 														>
 															<div className="font-medium">
 																{provider.providerId
@@ -2002,7 +1565,7 @@ export default function RequestDetailDialog({
 																		provider.providerId
 														: s("Unknown provider")}
 															</div>
-															<div className="text-rose-950/80">
+															<div className="text-red-950/80 dark:text-red-100/80">
 																{[
 																	provider.providerStatus,
 																	provider.providerRoutingStatus,
@@ -2020,14 +1583,14 @@ export default function RequestDetailDialog({
 										) : null}
 										{rankedProviders.length > 0 ? (
 											<div className="mb-3">
-												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-rose-950/70">
+												<div className="mb-1 text-xs font-medium uppercase tracking-wide text-red-950/70 dark:text-red-100/70">
 													{s("Ranked providers")}
 												</div>
 												<div className="space-y-2">
 													{rankedProviders.slice(0, 5).map((provider, index) => (
 														<div
 															key={`${provider.providerId ?? "ranked"}-${index}`}
-															className="rounded-lg border border-rose-200/70 bg-white/80 p-2 text-sm"
+															className="rounded-lg border border-red-200/70 bg-background/60 dark:border-red-900/60 p-2 text-sm"
 														>
 															<div className="flex flex-wrap items-center justify-between gap-2">
 																<div className="font-medium">
@@ -2036,51 +1599,51 @@ export default function RequestDetailDialog({
 																			provider.providerId
 														: s("Unknown provider")}
 																</div>
-																<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 													{s("Score")}: {formatScoreValue(provider.score)}
 																</code>
 															</div>
 															{provider.apiModelId || provider.providerModelSlug ? (
 																<div className="mt-2 flex flex-wrap gap-1">
 																	{provider.apiModelId ? (
-																		<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+																		<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																			{provider.apiModelId}
 																		</code>
 																	) : null}
 																	{provider.providerModelSlug ? (
-																		<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+																		<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																			{provider.providerModelSlug}
 																		</code>
 																	) : null}
 																</div>
 															) : null}
-															<div className="mt-2 flex flex-wrap gap-2 text-xs text-rose-950/80">
-																<code className="rounded bg-rose-100 px-1.5 py-0.5">
+															<div className="mt-2 flex flex-wrap gap-2 text-xs text-red-950/80 dark:text-red-100/80">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Success rate")}: {formatScoreValue(provider.scoreFactors.successRate)}
 																</code>
-																<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Latency")}: {formatScoreValue(provider.scoreFactors.latencyScore)}
 																</code>
-																<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Tail latency")}: {formatScoreValue(provider.scoreFactors.tailLatencyScore)}
 																</code>
-																<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Throughput")}: {formatScoreValue(provider.scoreFactors.throughputScore)}
 																</code>
-																<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Price")}: {formatScoreValue(provider.scoreFactors.priceScore)}
 																</code>
-																<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Token fit")}: {formatScoreValue(provider.scoreFactors.tokenAffinity)}
 																</code>
 																{provider.scoreFactors.cacheBoostMultiplier != null &&
 																provider.scoreFactors.cacheBoostMultiplier > 1 ? (
-																	<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																	<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Cache boost")}: {formatScoreValue(provider.scoreFactors.cacheBoostMultiplier)}
 																	</code>
 																) : null}
 																{provider.breaker ? (
-																	<code className="rounded bg-rose-100 px-1.5 py-0.5">
+																	<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5">
 													{s("Circuit breaker")}: {provider.breaker}
 																	</code>
 																) : null}
@@ -2094,7 +1657,7 @@ export default function RequestDetailDialog({
 											{routingDiagnostics.filterStages.map((stage, index) => (
 												<div
 													key={`${stage.stage ?? "stage"}-${index}`}
-													className="rounded-lg border border-rose-200/70 bg-white/70 p-3 text-sm"
+													className="rounded-lg border border-red-200/70 bg-background/60 dark:border-red-900/60 p-3 text-sm"
 												>
 													<div className="flex flex-wrap items-center gap-2">
 									<span className="font-medium">
@@ -2103,12 +1666,12 @@ export default function RequestDetailDialog({
 											: m("Stage number", { number: index + 1 })}
 														</span>
 														{stage.beforeCount != null ? (
-															<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+															<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{s("Before")}: {stage.beforeCount}
 															</code>
 														) : null}
 														{stage.afterCount != null ? (
-															<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+															<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 														{s("After")}: {stage.afterCount}
 															</code>
 														) : null}
@@ -2118,7 +1681,7 @@ export default function RequestDetailDialog({
 															{stage.droppedProviders.map((entry, entryIndex) => (
 																<div
 																	key={`${entry.providerId ?? "unknown"}-${entry.reason ?? "unknown"}-${entryIndex}`}
-																	className="rounded border border-rose-200/70 bg-white/80 p-2"
+																	className="rounded border border-red-200/70 bg-background/60 dark:border-red-900/60 p-2"
 																>
 																	<div className="font-medium">
 																		{entry.providerId
@@ -2127,8 +1690,8 @@ export default function RequestDetailDialog({
 															: s("Unknown provider")}
 																	</div>
 																	{entry.reason ? (
-																		<div className="mt-1 text-rose-950/80">
-																			<code className="rounded bg-rose-100 px-1.5 py-0.5 text-xs">
+																		<div className="mt-1 text-red-950/80 dark:text-red-100/80">
+																			<code className="rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-xs">
 																				{entry.reason}
 																			</code>
 																			<span className="ml-2">
@@ -2145,7 +1708,8 @@ export default function RequestDetailDialog({
 										</div>
 									</div>
 								) : null}
-							</div>
+								</div>
+							</Callout>
 						) : null}
 
 						{guardrailEnforcement ? (
@@ -2602,7 +2166,7 @@ export default function RequestDetailDialog({
 									{ label: timelineTiming.generationMs !== null ? s("Provider latency") : s("Provider duration"), value: <span className="font-mono">{timelineTiming.providerMs !== null ? formatLatency(timingLatency) : "-"}</span> },
 									{ label: s("Generation time"), value: <span className="font-mono">{timelineTiming.generationMs !== null ? formatLatency(timingGeneration) : "-"}</span> },
 									{ label: s("Throughput"), value: <span className="font-mono">{formatThroughput(request.throughput)}</span> },
-									{ label: s("Cost"), value: <span className="font-mono">{formatCost(request.cost_nanos)}</span> },
+									{ label: s("Cost"), value: <span className="font-mono">{formatUsdCost(Number(request.cost_nanos ?? 0) / 1e9) ?? "—"}</span> },
 									{ label: s("Tokens"), value: <span className="font-mono">{usageSummary.input != null || usageSummary.output != null ? `${formatUsageNumber(usageSummary.input ?? 0, format.number)} → ${formatUsageNumber(usageSummary.output ?? 0, format.number)}` : "-"}</span> },
 									{ label: s("Stop reason"), value: request.finish_reason || "-" },
 								]}
@@ -2732,46 +2296,6 @@ function GenerationSection({ title, children }: { title: string; children: React
 	);
 }
 
-function DetailRows({
-	items,
-}: {
-	items: Array<{ label: string; value: React.ReactNode; description?: string }>;
-}) {
-	const t = useTranslations("SettingsUI");
-	const aboutLabel = (label: string) =>
-		t("strings.About label" as never, { label } as never);
-
-	return (
-		<div className="space-y-2">
-			{items.map((item) => (
-				<div
-					key={item.label}
-					className="grid min-h-6 min-w-0 gap-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4"
-				>
-					<div className="flex items-center gap-1.5 text-[11px] leading-5 text-muted-foreground">
-						<span>{item.label}</span>
-						{item.description ? (
-							<Tooltip>
-								<TooltipTrigger asChild>
-									<button type="button" className="inline-flex shrink-0 text-muted-foreground hover:text-foreground" aria-label={aboutLabel(item.label)}>
-										<Info className="size-3" />
-									</button>
-								</TooltipTrigger>
-								<TooltipContent side="top" className="max-w-64 text-xs">
-									{item.description}
-								</TooltipContent>
-							</Tooltip>
-						) : null}
-					</div>
-					<div className="flex min-w-0 justify-start break-words text-left text-sm font-medium text-foreground sm:max-w-[18rem] sm:justify-end sm:text-right [&>div]:min-w-0 [&_code]:break-all">
-						{item.value}
-					</div>
-				</div>
-			))}
-		</div>
-	);
-}
-
 function titleCaseLabel(value: string): string {
 	return value.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
@@ -2805,36 +2329,6 @@ function DataPolicyIcon({ policy }: { policy: unknown }) {
 		return <ShieldCheck className={className} />;
 	}
 	return <ShieldQuestion className={className} />;
-}
-
-function CopyableText({ value, ariaLabel }: { value: string; ariaLabel: string }) {
-	const t = useTranslations("SettingsUI");
-	const [copied, setCopied] = React.useState(false);
-	const copy = React.useCallback(() => {
-		void navigator.clipboard
-			.writeText(value)
-			.then(() => {
-				setCopied(true);
-				window.setTimeout(() => setCopied(false), 1500);
-			})
-			.catch(() => setCopied(false));
-	}, [value]);
-
-	return (
-		<button
-			type="button"
-			onClick={copy}
-			className={cn(
-				"min-w-0 max-w-full truncate font-mono text-xs underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground",
-				copied ? "text-emerald-500" : "text-foreground",
-			)}
-			title={copied ? t("strings.copied" as never) : t("strings.Click to copy" as never)}
-			aria-label={ariaLabel}
-		>
-			{value}
-			<span className="sr-only" aria-live="polite">{copied ? t("strings.copied" as never) : ""}</span>
-		</button>
-	);
 }
 
 function UsageGroup({ title, meters }: { title: string; meters: UsageMeter[] }) {

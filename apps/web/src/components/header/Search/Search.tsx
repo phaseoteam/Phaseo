@@ -34,7 +34,7 @@ import {
 	Pin,
 	PinOff,
 	Search as SearchIcon,
-	Sparkles,
+	MessageSquareText,
 	Trophy,
 } from "lucide-react";
 import { DEFAULT_SEARCH_CAPABILITIES, getGlobalNavigationItems, isSearchDestinationEnabled, type SearchCapabilities } from "@/components/header/Search/Search.navigation";
@@ -83,6 +83,7 @@ import { useSearchShortcutLabel } from "./SearchShortcut";
 import { getLocalizedDocsHref } from "@/lib/docs";
 import { fetchAdminStagedModels } from "@/lib/query/stagedModels";
 import { mergeAdminSearchModels } from "./Search.adminModels";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface Props {
 	isAdmin?: boolean;
@@ -590,7 +591,7 @@ function SearchBrowseIcon({
 	if (effectiveType === "action" || effectiveType === "context") {
 		return (
 			<div className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground">
-				{effectiveType === "context" ? <Sparkles className="size-3" /> : <Bolt className="size-3" />}
+				{effectiveType === "context" ? <MessageSquareText className="size-3" /> : <Bolt className="size-3" />}
 			</div>
 		);
 	}
@@ -902,14 +903,16 @@ export default function Search({
 		if (item.action) {
 				switch (item.action) {
 				case "copy-current-url":
-					void navigator.clipboard.writeText(window.location.href);
+					void writeClipboardText(window.location.href);
 					break;
 				case "copy-text":
-					if (item.actionValue && navigator.clipboard?.writeText) {
+					if (item.actionValue) {
 						const label = item.title.replace(/^Copy\s+/u, "");
-						void navigator.clipboard.writeText(item.actionValue)
-							.then(() => toast.success(`${label} copied`, { position: "bottom-right" }))
-							.catch(() => toast.error(`Unable to copy ${label.toLowerCase()}`, { position: "bottom-right" }));
+						void writeClipboardText(item.actionValue).then((ok) =>
+							ok
+								? toast.success(`${label} copied`, { position: "bottom-right" })
+								: toast.error(`Unable to copy ${label.toLowerCase()}`, { position: "bottom-right" }),
+						);
 					}
 					break;
 				case "theme-dark":

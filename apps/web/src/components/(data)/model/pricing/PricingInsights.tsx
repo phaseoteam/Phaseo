@@ -1,3 +1,4 @@
+import { formatUsageUsdAxis, formatUsdExact } from "@phaseo/app-kit/format";
 import {
 	Fragment,
 	type KeyboardEvent,
@@ -113,7 +114,6 @@ import {
 	dispatchProviderInspectorOpen,
 	subscribeProviderInspector,
 } from "@/components/(data)/model/pricing/providerInspectorSync";
-import { MONEY_LOCALE } from "@/lib/displayPreferences";
 import ModelChartShareButton from "@/components/(data)/model/share/ModelChartShareButton";
 import type { ChartShareRenderSize } from "@/components/share/ChartShareButton";
 import { fromShareDate, readSharedChartState, toShareDate } from "@/lib/share/chartShare";
@@ -209,17 +209,11 @@ function formatTokenCount(value: number, formatCount: (count: number) => string)
 	return formatCount(Math.round(value));
 }
 
-function formatUsdValue(value: number | null, locale: string, freeLabel: string): string {
+/** A listed or weighted price per million tokens to six decimals, as before: "$2.50", "$0.01049"; zero is the Free label. */
+function formatUsdValue(value: number | null, freeLabel: string): string {
 	if (value == null || !Number.isFinite(value)) return "--";
 	if (value === 0) return freeLabel;
-	return new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 6 }).format(value);
-}
-
-function formatAxisUsd(value: number, locale: string): string {
-	if (!Number.isFinite(value)) return "--";
-	if (Math.abs(value) >= 100) return formatUsdValue(Math.round(value), locale, "0");
-	if (Math.abs(value) >= 10) return formatUsdValue(Number(value.toFixed(1)), locale, "0");
-	return formatUsdValue(Number(value.toFixed(2)), locale, "0");
+	return formatUsdExact(Number(value.toFixed(6))) ?? "--";
 }
 
 function formatTimestampLabel(timestamp: string, locale: string, includeTime = false): string {
@@ -752,7 +746,7 @@ function PricingHistoryChart({
 }) {
 	const locale = useLocale();
 	const tx = useTranslations();
-	const formatUsd = (value: number | null) => formatUsdValue(value, locale, tx("Common.ui.chatSettings.free"));
+	const formatUsd = (value: number | null) => formatUsdValue(value, tx("Common.ui.chatSettings.free"));
 	return (
 		<ChartContainer
 			config={state.chartConfig}
@@ -763,7 +757,7 @@ function PricingHistoryChart({
 			<LineChart data={state.chartData} margin={{ top: 12, right: 16, bottom: 4, left: 4 }}>
 				<CartesianGrid vertical={false} className="stroke-muted/70" />
 				<XAxis dataKey="timestamp" tickFormatter={(value) => formatTimestampLabel(String(value), locale, range === "7d")} tickLine={false} axisLine={false} minTickGap={42} />
-				<YAxis tickFormatter={(value) => formatAxisUsd(Number(value), locale)} width={72} tickLine={false} axisLine={false} />
+				<YAxis tickFormatter={(value) => formatUsageUsdAxis(Number(value))} width={72} tickLine={false} axisLine={false} />
 				<RechartsTooltip
 					isAnimationActive={false}
 					content={({ active, payload, label }) => {
@@ -848,7 +842,7 @@ export default function PricingInsights({
 	const t = useTranslations("Catalogue.modelDetail.pricing");
 	const tx = useTranslations();
 	const locale = useLocale();
-	const formatUsd = (value: number | null) => formatUsdValue(value, locale, tx("Common.ui.chatSettings.free"));
+	const formatUsd = (value: number | null) => formatUsdValue(value, tx("Common.ui.chatSettings.free"));
 	const formatPercent = (value: number | null) => formatPercentValue(value, locale);
 	const formatLocalizedMeterLabel = (meter: string) => {
 		const key = `meters.${meter}`;
@@ -1426,7 +1420,7 @@ export default function PricingInsights({
 						<h3 className="text-sm font-semibold text-foreground">{t("historyTitle")}</h3>
 						<Tooltip delayDuration={120}>
 							<TooltipTrigger asChild>
-								<button type="button" className="rounded-full text-muted-foreground hover:text-foreground" aria-label={t("aboutTooltip")}>
+								<button type="button" className="rounded-md text-muted-foreground hover:text-foreground" aria-label={t("aboutTooltip")}>
 									<Info className="size-3.5" />
 								</button>
 							</TooltipTrigger>

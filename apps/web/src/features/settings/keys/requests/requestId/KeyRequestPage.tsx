@@ -1,3 +1,4 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import { useState } from "react";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
@@ -22,9 +23,9 @@ export async function getKeyRequestMetadata(): Promise<PageMetadata> {
 	return { title: t("title") };
 }
 
-/** US dollars with cents, as everywhere else in Phaseo. */
+/** A key's cost limit, in nanodollars, as US dollars: $12.50. */
 function usd(nanos: number): string {
-	return (nanos / 1_000_000_000).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+	return formatUsd(nanos / 1_000_000_000);
 }
 
 // Viewing the page never changes the request: Approve and Deny are POSTs.

@@ -238,9 +238,13 @@ jobs:
                   node supabase/tests/rankings-distributions.test.mjs
                   node supabase/tests/decisions-rankings.test.mjs
                   node --test supabase/tests/models-page-cheapest-provider-pricing.test.mjs
+                  node supabase/tests/models-page-payload-snapshot.test.mjs
                   node supabase/tests/benchmark-direction-default.test.mjs
                   node supabase/tests/pricing-promotion-budgets.test.mjs
                   node supabase/tests/provider-service-tier-labels.test.mjs
+                  node --test supabase/tests/benchmark-sources.test.mjs
+                  node --test supabase/tests/benchmark-reader-functions.test.mjs
+                  pnpm exec tsx --test "scripts/benchmark-sources/**/*.test.ts"
                   node scripts/tests/workspace-provisioning.mjs
                   pnpm exec tsx apps/web/scripts/catalogue/enumSnapshot.test.ts
                   pnpm exec tsx --test scripts/model-status-rules.test.ts
@@ -1182,6 +1186,30 @@ jobs:
                   env-slug: prod
                   secret-path: /provider-keys
                   secret-name: REFLECTION_API_KEY
+
+            # GATEWAY_PROVIDER_KEYS: one Worker secret for every provider key without a binding of its own
+            # (the gateway is at Cloudflare's binding limit). The whole /provider-keys path goes to a file,
+            # not the environment, so no other key changes how the deploy scripts behave. The builder keeps
+            # only the names in apps/api/src/runtime/provider-key-names.json; names not in Infisical are
+            # skipped, and with none set nothing is exported, so the Worker keeps its current secret.
+            - name: Load provider keys path from Infisical
+              if: matrix.target == 'api' || matrix.target == 'api-eu' || matrix.target == 'api-us'
+              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+              with:
+                  method: oidc
+                  identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+                  project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+                  env-slug: prod
+                  secret-path: /provider-keys
+                  include-imports: false
+                  recursive: false
+                  export-type: file
+                  file-output-path: /.provider-keys.env
+
+            - name: Build GATEWAY_PROVIDER_KEYS
+              if: matrix.target == 'api' || matrix.target == 'api-eu' || matrix.target == 'api-us'
+              shell: bash
+              run: node apps/api/scripts/build-provider-key-bundle.mjs "$GITHUB_WORKSPACE/.provider-keys.env"
 
             - name: Load SiliconFlow provider key from Infisical
               if: matrix.target == 'api'

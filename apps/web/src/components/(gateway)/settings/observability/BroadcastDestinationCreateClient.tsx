@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import Link from "@/components/link";
@@ -20,7 +21,7 @@ import {
 	Save,
 	SendHorizontal,
 	Shield,
-	Sparkles,
+	Tags,
 	Trash2,
 	Webhook,
 	X,
@@ -617,14 +618,14 @@ export default function BroadcastDestinationCreateClient(props: {
 			<section className="space-y-5 border-t border-border/60 pt-8">
 				<div className="space-y-2">
 					<div className="inline-flex items-center gap-2">
-						<Sparkles className="h-4 w-4 text-muted-foreground" />
+						<Tags className="h-4 w-4 text-muted-foreground" />
 						<h3 className="text-sm font-semibold">{t("credits.Additional Metadata" as never)}</h3>
 					</div>
 						<p className="text-xs text-muted-foreground">{t("strings.phraseChooseWhichStructuredContextAccompaniesEachTrace" as never)}</p>
 				</div>
 				<div className="divide-y divide-border/60">
 					{[
-										{ label: t("broadcastControls.generationMetadata"), description: t("broadcastControls.generationMetadataDescription"), icon: Sparkles, checked: includeGenerationMetadata, change: setIncludeGenerationMetadata },
+										{ label: t("broadcastControls.generationMetadata"), description: t("broadcastControls.generationMetadataDescription"), icon: Tags, checked: includeGenerationMetadata, change: setIncludeGenerationMetadata },
 										{ label: t("broadcastControls.cost"), description: t("broadcastControls.costDescription"), icon: CircleDollarSign, checked: includeCostMetadata, change: setIncludeCostMetadata },
 										{ label: t("broadcastControls.identity"), description: t("broadcastControls.identityDescription"), icon: Fingerprint, checked: includeIdentityMetadata, change: setIncludeIdentityMetadata },
 										{ label: t("broadcastControls.requestContext"), description: t("broadcastControls.requestContextDescription"), icon: Route, checked: includeRequestContext, change: setIncludeRequestContext },
@@ -742,9 +743,11 @@ export default function BroadcastDestinationCreateClient(props: {
 
 				<div className="space-y-5">
 					{ruleGroups.length === 0 ? (
-						<div className="rounded-md border border-dashed p-4 text-xs text-muted-foreground">
-							{t("broadcastControls.noRuleGroups")}
-						</div>
+						<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+							<EmptyHeader>
+								<EmptyDescription>{t("broadcastControls.noRuleGroups")}</EmptyDescription>
+							</EmptyHeader>
+						</Empty>
 					) : null}
 					{ruleGroups.map((group, groupIndex) => (
 						<div key={group.id} className="space-y-3 rounded-md border border-border/60 p-3">

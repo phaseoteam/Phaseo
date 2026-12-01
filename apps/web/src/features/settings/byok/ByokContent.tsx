@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { SettingsResourceQuery } from "@/components/(gateway)/settings/PrivateSettingsQuery";
 import type { SettingsByokInitialData } from "@/lib/fetchers/internal/settingsTypes";
 import { Link } from "@/i18n/navigation";
@@ -122,9 +123,11 @@ function ByokProvidersSection({ initialData, providerCatalogData }: { initialDat
 	const locale = useLocale();
 	if (!initialData.workspaceId) {
 		return (
-			<div className="rounded-xl border border-dashed border-zinc-300/70 p-6 text-sm text-muted-foreground">
-				{t("headers.byokWorkspaceRequired")}
-			</div>
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+				<EmptyHeader>
+					<EmptyDescription>{t("headers.byokWorkspaceRequired")}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 

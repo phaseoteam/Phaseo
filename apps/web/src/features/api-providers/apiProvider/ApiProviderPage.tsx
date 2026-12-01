@@ -12,6 +12,7 @@ import ProviderModelsClient from "./models/ProviderModelsClient";
 import type { PageMetadata } from "@/lib/seo/metadataTypes";
 import { absoluteUrl } from "@/lib/seo";
 import { JsonLdScript } from "@/components/seo/JsonLdScript";
+import { Callout } from "@/components/ui/callout";
 import { notFound } from "@/lib/navigation";
 import { getLocale, getTranslations } from "@/i18n/server";
 import { buildLocalizedPageMetadata } from "@/lib/auth/localized-metadata";
@@ -154,10 +155,9 @@ export default function ApiProviderPage() {
 			<APIProviderDetailShell apiProviderId={apiProvider} prefetchedHeader={header} tocItems={providerTocItems}>
 				<div className="flex flex-col gap-10 w-full">
 					{isPreviewOnlyProvider ? (
-						<section className="rounded-xl border border-cyan-200 bg-cyan-50 p-5 text-cyan-950 dark:border-cyan-900/60 dark:bg-cyan-950/20 dark:text-cyan-50">
-							<h2 className="text-xl font-semibold tracking-tight">{t("internalPreview")}</h2>
-							<p className="mt-1 text-sm text-cyan-900/90 dark:text-cyan-100/90">{t("internalPreviewDescription")}</p>
-						</section>
+						<Callout tone="info" title={t("internalPreview")}>
+							{t("internalPreviewDescription")}
+						</Callout>
 					) : (
 						<>
 							<section id="performance" className="scroll-mt-36 space-y-4">

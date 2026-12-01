@@ -523,7 +523,7 @@ function SpendRuleEditorForm({ target, onClose, data, destinations, nameInputRef
 						</p>
 						{rule ? <p className="text-xs text-muted-foreground">{t("preview.savedRuleNote")}</p> : null}
 					</section>
-					{formError ? <p role="alert" className="mt-4 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{formError}</p> : null}
+					{formError ? <Callout tone="critical" role="alert" className="mt-4">{formError}</Callout> : null}
 				</form>
 			</ScrollArea>
 			<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-zinc-200/80 bg-background px-5 py-3 dark:border-zinc-800">

@@ -1,3 +1,4 @@
+import { formatUsdCost } from "@phaseo/app-kit/format";
 import { useState, useTransition } from "react";
 import { FlaskConical, Loader2 } from "lucide-react";
 import { useTranslations } from "@/i18n/react";
@@ -7,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { testClassifier, type ClassifierTestResult } from "@/features/settings/classifiers/actions";
-import { formatUsd } from "./classifierForm";
 
 type Outcome = { kind: "result"; result: ClassifierTestResult } | { kind: "privacy" } | { kind: "error"; message: string | null } | null;
 
@@ -92,7 +92,7 @@ function TestResult({ result }: { result: ClassifierTestResult }) {
 					</TableBody>
 				</Table>
 			) : <p className="text-sm text-destructive">{t("noAnswer")}</p>}
-			<p className="text-xs text-muted-foreground">{t("costLine", { cost: formatUsd(result.costUsd), model: result.model })}</p>
+			<p className="text-xs text-muted-foreground">{t("costLine", { cost: formatUsdCost(result.costUsd) ?? "—", model: result.model })}</p>
 		</div>
 	);
 }

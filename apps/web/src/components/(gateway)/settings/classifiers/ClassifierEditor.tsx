@@ -1,3 +1,4 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { Check, ChevronsUpDown, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -34,7 +35,6 @@ import {
 	draftFromClassifier,
 	draftToPayload,
 	emptyDraft,
-	formatUsd,
 	logsHrefForLabel,
 	problemLocation,
 	type ClassifierDraft,

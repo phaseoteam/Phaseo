@@ -3,13 +3,13 @@ import { browserCommand } from "./browser";
 import { agentBrowserToolsEnabled, browserLinkTarget, browserProfilePartition, browserSearchTemplate, browserSearchUrl, defaultBrowserPreferences, knownBrowserProfile, newBrowserProfileName, validateBrowserPreferences, validSearchUrlTemplate } from "./browserPreferences";
 
 describe("browser preferences", () => {
-	it("defaults to today's browser: links in Phaseo, DuckDuckGo, agent tools on, only the Default profile", () => {
-		expect(validateBrowserPreferences(undefined)).toEqual({ openLinksIn: "phaseo", searchEngine: "duckduckgo", customSearchUrl: "", agentTools: true, profiles: [], defaultProfile: "default" });
+	it("defaults to today's browser: links in Phaseo, DuckDuckGo, agent tools on in Phaseo's browser and Your browser, only the Default profile", () => {
+		expect(validateBrowserPreferences(undefined)).toEqual({ openLinksIn: "phaseo", searchEngine: "duckduckgo", customSearchUrl: "", agentTools: true, agentBrowser: "both", yourBrowser: { allowedSites: [], idleCloseMinutes: 10, collapseGroups: true, otherApps: "off", nativeAgents: false }, profiles: [], defaultProfile: "default" });
 		expect(validateBrowserPreferences({})).toEqual(defaultBrowserPreferences);
 	});
 	it("keeps saved choices and fills fields saved before they existed", () => {
 		expect(validateBrowserPreferences({ openLinksIn: "system", searchEngine: "custom", customSearchUrl: " https://search.example/?q=%s ", profiles: [{ id: "profile-work", name: " Work " }], defaultProfile: "profile-work" }))
-			.toEqual({ openLinksIn: "system", searchEngine: "custom", customSearchUrl: "https://search.example/?q=%s", agentTools: true, profiles: [{ id: "profile-work", name: "Work" }], defaultProfile: "profile-work" });
+			.toEqual({ openLinksIn: "system", searchEngine: "custom", customSearchUrl: "https://search.example/?q=%s", agentTools: true, agentBrowser: "both", yourBrowser: { allowedSites: [], idleCloseMinutes: 10, collapseGroups: true, otherApps: "off", nativeAgents: false }, profiles: [{ id: "profile-work", name: "Work" }], defaultProfile: "profile-work" });
 	});
 	it.each([
 		[null, "Invalid browser preferences"], [[], "Invalid browser preferences"],

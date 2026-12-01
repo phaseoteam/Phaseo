@@ -50,13 +50,13 @@ export default function ExperimentalAnnouncementsSection() {
 						</p>
 					</div>
 					<div className="flex flex-wrap items-center gap-3">
-						<span className="rounded-full border border-zinc-200/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:border-zinc-800/80 dark:text-zinc-400">
+						<span className="rounded-md border border-zinc-200/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500 dark:border-zinc-800/80 dark:text-zinc-400">
 							<DisplayCalendarDate value={featured.publishedAt} />
 						</span>
 						{featured.tags.slice(0, 2).map((tag) => (
 							<span
 								key={tag}
-								className="rounded-full border border-zinc-200/80 px-3 py-1 text-[11px] font-medium text-zinc-600 dark:border-zinc-800/80 dark:text-zinc-300"
+								className="rounded-md border border-zinc-200/80 px-3 py-1 text-[11px] font-medium text-zinc-600 dark:border-zinc-800/80 dark:text-zinc-300"
 							>
 								{tag}
 							</span>

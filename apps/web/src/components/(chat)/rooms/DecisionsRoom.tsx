@@ -86,6 +86,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const DEFAULT_MODEL_ID = "typesafe/jev-1.13.0";
 const DEFAULT_USER_MESSAGE_ACCENT_COLOR = "#111111";
@@ -703,7 +704,7 @@ export function DecisionsRoom({ models }: { models: GatewaySupportedModel[] }) {
 	async function copyRunResult(run: DecisionRun) {
 		if (run.result === null || run.result === undefined) return;
 		try {
-			await navigator.clipboard.writeText(JSON.stringify(run.result, null, 2));
+			if (!(await writeClipboardText(JSON.stringify(run.result, null, 2)))) throw new Error("Clipboard write failed");
 			setCopiedRunId(run.id);
 			window.setTimeout(() => {
 				setCopiedRunId((currentRunId) =>
@@ -717,7 +718,7 @@ export function DecisionsRoom({ models }: { models: GatewaySupportedModel[] }) {
 
 	async function copyRunInput(run: DecisionRun) {
 		try {
-			await navigator.clipboard.writeText(run.input);
+			if (!(await writeClipboardText(run.input))) throw new Error("Clipboard write failed");
 			setCopiedInputRunId(run.id);
 			window.setTimeout(() => {
 				setCopiedInputRunId((currentRunId) =>

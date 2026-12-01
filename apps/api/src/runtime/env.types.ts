@@ -28,7 +28,6 @@ export type GatewayBindings = {
 	GATEWAY_IO_LOGS_BUCKET_NAME?: string;
 	GATEWAY_IO_LOGGING_MAX_BYTES?: string;
 	DATA_CONTRIBUTIONS_BUCKET?: R2Bucket;
-	DATA_CONTRIBUTIONS_BUCKET_NAME?: string;
 	DATA_CONTRIBUTIONS_MAX_BYTES?: string;
 	DATA_CONTRIBUTION_CLASSIFIER_ENABLED?: string;
 	DATA_CONTRIBUTION_CLASSIFIER_LIMIT?: string;
@@ -130,6 +129,8 @@ export type GatewayBindings = {
 	ANTHROPIC_AWS_BASE_URL?: string;
 	ANTHROPIC_AWS_WORKSPACE_ID?: string;
     ANTHROPIC_BASE_URL?: string;
+    /** "true" sends a per-workspace anthropic-user-profile-id on gateway-key Claude API requests. */
+    ANTHROPIC_USER_PROFILES_ENABLED?: string;
     X_AI_API_KEY?: string;
     XAI_BASE_URL?: string;
     XAI_DEBUG_USAGE?: string;
@@ -137,6 +138,8 @@ export type GatewayBindings = {
     AI21_BASE_URL?: string;
     AKASHML_API_KEY?: string;
     AKASHML_BASE_URL?: string;
+    /** JSON object of provider key name -> key, read when the named binding is unset (see runtime/provider-key-bundle.ts). */
+    GATEWAY_PROVIDER_KEYS?: string;
     PRIMALABS_API_KEY?: string;
     PRIMALABS_BASE_URL?: string;
     LG_EXAONE_PLATFORM?: string;
@@ -467,7 +470,6 @@ export type GatewayBindings = {
     VIDEO_API_ENABLED?: string;
     PRICING_MONITOR_ENABLED?: string;
     WORKSPACE_INVOICING_ENABLED?: string;
-    ENTERPRISE_INVOICING_ENABLED?: string;
     STRIPE_SECRET_KEY?: string;
     NODE_ENV?: string;
     BYOK_KMS_KEY_V1_B64?: string;

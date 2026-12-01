@@ -34,11 +34,11 @@ import { resolveModelVisibility } from "./modelVisibility";
 import {
 	buildPriceCardRows,
 	describePriceCardRow,
-	formatCardUsd,
 	priceCardTokenUnits,
 	type PriceCardLabels,
 } from "./priceCardRows";
 import { PriceCardRowList } from "./PriceCardRowList";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type ModelCardLike = Omit<ModelCardType, "gateway_status"> & {
 	gateway_status?:
@@ -75,6 +75,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useIsBlockedByWorkspace } from "./CatalogueModelAccessContext";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
+import { formatUsd, formatUsdExact, formatUsdHeadlinePrice, formatUsdPrice } from "@phaseo/app-kit/format";
 
 const MODALITY_DISPLAY_ORDER = [
 	"text",
@@ -250,58 +251,6 @@ function formatProviderStatusLabel(
 		.replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-function formatPrice(
-	value: number | null | undefined,
-	formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string,
-	options: { allowZero?: boolean } = {},
-): string | null {
-	if (
-		!Number.isFinite(value) ||
-		value === null ||
-		value === undefined ||
-		value < 0
-	) {
-		return null;
-	}
-	if (value === 0) return options.allowZero ? "$0" : null;
-	const maximumFractionDigits = value < 0.001 ? 4 : value < 0.1 ? 3 : 2;
-	return formatNumber(value, { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits, notation: "standard" });
-}
-
-// Matches the API's detail-row formatting: cents for fractional amounts of a
-// cent or more ("$0.50", "$0.035"), bare integers ("$15"), and three
-// significant digits below a cent so small rates never look free.
-function formatHeadlinePrice(
-	value: number,
-	formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string,
-): string {
-	if (value === 0) return "$0";
-	if (value < 0.01) {
-		return `$${formatNumber(value, { maximumSignificantDigits: 3, notation: "standard" })}`;
-	}
-	const integer = Math.abs(value - Math.round(value)) < 1e-9;
-	return `$${formatNumber(value, {
-		minimumFractionDigits: integer ? 0 : 2,
-		maximumFractionDigits: integer ? 0 : 3,
-		notation: "standard",
-	})}`;
-}
-
-function formatCostNanos(
-	value: number | null | undefined,
-	formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string,
-): string | null {
-	if (!Number.isFinite(value) || value === null || value === undefined || value < 0) {
-		return null;
-	}
-	return formatNumber(value / 1e9, {
-		style: "currency",
-		currency: "USD",
-		maximumFractionDigits: value / 1e9 >= 1 ? 2 : 5,
-		notation: "standard",
-	});
-}
-
 function normalizeFromPriceUnit(value: string | null | undefined): string | null {
 	const normalized = String(value ?? "")
 		.trim()
@@ -334,10 +283,9 @@ function normalizeFromPriceUnit(value: string | null | undefined): string | null
 function formatFromPrice(
 	value: number | null | undefined,
 	unit: string | null | undefined,
-	formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string,
 	options: { allowZero?: boolean } = {},
 ): string | null {
-	const amount = formatPrice(value, formatNumber, { allowZero: options.allowZero });
+	const amount = formatUsdPrice(value, { allowZero: options.allowZero });
 	if (!amount) return null;
 	const normalizedUnit = normalizeFromPriceUnit(unit);
 	return normalizedUnit ? `${amount} per ${normalizedUnit}` : amount;
@@ -346,9 +294,8 @@ function formatFromPrice(
 function formatPriceWithUnit(
 	value: number | null | undefined,
 	unit: string | null | undefined,
-	formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string,
 ): string | null {
-	const amount = formatPrice(value, formatNumber, { allowZero: true });
+	const amount = formatUsdPrice(value, { allowZero: true });
 	if (!amount) return null;
 	const normalizedUnit = normalizeFromPriceUnit(unit);
 	if (!normalizedUnit) return amount;
@@ -561,7 +508,7 @@ function ModelCardImpl({
 		Number(model.router_requests_30d) > 0
 			? Number(model.router_requests_30d)
 			: null;
-	const routerSpend30d = formatCostNanos(model.router_spend_nanos_30d, format.number);
+	const routerSpend30d = model.router_spend_nanos_30d == null || !Number.isFinite(model.router_spend_nanos_30d) || model.router_spend_nanos_30d < 0 ? null : formatUsd(model.router_spend_nanos_30d / 1e9);
 	const rawProviderDetails = (model.gateway_provider_details ?? [])
 		.map((provider) => ({
 			id: String(provider.id ?? "").trim(),
@@ -652,12 +599,12 @@ function ModelCardImpl({
 		),
 	);
 	const isTextModel = modalitySet.has("text");
-	const inputPrice = formatPrice(model.lowest_input_price, format.number, { allowZero: true });
-	const outputPrice = formatPrice(model.lowest_output_price, format.number, { allowZero: true });
-	const standardInputPrice = formatPrice(model.lowest_standard_input_price, format.number, {
+	const inputPrice = formatUsdPrice(model.lowest_input_price, { allowZero: true });
+	const outputPrice = formatUsdPrice(model.lowest_output_price, { allowZero: true });
+	const standardInputPrice = formatUsdPrice(model.lowest_standard_input_price, {
 		allowZero: true,
 	});
-	const standardOutputPrice = formatPrice(model.lowest_standard_output_price, format.number, {
+	const standardOutputPrice = formatUsdPrice(model.lowest_standard_output_price, {
 		allowZero: true,
 	});
 	const primaryInputKey = inputModalities[0]
@@ -691,7 +638,6 @@ function ModelCardImpl({
 	const explicitFromPrice = formatFromPrice(
 		model.lowest_from_price,
 		model.lowest_from_price_unit,
-		format.number,
 		{ allowZero: true },
 	);
 	const tokenPriceCandidates = [model.lowest_input_price, model.lowest_output_price]
@@ -707,7 +653,7 @@ function ModelCardImpl({
 		.filter((value) => Number.isFinite(value) && value >= 0);
 	const fallbackFromPrice =
 		tokenPriceCandidates.length > 0
-			? formatFromPrice(Math.min(...tokenPriceCandidates), "1M tokens", format.number)
+			? formatFromPrice(Math.min(...tokenPriceCandidates), "1M tokens")
 			: null;
 	const normalizedFromPriceUnit = normalizeFromPriceUnit(model.lowest_from_price_unit);
 	const parsedFromPrice =
@@ -738,7 +684,7 @@ function ModelCardImpl({
 	// The API's headline price wins when present; the derivation above is the
 	// fallback for rows that do not carry one yet.
 	const headline = model.pricing_summary;
-	const headlinePrice = (value: number) => formatHeadlinePrice(value, format.number);
+	const headlinePrice = formatUsdHeadlinePrice;
 	const headlineSummary = !headline
 		? null
 		: headline.kind === "free"
@@ -814,7 +760,6 @@ function ModelCardImpl({
 			value: formatPriceWithUnit(
 				model.lowest_standard_input_price,
 				model.lowest_standard_input_price_unit,
-				format.number,
 			),
 		},
 		{
@@ -824,7 +769,6 @@ function ModelCardImpl({
 			value: formatPriceWithUnit(
 				model.lowest_standard_output_price,
 				model.lowest_standard_output_price_unit,
-				format.number,
 			),
 		},
 	].filter((row) => Boolean(row.value));
@@ -835,7 +779,6 @@ function ModelCardImpl({
 			value: formatPriceWithUnit(
 				model.lowest_input_price,
 				fallbackInputUnit,
-				format.number,
 			),
 		},
 		{
@@ -844,7 +787,6 @@ function ModelCardImpl({
 			value: formatPriceWithUnit(
 				model.lowest_output_price,
 				fallbackOutputUnit,
-				format.number,
 			),
 		},
 	].filter((row) => Boolean(row.value));
@@ -957,7 +899,7 @@ function ModelCardImpl({
 			<>
 				{headline.input !== null ? (
 					<>
-						{formatCardUsd(headline.input)}{" "}
+						{formatUsdExact(headline.input)}{" "}
 						<span className="text-xs font-normal text-muted-foreground">{tPriceCard("in")}</span>
 					</>
 				) : null}
@@ -966,7 +908,7 @@ function ModelCardImpl({
 				) : null}
 				{headline.output !== null ? (
 					<>
-						{formatCardUsd(headline.output)}{" "}
+						{formatUsdExact(headline.output)}{" "}
 						<span className="text-xs font-normal text-muted-foreground">{tPriceCard("out")}</span>
 					</>
 				) : null}
@@ -992,7 +934,7 @@ function ModelCardImpl({
 
 	const copyModelId = async () => {
 		try {
-			await navigator.clipboard.writeText(displayModelId);
+			if (!(await writeClipboardText(displayModelId))) throw new Error("Clipboard write failed");
 			setCopied(true);
 			setTimeout(() => setCopied(false), 1400);
 		} catch {
@@ -1152,7 +1094,7 @@ function ModelCardImpl({
 							<span key={operation.capability} className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/30 px-2 py-1">
 								<span className="text-muted-foreground">{t(`filtersUi.${operation.capability === "text.generate" ? "capabilityTextGeneration" : "modalityDecisions"}`)}</span>
 								<span className="font-medium tabular-nums">
-									{t("input")} {formatPrice(operation.input, format.number, { allowZero: true }) ?? "—"} / {t("output")} {formatPrice(operation.output, format.number, { allowZero: true }) ?? "—"} · {tDetail("pricing.perMillionTokens")}
+									{t("input")} {formatUsdPrice(operation.input, { allowZero: true }) ?? "—"} / {t("output")} {formatUsdPrice(operation.output, { allowZero: true }) ?? "—"} · {tDetail("pricing.perMillionTokens")}
 								</span>
 							</span>
 						)) : <Link href={`${modelHref}/pricing`} className="rounded-md border border-border/60 px-2 py-1 underline underline-offset-2">{t("pricing")}</Link>) : null}

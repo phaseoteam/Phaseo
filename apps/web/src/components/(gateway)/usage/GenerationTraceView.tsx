@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { formatLatency } from "@phaseo/app-kit/format";
 import * as React from "react";
 import { useTranslations } from "@/i18n/react";
@@ -787,7 +788,7 @@ export function GenerationTraceView({ request, ioLog, timelineItems, providerNam
 							<div><div className="text-[10px] font-medium text-muted-foreground">{t("trace.payloadSize" as never)}</div><div className="mt-1 font-mono text-xs font-semibold tabular-nums">{ioLog?.bytes ? ioLog.bytes.toLocaleString() + " bytes" : t("usageGaps.copyNotRecorded" as never)}</div></div>
 							<div><div className="text-[10px] font-medium text-muted-foreground">{t("strings.Retention" as never)}</div><div className="mt-1 text-xs font-semibold">{ioLog?.retention_until ? formatWordyDateTime(ioLog.retention_until) : t("usageGaps.copyNotRecorded" as never)}</div></div>
 						</div>
-						{ioLogNotice ? <p className="rounded-md border border-amber-500/25 bg-amber-500/[0.06] p-3 text-xs text-amber-800 dark:text-amber-200">{ioLogNotice}</p> : null}
+						{ioLogNotice ? <Callout tone="warning">{ioLogNotice}</Callout> : null}
 						{payload ? <Collapsible className="rounded-md border border-border/60 bg-background/60">
 							<CollapsibleTrigger className="group/raw flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-3 text-left text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span>{t("trace.inspectRetainedPayload" as never)}</span><span className="text-muted-foreground transition-transform group-data-[panel-open]/raw:rotate-180">⌄</span></CollapsibleTrigger>
 							<CollapsibleContent hiddenUntilFound className="space-y-3 border-t border-border/60 p-3">
@@ -808,7 +809,7 @@ export function GenerationTraceView({ request, ioLog, timelineItems, providerNam
 									</div>
 								))}
 							</CollapsibleContent>
-						</Collapsible> : <div className="rounded-md border border-dashed border-border/70 p-4 text-xs text-muted-foreground">{ioLogNotice ?? t("trace.noRetainedIOPayloadIsAvailableForThisRequest" as never)}</div>}
+						</Collapsible> : <Empty size="compact" className="rounded-md border border-dashed border-border/80"><EmptyHeader><EmptyDescription>{ioLogNotice ?? t("trace.noRetainedIOPayloadIsAvailableForThisRequest" as never)}</EmptyDescription></EmptyHeader></Empty>}
 					</div>
 				</LifecycleStep>
 			</div>

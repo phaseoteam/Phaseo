@@ -1,3 +1,4 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import { useMemo, useState, useTransition } from "react";
@@ -41,7 +42,6 @@ export function DataContributionSettingsCard({ initial }: { initial: DataContrib
 	const t = useTranslations("SettingsUI");
 	const locale = useLocale();
 	const format = useDisplayFormatters();
-	const formatMoney = (nanos: number) => format.number(nanos / 1_000_000_000, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4, notation: "standard" });
 	const s = (key: string) => t(settingsStringKey(key) as never);
 	const router = useRouter();
 	const [enabled, setEnabled] = useState(initial.enabled);
@@ -130,7 +130,7 @@ export function DataContributionSettingsCard({ initial }: { initial: DataContrib
 			<div className="grid border-b sm:grid-cols-3">
 				<div className="flex items-center gap-3 border-b p-4 sm:border-b-0 sm:border-r"><Percent className="size-4 text-emerald-600" /><div><div className="text-xs text-muted-foreground">{s("Discount")}</div><div className="font-semibold">{discount}% {s("per request")}</div></div></div>
 				<div className="flex items-center gap-3 border-b p-4 sm:border-b-0 sm:border-r"><Database className="size-4 text-sky-600" /><div><div className="text-xs text-muted-foreground">{s("Retained (30 days)")}</div><div className="font-semibold">{format.number(initial.contributions30d)} {s("requests")}</div></div></div>
-				<div className="flex items-center gap-3 p-4"><BarChart3 className="size-4 text-violet-600" /><div><div className="text-xs text-muted-foreground">{s("Discount earned")}</div><div className="font-semibold">{formatMoney(initial.discountNanos30d)}</div></div></div>
+				<div className="flex items-center gap-3 p-4"><BarChart3 className="size-4 text-violet-600" /><div><div className="text-xs text-muted-foreground">{s("Discount earned")}</div><div className="font-semibold">{formatUsd(initial.discountNanos30d / 1_000_000_000)}</div></div></div>
 			</div>
 
 			<div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(280px,.8fr)]">

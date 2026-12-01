@@ -5,6 +5,7 @@ import { useTranslations } from "@/i18n/react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { writeClipboardText } from "@/lib/clipboard";
 
 export const NOTIFICATION_SIGNATURE_DOCS_URL = "https://phaseo.app/docs/v1/guides/workspace-notifications#verify-webhook-signatures";
 
@@ -21,7 +22,7 @@ export default function NotificationSigningSecretDialog({ revealed, onClose }: {
 	async function copy() {
 		if (!revealed) return;
 		try {
-			await navigator.clipboard.writeText(revealed.secret);
+			if (!(await writeClipboardText(revealed.secret))) throw new Error("Clipboard write failed");
 			setCopied(true);
 			window.setTimeout(() => setCopied(false), 1800);
 			toast.success(t("notificationCopy.secretCopied"));

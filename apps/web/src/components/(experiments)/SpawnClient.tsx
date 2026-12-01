@@ -36,6 +36,7 @@ import {
 } from "@/lib/experiments/spawnManifest";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/i18n/react";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type CopyTarget = "spawn-command" | "bootstrap-command";
 
@@ -158,7 +159,7 @@ export default function SpawnClient() {
 			return;
 		}
 		try {
-			await navigator.clipboard.writeText(value);
+			if (!(await writeClipboardText(value))) throw new Error("Clipboard write failed");
 			setCopyFeedback({
 				target,
 				status: "success",
@@ -176,7 +177,7 @@ export default function SpawnClient() {
 	return (
 		<div className="container mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-10">
 			<div className="space-y-3">
-				<div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 px-3 py-1 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
+				<div className="inline-flex items-center gap-2 rounded-md border border-zinc-200 px-3 py-1 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
 					<FlaskConical className="h-3.5 w-3.5" />
 					{t("experimentTag")}
 				</div>

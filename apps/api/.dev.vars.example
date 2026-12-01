@@ -27,6 +27,9 @@ AMAZON_BEDROCK_API_KEY=replace-with-a-bedrock-api-key
 # SCALEDOWN_API_KEY=replace-with-a-scaledown-api-key
 # SCALEDOWN_BASE_URL=https://api.scaledown.xyz
 
+# Keys for providers without a binding of their own, as one JSON object (see README).
+# GATEWAY_PROVIDER_KEYS={"PARETO_INFERENCE_API_KEY":"replace-me","MODAL_API_KEY":"wk-id.ws-secret"}
+
 # Optional SigV4 alternative to AMAZON_BEDROCK_API_KEY.
 # AWS_ACCESS_KEY_ID=replace-with-an-access-key-id
 # AWS_SECRET_ACCESS_KEY=replace-with-a-secret-access-key

@@ -13,6 +13,8 @@ import type { Endpoint } from "@core/types";
 import type { IRChatRequest, IREmbeddingsRequest } from "@core/ir";
 import type { GatewayBindings } from "@/runtime/env";
 import { installLoopbackOnlyFetchGuard } from "../helpers/network-guard";
+import { BINDING_KEYS } from "@/runtime/env.binding-keys";
+import { GATEWAY_PROVIDER_KEYS_BINDING } from "@/runtime/provider-key-bundle";
 import { interactionSseEvents } from "../helpers/google-interactions-sse";
 import { mountNativeMediaFixtures } from "./native-media-fixtures";
 
@@ -565,9 +567,15 @@ function buildAimockBindings(): Partial<GatewayBindings> {
         NODE_ENV: "test",
     };
 
+    // Providers without a binding of their own read their key from the GATEWAY_PROVIDER_KEYS bundle,
+    // exactly as in production.
+    const bindingKeys = new Set<string>(BINDING_KEYS);
+    const bundledKeys: Record<string, string> = {};
     for (const config of Object.values(OPENAI_COMPAT_CONFIG)) {
         if (config.apiKeyEnv) {
-            bindings[config.apiKeyEnv] = envValue(config.apiKeyEnv, `test-${config.apiKeyEnv.toLowerCase()}`);
+            const value = envValue(config.apiKeyEnv, `test-${config.apiKeyEnv.toLowerCase()}`);
+            if (bindingKeys.has(config.apiKeyEnv)) bindings[config.apiKeyEnv] = value;
+            else bundledKeys[config.apiKeyEnv] = value;
         }
         if (config.baseUrlEnv) {
             // Keep DeepSeek isolated so its native Responses route uses the deterministic custom mount.
@@ -576,6 +584,8 @@ function buildAimockBindings(): Partial<GatewayBindings> {
                 : AIMOCK_BASE_URL;
         }
     }
+
+    bindings[GATEWAY_PROVIDER_KEYS_BINDING] = JSON.stringify(bundledKeys);
 
     // Preserve native regional URL validation; the fetch wrapper below sends only
     // these exact native test hosts to loopback after the executor builds its URL.
@@ -756,9 +766,15 @@ export async function startAimock(): Promise<LLMock> {
         const guardedFetch = globalThis.fetch;
         const vertexHosts = new Set(["aiplatform.googleapis.com", "aiplatform.eu.rep.googleapis.com", "europe-west1-aiplatform.googleapis.com", "us-central1-aiplatform.googleapis.com"]);
         const ovhHosts = new Set(["stable-diffusion-xl.endpoints.kepler.ai.cloud.ovh.net", "nvr-tts-en-us.endpoints.kepler.ai.cloud.ovh.net"]);
+        // OpenAI-compatible providers whose base URL is a constant (no *_BASE_URL binding) are sent to AIMock by host.
+        const fixedCompatHosts = new Set(
+            Object.values(OPENAI_COMPAT_CONFIG)
+                .filter((config) => !config.baseUrlEnv && config.baseUrl)
+                .map((config) => new URL(config.baseUrl!).hostname),
+        );
         globalThis.fetch = ((input, init) => {
             const url = new URL(input instanceof Request ? input.url : String(input));
-            if (url.protocol === "https:" && !url.username && !url.password && (vertexHosts.has(url.hostname) || ovhHosts.has(url.hostname))) {
+            if (url.protocol === "https:" && !url.username && !url.password && (vertexHosts.has(url.hostname) || ovhHosts.has(url.hostname) || fixedCompatHosts.has(url.hostname))) {
                 const prefix = ovhHosts.has(url.hostname) ? "/native-media/ovhcloud" : "";
                 const mapped = `${AIMOCK_BASE_URL}${prefix}${url.pathname}${url.search}`;
                 return guardedFetch(input instanceof Request ? new Request(mapped, input) : mapped, init);

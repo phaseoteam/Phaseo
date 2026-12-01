@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
 import type { PageMetadata } from "@/lib/seo/metadataTypes";
 import Link from "@/components/link";
 import { notFound } from "@/lib/navigation";
@@ -291,12 +292,14 @@ export default function FamilyPage() {
 							})}
 						</ol>
 					) : (
-						<div className="border-y border-dashed border-border/70 py-14 text-center">
-							<Layers3 className="mx-auto size-6 text-muted-foreground" />
-							<p className="mt-3 text-sm text-muted-foreground">
-								{t("noMembers")}
-							</p>
-						</div>
+						<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+							<EmptyHeader>
+								<EmptyMedia variant="icon">
+									<Layers3 className="h-5 w-5" />
+								</EmptyMedia>
+								<EmptyDescription>{t("noMembers")}</EmptyDescription>
+							</EmptyHeader>
+						</Empty>
 					)}
 				</section>
 					</div>

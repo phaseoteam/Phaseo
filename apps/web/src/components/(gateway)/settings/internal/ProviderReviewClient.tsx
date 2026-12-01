@@ -1,10 +1,12 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import * as React from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
-import { Check, ChevronLeft, ChevronRight, CircleAlert, Clock3, Search, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Clock3, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { fetchMoreProviderApplicationsAction, reviewProviderApplicationAction } from "@/features/settings/internal/provider-review/actions";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -215,7 +217,7 @@ function ownershipProofLabel(provider: InternalProviderApplication): string {
 						<CardContent className="space-y-4 p-4">
 							<div className="flex flex-col gap-4 xl:flex-row xl:items-start">
 								<div className="min-w-0 flex-1 space-y-3">
-									<div className="flex flex-wrap items-center gap-2"><CardTitle className="text-base">{provider.name}</CardTitle>{provider.application_type === "claim" ? <span className="inline-flex w-fit rounded-full border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{t("current.ownershipClaim")}</span> : null}<span className={cn("inline-flex w-fit rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize", statusTone(provider.review_status))}>{statusLabel(provider.review_status)}</span></div>
+									<div className="flex flex-wrap items-center gap-2"><CardTitle className="text-base">{provider.name}</CardTitle>{provider.application_type === "claim" ? <span className="inline-flex w-fit rounded-[4px] border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{t("current.ownershipClaim")}</span> : null}<span className={cn("inline-flex w-fit rounded-[4px] border px-2 py-0.5 text-[11px] font-medium capitalize", statusTone(provider.review_status))}>{statusLabel(provider.review_status)}</span></div>
 									<p className="-mt-2 font-mono text-xs text-muted-foreground">{provider.provider_slug}</p>
 									<dl className="grid gap-x-6 gap-y-3 rounded-lg bg-muted/30 p-3 text-xs sm:grid-cols-2 2xl:grid-cols-4">
 										<div className="min-w-0"><dt className="text-muted-foreground">{tx("Common.search.palette.navigationItems.nav-contact" as never)}</dt><dd className="mt-0.5 truncate font-medium">{provider.contact_email ? <a className="underline-offset-4 hover:underline" href={`mailto:${provider.contact_email}`}>{provider.contact_email}</a> : <span className="text-rose-700 dark:text-rose-300">{t("current.missing")}</span>}</dd></div>
@@ -225,10 +227,9 @@ function ownershipProofLabel(provider: InternalProviderApplication): string {
 										<div className="min-w-0"><dt className="text-muted-foreground">{t("current.submitted")}</dt><dd className="mt-0.5 truncate font-medium">{provider.submitted_at ? formatDate(provider.submitted_at, locale) : tx("Common.status.unknown" as never)}</dd></div>
 										<div className="min-w-0"><dt className="text-muted-foreground">{tx("Common.ui.modelCreation.form.endpoint" as never)}</dt><dd className="mt-0.5 truncate font-medium">{provider.base_url || t("current.notConfigured")}</dd></div>
 									</dl>
-									<div className={cn("flex items-start gap-2 rounded-lg border px-3 py-2 text-xs", provider.technical_ready ? "border-emerald-200 bg-emerald-50/70 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:text-emerald-300" : "border-amber-200 bg-amber-50/70 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200")}>
-										{provider.technical_ready ? <Check className="mt-0.5 size-3.5 shrink-0" /> : <CircleAlert className="mt-0.5 size-3.5 shrink-0" />}
-										<div><p className="font-medium">{provider.technical_ready ? t("current.routeReady") : t("current.routeNeeded")}</p><p className="mt-0.5 leading-5">{readinessDescription}</p></div>
-									</div>
+									<Callout tone={provider.technical_ready ? "success" : "warning"} title={provider.technical_ready ? t("current.routeReady") : t("current.routeNeeded")}>
+										{readinessDescription}
+									</Callout>
 									{provider.review_reason ? <p className="text-xs text-rose-700 dark:text-rose-300">{t("current.reviewNote", { note: provider.review_reason })}</p> : null}
 								</div>
 								<div className="grid shrink-0 grid-cols-2 gap-2 xl:w-64">
@@ -247,7 +248,7 @@ function ownershipProofLabel(provider: InternalProviderApplication): string {
 					</Card>;
 				})}
 					<QueuePagination page={applicationPage} pageSize={APPLICATION_PAGE_SIZE} total={filteredApplications.length} onPageChange={setApplicationPage} kind="applications" />
-				</div> : <div className="rounded-xl border border-dashed border-border/80 px-6 py-12 text-center"><p className="font-medium">{t("current.noApplications")}</p><p className="mt-1 text-sm text-muted-foreground">{t("current.searchApplicationsHelp")}</p></div>}
+				</div> : <Empty className="rounded-xl border border-dashed border-border/80 p-8"><EmptyHeader><EmptyTitle>{t("current.noApplications")}</EmptyTitle><EmptyDescription>{t("current.searchApplicationsHelp")}</EmptyDescription></EmptyHeader></Empty>}
 				{nextApplicationCursor ? <div className="flex flex-col items-center gap-2 border-t border-border/70 pt-4"><Button type="button" variant="outline" onClick={() => void loadMoreApplications()} disabled={loadingMoreApplications}>{loadingMoreApplications ? t("current.loadingApplications") : t("current.loadApplications")}</Button><p className="text-xs text-muted-foreground">{t("current.loadedOnly")}</p></div> : null}
 			</section>
 	</div>;

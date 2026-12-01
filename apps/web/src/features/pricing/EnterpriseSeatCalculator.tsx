@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ENTERPRISE_BASE_INCLUDED_MEMBERS, ENTERPRISE_MAX_QUOTED_MEMBERS, ENTERPRISE_MAX_SELF_SERVE_MEMBERS, ENTERPRISE_MEMBER_OVERAGE_USD, ENTERPRISE_MIN_SELF_SERVE_MEMBERS, enterpriseTierForMembers } from "@/lib/billing/enterprisePricing";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { MONEY_LOCALE } from "@/lib/displayPreferences";
+import { formatUsd } from "@phaseo/app-kit/format";
 
 const features = [
 	"sso",
@@ -62,7 +63,6 @@ export function EnterpriseSeatCalculator() {
 	const translate = t as unknown as (key: string, values?: Record<string, unknown>) => string;
 	const format = useDisplayFormatters();
 	const formatNumber = (value: number) => format.number(value, { notation: "standard" });
-	const formatUsd = (value: number) => format.number(value, { style: "currency", currency: "USD", maximumFractionDigits: 2, notation: "standard" });
 	const minimumCreditFee = format.number(1, { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 	const [members, setMembers] = useState(ENTERPRISE_BASE_INCLUDED_MEMBERS);
 	const pricing = enterpriseTierForMembers(members);

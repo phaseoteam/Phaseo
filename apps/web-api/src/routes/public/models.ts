@@ -11,7 +11,9 @@ import { fetchModelPricingSources, publicPricingRouteIdentity } from "@/models/p
 import { publicProviderDisplayName, publicProviderPayload, STEALTH_PROVIDER_DISPLAY_NAME } from "@/models/provider-identity";
 import { buildFreeRouterCatalogueRow, fetchFreeRouterOverview } from "@/models/free-router";
 import { normalizeModelLicense } from "@/models/license";
+import { sharedModelPricingRows, sharedProviderAttemptHealthRows, sharedStealthProviderIds } from "@/models/shared-model-queries";
 import { withPublicCache, type PublicCachePolicy } from "@/http/cache";
+import { mapProfileRows } from "@/benchmarks/reader";
 import {
 	attemptHealthByHour,
 	attemptHealthOverHours,
@@ -318,14 +320,8 @@ export function internalProviderFilters(
 	}))].sort();
 }
 
-async function stealthProviderIdsForModel(env: Env, modelId: string): Promise<Set<string>> {
-	const { data, error } = await getDataClient(env)
-		.from("v2_model_provider_routes")
-		.select("provider_slug")
-		.eq("model_slug", modelId)
-		.eq("is_stealth", true);
-	if (error) throw error;
-	return new Set((data ?? []).map((row) => String(row.provider_slug ?? "").trim()).filter(Boolean));
+function stealthProviderIdsForModel(env: Env, modelId: string): Promise<Set<string>> {
+	return sharedStealthProviderIds(env, modelId);
 }
 
 function mapUsageDailyRow(row: Record<string, unknown>, stealthProviderIds: ReadonlySet<string> = new Set()) {
@@ -367,13 +363,14 @@ async function modelAliases(env: Env, modelId: string): Promise<string[]> {
 }
 
 function benchmarkType(value: unknown): "percentage" | "numerical" | null { const normalized = String(value ?? "").trim().toLowerCase(); return ["percentage", "percent", "pct", "%"].includes(normalized) ? "percentage" : ["numerical", "numeric", "number"].includes(normalized) ? "numerical" : null; }
-function benchmarkScore(value: unknown, percentage: boolean): number | null { const match = typeof value === "number" ? value : typeof value === "string" ? Number.parseFloat(value.match(/[-+]?[0-9]*\.?[0-9]+/)?.[0] ?? "") : Number.NaN; if (!Number.isFinite(match)) return null; return percentage && Math.abs(match) > 0 && Math.abs(match) <= 1 ? match * 100 : match; }
+/** Percentages on the 0-100 scale. Synced leaderboard results (source_id set) are stored in points already; hand-entered ones may be fractions. */
+function benchmarkScore(value: unknown, percentage: boolean, sourceId?: unknown): number | null { const match = typeof value === "number" ? value : typeof value === "string" ? Number.parseFloat(value.match(/[-+]?[0-9]*\.?[0-9]+/)?.[0] ?? "") : Number.NaN; if (!Number.isFinite(match)) return null; if (sourceId) return match; return percentage && Math.abs(match) > 0 && Math.abs(match) <= 1 ? match * 100 : match; }
 function scoreDisplay(value: number | null, percentage: boolean, fallback: unknown): string { if (value == null) return fallback == null ? "-" : String(fallback); const formatted = value % 1 === 0 || Math.abs(value) >= 100 ? value.toFixed(0) : value.toFixed(2); return percentage ? `${formatted}%` : formatted; }
 function benchmarkHighlights(results: Array<Record<string, unknown>>) {
 	const selected = new Map<string, Record<string, unknown>>();
 	for (const result of results) {
 		const benchmark = (Array.isArray(result.benchmark) ? result.benchmark[0] : result.benchmark) as Record<string, unknown> | null; const id = String(result.benchmark_id ?? benchmark?.id ?? ""); if (!id) continue;
-		const type = benchmarkType(benchmark?.type); const percentage = type ? type === "percentage" : typeof result.score === "string" && result.score.includes("%"); const score = benchmarkScore(result.score, percentage); const candidate = { ...result, _benchmark: benchmark ?? {}, _score: score, _percentage: percentage };
+		const type = benchmarkType(benchmark?.type); const percentage = type ? type === "percentage" : typeof result.score === "string" && result.score.includes("%"); const score = benchmarkScore(result.score, percentage, result.source_id); const candidate = { ...result, _benchmark: benchmark ?? {}, _score: score, _percentage: percentage };
 		const previous = selected.get(id); if (!previous) { selected.set(id, candidate); continue; }
 		const rank = typeof result.rank === "number" ? result.rank : null; const previousRank = typeof previous.rank === "number" ? previous.rank : null;
 		if (rank != null && (previousRank == null || rank < previousRank)) { selected.set(id, candidate); continue; } if (rank != null && previousRank != null && rank > previousRank) continue;
@@ -1471,21 +1468,16 @@ publicModelsRouter.get("/:modelId/effective-pricing-daily", async (c) => {
  * RPC is not deployed yet or fails, the model page keeps its request-level uptime.
  */
 async function loadProviderAttemptHealth(
-	client: ReturnType<typeof getDataClient>,
+	env: Env,
 	modelId: string,
 	windowDays: number,
 ): Promise<ProviderAttemptHealth[]> {
 	try {
-		const result = await client.rpc("get_v2_model_provider_attempt_health", { p_model_slug: modelId, p_window_days: windowDays });
-		if (result.error) {
-			if (!isMissingAttemptHealthRpcError(result.error)) {
-				console.error("[web-api/models] provider attempt health failed", { modelId, error: result.error });
-			}
-			return [];
-		}
-		return parseAttemptHealthRows(result.data);
+		return parseAttemptHealthRows(await sharedProviderAttemptHealthRows(env, modelId, windowDays));
 	} catch (error) {
-		console.error("[web-api/models] provider attempt health failed", { modelId, error });
+		if (!isMissingAttemptHealthRpcError(error as { code?: string | null; message?: string | null })) {
+			console.error("[web-api/models] provider attempt health failed", { modelId, error });
+		}
 		return [];
 	}
 }
@@ -1507,7 +1499,7 @@ publicModelsRouter.get("/:modelId/provider-health", async (c) => {
 		const client = getDataClient(c.env);
 		const [v2, attemptHealthRows] = await Promise.all([
 			client.rpc("get_v2_model_provider_tier_health_metrics", { p_model_slug: modelId, p_window_days: windowDays, p_percentile: percentile / 100 }),
-			loadProviderAttemptHealth(client, modelId, windowDays),
+			loadProviderAttemptHealth(c.env, modelId, windowDays),
 		]);
 		let healthError = v2.error;
 		let healthData = v2.data;
@@ -1643,7 +1635,7 @@ publicModelsRouter.get("/:modelId/benchmarks", async (c) => {
 				id: row.result_id, benchmark_id: row.benchmark_id, score: row.score, score_numeric: row.score_numeric,
 				is_self_reported: row.is_self_reported, other_info: row.other_info, source_link: row.source_link,
 				created_at: row.created_at, updated_at: row.updated_at, rank: row.result_rank, occur_idx: row.occur_idx,
-				variant: row.variant, result_key: row.result_key,
+				variant: row.variant, result_key: row.result_key, source_id: row.source_id ?? null,
 				benchmark: { id: row.benchmark_id, name: row.benchmark_name, category: row.category, link: row.link, total_models: row.total_models, ascending_order: row.ascending_order, type: row.benchmark_type },
 			}));
 			return withPublicCache(c.json({ modelId, results, highlights: benchmarkHighlights(results), source: "v2" }), sectionPolicy("benchmarks", modelId));
@@ -1652,6 +1644,20 @@ publicModelsRouter.get("/:modelId/benchmarks", async (c) => {
 	} catch (error) {
 		console.error("[web-api/models] benchmarks failed", { modelId, error });
 		return c.json({ error: "benchmarks_unavailable" }, 503);
+	}
+});
+
+/** Every benchmark result for the model, ranked in the database, for the model page's benchmark section. */
+publicModelsRouter.get("/:modelId/benchmark-profile", async (c) => {
+	const modelId = c.req.param("modelId");
+	try {
+		const { data, error } = await getDataClient(c.env).rpc("get_model_benchmark_profile", { p_model_slug: modelId });
+		if (error) throw error;
+		const results = mapProfileRows((Array.isArray(data) ? data : []) as Array<Record<string, unknown>>);
+		return withPublicCache(c.json({ modelId, results }), sectionPolicy("benchmarks", modelId));
+	} catch (error) {
+		console.error("[web-api/models] benchmark profile failed", { modelId, error });
+		return c.json({ error: "benchmark_profile_unavailable" }, 503);
 	}
 });
 
@@ -1718,25 +1724,17 @@ publicModelsRouter.get("/:modelId/subscription-plans", async (c) => {
 publicModelsRouter.get("/:modelId/pricing", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
-		const client = getDataClient(c.env);
 		const requestedServiceTier = c.req.query("service_tier")?.trim().toLowerCase() || null;
-		const v2Pricing = await client.rpc("get_v2_model_pricing", {
-			p_model_slug: modelId,
-			p_region: c.req.query("region")?.trim().toLowerCase() || null,
-			p_service_tier: requestedServiceTier,
-		});
-		if (!v2Pricing.error && Array.isArray(v2Pricing.data)) {
-			const providers = publicProviderPayload(v2Pricing.data as Array<Record<string, unknown>>);
-			if (c.req.query("shape") === "source") {
-				return withPublicCache(c.json({
-					modelId,
-					provider_rows: providers.map((row) => row.provider).filter(Boolean),
-					pricing_rules: providers.flatMap((row) => Array.isArray(row.pricing_rules) ? row.pricing_rules : []),
-				}), sectionPolicy("pricing", modelId));
-			}
-			return withPublicCache(c.json({ modelId, providers }), sectionPolicy("pricing", modelId));
+		const pricingRows = await sharedModelPricingRows(c.env, modelId, c.req.query("region")?.trim().toLowerCase() || null, requestedServiceTier);
+		const providers = publicProviderPayload(pricingRows);
+		if (c.req.query("shape") === "source") {
+			return withPublicCache(c.json({
+				modelId,
+				provider_rows: providers.map((row) => row.provider).filter(Boolean),
+				pricing_rules: providers.flatMap((row) => Array.isArray(row.pricing_rules) ? row.pricing_rules : []),
+			}), sectionPolicy("pricing", modelId));
 		}
-		throw v2Pricing.error ?? new Error("V2 pricing query returned an invalid payload");
+		return withPublicCache(c.json({ modelId, providers }), sectionPolicy("pricing", modelId));
 	} catch (error) {
 		console.error("[web-api/models] pricing failed", { modelId, error });
 		return c.json({ error: "pricing_unavailable" }, 503);
@@ -1818,7 +1816,7 @@ publicModelsRouter.get("/:modelId/performance", async (c) => {
 				p_context_bucket: contextBucket,
 			}),
 			stealthProviderIdsForModel(c.env, modelId),
-			includeHealth ? loadProviderAttemptHealth(client, modelId, 3) : Promise.resolve([] as ProviderAttemptHealth[]),
+			includeHealth ? loadProviderAttemptHealth(c.env, modelId, 3) : Promise.resolve([] as ProviderAttemptHealth[]),
 		]);
 		let performance: Record<string, any> | null = null;
 		if (!v2.error && v2.data && !Array.isArray(v2.data) && typeof v2.data === "object") {

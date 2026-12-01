@@ -1,5 +1,6 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import type { ReactNode } from "react";
-import { Sparkles, X } from "lucide-react";
+import { Route, X } from "lucide-react";
 import { useTranslations } from "@/i18n/react";
 import { Link } from "@/i18n/navigation";
 import { Logo } from "@/components/Logo";
@@ -18,7 +19,6 @@ import {
 	CUSTOM_PLAN,
 	DEFAULT_ANSWERS_PER_PERSON_HOUR,
 	DEFAULT_SLACK_AGENT_MODEL,
-	formatUsd,
 	isAutoModel,
 	MAX_ALLOWED_MODELS,
 	TURN_COST_LIMIT_USD,
@@ -199,7 +199,7 @@ export function ModelChoiceFields({ enabled, models, autoAvailable, disabled, pr
 								const label = isAutoModel(id) ? t("auto") : option ? `${option.organisationName}: ${option.label}` : id;
 								return (
 									<li key={id} className="flex items-center gap-3 px-3 py-2">
-										{option ? <Logo id={option.organisationId} alt={option.organisationName} width={20} height={20} className="size-5 shrink-0 object-contain" /> : <Sparkles className="size-5 shrink-0 text-muted-foreground" aria-hidden />}
+										{option ? <Logo id={option.organisationId} alt={option.organisationName} width={20} height={20} className="size-5 shrink-0 object-contain" /> : <Route className="size-5 shrink-0 text-muted-foreground" aria-hidden />}
 										<span className="min-w-0 flex-1">
 											<span className="block truncate text-sm font-medium">{label}</span>
 											<span className="block truncate text-[11px] text-muted-foreground">{id}</span>

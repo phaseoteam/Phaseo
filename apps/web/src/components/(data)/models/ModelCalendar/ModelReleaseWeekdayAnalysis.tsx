@@ -512,7 +512,7 @@ export default function ModelReleaseWeekdayAnalysis({
 					{analysis.weekdayStats.map((entry) => (
 						<div
 							key={entry.label}
-							className="rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"
+							className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"
 						>
 							<span className="inline-flex items-center gap-1.5 font-medium">
 								<span
