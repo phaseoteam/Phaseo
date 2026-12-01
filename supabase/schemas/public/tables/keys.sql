@@ -92,6 +92,11 @@ CREATE TRIGGER protect_revoked_key_status
   FOR EACH ROW
   EXECUTE FUNCTION public.protect_revoked_key_status();
 
+CREATE TRIGGER refuse_restricted_workspace_insert
+  BEFORE INSERT ON public.keys
+  FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
 CREATE TRIGGER revoke_oauth_refresh_tokens_for_inactive_key
   AFTER UPDATE OF status ON public.keys
   FOR EACH ROW

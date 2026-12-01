@@ -44,6 +44,11 @@ CREATE TRIGGER workspaces_apply_signup_restriction
   FOR EACH ROW
   EXECUTE FUNCTION private.apply_workspace_signup_restriction();
 
+CREATE TRIGGER refuse_restricted_workspace_delete
+  BEFORE DELETE ON public.workspaces
+  FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
 CREATE TRIGGER set_workspace_kind_trigger
   BEFORE INSERT OR UPDATE OF name, tier, workspace_kind ON public.workspaces
   FOR EACH ROW

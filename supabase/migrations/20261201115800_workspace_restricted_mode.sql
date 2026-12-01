@@ -1470,3 +1470,72 @@ REVOKE ALL ON FUNCTION "public"."gateway_fetch_request_context_without_workspace
 GRANT EXECUTE ON FUNCTION "public"."gateway_fetch_request_context_without_workspace_budget"(uuid, text, text, uuid) TO "postgres";
 
 REVOKE ALL ON FUNCTION "public"."gateway_fetch_request_context_without_workspace_budget"(uuid, text, text, uuid) FROM PUBLIC, "anon", "authenticated";
+
+-- 7. Database backstop: whichever role or route writes, a restricted workspace cannot be
+--    deleted and gets no new keys, management keys, provider keys, invites or join requests.
+--    Staff unrestrict a workspace before deleting it. Revoking existing keys stays allowed.
+CREATE OR REPLACE FUNCTION private.refuse_restricted_workspace_write()
+  RETURNS TRIGGER
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path TO ''
+  AS $function$
+begin
+  -- The database backstop for workspace restricted mode, whichever role or route writes: a
+  -- restricted workspace cannot be deleted (staff unrestrict it first), and no key, management
+  -- key, provider key, invite or join request can be added to it. Revoking or deleting existing
+  -- keys stays allowed.
+  if tg_op = 'DELETE' then
+    if old.restricted_at is not null then
+      raise exception 'workspace_restricted'
+        using detail = 'Workspace ' || old.id || ' is restricted and cannot be deleted. Unrestrict it first.';
+    end if;
+    return old;
+  end if;
+
+  if exists (
+    select 1 from public.workspaces w
+    where w.id = new.workspace_id and w.restricted_at is not null
+  ) then
+    raise exception 'workspace_restricted'
+      using detail = 'Workspace ' || new.workspace_id || ' is restricted, so nothing can be added to ' || tg_table_name || '.';
+  end if;
+  return new;
+end;
+$function$;
+
+REVOKE ALL ON FUNCTION "private"."refuse_restricted_workspace_write"() FROM PUBLIC;
+
+REVOKE ALL ON FUNCTION "private"."refuse_restricted_workspace_write"() FROM "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."refuse_restricted_workspace_write"() TO "postgres";
+
+CREATE OR REPLACE TRIGGER refuse_restricted_workspace_insert
+  BEFORE INSERT ON public.keys
+  FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
+CREATE OR REPLACE TRIGGER refuse_restricted_workspace_insert
+  BEFORE INSERT ON public.management_keys
+  FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
+CREATE OR REPLACE TRIGGER refuse_restricted_workspace_insert
+  BEFORE INSERT ON public.byok_keys
+  FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
+CREATE OR REPLACE TRIGGER refuse_restricted_workspace_insert
+  BEFORE INSERT ON public.workspace_invites
+  FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
+CREATE OR REPLACE TRIGGER refuse_restricted_workspace_insert
+  BEFORE INSERT ON public.workspace_join_requests
+  FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
+CREATE OR REPLACE TRIGGER refuse_restricted_workspace_delete
+  BEFORE DELETE ON public.workspaces
+  FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();

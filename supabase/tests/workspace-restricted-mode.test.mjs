@@ -20,8 +20,27 @@ for (const path of [
   'public/functions/admin_list_workspace_restrictions.sql',
   'private/functions/gateway_context_access.sql',
   'public/functions/gateway_fetch_request_context_without_workspace_budget.sql',
+  'private/functions/refuse_restricted_workspace_write.sql',
 ]) {
   assert.ok(migration.includes(await schema(path)), `migration includes ${path}`);
+}
+// The database backstop: the same triggers in the migration and in each table's declarative file.
+const guardTriggers = [
+  ['keys', 'refuse_restricted_workspace_insert', 'BEFORE INSERT'],
+  ['management_keys', 'refuse_restricted_workspace_insert', 'BEFORE INSERT'],
+  ['byok_keys', 'refuse_restricted_workspace_insert', 'BEFORE INSERT'],
+  ['workspace_invites', 'refuse_restricted_workspace_insert', 'BEFORE INSERT'],
+  ['workspace_join_requests', 'refuse_restricted_workspace_insert', 'BEFORE INSERT'],
+  ['workspaces', 'refuse_restricted_workspace_delete', 'BEFORE DELETE'],
+];
+for (const [table, name, timing] of guardTriggers) {
+  const body = `${name}\n  ${timing} ON public.${table}\n  FOR EACH ROW\n  EXECUTE FUNCTION private.refuse_restricted_workspace_write();`;
+  assert.ok(migration.includes(`CREATE OR REPLACE TRIGGER ${body}`), `migration creates ${name} on ${table}`);
+  assert.ok((await schema(`public/tables/${table}.sql`)).includes(`CREATE TRIGGER ${body}`), `${table}.sql declares ${name}`);
+}
+const manifest = JSON.parse(await readFile(new URL('../schemas/.pgdelta-export.json', import.meta.url), 'utf8'));
+for (const list of ['loadOrder', 'files']) {
+  assert.ok(manifest[list].includes('private/functions/refuse_restricted_workspace_write.sql'), `manifest ${list} lists the guard function`);
 }
 const workspacesSchema = await schema('public/tables/workspaces.sql');
 assert.match(workspacesSchema, /"restricted_at"\s+timestamp with time zone,/);
@@ -73,6 +92,11 @@ try {
     grant usage on schema public, private, auth to anon, authenticated, service_role;
     grant select on public.workspaces to authenticated;
     grant update (name) on public.workspaces to authenticated;
+    -- Tables the database backstop guards that the context fixture does not have, trimmed.
+    create table public.management_keys (id uuid primary key default gen_random_uuid(), workspace_id uuid not null, name text);
+    create table public.workspace_invites (id uuid primary key default gen_random_uuid(), workspace_id uuid not null, role text);
+    create table public.workspace_join_requests (id uuid primary key default gen_random_uuid(), workspace_id uuid not null, requester_user_id uuid);
+    grant all on public.keys, public.management_keys, public.byok_keys, public.workspace_invites, public.workspace_join_requests, public.workspaces to service_role;
   `);
   await db.exec(migration);
 
@@ -146,11 +170,38 @@ try {
   assert.equal((await rows('select * from public.admin_list_workspace_restrictions($1)', [wsA])).length, 1);
   assert.equal((await rows("select * from public.admin_list_workspace_restrictions('owner@example.com')")).length, 1);
 
+  // Database backstop, for the service role too (web-api and the gateway write with it): nothing
+  // can be added to a restricted workspace and it cannot be deleted; existing keys can still be revoked.
+  const guardedInserts = {
+    keys: `insert into public.keys(id,workspace_id,status,created_at) values (gen_random_uuid(),'${wsA}','active',now())`,
+    management_keys: `insert into public.management_keys(workspace_id,name) values ('${wsA}','m')`,
+    byok_keys: `insert into public.byok_keys(id,workspace_id,provider_id,enabled) values (gen_random_uuid(),'${wsA}','openai',true)`,
+    workspace_invites: `insert into public.workspace_invites(workspace_id,role) values ('${wsA}','member')`,
+    workspace_join_requests: `insert into public.workspace_join_requests(workspace_id,requester_user_id) values ('${wsA}','${users.normal}')`,
+  };
+  for (const [table, sql] of Object.entries(guardedInserts)) {
+    await assert.rejects(db.exec(sql), /workspace_restricted/, `no new ${table} row for a restricted workspace`);
+  }
+  await assert.rejects(db.query('delete from public.workspaces where id=$1', [wsA]), /workspace_restricted/, 'a restricted workspace cannot be deleted');
+  await assert.rejects(db.query('delete from public.workspaces where id=$1', [botWs.id]), /workspace_restricted/, 'nor an auto-restricted one');
+  await db.exec('reset role');
+  const spareKey = '20000000-0000-4000-8000-0000000000aa';
+  await db.exec(`alter table public.keys disable trigger refuse_restricted_workspace_insert;
+    insert into public.keys(id,workspace_id,status,created_at) values ('${spareKey}','${wsA}','active',now());
+    alter table public.keys enable trigger refuse_restricted_workspace_insert;`);
+  await db.exec('set role service_role');
+  await db.query(`update public.keys set status='revoked' where id=$1`, [spareKey]);
+  assert.equal((await one('select status from public.keys where id=$1', [spareKey])).status, 'revoked', 'revoking still works');
+
   // Unrestricting restores access; nothing is removed and history is kept.
   const unrestricted = await one('select * from public.set_workspace_restriction($1,false,$2,$3)', [wsA, 'Verified customer', staff]);
   assert.equal(unrestricted.changed, true);
   assert.equal(unrestricted.restricted_at, null);
   assert.deepEqual((await bundle()).context.key_ok, { ok: true, mode: 'first_party' });
+  for (const sql of Object.values(guardedInserts)) await db.exec(sql);
+  const unrestrictedWs = await one("select id from public.workspaces where slug='normal-personal'");
+  await db.query('delete from public.workspaces where id=$1', [unrestrictedWs.id]);
+  assert.equal((await rows('select id from public.workspaces where id=$1', [unrestrictedWs.id])).length, 0, 'an unrestricted workspace can still be deleted');
   await db.exec('reset role');
   assert.equal(Number((await one('select count(*)::int as n from public.keys where id=$1 and status=$2', [keyA, 'active'])).n), 1);
   const history = await rows('select action from public.workspace_restriction_events where workspace_id=$1 order by created_at, action', [wsA]);

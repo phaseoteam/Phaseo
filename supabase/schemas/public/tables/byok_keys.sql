@@ -57,6 +57,11 @@ CREATE TRIGGER gateway_workspace_publication
   FOR EACH ROW
   EXECUTE FUNCTION private.capture_gateway_workspace_publication();
 
+CREATE TRIGGER refuse_restricted_workspace_insert
+  BEFORE INSERT ON public.byok_keys
+  FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
 CREATE POLICY "byok_keys_no_oauth_client_insert" ON "public"."byok_keys"
   AS RESTRICTIVE
   FOR INSERT
