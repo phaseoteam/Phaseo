@@ -2,7 +2,7 @@ import { getSupabaseActor } from "@/lib/oauth/service";
 import type { AuthSuccess } from "@/pipeline/before/auth";
 import { getSupabaseAdmin } from "@/runtime/env";
 import { json } from "@/routes/utils";
-import { isMutatingMethod, workspaceRestrictedResponse } from "@/pipeline/before/guards";
+import { isMutatingMethod, isRestrictedRevocationRequest, workspaceRestrictedResponse } from "@/pipeline/before/guards";
 import { requestIdFor } from "@/runtime/request-id";
 
 // The dashboard calls a few control routes through web-api with the signed-in
@@ -49,8 +49,9 @@ export async function authenticateDashboardSession(req: Request, scopes: string[
 	const access = await workspaceAccess(workspaceId, actor.userId);
 	if (access === null) return json({ error: "forbidden" }, 403, NO_STORE);
 	const { role } = access;
-	// Restricted mode: members (and staff acting as them) can read, but no dashboard write goes through.
-	if (access.restricted && isMutatingMethod(req.method)) {
+	// Restricted mode: members (and staff acting as them) can read and revoke existing
+	// credentials, but no other dashboard write goes through.
+	if (access.restricted && isMutatingMethod(req.method) && !isRestrictedRevocationRequest(req.method, req.url)) {
 		return workspaceRestrictedResponse({ workspaceId, requestId: requestIdFor(req) });
 	}
 	return {

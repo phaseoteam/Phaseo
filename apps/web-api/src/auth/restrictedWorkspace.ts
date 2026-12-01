@@ -31,6 +31,32 @@ export function isWriteMethod(method: string): boolean {
 	return WRITE_METHODS.has(method.toUpperCase());
 }
 
+// Writes that only take access away, so a restricted workspace can still shut off credentials it already has:
+// deleting an API key, a management key, a BYOK provider key, an OAuth app or a trusted-workload policy, and
+// revoking a SCIM token. Matched on the path under /api/account/settings (the prefix is optional so routers
+// mounted at the root in tests match too). Every other write stays refused.
+const REVOCATION_PATHS: ReadonlyArray<RegExp> = [
+	/^\/keys\/[^/]+$/,
+	/^\/management-keys\/[^/]+$/,
+	/^\/byok\/[^/]+$/,
+	/^\/oauth-apps\/[^/]+$/,
+	/^\/teams\/[^/]+\/scim\/tokens\/[^/]+$/,
+	/^\/trusted-workloads\/policies\/[^/]+$/,
+];
+
+/** True for the credential revocations (all DELETEs) a restricted workspace may still make. */
+export function isRestrictedRevocationRequest(request: Request): boolean {
+	if (request.method.toUpperCase() !== "DELETE") return false;
+	let pathname: string;
+	try {
+		pathname = new URL(request.url).pathname;
+	} catch {
+		return false;
+	}
+	const path = pathname.replace(/\/+$/, "").replace(/^\/api\/account\/settings(?=\/)/, "");
+	return REVOCATION_PATHS.some((pattern) => pattern.test(path));
+}
+
 /**
  * For write routes that resolve their workspace without requireAccountWorkspace (deleting a team,
  * invites, join requests): throws WorkspaceRestrictedError when the workspace is restricted.

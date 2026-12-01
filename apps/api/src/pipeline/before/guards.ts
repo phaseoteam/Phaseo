@@ -12,6 +12,7 @@ import {
     normalizeTextBodySessionId,
 } from "@core/session-id";
 import { err } from "./http";
+import { withErrorObject } from "@core/error-object";
 import { extractModel, formatZodErrors, buildProviderCandidatesWithDiagnostics } from "./utils";
 import { fetchGatewayContext } from "./context";
 import { describeRetiredModel, findRetiredModelNotice } from "./retiredModels";
@@ -260,13 +261,61 @@ export function isMutatingMethod(method: string): boolean {
 }
 
 /**
- * Control-plane writes for a restricted workspace get the same 403 workspace_restricted as its
- * gateway requests; reads stay open so members can still see their account. Null when the write
- * may go ahead. A failed lookup lets it through: the write goes to the same database, where
- * private.refuse_restricted_workspace_write refuses new keys, invites and workspace deletion anyway.
+ * Writes that only take access away, so a restricted workspace can still shut off credentials
+ * it already has: deleting an API key (and clearing its cache entry), a management key, a BYOK
+ * provider key, an OAuth client, a workload identity trust policy or an authorised app, and
+ * revoking a SCIM token. Matched on method plus the path under /v1 (the control routes mount
+ * at the root of /v1). Everything else that creates or changes something stays refused.
  */
-export async function guardWorkspaceNotRestricted(args: { method: string; workspaceId: string; requestId: string }): Promise<Response | null> {
+const RESTRICTED_REVOCATION_ROUTES: ReadonlyArray<{ method: string; path: RegExp }> = [
+	{ method: "DELETE", path: /^\/keys\/[^/]+$/ },
+	{ method: "POST", path: /^\/keys\/[^/]+\/invalidate$/ },
+	{ method: "DELETE", path: /^\/management-keys\/[^/]+$/ },
+	{ method: "DELETE", path: /^\/byok\/[^/]+$/ },
+	{ method: "DELETE", path: /^\/identity\/scim\/tokens\/[^/]+$/ },
+	{ method: "DELETE", path: /^\/oauth-clients\/[^/]+$/ },
+	{ method: "DELETE", path: /^\/workload-identity\/policies\/[^/]+$/ },
+	{ method: "DELETE", path: /^\/me\/authorized-apps\/[^/]+$/ },
+];
+
+/** True for the credential revocations a restricted workspace may still make. */
+export function isRestrictedRevocationRequest(method: string, url: string): boolean {
+	let pathname: string;
+	try {
+		pathname = new URL(url).pathname;
+	} catch {
+		return false;
+	}
+	const path = pathname.replace(/\/+$/, "").replace(/^\/v1(?=\/)/, "").replace(/^\/control(?=\/)/, "");
+	const upper = method.toUpperCase();
+	return RESTRICTED_REVOCATION_ROUTES.some((route) => route.method === upper && route.path.test(path));
+}
+
+/** A failed restriction lookup on a write: temporary, so the caller retries rather than giving up. */
+export function workspaceRestrictionUnavailableResponse(args: { workspaceId: string; requestId: string }): Response {
+	const status = 503;
+	const body = withErrorObject({
+		error: "workspace_status_unavailable",
+		message: "Could not confirm this workspace's status, so the change was not made. Retry shortly.",
+		retryable: true,
+		request_id: args.requestId,
+		workspace_id: args.workspaceId,
+	}, status, { retryAfter: "1" });
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Retry-After": "1" },
+	});
+}
+
+/**
+ * Control-plane writes for a restricted workspace get the same 403 workspace_restricted as its
+ * gateway requests; reads and credential revocations stay open. Null when the request may go
+ * ahead. A failed lookup on a write fails closed with a retryable 503: not every write is
+ * covered by the database backstop (private.refuse_restricted_workspace_write), presets for one.
+ */
+export async function guardWorkspaceNotRestricted(args: { method: string; url?: string; workspaceId: string; requestId: string }): Promise<Response | null> {
 	if (!isMutatingMethod(args.method) || !args.workspaceId) return null;
+	if (args.url && isRestrictedRevocationRequest(args.method, args.url)) return null;
 	try {
 		const { data, error } = await getSupabaseAdmin()
 			.from("workspaces")
@@ -275,12 +324,12 @@ export async function guardWorkspaceNotRestricted(args: { method: string; worksp
 			.maybeSingle();
 		if (error) {
 			console.warn("workspace_restriction_lookup_failed", { workspaceId: args.workspaceId, error: error.message });
-			return null;
+			return workspaceRestrictionUnavailableResponse(args);
 		}
 		return (data as { restricted_at?: string | null } | null)?.restricted_at ? workspaceRestrictedResponse(args) : null;
 	} catch (error) {
 		console.warn("workspace_restriction_lookup_failed", { workspaceId: args.workspaceId, error: String(error) });
-		return null;
+		return workspaceRestrictionUnavailableResponse(args);
 	}
 }
 
@@ -517,7 +566,7 @@ export async function guardManagementAuth(req: Request, options: GuardAuthOption
     // Restricted mode: every control route that authenticates here (keys, management keys,
     // presets, guardrails, workspaces, ...) refuses writes for a restricted workspace.
     if (!auth.internal) {
-        const restricted = await guardWorkspaceNotRestricted({ method: req.method, workspaceId: auth.workspaceId, requestId });
+        const restricted = await guardWorkspaceNotRestricted({ method: req.method, url: req.url, workspaceId: auth.workspaceId, requestId });
         if (restricted) return { ok: false, response: restricted };
     }
     return {

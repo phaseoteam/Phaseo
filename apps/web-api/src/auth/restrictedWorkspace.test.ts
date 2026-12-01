@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "@/env";
 import app from "@/index";
-import { WORKSPACE_RESTRICTED_MESSAGE } from "./restrictedWorkspace";
+import { isRestrictedRevocationRequest, WORKSPACE_RESTRICTED_MESSAGE } from "./restrictedWorkspace";
 
 // Workspace restricted mode in web-api: every write to a restricted workspace is refused with one 403, from the
 // shared workspace guard (requireAccountWorkspace, and the credits routes' requireWorkspace). Supabase is faked
@@ -45,6 +45,9 @@ beforeEach(() => {
 			const owner = url.searchParams.get("owner_user_id");
 			const rows = workspaces.filter((workspace) => (id ? workspace.id === id : Boolean(owner)));
 			return answer(rows.map((workspace) => ({ id: workspace.id, owner_user_id: USER, slug: "personal", name: "Personal", logo_url: null, restricted_at: workspace.restricted_at })));
+		}
+		if (url.pathname === "/rest/v1/management_keys" && request.method === "GET") {
+			return answer([{ id: "mk_1", workspace_id: RESTRICTED, name: "ci key", prefix: "mk_" }]);
 		}
 		// Anything a handler reaches beyond the guard: an empty answer.
 		return answer([]);
@@ -95,6 +98,36 @@ describe("restricted mode in web-api", () => {
 	it.each(restrictedRoutes)("lets %s %s (%s) through for an unrestricted workspace", async (method, path, body) => {
 		workspaces = [{ id: RESTRICTED, restricted_at: null }];
 		expect((await send(method, path, body)).body).not.toEqual(refusal);
+	});
+
+	it("still lets a restricted workspace revoke an existing management key", async () => {
+		workspaces = [{ id: RESTRICTED, restricted_at: "2026-12-01T10:00:00Z" }];
+		const { status, body } = await send("DELETE", "/api/account/settings/management-keys/mk_1");
+		expect(body).not.toEqual(refusal);
+		expect(status).toBe(200);
+		expect(calls).toContainEqual(expect.objectContaining({ method: "DELETE", path: "/rest/v1/management_keys" }));
+	});
+
+	it("treats only credential revocations as allowed writes", () => {
+		const request = (method: string, path: string) => new Request(`https://phaseo.app${path}`, { method });
+		for (const path of [
+			"/api/account/settings/keys/k1",
+			"/api/account/settings/management-keys/mk1",
+			"/api/account/settings/byok/b1",
+			"/api/account/settings/oauth-apps/c1",
+			`/api/account/settings/teams/${RESTRICTED}/scim/tokens/t1`,
+			"/api/account/settings/trusted-workloads/policies/p1",
+		]) expect(isRestrictedRevocationRequest(request("DELETE", path))).toBe(true);
+		for (const [method, path] of [
+			["POST", "/api/account/settings/keys"],
+			["PATCH", "/api/account/settings/keys/k1"],
+			["POST", "/api/account/settings/keys/k1/rotate"],
+			["POST", "/api/account/settings/oauth-apps/c1/regenerate-secret"],
+			["POST", `/api/account/settings/teams/${RESTRICTED}/scim/tokens`],
+			["DELETE", `/api/account/settings/teams/${RESTRICTED}`],
+			["DELETE", "/api/account/settings/teams/invites/i1"],
+			["DELETE", "/api/account/settings/data-contribution/classifiers/c1"],
+		] as const) expect(isRestrictedRevocationRequest(request(method, path))).toBe(false);
 	});
 
 	it("still lets members read a restricted workspace", async () => {
