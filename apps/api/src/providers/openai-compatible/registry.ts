@@ -11,6 +11,13 @@ import { TENSTORRENT_OPENAI_COMPAT_CONFIGS } from "../tenstorrent/config";
 import { KT_OPENAI_COMPAT_CONFIGS } from "../kt/config";
 import { DEKALLM_OPENAI_COMPAT_CONFIGS } from "../dekallm/config";
 import { RIVER_OPENAI_COMPAT_CONFIGS } from "../river/config";
+import { PARETO_INFERENCE_OPENAI_COMPAT_CONFIGS } from "../pareto-inference/config";
+import { PEARL_RESEARCH_OPENAI_COMPAT_CONFIGS } from "../pearl-research/config";
+import { ANT_DIGITAL_OPENAI_COMPAT_CONFIGS } from "../ant-digital/config";
+import { NEARAI_OPENAI_COMPAT_CONFIGS } from "../nearai/config";
+import { DIGITALOCEAN_OPENAI_COMPAT_CONFIGS } from "../digitalocean/config";
+import { INCEPTRON_OPENAI_COMPAT_CONFIGS } from "../inceptron/config";
+import { MODAL_OPENAI_COMPAT_CONFIGS } from "../modal/config";
 import { LG_OPENAI_COMPAT_CONFIGS } from "../lg/config";
 import { AMAZON_BEDROCK_OPENAI_COMPAT_CONFIGS } from "../amazon-bedrock/config";
 import { BASETEN_OPENAI_COMPAT_CONFIGS } from "../baseten/config";
@@ -104,6 +111,13 @@ export const OPENAI_COMPAT_CONFIG = {
 	...KT_OPENAI_COMPAT_CONFIGS,
 	...DEKALLM_OPENAI_COMPAT_CONFIGS,
 	...RIVER_OPENAI_COMPAT_CONFIGS,
+	...PARETO_INFERENCE_OPENAI_COMPAT_CONFIGS,
+	...PEARL_RESEARCH_OPENAI_COMPAT_CONFIGS,
+	...ANT_DIGITAL_OPENAI_COMPAT_CONFIGS,
+	...NEARAI_OPENAI_COMPAT_CONFIGS,
+	...DIGITALOCEAN_OPENAI_COMPAT_CONFIGS,
+	...INCEPTRON_OPENAI_COMPAT_CONFIGS,
+	...MODAL_OPENAI_COMPAT_CONFIGS,
 	...LG_OPENAI_COMPAT_CONFIGS,
 	...AMAZON_BEDROCK_OPENAI_COMPAT_CONFIGS,
 	...BASETEN_OPENAI_COMPAT_CONFIGS,

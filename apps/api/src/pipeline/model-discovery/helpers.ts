@@ -1,4 +1,5 @@
 import { getBindings, getSupabaseAdmin } from "@/runtime/env";
+import { readBundledProviderKey } from "@/runtime/provider-key-bundle";
 import { resolveVertexAccessToken } from "@providers/google-vertex/auth";
 import { isOpenAICompatProvider, resolveOpenAICompatKey } from "@providers/openai-compatible/config";
 import {
@@ -647,6 +648,16 @@ export function readBindingEnv(names: string[]): string | null {
 	return null;
 }
 
+/** The first of these names set in GATEWAY_PROVIDER_KEYS, so bundled providers are watched too. */
+function readBundledDiscoveryKey(names: string[]): string | null {
+	const bindings = getBindings() as unknown as Record<string, unknown>;
+	for (const name of names) {
+		const value = readBundledProviderKey(name, bindings);
+		if (value && !isPlaceholderValue(value)) return value;
+	}
+	return null;
+}
+
 /**
  * Resolves the key discovery sends to a provider. Falls back to the gateway's own
  * resolver because the gateway accepts binding aliases that a provider's primary
@@ -654,7 +665,7 @@ export function readBindingEnv(names: string[]): string | null {
  * and a key the gateway can route with must never leave the provider unwatched.
  */
 export function resolveDiscoveryApiKey(provider: Pick<ProviderConfig, "providerId" | "apiKeyEnv">): string | null {
-	const configured = provider.apiKeyEnv ? readBindingEnv(provider.apiKeyEnv) : null;
+	const configured = provider.apiKeyEnv ? readBindingEnv(provider.apiKeyEnv) ?? readBundledDiscoveryKey(provider.apiKeyEnv) : null;
 	if (configured || !isOpenAICompatProvider(provider.providerId)) return configured;
 	try {
 		const { key } = resolveOpenAICompatKey({ providerId: provider.providerId, byokMeta: [], forceGatewayKey: true });

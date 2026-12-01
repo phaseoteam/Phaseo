@@ -176,6 +176,7 @@ describe("classifyAttemptHealthDetail reasons", () => {
 		[{ upstreamStatus: 404 }, "phaseo", "route_model_not_found"],
 		[{ upstreamStatus: 404, errorCode: "NOT_FOUND", errorMessage: "Publisher model `gemini-x` was not found or your project does not have access to it." }, "phaseo", "route_model_not_found"],
 		[{ upstreamStatus: 404, errorCode: "ModelNotOpen", errorMessage: "Your account has not activated the model deepseek-v4." }, "phaseo", "route_model_not_found"],
+		[{ upstreamStatus: 400, errorCode: "model_coming_soon", errorMessage: "This model is coming soon." }, "phaseo", "route_model_not_found"],
 		[{ upstreamStatus: 400, errorMessage: "Model does not exist. Please check it carefully." }, "phaseo", "route_model_not_found"],
 		[{ upstreamStatus: 404, errorCode: "model_not_found" }, "phaseo", "route_model_not_found"],
 		// A 404 for another resource is the request's.

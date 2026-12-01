@@ -116,8 +116,18 @@ const PROVIDER_OVERRIDES: Record<string, ProviderOverride> = {
 	// io.net lists models without a key, so a missing key no longer skips it.
 	"io-net": { providerName: "IO.net", authStyle: "optional_bearer" },
 	ionrouter: { providerName: "IonRouter" },
+	"ant-digital": { providerName: "Ant Digital" },
 	dekallm: { providerName: "DekaLLM" },
+	// Public list; a key is sent when one is set.
+	inceptron: { providerName: "Inceptron", authStyle: "optional_bearer" },
 	kt: { providerName: "KT Token Factory" },
+	// Token-scoped: /v1/models lists only the Model APIs the proxy token can call.
+	modal: { providerName: "Modal" },
+	// Public list, resold third-party models included; a key is sent when one is set.
+	nearai: { providerName: "NEAR AI", authStyle: "optional_bearer" },
+	// Public list with per-token prices.
+	"pareto-inference": { providerName: "Pareto Inference", authStyle: "optional_bearer" },
+	"pearl-research": { providerName: "Pearl Research" },
 	// Public list; gateway-served rows are filtered out in shouldIncludeDiscoveredModel.
 	"prime-intellect": { providerName: "Prime Intellect", authStyle: "optional_bearer" },
 	river: { providerName: "River" },

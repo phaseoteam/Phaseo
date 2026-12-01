@@ -5,19 +5,29 @@ import { resolveProviderExecutor } from "@executors/index";
 import { installFetchMock, jsonResponse } from "../../../tests/helpers/mock-fetch";
 import { setupRuntimeFromEnv, teardownTestRuntime } from "../../../tests/helpers/runtime";
 
-// OpenAI-compatible providers added 2026-11-21: provider, key env, chat URL, upstream model.
+// OpenAI-compatible providers whose keys come from GATEWAY_PROVIDER_KEYS: provider, key name, chat URL, upstream model.
 const PROVIDERS = [
 	["prime-intellect", "PRIME_INTELLECT_API_KEY", "https://api.pinference.ai/api/v1/chat/completions", "thinkingmachines/inkling-2-mini"],
 	["tenstorrent", "TENSTORRENT_API_KEY", "https://console.tenstorrent.com/v1/chat/completions", "zai-org/GLM-5.3"],
 	["kt", "KT_TOKEN_FACTORY_API_KEY", "https://api.tokenfactory.kt.com/v1/chat/completions", "midm-k-3.0-pro"],
 	["dekallm", "DEKALLM_API_KEY", "https://dekallm.cloudeka.ai/v1/chat/completions", "openai/gpt-oss-120b"],
 	["river", "RIVER_API_KEY", "https://api.river.ai/v1/chat/completions", "moonshotai/Kimi-K3"],
+	["pareto-inference", "PARETO_INFERENCE_API_KEY", "https://api.paretoinference.com/v1/chat/completions", "z-ai/glm-5.3-flash"],
+	["pearl-research", "PEARL_RESEARCH_API_KEY", "https://inference.pearlresearch.ai/v1/chat/completions", "zai-org/GLM-5.3"],
+	["ant-digital", "ANT_DIGITAL_API_KEY", "https://maas-api.antdigital.com/v1/chat/completions", "Ling-3.2-flash"],
+	["nearai", "NEAR_AI_API_KEY", "https://cloud-api.near.ai/v1/chat/completions", "deepseek-ai/DeepSeek-V4.1-Flash-1017"],
+	["digitalocean", "DIGITALOCEAN_INFERENCE_API_KEY", "https://inference.do-ai.run/v1/chat/completions", "openai-gpt-oss-120b"],
+	["inceptron", "INCEPTRON_API_KEY", "https://api.inceptron.io/v1/chat/completions", "zai-org/GLM-5.3"],
+	["modal", "MODAL_API_KEY", "https://inference.us-west.modal.direct/v1/chat/completions", "deepseek-ai/DeepSeek-V4.1-Flash"],
 ] as const;
 
-beforeAll(() => setupRuntimeFromEnv(Object.fromEntries(PROVIDERS.map(([providerId, env]) => [env, `test-${providerId}-key`]))));
+// Every key is bundled, none is a binding of its own: this is how production supplies them.
+beforeAll(() => setupRuntimeFromEnv({
+	GATEWAY_PROVIDER_KEYS: JSON.stringify(Object.fromEntries(PROVIDERS.map(([providerId, keyName]) => [keyName, `test-${providerId}-key`]))),
+}));
 afterAll(teardownTestRuntime);
 
-describe("OpenAI-compatible providers added 2026-11-21", () => {
+describe("OpenAI-compatible providers keyed from GATEWAY_PROVIDER_KEYS", () => {
 	it.each(PROVIDERS)("%s reads the upstream SSE stream and its final usage event", async (providerId, _env, url, upstreamModel) => {
 		const executor = resolveProviderExecutor(providerId, "text.generate");
 		const chunk = (body: Record<string, unknown>) => `data: ${JSON.stringify({ id: `chat_${providerId}`, object: "chat.completion.chunk", model: upstreamModel, ...body })}\n\n`;

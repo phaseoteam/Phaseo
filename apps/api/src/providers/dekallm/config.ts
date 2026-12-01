@@ -8,7 +8,6 @@ export const DEKALLM_OPENAI_COMPAT_CONFIGS = {
 		baseUrl: "https://dekallm.cloudeka.ai",
 		pathPrefix: "/v1",
 		apiKeyEnv: "DEKALLM_API_KEY",
-		baseUrlEnv: "DEKALLM_BASE_URL",
 		supportsResponses: false,
 	},
 } satisfies Record<string, OpenAICompatConfig>;

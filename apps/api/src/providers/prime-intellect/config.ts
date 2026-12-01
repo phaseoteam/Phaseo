@@ -8,7 +8,6 @@ export const PRIME_INTELLECT_OPENAI_COMPAT_CONFIGS = {
 		baseUrl: "https://api.pinference.ai",
 		pathPrefix: "/api/v1",
 		apiKeyEnv: "PRIME_INTELLECT_API_KEY",
-		baseUrlEnv: "PRIME_INTELLECT_BASE_URL",
 		supportsResponses: false,
 	},
 } satisfies Record<string, OpenAICompatConfig>;

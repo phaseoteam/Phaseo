@@ -26,7 +26,6 @@
 		"SPEND_RULES_ENABLED": "false",
 		"SPEND_RULE_BLOCKS_ENABLED": "false",
 		"SPEND_REPORTS_ENABLED": "false",
-		"ENTERPRISE_INVOICING_ENABLED": "false",
 
 		// Point each provider at a synthetic scenario while retaining its real adapter.
 		// Replace the host after deploying apps/perf-upstream.

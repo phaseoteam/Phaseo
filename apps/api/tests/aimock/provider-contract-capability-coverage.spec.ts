@@ -17,6 +17,13 @@ const inheritedContractByProvider: Record<string, string> = {
     kt: "openai",
     dekallm: "openai",
     river: "openai",
+    "pareto-inference": "openai",
+    "pearl-research": "openai",
+    "ant-digital": "openai",
+    nearai: "openai",
+    digitalocean: "openai",
+    inceptron: "openai",
+    modal: "openai",
     lg: "openai",
     modelscope: "openai",
     reflection: "openai", // Chat wire contract; Reflection-specific controls have executor tests.

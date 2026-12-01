@@ -65,6 +65,33 @@ See [docs/internal/regional-deployment.md](docs/internal/regional-deployment.md)
 Cloudflare setup, secret preparation, deployment, and non-inference verification
 runbook.
 
+## Bundled provider keys (`GATEWAY_PROVIDER_KEYS`)
+
+Cloudflare allows a Worker at most 200 text bindings (vars and secrets together),
+and `phaseo-gateway` is at that limit. Providers added since then do not get a
+secret of their own. Their keys live in one secret, `GATEWAY_PROVIDER_KEYS`: a
+JSON object mapping each provider's key name to its key.
+
+```json
+{
+  "PARETO_INFERENCE_API_KEY": "...",
+  "MODAL_API_KEY": "wk-<token id>.ws-<token secret>"
+}
+```
+
+- The gateway and the model watcher read a key from its own binding first, then
+  from this object. A provider with neither reports its usual
+  `<provider>_key_missing` error, and the watcher skips keyed providers.
+- The JSON is parsed once per isolate. A malformed value is ignored as a whole
+  and a non-string entry is skipped. Values are never logged.
+- Base URLs are public constants in each provider's `config.ts`, not bindings.
+- Set it on every gateway Worker that routes or watches these providers:
+  `pnpm exec wrangler secret put GATEWAY_PROVIDER_KEYS --config wrangler.toml`, and
+  the same with `wrangler.us.toml` and `wrangler.eu.toml`. Each put replaces the
+  whole object, so always submit the full JSON.
+- To add a provider, give its `config.ts` an `apiKeyEnv` name and add that name to
+  this JSON. Do not add a binding for it to `wrangler.toml` or `env.binding-keys.ts`.
+
 ## Workspace invite secrets
 
 Workspace invite management requires `INVITE_ENCRYPTION_KEY` and

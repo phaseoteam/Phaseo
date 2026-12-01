@@ -73,6 +73,13 @@ import { executor as tenstorrentText } from "./tenstorrent/text-generate";
 import { executor as ktText } from "./kt/text-generate";
 import { executor as dekallmText } from "./dekallm/text-generate";
 import { executor as riverText } from "./river/text-generate";
+import { executor as paretoInferenceText } from "./pareto-inference/text-generate";
+import { executor as pearlResearchText } from "./pearl-research/text-generate";
+import { executor as antDigitalText } from "./ant-digital/text-generate";
+import { executor as nearaiText } from "./nearai/text-generate";
+import { executor as digitaloceanText } from "./digitalocean/text-generate";
+import { executor as inceptronText } from "./inceptron/text-generate";
+import { executor as modalText } from "./modal/text-generate";
 import { executor as lgText } from "./lg/text-generate";
 import { executor as arceeText } from "./arcee/text-generate";
 import { executor as alibabaCloudText } from "./alibaba-cloud/text-generate";
@@ -294,6 +301,27 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	},
 	river: {
 		"text.generate": riverText,
+	},
+	"pareto-inference": {
+		"text.generate": paretoInferenceText,
+	},
+	"pearl-research": {
+		"text.generate": pearlResearchText,
+	},
+	"ant-digital": {
+		"text.generate": antDigitalText,
+	},
+	nearai: {
+		"text.generate": nearaiText,
+	},
+	digitalocean: {
+		"text.generate": digitaloceanText,
+	},
+	inceptron: {
+		"text.generate": inceptronText,
+	},
+	modal: {
+		"text.generate": modalText,
 	},
 	akashml: {
 		"text.generate": akashmlText,
