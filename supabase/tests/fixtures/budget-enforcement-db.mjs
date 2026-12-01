@@ -42,6 +42,9 @@ export const FOLLOW_UP_MIGRATIONS = {
   'private/functions/unbilled_spend.sql': '20261111145919_bound_spend_warning_sweep_work.sql',
   'private/functions/key_spend_items.sql': '20261110182228_realtime_spend_counts_at_debit_time.sql',
   'private/functions/budget_spend_items.sql': '20261110182228_realtime_spend_counts_at_debit_time.sql',
+  // Restricted workspaces are refused by the request context (workspace restricted mode).
+  'private/functions/gateway_context_access.sql': '20261201115800_workspace_restricted_mode.sql',
+  'public/functions/gateway_fetch_request_context_without_workspace_budget.sql': '20261201115800_workspace_restricted_mode.sql',
 };
 export const readFollowUpMigration = (name) => readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8');
 

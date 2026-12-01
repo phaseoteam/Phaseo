@@ -9,6 +9,7 @@ import { buildMetadata } from "@/lib/seo";
 import { ChatFeatureFlagsProvider } from "@/components/(chat)/ChatFeatureFlags";
 import { shellDataQuery } from "@/components/header/shellData";
 import { ChatAuthProvider } from "@/components/(chat)/ChatAuthProvider";
+import { WorkspaceReviewGate } from "@/features/account-review/AccountUnderReview";
 
 export async function getChatLayoutMetadata(): Promise<PageMetadata> {
 	const t = await getTranslations("Product.chat");
@@ -20,7 +21,16 @@ export async function getChatLayoutMetadata(): Promise<PageMetadata> {
 	});
 }
 
+/** Chat for a restricted workspace shows the account-under-review page instead. */
 export default function ChatLayout() {
+	return (
+		<WorkspaceReviewGate>
+			<ChatLayoutContent />
+		</WorkspaceReviewGate>
+	);
+}
+
+function ChatLayoutContent() {
 	// Shares the header's site-shell query (account + realtime/video flags) instead of fetching them again.
 	const locale = useLocale();
 	const { data: shellData } = useSuspenseQuery(shellDataQuery(locale));

@@ -39,6 +39,27 @@ export const keyIncidentsQuery = () =>
 		queryFn: () => getKeyIncidents(),
 	});
 
+const getWorkspaceRestrictions = createServerFn({ method: "GET" }).handler(async () => {
+	const [{ requireInternalAdmin }, { getServerAccountContext }, { fetchInternalWebApi }] = await Promise.all([
+		import("@/lib/auth/requireInternalAdmin"),
+		import("@/lib/fetchers/internal/serverAccountContext"),
+		import("@/lib/web-api/client"),
+	]);
+	await requireInternalAdmin();
+	const { accessToken } = await getServerAccountContext();
+	const [restricted, blocklist] = await Promise.all([
+		fetchInternalWebApi<{ workspaces: import("@/features/internal/workspace-restrictions/types").WorkspaceRestrictionRow[] }>("/api/internal/workspace-restrictions", accessToken),
+		fetchInternalWebApi<{ domains: import("@/features/internal/workspace-restrictions/types").BlocklistDomain[] }>("/api/internal/signup-domain-blocklist", accessToken),
+	]);
+	return { workspaces: restricted.workspaces, domains: blocklist.domains };
+});
+
+export const workspaceRestrictionsQuery = () =>
+	queryOptions({
+		queryKey: [...webQueryKeys.account.all(), "internal", "workspace-restrictions"],
+		queryFn: () => getWorkspaceRestrictions(),
+	});
+
 const getRealtimeBillingReviews = createServerFn({ method: "GET" })
 	.validator((input: { state: "open" | "resolved"; offset: number }) => ({
 		state: input.state === "resolved" ? ("resolved" as const) : ("open" as const),

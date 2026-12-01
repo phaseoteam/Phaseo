@@ -105,6 +105,8 @@ try {
     date_trunc('week', now() at time zone 'utc')::timestamptz as week, date_trunc('month', now() at time zone 'utc')::timestamptz as month`)).rows[0];
   const at = (base, offsetMs) => new Date(base.getTime() + offsetMs).toISOString();
   await db.exec(`
+    -- Read by the request context since workspace restricted mode (20261201115800).
+    alter table public.workspaces add column if not exists restricted_at timestamptz;
     insert into public.workspaces(id, created_at, tier) values ('${workspace}', now(), 'basic'), ('${otherWorkspace}', now(), 'basic');
     insert into public.wallets(workspace_id, balance_nanos, reserved_nanos) values ('${workspace}', 5000000000, 0);
     insert into public.keys(id, workspace_id, name, status, soft_blocked, created_at,

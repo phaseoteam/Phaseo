@@ -104,6 +104,8 @@ try {
   await db.exec(refreshMigration);
   await db.exec(migration);
   await db.exec(`
+    -- Read by the request context since workspace restricted mode (20261201115800).
+    alter table public.workspaces add column if not exists restricted_at timestamptz;
     insert into public.workspaces(id, created_at, tier) values ('${workspace}', now(), 'basic');
     insert into public.wallets(workspace_id, balance_nanos, reserved_nanos) values ('${workspace}', 500000000000, 0);
     insert into public.workspace_members values ('${workspace}', '${user}');

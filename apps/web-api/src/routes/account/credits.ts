@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { requireUser } from "@/auth/requireUser";
+import { isWriteMethod, WorkspaceRestrictedError } from "@/auth/restrictedWorkspace";
 import { getAuthenticatedDataClient, getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -54,6 +55,11 @@ async function requireWorkspace(c: { req: { raw: Request; query: (key: string) =
 		.eq("user_id", user.id)
 		.maybeSingle();
 	if (error || !data) return null;
+	if (isWriteMethod(c.req.raw.method)) {
+		const workspace = await client.from("workspaces").select("restricted_at").eq("id", workspaceId).maybeSingle();
+		if (workspace.error) return null;
+		if (workspace.data?.restricted_at) throw new WorkspaceRestrictedError(workspaceId);
+	}
 	return { client, user, userClient, workspaceId };
 }
 

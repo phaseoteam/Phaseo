@@ -1,6 +1,8 @@
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { platformObservability } from "@/observability";
 import { refuseOAuthClientWrites } from "@/auth/oauthClientWrites";
+import { WorkspaceRestrictedError, workspaceRestrictedResponse } from "@/auth/restrictedWorkspace";
 import type { Env } from "@/env";
 import { accountRouter } from "@/routes/account";
 import { internalRouter } from "@/routes/internal";
@@ -30,6 +32,14 @@ app.route("/api/_web", frontendProfileAvatarsRouter);
 app.route("/scim/v2", scimRouter);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
+// requireAccountWorkspace throws this for a write to a restricted workspace, wherever the route calls it.
+app.onError((error, c) => {
+	if (error instanceof WorkspaceRestrictedError) return workspaceRestrictedResponse(c);
+	// Otherwise as Hono's default handler.
+	if (error instanceof HTTPException) return error.getResponse();
+	console.error(error);
+	return c.text("Internal Server Error", 500);
+});
 
 export default Object.assign(app, {
 	async scheduled(event: ScheduledController, env: Env, executionCtx: ExecutionContext): Promise<void> {

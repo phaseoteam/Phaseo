@@ -242,6 +242,17 @@ function keyLimitExceededResponse(gate: GateCheck, args: { workspaceId: string; 
 	return response;
 }
 
+export const WORKSPACE_RESTRICTED_REASON = "workspace_restricted";
+
+/** The 403 every request from a restricted workspace gets, whichever endpoint or model it asks for. */
+export function workspaceRestrictedResponse(args: { workspaceId: string; requestId: string }): Response {
+	return err("workspace_restricted", {
+		reason: WORKSPACE_RESTRICTED_REASON,
+		request_id: args.requestId,
+		workspace_id: args.workspaceId,
+	});
+}
+
 /** Seconds until a key cap or workspace budget window resets, for Retry-After; null when it never resets. */
 export function keyLimitRetryAfterSeconds(resetAt: string | null | undefined, now?: string | null): number | null {
 	const resetMs = resetAt ? Date.parse(resetAt) : NaN;
@@ -598,6 +609,11 @@ export async function guardContext(args: {
             onCreditCacheWrite: args.onCreditCacheWrite,
         });
 
+        // A restricted workspace (public.workspaces.restricted_at) is refused before any limit,
+        // credit or routing check, free models included.
+        if (!context.key.ok && context.key.reason === WORKSPACE_RESTRICTED_REASON) {
+            return { ok: false, response: workspaceRestrictedResponse(args) };
+        }
         if (!context.key.ok) {
             return {
                 ok: false,

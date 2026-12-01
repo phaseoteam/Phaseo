@@ -25,7 +25,8 @@ export type ErrorCode =
     | "guardrail_blocked"
     | "unsupported_model_or_endpoint"
     | "model_region_unavailable"
-    | "model_retired";
+    | "model_retired"
+    | "workspace_restricted";
 
 export function json(data: unknown, status = 200) {
     return new Response(JSON.stringify(data), {
@@ -122,9 +123,12 @@ const STATUS: Record<ErrorCode, number> = {
     unsupported_model_or_endpoint: 400,
     model_region_unavailable: 403,
     model_retired: 410,
+    workspace_restricted: 403,
 };
 
 const FRIENDLY_DESCRIPTIONS: Partial<Record<ErrorCode, string>> = {
+    workspace_restricted:
+        "This workspace is under review, so its API keys cannot send requests. Contact support@phaseo.app if you think this is a mistake.",
     unsupported_model_or_endpoint:
         "Unsupported model or endpoint. Please check https://phaseo.app/models for your model id, or the API Reference at https://phaseo.app/docs/v1/api-reference for valid endpoints.",
 };
