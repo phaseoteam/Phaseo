@@ -70,6 +70,13 @@ describe("stream scripts", () => {
 		}
 	});
 
+	it("escape values that could end the script element or a line", () => {
+		const source = messagePrefetchSource("x</script><script>alert(1)</script>&\u2028");
+		expect(source.slice(source.indexOf(".need("))).not.toMatch(/[<>&\u2028]/);
+		expect(() => new Function("self", "__phaseoMessages", source)).not.toThrow();
+		expect(messageBootstrapScript("en-GB</script>")).not.toContain("</script>");
+	});
+
 	it("fetch each chunk once through the bootstrap global", async () => {
 		const requested: string[] = [];
 		const scope = { fetch: async (url: string) => { requested.push(url); return { ok: true, json: async () => ({ url }) }; } } as Record<string, unknown>;

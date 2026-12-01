@@ -66,6 +66,19 @@ export function mergeChunk(messages: Record<string, unknown>, chunk: string, val
 	if (!(top in messages)) messages[top] = value;
 }
 
+/**
+ * A JavaScript string literal that is safe inside an inline <script>: JSON with
+ * the characters that could end the element or a line escaped.
+ */
+function scriptString(value: string): string {
+	return JSON.stringify(value)
+		.replace(/</g, "\\u003c")
+		.replace(/>/g, "\\u003e")
+		.replace(/&/g, "\\u0026")
+		.replace(/\u2028/g, "\\u2028")
+		.replace(/\u2029/g, "\\u2029");
+}
+
 /** Name of the global the head script defines (see messageBootstrapScript). */
 export const MESSAGE_PREFETCH_GLOBAL = "__phaseoMessages";
 
@@ -75,12 +88,12 @@ export const MESSAGE_PREFETCH_GLOBAL = "__phaseoMessages";
  * the client store picks the requests up instead of fetching again.
  */
 export function messageBootstrapScript(locale: string): string {
-	const prefix = JSON.stringify(`/api/i18n/${locale}/`);
-	const suffix = JSON.stringify(`?v=${__PHASEO_BUILD_ID__}`);
-	return `(()=>{const r={};self.${MESSAGE_PREFETCH_GLOBAL}={locale:${JSON.stringify(locale)},requests:r,need(c){return r[c]||(r[c]=fetch(${prefix}+c+${suffix},{credentials:"omit"}).then(s=>{if(!s.ok)throw new Error("Messages "+c+" returned "+s.status);return s.json()}))}}})()`;
+	const prefix = scriptString(`/api/i18n/${locale}/`);
+	const suffix = scriptString(`?v=${__PHASEO_BUILD_ID__}`);
+	return `(()=>{const r={};self.${MESSAGE_PREFETCH_GLOBAL}={locale:${scriptString(locale)},requests:r,need(c){return r[c]||(r[c]=fetch(${prefix}+c+${suffix},{credentials:"omit"}).then(s=>{if(!s.ok)throw new Error("Messages "+c+" returned "+s.status);return s.json()}))}}})()`;
 }
 
 /** The stream script that starts fetching one chunk. */
 export function messagePrefetchSource(chunk: string): string {
-	return `self.${MESSAGE_PREFETCH_GLOBAL}&&${MESSAGE_PREFETCH_GLOBAL}.need(${JSON.stringify(chunk)})`;
+	return `self.${MESSAGE_PREFETCH_GLOBAL}&&${MESSAGE_PREFETCH_GLOBAL}.need(${scriptString(chunk)})`;
 }

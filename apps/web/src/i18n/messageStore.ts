@@ -14,6 +14,7 @@
 import * as React from "react";
 import {
 	chunkOf,
+	isChunkId,
 	MESSAGE_PREFETCH_GLOBAL,
 	mergeChunk,
 	messageChunkUrl,
@@ -51,7 +52,8 @@ export function registerServerMessages(messages: object): void {
 }
 
 function recordChunk(router: StreamingRouter | undefined, chunk: string): void {
-	if (!router) return;
+	// Chunk names come from message paths, which can be built from data.
+	if (!router || !isChunkId(chunk)) return;
 	let chunks = recordedChunks.get(router);
 	if (!chunks) recordedChunks.set(router, (chunks = new Set()));
 	if (chunks.has(chunk)) return;
