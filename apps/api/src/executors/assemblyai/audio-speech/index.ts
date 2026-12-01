@@ -44,7 +44,8 @@ export const executor: ProviderExecutor = async args => {
 		headers: { Authorization: `Bearer ${key.key}`, "Content-Type": "application/json", ...upstreamTestHeaders(args.meta) },
 		body: JSON.stringify(body),
 	});
-	const bill = { cost_cents: 0, currency: "USD", usage: upstream.ok ? { input_characters: ir.input.length, requests: 1 } : undefined };
+	// AssemblyAI bills Unicode code points of the submitted text, not UTF-16 code units.
+	const bill = { cost_cents: 0, currency: "USD", usage: upstream.ok ? { input_characters: [...ir.input].length, requests: 1 } : undefined };
 	const common = {
 		upstream,
 		bill,

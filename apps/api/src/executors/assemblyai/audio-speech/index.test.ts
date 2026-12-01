@@ -27,6 +27,15 @@ describe("assemblyai audio.speech", () => {
 		} finally { mock.restore(); }
 	});
 
+	it("bills Unicode code points, not UTF-16 code units", async () => {
+		const mock = installFetchMock([{ match: url => url === URL, response: new Response("mp3") }]);
+		try {
+			// "Hello 😀" is 8 UTF-16 code units but 7 code points; the flag is 2 code points.
+			const result = await executor(baseArgs({ input: "Hello 😀🇬🇧" }));
+			expect(result.bill.usage).toMatchObject({ input_characters: 9 });
+		} finally { mock.restore(); }
+	});
+
 	it("sends a cloned voice as an object", async () => {
 		const mock = installFetchMock([{ match: url => url === URL, response: new Response("pcm") }]);
 		try {

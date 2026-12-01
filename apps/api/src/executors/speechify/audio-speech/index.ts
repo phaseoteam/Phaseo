@@ -56,8 +56,10 @@ export const executor: ProviderExecutor = async args => {
 			bill: { cost_cents: 0, currency: "USD" },
 		};
 	}
-	const billable = Number(json?.billable_characters_count);
-	const usage = { input_characters: Number.isFinite(billable) && billable >= 0 ? billable : ir.input.length, requests: 1 };
+	const billable = typeof json?.billable_characters_count === "number" ? json.billable_characters_count : Number.NaN;
+	// Speechify reports the characters it bills (spoken text, SSML tags excluded). Without that
+	// count, fall back to Unicode code points of the input rather than UTF-16 code units.
+	const usage = { input_characters: Number.isFinite(billable) && billable >= 0 ? billable : [...ir.input].length, requests: 1 };
 	// The JSON response carries speech marks too; keep only the scalar fields as the raw response.
 	const rawResponse = { audio_format: json?.audio_format, billable_characters_count: json?.billable_characters_count };
 	const response: IRAudioSpeechResponse = {

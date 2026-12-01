@@ -43,11 +43,13 @@ const inheritedContractByProvider: Record<string, string> = {
 };
 
 const providersWithDedicatedNativeContractTests = new Set([
+    "assemblyai", // audio only; executors/assemblyai tests cover the speech and Sync STT wire contracts.
     "elevenlabs",
     "fal",
     "parallel",
     "private-model",
     "respan",
+    "speechify", // audio only; executors/speechify tests cover its native speech contract.
     "typesafe",
 ]);
 

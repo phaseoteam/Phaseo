@@ -33,6 +33,14 @@ describe("speechify audio.speech", () => {
 		} finally { mock.restore(); }
 	});
 
+	it("falls back to Unicode code points when Speechify omits its character count", async () => {
+		const mock = installFetchMock([{ match: url => url === URL, response: jsonResponse({ audio_data: "AA==", audio_format: "mp3" }) }]);
+		try {
+			const result = await executor(baseArgs({ input: "Hi 😀" }));
+			expect(result.bill.usage).toMatchObject({ input_characters: 4 });
+		} finally { mock.restore(); }
+	});
+
 	it("defaults to mp3 and accepts a voice object", async () => {
 		const mock = installFetchMock([{ match: url => url === URL, response: jsonResponse({ audio_data: "AA==", audio_format: "mp3", billable_characters_count: 1 }) }]);
 		try {

@@ -69,8 +69,21 @@ describe("assemblyai audio.transcription", () => {
 		[{ diarize: true }, "diarization"],
 		[{ temperature: 0.2 }, "temperature"],
 		[{ timestampGranularities: ["segment"] }, "segment timestamps"],
+		[{ include: ["logprobs"] }, "include (logprobs)"],
+		[{ fileId: "file_1" }, "file_id"],
+		[{ chunkingStrategy: "auto" }, "chunking_strategy"],
 	])("refuses %j", (ir, field) => {
 		expect(buildSyncConfig({ model: "m", ...ir } as any)).toEqual({ unsupported: field });
+	});
+
+	it("rejects include: [\"logprobs\"] before calling AssemblyAI", async () => {
+		const mock = installFetchMock([]);
+		try {
+			const result = await executor(baseArgs({ include: ["logprobs"] }));
+			expect(mock.calls).toHaveLength(0);
+			expect(result.upstream.status).toBe(400);
+			expect(JSON.stringify(await result.upstream.json())).toContain("logprobs");
+		} finally { mock.restore(); }
 	});
 
 	it("maps several languages and keyterms", () => {

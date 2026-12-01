@@ -52,6 +52,11 @@ export function buildSyncConfig(ir: IRAudioTranscriptionRequest): Record<string,
 	if (ir.diarize || ir.enableDiarization) return { unsupported: "diarization" };
 	if (ir.temperature !== undefined) return { unsupported: "temperature" };
 	if (ir.timestampGranularities?.includes("segment")) return { unsupported: "segment timestamps" };
+	// Sync STT returns text, words and confidence only: no logprobs or other extra outputs.
+	if (ir.include?.length) return { unsupported: `include (${ir.include.join(", ")})` };
+	if (ir.fileId) return { unsupported: "file_id" };
+	if (ir.chunkingStrategy !== undefined) return { unsupported: "chunking_strategy" };
+	if (ir.knownSpeakerNames?.length || ir.knownSpeakerReferences?.length) return { unsupported: "known speakers" };
 	const languages = ir.languages?.length ? ir.languages : ir.language ? [ir.language] : [];
 	const keyterms = [...(ir.keywords ?? []), ...(ir.contextBias ?? [])].filter(term => term.trim());
 	return {
