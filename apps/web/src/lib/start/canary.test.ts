@@ -22,6 +22,7 @@ describe("decideCanary", () => {
 		expect(target(decideCanary(req("/_serverFn/abc"), env("0")))).toBe("this");
 		expect(target(decideCanary(req("/assets/index.js"), env("0")))).toBe("this");
 		expect(target(decideCanary(req("/api/i18n-full/en-GB"), env("0")))).toBe("this");
+		expect(target(decideCanary(req("/api/i18n/en-GB/Catalogue.models"), env("0")))).toBe("this");
 	});
 
 	it("follows the bucket cookie, so raising the percentage only moves buckets in between", () => {

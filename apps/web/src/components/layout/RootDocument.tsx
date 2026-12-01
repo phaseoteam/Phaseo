@@ -1,10 +1,11 @@
 import { Suspense, useEffect, type ReactNode } from "react";
 import { HeadContent, Scripts } from "@tanstack/react-router";
-import { useMessages } from "@/i18n/react";
+import { useMessageChunk } from "@/i18n/react";
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { MotionConfig } from "motion/react";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
-import { fullMessagesUrl, RootIntlProvider } from "@/i18n/RootIntlProvider";
+import { RootIntlProvider } from "@/i18n/RootIntlProvider";
+import { messageBootstrapScript } from "@/i18n/messageChunks";
 import {
 	CookieConsentManager,
 	type CookieConsentCopy,
@@ -22,7 +23,6 @@ import { HISTORY_PRIVACY_SCRIPT } from "@/lib/query/historyPrivacyScript";
 import SiteNoticeSlot from "@/components/site-notice/SiteNoticeSlot";
 import { TailwindIndicator } from "@/components/tailwind-indicator";
 import { THEME_INITIALIZATION_SCRIPT, ThemeProvider } from "@/components/theme/ThemeProvider";
-import { SPECIAL_THEME_INITIALIZATION_SCRIPT } from "@/lib/specialTheme";
 import ThemeAwareFavicon from "@/components/ThemeAwareFavicon";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -40,10 +40,11 @@ export type RootDocumentProps = {
 	locale: PublicLocale;
 };
 
-// The consent banner copy comes from the full catalogue loaded by RootIntlProvider.
+// The consent banner copy is its own message chunk (see i18n/messageChunks).
 function RootCookieConsent() {
-	const messages = useMessages() as { CookieConsent: CookieConsentCopy };
-	return <CookieConsentManager copy={messages.CookieConsent} gaMeasurementId={GA_MEASUREMENT_ID} />;
+	const copy = useMessageChunk<CookieConsentCopy>("CookieConsent");
+	if (!copy) return null;
+	return <CookieConsentManager copy={copy} gaMeasurementId={GA_MEASUREMENT_ID} />;
 }
 
 /** Starts PostHog, GA exception events and client error capture once in the browser (consent rules apply). */
@@ -78,7 +79,6 @@ export function RootDocument({
 				<script id="history-privacy" dangerouslySetInnerHTML={{ __html: HISTORY_PRIVACY_SCRIPT }} />
 				<script dangerouslySetInnerHTML={{ __html: THEME_INITIALIZATION_SCRIPT }} />
 				<script dangerouslySetInnerHTML={{ __html: APPEARANCE_INITIALIZATION_SCRIPT }} />
-				<script dangerouslySetInnerHTML={{ __html: SPECIAL_THEME_INITIALIZATION_SCRIPT }} />
 				{/* The theme client mutates this exact link as the colour scheme changes. */}
 				<link
 					id="phaseo-favicon"
@@ -87,7 +87,8 @@ export function RootDocument({
 					type="image/svg+xml"
 					sizes="any"
 				/>
-				<link rel="preload" href={fullMessagesUrl(locale)} as="fetch" crossOrigin="anonymous" />
+				{/* Fetches the message chunks the server adds to the stream (i18n/messageChunks). */}
+				<script dangerouslySetInnerHTML={{ __html: messageBootstrapScript(locale) }} />
 				<HeadContent />
 			</head>
 			<body className="min-h-screen h-full bg-background antialiased">
