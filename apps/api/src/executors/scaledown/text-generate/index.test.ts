@@ -11,6 +11,10 @@ const invoice = {
 	type: "json_schema" as const, name: "invoice",
 	schema: { type: "object", properties: { vendor: { type: "string", description: "company name" } } },
 };
+const bookTool = {
+	name: "book_restaurant", description: "Book a restaurant table",
+	parameters: { type: "object", properties: { restaurant: { type: "string" }, party_size: { type: "integer" }, time: { type: "string" } }, required: ["restaurant", "party_size", "time"] },
+};
 function argsFor(slug: string, overrides: Partial<IRChatRequest> = {}): ExecutorExecuteArgs {
 	return {
 		providerId: "scaledown", providerModelSlug: slug, endpoint: "chat.completions",
@@ -31,7 +35,7 @@ describe("ScaleDown Summarize and Extract", () => {
 		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(completion({ entities: [], structured_result: null }));
 		const result = await executor(argsFor("extract-1", { responseFormat: { ...invoice, strict } }));
 		expect(result.upstream.status).toBe(200);
-		expect(fetchMock.mock.calls[0][0]).toBe("https://api.scaledown.xyz/v1/chat/completions");
+		expect(fetchMock.mock.calls[0][0]).toBe("https://api.scaledown.ai/v1/chat/completions");
 		const headers = new Headers(fetchMock.mock.calls[0][1]?.headers);
 		expect(headers.get("x-api-key")).toBe("scaledown-test");
 		const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
@@ -83,10 +87,58 @@ describe("ScaleDown Summarize and Extract", () => {
 		["summarize-1", { parallelToolCalls: false }],
 		["summarize-1", { maxToolCalls: 1 }],
 		["compress", {}],
+		["toolcall", {}],
+		["toolcall", { tools: [] }],
+		["toolcall", { tools: [bookTool], toolChoice: "none" }],
+		["toolcall", { tools: [bookTool], parallelToolCalls: true }],
+		["toolcall", { tools: [bookTool], responseFormat: { type: "json_object" } }],
+		["toolcall", { tools: [bookTool], logprobs: true }],
+		["toolcall", { tools: Array.from({ length: 65 }, (_, i) => ({ ...bookTool, name: `f${i}` })) }],
+		["toolcall", { tools: [bookTool, bookTool] }],
+		["toolcall", { tools: [{ ...bookTool, type: "web_search_preview" }] }],
 	] as Array<[string, Partial<IRChatRequest>]>)("rejects %s %o before a request", async (slug, overrides) => {
 		const fetchMock = vi.spyOn(globalThis, "fetch");
 		const result = await executor(argsFor(slug, overrides));
 		expect(result.upstream.status).toBe(400);
 		expect(fetchMock).not.toHaveBeenCalled();
+	});
+});
+
+const toolCallCompletion = () => Response.json({
+	id: "chatcmpl-2", object: "chat.completion", created: 1795282372, model: "toolcall",
+	choices: [{ index: 0, finish_reason: "tool_calls", message: { role: "assistant", content: null, tool_calls: [{
+		id: "call_1", type: "function",
+		function: { name: "book_restaurant", arguments: "{\"restaurant\":\"Le Petit Bistro\",\"party_size\":2,\"time\":\"20:00\"}" },
+	}] } }],
+	usage: { prompt_tokens: 201, completion_tokens: 29, total_tokens: 230 },
+});
+
+describe("ScaleDown Toolcall", () => {
+	it("forwards tools and tool_choice and returns the one tool call", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(toolCallCompletion());
+		const result = await executor(argsFor("toolcall", {
+			tools: [bookTool], toolChoice: "required", temperature: 0.2, parallelToolCalls: false,
+		}));
+		expect(result.upstream.status).toBe(200);
+		expect(fetchMock.mock.calls[0][0]).toBe("https://api.scaledown.ai/v1/chat/completions");
+		const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+		expect(body).toMatchObject({ model: "toolcall", stream: false, tool_choice: "required" });
+		expect(body.tools).toHaveLength(1);
+		expect(body.tools[0].function.name).toBe("book_restaurant");
+		expect(body.parallel_tool_calls).toBeUndefined();
+		expect(body.response_format).toBeUndefined();
+		if (result.kind !== "completed") throw new Error("expected a completed result");
+		expect(JSON.stringify(result.ir)).toContain("book_restaurant");
+	});
+	it("replays the tool call as a stream when the pipeline streams", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(toolCallCompletion());
+		const result = await executor(argsFor("toolcall-1", { tools: [bookTool], stream: true }));
+		expect(result.kind).toBe("stream");
+		if (result.kind !== "stream") return;
+		const text = await new Response(result.stream).text();
+		expect(text).toContain("tool_calls");
+		expect(text).toContain("book_restaurant");
+		expect(text).toContain("Le Petit Bistro");
+		expect(text.trim().endsWith("data: [DONE]")).toBe(true);
 	});
 });
