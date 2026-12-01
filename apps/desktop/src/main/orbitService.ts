@@ -1,0 +1,171 @@
+import { randomUUID } from "node:crypto";
+import type { WorkspaceRuntime } from "./workspaceRuntime";
+import type { OrbitAgentTools, OrbitAsk, OrbitPlanUpdate } from "../shared/orchestration";
+import { orbitAnswerMessage, orbitKickoff, orbitLimits, orbitPrompt, type Orbit, type OrbitCommand, type OrbitCreate } from "../shared/orbits";
+import type { Task } from "../shared/workspace";
+
+const now = () => new Date().toISOString();
+const busy = (task: Task) => task.status === "running" || task.status === "waiting";
+
+/**
+ * Orbits (shared/orbits.ts) over the workspace runtime: creating one makes its home chat, the person's commands change it, and
+ * its home chat gets the Orbit's tools and state. Everything else (workers, their delivered results, scheduled runs posted in
+ * the chat, watched pull requests) is the runtime's own orchestration.
+ */
+export class OrbitService {
+	onChange: () => void = () => {};
+	constructor(private readonly runtime: WorkspaceRuntime) {
+		runtime.orbitTools = taskId => this.agentTools(taskId);
+		runtime.orbitPrompt = task => this.prompt(task);
+		runtime.orbitHeld = taskId => Boolean(this.store.forTask(taskId)?.paused);
+	}
+	private get store() { return this.runtime.store.orbits; }
+	list() { return this.store.list(); }
+	close() { this.runtime.orbitTools = undefined; this.runtime.orbitPrompt = undefined; this.runtime.orbitHeld = undefined; }
+
+	async command(command: OrbitCommand): Promise<{ orbits: Orbit[]; homeTaskId?: string }> {
+		if (command.type === "create") { const orbit = await this.create(command); return { orbits: this.list(), homeTaskId: orbit.homeTaskId }; }
+		const orbit = this.store.get(command.id);
+		switch (command.type) {
+			case "update": this.store.update(orbit.id, value => {
+				if (command.name !== undefined) value.name = command.name;
+				if (command.goal !== undefined) value.goal = command.goal;
+				if (command.instructions !== undefined) value.instructions = command.instructions;
+				if (command.workers !== undefined) { if (command.workers === null) delete value.workers; else value.workers = command.workers; }
+			});
+				if (command.name !== undefined) await this.runtime.command({ type: "update-task", id: orbit.homeTaskId, title: command.name });
+				// A new goal or new instructions reach the Orbit at once; renaming and worker defaults show in its next state block.
+				if (command.goal !== undefined || (command.instructions !== undefined && command.instructions !== orbit.instructions)) await this.send(orbit, `The person changed this Orbit's ${command.goal !== undefined ? "goal" : "instructions"}. ${command.goal !== undefined ? `New goal:\n\n${command.goal}` : `New instructions:\n\n${command.instructions || "(none)"}`}\n\nAdjust the plan if it needs to change.`);
+				break;
+			case "answer": {
+				const { result: request } = this.store.update(orbit.id, value => {
+					const found = value.requests.find(item => item.id === command.requestId);
+					if (!found) throw new Error("This request no longer exists.");
+					if (found.status !== "open") throw new Error("This request has already been answered or dismissed.");
+					found.status = "answered"; found.answer = command.answer; found.resolvedAt = now(); delete found.snoozedUntil;
+					return found;
+				});
+				await this.send(orbit, orbitAnswerMessage(request, command.answer), true);
+				break;
+			}
+			case "dismiss": this.store.update(orbit.id, value => { const found = value.requests.find(item => item.id === command.requestId); if (found && found.status === "open") { found.status = "dismissed"; found.resolvedAt = now(); } }); break;
+			case "snooze": this.store.update(orbit.id, value => { const found = value.requests.find(item => item.id === command.requestId); if (found && found.status === "open") found.snoozedUntil = command.until; }); break;
+			case "remember": this.store.update(orbit.id, value => this.addMemory(value, command.text)); break;
+			case "forget": this.store.update(orbit.id, value => { value.memory = value.memory.filter(item => item.id !== command.memoryId); }); break;
+			case "pause": {
+				this.store.update(orbit.id, value => { value.paused = true; });
+				const home = this.runtime.store.getTask(orbit.homeTaskId);
+				if (busy(home)) await this.runtime.command({ type: "cancel", id: home.id });
+				break;
+			}
+			case "resume": {
+				const { orbit: resumed } = this.store.update(orbit.id, value => { delete value.paused; });
+				const home = this.runtime.store.getTask(orbit.homeTaskId);
+				// Results delivered while it was paused wait in its queue.
+				if (!busy(home) && home.queue.length) await this.runtime.command({ type: "resume", id: home.id });
+				else await this.send(resumed, "The person resumed this Orbit. Check on your workers and carry on.");
+				break;
+			}
+			case "recycle": {
+				const home = this.runtime.store.getTask(orbit.homeTaskId);
+				if (busy(home)) throw new Error("Wait for the Orbit's turn to finish, or stop it, before recycling.");
+				this.runtime.recycleSession(home.id);
+				this.store.update(orbit.id, value => { value.recycledAt = now(); });
+				break;
+			}
+			case "archive": case "unarchive": {
+				this.store.update(orbit.id, value => { if (command.type === "archive") value.archived = true; else delete value.archived; });
+				await this.runtime.command({ type: "update-task", id: orbit.homeTaskId, archived: command.type === "archive" });
+				break;
+			}
+		}
+		this.onChange();
+		return { orbits: this.list() };
+	}
+
+	private async create(command: OrbitCreate) {
+		const id = randomUUID(), at = now();
+		const home = this.runtime.createThread({ type: "create-task", harness: command.lead.harness, model: command.lead.model, mode: "code", permissionMode: "full-access",
+			...command.projectId ? { projectId: command.projectId } : {}, ...command.lead.accountId ? { accountId: command.lead.accountId } : {},
+			...command.lead.modelOptions ? { modelOptions: command.lead.modelOptions } : {}, ...command.lead.reasoningEffort ? { reasoningEffort: command.lead.reasoningEffort } : {}, ...command.lead.serviceTier ? { serviceTier: command.lead.serviceTier } : {} }, command.name);
+		const orbit: Orbit = { id, name: command.name, goal: command.goal, instructions: command.instructions ?? "", homeTaskId: home.id, ...command.projectId ? { projectId: command.projectId } : {}, ...command.workers ? { workers: command.workers } : {}, plan: [], memory: [], requests: [], createdAt: at, updatedAt: at };
+		this.store.put(orbit);
+		const task = this.runtime.store.getTask(home.id); task.orbitId = id; this.runtime.store.saveTask(task);
+		await this.runtime.command({ type: "send", id: home.id, text: orbitKickoff(orbit) });
+		this.onChange();
+		return orbit;
+	}
+
+	/** Sends a message to the home chat on the Orbit's behalf; a paused Orbit only gets the person's own answers. */
+	private async send(orbit: Orbit, text: string, fromPerson = false) {
+		if (orbit.archived || (orbit.paused && !fromPerson)) return;
+		await this.runtime.command({ type: "send", id: orbit.homeTaskId, text });
+	}
+
+	private addMemory(orbit: Orbit, text: string) {
+		const value = text.trim();
+		if (!value || value.length > orbitLimits.memoryText) throw new Error(`A memory is 1 to ${orbitLimits.memoryText} characters.`);
+		const existing = orbit.memory.find(item => item.text === value);
+		if (existing) return existing.id;
+		if (orbit.memory.length >= orbitLimits.memoryItems) throw new Error(`This Orbit already has ${orbitLimits.memoryItems} memories. Remove ones that are no longer true with orbit_forget, or merge several into one.`);
+		const id = randomUUID().slice(0, 8);
+		orbit.memory.push({ id, text: value, createdAt: now() });
+		return id;
+	}
+
+	/** The block appended to a home-chat turn: in full when the harness starts a fresh session (new, recycled, handed off). */
+	prompt(task: Task): string | undefined {
+		if (!task.orbitId) return undefined;
+		const orbit = this.store.forTask(task.id);
+		if (!orbit || orbit.archived) return undefined;
+		const accounts = this.runtime.store.getAccounts();
+		return orbitPrompt(orbit, { full: !task.nativeSessionId, accountName: accountId => accounts.find(account => account.id === accountId)?.name });
+	}
+
+	agentTools(taskId: string): OrbitAgentTools | undefined {
+		const orbit = this.store.forTask(taskId);
+		if (!orbit || orbit.archived) return undefined;
+		const update = <T>(change: (value: Orbit) => T) => { const { result } = this.store.update(orbit.id, change); this.onChange(); return result; };
+		return {
+			read: () => { const value = this.store.get(orbit.id); return { name: value.name, goal: value.goal, instructions: value.instructions, plan: value.plan, memory: value.memory, requests: value.requests }; },
+			updatePlan: (items: OrbitPlanUpdate[]) => update(value => {
+				const at = now();
+				for (const item of items) {
+					if (item.id) {
+						const index = value.plan.findIndex(entry => entry.id === item.id);
+						if (index < 0) throw new Error(`No plan item ${item.id}; omit id to add one.`);
+						if (item.remove) { value.plan.splice(index, 1); continue; }
+						const entry = value.plan[index];
+						if (item.title !== undefined) entry.title = item.title;
+						if (item.status !== undefined) entry.status = item.status;
+						if (item.note !== undefined) { if (item.note.trim()) entry.note = item.note.trim(); else delete entry.note; }
+						if (item.threadId !== undefined) entry.threadId = item.threadId;
+						if (item.pullRequest !== undefined) entry.pullRequest = item.pullRequest;
+						entry.updatedAt = at;
+					} else {
+						if (value.plan.length >= orbitLimits.planItems) {
+							// Finished items make room before the plan refuses new ones.
+							const finished = value.plan.findIndex(entry => entry.status === "done" || entry.status === "dropped");
+							if (finished < 0) throw new Error(`The plan has ${orbitLimits.planItems} open items. Finish, drop or remove some first.`);
+							value.plan.splice(finished, 1);
+						}
+						value.plan.push({ id: randomUUID().slice(0, 8), title: item.title!, status: item.status ?? "todo", ...item.note?.trim() ? { note: item.note.trim() } : {}, ...item.threadId ? { threadId: item.threadId } : {}, ...item.pullRequest ? { pullRequest: item.pullRequest } : {}, updatedAt: at });
+					}
+				}
+				return { plan: value.plan };
+			}),
+			remember: (text: string) => ({ id: update(value => this.addMemory(value, text)), saved: true as const }),
+			forget: (id: string) => update(value => { if (!value.memory.some(item => item.id === id)) throw new Error(`No memory ${id}.`); value.memory = value.memory.filter(item => item.id !== id); return { id, forgotten: true as const }; }),
+			ask: (request: OrbitAsk) => update(value => {
+				const open = value.requests.filter(item => item.status === "open");
+				if (open.some(item => item.title === request.title && item.kind === request.kind)) throw new Error("You already asked this; it is still open.");
+				const id = randomUUID().slice(0, 8);
+				value.requests.push({ id, ...request, status: "open", createdAt: now() });
+				// Old answered and dismissed requests make room; open ones are never dropped.
+				while (value.requests.length > orbitLimits.requests) { const index = value.requests.findIndex(item => item.status !== "open"); if (index < 0) break; value.requests.splice(index, 1); }
+				return { id, message: request.kind === "fyi" ? "Shown to the person. No answer is expected." : "The person sees this in their Orbits inbox. Their answer will arrive in this chat as a message; carry on with other work meanwhile." };
+			}),
+			resolve: (id: string) => update(value => { const found = value.requests.find(item => item.id === id); if (!found) throw new Error(`No request ${id}.`); if (found.status === "open") { found.status = "dismissed"; found.resolvedAt = now(); } return { id, resolved: true as const }; }),
+		};
+	}
+}

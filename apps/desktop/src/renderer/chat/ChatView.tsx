@@ -61,6 +61,7 @@ import { addPendingSend, dropDeliveredSends, PendingSends } from "./pendingSends
 import { attachmentsOnlyText } from "./MessageAttachments";
 import { settingsProject } from "../../shared/projectSettings";
 import { isSideChat, parseSideChatCommand } from "../../shared/sideChats";
+import { OrbitPanel } from "./OrbitPanel";
 import { openSideChat } from "../panels/events";
 
 function ChatHeader({ task, onOpenTerminal }: { task: Task; onOpenTerminal: () => void }) {
@@ -443,7 +444,7 @@ export function ChatView({ id }: { id: string }) {
 		if (await command({ type: "rewind", id: task.id, messageId: message.id, ...(restoreFiles ? { restoreFiles } : {}) })) { restoreDraft(task.id, rewoundDraft(message)); setEpoch(value => value + 1); }
 		setRewinding(undefined);
 	};
-	return <div className="flex h-full min-w-0 flex-col">
+	return <div className="flex h-full min-w-0"><div className="flex h-full min-w-0 flex-1 flex-col">
 		<ChatHeader task={task} onOpenTerminal={() => setDrawers(current => ({ ...current, [task.id]: true }))} />
 		{!loaded ? <DelayedStatus>Loading chat…</DelayedStatus> : <Conversation key={`${task.id}:${epoch}`} task={task} unreadSince={arrival?.id === task.id ? arrival.since : undefined} onAttachment={setPreview} onBranch={messageId => void branch(messageId)} onRewind={setRewinding}
 				onRegenerate={task.mode === "chat" ? message => void command({ type: "rewind", id: task.id, messageId: message.id, resend: true }).then(state => { if (state) setEpoch(value => value + 1); }) : undefined}>
@@ -464,5 +465,5 @@ export function ChatView({ id }: { id: string }) {
 		{drawers[task.id] && <Suspense fallback={null}><TerminalDrawer projectId={task.projectId} taskId={task.id} /></Suspense>}
 		{preview && <AttachmentPreview taskId={task.id} id={preview} onClose={() => setPreview(undefined)} />}
 		<RewindDialog task={task} message={rewinding} onClose={() => setRewinding(undefined)} onConfirm={restoreFiles => rewind(rewinding!, restoreFiles)} />
-	</div>;
+	</div>{(snapshot?.orbitId ?? task.orbitId) && <OrbitPanel taskId={task.id} />}</div>;
 }

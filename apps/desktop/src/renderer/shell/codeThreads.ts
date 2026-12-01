@@ -45,7 +45,8 @@ export function codeSections(tasks: TaskOverview[], projects: Project[], scope: 
 	const sections: CodeSections = { pinned: [], active: [], working: [], snoozed: [], settled: [] };
 	const background = options.working ? withBackgroundWork(tasks) : new Set<string>();
 	for (const task of tasks) {
-		if (!task.projectId || !live.has(task.projectId) || task.delegation?.parentTaskId || task.archived) continue;
+		// An Orbit's home chat lives under Orbits, not among the project's chats.
+		if (!task.projectId || !live.has(task.projectId) || task.delegation?.parentTaskId || task.archived || task.orbitId) continue;
 		if (scopes.size && !scopes.has(task.projectId)) continue;
 		const section = sidebarSection(task, now);
 		// Only the active list folds away: pins stay where the person put them, and snoozed and settled keep their shelves.

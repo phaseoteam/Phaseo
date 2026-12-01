@@ -7,6 +7,8 @@ import { browserAgentActions, browserAgentDefaults, browserAgentModifiers, valid
 import { browserViewportPresets } from "../shared/browser";
 import { userBrowserActions, userBrowserDefaults, userBrowserStepActions, validateUserBrowserRun, validateUserBrowserUpload, validateUserBrowserAct, validateUserBrowserClose, validateUserBrowserEvaluate, validateUserBrowserHandoff, validateUserBrowserLog, validateUserBrowserOpen, validateUserBrowserSnapshot, validateUserBrowserTab, validateUserBrowserClick, validateUserBrowserType, validateUserBrowserWait, type UserBrowserTools } from "../shared/userBrowser";
 import { htmlRenderGuide, htmlRenderLimits, validateHtmlPreview, validateHtmlRender } from "../shared/htmlRender";
+import type { OrbitAgentTools, OrbitAsk, OrbitPlanUpdate } from "../shared/orchestration";
+import { orbitLimits, type OrbitPlanStatus, type OrbitRequestKind } from "../shared/orbits";
 
 function object(value: unknown): Record<string, unknown> {
 	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Expected thread tool arguments.");
@@ -292,5 +294,43 @@ export function threadTools(service: ThreadTools, options: { images?: boolean } 
 		} })] : [],
 		...service.html ? htmlTools(service.html, { images: options.images ?? true }) : [],
 		...service.factory ? factoryTools(service.factory) : [],
+		...service.orbit ? orbitTools(service.orbit) : [],
+	];
+}
+
+const planStatuses: readonly OrbitPlanStatus[] = ["todo", "doing", "blocked", "done", "dropped"];
+const requestKinds: readonly OrbitRequestKind[] = ["decision", "review", "permission", "fyi"];
+export function validatePlanUpdates(value: unknown): OrbitPlanUpdate[] {
+	const items = object(value).items;
+	if (!Array.isArray(items) || !items.length || items.length > 50) throw new Error("Pass 1 to 50 items.");
+	return items.map((raw, index) => {
+		const input = object(raw);
+		if (input.status !== undefined && !planStatuses.includes(input.status as OrbitPlanStatus)) throw new Error(`items[${index}]: invalid status; use ${planStatuses.join(", ")}.`);
+		if (input.remove !== undefined && typeof input.remove !== "boolean") throw new Error(`items[${index}]: invalid remove.`);
+		const update: OrbitPlanUpdate = { id: text(input, "id", 100, true), title: text(input, "title", orbitLimits.planTitle, true), status: input.status as OrbitPlanStatus | undefined, note: typeof input.note === "string" && input.note.length <= orbitLimits.note ? input.note : input.note === undefined ? undefined : (() => { throw new Error(`items[${index}]: invalid note.`); })(), threadId: text(input, "threadId", 100, true), pullRequest: text(input, "pullRequest", 2048, true), ...input.remove === true ? { remove: true } : {} };
+		if (!update.id && !update.title) throw new Error(`items[${index}]: a new item needs a title.`);
+		return Object.fromEntries(Object.entries(update).filter(([, item]) => item !== undefined)) as OrbitPlanUpdate;
+	});
+}
+export function validateOrbitAsk(value: unknown): OrbitAsk {
+	const input = object(value);
+	if (!requestKinds.includes(input.kind as OrbitRequestKind)) throw new Error(`Invalid kind; use ${requestKinds.join(", ")}.`);
+	const options = input.options;
+	if (options !== undefined && (!Array.isArray(options) || options.length < 2 || options.length > orbitLimits.options || options.some(option => typeof option !== "string" || !option.trim() || option.length > orbitLimits.option))) throw new Error(`Invalid options; give 2 to ${orbitLimits.options} short choices.`);
+	const recommended = text(input, "recommended", orbitLimits.option, true);
+	if (recommended && !(options as string[] | undefined)?.includes(recommended)) throw new Error("recommended must be one of options.");
+	if (input.kind === "decision" && !options) throw new Error("A decision needs options.");
+	return { kind: input.kind as OrbitRequestKind, title: text(input, "title", orbitLimits.requestTitle)!, ...input.detail !== undefined ? { detail: text(input, "detail", orbitLimits.requestDetail)! } : {}, ...options ? { options: (options as string[]).map(option => option.trim()) } : {}, ...recommended ? { recommended } : {}, ...input.url !== undefined ? { url: text(input, "url", 2048)! } : {} };
+}
+
+/** The Orbit's own tools: its plan, memory and requests for the person. None needs approval; they only change the Orbit's state. */
+export function orbitTools(orbit: OrbitAgentTools) {
+	return [
+		({ id: "orbit_read", description: "Read this Orbit in full: its goal, the person's instructions, the whole plan, all memory and every request with its status and answer.", parameters: { type: "object", properties: {}, additionalProperties: false }, execute: async () => orbit.read() }),
+		({ id: "orbit_update_plan", description: "Add, change or remove items in this Orbit's plan. Each entry with an id changes that item (only the fields given; remove true deletes it); without an id it adds an item and needs a title. status is todo, doing, blocked, done or dropped. Record a worker's chat id as threadId and its pull request URL as pullRequest. Returns the whole plan.", parameters: { type: "object", properties: { items: { type: "array", minItems: 1, maxItems: 50, items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, status: { type: "string", enum: [...planStatuses] }, note: { type: "string", description: "Short: what is happening, what it waits on, what was learned." }, threadId: { type: "string" }, pullRequest: { type: "string" }, remove: { type: "boolean" } }, additionalProperties: false } } }, required: ["items"], additionalProperties: false }, execute: async (raw: unknown) => orbit.updatePlan(validatePlanUpdates(raw)) }),
+		({ id: "orbit_remember", description: "Save one short fact to this Orbit's memory, which every later session starts with: a preference or correction from the person, a fact about the project, how something is done here. One fact per call; don't save what the plan already records.", parameters: { type: "object", properties: { text: { type: "string", maxLength: orbitLimits.memoryText } }, required: ["text"], additionalProperties: false }, execute: async (raw: unknown) => orbit.remember(text(object(raw), "text", orbitLimits.memoryText)!) }),
+		({ id: "orbit_forget", description: "Remove a memory that is wrong or no longer true, by its id.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false }, execute: async (raw: unknown) => orbit.forget(text(object(raw), "id", 100)!) }),
+		({ id: "orbit_ask", description: "Put a request in front of the person, in their Orbits inbox, and carry on: their answer arrives in this chat as a message. kind decision needs options (2 to 8) and should give the one you recommend; review is a pull request to review or merge (pass url); permission is new access, a secret or more spending; fyi is a short report that needs no answer. Ask only what the goal, instructions and memory don't settle.", parameters: { type: "object", properties: { kind: { type: "string", enum: [...requestKinds] }, title: { type: "string", description: "One line the person reads first." }, detail: { type: "string", description: "Context, trade-offs, what happens next." }, options: { type: "array", minItems: 2, maxItems: orbitLimits.options, items: { type: "string" } }, recommended: { type: "string", description: "One of options." }, url: { type: "string" } }, required: ["kind", "title"], additionalProperties: false }, execute: async (raw: unknown) => orbit.ask(validateOrbitAsk(raw)) }),
+		({ id: "orbit_resolve", description: "Withdraw one of your open requests that no longer needs the person (it was settled another way).", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false }, execute: async (raw: unknown) => orbit.resolve(text(object(raw), "id", 100)!) }),
 	];
 }

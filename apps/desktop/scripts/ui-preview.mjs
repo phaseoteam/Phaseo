@@ -224,6 +224,10 @@ app.whenReady().then(async () => {
 		"usage-month": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.usagePeriod": "30d", "phaseo.desktop.usageView": "cost" }, script: `document.querySelector('aside button[aria-label="Usage"]')?.click()` },
 		"usage-tokens": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.usagePeriod": "7d", "phaseo.desktop.usageView": "tokens" }, script: `document.querySelector('aside button[aria-label="Usage"]')?.click()` },
 		"inbox": { storage: { "phaseo.desktop.workspaceMode": "code" }, script: `[...document.querySelectorAll('aside button')].find(button => button.textContent.startsWith('Inbox'))?.click()` },
+		// Orbits: the page with what they wait on, New Orbit, and an Orbit's home chat with its panel.
+		"orbits": { storage: { "phaseo.desktop.workspaceMode": "code" }, script: `[...document.querySelectorAll('aside button')].find(button => button.textContent.startsWith('Orbits'))?.click()` },
+		"orbits-new": { storage: { "phaseo.desktop.workspaceMode": "code" }, script: `(async () => { [...document.querySelectorAll('aside button')].find(button => button.textContent.startsWith('Orbits'))?.click(); await new Promise(r => setTimeout(r, 500)); [...document.querySelectorAll('[data-orbits-page] button')].find(button => button.textContent.includes('New Orbit'))?.click(); })()` },
+		"orbit-chat": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("orbit-checkout") } },
 		// Sample subscription limits, read as just checked so the rings don't start the real agents.
 		"rings": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.usageLimits": { checkedAt: Date.now(),
 			// Two more Claude accounts on a usage hub, so the weekly ring splits into one arc per account.

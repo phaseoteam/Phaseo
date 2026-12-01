@@ -72,6 +72,36 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 	const user = (id, text, age, seconds = 41) => ({ id, role: "user", text, createdAt: at(age), startedAt: at(age), completedAt: new Date(Date.parse(at(age)) + seconds * 1000).toISOString() });
 	const reply = (id, text, age) => ({ id, role: "assistant", text, createdAt: at(age) });
 
+	// An Orbit: its home chat (on a Claude subscription) and its plan, memory and requests.
+	const orbitHome = demoId("orbit-checkout");
+	task("orbit-checkout", {
+		title: "Checkout", projectId: "phaseo", mode: "code", harness: "claude", accountId: undefined, model: "claude-opus-5-5", permissionMode: "full-access", orbitId: "orbit-checkout", age: 2,
+		messages: [
+			user("o1", "You are now the Orbit \"Checkout\". You own this:\n\nOwn checkout: keep it fast, fix what breaks, and land Apple Pay.\n\nLook at the project, make a plan, start the first workers and tell me briefly what you are doing.", 40),
+			reply("o1a", "I've read the checkout code and made a plan of four pieces. Two workers are on it now, each in its own worktree:\n\n- **Speed up the payment page**: a worker on Claude Sonnet is removing the double fetch of saved cards.\n- **Apple Pay**: a worker on GPT-6.2 Codex is adding the payment request button behind a flag.\n\nOne decision is waiting on you: which processor handles Apple Pay.", 38),
+		],
+	});
+	db.exec("CREATE TABLE IF NOT EXISTS orbits (id TEXT PRIMARY KEY, home_task_id TEXT NOT NULL UNIQUE, data TEXT NOT NULL)");
+	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-checkout", orbitHome, JSON.stringify({
+		id: "orbit-checkout", name: "Checkout", goal: "Own checkout: keep it fast, fix what breaks, and land Apple Pay.", instructions: "Open draft pull requests. Ask before changing the database schema.", homeTaskId: orbitHome, projectId: "phaseo",
+		workers: { harness: "claude", model: "claude-sonnet-5-5" },
+		plan: [
+			{ id: "p1", title: "Speed up the payment page", status: "doing", note: "Saved cards were fetched twice; removing the second fetch.", updatedAt: at(30) },
+			{ id: "p2", title: "Add Apple Pay behind a flag", status: "blocked", note: "Waiting on the processor decision.", updatedAt: at(25) },
+			{ id: "p3", title: "Fix coupon field losing focus", status: "done", pullRequest: "https://github.com/phaseo/phaseo/pull/412", updatedAt: at(120) },
+			{ id: "p4", title: "Add checkout error tracking", status: "todo", updatedAt: at(38) },
+		],
+		memory: [
+			{ id: "m1", text: "Run the checkout tests with pnpm --filter web test checkout; the full suite takes 20 minutes.", createdAt: at(60) },
+			{ id: "m2", text: "The person wants draft pull requests and short summaries.", createdAt: at(50) },
+		],
+		requests: [
+			{ id: "r1", kind: "decision", title: "Which processor should handle Apple Pay?", detail: "Stripe already handles cards here, so it is one integration. Adyen has lower fees above $1M a month, which you are not near.", options: ["Stripe", "Adyen"], recommended: "Stripe", status: "open", createdAt: at(24) },
+			{ id: "r2", kind: "review", title: "Review the coupon fix before it merges", url: "https://github.com/phaseo/phaseo/pull/412", status: "open", createdAt: at(90) },
+		],
+		createdAt: at(40), updatedAt: at(24),
+	}));
+
 	task("usage-fix", {
 		title: "Fix usage undercount after re-sign-in", projectId: "phaseo", mode: "code", status: "waiting", age: 1,
 		messages: [

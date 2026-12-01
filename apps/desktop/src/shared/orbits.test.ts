@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { openRequests, orbitPrompt, validateOrbitCommand, waitingRequests, type Orbit } from "./orbits";
+
+const orbit = (overrides: Partial<Orbit> = {}): Orbit => ({
+	id: "o1", name: "Checkout", goal: "Own checkout.", instructions: "Open draft pull requests.", homeTaskId: "t1",
+	plan: [{ id: "p1", title: "Fix the coupon field", status: "doing", threadId: "w1", updatedAt: "2026-12-01T00:00:00.000Z" }, { id: "p2", title: "Old work", status: "done", updatedAt: "2026-12-01T00:00:00.000Z" }],
+	memory: [{ id: "m1", text: "Use pnpm, never npm.", createdAt: "2026-12-01T00:00:00.000Z" }],
+	requests: [
+		{ id: "r1", kind: "decision", title: "Stripe or Adyen?", options: ["Stripe", "Adyen"], recommended: "Stripe", status: "open", createdAt: "2026-12-01T01:00:00.000Z" },
+		{ id: "r2", kind: "fyi", title: "Shipped the fix", status: "open", createdAt: "2026-12-01T02:00:00.000Z" },
+		{ id: "r3", kind: "review", title: "Review #12", status: "open", snoozedUntil: "2026-12-03T00:00:00.000Z", createdAt: "2026-12-01T00:30:00.000Z" },
+		{ id: "r4", kind: "permission", title: "More budget", status: "answered", answer: "Yes", createdAt: "2026-12-01T00:00:00.000Z" },
+	],
+	createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z", ...overrides,
+});
+
+describe("Orbit commands", () => {
+	it("accepts a lead on any harness and account, with optional worker defaults", () => {
+		expect(validateOrbitCommand({ type: "create", name: " Checkout ", goal: "Own checkout", lead: { harness: "claude", model: "claude-opus-5-5", accountId: "sub-1" }, workers: { harness: "phaseo", model: "openai/gpt-6.2", accountId: "api-1" } }))
+			.toEqual({ type: "create", name: "Checkout", goal: "Own checkout", lead: { harness: "claude", model: "claude-opus-5-5", accountId: "sub-1" }, workers: { harness: "phaseo", model: "openai/gpt-6.2", accountId: "api-1" } });
+	});
+	it("refuses unknown harnesses, empty goals and bad snooze times", () => {
+		expect(() => validateOrbitCommand({ type: "create", name: "A", goal: "B", lead: { harness: "antigravity", model: "x" } })).toThrow("Unknown harness");
+		expect(() => validateOrbitCommand({ type: "create", name: "A", goal: " ", lead: { harness: "codex", model: "x" } })).toThrow("Invalid goal");
+		expect(() => validateOrbitCommand({ type: "snooze", id: "o1", requestId: "r1", until: "tomorrow" })).toThrow("Invalid until");
+	});
+	it("lets instructions be cleared and worker defaults be removed", () => {
+		expect(validateOrbitCommand({ type: "update", id: "o1", instructions: "", workers: null })).toEqual({ type: "update", id: "o1", instructions: "", workers: null });
+	});
+});
+
+describe("Orbit requests", () => {
+	const now = Date.parse("2026-12-02T00:00:00.000Z");
+	it("lists open requests newest first and hides snoozed ones until they come back", () => {
+		expect(openRequests(orbit(), now).map(request => request.id)).toEqual(["r2", "r1"]);
+		expect(openRequests(orbit(), Date.parse("2026-12-04T00:00:00.000Z")).map(request => request.id)).toEqual(["r2", "r1", "r3"]);
+	});
+	it("does not count an FYI as waiting on the person", () => {
+		expect(waitingRequests(orbit(), now).map(request => request.id)).toEqual(["r1"]);
+	});
+});
+
+describe("Orbit prompt", () => {
+	const now = Date.parse("2026-12-02T00:00:00.000Z");
+	it("gives a fresh session the guide, goal, instructions, workers, memory and state", () => {
+		const text = orbitPrompt(orbit({ workers: { harness: "codex", model: "gpt-6.2-codex", accountId: "a1" } }), { full: true, now, accountName: () => "Work ChatGPT" });
+		expect(text).toContain("<orbit name=\"Checkout\">");
+		expect(text).toContain("Goal:\nOwn checkout.");
+		expect(text).toContain("Open draft pull requests.");
+		expect(text).toContain("harness codex, model gpt-6.2-codex, account Work ChatGPT (accountId a1)");
+		expect(text).toContain("Use pnpm, never npm. (id m1)");
+		expect(text).toContain("- [doing] Fix the coupon field (id p1), worker w1");
+		expect(text).toContain("- decision: Stripe or Adyen? (id r1)");
+		expect(text).not.toContain("Review #12");
+	});
+	it("gives a continuing session only the plan and open requests", () => {
+		const text = orbitPrompt(orbit(), { full: false, now });
+		expect(text).toContain("<orbit_state name=\"Checkout\">");
+		expect(text).toContain("Fix the coupon field");
+		expect(text).not.toContain("Own checkout.");
+		expect(text).not.toContain("Use pnpm");
+	});
+	it("asks for a plan when there is none", () => {
+		expect(orbitPrompt(orbit({ plan: [] }), { full: false, now })).toContain("no plan yet");
+	});
+});

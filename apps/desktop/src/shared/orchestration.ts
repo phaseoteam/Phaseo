@@ -5,6 +5,7 @@ import type { Mission, MissionSchedule } from "./missions";
 import type { BrowserAgentTools } from "./browserAgent";
 import type { UserBrowserTools } from "./userBrowser";
 import type { HtmlPreviewRequest, HtmlPreviewResult, HtmlRenderRequest } from "./htmlRender";
+import type { OrbitMemory, OrbitPlanItem, OrbitPlanStatus, OrbitRequest, OrbitRequestKind } from "./orbits";
 
 /**
  * Present only on orchestration children (delegated, or forked/handed off by an agent tool); `parentTaskId` is the owning chat.
@@ -143,6 +144,18 @@ export type ThreadTools = {
 	requestSecret?: (input: SecretRequestInput, signal?: AbortSignal) => Promise<SecretRequestResult>;
 	/** Factory's work items: list_work_items, read_work_item and run_stage. */
 	factory?: FactoryAgentTools;
+	/** Only in an Orbit's home chat (shared/orbits.ts): its plan, memory and requests for the person. */
+	orbit?: OrbitAgentTools;
+};
+export type OrbitPlanUpdate = { id?: string; title?: string; status?: OrbitPlanStatus; note?: string; threadId?: string; pullRequest?: string; remove?: boolean };
+export type OrbitAsk = { kind: OrbitRequestKind; title: string; detail?: string; options?: string[]; recommended?: string; url?: string };
+export type OrbitAgentTools = {
+	read: () => { name: string; goal: string; instructions: string; plan: OrbitPlanItem[]; memory: OrbitMemory[]; requests: OrbitRequest[] };
+	updatePlan: (items: OrbitPlanUpdate[]) => { plan: OrbitPlanItem[] };
+	remember: (text: string) => { id: string; saved: true };
+	forget: (id: string) => { id: string; forgotten: true };
+	ask: (request: OrbitAsk) => { id: string; message: string };
+	resolve: (id: string) => { id: string; resolved: true };
 };
 
 export const waitDefaultMs = 10 * 60 * 1000, waitMaximumMs = 60 * 60 * 1000;

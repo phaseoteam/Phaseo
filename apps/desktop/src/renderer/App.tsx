@@ -86,10 +86,11 @@ const pages = {
 	settings: () => import("./settings/SettingsPage").then(module => ({ default: module.SettingsPage })),
 	usage: () => import("./views/Usage").then(module => ({ default: module.Usage })),
 	scheduled: () => import("./views/ScheduledTasks").then(module => ({ default: module.ScheduledTasks })),
+	orbits: () => import("./views/OrbitsPage").then(module => ({ default: module.OrbitsPage })),
 	pullRequests: () => import("./views/pullRequests/PullRequestsPage").then(module => ({ default: module.PullRequestsPage })),
 	factory: () => import("./factory/FactoryPage").then(module => ({ default: module.FactoryPage })),
 };
-const SettingsPage = lazy(pages.settings), Usage = lazy(pages.usage), ScheduledTasks = lazy(pages.scheduled), PullRequestsPage = lazy(pages.pullRequests), FactoryPage = lazy(pages.factory);
+const SettingsPage = lazy(pages.settings), Usage = lazy(pages.usage), ScheduledTasks = lazy(pages.scheduled), OrbitsPage = lazy(pages.orbits), PullRequestsPage = lazy(pages.pullRequests), FactoryPage = lazy(pages.factory);
 function usePreloadedPages() {
 	useEffect(() => {
 		const load = () => { for (const page of Object.values(pages)) void page().catch(() => undefined); };
@@ -104,9 +105,10 @@ function Main() {
 }
 
 function Page() {
-	const { selectedId, compareId, compareGroups, settings, scheduled, pullRequestsPage, inboxPage, usagePage, mode, codeView } = useWorkspace();
+	const { selectedId, compareId, compareGroups, settings, scheduled, pullRequestsPage, inboxPage, orbitsPage, usagePage, mode, codeView } = useWorkspace();
 	if (settings) return <SettingsPage />;
 	if (inboxPage) return <Inbox />;
+	if (orbitsPage) return <OrbitsPage />;
 	if (usagePage) return <Usage />;
 	if (scheduled) return <ScheduledTasks />;
 	if (pullRequestsPage) return <PullRequestsPage />;

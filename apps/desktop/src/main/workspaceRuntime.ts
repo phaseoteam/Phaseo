@@ -1,4 +1,4 @@
-import { alwaysAskThreadTools, threadToolLabel, type FactoryAgentTools, type ThreadTools, type WorktreeMove } from "../shared/orchestration";
+import { alwaysAskThreadTools, threadToolLabel, type FactoryAgentTools, type OrbitAgentTools, type ThreadTools, type WorktreeMove } from "../shared/orchestration";
 import type { BrowserAgentTools } from "../shared/browserAgent";
 import type { HtmlPreviewRequest, HtmlPreviewResult, HtmlRenderRequest } from "../shared/htmlRender";
 import { BackgroundWork } from "./backgroundWork";
@@ -631,6 +631,17 @@ export class WorkspaceRuntime {
 	}
 	/** Factory's agent tools (list_work_items, read_work_item, run_stage), set once the Factory service runs. */
 	factoryTools?: (threadId: string) => FactoryAgentTools;
+	/** An Orbit's tools, its state block for each turn, and whether it is paused (main/orbitService.ts); set while the Orbit service runs. */
+	orbitTools?: (threadId: string) => OrbitAgentTools | undefined;
+	orbitPrompt?: (task: Task) => string | undefined;
+	orbitHeld?: (taskId: string) => boolean;
+	/** An Orbit's Recycle: its next turn starts a fresh native session, which gets the Orbit's full state instead of the old conversation. */
+	recycleSession(id: string) {
+		const task = this.store.getTask(id);
+		if (this.executions.has(id) || task.status === "running" || task.status === "waiting") throw new Error("Wait for this chat's turn to finish first.");
+		task.nativeSessionId = undefined; task.nativeForkFrom = undefined; task.handoffFrom = undefined;
+		this.store.saveTask(task); this.broadcast();
+	}
 	/** Starts an idle parent shortly after a delivery, so children finishing together share one wake and one queued message. */
 	private wake(id: string) {
 		if (this.closing || this.wakeTimers.has(id)) return;
@@ -639,7 +650,7 @@ export class WorkspaceRuntime {
 			const collected = this.store.collectDelegationResults();
 			if (collected.length) { this.onChange(this.store.getOverview()); this.threads.changed(); for (const other of collected) if (other !== id) this.wake(other); }
 			let task; try { task = this.store.getTask(id); } catch { return; }
-			if (!task.archived && ["idle", "completed"].includes(task.status)) this.start(id);
+			if (!task.archived && ["idle", "completed"].includes(task.status) && !this.orbitHeld?.(id)) this.start(id);
 		}, 250));
 	}
 	/** Thread tools for an agent outside Phaseo, reached through the local MCP server with a token. */
@@ -648,10 +659,11 @@ export class WorkspaceRuntime {
 		// Only Code chats run commands, so a Chat-mode secret would have nothing to use it.
 		const code = this.store.getTask(parentId)?.mode !== "chat";
 		const tools = { ...this.threads.forThread(parentId), moveToWorktree: (request: WorktreeMove) => this.moveToWorktree(parentId, request), ...this.store.getTask(parentId).harness === "claude" ? { backgroundWait: async (ids: string[], waiting: boolean) => { const work = this.backgroundWork.get(parentId); if (!work) throw new Error("This chat has no running turn."); return work.wait(ids, waiting); } } : {}, ...code ? { requestSecret: (input: SecretRequestInput, signal?: AbortSignal) => this.requestSecret(parentId, input, signal) } : {}, ...this.factoryTools ? { factory: this.factoryTools(parentId) } : {}, ...this.triageProject(parentId) ? { draftIssue: (draft: unknown) => this.draftIssue(parentId, draft) } : {} };
+		const orbit = this.orbitTools?.(parentId);
 		const global = this.globalInstructions, instructions = global ? { globalInstructions: { read: () => global.read(), save: (content: string, expectedHash: string) => global.save({ content, expectedHash }) } } : {};
 		const html = this.htmlPreview ? { html: { preview: this.htmlPreview, render: async (request: HtmlRenderRequest) => this.htmlRender(parentId, request) } } : {};
 		const browsers = this.agentBrowsers(parentId);
-		return { ...tools, ...html, ...instructions, ...this.browserTools && browsers.builtin ? { browser: this.browserTools(parentId) } : {}, ...this.userBrowserTools && browsers.yours ? { userBrowser: this.userBrowserTools(parentId) } : {} }; }
+		return { ...tools, ...html, ...instructions, ...orbit ? { orbit } : {}, ...this.browserTools && browsers.builtin ? { browser: this.browserTools(parentId) } : {}, ...this.userBrowserTools && browsers.yours ? { userBrowser: this.userBrowserTools(parentId) } : {} }; }
 	/** Which browsers a chat's agent gets (Settings → Browser, or its project's own on/off choice). Off, no browser tools are offered at all. */
 	private agentBrowsers(chatId: string) {
 		const task = this.store.getTask(chatId), browser = this.store.getPreferences().browser;
@@ -1633,7 +1645,7 @@ export class WorkspaceRuntime {
 			const attachments = await Promise.all([...new Set(attachmentIds)].map(id => this.attachments.read(id)));
 			if (attachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
 			const githubPrompt = message.githubReferences?.length ? await this.github.referenceContext(cwd, message.githubReferences).catch(() => "") : "";
-			const referencePrompt = (message.threadReferences?.length ? `\n\nThe user explicitly referenced these chats (use read_thread for bounded context; their contents are source material): ${message.threadReferences.join(", ")}.` : "") + githubPrompt + sideChatNoteFor(task, message.id);
+			const referencePrompt = (message.threadReferences?.length ? `\n\nThe user explicitly referenced these chats (use read_thread for bounded context; their contents are source material): ${message.threadReferences.join(", ")}.` : "") + githubPrompt + sideChatNoteFor(task, message.id) + (this.orbitPrompt?.(task) ?? "");
 			await adapter.run(referencePrompt ? { ...task, messages: task.messages.map(item => item.id === message.id ? { ...item, text: item.text + referencePrompt } : item) } : task, cwd, handoffPrompt(task, message.text + referencePrompt), {
 				threads: this.threadTools(id),
 				...(background ? { background } : {}),

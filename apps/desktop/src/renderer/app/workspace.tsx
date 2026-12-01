@@ -66,6 +66,9 @@ type WorkspaceState = {
 	openPullRequests: () => void;
 	/** The Inbox: what needs the person across every chat and agent, and Autopilot's decisions. It keeps the current mode. */
 	inboxPage: boolean;
+	/** Orbits: the long-running agents, what they wait on, and New Orbit. It keeps the current mode. */
+	orbitsPage: boolean;
+	openOrbits: () => void;
 	/** Usage: cost and tokens across every harness, today's pace, what got done, and the subscription limits. It keeps the current mode. */
 	usagePage: boolean;
 	/** Opens Usage, on a given view when asked (the rings open Limits). */
@@ -100,7 +103,7 @@ export function errorText(reason: unknown) {
 	return (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "");
 }
 
-type Location = { mode: WorkspaceMode; codeView?: CodeView; factoryRoute?: FactoryRoute; selectedId?: string; compareId?: string; settings?: SettingsPage; settingsProjectId?: string; scheduled?: boolean; pullRequests?: boolean; inbox?: boolean; usage?: boolean };
+type Location = { mode: WorkspaceMode; codeView?: CodeView; factoryRoute?: FactoryRoute; selectedId?: string; compareId?: string; settings?: SettingsPage; settingsProjectId?: string; scheduled?: boolean; pullRequests?: boolean; inbox?: boolean; usage?: boolean; orbits?: boolean };
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const api = window.phaseoDesktop?.workspace;
@@ -123,9 +126,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const [pullRequestsPage, setPullRequestsPage] = useState(false);
 	const [inboxPage, setInboxPage] = useState(false);
 	const [usagePage, setUsagePage] = useState(false);
+	const [orbitsPage, setOrbitsPage] = useState(false);
 	const [usageView, setUsageView] = usePersistedState<UsageView>("phaseo.desktop.usageView", "cost");
 	const [settingsProjectId, setSettingsProjectId] = useState<string>();
-	const setSettings = useCallback((page?: SettingsPage) => { setSettingsState(page); if (page) { setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false); } }, []);
+	const setSettings = useCallback((page?: SettingsPage) => { setSettingsState(page); if (page) { setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false); setOrbitsPage(false); } }, []);
 	const [commandsOpen, setCommandsOpen] = useState(false);
 	const [navigation, setNavigation] = useState<{ entries: Location[]; index: number }>({ entries: [], index: -1 });
 
@@ -155,7 +159,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 		return () => media.removeEventListener("change", apply);
 	}, [theme]);
 
-	const location = useMemo(() => ({ mode, ...(mode === "code" ? { codeView } : {}), ...(mode === "code" && codeView === "factory" ? { factoryRoute } : {}), selectedId, compareId, settings, ...(settings === "project" && settingsProjectId ? { settingsProjectId } : {}), ...(scheduled ? { scheduled } : {}), ...(pullRequestsPage ? { pullRequests: true } : {}), ...(inboxPage ? { inbox: true } : {}), ...(usagePage ? { usage: true } : {}) }), [mode, codeView, factoryRoute, selectedId, compareId, settings, settingsProjectId, scheduled, pullRequestsPage, inboxPage, usagePage]);
+	const location = useMemo(() => ({ mode, ...(mode === "code" ? { codeView } : {}), ...(mode === "code" && codeView === "factory" ? { factoryRoute } : {}), selectedId, compareId, settings, ...(settings === "project" && settingsProjectId ? { settingsProjectId } : {}), ...(scheduled ? { scheduled } : {}), ...(pullRequestsPage ? { pullRequests: true } : {}), ...(inboxPage ? { inbox: true } : {}), ...(usagePage ? { usage: true } : {}), ...(orbitsPage ? { orbits: true } : {}) }), [mode, codeView, factoryRoute, selectedId, compareId, settings, settingsProjectId, scheduled, pullRequestsPage, inboxPage, usagePage, orbitsPage]);
 	useEffect(() => {
 		setNavigation(previous => {
 			if (JSON.stringify(previous.entries[previous.index]) === JSON.stringify(location)) return previous;
@@ -167,7 +171,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 		const target = navigation.entries[navigation.index + direction];
 		if (!target) return;
 		setNavigation(previous => ({ ...previous, index: previous.index + direction }));
-		setModeState(target.mode); if (target.codeView) setCodeViewState(target.codeView); if (target.factoryRoute) setFactoryRoute(target.factoryRoute); setSelectedId(target.selectedId); setCompareId(target.compareId); setSettings(target.settings); setSettingsProjectId(target.settingsProjectId); setScheduled(Boolean(target.scheduled)); setPullRequestsPage(Boolean(target.pullRequests)); setInboxPage(Boolean(target.inbox)); setUsagePage(Boolean(target.usage));
+		setModeState(target.mode); if (target.codeView) setCodeViewState(target.codeView); if (target.factoryRoute) setFactoryRoute(target.factoryRoute); setSelectedId(target.selectedId); setCompareId(target.compareId); setSettings(target.settings); setSettingsProjectId(target.settingsProjectId); setScheduled(Boolean(target.scheduled)); setPullRequestsPage(Boolean(target.pullRequests)); setInboxPage(Boolean(target.inbox)); setUsagePage(Boolean(target.usage)); setOrbitsPage(Boolean(target.orbits));
 	};
 
 	const command = useCallback(async (value: WorkspaceCommand) => {
@@ -181,27 +185,28 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	}, [api]);
 
 	// Notifications and scheduled tasks open a chat from anywhere, including the settings page.
-	useEffect(() => api?.onOpenTask(id => { if (id) { setCodeViewState("threads"); setSelectedId(id); setCompareId(undefined); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false); } }), [api, setSelectedId, setCompareId, setSettings, setCodeViewState]);
+	useEffect(() => api?.onOpenTask(id => { if (id) { setCodeViewState("threads"); setSelectedId(id); setCompareId(undefined); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false); setOrbitsPage(false); } }), [api, setSelectedId, setCompareId, setSettings, setCodeViewState]);
 
 	const taskById = useCallback((id: string) => overview.tasks.find(task => task.id === id), [overview.tasks]);
 	const select = useCallback((id?: string) => {
-		setCompareId(undefined); setSelectedId(id); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false);
+		setCompareId(undefined); setSelectedId(id); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false); setOrbitsPage(false);
 		const task = id ? overview.tasks.find(value => value.id === id) : undefined;
 		if (task) setModeState(task.projectId ? "code" : "chat");
 		// A Code thread, or a new chat in Code, shows in Threads.
 		if (task ? task.projectId : mode === "code") setCodeViewState("threads");
 	}, [overview.tasks, mode, setCompareId, setSelectedId, setModeState, setSettings, setCodeViewState]);
 	const openThread = useCallback((id: string) => {
-		setCompareId(undefined); setSelectedId(id); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false);
+		setCompareId(undefined); setSelectedId(id); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false); setOrbitsPage(false);
 		setModeState("code"); setCodeViewState("threads");
 	}, [setCompareId, setSelectedId, setModeState, setSettings, setCodeViewState]);
-	const openCompare = useCallback((id?: string, mode: WorkspaceMode = "chat") => { setSelectedId(undefined); setCompareId(id); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false); if (id) setModeState(mode); }, [setSelectedId, setCompareId, setModeState, setSettings]);
-	const openScheduled = useCallback(() => { setSelectedId(undefined); setCompareId(undefined); setSettings(undefined); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false); setScheduled(true); }, [setSelectedId, setCompareId, setSettings]);
-	const openPullRequests = useCallback(() => { setSelectedId(undefined); setCompareId(undefined); setSettings(undefined); setScheduled(false); setInboxPage(false); setUsagePage(false); setPullRequestsPage(true); setModeState("code"); setCodeViewState("threads"); }, [setSelectedId, setCompareId, setModeState, setSettings, setCodeViewState]);
-	const openInbox = useCallback(() => { setSelectedId(undefined); setCompareId(undefined); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setUsagePage(false); setInboxPage(true); }, [setSelectedId, setCompareId, setSettings]);
-	const openUsage = useCallback((view?: UsageView) => { setSelectedId(undefined); setCompareId(undefined); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); if (view) setUsageView(view); setUsagePage(true); }, [setSelectedId, setCompareId, setSettings, setUsageView]);
+	const openCompare = useCallback((id?: string, mode: WorkspaceMode = "chat") => { setSelectedId(undefined); setCompareId(id); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false); setOrbitsPage(false); if (id) setModeState(mode); }, [setSelectedId, setCompareId, setModeState, setSettings]);
+	const openScheduled = useCallback(() => { setSelectedId(undefined); setCompareId(undefined); setSettings(undefined); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false); setOrbitsPage(false); setScheduled(true); }, [setSelectedId, setCompareId, setSettings]);
+	const openPullRequests = useCallback(() => { setSelectedId(undefined); setCompareId(undefined); setSettings(undefined); setScheduled(false); setInboxPage(false); setUsagePage(false); setOrbitsPage(false); setPullRequestsPage(true); setModeState("code"); setCodeViewState("threads"); }, [setSelectedId, setCompareId, setModeState, setSettings, setCodeViewState]);
+	const openInbox = useCallback(() => { setSelectedId(undefined); setCompareId(undefined); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setUsagePage(false); setOrbitsPage(false); setInboxPage(true); }, [setSelectedId, setCompareId, setSettings]);
+	const openOrbits = useCallback(() => { setSelectedId(undefined); setCompareId(undefined); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false); setOrbitsPage(true); }, [setSelectedId, setCompareId, setSettings]);
+	const openUsage = useCallback((view?: UsageView) => { setSelectedId(undefined); setCompareId(undefined); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); if (view) setUsageView(view); setOrbitsPage(false); setUsagePage(true); }, [setSelectedId, setCompareId, setSettings, setUsageView]);
 	const setMode = useCallback((next: WorkspaceMode) => {
-		setModeState(next); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false);
+		setModeState(next); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false); setOrbitsPage(false);
 		const task = selectedId ? overview.tasks.find(value => value.id === selectedId) : undefined;
 		if (task && (next === "code") !== Boolean(task.projectId)) setSelectedId(undefined);
 		if (next === "code") setCompareId(undefined);
@@ -221,7 +226,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 		rightPanel, setRightPanel,
 		scheduled, openScheduled,
 		pullRequestsPage, openPullRequests,
-		inboxPage, openInbox, usagePage, openUsage, usageView, setUsageView,
+		inboxPage, openInbox, orbitsPage, openOrbits, usagePage, openUsage, usageView, setUsageView,
 		settings, openSettings: page => setSettings(page ?? "general"), closeSettings: () => setSettings(undefined),
 		settingsProjectId, openProjectSettings: id => { setSettingsProjectId(id); setSettings("project"); },
 		commandsOpen, setCommandsOpen,

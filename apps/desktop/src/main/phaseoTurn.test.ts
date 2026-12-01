@@ -122,7 +122,8 @@ describe("Phaseo turns", () => {
 		const ids = threadTools(service).map(tool => tool.id);
 		expect(ids).toEqual(expect.arrayContaining(["configure_thread", "search_threads", "add_project", "clone_project", "update_global_instructions", "browser_evaluate", "html_render", "move_to_worktree", "answer_question"]));
 		const outside = ids.filter(id => !coreThreadToolIds.includes(id) && !Object.values(phaseoToolsets).some(set => set.match(id)));
-		expect(outside).toEqual(["request_secret", "background_wait", "list_work_items", "read_work_item", "run_stage"]);
+		// The Orbit tools exist only in an Orbit's home chat, which needs them every turn.
+		expect(outside).toEqual(["request_secret", "background_wait", "list_work_items", "read_work_item", "run_stage", "orbit_read", "orbit_update_plan", "orbit_remember", "orbit_forget", "orbit_ask", "orbit_resolve"]);
 	});
 
 	it("only lets allowed command prefixes through when nothing is chained", () => {

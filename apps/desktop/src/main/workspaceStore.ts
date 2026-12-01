@@ -22,6 +22,7 @@ import { agentLimitMessage } from "../shared/orchestration";
 import { assertForkCheckoutSafe } from "./factory/agents";
 import { bringBackBlocker, bringBackText, isSideChat, sideChatOwnMessages, sideChatTitle } from "../shared/sideChats";
 import { MissionStore } from "./missionStore";
+import { OrbitStore } from "./orbitStore";
 import { validateTaskHistoryQuery, type TaskHistoryPage } from "../shared/taskHistory";
 import { overviewOrder, taskOverview, type TaskOverview, type WorkspaceOverview } from "../shared/workspaceOverview";
 import { validateConversationPageQuery, type ConversationPage } from "../shared/conversationPage";
@@ -105,6 +106,7 @@ export class WorkspaceStore {
 	/** Phaseo runs, header and messages apart (see AgentRuns). */
 	private readonly agentRuns: AgentRuns;
 	readonly missions: MissionStore;
+	readonly orbits: OrbitStore;
 	readonly browserDownloads: BrowserDownloadStore;
 	/** The database file, for a second connection (see TranscriptWriter). */
 	readonly filename: string;
@@ -184,6 +186,7 @@ export class WorkspaceStore {
 		// A ledger kept before the quarters is summed into them on the first report.
 		if (quartersMissing) this.db.exec(`INSERT OR IGNORE INTO usage_stale (at) SELECT DISTINCT substr(at, 1, 13) FROM usage_ledger`);
 		this.missions = new MissionStore(this.db);
+		this.orbits = new OrbitStore(this.db);
 		this.browserDownloads = new BrowserDownloadStore(this.db);
 		this.entries = new TaskEntries(this.db);
 		this.agentRuns = new AgentRuns(this.db);
@@ -1015,7 +1018,7 @@ export class WorkspaceStore {
 				const partial = branchIndex < task.messages.length - 1 || task.status === "running" || task.status === "waiting";
 				const messages = task.messages.slice(0, branchIndex + 1);
 				const turnIds = new Set(messages.filter(message => message.role === "user" && message.id !== command.messageId).map(message => message.id));
-				const fork: Task = { ...task, messages, activities: command.messageId ? task.activities?.filter(activity => [...turnIds].some(id => activity.id.startsWith(id + ":"))) : task.activities, id: randomUUID(), title: `${task.title} (fork)`, parentId: task.id, delegation: undefined, launch: undefined, missionId: undefined, status: "idle", queue: [], steering: [], pinned: false, archived: false, nativeSessionId: undefined, nativeForkFrom: partial ? undefined : task.nativeSessionId, handoffFrom: partial ? task.harness : task.handoffFrom, approvals: [], questions: [], forms: [], error: undefined, createdAt: new Date().toISOString(),
+				const fork: Task = { ...task, messages, activities: command.messageId ? task.activities?.filter(activity => [...turnIds].some(id => activity.id.startsWith(id + ":"))) : task.activities, id: randomUUID(), title: `${task.title} (fork)`, parentId: task.id, delegation: undefined, launch: undefined, missionId: undefined, orbitId: undefined, status: "idle", queue: [], steering: [], pinned: false, archived: false, nativeSessionId: undefined, nativeForkFrom: partial ? undefined : task.nativeSessionId, handoffFrom: partial ? task.harness : task.handoffFrom, approvals: [], questions: [], forms: [], error: undefined, createdAt: new Date().toISOString(),
 					// What the copied turns cost stays the source chat's; left unset, the totals would be rebuilt from the copied usage reports and counted twice.
 					usageTotals: { tokens: 0, costNanos: 0 } };
 				this.saveTask(fork); return fork;

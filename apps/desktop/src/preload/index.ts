@@ -31,6 +31,9 @@ const desktopApi: PhaseoDesktopApi = {
 	onNavigate: listener => { const subscription = (_event: Electron.IpcRendererEvent, direction: "back" | "forward") => listener(direction); ipcRenderer.on("desktop:navigate", subscription); return () => ipcRenderer.removeListener("desktop:navigate", subscription); },
 	onBrowserKey: listener => { const subscription = (_event: Electron.IpcRendererEvent, key: Parameters<typeof listener>[0]) => listener(key); ipcRenderer.on("desktop:browser-key", subscription); return () => ipcRenderer.removeListener("desktop:browser-key", subscription); },
 	workspace: {
+		orbits: () => ipcRenderer.invoke("workspace:orbits"),
+		orbit: command => ipcRenderer.invoke("workspace:orbit", command),
+		onOrbitsChange: listener => { const subscription = (_event: Electron.IpcRendererEvent, orbits: Parameters<typeof listener>[0]) => listener(orbits); ipcRenderer.on("workspace:orbits-changed", subscription); return () => ipcRenderer.removeListener("workspace:orbits-changed", subscription); },
 		missions: () => ipcRenderer.invoke("workspace:missions"),
 		mission: command => ipcRenderer.invoke("workspace:mission", command),
 		onMissionsChange: listener => { const subscription = (_event: Electron.IpcRendererEvent, missions: Parameters<typeof listener>[0]) => listener(missions); ipcRenderer.on("workspace:missions-changed", subscription); return () => ipcRenderer.removeListener("workspace:missions-changed", subscription); },

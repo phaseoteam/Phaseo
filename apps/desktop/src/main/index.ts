@@ -139,6 +139,8 @@ import { QuitHold } from "./quitHold";
 import { settingsProject, validateProjectUpdate } from "../shared/projectSettings";
 import { TaskNotifications } from "./taskNotifications";
 import { MissionService } from "./missionService";
+import { OrbitService } from "./orbitService";
+import { validateOrbitCommand } from "../shared/orbits";
 import { validateMissionCommand } from "../shared/missions";
 import { cursorAccountStatus, cursorModels, cursorSignIn } from "./cursorAccounts";
 import { registerDiagnosticsIpc, stopTracing, traceIpcHandlers } from "./diagnostics/diagnosticsIpc";
@@ -250,6 +252,7 @@ let phoneService: PhoneService | undefined;
 let terminalService: TerminalService;
 let taskNotifications: TaskNotifications;
 let missionService: MissionService;
+let orbitService: OrbitService | undefined;
 let settleTimer: ReturnType<typeof setInterval> | undefined;
 let worktreeCleanupTimer: ReturnType<typeof setInterval> | undefined;
 /** Automatic worktree cleanup, when turned on in Settings → Worktrees. */
@@ -289,6 +292,8 @@ function chatServerRoots(taskId: unknown): ServerRoot[] {
 }
 ipcMain.handle("workspace:thread-servers", (event, taskId: unknown) => { const roots = serverRoots(event, taskId); return span("thread.servers", undefined, () => threadServers(roots)); });
 ipcMain.handle("workspace:stop-thread-server", (event, taskId: unknown, port: unknown) => { const roots = serverRoots(event, taskId); if (!Number.isSafeInteger(port) || Number(port) < 1 || Number(port) > 65535) throw new Error("Invalid port."); return stopThreadServer(roots, Number(port)); });
+ipcMain.handle("workspace:orbits", event => { if (!senderWindow(event)) throw new Error("Invalid Orbit request."); return orbitService?.list() ?? []; });
+ipcMain.handle("workspace:orbit", (event, value: unknown) => { if (!senderWindow(event) || shutdownStarted || !orbitService) throw new Error("Orbits are unavailable."); return orbitService.command(validateOrbitCommand(value)); });
 ipcMain.handle("workspace:missions", event => { if (!senderWindow(event)) throw new Error("Invalid scheduled task request."); return workspaceRuntime.store.missions.list(); });
 ipcMain.handle("workspace:mission", (event, value: unknown) => { if (!senderWindow(event)) throw new Error("Invalid scheduled task request."); return missionService.command(validateMissionCommand(value)); });
 ipcMain.handle("workspace:usage-report", async (event, period: unknown) => {
@@ -583,6 +588,7 @@ app.on("before-quit", event => {
 	userBrowserService?.stop();
 	diagnostics.close();
 	missionService?.close();
+	orbitService?.close();
 	if (settleTimer) clearInterval(settleTimer);
 	if (worktreeCleanupTimer) clearInterval(worktreeCleanupTimer);
 	if (phaseoSignInTimer) clearInterval(phaseoSignInTimer);
@@ -1615,6 +1621,8 @@ app.whenReady().then(() => {
 	taskNotifications.update(workspaceRuntime.store.getOverview());
 	app.on("browser-window-focus", () => taskNotifications.dismiss());
 	missionService = new MissionService(workspaceRuntime);
+	orbitService = new OrbitService(workspaceRuntime);
+	orbitService.onChange = () => { const orbits = orbitService!.list(); for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:orbits-changed", orbits); };
 	missionService.onChange = () => { const missions = workspaceRuntime.store.missions.list(); for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:missions-changed", missions); };
 	workspaceRuntime.onAutopilotLog = () => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:autopilot-log-changed"); };
 	terminalService = new TerminalService(workspaceRuntime.store, path.join(workspaceDirectory, "terminals"));
