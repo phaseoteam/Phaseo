@@ -8272,7 +8272,7 @@
 	},
 	"inferenceReceipt": {
 		"label": "推理回执",
-		"description": "提供方对此响应的签名，由 Phaseo 根据其发送的确切请求和收到的确切响应进行核验。",
+		"description": "提供方的签名是否与 Phaseo 发送的确切请求和收到的确切响应一致。",
 		"detail": "{provider} 密钥 {keyId}，签名时间 {date}。",
 		"verified": "已验证",
 		"notSigned": "提供方未签名",

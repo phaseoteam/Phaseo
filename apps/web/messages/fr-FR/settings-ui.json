@@ -8272,7 +8272,7 @@
 	},
 	"inferenceReceipt": {
 		"label": "Reçu d’inférence",
-		"description": "La signature du fournisseur sur cette réponse, vérifiée par Phaseo à partir de la requête exacte envoyée et de la réponse exacte reçue.",
+		"description": "Indique si la signature du fournisseur correspond à la requête exacte envoyée par Phaseo et à la réponse exacte reçue.",
 		"detail": "Clé {provider} {keyId}, signée le {date}.",
 		"verified": "Vérifié",
 		"notSigned": "Non signé par le fournisseur",

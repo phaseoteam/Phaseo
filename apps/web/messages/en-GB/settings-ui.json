@@ -8272,7 +8272,7 @@
 	},
 	"inferenceReceipt": {
 		"label": "Inference receipt",
-		"description": "The provider's signature on this response, checked by Phaseo against the exact request it sent and the exact response it received.",
+		"description": "Whether the provider's signature matches the exact request Phaseo sent and the exact response it received.",
 		"detail": "{provider} key {keyId}, signed {date}.",
 		"verified": "Verified",
 		"notSigned": "Not signed by provider",

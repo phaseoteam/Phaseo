@@ -158,6 +158,21 @@ describe("EmpirioLabs receipts", () => {
 			.toMatchObject({ status: "invalid", reason: "unknown_key" });
 	});
 
+	it("does not call a key unknown when only a stale list is available", async () => {
+		const { fetchImpl, sign } = await makeSigner();
+		const first = await sign(request, jsonBody);
+		await verifyEmpirioLabsReceipt({ requestBody: request, responseBody: encoder.encode(withJsonReceipt(first)), fetchImpl });
+		vi.useFakeTimers({ now: Date.now() + 2 * 60 * 60 * 1000 });
+		try {
+			const rotated = await sign(request, jsonBody, { key_id: "1111111111111111" });
+			const failing = vi.fn(async () => new Response("down", { status: 503 })) as unknown as typeof fetch;
+			expect(await verifyEmpirioLabsReceipt({ requestBody: request, responseBody: encoder.encode(withJsonReceipt(rotated)), fetchImpl: failing }))
+				.toMatchObject({ status: "unchecked", reason: "key_list_unavailable" });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("records an unreachable key list as unchecked, not as a forged receipt", async () => {
 		const { sign } = await makeSigner();
 		const receipt = await sign(request, jsonBody);

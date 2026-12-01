@@ -8272,7 +8272,7 @@
 	},
 	"inferenceReceipt": {
 		"label": "推論レシート",
-		"description": "このレスポンスに対するプロバイダーの署名です。Phaseo が送信した正確なリクエストと受信した正確なレスポンスに照らして検証します。",
+		"description": "プロバイダーの署名が、Phaseo が送信した正確なリクエストと受信した正確なレスポンスに一致するかどうか。",
 		"detail": "{provider} の鍵 {keyId}、{date} に署名。",
 		"verified": "検証済み",
 		"notSigned": "プロバイダーの署名なし",

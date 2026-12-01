@@ -985,7 +985,7 @@ export default function RequestDetailDialog({
 		...(providerReceipt
 			? [{
 				label: receiptText("label"),
-				description: providerReceipt.keyId && providerReceipt.signedAt
+				description: providerReceipt.valueKey === "verified" && providerReceipt.keyId && providerReceipt.signedAt
 					? `${receiptText("description")} ${receiptText("detail", { provider: providerName, keyId: providerReceipt.keyId, date: format.dateTime(providerReceipt.signedAt, { includeSeconds: true }) })}`
 					: receiptText("description"),
 				value: (

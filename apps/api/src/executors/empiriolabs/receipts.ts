@@ -212,7 +212,11 @@ export async function resolveReceiptKey(keyId: string, fetchImpl: typeof fetch =
 	await refreshKeys(fetchImpl);
 	if (keyCache) {
 		const hit = usable(keyCache.keys);
-		return hit ? { status: "found", key: hit } : { status: "unknown" };
+		if (hit) return { status: "found", key: hit };
+		// Listed with another status (revoked): EmpirioLabs said so explicitly.
+		if (keyCache.keys.some((k) => k.key_id === keyId)) return { status: "unknown" };
+		// Absent: only authoritative if the most recent refresh attempt succeeded.
+		return keyCache.fetchedAt >= lastAttemptAt ? { status: "unknown" } : { status: "unavailable" };
 	}
 	const pinned = usable(PINNED_KEYS);
 	return pinned ? { status: "found", key: pinned } : { status: "unavailable" };

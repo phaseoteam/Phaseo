@@ -23,8 +23,6 @@ const FAILURE_KEYS: Record<string, ProviderReceiptView["valueKey"]> = {
 	request_hash_mismatch: "failedRequest",
 	bad_signature: "failedSignature",
 	unknown_key: "failedKey",
-	key_id_mismatch: "failedKey",
-	bad_key: "failedKey",
 };
 
 export function readProviderReceipt(detailMetadata: unknown): ProviderReceiptView | null {
@@ -33,18 +31,20 @@ export function readProviderReceipt(detailMetadata: unknown): ProviderReceiptVie
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
 	const receipt = raw as Record<string, unknown>;
 	const keyId = typeof receipt.signing_key_id === "string" && receipt.signing_key_id ? receipt.signing_key_id : null;
-	const signedAt = typeof receipt.issued_at === "number" && Number.isFinite(receipt.issued_at)
-		? new Date(receipt.issued_at * 1000).toISOString()
+	const signedDate = typeof receipt.issued_at === "number" && Number.isFinite(receipt.issued_at)
+		? new Date(receipt.issued_at * 1000)
 		: null;
+	const signedAt = signedDate && !Number.isNaN(signedDate.getTime()) ? signedDate.toISOString() : null;
 	switch (receipt.status) {
 		case "verified":
 			return { valueKey: "verified", tone: "default", keyId, signedAt };
 		case "invalid":
+			// The key id and time on a receipt that failed are unverified claims, so they aren't shown.
 			return {
 				valueKey: (typeof receipt.reason === "string" && FAILURE_KEYS[receipt.reason]) || "failed",
 				tone: "critical",
-				keyId,
-				signedAt,
+				keyId: null,
+				signedAt: null,
 			};
 		case "missing":
 			return { valueKey: "notSigned", tone: "muted", keyId: null, signedAt: null };
