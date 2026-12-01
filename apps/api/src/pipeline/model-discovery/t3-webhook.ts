@@ -91,10 +91,14 @@ export async function forwardToT3Webhook(
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(event),
 			signal: AbortSignal.timeout(T3_WEBHOOK_TIMEOUT_MS),
+			// Never follow a redirect: it could resend the private alert over plain HTTP or to another host.
+			redirect: "manual",
 		});
 		if (!response.ok) {
-			const body = await response.text().catch(() => "");
-			throw new Error(`HTTP ${response.status}${body ? `: ${body.slice(0, 200)}` : ""}`);
+			// The status is the diagnostic; the body is discarded unread so a large error page cannot use up Worker memory.
+			await response.body?.cancel().catch(() => undefined);
+			const redirected = response.status >= 300 && response.status < 400;
+			throw new Error(`HTTP ${response.status}${redirected ? " (redirect not followed)" : ""}`);
 		}
 		return { sent: true };
 	} catch (error) {

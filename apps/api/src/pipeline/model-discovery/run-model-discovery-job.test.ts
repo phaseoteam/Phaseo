@@ -68,6 +68,16 @@ describe("buildStoredAlert", () => {
 		expect(stored?.changes).toHaveLength(MAX_STORED_ALERT_CHARS);
 		expect(stored?.changes?.endsWith("…")).toBe(true);
 	});
+
+	it("never ends the capped text on half of a surrogate pair", () => {
+		// The emoji's high surrogate sits exactly at the last kept position.
+		const text = `${"x".repeat(MAX_STORED_ALERT_CHARS - 2)}😀${"y".repeat(10)}`;
+		const stored = buildStoredAlert({ alertText: text, providerHealth: health() });
+		const kept = stored?.changes ?? "";
+		const beforeEllipsis = kept.charCodeAt(kept.length - 2);
+		expect(beforeEllipsis >= 0xd800 && beforeEllipsis <= 0xdbff).toBe(false);
+		expect(kept.endsWith("…")).toBe(true);
+	});
 });
 
 const writes = (table: string, op: string): Call[] => supabase.calls.filter((call) => call.table === table && call.op === op);

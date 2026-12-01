@@ -273,6 +273,23 @@ async function deleteUnwatchedProviderStatuses(previousById: ReadonlyMap<string,
 }
 
 /**
+ * Stable id for one delivered health batch, built from its transitions (which providers failed, recovered or stopped
+ * being checked) rather than its text, which includes elapsed times and check counts that change every sweep.
+ */
+export async function providerHealthBatchFingerprint(alerts: {
+	failing: ReadonlyArray<{ row: Pick<ProviderStatusRow, "provider_id"> }>;
+	recovered: ReadonlyArray<{ row: Pick<ProviderStatusRow, "provider_id"> }>;
+	stoppedChecking: ReadonlyArray<{ row: Pick<ProviderStatusRow, "provider_id"> }>;
+}): Promise<string> {
+	const ids = (list: ReadonlyArray<{ row: Pick<ProviderStatusRow, "provider_id"> }>) =>
+		list.map(({ row }) => row.provider_id).sort().join(",");
+	const key = `failing:${ids(alerts.failing)}|recovered:${ids(alerts.recovered)}|stopped:${ids(alerts.stoppedChecking)}`;
+	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+	const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+	return `provider-health:${hex.slice(0, 32)}`;
+}
+
+/**
  * Records this sweep's provider outcomes and sends any failure, recovery or stopped-checking alert.
  * A failed delivery leaves `alerted_at` unchanged so the next sweep retries it.
  */
@@ -284,6 +301,13 @@ export async function runProviderHealthCheck(args: {
 	coversAllProviders: boolean;
 	/** Rows the sweep already loaded before checking providers; loaded here when absent. */
 	previousById?: ReadonlyMap<string, ProviderStatusRow>;
+	/** Sweep source, passed on to the T3 webhook. */
+	source?: string | null;
+	/**
+	 * Caller-owned list that receives each batch text as soon as it is delivered, so the run can still store what
+	 * was sent when a later status or fingerprint write throws.
+	 */
+	deliveredTexts?: string[];
 	now?: Date;
 }): Promise<ProviderHealthSummary> {
 	const now = args.now ?? new Date();
@@ -294,7 +318,7 @@ export async function runProviderHealthCheck(args: {
 	);
 	const alerts = selectProviderHealthAlerts(previousById, rows, now);
 	let alertsSent = 0;
-	const deliveredTexts: string[] = [];
+	const deliveredTexts = args.deliveredTexts ?? [];
 	let deliveryError: string | null = null;
 
 	if (args.notify && hasProviderHealthAlerts(alerts)) {
@@ -307,7 +331,13 @@ export async function runProviderHealthCheck(args: {
 				if (!delivery.delivered) break;
 				deliveredTexts.push(batch.text);
 				await forwardToT3Webhook(
-					buildT3ModelDiscoveryEvent({ event: "model_discovery.provider_health", runId: args.runId, text: batch.text }),
+					buildT3ModelDiscoveryEvent({
+						event: "model_discovery.provider_health",
+						id: await providerHealthBatchFingerprint(batch.alerts),
+						runId: args.runId,
+						source: args.source ?? null,
+						text: batch.text,
+					}),
 				);
 				for (const { row } of batch.alerts.failing) row.alerted_at = nowIso;
 				for (const { row } of batch.alerts.recovered) row.alerted_at = null;

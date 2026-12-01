@@ -33,7 +33,16 @@ describe("T3 webhook forwarding", () => {
 		it("reports a failed response without throwing", async () => {
 			const request = vi.fn(async () => new Response("nope", { status: 500 }));
 			const result = await forwardToT3Webhook(event(), request as never);
-			expect(result).toEqual({ sent: false, error: "HTTP 500: nope" });
+			expect(result).toEqual({ sent: false, error: "HTTP 500" });
+		});
+
+		it("does not follow redirects", async () => {
+			const request = vi.fn(async () => new Response(null, { status: 307, headers: { Location: "http://elsewhere.example/" } }));
+			const result = await forwardToT3Webhook(event(), request as never);
+			const [, init] = request.mock.calls[0] as unknown as [string, RequestInit];
+			expect(init.redirect).toBe("manual");
+			expect(request).toHaveBeenCalledTimes(1);
+			expect(result).toEqual({ sent: false, error: "HTTP 307 (redirect not followed)" });
 		});
 
 		it("reports a network error without throwing", async () => {

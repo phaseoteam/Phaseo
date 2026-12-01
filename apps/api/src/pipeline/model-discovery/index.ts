@@ -445,10 +445,19 @@ export async function closeAbandonedRuns(now: Date, currentRunId: string): Promi
 	}
 }
 
+function joinDeliveredHealthTexts(texts: readonly string[]): string | null {
+	return texts.length > 0 ? texts.join("\n\n") : null;
+}
+
 function capAlertText(text: string | null | undefined): string | undefined {
 	const trimmed = text?.trim();
 	if (!trimmed) return undefined;
-	return trimmed.length <= MAX_STORED_ALERT_CHARS ? trimmed : `${trimmed.slice(0, MAX_STORED_ALERT_CHARS - 1)}…`;
+	if (trimmed.length <= MAX_STORED_ALERT_CHARS) return trimmed;
+	let end = MAX_STORED_ALERT_CHARS - 1;
+	// Never keep a high surrogate whose low half was cut off: Postgres rejects it in jsonb.
+	const last = trimmed.charCodeAt(end - 1);
+	if (last >= 0xd800 && last <= 0xdbff) end -= 1;
+	return `${trimmed.slice(0, end)}…`;
 }
 
 /**
@@ -1182,6 +1191,8 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 	let deliveredNotificationFingerprint: string | null = null;
 	// Hoisted with the fingerprint so a run that fails after delivering still records what it sent.
 	let alertText: string | null = null;
+	// Provider-health batch texts, filled as each is delivered; outlives any later failure in the run.
+	const deliveredHealthTexts: string[] = [];
 
 	try {
 		const results: ProviderResult[] = [];
@@ -1549,6 +1560,8 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 		try {
 			providerHealth = await runProviderHealthCheck({
 				runId,
+				source: args.source,
+				deliveredTexts: deliveredHealthTexts,
 				outcomes: results.map((result) => toProviderCheckOutcome(result, !persistenceDeferredReason)),
 				notify: shouldNotify,
 				coversAllProviders: providers.length === PROVIDERS.length,
@@ -1556,6 +1569,8 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 			});
 		} catch (error) {
 			providerHealth.error = error instanceof Error ? error.message : String(error);
+			// Batches delivered before the failure were already acknowledged and will not repeat; keep their text.
+			providerHealth.alertText = joinDeliveredHealthTexts(deliveredHealthTexts);
 			console.error("[model-discovery] Provider health check failed:", providerHealth.error);
 		}
 
@@ -1684,7 +1699,7 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 				pending: 0,
 				error: reason,
 			},
-			providerHealth: { checked: 0, failing: 0, alertsSent: 0 },
+			providerHealth: { checked: 0, failing: 0, alertsSent: 0, alertText: joinDeliveredHealthTexts(deliveredHealthTexts) },
 			notificationFingerprint: deliveredNotificationFingerprint,
 			alertText,
 		};

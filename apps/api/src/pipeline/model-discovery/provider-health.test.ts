@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSupabaseAdminMock = vi.fn();
 const deliverMock = vi.fn();
+const forwardMock = vi.fn(async () => ({ sent: true }));
 
 vi.mock("@/runtime/env", () => ({
 	getBindings: () => ({}),
@@ -10,11 +11,16 @@ vi.mock("@/runtime/env", () => ({
 vi.mock("./private-model-discovery-notifications", () => ({
 	deliverPrivateModelDiscoveryMessage: (message: string) => deliverMock(message),
 }));
+vi.mock("./t3-webhook", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./t3-webhook")>()),
+	forwardToT3Webhook: (event: unknown) => forwardMock(event),
+}));
 
 import {
 	batchProviderHealthAlerts,
 	buildProviderHealthMessage,
 	nextProviderStatus,
+	providerHealthBatchFingerprint,
 	redactProviderError,
 	runProviderHealthCheck,
 	selectProviderHealthAlerts,
@@ -248,6 +254,49 @@ describe("runProviderHealthCheck", () => {
 			alertText: expect.stringContaining("StepFun (stepfun): 4 failed checks over 1h 10m"),
 			error: null,
 		});
+	});
+
+	it("forwards each delivered batch to T3 with a transition-based id and the sweep source", async () => {
+		supabaseWith([row({ consecutive_failures: 3, failing_since: minutesAgo(70) })]);
+		deliverMock.mockResolvedValue({ delivered: true, skipped: false });
+		forwardMock.mockClear();
+
+		await runProviderHealthCheck({ runId: "run-9", source: "scheduled", outcomes: [outcome("error")], notify: true, coversAllProviders: false, now: NOW });
+
+		const expectedId = await providerHealthBatchFingerprint({ failing: [{ row: { provider_id: "stepfun" } }], recovered: [], stoppedChecking: [] });
+		expect(expectedId).toMatch(/^provider-health:[0-9a-f]{32}$/);
+		expect(forwardMock).toHaveBeenCalledWith(
+			expect.objectContaining({ event: "model_discovery.provider_health", id: expectedId, runId: "run-9", source: "scheduled" }),
+		);
+	});
+
+	it("gives the same id to the same transitions and a different id to different ones", async () => {
+		const failing = await providerHealthBatchFingerprint({ failing: [{ row: { provider_id: "b" } }, { row: { provider_id: "a" } }], recovered: [], stoppedChecking: [] });
+		const sameReordered = await providerHealthBatchFingerprint({ failing: [{ row: { provider_id: "a" } }, { row: { provider_id: "b" } }], recovered: [], stoppedChecking: [] });
+		const recovered = await providerHealthBatchFingerprint({ failing: [], recovered: [{ row: { provider_id: "a" } }, { row: { provider_id: "b" } }], stoppedChecking: [] });
+		expect(sameReordered).toBe(failing);
+		expect(recovered).not.toBe(failing);
+	});
+
+	it("hands delivered text to the caller before later status writes can fail", async () => {
+		deliverMock.mockResolvedValue({ delivered: true, skipped: false });
+		getSupabaseAdminMock.mockReturnValue({
+			from: vi.fn(() => ({ upsert: vi.fn(async () => ({ error: { message: "status write failed" } })) })),
+		});
+		const deliveredTexts: string[] = [];
+
+		await expect(
+			runProviderHealthCheck({
+				runId: "run-9",
+				outcomes: [outcome("error")],
+				notify: true,
+				coversAllProviders: false,
+				previousById: new Map([["stepfun", row({ consecutive_failures: 3, failing_since: minutesAgo(70) })]]),
+				deliveredTexts,
+				now: NOW,
+			}),
+		).rejects.toThrow("status write failed");
+		expect(deliveredTexts).toEqual([expect.stringContaining("StepFun (stepfun): 4 failed checks over 1h 10m")]);
 	});
 
 	it("keeps alert state when delivery fails so the next sweep retries", async () => {
