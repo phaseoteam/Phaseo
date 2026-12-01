@@ -38,7 +38,7 @@ function ModelCardSkeleton() {
 	);
 }
 
-function ModelCardsSkeletonGrid() {
+export function ModelCardsSkeletonGrid() {
 	const getSkeletonCellClass = (index: number) => {
 		const isSecondColumn = index % 2 === 1;
 		const isThirdColumnAt2xl = index % 3 === 2;
