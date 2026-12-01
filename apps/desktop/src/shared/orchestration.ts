@@ -150,7 +150,10 @@ export type ThreadTools = {
 export type OrbitPlanUpdate = { id?: string; title?: string; status?: OrbitPlanStatus; note?: string; threadId?: string; pullRequest?: string; remove?: boolean };
 export type OrbitAsk = { kind: OrbitRequestKind; title: string; detail?: string; options?: string[]; recommended?: string; url?: string };
 export type OrbitAgentTools = {
-	read: () => { name: string; goal: string; instructions: string; plan: OrbitPlanItem[]; memory: OrbitMemory[]; requests: OrbitRequest[] };
+	read: () => { name: string; primary: boolean; job: string; instructions: string; plan: OrbitPlanItem[]; memory: OrbitMemory[]; requests: OrbitRequest[]; teammates: { name: string; job: string; primary: boolean; paused: boolean; homeThreadId: string }[] };
+	setJob: (job: string) => { job: string; saved: true };
+	/** Sends another Orbit a message in its home chat, which wakes it. */
+	message: (to: string, text: string) => Promise<{ to: string; sent: true }>;
 	updatePlan: (items: OrbitPlanUpdate[]) => { plan: OrbitPlanItem[] };
 	remember: (text: string) => { id: string; saved: true };
 	forget: (id: string) => { id: string; forgotten: true };

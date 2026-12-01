@@ -72,18 +72,19 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 	const user = (id, text, age, seconds = 41) => ({ id, role: "user", text, createdAt: at(age), startedAt: at(age), completedAt: new Date(Date.parse(at(age)) + seconds * 1000).toISOString() });
 	const reply = (id, text, age) => ({ id, role: "assistant", text, createdAt: at(age) });
 
-	// An Orbit: its home chat (on a Claude subscription) and its plan, memory and requests.
+	// Orbits: the primary one (Atlas, on the Phaseo API, no project), Checkout (on a Claude subscription) with its plan, memory
+	// and requests, and a paused one.
 	const orbitHome = demoId("orbit-checkout");
 	task("orbit-checkout", {
 		title: "Checkout", projectId: "phaseo", mode: "code", harness: "claude", accountId: undefined, model: "claude-opus-5-5", permissionMode: "full-access", orbitId: "orbit-checkout", age: 2,
 		messages: [
-			user("o1", "You are now the Orbit \"Checkout\". You own this:\n\nOwn checkout: keep it fast, fix what breaks, and land Apple Pay.\n\nLook at the project, make a plan, start the first workers and tell me briefly what you are doing.", 40),
+			user("o1", "Your job is checkout: keep it fast, fix what breaks, and land Apple Pay. Open draft pull requests and ask me before you touch the database schema.", 40),
 			reply("o1a", "I've read the checkout code and made a plan of four pieces. Two workers are on it now, each in its own worktree:\n\n- **Speed up the payment page**: a worker on Claude Sonnet is removing the double fetch of saved cards.\n- **Apple Pay**: a worker on GPT-6.2 Codex is adding the payment request button behind a flag.\n\nOne decision is waiting on you: which processor handles Apple Pay.", 38),
 		],
 	});
 	db.exec("CREATE TABLE IF NOT EXISTS orbits (id TEXT PRIMARY KEY, home_task_id TEXT NOT NULL UNIQUE, data TEXT NOT NULL)");
 	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-checkout", orbitHome, JSON.stringify({
-		id: "orbit-checkout", name: "Checkout", goal: "Own checkout: keep it fast, fix what breaks, and land Apple Pay.", instructions: "Open draft pull requests. Ask before changing the database schema.", homeTaskId: orbitHome, projectId: "phaseo",
+		id: "orbit-checkout", name: "Checkout", avatar: { shape: "diamond", color: "green" }, goal: "Own checkout: keep it fast, fix what breaks, and land Apple Pay.", instructions: "Open draft pull requests. Ask before changing the database schema.", homeTaskId: orbitHome, projectId: "phaseo",
 		workers: { harness: "claude", model: "claude-sonnet-5-5" },
 		plan: [
 			{ id: "p1", title: "Speed up the payment page", status: "doing", note: "Saved cards were fetched twice; removing the second fetch.", updatedAt: at(30) },
@@ -100,6 +101,23 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 			{ id: "r2", kind: "review", title: "Review the coupon fix before it merges", url: "https://github.com/phaseo/phaseo/pull/412", status: "open", createdAt: at(90) },
 		],
 		createdAt: at(40), updatedAt: at(24),
+	}));
+	task("orbit-atlas", {
+		title: "Atlas", mode: "code", permissionMode: "full-access", orbitId: "orbit-atlas", age: 1,
+		messages: [
+			user("a1", "You're my primary Orbit. Keep an eye on the others and give me a short update each morning.", 30),
+			reply("a1r", "Got it. I'll check in at 9:00 each weekday with what moved overnight and what needs you.\n\nRight now **Checkout** has a processor decision and a pull request waiting on you; **Releases** is paused.", 29),
+		],
+	});
+	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-atlas", demoId("orbit-atlas"), JSON.stringify({
+		id: "orbit-atlas", name: "Atlas", avatar: { shape: "orbit", color: "violet" }, primary: true, goal: "Be the person's primary Orbit: a short update each weekday morning, and keep the other Orbits moving.", instructions: "", homeTaskId: demoId("orbit-atlas"),
+		plan: [{ id: "a1", title: "Weekday 9:00 update", status: "doing", note: "Scheduled task posts here.", updatedAt: at(29) }], memory: [{ id: "am1", text: "Updates are short: what moved, what needs the person.", createdAt: at(29) }], requests: [],
+		createdAt: at(31), updatedAt: at(29),
+	}));
+	task("orbit-releases", { title: "Releases", projectId: "phaseo", mode: "code", harness: "codex", accountId: undefined, model: "gpt-6.2-codex", permissionMode: "full-access", orbitId: "orbit-releases", age: 4, messages: [] });
+	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-releases", demoId("orbit-releases"), JSON.stringify({
+		id: "orbit-releases", name: "Releases", avatar: { shape: "star", color: "orange" }, paused: true, goal: "Ship the desktop app every Thursday.", instructions: "", homeTaskId: demoId("orbit-releases"), projectId: "phaseo",
+		plan: [], memory: [], requests: [], createdAt: at(200), updatedAt: at(100),
 	}));
 
 	task("usage-fix", {

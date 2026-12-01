@@ -20,8 +20,9 @@ import { RedactedText } from "../components/RedactedText";
 const SettingsNav = lazy(() => import("../settings/SettingsPage").then(module => ({ default: module.SettingsNav })));
 import { ModelStack } from "../chat/ModelPicker";
 import { useScheduledTasks } from "../views/scheduledTasksData";
-import { useOrbits } from "../views/orbitsData";
-import { waitingRequests } from "../../shared/orbits";
+import { openNewOrbit } from "../orbits/orbitsData";
+// Orbits' list comes with Orbits mode.
+const OrbitsSidebar = lazy(() => import("../orbits/OrbitsSidebar").then(module => ({ default: module.OrbitsSidebar })));
 import { CodeThreadList } from "./CodeThreadList";
 // Factory's work list comes with the Factory page, which loads when it is first opened (App.tsx).
 const FactorySidebar = lazy(() => import("../factory/FactoryPage").then(module => ({ default: module.FactorySidebar })));
@@ -130,7 +131,7 @@ function ChatList({ viewport }: { viewport: HTMLDivElement | null }) {
 	const hidden = usePendingDeletes();
 	const grouped = useMemo(() => new Set(compareGroups.flatMap(group => group.taskIds)), [compareGroups]);
 	const all = overview.tasks.filter(task => !task.projectId && !task.delegation?.parentTaskId && !task.orbitId && !task.archived && !grouped.has(task.id) && !hidden.has(task.id));
-	const archived = useMemo(() => archivedChats(overview.tasks.filter(task => !task.projectId), hidden).length, [overview.tasks, hidden]);
+	const archived = useMemo(() => archivedChats(overview.tasks.filter(task => !task.projectId && !task.orbitId), hidden).length, [overview.tasks, hidden]);
 	const tags = useMemo(() => tagsInUse(all), [all]);
 	const [filter, setFilter] = usePersistedState("phaseo.desktop.chatTagFilter", "");
 	const active = tags.find(tag => tag.toLowerCase() === filter.toLowerCase());
@@ -247,20 +248,6 @@ function InboxLink() {
 	</button>;
 }
 
-/** Orbits sits under the Inbox in both modes; the count is what the Orbits wait on. */
-function OrbitsLink() {
-	const { orbitsPage, openOrbits, selectedId, overview } = useWorkspace();
-	const { orbits } = useOrbits();
-	const count = orbits.filter(orbit => !orbit.archived).reduce((total, orbit) => total + waitingRequests(orbit).length, 0);
-	// An Orbit's home chat counts as being on the Orbits page.
-	const inOrbit = !!selectedId && !!overview.tasks.find(task => task.id === selectedId)?.orbitId;
-	return <button type="button" aria-current={orbitsPage || inOrbit ? "page" : undefined} onClick={openOrbits}
-		className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-[13px] text-sidebar-foreground/85 hover:bg-sidebar-accent/70", (orbitsPage || inOrbit) && "bg-sidebar-accent text-sidebar-foreground")}>
-		<OrbitIcon className="size-4 text-muted-foreground" />Orbits
-		{count > 0 && <span className="ml-auto text-[11px] font-semibold text-warning" title={`${count} waiting on you`}>{count}</span>}
-	</button>;
-}
-
 /** Pull requests sits among the sidebar's page links. Chat mode has no projects, so only Code shows it. */
 function PullRequestsLink() {
 	const { pullRequestsPage, openPullRequests } = useWorkspace();
@@ -297,29 +284,33 @@ function SidebarFrame({ label, children }: { label: string; children: ReactNode 
 }
 
 export function Sidebar() {
-	const { mode, codeView, factoryRoute, openFactory, select, selectedId, compareId, setNewChatProjectId, settings, scheduled, pullRequestsPage, inboxPage, orbitsPage } = useWorkspace();
+	const { mode, codeView, factoryRoute, openFactory, select, selectedId, compareId, setNewChatProjectId, settings, scheduled, pullRequestsPage, inboxPage } = useWorkspace();
 	const factory = mode === "code" && codeView === "factory";
 	const writing = factory && factoryRoute.page === "new" && !inboxPage;
 	const [chatViewport, setChatViewport] = useState<HTMLDivElement | null>(null);
 	const [codeViewport, setCodeViewport] = useState<HTMLDivElement | null>(null);
-	const fresh = !factory && !selectedId && !compareId && !scheduled && !pullRequestsPage && !inboxPage && !orbitsPage;
+	const fresh = !factory && !selectedId && !compareId && !scheduled && !pullRequestsPage && !inboxPage;
 	// The settings list is taller than short windows, so it scrolls like the chat list does.
 	if (settings) return <SidebarFrame label="Settings"><ScrollArea className="min-h-0 flex-1"><Suspense fallback={null}><SettingsNav /></Suspense></ScrollArea></SidebarFrame>;
-	return <SidebarFrame label={mode === "chat" ? "Chats" : factory ? "Factory" : "Projects"}>
+	return <SidebarFrame label={mode === "chat" ? "Chats" : mode === "orbits" ? "Orbits" : factory ? "Factory" : "Projects"}>
 		<div className="p-2.5">
 			{factory ? <button type="button" onClick={() => openFactory({ page: "new" })}
 				className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-[13px] font-semibold transition-colors", writing ? "bg-sidebar-accent text-foreground" : "bg-primary text-primary-foreground hover:bg-primary/85")}>
 				<Plus className="size-4" />New issue
+			</button> : mode === "orbits" ? <button type="button" onClick={() => openNewOrbit()}
+				className="flex h-8 w-full items-center gap-2 rounded-md bg-primary px-2.5 text-[13px] font-semibold text-primary-foreground transition-colors hover:bg-primary/85">
+				<OrbitIcon className="size-4" />New Orbit
 			</button> : <button type="button" onClick={() => { if (mode === "chat") setNewChatProjectId(""); select(undefined); }}
 				className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-[13px] font-semibold transition-colors", fresh ? "bg-sidebar-accent text-foreground" : "bg-primary text-primary-foreground hover:bg-primary/85")}>
 				<Plus className="size-4" />New chat<span className={cn("ml-auto text-[10.5px] font-medium", fresh ? "text-muted-foreground" : "text-primary-foreground/70")}>{shortcut("chat.new")}</span>
 			</button>}
 			<InboxLink />
-			<OrbitsLink />
 			{mode === "code" && !factory && <PullRequestsLink />}
 		</div>
 		{factory
 			? <Suspense fallback={null}><FactorySidebar /></Suspense>
+			: mode === "orbits"
+			? <ScrollArea className="min-h-0 flex-1"><Suspense fallback={null}><OrbitsSidebar /></Suspense></ScrollArea>
 			: mode === "chat"
 			? <ScrollArea className="min-h-0 flex-1" viewportRef={setChatViewport}><nav className="pb-3"><ChatList viewport={chatViewport} /></nav></ScrollArea>
 			: <ScrollArea className="min-h-0 flex-1" viewportRef={setCodeViewport} viewportClassName="[&>div]:min-h-full [&>div]:flex [&>div]:flex-col"><nav aria-label="Code chats" className="flex flex-1 flex-col"><CodeThreadList viewport={codeViewport} /></nav></ScrollArea>}

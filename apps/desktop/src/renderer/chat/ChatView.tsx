@@ -61,7 +61,8 @@ import { addPendingSend, dropDeliveredSends, PendingSends } from "./pendingSends
 import { attachmentsOnlyText } from "./MessageAttachments";
 import { settingsProject } from "../../shared/projectSettings";
 import { isSideChat, parseSideChatCommand } from "../../shared/sideChats";
-import { OrbitPanel } from "./OrbitPanel";
+import { OrbitDetails } from "../orbits/OrbitDetails";
+import { OrbitChatHeader, OrbitRequests } from "../orbits/OrbitChat";
 import { openSideChat } from "../panels/events";
 
 function ChatHeader({ task, onOpenTerminal }: { task: Task; onOpenTerminal: () => void }) {
@@ -155,7 +156,7 @@ function ChatComposer({ task }: { task: Task }) {
 	const redirect = (task.approvals ?? []).filter(approval => approval.kind !== "plan" && !guard.held.has(approval.id));
 	const followUp = followUpSteers ? "Steer the running turn…" : "Queue a follow-up…";
 	const editor = useComposerEditor({ value: draft.text, onChange: value => { draft.setText(value); guard.typed(); }, disabled: task.archived, onFiles: files => void upload(files),
-		placeholder: task.archived ? "This chat is archived" : answerer ? (answerer.choiceOnly ? "Choose an option above" : "Type your own answer, or leave this blank to use the selected option") : plan ? "Add feedback to refine the plan, or leave this blank to implement it" : redirect.length ? "Send a message to decline and redirect the agent" : running ? followUp : code ? "Ask for a change, or reply to the agent…" : "Reply…" });
+		placeholder: task.archived ? "This chat is archived" : answerer ? (answerer.choiceOnly ? "Choose an option above" : "Type your own answer, or leave this blank to use the selected option") : plan ? "Add feedback to refine the plan, or leave this blank to implement it" : redirect.length ? "Send a message to decline and redirect the agent" : running ? followUp : task.orbitId ? (task.messages.length ? `Message ${task.title}…` : `Tell ${task.title} its job…`) : code ? "Ask for a change, or reply to the agent…" : "Reply…" });
 	useEffect(() => {
 		const instance = editor.editor;
 		if (!instance) return;
@@ -440,12 +441,14 @@ export function ChatView({ id }: { id: string }) {
 	</div>;
 	const branch = async (messageId: string) => { const known = new Set(overview.tasks.map(value => value.id)); const state = await command({ type: "fork", id: task.id, messageId }); const next = state?.tasks.find(value => !known.has(value.id))?.id; if (next) select(next); };
 	const removed = overview.projects.find(project => project.id === task.projectId)?.worktree?.removedAt;
+	// An Orbit's home chat: its own header, its requests at the end and its details beside it.
+	const orbit = Boolean(snapshot?.orbitId ?? task.orbitId);
 	const rewind = async (message: Message, restoreFiles: boolean) => {
 		if (await command({ type: "rewind", id: task.id, messageId: message.id, ...(restoreFiles ? { restoreFiles } : {}) })) { restoreDraft(task.id, rewoundDraft(message)); setEpoch(value => value + 1); }
 		setRewinding(undefined);
 	};
 	return <div className="flex h-full min-w-0"><div className="flex h-full min-w-0 flex-1 flex-col">
-		<ChatHeader task={task} onOpenTerminal={() => setDrawers(current => ({ ...current, [task.id]: true }))} />
+		{orbit ? <OrbitChatHeader task={task} /> : <ChatHeader task={task} onOpenTerminal={() => setDrawers(current => ({ ...current, [task.id]: true }))} />}
 		{!loaded ? <DelayedStatus>Loading chat…</DelayedStatus> : <Conversation key={`${task.id}:${epoch}`} task={task} unreadSince={arrival?.id === task.id ? arrival.since : undefined} onAttachment={setPreview} onBranch={messageId => void branch(messageId)} onRewind={setRewinding}
 				onRegenerate={task.mode === "chat" ? message => void command({ type: "rewind", id: task.id, messageId: message.id, resend: true }).then(state => { if (state) setEpoch(value => value + 1); }) : undefined}>
 			<PendingSends taskId={task.id} projectId={task.projectId} />
@@ -458,6 +461,7 @@ export function ChatView({ id }: { id: string }) {
 			<AgentThreads taskId={task.id} />
 			<BackgroundWork taskId={task.id} />
 			<Requests task={task} />
+			{orbit && <OrbitRequests taskId={task.id} />}
 			{removed && <p className="text-xs text-muted-foreground">This checkout has been removed. Switch model to continue in another project.</p>}
 		</Conversation>}
 		<IssueDraftPanel task={task} />
@@ -465,5 +469,5 @@ export function ChatView({ id }: { id: string }) {
 		{drawers[task.id] && <Suspense fallback={null}><TerminalDrawer projectId={task.projectId} taskId={task.id} /></Suspense>}
 		{preview && <AttachmentPreview taskId={task.id} id={preview} onClose={() => setPreview(undefined)} />}
 		<RewindDialog task={task} message={rewinding} onClose={() => setRewinding(undefined)} onConfirm={restoreFiles => rewind(rewinding!, restoreFiles)} />
-	</div>{(snapshot?.orbitId ?? task.orbitId) && <OrbitPanel taskId={task.id} />}</div>;
+	</div>{orbit && <OrbitDetails taskId={task.id} />}</div>;
 }

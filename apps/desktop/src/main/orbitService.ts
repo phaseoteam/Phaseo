@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { WorkspaceRuntime } from "./workspaceRuntime";
 import type { OrbitAgentTools, OrbitAsk, OrbitPlanUpdate } from "../shared/orchestration";
-import { orbitAnswerMessage, orbitKickoff, orbitLimits, orbitPrompt, type Orbit, type OrbitCommand, type OrbitCreate } from "../shared/orbits";
+import { defaultOrbitAvatar, orbitAnswerMessage, orbitLimits, orbitPrompt, orbitTeammateMessage, type Orbit, type OrbitCommand, type OrbitCreate } from "../shared/orbits";
 import type { Task } from "../shared/workspace";
 
 const now = () => new Date().toISOString();
 const busy = (task: Task) => task.status === "running" || task.status === "waiting";
+/** How many messages one Orbit may send other Orbits in an hour, so two Orbits can't keep each other awake. */
+const teammateMessagesPerHour = 30;
 
 /**
  * Orbits (shared/orbits.ts) over the workspace runtime: creating one makes its home chat, the person's commands change it, and
@@ -14,6 +16,7 @@ const busy = (task: Task) => task.status === "running" || task.status === "waiti
  */
 export class OrbitService {
 	onChange: () => void = () => {};
+	private readonly sent = new Map<string, number[]>();
 	constructor(private readonly runtime: WorkspaceRuntime) {
 		runtime.orbitTools = taskId => this.agentTools(taskId);
 		runtime.orbitPrompt = task => this.prompt(task);
@@ -29,13 +32,14 @@ export class OrbitService {
 		switch (command.type) {
 			case "update": this.store.update(orbit.id, value => {
 				if (command.name !== undefined) value.name = command.name;
+				if (command.avatar !== undefined) value.avatar = command.avatar;
 				if (command.goal !== undefined) value.goal = command.goal;
 				if (command.instructions !== undefined) value.instructions = command.instructions;
 				if (command.workers !== undefined) { if (command.workers === null) delete value.workers; else value.workers = command.workers; }
 			});
 				if (command.name !== undefined) await this.runtime.command({ type: "update-task", id: orbit.homeTaskId, title: command.name });
 				// A new goal or new instructions reach the Orbit at once; renaming and worker defaults show in its next state block.
-				if (command.goal !== undefined || (command.instructions !== undefined && command.instructions !== orbit.instructions)) await this.send(orbit, `The person changed this Orbit's ${command.goal !== undefined ? "goal" : "instructions"}. ${command.goal !== undefined ? `New goal:\n\n${command.goal}` : `New instructions:\n\n${command.instructions || "(none)"}`}\n\nAdjust the plan if it needs to change.`);
+				if (command.goal !== undefined || (command.instructions !== undefined && command.instructions !== orbit.instructions)) await this.send(orbit, `The person changed this Orbit's ${command.goal !== undefined ? "job" : "instructions"}. ${command.goal !== undefined ? `New job:\n\n${command.goal}` : `New instructions:\n\n${command.instructions || "(none)"}`}\n\nAdjust the plan if it needs to change.`);
 				break;
 			case "answer": {
 				const { result: request } = this.store.update(orbit.id, value => {
@@ -73,8 +77,9 @@ export class OrbitService {
 				this.store.update(orbit.id, value => { value.recycledAt = now(); });
 				break;
 			}
+			case "make-primary": case "unmake-primary": this.setPrimary(command.type === "make-primary" ? orbit.id : undefined, orbit.id); break;
 			case "archive": case "unarchive": {
-				this.store.update(orbit.id, value => { if (command.type === "archive") value.archived = true; else delete value.archived; });
+				this.store.update(orbit.id, value => { if (command.type === "archive") { value.archived = true; delete value.primary; } else delete value.archived; });
 				await this.runtime.command({ type: "update-task", id: orbit.homeTaskId, archived: command.type === "archive" });
 				break;
 			}
@@ -88,13 +93,27 @@ export class OrbitService {
 		const home = this.runtime.createThread({ type: "create-task", harness: command.lead.harness, model: command.lead.model, mode: "code", permissionMode: "full-access",
 			...command.projectId ? { projectId: command.projectId } : {}, ...command.lead.accountId ? { accountId: command.lead.accountId } : {},
 			...command.lead.modelOptions ? { modelOptions: command.lead.modelOptions } : {}, ...command.lead.reasoningEffort ? { reasoningEffort: command.lead.reasoningEffort } : {}, ...command.lead.serviceTier ? { serviceTier: command.lead.serviceTier } : {} }, command.name);
-		const orbit: Orbit = { id, name: command.name, goal: command.goal, instructions: command.instructions ?? "", homeTaskId: home.id, ...command.projectId ? { projectId: command.projectId } : {}, ...command.workers ? { workers: command.workers } : {}, plan: [], memory: [], requests: [], createdAt: at, updatedAt: at };
+		const orbit: Orbit = { id, name: command.name, avatar: command.avatar ?? defaultOrbitAvatar, goal: command.goal ?? "", instructions: command.instructions ?? "", homeTaskId: home.id, ...command.projectId ? { projectId: command.projectId } : {}, ...command.workers ? { workers: command.workers } : {}, plan: [], memory: [], requests: [], createdAt: at, updatedAt: at };
 		this.store.put(orbit);
 		const task = this.runtime.store.getTask(home.id); task.orbitId = id; this.runtime.store.saveTask(task);
-		await this.runtime.command({ type: "send", id: home.id, text: orbitKickoff(orbit) });
+		// The first Orbit is the primary one unless the person says otherwise.
+		if (command.primary || !this.list().some(value => value.primary && !value.archived && value.id !== id)) this.setPrimary(id);
+		// Like a new teammate, it waits for the person to tell it its job; a job given up front starts it at once.
+		if (command.goal) await this.runtime.command({ type: "send", id: home.id, text: command.goal });
 		this.onChange();
 		return orbit;
 	}
+
+	/** Makes one Orbit the primary one (none when `id` is undefined, which clears only `clear`). */
+	private setPrimary(id: string | undefined, clear?: string) {
+		for (const value of this.list()) {
+			const primary = id !== undefined && value.id === id;
+			if (Boolean(value.primary) === primary || (id === undefined && value.id !== clear)) continue;
+			this.store.update(value.id, next => { if (primary) next.primary = true; else delete next.primary; });
+		}
+	}
+
+	private teammates(orbit: Orbit) { return this.list().filter(value => value.id !== orbit.id && !value.archived); }
 
 	/** Sends a message to the home chat on the Orbit's behalf; a paused Orbit only gets the person's own answers. */
 	private async send(orbit: Orbit, text: string, fromPerson = false) {
@@ -119,7 +138,7 @@ export class OrbitService {
 		const orbit = this.store.forTask(task.id);
 		if (!orbit || orbit.archived) return undefined;
 		const accounts = this.runtime.store.getAccounts();
-		return orbitPrompt(orbit, { full: !task.nativeSessionId, accountName: accountId => accounts.find(account => account.id === accountId)?.name });
+		return orbitPrompt(orbit, { full: !task.nativeSessionId, accountName: accountId => accounts.find(account => account.id === accountId)?.name, teammates: this.teammates(orbit) });
 	}
 
 	agentTools(taskId: string): OrbitAgentTools | undefined {
@@ -127,7 +146,20 @@ export class OrbitService {
 		if (!orbit || orbit.archived) return undefined;
 		const update = <T>(change: (value: Orbit) => T) => { const { result } = this.store.update(orbit.id, change); this.onChange(); return result; };
 		return {
-			read: () => { const value = this.store.get(orbit.id); return { name: value.name, goal: value.goal, instructions: value.instructions, plan: value.plan, memory: value.memory, requests: value.requests }; },
+			read: () => { const value = this.store.get(orbit.id); return { name: value.name, primary: Boolean(value.primary), job: value.goal, instructions: value.instructions, plan: value.plan, memory: value.memory, requests: value.requests, teammates: this.teammates(value).map(other => ({ name: other.name, job: other.goal, primary: Boolean(other.primary), paused: Boolean(other.paused), homeThreadId: other.homeTaskId })) }; },
+			setJob: (job: string) => update(value => { value.goal = job.trim(); return { job: value.goal, saved: true as const }; }),
+			message: async (to: string, text: string) => {
+				const from = this.store.get(orbit.id);
+				const name = to.trim().toLowerCase();
+				const target = this.teammates(from).find(value => value.name.toLowerCase() === name);
+				if (!target) throw new Error(`No Orbit named "${to}". Teammates: ${this.teammates(from).map(value => value.name).join(", ") || "none"}.`);
+				if (target.paused) throw new Error(`${target.name} is paused; the person has to resume it first.`);
+				const hour = Date.now() - 60 * 60 * 1000, recent = (this.sent.get(from.id) ?? []).filter(at => at > hour);
+				if (recent.length >= teammateMessagesPerHour) throw new Error(`You have sent ${teammateMessagesPerHour} messages to other Orbits in the last hour. Wait, or ask the person.`);
+				this.sent.set(from.id, [...recent, Date.now()]);
+				await this.send(target, orbitTeammateMessage(from, text));
+				return { to: target.name, sent: true as const };
+			},
 			updatePlan: (items: OrbitPlanUpdate[]) => update(value => {
 				const at = now();
 				for (const item of items) {
@@ -163,7 +195,7 @@ export class OrbitService {
 				value.requests.push({ id, ...request, status: "open", createdAt: now() });
 				// Old answered and dismissed requests make room; open ones are never dropped.
 				while (value.requests.length > orbitLimits.requests) { const index = value.requests.findIndex(item => item.status !== "open"); if (index < 0) break; value.requests.splice(index, 1); }
-				return { id, message: request.kind === "fyi" ? "Shown to the person. No answer is expected." : "The person sees this in their Orbits inbox. Their answer will arrive in this chat as a message; carry on with other work meanwhile." };
+				return { id, message: request.kind === "fyi" ? "Shown to the person. No answer is expected." : "The person sees this as a card in this chat. Their answer will arrive in this chat as a message; carry on with other work meanwhile." };
 			}),
 			resolve: (id: string) => update(value => { const found = value.requests.find(item => item.id === id); if (!found) throw new Error(`No request ${id}.`); if (found.status === "open") { found.status = "dismissed"; found.resolvedAt = now(); } return { id, resolved: true as const }; }),
 		};

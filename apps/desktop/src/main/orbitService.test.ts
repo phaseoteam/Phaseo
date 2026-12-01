@@ -28,7 +28,9 @@ describe("Orbits", () => {
 			const { orbit, homeTaskId } = await value.create();
 			const home = value.runtime.store.getTask(homeTaskId);
 			expect(home).toMatchObject({ title: "Checkout", harness: "codex", model: "gpt-6.2-codex", mode: "code", permissionMode: "full-access", orbitId: orbit.id });
-			expect(home.messages[0].text).toContain("You are now the Orbit \"Checkout\"");
+			// A job given up front is sent as the person's first message.
+			expect(home.messages[0].text).toBe("Own checkout and keep it fast.");
+			expect(orbit).toMatchObject({ primary: true, avatar: { shape: "orbit", color: "blue" } });
 			// The state block reaches the agent but is not what the person sees as their message.
 			expect(home.messages[0].text).not.toContain("<orbit");
 			expect(value.calls[0].text).toContain("<orbit name=\"Checkout\">");
@@ -113,6 +115,46 @@ describe("Orbits", () => {
 			await value.service.command({ type: "archive", id: orbit.id });
 			expect(value.runtime.store.getTask(homeTaskId).archived).toBe(true);
 			expect(value.runtime.threadTools(homeTaskId).orbit).toBeUndefined();
+		} finally { await value.close(); }
+	});
+
+	it("waits for its job when created without one, then saves the job it is told", async () => {
+		const value = fixture(); try {
+			const { homeTaskId } = await value.service.command({ type: "create", name: "Inbox", avatar: { shape: "star", color: "pink" }, lead: { harness: "codex", model: "default" } });
+			const orbit = value.runtime.store.orbits.forTask(homeTaskId!)!;
+			expect(value.runtime.store.getTask(homeTaskId!).messages).toEqual([]);
+			expect(orbit).toMatchObject({ goal: "", avatar: { shape: "star", color: "pink" }, primary: true });
+			await value.runtime.command({ type: "send", id: homeTaskId!, text: "Keep my inbox at zero." });
+			await vi.waitFor(() => expect(value.calls).toHaveLength(1));
+			expect(value.calls[0].text).toContain("(not set yet: learn it from the person");
+			value.calls[0].callbacks.threads!.orbit!.setJob("Keep the person's inbox at zero.");
+			expect(value.runtime.store.orbits.get(orbit.id).goal).toBe("Keep the person's inbox at zero.");
+		} finally { await value.close(); }
+	});
+
+	it("keeps one primary Orbit and lets Orbits message each other", async () => {
+		const value = fixture(); try {
+			const { orbit: first, homeTaskId: firstHome } = await value.create();
+			const { homeTaskId: secondHome } = await value.service.command({ type: "create", name: "Releases", goal: "Ship the weekly release.", lead: { harness: "codex", model: "default" } });
+			await vi.waitFor(() => expect(value.runtime.store.getTask(secondHome!).status).toBe("completed"));
+			const second = value.runtime.store.orbits.forTask(secondHome!)!;
+			expect(second.primary).toBeUndefined();
+			// The primary Orbit is told it is one, and every Orbit knows its teammates.
+			expect(value.calls[0].text).toContain("You are the person's primary Orbit");
+			expect(value.calls[1].text).not.toContain("You are the person's primary Orbit");
+			expect(value.calls[1].text).toContain("- Checkout (primary): Own checkout and keep it fast.");
+
+			await value.service.command({ type: "make-primary", id: second.id });
+			expect(value.runtime.store.orbits.get(first.id).primary).toBeUndefined();
+			expect(value.runtime.store.orbits.get(second.id).primary).toBe(true);
+
+			const tools = value.runtime.threadTools(firstHome).orbit!;
+			expect(tools.read().teammates).toMatchObject([{ name: "Releases", primary: true, homeThreadId: secondHome }]);
+			await expect(tools.message("Nobody", "Hi")).rejects.toThrow("No Orbit named");
+			await tools.message("releases", "Hold the release until checkout is fixed.");
+			await vi.waitFor(() => expect(value.calls).toHaveLength(3));
+			expect(value.calls[2].taskId).toBe(secondHome);
+			expect(value.calls[2].text).toContain("Message from the Orbit \"Checkout\"");
 		} finally { await value.close(); }
 	});
 });

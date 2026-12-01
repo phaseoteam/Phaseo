@@ -45,7 +45,7 @@ describe("Orbit prompt", () => {
 	it("gives a fresh session the guide, goal, instructions, workers, memory and state", () => {
 		const text = orbitPrompt(orbit({ workers: { harness: "codex", model: "gpt-6.2-codex", accountId: "a1" } }), { full: true, now, accountName: () => "Work ChatGPT" });
 		expect(text).toContain("<orbit name=\"Checkout\">");
-		expect(text).toContain("Goal:\nOwn checkout.");
+		expect(text).toContain("Job:\nOwn checkout.");
 		expect(text).toContain("Open draft pull requests.");
 		expect(text).toContain("harness codex, model gpt-6.2-codex, account Work ChatGPT (accountId a1)");
 		expect(text).toContain("Use pnpm, never npm. (id m1)");

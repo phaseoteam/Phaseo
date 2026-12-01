@@ -1,42 +1,55 @@
 # Orbits
 
-An Orbit is a long-running agent that owns a goal ("own checkout", "keep the Android app at parity with iOS") for days or weeks. It plans the work, runs worker agents in parallel, remembers what it learns, and asks the person only for what only they can decide.
+An Orbit is a named, long-running agent that owns a job for the person, the way a teammate does ("own checkout", "keep the Android app at parity with iOS", "a short update every morning"). It plans the work, runs worker agents in parallel, remembers what it learns, messages the other Orbits and asks the person only for what only they can decide.
+
+Orbits is the third mode in the title bar, next to Chat and Code (Ctrl+Alt+3).
 
 ## Subscriptions or API
 
 An Orbit's home chat is an ordinary Code chat on any harness and account, so it can run on the person's own subscription (Claude, Codex, Cursor, Grok, OpenCode, Pi) or on their Phaseo API key. Workers start on the Orbit's own harness, account and model, or on separate worker defaults (`Orbit.workers`): for example, the Orbit on a Claude subscription and its workers on a cheaper model through the Phaseo API. The Orbit can still pick another model for one piece of work through `list_agents` and `delegate_task`. Each turn is billed to the account it runs on.
 
+## Creating one
+
+New Orbit asks for a name, a picture (a shape on a colour), the model and, optionally, a project. There is no form for the job: the Orbit's chat opens and the person tells it the job in their first message. The Orbit saves the job in their words (`orbit_set_job`) and the rules they give with it (`orbit_remember`).
+
+## The primary Orbit
+
+One Orbit can be the person's primary Orbit (`Orbit.primary`, at most one). It is the one they talk to first: Orbits mode opens its chat when no other Orbit is open. Its guide adds that it checks in, keeps an eye on the other Orbits, passes requests to the Orbit that owns that kind of work and suggests a new Orbit when a job deserves its own. The first Orbit becomes primary on its own; without one, Orbits mode offers to create one or choose an existing one.
+
+## Orbits talking to each other
+
+Every Orbit knows the others (names, jobs, which one is primary) from its state block and `orbit_read`, and sends one a message with `orbit_message`. The message lands in the other Orbit's chat and wakes it; its reply comes back the same way. A paused Orbit can't be messaged, and an Orbit can send at most 30 messages an hour to the others, so two Orbits can't keep each other awake. Group chats with several Orbits are not built yet.
+
 ## How it is built
 
 An Orbit adds no loop of its own. It is a home chat with these pieces:
 
-- **State** (`shared/orbits.ts`, `main/orbitStore.ts`): the name, the goal, the person's instructions, the worker defaults, a plan, memory the Orbit writes, and requests for the person (decision, review, permission, FYI). Each Orbit is one JSON row in the workspace database (`orbits`). Every change runs in one transaction.
-- **Tools** (`orbitTools` in `main/threadTools.ts`): `orbit_read`, `orbit_update_plan`, `orbit_remember`, `orbit_forget`, `orbit_ask` and `orbit_resolve`. Only the home chat gets them (`ThreadTools.orbit`). They reach every harness the way the orchestration tools do: in-process for Phaseo, and over the orchestration MCP server and the Pi bridge for the others. None of them needs approval, because they change only the Orbit's own state.
-- **State block** (`orbitPrompt`): each home-chat turn gets the Orbit's state appended to its prompt. The person never sees this block as their own message. A turn that starts a fresh native session gets the full block: the guide, goal, instructions, worker defaults, memory, plan and open requests. A turn that continues a session gets only the plan and open requests. This is how persistence lives outside the context window.
+- **State** (`shared/orbits.ts`, `main/orbitStore.ts`): the name, the picture, whether it is primary, the job, the person's instructions, the worker defaults, a plan, memory the Orbit writes, and requests for the person (decision, review, permission, FYI). Each Orbit is one JSON row in the workspace database (`orbits`). Every change runs in one transaction.
+- **Tools** (`orbitTools` in `main/threadTools.ts`): `orbit_read`, `orbit_set_job`, `orbit_message`, `orbit_update_plan`, `orbit_remember`, `orbit_forget`, `orbit_ask` and `orbit_resolve`. Only the home chat gets them (`ThreadTools.orbit`). They reach every harness the way the orchestration tools do: in-process for Phaseo, and over the orchestration MCP server and the Pi bridge for the others. None of them needs approval, because they change only the Orbits' own state and chats.
+- **State block** (`orbitPrompt`): each home-chat turn gets the Orbit's state appended to its prompt. The person never sees this block as their own message. A turn that starts a fresh native session gets the full block: the guide, the job, instructions, worker defaults, memory, the other Orbits, the plan and open requests. A turn that continues a session gets only the plan and open requests. This is how persistence lives outside the context window.
 - **Wakes**: the runtime already wakes the home chat when something happens:
   - a worker's result is delivered (background `delegate_task`);
-  - a scheduled task posts its run in the chat (`schedule_task` with `postInThisChat`);
+  - a scheduled task posts its run in the chat (`schedule_task` with `postInThisChat`), which is how an Orbit keeps a routine;
   - a watched pull request or issue changes;
-  - the person answers a request (`OrbitService` sends the answer as a message).
+  - the person answers a request (`OrbitService` sends the answer as a message);
+  - another Orbit messages it.
 - **Pause** (`WorkspaceRuntime.orbitHeld`): while an Orbit is paused, delivered results wait in its queue instead of waking it. Nothing is sent on its behalf except the person's own answers. Resume starts the queue.
-- **Recycle** (`WorkspaceRuntime.recycleSession`): this clears the native session, so the next turn starts fresh with the full state block. It is how an Orbit that has run for weeks drops an old context without losing its plan or memory.
+- **Fresh session** (`WorkspaceRuntime.recycleSession`): this clears the native session, so the next turn starts fresh with the full state block. It is how an Orbit that has run for weeks drops an old context without losing its plan or memory.
 
-The home chat runs in Code mode with full access, so delegating, launching and scheduling need no approval. Workers inherit that ceiling, and `maxActiveAgents` still caps how many run at once.
+The home chat runs in Code mode with full access, so delegating, launching and scheduling need no approval. Workers inherit that ceiling, and `maxActiveAgents` still caps how many run at once. Without a project it works in its own folder in Phaseo's data and finds projects with `list_projects`.
 
-## Interface
+## Interface (`renderer/orbits`)
 
-- **Sidebar → Orbits** (`views/OrbitsPage.tsx`): what the Orbits wait on, each Orbit with its status and plan progress, archived Orbits, and New Orbit. New Orbit asks for the name, the goal, the project, the Orbit's model, optional worker defaults and optional instructions. Both model pickers are the composer's picker, so subscriptions and API accounts are offered side by side.
-- **Orbit panel** (`chat/OrbitPanel.tsx`), beside the home chat:
-  - Waiting on you: answer, using the recommended option, any other option or your own words. You can also snooze, dismiss, or approve a review.
-  - The plan, with links to each worker and pull request.
-  - Memory, which you can add to and remove from.
-  - Settings: the goal, the instructions and the worker defaults.
-  - Pause or resume, Start a fresh session, and Archive.
-- Home chats are kept out of the project chat lists. They are still found by search and the command palette.
+- **Sidebar** (`OrbitsSidebar.tsx`): New Orbit, the Inbox, the primary Orbit, the other Orbits (pinned first, then the most recently active) and archived Orbits. Each row shows the picture, whether it is working or paused, and how many requests wait on the person. Its menu renames, makes primary, pins, pauses and archives.
+- **Chat** (`OrbitChat.tsx`): the header shows the picture and name, which open the details. Requests show at the end of the chat, like approvals, with a button per option (the recommended one first), a box for an answer in the person's own words, and Snooze and Dismiss. The header's menu pauses, makes primary, pins, starts a fresh session, exports and archives.
+- **Details** (`OrbitDetails.tsx`), beside the chat: the job and instructions (editable; saving tells the Orbit), the plan with links to each worker and pull request, memory (add and remove), worker defaults and the picture.
+- **Home** (`OrbitsHome.tsx`): with no Orbit open, the primary Orbit's chat; without a primary Orbit, the introduction.
+- Home chats are kept out of Chat's and Code's lists and the archived chats. They are still found by search and the command palette, and opening one switches to Orbits.
 
 ## Not yet
 
-- Triggers beyond the existing wakes: an Orbit cannot yet be woken by new issues with a label or by CI on main without watching a specific pull request.
+- Group chats of several Orbits with @mentions.
+- Triggers beyond the existing wakes: an Orbit cannot yet be woken by new issues with a label, an email or a Slack message without watching a specific pull request or issue.
 - A budget per Orbit. The spend cap is still per chat (Autopilot). A gateway key per Orbit would also give cost per finished item.
-- Reaching an Orbit from Slack or the phone, other than through the phone app's chat access.
+- Running while the app is closed: Orbits run on this computer.
 - Live runs: the tests use fixture adapters only.
