@@ -30,7 +30,7 @@ describe("Orbits", () => {
 			expect(home).toMatchObject({ title: "Checkout", harness: "codex", model: "gpt-6.2-codex", mode: "code", permissionMode: "full-access", orbitId: orbit.id });
 			// A job given up front is sent as the person's first message.
 			expect(home.messages[0].text).toBe("Own checkout and keep it fast.");
-			expect(orbit).toMatchObject({ primary: true, avatar: { shape: "orbit", color: "blue" } });
+			expect(orbit).toMatchObject({ primary: true, avatar: { kind: "character", body: "blob", color: "blue" } });
 			// The state block reaches the agent but is not what the person sees as their message.
 			expect(home.messages[0].text).not.toContain("<orbit");
 			expect(value.calls[0].text).toContain("<orbit name=\"Checkout\">");
@@ -169,5 +169,24 @@ describe("Orbit tool arguments", () => {
 		expect(() => validateOrbitAsk({ kind: "decision", title: "Which?" })).toThrow("needs options");
 		expect(() => validateOrbitAsk({ kind: "decision", title: "Which?", options: ["A", "B"], recommended: "C" })).toThrow("one of options");
 		expect(validateOrbitAsk({ kind: "fyi", title: "Done" })).toEqual({ kind: "fyi", title: "Done" });
+	});
+
+	it("tells the Orbit about a new check-in and alerts the person when it asks, unless muted", async () => {
+		const value = fixture(); try {
+			const { orbit, homeTaskId } = await value.create();
+			const alerts = vi.fn(); value.service.onRequest = alerts;
+			await value.service.command({ type: "update", id: orbit.id, checkIn: { cadence: "weekdays", time: "09:00" }, personality: { tone: "calm", length: "brief", emoji: false } });
+			await vi.waitFor(() => expect(value.calls).toHaveLength(2));
+			expect(value.calls[1].text).toContain("set your regular check-in to: Weekdays at 09:00");
+			expect(value.calls[1].text).toContain("calm and reassuring");
+			const tools = value.runtime.threadTools(homeTaskId).orbit!;
+			tools.ask({ kind: "permission", title: "Can I spend $20 on load tests?" });
+			await vi.waitFor(() => expect(alerts).toHaveBeenCalledTimes(1));
+			expect(alerts.mock.calls[0][1]).toMatchObject({ title: "Can I spend $20 on load tests?" });
+			await value.service.command({ type: "update", id: orbit.id, notify: false });
+			tools.ask({ kind: "fyi", title: "Load tests passed" });
+			await new Promise(resolve => setTimeout(resolve, 10));
+			expect(alerts).toHaveBeenCalledTimes(1);
+		} finally { await value.close(); }
 	});
 });

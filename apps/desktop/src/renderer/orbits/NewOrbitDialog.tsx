@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, ChevronDown, FolderOpen } from "lucide-react";
-import { orbitColors, orbitShapes, type OrbitAvatar as Avatar, type OrbitColor } from "../../shared/orbits";
+import { orbitTones, type OrbitAvatar as Avatar, type OrbitTone } from "../../shared/orbits";
 import { pickerProjects } from "../../shared/projectShelf";
 import { isFactoryWorktree } from "../../shared/factory/projects";
 import { usablePhaseoAccounts, useWorkspace } from "../app/workspace";
@@ -15,14 +15,9 @@ import { selectionSettings } from "../chat/startChat";
 import { useModelPreferences, type ModelSelection } from "../lib/modelPreferences";
 import { useModels } from "../lib/useModels";
 import { cn } from "../lib/utils";
-import { OrbitAvatar, orbitShapeNames } from "./OrbitAvatar";
+import { AvatarEditor, randomCharacter } from "./AvatarEditor";
+import { toneNames } from "./OrbitProfile";
 import { onNewOrbit, useOrbits } from "./orbitsData";
-
-const colorNames: Record<OrbitColor, string> = { blue: "Blue", violet: "Violet", pink: "Pink", red: "Red", orange: "Orange", amber: "Amber", green: "Green", teal: "Teal", slate: "Slate" };
-const randomAvatar = (): Avatar => {
-	const colors = Object.keys(orbitColors) as OrbitColor[];
-	return { shape: orbitShapes[Math.floor(Math.random() * orbitShapes.length)], color: colors[Math.floor(Math.random() * colors.length)] };
-};
 
 /**
  * New Orbit, like adding a teammate: a name, a picture and the model it runs on (one of the person's subscriptions or their
@@ -33,7 +28,7 @@ export function NewOrbitDialog() {
 	const [asPrimary, setAsPrimary] = useState(false);
 	useEffect(() => onNewOrbit(options => { setAsPrimary(Boolean(options.primary)); setOpen(true); }), []);
 	return <Dialog open={open} onOpenChange={setOpen}>
-		{open && <DialogContent className="sm:max-w-md"><NewOrbitForm asPrimary={asPrimary} onDone={() => setOpen(false)} /></DialogContent>}
+		{open && <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg"><NewOrbitForm asPrimary={asPrimary} onDone={() => setOpen(false)} /></DialogContent>}
 	</Dialog>;
 }
 
@@ -45,7 +40,8 @@ function NewOrbitForm({ asPrimary, onDone }: { asPrimary: boolean; onDone: () =>
 	const { models: phaseoModels } = useModels("phaseo", phaseoAccount?.id, undefined, undefined, !!phaseoAccount);
 	const remembered = preferences.defaultSelection ?? preferences.recentSelection;
 	const [name, setName] = useState("");
-	const [avatar, setAvatar] = useState<Avatar>(randomAvatar);
+	const [avatar, setAvatar] = useState<Avatar>(randomCharacter);
+	const [tone, setTone] = useState<OrbitTone>("friendly");
 	const [model, setModel] = useState<ModelSelection[]>(remembered ? [remembered] : []);
 	const projects = pickerProjects(overview.projects.filter(project => !project.worktree && !isFactoryWorktree(project)), newChatProjectId);
 	const [projectId, setProjectId] = useState<string>();
@@ -63,7 +59,7 @@ function NewOrbitForm({ asPrimary, onDone }: { asPrimary: boolean; onDone: () =>
 		if (!canCreate) return;
 		setBusy(true);
 		const selection = model[0];
-		const result = await run({ type: "create", name: name.trim(), avatar, ...primary || !hasPrimary ? { primary: true } : {}, ...projectId ? { projectId } : {},
+		const result = await run({ type: "create", name: name.trim(), avatar, personality: { tone, length: "balanced", emoji: tone === "playful" }, ...primary || !hasPrimary ? { primary: true } : {}, ...projectId ? { projectId } : {},
 			lead: { harness: selection.harness, model: selection.model, ...selection.accountId ? { accountId: selection.accountId } : {}, ...selectionSettings(selection) } });
 		setBusy(false);
 		if (!result?.homeTaskId) return;
@@ -77,26 +73,16 @@ function NewOrbitForm({ asPrimary, onDone }: { asPrimary: boolean; onDone: () =>
 			<DialogDescription>{asPrimary ? "Your primary Orbit is the one you talk to first. It checks in, keeps an eye on your other Orbits and hands them work." : "An Orbit is a teammate that owns a job for days or weeks. Tell it the job in its chat."}</DialogDescription>
 		</DialogHeader>
 		<div className="flex flex-col gap-4">
-			<div className="flex items-end gap-3">
-				<OrbitAvatar avatar={avatar} className="size-12 rounded-lg" />
-				<label className="flex min-w-0 flex-1 flex-col gap-1.5"><span className={label}>Name</span>
-					<Input autoFocus value={name} maxLength={80} disabled={busy} placeholder={asPrimary || !hasPrimary ? "Atlas" : "Releases"} onChange={event => setName(event.target.value)} />
-				</label>
-			</div>
-			<div className="flex flex-col gap-1.5">
-				<span className={label}>Picture</span>
-				<div role="radiogroup" aria-label="Shape" className="flex flex-wrap gap-1">
-					{orbitShapes.map(shape => <button key={shape} type="button" role="radio" aria-checked={avatar.shape === shape} aria-label={orbitShapeNames[shape]} title={orbitShapeNames[shape]} disabled={busy} onClick={() => setAvatar(value => ({ ...value, shape }))}
-						className={cn("grid size-8 place-items-center rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40", avatar.shape === shape && "bg-muted ring-1 ring-border")}>
-						<OrbitAvatar avatar={{ shape, color: avatar.color }} className="size-6" />
-					</button>)}
+			<label className="flex flex-col gap-1.5"><span className={label}>Name</span>
+				<Input autoFocus value={name} maxLength={80} disabled={busy} placeholder={asPrimary || !hasPrimary ? "Atlas" : "Releases"} onChange={event => setName(event.target.value)} />
+			</label>
+			<div className="flex flex-col gap-1.5"><span className={label}>Picture</span><AvatarEditor value={avatar} onChange={setAvatar} disabled={busy} /></div>
+			<div className="flex flex-col gap-1.5"><span className={label}>Personality</span>
+				<div role="radiogroup" aria-label="Personality" className="flex flex-wrap gap-1">
+					{orbitTones.map(value => <button key={value} type="button" role="radio" aria-checked={tone === value} disabled={busy} onClick={() => setTone(value)}
+						className={cn("h-7 rounded-md border border-border px-2.5 text-[13px] hover:bg-muted", tone === value && "border-primary bg-primary/10 text-foreground")}>{toneNames[value]}</button>)}
 				</div>
-				<div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-1.5 pt-0.5">
-					{(Object.keys(orbitColors) as OrbitColor[]).map(color => <button key={color} type="button" role="radio" aria-checked={avatar.color === color} aria-label={colorNames[color]} title={colorNames[color]} disabled={busy} onClick={() => setAvatar(value => ({ ...value, color }))}
-						style={{ backgroundColor: orbitColors[color] }} className={cn("grid size-6 place-items-center rounded-md text-white outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-1 focus-visible:ring-offset-background", avatar.color === color && "ring-2 ring-foreground/70 ring-offset-1 ring-offset-background")}>
-						{avatar.color === color && <Check className="size-3.5" />}
-					</button>)}
-				</div>
+				<span className="text-xs text-muted-foreground">You can fine-tune it, add rules and set check-ins in its profile.</span>
 			</div>
 			<div className="flex flex-col gap-1.5"><span className={label}>Model</span>
 				<div className="w-fit"><ModelControl selections={model} onChange={next => setModel(next.slice(0, 1))} onSettings={next => setModel([next])} agents disabled={busy} openEvent="phaseo:new-orbit-model" /></div>

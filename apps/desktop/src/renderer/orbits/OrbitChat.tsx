@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Archive, Check, Crown, Download, Ellipsis, ExternalLink, PanelRight, Pause, Pin, PinOff, Play, RefreshCw } from "lucide-react";
+import { Archive, Check, Crown, Ghost, Download, Ellipsis, ExternalLink, PanelRight, Pause, Pin, PinOff, Play, RefreshCw } from "lucide-react";
 import { openRequests, type Orbit, type OrbitRequest } from "../../shared/orbits";
 import type { Task } from "../../shared/workspace";
 import { errorText, useWorkspace } from "../app/workspace";
@@ -7,24 +7,24 @@ import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { StatusDot } from "../shell/Sidebar";
-import { usePersistedState } from "../lib/persistedState";
 import { useNow } from "../lib/useNow";
 import { cn } from "../lib/utils";
 import { formatAgoShort } from "@phaseo/app-kit/format";
 import { OrbitAvatar } from "./OrbitAvatar";
-import { orbitDetailsKey, orbitStatus, requestGlyphs, useOrbits } from "./orbitsData";
+import { orbitMood, orbitStatus, requestGlyphs, useCompanion, useOrbitDetailsOpen, useOrbits } from "./orbitsData";
 
 /** An Orbit's chat header: its picture and name (which open its details), what it is doing, and its actions. */
 export function OrbitChatHeader({ task }: { task: Task }) {
 	const { overview, command, select, api, setError } = useWorkspace();
 	const { orbits, run } = useOrbits();
-	const [details, setDetails] = usePersistedState(orbitDetailsKey, true);
+	const [details, setDetails] = useOrbitDetailsOpen();
+	const [companion, setCompanion] = useCompanion();
 	const orbit = orbits.find(value => value.homeTaskId === task.id);
 	const snapshot = overview.tasks.find(value => value.id === task.id);
 	const busy = task.status === "running" || task.status === "waiting";
 	return <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
 		<button type="button" title={details ? "Hide details" : "Show details"} aria-expanded={details} onClick={() => setDetails(!details)} className="flex min-w-0 items-center gap-2 rounded-md py-0.5 pr-2 pl-1 hover:bg-muted">
-			<OrbitAvatar avatar={orbit?.avatar} />
+			<OrbitAvatar avatar={orbit?.avatar} mood={orbit ? orbitMood(orbit, snapshot) : "idle"} motion="all" className="size-7" />
 			<span className="truncate text-sm font-semibold">{orbit?.name ?? task.title}</span>
 		</button>
 		{orbit?.primary && <span className="shrink-0 text-xs text-muted-foreground">Primary</span>}
@@ -38,6 +38,7 @@ export function OrbitChatHeader({ task }: { task: Task }) {
 					{orbit.paused ? <DropdownMenuItem onClick={() => void run({ type: "resume", id: orbit.id })}><Play />Resume</DropdownMenuItem> : <DropdownMenuItem onClick={() => void run({ type: "pause", id: orbit.id })}><Pause />Pause</DropdownMenuItem>}
 					{orbit.primary ? <DropdownMenuItem onClick={() => void run({ type: "unmake-primary", id: orbit.id })}><Crown />No longer primary</DropdownMenuItem> : <DropdownMenuItem onClick={() => void run({ type: "make-primary", id: orbit.id })}><Crown />Make primary</DropdownMenuItem>}
 					<DropdownMenuItem onClick={() => void command({ type: "update-task", id: task.id, pinned: !task.pinned })}>{task.pinned ? <PinOff /> : <Pin />}{task.pinned ? "Unpin" : "Pin"}</DropdownMenuItem>
+					<DropdownMenuItem onClick={() => setCompanion(companion.awake && companion.orbitId === orbit.id ? { ...companion, awake: false } : { ...companion, awake: true, orbitId: orbit.id })}><Ghost />{companion.awake && companion.orbitId === orbit.id ? "Tuck away companion" : "Show as companion"}</DropdownMenuItem>
 					<DropdownMenuItem disabled={busy} onClick={() => void run({ type: "recycle", id: orbit.id })}><RefreshCw />Start a fresh session</DropdownMenuItem>
 					<DropdownMenuSeparator />
 					<DropdownMenuItem onClick={() => void api?.exportTask(task.id, "markdown").catch(reason => setError(errorText(reason)))}><Download />Export chat</DropdownMenuItem>

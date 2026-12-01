@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Ban, Brain, Briefcase, ChevronRight, Circle, CircleCheck, CircleDashed, CircleDot, ListChecks, Palette, Users, X } from "lucide-react";
-import { orbitColors, orbitShapes, type Orbit, type OrbitColor, type OrbitPlanItem } from "../../shared/orbits";
+import { AlarmClock, Ban, Brain, Briefcase, ChevronRight, Circle, CircleCheck, CircleDashed, CircleDot, ListChecks, MessageCircleHeart, Palette, ShieldCheck, Users, X } from "lucide-react";
+import type { Orbit, OrbitPlanItem } from "../../shared/orbits";
 import { useWorkspace } from "../app/workspace";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -11,8 +11,10 @@ import { usePersistedState } from "../lib/persistedState";
 import { cn } from "../lib/utils";
 import { ModelControl } from "../chat/ModelSettings";
 import type { ModelSelection } from "../lib/modelPreferences";
-import { OrbitAvatar, orbitShapeNames } from "./OrbitAvatar";
-import { orbitDetailsKey, orbitStatus, planProgress, useOrbits } from "./orbitsData";
+import { OrbitAvatar } from "./OrbitAvatar";
+import { AvatarEditor } from "./AvatarEditor";
+import { BehaviourEditor, CheckInEditor, PersonalityEditor } from "./OrbitProfile";
+import { orbitMood, orbitStatus, planProgress, useOrbitDetailsOpen, useOrbits } from "./orbitsData";
 
 const planGlyphs: Record<OrbitPlanItem["status"], { Icon: typeof Circle; tone?: string; label: string }> = {
 	todo: { Icon: Circle, label: "To do" },
@@ -40,7 +42,7 @@ function Section({ Icon, title, count, children, defaultOpen = true }: { Icon: t
 export function OrbitDetails({ taskId }: { taskId: string }) {
 	const { overview, select } = useWorkspace();
 	const { orbits, error, run } = useOrbits();
-	const [open, setOpen] = usePersistedState(orbitDetailsKey, true);
+	const [open, setOpen] = useOrbitDetailsOpen();
 	const orbit = orbits.find(value => value.homeTaskId === taskId);
 	if (!orbit || !open) return null;
 	const home = overview.tasks.find(task => task.id === taskId);
@@ -48,7 +50,7 @@ export function OrbitDetails({ taskId }: { taskId: string }) {
 	const teammates = orbits.filter(value => value.id !== orbit.id && !value.archived);
 	return <aside aria-label={`${orbit.name} details`} className="flex w-80 shrink-0 flex-col border-l border-border bg-background">
 		<header className="flex shrink-0 items-start gap-3 border-b border-border px-4 py-3">
-			<OrbitAvatar avatar={orbit.avatar} className="size-10 rounded-lg" />
+			<OrbitAvatar avatar={orbit.avatar} mood={orbitMood(orbit, home)} motion="all" className="size-12 rounded-xl" />
 			<div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{orbit.name}</p><p className="truncate text-2xs text-muted-foreground">{orbit.primary ? "Primary Orbit, " : ""}{orbitStatus(orbit, home).toLowerCase()}, {planProgress(orbit).toLowerCase()}</p></div>
 			<button type="button" aria-label="Hide details" title="Hide details" onClick={() => setOpen(false)} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-4" /></button>
 		</header>
@@ -69,7 +71,16 @@ export function OrbitDetails({ taskId }: { taskId: string }) {
 				{teammates.length > 0 && <p className="px-2 pt-1 text-2xs text-muted-foreground">It can also message {teammates.map(value => value.name).join(", ")}.</p>}
 			</Section>
 			<Section Icon={Palette} title="Picture" defaultOpen={false}>
-				<PicturePicker orbit={orbit} run={run} />
+				<div className="px-2 pb-1"><AvatarEditor value={orbit.avatar ?? { kind: "character", body: "blob", color: "blue", eyes: "dots", accessory: "none" }} onChange={avatar => void run({ type: "update", id: orbit.id, avatar })} /></div>
+			</Section>
+			<Section Icon={MessageCircleHeart} title="Personality" defaultOpen={false}>
+				<PersonalityEditor orbit={orbit} run={run} />
+			</Section>
+			<Section Icon={ShieldCheck} title="Behaviour" count={orbit.rules?.length || undefined} defaultOpen={false}>
+				<BehaviourEditor orbit={orbit} run={run} />
+			</Section>
+			<Section Icon={AlarmClock} title="Check-ins and alerts" defaultOpen={false}>
+				<CheckInEditor orbit={orbit} run={run} />
 			</Section>
 		</ScrollArea>
 	</aside>;
@@ -126,19 +137,5 @@ function WorkerSettings({ orbit, run }: { orbit: Orbit; run: Run }) {
 		<label className="flex items-center gap-2 text-xs"><Switch checked={!orbit.workers} onCheckedChange={same => { if (same) save(undefined); }} disabled={!orbit.workers} aria-label="Workers use the Orbit's model" />Use the Orbit's model</label>
 		<div className="w-fit"><ModelControl selections={workers} onChange={next => { if (next[0]) save(next[0]); }} onSettings={next => save(next)} agents openEvent={`phaseo:orbit-workers-${orbit.id}`} /></div>
 		<span className="text-2xs text-muted-foreground">{orbit.workers ? "New workers start on this model unless the work needs another." : "The Orbit's own model is in its message box. Pick a model here to start workers on another, such as your Phaseo API key for routine changes."}</span>
-	</div>;
-}
-
-function PicturePicker({ orbit, run }: { orbit: Orbit; run: Run }) {
-	const current = orbit.avatar ?? { shape: "orbit" as const, color: "blue" as const };
-	return <div className="flex flex-col gap-2 px-2 pb-1">
-		<div role="radiogroup" aria-label="Shape" className="flex flex-wrap gap-1">
-			{orbitShapes.map(shape => <button key={shape} type="button" role="radio" aria-checked={current.shape === shape} aria-label={orbitShapeNames[shape]} title={orbitShapeNames[shape]} onClick={() => void run({ type: "update", id: orbit.id, avatar: { ...current, shape } })}
-				className={cn("grid size-7 place-items-center rounded-md hover:bg-muted", current.shape === shape && "bg-muted ring-1 ring-border")}><OrbitAvatar avatar={{ shape, color: current.color }} className="size-5" /></button>)}
-		</div>
-		<div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-1.5">
-			{(Object.keys(orbitColors) as OrbitColor[]).map(color => <button key={color} type="button" role="radio" aria-checked={current.color === color} aria-label={color} title={color} onClick={() => void run({ type: "update", id: orbit.id, avatar: { ...current, color } })}
-				style={{ backgroundColor: orbitColors[color] }} className={cn("size-5 rounded-md", current.color === color && "ring-2 ring-foreground/70 ring-offset-1 ring-offset-background")} />)}
-		</div>
 	</div>;
 }

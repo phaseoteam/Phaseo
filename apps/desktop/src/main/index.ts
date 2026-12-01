@@ -1613,16 +1613,26 @@ app.whenReady().then(() => {
 	globalInstructions = new GlobalInstructions(path.join(workspaceDirectory, "instructions"));
 	workspaceRuntime.globalInstructions = globalInstructions;
 	browserHost.downloads.configure(workspaceRuntime.store.browserDownloads);
+	/** Brings a window forward on a chat (a notification's click). */
+	const openTaskWindow = (taskId?: string) => { if (shutdownStarted) return; const window = BrowserWindow.getAllWindows().find(value => !value.isDestroyed()) ?? createWindow(); if (window.isMinimized()) window.restore(); window.show(); window.focus(); const id = taskId && workspaceRuntime.store.getOverview().tasks.some(value => value.id === taskId) ? taskId : undefined; const navigate = () => { if (!window.isDestroyed()) window.webContents.send("workspace:open-task", id); }; if (window.webContents.isLoading()) window.webContents.once("did-finish-load", navigate); else navigate(); };
 	taskNotifications = new TaskNotifications({
 		focused: () => Boolean(BrowserWindow.getFocusedWindow()), supported: () => Notification.isSupported(),
 		show: (title, body, click) => { const notification = new Notification({ title, body, silent: true }); notification.on("click", click); notification.on("failed", () => {}); notification.show(); return () => { notification.removeAllListeners(); notification.close(); }; },
-		open: taskId => { if (shutdownStarted) return; const window = BrowserWindow.getAllWindows().find(value => !value.isDestroyed()) ?? createWindow(); if (window.isMinimized()) window.restore(); window.show(); window.focus(); const id = taskId && workspaceRuntime.store.getOverview().tasks.some(value => value.id === taskId) ? taskId : undefined; const navigate = () => { if (!window.isDestroyed()) window.webContents.send("workspace:open-task", id); }; if (window.webContents.isLoading()) window.webContents.once("did-finish-load", navigate); else navigate(); },
+		open: openTaskWindow,
 	}, workspaceRuntime.store.getPreferences());
 	taskNotifications.update(workspaceRuntime.store.getOverview());
 	app.on("browser-window-focus", () => taskNotifications.dismiss());
 	missionService = new MissionService(workspaceRuntime);
 	orbitService = new OrbitService(workspaceRuntime);
 	orbitService.onChange = () => { const orbits = orbitService!.list(); for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:orbits-changed", orbits); };
+	// An Orbit's request alerts from the background; while Phaseo has focus the window shows it (OrbitAlerts.tsx).
+	orbitService.onRequest = (orbit, request) => {
+		if (shutdownStarted || BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return;
+		const notification = new Notification({ title: `${orbit.name} needs you`, body: request.title, silent: request.kind === "fyi" });
+		notification.on("click", () => openTaskWindow(orbit.homeTaskId));
+		notification.on("failed", () => {});
+		notification.show();
+	};
 	missionService.onChange = () => { const missions = workspaceRuntime.store.missions.list(); for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:missions-changed", missions); };
 	workspaceRuntime.onAutopilotLog = () => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:autopilot-log-changed"); };
 	terminalService = new TerminalService(workspaceRuntime.store, path.join(workspaceDirectory, "terminals"));

@@ -560,3 +560,20 @@ summary:has(> svg:first-child)::before { display: none; }
 
 /* The quit-shortcut hold bar (shell/QuitHoldNotice.tsx). */
 @keyframes quit-hold { from { width: 0%; } to { width: 100%; } }
+
+/* Orbit characters (renderer/orbits/OrbitAvatar.tsx) move with what the Orbit is doing: a slow float and blink when idle, a
+   quick bob while working, a tilt while it waits on the person, and stillness when paused. */
+@keyframes orbit-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes orbit-bob { 0%, 100% { transform: translateY(0) scale(1, 1); } 40% { transform: translateY(-3px) scale(0.97, 1.03); } 70% { transform: translateY(0.5px) scale(1.03, 0.97); } }
+@keyframes orbit-tilt { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+@keyframes orbit-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes orbit-zz { 0% { opacity: 0; transform: translate(0, 0); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(3px, -6px); } }
+.orbit-character { transform-box: fill-box; transform-origin: 50% 100%; }
+.orbit-mood-idle .orbit-character { animation: orbit-float 3.6s ease-in-out infinite; }
+.orbit-mood-working .orbit-character { animation: orbit-bob 0.9s ease-in-out infinite; }
+.orbit-mood-waiting .orbit-character { animation: orbit-tilt 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
+.orbit-eyes { transform-box: fill-box; transform-origin: 50% 50%; }
+.orbit-mood-idle .orbit-eyes, .orbit-mood-waiting .orbit-eyes { animation: orbit-blink 4.5s infinite; }
+.orbit-zz { animation: orbit-zz 2.4s ease-out infinite; }
+.orbit-still .orbit-character, .orbit-still .orbit-eyes, .orbit-still .orbit-zz { animation: none; }
+@media (prefers-reduced-motion: reduce) { .orbit-character, .orbit-eyes, .orbit-zz { animation: none !important; } }

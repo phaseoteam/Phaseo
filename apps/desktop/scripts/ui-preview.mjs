@@ -227,6 +227,9 @@ app.whenReady().then(async () => {
 		// Orbits: the page with what they wait on, New Orbit, and an Orbit's home chat with its panel.
 		"orbits": { storage: { "phaseo.desktop.workspaceMode": "orbits" } },
 		"orbits-new": { storage: { "phaseo.desktop.workspaceMode": "orbits" }, script: `(async () => { await new Promise(r => setTimeout(r, 500)); [...document.querySelectorAll('aside button')].find(button => button.textContent.includes('New Orbit'))?.click(); })()` },
+		"orbit-profile": { storage: { "phaseo.desktop.workspaceMode": "orbits", "phaseo.desktop.selectedTask": demoId("orbit-checkout"), "phaseo.desktop.orbitDetails.Job": false, "phaseo.desktop.orbitDetails.Plan": false, "phaseo.desktop.orbitDetails.Picture": true, "phaseo.desktop.orbitDetails.Personality": true, "phaseo.desktop.orbitDetails.Behaviour": true } },
+		"orbit-checkins": { storage: { "phaseo.desktop.workspaceMode": "orbits", "phaseo.desktop.selectedTask": demoId("orbit-checkout"), "phaseo.desktop.orbitDetails.Job": false, "phaseo.desktop.orbitDetails.Plan": false, "phaseo.desktop.orbitDetails.Behaviour": true, "phaseo.desktop.orbitDetails.Check-ins and alerts": true } },
+		"orbit-companion": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("pricing"), "phaseo.desktop.orbitCompanion": { awake: true, orbitId: "orbit-checkout" } } },
 		"orbit-chat": { storage: { "phaseo.desktop.workspaceMode": "orbits", "phaseo.desktop.selectedTask": demoId("orbit-checkout") } },
 		// Sample subscription limits, read as just checked so the rings don't start the real agents.
 		"rings": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.usageLimits": { checkedAt: Date.now(),

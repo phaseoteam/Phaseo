@@ -31,6 +31,7 @@ import { GuideRunNotices } from "./views/pullRequests/GuideRunNotices";
 import { useDiffColours } from "./lib/workspacePreferences";
 import { AppAnalytics } from "./lib/AppAnalytics";
 import { NewOrbitDialog } from "./orbits/NewOrbitDialog";
+import { OrbitAlerts, OrbitCompanion } from "./orbits/OrbitCompanion";
 
 /** The app-wide commands behind the keyboard shortcuts (Settings → Keyboard shortcuts). */
 function useShortcuts() {
@@ -152,6 +153,8 @@ function Shell() {
 		<ChatNotifications />
 		<GuideRunNotices />
 		<NewOrbitDialog />
+		<OrbitCompanion />
+		<OrbitAlerts />
 		<QuitRecoveryOffer />
 	</div>;
 }

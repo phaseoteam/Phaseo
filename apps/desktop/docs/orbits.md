@@ -12,6 +12,19 @@ An Orbit's home chat is an ordinary Code chat on any harness and account, so it 
 
 New Orbit asks for a name, a picture (a shape on a colour), the model and, optionally, a project. There is no form for the job: the Orbit's chat opens and the person tells it the job in their first message. The Orbit saves the job in their words (`orbit_set_job`) and the rules they give with it (`orbit_remember`).
 
+## Customising an Orbit
+
+Everything below is in the Orbit's details (click its name), and most of it in New Orbit too:
+
+- **Picture**: a character built from parts (7 bodies, 6 eyes, 8 accessories, 9 colours), a simple shape, or an uploaded image (cropped to a 128-pixel square, up to 200 KB). "Surprise me" picks a random character. Characters show what the Orbit is doing: they float and blink when idle, bob while working, tilt with a "?" when they need the person, sleep when paused and look crossed when stopped (`OrbitAvatar.tsx`; no motion with reduced motion on).
+- **Personality**: tone (friendly, direct, playful, formal, calm), reply length, emoji, and anything else in the person's words.
+- **Behaviour**: how readily it acts (ask often, balanced, independent) and up to 20 rules, each an action in plain words with what to do: do it without asking, ask first, or hand it to the person. Rules are instructions; the hard limit is the chat's permission setting.
+- **Check-in**: off, every day, weekdays or weekly at a time. The Orbit keeps it as one scheduled task posting in its chat; changing it tells the Orbit at once.
+- **Alerts**: when it asks for something, a desktop notification while Phaseo is in the background and a toast while it is open, unless muted for that Orbit.
+- **Companion**: one Orbit's character can float over the app with a speech bubble saying what it is doing or what it needs. Click it to open the Orbit; drag it anywhere; tuck it away from its corner, the Orbit's menu or the command palette ("Wake Orbit companion").
+
+Personality, autonomy and rules go with every turn (in the short state block too), so a change takes effect on the next turn without a fresh session.
+
 ## The primary Orbit
 
 One Orbit can be the person's primary Orbit (`Orbit.primary`, at most one). It is the one they talk to first: Orbits mode opens its chat when no other Orbit is open. Its guide adds that it checks in, keeps an eye on the other Orbits, passes requests to the Orbit that owns that kind of work and suggests a new Orbit when a job deserves its own. The first Orbit becomes primary on its own; without one, Orbits mode offers to create one or choose an existing one.
@@ -42,7 +55,8 @@ The home chat runs in Code mode with full access, so delegating, launching and s
 
 - **Sidebar** (`OrbitsSidebar.tsx`): New Orbit, the Inbox, the primary Orbit, the other Orbits (pinned first, then the most recently active) and archived Orbits. Each row shows the picture, whether it is working or paused, and how many requests wait on the person. Its menu renames, makes primary, pins, pauses and archives.
 - **Chat** (`OrbitChat.tsx`): the header shows the picture and name, which open the details. Requests show at the end of the chat, like approvals, with a button per option (the recommended one first), a box for an answer in the person's own words, and Snooze and Dismiss. The header's menu pauses, makes primary, pins, starts a fresh session, exports and archives.
-- **Details** (`OrbitDetails.tsx`), beside the chat: the job and instructions (editable; saving tells the Orbit), the plan with links to each worker and pull request, memory (add and remove), worker defaults and the picture.
+- **Details** (`OrbitDetails.tsx`, `OrbitProfile.tsx`, `AvatarEditor.tsx`), beside the chat: the job and instructions (editable; saving tells the Orbit), the plan with links to each worker and pull request, memory (add and remove), worker defaults, picture, personality, behaviour, and check-ins and alerts.
+- **Companion and alerts** (`OrbitCompanion.tsx`): the floating character and the in-app toasts.
 - **Home** (`OrbitsHome.tsx`): with no Orbit open, the primary Orbit's chat; without a primary Orbit, the introduction.
 - Home chats are kept out of Chat's and Code's lists and the archived chats. They are still found by search and the command palette, and opening one switches to Orbits.
 

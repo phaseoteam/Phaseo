@@ -1,4 +1,5 @@
-import { Activity, CalendarClock, ChartLine, Gauge, Inbox, Code2, GitPullRequestArrow, Link2, Keyboard, Columns3, FolderPlus, Globe, MessageSquare, Moon, PanelLeft, Plus, Settings, SquareTerminal, Sun, UserRound, Files, Archive, FileSearch, TextSearch, Search, Copy, GitBranchPlus, Bug, SquarePen, Pin, PinOff, CircleCheck, Undo2, Mail, Pencil, Monitor, History, ArchiveRestore, Orbit } from "lucide-react";
+import { useCompanion, useOrbits } from "../orbits/orbitsData";
+import { Activity, CalendarClock, ChartLine, Gauge, Inbox, Code2, GitPullRequestArrow, Link2, Keyboard, Columns3, FolderPlus, Globe, MessageSquare, Moon, PanelLeft, Plus, Settings, SquareTerminal, Sun, UserRound, Files, Archive, FileSearch, TextSearch, Search, Copy, GitBranchPlus, Bug, SquarePen, Pin, PinOff, CircleCheck, Undo2, Mail, Pencil, Monitor, History, ArchiveRestore, Orbit, Ghost } from "lucide-react";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { errorText, useWorkspace } from "../app/workspace";
 import { ScrollArea } from "../components/ui/scroll-area";
@@ -25,6 +26,8 @@ import type { ThemePreference } from "../types";
 
 export function CommandPalette() {
 	const { commandsOpen, setCommandsOpen, overview, compareGroups, openCompare, taskById, select, setMode, openSettings, openScheduled, openPullRequests, openInbox, openUsage, selectedId, setRightPanel, setSidebarOpen, theme, setTheme, api, setOverview, setError, setNewChatProjectId, openProjectSettings, command } = useWorkspace();
+	const { orbits } = useOrbits();
+	const [companion, setCompanion] = useCompanion();
 	const threadActions = useThreadActions();
 	const run = (action: () => void) => { setCommandsOpen(false); action(); };
 	const [search, setSearch] = useState("");
@@ -61,6 +64,7 @@ export function CommandPalette() {
 				<CommandItem onSelect={() => run(() => setMode("chat"))}><MessageSquare />Switch to Chat<CommandShortcut>{shortcut("mode.chat")}</CommandShortcut></CommandItem>
 				<CommandItem onSelect={() => run(() => setMode("code"))}><Code2 />Switch to Code<CommandShortcut>{shortcut("mode.code")}</CommandShortcut></CommandItem>
 				<CommandItem onSelect={() => run(() => setMode("orbits"))}><Orbit />Switch to Orbits<CommandShortcut>{shortcut("mode.orbits")}</CommandShortcut></CommandItem>
+				{orbits.some(orbit => !orbit.archived) && <CommandItem onSelect={() => run(() => setCompanion(companion.awake ? { ...companion, awake: false } : { ...companion, awake: true, orbitId: companion.orbitId ?? orbits.find(orbit => orbit.primary && !orbit.archived)?.id ?? orbits.find(orbit => !orbit.archived)?.id }))}><Ghost />{companion.awake ? "Tuck away Orbit companion" : "Wake Orbit companion"}</CommandItem>}
 				<CommandItem onSelect={() => run(() => { if (api) void api.chooseProject().then(state => { setOverview(state); const added = state.projects.find(value => !overview.projects.some(existing => existing.id === value.id)); if (added) { setMode("code"); setNewChatProjectId(added.id); select(undefined); } }, reason => setError(errorText(reason))); })}><FolderPlus />Open project folder…</CommandItem>
 				<CommandItem value="Clone a repository git url github add project" onSelect={() => run(() => openCloneProject())}><GitBranchPlus />Clone a repository…</CommandItem>
 				<CommandItem value="Import past conversations claude code codex history sessions transcripts continue" onSelect={() => run(() => openImportSessions())}><History />Import past conversations…</CommandItem>

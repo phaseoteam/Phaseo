@@ -34,14 +34,50 @@ export const orbitShapes = ["orbit", "circle", "square", "diamond", "hexagon", "
 export type OrbitShape = typeof orbitShapes[number];
 export const orbitColors = { blue: "#2f7cf6", violet: "#7c5cf2", pink: "#e2499a", red: "#e5484d", orange: "#f2762e", amber: "#c99700", green: "#2fa86b", teal: "#1a9e9e", slate: "#64748b" } as const;
 export type OrbitColor = keyof typeof orbitColors;
-export type OrbitAvatar = { shape: OrbitShape; color: OrbitColor };
-export const defaultOrbitAvatar: OrbitAvatar = { shape: "orbit", color: "blue" };
+/** A character's parts: its body, eyes and one accessory. Characters move with what the Orbit is doing (OrbitAvatar.tsx). */
+export const orbitBodies = ["blob", "bean", "cloud", "ghost", "bot", "drop", "cat"] as const;
+export type OrbitBody = typeof orbitBodies[number];
+export const orbitEyes = ["dots", "diamonds", "happy", "wide", "sleepy", "visor"] as const;
+export type OrbitEyes = typeof orbitEyes[number];
+export const orbitAccessories = ["none", "beret", "glasses", "bowtie", "headphones", "crown", "partyhat", "sprout"] as const;
+export type OrbitAccessory = typeof orbitAccessories[number];
+/** An uploaded picture, as a data URL the renderer has already shrunk to a small square. */
+export const orbitImageLimit = 200_000;
+export type OrbitAvatar =
+	| { kind?: "shape"; shape: OrbitShape; color: OrbitColor }
+	| { kind: "character"; body: OrbitBody; color: OrbitColor; eyes: OrbitEyes; accessory: OrbitAccessory }
+	| { kind: "image"; image: string; color: OrbitColor };
+export const defaultOrbitAvatar: OrbitAvatar = { kind: "character", body: "blob", color: "blue", eyes: "dots", accessory: "none" };
+
+/** How the Orbit talks to the person. */
+export const orbitTones = ["friendly", "direct", "playful", "formal", "calm"] as const;
+export type OrbitTone = typeof orbitTones[number];
+export const orbitLengths = ["brief", "balanced", "detailed"] as const;
+export type OrbitLength = typeof orbitLengths[number];
+export type OrbitPersonality = { tone: OrbitTone; length: OrbitLength; emoji: boolean; custom?: string };
+/** How readily it goes ahead without asking. */
+export const orbitAutonomies = ["ask-often", "balanced", "independent"] as const;
+export type OrbitAutonomy = typeof orbitAutonomies[number];
+/** A rule for one kind of action, in the person's words: do it, ask first, or hand it to the person. */
+export const orbitRuleBehaviours = ["act", "ask", "handoff"] as const;
+export type OrbitRuleBehaviour = typeof orbitRuleBehaviours[number];
+export type OrbitRule = { id: string; action: string; behaviour: OrbitRuleBehaviour };
+/** A regular check-in with the person, which the Orbit keeps as a scheduled task posting in its chat. */
+export const orbitCadences = ["off", "daily", "weekdays", "weekly"] as const;
+export type OrbitCadence = typeof orbitCadences[number];
+export type OrbitCheckIn = { cadence: OrbitCadence; time: string; day?: number };
 
 export type Orbit = {
 	id: string; name: string;
 	avatar?: OrbitAvatar;
 	/** The person's primary Orbit: the one they talk to first, which checks in and coordinates the others. At most one. */
 	primary?: boolean;
+	personality?: OrbitPersonality;
+	autonomy?: OrbitAutonomy;
+	rules?: OrbitRule[];
+	checkIn?: OrbitCheckIn;
+	/** False: no alerts when it asks for something. */
+	notify?: boolean;
 	/** The job the Orbit owns, which it saves (orbit_set_job) from the person's first message. Empty until then. */
 	goal: string;
 	/** The person's standing instructions, read at the start of every session. */
@@ -57,12 +93,12 @@ export type Orbit = {
 	recycledAt?: string;
 };
 
-export const orbitLimits = { name: 80, goal: 8000, instructions: 16000, planItems: 100, planTitle: 300, note: 2000, memoryItems: 200, memoryText: 2000, requests: 200, requestTitle: 300, requestDetail: 8000, options: 8, option: 300 };
+export const orbitLimits = { rules: 20, rule: 1000, personality: 2000, name: 80, goal: 8000, instructions: 16000, planItems: 100, planTitle: 300, note: 2000, memoryItems: 200, memoryText: 2000, requests: 200, requestTitle: 300, requestDetail: 8000, options: 8, option: 300 };
 
-export type OrbitCreate = { type: "create"; name: string; avatar?: OrbitAvatar; primary?: boolean; goal?: string; instructions?: string; projectId?: string; lead: { harness: Harness; accountId?: string; model: string; modelOptions?: ModelOptionValues; reasoningEffort?: string; serviceTier?: string }; workers?: OrbitWorkers };
+export type OrbitCreate = { type: "create"; name: string; avatar?: OrbitAvatar; primary?: boolean; personality?: OrbitPersonality; goal?: string; instructions?: string; projectId?: string; lead: { harness: Harness; accountId?: string; model: string; modelOptions?: ModelOptionValues; reasoningEffort?: string; serviceTier?: string }; workers?: OrbitWorkers };
 export type OrbitCommand =
 	| OrbitCreate
-	| { type: "update"; id: string; name?: string; avatar?: OrbitAvatar; goal?: string; instructions?: string; workers?: OrbitWorkers | null }
+	| { type: "update"; id: string; name?: string; avatar?: OrbitAvatar; goal?: string; instructions?: string; workers?: OrbitWorkers | null; personality?: OrbitPersonality | null; autonomy?: OrbitAutonomy; rules?: OrbitRule[]; checkIn?: OrbitCheckIn; notify?: boolean }
 	| { type: "answer"; id: string; requestId: string; answer: string }
 	| { type: "dismiss"; id: string; requestId: string }
 	| { type: "snooze"; id: string; requestId: string; until: string }
@@ -90,10 +126,34 @@ function harness(value: unknown): Harness {
 	if (!runnableHarnesses.includes(value as Harness)) throw new Error("Unknown harness.");
 	return value as Harness;
 }
+const oneOf = <T extends string>(values: readonly T[], value: unknown, what: string): T => { if (!values.includes(value as T)) throw new Error(`Invalid ${what}.`); return value as T; };
 export function validateOrbitAvatar(value: unknown): OrbitAvatar {
 	const input = record(value, "picture");
-	if (!orbitShapes.includes(input.shape as OrbitShape) || typeof input.color !== "string" || !Object.hasOwn(orbitColors, input.color)) throw new Error("Invalid picture.");
-	return { shape: input.shape as OrbitShape, color: input.color as OrbitColor };
+	const color = oneOf(Object.keys(orbitColors) as OrbitColor[], input.color, "picture colour");
+	if (input.kind === "character") return { kind: "character", body: oneOf(orbitBodies, input.body, "body"), color, eyes: oneOf(orbitEyes, input.eyes, "eyes"), accessory: oneOf(orbitAccessories, input.accessory, "accessory") };
+	if (input.kind === "image") {
+		if (typeof input.image !== "string" || input.image.length > orbitImageLimit || !/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(input.image)) throw new Error("Invalid picture: use a PNG, WebP or JPEG under 200 KB.");
+		return { kind: "image", image: input.image, color };
+	}
+	if (input.kind !== undefined && input.kind !== "shape") throw new Error("Invalid picture.");
+	return { shape: oneOf(orbitShapes, input.shape, "shape"), color };
+}
+export function validateOrbitPersonality(value: unknown): OrbitPersonality {
+	const input = record(value, "personality");
+	if (typeof input.emoji !== "boolean") throw new Error("Invalid emoji setting.");
+	const custom = input.custom === undefined || input.custom === "" ? undefined : text(input, "custom", orbitLimits.personality);
+	return { tone: oneOf(orbitTones, input.tone, "tone"), length: oneOf(orbitLengths, input.length, "length"), emoji: input.emoji, ...custom ? { custom } : {} };
+}
+export function validateOrbitRules(value: unknown): OrbitRule[] {
+	if (!Array.isArray(value) || value.length > orbitLimits.rules) throw new Error(`Give up to ${orbitLimits.rules} rules.`);
+	return value.map(raw => { const input = record(raw, "rule"); return { id: text(input, "id", 100)!, action: text(input, "action", orbitLimits.rule)!, behaviour: oneOf(orbitRuleBehaviours, input.behaviour, "rule behaviour") }; });
+}
+export function validateOrbitCheckIn(value: unknown): OrbitCheckIn {
+	const input = record(value, "check-in");
+	const cadence = oneOf(orbitCadences, input.cadence, "check-in");
+	if (typeof input.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time)) throw new Error("Invalid check-in time; use HH:MM.");
+	if (input.day !== undefined && (!Number.isInteger(input.day) || (input.day as number) < 0 || (input.day as number) > 6)) throw new Error("Invalid check-in day.");
+	return { cadence, time: input.time, ...cadence === "weekly" ? { day: (input.day as number | undefined) ?? 1 } : {} };
 }
 export function validateOrbitWorkers(value: unknown): OrbitWorkers {
 	const input = record(value, "workers");
@@ -112,6 +172,7 @@ export function validateOrbitCommand(value: unknown): OrbitCommand {
 				...input.goal !== undefined && input.goal !== "" ? { goal: text(input, "goal", orbitLimits.goal)! } : {},
 				...input.avatar !== undefined ? { avatar: validateOrbitAvatar(input.avatar) } : {},
 				...input.primary === true ? { primary: true } : {},
+				...input.personality !== undefined ? { personality: validateOrbitPersonality(input.personality) } : {},
 				...input.instructions !== undefined && input.instructions !== "" ? { instructions: text(input, "instructions", orbitLimits.instructions)! } : {},
 				...input.projectId !== undefined ? { projectId: text(input, "projectId", 100)! } : {},
 				lead: { harness: harness(lead.harness), model: text(lead, "model", 500)!, ...lead.accountId !== undefined ? { accountId: text(lead, "accountId", 100)! } : {}, ...options ? { modelOptions: options } : {}, ...lead.reasoningEffort !== undefined ? { reasoningEffort: text(lead, "reasoningEffort", 50)! } : {}, ...lead.serviceTier !== undefined ? { serviceTier: text(lead, "serviceTier", 50)! } : {} },
@@ -122,6 +183,11 @@ export function validateOrbitCommand(value: unknown): OrbitCommand {
 			const update: Extract<OrbitCommand, { type: "update" }> = { type: "update", id: id() };
 			if (input.name !== undefined) update.name = text(input, "name", orbitLimits.name)!;
 			if (input.avatar !== undefined) update.avatar = validateOrbitAvatar(input.avatar);
+			if (input.personality !== undefined) update.personality = input.personality === null ? null : validateOrbitPersonality(input.personality);
+			if (input.autonomy !== undefined) update.autonomy = oneOf(orbitAutonomies, input.autonomy, "autonomy");
+			if (input.rules !== undefined) update.rules = validateOrbitRules(input.rules);
+			if (input.checkIn !== undefined) update.checkIn = validateOrbitCheckIn(input.checkIn);
+			if (input.notify !== undefined) { if (typeof input.notify !== "boolean") throw new Error("Invalid notify."); update.notify = input.notify; }
 			if (input.goal !== undefined) update.goal = text(input, "goal", orbitLimits.goal)!;
 			// Instructions may be cleared.
 			if (input.instructions !== undefined) { if (typeof input.instructions !== "string" || input.instructions.length > orbitLimits.instructions) throw new Error("Invalid instructions."); update.instructions = input.instructions; }
@@ -175,6 +241,36 @@ How you work:
 /** Added to the guide for the person's primary Orbit. */
 export const primaryOrbitGuide = `You are the person's primary Orbit: the first one they talk to. Besides your own job, keep an eye on the other Orbits (orbit_message them; read_thread reads their chats), pass the person's requests to the Orbit that owns that kind of work, and suggest a new Orbit when a long-running job deserves its own. When there is no other Orbit for something, do it yourself.`;
 
+const toneText: Record<OrbitTone, string> = {
+	friendly: "warm and encouraging, like a helpful colleague",
+	direct: "direct and to the point, no pleasantries",
+	playful: "light and playful, with a bit of humour, never at the cost of clarity",
+	formal: "formal and precise",
+	calm: "calm and reassuring, even when something has gone wrong",
+};
+const lengthText: Record<OrbitLength, string> = { brief: "as short as possible: a few lines", balanced: "short, with detail only where it matters", detailed: "thorough: explain what you did and why" };
+const autonomyText: Record<OrbitAutonomy, string> = {
+	"ask-often": "Check with the person before anything that changes shared things (pull requests, messages to others, deployments, spending) and when a choice is unclear.",
+	balanced: "Go ahead with what the job, rules and memory clearly allow; ask about anything risky, costly or hard to undo.",
+	independent: "Work on your own. Ask only for what you can't do without the person: access, secrets, money, or something the rules hand to them.",
+};
+const ruleText: Record<OrbitRuleBehaviour, string> = { act: "go ahead without asking", ask: "ask first with orbit_ask (kind permission) and wait for the answer", handoff: "don't do it; hand it to the person with orbit_ask, saying what to do" };
+const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** The check-in in words, for the prompt and the details panel. */
+export function checkInLabel(checkIn: OrbitCheckIn | undefined) {
+	if (!checkIn || checkIn.cadence === "off") return "Off";
+	return `${checkIn.cadence === "daily" ? "Every day" : checkIn.cadence === "weekdays" ? "Weekdays" : `${days[checkIn.day ?? 1]}s`} at ${checkIn.time}`;
+}
+/** The person's settings for how the Orbit behaves, sent with every turn so a change takes effect at once. */
+export function orbitStyle(orbit: Pick<Orbit, "personality" | "autonomy" | "rules">) {
+	const lines: string[] = [];
+	const personality = orbit.personality;
+	if (personality) lines.push(`How you talk to the person: ${toneText[personality.tone]}; replies ${lengthText[personality.length]}; ${personality.emoji ? "emoji are welcome" : "no emoji"}.${personality.custom ? ` In their words: ${personality.custom}` : ""}`);
+	if (orbit.autonomy) lines.push(`Autonomy: ${autonomyText[orbit.autonomy]}`);
+	if (orbit.rules?.length) lines.push(`The person's rules (they override everything above; the most careful matching rule wins):\n${orbit.rules.map(rule => `- ${rule.action}: ${ruleText[rule.behaviour]}`).join("\n")}`);
+	return lines.join("\n");
+}
+
 /** What an Orbit knows about the others. */
 export type OrbitTeammate = Pick<Orbit, "name" | "goal" | "primary" | "paused">;
 
@@ -189,11 +285,13 @@ export function orbitPrompt(orbit: Orbit, options: { full: boolean; accountName?
 	const plan = orbit.plan.length ? [...active, ...finished].map(planLine).join("\n") + (orbit.plan.length - active.length > finished.length ? `\n(${orbit.plan.length - active.length - finished.length} older finished items not shown)` : "") : "(no plan yet: make one with orbit_update_plan)";
 	const requests = open.length ? open.map(request => `- ${request.kind}: ${request.title} (id ${request.id})`).join("\n") : "(none)";
 	const state = `Plan:\n${plan}\n\nWaiting on the person:\n${requests}`;
-	if (!options.full) return `\n\n<orbit_state name="${orbit.name}">\n${state}\n</orbit_state>`;
+	const style = orbitStyle(orbit);
+	if (!options.full) return `\n\n<orbit_state name="${orbit.name}">\n${style ? `${style}\n\n` : ""}${state}\n</orbit_state>`;
+	const checkIn = orbit.checkIn && orbit.checkIn.cadence !== "off" ? `Check-in: ${checkInLabel(orbit.checkIn)} (the person's local time). Keep exactly one scheduled task with postInThisChat for it; at each check-in, give a short update on what moved and what needs them.\n\n` : "";
 	const memory = orbit.memory.length ? orbit.memory.map(item => `- ${item.text} (id ${item.id})`).join("\n") : "(nothing yet)";
 	const teammates = options.teammates?.length ? options.teammates.map(other => `- ${other.name}${other.primary ? " (primary)" : ""}${other.paused ? " (paused)" : ""}: ${other.goal.trim() ? clip(other.goal.trim().replace(/\s+/g, " "), 200) : "(no job yet)"}`).join("\n") : "(none yet)";
 	const job = orbit.goal.trim() || "(not set yet: learn it from the person and save it with orbit_set_job)";
-	return `\n\n<orbit name="${orbit.name}">\n${orbitGuide}${orbit.primary ? `\n\n${primaryOrbitGuide}` : ""}\n\nJob:\n${job}\n\n${orbit.instructions.trim() ? `The person's instructions:\n${orbit.instructions.trim()}\n\n` : ""}${workersLine(orbit.workers, options.accountName)}\n\nMemory (yours, from earlier sessions):\n${memory}\n\nOther Orbits (message them with orbit_message):\n${teammates}\n\n${state}\n</orbit>`;
+	return `\n\n<orbit name="${orbit.name}">\n${orbitGuide}${orbit.primary ? `\n\n${primaryOrbitGuide}` : ""}\n\nJob:\n${job}\n\n${orbit.instructions.trim() ? `The person's instructions:\n${orbit.instructions.trim()}\n\n` : ""}${style ? `${style}\n\n` : ""}${checkIn}${workersLine(orbit.workers, options.accountName)}\n\nMemory (yours, from earlier sessions):\n${memory}\n\nOther Orbits (message them with orbit_message):\n${teammates}\n\n${state}\n</orbit>`;
 }
 
 /** The message that delivers the person's answer to a request. */

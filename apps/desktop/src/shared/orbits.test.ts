@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openRequests, orbitPrompt, validateOrbitCommand, waitingRequests, type Orbit } from "./orbits";
+import { checkInLabel, openRequests, orbitPrompt, validateOrbitCommand, waitingRequests, type Orbit } from "./orbits";
 
 const orbit = (overrides: Partial<Orbit> = {}): Orbit => ({
 	id: "o1", name: "Checkout", goal: "Own checkout.", instructions: "Open draft pull requests.", homeTaskId: "t1",
@@ -62,5 +62,36 @@ describe("Orbit prompt", () => {
 	});
 	it("asks for a plan when there is none", () => {
 		expect(orbitPrompt(orbit({ plan: [] }), { full: false, now })).toContain("no plan yet");
+	});
+});
+
+describe("Orbit customisation", () => {
+	it("accepts characters, shapes and small uploaded images, and refuses anything else", () => {
+		expect(validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "character", body: "cat", color: "pink", eyes: "visor", accessory: "crown" } })).toMatchObject({ avatar: { kind: "character", body: "cat", accessory: "crown" } });
+		expect(validateOrbitCommand({ type: "update", id: "o1", avatar: { shape: "star", color: "teal" } })).toMatchObject({ avatar: { shape: "star" } });
+		expect(validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "image", image: "data:image/webp;base64,AAAA", color: "blue" } })).toMatchObject({ avatar: { kind: "image" } });
+		expect(() => validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "character", body: "dragon", color: "pink", eyes: "dots", accessory: "none" } })).toThrow("Invalid body");
+		expect(() => validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "image", image: "https://example.com/a.png", color: "blue" } })).toThrow("Invalid picture");
+		expect(() => validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "image", image: `data:image/png;base64,${"A".repeat(200_001)}`, color: "blue" } })).toThrow("Invalid picture");
+	});
+	it("validates personality, rules and check-ins", () => {
+		expect(validateOrbitCommand({ type: "update", id: "o1", personality: { tone: "playful", length: "brief", emoji: true, custom: " Call me Dan. " } })).toMatchObject({ personality: { tone: "playful", custom: "Call me Dan." } });
+		expect(() => validateOrbitCommand({ type: "update", id: "o1", personality: { tone: "sarcastic", length: "brief", emoji: true } })).toThrow("Invalid tone");
+		expect(() => validateOrbitCommand({ type: "update", id: "o1", rules: Array.from({ length: 21 }, (_, index) => ({ id: `r${index}`, action: "x", behaviour: "ask" })) })).toThrow("up to 20");
+		expect(() => validateOrbitCommand({ type: "update", id: "o1", rules: [{ id: "r1", action: "Merge", behaviour: "maybe" }] })).toThrow("rule behaviour");
+		expect(validateOrbitCommand({ type: "update", id: "o1", checkIn: { cadence: "weekly", time: "08:30" } })).toMatchObject({ checkIn: { cadence: "weekly", time: "08:30", day: 1 } });
+		expect(() => validateOrbitCommand({ type: "update", id: "o1", checkIn: { cadence: "daily", time: "25:00" } })).toThrow("HH:MM");
+		expect(checkInLabel({ cadence: "weekly", time: "08:30", day: 5 })).toBe("Fridays at 08:30");
+	});
+	it("sends personality, autonomy and rules with every turn, and the check-in in a new session", () => {
+		const custom = orbit({ personality: { tone: "direct", length: "brief", emoji: false, custom: "Call me Dan." }, autonomy: "independent", rules: [{ id: "x1", action: "Merging a pull request", behaviour: "handoff" }], checkIn: { cadence: "weekdays", time: "09:00" } });
+		const compact = orbitPrompt(custom, { full: false });
+		expect(compact).toContain("direct and to the point");
+		expect(compact).toContain("In their words: Call me Dan.");
+		expect(compact).toContain("Work on your own.");
+		expect(compact).toContain("- Merging a pull request: don't do it; hand it to the person");
+		expect(compact).not.toContain("Check-in:");
+		expect(orbitPrompt(custom, { full: true })).toContain("Check-in: Weekdays at 09:00");
+		expect(orbitPrompt(orbit(), { full: false })).not.toContain("How you talk");
 	});
 });

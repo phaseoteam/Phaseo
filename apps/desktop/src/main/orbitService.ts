@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { WorkspaceRuntime } from "./workspaceRuntime";
 import type { OrbitAgentTools, OrbitAsk, OrbitPlanUpdate } from "../shared/orchestration";
-import { defaultOrbitAvatar, orbitAnswerMessage, orbitLimits, orbitPrompt, orbitTeammateMessage, type Orbit, type OrbitCommand, type OrbitCreate } from "../shared/orbits";
+import { checkInLabel, defaultOrbitAvatar, orbitAnswerMessage, orbitLimits, orbitPrompt, orbitTeammateMessage, type Orbit, type OrbitCommand, type OrbitCreate, type OrbitRequest } from "../shared/orbits";
 import type { Task } from "../shared/workspace";
 
 const now = () => new Date().toISOString();
@@ -16,6 +16,8 @@ const teammateMessagesPerHour = 30;
  */
 export class OrbitService {
 	onChange: () => void = () => {};
+	/** An Orbit asked the person for something (an alert, unless the person muted that Orbit). */
+	onRequest: (orbit: Orbit, request: OrbitRequest) => void = () => {};
 	private readonly sent = new Map<string, number[]>();
 	constructor(private readonly runtime: WorkspaceRuntime) {
 		runtime.orbitTools = taskId => this.agentTools(taskId);
@@ -33,11 +35,20 @@ export class OrbitService {
 			case "update": this.store.update(orbit.id, value => {
 				if (command.name !== undefined) value.name = command.name;
 				if (command.avatar !== undefined) value.avatar = command.avatar;
+				if (command.personality !== undefined) { if (command.personality === null) delete value.personality; else value.personality = command.personality; }
+				if (command.autonomy !== undefined) value.autonomy = command.autonomy;
+				if (command.rules !== undefined) { if (command.rules.length) value.rules = command.rules; else delete value.rules; }
+				if (command.checkIn !== undefined) value.checkIn = command.checkIn;
+				if (command.notify !== undefined) { if (command.notify) delete value.notify; else value.notify = false; }
 				if (command.goal !== undefined) value.goal = command.goal;
 				if (command.instructions !== undefined) value.instructions = command.instructions;
 				if (command.workers !== undefined) { if (command.workers === null) delete value.workers; else value.workers = command.workers; }
 			});
 				if (command.name !== undefined) await this.runtime.command({ type: "update-task", id: orbit.homeTaskId, title: command.name });
+				// The check-in is a scheduled task the Orbit keeps, so it hears about a change at once. Personality, autonomy and rules go with every turn.
+				if (command.checkIn !== undefined && checkInLabel(command.checkIn) !== checkInLabel(orbit.checkIn)) await this.send(orbit, command.checkIn.cadence === "off"
+					? "The person turned off your regular check-in. Delete the scheduled task you keep for it, if any."
+					: `The person set your regular check-in to: ${checkInLabel(command.checkIn)} (their local time). Create or update the one scheduled task you keep for it (schedule_task with postInThisChat), and delete any other check-in schedule.`);
 				// A new goal or new instructions reach the Orbit at once; renaming and worker defaults show in its next state block.
 				if (command.goal !== undefined || (command.instructions !== undefined && command.instructions !== orbit.instructions)) await this.send(orbit, `The person changed this Orbit's ${command.goal !== undefined ? "job" : "instructions"}. ${command.goal !== undefined ? `New job:\n\n${command.goal}` : `New instructions:\n\n${command.instructions || "(none)"}`}\n\nAdjust the plan if it needs to change.`);
 				break;
@@ -93,7 +104,7 @@ export class OrbitService {
 		const home = this.runtime.createThread({ type: "create-task", harness: command.lead.harness, model: command.lead.model, mode: "code", permissionMode: "full-access",
 			...command.projectId ? { projectId: command.projectId } : {}, ...command.lead.accountId ? { accountId: command.lead.accountId } : {},
 			...command.lead.modelOptions ? { modelOptions: command.lead.modelOptions } : {}, ...command.lead.reasoningEffort ? { reasoningEffort: command.lead.reasoningEffort } : {}, ...command.lead.serviceTier ? { serviceTier: command.lead.serviceTier } : {} }, command.name);
-		const orbit: Orbit = { id, name: command.name, avatar: command.avatar ?? defaultOrbitAvatar, goal: command.goal ?? "", instructions: command.instructions ?? "", homeTaskId: home.id, ...command.projectId ? { projectId: command.projectId } : {}, ...command.workers ? { workers: command.workers } : {}, plan: [], memory: [], requests: [], createdAt: at, updatedAt: at };
+		const orbit: Orbit = { id, name: command.name, avatar: command.avatar ?? defaultOrbitAvatar, ...command.personality ? { personality: command.personality } : {}, goal: command.goal ?? "", instructions: command.instructions ?? "", homeTaskId: home.id, ...command.projectId ? { projectId: command.projectId } : {}, ...command.workers ? { workers: command.workers } : {}, plan: [], memory: [], requests: [], createdAt: at, updatedAt: at };
 		this.store.put(orbit);
 		const task = this.runtime.store.getTask(home.id); task.orbitId = id; this.runtime.store.saveTask(task);
 		// The first Orbit is the primary one unless the person says otherwise.
@@ -192,7 +203,9 @@ export class OrbitService {
 				const open = value.requests.filter(item => item.status === "open");
 				if (open.some(item => item.title === request.title && item.kind === request.kind)) throw new Error("You already asked this; it is still open.");
 				const id = randomUUID().slice(0, 8);
-				value.requests.push({ id, ...request, status: "open", createdAt: now() });
+				const created: OrbitRequest = { id, ...request, status: "open", createdAt: now() };
+				value.requests.push(created);
+				if (value.notify !== false) queueMicrotask(() => this.onRequest(value, created));
 				// Old answered and dismissed requests make room; open ones are never dropped.
 				while (value.requests.length > orbitLimits.requests) { const index = value.requests.findIndex(item => item.status !== "open"); if (index < 0) break; value.requests.splice(index, 1); }
 				return { id, message: request.kind === "fyi" ? "Shown to the person. No answer is expected." : "The person sees this as a card in this chat. Their answer will arrive in this chat as a message; carry on with other work meanwhile." };
