@@ -3,7 +3,6 @@
 // How: Reads the merged provider-local registry and applies a small set of shared routing/env alias utilities.
 
 import { getBindings } from "@/runtime/env";
-import { readProviderSecret } from "@/runtime/provider-key-bundle";
 import type { ProviderExecuteArgs } from "../types";
 import { resolveProviderKey, type ResolvedKey } from "../keys";
 import type { OpenAICompatConfig } from "./types";
@@ -312,10 +311,11 @@ export function resolveOpenAICompatKey(args: Pick<ProviderExecuteArgs, "provider
 
 	const config = resolveOpenAICompatConfig(providerId);
 	const envKey = config.apiKeyEnv;
-	return resolveProviderKey(normalizedArgs, () =>
-		// Providers without their own binding read their key from GATEWAY_PROVIDER_KEYS.
-		envKey ? readProviderSecret(envKey, getBindings() as unknown as Record<string, unknown>) : undefined,
-	);
+	return resolveProviderKey(normalizedArgs, () => {
+		if (!envKey) return undefined;
+		const bindings = getBindings() as unknown as Record<string, string | undefined>;
+		return bindings[envKey];
+	});
 }
 
 export type OpenAICompatRoute = "responses" | "chat";

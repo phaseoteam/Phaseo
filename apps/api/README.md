@@ -68,29 +68,38 @@ runbook.
 ## Bundled provider keys (`GATEWAY_PROVIDER_KEYS`)
 
 Cloudflare allows a Worker at most 200 text bindings (vars and secrets together),
-and `phaseo-gateway` is at that limit. Providers added since then do not get a
-secret of their own. Their keys live in one secret, `GATEWAY_PROVIDER_KEYS`: a
-JSON object mapping each provider's key name to its key.
+and `phaseo-gateway` is at that limit. Provider keys that have no secret of their
+own arrive in one secret, `GATEWAY_PROVIDER_KEYS`: a JSON object mapping each key
+name to its key. The deploy job builds it; nobody writes the JSON by hand.
 
-```json
-{
-  "PARETO_INFERENCE_API_KEY": "...",
-  "MODAL_API_KEY": "wk-<token id>.ws-<token secret>"
-}
-```
+**To add or rotate a provider key:** put it in Infisical prod `/provider-keys` under
+the exact name listed in `src/runtime/provider-key-names.json`, then redeploy the
+API (`api`, `api-eu` and `api-us` deploy targets).
 
-- The gateway and the model watcher read a key from its own binding first, then
-  from this object. A provider with neither reports its usual
-  `<provider>_key_missing` error, and the watcher skips keyed providers.
-- The JSON is parsed once per isolate. A malformed value is ignored as a whole
-  and a non-string entry is skipped. Values are never logged.
-- Base URLs are public constants in each provider's `config.ts`, not bindings.
-- Set it on every gateway Worker that routes or watches these providers:
-  `pnpm exec wrangler secret put GATEWAY_PROVIDER_KEYS --config wrangler.toml`, and
-  the same with `wrangler.us.toml` and `wrangler.eu.toml`. Each put replaces the
-  whole object, so always submit the full JSON.
-- To add a provider, give its `config.ts` an `apiKeyEnv` name and add that name to
-  this JSON. Do not add a binding for it to `wrangler.toml` or `env.binding-keys.ts`.
+**To add a provider:** give its `config.ts` an `apiKeyEnv` name (or read the key
+however the executor already does) and add that name to
+`src/runtime/provider-key-names.json`. Do not add a binding for it to `wrangler.toml`
+or `env.binding-keys.ts`. A test fails if an OpenAI-compatible provider's key has
+neither a binding nor a list entry.
+
+How it works:
+
+- The deploy job loads the whole `/provider-keys` path into a temporary file (not the
+  environment), and `scripts/build-provider-key-bundle.mjs` keeps only the listed
+  names. Names not in Infisical are skipped, so a missing key never fails a deploy.
+  When none is set nothing is exported, and the Worker keeps its current secret.
+  The deploy scripts then upload `GATEWAY_PROVIDER_KEYS` with the other secrets.
+- At runtime the bindings snapshot (`runtime/env.ts`) fills every unset
+  credential-shaped binding (`*_API_KEY`, `*_KEY`, `*_TOKEN`, `*_ACCESS_TOKEN`)
+  from the bundle, so every existing key lookup, executors and model watchers alike,
+  sees it. A binding that is set always wins; flags and URLs are never filled.
+  A provider with neither reports its usual `<provider>_key_missing` error.
+- The JSON is parsed once per isolate. A malformed value is ignored as a whole and
+  a non-string entry is skipped. Values are never logged.
+- Base URLs of the providers added this way are constants in their `config.ts`.
+- For a manual deploy, `pnpm exec wrangler secret put GATEWAY_PROVIDER_KEYS` with
+  `--config wrangler.toml`, `wrangler.us.toml` and `wrangler.eu.toml` replaces
+  the whole object, so always submit every key.
 
 ## Workspace invite secrets
 

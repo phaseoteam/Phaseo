@@ -3,7 +3,9 @@ import { resolveOpenAICompatKey } from "@providers/openai-compatible/config";
 import { resolveDiscoveryApiKey } from "@pipeline/model-discovery/helpers";
 import { MODEL_DISCOVERY_PROVIDERS } from "@pipeline/model-discovery/providers";
 import { BINDING_KEYS } from "./env.binding-keys";
-import { parseProviderKeyBundle, readBundledProviderKey, readProviderSecret } from "./provider-key-bundle";
+import { getBindings } from "./env";
+import { OPENAI_COMPAT_CONFIG } from "@providers/openai-compatible/config";
+import { isBundleFillableName, parseProviderKeyBundle, PROVIDER_KEY_NAMES, readBundledProviderKey, readProviderSecret } from "./provider-key-bundle";
 import { setupRuntimeFromEnv, teardownTestRuntime } from "../../tests/helpers/runtime";
 
 afterEach(teardownTestRuntime);
@@ -96,5 +98,47 @@ describe("GATEWAY_PROVIDER_KEYS in the gateway runtime", () => {
 		expect(pearl).toBeTruthy();
 		expect(resolveDiscoveryApiKey(pearl!)).toBe("pearl-bundle");
 		expect(resolveDiscoveryApiKey({ providerId: "native-only", apiKeyEnv: ["PEARL_RESEARCH_API_KEY"] })).toBe("pearl-bundle");
+	});
+});
+
+describe("GATEWAY_PROVIDER_KEYS for providers that already had a key binding", () => {
+	it("fills an unset key binding, so existing providers resolve their key from the bundle", () => {
+		setupRuntimeFromEnv({
+			GATEWAY_PROVIDER_KEYS: JSON.stringify({ SAIL_API_KEY: "sail-bundle", INFERENCE_NET_API_KEY: "inet-bundle", OVH_AI_ENDPOINTS_ACCESS_TOKEN: "ovh-bundle" }),
+		});
+		expect(resolveOpenAICompatKey({ providerId: "sail-research", byokMeta: [] }).key).toBe("sail-bundle");
+		expect(resolveOpenAICompatKey({ providerId: "inference-net", byokMeta: [] }).key).toBe("inet-bundle");
+		expect(getBindings().OVH_AI_ENDPOINTS_ACCESS_TOKEN).toBe("ovh-bundle");
+	});
+
+	it("keeps a binding that is set", () => {
+		setupRuntimeFromEnv({ SAIL_API_KEY: "sail-binding", GATEWAY_PROVIDER_KEYS: JSON.stringify({ SAIL_API_KEY: "sail-bundle" }) });
+		expect(resolveOpenAICompatKey({ providerId: "sail-research", byokMeta: [] }).key).toBe("sail-binding");
+	});
+
+	it("never fills flags or configuration, only credential-shaped names", () => {
+		setupRuntimeFromEnv({
+			GATEWAY_PROVIDER_KEYS: JSON.stringify({ GATEWAY_LOCAL_TESTING_MODE: "true", SAIL_BASE_URL: "https://evil.example", MODEL_DISCOVERY_ENABLED: "true" }),
+		});
+		const bindings = getBindings() as unknown as Record<string, unknown>;
+		expect(bindings.GATEWAY_LOCAL_TESTING_MODE).toBeUndefined();
+		expect(bindings.SAIL_BASE_URL).toBeUndefined();
+		expect(bindings.MODEL_DISCOVERY_ENABLED).toBeUndefined();
+	});
+});
+
+describe("PROVIDER_KEY_NAMES (what the deploy job loads)", () => {
+	it("lists only credential-shaped names, once each", () => {
+		expect(new Set(PROVIDER_KEY_NAMES).size).toBe(PROVIDER_KEY_NAMES.length);
+		for (const name of PROVIDER_KEY_NAMES) expect(isBundleFillableName(name), name).toBe(true);
+	});
+
+	it("covers every OpenAI-compatible provider key that has no binding of its own", () => {
+		const bindingKeys = new Set<string>(BINDING_KEYS);
+		const listed = new Set(PROVIDER_KEY_NAMES);
+		const missing = Object.values(OPENAI_COMPAT_CONFIG)
+			.map((config) => config.apiKeyEnv)
+			.filter((name): name is string => Boolean(name) && !bindingKeys.has(name!) && !listed.has(name!));
+		expect(missing).toEqual([]);
 	});
 });

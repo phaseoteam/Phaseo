@@ -8,6 +8,7 @@ import { createClient, type GatewaySupabaseClient } from "./supabase-client";
 import type { ResponseCacheStore } from "@/core/response-cache";
 
 import { BINDING_KEYS } from "./env.binding-keys";
+import { bundledBindingsToFill } from "./provider-key-bundle";
 import type { GatewayBindings } from "./env.types";
 
 export type { GatewayBindings, GatewayRuntime } from "./env.types";
@@ -44,6 +45,12 @@ function snapshotBindings(env: GatewayBindings): GatewayBindings {
             const nextValue = typeof value === "string" ? `${value}` : value;
             (snap as Record<string, unknown>)[key] = nextValue;
         }
+    }
+
+    // Provider keys without a secret of their own arrive in GATEWAY_PROVIDER_KEYS (Cloudflare's
+    // binding limit). Fill unset key bindings from it so every existing key lookup sees them.
+    for (const [name, value] of bundledBindingsToFill(snap as Record<string, unknown>)) {
+        (snap as Record<string, unknown>)[name] = value;
     }
 
     // Backward-compatible aliases used across scripts/docs/tests.
