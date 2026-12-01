@@ -145,7 +145,8 @@ interface ModelsDisplayProps {
 	/**
 	 * Only the top of the default view is loaded (the server sends it so the
 	 * page paints without the whole catalogue). Filter counts stay on the
-	 * server's totals, and filtered results wait for the full list.
+	 * server's totals, and filtered, searched or re-sorted results wait for the
+	 * full list.
 	 */
 	isPreview?: boolean;
 }
@@ -2035,7 +2036,8 @@ function ModelsDisplayContent({
 				</div>
 
 				<div className="w-full px-4 pt-1 pb-5 lg:px-8 lg:pt-1 lg:pb-6">
-					{isPreview && hasActiveResultsQuery ? (
+					{/* The first models are the top of the default view only: any filter, search or other sort waits for the full list. */}
+					{isPreview && (hasActiveResultsQuery || selectedSort !== "newest") ? (
 						<ModelCardsSkeletonGrid />
 					) : filteredModels.length > 0 ? (
 						<CatalogueModelAccessContext.Provider value={blockedModelIds}>
