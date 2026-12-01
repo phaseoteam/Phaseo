@@ -97,11 +97,19 @@ async function sendSignupWelcomeNotification(args: {
 	});
 }
 
-async function isWorkspaceRestricted(supabaseAdmin: ReturnType<typeof createAdminClient>, workspaceId: string): Promise<boolean> {
-	const { data, error } = await supabaseAdmin.from("workspaces").select("restricted_at").eq("id", workspaceId).maybeSingle();
-	// Unknown: send the welcome as before; restricted mode is enforced elsewhere.
-	if (error) return false;
-	return Boolean(data?.restricted_at);
+/** Whether the workspace is restricted; null when the lookup failed, which never blocks the login itself. */
+async function isWorkspaceRestricted(supabaseAdmin: ReturnType<typeof createAdminClient>, workspaceId: string): Promise<boolean | null> {
+	try {
+		const { data, error } = await supabaseAdmin.from("workspaces").select("restricted_at").eq("id", workspaceId).maybeSingle();
+		if (error || !data) {
+			console.warn("[post-login] workspace restriction lookup failed; skipping the welcome email", { workspaceId, error: error?.message ?? "not_found" });
+			return null;
+		}
+		return Boolean(data.restricted_at);
+	} catch (error) {
+		console.warn("[post-login] workspace restriction lookup failed; skipping the welcome email", { workspaceId, error: String(error) });
+		return null;
+	}
 }
 
 async function sendSignupDiscordWebhook(args: {

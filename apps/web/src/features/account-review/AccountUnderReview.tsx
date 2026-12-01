@@ -2,10 +2,12 @@ import { Suspense, type ReactNode } from "react";
 import { Outlet } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ShieldAlert } from "lucide-react";
-import Link from "@/components/link";
+import { Link } from "@/i18n/navigation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
-import { useTranslations } from "@/i18n/react";
+import { useLocale, useTranslations } from "@/i18n/react";
+import { shellDataQuery } from "@/components/header/shellData";
+import { toAccountQueryScope } from "@/lib/query/queryKeys";
 import { workspaceRestrictionQuery } from "./accountReview.functions";
 
 const SUPPORT_EMAIL = "support@phaseo.app";
@@ -40,7 +42,11 @@ export function AccountUnderReview() {
  * unrestricted workspaces see the children unchanged.
  */
 export function WorkspaceReviewGate({ children }: { children: ReactNode }) {
-	const { data } = useSuspenseQuery(workspaceRestrictionQuery());
+	// The shell's account data (already loaded for the header) names the active user and workspace.
+	const locale = useLocale();
+	const { data: shell } = useSuspenseQuery(shellDataQuery(locale));
+	const scope = toAccountQueryScope({ userId: shell.account.user?.id, workspaceId: shell.account.currentTeamId ?? shell.account.teams[0]?.id });
+	const { data } = useSuspenseQuery(workspaceRestrictionQuery(scope));
 	if (data.restricted) return <AccountUnderReview />;
 	return <>{children}</>;
 }

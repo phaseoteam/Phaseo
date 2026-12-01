@@ -4,6 +4,7 @@ import { ENTERPRISE_PRICING_VERSION, enterpriseQuoteOptions, normalizeEnterprise
 import { readBoundedTextBody } from "@/lib/server/boundedRequestBody";
 import { getStripe } from "@/lib/stripe";
 import { requireActiveWorkspaceBillingAdmin, requireActiveWorkspaceStripeCustomer } from "@/lib/server/activeTeamStripe";
+import { WORKSPACE_RESTRICTED_PURCHASE_MESSAGE } from "@/lib/server/workspaceRestriction";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { enterpriseSelfServePreviewEnabled } from "@/lib/flags";
 
@@ -78,6 +79,7 @@ async function handlePost(request: Request) {
 		const { workspaceId, customerId } = await requireActiveWorkspaceStripeCustomer({
 			createIfMissing: true,
 			workspaceId: requestedWorkspaceId,
+			refuseRestricted: true,
 		});
 		const existing = await currentSubscription(workspaceId);
 		if (isWorkspaceAddonActive(existing)) {
@@ -185,6 +187,9 @@ async function handlePost(request: Request) {
 		return Response.json({ url: session.url });
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
+		if (message === "workspace_restricted") {
+			return Response.json({ error: "workspace_restricted", message: WORKSPACE_RESTRICTED_PURCHASE_MESSAGE }, { status: 403 });
+		}
 		const status = message === "unauthorized" ? 401 : message === "missing_team" ? 400 : 500;
 		return Response.json({ error: message }, { status });
 	}

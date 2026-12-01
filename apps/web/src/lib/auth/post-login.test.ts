@@ -98,6 +98,10 @@ describe("shouldSendSignupWelcome", () => {
 		expect(shouldSendSignupWelcome({ createdPersonalTeam: true, email: "rh3f24170c@euploading.com", workspaceRestricted: true })).toBe(false);
 	});
 
+	it("skips the welcome when the restriction lookup failed", () => {
+		expect(shouldSendSignupWelcome({ createdPersonalTeam: true, email: "person@example.com", workspaceRestricted: null })).toBe(false);
+	});
+
 	it("skips existing users and missing emails", () => {
 		expect(shouldSendSignupWelcome({ createdPersonalTeam: false, email: "person@example.com", workspaceRestricted: false })).toBe(false);
 		expect(shouldSendSignupWelcome({ createdPersonalTeam: true, email: null, workspaceRestricted: false })).toBe(false);

@@ -14,6 +14,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { normaliseCountryCode } from "@/lib/countryCodes";
 import { isValidTopUpAmountPence, TOP_UP_CURRENCY } from "@/lib/server/topUpValidation";
 import { CREDIT_TOPUP_METADATA } from "@/lib/server/creditTopups";
+import { WORKSPACE_RESTRICTED_PURCHASE_MESSAGE } from "@/lib/server/workspaceRestriction";
 import { englishCheckoutLanguage, resolveCheckoutLanguage } from "@/lib/server/checkoutLanguage";
 
 type CheckoutKind = "oneoff" | "pay_and_save" | "save_only";
@@ -52,8 +53,6 @@ const TOP_UP_REQUEST_MANDATE =
 // Stripe needs a session to last at least 30 minutes from its creation; counting from the
 // request's own expiry keeps expires_at stable across repeated creates for the same request.
 const TOP_UP_REQUEST_SESSION_SECONDS = 31 * 60;
-// Workspace restricted mode (public.workspaces.restricted_at).
-const WORKSPACE_RESTRICTED_CHECKOUT_MESSAGE = "This account is under review, so purchases are paused. Contact support@phaseo.app if you think this is a mistake.";
 
 async function sendCheckoutStartedNotifications(args: {
 	checkoutSessionId: string;
@@ -125,7 +124,7 @@ export async function createStripeCheckoutResponse(
 		});
 	} catch (error) {
 		if (error instanceof Error && error.message === "workspace_restricted") {
-			return Response.json({ error: "workspace_restricted", message: WORKSPACE_RESTRICTED_CHECKOUT_MESSAGE }, { status: 403 });
+			return Response.json({ error: "workspace_restricted", message: WORKSPACE_RESTRICTED_PURCHASE_MESSAGE }, { status: 403 });
 		}
 		throw error;
 	}

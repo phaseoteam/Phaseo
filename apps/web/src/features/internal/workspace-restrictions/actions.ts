@@ -5,9 +5,11 @@ import { getServerAccountContext } from "@/lib/fetchers/internal/serverAccountCo
 import { fetchInternalWebApi } from "@/lib/web-api/client";
 import type { BlocklistDomain, WorkspaceRestrictionRow } from "./types";
 
-// Server action errors are masked in production, so failures are returned.
-function failure(error: unknown) {
-	return { ok: false as const, message: error instanceof Error ? error.message : null };
+// Server action errors are masked in production, so failures are returned. The raw error stays in the server
+// log; the client gets no message and shows its translated fallback.
+function failure(action: string, error: unknown) {
+	console.error(`[internal/workspace-restrictions] ${action} failed`, error);
+	return { ok: false as const, message: null };
 }
 
 export const searchWorkspaceRestrictions = createServerFn({ method: "POST" })
@@ -21,7 +23,7 @@ export const searchWorkspaceRestrictions = createServerFn({ method: "POST" })
 			const result = await fetchInternalWebApi<{ workspaces: WorkspaceRestrictionRow[] }>(`/api/internal/workspace-restrictions${query}`, accessToken);
 			return { ok: true as const, workspaces: result.workspaces };
 		} catch (error) {
-			return failure(error);
+			return failure("search", error);
 		}
 	});
 
@@ -43,7 +45,7 @@ export const setWorkspaceRestriction = createServerFn({ method: "POST" })
 			);
 			return { ok: true as const, ...result };
 		} catch (error) {
-			return failure(error);
+			return failure("set restriction", error);
 		}
 	});
 
@@ -65,6 +67,6 @@ export const saveBlocklistDomain = createServerFn({ method: "POST" })
 			);
 			return { ok: true as const, domain: result.domain };
 		} catch (error) {
-			return failure(error);
+			return failure("save blocklist domain", error);
 		}
 	});

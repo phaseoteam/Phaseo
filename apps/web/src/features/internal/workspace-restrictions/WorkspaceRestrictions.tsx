@@ -1,4 +1,4 @@
-import { useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useTranslations } from "@/i18n/react";
@@ -24,11 +24,15 @@ export function WorkspaceRestrictions({ workspaces, domains }: { workspaces: Wor
 	const [newDomain, setNewDomain] = useState("");
 	const [newNote, setNewNote] = useState("");
 	const rows = results ?? workspaces;
+	// Bumped by every search and by "Show restricted", so a slower, superseded search can't overwrite the view.
+	const searchGeneration = useRef(0);
 
 	const refresh = () => queryClient.invalidateQueries({ queryKey: [...webQueryKeys.account.all(), "internal", "workspace-restrictions"] });
 
 	async function runSearch(term: string) {
+		const generation = ++searchGeneration.current;
 		const result = await searchWorkspaceRestrictions({ data: { query: term } });
+		if (generation !== searchGeneration.current) return;
 		if (result.ok === false) { toast.error(result.message ?? t("workspaceRestrictions.failed")); return; }
 		setResults(term ? result.workspaces : null);
 	}
@@ -39,6 +43,7 @@ export function WorkspaceRestrictions({ workspaces, domains }: { workspaces: Wor
 	}
 
 	function showRestricted() {
+		searchGeneration.current += 1;
 		setQuery("");
 		setResults(null);
 	}
