@@ -46,13 +46,14 @@ export type SourceSettingsUiMessages = typeof englishSettingsUiMessages;
 export type SettingsUiMessages = WidenMessages<SourceSettingsUiMessages>;
 
 /** The complete source message tree supplied to AppIntlProvider. */
-export const englishMessages = {
-	...englishAuthMessages,
-	Common: englishCommonMessages,
-	Site: englishSiteMessages,
-	Catalogue: englishCatalogueMessages,
-	Content: englishContentMessages,
-	Product: englishProductMessages,
-	SettingsUI: englishSettingsUiMessages,
-} as const;
-export type SourceMessages = typeof englishMessages;
+// A type, not an object: a spread at module scope counts as a side effect, so
+// the bundler kept this module, and every catalogue it imports, in each page's
+// JavaScript even where nothing used it.
+export type SourceMessages = typeof englishAuthMessages & {
+	readonly Common: typeof englishCommonMessages;
+	readonly Site: typeof englishSiteMessages;
+	readonly Catalogue: typeof englishCatalogueMessages;
+	readonly Content: typeof englishContentMessages;
+	readonly Product: typeof englishProductMessages;
+	readonly SettingsUI: typeof englishSettingsUiMessages;
+};
