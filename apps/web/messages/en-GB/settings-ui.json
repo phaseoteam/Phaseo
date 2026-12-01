@@ -8320,5 +8320,18 @@
 		"blocking": "Blocking",
 		"toggleDomain": "Block sign-ups from {domain}",
 		"domainSaved": "Saved {domain}"
+	},
+	"inferenceReceipt": {
+		"label": "Inference receipt",
+		"description": "Whether the provider's signature matches the exact request Phaseo sent and the exact response it received.",
+		"detail": "{provider} key {keyId}, signed {date}.",
+		"verified": "Verified",
+		"notSigned": "Not signed by provider",
+		"notChecked": "Not checked",
+		"failed": "Failed",
+		"failedResponse": "Failed: response changed",
+		"failedRequest": "Failed: request changed",
+		"failedSignature": "Failed: signature invalid",
+		"failedKey": "Failed: unknown key"
 	}
 }

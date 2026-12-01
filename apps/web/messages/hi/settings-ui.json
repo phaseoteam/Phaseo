@@ -8320,5 +8320,18 @@
 		"blocking": "ब्लॉक कर रहा है",
 		"toggleDomain": "{domain} से साइन-अप ब्लॉक करें",
 		"domainSaved": "{domain} सहेजा गया"
+	},
+	"inferenceReceipt": {
+		"label": "इन्फ़रेंस रसीद",
+		"description": "क्या प्रोवाइडर का हस्ताक्षर Phaseo द्वारा भेजे गए सटीक अनुरोध और प्राप्त सटीक रिस्पॉन्स से मेल खाता है।",
+		"detail": "{provider} कुंजी {keyId}, {date} को हस्ताक्षरित।",
+		"verified": "सत्यापित",
+		"notSigned": "प्रोवाइडर द्वारा हस्ताक्षरित नहीं",
+		"notChecked": "जाँचा नहीं गया",
+		"failed": "विफल",
+		"failedResponse": "विफल: रिस्पॉन्स बदला गया",
+		"failedRequest": "विफल: अनुरोध बदला गया",
+		"failedSignature": "विफल: हस्ताक्षर अमान्य",
+		"failedKey": "विफल: अज्ञात कुंजी"
 	}
 }

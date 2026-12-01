@@ -16,6 +16,8 @@ const MODEL_KEYS = new Set([
 ]);
 const PROVIDER_MODEL_KEYS = new Set(["provider_model_id", "providerModelId"]);
 const UPSTREAM_KEYS = new Set(["upstream_route", "upstreamRoute", "upstream_url", "upstreamUrl"]);
+// Dropped entirely: a provider-signed receipt (provider_receipt) shows which upstream served it.
+const DROPPED_KEYS = new Set(["provider_receipt"]);
 
 function publicModelFor(args: Record<string, unknown>): string | null {
     const requested = args.requestedModel;
@@ -30,7 +32,7 @@ export function sanitizeStealthMetadata(value: unknown, publicModel: string): un
     }
     if (!value || typeof value !== "object") return value;
 
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, entry]) => {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([key]) => !DROPPED_KEYS.has(key)).map(([key, entry]) => {
         if (PROVIDER_KEYS.has(key)) return [key, STEALTH_PROVIDER];
         if (MODEL_KEYS.has(key)) return [key, publicModel];
         if (PROVIDER_MODEL_KEYS.has(key)) return [key, `${STEALTH_PROVIDER}:${publicModel}`];

@@ -105,7 +105,7 @@ import type {
 	IRVideoGenerationRequest,
 	IRVideoGenerationResponse,
 } from "@core/ir";
-import type { ExecutorExecuteArgs } from "@executors/types";
+import type { ExecutorExecuteArgs, ProviderReceiptCheck } from "@executors/types";
 import { createUpstreamTimingTracker } from "@executors/_shared/timing/upstream";
 import { getReasoningEffortAllowlist, normalizeIRForProvider } from "./normalize";
 import { clearDroppedParams, recordDroppedParams } from "./unsupportedParams";
@@ -547,6 +547,8 @@ export type IRRequestResult = {
 	providerRateLimitReservation?: ProviderQuotaCharge | null;
 	mappedRequest?: string;
 	rawResponse?: any;
+	/** Provider-signed receipt check; settles once the upstream body has been read. */
+	providerReceipt?: Promise<ProviderReceiptCheck>;
 };
 
 export type RequestResult = IRRequestResult;
@@ -1590,6 +1592,7 @@ async function attemptProviderWithIR(
 			providerRateLimitReservation,
 			mappedRequest: executorResult.mappedRequest,
 			rawResponse: executorResult.rawResponse,
+			providerReceipt: executorResult.providerReceipt,
 		};
 		result.healthContext = {
 			...healthObservation,

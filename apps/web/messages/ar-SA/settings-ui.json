@@ -8320,5 +8320,18 @@
 		"blocking": "الحظر",
 		"toggleDomain": "حظر التسجيلات من {domain}",
 		"domainSaved": "تم حفظ {domain}"
+	},
+	"inferenceReceipt": {
+		"label": "إيصال الاستدلال",
+		"description": "ما إذا كان توقيع المزوّد يطابق الطلب الدقيق الذي أرسلته Phaseo والاستجابة الدقيقة التي تلقتها.",
+		"detail": "مفتاح {provider} {keyId}، تم التوقيع في {date}.",
+		"verified": "تم التحقق",
+		"notSigned": "غير موقّع من المزوّد",
+		"notChecked": "لم يتم التحقق",
+		"failed": "فشل",
+		"failedResponse": "فشل: تم تغيير الاستجابة",
+		"failedRequest": "فشل: تم تغيير الطلب",
+		"failedSignature": "فشل: التوقيع غير صالح",
+		"failedKey": "فشل: مفتاح غير معروف"
 	}
 }

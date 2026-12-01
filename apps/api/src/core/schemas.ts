@@ -2136,12 +2136,17 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
 	const isXAiTranscription = body.model.toLowerCase().startsWith("spacex-ai/") || model === "grok-transcribe" || model.startsWith("grok-voice-transcribe");
 	const isMetaTranscription = model === "muse-voice-transcribe-1.0";
 	const isElevenLabsTranscription = body.model.toLowerCase().startsWith("eleven-labs/") || model.startsWith("scribe-");
+	// AssemblyAI Sync STT (universal-3-6-pro and successors): file or a public audio URL, language
+	// codes and keyterms (at most 100 terms, 8000 characters in all).
+	const isAssemblyAITranscription = body.model.toLowerCase().startsWith("assemblyai/") || /^universal-\d/.test(model);
     const sources = [body.file, body.file_url, body.s3_presigned_url, body.file_id].filter(Boolean);
     if (isMistralTranscription && sources.length !== 1) {
         ctx.addIssue({ code: "custom", path: ["file"], message: "Mistral transcription requires exactly one of file, file_url, or file_id" });
 	} else if (isElevenLabsTranscription && sources.length !== 1) {
 		ctx.addIssue({ code: "custom", path: ["file"], message: "ElevenLabs transcription requires exactly one of file, file_url, or s3_presigned_url" });
-	} else if (!isMistralTranscription && !isMorpheusTranscription && !isElevenLabsTranscription && !body.file) {
+	} else if (isAssemblyAITranscription && sources.length !== 1) {
+		ctx.addIssue({ code: "custom", path: ["file"], message: "AssemblyAI transcription requires exactly one of file, file_url, or s3_presigned_url" });
+	} else if (!isMistralTranscription && !isMorpheusTranscription && !isElevenLabsTranscription && !isAssemblyAITranscription && !body.file) {
         ctx.addIssue({ code: "custom", path: ["file"], message: "file is required" });
 	} else if (isMorpheusTranscription && sources.length !== 1) {
 		ctx.addIssue({ code: "custom", path: ["file"], message: "Morpheus transcription requires exactly one of file, file_url, or s3_presigned_url" });
@@ -2174,10 +2179,10 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
 	if (!isMistralTranscription && ((body.temperature ?? 0) < 0 || (body.temperature ?? 0) > (isElevenLabsTranscription ? 2 : 1))) {
 		ctx.addIssue({ code: "custom", path: ["temperature"], message: `temperature must be between 0 and ${isElevenLabsTranscription ? 2 : 1}` });
     }
-    if (body.languages && !isGptTranscribe) {
-        ctx.addIssue({ code: "custom", path: ["languages"], message: "languages is only supported by gpt-transcribe" });
+    if (body.languages && !isGptTranscribe && !isAssemblyAITranscription) {
+        ctx.addIssue({ code: "custom", path: ["languages"], message: "languages is only supported by gpt-transcribe and AssemblyAI transcription" });
     }
-	if (body.keywords && !isGptTranscribe && !isXAiTranscription && !isElevenLabsTranscription && !isMetaTranscription && !isStepTranscription) {
+	if (body.keywords && !isGptTranscribe && !isXAiTranscription && !isElevenLabsTranscription && !isMetaTranscription && !isStepTranscription && !isAssemblyAITranscription) {
         ctx.addIssue({ code: "custom", path: ["keywords"], message: "keywords is not supported by this transcription model" });
     }
     if (body.language && body.languages) {
@@ -2190,6 +2195,9 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
     }
 	if (isElevenLabsTranscription && (body.keywords?.length ?? 0) > 1000) {
 		ctx.addIssue({ code: "custom", path: ["keywords"], message: "ElevenLabs supports at most 1000 keyterms" });
+	}
+	if (isAssemblyAITranscription && ((body.keywords?.length ?? 0) > 100 || (body.keywords ?? []).join("").length > 8000)) {
+		ctx.addIssue({ code: "custom", path: ["keywords"], message: "AssemblyAI supports at most 100 keyterms and 8000 characters in all" });
 	}
 	for (const [index, keyword] of (isElevenLabsTranscription ? body.keywords ?? [] : []).entries()) {
 		// ElevenLabs: "at most 50 characters", "at most 5 words".
