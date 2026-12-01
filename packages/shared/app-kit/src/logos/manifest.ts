@@ -100,6 +100,10 @@ export const logoManifest = {
 	"amazon-bedrock": {
 		color: "/logos/amazon-bedrock.svg",
 	},
+	ambient: {
+		light: "/logos/ambient_light.svg",
+		dark: "/logos/ambient_dark.svg",
+	},
 	aws: {
 		light: "/logos/aws_light.svg",
 		dark: "/logos/aws_dark.svg",
@@ -114,6 +118,10 @@ export const logoManifest = {
 	},
 	"arcee-ai": {
 		color: "/logos/arcee-ai.svg",
+	},
+	assemblyai: {
+		light: "/logos/assemblyai_light.svg",
+		dark: "/logos/assemblyai_dark.svg",
 	},
 	akashml: {
 		color: "/logos/akashml.svg",
@@ -312,6 +320,10 @@ export const logoManifest = {
 	inclusionai: {
 		color: "/logos/inclusionai.svg",
 	},
+	"inferact-vllm": {
+		light: "/logos/inferact-vllm_light.svg",
+		dark: "/logos/inferact-vllm_dark.svg",
+	},
 	inflection: {
 		light: "/logos/inflection_light.svg",
 		dark: "/logos/inflection_dark.svg",
@@ -324,9 +336,21 @@ export const logoManifest = {
 		light: "/logos/ionrouter_light.svg",
 		dark: "/logos/ionrouter_dark.svg",
 	},
+	ionstream: {
+		light: "/logos/ionstream_light.svg",
+		dark: "/logos/ionstream_dark.svg",
+	},
 	kilo: {
 		light: "/logos/kilo_light.svg",
 		dark: "/logos/kilo_dark.svg",
+	},
+	krea: {
+		light: "/logos/krea_light.svg",
+		dark: "/logos/krea_dark.svg",
+	},
+	kt: {
+		light: "/logos/kt_light.svg",
+		dark: "/logos/kt_dark.svg",
 	},
 	kwaipilot: {
 		light: "/logos/kwaipilot_light.svg",
@@ -352,6 +376,10 @@ export const logoManifest = {
 	ltx: {
 		light: "/logos/ltx_light.svg",
 		dark: "/logos/ltx_dark.svg",
+	},
+	makora: {
+		light: "/logos/makora_light.svg",
+		dark: "/logos/makora_dark.svg",
 	},
 	lightricks: {
 		light: "/logos/ltx_light.svg",
@@ -399,6 +427,10 @@ export const logoManifest = {
 	modal: {
 		color: "/logos/modal.svg",
 	},
+	modelrun: {
+		light: "/logos/modelrun_light.svg",
+		dark: "/logos/modelrun_dark.svg",
+	},
 	moonshotai: {
 		light: "/logos/moonshotai_light.svg",
 		dark: "/logos/moonshotai_dark.svg",
@@ -415,6 +447,9 @@ export const logoManifest = {
 	},
 	"naver-hyperclova": {
 		color: "/logos/naver-hyperclova.svg",
+	},
+	nearai: {
+		color: "/logos/nearai.svg",
 	},
 	"nex-agi": {
 		light: "/logos/nex-agi_light.svg",
@@ -491,6 +526,17 @@ export const logoManifest = {
 		light: "/logos/parasail_light.svg",
 		dark: "/logos/parasail_dark.svg",
 	},
+	"pareto-inference": {
+		color: "/logos/pareto-inference.svg",
+	},
+	"particle-ai": {
+		light: "/logos/particle-ai_light.svg",
+		dark: "/logos/particle-ai_dark.svg",
+	},
+	"pearl-research": {
+		light: "/logos/pearl-research_light.svg",
+		dark: "/logos/pearl-research_dark.svg",
+	},
 	phala: {
 		color: "/logos/phala.svg",
 	},
@@ -523,11 +569,19 @@ export const logoManifest = {
 		light: "/logos/reflection_light.svg",
 		dark: "/logos/reflection_dark.svg",
 	},
+	reka: {
+		light: "/logos/reka_light.svg",
+		dark: "/logos/reka_dark.svg",
+	},
 	requesty: {
 		color: "/logos/requesty.svg",
 	},
 	"qiniu-ai": {
 		color: "/logos/qiniu.svg",
+	},
+	quiver: {
+		light: "/logos/quiver_light.svg",
+		dark: "/logos/quiver_dark.svg",
 	},
 	relace: {
 		light: "/logos/relace_light.svg",
@@ -536,6 +590,10 @@ export const logoManifest = {
 	respan: {
 		light: "/logos/respan_light.svg",
 		dark: "/logos/respan_dark.svg",
+	},
+	river: {
+		light: "/logos/river_light.svg",
+		dark: "/logos/river_dark.svg",
 	},
 	"sail-research": {
 		light: "/logos/sail-research_light.svg",
@@ -598,6 +656,9 @@ export const logoManifest = {
 	},
 	"tencent-cloud": {
 		color: "/logos/tencent-cloud.svg",
+	},
+	tenstorrent: {
+		color: "/logos/tenstorrent.svg",
 	},
 	together: {
 		color: "/logos/together.svg",
@@ -663,6 +724,10 @@ export const logoManifest = {
 		light: "/logos/coreweave_light.svg",
 		dark: "/logos/coreweave_dark.svg",
 	},
+	cosine: {
+		light: "/logos/cosine_light.svg",
+		dark: "/logos/cosine_dark.svg",
+	},
 	"wandb-weave": {
 		color: "/logos/weights-and-biases.svg",
 	},
@@ -681,6 +746,10 @@ export const logoManifest = {
 	"spacex-ai": {
 		light: "/logos/spacexai_light.svg",
 		dark: "/logos/spacexai_dark.svg",
+	},
+	speechify: {
+		light: "/logos/speechify_light.svg",
+		dark: "/logos/speechify_dark.svg",
 	},
 	xiaomi: {
 		color: "/logos/xiaomi.svg",
