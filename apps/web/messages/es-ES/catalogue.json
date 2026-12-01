@@ -2319,7 +2319,9 @@
 			"allBenchmarks": "{count, plural, one {# benchmark} other {Los # benchmarks}}",
 			"aboutTitle": "Sobre estos datos",
 			"aboutBody": "Phaseo obtiene estos resultados de las clasificaciones publicadas por {publisher} y guarda la configuración de cada modelo, como su esfuerzo de razonamiento, junto con su puntuación. Las puntuaciones que comunica el propio desarrollador del modelo se muestran aparte en cada clasificación.",
-			"attribution": "Fuente: {attribution}"
+			"attribution": "Fuente: {attribution}",
+			"chartTitle": "Puntuaciones a lo largo del tiempo",
+			"chartBoard": "Benchmark que muestra el gráfico"
 		}
 	},
 	"rankings": {

@@ -2319,7 +2319,9 @@
 			"allBenchmarks": "すべてのベンチマーク（{count} 件）",
 			"aboutTitle": "このデータについて",
 			"aboutBody": "Phaseo はこれらの結果を {publisher} が公開するリーダーボードから取得し、推論の強度など各モデルの構成をスコアとともに保存しています。モデルの開発元が自ら報告したスコアは、各リーダーボードで区別して表示します。",
-			"attribution": "出典：{attribution}"
+			"attribution": "出典：{attribution}",
+			"chartTitle": "スコアの推移",
+			"chartBoard": "グラフに表示するベンチマーク"
 		}
 	},
 	"rankings": {

@@ -2319,7 +2319,9 @@
 			"allBenchmarks": "{count, plural, one {# Benchmark} other {Alle # Benchmarks}}",
 			"aboutTitle": "Über diese Daten",
 			"aboutBody": "Phaseo übernimmt diese Ergebnisse aus den veröffentlichten Bestenlisten von {publisher} und speichert die Konfiguration jedes Modells, etwa den Reasoning-Aufwand, zusammen mit seinem Ergebnis. Vom Entwickler selbst gemeldete Ergebnisse werden in jeder Bestenliste getrennt geführt.",
-			"attribution": "Quelle: {attribution}"
+			"attribution": "Quelle: {attribution}",
+			"chartTitle": "Ergebnisse im Zeitverlauf",
+			"chartBoard": "Im Diagramm gezeigter Benchmark"
 		}
 	},
 	"rankings": {

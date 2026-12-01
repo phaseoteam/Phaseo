@@ -9,7 +9,11 @@ import { JsonLdScript } from "@/components/seo/JsonLdScript";
 import { PublisherLogo } from "@/components/(data)/benchmark/PublisherLogo";
 import { relativeAge } from "@/components/(data)/benchmarks/BenchmarksDirectory";
 import { buildLocalizedPageMetadata } from "@/lib/auth/localized-metadata";
-import { formatBenchmarkValue, publisherDisplayName, type PublisherRole } from "@/lib/benchmarks/boardResults";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { BenchmarkBoardChart } from "@/components/(data)/benchmark/board/BenchmarkBoardChart";
+import { chartAxes, formatBenchmarkValue, publisherDisplayName, visibleLabColour, type PublisherRole } from "@/lib/benchmarks/boardResults";
+import { cn } from "@/lib/utils";
 import { leadBoards, publisherBoards, type PublisherBoard } from "@/lib/benchmarks/publishers";
 import { fetchFrontendBenchmarkDirectory } from "@/lib/fetchers/frontend/fetchPublicCatalog";
 import { notFound } from "@/lib/navigation";
@@ -61,12 +65,42 @@ function LeadBoard({ board, names }: { board: PublisherLeadBoard; names: string[
 					<li key={leader.modelId} className="flex items-center gap-3 border-b py-2 text-sm">
 						<span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{leader.rank ?? "—"}</span>
 						<span className="relative size-5 shrink-0 overflow-hidden rounded-[4px] bg-muted"><Logo id={leader.organisationId ?? leader.modelId} alt="" fill className="object-contain p-0.5" /></span>
-						<Link href={`/models/${leader.modelId}`} className="min-w-0 flex-1 truncate hover:underline">{leader.modelName}</Link>
+						<span className="min-w-0 flex-1">
+							<Link href={`/models/${leader.modelId}`} className="block truncate hover:underline">{leader.modelName}</Link>
+							<span aria-hidden className="mt-1 block h-1.5 rounded-sm bg-muted">
+								<span className="block h-full rounded-sm" style={{ width: `${leader.barWidth}%`, backgroundColor: visibleLabColour(leader.organisationColour) ?? "var(--foreground)", opacity: 0.85 }} />
+							</span>
+						</span>
 						<span className="shrink-0 font-semibold tabular-nums">{leader.score == null ? "—" : formatBenchmarkValue(leader.score, board, locale)}</span>
 					</li>
 				))}
 			</ol>
 			<Link href={`/benchmarks/${board.id}`} className="mt-2 inline-block text-xs text-muted-foreground hover:text-foreground hover:underline">{t("fullLeaderboard")}</Link>
+		</section>
+	);
+}
+
+/** The board page's score chart for one of the publisher's lead boards, with a switch between them. */
+function LeadChart({ leads, names }: { leads: PublisherLeadBoard[]; names: string[] }) {
+	const t = useTranslations("Catalogue.benchmarks.publisherPage");
+	const charted = leads.filter((board) => chartAxes(board.chart.map((entry) => entry.best)).length);
+	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const board = charted.find((item) => item.id === selectedId) ?? charted[0];
+	if (!board) return null;
+	return (
+		<section aria-label={t("chartTitle")} className="space-y-3">
+			{charted.length > 1 ? (
+				<div role="group" aria-label={t("chartBoard")} className="flex flex-wrap gap-1">
+					{charted.map((item) => (
+						<Button key={item.id} type="button" size="sm" variant="ghost" aria-pressed={item.id === board.id} onClick={() => setSelectedId(item.id)} className={cn("h-7 rounded-md px-2.5 text-xs", item.id === board.id ? "bg-muted text-foreground" : "text-muted-foreground")}>
+							{publisherDisplayName(item.name, names)}
+						</Button>
+					))}
+				</div>
+			) : null}
+			{/* Keyed so the axis choice resets when the board changes. */}
+			<BenchmarkBoardChart key={board.id} entries={board.chart} scale={{ unit: board.unit ?? null, type: board.type ?? null, higherIsBetter: board.higherIsBetter }} axes={chartAxes(board.chart.map((entry) => entry.best))} />
+			<Link href={`/benchmarks/${board.id}`} className="inline-block text-xs text-muted-foreground hover:text-foreground hover:underline">{t("fullLeaderboard")}</Link>
 		</section>
 	);
 }
@@ -183,6 +217,8 @@ export default function PublisherPage() {
 						</div>
 					</section>
 				) : null}
+
+				{data.leads.length ? <LeadChart leads={data.leads} names={names} /> : null}
 
 				<section aria-labelledby="publisher-boards-heading" className="space-y-6">
 					<h2 id="publisher-boards-heading" className="text-lg font-semibold">{t("allBenchmarks", { count: data.boards.length })}</h2>

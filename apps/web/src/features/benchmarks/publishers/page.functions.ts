@@ -1,14 +1,24 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
-import { buildLeaderboard, toBoardRows } from "@/lib/benchmarks/boardResults";
+import { buildLeaderboard, neighbourWindow, toBoardRows, type BoardRow, type LeaderboardEntry } from "@/lib/benchmarks/boardResults";
 import { leadBoards, publisherBoards, publisherWebsite, summarisePublishers, type PublisherBoard } from "@/lib/benchmarks/publishers";
 import { fetchFrontendBenchmark, fetchFrontendBenchmarkDirectory } from "@/lib/fetchers/frontend/fetchPublicCatalog";
 
 /** How many leading models each lead board shows. */
 const LEADERS = 5;
 
-export type PublisherLeader = { rank: number | null; modelId: string; modelName: string; organisationId: string | null; score: number | null };
-export type PublisherLeadBoard = PublisherBoard & { leaders: PublisherLeader[] };
+export type PublisherLeader = { rank: number | null; modelId: string; modelName: string; organisationId: string | null; organisationColour: string | null; score: number | null; barWidth: number };
+/** A lead board with its top models and, for the chart, every model's best result (configurations left out). */
+export type PublisherLeadBoard = PublisherBoard & { leaders: PublisherLeader[]; chart: LeaderboardEntry[] };
+
+/** Only what the score chart reads; the rest of a row stays on the board's own page. */
+function chartRow(row: BoardRow): BoardRow {
+	return {
+		...row,
+		harness: null, config: null, variant: null, ciLow: null, ciHigh: null, durationSeconds: null, outputTokens: null,
+		observedOn: null, link: null, note: null, sourceId: null, organisationName: null,
+	};
+}
 export type PublisherPageData = {
 	publisher: string;
 	slug: string;
@@ -45,10 +55,21 @@ export const getPublisherPageData = createServerFn({ method: "GET" })
 			leads: leads.flatMap((board, index) => {
 				const page = pages[index];
 				if (!page) return [];
-				const leaders = buildLeaderboard(toBoardRows(page), { higherIsBetter: board.higherIsBetter })
-					.slice(0, LEADERS)
-					.map((entry) => ({ rank: entry.rank, modelId: entry.best.modelId, modelName: entry.best.modelName, organisationId: entry.best.organisationId, score: entry.best.score }));
-				return leaders.length ? [{ ...board, leaders }] : [];
+				const entries = buildLeaderboard(toBoardRows(page), { higherIsBetter: board.higherIsBetter });
+				// Bars are scaled within the top five, like the model page's nearby-model chart, so close scores still differ.
+				const top = entries.slice(0, LEADERS);
+				const widths = new Map(neighbourWindow(top, top[0]?.best.modelId ?? "", { around: LEADERS, higherIsBetter: board.higherIsBetter }).entries.map((item) => [item.entry.best.modelId, item.width]));
+				const leaders = top.map((entry) => ({
+					rank: entry.rank,
+					modelId: entry.best.modelId,
+					modelName: entry.best.modelName,
+					organisationId: entry.best.organisationId,
+					organisationColour: entry.best.organisationColour,
+					score: entry.best.score,
+					barWidth: widths.get(entry.best.modelId) ?? 0,
+				}));
+				const chart = entries.filter((entry) => entry.best.score != null).map((entry) => ({ rank: entry.rank, best: chartRow(entry.best), others: [] }));
+				return leaders.length ? [{ ...board, leaders, chart }] : [];
 			}),
 			results: summary?.results ?? 0,
 			models: summary?.models ?? 0,

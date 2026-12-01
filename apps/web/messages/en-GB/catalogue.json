@@ -2319,7 +2319,9 @@
 			"allBenchmarks": "{count, plural, one {# benchmark} other {All # benchmarks}}",
 			"aboutTitle": "About this data",
 			"aboutBody": "Phaseo reads these results from {publisher}'s published leaderboards and keeps each model's configuration, such as its reasoning effort, with its score. Scores a model's developer reports themselves are kept separate on each leaderboard.",
-			"attribution": "Source: {attribution}"
+			"attribution": "Source: {attribution}",
+			"chartTitle": "Scores over time",
+			"chartBoard": "Benchmark shown in the chart"
 		}
 	},
 	"rankings": {

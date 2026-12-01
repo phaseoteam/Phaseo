@@ -2319,7 +2319,9 @@
 			"allBenchmarks": "{count, plural, one {# benchmark} other {Les # benchmarks}}",
 			"aboutTitle": "À propos de ces données",
 			"aboutBody": "Phaseo reprend ces résultats des classements publiés par {publisher} et conserve la configuration de chaque modèle, comme son effort de raisonnement, avec son score. Les scores annoncés par le développeur du modèle lui-même sont présentés à part dans chaque classement.",
-			"attribution": "Source : {attribution}"
+			"attribution": "Source : {attribution}",
+			"chartTitle": "Scores dans le temps",
+			"chartBoard": "Benchmark affiché dans le graphique"
 		}
 	},
 	"rankings": {

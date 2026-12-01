@@ -2319,7 +2319,9 @@
 			"allBenchmarks": "{count, plural, one {# benchmark} other {Todos os # benchmarks}}",
 			"aboutTitle": "Sobre estes dados",
 			"aboutBody": "O Phaseo obtém estes resultados dos rankings publicados por {publisher} e guarda a configuração de cada modelo, como o esforço de raciocínio, junto com a pontuação. Pontuações informadas pelo próprio desenvolvedor do modelo ficam separadas em cada ranking.",
-			"attribution": "Fonte: {attribution}"
+			"attribution": "Fonte: {attribution}",
+			"chartTitle": "Pontuações ao longo do tempo",
+			"chartBoard": "Benchmark exibido no gráfico"
 		}
 	},
 	"rankings": {
