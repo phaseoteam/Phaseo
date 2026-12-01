@@ -1,8 +1,10 @@
-import { useTranslations } from "@/i18n/react";
-import { Suspense, useEffect, useMemo, useState } from "react";
-import dynamic from "@/lib/dynamic";
+import { Suspense, useMemo, useState } from "react";
+// Imported directly, not lazily: the models route is already its own chunk, and
+// a lazy component always suspends once while server rendering, which would put
+// the first cards in a streamed block revealed by script instead of in the HTML.
+import ModelsDisplay from "./ModelsDisplay";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { modelsListFirstPaintQuery, modelsListFirstPaintQueryKey } from "@/features/models/page.queries";
+import { modelsListCataloguePath, modelsListFirstPaintQuery, modelsListFirstPaintQueryKey } from "@/features/models/page.queries";
 import type { ModelsPageData } from "./modelsDisplay.types";
 import {
 	fetchModelsPageData,
@@ -21,10 +23,6 @@ import {
 	type AccountQueryScope,
 } from "@/lib/query/queryKeys";
 
-const ModelsDisplay = dynamic(() => import("./ModelsDisplay"), {
-	loading: function Loading() { const t = useTranslations("Catalogue.models"); return <ModelsPageSkeleton title={t("title")} />; },
-});
-
 type ModelsPageClientProps = {
 	catalogueVersion?: "v1" | "v2";
 	title: string;
@@ -34,7 +32,6 @@ type ModelsPageClientProps = {
 };
 
 export default function ModelsPageClient(props: ModelsPageClientProps) {
-	useEffect(() => { void import("./ModelsDisplay"); }, []);
 	return <Suspense fallback={<ModelsPageSkeleton title={props.title} />}>
 		<ModelsPageDataClient {...props} />
 	</Suspense>;
@@ -46,10 +43,7 @@ function catalogueQueryOptions({
 	previewCacheScope = "public",
 	scope,
 }: ModelsPageClientProps & { scope: AccountQueryScope }) {
-	const path =
-		catalogueVersion === "v2"
-			? "/api/_web/models?limit=2000&offset=0&shape=page&projection=6&catalogue_version=v2&include_metrics=false"
-			: "/api/_web/models?limit=2000&offset=0&shape=page&projection=5&include_metrics=false";
+	const path = modelsListCataloguePath(catalogueVersion);
 	return {
 		queryKey: webQueryKeys.account.catalogue({
 			scope,

@@ -17,14 +17,17 @@ export const Route = createFileRoute("/{-$locale}/_dashboard/models/_list/")({
 		metadataPromise.catch(() => undefined);
 		const listContext = await context.queryClient.ensureQueryData(modelsListContextQuery());
 		const { catalogueVersion, accountQueryScope } = listContext;
-		// Stream the catalogue instead of holding navigation until it completes.
-		// A server render of the default view streams only its first cards; the
-		// browser loads the whole catalogue after hydrating (ModelsPageClient).
-		// Filtered URLs and in-app navigation load the whole catalogue as before.
+		// A server render of the default view carries only its first cards, and the
+		// browser loads the whole catalogue after hydrating (ModelsPageClient). The
+		// first cards are awaited, so they are in the page's first HTML rather than
+		// streamed in later by a script, which on a slow device waits for the site's
+		// JavaScript. Filtered URLs and in-app navigation stream the whole catalogue
+		// as before.
 		const firstPaint = typeof window === "undefined"
 			&& Object.keys(location.search ?? {}).length === 0
 			&& context.queryClient.getQueryData(modelsListCatalogueQuery(catalogueVersion, accountQueryScope).queryKey) === undefined;
-		if (firstPaint) void context.queryClient.prefetchQuery(modelsListFirstPaintQuery(catalogueVersion, accountQueryScope));
+		// A failure here leaves the query to the page, which shows its error state.
+		if (firstPaint) await context.queryClient.ensureQueryData(modelsListFirstPaintQuery(catalogueVersion, accountQueryScope)).catch(() => undefined);
 		else void context.queryClient.prefetchQuery(modelsListCatalogueQuery(catalogueVersion, accountQueryScope));
 		return metadataLoaderData(metadataPromise);
 	},

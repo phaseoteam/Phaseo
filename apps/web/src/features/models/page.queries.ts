@@ -17,7 +17,13 @@ export const modelsListCatalogueQuery = (catalogueVersion: "v1" | "v2", scope: A
 		retry: false,
 	});
 
-export const modelsListFirstPaintQueryKey = (catalogueVersion: "v1" | "v2", scope: AccountQueryScope) =>
+/** The whole catalogue as the page client fetches it in the browser. */
+export const modelsListCataloguePath = (catalogueVersion: "v1" | "v2") =>
+	catalogueVersion === "v2"
+		? "/api/_web/models?limit=2000&offset=0&shape=page&projection=6&catalogue_version=v2&include_metrics=false" as const
+		: "/api/_web/models?limit=2000&offset=0&shape=page&projection=5&include_metrics=false" as const;
+
+export const modelsListFirstPaintQueryKey =(catalogueVersion: "v1" | "v2", scope: AccountQueryScope) =>
 	// Not under the catalogue key, so invalidating the catalogue does not refetch it.
 	[...webQueryKeys.account.scope(scope), "catalogue-first-paint", catalogueVersion] as const;
 
