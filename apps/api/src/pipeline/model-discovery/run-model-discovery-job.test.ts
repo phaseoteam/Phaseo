@@ -7,6 +7,8 @@ const supabase = vi.hoisted(() => ({
 	tables: {} as Record<string, unknown[]>,
 	calls: [] as Array<{ table: string; op: string; args: unknown[] }>,
 	failingReads: new Set<string>(),
+	/** Return true to make this write resolve with an error. */
+	failWrite: null as null | ((table: string, op: string, args: unknown[]) => boolean),
 	bindings: {} as Record<string, string>,
 }));
 
@@ -15,11 +17,15 @@ vi.mock("@/runtime/env", () => {
 	// Chainable PostgREST stand-in: records every write and answers reads from `supabase.tables`.
 	const from = (table: string) => {
 		let op = "select";
+		let writeArgs: unknown[] = [];
 		const builder: Record<string, unknown> = new Proxy({}, {
 			get(_target, prop: string) {
 				if (prop === "then") {
 					if (op === "select" && supabase.failingReads.has(table)) {
 						return (resolve: (value: unknown) => void) => resolve({ data: null, error: { message: "statement timeout" } });
+					}
+					if (op !== "select" && supabase.failWrite?.(table, op, writeArgs)) {
+						return (resolve: (value: unknown) => void) => resolve({ data: null, error: { message: "write failed" } });
 					}
 					const data = op === "select" ? supabase.tables[table] ?? [] : [];
 					return (resolve: (value: unknown) => void) => resolve({ data, error: null });
@@ -27,6 +33,7 @@ vi.mock("@/runtime/env", () => {
 				return (...args: unknown[]) => {
 					if (WRITE_OPS.has(prop)) {
 						op = prop;
+						writeArgs = args;
 						supabase.calls.push({ table, op: prop, args });
 					}
 					return builder;
@@ -92,6 +99,7 @@ describe("runModelDiscoveryJob", () => {
 		supabase.tables = {};
 		supabase.calls = [];
 		supabase.failingReads = new Set();
+		supabase.failWrite = null;
 		supabase.bindings = { PRICING_PAGE_MONITOR_ENABLED: "false" };
 		vi.spyOn(console, "log").mockImplementation(() => {});
 		vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -208,6 +216,36 @@ describe("runModelDiscoveryJob", () => {
 		expect(statusRows.find((row) => row.provider_id === "vercel")).toMatchObject({ status: "ok", model_count: 2 });
 		expect(statusRows.find((row) => row.provider_id === "openai")).toMatchObject({ status: "skipped", model_count: null });
 		expect(summary.providerHealth).toMatchObject({ checked: summary.providersTotal, alertsSent: 0 });
+	});
+
+	it("keeps delivered provider-health text when the run's finish write fails", async () => {
+		// Vercel was alerted as failing; this sweep lists its models, so a recovery alert goes out.
+		supabase.tables.model_discovery_provider_status = [{
+			provider_id: "vercel",
+			provider_name: "Vercel AI Gateway",
+			status: "error",
+			model_count: null,
+			consecutive_failures: 8,
+			failing_since: hoursAgo(2),
+			alerted_at: hoursAgo(1),
+			last_success_at: hoursAgo(2),
+		}];
+		supabase.bindings = { PRICING_PAGE_MONITOR_ENABLED: "false", DISCORD_WEBHOOK_URL: "https://discord.example/webhook" };
+		let finishAttempts = 0;
+		supabase.failWrite = (table, op, args) => {
+			const row = args[0] as { status?: string } | undefined;
+			if (table !== "model_discovery_runs" || op !== "update" || !row?.status?.startsWith("completed")) return false;
+			finishAttempts += 1;
+			return true;
+		};
+
+		await expect(runModelDiscoveryJob({ trigger: "manual", source: "test", notify: true, prune: false })).rejects.toThrow();
+
+		expect(finishAttempts).toBe(1);
+		const failedRow = writes("model_discovery_runs", "update")
+			.map((call) => call.args[0] as { status?: string; summary?: { alert?: { providerHealth?: string } } })
+			.find((row) => row.status === "failed" && row.summary);
+		expect(failedRow?.summary?.alert?.providerHealth).toContain("Vercel AI Gateway");
 	});
 
 	it("defers writing first-check providers when their status cannot be read", async () => {
