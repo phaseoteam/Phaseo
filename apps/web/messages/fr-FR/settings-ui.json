@@ -8269,5 +8269,18 @@
 			"spendActionRequired": "Choisissez ce qui se passe à la limite pour continuer.",
 			"spendCountingRequired": "Choisissez le mode de décompte pour continuer."
 		}
+	},
+	"inferenceReceipt": {
+		"label": "Reçu d’inférence",
+		"description": "Indique si la signature du fournisseur correspond à la requête exacte envoyée par Phaseo et à la réponse exacte reçue.",
+		"detail": "Clé {provider} {keyId}, signée le {date}.",
+		"verified": "Vérifié",
+		"notSigned": "Non signé par le fournisseur",
+		"notChecked": "Non vérifié",
+		"failed": "Échec",
+		"failedResponse": "Échec : réponse modifiée",
+		"failedRequest": "Échec : requête modifiée",
+		"failedSignature": "Échec : signature invalide",
+		"failedKey": "Échec : clé inconnue"
 	}
 }

@@ -8269,5 +8269,18 @@
 			"spendActionRequired": "请选择达到上限时的操作以继续。",
 			"spendCountingRequired": "请选择上限的计数方式以继续。"
 		}
+	},
+	"inferenceReceipt": {
+		"label": "推理回执",
+		"description": "提供方的签名是否与 Phaseo 发送的确切请求和收到的确切响应一致。",
+		"detail": "{provider} 密钥 {keyId}，签名时间 {date}。",
+		"verified": "已验证",
+		"notSigned": "提供方未签名",
+		"notChecked": "未检查",
+		"failed": "失败",
+		"failedResponse": "失败：响应已被更改",
+		"failedRequest": "失败：请求已被更改",
+		"failedSignature": "失败：签名无效",
+		"failedKey": "失败：未知密钥"
 	}
 }

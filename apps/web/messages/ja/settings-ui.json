@@ -8269,5 +8269,18 @@
 			"spendActionRequired": "続行するには上限に達したときの動作を選んでください。",
 			"spendCountingRequired": "続行するにはカウント方法を選んでください。"
 		}
+	},
+	"inferenceReceipt": {
+		"label": "推論レシート",
+		"description": "プロバイダーの署名が、Phaseo が送信した正確なリクエストと受信した正確なレスポンスに一致するかどうか。",
+		"detail": "{provider} の鍵 {keyId}、{date} に署名。",
+		"verified": "検証済み",
+		"notSigned": "プロバイダーの署名なし",
+		"notChecked": "未検証",
+		"failed": "失敗",
+		"failedResponse": "失敗: レスポンスが変更されています",
+		"failedRequest": "失敗: リクエストが変更されています",
+		"failedSignature": "失敗: 署名が無効です",
+		"failedKey": "失敗: 不明な鍵"
 	}
 }

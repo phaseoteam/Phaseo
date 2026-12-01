@@ -8269,5 +8269,18 @@
 			"spendActionRequired": "Wähle, was beim Limit passiert, um fortzufahren.",
 			"spendCountingRequired": "Wähle, wie das Limit gezählt wird, um fortzufahren."
 		}
+	},
+	"inferenceReceipt": {
+		"label": "Inferenzbeleg",
+		"description": "Ob die Signatur des Anbieters zur exakt von Phaseo gesendeten Anfrage und zur exakt empfangenen Antwort passt.",
+		"detail": "{provider}-Schlüssel {keyId}, signiert am {date}.",
+		"verified": "Verifiziert",
+		"notSigned": "Nicht vom Anbieter signiert",
+		"notChecked": "Nicht geprüft",
+		"failed": "Fehlgeschlagen",
+		"failedResponse": "Fehlgeschlagen: Antwort verändert",
+		"failedRequest": "Fehlgeschlagen: Anfrage verändert",
+		"failedSignature": "Fehlgeschlagen: Signatur ungültig",
+		"failedKey": "Fehlgeschlagen: Schlüssel unbekannt"
 	}
 }

@@ -7,7 +7,7 @@
 // Uses OpenAI Responses API format upstream for consistency
 
 import { withScopedPromptCacheKey } from "../prompt-cache";
-import type { ExecutorExecuteArgs, ExecutorResult, Bill } from "@executors/types";
+import type { ExecutorExecuteArgs, ExecutorResult, Bill, ProviderReceiptCheck } from "@executors/types";
 import { fetchUpstream, UpstreamHeadersTimeoutError } from "@executors/_shared/timing/upstream";
 import type { IRChatResponse } from "@core/ir";
 import { resolveCacheTokenUsage, uncachedInputTokens } from "@core/cache-usage";
@@ -123,6 +123,8 @@ export type OpenAIWirePolicy = {
 	transientRetries?: 0 | 1;
 	urlProviderId?: string;
 	emptyDoneBehavior?: "length";
+	/** Reads the successful upstream body through a provider receipt check (EmpirioLabs). */
+	tapReceipt?: (res: Response, requestBody: string) => { response: Response; receipt: Promise<ProviderReceiptCheck> };
 };
 
 export async function executeOpenAIWire(
@@ -379,9 +381,15 @@ export async function executeOpenAIWire(
 		};
 	}
 
+	// The receipt covers the exact bytes on the wire, so the body is read through the tap
+	// before anything parses or rewrites it. `res` stays the upstream response for logging.
+	const tapped = policy.tapReceipt?.(res, requestBody);
+	const body = tapped?.response ?? res;
+	const providerReceipt = tapped?.receipt;
+
 	const upstreamIsStreaming = attempt.request.stream === true;
 	if (!upstreamIsStreaming) {
-		const json = await res.json();
+		const json = await body.json();
 		const ir = route === "responses"
 			? openAIResponsesToIR(json, args.requestId, modelForRouting, args.providerId)
 			: openAIChatToIR(json, args.requestId, modelForRouting, args.providerId);
@@ -396,6 +404,7 @@ export async function executeOpenAIWire(
 			byokKeyId: keyInfo.byokId,
 			mappedRequest,
 			rawResponse: json,
+			...(providerReceipt ? { providerReceipt } : {}),
 			timing: {
 				requestBuildMs,
 				upstreamFetchStartMs,
@@ -407,10 +416,11 @@ export async function executeOpenAIWire(
 
 	// Handle streaming vs non-streaming
 	if (args.ir.stream) {
-		const stream = resolveStreamForProtocol(res, args, route);
+		const stream = resolveStreamForProtocol(body, args, route);
 		return {
 			kind: "stream",
 			stream,
+			...(providerReceipt ? { providerReceipt } : {}),
 			usageFinalizer: createUsageFinalizer(res, args),
 			bill,
 			upstream: res,
@@ -431,7 +441,7 @@ export async function executeOpenAIWire(
 		const selectedDispatchAtMs =
 			args.upstreamTiming?.timingFor(res)?.dispatchAtMs ?? Date.now();
 		const { ir, usage, rawResponse, firstByteMs, totalMs } = await bufferStreamToIR(
-			res,
+			body,
 			args,
 			route,
 			selectedDispatchAtMs,
@@ -456,6 +466,7 @@ export async function executeOpenAIWire(
 			byokKeyId: keyInfo.byokId,
 			mappedRequest,
 			rawResponse,
+			...(providerReceipt ? { providerReceipt } : {}),
 			timing: {
 			latencyMs: firstByteMs ?? undefined,
 				generationMs: totalMs,
