@@ -37,6 +37,12 @@ CREATE TRIGGER refuse_restricted_workspace_insert
   FOR EACH ROW
   EXECUTE FUNCTION private.refuse_restricted_workspace_write();
 
+CREATE TRIGGER refuse_restricted_workspace_move
+  BEFORE UPDATE OF workspace_id ON public.workspace_invites
+  FOR EACH ROW
+  WHEN ((old.workspace_id IS DISTINCT FROM new.workspace_id))
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
 CREATE TRIGGER workspace_invites_role_policy_guard
   BEFORE INSERT OR UPDATE ON public.workspace_invites
   FOR EACH ROW

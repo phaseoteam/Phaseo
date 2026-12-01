@@ -50,6 +50,7 @@ GRANT INSERT, SELECT, UPDATE ON TABLE "public"."signup_domain_blocklist" TO "ser
 
 CREATE TABLE "public"."workspace_restriction_events" (
   "id"            uuid                     NOT NULL DEFAULT gen_random_uuid(),
+  "seq"           bigint                   GENERATED ALWAYS AS IDENTITY NOT NULL,
   "workspace_id"  uuid                     NOT NULL,
   "action"        text                     NOT NULL,
   "source"        text                     NOT NULL,
@@ -59,13 +60,14 @@ CREATE TABLE "public"."workspace_restriction_events" (
   CONSTRAINT "workspace_restriction_events_action_check" CHECK ((action = ANY (ARRAY['restricted'::text, 'unrestricted'::text]))),
   CONSTRAINT "workspace_restriction_events_pkey" PRIMARY KEY (id),
   CONSTRAINT "workspace_restriction_events_reason_length" CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 500))),
+  CONSTRAINT "workspace_restriction_events_seq_key" UNIQUE (seq),
   CONSTRAINT "workspace_restriction_events_source_check" CHECK ((source = ANY (ARRAY['admin'::text, 'automatic'::text])))
 );
 
 ALTER TABLE "public"."workspace_restriction_events"
   ENABLE ROW LEVEL SECURITY;
 
-CREATE INDEX workspace_restriction_events_workspace_created_idx ON public.workspace_restriction_events USING btree (workspace_id, created_at DESC);
+CREATE INDEX workspace_restriction_events_workspace_seq_idx ON public.workspace_restriction_events USING btree (workspace_id, seq DESC);
 
 CREATE POLICY "deny_direct_client_access" ON "public"."workspace_restriction_events"
   AS RESTRICTIVE
@@ -76,9 +78,13 @@ CREATE POLICY "deny_direct_client_access" ON "public"."workspace_restriction_eve
 
 COMMENT ON TABLE "public"."workspace_restriction_events" IS 'Append-only, staff-only history of workspace restrictions: who restricted or unrestricted a workspace and why. Never shown to workspace members.';
 
+COMMENT ON COLUMN "public"."workspace_restriction_events"."seq" IS 'Order the events were recorded in. Assigned while the workspace row is locked, so the highest seq is the latest transition; created_at (transaction start time) is for display only.';
+
 REVOKE ALL ON TABLE "public"."workspace_restriction_events" FROM "anon", "authenticated", "service_role";
 
 GRANT INSERT, SELECT ON TABLE "public"."workspace_restriction_events" TO "service_role";
+
+REVOKE ALL ON SEQUENCE "public"."workspace_restriction_events_seq_seq" FROM "anon", "authenticated", "service_role";
 
 INSERT INTO public.signup_domain_blocklist (domain, note)
 VALUES ('euploading.com', 'Throwaway domain used by automated sign-ups since 2026-11-30')
@@ -283,7 +289,7 @@ CREATE OR REPLACE FUNCTION public.admin_list_workspace_restrictions (
     select ev.action, ev.source, ev.reason, ev.actor_user_id, ev.created_at
     from public.workspace_restriction_events ev
     where ev.workspace_id = w.id
-    order by ev.created_at desc
+    order by ev.seq desc
     limit 1
   ) e on true
   where case
@@ -1472,19 +1478,23 @@ GRANT EXECUTE ON FUNCTION "public"."gateway_fetch_request_context_without_worksp
 REVOKE ALL ON FUNCTION "public"."gateway_fetch_request_context_without_workspace_budget"(uuid, text, text, uuid) FROM PUBLIC, "anon", "authenticated";
 
 -- 7. Database backstop: whichever role or route writes, a restricted workspace cannot be
---    deleted and gets no new keys, management keys, provider keys, invites or join requests.
---    Staff unrestrict a workspace before deleting it. Revoking existing keys stays allowed.
+--    deleted and gets no new keys, management keys, provider keys, invites or join requests,
+--    inserted or moved in by changing workspace_id. Staff unrestrict a workspace before
+--    deleting it. Revoking existing keys stays allowed.
 CREATE OR REPLACE FUNCTION private.refuse_restricted_workspace_write()
   RETURNS TRIGGER
   LANGUAGE plpgsql
   SECURITY DEFINER
   SET search_path TO ''
   AS $function$
+declare
+  v_restricted_at timestamp with time zone;
 begin
   -- The database backstop for workspace restricted mode, whichever role or route writes: a
   -- restricted workspace cannot be deleted (staff unrestrict it first), and no key, management
-  -- key, provider key, invite or join request can be added to it. Revoking or deleting existing
-  -- keys stays allowed.
+  -- key, provider key, invite or join request can be added to it, whether inserted or moved in
+  -- from another workspace (UPDATE OF workspace_id). Revoking or deleting existing keys stays
+  -- allowed.
   if tg_op = 'DELETE' then
     if old.restricted_at is not null then
       raise exception 'workspace_restricted'
@@ -1493,10 +1503,17 @@ begin
     return old;
   end if;
 
-  if exists (
-    select 1 from public.workspaces w
-    where w.id = new.workspace_id and w.restricted_at is not null
-  ) then
+  if tg_op = 'UPDATE' and new.workspace_id is not distinct from old.workspace_id then
+    return new;
+  end if;
+
+  -- FOR KEY SHARE waits for public.set_workspace_restriction's FOR UPDATE lock on the row, then
+  -- reads the committed flag, so a write racing a restriction cannot commit after it unseen.
+  select w.restricted_at into v_restricted_at
+  from public.workspaces w
+  where w.id = new.workspace_id
+  for key share;
+  if v_restricted_at is not null then
     raise exception 'workspace_restricted'
       using detail = 'Workspace ' || new.workspace_id || ' is restricted, so nothing can be added to ' || tg_table_name || '.';
   end if;
@@ -1515,9 +1532,21 @@ CREATE OR REPLACE TRIGGER refuse_restricted_workspace_insert
   FOR EACH ROW
   EXECUTE FUNCTION private.refuse_restricted_workspace_write();
 
+CREATE OR REPLACE TRIGGER refuse_restricted_workspace_move
+  BEFORE UPDATE OF workspace_id ON public.keys
+  FOR EACH ROW
+  WHEN ((old.workspace_id IS DISTINCT FROM new.workspace_id))
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
 CREATE OR REPLACE TRIGGER refuse_restricted_workspace_insert
   BEFORE INSERT ON public.management_keys
   FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
+CREATE OR REPLACE TRIGGER refuse_restricted_workspace_move
+  BEFORE UPDATE OF workspace_id ON public.management_keys
+  FOR EACH ROW
+  WHEN ((old.workspace_id IS DISTINCT FROM new.workspace_id))
   EXECUTE FUNCTION private.refuse_restricted_workspace_write();
 
 CREATE OR REPLACE TRIGGER refuse_restricted_workspace_insert
@@ -1525,9 +1554,21 @@ CREATE OR REPLACE TRIGGER refuse_restricted_workspace_insert
   FOR EACH ROW
   EXECUTE FUNCTION private.refuse_restricted_workspace_write();
 
+CREATE OR REPLACE TRIGGER refuse_restricted_workspace_move
+  BEFORE UPDATE OF workspace_id ON public.byok_keys
+  FOR EACH ROW
+  WHEN ((old.workspace_id IS DISTINCT FROM new.workspace_id))
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
 CREATE OR REPLACE TRIGGER refuse_restricted_workspace_insert
   BEFORE INSERT ON public.workspace_invites
   FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
+CREATE OR REPLACE TRIGGER refuse_restricted_workspace_move
+  BEFORE UPDATE OF workspace_id ON public.workspace_invites
+  FOR EACH ROW
+  WHEN ((old.workspace_id IS DISTINCT FROM new.workspace_id))
   EXECUTE FUNCTION private.refuse_restricted_workspace_write();
 
 CREATE OR REPLACE TRIGGER refuse_restricted_workspace_insert
@@ -1535,7 +1576,88 @@ CREATE OR REPLACE TRIGGER refuse_restricted_workspace_insert
   FOR EACH ROW
   EXECUTE FUNCTION private.refuse_restricted_workspace_write();
 
+CREATE OR REPLACE TRIGGER refuse_restricted_workspace_move
+  BEFORE UPDATE OF workspace_id ON public.workspace_join_requests
+  FOR EACH ROW
+  WHEN ((old.workspace_id IS DISTINCT FROM new.workspace_id))
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
 CREATE OR REPLACE TRIGGER refuse_restricted_workspace_delete
   BEFORE DELETE ON public.workspaces
   FOR EACH ROW
   EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
+-- 8. Deleting a team: the restriction check and every delete run in one transaction under the
+--    workspace row lock, so a restriction landing mid-way can't leave members, invites or join
+--    requests deleted while the workspace itself is refused.
+CREATE OR REPLACE FUNCTION public.delete_owned_team_workspace (
+  p_workspace_id uuid,
+  p_user_id      uuid
+)
+  RETURNS text
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path TO ''
+  AS $function$
+declare
+  v_default_workspace_id uuid;
+  v_owner_user_id uuid;
+  v_restricted_at timestamp with time zone;
+  v_balance_nanos bigint;
+  v_reserved_nanos bigint;
+begin
+  -- Deletes a team the caller owns, its members, invites and join requests, in one transaction.
+  -- Returns 'deleted', or why not: 'personal_workspace', 'not_found', 'owner_required',
+  -- 'workspace_restricted' or 'workspace_has_outstanding_balance' (nothing changes then).
+  if p_workspace_id is null or p_user_id is null then
+    raise exception using errcode = '22023', message = 'invalid_workspace_delete';
+  end if;
+
+  select u.default_workspace_id into v_default_workspace_id
+  from public.users u
+  where u.user_id = p_user_id;
+  if v_default_workspace_id = p_workspace_id then
+    return 'personal_workspace';
+  end if;
+
+  -- The same row lock public.set_workspace_restriction takes: a restriction either commits
+  -- before this check or waits until the delete has committed or rolled back as a whole.
+  select w.owner_user_id, w.restricted_at into v_owner_user_id, v_restricted_at
+  from public.workspaces w
+  where w.id = p_workspace_id
+  for update;
+  if not found then
+    return 'not_found';
+  end if;
+  if v_owner_user_id is distinct from p_user_id then
+    return 'owner_required';
+  end if;
+  if v_restricted_at is not null then
+    return 'workspace_restricted';
+  end if;
+
+  -- A workspace that owes money or has credits on hold is kept until the balance is settled.
+  select wl.balance_nanos, wl.reserved_nanos into v_balance_nanos, v_reserved_nanos
+  from public.wallets wl
+  where wl.workspace_id = p_workspace_id;
+  if coalesce(v_balance_nanos, 0) < 0 or coalesce(v_reserved_nanos, 0) > 0 then
+    return 'workspace_has_outstanding_balance';
+  end if;
+
+  delete from public.workspace_members wm where wm.workspace_id = p_workspace_id;
+  delete from public.workspace_invites wi where wi.workspace_id = p_workspace_id;
+  delete from public.workspace_join_requests wj where wj.workspace_id = p_workspace_id;
+  delete from public.workspaces w where w.id = p_workspace_id;
+  return 'deleted';
+end;
+$function$;
+
+COMMENT ON FUNCTION "public"."delete_owned_team_workspace"(uuid, uuid) IS 'Deletes a team workspace the given user owns, with its members, invites and join requests, in one transaction under the workspace row lock. Refuses personal, restricted and owing workspaces. Service role only (web-api checks the session).';
+
+REVOKE ALL ON FUNCTION "public"."delete_owned_team_workspace"(uuid, uuid) FROM PUBLIC, "anon", "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."delete_owned_team_workspace"(uuid, uuid) FROM "postgres";
+
+GRANT EXECUTE ON FUNCTION "public"."delete_owned_team_workspace"(uuid, uuid) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "public"."delete_owned_team_workspace"(uuid, uuid) TO "service_role";

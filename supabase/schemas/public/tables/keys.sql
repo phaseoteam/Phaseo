@@ -97,6 +97,12 @@ CREATE TRIGGER refuse_restricted_workspace_insert
   FOR EACH ROW
   EXECUTE FUNCTION private.refuse_restricted_workspace_write();
 
+CREATE TRIGGER refuse_restricted_workspace_move
+  BEFORE UPDATE OF workspace_id ON public.keys
+  FOR EACH ROW
+  WHEN ((old.workspace_id IS DISTINCT FROM new.workspace_id))
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
 CREATE TRIGGER revoke_oauth_refresh_tokens_for_inactive_key
   AFTER UPDATE OF status ON public.keys
   FOR EACH ROW

@@ -87,40 +87,48 @@ describe("account teams settings route", () => {
 		});
 	});
 
-	async function deleteWorkspaceWithWallet(wallet: Record<string, number> | null) {
-		const calls: string[] = [];
+	// The checks and deletes run in public.delete_owned_team_workspace (one transaction; covered by
+	// supabase/tests/workspace-restricted-mode.test.mjs). The route sends the signed-in user and maps the outcome.
+	async function deleteWorkspace(outcome: string | { error: true }) {
+		const calls: Array<{ method: string; path: string; body: string }> = [];
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			const request = input instanceof Request ? input : new Request(String(input), init);
 			const url = new URL(request.url);
-			calls.push(`${request.method} ${url.pathname}`);
+			calls.push({ method: request.method, path: url.pathname, body: request.method === "GET" ? "" : await request.clone().text() });
 			if (url.pathname.includes("/auth/v1/user")) return new Response(JSON.stringify({ id: "owner-1" }), { status: 200 });
-			if (url.pathname.endsWith("/users")) return new Response(JSON.stringify([{ default_workspace_id: "personal-ws" }]), { status: 200 });
-			if (url.pathname.endsWith("/workspaces") && request.method === "GET") return new Response(JSON.stringify([{ owner_user_id: "owner-1" }]), { status: 200 });
-			if (url.pathname.endsWith("/wallets")) return new Response(JSON.stringify(wallet ? [wallet] : []), { status: 200 });
+			if (url.pathname.endsWith("/rpc/delete_owned_team_workspace")) {
+				return typeof outcome === "string"
+					? new Response(JSON.stringify(outcome), { status: 200 })
+					: new Response(JSON.stringify({ code: "40001", message: "could not serialize access" }), { status: 500 });
+			}
 			return new Response("[]", { status: 200 });
 		}));
 		const response = await app.request("https://phaseo.app/api/account/settings/teams/workspace-2", { method: "DELETE", headers: { authorization: "Bearer token" } }, env);
-		return { response, deletes: calls.filter((call) => call.startsWith("DELETE /rest/v1/")) };
+		return { response, writes: calls.filter((call) => call.method !== "GET" && call.path.startsWith("/rest/v1/")) };
 	}
 
-	it.each([
-		["a negative balance", { balance_nanos: -25_000_000_000, reserved_nanos: 0 }],
-		["credits on hold", { balance_nanos: 5_000_000_000, reserved_nanos: 20_000_000_000 }],
-	])("keeps a workspace whose wallet has %s", async (_label, wallet) => {
-		const { response, deletes } = await deleteWorkspaceWithWallet(wallet);
-		expect(response.status).toBe(409);
-		await expect(response.json()).resolves.toEqual({ error: "workspace_has_outstanding_balance" });
-		expect(deletes).toEqual([]);
+	it("deletes through one database call with the signed-in user", async () => {
+		const { response, writes } = await deleteWorkspace("deleted");
+		expect(response.status).toBe(200);
+		await expect(response.json()).resolves.toEqual({ success: true });
+		expect(writes.map((call) => `${call.method} ${call.path}`)).toEqual(["POST /rest/v1/rpc/delete_owned_team_workspace"]);
+		expect(JSON.parse(writes[0].body)).toEqual({ p_workspace_id: "workspace-2", p_user_id: "owner-1" });
 	});
 
 	it.each([
-		["no wallet", null],
-		["a zero balance", { balance_nanos: 0, reserved_nanos: 0 }],
-		["a positive balance and nothing on hold", { balance_nanos: 5_000_000_000, reserved_nanos: 0 }],
-	])("deletes a workspace with %s", async (_label, wallet) => {
-		const { response, deletes } = await deleteWorkspaceWithWallet(wallet);
-		expect(response.status).toBe(200);
-		await expect(response.json()).resolves.toEqual({ success: true });
-		expect(deletes).toContain("DELETE /rest/v1/workspaces");
+		["workspace_has_outstanding_balance", 409],
+		["personal_workspace", 409],
+		["not_found", 404],
+		["owner_required", 403],
+	])("answers %s with %i", async (outcome, status) => {
+		const { response } = await deleteWorkspace(outcome);
+		expect(response.status).toBe(status);
+		await expect(response.json()).resolves.toEqual({ error: outcome });
+	});
+
+	it("answers 503 when the database call fails", async () => {
+		const { response } = await deleteWorkspace({ error: true });
+		expect(response.status).toBe(503);
+		await expect(response.json()).resolves.toEqual({ error: "settings_unavailable" });
 	});
 });

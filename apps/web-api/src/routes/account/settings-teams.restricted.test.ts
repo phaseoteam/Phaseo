@@ -32,6 +32,7 @@ function stubDatabase(restrictedAt: string | null) {
 		if (path.endsWith("/workspace_members") && request.method === "GET") return rows(url.searchParams.get("user_id") === "eq.joiner-1" ? [] : [{ role: "owner" }]);
 		if (path.endsWith("/workspace_join_requests") && request.method === "GET") return rows(url.searchParams.has("id") ? [{ workspace_id: "workspace-2" }] : []);
 		if (path.endsWith("/workspace_join_requests") && request.method === "POST") return rows([{ id: "join-1" }]);
+		if (path.endsWith("/rpc/delete_owned_team_workspace")) return new Response(JSON.stringify(restrictedAt ? "workspace_restricted" : "deleted"), { status: 200 });
 		if (path.includes("/rpc/")) return rows([{ id: "join-1", workspace_id: "workspace-2" }]);
 		return rows([]);
 	}));
@@ -53,7 +54,8 @@ describe("team routes for a restricted workspace", () => {
 	it("refuses to delete the workspace and deletes nothing", async () => {
 		const writes = stubDatabase("2026-12-01T10:00:00Z");
 		await expectRestricted(await send("DELETE", "/teams/workspace-2"));
-		expect(writes).toEqual([]);
+		// The check and the deletes are one database transaction (public.delete_owned_team_workspace).
+		expect(writes).toEqual(["POST /rest/v1/rpc/delete_owned_team_workspace"]);
 	});
 
 	it("refuses to remove an invite", async () => {
@@ -91,7 +93,7 @@ describe("team routes once unrestricted", () => {
 		const writes = stubDatabase(null);
 		const response = await send("DELETE", "/teams/workspace-2");
 		expect(response.status).toBe(200);
-		expect(writes).toContain("DELETE /rest/v1/workspaces");
+		expect(writes).toEqual(["POST /rest/v1/rpc/delete_owned_team_workspace"]);
 	});
 
 	it("removes an invite", async () => {

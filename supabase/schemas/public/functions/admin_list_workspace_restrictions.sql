@@ -44,7 +44,7 @@ CREATE OR REPLACE FUNCTION public.admin_list_workspace_restrictions (
     select ev.action, ev.source, ev.reason, ev.actor_user_id, ev.created_at
     from public.workspace_restriction_events ev
     where ev.workspace_id = w.id
-    order by ev.created_at desc
+    order by ev.seq desc
     limit 1
   ) e on true
   where case

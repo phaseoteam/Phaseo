@@ -92,6 +92,12 @@ CREATE TRIGGER refuse_restricted_workspace_insert
   FOR EACH ROW
   EXECUTE FUNCTION private.refuse_restricted_workspace_write();
 
+CREATE TRIGGER refuse_restricted_workspace_move
+  BEFORE UPDATE OF workspace_id ON public.management_keys
+  FOR EACH ROW
+  WHEN ((old.workspace_id IS DISTINCT FROM new.workspace_id))
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."management_keys" TO "service_role";
 
 GRANT SELECT ("created_at", "created_by", "daily_limit_cost_nanos", "daily_limit_requests", "expires_at", "id", "kid", "last_used_at", "monthly_limit_cost_nanos", "monthly_limit_requests", "name", "prefix", "revoked_at", "revoked_reason", "scopes", "soft_blocked", "status", "updated_at", "weekly_limit_cost_nanos", "weekly_limit_requests", "workspace_id") ON TABLE "public"."management_keys" TO "authenticated";
