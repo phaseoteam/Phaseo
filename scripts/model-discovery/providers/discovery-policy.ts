@@ -54,6 +54,13 @@ export const PLATFORM_DISCOVERY_RULES: PlatformDiscoveryRule[] = [
         active: true,
     },
     {
+        platformId: "ant-digital",
+        platformName: "Ant Digital",
+        providerIds: ["ant-digital"],
+        modelsEndpoint: "https://maas-api.antdigital.com/v1/models",
+        active: true,
+    },
+    {
         platformId: "anthropic",
         platformName: "Anthropic",
         providerIds: ["anthropic"],
@@ -164,6 +171,13 @@ export const PLATFORM_DISCOVERY_RULES: PlatformDiscoveryRule[] = [
         active: true,
     },
     {
+        platformId: "dekallm",
+        platformName: "DekaLLM",
+        providerIds: ["dekallm"],
+        modelsEndpoint: "https://dekallm.cloudeka.ai/v1/models",
+        active: true,
+    },
+    {
         platformId: "digitalocean",
         platformName: "DigitalOcean",
         providerIds: ["digitalocean"],
@@ -239,10 +253,9 @@ export const PLATFORM_DISCOVERY_RULES: PlatformDiscoveryRule[] = [
     {
         platformId: "inceptron",
         platformName: "Inceptron",
-        providerIds: [],
-        modelsEndpoint: null,
-        active: false,
-        reason: "No API models endpoint mapped yet.",
+        providerIds: ["inceptron"],
+        modelsEndpoint: "https://api.inceptron.io/v1/models",
+        active: true,
     },
     {
         platformId: "infermatic",
@@ -268,6 +281,13 @@ export const PLATFORM_DISCOVERY_RULES: PlatformDiscoveryRule[] = [
         active: true,
     },
     {
+        platformId: "kt",
+        platformName: "KT Token Factory",
+        providerIds: ["kt"],
+        modelsEndpoint: "https://api.tokenfactory.kt.com/v1/models",
+        active: true,
+    },
+    {
         platformId: "minimax",
         platformName: "MiniMax",
         providerIds: ["minimax", "minimax-lightning"],
@@ -280,6 +300,13 @@ export const PLATFORM_DISCOVERY_RULES: PlatformDiscoveryRule[] = [
         platformName: "Mistral",
         providerIds: ["mistral"],
         modelsEndpoint: "https://api.mistral.ai/v1/models",
+        active: true,
+    },
+    {
+        platformId: "modal",
+        platformName: "Modal",
+        providerIds: ["modal"],
+        modelsEndpoint: "https://inference.us-west.modal.direct/v1/models",
         active: true,
     },
     {
@@ -296,6 +323,13 @@ export const PLATFORM_DISCOVERY_RULES: PlatformDiscoveryRule[] = [
         modelsEndpoint: null,
         active: false,
         reason: "No API models endpoint mapped yet.",
+    },
+    {
+        platformId: "nearai",
+        platformName: "NEAR AI",
+        providerIds: ["nearai"],
+        modelsEndpoint: "https://cloud-api.near.ai/v1/models",
+        active: true,
     },
     {
         platformId: "nebius-token-factory",
@@ -346,6 +380,20 @@ export const PLATFORM_DISCOVERY_RULES: PlatformDiscoveryRule[] = [
         reason: "No API models endpoint mapped yet.",
     },
     {
+        platformId: "pareto-inference",
+        platformName: "Pareto Inference",
+        providerIds: ["pareto-inference"],
+        modelsEndpoint: "https://api.paretoinference.com/v1/models",
+        active: true,
+    },
+    {
+        platformId: "pearl-research",
+        platformName: "Pearl Research",
+        providerIds: ["pearl-research"],
+        modelsEndpoint: "https://inference.pearlresearch.ai/v1/models",
+        active: true,
+    },
+    {
         platformId: "perplexity",
         platformName: "Perplexity",
         providerIds: ["perplexity"],
@@ -357,6 +405,20 @@ export const PLATFORM_DISCOVERY_RULES: PlatformDiscoveryRule[] = [
         platformName: "Phala",
         providerIds: ["phala"],
         modelsEndpoint: "https://api.redpill.ai/v1/models",
+        active: true,
+    },
+    {
+        platformId: "prime-intellect",
+        platformName: "Prime Intellect",
+        providerIds: ["prime-intellect"],
+        modelsEndpoint: "https://api.pinference.ai/api/v1/models",
+        active: true,
+    },
+    {
+        platformId: "river",
+        platformName: "River",
+        providerIds: ["river"],
+        modelsEndpoint: "https://api.river.ai/v1/models",
         active: true,
     },
     {
@@ -396,6 +458,13 @@ export const PLATFORM_DISCOVERY_RULES: PlatformDiscoveryRule[] = [
         modelsEndpoint: null,
         active: false,
         reason: "No API models endpoint mapped yet.",
+    },
+    {
+        platformId: "tenstorrent",
+        platformName: "Tenstorrent",
+        providerIds: ["tenstorrent"],
+        modelsEndpoint: "https://console.tenstorrent.com/v1/models",
+        active: true,
     },
     {
         platformId: "together",

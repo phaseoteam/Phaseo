@@ -145,6 +145,41 @@ describe("MODEL_DISCOVERY_PROVIDERS", () => {
 		expect(providers.get("together")).toMatchObject({
 			modelsEndpoint: "https://api.together.ai/v1/models",
 		});
+		expect(providers.get("io-net")).toMatchObject({
+			baseUrl: "https://api.intelligence.io.solutions/api/v1",
+			authStyle: "optional_bearer",
+		});
+		expect(providers.get("prime-intellect")).toMatchObject({
+			providerName: "Prime Intellect",
+			baseUrl: "https://api.pinference.ai",
+			pathPrefix: "/api/v1",
+			apiKeyEnv: ["PRIME_INTELLECT_API_KEY"],
+			authStyle: "optional_bearer",
+		});
+		expect(providers.get("tenstorrent")).toMatchObject({
+			modelsEndpoint: "https://console.tenstorrent.com/v1/openrouter/models",
+			authStyle: "none",
+		});
+		// Public lists are checked without a key; a bundled key is sent when present.
+		for (const [providerId, baseUrl, apiKeyEnv] of [
+			["pareto-inference", "https://api.paretoinference.com", "PARETO_INFERENCE_API_KEY"],
+			["nearai", "https://cloud-api.near.ai", "NEAR_AI_API_KEY"],
+			["inceptron", "https://api.inceptron.io", "INCEPTRON_API_KEY"],
+		]) {
+			expect(providers.get(providerId), providerId).toMatchObject({ baseUrl, pathPrefix: "/v1", apiKeyEnv: [apiKeyEnv], authStyle: "optional_bearer" });
+		}
+		// DigitalOcean keeps its native public catalogue watcher rather than the keyed /v1/models.
+		expect(providers.get("digitalocean")).toMatchObject({ authStyle: "none" });
+		for (const [providerId, apiKeyEnv] of [
+			["kt", "KT_TOKEN_FACTORY_API_KEY"],
+			["dekallm", "DEKALLM_API_KEY"],
+			["river", "RIVER_API_KEY"],
+			["pearl-research", "PEARL_RESEARCH_API_KEY"],
+			["ant-digital", "ANT_DIGITAL_API_KEY"],
+			["modal", "MODAL_API_KEY"],
+		]) {
+			expect(providers.get(providerId), providerId).toMatchObject({ apiKeyEnv: [apiKeyEnv], authStyle: "bearer" });
+		}
 		expect(providers.get("typesafe")).toMatchObject({
 			providerName: "TypeSafe",
 			modelsEndpoint: "https://api.typesafe.ai/v1/models",

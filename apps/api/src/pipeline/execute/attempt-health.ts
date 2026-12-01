@@ -181,7 +181,8 @@ function isContentPolicySignal(value: unknown): boolean {
 function isModelNotFoundSignal(value: unknown): boolean {
 	const normalized = normalizeHealthSignal(value);
 	if (!normalized) return false;
-	if (normalized.includes("modelnotopen") || normalized.includes("model_not_found") || normalized.includes("unknown model") || normalized.includes("invalid model") || normalized.includes("no such model")) {
+	// model_coming_soon: a listed model the provider has not enabled for this account yet.
+	if (normalized.includes("modelnotopen") || normalized.includes("model_coming_soon") || normalized.includes("model_not_found") || normalized.includes("unknown model") || normalized.includes("invalid model") || normalized.includes("no such model")) {
 		return true;
 	}
 	return normalized.includes("model") && (
