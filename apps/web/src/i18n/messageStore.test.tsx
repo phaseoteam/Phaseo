@@ -113,6 +113,33 @@ describe("chunk loading in the browser", () => {
 		expect(errors).toEqual([]);
 	});
 
+	it("suspends a read inside useMemo without breaking the hooks around it", async () => {
+		vi.stubGlobal("fetch", async (url: string) => ({
+			ok: true,
+			json: async () => (url.includes("/SettingsUI.guardrailsControls?") ? { title: "Controls" } : { title: "Assignments" }),
+		}));
+		const errors: unknown[] = [];
+		const onError = (event: ErrorEvent) => errors.push(event.error);
+		window.addEventListener("error", onError);
+		function Panel() {
+			const t = useTranslations() as unknown as T;
+			const labels = useMemo(() => [t("SettingsUI.guardrailsControls.title"), t("SettingsUI.guardrailAssignments.title")], [t]);
+			const [count] = useState(2);
+			return <p>{`${labels.join(" / ")} (${count})`}</p>;
+		}
+		await show(
+			<AppIntlProvider locale="en-GB" messages={getClientMessages("test-memo") as never}>
+				<Suspense fallback={null}>
+					<Panel />
+				</Suspense>
+			</AppIntlProvider>,
+		);
+		await settle();
+		window.removeEventListener("error", onError);
+		expect(errors).toEqual([]);
+		expect(container.textContent).toBe("Controls / Assignments (2)");
+	});
+
 	it("leaves providers that bring their own messages alone", async () => {
 		expect(chunkContextFor({ Catalogue: {} }, undefined)).toBeUndefined();
 		const fetchSpy = vi.fn();

@@ -29,7 +29,7 @@ type ClientStore = {
 	locale: string;
 	messages: MessageTree;
 	loaded: Set<string>;
-	pending: Map<string, TrackedPromise>;
+	pending: Map<string, Promise<void>>;
 	idleQueued: Set<string>;
 };
 
@@ -106,21 +106,13 @@ async function fetchChunk(locale: string, chunk: string): Promise<unknown> {
 	}
 }
 
-/** A promise React's use() reads synchronously once settled (React checks these fields). */
-type TrackedPromise = Promise<void> & { status?: "fulfilled"; value?: undefined };
-
-function settledPromise(): TrackedPromise {
-	return Object.assign(Promise.resolve(), { status: "fulfilled" as const, value: undefined });
-}
-
-function loadChunk(store: ClientStore, chunk: string): TrackedPromise {
+function loadChunk(store: ClientStore, chunk: string): Promise<void> {
 	const existing = store.pending.get(chunk);
 	if (existing) return existing;
-	const promise: TrackedPromise = fetchChunk(store.locale, chunk).then(
+	const promise = fetchChunk(store.locale, chunk).then(
 		(value) => {
 			mergeChunk(store.messages, chunk, value);
 			store.loaded.add(chunk);
-			Object.assign(promise, { status: "fulfilled", value: undefined });
 			queueNamespace(store, chunk);
 		},
 		(error: unknown) => {
@@ -154,7 +146,7 @@ const reactInternals = (React as unknown as { __CLIENT_INTERNALS_DO_NOT_USE_OR_W
 	.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
 
 /**
- * Whether React is rendering a component right now, so `use()` may suspend it.
+ * Whether React is rendering a component right now, so a read may suspend it.
  * While a component renders, React's hooks dispatcher has a separate function
  * per hook; between renders it is unset or a stand-in whose hooks are all the
  * same function that throws. messageStore.test checks this against the
@@ -186,16 +178,14 @@ export function chunkContextFor(messages: unknown, router: unknown): ChunkContex
 	if (!store) return undefined;
 	return {
 		need(chunk) {
-			if (!isRendering()) {
-				if (!isLoaded(store, chunk)) loadChunk(store, chunk).catch(() => {});
-				return;
-			}
-			// Always use() during render, even once loaded: when a suspended
-			// component is replayed, React restores its hook state inside use(),
-			// so skipping the call on the replay breaks the hooks after it.
-			if (isLoaded(store, chunk) && !store.pending.has(chunk)) store.pending.set(chunk, settledPromise());
-			// eslint-disable-next-line react-hooks/rules-of-hooks -- only reached while a component renders (isRendering), called from the translation hooks.
-			React.use(loadChunk(store, chunk) as Promise<void>);
+			if (isLoaded(store, chunk)) return;
+			const promise = loadChunk(store, chunk);
+			promise.catch(() => {});
+			// Suspend by throwing the promise rather than use(): reads can come from
+			// inside useMemo callbacks, and React's replay of a component that
+			// suspended through use() there corrupts its hook state. A thrown
+			// promise makes React render the component afresh once it settles.
+			if (isRendering()) throw promise;
 		},
 	};
 }
