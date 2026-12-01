@@ -16,3 +16,23 @@ export const modelsListCatalogueQuery = (catalogueVersion: "v1" | "v2", scope: A
 		queryFn: () => fetchModelsListCatalogue({ data: { catalogueVersion } }),
 		retry: false,
 	});
+
+export const modelsListFirstPaintQueryKey = (catalogueVersion: "v1" | "v2", scope: AccountQueryScope) =>
+	// Not under the catalogue key, so invalidating the catalogue does not refetch it.
+	[...webQueryKeys.account.scope(scope), "catalogue-first-paint", catalogueVersion] as const;
+
+/**
+ * The top of the default view, streamed with the server render in place of the
+ * whole catalogue. It is only a placeholder until the browser has the full list,
+ * so it never refetches.
+ */
+export const modelsListFirstPaintQuery = (catalogueVersion: "v1" | "v2", scope: AccountQueryScope) =>
+	queryOptions({
+		queryKey: modelsListFirstPaintQueryKey(catalogueVersion, scope),
+		queryFn: () => fetchModelsListCatalogue({ data: { catalogueVersion, firstPaint: true } }),
+		staleTime: Number.POSITIVE_INFINITY,
+		gcTime: 5 * 60_000,
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
+		retry: false,
+	});

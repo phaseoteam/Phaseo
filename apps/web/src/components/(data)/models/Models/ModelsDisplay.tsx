@@ -102,7 +102,8 @@ import type {
 	ModelsPageModel,
 	OptionCount,
 } from "./modelsDisplay.types";
-import { compareModelsByNewest } from "./modelOrdering";
+import { compareModelsByNewest, getGatewayStatusBucket } from "./modelOrdering";
+import { ModelCardsSkeletonGrid } from "./ModelsPageSkeleton";
 import { LicenseFilterList, useLicenseGroupLabel, useWeightsLabel } from "./LicenseFilterList";
 import {
 	MODEL_WEIGHTS,
@@ -141,6 +142,12 @@ interface ModelsDisplayProps {
 	showPrimaryHeader?: boolean;
 	/** Signed in: offers the "Usable in my workspace" filter and tags models the header workspace's rules block. */
 	signedIn?: boolean;
+	/**
+	 * Only the top of the default view is loaded (the server sends it so the
+	 * page paints without the whole catalogue). Filter counts stay on the
+	 * server's totals, and filtered results wait for the full list.
+	 */
+	isPreview?: boolean;
 }
 
 type PreparedModel = {
@@ -265,16 +272,6 @@ function getClosestStopIndex(value: number): number {
 	if (!Number.isFinite(value) || value <= 0) return 0;
 	const index = CONTEXT_LENGTH_STOPS.findIndex((stop) => stop >= value);
 	return index === -1 ? CONTEXT_LENGTH_STOPS.length - 1 : index;
-}
-
-function getGatewayStatusBucket(
-	status: ModelsPageModel["gateway_status"] | null | undefined,
-): GatewayStatusFilter {
-	if (status === "active") return "active";
-	if (status === "coming_soon") return "coming_soon";
-	if (status === "deprecated") return "deprecated";
-	if (status === "retired") return "retired";
-	return "not_active";
 }
 
 function toggleInList(current: string[], value: string): string[] {
@@ -447,12 +444,14 @@ export default function ModelsDisplay({
 	modelsPageData,
 	showPrimaryHeader = true,
 	signedIn = false,
+	isPreview = false,
 }: ModelsDisplayProps) {
 	return (
 		<ModelsDisplayContent
 			modelsPageData={modelsPageData}
 			showPrimaryHeader={showPrimaryHeader}
 			signedIn={signedIn}
+			isPreview={isPreview}
 		/>
 	);
 }
@@ -461,10 +460,12 @@ function ModelsDisplayContent({
 	modelsPageData,
 	showPrimaryHeader = true,
 	signedIn,
+	isPreview,
 }: {
 	modelsPageData: ModelsPageData;
 	showPrimaryHeader?: boolean;
 	signedIn: boolean;
+	isPreview: boolean;
 }) {
 	const format = useDisplayFormatters();
 	const { models, facets } = modelsPageData;
@@ -1104,7 +1105,7 @@ function ModelsDisplayContent({
 	);
 
 	const dynamicSidebarCounts = useMemo(() => {
-		if (!sidebarCountsReady) {
+		if (!sidebarCountsReady || isPreview) {
 			return {
 				statusCounts: facets.statusCounts,
 				endpointOptions: baseEndpointOptions,
@@ -1240,6 +1241,7 @@ function ModelsDisplayContent({
 		baseTierOptions,
 		baseYearOptions,
 		facets.statusCounts,
+		isPreview,
 		matchesPreparedModel,
 		preparedModels,
 		sidebarCountsReady,
@@ -2033,7 +2035,9 @@ function ModelsDisplayContent({
 				</div>
 
 				<div className="w-full px-4 pt-1 pb-5 lg:px-8 lg:pt-1 lg:pb-6">
-					{filteredModels.length > 0 ? (
+					{isPreview && hasActiveResultsQuery ? (
+						<ModelCardsSkeletonGrid />
+					) : filteredModels.length > 0 ? (
 						<CatalogueModelAccessContext.Provider value={blockedModelIds}>
 							<ModelsGrid
 								filteredModels={filteredModels}

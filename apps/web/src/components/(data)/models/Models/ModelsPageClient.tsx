@@ -1,7 +1,9 @@
 import { useTranslations } from "@/i18n/react";
-import { Suspense, useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import dynamic from "@/lib/dynamic";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { modelsListFirstPaintQuery, modelsListFirstPaintQueryKey } from "@/features/models/page.queries";
+import type { ModelsPageData } from "./modelsDisplay.types";
 import {
 	fetchModelsPageData,
 	fetchModelsPageDataV2,
@@ -38,26 +40,24 @@ export default function ModelsPageClient(props: ModelsPageClientProps) {
 	</Suspense>;
 }
 
-function ModelsPageDataClient({
+function catalogueQueryOptions({
 	catalogueVersion = "v1",
-	title,
 	initialProviderPreviews,
 	previewCacheScope = "public",
-	accountQueryScope = ANONYMOUS_ACCOUNT_QUERY_SCOPE,
-}: ModelsPageClientProps) {
-	const scope = accountQueryScope ?? ANONYMOUS_ACCOUNT_QUERY_SCOPE;
+	scope,
+}: ModelsPageClientProps & { scope: AccountQueryScope }) {
 	const path =
 		catalogueVersion === "v2"
 			? "/api/_web/models?limit=2000&offset=0&shape=page&projection=6&catalogue_version=v2&include_metrics=false"
 			: "/api/_web/models?limit=2000&offset=0&shape=page&projection=5&include_metrics=false";
-	const query = useSuspenseQuery({
+	return {
 		queryKey: webQueryKeys.account.catalogue({
 			scope,
 			catalogueVersion,
 			previewCacheScope,
 		}),
 		// The server streams the same compact form into the page HTML.
-		queryFn: ({ signal }) =>
+		queryFn: ({ signal }: { signal: AbortSignal }) =>
 			(catalogueVersion === "v2"
 				? fetchModelsPageDataV2(path, initialProviderPreviews, {
 						signal,
@@ -71,26 +71,67 @@ function ModelsPageDataClient({
 		...(hasAuthenticatedAccountQueryScope(scope) ? WEB_QUERY_POLICIES.private : WEB_QUERY_POLICIES.public),
 		refetchOnWindowFocus: false,
 		refetchOnReconnect: false,
+	};
+}
+
+function ModelsPageDataClient(props: ModelsPageClientProps) {
+	const queryClient = useQueryClient();
+	const scope = props.accountQueryScope ?? ANONYMOUS_ACCOUNT_QUERY_SCOPE;
+	const catalogueVersion = props.catalogueVersion ?? "v1";
+	// A server render of the default view streams only its first cards (see the
+	// models route loader). Decided once per mount so the hooks stay stable.
+	const [firstPaint] = useState(() =>
+		queryClient.getQueryState(modelsListFirstPaintQueryKey(catalogueVersion, scope)) !== undefined
+		&& queryClient.getQueryData(catalogueQueryOptions({ ...props, scope }).queryKey) === undefined,
+	);
+	return firstPaint
+		? <FirstPaintModelsPageData {...props} scope={scope} catalogueVersion={catalogueVersion} />
+		: <FullModelsPageData {...props} scope={scope} />;
+}
+
+function FullModelsPageData(props: ModelsPageClientProps & { scope: AccountQueryScope }) {
+	const query = useSuspenseQuery(catalogueQueryOptions(props));
+	useRefetchOnResume(query.refetch, query.isStale, query.error);
+	if (query.error && !query.data) throw query.error;
+	return <ModelsPageView data={query.data} title={props.title} scope={props.scope} isPreview={false} />;
+}
+
+function FirstPaintModelsPageData(props: ModelsPageClientProps & { scope: AccountQueryScope; catalogueVersion: "v1" | "v2" }) {
+	const firstPaint = useSuspenseQuery({
+		...modelsListFirstPaintQuery(props.catalogueVersion, props.scope),
+		select: expandModelsPageData,
 	});
+	// The whole catalogue loads in the browser; until it arrives the page shows
+	// the streamed first cards. Rendering on the server never starts this fetch.
+	const query = useQuery(catalogueQueryOptions(props));
+	useRefetchOnResume(query.refetch, query.isStale, query.error);
+	if (query.error && !query.data) throw query.error;
+	return <ModelsPageView data={query.data ?? firstPaint.data} title={props.title} scope={props.scope} isPreview={!query.data} />;
+}
+
+function ModelsPageView({ data, title, scope, isPreview }: {
+	data: ModelsPageData | undefined;
+	title: string;
+	scope: AccountQueryScope;
+	isPreview: boolean;
+}) {
 	const metrics = useQuery({
 		queryKey: webQueryKeys.public.modelsWeeklyMetrics(),
 		queryFn: ({ signal }) => fetchModelWeeklyMetrics(signal),
-		enabled: Boolean(query.data),
+		enabled: Boolean(data),
 		...WEB_QUERY_POLICIES.publicNoPolling,
 	});
 	const freeRouter = useQuery({
 		queryKey: webQueryKeys.public.freeRouterUsage(),
 		queryFn: ({ signal }) => fetchFreeRouterUsage(signal),
-		enabled: Boolean(query.data?.models.some((model) => model.model_id === "phaseo/free")),
+		enabled: Boolean(data?.models.some((model) => model.model_id === "phaseo/free")),
 		...WEB_QUERY_POLICIES.publicNoPolling,
 	});
-	const displayData = useMemo(() => query.data
-		? withModelsUsage(query.data, metrics.data, freeRouter.data)
-		: undefined, [query.data, metrics.data, freeRouter.data]);
-	useRefetchOnResume(query.refetch, query.isStale, query.error);
+	const displayData = useMemo(() => data
+		? withModelsUsage(data, metrics.data, freeRouter.data)
+		: undefined, [data, metrics.data, freeRouter.data]);
 
-	if (query.error && !query.data) throw query.error;
 	if (!displayData) return <ModelsPageSkeleton title={title} />;
 
-	return <ModelsDisplay modelsPageData={displayData} signedIn={hasAuthenticatedAccountQueryScope(scope)} />;
+	return <ModelsDisplay modelsPageData={displayData} signedIn={hasAuthenticatedAccountQueryScope(scope)} isPreview={isPreview} />;
 }

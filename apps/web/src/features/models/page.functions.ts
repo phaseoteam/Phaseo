@@ -3,6 +3,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { AccountQueryScope } from "@/lib/query/queryKeys";
 
+/** Cards sent with the HTML: several screens of the virtualised grid, even on wide displays. */
+export const MODELS_FIRST_PAINT_COUNT = 48;
+
 export type ModelsListContext = {
 	catalogueVersion: "v1" | "v2";
 	accountQueryScope: AccountQueryScope;
@@ -25,8 +28,8 @@ export const getModelsListContext = createServerFn({ method: "GET" }).handler(as
 });
 
 export const fetchModelsListCatalogue = createServerFn({ method: "GET", strict: { output: false } })
-	.validator((input: { catalogueVersion: "v1" | "v2" }) => input)
-	.handler(async ({ data: { catalogueVersion } }) => {
+	.validator((input: { catalogueVersion: "v1" | "v2"; firstPaint?: boolean }) => input)
+	.handler(async ({ data: { catalogueVersion, firstPaint = false } }) => {
 		const [
 			{ getServerAccountContext },
 			{ toAccountQueryScope, publicQueryPaths },
@@ -34,6 +37,7 @@ export const fetchModelsListCatalogue = createServerFn({ method: "GET", strict: 
 			{ fetchServerProviderCatalogPreviews },
 			{ fetchModelsPageData, fetchModelsPageDataV2 },
 			{ compactModelsPageData },
+			{ firstModelsOfDefaultView },
 		] = await Promise.all([
 			import("@/lib/fetchers/internal/serverAccountContext"),
 			import("@/lib/query/queryKeys"),
@@ -41,6 +45,7 @@ export const fetchModelsListCatalogue = createServerFn({ method: "GET", strict: 
 			import("@/lib/fetchers/internal/fetchServerProviderCatalogPreviews"),
 			import("@/lib/query/models"),
 			import("@/lib/query/modelsPageCompaction"),
+			import("@/components/(data)/models/Models/modelOrdering"),
 		]);
 		return withServerDeadline(async (signal) => {
 			const accountContext = await getServerAccountContext({ signal });
@@ -55,8 +60,14 @@ export const fetchModelsListCatalogue = createServerFn({ method: "GET", strict: 
 				accessToken: accountContext.accessToken,
 				fetchProviderPreviews: false,
 			};
-			return compactModelsPageData(await (catalogueVersion === "v2"
+			const data = await (catalogueVersion === "v2"
 				? fetchModelsPageDataV2(cataloguePath, initialProviderPreviews, options)
-				: fetchModelsPageData(cataloguePath, initialProviderPreviews, options)));
+				: fetchModelsPageData(cataloguePath, initialProviderPreviews, options));
+			// First paint: only the cards the page shows first, with the full
+			// catalogue's filter counts. The browser loads the rest after hydrating,
+			// so the HTML does not carry all ~1,700 models.
+			return compactModelsPageData(firstPaint
+				? { ...data, models: firstModelsOfDefaultView(data.models, MODELS_FIRST_PAINT_COUNT) }
+				: data);
 		});
 	});
