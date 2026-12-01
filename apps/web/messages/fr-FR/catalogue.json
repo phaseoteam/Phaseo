@@ -2210,7 +2210,9 @@
 			"benchmark": "Benchmark",
 			"category": "Catégorie",
 			"updated": "Mis à jour",
-			"curated": "Sélectionné par Phaseo"
+			"curated": "Sélectionné par Phaseo",
+			"publishersTitle": "Éditeurs",
+			"allPublishers": "Les {count} éditeurs"
 		},
 		"categories": {
 			"general": "Général",
@@ -2285,7 +2287,8 @@
 				"performance": "Vitesse, prix et fiabilité",
 				"charts": "Graphiques",
 				"more": "Autres benchmarks",
-				"moreCount": "{publishers, plural, one {# éditeur} other {# éditeurs}}, {results, plural, one {# résultat} other {# résultats}}"
+				"moreCount": "{publishers, plural, one {# éditeur} other {# éditeurs}}, {results, plural, one {# résultat} other {# résultats}}",
+				"viewPublisher": "Tous les benchmarks de {publisher}"
 			},
 			"context": {
 				"show": "Comparer aux modèles proches sur {benchmark}",
@@ -2295,6 +2298,28 @@
 				"fullLeaderboard": "Classement complet",
 				"unavailable": "Le classement n'est pas disponible pour le moment."
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "Éditeurs de benchmarks",
+			"indexMetadataTitle": "Éditeurs de benchmarks et classements d’IA",
+			"indexDescription": "Les organisations derrière les benchmarks et classements suivis par Phaseo, avec chacun des tableaux qu’elles publient.",
+			"fallbackTitle": "Éditeur de benchmarks d’IA",
+			"metadataTitle": "Benchmarks et classements de {publisher}",
+			"metadataDescription": "{count, plural, one {Le # benchmark de {publisher}} other {Les # benchmarks de {publisher}}} sur Phaseo, dont {lead} : meilleurs modèles, scores et configurations, alignés sur les classements publiés par {publisher}.",
+			"subtitle": "Benchmarks et classements publiés par {publisher}",
+			"website": "Visiter {host}",
+			"breadcrumb": "Fil d’Ariane",
+			"publisher": "Éditeur",
+			"benchmarks": "Benchmarks",
+			"largestBoard": "Le plus de modèles sur un tableau",
+			"updated": "Mis à jour",
+			"leadersIndexes": "En tête des indices",
+			"leadersBoards": "Meilleurs modèles",
+			"fullLeaderboard": "Classement complet",
+			"allBenchmarks": "{count, plural, one {# benchmark} other {Les # benchmarks}}",
+			"aboutTitle": "À propos de ces données",
+			"aboutBody": "Phaseo reprend ces résultats des classements publiés par {publisher} et conserve la configuration de chaque modèle, comme son effort de raisonnement, avec son score. Les scores annoncés par le développeur du modèle lui-même sont présentés à part dans chaque classement.",
+			"attribution": "Source : {attribution}"
 		}
 	},
 	"rankings": {

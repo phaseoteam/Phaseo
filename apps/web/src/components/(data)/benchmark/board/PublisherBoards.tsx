@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "@/i18n/react";
 import { benchmarkDirectoryQuery } from "@/features/benchmarks/page.queries";
 import { PublisherLogo } from "@/components/(data)/benchmark/PublisherLogo";
 import { normalizeCategory, publisherDisplayName, publisherRole, type PublisherRole } from "@/lib/benchmarks/boardResults";
+import { publisherHref } from "@/lib/benchmarks/publishers";
 
 const LIMIT = 12;
 const ROLE_ORDER: Record<PublisherRole, number> = { index: 0, evaluation: 1, performance: 2 };
@@ -34,18 +35,17 @@ export function PublisherBoards({ benchmarkId, publisher, sourceId }: { benchmar
 		return version && shortNames.filter((value) => value === shortNames[index]).length > 1 ? `${shortNames[index]} v${version}` : shortNames[index];
 	};
 	const number = new Intl.NumberFormat(locale);
-	// The directory filters by one source; a publisher with several (Epoch AI) is found by searching its name.
-	const singleSource = sourceId && boards.every(({ entry }) => entry.sourceId === sourceId);
-	const allHref = singleSource ? `/benchmarks?source=${encodeURIComponent(sourceId)}` : `/benchmarks?search=${encodeURIComponent(publisher)}`;
+	const allHref = publisherHref(publisher);
 	return (
 		<section id="publisher-boards" aria-labelledby="publisher-boards-heading" className="scroll-mt-36">
 			<div className="flex items-center justify-between gap-4 border-b pb-2">
-				<h2 id="publisher-boards-heading" className="flex items-center gap-2 text-base font-semibold"><PublisherLogo publisher={publisher} size="md" />{t("moreFromPublisher", { publisher })}</h2>
-				{boards.length > LIMIT ? (
-					<Link href={allHref} className="shrink-0 text-xs text-muted-foreground hover:text-foreground hover:underline">
-						{t("allFromPublisher", { count: boards.length + 1 })}
-					</Link>
-				) : null}
+				<h2 id="publisher-boards-heading" className="flex items-center gap-2 text-base font-semibold">
+					<PublisherLogo publisher={publisher} size="md" />
+					<Link href={allHref} className="hover:underline">{t("moreFromPublisher", { publisher })}</Link>
+				</h2>
+				<Link href={allHref} className="shrink-0 text-xs text-muted-foreground hover:text-foreground hover:underline">
+					{t("allFromPublisher", { count: boards.length + 1 })}
+				</Link>
 			</div>
 			<ul className="grid sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-3">
 				{boards.slice(0, LIMIT).map(({ entry, role }, index) => (

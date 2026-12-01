@@ -2210,7 +2210,9 @@
 			"benchmark": "Benchmark",
 			"category": "Category",
 			"updated": "Updated",
-			"curated": "Curated by Phaseo"
+			"curated": "Curated by Phaseo",
+			"publishersTitle": "Publishers",
+			"allPublishers": "All {count} publishers"
 		},
 		"categories": {
 			"general": "General",
@@ -2285,7 +2287,8 @@
 				"performance": "Speed, price and reliability",
 				"charts": "Charts",
 				"more": "More benchmarks",
-				"moreCount": "{publishers, plural, one {# publisher} other {# publishers}}, {results, plural, one {# result} other {# results}}"
+				"moreCount": "{publishers, plural, one {# publisher} other {# publishers}}, {results, plural, one {# result} other {# results}}",
+				"viewPublisher": "All {publisher} benchmarks"
 			},
 			"context": {
 				"show": "Compare with nearby models on {benchmark}",
@@ -2295,6 +2298,28 @@
 				"fullLeaderboard": "Full leaderboard",
 				"unavailable": "The leaderboard isn't available right now."
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "Benchmark publishers",
+			"indexMetadataTitle": "AI benchmark publishers and leaderboards",
+			"indexDescription": "The organisations behind the benchmarks and leaderboards Phaseo tracks, with every board each one publishes.",
+			"fallbackTitle": "AI benchmark publisher",
+			"metadataTitle": "{publisher} benchmarks and leaderboards",
+			"metadataDescription": "{count, plural, one {The # {publisher} benchmark} other {All # {publisher} benchmarks}} on Phaseo, including {lead}: top models, scores and configurations, kept in step with {publisher}'s published leaderboards.",
+			"subtitle": "Benchmarks and leaderboards published by {publisher}",
+			"website": "Visit {host}",
+			"breadcrumb": "Breadcrumb",
+			"publisher": "Publisher",
+			"benchmarks": "Benchmarks",
+			"largestBoard": "Most models",
+			"updated": "Updated",
+			"leadersIndexes": "Index leaders",
+			"leadersBoards": "Top models",
+			"fullLeaderboard": "Full leaderboard",
+			"allBenchmarks": "{count, plural, one {# benchmark} other {All # benchmarks}}",
+			"aboutTitle": "About this data",
+			"aboutBody": "Phaseo reads these results from {publisher}'s published leaderboards and keeps each model's configuration, such as its reasoning effort, with its score. Scores a model's developer reports themselves are kept separate on each leaderboard.",
+			"attribution": "Source: {attribution}"
 		}
 	},
 	"rankings": {

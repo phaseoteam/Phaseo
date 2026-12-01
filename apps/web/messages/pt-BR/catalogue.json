@@ -2210,7 +2210,9 @@
 			"benchmark": "Benchmark",
 			"category": "Categoria",
 			"updated": "Atualizado",
-			"curated": "Curadoria da Phaseo"
+			"curated": "Curadoria da Phaseo",
+			"publishersTitle": "Editores",
+			"allPublishers": "Todos os {count} editores"
 		},
 		"categories": {
 			"general": "Geral",
@@ -2285,7 +2287,8 @@
 				"performance": "Velocidade, preço e confiabilidade",
 				"charts": "Gráficos",
 				"more": "Mais benchmarks",
-				"moreCount": "{publishers, plural, one {# editor} other {# editores}}, {results, plural, one {# resultado} other {# resultados}}"
+				"moreCount": "{publishers, plural, one {# editor} other {# editores}}, {results, plural, one {# resultado} other {# resultados}}",
+				"viewPublisher": "Todos os benchmarks de {publisher}"
 			},
 			"context": {
 				"show": "Comparar com modelos próximos em {benchmark}",
@@ -2295,6 +2298,28 @@
 				"fullLeaderboard": "Ranking completo",
 				"unavailable": "O ranking não está disponível no momento."
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "Editores de benchmarks",
+			"indexMetadataTitle": "Editores de benchmarks e rankings de IA",
+			"indexDescription": "As organizações por trás dos benchmarks e rankings que o Phaseo acompanha, com todas as tabelas que cada uma publica.",
+			"fallbackTitle": "Editor de benchmarks de IA",
+			"metadataTitle": "Benchmarks e rankings de {publisher}",
+			"metadataDescription": "{count, plural, one {O # benchmark de {publisher}} other {Os # benchmarks de {publisher}}} no Phaseo, incluindo {lead}: principais modelos, pontuações e configurações, alinhados aos rankings publicados por {publisher}.",
+			"subtitle": "Benchmarks e rankings publicados por {publisher}",
+			"website": "Visitar {host}",
+			"breadcrumb": "Trilha de navegação",
+			"publisher": "Editor",
+			"benchmarks": "Benchmarks",
+			"largestBoard": "Mais modelos em uma tabela",
+			"updated": "Atualizado",
+			"leadersIndexes": "Líderes dos índices",
+			"leadersBoards": "Principais modelos",
+			"fullLeaderboard": "Ranking completo",
+			"allBenchmarks": "{count, plural, one {# benchmark} other {Todos os # benchmarks}}",
+			"aboutTitle": "Sobre estes dados",
+			"aboutBody": "O Phaseo obtém estes resultados dos rankings publicados por {publisher} e guarda a configuração de cada modelo, como o esforço de raciocínio, junto com a pontuação. Pontuações informadas pelo próprio desenvolvedor do modelo ficam separadas em cada ranking.",
+			"attribution": "Fonte: {attribution}"
 		}
 	},
 	"rankings": {

@@ -2210,7 +2210,9 @@
 			"benchmark": "المعيار",
 			"category": "الفئة",
 			"updated": "التحديث",
-			"curated": "اختيار Phaseo"
+			"curated": "اختيار Phaseo",
+			"publishersTitle": "الناشرون",
+			"allPublishers": "كل الناشرين ({count})"
 		},
 		"categories": {
 			"general": "عام",
@@ -2285,7 +2287,8 @@
 				"performance": "السرعة والسعر والموثوقية",
 				"charts": "الرسوم البيانية",
 				"more": "المزيد من المعايير",
-				"moreCount": "{publishers, plural, zero {# ناشر} one {ناشر واحد} two {ناشران} few {# ناشرين} many {# ناشرًا} other {# ناشر}}، {results, plural, zero {# نتيجة} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}"
+				"moreCount": "{publishers, plural, zero {# ناشر} one {ناشر واحد} two {ناشران} few {# ناشرين} many {# ناشرًا} other {# ناشر}}، {results, plural, zero {# نتيجة} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}",
+				"viewPublisher": "كل معايير {publisher}"
 			},
 			"context": {
 				"show": "قارن بالنماذج القريبة في {benchmark}",
@@ -2295,6 +2298,28 @@
 				"fullLeaderboard": "لوحة الصدارة كاملة",
 				"unavailable": "لوحة الصدارة غير متاحة الآن."
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "ناشرو المعايير",
+			"indexMetadataTitle": "ناشرو معايير ولوحات صدارة الذكاء الاصطناعي",
+			"indexDescription": "المؤسسات التي تقف وراء المعايير ولوحات الصدارة التي يتابعها Phaseo، مع كل لوحة تنشرها كل مؤسسة.",
+			"fallbackTitle": "ناشر معايير الذكاء الاصطناعي",
+			"metadataTitle": "معايير {publisher} ولوحات صدارتها",
+			"metadataDescription": "معايير {publisher} على Phaseo وعددها {count}، ومنها {lead}: أفضل النماذج والنتائج والإعدادات، متوافقة مع لوحات الصدارة التي ينشرها {publisher}.",
+			"subtitle": "معايير ولوحات صدارة ينشرها {publisher}",
+			"website": "زيارة {host}",
+			"breadcrumb": "مسار التنقل",
+			"publisher": "الناشر",
+			"benchmarks": "المعايير",
+			"largestBoard": "أكبر عدد من النماذج في لوحة واحدة",
+			"updated": "آخر تحديث",
+			"leadersIndexes": "متصدرو المؤشرات",
+			"leadersBoards": "أفضل النماذج",
+			"fullLeaderboard": "لوحة الصدارة كاملة",
+			"allBenchmarks": "كل المعايير ({count})",
+			"aboutTitle": "حول هذه البيانات",
+			"aboutBody": "يقرأ Phaseo هذه النتائج من لوحات الصدارة التي ينشرها {publisher}، ويحفظ إعدادات كل نموذج، مثل مستوى الاستدلال، مع نتيجته. وتُعرض النتائج التي يعلنها مطور النموذج بنفسه منفصلةً في كل لوحة صدارة.",
+			"attribution": "المصدر: {attribution}"
 		}
 	},
 	"rankings": {

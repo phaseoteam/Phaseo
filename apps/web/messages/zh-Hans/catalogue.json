@@ -2210,7 +2210,9 @@
 			"benchmark": "基准",
 			"category": "类别",
 			"updated": "更新时间",
-			"curated": "由 Phaseo 整理"
+			"curated": "由 Phaseo 整理",
+			"publishersTitle": "发布方",
+			"allPublishers": "全部 {count} 个发布方"
 		},
 		"categories": {
 			"general": "综合",
@@ -2285,7 +2287,8 @@
 				"performance": "速度、价格与可靠性",
 				"charts": "图表",
 				"more": "更多基准测试",
-				"moreCount": "{publishers, plural, other {# 个发布方}}，{results, plural, other {# 项结果}}"
+				"moreCount": "{publishers, plural, other {# 个发布方}}，{results, plural, other {# 项结果}}",
+				"viewPublisher": "{publisher} 的全部基准测试"
 			},
 			"context": {
 				"show": "与 {benchmark} 上排名相近的模型比较",
@@ -2295,6 +2298,28 @@
 				"fullLeaderboard": "完整排行榜",
 				"unavailable": "排行榜暂时无法显示。"
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "基准测试发布方",
+			"indexMetadataTitle": "AI 基准测试与排行榜发布方",
+			"indexDescription": "Phaseo 跟踪的基准测试和排行榜背后的机构，以及每个机构发布的全部榜单。",
+			"fallbackTitle": "AI 基准测试发布方",
+			"metadataTitle": "{publisher} 的基准测试与排行榜",
+			"metadataDescription": "Phaseo 收录的 {publisher} 基准测试共 {count} 项，包括 {lead}：领先模型、分数和配置，与 {publisher} 公布的排行榜保持一致。",
+			"subtitle": "{publisher} 发布的基准测试与排行榜",
+			"website": "访问 {host}",
+			"breadcrumb": "导航路径",
+			"publisher": "发布方",
+			"benchmarks": "基准测试",
+			"largestBoard": "单个榜单最多模型数",
+			"updated": "更新于",
+			"leadersIndexes": "各指数领先模型",
+			"leadersBoards": "领先模型",
+			"fullLeaderboard": "完整排行榜",
+			"allBenchmarks": "全部 {count} 项基准测试",
+			"aboutTitle": "关于这些数据",
+			"aboutBody": "Phaseo 从 {publisher} 公布的排行榜读取这些结果，并将每个模型的配置（例如推理强度）与分数一起保存。模型开发方自行报告的分数会在各排行榜中单独列出。",
+			"attribution": "来源：{attribution}"
 		}
 	},
 	"rankings": {

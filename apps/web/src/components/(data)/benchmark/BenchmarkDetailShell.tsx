@@ -10,6 +10,8 @@ import type { BenchmarkPage } from "@/lib/fetchers/benchmarks/types";
 import EntityStickyHeader from "@/components/(data)/EntityStickyHeader";
 import ModelPageToc, { type ModelPageTocItem } from "@/components/(data)/model/ModelPageToc";
 import BenchmarkEditButton from "./edit/BenchmarkEditButton";
+import { Link } from "@/i18n/navigation";
+import { publisherHref } from "@/lib/benchmarks/publishers";
 
 interface BenchmarkDetailShellProps {
 	benchmark: BenchmarkPage;
@@ -84,7 +86,7 @@ export default function BenchmarkDetailShell({
 							<h1 className={`${artificialAnalysis ? "text-xl sm:text-2xl" : "text-2xl"} font-semibold tracking-tight md:text-3xl`}>
 								{displayName}
 							</h1>
-							<p className="mt-1.5 text-sm text-muted-foreground">{artificialAnalysis ? tChart("independentEvaluations") : epochCapabilitiesIndex ? t("independentEvaluations", { metric: "Capabilities Index" }) : publisher ? t("board.byPublisher", { publisher }) : t("detailSubtitle")}</p>
+							<p className="mt-1.5 text-sm text-muted-foreground">{artificialAnalysis ? tChart("independentEvaluations") : epochCapabilitiesIndex ? t("independentEvaluations", { metric: "Capabilities Index" }) : publisher ? <Link href={publisherHref(publisher)} className="hover:text-foreground hover:underline">{t("board.byPublisher", { publisher })}</Link> : t("detailSubtitle")}</p>
 						</div>
 					</div>
 					<BenchmarkEditButton benchmarkId={benchmark.id} compactMobile={artificialAnalysis} />

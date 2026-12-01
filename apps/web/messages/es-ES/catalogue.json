@@ -2210,7 +2210,9 @@
 			"benchmark": "Benchmark",
 			"category": "Categoría",
 			"updated": "Actualizado",
-			"curated": "Seleccionado por Phaseo"
+			"curated": "Seleccionado por Phaseo",
+			"publishersTitle": "Editores",
+			"allPublishers": "Los {count} editores"
 		},
 		"categories": {
 			"general": "General",
@@ -2285,7 +2287,8 @@
 				"performance": "Velocidad, precio y fiabilidad",
 				"charts": "Gráficos",
 				"more": "Más benchmarks",
-				"moreCount": "{publishers, plural, one {# editor} other {# editores}}, {results, plural, one {# resultado} other {# resultados}}"
+				"moreCount": "{publishers, plural, one {# editor} other {# editores}}, {results, plural, one {# resultado} other {# resultados}}",
+				"viewPublisher": "Todos los benchmarks de {publisher}"
 			},
 			"context": {
 				"show": "Comparar con modelos cercanos en {benchmark}",
@@ -2295,6 +2298,28 @@
 				"fullLeaderboard": "Clasificación completa",
 				"unavailable": "La clasificación no está disponible en este momento."
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "Editores de benchmarks",
+			"indexMetadataTitle": "Editores de benchmarks y clasificaciones de IA",
+			"indexDescription": "Las organizaciones detrás de los benchmarks y clasificaciones que sigue Phaseo, con todas las tablas que publica cada una.",
+			"fallbackTitle": "Editor de benchmarks de IA",
+			"metadataTitle": "Benchmarks y clasificaciones de {publisher}",
+			"metadataDescription": "{count, plural, one {El # benchmark de {publisher}} other {Los # benchmarks de {publisher}}} en Phaseo, incluido {lead}: modelos líderes, puntuaciones y configuraciones, al día con las clasificaciones publicadas por {publisher}.",
+			"subtitle": "Benchmarks y clasificaciones publicados por {publisher}",
+			"website": "Visitar {host}",
+			"breadcrumb": "Ruta de navegación",
+			"publisher": "Editor",
+			"benchmarks": "Benchmarks",
+			"largestBoard": "Máximo de modelos en una tabla",
+			"updated": "Actualizado",
+			"leadersIndexes": "Líderes de los índices",
+			"leadersBoards": "Modelos líderes",
+			"fullLeaderboard": "Clasificación completa",
+			"allBenchmarks": "{count, plural, one {# benchmark} other {Los # benchmarks}}",
+			"aboutTitle": "Sobre estos datos",
+			"aboutBody": "Phaseo obtiene estos resultados de las clasificaciones publicadas por {publisher} y guarda la configuración de cada modelo, como su esfuerzo de razonamiento, junto con su puntuación. Las puntuaciones que comunica el propio desarrollador del modelo se muestran aparte en cada clasificación.",
+			"attribution": "Fuente: {attribution}"
 		}
 	},
 	"rankings": {

@@ -5,6 +5,9 @@ import { ArtificialAnalysisLogo } from "@/components/ArtificialAnalysisLogo";
 import { artificialAnalysisMetrics } from "@/lib/benchmarks/artificialAnalysis";
 import type { BenchmarkCard, BenchmarkDirectoryEntry } from "@/lib/fetchers/benchmarks/types";
 import { BenchmarksDirectory } from "./BenchmarksDirectory";
+import { PublisherLogo } from "@/components/(data)/benchmark/PublisherLogo";
+import { summarisePublishers } from "@/lib/benchmarks/publishers";
+import { publisherShortName } from "@/lib/benchmarks/boardResults";
 
 export default function BenchmarksDisplay({ benchmarks, directory = [] }: { benchmarks: BenchmarkCard[]; directory?: BenchmarkDirectoryEntry[] }) {
   const locale = useLocale();
@@ -31,6 +34,34 @@ export default function BenchmarksDisplay({ benchmarks, directory = [] }: { benc
         })}
       </div>
     </section> : null}
+    <PublisherStrip entries={entries} />
     <BenchmarksDirectory entries={entries} />
   </div>;
+}
+
+/** How many publishers the strip names before linking to the full list. */
+const STRIP_LIMIT = 12;
+
+/** The publishers with the most boards, each linking to its page, and a link to every publisher. */
+function PublisherStrip({ entries }: { entries: BenchmarkDirectoryEntry[] }) {
+  const t = useTranslations("Catalogue.benchmarks");
+  const locale = useLocale();
+  const number = new Intl.NumberFormat(locale);
+  const publishers = summarisePublishers(entries);
+  if (!publishers.length) return null;
+  return <section aria-labelledby="benchmark-publishers-heading" className="space-y-3">
+    <div className="flex items-baseline justify-between gap-4">
+      <h2 id="benchmark-publishers-heading" className="text-lg font-semibold">{t("directory.publishersTitle")}</h2>
+      <Link href="/benchmarks/publishers" className="text-xs text-muted-foreground hover:text-foreground hover:underline">{t("directory.allPublishers", { count: number.format(publishers.length) })}</Link>
+    </div>
+    <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">
+      {publishers.slice(0, STRIP_LIMIT).map((item) => <li key={item.publisher} className="border-b">
+        <Link href={item.href} className="group flex items-center gap-2.5 py-2.5">
+          <PublisherLogo publisher={item.publisher} size="md" />
+          <span title={item.publisher} className="min-w-0 flex-1 truncate text-sm group-hover:underline">{publisherShortName(item.publisher)}</span>
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{number.format(item.boards)}</span>
+        </Link>
+      </li>)}
+    </ul>
+  </section>;
 }

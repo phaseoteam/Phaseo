@@ -2210,7 +2210,9 @@
 			"benchmark": "बेंचमार्क",
 			"category": "श्रेणी",
 			"updated": "अपडेट",
-			"curated": "Phaseo द्वारा संकलित"
+			"curated": "Phaseo द्वारा संकलित",
+			"publishersTitle": "प्रकाशक",
+			"allPublishers": "सभी {count} प्रकाशक"
 		},
 		"categories": {
 			"general": "सामान्य",
@@ -2285,7 +2287,8 @@
 				"performance": "गति, मूल्य और विश्वसनीयता",
 				"charts": "चार्ट",
 				"more": "और बेंचमार्क",
-				"moreCount": "{publishers, plural, one {# प्रकाशक} other {# प्रकाशक}}, {results, plural, one {# परिणाम} other {# परिणाम}}"
+				"moreCount": "{publishers, plural, one {# प्रकाशक} other {# प्रकाशक}}, {results, plural, one {# परिणाम} other {# परिणाम}}",
+				"viewPublisher": "{publisher} के सभी बेंचमार्क"
 			},
 			"context": {
 				"show": "{benchmark} पर आसपास के मॉडल से तुलना करें",
@@ -2295,6 +2298,28 @@
 				"fullLeaderboard": "पूरा लीडरबोर्ड",
 				"unavailable": "लीडरबोर्ड अभी उपलब्ध नहीं है।"
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "बेंचमार्क प्रकाशक",
+			"indexMetadataTitle": "AI बेंचमार्क और लीडरबोर्ड के प्रकाशक",
+			"indexDescription": "Phaseo जिन बेंचमार्क और लीडरबोर्ड को ट्रैक करता है, उनके पीछे के संगठन, और हर संगठन के सभी बोर्ड।",
+			"fallbackTitle": "AI बेंचमार्क प्रकाशक",
+			"metadataTitle": "{publisher} के बेंचमार्क और लीडरबोर्ड",
+			"metadataDescription": "Phaseo पर {publisher} के {count} बेंचमार्क, जिनमें {lead} शामिल है: शीर्ष मॉडल, स्कोर और कॉन्फ़िगरेशन, {publisher} के प्रकाशित लीडरबोर्ड के अनुसार।",
+			"subtitle": "{publisher} द्वारा प्रकाशित बेंचमार्क और लीडरबोर्ड",
+			"website": "{host} पर जाएँ",
+			"breadcrumb": "ब्रेडक्रंब",
+			"publisher": "प्रकाशक",
+			"benchmarks": "बेंचमार्क",
+			"largestBoard": "किसी एक बोर्ड पर सबसे ज़्यादा मॉडल",
+			"updated": "अपडेट किया गया",
+			"leadersIndexes": "इंडेक्स में सबसे आगे",
+			"leadersBoards": "शीर्ष मॉडल",
+			"fullLeaderboard": "पूरा लीडरबोर्ड",
+			"allBenchmarks": "सभी {count} बेंचमार्क",
+			"aboutTitle": "इस डेटा के बारे में",
+			"aboutBody": "Phaseo ये परिणाम {publisher} के प्रकाशित लीडरबोर्ड से लेता है और हर मॉडल का कॉन्फ़िगरेशन, जैसे रीज़निंग प्रयास, उसके स्कोर के साथ रखता है। मॉडल डेवलपर द्वारा ख़ुद बताए गए स्कोर हर लीडरबोर्ड पर अलग दिखाए जाते हैं।",
+			"attribution": "स्रोत: {attribution}"
 		}
 	},
 	"rankings": {

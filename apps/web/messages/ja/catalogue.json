@@ -2210,7 +2210,9 @@
 			"benchmark": "ベンチマーク",
 			"category": "カテゴリ",
 			"updated": "更新",
-			"curated": "Phaseo による収録"
+			"curated": "Phaseo による収録",
+			"publishersTitle": "公開元",
+			"allPublishers": "すべての公開元（{count}）"
 		},
 		"categories": {
 			"general": "総合",
@@ -2285,7 +2287,8 @@
 				"performance": "速度・価格・信頼性",
 				"charts": "グラフ",
 				"more": "その他のベンチマーク",
-				"moreCount": "{publishers, plural, other {# 件の発行元}}、{results, plural, other {# 件の結果}}"
+				"moreCount": "{publishers, plural, other {# 件の発行元}}、{results, plural, other {# 件の結果}}",
+				"viewPublisher": "{publisher} のすべてのベンチマーク"
 			},
 			"context": {
 				"show": "{benchmark} で近い順位のモデルと比較",
@@ -2295,6 +2298,28 @@
 				"fullLeaderboard": "リーダーボード全体",
 				"unavailable": "現在リーダーボードを表示できません。"
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "ベンチマークの公開元",
+			"indexMetadataTitle": "AI ベンチマークとリーダーボードの公開元",
+			"indexDescription": "Phaseo が追跡しているベンチマークとリーダーボードを公開している組織と、各組織が公開するすべてのボード。",
+			"fallbackTitle": "AI ベンチマークの公開元",
+			"metadataTitle": "{publisher} のベンチマークとリーダーボード",
+			"metadataDescription": "Phaseo 上の {publisher} のベンチマーク {count} 件（{lead} を含む）。上位モデル、スコア、構成を {publisher} が公開するリーダーボードに合わせて掲載しています。",
+			"subtitle": "{publisher} が公開するベンチマークとリーダーボード",
+			"website": "{host} を開く",
+			"breadcrumb": "パンくずリスト",
+			"publisher": "公開元",
+			"benchmarks": "ベンチマーク",
+			"largestBoard": "1 つのボードの最多モデル数",
+			"updated": "更新",
+			"leadersIndexes": "インデックスの上位",
+			"leadersBoards": "上位モデル",
+			"fullLeaderboard": "リーダーボード全体",
+			"allBenchmarks": "すべてのベンチマーク（{count} 件）",
+			"aboutTitle": "このデータについて",
+			"aboutBody": "Phaseo はこれらの結果を {publisher} が公開するリーダーボードから取得し、推論の強度など各モデルの構成をスコアとともに保存しています。モデルの開発元が自ら報告したスコアは、各リーダーボードで区別して表示します。",
+			"attribution": "出典：{attribution}"
 		}
 	},
 	"rankings": {

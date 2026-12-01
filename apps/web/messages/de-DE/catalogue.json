@@ -2210,7 +2210,9 @@
 			"benchmark": "Benchmark",
 			"category": "Kategorie",
 			"updated": "Aktualisiert",
-			"curated": "Kuratiert von Phaseo"
+			"curated": "Kuratiert von Phaseo",
+			"publishersTitle": "Herausgeber",
+			"allPublishers": "Alle {count} Herausgeber"
 		},
 		"categories": {
 			"general": "Allgemein",
@@ -2285,7 +2287,8 @@
 				"performance": "Geschwindigkeit, Preis und Zuverlässigkeit",
 				"charts": "Diagramme",
 				"more": "Weitere Benchmarks",
-				"moreCount": "{publishers, plural, one {# Herausgeber} other {# Herausgeber}}, {results, plural, one {# Ergebnis} other {# Ergebnisse}}"
+				"moreCount": "{publishers, plural, one {# Herausgeber} other {# Herausgeber}}, {results, plural, one {# Ergebnis} other {# Ergebnisse}}",
+				"viewPublisher": "Alle Benchmarks von {publisher}"
 			},
 			"context": {
 				"show": "Mit Modellen in der Nähe auf {benchmark} vergleichen",
@@ -2295,6 +2298,28 @@
 				"fullLeaderboard": "Vollständige Rangliste",
 				"unavailable": "Die Rangliste ist gerade nicht verfügbar."
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "Benchmark-Herausgeber",
+			"indexMetadataTitle": "Herausgeber von KI-Benchmarks und Bestenlisten",
+			"indexDescription": "Die Organisationen hinter den Benchmarks und Bestenlisten, die Phaseo verfolgt, mit allen Ranglisten, die sie jeweils veröffentlichen.",
+			"fallbackTitle": "Herausgeber von KI-Benchmarks",
+			"metadataTitle": "{publisher}: Benchmarks und Bestenlisten",
+			"metadataDescription": "{count, plural, one {Der # Benchmark von {publisher}} other {Alle # Benchmarks von {publisher}}} auf Phaseo, darunter {lead}: führende Modelle, Ergebnisse und Konfigurationen, abgeglichen mit den veröffentlichten Bestenlisten von {publisher}.",
+			"subtitle": "Von {publisher} veröffentlichte Benchmarks und Bestenlisten",
+			"website": "{host} besuchen",
+			"breadcrumb": "Navigationspfad",
+			"publisher": "Herausgeber",
+			"benchmarks": "Benchmarks",
+			"largestBoard": "Meiste Modelle in einer Rangliste",
+			"updated": "Aktualisiert",
+			"leadersIndexes": "Spitzenreiter der Indizes",
+			"leadersBoards": "Führende Modelle",
+			"fullLeaderboard": "Vollständige Bestenliste",
+			"allBenchmarks": "{count, plural, one {# Benchmark} other {Alle # Benchmarks}}",
+			"aboutTitle": "Über diese Daten",
+			"aboutBody": "Phaseo übernimmt diese Ergebnisse aus den veröffentlichten Bestenlisten von {publisher} und speichert die Konfiguration jedes Modells, etwa den Reasoning-Aufwand, zusammen mit seinem Ergebnis. Vom Entwickler selbst gemeldete Ergebnisse werden in jeder Bestenliste getrennt geführt.",
+			"attribution": "Quelle: {attribution}"
 		}
 	},
 	"rankings": {

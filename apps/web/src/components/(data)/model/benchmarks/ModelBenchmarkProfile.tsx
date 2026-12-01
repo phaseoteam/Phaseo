@@ -11,6 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { ResultNote, SelfReportedBadge } from "@/components/(data)/benchmark/board/BenchmarkLeaderboard";
 import { PublisherLogo } from "@/components/(data)/benchmark/PublisherLogo";
+import { publisherHref } from "@/lib/benchmarks/publishers";
 import { BenchmarkContext } from "./BenchmarkContext";
 import {
 	activeEffort,
@@ -80,7 +81,7 @@ export function ModelBenchmarkIndexes({ benchmarks }: { benchmarks: ProfileBench
 							<span className="truncate">{t(`indexes.${key}`)}</span>
 							<ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
 						</span>
-						<span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><PublisherLogo publisher={publisher} className="size-4 p-px" /><span className="truncate">{publisherShortName(publisher)}</span></span>
+						<span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><PublisherLogo publisher={publisher} /><span className="truncate">{publisherShortName(publisher)}</span></span>
 						<span className="mt-2 block text-2xl font-semibold tracking-tight tabular-nums">{formatBenchmarkValue(benchmark.primary.score!, benchmark.scale, locale)}</span>
 						<span className="mt-0.5 block text-xs"><RankText rank={benchmark.rank} total={benchmark.rankedModels} /></span>
 					</Link>
@@ -209,13 +210,14 @@ function usePublisherTitle(group: PublisherGroup) {
 	return group.publisher ?? (group.kind === "claims" ? t("publishers.claims") : t("publishers.other"));
 }
 
-function PublisherTitle({ group }: { group: PublisherGroup }) {
+/** A section's heading. `linked` makes the publisher's name lead to its page; inside an accordion trigger it can't. */
+function PublisherTitle({ group, linked = false }: { group: PublisherGroup; linked?: boolean }) {
 	const t = useTranslations("Catalogue.benchmarks.profile");
 	const title = usePublisherTitle(group);
 	return (
 		<span className="flex min-w-0 items-center gap-2 text-base font-semibold">
 			{group.publisher ? <PublisherLogo publisher={group.publisher} size="md" /> : null}
-			<span className="truncate">{title}</span>
+			{linked && group.publisher ? <Link href={publisherHref(group.publisher)} className="truncate hover:underline">{title}</Link> : <span className="truncate">{title}</span>}
 			<span className="shrink-0 text-xs font-normal text-muted-foreground">{t("resultsCount", { count: group.count })}</span>
 		</span>
 	);
@@ -227,7 +229,7 @@ function PublisherSection({ group, expandAll, charts }: { group: PublisherGroup;
 	return (
 		<section aria-label={title}>
 			<div className="flex items-baseline justify-between gap-4 border-b pb-2">
-				<h4 className="min-w-0"><PublisherTitle group={group} /></h4>
+				<h4 className="min-w-0"><PublisherTitle group={group} linked /></h4>
 				{host ? (
 					<a href={group.url} target="_blank" rel="noopener noreferrer" className="hidden shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline sm:inline-flex">
 						{host}
@@ -260,11 +262,16 @@ function MorePublishers({ groups, expandAll, chartsFor }: { groups: PublisherGro
 					<AccordionItem key={keyOf(group)} value={keyOf(group)}>
 						<AccordionTrigger className="py-3 hover:no-underline"><PublisherTitle group={group} /></AccordionTrigger>
 						<AccordionContent disableAnimation className="pb-4">
-							{group.url ? (
-								<a href={group.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline">
-									{hostOf(group.url)}
-									<ArrowUpRight className="size-3" />
-								</a>
+							{group.publisher || group.url ? (
+								<p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+									{group.publisher ? <Link href={publisherHref(group.publisher)} className="hover:text-foreground hover:underline">{t("publishers.viewPublisher", { publisher: group.publisher })}</Link> : null}
+									{group.url ? (
+										<a href={group.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-foreground hover:underline">
+											{hostOf(group.url)}
+											<ArrowUpRight className="size-3" />
+										</a>
+									) : null}
+								</p>
 							) : null}
 							<PublisherResults group={group} expandAll={expandAll} charts={chartsFor(group.publisher)} />
 						</AccordionContent>
