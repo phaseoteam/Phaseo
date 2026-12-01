@@ -6,7 +6,7 @@
 import * as z from "zod";
 import type { Endpoint, RequestBetaOptions, RequestLabel, RequestMeta } from "@core/types";
 import { getEdgeMeta } from "@core/edge";
-import { getBindings } from "@/runtime/env";
+import { getBindings, getSupabaseAdmin } from "@/runtime/env";
 import {
     isBodyOnlyTextSessionEndpoint,
     normalizeTextBodySessionId,
@@ -253,6 +253,37 @@ export function workspaceRestrictedResponse(args: { workspaceId: string; request
 	});
 }
 
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+export function isMutatingMethod(method: string): boolean {
+	return MUTATING_METHODS.has(method.toUpperCase());
+}
+
+/**
+ * Control-plane writes for a restricted workspace get the same 403 workspace_restricted as its
+ * gateway requests; reads stay open so members can still see their account. Null when the write
+ * may go ahead. A failed lookup lets it through: the write goes to the same database, where
+ * private.refuse_restricted_workspace_write refuses new keys, invites and workspace deletion anyway.
+ */
+export async function guardWorkspaceNotRestricted(args: { method: string; workspaceId: string; requestId: string }): Promise<Response | null> {
+	if (!isMutatingMethod(args.method) || !args.workspaceId) return null;
+	try {
+		const { data, error } = await getSupabaseAdmin()
+			.from("workspaces")
+			.select("restricted_at")
+			.eq("id", args.workspaceId)
+			.maybeSingle();
+		if (error) {
+			console.warn("workspace_restriction_lookup_failed", { workspaceId: args.workspaceId, error: error.message });
+			return null;
+		}
+		return (data as { restricted_at?: string | null } | null)?.restricted_at ? workspaceRestrictedResponse(args) : null;
+	} catch (error) {
+		console.warn("workspace_restriction_lookup_failed", { workspaceId: args.workspaceId, error: String(error) });
+		return null;
+	}
+}
+
 /** Seconds until a key cap or workspace budget window resets, for Retry-After; null when it never resets. */
 export function keyLimitRetryAfterSeconds(resetAt: string | null | undefined, now?: string | null): number | null {
 	const resetMs = resetAt ? Date.parse(resetAt) : NaN;
@@ -482,6 +513,12 @@ export async function guardManagementAuth(req: Request, options: GuardAuthOption
     if (!auth.ok) {
         const { reason, message } = auth as AuthFailure;
         return { ok: false, response: err("unauthorised", { reason, ...(message ? { message } : {}), request_id: requestId }) };
+    }
+    // Restricted mode: every control route that authenticates here (keys, management keys,
+    // presets, guardrails, workspaces, ...) refuses writes for a restricted workspace.
+    if (!auth.internal) {
+        const restricted = await guardWorkspaceNotRestricted({ method: req.method, workspaceId: auth.workspaceId, requestId });
+        if (restricted) return { ok: false, response: restricted };
     }
     return {
         ok: true,

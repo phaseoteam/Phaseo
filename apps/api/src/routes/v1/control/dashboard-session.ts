@@ -2,6 +2,8 @@ import { getSupabaseActor } from "@/lib/oauth/service";
 import type { AuthSuccess } from "@/pipeline/before/auth";
 import { getSupabaseAdmin } from "@/runtime/env";
 import { json } from "@/routes/utils";
+import { isMutatingMethod, workspaceRestrictedResponse } from "@/pipeline/before/guards";
+import { requestIdFor } from "@/runtime/request-id";
 
 // The dashboard calls a few control routes through web-api with the signed-in
 // user's Supabase session and an x-phaseo-workspace-id header, instead of a
@@ -44,8 +46,13 @@ export async function authenticateDashboardSession(req: Request, scopes: string[
 	if (!token || !looksLikeJwt(token)) return null;
 	const actor = await getSupabaseActor(token);
 	if (!actor || actor.clientId) return null;
-	const role = await workspaceRole(workspaceId, actor.userId);
-	if (role === null) return json({ error: "forbidden" }, 403, NO_STORE);
+	const access = await workspaceAccess(workspaceId, actor.userId);
+	if (access === null) return json({ error: "forbidden" }, 403, NO_STORE);
+	const { role } = access;
+	// Restricted mode: members (and staff acting as them) can read, but no dashboard write goes through.
+	if (access.restricted && isMutatingMethod(req.method)) {
+		return workspaceRestrictedResponse({ workspaceId, requestId: requestIdFor(req) });
+	}
 	return {
 		role,
 		auth: {
@@ -70,14 +77,20 @@ export async function authenticateDashboardSession(req: Request, scopes: string[
  * the workspace cannot be read.
  */
 export async function workspaceRole(workspaceId: string, userId: string): Promise<string | null> {
+	return (await workspaceAccess(workspaceId, userId))?.role ?? null;
+}
+
+/** workspaceRole plus whether staff restricted the workspace (public.workspaces.restricted_at). */
+async function workspaceAccess(workspaceId: string, userId: string): Promise<{ role: string; restricted: boolean } | null> {
 	const client = getSupabaseAdmin();
 	const [membership, workspace] = await Promise.all([
 		client.from("workspace_members").select("role")
 			.eq("workspace_id", workspaceId).eq("user_id", userId).maybeSingle(),
-		client.from("workspaces").select("owner_user_id").eq("id", workspaceId).maybeSingle(),
+		client.from("workspaces").select("owner_user_id,restricted_at").eq("id", workspaceId).maybeSingle(),
 	]);
 	if (membership.error || workspace.error || !workspace.data) return null;
-	return workspace.data.owner_user_id === userId
+	const role = workspace.data.owner_user_id === userId
 		? "owner"
 		: String(membership.data?.role ?? "").toLowerCase();
+	return { role, restricted: Boolean((workspace.data as { restricted_at?: string | null }).restricted_at) };
 }
