@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
+// Like Workers' waitUntil: registers the work and returns without waiting for it.
+const background: Promise<unknown>[] = [];
 vi.mock("@/lib/start/wait-until", () => ({
 	waitUntil: async (promise: Promise<unknown>) => {
-		await promise;
+		background.push(promise.catch(() => undefined));
 	},
 }));
+
+async function drainBackground() {
+	while (background.length) await Promise.all(background.splice(0));
+}
 
 const { PAGE_CACHE_FRESH_MS, PAGE_CACHE_STALE_MS, pageCacheKey, withPageCache } = await import("./pageCache");
 
@@ -62,6 +68,7 @@ describe("withPageCache", () => {
 		const first = await withPageCache(key, render, { cache, now: () => now });
 		expect(first.headers.get("x-phaseo-page-cache")).toBe("miss");
 		expect(await first.text()).toBe("<html>v1</html>");
+		await drainBackground();
 
 		now += PAGE_CACHE_FRESH_MS - 1;
 		const second = await withPageCache(key, render, { cache, now: () => now });
@@ -76,11 +83,21 @@ describe("withPageCache", () => {
 	it("serves a stale copy and replaces it in the background", async () => {
 		const cache = memoryCache();
 		let now = 1_000_000;
-		await withPageCache(key, async () => page("<html>v1</html>"), { cache, now: () => now });
+		await (await withPageCache(key, async () => page("<html>v1</html>"), { cache, now: () => now })).text();
+		await drainBackground();
 		now += PAGE_CACHE_FRESH_MS + 1;
-		const stale = await withPageCache(key, async () => page("<html>v2</html>"), { cache, now: () => now });
+		// Hold the refresh render open: the stale copy must not wait for it.
+		let finishRender!: () => void;
+		const rendering = new Promise<void>((resolve) => { finishRender = resolve; });
+		const stale = await withPageCache(key, async () => {
+			await rendering;
+			return page("<html>v2</html>");
+		}, { cache, now: () => now });
 		expect(stale.headers.get("x-phaseo-page-cache")).toBe("stale");
 		expect(await stale.text()).toBe("<html>v1</html>");
+		expect(cache.entries.size).toBe(1);
+		finishRender();
+		await drainBackground();
 		const fresh = await withPageCache(key, async () => page("<html>v3</html>"), { cache, now: () => now });
 		expect(fresh.headers.get("x-phaseo-page-cache")).toBe("hit");
 		expect(await fresh.text()).toBe("<html>v2</html>");
@@ -89,7 +106,8 @@ describe("withPageCache", () => {
 	it("renders again once a copy is past the stale window", async () => {
 		const cache = memoryCache();
 		let now = 1_000_000;
-		await withPageCache(key, async () => page("<html>v1</html>"), { cache, now: () => now });
+		await (await withPageCache(key, async () => page("<html>v1</html>"), { cache, now: () => now })).text();
+		await drainBackground();
 		now += PAGE_CACHE_STALE_MS + 1;
 		const response = await withPageCache(key, async () => page("<html>v2</html>"), { cache, now: () => now });
 		expect(response.headers.get("x-phaseo-page-cache")).toBe("miss");
@@ -113,7 +131,8 @@ describe("withPageCache", () => {
 	it("keeps the page's own Cache-Control on a stored copy", async () => {
 		const cache = memoryCache();
 		const now = 1_000_000;
-		await withPageCache(key, async () => page("<html>v1</html>", { "cache-control": "private, no-cache" }), { cache, now: () => now });
+		await (await withPageCache(key, async () => page("<html>v1</html>", { "cache-control": "private, no-cache" }), { cache, now: () => now })).text();
+		await drainBackground();
 		expect(cache.entries.get(key)?.headers.get("cache-control")).toMatch(/^public, max-age=/);
 		const hit = await withPageCache(key, async () => page("unused"), { cache, now: () => now });
 		expect(hit.headers.get("cache-control")).toBe("private, no-cache");

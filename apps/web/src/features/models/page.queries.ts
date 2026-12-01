@@ -31,6 +31,8 @@ export const modelsListFirstPaintQuery = (catalogueVersion: "v1" | "v2", scope: 
 		queryKey: modelsListFirstPaintQueryKey(catalogueVersion, scope),
 		queryFn: () => fetchModelsListCatalogue({ data: { catalogueVersion, firstPaint: true } }),
 		staleTime: Number.POSITIVE_INFINITY,
+		// The client's default polling would refetch it while the page stays open.
+		refetchInterval: false,
 		gcTime: 5 * 60_000,
 		refetchOnWindowFocus: false,
 		refetchOnReconnect: false,
