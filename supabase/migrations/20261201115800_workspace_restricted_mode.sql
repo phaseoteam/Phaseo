@@ -1,4 +1,5 @@
 -- Workspace restricted mode.
+-- phaseo:allow-destructive-migration reason: the only DELETE statements are inside the body of the new public.delete_owned_team_workspace, which deletes one team (members, invites, join requests, workspace) when its owner asks, in a single transaction; this migration removes no rows.
 --
 -- Staff can restrict a workspace: its members can still sign in, but the dashboard shows an
 -- "account under review" page, web-api refuses account writes and the gateway refuses every
