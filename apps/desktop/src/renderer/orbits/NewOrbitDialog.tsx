@@ -82,7 +82,7 @@ function NewOrbitForm({ asPrimary, onDone }: { asPrimary: boolean; onDone: () =>
 					{orbitTones.map(value => <button key={value} type="button" role="radio" aria-checked={tone === value} disabled={busy} onClick={() => setTone(value)}
 						className={cn("h-7 rounded-md border border-border px-2.5 text-[13px] hover:bg-muted", tone === value && "border-primary bg-primary/10 text-foreground")}>{toneNames[value]}</button>)}
 				</div>
-				<span className="text-xs text-muted-foreground">You can fine-tune it, add rules and set check-ins in its profile.</span>
+				<span className="text-xs text-muted-foreground">Change anything later by asking it, such as "be more playful" or "make yourself a ghost", or in its details.</span>
 			</div>
 			<div className="flex flex-col gap-1.5"><span className={label}>Model</span>
 				<div className="w-fit"><ModelControl selections={model} onChange={next => setModel(next.slice(0, 1))} onSettings={next => setModel([next])} agents disabled={busy} openEvent="phaseo:new-orbit-model" /></div>

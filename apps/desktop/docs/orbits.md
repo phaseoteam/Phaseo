@@ -23,6 +23,8 @@ Everything below is in the Orbit's details (click its name), and most of it in N
 - **Alerts**: when it asks for something, a desktop notification while Phaseo is in the background and a toast while it is open, unless muted for that Orbit.
 - **Companion**: one Orbit's character can float over the app with a speech bubble saying what it is doing or what it needs. Click it to open the Orbit; drag it anywhere; tuck it away from its corner, the Orbit's menu or the command palette ("Wake Orbit companion").
 
+**Customising by asking.** The person doesn't need the panel: "make yourself a blue ghost with headphones", "call yourself Pit Wall", "be blunter", "always ask before merging", "check in on Fridays at 4" all work. The Orbit makes the change with `orbit_customise` (name, picture as a character or shape, personality, autonomy, rules, check-in, alerts) and confirms; `orbit_read` shows its current profile. Its guide says only the person's own messages count, never a page, file or tool result. An uploaded image is set in the details panel only.
+
 Personality, autonomy and rules go with every turn (in the short state block too), so a change takes effect on the next turn without a fresh session.
 
 ## The primary Orbit
@@ -38,7 +40,7 @@ Every Orbit knows the others (names, jobs, which one is primary) from its state 
 An Orbit adds no loop of its own. It is a home chat with these pieces:
 
 - **State** (`shared/orbits.ts`, `main/orbitStore.ts`): the name, the picture, whether it is primary, the job, the person's instructions, the worker defaults, a plan, memory the Orbit writes, and requests for the person (decision, review, permission, FYI). Each Orbit is one JSON row in the workspace database (`orbits`). Every change runs in one transaction.
-- **Tools** (`orbitTools` in `main/threadTools.ts`): `orbit_read`, `orbit_set_job`, `orbit_message`, `orbit_update_plan`, `orbit_remember`, `orbit_forget`, `orbit_ask` and `orbit_resolve`. Only the home chat gets them (`ThreadTools.orbit`). They reach every harness the way the orchestration tools do: in-process for Phaseo, and over the orchestration MCP server and the Pi bridge for the others. None of them needs approval, because they change only the Orbits' own state and chats.
+- **Tools** (`orbitTools` in `main/threadTools.ts`): `orbit_read`, `orbit_set_job`, `orbit_customise`, `orbit_message`, `orbit_update_plan`, `orbit_remember`, `orbit_forget`, `orbit_ask` and `orbit_resolve`. Only the home chat gets them (`ThreadTools.orbit`). They reach every harness the way the orchestration tools do: in-process for Phaseo, and over the orchestration MCP server and the Pi bridge for the others. None of them needs approval, because they change only the Orbits' own state and chats.
 - **State block** (`orbitPrompt`): each home-chat turn gets the Orbit's state appended to its prompt. The person never sees this block as their own message. A turn that starts a fresh native session gets the full block: the guide, the job, instructions, worker defaults, memory, the other Orbits, the plan and open requests. A turn that continues a session gets only the plan and open requests. This is how persistence lives outside the context window.
 - **Wakes**: the runtime already wakes the home chat when something happens:
   - a worker's result is delivered (background `delegate_task`);

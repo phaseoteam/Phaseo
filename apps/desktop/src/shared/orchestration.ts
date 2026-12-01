@@ -150,8 +150,10 @@ export type ThreadTools = {
 export type OrbitPlanUpdate = { id?: string; title?: string; status?: OrbitPlanStatus; note?: string; threadId?: string; pullRequest?: string; remove?: boolean };
 export type OrbitAsk = { kind: OrbitRequestKind; title: string; detail?: string; options?: string[]; recommended?: string; url?: string };
 export type OrbitAgentTools = {
-	read: () => { name: string; primary: boolean; job: string; instructions: string; plan: OrbitPlanItem[]; memory: OrbitMemory[]; requests: OrbitRequest[]; teammates: { name: string; job: string; primary: boolean; paused: boolean; homeThreadId: string }[] };
+	read: () => { name: string; primary: boolean; job: string; profile: Record<string, unknown>; instructions: string; plan: OrbitPlanItem[]; memory: OrbitMemory[]; requests: OrbitRequest[]; teammates: { name: string; job: string; primary: boolean; paused: boolean; homeThreadId: string }[] };
 	setJob: (job: string) => { job: string; saved: true };
+	/** Changes the Orbit's own name, picture, personality, autonomy, rules, check-in or alerts, when the person asks. */
+	customise: (change: Record<string, unknown>) => Promise<{ changed: string[]; profile: Record<string, unknown>; next?: string }>;
 	/** Sends another Orbit a message in its home chat, which wakes it. */
 	message: (to: string, text: string) => Promise<{ to: string; sent: true }>;
 	updatePlan: (items: OrbitPlanUpdate[]) => { plan: OrbitPlanItem[] };

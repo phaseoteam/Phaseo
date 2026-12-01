@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { WorkspaceRuntime } from "./workspaceRuntime";
 import type { OrbitAgentTools, OrbitAsk, OrbitPlanUpdate } from "../shared/orchestration";
-import { checkInLabel, defaultOrbitAvatar, orbitAnswerMessage, orbitLimits, orbitPrompt, orbitTeammateMessage, type Orbit, type OrbitCommand, type OrbitCreate, type OrbitRequest } from "../shared/orbits";
+import { checkInLabel, defaultOrbitAvatar, validateOrbitCommand, orbitAnswerMessage, orbitLimits, orbitPrompt, orbitTeammateMessage, type Orbit, type OrbitCommand, type OrbitCreate, type OrbitRequest } from "../shared/orbits";
 import type { Task } from "../shared/workspace";
 
 const now = () => new Date().toISOString();
@@ -32,26 +32,7 @@ export class OrbitService {
 		if (command.type === "create") { const orbit = await this.create(command); return { orbits: this.list(), homeTaskId: orbit.homeTaskId }; }
 		const orbit = this.store.get(command.id);
 		switch (command.type) {
-			case "update": this.store.update(orbit.id, value => {
-				if (command.name !== undefined) value.name = command.name;
-				if (command.avatar !== undefined) value.avatar = command.avatar;
-				if (command.personality !== undefined) { if (command.personality === null) delete value.personality; else value.personality = command.personality; }
-				if (command.autonomy !== undefined) value.autonomy = command.autonomy;
-				if (command.rules !== undefined) { if (command.rules.length) value.rules = command.rules; else delete value.rules; }
-				if (command.checkIn !== undefined) value.checkIn = command.checkIn;
-				if (command.notify !== undefined) { if (command.notify) delete value.notify; else value.notify = false; }
-				if (command.goal !== undefined) value.goal = command.goal;
-				if (command.instructions !== undefined) value.instructions = command.instructions;
-				if (command.workers !== undefined) { if (command.workers === null) delete value.workers; else value.workers = command.workers; }
-			});
-				if (command.name !== undefined) await this.runtime.command({ type: "update-task", id: orbit.homeTaskId, title: command.name });
-				// The check-in is a scheduled task the Orbit keeps, so it hears about a change at once. Personality, autonomy and rules go with every turn.
-				if (command.checkIn !== undefined && checkInLabel(command.checkIn) !== checkInLabel(orbit.checkIn)) await this.send(orbit, command.checkIn.cadence === "off"
-					? "The person turned off your regular check-in. Delete the scheduled task you keep for it, if any."
-					: `The person set your regular check-in to: ${checkInLabel(command.checkIn)} (their local time). Create or update the one scheduled task you keep for it (schedule_task with postInThisChat), and delete any other check-in schedule.`);
-				// A new goal or new instructions reach the Orbit at once; renaming and worker defaults show in its next state block.
-				if (command.goal !== undefined || (command.instructions !== undefined && command.instructions !== orbit.instructions)) await this.send(orbit, `The person changed this Orbit's ${command.goal !== undefined ? "job" : "instructions"}. ${command.goal !== undefined ? `New job:\n\n${command.goal}` : `New instructions:\n\n${command.instructions || "(none)"}`}\n\nAdjust the plan if it needs to change.`);
-				break;
+			case "update": await this.applyUpdate(orbit, command, true); break;
 			case "answer": {
 				const { result: request } = this.store.update(orbit.id, value => {
 					const found = value.requests.find(item => item.id === command.requestId);
@@ -99,6 +80,29 @@ export class OrbitService {
 		return { orbits: this.list() };
 	}
 
+	/** Applies a change to an Orbit. From the person, a new check-in is announced to the Orbit; from the Orbit itself (orbit_customise) it isn't. */
+	private async applyUpdate(orbit: Orbit, command: Extract<OrbitCommand, { type: "update" }>, fromPerson: boolean) {
+		this.store.update(orbit.id, value => {
+			if (command.name !== undefined) value.name = command.name;
+			if (command.avatar !== undefined) value.avatar = command.avatar;
+			if (command.personality !== undefined) { if (command.personality === null) delete value.personality; else value.personality = command.personality; }
+			if (command.autonomy !== undefined) value.autonomy = command.autonomy;
+			if (command.rules !== undefined) { if (command.rules.length) value.rules = command.rules; else delete value.rules; }
+			if (command.checkIn !== undefined) value.checkIn = command.checkIn;
+			if (command.notify !== undefined) { if (command.notify) delete value.notify; else value.notify = false; }
+			if (command.goal !== undefined) value.goal = command.goal;
+			if (command.instructions !== undefined) value.instructions = command.instructions;
+			if (command.workers !== undefined) { if (command.workers === null) delete value.workers; else value.workers = command.workers; }
+		});
+		if (command.name !== undefined) await this.runtime.command({ type: "update-task", id: orbit.homeTaskId, title: command.name });
+		// The check-in is a scheduled task the Orbit keeps, so it hears about a change at once. Personality, autonomy and rules go with every turn.
+		if (fromPerson && command.checkIn !== undefined && checkInLabel(command.checkIn) !== checkInLabel(orbit.checkIn)) await this.send(orbit, command.checkIn.cadence === "off"
+			? "The person turned off your regular check-in. Delete the scheduled task you keep for it, if any."
+			: `The person set your regular check-in to: ${checkInLabel(command.checkIn)} (their local time). Create or update the one scheduled task you keep for it (schedule_task with postInThisChat), and delete any other check-in schedule.`);
+		// A new goal or new instructions reach the Orbit at once; renaming and worker defaults show in its next state block.
+		if (command.goal !== undefined || (command.instructions !== undefined && command.instructions !== orbit.instructions)) await this.send(orbit, `The person changed this Orbit's ${command.goal !== undefined ? "job" : "instructions"}. ${command.goal !== undefined ? `New job:\n\n${command.goal}` : `New instructions:\n\n${command.instructions || "(none)"}`}\n\nAdjust the plan if it needs to change.`);
+	}
+
 	private async create(command: OrbitCreate) {
 		const id = randomUUID(), at = now();
 		const home = this.runtime.createThread({ type: "create-task", harness: command.lead.harness, model: command.lead.model, mode: "code", permissionMode: "full-access",
@@ -122,6 +126,12 @@ export class OrbitService {
 			if (Boolean(value.primary) === primary || (id === undefined && value.id !== clear)) continue;
 			this.store.update(value.id, next => { if (primary) next.primary = true; else delete next.primary; });
 		}
+	}
+
+	/** What orbit_read and orbit_customise show of the Orbit's own settings. */
+	private profile(orbit: Orbit) {
+		const avatar = orbit.avatar ?? defaultOrbitAvatar;
+		return { name: orbit.name, picture: avatar.kind === "image" ? { kind: "image" } : avatar.kind === "character" ? avatar : { kind: "shape", shape: avatar.shape, color: avatar.color }, personality: orbit.personality ?? null, autonomy: orbit.autonomy ?? "balanced", rules: orbit.rules ?? [], checkIn: orbit.checkIn ?? { cadence: "off", time: "09:00" }, alerts: orbit.notify !== false };
 	}
 
 	private teammates(orbit: Orbit) { return this.list().filter(value => value.id !== orbit.id && !value.archived); }
@@ -157,7 +167,21 @@ export class OrbitService {
 		if (!orbit || orbit.archived) return undefined;
 		const update = <T>(change: (value: Orbit) => T) => { const { result } = this.store.update(orbit.id, change); this.onChange(); return result; };
 		return {
-			read: () => { const value = this.store.get(orbit.id); return { name: value.name, primary: Boolean(value.primary), job: value.goal, instructions: value.instructions, plan: value.plan, memory: value.memory, requests: value.requests, teammates: this.teammates(value).map(other => ({ name: other.name, job: other.goal, primary: Boolean(other.primary), paused: Boolean(other.paused), homeThreadId: other.homeTaskId })) }; },
+			read: () => { const value = this.store.get(orbit.id); return { name: value.name, primary: Boolean(value.primary), job: value.goal, profile: this.profile(value), instructions: value.instructions, plan: value.plan, memory: value.memory, requests: value.requests, teammates: this.teammates(value).map(other => ({ name: other.name, job: other.goal, primary: Boolean(other.primary), paused: Boolean(other.paused), homeThreadId: other.homeTaskId })) }; },
+			customise: async (raw: Record<string, unknown>) => {
+				const { picture, alerts, ...rest } = raw;
+				if (picture && typeof picture === "object" && (picture as { kind?: unknown }).kind === "image") throw new Error("Pictures from files are set by the person in the Orbit's details.");
+				const rules = Array.isArray(rest.rules) ? rest.rules.map(rule => ({ id: randomUUID().slice(0, 8), ...rule as object })) : rest.rules;
+				const command = validateOrbitCommand({ type: "update", id: orbit.id, ...rest, ...rules !== undefined ? { rules } : {}, ...picture !== undefined ? { avatar: (picture as { kind?: string }).kind === "shape" ? { ...picture as object, kind: undefined } : picture } : {}, ...alerts !== undefined ? { notify: alerts } : {} });
+				if (command.type !== "update") throw new Error("Invalid change.");
+				const changed = (["name", "avatar", "personality", "autonomy", "rules", "checkIn", "notify"] as const).filter(key => command[key] !== undefined).map(key => key === "avatar" ? "picture" : key === "notify" ? "alerts" : key);
+				if (!changed.length) throw new Error("Pass at least one thing to change.");
+				const before = this.store.get(orbit.id);
+				await this.applyUpdate(before, command, false);
+				this.onChange();
+				const checkIn = command.checkIn && checkInLabel(command.checkIn) !== checkInLabel(before.checkIn) ? command.checkIn : undefined;
+				return { changed, profile: this.profile(this.store.get(orbit.id)), ...checkIn ? { next: checkIn.cadence === "off" ? "Delete the scheduled task you keep for check-ins, if any." : `Now create or update the one scheduled task you keep for check-ins (${checkInLabel(checkIn)}, schedule_task with postInThisChat).` } : {} };
+			},
 			setJob: (job: string) => update(value => { value.goal = job.trim(); return { job: value.goal, saved: true as const }; }),
 			message: async (to: string, text: string) => {
 				const from = this.store.get(orbit.id);

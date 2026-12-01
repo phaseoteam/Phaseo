@@ -157,6 +157,27 @@ describe("Orbits", () => {
 			expect(value.calls[2].text).toContain("Message from the Orbit \"Checkout\"");
 		} finally { await value.close(); }
 	});
+
+	it("changes itself when the person asks: picture, name, personality, rules, check-in and alerts", async () => {
+		const value = fixture(); try {
+			const { orbit, homeTaskId } = await value.create();
+			const tool = threadTools(value.runtime.threadTools(homeTaskId)).find(item => item.id === "orbit_customise")!;
+			const result = await tool.execute({ name: "Pit Wall", picture: { kind: "character", body: "ghost", color: "blue", eyes: "visor", accessory: "headphones" }, personality: { tone: "direct", length: "brief", emoji: false, custom: "Talk like a race engineer." }, rules: [{ action: "Merging a pull request", behaviour: "handoff" }], checkIn: { cadence: "weekdays", time: "09:00" }, alerts: false }) as { changed: string[]; next?: string };
+			expect(result.changed).toEqual(["name", "picture", "personality", "rules", "checkIn", "alerts"]);
+			expect(result.next).toContain("Weekdays at 09:00");
+			const saved = value.runtime.store.orbits.get(orbit.id);
+			expect(saved).toMatchObject({ name: "Pit Wall", avatar: { kind: "character", body: "ghost", accessory: "headphones" }, personality: { tone: "direct" }, rules: [{ action: "Merging a pull request", behaviour: "handoff" }], checkIn: { cadence: "weekdays" }, notify: false });
+			expect(saved.rules![0].id).toBeTruthy();
+			expect(value.runtime.store.getTask(homeTaskId).title).toBe("Pit Wall");
+			// The Orbit made the change itself, so nothing is queued to tell it about the check-in.
+			expect(value.runtime.store.getTask(homeTaskId).queue).toEqual([]);
+			await tool.execute({ picture: { kind: "shape", shape: "star", color: "amber" } });
+			expect(value.runtime.store.orbits.get(orbit.id).avatar).toEqual({ shape: "star", color: "amber" });
+			await expect(tool.execute({ picture: { kind: "character", body: "dragon", color: "blue", eyes: "dots", accessory: "none" } })).rejects.toThrow("Invalid body");
+			await expect(tool.execute({})).rejects.toThrow("at least one");
+			expect((value.runtime.threadTools(homeTaskId).orbit!.read().profile as { name: string }).name).toBe("Pit Wall");
+		} finally { await value.close(); }
+	});
 });
 
 describe("Orbit tool arguments", () => {
