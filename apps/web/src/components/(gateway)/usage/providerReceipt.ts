@@ -32,7 +32,7 @@ export function readProviderReceipt(detailMetadata: unknown): ProviderReceiptVie
 	const raw = (detailMetadata as Record<string, unknown>).provider_receipt;
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
 	const receipt = raw as Record<string, unknown>;
-	const keyId = typeof receipt.key_id === "string" && receipt.key_id ? receipt.key_id : null;
+	const keyId = typeof receipt.signing_key_id === "string" && receipt.signing_key_id ? receipt.signing_key_id : null;
 	const signedAt = typeof receipt.issued_at === "number" && Number.isFinite(receipt.issued_at)
 		? new Date(receipt.issued_at * 1000).toISOString()
 		: null;

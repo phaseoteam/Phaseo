@@ -10,7 +10,10 @@ export const EMPIRIOLABS_RECEIPT_ISSUER = "api.empiriolabs.ai";
 export const EMPIRIOLABS_RECEIPT_SERVED_BY = "empiriolabs-native";
 const KEYS_URL = "https://api.empiriolabs.ai/v1/receipts/keys";
 const KEYS_TTL_MS = 60 * 60 * 1000;
-const KEYS_FETCH_TIMEOUT_MS = 5_000;
+// Must stay below the audit's wait in settleProviderReceipt (2 s).
+const KEYS_FETCH_TIMEOUT_MS = 1_500;
+// After a refresh (failed, or for an unknown key id), wait this long before trying again.
+const KEYS_RETRY_AFTER_MS = 30_000;
 // Text responses are small; past this the copy is dropped rather than held in memory.
 export const MAX_RECEIPT_BODY_BYTES = 16 * 1024 * 1024;
 
@@ -30,7 +33,8 @@ export type ProviderReceiptCheck = {
 	/** Why the check failed or was skipped; null when verified. */
 	reason: string | null;
 	transport: "json" | "sse" | "header" | null;
-	key_id: string | null;
+	/** Signing key id. Named so stealth audit rows can blank it (it identifies the provider). */
+	signing_key_id: string | null;
 	model: string | null;
 	issued_at: number | null;
 };
@@ -48,7 +52,7 @@ function check(status: ReceiptStatus, reason: string | null, transport: Provider
 		status,
 		reason,
 		transport,
-		key_id: typeof receipt?.key_id === "string" ? receipt.key_id : null,
+		signing_key_id: typeof receipt?.key_id === "string" ? receipt.key_id : null,
 		model: typeof receipt?.model === "string" ? receipt.model : null,
 		issued_at: typeof receipt?.issued_at === "number" ? receipt.issued_at : null,
 	};
@@ -69,7 +73,7 @@ function endsWith(bytes: Uint8Array, suffix: string): boolean {
 	return true;
 }
 
-function concat(...parts: Uint8Array[]): Uint8Array {
+function concat(parts: Uint8Array[]): Uint8Array {
 	const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
 	let offset = 0;
 	for (const part of parts) { out.set(part, offset); offset += part.length; }
@@ -104,7 +108,7 @@ export function splitReceipt(body: Uint8Array, headerReceipt: string | null):
 		if (!endsWith(trimmed, "}}")) return { ok: false, transport: "json", reason: "malformed_receipt" };
 		const receipt = parseReceipt(trimmed.subarray(at + JSON_MEMBER.length - 1, trimmed.length - 1));
 		if (!receipt) return { ok: false, transport: "json", reason: "malformed_receipt" };
-		return { ok: true, transport: "json", covered: concat(trimmed.subarray(0, at), encoder.encode("}")), receipt };
+		return { ok: true, transport: "json", covered: concat([trimmed.subarray(0, at), encoder.encode("}")]), receipt };
 	}
 	const at = lastIndexOf(body, STREAM_COMMENT);
 	if (at < 0) return { ok: false, transport: "sse", reason: "no_receipt" };
@@ -150,6 +154,8 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 }
 
 let keyCache: { keys: ReceiptKey[]; fetchedAt: number } | null = null;
+let inflight: Promise<ReceiptKey[] | null> | null = null;
+let lastAttemptAt = 0;
 
 async function fetchKeys(fetchImpl: typeof fetch): Promise<ReceiptKey[] | null> {
 	try {
@@ -165,21 +171,57 @@ async function fetchKeys(fetchImpl: typeof fetch): Promise<ReceiptKey[] | null> 
 	}
 }
 
-/** Looks a key up in the cached live list, refreshing once when the id is unknown or the list is stale. */
-export async function resolveReceiptKey(keyId: string, fetchImpl: typeof fetch = fetch): Promise<ReceiptKey | null> {
+/** One shared refresh at a time, and at most one attempt per KEYS_RETRY_AFTER_MS. */
+function refreshKeys(fetchImpl: typeof fetch): Promise<ReceiptKey[] | null> {
+	if (inflight) return inflight;
+	if (Date.now() - lastAttemptAt < KEYS_RETRY_AFTER_MS) return Promise.resolve(null);
+	lastAttemptAt = Date.now();
+	inflight = fetchKeys(fetchImpl)
+		.then((keys) => {
+			if (keys) keyCache = { keys, fetchedAt: Date.now() };
+			return keys;
+		})
+		.finally(() => { inflight = null; });
+	return inflight;
+}
+
+/** Starts loading the key list while a response body streams, so the check doesn't wait on it later. */
+export function prefetchReceiptKeys(fetchImpl: typeof fetch = fetch): void {
+	if (keyCache && Date.now() - keyCache.fetchedAt < KEYS_TTL_MS) return;
+	void refreshKeys(fetchImpl);
+}
+
+export type ReceiptKeyLookup =
+	| { status: "found"; key: ReceiptKey }
+	/** A live key list was loaded and this id isn't usable in it (absent, revoked). */
+	| { status: "unknown" }
+	/** No live key list could be loaded, and the pinned key doesn't match. */
+	| { status: "unavailable" };
+
+/**
+ * Looks a key up in the live list, refreshing it when stale or when the id is unknown.
+ * The live list is authoritative once loaded: the pinned key is used only when no live
+ * list has ever loaded, so a key EmpirioLabs revokes or drops stops verifying.
+ */
+export async function resolveReceiptKey(keyId: string, fetchImpl: typeof fetch = fetch): Promise<ReceiptKeyLookup> {
 	const usable = (keys: ReceiptKey[]) => keys.find((k) => k.key_id === keyId && (k.status === "current" || k.status === "retired")) ?? null;
-	const fresh = keyCache && Date.now() - keyCache.fetchedAt < KEYS_TTL_MS;
-	if (fresh) {
-		const hit = usable(keyCache!.keys);
-		if (hit) return hit;
+	if (keyCache && Date.now() - keyCache.fetchedAt < KEYS_TTL_MS) {
+		const hit = usable(keyCache.keys);
+		if (hit) return { status: "found", key: hit };
 	}
-	const fetched = await fetchKeys(fetchImpl);
-	if (fetched) keyCache = { keys: fetched, fetchedAt: Date.now() };
-	return usable(fetched ?? keyCache?.keys ?? []) ?? usable(PINNED_KEYS);
+	await refreshKeys(fetchImpl);
+	if (keyCache) {
+		const hit = usable(keyCache.keys);
+		return hit ? { status: "found", key: hit } : { status: "unknown" };
+	}
+	const pinned = usable(PINNED_KEYS);
+	return pinned ? { status: "found", key: pinned } : { status: "unavailable" };
 }
 
 export function resetReceiptKeyCacheForTests(): void {
 	keyCache = null;
+	inflight = null;
+	lastAttemptAt = 0;
 }
 
 async function verifySignature(receipt: Receipt, key: ReceiptKey): Promise<string | null> {
@@ -211,9 +253,10 @@ export async function verifyEmpirioLabsReceipt(input: {
 		return check("invalid", "wrong_issuer", transport, receipt);
 	}
 	if (typeof receipt.key_id !== "string") return check("invalid", "unknown_key", transport, receipt);
-	const key = await resolveReceiptKey(receipt.key_id, input.fetchImpl);
-	if (!key) return check("invalid", "unknown_key", transport, receipt);
-	const signatureError = await verifySignature(receipt, key);
+	const lookup = await resolveReceiptKey(receipt.key_id, input.fetchImpl);
+	if (lookup.status === "unavailable") return check("unchecked", "key_list_unavailable", transport, receipt);
+	if (lookup.status === "unknown") return check("invalid", "unknown_key", transport, receipt);
+	const signatureError = await verifySignature(receipt, lookup.key);
 	if (signatureError) return check("invalid", signatureError, transport, receipt);
 	const requestBytes = typeof input.requestBody === "string" ? encoder.encode(input.requestBody) : input.requestBody;
 	if (receipt.request_sha256 !== await sha256Hex(requestBytes)) return check("invalid", "request_hash_mismatch", transport, receipt);
@@ -240,6 +283,7 @@ export function tapEmpirioLabsReceipt(
 		settle(check("unchecked", "no_body", null));
 		return { response: upstream, receipt };
 	}
+	prefetchReceiptKeys(options.fetchImpl);
 	const headerReceipt = upstream.headers.get("x-receipt");
 	const chunks: Uint8Array[] = [];
 	let size = 0;
@@ -255,8 +299,13 @@ export function tapEmpirioLabsReceipt(
 		},
 		flush() {
 			if (overflow) { settle(check("unchecked", "body_too_large", null)); return; }
-			verifyEmpirioLabsReceipt({ requestBody, responseBody: concat(...chunks), headerReceipt, fetchImpl: options.fetchImpl })
-				.then(settle, () => settle(check("unchecked", "verifier_error", null)));
+			// Nothing here may throw into the stream: the body has already gone to the client.
+			try {
+				verifyEmpirioLabsReceipt({ requestBody, responseBody: concat(chunks), headerReceipt, fetchImpl: options.fetchImpl })
+					.then(settle, () => settle(check("unchecked", "verifier_error", null)));
+			} catch {
+				settle(check("unchecked", "verifier_error", null));
+			}
 		},
 		cancel() {
 			settle(check("unchecked", "body_not_read", null));
@@ -278,7 +327,7 @@ export function logReceiptOutcome(requestId: string | undefined, result: Provide
 		reason: result.reason,
 		transport: result.transport,
 		model: result.model,
-		keyId: result.key_id,
+		keyId: result.signing_key_id,
 	});
 }
 

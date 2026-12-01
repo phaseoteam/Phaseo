@@ -15,7 +15,8 @@ const MODEL_KEYS = new Set([
     "providerModelSlug",
 ]);
 const PROVIDER_MODEL_KEYS = new Set(["provider_model_id", "providerModelId"]);
-const UPSTREAM_KEYS = new Set(["upstream_route", "upstreamRoute", "upstream_url", "upstreamUrl"]);
+// signing_key_id: a provider's receipt-signing key (provider_receipt) identifies the provider.
+const UPSTREAM_KEYS = new Set(["upstream_route", "upstreamRoute", "upstream_url", "upstreamUrl", "signing_key_id"]);
 
 function publicModelFor(args: Record<string, unknown>): string | null {
     const requested = args.requestedModel;

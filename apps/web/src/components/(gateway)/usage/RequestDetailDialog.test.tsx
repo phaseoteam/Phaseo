@@ -59,7 +59,7 @@ describe("RequestDetailDialog", () => {
 		const withReceipt = (provider_receipt: Record<string, unknown>) => renderToStaticMarkup(
 			<RequestDetailDialog open onOpenChange={() => {}} providerName="EmpirioLabs AI" request={{ ...historicalRequestWithoutCollections, provider: "empiriolabs", detail_metadata: { provider_receipt } }} />,
 		);
-		const verified = withReceipt({ provider: "empiriolabs", status: "verified", reason: null, transport: "json", key_id: "35e175bcb43aadf4", model: "qwen3-5-9b", issued_at: 1796122976 });
+		const verified = withReceipt({ provider: "empiriolabs", status: "verified", reason: null, transport: "json", signing_key_id: "35e175bcb43aadf4", model: "qwen3-5-9b", issued_at: 1796122976 });
 		expect(verified).toContain("Inference receipt");
 		expect(verified).toContain("Verified");
 		expect(withReceipt({ status: "invalid", reason: "response_hash_mismatch" })).toContain("Failed: response changed");

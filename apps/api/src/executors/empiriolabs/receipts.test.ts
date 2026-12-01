@@ -62,7 +62,7 @@ describe("EmpirioLabs receipts", () => {
 		const { fetchImpl, sign, keyId } = await makeSigner();
 		const receipt = await sign(request, jsonBody);
 		const result = await verifyEmpirioLabsReceipt({ requestBody: request, responseBody: encoder.encode(withJsonReceipt(receipt)), fetchImpl });
-		expect(result).toMatchObject({ status: "verified", reason: null, transport: "json", key_id: keyId, model: "qwen3-5-9b" });
+		expect(result).toMatchObject({ status: "verified", reason: null, transport: "json", signing_key_id: keyId, model: "qwen3-5-9b" });
 	});
 
 	it("verifies a stream receipt sent as the final SSE comment", async () => {
@@ -148,6 +148,53 @@ describe("EmpirioLabs receipts", () => {
 		// Signed by a test key, so the pinned production key must reject it rather than skip the check.
 		expect(await verifyEmpirioLabsReceipt({ requestBody: request, responseBody: encoder.encode(withJsonReceipt(receipt)), fetchImpl: failing }))
 			.toMatchObject({ status: "invalid", reason: "bad_signature" });
+	});
+
+	it("treats a loaded key list as authoritative over the pinned key", async () => {
+		const { sign } = await makeSigner();
+		const receipt = await sign(request, jsonBody, { key_id: "35e175bcb43aadf4" });
+		const revoked = vi.fn(async () => Response.json({ keys: [{ key_id: "35e175bcb43aadf4", public_key: "l6bcd71A2fgjZ5K6byqN8CTPmeYcqup2gC3IuAxUYfk", status: "revoked" }] })) as unknown as typeof fetch;
+		expect(await verifyEmpirioLabsReceipt({ requestBody: request, responseBody: encoder.encode(withJsonReceipt(receipt)), fetchImpl: revoked }))
+			.toMatchObject({ status: "invalid", reason: "unknown_key" });
+	});
+
+	it("records an unreachable key list as unchecked, not as a forged receipt", async () => {
+		const { sign } = await makeSigner();
+		const receipt = await sign(request, jsonBody);
+		const failing = vi.fn(async () => new Response("down", { status: 503 })) as unknown as typeof fetch;
+		expect(await verifyEmpirioLabsReceipt({ requestBody: request, responseBody: encoder.encode(withJsonReceipt(receipt)), fetchImpl: failing }))
+			.toMatchObject({ status: "unchecked", reason: "key_list_unavailable" });
+	});
+
+	it("shares one key fetch between concurrent checks and backs off after a miss", async () => {
+		const { fetchImpl, sign } = await makeSigner();
+		const receipt = await sign(request, jsonBody);
+		const body = encoder.encode(withJsonReceipt(receipt));
+		const results = await Promise.all(Array.from({ length: 5 }, () => verifyEmpirioLabsReceipt({ requestBody: request, responseBody: body, fetchImpl })));
+		expect(results.every((r) => r.status === "verified")).toBe(true);
+		const unknown = await sign(request, jsonBody, { key_id: "0000000000000000" });
+		await verifyEmpirioLabsReceipt({ requestBody: request, responseBody: encoder.encode(withJsonReceipt(unknown)), fetchImpl });
+		await verifyEmpirioLabsReceipt({ requestBody: request, responseBody: encoder.encode(withJsonReceipt(unknown)), fetchImpl });
+		expect(fetchImpl).toHaveBeenCalledTimes(1);
+	});
+
+	it("handles a body split into very many chunks without breaking the stream", async () => {
+		const { fetchImpl, sign } = await makeSigner();
+		const frames = Array.from({ length: 150_000 }, (_, i) => `: ${i % 10}\n`).join("") + "\n" + sseBody;
+		const receipt = await sign(request, frames);
+		const bytes = encoder.encode(`${frames}: receipt ${JSON.stringify(receipt)}\n\n`);
+		const tailStart = bytes.length - 2_000;
+		const upstream = new Response(new ReadableStream({
+			start(controller) {
+				for (let i = 0; i < 150_000; i++) controller.enqueue(bytes.subarray(i * 4, i * 4 + 4));
+				controller.enqueue(bytes.subarray(600_000));
+				controller.close();
+			},
+		}));
+		expect(tailStart).toBeGreaterThan(0);
+		const tapped = tapEmpirioLabsReceipt(upstream, request, { fetchImpl });
+		expect((await tapped.response.arrayBuffer()).byteLength).toBe(bytes.length);
+		expect(await tapped.receipt).toMatchObject({ status: "verified", transport: "sse" });
 	});
 
 	it("does not hold up the request log for a check that never settles", async () => {

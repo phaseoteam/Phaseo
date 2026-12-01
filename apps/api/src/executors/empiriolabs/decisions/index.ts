@@ -39,7 +39,15 @@ export const executor: ProviderExecutor = async args => {
 		: null;
 	const completed = await completeSystemOne(args, tapped?.response ?? upstream, keyInfo,
 		args.meta.returnUpstreamRequest || args.meta.echoUpstreamRequest ? requestBody : undefined);
-	const result = tapped ? { ...completed, providerReceipt: tapped.receipt } : completed;
+	// Upstream timing is keyed by the original Response, so read it from that one.
+	const headersMs = args.upstreamTiming?.timingFor(upstream)?.headersMs;
+	const result = tapped
+		? {
+			...completed,
+			providerReceipt: tapped.receipt,
+			...(completed.timing || headersMs === undefined ? {} : { timing: { latencyMs: headersMs, generationMs: headersMs } }),
+		}
+		: completed;
 	// Decisions bill the full state and questions once, using input tokens only.
 	// All input modalities share Aplomb's input-token rate.
 	if (result.kind === "completed" && result.upstream.ok && result.rawResponse?.usage?.output_tokens !== 0) {

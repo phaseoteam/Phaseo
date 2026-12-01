@@ -2,6 +2,14 @@ import { describe, expect, it } from "vitest";
 import { protectStealthAuditArgs, sanitizeStealthMetadata } from "./stealth-identity";
 
 describe("stealth audit identity", () => {
+    it("blanks the provider receipt signing key, which identifies the provider", () => {
+        const out = sanitizeStealthMetadata({ provider_receipt: { provider: "empiriolabs", status: "verified", signing_key_id: "35e175bcb43aadf4", model: "qwen3-5-9b" } }, "stealth/model") as any;
+        expect(out.provider_receipt.signing_key_id).toBeNull();
+        expect(out.provider_receipt.provider).not.toBe("empiriolabs");
+        expect(out.provider_receipt.model).toBe("stealth/model");
+        expect(out.provider_receipt.status).toBe("verified");
+    });
+
     it("leaves ordinary model audits unchanged", () => {
         const input = { model: "openai/gpt-5", provider: "openai" };
         expect(protectStealthAuditArgs(input)).toBe(input);
