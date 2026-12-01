@@ -1,14 +1,11 @@
 /*
- * Self-hosted variable fonts (Fontsource). Montserrat is the default family;
- * the script-specific families are only selected by the locale that needs
- * them (globals.css picks one per `data-font` on <html>), and each @font-face
- * uses unicode-range, so an English page never downloads them.
+ * Self-hosted variable fonts (Fontsource). Montserrat is the default family.
+ * The script-specific families (Arabic, Devanagari, Japanese, Simplified
+ * Chinese) live in ./script-fonts and are linked only by pages in a locale that
+ * uses them: their @font-face lists are ~200 KB of render-blocking CSS that a
+ * Latin page never needs. globals.css picks the family per `data-font` on <html>.
  */
 @import "@fontsource-variable/montserrat";
-@import "@fontsource-variable/noto-sans-arabic";
-@import "@fontsource-variable/noto-sans-devanagari";
-@import "@fontsource-variable/noto-sans-jp";
-@import "@fontsource-variable/noto-sans-sc";
 
 /*
  * A metric-matched stand-in shown until Montserrat arrives, the same one Next's
