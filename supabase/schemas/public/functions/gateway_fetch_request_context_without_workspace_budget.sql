@@ -24,6 +24,7 @@ declare
   v_key_active        boolean;
   v_key_team_ok       boolean;
   v_soft_blocked      boolean;
+  v_workspace_restricted boolean;
 
   v_day_req_limit     bigint;
   v_wk_req_limit      bigint;
@@ -258,12 +259,16 @@ begin
     (k.status = 'active'),
     (k.workspace_id = gateway_fetch_request_context_without_workspace_budget.workspace_id),
     k.soft_blocked,
+    -- Restricted workspaces (public.workspaces.restricted_at) are refused below; read in the
+    -- same statement so the check adds no round trip.
+    (select w.restricted_at is not null from public.workspaces w where w.id = k.workspace_id),
     k.daily_limit_requests,   k.weekly_limit_requests,   k.monthly_limit_requests,
     k.daily_limit_cost_nanos, k.weekly_limit_cost_nanos, k.monthly_limit_cost_nanos
   into
     v_key_active,
     v_key_team_ok,
     v_soft_blocked,
+    v_workspace_restricted,
     v_day_req_limit, v_wk_req_limit, v_mo_req_limit,
     v_day_cost_limit, v_wk_cost_limit, v_mo_cost_limit
   from public.keys k
@@ -281,6 +286,9 @@ begin
   end if;
 
   key_status := jsonb_build_object('ok', true, 'mode', 'first_party');
+  if coalesce(v_workspace_restricted, false) then
+    key_status := jsonb_build_object('ok', false, 'mode', 'first_party', 'reason', 'workspace_restricted');
+  end if;
 
   -- credit check
   credit_status :=

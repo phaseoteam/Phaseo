@@ -32,6 +32,17 @@ CREATE INDEX workspace_invites_inviter_user_id_idx ON public.workspace_invites U
 
 CREATE INDEX workspace_invites_preview_idx ON public.workspace_invites USING btree (token_preview);
 
+CREATE TRIGGER refuse_restricted_workspace_insert
+  BEFORE INSERT ON public.workspace_invites
+  FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
+CREATE TRIGGER refuse_restricted_workspace_move
+  BEFORE UPDATE OF workspace_id ON public.workspace_invites
+  FOR EACH ROW
+  WHEN ((old.workspace_id IS DISTINCT FROM new.workspace_id))
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
 CREATE TRIGGER workspace_invites_role_policy_guard
   BEFORE INSERT OR UPDATE ON public.workspace_invites
   FOR EACH ROW

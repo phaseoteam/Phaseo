@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { shouldRedirectToOnboardingAfterLogin } from "./post-login-onboarding";
 import { resolvePostLoginDestination } from "./post-login-landing";
+import { shouldSendSignupWelcome } from "./post-login-welcome";
 
 describe("shouldRedirectToOnboardingAfterLogin", () => {
 	it("shows onboarding for newly-created personal workspaces without completion", () => {
@@ -85,5 +86,24 @@ describe("resolvePostLoginDestination", () => {
 			landingPage,
 			showOnboarding: false,
 		})).toBe("/");
+	});
+});
+
+describe("shouldSendSignupWelcome", () => {
+	it("welcomes new sign-ups", () => {
+		expect(shouldSendSignupWelcome({ createdPersonalTeam: true, email: "person@example.com", workspaceRestricted: false })).toBe(true);
+	});
+
+	it("skips sign-ups whose workspace started restricted (blocklisted email domain)", () => {
+		expect(shouldSendSignupWelcome({ createdPersonalTeam: true, email: "rh3f24170c@euploading.com", workspaceRestricted: true })).toBe(false);
+	});
+
+	it("skips the welcome when the restriction lookup failed", () => {
+		expect(shouldSendSignupWelcome({ createdPersonalTeam: true, email: "person@example.com", workspaceRestricted: null })).toBe(false);
+	});
+
+	it("skips existing users and missing emails", () => {
+		expect(shouldSendSignupWelcome({ createdPersonalTeam: false, email: "person@example.com", workspaceRestricted: false })).toBe(false);
+		expect(shouldSendSignupWelcome({ createdPersonalTeam: true, email: null, workspaceRestricted: false })).toBe(false);
 	});
 });

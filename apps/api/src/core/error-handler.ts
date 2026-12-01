@@ -566,6 +566,8 @@ export function classifyErrorType(args: {
         "unsupported_model_or_endpoint",
         // A 403 the request's location or residency requirements caused, not a key or gateway fault.
         "model_region_unavailable",
+        // Staff restricted the workspace: expected refusals, not a gateway fault.
+        "workspace_restricted",
         "unsupported_modalities",
         "bad_request",
         "missing_required",

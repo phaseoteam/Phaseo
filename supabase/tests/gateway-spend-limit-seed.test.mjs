@@ -105,6 +105,8 @@ try {
     date_trunc('week', now() at time zone 'utc')::timestamptz as week, date_trunc('month', now() at time zone 'utc')::timestamptz as month`)).rows[0];
   const at = (base, offsetMs) => new Date(base.getTime() + offsetMs).toISOString();
   await db.exec(`
+    -- Read by the request context since workspace restricted mode (20261201115800).
+    alter table public.workspaces add column if not exists restricted_at timestamptz;
     insert into public.workspaces(id, created_at, tier) values ('${workspace}', now(), 'basic'), ('${otherWorkspace}', now(), 'basic');
     insert into public.wallets(workspace_id, balance_nanos, reserved_nanos) values ('${workspace}', 5000000000, 0);
     insert into public.keys(id, workspace_id, name, status, soft_blocked, created_at,
@@ -172,9 +174,11 @@ try {
     assert.equal(seed.month_start, context.key_limit_ok.buckets.monthly.window_start);
   }
   const cappedSeed = seed.keys.find((key) => key.key_id === capped);
+  // On the 1st of the month (UTC) the month-start row (11) is also today's.
+  const monthStartIsToday = bounds.day.getTime() === bounds.month.getTime();
   // Two successful requests; the failed but charged one (999) counts toward cost only, the free one not at all.
-  assert.equal(cappedSeed.used.daily.requests, 2);
-  assert.equal(cappedSeed.used.daily.cost_nanos, 100 + 999);
+  assert.equal(cappedSeed.used.daily.requests, 2 + (monthStartIsToday ? 1 : 0));
+  assert.equal(cappedSeed.used.daily.cost_nanos, 100 + 999 + (monthStartIsToday ? 11 : 0));
   const unlimitedSeed = seed.keys.find((key) => key.key_id === unlimited);
   assert.deepEqual([unlimitedSeed.limited, unlimitedSeed.used], [false, null], 'unlimited keys need no history read');
 
@@ -183,7 +187,7 @@ try {
   const withoutNow = ({ now: _now, ...rest }) => rest;
   assert.deepEqual(withoutNow(seed.budget_status), withoutNow(budget));
   // Positive-cost requests whether or not they succeeded (today-failed was charged 999), plus the hold.
-  assert.equal(seed.budget_status.budgets.find((entry) => entry.interval === 'daily').usage_nanos, 100 + 5 + 3 + 999 + 40);
+  assert.equal(seed.budget_status.budgets.find((entry) => entry.interval === 'daily').usage_nanos, 100 + 5 + 3 + 999 + 40 + (monthStartIsToday ? 11 : 0));
 
   // Recorded requests are excluded from the counts and returned when persisted.
   const excluded = await one(`select public.gateway_spend_limit_seed('${workspace}', ${keyIds}, array['today-1', 'month-start', 'not-yet-written']) as value`);
@@ -200,7 +204,7 @@ try {
   const usageOf = (status, interval) => status.budgets.find((entry) => entry.interval === interval).usage_nanos;
   assert.deepEqual(excluded.budget_status.budgets, seed.budget_status.budgets);
   const excludedV2 = await one(`select public.gateway_spend_limit_seed('${workspace}', ${keyIds}, array['today-1', 'month-start', 'not-yet-written'], 2) as value`);
-  assert.equal(usageOf(excludedV2.budget_status, 'daily'), usageOf(seed.budget_status, 'daily') - 100);
+  assert.equal(usageOf(excludedV2.budget_status, 'daily'), usageOf(seed.budget_status, 'daily') - 100 - (monthStartIsToday ? 11 : 0));
   assert.equal(usageOf(excludedV2.budget_status, 'lifetime'), usageOf(seed.budget_status, 'lifetime') - 111);
   assert.deepEqual(excludedV2.keys, excluded.keys, 'key usage is the same under both versions');
   assert.deepEqual(seed.department_budgets, [], 'no department budgets yet');

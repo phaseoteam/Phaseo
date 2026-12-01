@@ -9,6 +9,7 @@ CREATE TABLE "public"."workspaces" (
   "publisher_handle" text                     NOT NULL,
   "workspace_kind"   text                     NOT NULL DEFAULT 'personal'::text,
   "logo_url"         text,
+  "restricted_at"    timestamp with time zone,
   CONSTRAINT "workspaces_billing_mode_check" CHECK ((billing_mode = ANY (ARRAY['wallet'::text, 'invoice'::text]))),
   CONSTRAINT "workspaces_logo_url_safe" CHECK (((logo_url IS NULL) OR (logo_url ~ '^https://'::text) OR (logo_url ~ '^/api/_web/profile-avatars/workspaces/'::text))),
   CONSTRAINT "workspaces_pkey" PRIMARY KEY (id),
@@ -33,10 +34,20 @@ CREATE TRIGGER aaa_workspaces_capture_usage_identity
   EXECUTE FUNCTION private.capture_usage_workspace_identity();
 
 CREATE TRIGGER gateway_workspace_publication
-  AFTER UPDATE OF tier, billing_mode ON public.workspaces
+  AFTER UPDATE OF tier, billing_mode, restricted_at ON public.workspaces
   FOR EACH ROW
-  WHEN (((old.tier IS DISTINCT FROM new.tier) OR (old.billing_mode IS DISTINCT FROM new.billing_mode)))
+  WHEN (((old.tier IS DISTINCT FROM new.tier) OR (old.billing_mode IS DISTINCT FROM new.billing_mode) OR (old.restricted_at IS DISTINCT FROM new.restricted_at)))
   EXECUTE FUNCTION private.capture_gateway_workspace_publication();
+
+CREATE TRIGGER workspaces_apply_signup_restriction
+  BEFORE INSERT ON public.workspaces
+  FOR EACH ROW
+  EXECUTE FUNCTION private.apply_workspace_signup_restriction();
+
+CREATE TRIGGER refuse_restricted_workspace_delete
+  BEFORE DELETE ON public.workspaces
+  FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
 
 CREATE TRIGGER set_workspace_kind_trigger
   BEFORE INSERT OR UPDATE OF name, tier, workspace_kind ON public.workspaces
@@ -113,6 +124,8 @@ CREATE POLICY "teams: insert self-owned" ON "public"."workspaces"
 COMMENT ON COLUMN "public"."workspaces"."logo_url" IS 'Workspace-managed logo displayed on private catalogue resources and workspace surfaces.';
 
 COMMENT ON COLUMN "public"."workspaces"."publisher_handle" IS 'Globally unique marketplace namespace used by public workspace resources.';
+
+COMMENT ON COLUMN "public"."workspaces"."restricted_at" IS 'When staff (or the sign-up domain blocklist) restricted this workspace; null when unrestricted. Members cannot write it (no column grant). The reason and actor live in workspace_restriction_events.';
 
 COMMENT ON COLUMN "public"."workspaces"."workspace_kind" IS 'Structural workspace persona. Commercial access remains defined by tier, billing mode, and entitlements.';
 

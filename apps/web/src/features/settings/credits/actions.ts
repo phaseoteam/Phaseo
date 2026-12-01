@@ -16,6 +16,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { normaliseCountryCode } from "@/lib/countryCodes";
 import { getStripe } from "@/lib/stripe";
 import { requireActiveTeamStripeCustomer } from "@/lib/server/activeTeamStripe";
+import { WORKSPACE_RESTRICTED_PURCHASE_MESSAGE } from "@/lib/server/workspaceRestriction";
 import { isValidTopUpAmountPence, TOP_UP_CURRENCY } from "@/lib/server/topUpValidation";
 
 type PurchaseLocationPreview = {
@@ -336,10 +337,20 @@ export const ChargeSavedPayment = createServerFn({ method: "POST" })
 		const workspaceId = args.workspace_id ?? (await resolveWorkspaceIdFromActiveCookie());
 		await requireWorkspaceMembership(supabase, user.id, workspaceId, ["owner", "admin"]);
 		if (!isValidTopUpAmountPence(args.amount_pence)) throw new Error("Invalid top-up amount");
-		const { customerId } = await requireActiveTeamStripeCustomer({
-			workspaceId,
-			roles: ["owner", "admin"],
-		});
+		let customerId: string;
+		try {
+			({ customerId } = await requireActiveTeamStripeCustomer({
+				workspaceId,
+				roles: ["owner", "admin"],
+				// Restricted mode: refused before the wallet read and any Stripe call.
+				refuseRestricted: true,
+			}));
+		} catch (error) {
+			if (error instanceof Error && error.message === "workspace_restricted") {
+				return { ok: false, status: 403, data: { error: "workspace_restricted", message: WORKSPACE_RESTRICTED_PURCHASE_MESSAGE } };
+			}
+			throw error;
+		}
 		const paymentMethodId = args.paymentMethodId ?? args.payment_method_id ?? null;
 		if (paymentMethodId) {
 			const paymentMethod = await getStripe().paymentMethods.retrieve(paymentMethodId);

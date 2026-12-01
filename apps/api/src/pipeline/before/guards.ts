@@ -6,12 +6,13 @@
 import * as z from "zod";
 import type { Endpoint, RequestBetaOptions, RequestLabel, RequestMeta } from "@core/types";
 import { getEdgeMeta } from "@core/edge";
-import { getBindings } from "@/runtime/env";
+import { getBindings, getSupabaseAdmin } from "@/runtime/env";
 import {
     isBodyOnlyTextSessionEndpoint,
     normalizeTextBodySessionId,
 } from "@core/session-id";
 import { err } from "./http";
+import { withErrorObject } from "@core/error-object";
 import { extractModel, formatZodErrors, buildProviderCandidatesWithDiagnostics } from "./utils";
 import { fetchGatewayContext } from "./context";
 import { describeRetiredModel, findRetiredModelNotice } from "./retiredModels";
@@ -240,6 +241,96 @@ function keyLimitExceededResponse(gate: GateCheck, args: { workspaceId: string; 
 	const retryAfter = keyLimitRetryAfterSeconds(gate.resetAt, gate.now);
 	if (retryAfter != null) response.headers.set("Retry-After", String(retryAfter));
 	return response;
+}
+
+export const WORKSPACE_RESTRICTED_REASON = "workspace_restricted";
+
+/** The 403 every request from a restricted workspace gets, whichever endpoint or model it asks for. */
+export function workspaceRestrictedResponse(args: { workspaceId: string; requestId: string }): Response {
+	return err("workspace_restricted", {
+		reason: WORKSPACE_RESTRICTED_REASON,
+		request_id: args.requestId,
+		workspace_id: args.workspaceId,
+	});
+}
+
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+export function isMutatingMethod(method: string): boolean {
+	return MUTATING_METHODS.has(method.toUpperCase());
+}
+
+/**
+ * Writes that only take access away, so a restricted workspace can still shut off credentials
+ * it already has: deleting an API key (and clearing its cache entry), a management key, a BYOK
+ * provider key, an OAuth client, a workload identity trust policy or an authorised app, and
+ * revoking a SCIM token. Matched on method plus the path under /v1 (the control routes mount
+ * at the root of /v1). Everything else that creates or changes something stays refused.
+ */
+const RESTRICTED_REVOCATION_ROUTES: ReadonlyArray<{ method: string; path: RegExp }> = [
+	{ method: "DELETE", path: /^\/keys\/[^/]+$/ },
+	{ method: "POST", path: /^\/keys\/[^/]+\/invalidate$/ },
+	{ method: "DELETE", path: /^\/management-keys\/[^/]+$/ },
+	{ method: "DELETE", path: /^\/byok\/[^/]+$/ },
+	{ method: "DELETE", path: /^\/identity\/scim\/tokens\/[^/]+$/ },
+	{ method: "DELETE", path: /^\/oauth-clients\/[^/]+$/ },
+	{ method: "DELETE", path: /^\/workload-identity\/policies\/[^/]+$/ },
+	{ method: "DELETE", path: /^\/me\/authorized-apps\/[^/]+$/ },
+];
+
+/** True for the credential revocations a restricted workspace may still make. */
+export function isRestrictedRevocationRequest(method: string, url: string): boolean {
+	let pathname: string;
+	try {
+		pathname = new URL(url).pathname;
+	} catch {
+		return false;
+	}
+	const path = pathname.replace(/\/+$/, "").replace(/^\/v1(?=\/)/, "").replace(/^\/control(?=\/)/, "");
+	const upper = method.toUpperCase();
+	return RESTRICTED_REVOCATION_ROUTES.some((route) => route.method === upper && route.path.test(path));
+}
+
+/** A failed restriction lookup on a write: temporary, so the caller retries rather than giving up. */
+export function workspaceRestrictionUnavailableResponse(args: { workspaceId: string; requestId: string }): Response {
+	const status = 503;
+	const body = withErrorObject({
+		error: "workspace_status_unavailable",
+		message: "Could not confirm this workspace's status, so the change was not made. Retry shortly.",
+		retryable: true,
+		request_id: args.requestId,
+		workspace_id: args.workspaceId,
+	}, status, { retryAfter: "1" });
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Retry-After": "1" },
+	});
+}
+
+/**
+ * Control-plane writes for a restricted workspace get the same 403 workspace_restricted as its
+ * gateway requests; reads and credential revocations stay open. Null when the request may go
+ * ahead. A failed lookup on a write fails closed with a retryable 503: not every write is
+ * covered by the database backstop (private.refuse_restricted_workspace_write), presets for one.
+ */
+export async function guardWorkspaceNotRestricted(args: { method: string; url?: string; workspaceId: string; requestId: string }): Promise<Response | null> {
+	if (!isMutatingMethod(args.method) || !args.workspaceId) return null;
+	if (args.url && isRestrictedRevocationRequest(args.method, args.url)) return null;
+	try {
+		const { data, error } = await getSupabaseAdmin()
+			.from("workspaces")
+			.select("restricted_at")
+			.eq("id", args.workspaceId)
+			.maybeSingle();
+		if (error) {
+			console.warn("workspace_restriction_lookup_failed", { workspaceId: args.workspaceId, error: error.message });
+			return workspaceRestrictionUnavailableResponse(args);
+		}
+		return (data as { restricted_at?: string | null } | null)?.restricted_at ? workspaceRestrictedResponse(args) : null;
+	} catch (error) {
+		console.warn("workspace_restriction_lookup_failed", { workspaceId: args.workspaceId, error: String(error) });
+		return workspaceRestrictionUnavailableResponse(args);
+	}
 }
 
 /** Seconds until a key cap or workspace budget window resets, for Retry-After; null when it never resets. */
@@ -472,6 +563,12 @@ export async function guardManagementAuth(req: Request, options: GuardAuthOption
         const { reason, message } = auth as AuthFailure;
         return { ok: false, response: err("unauthorised", { reason, ...(message ? { message } : {}), request_id: requestId }) };
     }
+    // Restricted mode: every control route that authenticates here (keys, management keys,
+    // presets, guardrails, workspaces, ...) refuses writes for a restricted workspace.
+    if (!auth.internal) {
+        const restricted = await guardWorkspaceNotRestricted({ method: req.method, url: req.url, workspaceId: auth.workspaceId, requestId });
+        if (restricted) return { ok: false, response: restricted };
+    }
     return {
         ok: true,
         value: {
@@ -598,6 +695,11 @@ export async function guardContext(args: {
             onCreditCacheWrite: args.onCreditCacheWrite,
         });
 
+        // A restricted workspace (public.workspaces.restricted_at) is refused before any limit,
+        // credit or routing check, free models included.
+        if (!context.key.ok && context.key.reason === WORKSPACE_RESTRICTED_REASON) {
+            return { ok: false, response: workspaceRestrictedResponse(args) };
+        }
         if (!context.key.ok) {
             return {
                 ok: false,

@@ -9,6 +9,7 @@ import {
 	loadCreditTopup,
 	resolveTopupPurchaseCountry,
 } from "@/lib/server/creditTopups";
+import { purchaseRefusalFor, readWorkspaceRestriction } from "@/lib/server/workspaceRestriction";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -32,6 +33,9 @@ async function handlePost(req: Request, params: { id: string }) {
 		const row = await loadCreditTopup(admin, id);
 		if (!row || !token) return Response.json({ error: "not_found" }, { status: 404, headers: NO_STORE });
 		if (row.flow !== "saved_card") return Response.json({ error: "use_checkout" }, { status: 400, headers: NO_STORE });
+		// Restricted mode: a request raised before the restriction can't be confirmed into a charge while it lasts.
+		const refusal = purchaseRefusalFor(await readWorkspaceRestriction(admin, row.workspace_id), NO_STORE);
+		if (refusal) return refusal;
 
 		// Ask for the country before confirming, so a missing one does not use up the request.
 		const countryCode = await resolveTopupPurchaseCountry(admin, user.id, body.country_code);
