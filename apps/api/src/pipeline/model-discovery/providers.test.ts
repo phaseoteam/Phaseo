@@ -168,6 +168,8 @@ describe("MODEL_DISCOVERY_PROVIDERS", () => {
 		]) {
 			expect(providers.get(providerId), providerId).toMatchObject({ baseUrl, pathPrefix: "/v1", apiKeyEnv: [apiKeyEnv], authStyle: "optional_bearer" });
 		}
+		expect(providers.get("assemblyai")).toMatchObject({ modelsEndpoint: "https://tts.us.assemblyai.com/v1/openai/models", authStyle: "none" });
+		expect(providers.get("speechify")).toMatchObject({ modelsEndpoint: "https://api.speechify.ai/v1/audio/models", apiKeyEnv: ["SPEECHIFY_API_KEY"], authStyle: "bearer" });
 		// DigitalOcean keeps its native public catalogue watcher rather than the keyed /v1/models.
 		expect(providers.get("digitalocean")).toMatchObject({ authStyle: "none" });
 		for (const [providerId, apiKeyEnv] of [

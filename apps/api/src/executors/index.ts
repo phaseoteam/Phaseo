@@ -80,6 +80,9 @@ import { executor as nearaiText } from "./nearai/text-generate";
 import { executor as digitaloceanText } from "./digitalocean/text-generate";
 import { executor as inceptronText } from "./inceptron/text-generate";
 import { executor as modalText } from "./modal/text-generate";
+import { executor as assemblyaiSpeech } from "./assemblyai/audio-speech";
+import { executor as assemblyaiTranscription } from "./assemblyai/audio-transcription";
+import { executor as speechifySpeech } from "./speechify/audio-speech";
 import { executor as lgText } from "./lg/text-generate";
 import { executor as arceeText } from "./arcee/text-generate";
 import { executor as alibabaCloudText } from "./alibaba-cloud/text-generate";
@@ -322,6 +325,13 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	},
 	modal: {
 		"text.generate": modalText,
+	},
+	assemblyai: {
+		"audio.speech": assemblyaiSpeech,
+		"audio.transcription": assemblyaiTranscription,
+	},
+	speechify: {
+		"audio.speech": speechifySpeech,
 	},
 	akashml: {
 		"text.generate": akashmlText,
