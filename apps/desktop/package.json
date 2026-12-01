@@ -7,7 +7,7 @@
 	"type": "module",
 	"main": "dist/main/boot.mjs",
 	"engines": {
-		"node": "^22.13.0 || >=24.0.0"
+		"node": ">=24.0.0"
 	},
 	"scripts": {
 		"dev": "node scripts/dev.mjs",
@@ -97,7 +97,7 @@
 		"swr": "^2.5.1",
 		"toqr": "0.1.1",
 		"unified": "11.0.5",
-		"unpdf": "1.8.1",
+		"unpdf": "2.2.2",
 		"ws": "8.21.3",
 		"yaml": "^2.9.0"
 	}
