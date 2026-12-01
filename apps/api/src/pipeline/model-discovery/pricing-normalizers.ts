@@ -120,13 +120,17 @@ export function normalizeProviderModelPricing(providerId: string, modelDetails: 
 		case "inference":
 		case "kilo":
 		case "llmgateway":
-		case "meganova":
 		case "ofox":
 		case "orcarouter":
 		case "openrouter":
 		case "ovhcloud": {
 			const pricing = asRecord(model.pricing);
 			return pricing ? promptCompletionPricing(pricing, true) : null;
+		}
+		case "meganova": {
+			// Same field names as OpenRouter, but the values are already USD per 1M tokens.
+			const pricing = asRecord(model.pricing);
+			return pricing ? promptCompletionPricing(pricing, false) : null;
 		}
 		case "vercel": {
 			const pricing = asRecord(model.pricing);
