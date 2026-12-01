@@ -182,3 +182,32 @@ describe("ElevenLabs audio transcription schema", () => {
 		if (!tooLong.success) expect(tooLong.error.issues[0]?.path).toEqual(["keywords", 0]);
 	});
 });
+
+describe("AssemblyAI audio transcription schema", () => {
+	it("accepts a file with languages and keywords", () => {
+		const parsed = AudioTranscriptionSchema.parse({ model: "assemblyai/universal-3-6-pro", file: audioFile(), languages: ["en", "es"], keywords: ["Phaseo"] });
+		expect(parsed.languages).toEqual(["en", "es"]);
+		expect(parsed.keywords).toEqual(["Phaseo"]);
+	});
+
+	it("accepts a URL-only request", () => {
+		expect(AudioTranscriptionSchema.safeParse({ model: "assemblyai/universal-3-6-pro", file_url: "https://example.com/call.wav" }).success).toBe(true);
+		expect(AudioTranscriptionSchema.safeParse({ model: "universal-3-6-pro", s3_presigned_url: "https://bucket.example.com/a.mp3?sig=1" }).success).toBe(true);
+	});
+
+	it.each([
+		["no audio", {}, "file"],
+		["two audio sources", { file: audioFile(), file_url: "https://example.com/a.wav" }, "file"],
+		["more than 100 keyterms", { file: audioFile(), keywords: Array.from({ length: 101 }, (_, i) => `term${i}`) }, "keywords"],
+		["keyterms over 8000 characters", { file: audioFile(), keywords: Array.from({ length: 9 }, () => "x".repeat(1000)) }, "keywords"],
+	])("rejects %s", (_name, fields, expectedPath) => {
+		const result = AudioTranscriptionSchema.safeParse({ model: "assemblyai/universal-3-6-pro", ...fields });
+		expect(result.success).toBe(false);
+		if (!result.success) expect(result.error.issues.map((issue) => issue.path[0])).toContain(expectedPath);
+	});
+
+	it("still rejects languages and URL-only input for other providers", () => {
+		expect(AudioTranscriptionSchema.safeParse({ model: "gpt-4o-transcribe", file: audioFile(), languages: ["en"] }).success).toBe(false);
+		expect(AudioTranscriptionSchema.safeParse({ model: "whisper-1", file_url: "https://example.com/a.wav" }).success).toBe(false);
+	});
+});
