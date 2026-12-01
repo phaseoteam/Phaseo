@@ -12,7 +12,15 @@ async function drainBackground() {
 	while (background.length) await Promise.all(background.splice(0));
 }
 
-const { PAGE_CACHE_FRESH_MS, PAGE_CACHE_STALE_MS, pageCacheKey, withPageCache } = await import("./pageCache");
+const {
+	PAGE_CACHE_FRESH_MS,
+	PAGE_CACHE_STALE_MS,
+	isPageCacheRefresh,
+	pageCacheKey,
+	pageCacheRefreshRequest,
+	takePageCacheRefresh,
+	withPageCache,
+} = await import("./pageCache");
 
 const BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
 
@@ -86,21 +94,34 @@ describe("withPageCache", () => {
 		await (await withPageCache(key, async () => page("<html>v1</html>"), { cache, now: () => now })).text();
 		await drainBackground();
 		now += PAGE_CACHE_FRESH_MS + 1;
-		// Hold the refresh render open: the stale copy must not wait for it.
-		let finishRender!: () => void;
-		const rendering = new Promise<void>((resolve) => { finishRender = resolve; });
-		const stale = await withPageCache(key, async () => {
-			await rendering;
-			return page("<html>v2</html>");
-		}, { cache, now: () => now });
-		expect(stale.headers.get("x-phaseo-page-cache")).toBe("stale");
-		expect(await stale.text()).toBe("<html>v1</html>");
-		expect(cache.entries.size).toBe(1);
-		finishRender();
+		// The stale copy is served without rendering; it asks for one background refresh.
+		const render = vi.fn(async () => page("<html>never</html>"));
+		const first = await withPageCache(key, render, { cache, now: () => now });
+		expect(first.headers.get("x-phaseo-page-cache")).toBe("stale");
+		expect(render).not.toHaveBeenCalled();
+		const { response: forVisitor, refresh } = takePageCacheRefresh(first);
+		expect(refresh).toBe(true);
+		expect(forVisitor.headers.has("x-phaseo-page-cache-refresh-needed")).toBe(false);
+		expect(await forVisitor.text()).toBe("<html>v1</html>");
+		// While that refresh is out, other stale visitors do not ask for another.
+		const second = await withPageCache(key, render, { cache, now: () => now });
+		expect(takePageCacheRefresh(second).refresh).toBe(false);
+		// The refresh request renders and stores the replacement.
+		await (await withPageCache(key, async () => page("<html>v2</html>"), { cache, now: () => now, refresh: true })).text();
 		await drainBackground();
-		const fresh = await withPageCache(key, async () => page("<html>v3</html>"), { cache, now: () => now });
+		const fresh = await withPageCache(key, render, { cache, now: () => now });
 		expect(fresh.headers.get("x-phaseo-page-cache")).toBe("hit");
 		expect(await fresh.text()).toBe("<html>v2</html>");
+	});
+
+	it("only the isolate's own refresh request counts as one", () => {
+		const request = pageRequest();
+		expect(isPageCacheRefresh(request)).toBe(false);
+		expect(isPageCacheRefresh(pageRequest(undefined, { "x-phaseo-page-cache-refresh": "1" }))).toBe(false);
+		const refresh = pageCacheRefreshRequest(request);
+		expect(isPageCacheRefresh(refresh)).toBe(true);
+		expect(refresh.url).toBe(request.url);
+		expect(refresh.headers.get("user-agent")).toBe(BROWSER);
 	});
 
 	it("renders again once a copy is past the stale window", async () => {

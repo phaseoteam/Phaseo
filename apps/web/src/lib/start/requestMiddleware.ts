@@ -10,7 +10,7 @@ import { readRequestCookie, serializeCookie } from "@/lib/http/cookies";
 import { defaultLocale, isPublicLocale, publicLocales, type PublicLocale } from "@/i18n/locales";
 import { localizePublicPath } from "@/lib/auth/localized-paths";
 import { requestOverride } from "@/lib/start/request-override";
-import { pageCacheKey, withPageCache } from "@/lib/start/pageCache";
+import { isPageCacheRefresh, pageCacheKey, withPageCache } from "@/lib/start/pageCache";
 
 const LOCALE_COOKIE = "PHASEO_LOCALE";
 const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
@@ -274,7 +274,7 @@ async function handle(request: Request, next: () => Promise<Response>): Promise<
 	if (needsSession(pathname)) return runWithSession(request, next, cookies, linkHeader);
 	// Heavy public pages are shared between signed-out visitors (lib/start/pageCache).
 	const cacheKey = pageCacheKey(request, withoutLocalePrefix(pathname));
-	if (cacheKey) return withCookies(await withPageCache(cacheKey, next), cookies, linkHeader);
+	if (cacheKey) return withCookies(await withPageCache(cacheKey, next, { refresh: isPageCacheRefresh(request) }), cookies, linkHeader);
 	return withCookies(await next(), cookies, linkHeader);
 }
 

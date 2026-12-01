@@ -3,7 +3,8 @@
 // A signed-out render of these pages is the same for everyone (checked by
 // diffing renders: only timestamps differ), so each Cloudflare location keeps a
 // copy for a minute and then serves it stale for up to ten more minutes while a
-// fresh render replaces it in the background. Anything that can personalise a
+// fresh render replaces it in the background (a separate request, sent by
+// server.ts). Anything that can personalise a
 // render skips the cache: a session or workspace cookie, an Authorization
 // header, bots (they get the complete head, not the streamed one) and query
 // strings. Copies are keyed by build, so a deploy never serves HTML that points
@@ -91,21 +92,73 @@ async function renderAndStore(cache: PageCache, key: string, render: () => Promi
 	return withStatus(new Response(forVisitor, response), "miss");
 }
 
+// A stale copy is replaced by a second, background request through the whole
+// site handler (see server.ts): a route render cannot outlive the response of
+// the request that started it. The request carries a token known only to this
+// isolate, so outside requests cannot force renders, and one refresh per page
+// runs at a time.
+const REFRESH_HEADER = "x-phaseo-page-cache-refresh";
+const REFRESH_NEEDED_HEADER = "x-phaseo-page-cache-refresh-needed";
+const REFRESH_LEASE_MS = 30_000;
+const refreshing = new Map<string, number>();
+// Created on first use: Workers do not allow random values at module load.
+let refreshToken: string | undefined;
+function getRefreshToken(): string {
+	refreshToken ??= crypto.randomUUID();
+	return refreshToken;
+}
+
+/** True for the background request that replaces a stale copy. */
+export function isPageCacheRefresh(request: Request): boolean {
+	const value = request.headers.get(REFRESH_HEADER);
+	return value !== null && value === getRefreshToken();
+}
+
+/** The background request that replaces the stale copy this response came from. */
+export function pageCacheRefreshRequest(request: Request): Request {
+	const headers = new Headers(request.headers);
+	headers.set(REFRESH_HEADER, getRefreshToken());
+	return new Request(request.url, { method: "GET", headers });
+}
+
+/**
+ * When the response is a stale copy that needs replacing, returns it without the
+ * internal marker and true; the caller then sends pageCacheRefreshRequest.
+ */
+export function takePageCacheRefresh(response: Response): { response: Response; refresh: boolean } {
+	if (!response.headers.has(REFRESH_NEEDED_HEADER)) return { response, refresh: false };
+	const headers = new Headers(response.headers);
+	headers.delete(REFRESH_NEEDED_HEADER);
+	return { response: new Response(response.body, { status: response.status, statusText: response.statusText, headers }), refresh: true };
+}
+
 export async function withPageCache(
 	key: string,
 	render: () => Promise<Response>,
-	options: { cache?: PageCache; now?: () => number } = {},
+	options: { cache?: PageCache; now?: () => number; refresh?: boolean } = {},
 ): Promise<Response> {
 	const cache = options.cache ?? defaultCache();
 	const now = options.now ?? Date.now;
 	if (!cache) return render();
+	if (options.refresh) {
+		try {
+			return await renderAndStore(cache, key, render, now);
+		} finally {
+			refreshing.delete(key);
+		}
+	}
 	const stored = await cache.match(key).catch(() => undefined);
 	const age = stored ? now() - Number(stored.headers.get(CACHED_AT_HEADER) ?? Number.NaN) : Number.NaN;
 	if (stored && age >= 0 && age < PAGE_CACHE_FRESH_MS) return fromStored(stored, "hit");
 	if (stored && age >= 0 && age < PAGE_CACHE_STALE_MS) {
-		// Serve the copy now; this request's render replaces it in the background.
-		await waitUntil(renderAndStore(cache, key, render, now).then((fresh) => fresh.body?.cancel()));
-		return fromStored(stored, "stale");
+		// Serve the copy now and ask for one background refresh of this page.
+		const stale = fromStored(stored, "stale");
+		const leaseUntil = refreshing.get(key);
+		if (leaseUntil === undefined || leaseUntil < now()) {
+			refreshing.set(key, now() + REFRESH_LEASE_MS);
+			stale.headers.set(REFRESH_NEEDED_HEADER, "1");
+		}
+		return stale;
 	}
 	return renderAndStore(cache, key, render, now);
 }
