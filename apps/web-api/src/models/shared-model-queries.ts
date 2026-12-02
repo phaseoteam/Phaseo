@@ -28,7 +28,7 @@ export function sharedModelPricingRows(
 	serviceTier: string | null,
 	includeExternal = false,
 ): Promise<Array<Record<string, unknown>>> {
-	return sharedModelQuery("pricing", [modelId, region, serviceTier, includeExternal ? "external" : null], async () => {
+	return sharedModelQuery("pricing", includeExternal ? [modelId, region, serviceTier, "external"] : [modelId, region, serviceTier], async () => {
 		const { data, error } = await getDataClient(env).rpc("get_v2_model_pricing", {
 			p_model_slug: modelId,
 			p_region: region,
