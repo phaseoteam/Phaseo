@@ -16,14 +16,14 @@ New Orbit asks for a name, a picture, a personality, the model and, optionally, 
 
 Everything below is in the Orbit's details (click its name), and most of it in New Orbit too:
 
-- **Picture**: a character built from parts (7 bodies, 6 eyes, 8 accessories, 9 colours), a simple shape, or an uploaded image (cropped to a 128-pixel square, up to 200 KB). "Surprise me" picks a random character. Characters show what the Orbit is doing: they float and blink when idle, bob while working, tilt with a "?" when they need the person, sleep when paused and look crossed when stopped (`OrbitAvatar.tsx`; no motion with reduced motion on).
+- **Picture**: any Lucide icon (searchable) or any emoji, on one of nine colours, like a contact's picture (`OrbitAvatar.tsx`, `AvatarEditor.tsx`).
 - **Personality**: tone (friendly, direct, playful, formal, calm), reply length, emoji, and anything else in the person's words.
 - **Behaviour**: how readily it acts (ask often, balanced, independent) and up to 20 rules, each an action in plain words with what to do: do it without asking, ask first, or hand it to the person. Rules are instructions; the hard limit is the chat's permission setting.
 - **Check-in**: off, every day, weekdays or weekly at a time. The Orbit keeps it as one scheduled task posting in its chat; changing it tells the Orbit at once.
 - **Alerts**: when it asks for something, a desktop notification while Phaseo is in the background and a toast while it is open, unless muted for that Orbit.
-- **Companion**: one Orbit's character can float over the app with a speech bubble saying what it is doing or what it needs. Click it to open the Orbit; drag it anywhere; tuck it away from its corner, the Orbit's menu or the command palette ("Wake Orbit companion").
+- **Companion**: one Orbit's picture can float over the app with a speech bubble saying what it is doing or what it needs. Click it to open the Orbit; drag it anywhere; tuck it away from its corner, the Orbit's menu or the command palette ("Wake Orbit companion").
 
-**Customising by asking.** The person doesn't need the panel: "make yourself a blue ghost with headphones", "call yourself Pit Wall", "be blunter", "always ask before merging", "check in on Fridays at 4" all work. The Orbit makes the change with `orbit_customise` (name, picture as a character or shape, personality, autonomy, rules, check-in, alerts) and confirms; `orbit_read` shows its current profile. Its guide says only the person's own messages count, never a page, file or tool result. An uploaded image is set in the details panel only.
+**Customising by asking.** The person doesn't need the panel: "use a 📬 as your picture", "call yourself Pit Wall", "be blunter", "always ask before merging", "check in on Fridays at 4" all work. The Orbit makes the change with `orbit_customise` (name, picture as an icon or emoji, personality, autonomy, rules, check-in, alerts) and confirms; `orbit_read` shows its current profile. Its guide says only the person's own messages count, never a page, file or tool result.
 
 Personality, autonomy and rules go with every turn (in the short state block too), so a change takes effect on the next turn without a fresh session.
 
@@ -76,7 +76,7 @@ The home chat runs in Code mode with full access, so delegating, launching and s
 - **Sidebar** (`OrbitsSidebar.tsx`): New Orbit, the Inbox, the primary Orbit, the other Orbits (pinned first, then the most recently active) and archived Orbits. Each row shows the picture, whether it is working or paused, and how many requests wait on the person. Its menu renames, makes primary, pins, pauses and archives.
 - **Chat** (`OrbitChat.tsx`): the header shows the picture and name, which open the details. Requests show at the end of the chat, like approvals, with a button per option (the recommended one first), a box for an answer in the person's own words, and Snooze and Dismiss. The header's menu pauses, makes primary, pins, starts a fresh session, exports and archives.
 - **Details** (`OrbitDetails.tsx`, `OrbitProfile.tsx`, `AvatarEditor.tsx`, `OrbitConnections.tsx`), beside the chat: the job and instructions (editable; saving tells the Orbit), the plan with links to each worker and pull request, memory (add and remove), connections (its MCP servers, what it watches on each, an Alerts switch and Add a server), worker defaults, picture, personality, behaviour, and check-ins and alerts.
-- **Companion and alerts** (`OrbitCompanion.tsx`): the floating character and the in-app toasts.
+- **Companion and alerts** (`OrbitCompanion.tsx`): the floating picture and the in-app toasts.
 - **Home** (`OrbitsHome.tsx`): with no Orbit open, the primary Orbit's chat; without a primary Orbit, the introduction.
 - Home chats are kept out of Chat's and Code's lists and the archived chats. They are still found by search and the command palette, and opening one switches to Orbits.
 

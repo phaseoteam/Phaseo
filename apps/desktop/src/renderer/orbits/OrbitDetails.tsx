@@ -15,7 +15,7 @@ import { OrbitAvatar } from "./OrbitAvatar";
 import { AvatarEditor } from "./AvatarEditor";
 import { BehaviourEditor, CheckInEditor, PersonalityEditor } from "./OrbitProfile";
 import { OrbitConnections } from "./OrbitConnections";
-import { orbitMood, orbitStatus, planProgress, useOrbitDetailsOpen, useOrbits } from "./orbitsData";
+import { orbitStatus, planProgress, useOrbitDetailsOpen, useOrbits } from "./orbitsData";
 
 const planGlyphs: Record<OrbitPlanItem["status"], { Icon: typeof Circle; tone?: string; label: string }> = {
 	todo: { Icon: Circle, label: "To do" },
@@ -51,7 +51,7 @@ export function OrbitDetails({ taskId }: { taskId: string }) {
 	const teammates = orbits.filter(value => value.id !== orbit.id && !value.archived);
 	return <aside aria-label={`${orbit.name} details`} className="flex w-80 shrink-0 flex-col border-l border-border bg-background">
 		<header className="flex shrink-0 items-start gap-3 border-b border-border px-4 py-3">
-			<OrbitAvatar avatar={orbit.avatar} mood={orbitMood(orbit, home)} motion="all" className="size-12 rounded-xl" />
+			<OrbitAvatar avatar={orbit.avatar} className="size-12 rounded-xl" />
 			<div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{orbit.name}</p><p className="truncate text-2xs text-muted-foreground">{orbit.primary ? "Primary Orbit, " : ""}{orbitStatus(orbit, home).toLowerCase()}, {planProgress(orbit).toLowerCase()}</p></div>
 			<button type="button" aria-label="Hide details" title="Hide details" onClick={() => setOpen(false)} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-4" /></button>
 		</header>
@@ -75,7 +75,7 @@ export function OrbitDetails({ taskId }: { taskId: string }) {
 				{teammates.length > 0 && <p className="px-2 pt-1 text-2xs text-muted-foreground">It can also message {teammates.map(value => value.name).join(", ")}.</p>}
 			</Section>
 			<Section Icon={Palette} title="Picture" defaultOpen={false}>
-				<div className="px-2 pb-1"><AvatarEditor value={orbit.avatar ?? { kind: "character", body: "blob", color: "blue", eyes: "dots", accessory: "none" }} onChange={avatar => void run({ type: "update", id: orbit.id, avatar })} /></div>
+				<div className="px-2 pb-1"><AvatarEditor value={orbit.avatar} onChange={avatar => void run({ type: "update", id: orbit.id, avatar })} /></div>
 			</Section>
 			<Section Icon={MessageCircleHeart} title="Personality" defaultOpen={false}>
 				<PersonalityEditor orbit={orbit} run={run} />

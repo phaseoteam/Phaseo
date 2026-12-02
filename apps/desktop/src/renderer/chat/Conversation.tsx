@@ -206,7 +206,7 @@ function AssistantHeader({ task }: { task: Task }) {
 	// In an Orbit's chat the Orbit speaks: its picture and name, not the model it runs on (that is in the message box).
 	const orbit = useOrbitById(task.orbitId);
 	if (orbit) return <div role="heading" aria-level={3} className="flex items-center gap-2 text-[13px] font-semibold">
-		<OrbitAvatar avatar={orbit.avatar} simple className="size-6" /><span className="truncate">{orbit.name}</span>
+		<OrbitAvatar avatar={orbit.avatar} className="size-6" /><span className="truncate">{orbit.name}</span>
 	</div>;
 	return <div role="heading" aria-level={3} className="flex items-center gap-2 text-[13px] font-semibold">
 		<span className="flex size-5 items-center justify-center [&_img]:size-4.5 [&_.harness-logo]:size-4.5"><ModelLogo model={model ?? { id: task.model, name: task.model }} harness={task.harness} /></span>

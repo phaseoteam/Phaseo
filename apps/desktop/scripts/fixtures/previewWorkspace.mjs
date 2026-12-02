@@ -84,7 +84,7 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 	});
 	db.exec("CREATE TABLE IF NOT EXISTS orbits (id TEXT PRIMARY KEY, home_task_id TEXT NOT NULL UNIQUE, data TEXT NOT NULL)");
 	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-checkout", orbitHome, JSON.stringify({
-		id: "orbit-checkout", name: "Checkout", avatar: { kind: "character", body: "bean", color: "green", eyes: "diamonds", accessory: "headphones" }, personality: { tone: "direct", length: "brief", emoji: false, custom: "Talk like a pit-lane engineer." }, autonomy: "balanced", rules: [{ id: "x1", action: "Merging a pull request", behaviour: "handoff" }, { id: "x2", action: "Changing the database schema", behaviour: "ask" }], checkIn: { cadence: "weekdays", time: "09:00" }, goal: "Own checkout: keep it fast, fix what breaks, and land Apple Pay.", instructions: "Open draft pull requests. Ask before changing the database schema.", homeTaskId: orbitHome, projectId: "phaseo",
+		id: "orbit-checkout", name: "Checkout", avatar: { kind: "icon", icon: "shopping-cart", color: "green" }, personality: { tone: "direct", length: "brief", emoji: false, custom: "Talk like a pit-lane engineer." }, autonomy: "balanced", rules: [{ id: "x1", action: "Merging a pull request", behaviour: "handoff" }, { id: "x2", action: "Changing the database schema", behaviour: "ask" }], checkIn: { cadence: "weekdays", time: "09:00" }, goal: "Own checkout: keep it fast, fix what breaks, and land Apple Pay.", instructions: "Open draft pull requests. Ask before changing the database schema.", homeTaskId: orbitHome, projectId: "phaseo",
 		workers: { harness: "claude", model: "claude-sonnet-5-5" },
 		plan: [
 			{ id: "p1", title: "Speed up the payment page", status: "doing", note: "Saved cards were fetched twice; removing the second fetch.", updatedAt: at(30) },
@@ -110,7 +110,7 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 		],
 	});
 	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-atlas", demoId("orbit-atlas"), JSON.stringify({
-		id: "orbit-atlas", name: "Atlas", avatar: { kind: "character", body: "cloud", color: "violet", eyes: "happy", accessory: "beret" }, primary: true, goal: "Be the person's primary Orbit: a short update each weekday morning, and keep the other Orbits moving.", instructions: "", homeTaskId: demoId("orbit-atlas"),
+		id: "orbit-atlas", name: "Atlas", avatar: { kind: "emoji", emoji: "🪐", color: "violet" }, primary: true, goal: "Be the person's primary Orbit: a short update each weekday morning, and keep the other Orbits moving.", instructions: "", homeTaskId: demoId("orbit-atlas"),
 		plan: [{ id: "a1", title: "Weekday 9:00 update", status: "doing", note: "Scheduled task posts here.", updatedAt: at(29) }], memory: [{ id: "am1", text: "Updates are short: what moved, what needs the person.", createdAt: at(29) }], requests: [],
 		createdAt: at(31), updatedAt: at(29),
 	}));
@@ -129,7 +129,7 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 	db.prepare("INSERT INTO mcp_connections VALUES (?, ?)").run(mail, JSON.stringify({ id: mail, name: "Mail", orbitId: "orbit-scout", enabled: true, transport: "stdio", executable: process.execPath, arguments: [path.join(import.meta.dirname, "inboxMcpServer.mjs")] }));
 	db.prepare("INSERT INTO mcp_connections VALUES (?, ?)").run(calendar, JSON.stringify({ id: calendar, name: "Calendar", enabled: false, transport: "http", url: "https://calendar.example.com/mcp" }));
 	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-scout", demoId("orbit-scout"), JSON.stringify({
-		id: "orbit-scout", name: "Scout", avatar: { kind: "character", body: "ghost", color: "teal", eyes: "wide", accessory: "glasses" }, personality: { tone: "friendly", length: "brief", emoji: false }, autonomy: "ask-often", rules: [{ id: "s1", action: "Sending an email", behaviour: "ask" }],
+		id: "orbit-scout", name: "Scout", avatar: { kind: "emoji", emoji: "📬", color: "teal" }, personality: { tone: "friendly", length: "brief", emoji: false }, autonomy: "ask-often", rules: [{ id: "s1", action: "Sending an email", behaviour: "ask" }],
 		goal: "Look after the person's inbox: flag client and contract mail, draft replies for them to send, and keep a list of what they owe people.", instructions: "", homeTaskId: demoId("orbit-scout"),
 		watches: [
 			{ id: "w1", connectionId: mail, kind: "resource", uri: "mail://inbox/unread", note: "New mail to triage", createdAt: at(57) },
@@ -149,7 +149,7 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 	}));
 	task("orbit-releases", { title: "Releases", projectId: "phaseo", mode: "code", harness: "codex", accountId: undefined, model: "gpt-6.2-codex", permissionMode: "full-access", orbitId: "orbit-releases", age: 4, messages: [] });
 	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-releases", demoId("orbit-releases"), JSON.stringify({
-		id: "orbit-releases", name: "Releases", avatar: { kind: "character", body: "cat", color: "orange", eyes: "dots", accessory: "crown" }, paused: true, goal: "Ship the desktop app every Thursday.", instructions: "", homeTaskId: demoId("orbit-releases"), projectId: "phaseo",
+		id: "orbit-releases", name: "Releases", avatar: { kind: "icon", icon: "rocket", color: "orange" }, paused: true, goal: "Ship the desktop app every Thursday.", instructions: "", homeTaskId: demoId("orbit-releases"), projectId: "phaseo",
 		plan: [], memory: [], requests: [], createdAt: at(200), updatedAt: at(100),
 	}));
 

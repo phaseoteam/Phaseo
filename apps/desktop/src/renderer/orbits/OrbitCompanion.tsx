@@ -11,7 +11,7 @@ import { orbitMood, useCompanion, useOrbits } from "./orbitsData";
 const size = 64, margin = 12;
 
 /**
- * The companion: one Orbit's character floating over the app, showing what it is doing in a speech bubble (working on what,
+ * The companion: one Orbit's picture floating over the app, showing what it is doing in a speech bubble (working on what,
  * what it needs from you, paused). Click it to open the Orbit; drag it anywhere; tuck it away from its corner button, the
  * Orbit's menu or the command palette.
  */
@@ -50,7 +50,7 @@ export function OrbitCompanion() {
 			}}
 			onClick={() => { if (!moved.current) select(orbit.homeTaskId); }}
 			className={cn("block cursor-grab rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing", drag && "cursor-grabbing")}>
-			<OrbitAvatar avatar={orbit.avatar} mood={mood} motion="all" className="size-16 rounded-2xl shadow-lg ring-1 ring-border/60 backdrop-blur" />
+			<OrbitAvatar avatar={orbit.avatar} className={cn("size-16 rounded-2xl bg-popover shadow-lg ring-1 ring-border/60", mood === "working" && "ring-2 ring-primary/50", mood === "waiting" && "ring-2 ring-warning/70")} />
 		</button>
 		<button type="button" aria-label="Tuck away companion" title="Tuck away" onClick={() => setCompanion({ ...companion, awake: false })}
 			className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border border-border bg-popover text-muted-foreground opacity-0 shadow-sm group-hover/companion:opacity-100 hover:text-foreground focus-visible:opacity-100"><X className="size-3" /></button>

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { WorkspaceRuntime } from "./workspaceRuntime";
 import type { OrbitAgentTools, OrbitAsk, OrbitPlanUpdate, OrbitServer, OrbitWatchRequest } from "../shared/orchestration";
-import { checkInLabel, defaultOrbitAvatar, validateOrbitCommand, orbitAnswerMessage, orbitLimits, orbitPrompt, orbitTeammateMessage, watchLabel, type Orbit, type OrbitCommand, type OrbitCreate, type OrbitRequest, type OrbitWatchInput } from "../shared/orbits";
+import { checkInLabel, defaultOrbitAvatar, orbitAvatarOf, validateOrbitCommand, orbitAnswerMessage, orbitLimits, orbitPrompt, orbitTeammateMessage, watchLabel, type Orbit, type OrbitCommand, type OrbitCreate, type OrbitRequest, type OrbitWatchInput } from "../shared/orbits";
 import { mcpInScope, type McpConnection } from "../shared/mcp";
 import type { Task } from "../shared/workspace";
 import { OrbitWatcher, type OrbitTransportFactory, type OrbitWatcherTiming } from "./orbitWatcher";
@@ -185,8 +185,7 @@ export class OrbitService {
 
 	/** What orbit_read and orbit_customise show of the Orbit's own settings. */
 	private profile(orbit: Orbit) {
-		const avatar = orbit.avatar ?? defaultOrbitAvatar;
-		return { name: orbit.name, picture: avatar.kind === "image" ? { kind: "image" } : avatar.kind === "character" ? avatar : { kind: "shape", shape: avatar.shape, color: avatar.color }, personality: orbit.personality ?? null, autonomy: orbit.autonomy ?? "balanced", rules: orbit.rules ?? [], checkIn: orbit.checkIn ?? { cadence: "off", time: "09:00" }, alerts: orbit.notify !== false };
+		return { name: orbit.name, picture: orbitAvatarOf(orbit.avatar), personality: orbit.personality ?? null, autonomy: orbit.autonomy ?? "balanced", rules: orbit.rules ?? [], checkIn: orbit.checkIn ?? { cadence: "off", time: "09:00" }, alerts: orbit.notify !== false };
 	}
 
 	private teammates(orbit: Orbit) { return this.list().filter(value => value.id !== orbit.id && !value.archived); }
@@ -249,9 +248,8 @@ export class OrbitService {
 			unwatch: (id: string) => { this.removeWatch(this.store.get(orbit.id), id); this.onChange(); return { id, removed: true as const }; },
 			customise: async (raw: Record<string, unknown>) => {
 				const { picture, alerts, ...rest } = raw;
-				if (picture && typeof picture === "object" && (picture as { kind?: unknown }).kind === "image") throw new Error("Pictures from files are set by the person in the Orbit's details.");
 				const rules = Array.isArray(rest.rules) ? rest.rules.map(rule => ({ id: randomUUID().slice(0, 8), ...rule as object })) : rest.rules;
-				const command = validateOrbitCommand({ type: "update", id: orbit.id, ...rest, ...rules !== undefined ? { rules } : {}, ...picture !== undefined ? { avatar: (picture as { kind?: string }).kind === "shape" ? { ...picture as object, kind: undefined } : picture } : {}, ...alerts !== undefined ? { notify: alerts } : {} });
+				const command = validateOrbitCommand({ type: "update", id: orbit.id, ...rest, ...rules !== undefined ? { rules } : {}, ...picture !== undefined ? { avatar: picture } : {}, ...alerts !== undefined ? { notify: alerts } : {} });
 				if (command.type !== "update") throw new Error("Invalid change.");
 				const changed = (["name", "avatar", "personality", "autonomy", "rules", "checkIn", "notify"] as const).filter(key => command[key] !== undefined).map(key => key === "avatar" ? "picture" : key === "notify" ? "alerts" : key);
 				if (!changed.length) throw new Error("Pass at least one thing to change.");

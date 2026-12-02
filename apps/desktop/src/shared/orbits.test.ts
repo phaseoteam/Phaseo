@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkInLabel, openRequests, orbitGuide, orbitPrompt, validateOrbitCommand, waitingRequests, type Orbit } from "./orbits";
+import { checkInLabel, openRequests, orbitAvatarOf, orbitGuide, orbitPrompt, validateOrbitCommand, waitingRequests, type Orbit } from "./orbits";
 import { validateMcpCommand } from "./mcp";
 
 const orbit = (overrides: Partial<Orbit> = {}): Orbit => ({
@@ -67,13 +67,16 @@ describe("Orbit prompt", () => {
 });
 
 describe("Orbit customisation", () => {
-	it("accepts characters, shapes and small uploaded images, and refuses anything else", () => {
-		expect(validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "character", body: "cat", color: "pink", eyes: "visor", accessory: "crown" } })).toMatchObject({ avatar: { kind: "character", body: "cat", accessory: "crown" } });
-		expect(validateOrbitCommand({ type: "update", id: "o1", avatar: { shape: "star", color: "teal" } })).toMatchObject({ avatar: { shape: "star" } });
-		expect(validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "image", image: "data:image/webp;base64,AAAA", color: "blue" } })).toMatchObject({ avatar: { kind: "image" } });
-		expect(() => validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "character", body: "dragon", color: "pink", eyes: "dots", accessory: "none" } })).toThrow("Invalid body");
-		expect(() => validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "image", image: "https://example.com/a.png", color: "blue" } })).toThrow("Invalid picture");
-		expect(() => validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "image", image: `data:image/png;base64,${"A".repeat(200_001)}`, color: "blue" } })).toThrow("Invalid picture");
+	it("accepts a Lucide icon or one emoji on a colour, and draws anything older as the default icon", () => {
+		expect(validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "icon", icon: "chart-line", color: "pink" } })).toMatchObject({ avatar: { kind: "icon", icon: "chart-line", color: "pink" } });
+		expect(validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "emoji", emoji: " 📬 ", color: "teal" } })).toMatchObject({ avatar: { kind: "emoji", emoji: "📬" } });
+		expect(validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "emoji", emoji: "🇬🇧", color: "teal" } })).toMatchObject({ avatar: { emoji: "🇬🇧" } });
+		expect(() => validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "icon", icon: "Rocket Ship", color: "pink" } })).toThrow("Invalid icon");
+		expect(() => validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "emoji", emoji: "📬📅", color: "pink" } })).toThrow("Invalid emoji");
+		expect(() => validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "emoji", emoji: "A", color: "pink" } })).toThrow("Invalid emoji");
+		expect(() => validateOrbitCommand({ type: "update", id: "o1", avatar: { kind: "image", image: "data:image/webp;base64,AAAA", color: "blue" } })).toThrow("Invalid picture");
+		expect(orbitAvatarOf({ kind: "character", body: "cat", color: "violet" })).toEqual({ kind: "icon", icon: "orbit", color: "violet" });
+		expect(orbitAvatarOf(undefined)).toEqual({ kind: "icon", icon: "orbit", color: "blue" });
 	});
 	it("validates personality, rules and check-ins", () => {
 		expect(validateOrbitCommand({ type: "update", id: "o1", personality: { tone: "playful", length: "brief", emoji: true, custom: " Call me Dan. " } })).toMatchObject({ personality: { tone: "playful", custom: "Call me Dan." } });

@@ -30,7 +30,7 @@ describe("Orbits", () => {
 			expect(home).toMatchObject({ title: "Checkout", harness: "codex", model: "gpt-6.2-codex", mode: "code", permissionMode: "full-access", orbitId: orbit.id });
 			// A job given up front is sent as the person's first message.
 			expect(home.messages[0].text).toBe("Own checkout and keep it fast.");
-			expect(orbit).toMatchObject({ primary: true, avatar: { kind: "character", body: "blob", color: "blue" } });
+			expect(orbit).toMatchObject({ primary: true, avatar: { kind: "icon", icon: "orbit", color: "blue" } });
 			// The state block reaches the agent but is not what the person sees as their message.
 			expect(home.messages[0].text).not.toContain("<orbit");
 			expect(value.calls[0].text).toContain("<orbit name=\"Checkout\">");
@@ -120,10 +120,10 @@ describe("Orbits", () => {
 
 	it("waits for its job when created without one, then saves the job it is told", async () => {
 		const value = fixture(); try {
-			const { homeTaskId } = await value.service.command({ type: "create", name: "Inbox", avatar: { shape: "star", color: "pink" }, lead: { harness: "codex", model: "default" } });
+			const { homeTaskId } = await value.service.command({ type: "create", name: "Inbox", avatar: { kind: "emoji", emoji: "📬", color: "pink" }, lead: { harness: "codex", model: "default" } });
 			const orbit = value.runtime.store.orbits.forTask(homeTaskId!)!;
 			expect(value.runtime.store.getTask(homeTaskId!).messages).toEqual([]);
-			expect(orbit).toMatchObject({ goal: "", avatar: { shape: "star", color: "pink" }, primary: true });
+			expect(orbit).toMatchObject({ goal: "", avatar: { kind: "emoji", emoji: "📬", color: "pink" }, primary: true });
 			await value.runtime.command({ type: "send", id: homeTaskId!, text: "Keep my inbox at zero." });
 			await vi.waitFor(() => expect(value.calls).toHaveLength(1));
 			expect(value.calls[0].text).toContain("(not set yet: learn it from the person");
@@ -162,18 +162,18 @@ describe("Orbits", () => {
 		const value = fixture(); try {
 			const { orbit, homeTaskId } = await value.create();
 			const tool = threadTools(value.runtime.threadTools(homeTaskId)).find(item => item.id === "orbit_customise")!;
-			const result = await tool.execute({ name: "Pit Wall", picture: { kind: "character", body: "ghost", color: "blue", eyes: "visor", accessory: "headphones" }, personality: { tone: "direct", length: "brief", emoji: false, custom: "Talk like a race engineer." }, rules: [{ action: "Merging a pull request", behaviour: "handoff" }], checkIn: { cadence: "weekdays", time: "09:00" }, alerts: false }) as { changed: string[]; next?: string };
+			const result = await tool.execute({ name: "Pit Wall", picture: { kind: "icon", icon: "flag", color: "blue" }, personality: { tone: "direct", length: "brief", emoji: false, custom: "Talk like a race engineer." }, rules: [{ action: "Merging a pull request", behaviour: "handoff" }], checkIn: { cadence: "weekdays", time: "09:00" }, alerts: false }) as { changed: string[]; next?: string };
 			expect(result.changed).toEqual(["name", "picture", "personality", "rules", "checkIn", "alerts"]);
 			expect(result.next).toContain("Weekdays at 09:00");
 			const saved = value.runtime.store.orbits.get(orbit.id);
-			expect(saved).toMatchObject({ name: "Pit Wall", avatar: { kind: "character", body: "ghost", accessory: "headphones" }, personality: { tone: "direct" }, rules: [{ action: "Merging a pull request", behaviour: "handoff" }], checkIn: { cadence: "weekdays" }, notify: false });
+			expect(saved).toMatchObject({ name: "Pit Wall", avatar: { kind: "icon", icon: "flag", color: "blue" }, personality: { tone: "direct" }, rules: [{ action: "Merging a pull request", behaviour: "handoff" }], checkIn: { cadence: "weekdays" }, notify: false });
 			expect(saved.rules![0].id).toBeTruthy();
 			expect(value.runtime.store.getTask(homeTaskId).title).toBe("Pit Wall");
 			// The Orbit made the change itself, so nothing is queued to tell it about the check-in.
 			expect(value.runtime.store.getTask(homeTaskId).queue).toEqual([]);
-			await tool.execute({ picture: { kind: "shape", shape: "star", color: "amber" } });
-			expect(value.runtime.store.orbits.get(orbit.id).avatar).toEqual({ shape: "star", color: "amber" });
-			await expect(tool.execute({ picture: { kind: "character", body: "dragon", color: "blue", eyes: "dots", accessory: "none" } })).rejects.toThrow("Invalid body");
+			await tool.execute({ picture: { kind: "emoji", emoji: "🏁", color: "amber" } });
+			expect(value.runtime.store.orbits.get(orbit.id).avatar).toEqual({ kind: "emoji", emoji: "🏁", color: "amber" });
+			await expect(tool.execute({ picture: { kind: "icon", icon: "Not An Icon", color: "blue" } })).rejects.toThrow("Invalid icon");
 			await expect(tool.execute({})).rejects.toThrow("at least one");
 			expect((value.runtime.threadTools(homeTaskId).orbit!.read().profile as { name: string }).name).toBe("Pit Wall");
 		} finally { await value.close(); }

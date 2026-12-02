@@ -30,7 +30,7 @@ export function OrbitsHome() {
 				<p className="pb-1 text-xs font-medium text-muted-foreground">Choose an existing Orbit</p>
 				{active.map(orbit => <button key={orbit.id} type="button" role="radio" aria-checked={choice === orbit.id} onClick={() => setChoice(orbit.id)}
 					className={cn("flex h-10 items-center gap-2.5 rounded-md px-2 text-left text-[13px] hover:bg-muted", choice === orbit.id && "bg-muted")}>
-					<OrbitAvatar avatar={orbit.avatar} simple />
+					<OrbitAvatar avatar={orbit.avatar} />
 					<span className="min-w-0 flex-1 truncate">{orbit.name}</span>
 					{choice === orbit.id && <Check className="size-4 text-primary" />}
 				</button>)}

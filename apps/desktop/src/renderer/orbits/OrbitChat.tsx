@@ -11,7 +11,7 @@ import { useNow } from "../lib/useNow";
 import { cn } from "../lib/utils";
 import { formatAgoShort } from "@phaseo/app-kit/format";
 import { OrbitAvatar } from "./OrbitAvatar";
-import { orbitMood, orbitStatus, requestGlyphs, useCompanion, useOrbitDetailsOpen, useOrbits } from "./orbitsData";
+import { orbitStatus, requestGlyphs, useCompanion, useOrbitDetailsOpen, useOrbits } from "./orbitsData";
 
 /** An Orbit's chat header: its picture and name (which open its details), what it is doing, and its actions. */
 export function OrbitChatHeader({ task }: { task: Task }) {
@@ -24,7 +24,7 @@ export function OrbitChatHeader({ task }: { task: Task }) {
 	const busy = task.status === "running" || task.status === "waiting";
 	return <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
 		<button type="button" title={details ? "Hide details" : "Show details"} aria-expanded={details} onClick={() => setDetails(!details)} className="flex min-w-0 items-center gap-2 rounded-md py-0.5 pr-2 pl-1 hover:bg-muted">
-			<OrbitAvatar avatar={orbit?.avatar} mood={orbit ? orbitMood(orbit, snapshot) : "idle"} motion="all" simple className="size-7" />
+			<OrbitAvatar avatar={orbit?.avatar} className="size-7" />
 			<span className="truncate text-sm font-semibold">{orbit?.name ?? task.title}</span>
 		</button>
 		{orbit?.primary && <span className="shrink-0 text-xs text-muted-foreground">Primary</span>}

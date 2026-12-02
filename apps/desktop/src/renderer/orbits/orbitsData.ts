@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { CircleQuestionMark, Eye, Megaphone, ShieldAlert } from "lucide-react";
 import { waitingRequests, type Orbit, type OrbitCommand, type OrbitRequest } from "../../shared/orbits";
-import type { OrbitMood } from "./OrbitAvatar";
 import type { TaskOverview } from "../../shared/workspaceOverview";
 import { errorText } from "../app/workspace";
 import type { Glyph } from "../views/Inbox";
@@ -64,6 +63,8 @@ export function planProgress(orbit: Orbit) {
 }
 
 /** How an Orbit's character looks right now (OrbitAvatar's mood). */
+/** What an Orbit is doing, for the companion's speech bubble. */
+export type OrbitMood = "idle" | "working" | "waiting" | "paused" | "error";
 export function orbitMood(orbit: Orbit, home: TaskOverview | undefined, now = Date.now()): OrbitMood {
 	if (orbit.paused || orbit.archived) return "paused";
 	if (home && (home.status === "failed" || home.status === "interrupted" || home.status === "limited")) return "error";
