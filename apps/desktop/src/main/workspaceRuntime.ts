@@ -1477,6 +1477,12 @@ export class WorkspaceRuntime {
 			this.assertHarnessAvailable(task.harness);
 			assertForkCheckoutSafe(task, task.harness);
 			if (task.queue[0]?.nativeAction && !["opencode", "pi", "claude", "codex", "phaseo"].includes(task.harness)) throw new Error("This native action requires a supported native harness.");
+			// An Antigravity chat started without an account takes the first signed-in profile and keeps it, so later turns resume
+			// its session in the same profile and the account guards below apply.
+			if (task.harness === "antigravity" && !task.accountId) {
+				const profile = this.store.getAccounts().find(account => account.harness === "antigravity" && account.kind === "native" && account.configured && !account.archived);
+				if (profile) { const current = this.store.getTask(id); current.accountId = task.accountId = profile.id; this.store.saveTask(current, true); this.broadcast(); }
+			}
 			if (task.accountId && this.signingInAccounts.has(task.accountId)) throw new Error("Finish this account's sign-in before retrying the instruction.");
 			if (task.accountId && this.credentialChanges.has(task.accountId)) throw new Error("Wait for this account's credential change to finish.");
 			// Every mode gets the orchestration server; adapters admit only it in Chat. OpenCode denies every tool in Chat, and gets it
@@ -1696,7 +1702,7 @@ export class WorkspaceRuntime {
 					void this.autopilotRespond(id, { kind: "form", requestId, form }, note);
 				}),
 				onQuestion,
-			}, this.store.getAccounts().find(account => task.accountId ? account.id === task.accountId : task.harness === "antigravity" && account.harness === "antigravity" && account.kind === "native" && account.configured && !account.archived), attachments, message.nativeAction ? { ...message.nativeAction, arguments: handoffPrompt(task, message.nativeAction.arguments) } : undefined);
+			}, this.store.getAccounts().find(account => account.id === task.accountId), attachments, message.nativeAction ? { ...message.nativeAction, arguments: handoffPrompt(task, message.nativeAction.arguments) } : undefined);
 			flush(); ended = true; if (streamError) throw streamError;
 			const current = this.store.getTask(id);
 			if (current.status !== "interrupted") current.status = "completed";
