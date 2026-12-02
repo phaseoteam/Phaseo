@@ -50,7 +50,7 @@ export type TrackerIssueComment = { id: string; author: string | null; body: str
 /** One issue with its Markdown body and its latest comments, oldest first. */
 export type TrackerIssueDetails = TrackerIssue & { body: string; comments: TrackerIssueComment[]; commentCount: number };
 export type IssueDirectoryQuery = { state: "open" | "closed" | "all"; mine: boolean; limit: number };
-export type IssueDirectorySource = { id: string; tracker: IssueTrackerKind; name: string };
+export type IssueDirectorySource = { id: string; tracker: IssueTrackerKind; name: string; /** A GitHub source's project, where a chat about its issues starts. */ projectId?: string };
 export type IssueDirectoryResult = { entries: TrackerIssue[]; sources: IssueDirectorySource[]; errors: { sourceId: string; sourceName: string; message: string }[]; truncated: boolean };
 /** An issue the window asks main for by where it lives and its key; main finds the key or repository from its own records. */
 export type TrackerIssueRef = { sourceId: string; key: string };

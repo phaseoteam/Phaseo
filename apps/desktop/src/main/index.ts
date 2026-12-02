@@ -121,6 +121,7 @@ import { phoneFilePreview } from "./phone/phoneFiles";
 import { codeHostSettings, configureCodeHosts, removeCodeHostToken, saveCodeHostToken, saveCustomCodeHosts } from "./codeHosts";
 import { codeHostKinds, validHostName, type CodeHostKind } from "../shared/codeHosts";
 import { validateCodeHostTokenRequest } from "../shared/codeHostSettings";
+import { IssueTrackers } from "./issueTrackers";
 import { githubRepository } from "./projectPullRequests";
 import { parsePullRequestReference, pullRequestLinkSnapshot } from "../shared/pullRequestView";
 import { readGitHunks } from "./gitHunks";
@@ -202,6 +203,7 @@ const accountChecks = new Map<string, AbortController>();
 const accountStatusRuns = new Map<string, Promise<AccountStatus>>();
 const agentChecks = new Map<string, AbortController>();
 let credentialVault: SecretVault;
+let issueTrackers: IssueTrackers | undefined;
 let browserBridge: BrowserBridge | undefined;
 let userBrowserService: UserBrowser | undefined;
 /** The apps (Claude Code, Cursor…) allowed to use Your browser as an MCP server, each with its own token, kept in the vault. */
@@ -822,6 +824,15 @@ ipcMain.handle("workspace:code-host-token-remove", (event, kind: unknown, host: 
 	removeCodeHostToken(kind as CodeHostKind, host);
 	return codeHostSettings();
 });
+/** Settings ▸ Issue trackers and the Issues page. Every tracker call runs here; keys never reach the window. */
+function trackers(event: Electron.IpcMainInvokeEvent) { if (!senderWindow(event) || !issueTrackers) throw new Error("Invalid request."); return issueTrackers; }
+const issueProjects = () => workspaceRuntime.store.getProjects().filter(project => { try { workspaceRuntime.assertProjectAvailable(project.id); return true; } catch { return false; } });
+ipcMain.handle("workspace:issue-trackers", event => trackers(event).settings());
+ipcMain.handle("workspace:issue-tracker-connect", (event, request: unknown) => { if (shutdownStarted) throw new Error("The workspace is shutting down."); return trackers(event).connect(request); });
+ipcMain.handle("workspace:issue-tracker-disconnect", (event, id: unknown) => trackers(event).disconnect(id));
+ipcMain.handle("workspace:issue-directory", (event, query: unknown) => { const service = trackers(event); return span("issues.directory", undefined, () => service.directory(issueProjects(), query)); });
+ipcMain.handle("workspace:tracker-issue", (event, ref: unknown) => { const service = trackers(event); return span("issues.read", undefined, () => service.issue(issueProjects(), ref)); });
+ipcMain.handle("workspace:tracker-issue-comment", (event, ref: unknown, body: unknown) => { const service = trackers(event); if (shutdownStarted) throw new Error("The workspace is shutting down."); return service.comment(issueProjects(), ref, body); });
 ipcMain.handle("workspace:code-host-servers", (event, value: unknown) => { if (!senderWindow(event)) throw new Error("Invalid request."); saveCustomCodeHosts(value); return codeHostSettings(); });
 ipcMain.handle("workspace:project-repository", async (event, id: unknown) => {
 	const root = projectRoot(event, id);
@@ -1495,6 +1506,8 @@ app.whenReady().then(() => {
 	modelCatalogCache = new ModelCatalogCache(path.join(app.getPath("userData"), "cache"), ({ accountId }) => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:models-changed", { harness: "phaseo", accountId }); });
 	harnessModelCache = new HarnessModelCache(path.join(app.getPath("userData"), "cache", "harness-models.json"), (harness, accountId) => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:models-changed", { harness, accountId }); });
 	workspaceRuntime = new WorkspaceRuntime(workspaceDirectory, undefined, vault);
+	const trackerService = new IssueTrackers(workspaceDirectory, { vault: { set: (id, value) => vault.set(id, value), get: id => vault.get(id), remove: id => vault.remove(id) } });
+	issueTrackers = trackerService; workspaceRuntime.issueTrackers = { resolve: url => trackerService.resolve(url) };
 	appAnalytics = createDesktopAnalytics(workspaceDirectory, app.isPackaged);
 	appAnalytics.configure(workspaceRuntime.store.getPreferences().analyticsEnabled);
 	workspaceRuntime.phaseo.background = backgroundCommands();

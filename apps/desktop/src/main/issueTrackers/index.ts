@@ -82,14 +82,14 @@ export class IssueTrackers {
 	/** Each project's GitHub repository from its origin, read once per remote; projects without one have no GitHub issues. */
 	private async githubSources(projects: Project[]) {
 		const read = this.ports.remote ?? (directory => git(directory, ["remote", "get-url", "origin"]));
-		const found = new Map<string, [repository: string, root: string]>();
+		const found = new Map<string, [repository: string, root: string, projectId: string]>();
 		await Promise.all(projects.filter(project => !project.worktree).map(async project => {
 			let remote: string;
 			try { remote = (await read(project.directory)).trim(); } catch { return; }
 			const cached = this.repositories.get(project.directory);
 			let repository = cached?.remote === remote ? cached.repository : undefined;
 			if (cached?.remote !== remote) { try { repository = githubRepository(remote); } catch { repository = undefined; } this.repositories.set(project.directory, { remote, ...(repository ? { repository } : {}) }); }
-			if (repository && !found.has(repository.toLowerCase())) found.set(repository.toLowerCase(), [repository, project.directory]);
+			if (repository && !found.has(repository.toLowerCase())) found.set(repository.toLowerCase(), [repository, project.directory, project.id]);
 		}));
 		return [...found.values()].sort(([left], [right]) => left.localeCompare(right));
 	}
@@ -109,7 +109,7 @@ export class IssueTrackers {
 		const query = validateIssueDirectoryQuery(value);
 		const github = await this.githubSources(projects);
 		const sources: (IssueDirectorySource & { open: () => Promise<IssueTracker> })[] = [
-			...github.map(([repository, root]) => ({ id: githubSourceId(repository), tracker: "github" as const, name: repository, open: async () => githubFor(repository, root) })),
+			...github.map(([repository, root, projectId]) => ({ id: githubSourceId(repository), tracker: "github" as const, name: repository, projectId, open: async () => githubFor(repository, root) })),
 			...this.accounts.map(account => ({ id: account.id, tracker: account.kind, name: `${issueTrackerNames[account.kind]} ${account.name}`, open: () => this.accountTracker(account) })),
 		];
 		const results = await Promise.all(sources.map(async source => {
@@ -118,7 +118,7 @@ export class IssueTrackers {
 		}));
 		return {
 			entries: results.flatMap(result => result.issues).sort(byUpdated),
-			sources: sources.map(({ id, tracker, name }) => ({ id, tracker, name })),
+			sources: sources.map(({ id, tracker, name, ...rest }) => ({ id, tracker, name, ...("projectId" in rest ? { projectId: rest.projectId } : {}) })),
 			errors: results.flatMap(result => "error" in result && result.error ? [{ sourceId: result.source.id, sourceName: result.source.name, message: result.error }] : []),
 			truncated: results.some(result => result.truncated),
 		};

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pickerProjects } from "../../shared/projectShelf";
-import { BookOpen, Box, Bug, Check, ChevronDown, Code2, Columns3, LoaderCircle, FolderOpen, FolderPlus, Gauge, GitFork, Lightbulb, ListChecks, PenLine, Plug, PowerOff, Search, ShieldCheck, UserRound } from "lucide-react";
+import { BookOpen, Box, Bug, Check, ChevronDown, CircleDot, Code2, Columns3, LoaderCircle, FolderOpen, FolderPlus, Gauge, GitFork, Lightbulb, ListChecks, PenLine, Plug, PowerOff, Search, ShieldCheck, UserRound } from "lucide-react";
 import { isFactoryWorktree } from "../../shared/factory/projects";
 import { settingsProject } from "../../shared/projectSettings";
 import { ProjectIcon } from "../components/ProjectIcon";
@@ -31,7 +31,7 @@ import { SignInCard } from "./SignInCard";
 import { startChat } from "./startChat";
 import { AutopilotControl, type AutopilotSetting } from "./Autopilot";
 import { useWorkspacePreferences } from "../lib/workspacePreferences";
-import { newChatDraftEvent, newChatDraftKey } from "../lib/newChatDraft";
+import { newChatDraftEvent, newChatDraftKey, newChatIssueKey, type NewChatIssueLink } from "../lib/newChatDraft";
 import { useWorktreeTarget, WorktreeTargetControls } from "./WorktreeTarget";
 import { OutOfUsageOffer } from "./OutOfUsageOffer";
 
@@ -51,6 +51,8 @@ function greeting() {
 export function NewChat() {
 	const { api, overview, ready, command, setOverview, setError, mode, select, openCompare, saveCompareGroup, newChatProjectId, setNewChatProjectId, openSettings, openUsage } = useWorkspace();
 	const [draft, setDraft] = usePersistedState(newChatDraftKey, "");
+	// "Start a chat" on the Issues page: the issue the new chat links once it exists.
+	const [issueLink, setIssueLink] = usePersistedState<NewChatIssueLink | undefined>(newChatIssueKey, undefined);
 	// Images wait here until the chat exists; the draft holds a chip for each, keyed by a local id.
 	const [images, setImages] = useState<Record<string, File>>({});
 	const [busy, setBusy] = useState(false);
@@ -129,9 +131,9 @@ export function NewChat() {
 	useEffect(() => { editor.focus(); }, [mode, editor.editor]); // Focus follows the mode switch and the editor's first mount.
 	// A pull request hand-off (Ask, Explain, Fix findings) puts its task here for the person to read over and send.
 	useEffect(() => {
-		const receive = (event: Event) => { const text = (event as CustomEvent<{ text?: unknown }>).detail?.text; if (typeof text !== "string") return; setDraft(text); setPlanMode("code"); requestAnimationFrame(() => editor.focus("end")); };
+		const receive = (event: Event) => { const detail = (event as CustomEvent<{ text?: unknown; issue?: NewChatIssueLink }>).detail, text = detail?.text; if (typeof text !== "string") return; setDraft(text); setIssueLink(detail.issue); setPlanMode("code"); requestAnimationFrame(() => editor.focus("end")); };
 		window.addEventListener(newChatDraftEvent, receive); return () => window.removeEventListener(newChatDraftEvent, receive);
-	}, [editor, setDraft, setPlanMode]);
+	}, [editor, setDraft, setPlanMode, setIssueLink]);
 	// Once the source is ready, the message box points the agent at the playbook and the person adds what went wrong.
 	useEffect(() => {
 		if (!preparation || prefilled.current === preparation) return;
@@ -172,6 +174,7 @@ export function NewChat() {
 				for (const selection of selections) { const id = await startChat(api, command, known, fanOut ? { selection, mode: planMode, projectId: project?.id, permissionMode, create: worktree.createInWorktree, ...shared } : { selection, mode: "chat", ...shared }); if (id) ids.push(id); }
 				if (ids.length) {
 					const group = { id: crypto.randomUUID(), title: draft.trim().split("\n")[0].slice(0, 80) || (fanOut ? "Code comparison" : "Model comparison"), taskIds: ids, createdAt: new Date().toISOString() };
+					await linkIssue(ids);
 					saveCompareGroup(group); setDraft(""); setImages({}); openCompare(group.id, fanOut ? "code" : "chat");
 				}
 			} else {
@@ -181,11 +184,20 @@ export function NewChat() {
 				if (id) {
 					// Named for the problem, not for the playbook link the message starts with.
 					if (triaging) { endTriage(); void command({ type: "update-task", id, title: triageTitle(prepared.text) }); }
+					await linkIssue([id]);
 					setDraft(""); setImages({}); setAutopilot(undefined); select(id);
 				}
 			}
 		} catch (reason) { setError(errorText(reason)); }
 		finally { setBusy(false); }
+	}
+
+	/** Links the handed-over issue to the new chats; a failure shows in the error banner and the chats stand. */
+	async function linkIssue(ids: string[]) {
+		const issue = issueLink;
+		if (!issue) return;
+		setIssueLink(undefined);
+		for (const id of ids) await command(issue.reference ? { type: "link-issue", id, reference: issue.reference } : { type: "link-tracker-issue", id, url: issue.url ?? "" });
 	}
 
 	function addImages(files: File[]) {
@@ -224,7 +236,7 @@ export function NewChat() {
 			<Composer size="large" editor={editor} onSubmit={() => void submit()} disabled={busy} canSend={canSend} collapsible={false} files={images}
 				menu={menu}
 				attach={{ onClick: () => fileInput.current?.click(), disabled: busy }}
-				chips={compare || fanOut ? <>
+				chips={issueLink && !compare && !fanOut ? <ComposerChip title="Linked to the chat once it starts" onRemove={() => setIssueLink(undefined)}><CircleDot className="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" />Links {issueLink.label}</ComposerChip> : compare || fanOut ? <>
 					{selections.map(value => <ComposerChip key={value.harness + value.model} onRemove={() => setSelections(current => current.filter(item => !sameSelection(item, value)))}>
 						<span className="mr-1 inline-flex size-3.5 align-[-2px] [&_img]:size-3.5 [&_.harness-logo]:size-3.5"><ModelLogo model={knownModel(value.model) ?? { id: value.model, name: value.model }} harness={value.harness} /></span>{knownModel(value.model)?.name ?? modelLabel(value.model)}
 					</ComposerChip>)}

@@ -54,7 +54,9 @@ export const issueToolActions = ["link", "unlink", "watch", "unwatch"] as const;
 export type IssueToolAction = typeof issueToolActions[number];
 /** An issue by URL, by repository and number, or by number alone in the chat's project. */
 export type IssueToolTarget = PullRequestToolTarget;
-export type IssueToolResult = { repository: string; number: number; url: string; alreadyLinked?: boolean; wasLinked?: boolean; watching?: boolean; wasWatching?: boolean };
+export type IssueToolResult = { repository: string; number: number; url: string; alreadyLinked?: boolean; wasLinked?: boolean; watching?: boolean; wasWatching?: boolean }
+	/** A Linear or Jira issue, which can be linked but not watched. */
+	| { tracker: "linear" | "jira"; key: string; url: string; alreadyLinked?: boolean; wasLinked?: boolean };
 /** One linked issue as list_thread_issues reports it. */
 export type ThreadIssueEntry = { repository: string; number: number; url: string; source: string; watching: boolean; state: "open" | "closed" | null; title: string | null; labels: string[] };
 /** read_issue: the issue with its latest comments; body and comment text is fenced as third-party text. */

@@ -19,6 +19,7 @@ import type { BranchPullRequest, CreatedPullRequestResult, ProjectPullRequests, 
 import type { PullRequestDirectoryQuery, PullRequestDirectoryResult } from "./pullRequestDirectory";
 import { parsePullRequestReference, validRepository, type PullRequestActionRequest, type PullRequestActionResult, type PullRequestCandidates, type PullRequestView, type TaskPullRequestLink } from "./pullRequestView";
 import { parseIssueReference, validGithubReferences, type GithubReferenceSearch, type TaskIssueLink } from "./issueView";
+import { parseTrackerIssueUrl, type IssueDirectoryQuery, type IssueDirectoryResult, type IssueTrackerConnectRequest, type IssueTrackerSettings, type TrackerIssueDetails, type TrackerIssueLink, type TrackerIssueRef } from "./issueTrackers";
 import type { AgentForm, FormAnswer } from "./agentForms";
 import type { McpCommand, McpConnection } from "./mcp";
 import type { WorkspacePreferences } from "./preferences";
@@ -157,6 +158,8 @@ export type Task = {
 	pullRequests?: TaskPullRequestLink[];
 	/** GitHub issues linked to this chat, beside its pull requests. */
 	issues?: TaskIssueLink[];
+	/** Linear and Jira issues linked to this chat. */
+	trackerIssues?: TrackerIssueLink[];
 	/** An issue a triage chat's agent drafted (draft_issue); filed only when the person chooses to. */
 	issueDraft?: IssueDraft;
 	/** Started in a new worktree from the new-chat composer: its setup, shown until the agent starts (shared/worktreeChat.ts). */
@@ -223,6 +226,9 @@ export type WorkspaceCommand =
 	| { type: "link-issue"; id: string; reference: string; repository?: string; number?: number; /** Set only in the main process (agent tools). */ source?: "agent" }
 	| { type: "unlink-issue"; id: string; repository: string; number: number }
 	| { type: "watch-issue"; id: string; repository: string; number: number; watching: boolean }
+	/** A Linear or Jira issue URL from a connected workspace or site; the main process reads the issue and fills in `resolved`. */
+	| { type: "link-tracker-issue"; id: string; url: string; /** Set only in the main process. */ source?: "agent"; resolved?: Omit<TrackerIssueLink, "linkedAt" | "source"> }
+	| { type: "unlink-tracker-issue"; id: string; accountId: string; key: string }
 	| { type: "add-account"; name: string; harness: "codex" | "claude" | "phaseo" | "cursor" | "grok"; kind: "native" | "api"; endpoint?: string; apiKey?: string }
 	| { type: "update-account"; id: string; name?: string; endpoint?: string; apiKey?: string; archived?: boolean }
 	| { type: "add-agent"; name: string; executable: string; arguments: string[] }
@@ -433,6 +439,14 @@ export type WorkspaceApi = {
 	saveCodeHostToken: (request: CodeHostTokenRequest) => Promise<CodeHostSettings>;
 	removeCodeHostToken: (kind: CodeHostKind, host: string) => Promise<CodeHostSettings>;
 	saveCodeHostServers: (servers: CustomCodeHost[]) => Promise<CodeHostSettings>;
+	/** Settings ▸ Issue trackers: the connected Linear workspaces and Jira sites. Keys never come back. */
+	issueTrackers: () => Promise<IssueTrackerSettings>;
+	connectIssueTracker: (request: IssueTrackerConnectRequest) => Promise<IssueTrackerSettings>;
+	disconnectIssueTracker: (id: string) => Promise<IssueTrackerSettings>;
+	/** The Issues page: issues from every project's GitHub repository and every connected tracker. */
+	issueDirectory: (query: IssueDirectoryQuery) => Promise<IssueDirectoryResult>;
+	trackerIssue: (ref: TrackerIssueRef) => Promise<TrackerIssueDetails>;
+	commentOnTrackerIssue: (ref: TrackerIssueRef, body: string) => Promise<TrackerIssueDetails>;
 	/** The native GitHub stack a pull request is in, cached for a minute unless `fresh`; linked chats pick up its layers. */
 	pullRequestStack: (projectId: string, number: number, fresh?: boolean) => Promise<PullRequestStackRead>;
 	/** Merge stack (through this layer) or Rebase stack (from the top), refused if any expected head moved. */
@@ -613,6 +627,12 @@ export function validateCommand(value: unknown): WorkspaceCommand {
 			case "unlink-issue": case "watch-issue":
 				if (!validRepository(command.repository) || !Number.isSafeInteger(command.number) || Number(command.number) < 1 || Number(command.number) > 2147483647) throw new Error("Invalid issue.");
 				if (command.type === "watch-issue" && typeof command.watching !== "boolean") throw new Error("Invalid watch setting.");
+				break;
+			case "link-tracker-issue":
+				if (!parseTrackerIssueUrl(command.url)) throw new Error("Paste a Linear or Jira issue URL.");
+				delete command.source; delete command.resolved; break;
+			case "unlink-tracker-issue":
+				if (typeof command.accountId !== "string" || !/^[a-f0-9-]{36}$/.test(command.accountId) || typeof command.key !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(command.key)) throw new Error("Invalid issue.");
 				break;
 			case "queue-remove": case "steer-queue": case "steer-discard": string("messageId"); break;
 			case "queue-edit": string("messageId"); string("text", true, 100000); break;

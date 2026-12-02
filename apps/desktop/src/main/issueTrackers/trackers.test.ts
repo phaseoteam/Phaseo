@@ -133,7 +133,7 @@ describe("Jira", () => {
 	});
 	it("passes Jira's own refusal through without the token", async () => {
 		const { fetcher } = fakeFetch(json({ errorMessages: [`Issue does not exist ${jiraToken}`] }, 404));
-		const failure = await jiraTracker({ id: "j", name: "acme", origin: credential.origin }, jiraClient(credential, fetcher)).comment("ENG-404", "x").catch((reason: Error) => reason);
+		const failure = await jiraTracker({ id: "j", name: "acme", origin: credential.origin }, jiraClient(credential, fetcher)).comment("ENG-404", "x").then(() => new Error("no failure"), (reason: Error) => reason);
 		expect(failure.message).toMatch(/HTTP 404: Issue does not exist/);
 		expect(failure.message).not.toContain(jiraToken);
 	});
@@ -144,7 +144,7 @@ describe("Jira", () => {
 
 describe("GitHub", () => {
 	it("searches the repository's issues through gh with literal variables", async () => {
-		const gh = vi.fn(async () => JSON.stringify({ data: { viewer: { login: "me" }, search: { nodes: [{ number: 4, title: "Bug", url: "x", state: "OPEN", createdAt: "2026-11-01", updatedAt: "2026-11-02", author: { login: "ann" }, labels: { nodes: [{ name: "bug" }] }, assignees: { nodes: [{ login: "Me" }] }, comments: { totalCount: 3 } }, {}], pageInfo: { hasNextPage: false, endCursor: null } } } }));
+		const gh = vi.fn<(root: string, args: string[]) => Promise<string>>(async () => JSON.stringify({ data: { viewer: { login: "me" }, search: { nodes: [{ number: 4, title: "Bug", url: "x", state: "OPEN", createdAt: "2026-11-01", updatedAt: "2026-11-02", author: { login: "ann" }, labels: { nodes: [{ name: "bug" }] }, assignees: { nodes: [{ login: "Me" }] }, comments: { totalCount: 3 } }, {}], pageInfo: { hasNextPage: false, endCursor: null } } } }));
 		const result = await githubTracker("o/r", "C:/repo", gh).list({ state: "open", mine: true, limit: 50 });
 		expect(gh.mock.calls[0][1]).toContain("q=repo:o/r is:issue is:open assignee:@me sort:updated-desc");
 		expect(result.issues).toEqual([expect.objectContaining({ key: "4", url: "https://github.com/o/r/issues/4", mine: true, commentCount: 3, project: "o/r" })]);

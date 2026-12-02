@@ -19,6 +19,7 @@ import { githubRepository } from "./projectPullRequests";
 import { isPullRequestUrl, issueUrl, parseIssueReference, sameIssue, validateIssueLinks, type IssueDetails, type TaskIssueLink } from "../shared/issueView";
 import type { IssueRead, IssueToolTarget, ThreadIssueEntry } from "../shared/orchestration";
 import { untrustedBlock, untrustedNotice } from "../shared/untrustedContent";
+import { parseTrackerIssueUrl, sameTrackerIssue, validateTrackerIssueLinks } from "../shared/issueTrackers";
 import { withoutHtmlComments } from "../shared/htmlText";
 import { generatedBranchName } from "../shared/worktreeChat";
 import { harnessDisabled } from "../shared/projectSettings";
@@ -681,6 +682,24 @@ export class WorkspaceThreads {
 				const id = requested ?? parentId, task = id === parentId ? this.host.store.getTask(id) : scoped(id, true, true);
 				if (this.host.isClosing()) throw new Error("The workspace is shutting down.");
 				if (action === "watch" && task.delegation?.parentTaskId) throw new Error("This chat is a delegated agent, so it cannot watch issues. Its parent chat owns the issue: finish your task and report back instead.");
+				// A Linear or Jira URL links through its connected account; only GitHub issues can be watched.
+				const address = target.url ? parseTrackerIssueUrl(target.url) : undefined;
+				if (address) {
+					if (action === "watch" || action === "unwatch") throw new Error("Only GitHub issues can be watched. Linear and Jira issues can be linked.");
+					const trackerLinks = () => validateTrackerIssueLinks(this.host.store.getTask(id).trackerIssues) ?? [];
+					if (action === "unlink") {
+						const link = trackerLinks().find(entry => entry.tracker === address.tracker && entry.key.toUpperCase() === address.key);
+						if (!link) return { tracker: address.tracker, key: address.key, url: target.url!, wasLinked: false };
+						await this.host.command({ type: "unlink-tracker-issue", id, accountId: link.accountId, key: link.key });
+						return { tracker: link.tracker, key: link.key, url: link.url, wasLinked: true };
+					}
+					const before = trackerLinks();
+					const command: Extract<WorkspaceCommand, { type: "link-tracker-issue" }> = { type: "link-tracker-issue", id, url: target.url!, source: "agent" };
+					await this.host.command(command);
+					const resolved = command.resolved;
+					if (!resolved) throw new Error("Could not link the issue.");
+					return { tracker: resolved.tracker, key: resolved.key, url: resolved.url, alreadyLinked: before.some(link => sameTrackerIssue(link, resolved)) };
+				}
 				const parsed = issueToolReference(target);
 				const links = () => validateIssueLinks(this.host.store.getTask(id).issues) ?? [];
 				const find = (repository?: string) => links().filter(link => link.number === parsed.number && (!repository || sameIssue(link, { repository, number: parsed.number })));
