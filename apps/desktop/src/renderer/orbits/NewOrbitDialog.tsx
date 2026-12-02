@@ -70,11 +70,11 @@ function NewOrbitForm({ asPrimary, onDone }: { asPrimary: boolean; onDone: () =>
 	return <form className="contents" onSubmit={event => { event.preventDefault(); void create(); }}>
 		<DialogHeader>
 			<DialogTitle>{asPrimary ? "Create your primary Orbit" : "New Orbit"}</DialogTitle>
-			<DialogDescription>{asPrimary ? "Your primary Orbit is the one you talk to first. It checks in, keeps an eye on your other Orbits and hands them work." : "An Orbit is a teammate that owns a job for days or weeks. Tell it the job in its chat."}</DialogDescription>
+			<DialogDescription>{asPrimary ? "Your primary Orbit is the one you talk to first. It checks in, keeps an eye on your other Orbits and hands them work." : "An Orbit is a teammate that owns a job for days or weeks: following a topic, an inbox, a weekly report, a codebase. Tell it the job in its chat."}</DialogDescription>
 		</DialogHeader>
 		<div className="flex flex-col gap-4">
 			<label className="flex flex-col gap-1.5"><span className={label}>Name</span>
-				<Input autoFocus value={name} maxLength={80} disabled={busy} placeholder={asPrimary || !hasPrimary ? "Atlas" : "Releases"} onChange={event => setName(event.target.value)} />
+				<Input autoFocus value={name} maxLength={80} disabled={busy} placeholder={asPrimary || !hasPrimary ? "Atlas" : "Scout"} onChange={event => setName(event.target.value)} />
 			</label>
 			<div className="flex flex-col gap-1.5"><span className={label}>Picture</span><AvatarEditor value={avatar} onChange={setAvatar} disabled={busy} /></div>
 			<div className="flex flex-col gap-1.5"><span className={label}>Personality</span>
@@ -99,7 +99,7 @@ function NewOrbitForm({ asPrimary, onDone }: { asPrimary: boolean; onDone: () =>
 						{projects.map(value => <DropdownMenuItem key={value.id} onClick={() => setProjectId(value.id)}><ProjectIcon project={value} />{value.name}{value.id === projectId && <Check className="ml-auto" />}</DropdownMenuItem>)}
 					</DropdownMenuContent>
 				</DropdownMenu>
-				<span className="text-xs text-muted-foreground">{project ? "Its home folder. Workers get their own worktrees of it." : "It finds the projects its job needs as it goes."}</span>
+				<span className="text-xs text-muted-foreground">{project ? "Its home folder, for a job about this code or these files. Workers get their own worktrees of it." : "Most jobs don't need one. It gets its own folder, and finds a project if the job needs it. Connect email, a calendar or other MCP servers in its details."}</span>
 			</div>
 			{hasPrimary && <label className="flex items-center gap-2 text-[13px]"><Checkbox checked={primary} disabled={busy} onCheckedChange={checked => setPrimary(Boolean(checked))} />Make it your primary Orbit</label>}
 			{error && <p role="alert" className="text-xs text-destructive">{error}</p>}

@@ -20,6 +20,8 @@ import { ModelLogo } from "../components/ModelLogo";
 import { useTextCopy } from "../components/useTextCopy";
 import { mentionPlainText } from "../lib/mentions";
 import { harnessNames, knownModel, modelLabel } from "./ModelPicker";
+import { useOrbitById } from "../orbits/orbitsData";
+import { OrbitAvatar } from "../orbits/OrbitAvatar";
 import { ModelInfoCard } from "./ModelInfoCard";
 import { AgentResult } from "./AgentThreads";
 import { ProposedPlan } from "./ProposedPlan";
@@ -201,11 +203,21 @@ function WorkLog({ entries, user, span, live, complete, task }: { entries: TurnE
 
 function AssistantHeader({ task }: { task: Task }) {
 	const model = knownModel(task.model);
+	// In an Orbit's chat the Orbit speaks: its picture and name, not the model it runs on (that is in the message box).
+	const orbit = useOrbitById(task.orbitId);
+	if (orbit) return <div role="heading" aria-level={3} className="flex items-center gap-2 text-[13px] font-semibold">
+		<OrbitAvatar avatar={orbit.avatar} className="size-5 rounded-md" /><span className="truncate">{orbit.name}</span>
+	</div>;
 	return <div role="heading" aria-level={3} className="flex items-center gap-2 text-[13px] font-semibold">
 		<span className="flex size-5 items-center justify-center [&_img]:size-4.5 [&_.harness-logo]:size-4.5"><ModelLogo model={model ?? { id: task.model, name: task.model }} harness={task.harness} /></span>
 		<ModelInfoCard harness={task.harness} model={task.model}>{task.model === "default" ? harnessNames[task.harness] : model?.name ?? modelLabel(task.model)}</ModelInfoCard>
 		<span className="font-medium text-muted-foreground">{task.harness === "phaseo" ? "via Phaseo" : `in ${harnessNames[task.harness]}`}</span>
 	</div>;
+}
+
+function CompactReplyHeading({ task }: { task: Task }) {
+	const orbit = useOrbitById(task.orbitId);
+	return <h3 className="sr-only">{orbit?.name ?? (task.model === "default" ? harnessNames[task.harness] : modelLabel(task.model))} replied</h3>;
 }
 
 const noActivities: AgentActivity[] = [];
@@ -304,7 +316,7 @@ const Turn = memo(function Turn({ user, span, entries, usageActivities, live, co
 		{unread === "answer" && hasAssistant && <UnreadDivider />}
 		{hasAssistant && <div data-conversation-id={`turn:${user?.id ?? entries[0]?.value.id}`} className="group/turn flex flex-col gap-3">
 			{/* Messages are headings, so a screen reader's heading keys move between them. */}
-			{compact ? <h3 className="sr-only">{task.model === "default" ? harnessNames[task.harness] : modelLabel(task.model)} replied</h3> : <AssistantHeader task={task} />}
+			{compact ? <CompactReplyHeading task={task} /> : <AssistantHeader task={task} />}
 			<WorkLog entries={work} user={user} span={span} live={live} complete={complete} task={task} />
 			{plans.map(plan => <ProposedPlan key={plan.id} markdown={plan.text} projectId={task.projectId} status={plan.proposed?.outcome ? planOutcomes[plan.proposed.outcome] : undefined}>
 				{plan.proposed?.feedback && <p data-selectable className="mt-2 border-l-2 border-border pl-3 text-[13px] whitespace-pre-wrap text-muted-foreground">{plan.proposed.feedback}</p>}

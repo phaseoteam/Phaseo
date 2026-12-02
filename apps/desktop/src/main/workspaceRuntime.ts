@@ -62,7 +62,7 @@ import { CursorAdapter } from "./cursorAdapter";
 import type { ImportedConversation } from "./taskImport";
 import { finalResponse, type Attachment } from "../shared/workspace";
 import { feedFences, type FenceState } from "./markdownFences";
-import type { McpCommand, McpConnection } from "../shared/mcp";
+import { mcpForOrbit, mcpInScope, type McpCommand, type McpConnection } from "../shared/mcp";
 import type { TerminalAuthentication, TerminalAuthRequest } from "./terminalAuth";
 import { checkoutSubmodules, createGitWorktree, ownedWorktreeRoots, removeGitWorktree, worktreeRoot } from "./gitWorktrees";
 import { captureCheckpoint, checkpointChanges, restoreCheckpoint } from "./gitCheckpoints";
@@ -635,6 +635,8 @@ export class WorkspaceRuntime {
 	orbitTools?: (threadId: string) => OrbitAgentTools | undefined;
 	orbitPrompt?: (task: Task) => string | undefined;
 	orbitHeld?: (taskId: string) => boolean;
+	/** An MCP connection was saved (OrbitWatcher reconnects). */
+	onMcpChange?: () => void;
 	/** An Orbit's Recycle: its next turn starts a fresh native session, which gets the Orbit's full state instead of the old conversation. */
 	recycleSession(id: string) {
 		const task = this.store.getTask(id);
@@ -1053,16 +1055,34 @@ export class WorkspaceRuntime {
 	}
 	/** MCP header values, kept in the vault by connection (see McpHeaderSecrets). */
 	private readonly mcpHeaders: McpHeaderSecrets;
-	/** Saved MCP connections with header values filled in for those `projectId` uses, for connecting. Main only. */
-	resolvedMcpConnections(projectId?: string) { return this.mcpHeaders.resolve(this.store.getMcpConnections(), connection => connection.enabled && !connection.archived && (!connection.projectId || connection.projectId === projectId)); }
+	/**
+	 * Saved MCP connections with header values filled in for those a chat in `projectId`, run by Orbit `orbitId`, uses, for
+	 * connecting. Other Orbits' own servers come back switched off. Main only.
+	 */
+	async resolvedMcpConnections(projectId?: string, orbitId?: string) { return mcpForOrbit(await this.mcpHeaders.resolve(this.store.getMcpConnections(), connection => connection.enabled && !connection.archived && mcpInScope(connection, projectId, orbitId)), orbitId); }
+	/** The Orbit a chat works for: its own home chat, or the Orbit whose home chat (or worker) delegated it. */
+	orbitScope(task: Pick<Task, "orbitId" | "delegation">): string | undefined {
+		let current: Pick<Task, "orbitId" | "delegation"> | undefined = task;
+		for (let depth = 0; current && depth < 10; depth++) {
+			if (current.orbitId) return current.orbitId;
+			const parentId: string | undefined = current.delegation?.parentTaskId;
+			try { current = parentId ? this.store.getTask(parentId) : undefined; } catch { current = undefined; }
+		}
+		return undefined;
+	}
+	/** The folder a chat's agent works in: its project, or its own folder in Phaseo's data. */
+	chatDirectory(task: Pick<Task, "id" | "projectId">) { return this.store.getProjects().find(value => value.id === task.projectId)?.directory ?? path.join(this.directory, "tasks", task.id); }
 	async mcp(command: McpCommand): Promise<WorkspaceOverview> {
 		if (this.closing) throw new Error("The workspace is shutting down.");
 		const connection = command.connection; const workspace = this.store.getOverview(); const previous = workspace.mcpConnections.find(value => value.id === connection.id);
 		if (connection.projectId && !workspace.projects.some(project => project.id === connection.projectId)) throw new Error("Project no longer exists.");
 		if (!previous && workspace.mcpConnections.length >= 100) throw new Error("The workspace supports up to 100 MCP connections.");
-		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "grok"].includes(task.harness) && ((!connection.projectId || task.projectId === connection.projectId) || (previous && (!previous.projectId || task.projectId === previous.projectId))))) throw new Error("Stop affected tasks before changing their MCP connections.");
+		if (connection.orbitId && !this.store.orbits.list().some(orbit => orbit.id === connection.orbitId)) throw new Error("This Orbit no longer exists.");
+		const affects = (value: McpConnection, task: WorkspaceOverview["tasks"][number]) => mcpInScope(value, task.projectId, value.orbitId ? this.orbitScope(this.store.getTask(task.id)) : undefined);
+		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "grok"].includes(task.harness) && (affects(connection, task) || (previous && affects(previous, task))))) throw new Error("Stop affected tasks before changing their MCP connections.");
 		const stored = await this.mcpHeaders.save(connection, command.headers, this.store.getMcpConnections().find(value => value.id === connection.id));
 		this.store.saveMcp(stored);
+		this.onMcpChange?.();
 		// Servers kept warm between turns would otherwise outlive the settings that started them.
 		await closePhaseoMcpConnection(connection.id);
 		this.broadcast(); return this.store.getOverview();
@@ -1519,7 +1539,7 @@ export class WorkspaceRuntime {
 			} : undefined);
 			if (this.closing || this.stoppedDuringSetup.delete(id)) { orchestration?.close(); return; }
 			if (orchestration) this.orchestrationSessions.set(id, orchestration.close);
-			const saved = await this.resolvedMcpConnections(task.projectId), connections = [...saved, ...orchestration ? [orchestration.connection] : []];
+			const saved = await this.resolvedMcpConnections(task.projectId, this.orbitScope(task)), connections = [...saved, ...orchestration ? [orchestration.connection] : []];
 			adapter = task.harness === "phaseo" ? task.mode === "chat" ? new PhaseoAdapter(credential, undefined, path.join(this.directory, "instructions"), this.store, saved, this.phaseo) : new PhaseoCodingAdapter(credential, this.store, undefined, saved, path.join(this.directory, "instructions"), this.phaseo) : task.harness === "cursor" ? new CursorAdapter(this.directory, credential, connections) : this.adapterFactory(task.harness, this.store.getAgents().find(agent => agent.id === task.agentId), this.openCode, connections, task.projectId);
 		}
 		catch (error) {

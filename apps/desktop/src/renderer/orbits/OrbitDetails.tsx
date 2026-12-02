@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AlarmClock, Ban, Brain, Briefcase, ChevronRight, Circle, CircleCheck, CircleDashed, CircleDot, ListChecks, MessageCircleHeart, Palette, ShieldCheck, Users, X } from "lucide-react";
+import { AlarmClock, Ban, Brain, Briefcase, ChevronRight, Circle, CircleCheck, CircleDashed, CircleDot, ListChecks, MessageCircleHeart, Palette, Plug, ShieldCheck, Users, X } from "lucide-react";
 import type { Orbit, OrbitPlanItem } from "../../shared/orbits";
 import { useWorkspace } from "../app/workspace";
 import { Button } from "../components/ui/button";
@@ -14,6 +14,7 @@ import type { ModelSelection } from "../lib/modelPreferences";
 import { OrbitAvatar } from "./OrbitAvatar";
 import { AvatarEditor } from "./AvatarEditor";
 import { BehaviourEditor, CheckInEditor, PersonalityEditor } from "./OrbitProfile";
+import { OrbitConnections } from "./OrbitConnections";
 import { orbitMood, orbitStatus, planProgress, useOrbitDetailsOpen, useOrbits } from "./orbitsData";
 
 const planGlyphs: Record<OrbitPlanItem["status"], { Icon: typeof Circle; tone?: string; label: string }> = {
@@ -36,7 +37,7 @@ function Section({ Icon, title, count, children, defaultOpen = true }: { Icon: t
 }
 
 /**
- * Beside an Orbit's chat when its name is clicked: its job, plan, memory, workers and picture. Requests show in the chat
+ * Beside an Orbit's chat when its name is clicked: its job, plan, memory, connections, workers and profile. Requests show in the chat
  * itself (OrbitChat.tsx); the actions are in the chat header's menu.
  */
 export function OrbitDetails({ taskId }: { taskId: string }) {
@@ -55,7 +56,7 @@ export function OrbitDetails({ taskId }: { taskId: string }) {
 			<button type="button" aria-label="Hide details" title="Hide details" onClick={() => setOpen(false)} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-4" /></button>
 		</header>
 		{error && <p role="alert" className="border-b border-border px-4 py-1.5 text-xs text-destructive">{error}</p>}
-		{orbit.paused && <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">Paused. Its workers' results wait until you resume it; you can still message it.</p>}
+		{orbit.paused && <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">Paused. Its workers' results and alerts from its servers wait until you resume it; you can still message it.</p>}
 		<ScrollArea className="min-h-0 flex-1">
 			<Section Icon={Briefcase} title="Job">
 				<JobEditor orbit={orbit} run={run} />
@@ -65,6 +66,9 @@ export function OrbitDetails({ taskId }: { taskId: string }) {
 			</Section>
 			<Section Icon={Brain} title="Memory" count={orbit.memory.length} defaultOpen={false}>
 				<MemoryList orbit={orbit} run={run} />
+			</Section>
+			<Section Icon={Plug} title="Connections" count={orbit.watches?.length || undefined} defaultOpen={false}>
+				<OrbitConnections orbit={orbit} run={run} />
 			</Section>
 			<Section Icon={Users} title="Workers" defaultOpen={false}>
 				<WorkerSettings orbit={orbit} run={run} />
@@ -97,7 +101,7 @@ function PlanRow({ item, onOpenThread }: { item: OrbitPlanItem; onOpenThread?: (
 			{item.note && <p className="line-clamp-3 text-2xs text-muted-foreground">{item.note}</p>}
 			{(onOpenThread || item.pullRequest) && <div className="mt-0.5 flex items-center gap-2 text-2xs">
 				{onOpenThread && <button type="button" onClick={onOpenThread} className="text-primary hover:underline">Open worker</button>}
-				{item.pullRequest && <a href={item.pullRequest} target="_blank" rel="noreferrer" className="truncate text-primary hover:underline">{item.pullRequest.replace(/^https:\/\/(www\.)?github\.com\//, "")}</a>}
+				{item.pullRequest && <a href={item.pullRequest} target="_blank" rel="noreferrer" className="truncate text-primary hover:underline">{item.pullRequest.replace(/^https:\/\/(www\.)?(github\.com\/)?/, "")}</a>}
 			</div>}
 		</div>
 	</div>;
@@ -110,7 +114,7 @@ function MemoryList({ orbit, run }: { orbit: Orbit; run: Run }) {
 		{orbit.memory.length ? orbit.memory.map(item => <div key={item.id} className="group flex items-start gap-2 rounded-md px-2 py-1.5 hover:bg-accent/40">
 			<p className="min-w-0 flex-1 text-xs leading-relaxed">{item.text}</p>
 			<button type="button" aria-label="Forget this" title="Forget this" onClick={() => void run({ type: "forget", id: orbit.id, memoryId: item.id })} className="grid size-5 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"><X className="size-3" /></button>
-		</div>) : <p className="px-2 text-xs text-muted-foreground">The Orbit saves what it learns here, such as your preferences and how things are done in this project.</p>}
+		</div>) : <p className="px-2 text-xs text-muted-foreground">The Orbit saves what it learns here, such as your preferences and how things are done.</p>}
 		<div className="flex items-center gap-1 px-1 pt-1">
 			<Input value={text} maxLength={2000} placeholder="Tell it something to remember" className="h-7 text-xs" onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); add(); } }} />
 			<Button size="xs" variant="ghost" disabled={!text.trim()} onClick={add}>Add</Button>
@@ -136,6 +140,6 @@ function WorkerSettings({ orbit, run }: { orbit: Orbit; run: Run }) {
 	return <div className="flex flex-col gap-1.5 px-2 pb-1">
 		<label className="flex items-center gap-2 text-xs"><Switch checked={!orbit.workers} onCheckedChange={same => { if (same) save(undefined); }} disabled={!orbit.workers} aria-label="Workers use the Orbit's model" />Use the Orbit's model</label>
 		<div className="w-fit"><ModelControl selections={workers} onChange={next => { if (next[0]) save(next[0]); }} onSettings={next => save(next)} agents openEvent={`phaseo:orbit-workers-${orbit.id}`} /></div>
-		<span className="text-2xs text-muted-foreground">{orbit.workers ? "New workers start on this model unless the work needs another." : "The Orbit's own model is in its message box. Pick a model here to start workers on another, such as your Phaseo API key for routine changes."}</span>
+		<span className="text-2xs text-muted-foreground">{orbit.workers ? "New workers start on this model unless the work needs another." : "The Orbit's own model is in its message box. Pick a model here to start workers on another, such as your Phaseo API key for routine work."}</span>
 	</div>;
 }

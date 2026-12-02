@@ -231,6 +231,7 @@ app.whenReady().then(async () => {
 		"orbit-checkins": { storage: { "phaseo.desktop.workspaceMode": "orbits", "phaseo.desktop.selectedTask": demoId("orbit-checkout"), "phaseo.desktop.orbitDetails.Job": false, "phaseo.desktop.orbitDetails.Plan": false, "phaseo.desktop.orbitDetails.Behaviour": true, "phaseo.desktop.orbitDetails.Check-ins and alerts": true } },
 		"orbit-companion": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("pricing"), "phaseo.desktop.orbitCompanion": { awake: true, orbitId: "orbit-checkout" } } },
 		"orbit-chat": { storage: { "phaseo.desktop.workspaceMode": "orbits", "phaseo.desktop.selectedTask": demoId("orbit-checkout") } },
+		"orbit-scout": { storage: { "phaseo.desktop.workspaceMode": "orbits", "phaseo.desktop.selectedTask": demoId("orbit-scout"), "phaseo.desktop.orbitDetails.Job": true, "phaseo.desktop.orbitDetails.Plan": false, "phaseo.desktop.orbitDetails.Connections": true } },
 		// Sample subscription limits, read as just checked so the rings don't start the real agents.
 		"rings": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.usageLimits": { checkedAt: Date.now(),
 			// Two more Claude accounts on a usage hub, so the weekly ring splits into one arc per account.

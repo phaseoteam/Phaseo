@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { CircleQuestionMark, GitPullRequestArrow, Megaphone, ShieldAlert } from "lucide-react";
+import { CircleQuestionMark, Eye, Megaphone, ShieldAlert } from "lucide-react";
 import { waitingRequests, type Orbit, type OrbitCommand, type OrbitRequest } from "../../shared/orbits";
 import type { OrbitMood } from "./OrbitAvatar";
 import type { TaskOverview } from "../../shared/workspaceOverview";
@@ -41,7 +41,7 @@ export function onNewOrbit(listener: (options: { primary?: boolean }) => void) {
 
 export const requestGlyphs: Record<OrbitRequest["kind"], Glyph & { label: string }> = {
 	decision: { Icon: CircleQuestionMark, tone: "text-warning", label: "Decision" },
-	review: { Icon: GitPullRequestArrow, tone: "text-warning", label: "Review" },
+	review: { Icon: Eye, tone: "text-warning", label: "Review" },
 	permission: { Icon: ShieldAlert, tone: "text-warning", label: "Permission" },
 	fyi: { Icon: Megaphone, label: "For your information" },
 };
@@ -101,3 +101,27 @@ export const useOrbitDetailsOpen = () => useSharedSetting("phaseo.desktop.orbitD
 export type CompanionState = { awake: boolean; orbitId?: string; x?: number; y?: number };
 const companionInitial: CompanionState = { awake: false };
 export const useCompanion = () => useSharedSetting<CompanionState>("phaseo.desktop.orbitCompanion", companionInitial);
+
+/**
+ * One shared copy of the Orbits for places drawn many times, such as every reply's header in an Orbit's chat: one request
+ * and one subscription however many read it.
+ */
+let sharedOrbits: Orbit[] | undefined;
+const sharedListeners = new Set<() => void>();
+let sharedStarted = false;
+function subscribeShared(listener: () => void) {
+	sharedListeners.add(listener);
+	const api = window.phaseoDesktop?.workspace;
+	if (!sharedStarted && api) {
+		sharedStarted = true;
+		const set = (values: Orbit[]) => { sharedOrbits = values; for (const notify of sharedListeners) notify(); };
+		void api.orbits().then(set, () => undefined);
+		api.onOrbitsChange(set);
+	}
+	return () => { sharedListeners.delete(listener); };
+}
+/** The Orbit with this id, once the Orbits have loaded. */
+export function useOrbitById(id: string | undefined) {
+	const orbits = useSyncExternalStore(subscribeShared, () => sharedOrbits);
+	return id ? orbits?.find(orbit => orbit.id === id) : undefined;
+}

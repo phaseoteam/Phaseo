@@ -588,7 +588,7 @@ app.on("before-quit", event => {
 	userBrowserService?.stop();
 	diagnostics.close();
 	missionService?.close();
-	orbitService?.close();
+	void orbitService?.close();
 	if (settleTimer) clearInterval(settleTimer);
 	if (worktreeCleanupTimer) clearInterval(worktreeCleanupTimer);
 	if (phaseoSignInTimer) clearInterval(phaseoSignInTimer);
@@ -736,7 +736,7 @@ ipcMain.handle("workspace:mcp-prompts", async (event, id: unknown, request: unkn
  const abort = () => controller.abort(); event.sender.once("destroyed", abort);
  try {
   if (!task.projectId) await mkdir(cwd, { recursive: true });
-  return await new McpPromptCatalogService(await workspaceRuntime.resolvedMcpConnections(task.projectId), cwd, task.projectId).request(request, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
+  return await new McpPromptCatalogService(await workspaceRuntime.resolvedMcpConnections(task.projectId, workspaceRuntime.orbitScope(task)), cwd, task.projectId).request(request, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
  } finally { event.sender.removeListener("destroyed", abort); mcpPromptChecks.delete(requestId); nativeCatalogChecks.delete(controller); }
 });
 ipcMain.handle("workspace:search-files", (event, id: unknown, query: unknown) => { const root = projectRoot(event, id); return span("files.search", undefined, () => searchProjectFiles(root, query as string)); });

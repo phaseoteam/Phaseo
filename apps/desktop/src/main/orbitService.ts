@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { WorkspaceRuntime } from "./workspaceRuntime";
-import type { OrbitAgentTools, OrbitAsk, OrbitPlanUpdate } from "../shared/orchestration";
-import { checkInLabel, defaultOrbitAvatar, validateOrbitCommand, orbitAnswerMessage, orbitLimits, orbitPrompt, orbitTeammateMessage, type Orbit, type OrbitCommand, type OrbitCreate, type OrbitRequest } from "../shared/orbits";
+import type { OrbitAgentTools, OrbitAsk, OrbitPlanUpdate, OrbitServer, OrbitWatchRequest } from "../shared/orchestration";
+import { checkInLabel, defaultOrbitAvatar, validateOrbitCommand, orbitAnswerMessage, orbitLimits, orbitPrompt, orbitTeammateMessage, watchLabel, type Orbit, type OrbitCommand, type OrbitCreate, type OrbitRequest, type OrbitWatchInput } from "../shared/orbits";
+import { mcpInScope, type McpConnection } from "../shared/mcp";
 import type { Task } from "../shared/workspace";
+import { OrbitWatcher, type OrbitTransportFactory, type OrbitWatcherTiming } from "./orbitWatcher";
 
 const now = () => new Date().toISOString();
 const busy = (task: Task) => task.status === "running" || task.status === "waiting";
@@ -19,14 +21,61 @@ export class OrbitService {
 	/** An Orbit asked the person for something (an alert, unless the person muted that Orbit). */
 	onRequest: (orbit: Orbit, request: OrbitRequest) => void = () => {};
 	private readonly sent = new Map<string, number[]>();
-	constructor(private readonly runtime: WorkspaceRuntime) {
+	/** Connections to the MCP servers Orbits watch, and the alerts they raise. */
+	readonly watcher: OrbitWatcher;
+	constructor(private readonly runtime: WorkspaceRuntime, options: { mcpTransport?: OrbitTransportFactory; watchTiming?: OrbitWatcherTiming } = {}) {
 		runtime.orbitTools = taskId => this.agentTools(taskId);
 		runtime.orbitPrompt = task => this.prompt(task);
 		runtime.orbitHeld = taskId => Boolean(this.store.forTask(taskId)?.paused);
+		runtime.onMcpChange = () => { void this.watcher.reconcile(); };
+		this.watcher = new OrbitWatcher({
+			orbits: () => this.store.list(),
+			connections: async orbit => (await this.runtime.resolvedMcpConnections(orbit.projectId, orbit.id)).filter(connection => this.usable(connection, orbit)),
+			directory: orbit => this.runtime.chatDirectory(this.runtime.store.getTask(orbit.homeTaskId)),
+			deliver: async (orbit, text) => {
+				const current = this.store.get(orbit.id);
+				if (current.archived) return true;
+				if (current.paused) return false;
+				await this.send(current, text);
+				return true;
+			},
+			changed: () => this.onChange(),
+		}, options.mcpTransport, options.watchTiming);
+		void this.watcher.reconcile();
 	}
 	private get store() { return this.runtime.store.orbits; }
-	list() { return this.store.list(); }
-	close() { this.runtime.orbitTools = undefined; this.runtime.orbitPrompt = undefined; this.runtime.orbitHeld = undefined; }
+	/** The Orbits, with the state of the servers they watch. */
+	list() { return this.store.list().map(orbit => { const status = this.watcher.status(orbit.id); return Object.keys(status).length ? { ...orbit, watchStatus: status } : orbit; }); }
+	close() { this.runtime.orbitTools = undefined; this.runtime.orbitPrompt = undefined; this.runtime.orbitHeld = undefined; this.runtime.onMcpChange = undefined; return this.watcher.close(); }
+
+	/** An MCP server this Orbit can use: on, not the per-turn orchestration server, and for every chat, its project or itself. */
+	private usable(connection: McpConnection, orbit: Pick<Orbit, "id" | "projectId">) { return connection.enabled && !connection.archived && !connection.orchestration && mcpInScope(connection, orbit.projectId, orbit.id); }
+	private servers(orbit: Pick<Orbit, "id" | "projectId">) { return this.runtime.store.getMcpConnections().filter(connection => this.usable(connection, orbit)); }
+
+	/** Adds a watch after checking the server is one this Orbit can use; the same watch twice is one watch. */
+	private async addWatch(orbit: Orbit, input: OrbitWatchInput) {
+		const server = this.servers(orbit).find(connection => connection.id === input.connectionId);
+		if (!server) throw new Error("That MCP server is not connected to this Orbit, or is turned off.");
+		const { result: watch } = this.store.update(orbit.id, value => {
+			const watches = value.watches ?? [];
+			const same = watches.find(item => item.connectionId === input.connectionId && item.kind === input.kind && (input.kind === "resource" ? item.kind === "resource" && item.uri === input.uri : true));
+			if (same) { Object.assign(same, input); return same; }
+			if (watches.length >= orbitLimits.watches) throw new Error(`An Orbit watches at most ${orbitLimits.watches} things. Remove one first.`);
+			const created = { ...input, id: randomUUID().slice(0, 8), createdAt: now() };
+			value.watches = [...watches, created];
+			return created;
+		});
+		await this.watcher.reconcile();
+		return { watch, server };
+	}
+	private removeWatch(orbit: Orbit, watchId: string) {
+		this.store.update(orbit.id, value => {
+			if (!value.watches?.some(item => item.id === watchId)) throw new Error(`No watch ${watchId}.`);
+			value.watches = value.watches.filter(item => item.id !== watchId);
+			if (!value.watches.length) delete value.watches;
+		});
+		void this.watcher.reconcile();
+	}
 
 	async command(command: OrbitCommand): Promise<{ orbits: Orbit[]; homeTaskId?: string }> {
 		if (command.type === "create") { const orbit = await this.create(command); return { orbits: this.list(), homeTaskId: orbit.homeTaskId }; }
@@ -47,6 +96,8 @@ export class OrbitService {
 			case "dismiss": this.store.update(orbit.id, value => { const found = value.requests.find(item => item.id === command.requestId); if (found && found.status === "open") { found.status = "dismissed"; found.resolvedAt = now(); } }); break;
 			case "snooze": this.store.update(orbit.id, value => { const found = value.requests.find(item => item.id === command.requestId); if (found && found.status === "open") found.snoozedUntil = command.until; }); break;
 			case "remember": this.store.update(orbit.id, value => this.addMemory(value, command.text)); break;
+			case "watch": await this.addWatch(orbit, command.watch); break;
+			case "unwatch": this.removeWatch(orbit, command.watchId); break;
 			case "forget": this.store.update(orbit.id, value => { value.memory = value.memory.filter(item => item.id !== command.memoryId); }); break;
 			case "pause": {
 				this.store.update(orbit.id, value => { value.paused = true; });
@@ -60,6 +111,8 @@ export class OrbitService {
 				// Results delivered while it was paused wait in its queue.
 				if (!busy(home) && home.queue.length) await this.runtime.command({ type: "resume", id: home.id });
 				else await this.send(resumed, "The person resumed this Orbit. Check on your workers and carry on.");
+				// Alerts from its servers waited while it was paused.
+				await this.watcher.flush(orbit.id);
 				break;
 			}
 			case "recycle": {
@@ -73,6 +126,8 @@ export class OrbitService {
 			case "archive": case "unarchive": {
 				this.store.update(orbit.id, value => { if (command.type === "archive") { value.archived = true; delete value.primary; } else delete value.archived; });
 				await this.runtime.command({ type: "update-task", id: orbit.homeTaskId, archived: command.type === "archive" });
+				// An archived Orbit keeps its watches but no connections.
+				await this.watcher.reconcile();
 				break;
 			}
 		}
@@ -159,7 +214,7 @@ export class OrbitService {
 		const orbit = this.store.forTask(task.id);
 		if (!orbit || orbit.archived) return undefined;
 		const accounts = this.runtime.store.getAccounts();
-		return orbitPrompt(orbit, { full: !task.nativeSessionId, accountName: accountId => accounts.find(account => account.id === accountId)?.name, teammates: this.teammates(orbit) });
+		return orbitPrompt(orbit, { full: !task.nativeSessionId, accountName: accountId => accounts.find(account => account.id === accountId)?.name, teammates: this.teammates(orbit), servers: this.servers(orbit).map(server => ({ id: server.id, name: server.name })) });
 	}
 
 	agentTools(taskId: string): OrbitAgentTools | undefined {
@@ -167,7 +222,31 @@ export class OrbitService {
 		if (!orbit || orbit.archived) return undefined;
 		const update = <T>(change: (value: Orbit) => T) => { const { result } = this.store.update(orbit.id, change); this.onChange(); return result; };
 		return {
-			read: () => { const value = this.store.get(orbit.id); return { name: value.name, primary: Boolean(value.primary), job: value.goal, profile: this.profile(value), instructions: value.instructions, plan: value.plan, memory: value.memory, requests: value.requests, teammates: this.teammates(value).map(other => ({ name: other.name, job: other.goal, primary: Boolean(other.primary), paused: Boolean(other.paused), homeThreadId: other.homeTaskId })) }; },
+			read: () => {
+				const value = this.store.get(orbit.id), servers = this.servers(value), status = this.watcher.status(value.id);
+				const serverName = (id: string) => servers.find(server => server.id === id)?.name ?? "(removed or turned off)";
+				return { name: value.name, primary: Boolean(value.primary), job: value.goal, profile: this.profile(value), instructions: value.instructions, plan: value.plan, memory: value.memory, requests: value.requests,
+					teammates: this.teammates(value).map(other => ({ name: other.name, job: other.goal, primary: Boolean(other.primary), paused: Boolean(other.paused), homeThreadId: other.homeTaskId })),
+					servers: servers.map((server): OrbitServer => ({ name: server.name, scope: server.orbitId ? "this Orbit" : server.projectId ? "project" : "all", status: status[server.id]?.state ?? "not watched", ...status[server.id]?.error ? { error: status[server.id].error } : {} })),
+					watches: (value.watches ?? []).map(watch => ({ ...watch, server: serverName(watch.connectionId), ...this.watcher.problem(value.id, watch.id) ? { problem: this.watcher.problem(value.id, watch.id) } : {} })) };
+			},
+			watch: async (request: OrbitWatchRequest) => {
+				const current = this.store.get(orbit.id), servers = this.servers(current), name = request.server.trim().toLowerCase();
+				const server = servers.find(connection => connection.name.toLowerCase() === name);
+				if (!server) throw new Error(`No MCP server named "${request.server}" is connected to you. Connected: ${servers.map(connection => connection.name).join(", ") || "none (the person adds them in your details, under Connections)"}.`);
+				const input: OrbitWatchInput = request.uri ? { connectionId: server.id, kind: "resource", uri: request.uri, ...request.note ? { note: request.note } : {} } : { connectionId: server.id, kind: "messages", level: request.level ?? "warning", ...request.note ? { note: request.note } : {} };
+				const { watch } = await this.addWatch(current, input);
+				this.onChange();
+				const status = this.watcher.status(current.id)[server.id], problem = this.watcher.problem(current.id, watch.id);
+				if (status?.state === "failed") return { id: watch.id, watching: watchLabel(watch, server.name), note: `Saved, but ${status.error ?? "the server could not be reached"} Phaseo keeps retrying.` };
+				if (problem) {
+					const known = input.kind === "resource" ? await this.watcher.resources(current.id, server.id) : [];
+					this.removeWatch(current, watch.id); this.onChange();
+					throw new Error(`${problem}${known.length ? ` Resources it lists: ${known.join(", ")}.` : ""}`);
+				}
+				return { id: watch.id, watching: watchLabel(watch, server.name) };
+			},
+			unwatch: (id: string) => { this.removeWatch(this.store.get(orbit.id), id); this.onChange(); return { id, removed: true as const }; },
 			customise: async (raw: Record<string, unknown>) => {
 				const { picture, alerts, ...rest } = raw;
 				if (picture && typeof picture === "object" && (picture as { kind?: unknown }).kind === "image") throw new Error("Pictures from files are set by the person in the Orbit's details.");

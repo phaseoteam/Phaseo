@@ -5,7 +5,7 @@ import type { Mission, MissionSchedule } from "./missions";
 import type { BrowserAgentTools } from "./browserAgent";
 import type { UserBrowserTools } from "./userBrowser";
 import type { HtmlPreviewRequest, HtmlPreviewResult, HtmlRenderRequest } from "./htmlRender";
-import type { OrbitMemory, OrbitPlanItem, OrbitPlanStatus, OrbitRequest, OrbitRequestKind } from "./orbits";
+import type { OrbitAlertLevel, OrbitMemory, OrbitPlanItem, OrbitPlanStatus, OrbitRequest, OrbitRequestKind, OrbitWatch } from "./orbits";
 
 /**
  * Present only on orchestration children (delegated, or forked/handed off by an agent tool); `parentTaskId` is the owning chat.
@@ -150,7 +150,7 @@ export type ThreadTools = {
 export type OrbitPlanUpdate = { id?: string; title?: string; status?: OrbitPlanStatus; note?: string; threadId?: string; pullRequest?: string; remove?: boolean };
 export type OrbitAsk = { kind: OrbitRequestKind; title: string; detail?: string; options?: string[]; recommended?: string; url?: string };
 export type OrbitAgentTools = {
-	read: () => { name: string; primary: boolean; job: string; profile: Record<string, unknown>; instructions: string; plan: OrbitPlanItem[]; memory: OrbitMemory[]; requests: OrbitRequest[]; teammates: { name: string; job: string; primary: boolean; paused: boolean; homeThreadId: string }[] };
+	read: () => { name: string; primary: boolean; job: string; profile: Record<string, unknown>; instructions: string; plan: OrbitPlanItem[]; memory: OrbitMemory[]; requests: OrbitRequest[]; teammates: { name: string; job: string; primary: boolean; paused: boolean; homeThreadId: string }[]; servers: OrbitServer[]; watches: (OrbitWatch & { server: string })[] };
 	setJob: (job: string) => { job: string; saved: true };
 	/** Changes the Orbit's own name, picture, personality, autonomy, rules, check-in or alerts, when the person asks. */
 	customise: (change: Record<string, unknown>) => Promise<{ changed: string[]; profile: Record<string, unknown>; next?: string }>;
@@ -161,7 +161,13 @@ export type OrbitAgentTools = {
 	forget: (id: string) => { id: string; forgotten: true };
 	ask: (request: OrbitAsk) => { id: string; message: string };
 	resolve: (id: string) => { id: string; resolved: true };
+	/** Wakes the Orbit when one of its MCP servers changes a resource or raises an alert. */
+	watch: (request: OrbitWatchRequest) => Promise<{ id: string; watching: string; note?: string }>;
+	unwatch: (id: string) => { id: string; removed: true };
 };
+/** An MCP server an Orbit can use, as orbit_read shows it. */
+export type OrbitServer = { name: string; scope: "all" | "project" | "this Orbit"; status: string; error?: string };
+export type OrbitWatchRequest = { server: string; note?: string } & ({ uri: string; level?: undefined } | { uri?: undefined; level?: OrbitAlertLevel });
 
 export const waitDefaultMs = 10 * 60 * 1000, waitMaximumMs = 60 * 60 * 1000;
 export const activeAgentsLimit = { default: 32, minimum: 1, maximum: 256 } as const;

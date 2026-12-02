@@ -23,7 +23,7 @@ export function OrbitsHome() {
 			<div className="flex flex-col gap-3">
 				<span className="grid size-11 place-items-center rounded-lg bg-primary/10 text-primary"><OrbitIcon className="size-6" /></span>
 				<h1 className="text-xl font-semibold">Introducing your primary Orbit</h1>
-				<p className="text-[13px] leading-relaxed text-muted-foreground">Orbits are teammates that own a job for days or weeks. They plan the work, start agents in parallel, remember how you like things done and come back to you only when they need you.</p>
+				<p className="text-[13px] leading-relaxed text-muted-foreground">Orbits are teammates that own a job for days or weeks: following a topic, looking after an inbox, a weekly report, a codebase. They plan the work, use your connected apps, start agents in parallel, remember how you like things done and come back to you only when they need you.</p>
 				<p className="text-[13px] leading-relaxed text-muted-foreground">Your primary Orbit is the one you talk to first. It checks in with you, keeps an eye on your other Orbits and hands them work. Each Orbit runs on the model you choose: one of your subscriptions or your Phaseo API key.</p>
 			</div>
 			{active.length > 0 && <div role="radiogroup" aria-label="Choose an existing Orbit" className="flex flex-col gap-0.5">

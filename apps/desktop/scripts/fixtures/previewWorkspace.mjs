@@ -114,6 +114,39 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 		plan: [{ id: "a1", title: "Weekday 9:00 update", status: "doing", note: "Scheduled task posts here.", updatedAt: at(29) }], memory: [{ id: "am1", text: "Updates are short: what moved, what needs the person.", createdAt: at(29) }], requests: [],
 		createdAt: at(31), updatedAt: at(29),
 	}));
+	// Scout: a job that isn't code. It has its own mail server (inboxMcpServer.mjs, over stdio) and watches it.
+	task("orbit-scout", {
+		title: "Scout", mode: "code", harness: "codex", accountId: undefined, model: "gpt-6.2", permissionMode: "full-access", orbitId: "orbit-scout", age: 3,
+		messages: [
+			user("s1", "Look after my inbox. Flag anything from clients or about contracts, draft replies for me to send, and keep a running list of what I owe people.", 60),
+			reply("s1a", "On it. I'm watching your unread mail and the mail server's alerts, so I'll hear about new messages as they land.\n\nSo far: **2 client emails** need you today, I've drafted a reply to Sam about the signed contract, and you owe Priya the Q4 numbers by Friday.", 58),
+			user("s2", "An alert from your MCP servers: Mail error from sync: \"Token expires in 2 days\"", 20),
+			reply("s2a", "The mail connection's token expires in two days. I've asked you to renew it below; nothing else needs you.", 19),
+		],
+	});
+	db.exec("CREATE TABLE IF NOT EXISTS mcp_connections (id TEXT PRIMARY KEY, data TEXT NOT NULL)");
+	const mail = "5e1d7c2a-0b4f-4c1e-9a3d-6f2b8c4d1e70", calendar = "9a2c4e6f-3b1d-4f5a-8c7e-1d3f5a7b9c2e";
+	db.prepare("INSERT INTO mcp_connections VALUES (?, ?)").run(mail, JSON.stringify({ id: mail, name: "Mail", orbitId: "orbit-scout", enabled: true, transport: "stdio", executable: process.execPath, arguments: [path.join(import.meta.dirname, "inboxMcpServer.mjs")] }));
+	db.prepare("INSERT INTO mcp_connections VALUES (?, ?)").run(calendar, JSON.stringify({ id: calendar, name: "Calendar", enabled: false, transport: "http", url: "https://calendar.example.com/mcp" }));
+	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-scout", demoId("orbit-scout"), JSON.stringify({
+		id: "orbit-scout", name: "Scout", avatar: { kind: "character", body: "ghost", color: "teal", eyes: "wide", accessory: "glasses" }, personality: { tone: "friendly", length: "brief", emoji: false }, autonomy: "ask-often", rules: [{ id: "s1", action: "Sending an email", behaviour: "ask" }],
+		goal: "Look after the person's inbox: flag client and contract mail, draft replies for them to send, and keep a list of what they owe people.", instructions: "", homeTaskId: demoId("orbit-scout"),
+		watches: [
+			{ id: "w1", connectionId: mail, kind: "resource", uri: "mail://inbox/unread", note: "New mail to triage", createdAt: at(57) },
+			{ id: "w2", connectionId: mail, kind: "messages", level: "warning", createdAt: at(57) },
+		],
+		plan: [
+			{ id: "s1", title: "Triage today's mail", status: "done", updatedAt: at(56) },
+			{ id: "s2", title: "Draft a reply to Sam about the signed contract", status: "doing", note: "Draft ready for review.", updatedAt: at(40) },
+			{ id: "s3", title: "Send Priya the Q4 numbers by Friday", status: "todo", updatedAt: at(40) },
+		],
+		memory: [{ id: "sm1", text: "Clients: Sam (Northwind), Priya (Contoso). Contracts go to legal@ before signing.", createdAt: at(55) }],
+		requests: [
+			{ id: "sr1", kind: "review", title: "Reply to Sam about the signed contract", detail: "Hi Sam, thanks for sending the signed contract. I've passed it to our legal team and we'll start on the 9th.", options: ["Send it", "Edit first"], recommended: "Send it", status: "open", createdAt: at(39) },
+			{ id: "sr2", kind: "permission", title: "Renew the mail connection's token", detail: "It expires in 2 days. Renew it in the Mail server's settings.", status: "open", createdAt: at(19) },
+		],
+		createdAt: at(61), updatedAt: at(19),
+	}));
 	task("orbit-releases", { title: "Releases", projectId: "phaseo", mode: "code", harness: "codex", accountId: undefined, model: "gpt-6.2-codex", permissionMode: "full-access", orbitId: "orbit-releases", age: 4, messages: [] });
 	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-releases", demoId("orbit-releases"), JSON.stringify({
 		id: "orbit-releases", name: "Releases", avatar: { kind: "character", body: "cat", color: "orange", eyes: "dots", accessory: "crown" }, paused: true, goal: "Ship the desktop app every Thursday.", instructions: "", homeTaskId: demoId("orbit-releases"), projectId: "phaseo",

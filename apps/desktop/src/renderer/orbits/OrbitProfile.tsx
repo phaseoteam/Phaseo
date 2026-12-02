@@ -75,7 +75,7 @@ export function BehaviourEditor({ orbit, run }: { orbit: Orbit; run: Run }) {
 				<Picker label={`What to do for ${rule.action}`} values={orbitRuleBehaviours} name={value => behaviourNames[value]} value={rule.behaviour} className="h-6 text-2xs" onChange={next => saveRules(rules.map(item => item.id === rule.id ? { ...item, behaviour: next } : item))} />
 				<button type="button" aria-label="Remove rule" onClick={() => saveRules(rules.filter(item => item.id !== rule.id))} className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100"><X className="size-3" /></button>
 			</div>)}
-			{!rules.length && <p className="px-1 text-2xs text-muted-foreground">Describe an action in plain words, such as "Merging a pull request" or "Emailing a customer", and choose what it does.</p>}
+			{!rules.length && <p className="px-1 text-2xs text-muted-foreground">Describe an action in plain words, such as "Sending an email", "Buying anything" or "Merging a pull request", and choose what it does.</p>}
 			{rules.length < orbitLimits.rules && <div className="flex flex-col gap-1 pt-1">
 				<Input value={action} maxLength={orbitLimits.rule} placeholder="When it wants to…" className="h-7 text-xs" onChange={event => setAction(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); add(); } }} />
 				<div className="flex items-center gap-1">

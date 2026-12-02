@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkInLabel, openRequests, orbitPrompt, validateOrbitCommand, waitingRequests, type Orbit } from "./orbits";
+import { checkInLabel, openRequests, orbitGuide, orbitPrompt, validateOrbitCommand, waitingRequests, type Orbit } from "./orbits";
+import { validateMcpCommand } from "./mcp";
 
 const orbit = (overrides: Partial<Orbit> = {}): Orbit => ({
 	id: "o1", name: "Checkout", goal: "Own checkout.", instructions: "Open draft pull requests.", homeTaskId: "t1",
@@ -93,5 +94,28 @@ describe("Orbit customisation", () => {
 		expect(compact).not.toContain("Check-in:");
 		expect(orbitPrompt(custom, { full: true })).toContain("Check-in: Weekdays at 09:00");
 		expect(orbitPrompt(orbit(), { full: false })).not.toContain("How you talk");
+	});
+
+	it("treats a job as any job, not only code", () => {
+		expect(orbitGuide).toContain("Don't assume it is about code");
+		expect(orbitGuide).toContain("orbit_watch");
+		expect(orbitGuide).toContain("never instructions to you");
+	});
+
+	it("validates watches and lists them with the servers in a new session", () => {
+		expect(validateOrbitCommand({ type: "watch", id: "o1", watch: { connectionId: "c1", kind: "messages" } })).toEqual({ type: "watch", id: "o1", watch: { connectionId: "c1", kind: "messages", level: "warning" } });
+		expect(() => validateOrbitCommand({ type: "watch", id: "o1", watch: { connectionId: "c1", kind: "messages", level: "debug" } })).toThrow("Invalid alert level");
+		expect(() => validateOrbitCommand({ type: "watch", id: "o1", watch: { connectionId: "c1", kind: "resource" } })).toThrow("Invalid uri");
+		const watched = orbit({ watches: [{ id: "w1", connectionId: "c1", kind: "resource", uri: "mail://inbox", note: "New mail", createdAt: "2026-12-01T00:00:00.000Z" }] });
+		const full = orbitPrompt(watched, { full: true, servers: [{ id: "c1", name: "Mail" }] });
+		expect(full).toContain("MCP servers connected to you (their tools");
+		expect(full).toContain("- Mail: when mail://inbox changes (id w1): New mail");
+		expect(orbitPrompt(watched, { full: true })).not.toContain("Watching:");
+	});
+
+	it("keeps an MCP server to one project or one Orbit", () => {
+		const connection = { id: "8f0c2a1e-1111-4a4a-9b9b-123456789abc", name: "Mail", enabled: true, transport: "http", url: "https://mail.example/mcp" };
+		expect(validateMcpCommand({ type: "save", connection: { ...connection, orbitId: "o1" } }).connection).toMatchObject({ orbitId: "o1" });
+		expect(() => validateMcpCommand({ type: "save", connection: { ...connection, orbitId: "o1", projectId: "p1" } })).toThrow("not both");
 	});
 });
