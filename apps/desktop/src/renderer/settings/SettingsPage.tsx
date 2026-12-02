@@ -41,7 +41,7 @@ const groups: { label: string; pages: Entry[] }[] = [
 		{ id: "worktrees", label: "Worktrees", icon: <FolderTree />, keywords: worktreeSettingsKeywords },
 	] },
 	{ label: "Accounts", pages: [
-		{ id: "accounts", label: "Accounts", icon: <UserRound />, keywords: "sign in login api key subscription codex claude cursor grok phaseo" },
+		{ id: "accounts", label: "Accounts", icon: <UserRound />, keywords: "sign in login api key subscription codex claude cursor grok antigravity agy gemini google phaseo" },
 		{ id: "usage", label: "Usage sources", icon: <Gauge />, keywords: "usage limits hubs rate limits plan weekly 5-hour reset quota billing credits CLIProxyAPI" },
 	] },
 	{ label: "Integrations", pages: [

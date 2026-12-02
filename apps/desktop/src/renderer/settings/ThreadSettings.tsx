@@ -134,7 +134,7 @@ function SnoozeDuration({ minutes, disabled, label, onChange }: { minutes: numbe
 }
 
 /** Search words for Settings → Maintenance. */
-export const maintenanceSettingsKeywords = "maintenance updates provider update checks newer versions agent cli codex claude continue chats after restarts resume interrupted quit crash restart storage disk retention delete remove old browser recordings screen recordings logs traces clean up now free space worktree cleanup";
+export const maintenanceSettingsKeywords = "maintenance updates provider update checks newer versions agent cli codex claude continue chats after restarts resume interrupted quit crash restart keep awake sleep power caffeinate storage disk retention delete remove old browser recordings screen recordings logs traces clean up now free space worktree cleanup";
 
 const keepOptions = (current: number | null) => [{ value: "forever", label: "Forever" }, ...[...new Set([7, 14, 30, 60, 90, 180, 365, ...current === null ? [] : [current]])].sort((a, b) => a - b).map(days => ({ value: String(days), label: days === 1 ? "1 day" : `${days} days` }))];
 const kindNames: Record<RetentionKind, [string, string]> = { recordings: ["browser recording", "Browser recordings"], logs: ["log file", "Log files"] };
@@ -145,18 +145,20 @@ export function retentionSummary(counts: Record<RetentionKind, { files: number; 
 	return parts.join(" and ");
 }
 
-/** Settings → Maintenance: agent update checks, continuing after restarts, and how long recordings and logs are kept. */
+/** Settings → Maintenance: agent update checks, continuing after restarts, keeping the computer awake, and how long recordings and logs are kept. */
 export function MaintenanceSettings() {
 	const { preferences, loading, busy, error, save, ready } = usePreferences();
 	const { openSettings } = useWorkspace();
 	const disabled = !ready || busy, threads = preferences.threads;
 	const set = (patch: Partial<ThreadPreferences>) => void save({ ...preferences, threads: { ...threads, ...patch } });
 	return <SettingsPageLayout title="Maintenance">
-		<SettingsSection title="Updates and restarts" label="Updates and restarts">
+		<SettingsSection title="Updates, restarts and sleep" label="Updates, restarts and sleep">
 			<SettingsRow title="Provider update checks" description="Check whether newer versions of installed agent CLIs (Claude Code and Codex) are published, and show them under Agents. Turning this off stops these requests; updating stays in your hands either way."
 				control={<Switch aria-label="Provider update checks" disabled={disabled} checked={threads.providerUpdateChecks} onCheckedChange={value => set({ providerUpdateChecks: value })} />} />
 			<SettingsRow title="Continue chats after restarts" description="Chats that were running when Phaseo quit or crashed continue on their own the next time it starts. When this is off, Phaseo offers to continue them."
 				control={<Switch aria-label="Continue chats after restarts" disabled={disabled} checked={threads.continueAfterRestart} onCheckedChange={value => set({ continueAfterRestart: value })} />} />
+			<SettingsRow title="Keep the computer awake while agents work" description="Stop the computer going to sleep while any chat is working, including scheduled tasks and Factory runs, and let it sleep a minute after they finish. The screen can still turn off, and closing a laptop lid still puts it to sleep."
+				control={<Switch aria-label="Keep the computer awake while agents work" disabled={disabled} checked={threads.keepAwake} onCheckedChange={value => set({ keepAwake: value })} />} />
 			{(loading || error) && <SettingsNote tone={error ? "error" : "muted"} role={error ? "alert" : "status"}>{error || "Loading settings…"}</SettingsNote>}
 		</SettingsSection>
 		<StorageRetention preferences={preferences} set={set} disabled={disabled} />

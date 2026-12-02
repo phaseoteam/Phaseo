@@ -104,3 +104,29 @@ describe("Video quickstart", () => {
 		expect(payload).not.toHaveProperty("duration_seconds");
 	});
 });
+
+describe("ScaleDown task model quickstarts", () => {
+	test("Toolcall examples carry tools in each text protocol's shape", () => {
+		const chat = buildExamplePayload("chat.completions", "scaledown/toolcall") as any;
+		expect(chat.tools[0]).toEqual(expect.objectContaining({ type: "function", function: expect.objectContaining({ name: "get_weather" }) }));
+		expect(chat.tool_choice).toBe("auto");
+		const responses = buildExamplePayload("responses", "scaledown/toolcall-1") as any;
+		expect(responses.tools[0]).toEqual(expect.objectContaining({ type: "function", name: "get_weather" }));
+		const messages = buildExamplePayload("messages", "scaledown/toolcall") as any;
+		expect(messages.tools[0]).toEqual(expect.objectContaining({ name: "get_weather", input_schema: expect.any(Object) }));
+		expect(messages.max_tokens).toBeGreaterThan(0);
+	});
+
+	test("Extract examples send a JSON schema", () => {
+		expect((buildExamplePayload("chat.completions", "scaledown/extract") as any).response_format.type).toBe("json_schema");
+		expect((buildExamplePayload("responses", "scaledown/extract-1") as any).text.format.type).toBe("json_schema");
+		expect((buildExamplePayload("messages", "scaledown/extract") as any).output_config.format.type).toBe("json_schema");
+	});
+
+	test("Summarize sends the text to summarize, and other endpoints and models are unchanged", () => {
+		const chat = buildExamplePayload("chat.completions", "scaledown/summarize") as any;
+		expect(chat.messages.at(-1).content).toContain("Phaseo routes each request");
+		expect(buildExamplePayload("decisions", "scaledown/classify-1")).toHaveProperty("questions");
+		expect(buildExamplePayload("chat.completions", "openai/gpt-6.1-terra")).toHaveProperty("messages.1.content", "Give me one fun fact about cURL.");
+	});
+});

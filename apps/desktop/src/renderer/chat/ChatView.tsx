@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 // The terminal (xterm, about 400 KB) loads when a chat first opens its drawer, not with the window.
 const TerminalDrawer = lazy(() => import("../views/Terminals").then(module => ({ default: module.TerminalDrawer })));
-import { AlarmClockOff, Archive, Box, CircleCheck, Clock, Undo2, CornerLeftUp, Download, Ellipsis, Gauge, GitBranch, Layers, ListChecks, MessagesSquare, Paperclip, Pencil, PenLine, Pin, PinOff, Plug, RotateCcw, Settings, ShieldCheck, SquarePen, UserRound } from "lucide-react";
+import { AlarmClockOff, Archive, Box, CircleCheck, Clock, Undo2, CornerLeftUp, Download, Ellipsis, Gauge, GitBranch, Layers, ListChecks, MessagesSquare, Paperclip, Pencil, PenLine, Pin, PinOff, Plug, RotateCcw, Settings, ShieldCheck, SquarePen, UserRound, FolderInput } from "lucide-react";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { QuestionPanel } from "./QuestionPanel";
 import { IssueDraftPanel } from "./IssueDraftPanel";
@@ -29,7 +29,7 @@ import { StashBadge, StashDrawer } from "./ComposerStash";
 import { useTypingGuard } from "./composerTypingGuard";
 import { useComposerMenu } from "./ComposerMenu";
 import { ComposerTaskContext, useComposerEditor } from "./composerEditor";
-import { composeMessage, mentionPlainText } from "../lib/mentions";
+import { composeMessage, mentionPlainText, type Mention } from "../lib/mentions";
 import { UsageMeters } from "../settings/UsageMeters";
 import { Conversation } from "./Conversation";
 import { harnessNames } from "./ModelPicker";
@@ -62,6 +62,7 @@ import { attachmentsOnlyText } from "./MessageAttachments";
 import { settingsProject } from "../../shared/projectSettings";
 import { isSideChat, parseSideChatCommand } from "../../shared/sideChats";
 import { openSideChat } from "../panels/events";
+import { openMoveChat } from "../shell/MoveChat";
 
 function ChatHeader({ task, onOpenTerminal }: { task: Task; onOpenTerminal: () => void }) {
 	const { overview, command, select, api, setError, openProjectSettings } = useWorkspace();
@@ -106,6 +107,7 @@ function ChatHeader({ task, onOpenTerminal }: { task: Task; onOpenTerminal: () =
 					{canCompact && <DropdownMenuItem onClick={() => void command({ type: "send", id: task.id, text: "/compact" })}><Layers />Compact context</DropdownMenuItem>}
 					<DropdownMenuSeparator />
 					{project && <DropdownMenuItem onClick={() => openProjectSettings(project.id)}><Settings />Project settings</DropdownMenuItem>}
+					{!task.delegation?.parentTaskId && <DropdownMenuItem disabled={task.archived || ["running", "waiting"].includes(task.status)} onClick={() => openMoveChat(task.id)}><FolderInput />Move to project…</DropdownMenuItem>}
 					<DropdownMenuItem onClick={() => void api?.exportTask(task.id, "markdown").catch(reason => setError(errorText(reason)))}><Download />Export as Markdown</DropdownMenuItem>
 					<DropdownMenuItem onClick={() => void api?.exportTask(task.id, "json").catch(reason => setError(errorText(reason)))}><Download />Export as JSON</DropdownMenuItem>
 					<DropdownMenuSeparator />
@@ -323,6 +325,16 @@ function ChatComposer({ task }: { task: Task }) {
 		} finally { setUploading(false); }
 		if (errors.length) setError(errors.join("\n"));
 	}
+	/** A drawn-on image uploads as a new attachment and its chips point at it; the original is left out of the message. */
+	async function attachAnnotated(image: Mention, file: File) {
+		if (!api || task.archived) return false;
+		if (file.size > 10 * 1024 * 1024) { setError(`The drawn-on ${file.name} is larger than 10 MB.`); return false; }
+		try {
+			const attachment = await api.pasteFile(task.id, file.name, new Uint8Array(await file.arrayBuffer()));
+			editor.replace(image.ref, { kind: "attachment", ref: attachment.id, label: attachment.name });
+			return true;
+		} catch (reason) { setError(`${file.name}: ${errorText(reason)}`); return false; }
+	}
 	/** Settings changes send explicit values; an empty effort or speed returns to the model's default. */
 	async function changeSettings(next: ModelSelection) {
 		await command({ type: "update-task", id: task.id,
@@ -349,7 +361,7 @@ function ChatComposer({ task }: { task: Task }) {
 			collapsible={!task.questions?.length && !plan && !editing}
 			menu={task.archived ? undefined : menu}
 			keys={event => stash.open && !menu.expanded ? stashKeys.current?.(event) ?? false : false}
-			attach={{ onClick: () => void attach(), disabled: uploading || task.archived }}
+			attach={{ onClick: () => void attach(), disabled: uploading || task.archived }} onAnnotate={attachAnnotated}
 			banners={<>
 				<QueuePanel task={task} editingId={editing?.id} onEdit={editQueued} onSteer={steerQueued} />
 				{limits && <ComposerNotice icon={<Gauge />} title="Usage limits" description={limitsLabel} dismissLabel="Hide usage limits" onDismiss={() => setLimits(undefined)}>
@@ -438,7 +450,6 @@ export function ChatView({ id }: { id: string }) {
 		{detail.error && <div className="flex gap-2"><Button variant="outline" size="sm" onClick={detail.retry}>Retry</Button><Button variant="ghost" size="sm" onClick={() => select(undefined)}>New chat</Button></div>}
 	</div>;
 	const branch = async (messageId: string) => { const known = new Set(overview.tasks.map(value => value.id)); const state = await command({ type: "fork", id: task.id, messageId }); const next = state?.tasks.find(value => !known.has(value.id))?.id; if (next) select(next); };
-	const removed = overview.projects.find(project => project.id === task.projectId)?.worktree?.removedAt;
 	const rewind = async (message: Message, restoreFiles: boolean) => {
 		if (await command({ type: "rewind", id: task.id, messageId: message.id, ...(restoreFiles ? { restoreFiles } : {}) })) { restoreDraft(task.id, rewoundDraft(message)); setEpoch(value => value + 1); }
 		setRewinding(undefined);
@@ -457,7 +468,6 @@ export function ChatView({ id }: { id: string }) {
 			<AgentThreads taskId={task.id} />
 			<BackgroundWork taskId={task.id} />
 			<Requests task={task} />
-			{removed && <p className="text-xs text-muted-foreground">This checkout has been removed. Switch model to continue in another project.</p>}
 		</Conversation>}
 		<IssueDraftPanel task={task} />
 		<ChatComposer task={task} />

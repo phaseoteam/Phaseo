@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Minus, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Minus, PenLine, Plus, X } from "lucide-react";
 import { cn } from "../lib/utils";
 
 export type GalleryImage = { src: string; alt: string; /** A web address to open in the browser. */ href?: string };
@@ -57,8 +57,8 @@ function ViewerButton({ label, onClick, disabled, children }: { label: string; o
 	return <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40 [&_svg]:size-4">{children}</button>;
 }
 
-/** The expanded image: the whole window, arrow keys step through the message's images, Escape closes. */
-export function ImageViewer({ images, index: initial, onClose }: { images: GalleryImage[]; index: number; onClose: () => void }) {
+/** The expanded image: the whole window, arrow keys step through the message's images, Escape closes. `onAnnotate` offers drawing on an image not sent yet. */
+export function ImageViewer({ images, index: initial, onClose, onAnnotate }: { images: GalleryImage[]; index: number; onClose: () => void; onAnnotate?: (index: number) => void }) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const [index, setIndex] = useState(Math.min(Math.max(0, initial), images.length - 1));
 	const image = images[index];
@@ -79,6 +79,7 @@ export function ImageViewer({ images, index: initial, onClose }: { images: Galle
 		<header className="flex shrink-0 items-center gap-2 pb-2 text-[13px]">
 			<span className="min-w-0 flex-1 truncate font-medium">{image.alt || "Image"}</span>
 			{images.length > 1 && <span className="text-xs text-muted-foreground tabular-nums">{index + 1} of {images.length}</span>}
+			{onAnnotate && <button type="button" onClick={() => onAnnotate(index)} className="flex h-7 items-center gap-1.5 rounded-md px-2 text-muted-foreground hover:bg-muted hover:text-foreground"><PenLine className="size-4" />Annotate</button>}
 			{image.href && <ViewerButton label="Open in browser" onClick={() => void window.phaseoDesktop?.workspace.openLink(image.href!)}><ExternalLink /></ViewerButton>}
 			<ViewerButton label="Close" onClick={onClose}><X /></ViewerButton>
 		</header>

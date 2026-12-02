@@ -617,9 +617,9 @@ async function handleLowBalanceEmailScheduledEvent(env: GatewayBindings): Promis
 }
 
 // Copies Anthropic's restrictions and bans of workspace user profiles onto the stored rows every
-// 15 minutes; Anthropic sends no webhooks for them. Off unless ANTHROPIC_USER_PROFILES_ENABLED.
+// 15 minutes; Anthropic sends no webhooks for them. Needs the gateway's Anthropic key.
 async function handleAnthropicUserProfileEnforcementScheduledEvent(env: GatewayBindings): Promise<void> {
-	if (env.ANTHROPIC_USER_PROFILES_ENABLED !== "true") return;
+	if (!env.ANTHROPIC_API_KEY?.trim()) return;
 	configureRuntime(env);
 	try {
 		const { syncAnthropicUserProfileEnforcement } = await import("@core/anthropic-user-profiles");
@@ -940,7 +940,7 @@ export async function handleScheduledEvent(event: ScheduledController, env: Gate
 					console.error("spend_block_reconcile_scheduled_failed", serializeError(error));
 				}
 				try {
-					await jobs.run("anthropic_user_profile_enforcement", () => handleAnthropicUserProfileEnforcementScheduledEvent(env), env.ANTHROPIC_USER_PROFILES_ENABLED === "true");
+					await jobs.run("anthropic_user_profile_enforcement", () => handleAnthropicUserProfileEnforcementScheduledEvent(env), Boolean(env.ANTHROPIC_API_KEY?.trim()));
 				} catch (error) {
 					console.error("anthropic_user_profile_enforcement_scheduled_failed", serializeError(error));
 				}
