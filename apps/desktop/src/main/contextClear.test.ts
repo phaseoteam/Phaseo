@@ -5,6 +5,7 @@ import path from "node:path";
 import { WorkspaceRuntime } from "./workspaceRuntime";
 import { clearConversationContext } from "./taskRewind";
 import { handoffPrompt } from "./handoffPrompt";
+import { autopilotBrief } from "./autopilot";
 import { phaseoConversationMessages } from "./attachmentPrompt";
 import { isClearCommand, isContextCleared, messagesSinceClear } from "../shared/contextClear";
 import { validateCommand, type AgentActivity, type Message, type Task } from "../shared/workspace";
@@ -44,6 +45,14 @@ describe("/clear", () => {
 		// A later handoff or rewind seeds the new session with the same slice.
 		const prompt = handoffPrompt({ ...task, handoffFrom: "claude", nativeSessionId: undefined, messages: task.messages } as Task, "Third");
 		expect(prompt).toContain("user: Second\n\nassistant: Answer 2"); expect(prompt).not.toContain("First"); expect(prompt).not.toContain("Context cleared");
+	});
+
+	it("gives Autopilot the goal and turns from after the marker", () => {
+		const task = chat({ title: "T" }); clearConversationContext(task);
+		task.messages.push(message("u2", "user", "New goal"), message("a2", "assistant", "Working on it"));
+		const brief = autopilotBrief(task);
+		expect(brief.goal).toBe("New goal");
+		expect(JSON.stringify(brief.recent)).not.toContain("First");
 	});
 
 	it("resets the context meter: usage from before the marker no longer counts", () => {

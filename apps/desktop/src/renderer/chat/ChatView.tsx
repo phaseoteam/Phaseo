@@ -270,7 +270,9 @@ function ChatComposer({ task }: { task: Task }) {
 		// /side comes before an open question, which would otherwise take the text as its answer.
 		const side = sideChats ? parseSideChatCommand(message.text) : undefined;
 		// /clear typed on its own runs Clear context rather than reaching the agent.
-		if (canClear && !answerer && !plan && !message.attachments.length && isClearCommand(mentionPlainText(message.text))) {
+		// When clearing isn't possible it says why rather than sending `/clear` to the agent.
+		if (!answerer && !plan && !message.attachments.length && isClearCommand(mentionPlainText(message.text))) {
+			if (!canClear) { setError(running ? "Stop this chat before clearing its context." : task.archived ? "Restore this chat before clearing its context." : "This chat's context is already clear."); return false; }
 			setBusy(true);
 			try { if (await clearContext()) { draft.clear(); guard.sent(); } } finally { setBusy(false); }
 			return false;
