@@ -52,7 +52,9 @@ export const executor: ProviderExecutor = async args => {
 		}
 		questions[id] = toScaleDownQuestion(question);
 	}
-	const body = { model, state: ir.state, questions };
+	// ScaleDown takes state as text (an object returns 422); send structured state as JSON text.
+	const state = typeof ir.state === "string" ? ir.state : JSON.stringify(ir.state);
+	const body = { model, state, questions };
 	const keyInfo = resolveOpenAICompatKey({ ...args, forceGatewayKey: args.meta.forceGatewayKey });
 	const upstream = await fetchUpstream(args, openAICompatUrl("scaledown", "/scaledown"), {
 		method: "POST", headers: openAICompatHeaders("scaledown", keyInfo.key, upstreamTestHeaders(args.meta)), body: JSON.stringify(body),
