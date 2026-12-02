@@ -103,7 +103,10 @@ export type GoogleThinkingLevel = "minimal" | "low" | "medium" | "high";
 export type RealtimeDisplaySettings = {
 	orbMode: RealtimeOrbMode;
 	systemPrompt?: string;
+	/** Legacy single level (Gemini 3.8 Live Extended Thinking); read when a model has no own choice yet. */
 	thinkingLevel?: GoogleThinkingLevel;
+	/** The level chosen for each Google model, keyed by bare model id. */
+	thinkingLevelByModel?: Record<string, GoogleThinkingLevel>;
 	/** Live Translate: BCP-47 code of the language to speak. */
 	targetLanguage?: string;
 	/** Live Translate: also repeat speech that is already in the target language. */

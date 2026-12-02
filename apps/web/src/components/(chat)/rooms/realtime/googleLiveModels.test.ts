@@ -8,12 +8,14 @@ import {
 import { filterLibraryVoices } from "./realtimeVoiceLibrary";
 
 describe("realtime Google Live model rules", () => {
-	it("uses the stored thinking level only when the model accepts it", () => {
-		expect(effectiveGoogleThinkingLevel("google/gemini-4-live", "minimal")).toBe("minimal");
-		expect(effectiveGoogleThinkingLevel("gemini-4-live", "high")).toBe("high");
-		expect(effectiveGoogleThinkingLevel("gemini-3.8-live-extended-thinking", "minimal")).toBe("low");
-		expect(effectiveGoogleThinkingLevel("gemini-4-live", undefined)).toBe("minimal");
-		expect(effectiveGoogleThinkingLevel("gemini-3.8-live", "high")).toBeNull();
+	it("keeps a thinking level per model and starts Gemini 4 Live in its fast mode", () => {
+		expect(effectiveGoogleThinkingLevel("google/gemini-4-live", {})).toBe("minimal");
+		// The old room-wide "low" only applies to 3.8 Extended Thinking, not to Gemini 4 Live.
+		expect(effectiveGoogleThinkingLevel("gemini-4-live", {}, "low")).toBe("minimal");
+		expect(effectiveGoogleThinkingLevel("gemini-3.8-live-extended-thinking", {}, "high")).toBe("high");
+		expect(effectiveGoogleThinkingLevel("gemini-4-live", { "gemini-4-live": "high" })).toBe("high");
+		expect(effectiveGoogleThinkingLevel("gemini-3.8-live-extended-thinking", { "gemini-3.8-live-extended-thinking": "minimal" })).toBe("low");
+		expect(effectiveGoogleThinkingLevel("gemini-3.8-live", { "gemini-3.8-live": "high" })).toBeNull();
 	});
 
 	it("detects translate models and voice-library models", () => {

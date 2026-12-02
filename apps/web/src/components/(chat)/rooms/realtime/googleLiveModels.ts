@@ -18,14 +18,25 @@ export function googleLiveThinkingRule(model: string | null | undefined): Thinki
 	return THINKING_RULES[bareGoogleModel(model)] ?? null;
 }
 
-/** The stored level when the model accepts it, otherwise the model's default; null for models without thinking. */
+export function googleThinkingModelKey(model: string | null | undefined): string {
+	return bareGoogleModel(model);
+}
+
+/**
+ * The level chosen for this model when it accepts it, otherwise the model's default
+ * (Gemini 4 Live starts in its fast mode); null for models without thinking levels.
+ * `legacy` is the old room-wide setting, only honoured for Gemini 3.8 Extended Thinking.
+ */
 export function effectiveGoogleThinkingLevel(
 	model: string | null | undefined,
-	stored: GoogleThinkingLevel | null | undefined,
+	byModel: Record<string, GoogleThinkingLevel> | null | undefined,
+	legacy?: GoogleThinkingLevel | null,
 ): GoogleThinkingLevel | null {
 	const rule = googleLiveThinkingRule(model);
 	if (!rule) return null;
-	return stored && rule.levels.includes(stored) ? stored : rule.defaultLevel;
+	const key = bareGoogleModel(model);
+	const chosen = byModel?.[key] ?? (key === "gemini-3.8-live-extended-thinking" ? legacy : null);
+	return chosen && rule.levels.includes(chosen) ? chosen : rule.defaultLevel;
 }
 
 export function isGoogleLiveTranslateModel(model: string | null | undefined): boolean {

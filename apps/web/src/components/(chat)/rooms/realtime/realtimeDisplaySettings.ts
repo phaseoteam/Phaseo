@@ -27,6 +27,14 @@ export function isGoogleThinkingLevel(value: unknown): value is GoogleThinkingLe
 
 const LANGUAGE_CODE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 
+function readThinkingLevelByModel(value: unknown): Record<string, GoogleThinkingLevel> {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+	return Object.fromEntries(
+		Object.entries(value as Record<string, unknown>)
+			.filter((entry): entry is [string, GoogleThinkingLevel] => entry[0].length <= 160 && isGoogleThinkingLevel(entry[1])),
+	);
+}
+
 export function readRealtimeDisplaySettings(): RealtimeDisplaySettings {
 	if (typeof window === "undefined") return DEFAULT_REALTIME_DISPLAY_SETTINGS;
 	try {
@@ -40,6 +48,7 @@ export function readRealtimeDisplaySettings(): RealtimeDisplaySettings {
 			thinkingLevel: isGoogleThinkingLevel(parsed.thinkingLevel)
 				? parsed.thinkingLevel
 				: DEFAULT_REALTIME_DISPLAY_SETTINGS.thinkingLevel,
+			thinkingLevelByModel: readThinkingLevelByModel(parsed.thinkingLevelByModel),
 			targetLanguage: typeof parsed.targetLanguage === "string" && LANGUAGE_CODE.test(parsed.targetLanguage)
 				? parsed.targetLanguage
 				: DEFAULT_REALTIME_DISPLAY_SETTINGS.targetLanguage,

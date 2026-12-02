@@ -42,6 +42,7 @@ import { RealtimeTranscriptPanel } from "./realtime/RealtimeTranscriptPanel";
 import {
 	effectiveGoogleThinkingLevel,
 	googleLiveThinkingRule,
+	googleThinkingModelKey,
 	isGoogleLiveTranslateModel,
 	usesGoogleVoiceLibrary,
 } from "./realtime/googleLiveModels";
@@ -195,7 +196,11 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 	const realtimeSystemPrompt =
 		displaySettings.systemPrompt?.trim() || (googleTranslate ? "" : defaultSystemPrompt);
 	const googleThinkingRule = googleLiveThinkingRule(selectedGoogleModel);
-	const googleThinkingLevel = effectiveGoogleThinkingLevel(selectedGoogleModel, displaySettings.thinkingLevel);
+	const googleThinkingLevel = effectiveGoogleThinkingLevel(
+		selectedGoogleModel,
+		displaySettings.thinkingLevelByModel,
+		displaySettings.thinkingLevel,
+	);
 	const googleTranslation = googleTranslate
 		? {
 				targetLanguage: displaySettings.targetLanguage ?? DEFAULT_REALTIME_DISPLAY_SETTINGS.targetLanguage ?? "es",
@@ -492,7 +497,13 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 				thinkingLevels={googleThinkingRule?.levels ?? null}
 				thinkingLevel={googleThinkingLevel}
 				onThinkingLevelChange={(thinkingLevel) =>
-					setDisplaySettings((current) => ({ ...current, thinkingLevel }))
+					setDisplaySettings((current) => ({
+						...current,
+						thinkingLevelByModel: {
+							...current.thinkingLevelByModel,
+							[googleThinkingModelKey(selectedGoogleModel)]: thinkingLevel,
+						},
+					}))
 				}
 				translation={googleTranslation}
 				onTranslationChange={(translation) =>

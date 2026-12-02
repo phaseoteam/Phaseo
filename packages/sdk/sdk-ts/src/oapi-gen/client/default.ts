@@ -6218,6 +6218,11 @@ export type CreateRealtimeSessionParams = {
     model: string;
     provider?: string;
     source?: "api" | "chat";
+    thinking_level?: "minimal" | "low" | "medium" | "high";
+    translation?: {
+      echo_target_language?: boolean;
+      target_language_code: string;
+    };
     type?: "realtime";
     voice?: string;
   };
