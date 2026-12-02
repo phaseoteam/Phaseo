@@ -203,6 +203,11 @@ const GMICloudProviderOptionsSchema = lazySchema(() => z.object({
 	context_length_exceeded_behavior: z.enum(["truncate", "error"]).optional(),
 }).passthrough());
 
+// ScaleDown Compress: "auto" or the fraction of tokens to remove.
+const ScaleDownProviderOptionsSchema = lazySchema(() => z.object({
+	rate: z.union([z.literal("auto"), z.number().gt(0).lt(1)]).optional(),
+}).passthrough());
+
 
 const ResponsesProviderOptionsSchema = lazySchema(() => z.object({
 	openai: OpenAIProviderOptionsSchema.optional(),
@@ -211,6 +216,7 @@ const ResponsesProviderOptionsSchema = lazySchema(() => z.object({
 	deepinfra: DeepInfraProviderOptionsSchema.optional(),
 	fireworks: FireworksProviderOptionsSchema.optional(),
 	gmicloud: GMICloudProviderOptionsSchema.optional(),
+	scaledown: ScaleDownProviderOptionsSchema.optional(),
 }).passthrough());
 
 const OPENAI_ASSISTANT_PHASE_VALUES = new Set(["commentary", "final_answer"]);

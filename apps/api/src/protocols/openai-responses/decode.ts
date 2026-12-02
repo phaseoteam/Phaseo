@@ -383,6 +383,10 @@ export function decodeOpenAIResponsesRequest(req: ResponsesRequest): IRChatReque
 			&& typeof ((req as any).venice_parameters ?? (req as any).provider_options?.venice) === "object"
 			? { venice: { ...((req as any).venice_parameters ?? (req as any).provider_options.venice) } }
 			: {}),
+		...((req as any).provider_options?.scaledown && typeof (req as any).provider_options.scaledown === "object"
+			&& !Array.isArray((req as any).provider_options.scaledown)
+			? { scaledown: { ...(req as any).provider_options.scaledown } }
+			: {}),
 	};
 
 	return {

@@ -129,4 +129,15 @@ describe("ScaleDown task model quickstarts", () => {
 		expect(buildExamplePayload("decisions", "scaledown/classify-1")).toHaveProperty("questions");
 		expect(buildExamplePayload("chat.completions", "openai/gpt-6.1-terra")).toHaveProperty("messages.1.content", "Give me one fun fact about cURL.");
 	});
+
+	test("Compress sends context to shorten before the question, with a rate", () => {
+		const chat = buildExamplePayload("chat.completions", "scaledown/compress") as any;
+		expect(chat.messages[0]).toEqual(expect.objectContaining({ role: "system", content: expect.stringContaining("Phaseo routes each request") }));
+		expect(chat.messages.at(-1).role).toBe("user");
+		expect(chat.provider_options).toEqual({ scaledown: { rate: "auto" } });
+		expect((buildExamplePayload("responses", "scaledown/compress") as any).instructions).toContain("Phaseo routes each request");
+		const messages = buildExamplePayload("messages", "scaledown/compress") as any;
+		expect(messages.system).toContain("Phaseo routes each request");
+		expect(messages.max_tokens).toBeGreaterThan(0);
+	});
 });
