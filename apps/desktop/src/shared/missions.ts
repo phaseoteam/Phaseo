@@ -77,6 +77,11 @@ export function localDateTime(date: string, time: string): string | undefined {
 	if (value.getFullYear() !== Number(day[1]) || value.getMonth() !== Number(day[2]) - 1 || value.getDate() !== Number(day[3])) return undefined;
 	return value.toISOString();
 }
+/** The form's one-off time: the saved one when its date and time fields are unchanged (they drop seconds, and a repeated DST hour reads back ambiguously), else the fields as typed. */
+export function onceRunAt(date: string, time: string, saved?: string): string | undefined {
+	if (saved) { const parts = localParts(saved); if (parts.date === date && parts.time === time) return saved; }
+	return localDateTime(date, time);
+}
 /** An ISO time as the local date and time fields of the form. */
 export function localParts(iso: string) {
 	const value = new Date(iso), pad = (number: number) => String(number).padStart(2, "0");

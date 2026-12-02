@@ -2,7 +2,7 @@ import { formatDateParts, formatDateTime } from "@phaseo/app-kit/format";
 import { useState } from "react";
 import { CalendarClock, Ellipsis, MessageSquarePlus, Pencil, Play, Plus, SquareArrowOutUpRight, Trash2 } from "lucide-react";
 import type { Mission, MissionCommand, MissionSchedule } from "../../shared/missions";
-import { localDateTime, localParts, onceDone, scheduleLabel } from "../../shared/missions";
+import { localParts, onceDone, onceRunAt, scheduleLabel } from "../../shared/missions";
 import { errorText, useWorkspace } from "../app/workspace";
 import { Select } from "../components/Select";
 import { ScrollArea } from "../components/ui/scroll-area";
@@ -20,8 +20,8 @@ const statusText: Record<Mission["lastStatus"], string> = { never: "Not run yet"
 // Scheduled tasks, kept current across the app (scheduledTasksData). Storage still calls them missions.
 export { useScheduledTasks };
 
-/** `date` is the local day a one-off runs on, with `time`. */
-type Draft = { id?: string; title: string; prompt: string; templateTaskId: string; repeat: MissionSchedule["type"]; every: number; unit: "minutes" | "hours"; time: string; weekdays: number[]; date: string };
+/** `date` is the local day a one-off runs on, with `time`; `runAt` is its saved time, kept unless they change. */
+type Draft = { id?: string; title: string; prompt: string; templateTaskId: string; repeat: MissionSchedule["type"]; every: number; unit: "minutes" | "hours"; time: string; weekdays: number[]; date: string; runAt?: string };
 const today = () => localParts(new Date().toISOString()).date;
 const emptyDraft = (): Draft => ({ title: "", prompt: "", templateTaskId: "", repeat: "daily", every: 1, unit: "hours", time: "09:00", weekdays: [], date: today() });
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -32,7 +32,7 @@ function draftFrom(task: Mission): Draft {
 	return { id: task.id, title: task.title, prompt: task.prompt, templateTaskId: task.templateTaskId, repeat: schedule.type,
 		every: schedule.type === "interval" ? (hours ? schedule.minutes / 60 : schedule.minutes) : 1, unit: schedule.type === "interval" && !hours ? "minutes" : "hours",
 		time: schedule.type === "daily" ? schedule.time : schedule.type === "once" ? localParts(schedule.runAt).time : "09:00", weekdays: schedule.type === "daily" ? schedule.weekdays : [],
-		date: schedule.type === "once" ? localParts(schedule.runAt).date : today() };
+		date: schedule.type === "once" ? localParts(schedule.runAt).date : today(), ...(schedule.type === "once" ? { runAt: schedule.runAt } : {}) };
 }
 
 function ScheduledTaskForm({ draft, setDraft, busy, onSubmit, onCancel }: { draft: Draft; setDraft: (draft: Draft) => void; busy: boolean; onSubmit: () => void; onCancel: () => void }) {
@@ -131,7 +131,7 @@ export function ScheduledTasks() {
 	function save() {
 		if (!draft) return;
 		const minutes = draft.unit === "hours" ? draft.every * 60 : draft.every;
-		const runAt = draft.repeat === "once" ? localDateTime(draft.date, draft.time) : undefined;
+		const runAt = draft.repeat === "once" ? onceRunAt(draft.date, draft.time, draft.runAt) : undefined;
 		if (draft.repeat === "once" && !runAt) { setError("Choose a valid date and time to run once."); return; }
 		const schedule: MissionSchedule = draft.repeat === "interval" ? { type: "interval", minutes } : runAt ? { type: "once", runAt } : { type: "daily", time: draft.time, weekdays: draft.weekdays };
 		void run({ type: "save", ...(draft.id ? { id: draft.id } : {}), title: draft.title, prompt: draft.prompt, templateTaskId: draft.templateTaskId, schedule }).then(saved => { if (saved) setDraft(undefined); });

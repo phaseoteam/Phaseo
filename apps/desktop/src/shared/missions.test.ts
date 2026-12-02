@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { localDateTime, localParts, nextMissionRun, onceCatchUpMs, onceDone, onceLateness, requireNextRun, scheduleLabel, validateMissionCommand, validateSchedule, validRunAt } from "./missions";
+import { localDateTime, localParts, onceRunAt, nextMissionRun, onceCatchUpMs, onceDone, onceLateness, requireNextRun, scheduleLabel, validateMissionCommand, validateSchedule, validRunAt } from "./missions";
 
 const zone = process.env.TZ;
 /** Node reads TZ again when it changes, so each case pins the zone it tests. */
@@ -48,6 +48,17 @@ describe("one-off schedules", () => {
 		inZone("Asia/Kolkata");
 		expect(localDateTime("2026-12-24", "09:00")).toBe("2026-12-24T03:30:00.000Z");
 		for (const [date, time] of [["2026-04-31", "09:00"], ["2026-02-29", "09:00"], ["2026-12-24", "24:00"], ["24/12/2026", "09:00"], ["2026-12-24", "9:00"]]) expect(localDateTime(date, time)).toBeUndefined();
+	});
+
+	it("keeps a saved time when the form's date and time are unchanged, even in a repeated DST hour", () => {
+		inZone("America/New_York");
+		// 01:30:45 on 7 Nov 2027 is the second 01:30, in standard time.
+		const saved = new Date("2027-11-07T01:30:45-05:00").toISOString();
+		expect(localParts(saved)).toEqual({ date: "2027-11-07", time: "01:30" });
+		expect(onceRunAt("2027-11-07", "01:30", saved)).toBe("2027-11-07T06:30:45.000Z");
+		expect(localDateTime("2027-11-07", "01:30")).toBe("2027-11-07T05:30:00.000Z");
+		expect(onceRunAt("2027-11-07", "02:00", saved)).toBe("2027-11-07T07:00:00.000Z");
+		expect(onceRunAt("2027-11-08", "01:30")).toBe("2027-11-08T06:30:00.000Z");
 	});
 
 	it("labels a one-off with its local date and time", () => {
