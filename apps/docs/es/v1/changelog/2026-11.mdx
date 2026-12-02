@@ -25,7 +25,7 @@ import { ChangelogFilters } from "/snippets/changelog-filters.jsx";
 
 <p className="changelog-category">API y SDK</p>
 
-- `POST /v1/decisions` admite preguntas `ranking`, que ordenan las opciones de la mejor a la peor o devuelven las `top_k` mejores, en los modelos de decisión que devuelven probabilidades por opción; consulta [Tomar una decisión](./api-reference/endpoint/decisions.mdx) ([#3830](https://github.com/phaseoteam/Phaseo/pull/3830)).
+- `POST /v1/decisions` admite preguntas `ranking`, que ordenan las opciones de la mejor a la peor o devuelven las `top_k` mejores, en los modelos de decisión que devuelven probabilidades por opción; consulta [Tomar una decisión](../api-reference/endpoint/decisions.mdx) ([#3830](https://github.com/phaseoteam/Phaseo/pull/3830)).
 
 </div>
 
@@ -74,11 +74,11 @@ import { ChangelogFilters } from "/snippets/changelog-filters.jsx";
 
 <p className="changelog-category">API y SDK</p>
 
-- `@phaseo/cli` `0.4.0` muestra las listas como tablas, muestra los precios de entrada, salida y lectura de caché en `phaseo pricing models` y añade `phaseo pricing get <model>`; consulta [CLI de Phaseo](./guides/integrations/phaseo-cli.mdx) ([#3774](https://github.com/phaseoteam/Phaseo/pull/3774), [#3780](https://github.com/phaseoteam/Phaseo/pull/3780)).
+- `@phaseo/cli` `0.4.0` muestra las listas como tablas, muestra los precios de entrada, salida y lectura de caché en `phaseo pricing models` y añade `phaseo pricing get <model>`; consulta [CLI de Phaseo](../guides/integrations/phaseo-cli.mdx) ([#3774](https://github.com/phaseoteam/Phaseo/pull/3774), [#3780](https://github.com/phaseoteam/Phaseo/pull/3780)).
 - `@phaseo/cli` `0.4.0` añade comandos para todas las rutas de administración de `/v1`, entre ellas `spend-rules`, `budgets`, `byok`, `rate-limits` y `classifiers` ([#3312](https://github.com/phaseoteam/Phaseo/pull/3312), [#3323](https://github.com/phaseoteam/Phaseo/pull/3323)).
 - `phaseo mcp` ejecuta el servidor MCP de Phaseo para agentes locales con tu `phaseo login`, en solo lectura salvo que pases `--manage` ([#3659](https://github.com/phaseoteam/Phaseo/pull/3659)).
 - La configuración de agentes de programación, como `phaseo codex`, te pide aprobar su clave de API en el panel en lugar de crearla con tu sesión de la CLI ([#3584](https://github.com/phaseoteam/Phaseo/pull/3584)).
-- `GET /v1/pricing/models` devuelve el `service_tier` de cada entrada; consulta [Listar precios de modelos](./api-reference/endpoint/pricing-models.mdx) ([#3774](https://github.com/phaseoteam/Phaseo/pull/3774)).
+- `GET /v1/pricing/models` devuelve el `service_tier` de cada entrada; consulta [Listar precios de modelos](../api-reference/endpoint/pricing-models.mdx) ([#3774](https://github.com/phaseoteam/Phaseo/pull/3774)).
 - `GET /v1/analytics` devuelve los nombres de proveedor tal como los muestra Phaseo, por ejemplo `Liquid AI` ([#3777](https://github.com/phaseoteam/Phaseo/pull/3777)).
 
 </div>
@@ -105,7 +105,7 @@ import { ChangelogFilters } from "/snippets/changelog-filters.jsx";
 
 <p className="changelog-category">API y SDK</p>
 
-- `POST /v1/decisions` admite clips de audio y preguntas de texto, número, fecha, fragmentos, cuadros y opción múltiple en `liquid-ai/d1.2` y `liquid-ai/d1.2-ultra`; consulta [Tomar una decisión](./api-reference/endpoint/decisions.mdx) ([#3758](https://github.com/phaseoteam/Phaseo/pull/3758)).
+- `POST /v1/decisions` admite clips de audio y preguntas de texto, número, fecha, fragmentos, cuadros y opción múltiple en `liquid-ai/d1.2` y `liquid-ai/d1.2-ultra`; consulta [Tomar una decisión](../api-reference/endpoint/decisions.mdx) ([#3758](https://github.com/phaseoteam/Phaseo/pull/3758)).
 
 </div>
 
@@ -150,7 +150,7 @@ import { ChangelogFilters } from "/snippets/changelog-filters.jsx";
 
 <p className="changelog-category">API y SDK</p>
 
-- `POST /v1/decisions` acepta hasta 1000 preguntas en `google/gemini-decision-1`; los demás modelos tienen 128 por defecto y algunos aceptan menos, y una solicitud que supera el límite del modelo devuelve `400`; consulta [Tomar una decisión](./api-reference/endpoint/decisions.mdx) ([#3682](https://github.com/phaseoteam/Phaseo/pull/3682)).
+- `POST /v1/decisions` acepta hasta 1000 preguntas en `google/gemini-decision-1`; los demás modelos tienen 128 por defecto y algunos aceptan menos, y una solicitud que supera el límite del modelo devuelve `400`; consulta [Tomar una decisión](../api-reference/endpoint/decisions.mdx) ([#3682](https://github.com/phaseoteam/Phaseo/pull/3682)).
 
 </div>
 
@@ -204,7 +204,7 @@ import { ChangelogFilters } from "/snippets/changelog-filters.jsx";
 
 <p className="changelog-category">API y SDK</p>
 
-- Las solicitudes a GPT Image 2.6 aceptan `complexity`, salida GIF animada, salida SVG escrita por el modelo de OpenAI indicado en `svg.model` y ediciones guiadas con `markup`; consulta [Generar una imagen](./api-reference/endpoint/images-generations.mdx) ([#3571](https://github.com/phaseoteam/Phaseo/pull/3571)).
+- Las solicitudes a GPT Image 2.6 aceptan `complexity`, salida GIF animada, salida SVG escrita por el modelo de OpenAI indicado en `svg.model` y ediciones guiadas con `markup`; consulta [Generar una imagen](../api-reference/endpoint/images-generations.mdx) ([#3571](https://github.com/phaseoteam/Phaseo/pull/3571)).
 
 </div>
 
@@ -256,7 +256,7 @@ import { ChangelogFilters } from "/snippets/changelog-filters.jsx";
 <p className="changelog-category">Producto</p>
 
 - Las páginas de modelos cuentan el éxito de las llamadas a herramientas y de la salida estructurada solo con las respuestas que Phaseo comprobó; antes, las solicitudes fallidas contaban como JSON válido y las horas sin datos aparecían al 100 % ([#3475](https://github.com/phaseoteam/Phaseo/pull/3475)).
-- La velocidad de salida en las páginas de modelos excluye el razonamiento oculto previo a la respuesta y no muestra ningún valor cuando la respuesta llega de una sola vez; consulta [Medir precios y rendimiento](./exploring/pricing-performance.mdx) ([#3465](https://github.com/phaseoteam/Phaseo/pull/3465), [#3476](https://github.com/phaseoteam/Phaseo/pull/3476)).
+- La velocidad de salida en las páginas de modelos excluye el razonamiento oculto previo a la respuesta y no muestra ningún valor cuando la respuesta llega de una sola vez; consulta [Medir precios y rendimiento](../exploring/pricing-performance.mdx) ([#3465](https://github.com/phaseoteam/Phaseo/pull/3465), [#3476](https://github.com/phaseoteam/Phaseo/pull/3476)).
 
 </div>
 
