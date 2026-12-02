@@ -36,7 +36,7 @@ concurrency:
 jobs:
     windows:
         runs-on: windows-latest
-        timeout-minutes: 30
+        timeout-minutes: 45
         env:
             PUBLIC_POSTHOG_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY || vars.NEXT_PUBLIC_POSTHOG_KEY }}
             PUBLIC_POSTHOG_HOST: ${{ vars.PUBLIC_POSTHOG_HOST }}
