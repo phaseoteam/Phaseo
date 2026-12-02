@@ -19,7 +19,7 @@ import type { BranchPullRequest, CreatedPullRequestResult, ProjectPullRequests, 
 import type { PullRequestDirectoryQuery, PullRequestDirectoryResult } from "./pullRequestDirectory";
 import { parsePullRequestReference, validRepository, type PullRequestActionRequest, type PullRequestActionResult, type PullRequestCandidates, type PullRequestView, type TaskPullRequestLink } from "./pullRequestView";
 import { parseIssueReference, validGithubReferences, type GithubReferenceSearch, type TaskIssueLink } from "./issueView";
-import { parseTrackerIssueUrl, type IssueDirectoryQuery, type IssueDirectoryResult, type IssueTrackerConnectRequest, type IssueTrackerSettings, type TrackerIssueDetails, type TrackerIssueLink, type TrackerIssueRef } from "./issueTrackers";
+import { parseTrackerIssueUrl, type IssueDirectoryQuery, type IssueDirectoryResult, type IssueTrackerConnectRequest, type IssueTrackerSettings, type TrackerIssueCommentResult, type TrackerIssueDetails, type TrackerIssueLink, type TrackerIssueRef } from "./issueTrackers";
 import type { AgentForm, FormAnswer } from "./agentForms";
 import type { McpCommand, McpConnection } from "./mcp";
 import type { WorkspacePreferences } from "./preferences";
@@ -446,7 +446,7 @@ export type WorkspaceApi = {
 	/** The Issues page: issues from every project's GitHub repository and every connected tracker. */
 	issueDirectory: (query: IssueDirectoryQuery) => Promise<IssueDirectoryResult>;
 	trackerIssue: (ref: TrackerIssueRef) => Promise<TrackerIssueDetails>;
-	commentOnTrackerIssue: (ref: TrackerIssueRef, body: string) => Promise<TrackerIssueDetails>;
+	commentOnTrackerIssue: (ref: TrackerIssueRef, body: string) => Promise<TrackerIssueCommentResult>;
 	/** The native GitHub stack a pull request is in, cached for a minute unless `fresh`; linked chats pick up its layers. */
 	pullRequestStack: (projectId: string, number: number, fresh?: boolean) => Promise<PullRequestStackRead>;
 	/** Merge stack (through this layer) or Rebase stack (from the top), refused if any expected head moved. */

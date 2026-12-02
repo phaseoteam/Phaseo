@@ -48,7 +48,13 @@ export function IssueDetailPanel({ entry, source, onClose }: { entry: TrackerIss
 	const send = async () => {
 		if (!api || sending || !comment.trim()) return;
 		setSending(true); setSendError(undefined);
-		try { setDetails(await api.commentOnTrackerIssue({ sourceId: entry.sourceId, key: entry.key }, comment)); setComment(""); showToast("success", "Comment posted"); }
+		try {
+			const result = await api.commentOnTrackerIssue({ sourceId: entry.sourceId, key: entry.key }, comment);
+			// Posted either way: the box clears so a failed refresh never invites the same comment twice.
+			setComment("");
+			if (result.issue) { setDetails(result.issue); showToast("success", "Comment posted"); }
+			else showToast("success", "Comment posted", `It may not show until you refresh. ${result.refreshError ?? ""}`.trim());
+		}
 		catch (reason) { setSendError(errorText(reason)); }
 		finally { setSending(false); }
 	};

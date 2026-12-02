@@ -197,6 +197,12 @@ describe("IssueTrackers", () => {
 		expect(result.errors).toEqual([expect.objectContaining({ sourceName: "Linear Acme", message: "Could not reach Linear. Check your connection." })]);
 		expect(result.truncated).toBe(true);
 	});
+	it("reports a saved comment even when reading the issue again fails", async () => {
+		const { fetcher } = fakeFetch(viewer, json({ data: { issue: { id: "uuid-7" } } }), json({ data: { commentCreate: { success: true } } }), json({}, 429));
+		const { trackers } = make(fetcher);
+		const { accounts: [account] } = await trackers.connect({ kind: "linear", apiKey: linearKey });
+		expect(await trackers.comment([], { sourceId: account.id, key: "ENG-7" }, "Hi")).toEqual({ refreshError: expect.stringMatching(/rate limit/) });
+	});
 	it("resolves a Linear URL to its connected workspace and refuses others", async () => {
 		const { fetcher } = fakeFetch(viewer, json({ data: { issue: { ...linearIssue("ENG-7"), description: "", comments: { nodes: [] } } } }), viewer);
 		const { trackers } = make(fetcher);

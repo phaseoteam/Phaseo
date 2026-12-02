@@ -93,6 +93,15 @@ export function validateTrackerIssueLinks(value: unknown): TrackerIssueLink[] | 
 	return links;
 }
 
+/** Whether two addresses name the same issue: same tracker, key, and Linear workspace or Jira site. */
+export function sameTrackerAddress(left: TrackerIssueAddress, right: TrackerIssueAddress) {
+	if (left.key !== right.key) return false;
+	if (left.tracker === "linear") return right.tracker === "linear" && left.workspace === right.workspace;
+	return right.tracker === "jira" && left.origin === right.origin;
+}
+/** A comment was saved; reading the issue again afterwards may still fail, and that must not invite a second post. */
+export type TrackerIssueCommentResult = { issue?: TrackerIssueDetails; refreshError?: string };
+
 /** A Linear (linear.app/team/issue/ENG-12) or Jira Cloud (site/browse/ENG-12) issue address. */
 export type TrackerIssueAddress = { tracker: "linear"; workspace: string; key: string } | { tracker: "jira"; origin: string; key: string };
 export function parseTrackerIssueUrl(value: unknown): TrackerIssueAddress | undefined {

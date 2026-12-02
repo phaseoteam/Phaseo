@@ -19,7 +19,7 @@ import { githubRepository } from "./projectPullRequests";
 import { isPullRequestUrl, issueUrl, parseIssueReference, sameIssue, validateIssueLinks, type IssueDetails, type TaskIssueLink } from "../shared/issueView";
 import type { IssueRead, IssueToolTarget, ThreadIssueEntry } from "../shared/orchestration";
 import { untrustedBlock, untrustedNotice } from "../shared/untrustedContent";
-import { parseTrackerIssueUrl, sameTrackerIssue, validateTrackerIssueLinks } from "../shared/issueTrackers";
+import { parseTrackerIssueUrl, sameTrackerAddress, sameTrackerIssue, validateTrackerIssueLinks } from "../shared/issueTrackers";
 import { withoutHtmlComments } from "../shared/htmlText";
 import { generatedBranchName } from "../shared/worktreeChat";
 import { harnessDisabled } from "../shared/projectSettings";
@@ -688,7 +688,8 @@ export class WorkspaceThreads {
 					if (action === "watch" || action === "unwatch") throw new Error("Only GitHub issues can be watched. Linear and Jira issues can be linked.");
 					const trackerLinks = () => validateTrackerIssueLinks(this.host.store.getTask(id).trackerIssues) ?? [];
 					if (action === "unlink") {
-						const link = trackerLinks().find(entry => entry.tracker === address.tracker && entry.key.toUpperCase() === address.key);
+						// The workspace or site counts too: two connected Jira sites can both have ENG-7.
+						const link = trackerLinks().find(entry => { const stored = parseTrackerIssueUrl(entry.url); return Boolean(stored) && sameTrackerAddress(stored!, address); });
 						if (!link) return { tracker: address.tracker, key: address.key, url: target.url!, wasLinked: false };
 						await this.host.command({ type: "unlink-tracker-issue", id, accountId: link.accountId, key: link.key });
 						return { tracker: link.tracker, key: link.key, url: link.url, wasLinked: true };

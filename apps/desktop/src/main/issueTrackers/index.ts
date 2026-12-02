@@ -3,7 +3,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { git } from "../gitProcess";
 import { githubRepository } from "../projectPullRequests";
-import { githubSourceId, issueTrackerNames, jiraSiteOrigin, maximumTrackerAccounts, parseTrackerIssueUrl, validateIssueComment, validateIssueDirectoryQuery, validateIssueTrackerConnect, validateTrackerIssueRef, type IssueDirectoryResult, type IssueDirectorySource, type IssueTrackerAccount, type IssueTrackerSettings, type TrackerIssue, type TrackerIssueDetails } from "../../shared/issueTrackers";
+import { type TrackerIssueCommentResult, githubSourceId, issueTrackerNames, jiraSiteOrigin, maximumTrackerAccounts, parseTrackerIssueUrl, validateIssueComment, validateIssueDirectoryQuery, validateIssueTrackerConnect, validateTrackerIssueRef, type IssueDirectoryResult, type IssueDirectorySource, type IssueTrackerAccount, type IssueTrackerSettings, type TrackerIssue, type TrackerIssueDetails } from "../../shared/issueTrackers";
 import { byUpdated, IssueTrackerError, type IssueTracker } from "./common";
 import { githubTracker } from "./github";
 import { jiraClient, jiraMyself, jiraTracker, type JiraCredential } from "./jira";
@@ -127,10 +127,11 @@ export class IssueTrackers {
 		const { sourceId, key } = validateTrackerIssueRef(ref);
 		return await (await this.tracker(projects, sourceId)).get(key);
 	}
-	async comment(projects: Project[], ref: unknown, body: unknown): Promise<TrackerIssueDetails> {
+	async comment(projects: Project[], ref: unknown, body: unknown): Promise<TrackerIssueCommentResult> {
 		const { sourceId, key } = validateTrackerIssueRef(ref), text = validateIssueComment(body), tracker = await this.tracker(projects, sourceId);
 		await tracker.comment(key, text);
-		return await tracker.get(key);
+		try { return { issue: await tracker.get(key) }; }
+		catch (reason) { return { refreshError: reason instanceof Error ? reason.message : String(reason) }; }
 	}
 	/** A Linear or Jira issue URL as a connected account's issue, read to prove it exists; for linking it to a chat. */
 	async resolve(url: string): Promise<{ tracker: "linear" | "jira"; accountId: string; key: string; url: string; title: string }> {

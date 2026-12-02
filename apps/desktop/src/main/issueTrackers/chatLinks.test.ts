@@ -30,4 +30,18 @@ describe("Linear and Jira issues linked to chats", () => {
 			expect(() => validateCommand({ type: "link-tracker-issue", id: task.id, url: "http://linear.app/acme/issue/ENG-7" })).toThrow(/Linear or Jira/);
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
+
+	it("unlinks only the issue on the named Jira site, not the same key on another", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-tracker-sites-"));
+		const runtime = new WorkspaceRuntime(directory, () => ({ run: async () => {}, cancel: async () => {} }));
+		runtime.issueTrackers = { resolve: async url => ({ tracker: "jira" as const, accountId, key: "ENG-7", url, title: "T" }) };
+		try {
+			const task = runtime.store.apply({ type: "create-task", harness: "codex", model: "owned", mode: "code" });
+			const tools = runtime.threadTools(task.id);
+			await tools.issue!(undefined, "link", { url: "https://acme.atlassian.net/browse/ENG-7" });
+			expect(await tools.issue!(undefined, "unlink", { url: "https://beta.atlassian.net/browse/ENG-7" })).toMatchObject({ wasLinked: false });
+			expect(runtime.store.getTask(task.id).trackerIssues).toHaveLength(1);
+			expect(await tools.issue!(undefined, "unlink", { url: "https://acme.atlassian.net/browse/ENG-7" })).toMatchObject({ wasLinked: true });
+		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
 });

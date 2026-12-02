@@ -175,7 +175,8 @@ export function IssuesPage() {
 					</Callout>}
 					{directory.error && data && <Callout tone="warning" role="alert" action={<Button size="xs" variant="outline" onClick={() => void directory.refresh()}>Retry</Button>}>{directory.error} Showing the last issues loaded.</Callout>}
 					{body}
-					{data?.truncated && entries.length > 0 && <div className="flex justify-center py-3 text-xs text-muted-foreground">
+					{/* Filters only narrow loaded rows, so more pages stay reachable even when none of these match. */}
+					{data?.truncated && <div className="flex justify-center py-3 text-xs text-muted-foreground">
 						{canLoadMore ? <Button size="sm" variant="outline" disabled={directory.loading} onClick={() => setLimit(current => Math.min(maximumIssuePageSize, current + issuePageSize))}>{directory.loading ? "Loading…" : "Load more issues"}</Button>
 							: <span>Narrow the filters to find more issues.</span>}
 					</div>}
