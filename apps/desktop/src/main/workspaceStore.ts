@@ -927,6 +927,7 @@ export class WorkspaceStore {
 			destination.title = `${source.title} (handoff)`; destination.parentId = source.id; destination.handoffFrom = source.harness;
 			if (source.untrustedCheckout) destination.untrustedCheckout = true;
 			if (source.forkCheckout) destination.forkCheckout = true;
+			if (source.mcpServers) destination.mcpServers = { ...source.mcpServers };
 			destination.messages = source.messages; this.saveTask(destination); return destination;
 		}
 		if (command.type === "create-task") {
@@ -991,6 +992,12 @@ export class WorkspaceStore {
 				// Pinning promotes: a settled chat comes back, and a snoozed one wakes.
 				if (command.pinned) { if (task.settledOverride === "settled") { task.settledOverride = "active"; task.settledAt = undefined; task.unsettledAt = new Date().toISOString(); } if (task.snoozedUntil) { task.snoozedUntil = task.snoozedAt = undefined; task.lastSnoozeWakeAt = new Date().toISOString(); } }
 				if (command.tags !== undefined) task.tags = command.tags.length ? command.tags : undefined;
+				// Saved servers only: an ID that is gone, archived or the orchestration server's is dropped. A running turn keeps what it started with.
+				if (command.mcpServers !== undefined) {
+					const known = new Set(this.getMcpConnections().filter(connection => !connection.archived && !connection.orchestration).map(connection => connection.id));
+					const choices = Object.entries(command.mcpServers).filter(([id]) => known.has(id));
+					task.mcpServers = choices.length ? Object.fromEntries(choices) : undefined;
+				}
 				if (command.archived !== undefined) {
 					if (task.status === "running" || task.status === "waiting") throw new Error("Stop this task before archiving it.");
 					task.archived = command.archived;

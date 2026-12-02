@@ -46,6 +46,7 @@ import { AgentInputRejectedError, type AgentAdapter, type AgentCallbacks } from 
 import type { Harness } from "../shared/workspace";
 import type { SecretVault } from "./secretVault";
 import { McpHeaderSecrets } from "./mcpHeaders";
+import { McpOAuth } from "./mcpOAuth";
 import { PhaseoAdapter } from "./phaseoAdapter";
 import { PhaseoCodingAdapter, type PhaseoExtras } from "./phaseoCodingAdapter";
 import { closePhaseoMcpConnection } from "./phaseoMcp";
@@ -63,7 +64,7 @@ import { CursorAdapter } from "./cursorAdapter";
 import type { ImportedConversation } from "./taskImport";
 import { finalResponse, type Attachment } from "../shared/workspace";
 import { feedFences, type FenceState } from "./markdownFences";
-import type { McpCommand, McpConnection } from "../shared/mcp";
+import { chatMcpConnections, mcpInScope, supportsSavedMcp, type McpCommand, type McpConnection, type McpOAuthStatus } from "../shared/mcp";
 import type { TerminalAuthentication, TerminalAuthRequest } from "./terminalAuth";
 import { checkoutSubmodules, createGitWorktree, ownedWorktreeRoots, removeGitWorktree, worktreeRoot } from "./gitWorktrees";
 import { captureCheckpoint, checkpointChanges, restoreCheckpoint } from "./gitCheckpoints";
@@ -88,10 +89,13 @@ import { assertForkCheckoutSafe } from "./factory/agents";
 const hasRequests = (task: { approvals?: unknown[]; questions?: { responseMode?: string }[]; forms?: unknown[] }) => Boolean(task.approvals?.length || task.questions?.some(request => request.responseMode !== "message") || task.forms?.length);
 /** Under Cursor's 60-second MCP tool-call limit, with time to return the tool result. */
 export const cursorQuestionWindowMs = 50_000;
+/** A server on this computer, which is asked whether it needs a sign-in only once it has OAuth settings. */
+const safeLocal = (url: string) => { try { return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname); } catch { return false; } };
 const keepMessageQuestions = (questions?: QuestionRequest[]) => questions?.filter(request => request.responseMode === "message") ?? [];
 
 function createAdapter(harness: Harness, agent?: AgentConnection, openCode?: OpenCodeService, mcp: McpConnection[] = [], projectId?: string): AgentAdapter {
-	const active = mcp.filter(connection => connection.enabled && !connection.archived && (!connection.projectId || connection.projectId === projectId));
+	// `mcp` comes through chatMcpConnections, so `enabled` is already the chat's own choice where it made one.
+	const active = mcp.filter(connection => connection.enabled && (connection.orchestration || mcpInScope(connection, projectId)));
 	if (harness === "codex") return new CodexAdapter(mcp);
 	if (harness === "claude") return new ClaudeAdapter(active);
 	if (harness === "opencode") return new OpenCodeAdapter(openCode ? signal => openCode.connect(signal) : undefined, mcp, openCode?.mcp, openCode ? (signal, options) => openCode.isolated(signal, options) : undefined);
@@ -205,6 +209,10 @@ export class WorkspaceRuntime {
 		this.store = new WorkspaceStore(path.join(directory, "workspace.sqlite"));
 		// MCP header values move to the vault; until they can, they stay in settings and are still never broadcast.
 		this.mcpHeaders = new McpHeaderSecrets(vault); void this.mcpHeaders.migrate(this.store).catch(() => {});
+		this.mcpOAuth = new McpOAuth(vault, undefined, (id, status) => {
+			this.mcpRevisions.set(id, (this.mcpRevisions.get(id) ?? 0) + 1);
+			this.setMcpSignIn(id, status);
+		});
 		this.attachments = new AttachmentService(path.join(directory, "attachments"), this.store);
 		this.openCode = new OpenCodeService(directory);
 		const modelDiscovery = () => this.discoverThreadModels, installationDiscovery = () => this.discoverInstallations, missions = () => this.missionCommand, guides = () => this.pullRequestGuideTools;
@@ -336,7 +344,7 @@ export class WorkspaceRuntime {
 		this.autopilotJudged.set(id, lastUser.id);
 		const ofTurn = (value: { id: string }) => value.id.startsWith(`${lastUser.id}:`);
 		const answer = finalResponse(task.messages, ofTurn) ?? "";
-		const usedTools = (task.activities ?? []).some(activity => ofTurn(activity) && activity.type === "tool" && !activity.id.includes(":autopilot:") && !activity.id.includes(":question:"));
+		const usedTools = (task.activities ?? []).some(activity => ofTurn(activity) && activity.type === "tool" && !activity.id.includes(":autopilot:") && !activity.id.includes(":question:") && !activity.id.startsWith(`${lastUser.id}:mcp-skipped:`));
 		const person = task.messages.findLastIndex(message => message.role === "user" && !message.notice && !message.autopilot);
 		const followUps = task.messages.slice(person + 1).filter(message => message.role === "user" && message.autopilot).length;
 		const record = (activity: AgentActivity) => this.appendActivity(id, lastUser.id, activity);
@@ -1102,16 +1110,69 @@ export class WorkspaceRuntime {
 	}
 	/** MCP header values, kept in the vault by connection (see McpHeaderSecrets). */
 	private readonly mcpHeaders: McpHeaderSecrets;
-	/** Saved MCP connections with header values filled in for those `projectId` uses, for connecting. Main only. */
-	resolvedMcpConnections(projectId?: string) { return this.mcpHeaders.resolve(this.store.getMcpConnections(), connection => connection.enabled && !connection.archived && (!connection.projectId || connection.projectId === projectId)); }
+	/** OAuth sign-ins for HTTP servers (mcpOAuth.ts); main sets `open` to the system browser. */
+	readonly mcpOAuth: McpOAuth;
+	/** When each server was last asked whether it needs a sign-in, so opening Settings doesn't ask again every time. */
+	private readonly mcpChecks = new Map<string, number>();
+	/** Counts saves and changes to the sign-in so a pending check cannot overwrite either with an older answer. */
+	private readonly mcpRevisions = new Map<string, number>();
+	/**
+	 * Saved MCP connections as a chat's turn connects to them: `enabled` is the chat's own choice (`mcpServers`) over
+	 * Settings', then header values and OAuth tokens are filled in for those it uses. Main only.
+	 */
+	async resolvedMcpConnections(projectId?: string, mcpServers?: Record<string, boolean>, skipped?: (connection: McpConnection, warning: string) => void) {
+		const wanted = (connection: McpConnection) => connection.enabled && mcpInScope(connection, projectId);
+		return this.mcpOAuth.resolve(await this.mcpHeaders.resolve(chatMcpConnections(this.store.getMcpConnections(), { projectId, mcpServers }), wanted), wanted, skipped);
+	}
+	/** Records what main learned about a server's sign-in, for Settings and the chat's server list. */
+	private setMcpSignIn(id: string, status: McpOAuthStatus | undefined) {
+		const connection = this.store.getMcpConnections().find(value => value.id === id);
+		if (connection?.transport !== "http" || connection.oauth?.status === status || (!connection.oauth && !status)) return;
+		if (status === "expired" && connection.oauth?.status !== "signed-in") return;
+		const { status: _status, ...rest } = connection.oauth ?? {};
+		this.store.saveMcp({ ...connection, ...(status || Object.keys(rest).length ? { oauth: { ...rest, ...status ? { status } : {} } } : { oauth: undefined }) });
+		this.broadcast();
+	}
+	/**
+	 * Asks HTTP servers whether they need a sign-in (or a new one), at most every five minutes each unless `force`. Servers
+	 * on this computer are asked only once they have OAuth settings, so local servers aren't sent requests they didn't ask for.
+	 */
+	private async checkMcp(connections: McpConnection[], force = false) {
+		await Promise.all(connections.map(async connection => {
+			if (connection.transport !== "http" || connection.archived || (!connection.oauth && safeLocal(connection.url))) return;
+			if (!force && Date.now() - (this.mcpChecks.get(connection.id) ?? 0) < 5 * 60_000) return;
+			this.mcpChecks.set(connection.id, Date.now());
+			const revision = this.mcpRevisions.get(connection.id) ?? 0;
+			const [resolved] = await this.mcpHeaders.resolve([connection]).catch(() => [connection]);
+			const status = await this.mcpOAuth.check(resolved);
+			// A sign-in, sign-out or edit that finished while the server was asked wins over this older answer.
+			const current = this.store.getMcpConnections().find(value => value.id === connection.id);
+			if (current?.transport === "http" && current.url === connection.url && current.oauth?.status === connection.oauth?.status && (this.mcpRevisions.get(connection.id) ?? 0) === revision) this.setMcpSignIn(connection.id, status);
+		}));
+	}
 	async mcp(command: McpCommand): Promise<WorkspaceOverview> {
 		if (this.closing) throw new Error("The workspace is shutting down.");
+		if (command.type === "check") { await this.checkMcp(this.store.getMcpConnections()); return this.store.getOverview(); }
+		if (command.type !== "save") {
+			const target = this.store.getMcpConnections().find(value => value.id === command.id);
+			if (!target || target.transport !== "http") throw new Error("This MCP server no longer exists.");
+			if (command.type === "cancel-sign-in") this.mcpOAuth.cancel(target.id);
+			else if (command.type === "sign-out") await this.mcpOAuth.signOut(target);
+			else await this.mcpOAuth.signIn(target);
+			// A server kept warm between turns would keep the old token.
+			await closePhaseoMcpConnection(target.id);
+			this.broadcast(); return this.store.getOverview();
+		}
 		const connection = command.connection; const workspace = this.store.getOverview(); const previous = workspace.mcpConnections.find(value => value.id === connection.id);
 		if (connection.projectId && !workspace.projects.some(project => project.id === connection.projectId)) throw new Error("Project no longer exists.");
 		if (!previous && workspace.mcpConnections.length >= 100) throw new Error("The workspace supports up to 100 MCP connections.");
 		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "grok", "antigravity"].includes(task.harness) && ((!connection.projectId || task.projectId === connection.projectId) || (previous && (!previous.projectId || task.projectId === previous.projectId))))) throw new Error("Stop affected tasks before changing their MCP connections.");
-		const stored = await this.mcpHeaders.save(connection, command.headers, this.store.getMcpConnections().find(value => value.id === connection.id));
+		const saved = () => this.store.getMcpConnections().find(value => value.id === connection.id);
+		const withHeaders = await this.mcpHeaders.save(connection, command.headers, saved());
+		const stored = await this.mcpOAuth.save(withHeaders, command.clientSecret, saved());
 		this.store.saveMcp(stored);
+		// The next check (Settings asks after a save) asks this server again whether it needs a sign-in.
+		this.mcpChecks.delete(stored.id); this.mcpRevisions.set(stored.id, (this.mcpRevisions.get(stored.id) ?? 0) + 1);
 		// Servers kept warm between turns would otherwise outlive the settings that started them.
 		await closePhaseoMcpConnection(connection.id);
 		this.broadcast(); return this.store.getOverview();
@@ -1533,6 +1594,8 @@ export class WorkspaceRuntime {
 		// The same for a fork's pull request, which also runs only on harnesses that honour the flag (checked in setup below).
 		if (!task.forkCheckout && [...this.lineage(task)].some(current => current.forkCheckout)) { task.forkCheckout = true; this.store.saveTask(task); }
 		let adapter: AgentAdapter;
+		/** Chosen MCP servers left out of this turn (a sign-in is needed); the turn shows each as a warning. */
+		const skippedMcp: { id: string; warning: string }[] = [];
 		let orchestration: Awaited<ReturnType<OrchestratorMcp["session"]>> | undefined;
 		// Set once the run's question handler exists; the orchestration server (created first) asks through it.
 		const asker: { ask?: AgentCallbacks["onQuestion"] } = {};
@@ -1582,7 +1645,10 @@ export class WorkspaceRuntime {
 			} : undefined);
 			if (this.closing || this.stoppedDuringSetup.delete(id)) { orchestration?.close(); return; }
 			if (orchestration) this.orchestrationSessions.set(id, orchestration.close);
-			const saved = await this.resolvedMcpConnections(task.projectId), connections = [...saved, ...orchestration ? [orchestration.connection] : []];
+			const saved = supportsSavedMcp(task) ? await this.resolvedMcpConnections(task.projectId, task.mcpServers, (connection, warning) => skippedMcp.push({ id: connection.id, warning })) : [];
+			const connections = orchestration ? [...saved, orchestration.connection] : saved;
+			// Token refreshes can take a while: a workspace that started closing or a chat stopped meanwhile doesn't start the turn.
+			if (this.closing || this.stoppedDuringSetup.delete(id)) { orchestration?.close(); this.orchestrationSessions.delete(id); return; }
 			adapter = task.harness === "phaseo" ? task.mode === "chat" ? new PhaseoAdapter(credential, undefined, path.join(this.directory, "instructions"), this.store, saved, this.phaseo) : new PhaseoCodingAdapter(credential, this.store, undefined, saved, path.join(this.directory, "instructions"), this.phaseo) : task.harness === "cursor" ? new CursorAdapter(this.directory, credential, connections) : this.adapterFactory(task.harness, this.store.getAgents().find(agent => agent.id === task.agentId), this.openCode, connections, task.projectId);
 		}
 		catch (error) {
@@ -1672,6 +1738,7 @@ export class WorkspaceRuntime {
 		let ended = false;
 		const note = (activity: AgentActivity) => { if (ended) { this.appendActivity(id, message.id, activity); return; } order(`activity:${activity.id}`); activities.push(activity); scheduleFlush(); };
 		this.turnNotes.set(id, note);
+		for (const skipped of skippedMcp) note({ id: `mcp-skipped:${skipped.id}`, type: "tool", title: "MCP server left out", text: skipped.warning, status: "failed" });
 		const steering = { reserve: () => timelineOrder++, boundary }; this.turnOrders.set(id, steering);
 		const background = task.harness === "claude" ? new BackgroundWork() : undefined;
 		if (background) this.backgroundWork.set(id, background);

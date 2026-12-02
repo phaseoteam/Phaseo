@@ -110,6 +110,38 @@ describe("Autopilot runtime", () => {
 		} finally { await spinning.done(); }
 	});
 
+	it("hands back after two tool-free follow-ups with MCP omission warnings", async () => {
+		const keepGoing = '{"status":"continue","message":"Keep going.","reason":"Not done."}';
+		const { runtime, prompts, done } = setup(
+			[working("Started the change."), answer("Still thinking."), answer("Still thinking."), answer("Tried again.")],
+			[keepGoing, keepGoing, keepGoing, '{"status":"done","summary":"Reached a fourth turn."}'],
+		);
+		try {
+			await runtime.mcp({ type: "save", connection: {
+				id: "00000000-0000-4000-8000-0000000000a1", name: "Tracker", enabled: true, transport: "http",
+				url: "https://mcp.example.test/mcp", oauth: { clientId: "tracker-client" },
+			} });
+			const handback = new Promise<void>(resolve => {
+				const unsubscribe = runtime.onThreadsChange(() => {
+					if (!runtime.store.getOverview().tasks[0]?.autopilot?.handback) return;
+					unsubscribe();
+					resolve();
+				});
+			});
+			const id = await start(runtime);
+			await handback;
+			const task = runtime.store.getTask(id);
+			expect(task.autopilot?.handback?.reason).toBe("stalled");
+			expect(prompts).toHaveLength(3);
+			const followUps = task.messages.filter(message => message.role === "user" && message.autopilot);
+			expect(followUps).toHaveLength(2);
+			for (const message of followUps) {
+				const tools = task.activities?.filter(activity => activity.type === "tool" && activity.id.startsWith(`${message.id}:`) && !activity.id.includes(":autopilot:"));
+				expect(tools?.map(activity => activity.title)).toEqual(["MCP server left out"]);
+			}
+		} finally { await done(); }
+	});
+
 	it("leaves the question with the person when the model escalates or its answer is invalid", async () => {
 		let release: (() => void) | undefined;
 		const asks: Turn = async (_input, callbacks) => {
