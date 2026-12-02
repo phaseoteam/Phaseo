@@ -57,7 +57,7 @@ function OrbitRow({ orbit, home, now, run }: { orbit: Orbit; home?: TaskOverview
 	return <div role="button" tabIndex={0} aria-current={selected ? "page" : undefined} aria-label={`${orbit.name}, ${waiting ? `${waiting} waiting on you` : status}`} onPointerEnter={() => prefetchTask(orbit.homeTaskId)} onClick={open} onKeyDown={event => { if (event.key === "Enter") open(); }}
 		className={cn("group/row mx-2 flex h-9 items-center gap-2.5 rounded-md px-2 text-[13px] text-sidebar-foreground/85 outline-none hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-ring/40", selected && "bg-sidebar-accent text-sidebar-foreground", orbit.archived && "opacity-60")}>
 		<span className="relative shrink-0">
-			<OrbitAvatar avatar={orbit.avatar} mood={orbitMood(orbit, home, now)} motion="status" />
+			<OrbitAvatar avatar={orbit.avatar} mood={orbitMood(orbit, home, now)} motion="status" simple />
 			{working && <span role="img" aria-label="Working" title="Working" className="absolute -right-0.5 -bottom-0.5 size-2 animate-pulse rounded-full bg-primary ring-2 ring-sidebar" />}
 			{orbit.paused && <span role="img" aria-label="Paused" title="Paused" className="absolute -right-1 -bottom-1 grid size-3 place-items-center rounded-full bg-sidebar text-muted-foreground"><Pause className="size-2.5" /></span>}
 		</span>

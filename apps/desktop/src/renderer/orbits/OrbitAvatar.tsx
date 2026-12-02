@@ -56,9 +56,20 @@ const accessories: Record<OrbitAccessory, ReactNode> = {
 	sprout: <><path d="M32 11V3" stroke="#2fa86b" strokeWidth="2.2" strokeLinecap="round" /><path d="M32 6c-1-4-5-5.5-8.5-4.5 1 4 4.5 5.5 8.5 4.5Z" fill="#46c37b" /><path d="M32 4.5c1-3.5 4.5-5 8-4 -1 3.5-4.5 5-8 4Z" fill="#46c37b" /></>,
 };
 
-function Character({ avatar, mood }: { avatar: Extract<Avatar, { kind: "character" }>; mood: OrbitMood }) {
+/**
+ * `simple` is for small sizes (28 px and under: lists, reply headers): the body fills the tile and the eyes are larger, with
+ * no blush, mouth or accessory, which at that size only blur into specks.
+ */
+function Character({ avatar, mood, simple }: { avatar: Extract<Avatar, { kind: "character" }>; mood: OrbitMood; simple?: boolean }) {
 	const fill = orbitColors[avatar.color];
 	const eyes = mood === "paused" ? closedEyes : mood === "error" ? crossedEyes : eyesFor[avatar.eyes];
+	if (simple) return <svg viewBox="4 4 56 56" className="size-full">
+		<g className="orbit-character">
+			{bodies[avatar.body](fill)}
+			{/* The scale sits on its own group: the blink animation sets a CSS transform on .orbit-eyes, which would replace it. */}
+			<g transform={`translate(32 ${eyeY + 1}) scale(1.45) translate(-32 ${-eyeY})`}><g className="orbit-eyes">{eyes}</g></g>
+		</g>
+	</svg>;
 	return <svg viewBox="-3 -6 70 70" className="size-[92%] overflow-visible">
 		<g className="orbit-character">
 			{bodies[avatar.body](fill)}
@@ -76,13 +87,13 @@ function Character({ avatar, mood }: { avatar: Extract<Avatar, { kind: "characte
  * An Orbit's picture, like a contact's: a character, a simple shape or an uploaded image. Characters move with `mood`;
  * `motion` "status" moves them only while working or waiting (lists), "all" also floats and blinks when idle.
  */
-export function OrbitAvatar({ avatar, mood = "idle", motion = "none", className, title }: { avatar?: Avatar; mood?: OrbitMood; motion?: "none" | "status" | "all"; className?: string; title?: string }) {
+export function OrbitAvatar({ avatar, mood = "idle", motion = "none", simple, className, title }: { avatar?: Avatar; mood?: OrbitMood; motion?: "none" | "status" | "all"; simple?: boolean; className?: string; title?: string }) {
 	const value = avatar ?? defaultOrbitAvatar;
 	const still = motion === "none" || (motion === "status" && mood !== "working" && mood !== "waiting");
 	const label = { role: title ? "img" : undefined, "aria-label": title, "aria-hidden": title ? undefined : true, title } as const;
 	if (value.kind === "image") return <span {...label} className={cn("block size-6 shrink-0 overflow-hidden rounded-md bg-muted", className)}><img alt="" src={value.image} className="size-full object-cover" /></span>;
 	if (value.kind === "character") return <span {...label} style={{ backgroundColor: `color-mix(in srgb, ${orbitColors[value.color]} 16%, transparent)` }}
-		className={cn("grid size-6 shrink-0 place-items-center rounded-md", `orbit-mood-${mood}`, still && "orbit-still", className)}><Character avatar={value} mood={mood} /></span>;
+		className={cn("grid size-6 shrink-0 place-items-center overflow-hidden rounded-md", `orbit-mood-${mood}`, still && "orbit-still", className)}><Character avatar={value} mood={mood} simple={simple} /></span>;
 	return <span {...label} style={{ backgroundColor: orbitColors[value.color] }} className={cn("grid size-6 shrink-0 place-items-center rounded-md text-white", className)}>
 		<svg viewBox="0 0 24 24" className="size-[78%]">{shapes[value.shape]}</svg>
 	</span>;

@@ -143,7 +143,7 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 		memory: [{ id: "sm1", text: "Clients: Sam (Northwind), Priya (Contoso). Contracts go to legal@ before signing.", createdAt: at(55) }],
 		requests: [
 			{ id: "sr1", kind: "review", title: "Reply to Sam about the signed contract", detail: "Hi Sam, thanks for sending the signed contract. I've passed it to our legal team and we'll start on the 9th.", options: ["Send it", "Edit first"], recommended: "Send it", status: "open", createdAt: at(39) },
-			{ id: "sr2", kind: "permission", title: "Renew the mail connection's token", detail: "It expires in 2 days. Renew it in the Mail server's settings.", status: "open", createdAt: at(19) },
+			{ id: "sr2", kind: "decision", title: "Renew the mail connection's token", detail: "It expires in 2 days. Renew it in the Mail server's settings.", options: ["I've renewed it", "Remind me tomorrow"], status: "open", createdAt: at(19) },
 		],
 		createdAt: at(61), updatedAt: at(19),
 	}));
