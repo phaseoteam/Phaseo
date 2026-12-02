@@ -27,6 +27,7 @@ import { readFilePreview } from "./projectFiles";
 import { appGitArgs } from "./appGit";
 import { approvalRule, commandAllowed, imageResultsToMessages, phaseoOrchestrationPrompt, runPhaseoTurn, type PhaseoReview } from "./phaseoTurn";
 import { userBrowserApproval } from "../shared/userBrowser";
+import { messagesSinceClear } from "../shared/contextClear";
 
 const run = promisify(execFile);
 const planGuide = "You are in Plan mode. Research the project with the read-only tools (read_file, list_files, search_files, find_files) but do not change anything. When you understand the task, call propose_plan with a concrete plan. Ask with ask_user if a decision is genuinely the person's to make.";
@@ -141,7 +142,7 @@ export class PhaseoCodingAdapter implements AgentAdapter {
 			const result = await runPhaseoTurn({
 				task, input: requestedAction?.arguments ?? text, callbacks, signal: this.controller.signal, store: this.store,
 				client: this.clientFactory(account, key, task), tools, facts, steering: this.steering, streamed,
-				transcript: () => phaseoConversationMessages(task.messages, text, attachments, requestedAction?.arguments), followUp: () => phaseoConversationMessages(recentTurns(task).messages, text, attachments, requestedAction?.arguments).slice(-1),
+				transcript: () => phaseoConversationMessages(messagesSinceClear(task.messages), text, attachments, requestedAction?.arguments), followUp: () => phaseoConversationMessages(recentTurns(task).messages, text, attachments, requestedAction?.arguments).slice(-1),
 				previous, labels: mcp.labels,
 				hidden: () => live.writable ? new Set() : writeIds,
 				context: { ...record(unfinished?.run.context), ...(nativeAction ? { phaseoSkill: { id: nativeAction.id, name: nativeAction.name } } : {}), ...(skillTools?.snapshot().length ? { phaseoModelSkills: skillTools.snapshot() } : {}) },

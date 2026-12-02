@@ -35,7 +35,7 @@ import { maximumTrackerIssueLinks, sameTrackerIssue, validateTrackerIssueLinks }
 import { recordIfSlow } from "./diagnostics/tracer";
 import { untrustedBlock, untrustedLabel } from "../shared/untrustedContent";
 import { AgentRuns, agentRunsSchema } from "./agentRuns";
-import { requeued, rewindConversation } from "./taskRewind";
+import { clearConversationContext, requeued, rewindConversation } from "./taskRewind";
 
 /** Store transactions this slow are traced; faster ones are not, so streaming writes cost nothing on disk. */
 const SLOW_STORE_MS = 50;
@@ -1035,6 +1035,7 @@ export class WorkspaceStore {
 				if (command.resend) task.queue.unshift(requeued(message));
 				break;
 			}
+			case "clear-context": clearConversationContext(task); break;
 			case "queue-remove": task.queue = task.queue.filter(message => message.id !== command.messageId); break;
 			case "link-pull-request": case "unlink-pull-request": case "watch-pull-request":
 				applyPullRequestLink(task, command); this.saveTask(task, true); return task;

@@ -1273,6 +1273,7 @@ export class WorkspaceRuntime {
 			const execution = this.steer(command).finally(() => this.steeringExecutions.delete(command.id));
 			this.steeringExecutions.set(command.id, execution); return execution;
 		}
+		if (command.type === "clear-context" && (this.executions.has(command.id) || this.steeringExecutions.has(command.id))) throw new Error("Stop this chat before clearing its context.");
 		if (command.type === "rewind") {
 			if (this.executions.has(command.id) || this.steeringExecutions.has(command.id)) throw new Error("Stop this chat before rewinding it.");
 			if (command.restoreFiles) {
