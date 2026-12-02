@@ -91,7 +91,7 @@ describe("Artificial Analysis catalogue", () => {
 		const search = await app.request("https://phaseo.app/api/_web/search", {}, env);
 		expect(search.status).toBe(200);
 		const payload = await search.json() as { b: string[][] };
-		expect(payload.b.filter((row) => row[1] === "Artificial Analysis")).toEqual([["artificial-analysis", "Artificial Analysis", "Intelligence, Coding, Agentic, Evaluation Cost", "/benchmarks/artificial-analysis", "Artificial Analysis"]]);
+		expect(payload.b.filter((row) => row[1] === "Artificial Analysis")).toEqual([["artificial-analysis", "Artificial Analysis", "Intelligence, Coding, Agentic, Evaluation Cost", "/benchmarks/artificial-analysis", "Artificial Analysis", 0]]);
 		const listing = await app.request("https://phaseo.app/api/_web/benchmarks", {}, env);
 		expect(listing.status).toBe(200);
 		expect(await listing.json()).toMatchObject({ benchmarks: [

@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EpochLogo } from "@/components/EpochLogo";
-import { benchmarkSearchAliases, isEpochSearchResult, isExactBenchmarkAlias, PUBLISHER_ROW_PREFIX, withPublisherRows } from "./Search.benchmarks";
+import { benchmarkRowPublisher, benchmarkSearchAliases, isEpochSearchResult, isExactBenchmarkAlias, PUBLISHER_ROW_PREFIX, rankBenchmarks, withPublisherRows } from "./Search.benchmarks";
 
 it.each(["/benchmarks/epoch-capabilities-index", "/fr-FR/benchmarks/epoch-capabilities-index?eciView=range"])("recognises the ECI dashboard at %s", (href) => {
 	expect(isEpochSearchResult(href)).toBe(true);
@@ -36,4 +36,24 @@ it("lists each publisher ahead of its boards, linking to its page, and never twi
 		["artificial-analysis", "/benchmarks/artificial-analysis", "Artificial Analysis"],
 		["vals-index", "/benchmarks/vals-index", "Vals AI"],
 	]);
+});
+
+it("orders a publisher, then its headline index, then other indexes, then boards by models", () => {
+	const board = (id: string, title: string, models: number) => ({ id, title, subtitle: null, href: `/benchmarks/${id}`, publisher: "Epoch AI", models });
+	const ranked = rankBenchmarks([
+		board("epoch-chess-puzzles", "Chess Puzzles (Epoch AI)", 99),
+		board("gpqa-diamond-epoch", "GPQA Diamond (Epoch AI run)", 183),
+		board("vals-finance-index", "Finance Index", 39),
+		board("epoch-capabilities-index", "Epoch Capabilities Index", 160),
+		{ id: `${PUBLISHER_ROW_PREFIX}epoch-ai`, title: "Epoch AI", subtitle: null, href: "/benchmarks/publishers/epoch-ai", publisher: "Epoch AI" },
+	]);
+	expect(ranked.map((item) => item.title)).toEqual(["Epoch AI", "Epoch Capabilities Index", "Finance Index", "GPQA Diamond (Epoch AI run)", "Chess Puzzles (Epoch AI)"]);
+});
+
+it("brands AA and the ECI from their links when the index payload has no publisher", () => {
+	expect(benchmarkRowPublisher({ href: "/benchmarks/artificial-analysis" })).toBe("Artificial Analysis");
+	expect(benchmarkRowPublisher({ href: "/benchmarks/aa-hle" })).toBe("Artificial Analysis");
+	expect(benchmarkRowPublisher({ href: "/benchmarks/epoch-capabilities-index" })).toBe("Epoch AI");
+	expect(benchmarkRowPublisher({ href: "/benchmarks/gpqa" })).toBeNull();
+	expect(benchmarkRowPublisher({ href: "/benchmarks/gpqa", publisher: "Vals AI" })).toBe("Vals AI");
 });

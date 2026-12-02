@@ -1,3 +1,4 @@
+import { isHeadlineIndex } from "@/lib/benchmarks/boardResults";
 import { publisherHref, publisherSlug } from "@/lib/benchmarks/publishers";
 import type { SearchData } from "@/lib/fetchers/search/types";
 
@@ -26,4 +27,33 @@ export function withPublisherRows(boards: SearchData["benchmarks"], publishers: 
 		.filter((publisher) => !hrefs.has(publisherHref(publisher)))
 		.map((publisher) => ({ id: `${PUBLISHER_ROW_PREFIX}${publisherSlug(publisher)}`, title: publisher, subtitle: null, href: publisherHref(publisher), publisher }));
 	return [...rows, ...boards];
+}
+
+function isArtificialAnalysisResult(href: string) {
+	return /\/benchmarks\/(?:artificial-analysis|aa-[^/?#]+)(?:[/?#]|$)/.test(href);
+}
+
+/** Whose logo a benchmark row shows. Index payloads from before boards carried their publisher still brand AA and the ECI. */
+export function benchmarkRowPublisher(item: { publisher?: string | null; href?: string }): string | null {
+	if (item.publisher) return item.publisher;
+	const href = item.href ?? "";
+	return isArtificialAnalysisResult(href) ? "Artificial Analysis" : isEpochSearchResult(href) ? "Epoch AI" : null;
+}
+
+/**
+ * How established a benchmark row is: a publisher, then a publisher's headline index (AA Intelligence, the ECI,
+ * the Vals Index), then its other indexes, then everything else.
+ */
+function standing(item: SearchData["benchmarks"][number]): number {
+	if (item.id.startsWith(PUBLISHER_ROW_PREFIX)) return 3;
+	if (isHeadlineIndex(item.id) || isArtificialAnalysisResult(item.href)) return 2;
+	return /(^|-)index(-v\d+)?$/.test(item.id) ? 1 : 0;
+}
+
+/**
+ * Benchmarks in the order search shows equally good matches: by standing, then by how many models they cover, so
+ * "epoch" lists Epoch AI, then the ECI, then Epoch's widest boards.
+ */
+export function rankBenchmarks(items: SearchData["benchmarks"]): SearchData["benchmarks"] {
+	return [...items].sort((a, b) => standing(b) - standing(a) || (b.models ?? 0) - (a.models ?? 0) || a.title.localeCompare(b.title));
 }

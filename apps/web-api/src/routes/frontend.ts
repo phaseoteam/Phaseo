@@ -97,6 +97,7 @@ async function v2SearchIndex(c: Context<{ Bindings: Env }>): Promise<CompactSear
 			benchmark.benchmark_id === ARTIFICIAL_ANALYSIS_ID ? "Intelligence, Coding, Agentic, Evaluation Cost" : `${benchmark.total_models ?? 0} models`,
 			`/benchmarks/${benchmark.benchmark_id}`,
 			benchmark.benchmark_id === ARTIFICIAL_ANALYSIS_ID ? "Artificial Analysis" : (benchmark.source_id ? publisherOf.get(benchmark.source_id) ?? null : null),
+			benchmark.total_models ?? 0,
 		]),
 		bp: publishers,
 		p: (providersResult.data ?? []).map((provider) => [

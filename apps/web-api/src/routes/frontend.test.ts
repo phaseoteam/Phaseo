@@ -88,8 +88,8 @@ describe("frontend search route", () => {
 		const body = await response.json() as { b: unknown[]; bp: string[] };
 
 		expect(body.b).toEqual([
-			["gpqa", "GPQA", "90 models", "/benchmarks/gpqa", null],
-			["vals-index", "Vals Index", "38 models", "/benchmarks/vals-index", "Vals AI"],
+			["gpqa", "GPQA", "90 models", "/benchmarks/gpqa", null, 90],
+			["vals-index", "Vals Index", "38 models", "/benchmarks/vals-index", "Vals AI", 38],
 		]);
 		expect(body.bp).toEqual(["SimpleBench", "Vals AI"]);
 	});
