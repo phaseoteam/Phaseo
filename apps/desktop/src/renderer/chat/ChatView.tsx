@@ -23,6 +23,7 @@ import { AttachmentPreview } from "../components/AttachmentPreview";
 import { StatusDot } from "../shell/Sidebar";
 import { Composer } from "./Composer";
 import { ComposerNotice } from "./ComposerBanner";
+import { ChatMcpServers } from "./ChatMcpServers";
 import { ComposerOverflowMenu, ModeBlock, PermissionMenu, PermissionsFooterMenu, PlanIndicator, type PermissionMode } from "./ComposerControls";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { StashBadge, StashDrawer } from "./ComposerStash";
@@ -371,6 +372,7 @@ function ChatComposer({ task }: { task: Task }) {
 					{planMode && <PlanIndicator onClear={running ? undefined : () => setPlanMode(false)} />}
 					{(preferences.autopilot || task.autopilot) && <AutopilotControl value={task.autopilot ? { capNanos: task.autopilot.capNanos } : undefined} disabled={running || task.archived || !preferences.autopilot} disabledReason={preferences.autopilot ? "Stop the chat to turn on Autopilot." : "Allow Autopilot in Settings → Experimental."} onChange={autopilot => void command({ type: "update-task", id: task.id, autopilot })} />}
 				</ModeBlock>}
+				{(code || task.harness === "phaseo") && !task.archived && <ChatMcpServers task={task} connections={overview.mcpConnections} onChange={mcpServers => void command({ type: "update-task", id: task.id, mcpServers })} onManage={() => openSettings("mcp")} />}
 			</>}
 			/* Only Phaseo's harness reports its window, and /compact is its own. */
 			meter={<ContextMeter task={task} onCompact={canCompact && task.harness === "phaseo" ? () => void command({ type: "send", id: task.id, text: "/compact" }) : undefined} />}
