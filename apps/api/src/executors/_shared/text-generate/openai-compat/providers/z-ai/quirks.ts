@@ -6,6 +6,7 @@
 // Handles thinking mode activation and reasoning_content extraction
 
 import type { ProviderQuirks } from "../../quirks/types";
+import { isMandatoryThinkingGlm, mandatoryThinkingGlmEffort } from "./glm-reasoning";
 
 export const zaiQuirks: ProviderQuirks = {
 	transformRequest: ({ request, ir, model }) => {
@@ -23,24 +24,13 @@ export const zaiQuirks: ProviderQuirks = {
 			);
 		}
 
-		const upstreamModel = String(request.model ?? ir.model ?? "").toLowerCase();
-		const isGlm53 = /(^|\/)glm-5\.3(?:-flash)?(?:\[1m\])?$/.test(upstreamModel);
-
-		// GLM-5.3 always reasons. Normalise Phaseo's effort vocabulary to the
-		// three upstream levels and map attempts to disable thinking to low.
-		if (isGlm53) {
-			const effort = ir.reasoning?.effort;
+		if (isMandatoryThinkingGlm(String(request.model ?? model ?? ir.model ?? ""))) {
 			request.thinking = {
 				type: "enabled",
 				clear_thinking: false,
 			};
-			if (ir.reasoning?.enabled === false || effort === "none" || effort === "minimal" || effort === "low") {
-				request.reasoning_effort = "low";
-			} else if (effort === "medium" || effort === "high") {
-				request.reasoning_effort = "high";
-			} else if (effort === "xhigh" || effort === "max") {
-				request.reasoning_effort = "max";
-			}
+			const effort = mandatoryThinkingGlmEffort(ir.reasoning);
+			if (effort) request.reasoning_effort = effort;
 			return;
 		}
 

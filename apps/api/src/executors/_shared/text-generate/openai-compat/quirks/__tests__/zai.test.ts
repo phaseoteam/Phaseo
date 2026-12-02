@@ -103,6 +103,33 @@ describe("Z.AI Quirks", () => {
 			expect(request.reasoning_effort).toBe("low");
 		});
 
+		it.each(["glm-5.4", "glm-5.4[1m]", "glm-6.0"])("keeps %s thinking on and forwards its effort", (model) => {
+			const request: Record<string, any> = { model };
+			zaiQuirks.transformRequest!({
+				request,
+				ir: { reasoning: { effort: "medium" } } as any,
+			});
+			expect(request.thinking).toEqual({ type: "enabled", clear_thinking: false });
+			expect(request.reasoning_effort).toBe("high");
+
+			zaiQuirks.transformRequest!({
+				request,
+				ir: { reasoning: { enabled: false } } as any,
+			});
+			expect(request.thinking.type).toBe("enabled");
+			expect(request.reasoning_effort).toBe("low");
+		});
+
+		it("still lets GLM-4.7 turn thinking off", () => {
+			const request: Record<string, any> = { model: "glm-4.7" };
+			zaiQuirks.transformRequest!({
+				request,
+				ir: { reasoning: { enabled: false } } as any,
+			});
+			expect(request.thinking.type).toBe("disabled");
+			expect(request.reasoning_effort).toBeUndefined();
+		});
+
 		it("maps GLM-5.3-Flash to the mandatory thinking contract", () => {
 			const request: Record<string, any> = { model: "glm-5.3-flash" };
 			zaiQuirks.transformRequest!({

@@ -4,6 +4,7 @@
 
 import type { IRChatRequest } from "@core/ir";
 import { normalizeProviderId } from "@/lib/config/providerAliases";
+import { isMandatoryThinkingGlm, mandatoryThinkingGlmEffort } from "./providers/z-ai/glm-reasoning";
 
 /**
  * Configuration for provider-specific reasoning parameter mapping
@@ -272,18 +273,10 @@ export function applyReasoningParams(args: {
 		}
 		const rawEffort = typeof reasoning.effort === "string" ? reasoning.effort : undefined;
 		const upstreamModel = String(args.providerModelSlug ?? args.ir.model ?? "").toLowerCase();
-		// glm-5.3 always thinks: it takes reasoning_effort low, high or max only,
-		// and enable_thinking false fails the request. Requests to turn thinking
-		// off run at low.
+		// GLM-5.3 and later always think here too: enable_thinking false fails the request.
 		// https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-chat-completions
-		if (/(^|\/)glm-5\.3\b/.test(upstreamModel)) {
-			const glmEffort = reasoning.enabled === false || rawEffort === "none" || rawEffort === "minimal" || rawEffort === "low"
-				? "low"
-				: rawEffort === "medium" || rawEffort === "high"
-					? "high"
-					: rawEffort === "xhigh" || rawEffort === "max"
-						? "max"
-						: undefined;
+		if (isMandatoryThinkingGlm(upstreamModel)) {
+			const glmEffort = mandatoryThinkingGlmEffort(reasoning);
 			if ("input" in args.request) {
 				if (glmEffort !== undefined) args.request.reasoning = { effort: glmEffort };
 				return;
