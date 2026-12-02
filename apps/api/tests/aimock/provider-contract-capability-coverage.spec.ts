@@ -46,6 +46,7 @@ const providersWithDedicatedNativeContractTests = new Set([
     "assemblyai", // audio only; executors/assemblyai tests cover the speech and Sync STT wire contracts.
     "elevenlabs",
     "fal",
+    "fish-audio", // audio only; executors/fish-audio tests cover the TTS and /v1/asr wire contracts.
     "parallel",
     "private-model",
     "respan",
