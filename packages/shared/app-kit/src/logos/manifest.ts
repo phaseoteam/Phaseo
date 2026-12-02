@@ -618,6 +618,10 @@ export const logoManifest = {
 	scaleway: {
 		color: "/logos/scaleway.svg",
 	},
+	scaledown: {
+		// Official star mark from ScaleDown's site: https://scaledown.ai/brand/scaledown_star_blue.svg.
+		color: "/logos/scaledown.svg",
+	},
 	sambanova: {
 		color: "/logos/sambanova.svg",
 	},
