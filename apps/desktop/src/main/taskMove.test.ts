@@ -88,6 +88,13 @@ describe("move-task-project", () => {
 			expect(existsSync(tree.directory)).toBe(true);
 			expect(runtime.store.getProjects().find(project => project.id === tree.id)?.worktree?.removedAt).toBeUndefined();
 
+			// A snapshot still being taken in the old folder when the chat moved is not written back.
+			const record = (runtime as unknown as { recordCheckpoint: (id: string, messageId: string, before: Promise<string | undefined>, directory: string) => Promise<void> }).recordCheckpoint.bind(runtime);
+			await record(id, "user", Promise.resolve("late"), tree.directory);
+			expect(runtime.store.getTask(id).messages[0].checkpoint).toBeUndefined();
+			await record(id, "user", Promise.resolve("current"), second.directory);
+			expect(runtime.store.getTask(id).messages[0].checkpoint).toEqual({ before: "current" });
+
 			await runtime.command({ type: "move-task-project", id, projectId: null });
 			expect(runtime.store.getTask(id).projectId).toBeUndefined();
 			expect(runtime.store.getTask(id).messages.at(-1)?.notice?.summary).toBe("Moved to No project");
@@ -120,7 +127,8 @@ describe("relinking a project whose folder is missing", () => {
 		try {
 			const { runtime, first, second } = test;
 			const id = await test.create(first.id);
-			const task = runtime.store.getTask(id); task.status = "completed"; task.nativeSessionId = "native"; runtime.store.saveTask(task);
+			const task = runtime.store.getTask(id); task.status = "completed"; task.nativeSessionId = "native";
+			task.messages = [{ id: "user", role: "user", text: "Hi", createdAt: "2026-12-01T00:00:00.000Z", checkpoint: { before: "aaa", after: "bbb" } }]; runtime.store.saveTask(task);
 			expect(runtime.projectFolderState(first.id)).toBe("present");
 			expect(() => runtime.relinkProject(first.id, second.directory)).toThrow("still there");
 
@@ -138,6 +146,8 @@ describe("relinking a project whose folder is missing", () => {
 			expect(runtime.projectFolderState(first.id)).toBe("present");
 			expect(runtime.store.getTask(id)).toMatchObject({ handoffFrom: "claude" });
 			expect(runtime.store.getTask(id).nativeSessionId).toBeUndefined();
+			// Nothing proves the chosen folder is the same checkout, so its snapshots go.
+			expect(runtime.store.getTask(id).messages[0].checkpoint).toBeUndefined();
 
 			const tree = runtime.store.addProject(path.join(test.directory, "gone-tree"));
 			runtime.store.saveProject({ ...tree, worktree: { sourceProjectId: first.id, branch: "feature", baseCommit: "abc" } });

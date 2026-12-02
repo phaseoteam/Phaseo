@@ -19,7 +19,7 @@ import { runProjectCommand } from "./runProjectCommand";
 import { mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { AgentActivity, AgentConnection, ApprovalDecision, ModelOption, Task, WorkspaceCommand, AgentQuestion, QuestionRequest, ProjectFolderState } from "../shared/workspace";
-import { applyTaskMove, moveTaskBlocker, moveTaskTarget } from "./taskMove";
+import { applyTaskMove, dropCheckpoints, moveTaskBlocker, moveTaskTarget } from "./taskMove";
 import { optionValue, questionAnswerError, questionOptions } from "../shared/agentQuestions";
 import { WorkspaceThreads } from "./workspaceThreads";
 import { git } from "./gitProcess";
@@ -724,7 +724,9 @@ export class WorkspaceRuntime {
 		project.directory = directory; this.store.saveProject(project);
 		for (const { id } of chats) {
 			const task = this.store.getTask(id);
-			if (!task.nativeSessionId && !task.nativeForkFrom) continue;
+			// Nothing proves the chosen folder is the same checkout, so its snapshots could restore another checkout's files.
+			const dropped = dropCheckpoints(task);
+			if (!dropped && !task.nativeSessionId && !task.nativeForkFrom) continue;
 			task.nativeSessionId = undefined; task.nativeForkFrom = undefined;
 			if (task.harness !== "phaseo") task.handoffFrom = task.harness;
 			this.store.saveTask(task, true);
@@ -805,7 +807,8 @@ export class WorkspaceRuntime {
 		if (this.closing) return;
 		try {
 			const task = this.store.getTask(id); const input = task.messages.find(item => item.id === messageId);
-			if (!input) return;
+			// A chat moved, or a project relinked, while the snapshot was taken: it belongs to the old folder.
+			if (!input || this.store.getProjects().find(project => project.id === task.projectId)?.directory !== directory) return;
 			input.checkpoint = { before: start, ...(end ? { after: end } : {}) }; this.store.saveTask(task); this.broadcast();
 		} catch { /* The chat was deleted while the snapshot was taken. */ }
 	}

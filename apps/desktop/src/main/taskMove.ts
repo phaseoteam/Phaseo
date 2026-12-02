@@ -2,6 +2,13 @@ import { randomUUID } from "node:crypto";
 import type { Message, Project, Task } from "../shared/workspace";
 import { harnessDisabled } from "../shared/projectSettings";
 
+/** Removes the turn snapshots, which belong to the folder they were taken in; true when there were any. */
+export function dropCheckpoints(task: Task) {
+	if (!task.messages.some(message => message.checkpoint)) return false;
+	task.messages = task.messages.map(message => { if (!message.checkpoint) return message; const { checkpoint: _, ...rest } = message; return rest; });
+	return true;
+}
+
 /** Why a chat can't change project now, or undefined when it can. Its own turn, requests and setup all use the old folder. */
 export function moveTaskBlocker(task: Task, running: boolean): string | undefined {
 	if (task.archived) return "Restore this chat before moving it.";
@@ -37,7 +44,7 @@ export function applyTaskMove(task: Task, from: Project | undefined, to: Project
 	task.nativeSessionId = undefined; task.nativeForkFrom = undefined;
 	if (task.harness !== "phaseo") task.handoffFrom = task.harness;
 	task.worktreeSetup = undefined; task.settleWhenTurnEnds = undefined; task.error = undefined;
-	task.messages = task.messages.map(message => { if (!message.checkpoint) return message; const { checkpoint: _, ...rest } = message; return rest; });
+	dropCheckpoints(task);
 	const name = to ? projectName(to) : "No project";
 	const left = from ? `${from.worktree ? `the worktree on ${from.worktree.branch}` : projectName(from)} (${from.directory})` : "its own folder";
 	const detail = [
