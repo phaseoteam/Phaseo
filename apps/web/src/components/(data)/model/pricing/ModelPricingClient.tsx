@@ -101,7 +101,7 @@ import ProviderCard, {
 import ProviderInfoHoverIcons from "@/components/(data)/model/ProviderInfoHoverIcons";
 import { ProviderRouteName } from "./ProviderRouteName";
 import { ProviderRouteSeparator } from "./ProviderRouteSeparator";
-import { getProviderListingCategory, isProviderRouteVariant } from "./providerRoutePresentation";
+import { getProviderListingCategory, isExternalListing, isProviderRouteVariant } from "./providerRoutePresentation";
 import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
 import { normalizeProviderPromptTrainingPolicy } from "@/lib/providers/promptTrainingPolicy";
@@ -660,7 +660,7 @@ function ProviderServiceTierInfoIcons({
 				planLabel={planLabel}
 				endsOn={statusKey === "active" && endsOn ? format.calendarDate(endsOn) : null}
 			/>
-			<ProviderInfoHoverIcons
+			{isExternalListing(provider) ? null : <ProviderInfoHoverIcons
 				providerId={provider.provider.api_provider_id}
 				providerModelSlugs={providerModels.map((providerModel) => providerModel.provider_model_slug)}
 				apiModelIds={providerModels.map((providerModel) => providerModel.model_id)}
@@ -677,7 +677,7 @@ function ProviderServiceTierInfoIcons({
 				]}
 				showQuantizationTrigger={false}
 				showModelMappingTrigger={false}
-			/>
+			/>}
 		</div>
 	);
 }

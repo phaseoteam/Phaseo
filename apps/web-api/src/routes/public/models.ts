@@ -152,6 +152,24 @@ const CACHE_PROFILES = {
 	apps: { ...PUBLIC_LIVE_DATA_CACHE, cacheTags: ["web-api-model-apps"] },
 } as const satisfies Record<string, PublicCachePolicy>;
 
+// Provider fields an external listing keeps: who it is and where to find it. Phaseo never
+// sends requests to a listing, so its data policy, regions and terms are not ours to show.
+const EXTERNAL_LISTING_PROVIDER_FIELDS = [
+	"api_provider_id", "api_provider_name", "provider_family_id", "offer_label", "offer_scope",
+	"country_code", "colour", "link", "status", "routing_status", "service_tier_labels",
+] as const;
+
+function withoutExternalListingPolicy(row: Record<string, unknown>): Record<string, unknown> {
+	const provider = row.provider as Record<string, unknown> | null | undefined;
+	const providerModels = Array.isArray(row.provider_models) ? row.provider_models as Array<Record<string, unknown>> : [];
+	if (provider?.status !== "external" || providerModels.some((model) => model.is_active_gateway === true)) return row;
+	return {
+		...row,
+		provider: Object.fromEntries(EXTERNAL_LISTING_PROVIDER_FIELDS.filter((key) => key in provider).map((key) => [key, provider[key]])),
+		provider_models: providerModels.map(({ data_policy: _dataPolicy, execution_region: _executionRegion, data_region: _dataRegion, ...model }) => model),
+	};
+}
+
 function parseBoundedInt(value: string | null, fallback: number, maximum: number) {
 	const parsed = Number(value);
 	if (!Number.isFinite(parsed)) return fallback;
@@ -1737,7 +1755,7 @@ publicModelsRouter.get("/:modelId/pricing", async (c) => {
 				pricing_rules: providers.flatMap((row) => Array.isArray(row.pricing_rules) ? row.pricing_rules : []),
 			}), sectionPolicy("pricing", modelId));
 		}
-		return withPublicCache(c.json({ modelId, providers }), sectionPolicy("pricing", modelId));
+		return withPublicCache(c.json({ modelId, providers: providers.map(withoutExternalListingPolicy) }), sectionPolicy("pricing", modelId));
 	} catch (error) {
 		console.error("[web-api/models] pricing failed", { modelId, error });
 		return c.json({ error: "pricing_unavailable" }, 503);
