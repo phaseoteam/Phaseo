@@ -24,6 +24,7 @@ import { StatusDot } from "../shell/Sidebar";
 import { Composer } from "./Composer";
 import { ComposerNotice } from "./ComposerBanner";
 import { ChatMcpServers } from "./ChatMcpServers";
+import { supportsSavedMcp } from "../../shared/mcp";
 import { ComposerOverflowMenu, ModeBlock, PermissionMenu, PermissionsFooterMenu, PlanIndicator, type PermissionMode } from "./ComposerControls";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { StashBadge, StashDrawer } from "./ComposerStash";
@@ -130,7 +131,7 @@ export function useTaskDraft(id: string) {
 	};
 }
 
-function ChatComposer({ task }: { task: Task }) {
+function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "projectId" | "mcpServers" | "revision"> }) {
 	const { api, command, overview, select, setError, openSettings, openUsage } = useWorkspace();
 	const draft = useTaskDraft(task.id);
 	const [busy, setBusy] = useState(false);
@@ -384,7 +385,7 @@ function ChatComposer({ task }: { task: Task }) {
 					{planMode && <PlanIndicator onClear={running ? undefined : () => setPlanMode(false)} />}
 					{(preferences.autopilot || task.autopilot) && <AutopilotControl value={task.autopilot ? { capNanos: task.autopilot.capNanos } : undefined} disabled={running || task.archived || !preferences.autopilot} disabledReason={preferences.autopilot ? "Stop the chat to turn on Autopilot." : "Allow Autopilot in Settings → Experimental."} onChange={autopilot => void command({ type: "update-task", id: task.id, autopilot })} />}
 				</ModeBlock>}
-				{(code || task.harness === "phaseo") && !task.archived && <ChatMcpServers key={task.id} task={task} connections={overview.mcpConnections} onChange={mcpServers => void command({ type: "update-task", id: task.id, mcpServers })} onManage={() => openSettings("mcp")} />}
+				{supportsSavedMcp(task) && !task.archived && <ChatMcpServers key={task.id} task={mcpTask} connections={overview.mcpConnections} onChange={async mcpServers => (await command({ type: "update-task", id: task.id, mcpServers }))?.tasks.find(value => value.id === task.id)} onManage={() => openSettings("mcp")} />}
 			</>}
 			/* Only Phaseo's harness reports its window, and /compact is its own. */
 			meter={<ContextMeter task={task} onCompact={canCompact && task.harness === "phaseo" ? () => void command({ type: "send", id: task.id, text: "/compact" }) : undefined} />}
@@ -472,7 +473,7 @@ export function ChatView({ id }: { id: string }) {
 			<Requests task={task} />
 		</Conversation>}
 		<IssueDraftPanel task={task} />
-		<ChatComposer task={task} />
+		<ChatComposer task={task} mcpTask={snapshot ?? task} />
 		{drawers[task.id] && <Suspense fallback={null}><TerminalDrawer projectId={task.projectId} taskId={task.id} /></Suspense>}
 		{preview && <AttachmentPreview taskId={task.id} id={preview} onClose={() => setPreview(undefined)} />}
 		<RewindDialog task={task} message={rewinding} onClose={() => setRewinding(undefined)} onConfirm={restoreFiles => rewind(rewinding!, restoreFiles)} />

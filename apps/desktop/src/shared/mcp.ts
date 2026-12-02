@@ -1,3 +1,5 @@
+import type { Task } from "./workspace";
+
 /**
  * `orchestration` marks the per-turn Phaseo orchestration server: never saved, and the only MCP server allowed in Chat mode.
  * `secretHeaders` names the HTTP headers whose values are in the credential vault; only main fills `headers` with them,
@@ -18,6 +20,10 @@ export type McpOAuthStatus = "needs-sign-in" | "signed-in" | "expired";
  * the browser and resolves once it finishes; `check` asks HTTP servers whether they need (another) sign-in.
  */
 export type McpCommand = { type: "save"; connection: McpConnection; headers?: Record<string, string>; clientSecret?: string } | { type: "sign-in" | "cancel-sign-in" | "sign-out"; id: string } | { type: "check" };
+
+export function supportsSavedMcp({ harness, mode }: Pick<Task, "harness" | "mode">) {
+	return harness !== "pi" && (harness === "phaseo" || (harness === "cursor" ? mode === "code" : mode !== "chat"));
+}
 
 export const maximumMcpHeaders = 20;
 const headerName = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$/;

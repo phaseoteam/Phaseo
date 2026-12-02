@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { discoverOAuth, McpOAuth, parseWwwAuthenticate } from "./mcpOAuth";
+import { discoverOAuth, findProtectedResource, McpOAuth, parseWwwAuthenticate } from "./mcpOAuth";
 import { SecretVault } from "./secretVault";
 import { WorkspaceRuntime } from "./workspaceRuntime";
 import { chatMcpConnections, validateMcpCommand, type McpConnection, type McpOAuthStatus } from "../shared/mcp";
@@ -79,11 +79,37 @@ async function expectSkipped(run: (warn: (warning: string) => void) => Promise<u
 	expect(warnings.join(" ")).toContain("ran without it");
 }
 
+function completedTurn(runtime: WorkspaceRuntime, id: string) {
+	return new Promise<void>(resolve => {
+		const unsubscribe = runtime.onThreadsChange(() => {
+			if (runtime.store.getTask(id).status !== "completed") return;
+			unsubscribe();
+			resolve();
+		});
+	});
+}
+
+function milestone() {
+	let resolve!: () => void;
+	const promise = new Promise<void>(done => { resolve = done; });
+	return { promise, resolve };
+}
+
 describe("MCP OAuth sign-in", () => {
 	it("reads the Bearer challenge's parameters", () => {
 		expect(parseWwwAuthenticate(`Bearer realm="x", resource_metadata="https://a.test/.well-known/oauth-protected-resource", scope="a b", error="invalid_token"`)).toEqual({ resourceMetadata: "https://a.test/.well-known/oauth-protected-resource", scope: "a b", error: "invalid_token" });
 		expect(parseWwwAuthenticate("Basic realm=x")).toBeUndefined();
 		expect(parseWwwAuthenticate(null)).toBeUndefined();
+	});
+
+	it("preserves a path's trailing slash in resource discovery and compares the issuer identifier exactly", async () => {
+		const resourceUrl = serverUrl + "/", issuerId = issuer + "/tenant/";
+		const resourceMetadata = "https://mcp.example.test/.well-known/oauth-protected-resource/mcp/";
+		const fetchImpl = vi.fn(async (input: string | URL | Request) => String(input) === resourceMetadata
+			? json({ resource: resourceUrl, authorization_servers: [issuerId] })
+			: json({ issuer: issuer + "/tenant" })) as unknown as typeof fetch;
+		expect(await findProtectedResource(fetchImpl, resourceUrl)).toMatchObject({ resource: resourceUrl });
+		await expect(discoverOAuth(fetchImpl, resourceUrl)).rejects.toThrow("different issuer");
 	});
 
 	it("discovers protected-resource then authorization-server metadata, and refuses metadata for another server", async () => {
@@ -152,6 +178,18 @@ describe("MCP OAuth sign-in", () => {
 		const exchange = fake.calls.find(call => call.url === `${issuer}/token`)!;
 		expect(new Headers(exchange.init?.headers).get("authorization")).toBe(`Basic ${Buffer.from("my-client:my-secret").toString("base64")}`);
 		expect(new URLSearchParams(String(exchange.init?.body)).has("client_secret")).toBe(false);
+	});
+
+	it("uses form-encoded credentials for token exchange and revocation", async () => {
+		const fake = fakeServers({ registration: false }), oauth = new McpOAuth(memoryVault(), fake.fetchImpl);
+		const own = await oauth.save({ ...http, oauth: { clientId: "my client" } }, "my secret", http);
+		oauth.open = browser(fake);
+		await oauth.signIn(own);
+		await oauth.signOut(own);
+		for (const endpoint of ["token", "revoke"]) {
+			const request = fake.calls.find(call => call.url === `${issuer}/${endpoint}`);
+			expect(new Headers(request?.init?.headers).get("authorization")).toBe(`Basic ${Buffer.from("my+client:my+secret").toString("base64")}`);
+		}
 	});
 
 	it("refreshes a token about to expire, once for concurrent turns, and marks a refused refresh expired", async () => {
@@ -278,6 +316,55 @@ describe("MCP OAuth sign-in", () => {
 		} finally { vi.useRealTimers(); vault.set = set; }
 	});
 
+	it("doesn't hand out a refreshed token that expires during its vault write", async () => {
+		const fake = fakeServers(), vault = memoryVault(), oauth = new McpOAuth(vault, fake.fetchImpl);
+		oauth.open = browser(fake);
+		await oauth.signIn(http);
+		oauth.fetchImpl = vi.fn(async () => json({ access_token: "refreshed", expires_in: 1 })) as unknown as typeof fetch;
+		const writing = milestone(), release = milestone(), set = vault.set;
+		vault.set = async (key, value) => { writing.resolve(); await release.promise; return set(key, value); };
+		vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+		try {
+			const pending = oauth.token(http.id, true);
+			await writing.promise;
+			vi.setSystemTime(Date.now() + 2000);
+			release.resolve();
+			await expect(pending).rejects.toThrow("couldn't be refreshed");
+		} finally { release.resolve(); vi.useRealTimers(); }
+	});
+
+	it("publishes the local sign-out before revocation and keeps a later sign-in", async () => {
+		const fake = fakeServers(), vault = memoryVault(), statuses: (McpOAuthStatus | undefined)[] = [];
+		const oauth = new McpOAuth(vault, fake.fetchImpl, (_id, status) => statuses.push(status));
+		const revoking = milestone(), release = milestone();
+		oauth.open = browser(fake);
+		await oauth.signIn(http);
+		oauth.fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+			if (String(input) === `${issuer}/revoke`) { revoking.resolve(); await release.promise; }
+			return fake.fetchImpl(input, init);
+		}) as unknown as typeof fetch;
+		const signingOut = oauth.signOut(http);
+		try {
+			await revoking.promise;
+			expect(statuses.at(-1)).toBe("needs-sign-in");
+			await oauth.signIn(http);
+		} finally { release.resolve(); await signingOut; }
+		expect(statuses.at(-1)).toBe("signed-in");
+		expect(await oauth.token(http.id)).toBe("access-2");
+	});
+
+	it("surfaces local sign-out failures and keeps its signed-in status", async () => {
+		const fake = fakeServers(), vault = memoryVault(), statuses: (McpOAuthStatus | undefined)[] = [];
+		const oauth = new McpOAuth(vault, fake.fetchImpl, (_id, status) => statuses.push(status));
+		const own = await oauth.save({ ...http, oauth: { clientId: "mine" } }, undefined, http);
+		oauth.open = browser(fake);
+		await oauth.signIn(own);
+		vault.remove = () => { throw new Error("Credential removal failed."); };
+		await expect(oauth.signOut(own)).rejects.toThrow("Credential removal failed.");
+		expect(statuses).toEqual(["signed-in"]);
+		expect(fake.calls.some(call => call.url === `${issuer}/revoke`)).toBe(false);
+	});
+
 	it("removes a cancelled sign-in's session when a new secret is saved during its vault write", async () => {
 		const fake = fakeServers({ registration: false }), vault = memoryVault(), statuses: (McpOAuthStatus | undefined)[] = [];
 		const oauth = new McpOAuth(vault, fake.fetchImpl, (_id, status) => statuses.push(status));
@@ -295,17 +382,35 @@ describe("MCP OAuth sign-in", () => {
 		expect(statuses).not.toContain("signed-in");
 	});
 
+	it("drops OAuth credentials when switching an HTTP server to stdio during sign-in", async () => {
+		const fake = fakeServers(), vault = memoryVault(), oauth = new McpOAuth(vault, fake.fetchImpl);
+		const writing = milestone(), release = milestone(), set = vault.set;
+		vault.set = async (key, value) => {
+			if (JSON.parse(value).session) { writing.resolve(); await release.promise; }
+			return set(key, value);
+		};
+		oauth.open = browser(fake);
+		const pending = oauth.signIn(http);
+		await writing.promise;
+		const stdio: McpConnection = { id: http.id, name: http.name, enabled: true, transport: "stdio", executable: process.execPath, arguments: [] };
+		const saved = oauth.save(stdio, undefined, http);
+		release.resolve();
+		await expect(pending).rejects.toThrow("cancelled");
+		expect(await saved).toEqual(stdio);
+		expect(vault.values.has(`mcp-oauth-${http.id}`)).toBe(false);
+	});
+
 	it("cancels an open sign-in when the client secret changes, and keeps the new secret", async () => {
 		const fake = fakeServers({ registration: false }), vault = memoryVault(), oauth = new McpOAuth(vault, fake.fetchImpl);
 		const own = await oauth.save({ ...http, oauth: { clientId: "my-client" } }, "old-secret", http);
-		let back!: () => void; const returned = new Promise<void>(resolve => { back = resolve; });
-		const play = browser(fake); oauth.open = async address => { await play(address); back(); };
+		const exchangeStarted = milestone();
+		oauth.open = browser(fake);
 		// The token exchange waits until the secret has changed, as if the person saved while the browser came back.
 		let exchange!: () => void; const exchanged = new Promise<void>(resolve => { exchange = resolve; });
 		const original = oauth.fetchImpl;
-		oauth.fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => { if (String(input) === `${issuer}/token`) await exchanged; return original(input, init); }) as unknown as typeof fetch;
+		oauth.fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => { if (String(input) === `${issuer}/token`) { exchangeStarted.resolve(); await exchanged; } return original(input, init); }) as unknown as typeof fetch;
 		const pending = oauth.signIn(own);
-		await returned;
+		await exchangeStarted.promise;
 		await oauth.save({ ...http, oauth: { clientId: "my-client" } }, "new-secret", own); exchange();
 		await expect(pending).rejects.toThrow("cancelled");
 		expect(JSON.parse(vault.values.get(`mcp-oauth-${http.id}`)!)).toEqual({ clientSecret: "new-secret" });
@@ -351,7 +456,8 @@ describe("MCP sign-in in the workspace", () => {
 	it("never writes tokens to the workspace store, and gives a chat's turn the bearer token", async () => {
 		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-mcp-oauth-")); let release!: () => void;
 		const turn = new Promise<void>(resolve => { release = resolve; });
-		const factory = vi.fn(() => ({ run: async () => { await turn; }, cancel: async () => { release(); } }));
+		const adapterCreated = milestone();
+		const factory = vi.fn(() => { adapterCreated.resolve(); return { run: async () => { await turn; }, cancel: async () => { release(); } }; });
 		const runtime = new WorkspaceRuntime(directory, factory, new SecretVault(path.join(directory, "credentials"), encryption));
 		try {
 			const fake = fakeServers(); runtime.mcpOAuth.fetchImpl = fake.fetchImpl; runtime.mcpOAuth.open = browser(fake);
@@ -369,9 +475,10 @@ describe("MCP sign-in in the workspace", () => {
 			await runtime.mcp({ type: "save", connection: { ...http, name: "Renamed" } });
 			expect(runtime.store.getMcpConnections()[0]).toMatchObject({ name: "Renamed", oauth: { status: "signed-in" } });
 			const task = (await runtime.command({ type: "create-task", harness: "claude", model: "default", mode: "code" })).tasks[0];
-			await runtime.command({ type: "send", id: task.id, text: "Use tools" }); await vi.waitFor(() => expect(factory).toHaveBeenCalled());
+			const completed = completedTurn(runtime, task.id);
+			await runtime.command({ type: "send", id: task.id, text: "Use tools" }); await adapterCreated.promise;
 			expect(factory.mock.calls[0]).toEqual(expect.arrayContaining([expect.arrayContaining([expect.objectContaining({ id: http.id, enabled: true, headers: { Authorization: "Bearer access-1" } })])]));
-			release(); await vi.waitFor(() => expect(runtime.store.getTask(task.id).status).toBe("completed"));
+			release(); await completed;
 			// Signing out leaves the server needing a sign-in again.
 			expect((await runtime.mcp({ type: "sign-out", id: http.id })).mcpConnections[0]).toMatchObject({ oauth: { status: "needs-sign-in" } });
 		} finally { release?.(); await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
@@ -379,6 +486,58 @@ describe("MCP sign-in in the workspace", () => {
 });
 
 describe("Settings checks", () => {
+	it("keeps a sign-in that completes while headers are being saved", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-mcp-check-"));
+		const vault = new SecretVault(path.join(directory, "credentials"), encryption);
+		const runtime = new WorkspaceRuntime(directory, undefined, vault);
+		const writing = milestone(), release = milestone();
+		try {
+			const fake = fakeServers();
+			runtime.mcpOAuth.fetchImpl = fake.fetchImpl;
+			runtime.mcpOAuth.open = browser(fake);
+			await runtime.mcp({ type: "save", connection: http });
+			const set = vault.set.bind(vault);
+			vault.set = async (key, value) => {
+				if (key === `mcp-headers-${http.id}`) { writing.resolve(); await release.promise; }
+				return set(key, value);
+			};
+			const save = runtime.mcp({ type: "save", connection: { ...http, secretHeaders: ["X-Example"] }, headers: { "X-Example": "custom" } });
+			await writing.promise;
+			await runtime.mcp({ type: "sign-in", id: http.id });
+			release.resolve();
+			expect((await save).mcpConnections[0]).toMatchObject({ secretHeaders: ["X-Example"], oauth: { status: "signed-in" } });
+		} finally { release.resolve(); await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
+
+	it("keeps a newer sign-in when a check's refresh is refused", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-mcp-check-"));
+		const vault = new SecretVault(path.join(directory, "credentials"), encryption);
+		const runtime = new WorkspaceRuntime(directory, undefined, vault);
+		const refreshing = milestone(), release = milestone();
+		try {
+			const fake = fakeServers();
+			runtime.mcpOAuth.open = browser(fake);
+			runtime.mcpOAuth.fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+				if (new URLSearchParams(String(init?.body)).get("grant_type") === "refresh_token") {
+					refreshing.resolve();
+					await release.promise;
+					return json({ error: "invalid_grant" }, 400);
+				}
+				return fake.fetchImpl(input, init);
+			}) as unknown as typeof fetch;
+			await runtime.mcp({ type: "save", connection: http });
+			await runtime.mcp({ type: "sign-in", id: http.id });
+			const key = `mcp-oauth-${http.id}`, stored = JSON.parse(await vault.get(key));
+			await vault.set(key, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() - 1 } }));
+			const check = runtime.mcp({ type: "check" });
+			await refreshing.promise;
+			await runtime.mcp({ type: "sign-in", id: http.id });
+			release.resolve();
+			expect((await check).mcpConnections[0]).toMatchObject({ oauth: { status: "signed-in" } });
+			expect(await runtime.mcpOAuth.token(http.id)).toBe("access-2");
+		} finally { release.resolve(); await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
+
 	it("drops a check's 401 when the server's headers are saved while it runs, and records it otherwise", async () => {
 		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-mcp-check-"));
 		const runtime = new WorkspaceRuntime(directory, undefined, new SecretVault(path.join(directory, "credentials"), encryption));
@@ -425,22 +584,25 @@ describe("MCP servers per chat", () => {
 	it("stores a chat's choices and gives its turn only the chosen servers", async () => {
 		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-mcp-chat-")); let release!: () => void;
 		const turn = new Promise<void>(resolve => { release = resolve; });
-		const factory = vi.fn(() => ({ run: async () => { await turn; }, cancel: async () => { release(); } }));
+		const adapterCreated = milestone();
+		const factory = vi.fn(() => { adapterCreated.resolve(); return { run: async () => { await turn; }, cancel: async () => { release(); } }; });
 		const runtime = new WorkspaceRuntime(directory, factory);
 		try {
 			await runtime.mcp({ type: "save", connection: global }); await runtime.mcp({ type: "save", connection: off });
 			const task = (await runtime.command({ type: "create-task", harness: "claude", model: "default", mode: "code" })).tasks[0];
 			// An ID that isn't a saved server (the orchestration server's, a removed one) is dropped.
-			await runtime.command({ type: "update-task", id: task.id, mcpServers: { [global.id]: false, [off.id]: true, "00000000-0000-4000-8000-0000000000ff": true } });
+			const saved = await runtime.command({ type: "update-task", id: task.id, mcpServers: { [global.id]: false, [off.id]: true, "00000000-0000-4000-8000-0000000000ff": true } });
+			expect(saved.tasks.find(value => value.id === task.id)?.mcpServers).toEqual({ [global.id]: false, [off.id]: true });
 			expect(runtime.store.getTask(task.id).mcpServers).toEqual({ [global.id]: false, [off.id]: true });
 			expect(() => validateCommand({ type: "update-task", id: task.id, mcpServers: { "not-an-id": true } })).toThrow("Invalid MCP server choice");
 			expect(() => validateCommand({ type: "update-task", id: task.id, mcpServers: { [global.id]: "yes" } })).toThrow("Invalid MCP server choice");
-			await runtime.command({ type: "send", id: task.id, text: "Use tools" }); await vi.waitFor(() => expect(factory).toHaveBeenCalled());
+			const completed = completedTurn(runtime, task.id);
+			await runtime.command({ type: "send", id: task.id, text: "Use tools" }); await adapterCreated.promise;
 			const connections = (factory.mock.calls[0] as unknown[])[3] as McpConnection[];
 			expect(connections.filter(connection => connection.enabled && !connection.orchestration).map(connection => connection.id)).toEqual([off.id]);
 			// The orchestration server still comes along.
 			expect(connections.some(connection => connection.orchestration)).toBe(true);
-			release(); await vi.waitFor(() => expect(runtime.store.getTask(task.id).status).toBe("completed"));
+			release(); await completed;
 			await runtime.command({ type: "update-task", id: task.id, mcpServers: {} });
 			expect(runtime.store.getTask(task.id).mcpServers).toBeUndefined();
 		} finally { release?.(); await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
@@ -453,13 +615,30 @@ describe("MCP servers per chat", () => {
 		try {
 			await runtime.mcp({ type: "save", connection: { ...http, oauth: { clientId: "mine" } } });
 			const task = (await runtime.command({ type: "create-task", harness: "claude", model: "default", mode: "code" })).tasks[0];
+			const completed = completedTurn(runtime, task.id);
 			await runtime.command({ type: "send", id: task.id, text: "Use tools" });
-			await vi.waitFor(() => expect(runtime.store.getTask(task.id).status).toBe("completed"));
+			await completed;
 			const connections = (factory.mock.calls[0] as unknown[])[3] as McpConnection[];
 			expect(connections.some(connection => connection.id === http.id)).toBe(false);
 			const warning = runtime.store.getTask(task.id).activities?.find(activity => activity.id.endsWith(`mcp-skipped:${http.id}`));
 			expect(warning).toMatchObject({ title: "MCP server left out", status: "failed" });
 			expect(warning?.text).toContain("“Tracker” needs you to sign in, so this turn ran without it");
+		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
+
+	it("skips saved MCP setup and warnings in Claude Chat mode", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-mcp-no-tools-"));
+		const factory = vi.fn(() => ({ run: async () => {}, cancel: async () => {} }));
+		const runtime = new WorkspaceRuntime(directory, factory);
+		try {
+			await runtime.mcp({ type: "save", connection: { ...http, oauth: { clientId: "mine" } } });
+			const task = (await runtime.command({ type: "create-task", harness: "claude", model: "default", mode: "chat" })).tasks[0];
+			const completed = completedTurn(runtime, task.id);
+			await runtime.command({ type: "send", id: task.id, text: "Hello" });
+			await completed;
+			const connections = (factory.mock.calls[0] as unknown[])[3] as McpConnection[];
+			expect(connections.every(connection => connection.orchestration)).toBe(true);
+			expect(runtime.store.getTask(task.id).activities?.some(activity => activity.title === "MCP server left out")).toBeFalsy();
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
 });
