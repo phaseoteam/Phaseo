@@ -98,7 +98,16 @@ export function usageAccounts(locals: UsageLocal[], { hubs, kept: { statuses, sn
 
 export const usageChecking = (value: UsageLimitsState) => Object.values(value.statuses).includes("checking") || Object.values(value.snapshots).includes("checking");
 
-export async function checkUsageLocal(api: WorkspaceApi, local: UsageLocal) {
+/** A new sign-in under the same account ID can belong to a different subscription. */
+export function clearUsageLocal(key: string) {
+	update(current => {
+		const { [key]: _status, ...statuses } = current.statuses;
+		const { [key]: _reading, ...readings } = current.kept.statuses;
+		return { statuses, kept: { ...current.kept, statuses: readings } };
+	});
+}
+
+export async function checkUsageLocal(api: Pick<WorkspaceApi, "accountStatus">, local: UsageLocal) {
 	update(current => ({ statuses: { ...current.statuses, [local.key]: "checking" } }));
 	try { const status = await api.accountStatus(local.harness, local.accountId); update(current => ({ statuses: { ...current.statuses, [local.key]: status } })); }
 	catch (reason) { update(current => ({ statuses: { ...current.statuses, [local.key]: { error: errorText(reason) } } })); }

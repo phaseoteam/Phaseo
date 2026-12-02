@@ -46,7 +46,8 @@ export async function antigravityProbe(account: Account, signal: AbortSignal = A
 }
 
 export async function antigravityAccountStatus(account: Account, signal: AbortSignal): Promise<AccountStatus> {
-	const { status, version } = await antigravityProbe(account, signal);
+	const deadline = AbortSignal.timeout(30_000);
+	const { status, version } = await antigravityProbe(account, AbortSignal.any([signal, deadline]));
 	if (!status.authenticated) return status;
-	return { ...status, ...await readAntigravityLimits(account, version, signal), checkedAt: new Date().toISOString() };
+	return { ...status, ...await readAntigravityLimits(account, version, signal, deadline), checkedAt: new Date().toISOString() };
 }

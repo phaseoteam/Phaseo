@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Account, AccountStatus } from "../../shared/workspace";
 import type { UsageHubSnapshot } from "../../shared/usageHubs";
-import { keepReadings, usageLocals } from "./usageLimitsStore";
+import { checkUsageLocal, clearUsageLocal, keepReadings, usageLocals } from "./usageLimitsStore";
 
 const good = (usedPercent: number, extra: Partial<AccountStatus> = {}): AccountStatus => ({ checkedAt: "2026-12-01T10:00:00Z", authenticated: true, identity: "me@x.io", usage: [{ id: "claude", name: "Claude", primary: { usedPercent, windowDurationMins: 300, resetsAt: 2_000_000_000 }, secondary: null, spendControlReached: null }], ...extra });
 const failed: AccountStatus = { checkedAt: "2026-12-01T11:00:00Z", authenticated: true, usageError: "Claude Code couldn't read limits." };
@@ -16,6 +16,28 @@ it("includes signed-in native Antigravity profiles as distinct local sources", (
 });
 
 describe("kept usage readings", () => {
+	it("clears an Antigravity profile's old reading across a new sign-in and failed quota check", async () => {
+		const setItem = vi.fn<(key: string, value: string) => void>();
+		vi.stubGlobal("window", { localStorage: { setItem } });
+		const local = { key: "agy-sign-in", accountId: "agy-sign-in", harness: "antigravity", title: "Personal" } as const;
+		const other = { ...local, key: "agy-other", accountId: "agy-other", title: "Work" };
+		try {
+			const reading = good(40, { identity: undefined });
+			const failure = { ...failed, usageError: "Couldn't read Antigravity limits." };
+			await checkUsageLocal({ accountStatus: async () => reading }, local);
+			await checkUsageLocal({ accountStatus: async () => reading }, other);
+			clearUsageLocal(local.key);
+			const saved = () => JSON.parse(setItem.mock.lastCall![1]).statuses;
+			expect(saved()[local.key]).toBeUndefined();
+			await checkUsageLocal({ accountStatus: async () => failure }, local);
+			expect(saved()[local.key]).toEqual(failure);
+			expect(saved()[other.key]).toMatchObject({ usage: reading.usage });
+		} finally {
+			clearUsageLocal(local.key);
+			clearUsageLocal(other.key);
+			vi.unstubAllGlobals();
+		}
+	});
 	it("keeps a login's last good reading when a check fails, but not when it signed out", () => {
 		const kept = keepReadings(empty, { claude: good(40) }, {});
 		expect(keepReadings(kept, { claude: { error: "Timed out" } }, {}).statuses.claude).toEqual(good(40));

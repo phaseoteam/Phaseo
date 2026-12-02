@@ -37,6 +37,13 @@ describe("Antigravity quotas", () => {
 		}
 	});
 
+	it("reports an expired quota deadline separately from a cancelled account check", async () => {
+		const account: Account = { id: "agy", name: "Antigravity", kind: "native", harness: "antigravity", configured: true };
+		const expired = AbortSignal.abort(new DOMException("Deadline expired", "TimeoutError"));
+		await expect(readAntigravityLimits(account, "1.5.22", new AbortController().signal, expired)).resolves.toEqual({ usageError: "Timed out reading Antigravity limits." });
+		await expect(readAntigravityLimits(account, "1.5.22", AbortSignal.abort(), expired)).rejects.toThrow("Account status check cancelled.");
+	});
+
 	it("runs the quota command against the selected profile only and cleans up its temporary home", async () => {
 		const directory = mkdtempSync(path.join(tmpdir(), "phaseo agy profiles "));
 		const script = path.join(directory, "agy fixture.cjs"), homes = path.join(directory, "homes.txt");

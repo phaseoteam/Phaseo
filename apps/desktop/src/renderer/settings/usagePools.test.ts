@@ -47,6 +47,15 @@ describe("usage pools", () => {
 		expect(rings.inner).toEqual({ label: "Gemini Models 5-hour", remaining: 20, resetsAt: 4000 });
 		expect(rings.outer).toEqual({ label: "Claude and GPT models weekly", remaining: 40, resetsAt: 8000 });
 	});
+	it("shows the tightest Antigravity 5-hour window alone when there is no weekly window", () => {
+		const pools = usagePools([account("a", "antigravity", undefined, [
+			{ id: "gemini-5h", name: "Gemini Models", primary: window(80, 300, 4000), secondary: null, spendControlReached: null },
+			{ id: "third-party-5h", name: "Claude and GPT models", primary: window(40, 300, 5000), secondary: null, spendControlReached: null },
+		])]);
+		const [rings] = usageRings(pools, 0);
+		expect(rings.inner).toBeNull();
+		expect(rings.outer).toEqual({ label: "Gemini Models 5-hour", remaining: 20, resetsAt: 4000 });
+	});
 	it("counts an account seen locally and through a hub once", () => {
 		const local = account("local", "codex", "Me@x.io", [], "This computer"), hub = account("hub", "codex", "me@x.io", []), other = account("other", "codex", undefined, []);
 		expect(uniqueAccounts([local, hub, other]).map(value => value.key)).toEqual(["local", "other"]);

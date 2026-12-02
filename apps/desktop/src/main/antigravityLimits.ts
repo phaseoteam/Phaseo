@@ -53,22 +53,26 @@ export function parseAntigravityLimits(stdout: string): Quota[] {
  * The usage subcommand uses the CLI's default data path under the process home. Point that path at the selected ACP
  * profile for this child process. agy manages the sign-in and any token refresh itself.
  */
-export async function readAntigravityLimits(account: Account, version: string | undefined, signal: AbortSignal): Promise<Pick<AccountStatus, "usage" | "usageError">> {
+export async function readAntigravityLimits(account: Account, version: string | undefined, signal: AbortSignal, deadline?: AbortSignal): Promise<Pick<AccountStatus, "usage" | "usageError">> {
+	if (signal.aborted) throw new Error("Account status check cancelled.");
 	if (version && !antigravityVersionAtLeast(version, minimumUsageVersion)) {
 		return { usageError: `Update agy to ${minimumUsageVersion.join(".")} or later to see Antigravity limits.` };
 	}
 
+	const quotaSignal = deadline ? AbortSignal.any([signal, deadline]) : signal;
 	let home: string | undefined;
 	try {
+		quotaSignal.throwIfAborted();
 		const environment = antigravityEnvironment(account);
 		const command = await resolveAntigravityCommand();
+		quotaSignal.throwIfAborted();
 		home = await mkdtemp(path.join(tmpdir(), "phaseo-antigravity-usage-"));
 		const gemini = path.join(home, ".gemini");
 		await mkdir(gemini);
 		await symlink(path.join(account.configDirectory!, antigravityAppDirectory), path.join(gemini, "antigravity-cli"), process.platform === "win32" ? "junction" : "dir");
 		const stdout = await new Promise<string>((resolve, reject) => {
 			const child = execFile(command.executable, [...command.prefix, "usage", "--json"], {
-				cwd: home, windowsHide: true, shell: false, signal, timeout: 20_000, maxBuffer: 512 * 1024, encoding: "utf8",
+				cwd: home, windowsHide: true, shell: false, signal: quotaSignal, timeout: 20_000, maxBuffer: 512 * 1024, encoding: "utf8",
 				env: { ...process.env, ...environment, GEMINI_HOME: gemini, HOME: home, USERPROFILE: home },
 			}, (error, output) => error ? reject(error) : resolve(output));
 			child.stdin?.end();
@@ -77,6 +81,7 @@ export async function readAntigravityLimits(account: Account, version: string | 
 		return usage.length ? { usage } : { usageError: "Antigravity didn't report any quota windows." };
 	} catch {
 		if (signal.aborted) throw new Error("Account status check cancelled.");
+		if (deadline?.aborted) return { usageError: "Timed out reading Antigravity limits." };
 		return { usageError: "Couldn't read Antigravity limits. Check the CLI and try again." };
 	} finally {
 		if (home) await rm(home, { recursive: true, force: true }).catch(() => {});

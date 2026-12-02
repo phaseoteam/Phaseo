@@ -107,10 +107,9 @@ export function usageRings(pools: ProviderPool[], now = Date.now()): ProviderRin
 			? leastRemaining(windows.filter(window => window.windowDurationMins === 300))
 			: own.find(window => window.label === "5-hour") ?? own.find(window => window.label === "Daily");
 		// Without a plan-wide weekly window, the tightest per-model one (Fable weekly) is the week's limit.
-		const tightest = provider === "antigravity"
-			? leastRemaining(windows.filter(window => window.windowDurationMins === 10080)) ?? leastRemaining(windows.filter(window => window !== fiveHour))
-			: leastRemaining(windows.filter(perModel));
-		const weekly = own.find(window => window.label === "Weekly") ?? own.find(window => window !== fiveHour) ?? tightest;
+		const weekly = provider === "antigravity"
+			? leastRemaining(windows.filter(window => window.windowDurationMins === 10080))
+			: own.find(window => window.label === "Weekly") ?? own.find(window => window !== fiveHour) ?? leastRemaining(windows.filter(perModel));
 		// A plan with one window draws it as the outer ring, so its per-account arcs still show.
 		const [short, long] = weekly ? [fiveHour, weekly] : [undefined, fiveHour];
 		const shortColumns = short?.columns ?? [], longColumns = long?.columns ?? [];
