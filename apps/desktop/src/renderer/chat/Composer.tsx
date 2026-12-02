@@ -23,7 +23,7 @@ const restingEase = "cubic-bezier(0.32, 0.72, 0, 1)";
  * menus. In it, image thumbnails, the text with its chips, then Attach files on the left and the model, its modes and
  * the send button on the right. Under it, a plain strip for what the chat is linked to.
  */
-export function Composer({ editor, onSubmit, canSend, disabled, running, onStop, size = "default", menu, className, shortcuts = true, keys, attach, controls, meter, primary, banners, drawer, overlay, aside, chips, context, files, collapsible = true, placeholder }: {
+export function Composer({ editor, onSubmit, canSend, disabled, running, onStop, size = "default", menu, className, shortcuts = true, keys, attach, controls, meter, primary, banners, drawer, overlay, aside, chips, context, files, onAnnotate, collapsible = true, placeholder }: {
 	editor: ComposerEditor;
 	/** `alternate` is a Ctrl/⌘-click on the send button: send into the running turn instead of queueing. */
 	onSubmit: (alternate?: boolean) => void;
@@ -60,6 +60,8 @@ export function Composer({ editor, onSubmit, canSend, disabled, running, onStop,
 	context?: ReactNode;
 	/** A new chat's pasted images, by the local id their chips carry, for thumbnails. */
 	files?: Record<string, File>;
+	/** Draws on a draft image before sending: attaches the drawn copy in its place, false when it could not. */
+	onAnnotate?: (image: Mention, file: File) => Promise<boolean>;
 	/** false keeps the box open at any width, as while a drawer above it needs an answer. */
 	collapsible?: boolean;
 	/** What the resting box shows when there is no text. */
@@ -162,7 +164,7 @@ export function Composer({ editor, onSubmit, canSend, disabled, running, onStop,
 					</div>}
 					<div data-chat-composer-body className={cn("relative px-4 pt-3.5 pb-2", collapsed && "hidden")} onClick={event => { if (event.target === event.currentTarget) editor.focus(); }}>
 						{chips && <div className="mb-2 flex flex-wrap gap-1.5">{chips}</div>}
-						<ComposerAttachments images={images} files={files} onRemove={editor.remove} />
+						<ComposerAttachments images={images} files={files} onRemove={editor.remove} onAnnotate={disabled ? undefined : onAnnotate} />
 						<ScrollArea className="max-h-60" viewportClassName="max-h-60"><EditorContent editor={editor.editor} className={cn("composer-editor-host leading-relaxed [&_.composer-editor]:min-h-[inherit]", size === "large" ? "min-h-[72px] text-[15px]" : "min-h-6 text-[14px]", disabled && "opacity-60")} /></ScrollArea>
 					</div>
 					{!collapsed && <div data-chat-composer-footer className="flex min-w-0 flex-nowrap items-center px-2 pb-2">
