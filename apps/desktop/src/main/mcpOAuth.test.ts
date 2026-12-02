@@ -70,6 +70,15 @@ function browser(fake: ReturnType<typeof fakeServers>, change: (params: URLSearc
 	};
 }
 
+/** A chosen server that needs a sign-in is left out of the turn with a warning, never an error. */
+async function expectSkipped(run: (warn: (warning: string) => void) => Promise<unknown[]>, message: string) {
+	const warnings: string[] = [];
+	const connections = await run(warning => warnings.push(warning));
+	expect(connections.filter(connection => (connection as { transport?: string }).transport === "http")).toEqual([]);
+	expect(warnings.join(" ")).toContain(message);
+	expect(warnings.join(" ")).toContain("ran without it");
+}
+
 describe("MCP OAuth sign-in", () => {
 	it("reads the Bearer challenge's parameters", () => {
 		expect(parseWwwAuthenticate(`Bearer realm="x", resource_metadata="https://a.test/.well-known/oauth-protected-resource", scope="a b", error="invalid_token"`)).toEqual({ resourceMetadata: "https://a.test/.well-known/oauth-protected-resource", scope: "a b", error: "invalid_token" });
@@ -160,11 +169,11 @@ describe("MCP OAuth sign-in", () => {
 		const revoked = fakeServers({ refresh: "invalid_grant" }), other = new McpOAuth(vault, revoked.fetchImpl, (_id, status) => statuses.push(status));
 		vault.values.set(id, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() - 1000 } }));
 		// A chosen server whose sign-in is gone stops the turn with a way out, rather than quietly dropping its tools.
-		await expect(other.resolve([{ ...http, oauth: { status: "signed-in" } }], () => true)).rejects.toThrow("sign-in expired or was revoked. Sign in from Settings");
+		await expectSkipped(warn => other.resolve([{ ...http, oauth: { status: "signed-in" } }], () => true, (_connection, warning) => warn(warning)), "sign-in expired or was revoked, so this turn ran without it. Sign in from Settings");
 		expect(statuses.at(-1)).toBe("expired");
-		await expect(other.resolve([{ ...http, oauth: { status: "needs-sign-in" } }], () => true)).rejects.toThrow("needs you to sign in");
+		await expectSkipped(warn => other.resolve([{ ...http, oauth: { status: "needs-sign-in" } }], () => true, (_connection, warning) => warn(warning)), "needs you to sign in");
 		// So does a server with the person's own client before anyone signed in; one the chat turned off is left alone.
-		await expect(other.resolve([{ ...http, oauth: { clientId: "mine" } }], () => true)).rejects.toThrow("needs you to sign in");
+		await expectSkipped(warn => other.resolve([{ ...http, oauth: { clientId: "mine" } }], () => true, (_connection, warning) => warn(warning)), "needs you to sign in");
 		expect(await other.resolve([{ ...http, oauth: { status: "needs-sign-in" } }], () => false)).toHaveLength(1);
 	});
 
@@ -186,7 +195,7 @@ describe("MCP OAuth sign-in", () => {
 		} finally { vi.useRealTimers(); }
 		oauth.fetchImpl = vi.fn(async () => { throw new DOMException("timed out", "TimeoutError"); }) as unknown as typeof fetch;
 		vault.values.set(id, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() - 1000 } }));
-		await expect(oauth.resolve([{ ...http, oauth: { status: "signed-in" } }], () => true)).rejects.toThrow("Couldn't refresh the sign-in");
+		await expectSkipped(warn => oauth.resolve([{ ...http, oauth: { status: "signed-in" } }], () => true, (_connection, warning) => warn(warning)), "couldn't refresh its sign-in");
 	});
 
 	it("never gives a forced refresh that joins a proactive one the refused token", async () => {
@@ -219,7 +228,7 @@ describe("MCP OAuth sign-in", () => {
 
 		oauth.fetchImpl = fake.fetchImpl; oauth.open = browser(fake); await oauth.signIn(http);
 		await expect(oauth.token(http.id, false, "https://other.example.test/mcp")).rejects.toThrow("different address");
-		await expect(oauth.resolve([{ ...http, url: "https://other.example.test/mcp", oauth: { status: "signed-in" } }], () => true)).rejects.toThrow("expired or was revoked");
+		await expectSkipped(warn => oauth.resolve([{ ...http, url: "https://other.example.test/mcp", oauth: { status: "signed-in" } }], () => true, (_connection, warning) => warn(warning)), "expired or was revoked");
 	});
 
 	it("lets a sign-out that lands during a refresh's vault write win, and returns no old token after one", async () => {
@@ -349,7 +358,7 @@ describe("MCP sign-in in the workspace", () => {
 			await runtime.mcp({ type: "save", connection: http });
 			// Settings asks; the server's 401 marks it as needing a sign-in, and a chat leaves it out until then.
 			expect((await runtime.mcp({ type: "check" })).mcpConnections[0]).toMatchObject({ oauth: { status: "needs-sign-in" } });
-			await expect(runtime.resolvedMcpConnections()).rejects.toThrow("needs you to sign in");
+			await expectSkipped(warn => runtime.resolvedMcpConnections(undefined, undefined, (_connection, warning) => warn(warning)), "needs you to sign in");
 			const overview = await runtime.mcp({ type: "sign-in", id: http.id });
 			expect(overview.mcpConnections[0]).toMatchObject({ oauth: { status: "signed-in" } });
 			// The write-ahead log too: committed rows can sit there until a checkpoint.
@@ -435,5 +444,22 @@ describe("MCP servers per chat", () => {
 			await runtime.command({ type: "update-task", id: task.id, mcpServers: {} });
 			expect(runtime.store.getTask(task.id).mcpServers).toBeUndefined();
 		} finally { release?.(); await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
+
+	it("runs a chat's turn without a chosen server that needs a sign-in, and shows a warning", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-mcp-skip-"));
+		const factory = vi.fn(() => ({ run: async () => {}, cancel: async () => {} }));
+		const runtime = new WorkspaceRuntime(directory, factory);
+		try {
+			await runtime.mcp({ type: "save", connection: { ...http, oauth: { clientId: "mine" } } });
+			const task = (await runtime.command({ type: "create-task", harness: "claude", model: "default", mode: "code" })).tasks[0];
+			await runtime.command({ type: "send", id: task.id, text: "Use tools" });
+			await vi.waitFor(() => expect(runtime.store.getTask(task.id).status).toBe("completed"));
+			const connections = (factory.mock.calls[0] as unknown[])[3] as McpConnection[];
+			expect(connections.some(connection => connection.id === http.id)).toBe(false);
+			const warning = runtime.store.getTask(task.id).activities?.find(activity => activity.id.endsWith(`mcp-skipped:${http.id}`));
+			expect(warning).toMatchObject({ title: "MCP server left out", status: "failed" });
+			expect(warning?.text).toContain("“Tracker” needs you to sign in, so this turn ran without it");
+		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
 });

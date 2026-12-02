@@ -376,26 +376,27 @@ export class McpOAuth {
 	/**
 	 * Connections with their bearer tokens, for a turn: those `wanted` keeps and that are signed in get Authorization
 	 * (over any saved header of that name). A chosen server that needs a sign-in (one the server asked for, or the person's
-	 * own client configured) stops the turn with a way out, rather than connecting without it or quietly leaving it out;
-	 * a sign-in found expired or revoked also says so in Settings.
+	 * own client configured) is left out of the turn and reported through `skipped`, so the chat runs on and shows a warning
+	 * rather than connecting without its sign-in; a sign-in found expired or revoked also says so in Settings.
 	 */
-	resolve(connections: McpConnection[], wanted: (connection: McpConnection) => boolean): Promise<McpConnection[]> {
-		return Promise.all(connections.map(async connection => {
+	async resolve(connections: McpConnection[], wanted: (connection: McpConnection) => boolean, skipped?: (connection: McpConnection, warning: string) => void): Promise<McpConnection[]> {
+		const resolved = await Promise.all(connections.map(async (connection): Promise<McpConnection | undefined> => {
 			if (connection.transport !== "http" || !wanted(connection)) return connection;
 			const status = connection.oauth?.status ?? (connection.oauth?.clientId ? "needs-sign-in" : undefined);
 			if (!status) return connection;
-			const blocked = (what: string) => new Error(`MCP server “${connection.name}” ${what}. Sign in from Settings → MCP servers, or turn it off for this chat.`);
-			if (status !== "signed-in") throw blocked(status === "expired" ? "sign-in expired or was revoked" : "needs you to sign in");
+			const skip = (what: string) => { skipped?.(connection, `MCP server “${connection.name}” ${what}, so this turn ran without it. Sign in from Settings → MCP servers, or turn it off for this chat.`); return undefined; };
+			if (status !== "signed-in") return skip(status === "expired" ? "sign-in expired or was revoked" : "needs you to sign in");
 			try {
 				const token = await this.token(connection.id, false, connection.url);
 				const headers = Object.fromEntries(Object.entries(connection.headers ?? {}).filter(([name]) => name.toLowerCase() !== "authorization"));
 				return { ...connection, headers: { ...headers, Authorization: `Bearer ${token}` } };
 			} catch (error) {
-				if (!(error instanceof McpSignInExpiredError)) throw new Error(`Couldn't refresh the sign-in for MCP server “${connection.name}”. Try again.`, { cause: error });
+				if (!(error instanceof McpSignInExpiredError)) return skip("couldn't refresh its sign-in");
 				this.setStatus(connection.id, "expired");
-				throw blocked("sign-in expired or was revoked");
+				return skip("sign-in expired or was revoked");
 			}
 		}));
+		return resolved.filter((connection): connection is McpConnection => !!connection);
 	}
 
 	/**

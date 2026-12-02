@@ -1056,9 +1056,9 @@ export class WorkspaceRuntime {
 	 * Saved MCP connections as a chat's turn connects to them: `enabled` is the chat's own choice (`mcpServers`) over
 	 * Settings', then header values and OAuth tokens are filled in for those it uses. Main only.
 	 */
-	async resolvedMcpConnections(projectId?: string, mcpServers?: Record<string, boolean>) {
+	async resolvedMcpConnections(projectId?: string, mcpServers?: Record<string, boolean>, skipped?: (connection: McpConnection, warning: string) => void) {
 		const wanted = (connection: McpConnection) => connection.enabled && mcpInScope(connection, projectId);
-		return this.mcpOAuth.resolve(await this.mcpHeaders.resolve(chatMcpConnections(this.store.getMcpConnections(), { projectId, mcpServers }), wanted), wanted);
+		return this.mcpOAuth.resolve(await this.mcpHeaders.resolve(chatMcpConnections(this.store.getMcpConnections(), { projectId, mcpServers }), wanted), wanted, skipped);
 	}
 	/** Records what main learned about a server's sign-in, for Settings and the chat's server list. */
 	private setMcpSignIn(id: string, status: McpOAuthStatus | undefined) {
@@ -1520,6 +1520,8 @@ export class WorkspaceRuntime {
 		// The same for a fork's pull request, which also runs only on harnesses that honour the flag (checked in setup below).
 		if (!task.forkCheckout && [...this.lineage(task)].some(current => current.forkCheckout)) { task.forkCheckout = true; this.store.saveTask(task); }
 		let adapter: AgentAdapter;
+		/** Chosen MCP servers left out of this turn (a sign-in is needed); the turn shows each as a warning. */
+		const skippedMcp: { id: string; warning: string }[] = [];
 		let orchestration: Awaited<ReturnType<OrchestratorMcp["session"]>> | undefined;
 		// Set once the run's question handler exists; the orchestration server (created first) asks through it.
 		const asker: { ask?: AgentCallbacks["onQuestion"] } = {};
@@ -1563,7 +1565,7 @@ export class WorkspaceRuntime {
 			} : undefined);
 			if (this.closing || this.stoppedDuringSetup.delete(id)) { orchestration?.close(); return; }
 			if (orchestration) this.orchestrationSessions.set(id, orchestration.close);
-			const saved = await this.resolvedMcpConnections(task.projectId, task.mcpServers), connections = [...saved, ...orchestration ? [orchestration.connection] : []];
+			const saved = await this.resolvedMcpConnections(task.projectId, task.mcpServers, (connection, warning) => skippedMcp.push({ id: connection.id, warning })), connections = [...saved, ...orchestration ? [orchestration.connection] : []];
 			// Token refreshes can take a while: a workspace that started closing or a chat stopped meanwhile doesn't start the turn.
 			if (this.closing || this.stoppedDuringSetup.delete(id)) { orchestration?.close(); this.orchestrationSessions.delete(id); return; }
 			adapter = task.harness === "phaseo" ? task.mode === "chat" ? new PhaseoAdapter(credential, undefined, path.join(this.directory, "instructions"), this.store, saved, this.phaseo) : new PhaseoCodingAdapter(credential, this.store, undefined, saved, path.join(this.directory, "instructions"), this.phaseo) : task.harness === "cursor" ? new CursorAdapter(this.directory, credential, connections) : this.adapterFactory(task.harness, this.store.getAgents().find(agent => agent.id === task.agentId), this.openCode, connections, task.projectId);
@@ -1655,6 +1657,7 @@ export class WorkspaceRuntime {
 		let ended = false;
 		const note = (activity: AgentActivity) => { if (ended) { this.appendActivity(id, message.id, activity); return; } order(`activity:${activity.id}`); activities.push(activity); scheduleFlush(); };
 		this.turnNotes.set(id, note);
+		for (const skipped of skippedMcp) note({ id: `mcp-skipped:${skipped.id}`, type: "tool", title: "MCP server left out", text: skipped.warning, status: "failed" });
 		const steering = { reserve: () => timelineOrder++, boundary }; this.turnOrders.set(id, steering);
 		const background = task.harness === "claude" ? new BackgroundWork() : undefined;
 		if (background) this.backgroundWork.set(id, background);
