@@ -9,6 +9,7 @@ export const keybindingCommands = [
 	{ command: "settings.open", label: "Open settings", group: "General", keys: ["mod+,"] },
 	{ command: "mode.chat", label: "Switch to Chat", group: "General", keys: ["mod+alt+1"] },
 	{ command: "mode.code", label: "Switch to Code", group: "General", keys: ["mod+alt+2"] },
+	{ command: "mode.orbits", label: "Switch to Orbits", group: "General", keys: ["mod+alt+3"] },
 	{ command: "sidebar.toggle", label: "Toggle sidebar", group: "General", keys: ["mod+b"] },
 	{ command: "navigation.back", label: "Back", group: "General", keys: ["mod+["], when: "!terminalFocused && !browserFocused" },
 	{ command: "navigation.forward", label: "Forward", group: "General", keys: ["mod+]"], when: "!terminalFocused && !browserFocused" },
@@ -89,6 +90,7 @@ export const isScriptCommand = (value: unknown): value is ScriptCommand => typeo
 export const whenVariables = {
 	chatMode: "Chat is selected at the top left",
 	codeMode: "Code is selected at the top left",
+	orbitsMode: "Orbits is selected at the top left",
 	chatOpen: "A chat is open",
 	paneOpen: "The right pane is open",
 	settingsOpen: "Settings are open",

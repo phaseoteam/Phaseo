@@ -72,6 +72,87 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 	const user = (id, text, age, seconds = 41) => ({ id, role: "user", text, createdAt: at(age), startedAt: at(age), completedAt: new Date(Date.parse(at(age)) + seconds * 1000).toISOString() });
 	const reply = (id, text, age) => ({ id, role: "assistant", text, createdAt: at(age) });
 
+	// Orbits: the primary one (Atlas, on the Phaseo API, no project), Checkout (on a Claude subscription) with its plan, memory
+	// and requests, and a paused one.
+	const orbitHome = demoId("orbit-checkout");
+	task("orbit-checkout", {
+		title: "Checkout", projectId: "phaseo", mode: "code", harness: "claude", accountId: undefined, model: "claude-opus-5-5", permissionMode: "full-access", orbitId: "orbit-checkout", age: 2,
+		messages: [
+			user("o1", "Your job is checkout: keep it fast, fix what breaks, and land Apple Pay. Open draft pull requests and ask me before you touch the database schema.", 40),
+			reply("o1a", "I've read the checkout code and made a plan of four pieces. Two workers are on it now, each in its own worktree:\n\n- **Speed up the payment page**: a worker on Claude Sonnet is removing the double fetch of saved cards.\n- **Apple Pay**: a worker on GPT-6.2 Codex is adding the payment request button behind a flag.\n\nOne decision is waiting on you: which processor handles Apple Pay.", 38),
+		],
+	});
+	db.exec("CREATE TABLE IF NOT EXISTS orbits (id TEXT PRIMARY KEY, home_task_id TEXT NOT NULL UNIQUE, data TEXT NOT NULL)");
+	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-checkout", orbitHome, JSON.stringify({
+		id: "orbit-checkout", name: "Checkout", avatar: { kind: "icon", icon: "shopping-cart", color: "green" }, personality: { tone: "direct", length: "brief", emoji: false, custom: "Talk like a pit-lane engineer." }, autonomy: "balanced", rules: [{ id: "x1", action: "Merging a pull request", behaviour: "handoff" }, { id: "x2", action: "Changing the database schema", behaviour: "ask" }], checkIn: { cadence: "weekdays", time: "09:00" }, goal: "Own checkout: keep it fast, fix what breaks, and land Apple Pay.", instructions: "Open draft pull requests. Ask before changing the database schema.", homeTaskId: orbitHome, projectId: "phaseo",
+		workers: { harness: "claude", model: "claude-sonnet-5-5" },
+		plan: [
+			{ id: "p1", title: "Speed up the payment page", status: "doing", note: "Saved cards were fetched twice; removing the second fetch.", updatedAt: at(30) },
+			{ id: "p2", title: "Add Apple Pay behind a flag", status: "blocked", note: "Waiting on the processor decision.", updatedAt: at(25) },
+			{ id: "p3", title: "Fix coupon field losing focus", status: "done", pullRequest: "https://github.com/phaseo/phaseo/pull/412", updatedAt: at(120) },
+			{ id: "p4", title: "Add checkout error tracking", status: "todo", updatedAt: at(38) },
+		],
+		memory: [
+			{ id: "m1", text: "Run the checkout tests with pnpm --filter web test checkout; the full suite takes 20 minutes.", createdAt: at(60) },
+			{ id: "m2", text: "The person wants draft pull requests and short summaries.", createdAt: at(50) },
+		],
+		requests: [
+			{ id: "r1", kind: "decision", title: "Which processor should handle Apple Pay?", detail: "Stripe already handles cards here, so it is one integration. Adyen has lower fees above $1M a month, which you are not near.", options: ["Stripe", "Adyen"], recommended: "Stripe", status: "open", createdAt: at(24) },
+			{ id: "r2", kind: "review", title: "Review the coupon fix before it merges", url: "https://github.com/phaseo/phaseo/pull/412", status: "open", createdAt: at(90) },
+		],
+		createdAt: at(40), updatedAt: at(24),
+	}));
+	task("orbit-atlas", {
+		title: "Atlas", mode: "code", permissionMode: "full-access", orbitId: "orbit-atlas", age: 1,
+		messages: [
+			user("a1", "You're my primary Orbit. Keep an eye on the others and give me a short update each morning.", 30),
+			reply("a1r", "Got it. I'll check in at 9:00 each weekday with what moved overnight and what needs you.\n\nRight now **Checkout** has a processor decision and a pull request waiting on you; **Releases** is paused.", 29),
+		],
+	});
+	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-atlas", demoId("orbit-atlas"), JSON.stringify({
+		id: "orbit-atlas", name: "Atlas", avatar: { kind: "emoji", emoji: "🪐", color: "violet" }, primary: true, goal: "Be the person's primary Orbit: a short update each weekday morning, and keep the other Orbits moving.", instructions: "", homeTaskId: demoId("orbit-atlas"),
+		plan: [{ id: "a1", title: "Weekday 9:00 update", status: "doing", note: "Scheduled task posts here.", updatedAt: at(29) }], memory: [{ id: "am1", text: "Updates are short: what moved, what needs the person.", createdAt: at(29) }], requests: [],
+		createdAt: at(31), updatedAt: at(29),
+	}));
+	// Scout: a job that isn't code. It has its own mail server (inboxMcpServer.mjs, over stdio) and watches it.
+	task("orbit-scout", {
+		title: "Scout", mode: "code", harness: "codex", accountId: undefined, model: "gpt-6.2", permissionMode: "full-access", orbitId: "orbit-scout", age: 3,
+		messages: [
+			user("s1", "Look after my inbox. Flag anything from clients or about contracts, draft replies for me to send, and keep a running list of what I owe people.", 60),
+			reply("s1a", "On it. I'm watching your unread mail and the mail server's alerts, so I'll hear about new messages as they land.\n\nSo far: **2 client emails** need you today, I've drafted a reply to Sam about the signed contract, and you owe Priya the Q4 numbers by Friday.", 58),
+			user("s2", "An alert from your MCP servers: Mail error from sync: \"Token expires in 2 days\"", 20),
+			reply("s2a", "The mail connection's token expires in two days. I've asked you to renew it below; nothing else needs you.", 19),
+		],
+	});
+	db.exec("CREATE TABLE IF NOT EXISTS mcp_connections (id TEXT PRIMARY KEY, data TEXT NOT NULL)");
+	const mail = "5e1d7c2a-0b4f-4c1e-9a3d-6f2b8c4d1e70", calendar = "9a2c4e6f-3b1d-4f5a-8c7e-1d3f5a7b9c2e";
+	db.prepare("INSERT INTO mcp_connections VALUES (?, ?)").run(mail, JSON.stringify({ id: mail, name: "Mail", orbitId: "orbit-scout", enabled: true, transport: "stdio", executable: process.execPath, arguments: [path.join(import.meta.dirname, "inboxMcpServer.mjs")] }));
+	db.prepare("INSERT INTO mcp_connections VALUES (?, ?)").run(calendar, JSON.stringify({ id: calendar, name: "Calendar", enabled: false, transport: "http", url: "https://calendar.example.com/mcp" }));
+	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-scout", demoId("orbit-scout"), JSON.stringify({
+		id: "orbit-scout", name: "Scout", avatar: { kind: "emoji", emoji: "📬", color: "teal" }, personality: { tone: "friendly", length: "brief", emoji: false }, autonomy: "ask-often", rules: [{ id: "s1", action: "Sending an email", behaviour: "ask" }],
+		goal: "Look after the person's inbox: flag client and contract mail, draft replies for them to send, and keep a list of what they owe people.", instructions: "", homeTaskId: demoId("orbit-scout"),
+		watches: [
+			{ id: "w1", connectionId: mail, kind: "resource", uri: "mail://inbox/unread", note: "New mail to triage", createdAt: at(57) },
+			{ id: "w2", connectionId: mail, kind: "messages", level: "warning", createdAt: at(57) },
+		],
+		plan: [
+			{ id: "s1", title: "Triage today's mail", status: "done", updatedAt: at(56) },
+			{ id: "s2", title: "Draft a reply to Sam about the signed contract", status: "doing", note: "Draft ready for review.", updatedAt: at(40) },
+			{ id: "s3", title: "Send Priya the Q4 numbers by Friday", status: "todo", updatedAt: at(40) },
+		],
+		memory: [{ id: "sm1", text: "Clients: Sam (Northwind), Priya (Contoso). Contracts go to legal@ before signing.", createdAt: at(55) }],
+		requests: [
+			{ id: "sr1", kind: "review", title: "Reply to Sam about the signed contract", detail: "Hi Sam, thanks for sending the signed contract. I've passed it to our legal team and we'll start on the 9th.", options: ["Send it", "Edit first"], recommended: "Send it", status: "open", createdAt: at(39) },
+			{ id: "sr2", kind: "decision", title: "Renew the mail connection's token", detail: "It expires in 2 days. Renew it in the Mail server's settings.", options: ["I've renewed it", "Remind me tomorrow"], status: "open", createdAt: at(19) },
+		],
+		createdAt: at(61), updatedAt: at(19),
+	}));
+	task("orbit-releases", { title: "Releases", projectId: "phaseo", mode: "code", harness: "codex", accountId: undefined, model: "gpt-6.2-codex", permissionMode: "full-access", orbitId: "orbit-releases", age: 4, messages: [] });
+	db.prepare("INSERT INTO orbits VALUES (?, ?, ?)").run("orbit-releases", demoId("orbit-releases"), JSON.stringify({
+		id: "orbit-releases", name: "Releases", avatar: { kind: "icon", icon: "rocket", color: "orange" }, paused: true, goal: "Ship the desktop app every Thursday.", instructions: "", homeTaskId: demoId("orbit-releases"), projectId: "phaseo",
+		plan: [], memory: [], requests: [], createdAt: at(200), updatedAt: at(100),
+	}));
+
 	task("usage-fix", {
 		title: "Fix usage undercount after re-sign-in", projectId: "phaseo", mode: "code", status: "waiting", age: 1,
 		messages: [

@@ -7,7 +7,9 @@ import { usePersistedState } from "../lib/persistedState";
 export type UsageView = "cost" | "tokens" | "limits";
 import type { ThemePreference } from "../types";
 
-export type WorkspaceMode = "chat" | "code";
+export type WorkspaceMode = "chat" | "code" | "orbits";
+/** The mode a chat belongs to: an Orbit's home chat to Orbits, a chat in a project to Code, any other to Chat. */
+export const taskMode = (task: Pick<TaskOverview, "projectId" | "orbitId">): WorkspaceMode => task.orbitId ? "orbits" : task.projectId ? "code" : "chat";
 /** Code's two views: its threads, or Factory's issues and pull requests. */
 export type CodeView = "threads" | "factory";
 /** Where Code ▸ Factory is: the open item (`owner/name#number`) and its tab, or the new issue form. */
@@ -184,12 +186,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	useEffect(() => api?.onOpenTask(id => { if (id) { setCodeViewState("threads"); setSelectedId(id); setCompareId(undefined); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false); } }), [api, setSelectedId, setCompareId, setSettings, setCodeViewState]);
 
 	const taskById = useCallback((id: string) => overview.tasks.find(task => task.id === id), [overview.tasks]);
+	// An Orbit's chat opened from a notification, search or a link shows in Orbits, with its sidebar.
+	const selectedOrbit = Boolean(selectedId && overview.tasks.find(task => task.id === selectedId)?.orbitId);
+	useEffect(() => { if (selectedOrbit && mode !== "orbits") setModeState("orbits"); }, [selectedOrbit, mode, setModeState]);
 	const select = useCallback((id?: string) => {
 		setCompareId(undefined); setSelectedId(id); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false);
 		const task = id ? overview.tasks.find(value => value.id === id) : undefined;
-		if (task) setModeState(task.projectId ? "code" : "chat");
+		if (task) setModeState(taskMode(task));
 		// A Code thread, or a new chat in Code, shows in Threads.
-		if (task ? task.projectId : mode === "code") setCodeViewState("threads");
+		if (task ? taskMode(task) === "code" : mode === "code") setCodeViewState("threads");
 	}, [overview.tasks, mode, setCompareId, setSelectedId, setModeState, setSettings, setCodeViewState]);
 	const openThread = useCallback((id: string) => {
 		setCompareId(undefined); setSelectedId(id); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false);
@@ -203,7 +208,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const setMode = useCallback((next: WorkspaceMode) => {
 		setModeState(next); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setInboxPage(false); setUsagePage(false);
 		const task = selectedId ? overview.tasks.find(value => value.id === selectedId) : undefined;
-		if (task && (next === "code") !== Boolean(task.projectId)) setSelectedId(undefined);
+		if (task && taskMode(task) !== next) setSelectedId(undefined);
 		if (next === "code") setCompareId(undefined);
 	}, [selectedId, overview.tasks, setModeState, setSelectedId, setCompareId, setSettings]);
 	const setCodeView = useCallback((view: CodeView) => { setMode("code"); setCodeViewState(view); }, [setMode, setCodeViewState]);

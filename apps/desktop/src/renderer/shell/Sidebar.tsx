@@ -4,7 +4,7 @@ import { prefetchTask } from "../lib/useSelectedTask";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { JumpHint, publishSidebarOrder, useJumpHints } from "../lib/sidebarOrder";
-import { Archive, ArchiveRestore, CalendarClock, Copy, Mail, Trash2, ChartLine, Inbox, Columns3, GitPullRequestArrow, Ellipsis, ExternalLink, LogIn, RefreshCw, Pencil, Pin, PinOff, Plus, Settings, Gauge, UserRound } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarClock, Copy, Mail, Trash2, ChartLine, Inbox, Columns3, GitPullRequestArrow, Orbit as OrbitIcon, Ellipsis, ExternalLink, LogIn, RefreshCw, Pencil, Pin, PinOff, Plus, Settings, Gauge, UserRound } from "lucide-react";
 import { ScrollArea } from "../components/ui/scroll-area";
 import { chatDragType } from "../../shared/mentions";
 import type { TaskOverview } from "../../shared/workspaceOverview";
@@ -20,6 +20,9 @@ import { RedactedText } from "../components/RedactedText";
 const SettingsNav = lazy(() => import("../settings/SettingsPage").then(module => ({ default: module.SettingsNav })));
 import { ModelStack } from "../chat/ModelPicker";
 import { useScheduledTasks } from "../views/scheduledTasksData";
+import { openNewOrbit } from "../orbits/orbitsData";
+// Orbits' list comes with Orbits mode.
+const OrbitsSidebar = lazy(() => import("../orbits/OrbitsSidebar").then(module => ({ default: module.OrbitsSidebar })));
 import { CodeThreadList } from "./CodeThreadList";
 // Factory's work list comes with the Factory page, which loads when it is first opened (App.tsx).
 const FactorySidebar = lazy(() => import("../factory/FactoryPage").then(module => ({ default: module.FactorySidebar })));
@@ -127,8 +130,8 @@ function ChatList({ viewport }: { viewport: HTMLDivElement | null }) {
 	const { overview, compareGroups } = useWorkspace();
 	const hidden = usePendingDeletes();
 	const grouped = useMemo(() => new Set(compareGroups.flatMap(group => group.taskIds)), [compareGroups]);
-	const all = overview.tasks.filter(task => !task.projectId && !task.delegation?.parentTaskId && !task.archived && !grouped.has(task.id) && !hidden.has(task.id));
-	const archived = useMemo(() => archivedChats(overview.tasks.filter(task => !task.projectId), hidden).length, [overview.tasks, hidden]);
+	const all = overview.tasks.filter(task => !task.projectId && !task.delegation?.parentTaskId && !task.orbitId && !task.archived && !grouped.has(task.id) && !hidden.has(task.id));
+	const archived = useMemo(() => archivedChats(overview.tasks.filter(task => !task.projectId && !task.orbitId), hidden).length, [overview.tasks, hidden]);
 	const tags = useMemo(() => tagsInUse(all), [all]);
 	const [filter, setFilter] = usePersistedState("phaseo.desktop.chatTagFilter", "");
 	const active = tags.find(tag => tag.toLowerCase() === filter.toLowerCase());
@@ -289,11 +292,14 @@ export function Sidebar() {
 	const fresh = !factory && !selectedId && !compareId && !scheduled && !pullRequestsPage && !inboxPage;
 	// The settings list is taller than short windows, so it scrolls like the chat list does.
 	if (settings) return <SidebarFrame label="Settings"><ScrollArea className="min-h-0 flex-1"><Suspense fallback={null}><SettingsNav /></Suspense></ScrollArea></SidebarFrame>;
-	return <SidebarFrame label={mode === "chat" ? "Chats" : factory ? "Factory" : "Projects"}>
+	return <SidebarFrame label={mode === "chat" ? "Chats" : mode === "orbits" ? "Orbits" : factory ? "Factory" : "Projects"}>
 		<div className="p-2.5">
 			{factory ? <button type="button" onClick={() => openFactory({ page: "new" })}
 				className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-[13px] font-semibold transition-colors", writing ? "bg-sidebar-accent text-foreground" : "bg-primary text-primary-foreground hover:bg-primary/85")}>
 				<Plus className="size-4" />New issue
+			</button> : mode === "orbits" ? <button type="button" onClick={() => openNewOrbit()}
+				className="flex h-8 w-full items-center gap-2 rounded-md bg-primary px-2.5 text-[13px] font-semibold text-primary-foreground transition-colors hover:bg-primary/85">
+				<OrbitIcon className="size-4" />New Orbit
 			</button> : <button type="button" onClick={() => { if (mode === "chat") setNewChatProjectId(""); select(undefined); }}
 				className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-[13px] font-semibold transition-colors", fresh ? "bg-sidebar-accent text-foreground" : "bg-primary text-primary-foreground hover:bg-primary/85")}>
 				<Plus className="size-4" />New chat<span className={cn("ml-auto text-[10.5px] font-medium", fresh ? "text-muted-foreground" : "text-primary-foreground/70")}>{shortcut("chat.new")}</span>
@@ -303,6 +309,8 @@ export function Sidebar() {
 		</div>
 		{factory
 			? <Suspense fallback={null}><FactorySidebar /></Suspense>
+			: mode === "orbits"
+			? <ScrollArea className="min-h-0 flex-1"><Suspense fallback={null}><OrbitsSidebar /></Suspense></ScrollArea>
 			: mode === "chat"
 			? <ScrollArea className="min-h-0 flex-1" viewportRef={setChatViewport}><nav className="pb-3"><ChatList viewport={chatViewport} /></nav></ScrollArea>
 			: <ScrollArea className="min-h-0 flex-1" viewportRef={setCodeViewport} viewportClassName="[&>div]:min-h-full [&>div]:flex [&>div]:flex-col"><nav aria-label="Code chats" className="flex flex-1 flex-col"><CodeThreadList viewport={codeViewport} /></nav></ScrollArea>}

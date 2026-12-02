@@ -5,6 +5,7 @@ import { Select } from "../components/Select";
 import { Switch } from "../components/ui/switch";
 import { emptyOverview, type WorkspaceOverview } from "../../shared/workspaceOverview";
 import { maximumMcpHeaders, type McpConnection } from "../../shared/mcp";
+import { useOrbits } from "../orbits/orbitsData";
 import { SettingsButton, SettingsField, SettingsNote, SettingsPageLayout, SettingsRow, SettingsSection, settingsInput } from "../settings/SettingsLayout";
 
 /** A header row: `saved` rows have a value in the vault that is never sent here; typing one replaces it. */
@@ -34,6 +35,7 @@ const message = (reason: unknown) => (reason instanceof Error ? reason.message :
 
 export function McpConnections() {
 	const api = window.phaseoDesktop?.workspace; const [workspace, setWorkspace] = useState<WorkspaceOverview>(emptyOverview);
+	const { orbits } = useOrbits();
 	const [editing, setEditing] = useState<string>(); const [name, setName] = useState(""); const [projectId, setProjectId] = useState(""); const [transport, setTransport] = useState<"stdio" | "http">("stdio");
 	const [executable, setExecutable] = useState(""); const [argumentsValue, setArgumentsValue] = useState<string[]>([]); const [url, setUrl] = useState(""); const [headers, setHeaders] = useState<HeaderRow[]>([]); const [enabled, setEnabled] = useState(true);
 	const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const [archived, setArchived] = useState(false);
@@ -44,19 +46,19 @@ export function McpConnections() {
 	function reset() { setEditorError(""); setEditing(undefined); setName(""); setProjectId(""); setTransport("stdio"); setExecutable(""); setArgumentsValue([]); setUrl(""); setHeaders([]); setEnabled(true); }
 	async function save(connection: McpConnection, editor = false, values?: Record<string, string>) { if (!api || savePending.current) return false; savePending.current = true; setBusy(true); (editor ? setEditorError : setError)(""); try { setWorkspace(await api.mcp({ type: "save", connection, ...(values && Object.keys(values).length ? { headers: values } : {}) })); return true; } catch (reason) { (editor ? setEditorError : setError)(message(reason)); return false; } finally { savePending.current = false; setBusy(false); } }
 	async function submit() {
-		const common = { id: editing ?? crypto.randomUUID(), name, projectId: projectId || undefined, enabled };
+		const common = { id: editing ?? crypto.randomUUID(), name, ...projectId.startsWith("orbit:") ? { orbitId: projectId.slice(6) } : { projectId: projectId ? projectId.slice(8) : undefined }, enabled };
 		// Only typed values travel; a saved row left empty keeps its value in main.
 		const named = headers.map(row => ({ ...row, name: row.name.trim() })), values = Object.fromEntries(named.filter(row => row.value).map(row => [row.name, row.value]));
 		if (await save(transport === "stdio" ? { ...common, transport, executable, arguments: [...argumentsValue] } : { ...common, transport, url, ...(named.length ? { secretHeaders: named.map(row => row.name) } : {}) }, true, transport === "http" ? values : undefined)) reset();
 	}
 	function edit(connection: McpConnection) {
-		setEditorError(""); setEditing(connection.id); setName(connection.name); setProjectId(connection.projectId ?? ""); setTransport(connection.transport); setEnabled(connection.enabled);
+		setEditorError(""); setEditing(connection.id); setName(connection.name); setProjectId(connection.orbitId ? `orbit:${connection.orbitId}` : connection.projectId ? `project:${connection.projectId}` : ""); setTransport(connection.transport); setEnabled(connection.enabled);
 		setExecutable(connection.transport === "stdio" ? connection.executable : ""); setArgumentsValue(connection.transport === "stdio" ? [...connection.arguments] : []); setUrl(connection.transport === "http" ? connection.url : "");
 		setHeaders(connection.transport === "http" ? (connection.secretHeaders ?? []).map(name => ({ name, value: "", saved: true })) : []);
 	}
-	const scope = (connection: McpConnection) => connection.projectId ? workspace.projects.find(project => project.id === connection.projectId)?.name ?? "Missing project" : "All projects";
+	const scope = (connection: McpConnection) => connection.orbitId ? `Only ${orbits.find(orbit => orbit.id === connection.orbitId)?.name ?? "a removed Orbit"}` : connection.projectId ? workspace.projects.find(project => project.id === connection.projectId)?.name ?? "Missing project" : "All projects";
 	const visibleConnections = workspace.mcpConnections.filter(connection => Boolean(connection.archived) === archived);
-	return <SettingsPageLayout title="MCP servers" description="Tools your Code and Plan chats can use, from Model Context Protocol servers. Phaseo, Codex, Claude Code, OpenCode and compatible ACP agents pick up changes on their next turn.">
+	return <SettingsPageLayout title="MCP servers" description="Tools your Code and Plan chats and your Orbits can use, from Model Context Protocol servers. Phaseo, Codex, Claude Code, OpenCode and compatible ACP agents pick up changes on their next turn.">
 		{error && <p className="text-[13px] text-destructive" role="alert">{error}</p>}
 		<SettingsSection title={archived ? "Archived servers" : "Servers"} label="MCP servers"
 			action={<SettingsButton variant="ghost" disabled={busy} onClick={() => { setArchived(value => !value); reset(); }}>{archived ? "Active servers" : "Archived servers"}</SettingsButton>}>
@@ -77,7 +79,7 @@ export function McpConnections() {
 				<fieldset className="connection-fields flex flex-col gap-3" disabled={busy}>
 					<div className="grid grid-cols-2 gap-3">
 						<SettingsField label="Name"><input value={name} onChange={event => setName(event.target.value)} required maxLength={100} className={settingsInput} /></SettingsField>
-						<SettingsField label="Available in"><Select label="MCP scope" value={projectId} onValueChange={setProjectId} options={[{ value: "", label: "All projects" }, ...workspace.projects.map(project => ({ value: project.id, label: project.name }))]} /></SettingsField>
+						<SettingsField label="Available in"><Select label="MCP scope" value={projectId} onValueChange={setProjectId} options={[{ value: "", label: "All projects" }, ...workspace.projects.map(project => ({ value: `project:${project.id}`, label: project.name })), ...orbits.filter(orbit => !orbit.archived).map(orbit => ({ value: `orbit:${orbit.id}`, label: `Only the Orbit ${orbit.name}` }))]} /></SettingsField>
 						<SettingsField label="Transport"><Select label="MCP transport" value={transport} onValueChange={value => setTransport(value as "stdio" | "http")} options={[{ value: "stdio", label: "Local process" }, { value: "http", label: "HTTP" }]} /></SettingsField>
 						{transport === "stdio"
 							? <SettingsField label="Executable"><input value={executable} onChange={event => setExecutable(event.target.value)} placeholder="Absolute path to an executable" required className={settingsInput} /></SettingsField>
