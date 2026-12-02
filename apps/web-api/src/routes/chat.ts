@@ -151,8 +151,13 @@ for (const path of ["/realtime/session", "/live/session"]) {
 		const model = String(body.model ?? "").trim();
 		const voice = typeof body.voice === "string" ? body.voice.trim() : "";
 		const instructions = typeof body.instructions === "string" ? body.instructions.trim() : "";
-		const thinkingLevel = ["low", "medium", "high"].includes(body.thinkingLevel)
-			? (body.thinkingLevel as "low" | "medium" | "high")
+		const thinkingLevel = ["minimal", "low", "medium", "high"].includes(body.thinkingLevel)
+			? (body.thinkingLevel as "minimal" | "low" | "medium" | "high")
+			: null;
+		// Live Translate: the language to speak. The gateway validates the code and the model.
+		const targetLanguage = typeof body.targetLanguage === "string" ? body.targetLanguage.trim() : "";
+		const translation = targetLanguage
+			? { target_language_code: targetLanguage, ...(typeof body.echoTargetLanguage === "boolean" ? { echo_target_language: body.echoTargetLanguage } : {}) }
 			: null;
 		if (
 			!provider ||
@@ -160,6 +165,7 @@ for (const path of ["/realtime/session", "/live/session"]) {
 			model.length > 160 ||
 			voice.length > 80 ||
 			instructions.length > 4000 ||
+			targetLanguage.length > 35 ||
 			(body.thinkingLevel != null && !thinkingLevel)
 		) {
 			return realtimeError(400, "invalid_realtime_session_request", "Invalid realtime session request.");
@@ -206,6 +212,7 @@ for (const path of ["/realtime/session", "/live/session"]) {
 				...(voice ? { voice } : {}),
 				...(instructions ? { instructions } : {}),
 				...(thinkingLevel ? { thinking_level: thinkingLevel } : {}),
+				...(translation && !live ? { translation } : {}),
 				...(webrtc ? { transport: { type: "webrtc", sdp },
 					...(standby ? { wake_policy: { type: "speech" }, idle_timeout_s: LIVE_PLAYGROUND_IDLE_TIMEOUT_S } : {}) } : {}),
 				source: "chat",

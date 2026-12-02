@@ -12,8 +12,10 @@ import type {
 	TranscriptLine,
 	RealtimeDisplaySettings,
 	RealtimeDiagnosticLog,
+	RealtimeVoiceOption,
 } from "./realtime/realtimeTypes";
 import {
+	DEFAULT_REALTIME_DISPLAY_SETTINGS,
 	REALTIME_DISPLAY_SETTINGS_STORAGE_KEY,
 	readRealtimeDisplaySettings,
 } from "./realtime/realtimeDisplaySettings";
@@ -37,6 +39,12 @@ import { RealtimeSessionOverview } from "./realtime/RealtimeSessionOverview";
 import { RealtimeModelSuggestions } from "./realtime/RealtimeModelSuggestions";
 import { RealtimeSessionControls } from "./realtime/RealtimeSessionControls";
 import { RealtimeTranscriptPanel } from "./realtime/RealtimeTranscriptPanel";
+import {
+	effectiveGoogleThinkingLevel,
+	googleLiveThinkingRule,
+	isGoogleLiveTranslateModel,
+	usesGoogleVoiceLibrary,
+} from "./realtime/googleLiveModels";
 
 // Re-exported for existing imports and tests.
 export { RealtimeVoiceSelector } from "./realtime/RealtimeVoiceSelector";
@@ -164,10 +172,15 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 			: selectedModel
 				? [{ id: selectedModel.defaultVoice }]
 				: [];
-	const selectedVoice =
+	const selectedGoogleModel = selectedModel?.provider === "google" ? selectedModel.model : null;
+	// Gemini 4 Live models take any of Google's 2,000+ preset voices, not only the listed ones.
+	const voiceLibrary = usesGoogleVoiceLibrary(selectedGoogleModel);
+	// Live Translate keeps the speaker's own voice unless a preset is picked.
+	const googleTranslate = isGoogleLiveTranslateModel(selectedGoogleModel);
+	const selectedVoice: RealtimeVoiceOption | null =
 		selectedVoiceOptions.find((voice) => voice.id === selectedVoiceId) ??
-		selectedVoiceOptions[0] ??
-		null;
+		(voiceLibrary && selectedVoiceId ? { id: selectedVoiceId } : null) ??
+		(googleTranslate ? null : selectedVoiceOptions[0] ?? null);
 	const orbMode = displaySettings.orbMode;
 	const showSimpleOrb = orbMode === "simple";
 	const showRichPersonaOrb = orbMode === "persona";
@@ -178,12 +191,17 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 			: getDefaultRealtimeSystemPrompt(selectedModel),
 		[selectedModel, liveSettings.web_search],
 	);
+	// Live Translate only takes instructions that guide the translation, so the assistant default is not sent.
 	const realtimeSystemPrompt =
-		displaySettings.systemPrompt?.trim() || defaultSystemPrompt;
-	const googleThinkingLevel = displaySettings.thinkingLevel ?? "low";
-	const usesGoogleExtendedThinking =
-		selectedModel?.provider === "google" &&
-		selectedModel.model.replace(/^google\//, "") === "gemini-3.8-live-extended-thinking";
+		displaySettings.systemPrompt?.trim() || (googleTranslate ? "" : defaultSystemPrompt);
+	const googleThinkingRule = googleLiveThinkingRule(selectedGoogleModel);
+	const googleThinkingLevel = effectiveGoogleThinkingLevel(selectedGoogleModel, displaySettings.thinkingLevel);
+	const googleTranslation = googleTranslate
+		? {
+				targetLanguage: displaySettings.targetLanguage ?? DEFAULT_REALTIME_DISPLAY_SETTINGS.targetLanguage ?? "es",
+				echoTargetLanguage: displaySettings.echoTargetLanguage === true,
+			}
+		: null;
 
 	useEffect(() => {
 		setPersonaMountReady(false);
@@ -196,13 +214,14 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 
 	useEffect(() => {
 		if (!selectedModel) return;
+		if (voiceLibrary && selectedVoiceId) return;
 		const hasSelectedVoice = selectedModel.voices.some(
 			(voice) => voice.id === selectedVoiceId,
 		);
 		if (!hasSelectedVoice) {
-			setSelectedVoiceId(selectedModel.defaultVoice);
+			setSelectedVoiceId(googleTranslate ? "" : selectedModel.defaultVoice);
 		}
-	}, [selectedModel, selectedVoiceId]);
+	}, [selectedModel, selectedVoiceId, voiceLibrary, googleTranslate]);
 
 	const xaiEstimatedCostUsd =
 		((xaiInputAudioMs + xaiOutputAudioMs) / 60_000) *
@@ -301,7 +320,7 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 		liveSettings,
 		realtimeSystemPrompt,
 		googleThinkingLevel,
-		usesGoogleExtendedThinking,
+		googleTranslation,
 		addDiagnosticLog,
 		scheduleGoogleResponseTimeout,
 		markSessionConnected,
@@ -377,6 +396,11 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 				selectedVoiceId={selectedVoiceId}
 				setSelectedVoiceId={setSelectedVoiceId}
 				setSettingsOpen={setSettingsOpen}
+				voiceLibrary={voiceLibrary}
+				translation={googleTranslation}
+				onTargetLanguageChange={(targetLanguage) =>
+					setDisplaySettings((current) => ({ ...current, targetLanguage }))
+				}
 			/>
 
 			{isGptLiveModel(selectedModel) && (
@@ -465,10 +489,14 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 						systemPrompt,
 					}))
 				}
-				showThinkingLevel={usesGoogleExtendedThinking}
+				thinkingLevels={googleThinkingRule?.levels ?? null}
 				thinkingLevel={googleThinkingLevel}
 				onThinkingLevelChange={(thinkingLevel) =>
 					setDisplaySettings((current) => ({ ...current, thinkingLevel }))
+				}
+				translation={googleTranslation}
+				onTranslationChange={(translation) =>
+					setDisplaySettings((current) => ({ ...current, ...translation }))
 				}
 			/>
 			{/* Plays the live model voice; the room shows the conversation transcript as text. */}

@@ -4,6 +4,7 @@ import type { PriceCard, PriceRule } from "@pipeline/pricing/types";
 import {
 	assertRealtimeBillingMetersPresent,
 	assertRealtimeSettlementAuthority,
+	buildGoogleBidiGenerateContentSetup,
 	buildGoogleRealtimeAuthTokenRequest,
 	decideRealtimeRelayBudget,
 	normalizeRealtimeUsage,
@@ -304,6 +305,62 @@ describe("realtime voice billing simulation", () => {
 				},
 			},
 		});
+	});
+
+	it("leaves thinkingConfig out for Gemini 4 Live by default (its fast mode)", () => {
+		const setup = buildGoogleBidiGenerateContentSetup({ model: "gemini-4-live", voice: "en-gb-advisor-1" });
+		expect(setup.generationConfig).not.toHaveProperty("thinkingConfig");
+		expect(setup.generationConfig).toMatchObject({
+			temperature: 0.7,
+			speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "en-gb-advisor-1" } } },
+		});
+	});
+
+	it.each(["minimal", "low", "medium", "high"] as const)("sends Gemini 4 Live thinking level %s", (level) => {
+		const setup = buildGoogleBidiGenerateContentSetup({ model: "gemini-4-live", thinkingLevel: level });
+		expect(setup.generationConfig).toMatchObject({ thinkingConfig: { thinkingLevel: level.toUpperCase() } });
+	});
+
+	it("rejects thinking levels a model doesn't accept instead of dropping them", () => {
+		expect(() => buildGoogleBidiGenerateContentSetup({ model: "gemini-3.8-live-extended-thinking", thinkingLevel: "minimal" }))
+			.toThrow("realtime_thinking_level_not_supported");
+		expect(() => buildGoogleBidiGenerateContentSetup({ model: "gemini-3.8-live", thinkingLevel: "low" }))
+			.toThrow("realtime_thinking_level_not_supported");
+	});
+
+	it("configures Live Translate with translationConfig, no default voice and no thinking", () => {
+		const setup = buildGoogleBidiGenerateContentSetup({
+			model: "gemini-4-live-translate",
+			translation: { targetLanguageCode: "pl", echoTargetLanguage: true },
+			resumptionHandle: null,
+		});
+		expect(setup.model).toBe("models/gemini-4-live-translate");
+		expect(setup.generationConfig).toEqual({
+			responseModalities: ["AUDIO"],
+			translationConfig: { targetLanguageCode: "pl", echoTargetLanguage: true },
+		});
+		expect(setup).toMatchObject({ inputAudioTranscription: {}, outputAudioTranscription: {}, sessionResumption: {} });
+		expect(setup).not.toHaveProperty("systemInstruction");
+	});
+
+	it("passes a chosen preset voice and instructions to Live Translate", () => {
+		const setup = buildGoogleBidiGenerateContentSetup({
+			model: "gemini-4-live-translate",
+			voice: "Kore",
+			instructions: "Use a formal register.",
+			translation: { targetLanguageCode: "de" },
+		});
+		expect(setup.generationConfig).toEqual({
+			responseModalities: ["AUDIO"],
+			translationConfig: { targetLanguageCode: "de" },
+			speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } },
+		});
+		expect(setup).toMatchObject({ systemInstruction: { parts: [{ text: "Use a formal register." }] } });
+	});
+
+	it("requires a target language for Live Translate", () => {
+		expect(() => buildGoogleBidiGenerateContentSetup({ model: "gemini-4-live-translate" }))
+			.toThrow("realtime_translation_target_required");
 	});
 
 	it("prices xAI realtime from streamed audio minutes plus optional text messages", () => {

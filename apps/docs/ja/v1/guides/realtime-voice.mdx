@@ -63,6 +63,12 @@ C++ SDK にはリアルタイムクライアントがありません。
 
 Google は約 10 分ごとに接続も入れ替えます。リレーは Google のセッション再開機能で通話を新しい接続に移し、ソケットを開いたまま、切り替えが終わると `{"type": "relay.provider_reconnected", "reconnects": 1}` を送ります。切り替え中（通常 1 秒未満）に送った音声は保持されてから渡されます。再開した接続はそれまでの会話を再処理し、Google は次のターンでそれを入力トークンとして再び課金するため、長い通話では切り替えのたびにターンあたりのコストが少し増えます。これらはすべて `usage` と請求額に含まれます。リレーが `provider_closing` で警告するのは再開できない場合だけで、その場合は Google が接続を閉じた時点で通話が終了します。
 
+### Gemini の思考レベルと音声
+
+`google/gemini-4-live` は既定で最も速く応答します。`thinking_level` を `low`、`medium`、`high` にすると、話し続けながらバックグラウンドで推論します。`minimal` は高速な既定値です。`google/gemini-3.8-live-extended-thinking` は `low`（既定値）、`medium`、`high` を受け付けます。その他のモデルは `thinking_level` を拒否します。思考トークンはテキスト出力として課金されます。
+
+`voice` には Google の 2,000 種類以上のプリセット音声を、名前（`Kore`）または ID（`en-gb-advisor-1`）で指定できます。一覧は Google の `GET /v1beta/voices?type=prebuilt` で取得できます。`voice` を省略すると Phaseo は `Puck` を送信します。
+
 ### GPT Live セッション
 
 GPT Live（`openai/gpt-live-1`、`openai/gpt-live-1.1`）は音声を担当し、推論を Responses のバックエンドモデルに渡します。`POST /v1/live/sessions` で作成します。

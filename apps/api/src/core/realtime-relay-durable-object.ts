@@ -4,6 +4,7 @@
 
 import { configureRuntime } from "@/runtime/env";
 import type { GatewayBindings } from "@/runtime/env.types";
+import { isGoogleLiveThinkingLevel, isGoogleLiveTranslateModel, normalizeGoogleLiveTranslation } from "./google-live-models";
 import {
 	REALTIME_DURATION_WARNING_SECONDS,
 	REALTIME_GRACEFUL_STOP_THRESHOLD,
@@ -725,6 +726,9 @@ export class RealtimeRelayDurableObject {
 	private liveSidebandSeenPersistedMs = 0;
 
 	private get isLive() { return isLiveModel(this.session?.model_id); }
+	private isGoogleTranslateSession(): boolean {
+		return isGoogleLiveTranslateModel(this.session?.provider_model_id ?? this.session?.model_id);
+	}
 	private get isScribe() { return !!this.session && providerFromSession(this.session) === ELEVENLABS_SCRIBE_REALTIME_PROVIDER; }
 	// Playground rules (idle timeout, hold and spend-limit closes) apply only to source "chat".
 	private get isPlayground() { return isPlaygroundRealtimeSession(this.session); }
@@ -1421,10 +1425,8 @@ export class RealtimeRelayDurableObject {
 				model: this.session.provider_model_id ?? this.session.model_id.split("/").pop() ?? this.session.model_id,
 				voice: this.session.voice ?? undefined,
 				instructions: typeof metadata.instructions === "string" ? metadata.instructions : undefined,
-				thinkingLevel:
-					thinkingLevel === "low" || thinkingLevel === "medium" || thinkingLevel === "high"
-						? thinkingLevel
-						: null,
+				thinkingLevel: isGoogleLiveThinkingLevel(thinkingLevel) ? thinkingLevel : null,
+				translation: normalizeGoogleLiveTranslation(metadata.translation),
 				resumptionHandle: handle,
 			}),
 		}));
@@ -2249,6 +2251,7 @@ export class RealtimeRelayDurableObject {
 		const flagsBefore = this.billingFlagsKey();
 		const providerStateBefore = provider === "google-ai-studio" ? JSON.stringify(this.providerState) : "";
 		let completedTurn: { usage: Record<string, unknown>; responseId: string | null } | null = null;
+		let translateUsageAdded = false;
 		let inputCleared = false;
 
 		if (provider === "openai") {
@@ -2373,6 +2376,10 @@ export class RealtimeRelayDurableObject {
 					this.warnGoogleClosing(secondsRemaining);
 				}
 			}
+			// Live Translate streams without turns: there is no turnComplete, and each
+			// usageMetadata is the usage of that stretch of audio (about one second),
+			// not a running total for a turn. It is billed as it arrives.
+			const translate = this.isGoogleTranslateSession();
 			const serverContent = getRecordField(event, "serverContent");
 			if (serverContent) {
 				const interactionStatus =
@@ -2382,7 +2389,7 @@ export class RealtimeRelayDurableObject {
 				const parts = modelTurn ? getArrayField<Record<string, unknown>>(modelTurn, "parts") : [];
 				for (const part of parts) {
 					const inlineData = getRecordField(part, "inlineData");
-					if (inlineData || getStringField(part, "text")) {
+					if ((inlineData || getStringField(part, "text")) && !translate) {
 						this.beginGoogleTurn();
 						this.markResponseInFlight();
 					}
@@ -2399,7 +2406,12 @@ export class RealtimeRelayDurableObject {
 				}
 			}
 			const usageMetadata = getRecordField(event, "usageMetadata");
-			if (usageMetadata) {
+			if (usageMetadata && translate) {
+				this.usage = addTokenUsage(this.usage, googleUsageSnapshot(usageMetadata));
+				// The audio this usage covers is now billed exactly, so nothing is left to estimate.
+				this.clearResponseState(true);
+				translateUsageAdded = true;
+			} else if (usageMetadata) {
 				this.beginGoogleTurn();
 				this.providerState.googleTurnUsage = mergeGoogleUsageSnapshot(
 					this.providerState.googleTurnUsage,
@@ -2413,13 +2425,14 @@ export class RealtimeRelayDurableObject {
 		// Journal before forwarding: a crash after the client saw this event
 		// must not lose the usage or in-flight state it implies.
 		const flagsChanged = flagsBefore !== this.billingFlagsKey();
-		await this.checkpointUsage(flagsChanged || completedTurn != null);
+		await this.checkpointUsage(flagsChanged || completedTurn != null || translateUsageAdded);
 		if (provider === "google-ai-studio" && providerStateBefore !== JSON.stringify(this.providerState)) {
 			await this.persistProviderState();
 		}
 		forward();
 
 		if (type === "response.output_audio.delta" && isDurationBilledRealtimeProvider(provider)) void this.maybePersistUsage();
+		if (translateUsageAdded) void this.maybePersistUsage();
 		if (completedTurn) {
 			await this.persistUsage();
 			if (completedTurn.responseId !== "") {

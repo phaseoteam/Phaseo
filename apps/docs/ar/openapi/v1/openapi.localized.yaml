@@ -1137,6 +1137,27 @@ paths:
                 instructions:
                   type: string
                   maxLength: 4000
+                thinking_level:
+                  type: string
+                  description: نماذج Google ذات التفكير فقط. يقبل `google/gemini-4-live` القيم `minimal` (الوضع السريع الافتراضي) و`low` و`medium` و`high`، ويقبل `google/gemini-3.8-live-extended-thinking` القيم `low` و`medium` و`high`.
+                  enum:
+                    - minimal
+                    - low
+                    - medium
+                    - high
+                translation:
+                  type: object
+                  additionalProperties: false
+                  description: مطلوب لنماذج Live Translate مثل `google/gemini-4-live-translate`، ومرفوض للنماذج الأخرى.
+                  required:
+                    - target_language_code
+                  properties:
+                    target_language_code:
+                      type: string
+                      description: رمز BCP-47 للغة التي يتم التحدث بها، مثل `es` أو `pt-BR`.
+                    echo_target_language:
+                      type: boolean
+                      description: نطق المدخلات التي بلغة الهدف أصلًا أيضًا.
                 source:
                   type: string
                   enum:

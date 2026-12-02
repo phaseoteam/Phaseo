@@ -37,6 +37,12 @@ import {
 	elevenLabsScribeProviderModel,
 	isElevenLabsScribeRealtimeModel,
 } from "./elevenlabs-scribe-realtime";
+import {
+	isGoogleLiveTranslateModel,
+	resolveGoogleLiveThinkingLevel,
+	type GoogleLiveThinkingLevel,
+	type GoogleLiveTranslation,
+} from "./google-live-models";
 
 export const REALTIME_INITIAL_HOLD_NANOS = 5_000_000_000;
 export const REALTIME_HOLD_INCREMENT_NANOS = 5_000_000_000;
@@ -110,7 +116,7 @@ export function isRelayMeteredRealtimeProvider(provider: string | null | undefin
 }
 export type RealtimeSource = "api" | "chat";
 export type RealtimeTerminalStatus = "completed" | "failed" | "cancelled" | "expired";
-export type GoogleRealtimeThinkingLevel = "low" | "medium" | "high";
+export type GoogleRealtimeThinkingLevel = GoogleLiveThinkingLevel;
 
 export function isRealtimeRelaySecret(value: string): boolean {
 	return /^rtsec_[0-9a-hjkmnp-tv-z]{52}$/.test(value);
@@ -494,30 +500,48 @@ export function buildGoogleBidiGenerateContentSetup(args?: {
 	voice?: string | null;
 	instructions?: string | null;
 	thinkingLevel?: GoogleRealtimeThinkingLevel | null;
+	/** Live Translate models only: the language to speak. */
+	translation?: GoogleLiveTranslation | null;
 	/**
 	 * Relay only: ask Google for resumption handles (null) or resume from one
 	 * (a handle). Omitted for ephemeral tokens handed to clients.
 	 */
 	resumptionHandle?: string | null;
 }) {
-	const voice = normalizeText(args?.voice) ?? "Puck";
 	const model = normalizeText(args?.model) ?? "gemini-3.1-flash-live-preview";
-	const extendedThinking = model === "gemini-3.8-live-extended-thinking";
+	const translate = isGoogleLiveTranslateModel(model);
+	if (translate && !args?.translation) throw new Error("realtime_translation_target_required");
+	// Translate models replicate the speaker's voice unless a preset is chosen, so no default voice.
+	const voice = translate ? normalizeText(args?.voice) : normalizeText(args?.voice) ?? "Puck";
+	// Thinking models without a level get their own default (thinkingConfig left out when that is null).
+	const thinkingLevel = translate ? null : resolveGoogleLiveThinkingLevel(model, args?.thinkingLevel ?? null);
 	return {
 		model: `models/${model}`,
 		generationConfig: {
 			responseModalities: ["AUDIO"],
-			temperature: 0.7,
-			...(extendedThinking
-				? { thinkingConfig: { thinkingLevel: (args?.thinkingLevel ?? "low").toUpperCase() } }
+			...(translate ? {} : { temperature: 0.7 }),
+			...(thinkingLevel ? { thinkingConfig: { thinkingLevel: thinkingLevel.toUpperCase() } } : {}),
+			...(translate && args?.translation
+				? {
+						translationConfig: {
+							targetLanguageCode: args.translation.targetLanguageCode,
+							...(args.translation.echoTargetLanguage !== undefined
+								? { echoTargetLanguage: args.translation.echoTargetLanguage }
+								: {}),
+						},
+					}
 				: {}),
-			speechConfig: {
-				voiceConfig: {
-					prebuiltVoiceConfig: {
-						voiceName: voice,
-					},
-				},
-			},
+			...(voice
+				? {
+						speechConfig: {
+							voiceConfig: {
+								prebuiltVoiceConfig: {
+									voiceName: voice,
+								},
+							},
+						},
+					}
+				: {}),
 		},
 		...(args?.instructions
 			? {
@@ -555,6 +579,7 @@ export function buildGoogleRealtimeAuthTokenRequest(
 		voice?: string | null;
 		instructions?: string | null;
 		thinkingLevel?: GoogleRealtimeThinkingLevel | null;
+		translation?: GoogleLiveTranslation | null;
 	},
 ) {
 	const model = normalizeText(args?.model);
@@ -731,9 +756,10 @@ async function createXAIProviderSession(args: { model: string }): Promise<Provid
 
 async function createGoogleProviderSession(args: {
 	model: string;
-	voice: string;
+	voice: string | null;
 	instructions?: string | null;
 	thinkingLevel?: GoogleRealtimeThinkingLevel | null;
+	translation?: GoogleLiveTranslation | null;
 }): Promise<ProviderSession> {
 	const apiKey = resolveGoogleKey();
 	if (!apiKey) throw new Error("google_key_missing");
@@ -1126,6 +1152,8 @@ export async function createRealtimeSession(args: {
 	voice?: string | null;
 	instructions?: string | null;
 	thinkingLevel?: GoogleRealtimeThinkingLevel | null;
+	/** Google Live Translate models only (required for them). */
+	translation?: GoogleLiveTranslation | null;
 	source?: RealtimeSource;
 	metadata?: Record<string, unknown>;
 	otelTraceContext?: RealtimeOtelContext | null;
@@ -1145,15 +1173,26 @@ export async function createRealtimeSession(args: {
 	if (!provider) throw new Error("realtime_provider_required");
 	const modelId = canonicalModel(provider, args.model);
 	const providerModelId = providerModel(provider, args.model);
-	const thinkingLevel =
-		providerModelId === "gemini-3.8-live-extended-thinking"
-			? args.thinkingLevel ?? "low"
-			: null;
+	const googleTranslate = provider === "google-ai-studio" && isGoogleLiveTranslateModel(providerModelId);
+	if (args.translation && !googleTranslate) throw new Error("realtime_translation_not_supported");
+	if (googleTranslate && !args.translation) throw new Error("realtime_translation_target_required");
+	if (args.thinkingLevel && (provider !== "google-ai-studio" || googleTranslate)) {
+		throw new Error("realtime_thinking_level_not_supported");
+	}
+	// Stored on the session so the relay (and resumed connections) send the same level.
+	const thinkingLevel = provider === "google-ai-studio" && !googleTranslate
+		? resolveGoogleLiveThinkingLevel(providerModelId, args.thinkingLevel ?? null)
+		: null;
 	// Streaming transcription has no voice or instructions: nothing is spoken back.
 	if (isRealtimeTranscriptionProvider(provider) && (args.voice || args.instructions)) {
 		throw new Error("realtime_transcription_option_not_supported");
 	}
-	const voice = isRealtimeTranscriptionProvider(provider) ? null : defaultVoice(provider, args.voice);
+	// Live Translate keeps the speaker's own voice unless a preset is asked for.
+	const voice = isRealtimeTranscriptionProvider(provider)
+		? null
+		: googleTranslate
+			? normalizeText(args.voice)
+			: defaultVoice(provider, args.voice);
 	const live = isLiveModel(modelId);
 	// GPT Live runs only through the relay (it owns billing). Playground sessions
 	// also need the signed-in user; API sessions are authorised by the key.
@@ -1196,6 +1235,16 @@ export async function createRealtimeSession(args: {
 					relay: true,
 					instructions: args.instructions ?? null,
 					...(thinkingLevel ? { thinking_level: thinkingLevel } : {}),
+					...(googleTranslate && args.translation
+						? {
+								translation: {
+									target_language_code: args.translation.targetLanguageCode,
+									...(args.translation.echoTargetLanguage !== undefined
+										? { echo_target_language: args.translation.echoTargetLanguage }
+										: {}),
+								},
+							}
+						: {}),
 				}
 			: {}),
 		phaseo_otel_parent_context: args.otelTraceContext ?? null,
@@ -1248,6 +1297,9 @@ export async function createRealtimeSession(args: {
 			voice,
 			instructions: args.instructions ?? null,
 			...(thinkingLevel ? { thinking_level: thinkingLevel } : {}),
+			...(googleTranslate && args.translation
+				? { target_language: args.translation.targetLanguageCode }
+				: {}),
 		},
 	}).catch((error) => console.error("realtime_otel_submit_failed", {
 		sessionId,
@@ -1280,6 +1332,7 @@ export async function createRealtimeSession(args: {
 							voice,
 							instructions: args.instructions,
 							thinkingLevel,
+							translation: googleTranslate ? args.translation : null,
 						})
 					: await createXAIProviderSession({ model: providerModelId });
 		const secretHash = await sha256Hex(providerSession.clientSecret);

@@ -1137,6 +1137,27 @@ paths:
                 instructions:
                   type: string
                   maxLength: 4000
+                thinking_level:
+                  type: string
+                  description: केवल Google के थिंकिंग मॉडल। `google/gemini-4-live` `minimal` (इसका तेज़ डिफ़ॉल्ट), `low`, `medium` और `high` स्वीकार करता है; `google/gemini-3.8-live-extended-thinking` `low`, `medium` और `high` स्वीकार करता है।
+                  enum:
+                    - minimal
+                    - low
+                    - medium
+                    - high
+                translation:
+                  type: object
+                  additionalProperties: false
+                  description: '`google/gemini-4-live-translate` जैसे Live Translate मॉडल के लिए ज़रूरी, और अन्य मॉडल के लिए अस्वीकार किया जाता है।'
+                  required:
+                    - target_language_code
+                  properties:
+                    target_language_code:
+                      type: string
+                      description: बोली जाने वाली भाषा का BCP-47 कोड, जैसे `es` या `pt-BR`।
+                    echo_target_language:
+                      type: boolean
+                      description: जो इनपुट पहले से लक्ष्य भाषा में है, उसे भी बोलें।
                 source:
                   type: string
                   enum:

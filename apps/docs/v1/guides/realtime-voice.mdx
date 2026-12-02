@@ -64,6 +64,12 @@ Keep streaming microphone audio for the whole call, including silence. Google cl
 
 Google also replaces each connection after about 10 minutes. The relay moves the call to a new connection with Google's session resumption, keeps your socket open and sends `{"type": "relay.provider_reconnected", "reconnects": 1}` when the switch is done. Audio you send during the switch (usually under a second) is held and passed on. The resumed connection reprocesses the conversation so far, and Google bills that again as input tokens on the next turn, so a long call costs a little more per turn after each switch. All of it is included in `usage` and the bill. The relay only warns with `provider_closing` if it can't resume, and the call then ends when Google closes the connection.
 
+### Gemini thinking levels and voices
+
+`google/gemini-4-live` answers fastest by default. Set `thinking_level` to `low`, `medium` or `high` to let it reason in the background while it keeps talking, or `minimal` for the fast default. `google/gemini-3.8-live-extended-thinking` takes `low` (its default), `medium` or `high`. Other models reject `thinking_level`. Thinking tokens are billed as text output.
+
+`voice` takes any of Google's 2,000+ preset voices, by name (`Kore`) or id (`en-gb-advisor-1`). List them with Google's `GET /v1beta/voices?type=prebuilt`. Phaseo sends `Puck` when `voice` is left out.
+
 ### GPT Live sessions
 
 GPT Live (`openai/gpt-live-1`, `openai/gpt-live-1.1`) handles the voice and hands reasoning to a Responses backend model. Create it with `POST /v1/live/sessions`:

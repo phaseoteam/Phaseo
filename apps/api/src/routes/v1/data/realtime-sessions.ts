@@ -23,6 +23,7 @@ import {
 import { withRuntime } from "../../utils";
 import { LIVE_BACKENDS, LIVE_MAX_FUNCTION_OUTPUT_BYTES, LIVE_MODELS, LIVE_VOICES, isLiveModel, liveModelId, livePolicyCandidates } from "@core/live-sessions";
 import { liveBackendSettingsSchema } from "@core/live-settings";
+import { GOOGLE_LIVE_THINKING_LEVELS, googleLiveThinkingRule, isGoogleLiveTranslateModel } from "@core/google-live-models";
 import { LIVE_IDLE_TIMEOUT_MAX_S, LIVE_IDLE_TIMEOUT_MIN_S, LIVE_WEBRTC_MAX_SDP_BYTES, liveSdpOfferError, type LiveStandbyOptions } from "@core/live-webrtc";
 import {
 	buildSessionEndedEvent,
@@ -77,19 +78,34 @@ const realtimeSessionBaseSchema = z.object({
 	provider: z.string().trim().min(1).max(80).optional(),
 	voice: z.string().trim().min(1).max(80).optional(),
 	instructions: z.string().trim().max(4000).optional(),
-	thinking_level: z.enum(["low", "medium", "high"]).optional(),
+	thinking_level: z.enum(GOOGLE_LIVE_THINKING_LEVELS).optional(),
 	source: z.enum(["api", "chat"]).optional(),
 	metadata: z.record(z.string(), z.unknown()).optional(),
 }).strict();
 
 export const createRealtimeSessionSchema = realtimeSessionBaseSchema.extend({
 	type: z.literal("realtime").optional(),
+	// Google Live Translate models: the language to speak (required for them, rejected for others).
+	translation: z.object({
+		target_language_code: z.string().trim().min(2).max(35).regex(/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, "target_language_code must be a BCP-47 code such as \"es\" or \"pt-BR\""),
+		echo_target_language: z.boolean().optional(),
+	}).strict().optional(),
 }).superRefine((value, context) => {
+	const translate = isGoogleLiveTranslateModel(value.model);
+	if (translate && !value.translation) {
+		context.addIssue({ code: "custom", message: "translation.target_language_code is required for Live Translate models", path: ["translation"] });
+	}
+	if (!translate && value.translation) {
+		context.addIssue({ code: "custom", message: "translation is only supported by Live Translate models", path: ["translation"] });
+	}
 	if (!value.thinking_level) return;
-	if (value.model.replace(/^google\//, "") !== "gemini-3.8-live-extended-thinking") {
+	const rule = googleLiveThinkingRule(value.model);
+	if (!rule || !rule.levels.includes(value.thinking_level)) {
 		context.addIssue({
 			code: "custom",
-			message: "thinking_level is only supported by gemini-3.8-live-extended-thinking",
+			message: rule
+				? `thinking_level must be one of ${rule.levels.join(", ")} for this model`
+				: "thinking_level is only supported by gemini-4-live and gemini-3.8-live-extended-thinking",
 			path: ["thinking_level"],
 		});
 	}
@@ -288,6 +304,19 @@ export function responseForError(error: unknown, requestId?: string, workspaceId
 		return err("validation_error", {
 			reason: message,
 			description: "Streaming transcription sessions don't speak back; remove voice and instructions",
+			request_id: requestId,
+			workspace_id: workspaceId,
+		});
+	}
+	const optionErrors: Record<string, string> = {
+		realtime_thinking_level_not_supported: "This model doesn't accept that thinking_level",
+		realtime_translation_not_supported: "translation is only supported by Live Translate models",
+		realtime_translation_target_required: "Live Translate models need translation.target_language_code",
+	};
+	if (optionErrors[message]) {
+		return err("validation_error", {
+			reason: message,
+			description: optionErrors[message],
 			request_id: requestId,
 			workspace_id: workspaceId,
 		});
@@ -564,6 +593,14 @@ async function createSessionRequest(req: Request, live = false): Promise<Respons
 			voice: parsed.data.voice,
 			instructions: parsed.data.instructions,
 			thinkingLevel: "thinking_level" in parsed.data ? parsed.data.thinking_level : undefined,
+			translation: "translation" in parsed.data && parsed.data.translation
+				? {
+						targetLanguageCode: parsed.data.translation.target_language_code,
+						...(parsed.data.translation.echo_target_language !== undefined
+							? { echoTargetLanguage: parsed.data.translation.echo_target_language }
+							: {}),
+					}
+				: undefined,
 			source,
 			metadata: parsed.data.metadata,
 			otelTraceContext: parseW3cTraceContext(

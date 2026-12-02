@@ -12839,6 +12839,46 @@
 			"ja": "上位 top_k 件の選択肢だけを返します。最大で criteria の数までです。",
 			"zh-Hans": "只返回最好的 top_k 个选项。最多为条件的数量。",
 			"ar": "يُعيد أفضل top_k خيارات فقط. بحد أقصى عدد المعايير."
+		},
+		"Google thinking models only. `google/gemini-4-live` accepts `minimal` (its fast default), `low`, `medium` and `high`; `google/gemini-3.8-live-extended-thinking` accepts `low`, `medium` and `high`.": {
+			"es": "Solo modelos de Google con razonamiento. `google/gemini-4-live` acepta `minimal` (su modo rápido predeterminado), `low`, `medium` y `high`; `google/gemini-3.8-live-extended-thinking` acepta `low`, `medium` y `high`.",
+			"fr": "Modèles Google avec raisonnement uniquement. `google/gemini-4-live` accepte `minimal` (son mode rapide par défaut), `low`, `medium` et `high` ; `google/gemini-3.8-live-extended-thinking` accepte `low`, `medium` et `high`.",
+			"de": "Nur Google-Modelle mit Denkstufen. `google/gemini-4-live` akzeptiert `minimal` (der schnelle Standard), `low`, `medium` und `high`; `google/gemini-3.8-live-extended-thinking` akzeptiert `low`, `medium` und `high`.",
+			"pt-BR": "Somente modelos do Google com raciocínio. `google/gemini-4-live` aceita `minimal` (seu modo rápido padrão), `low`, `medium` e `high`; `google/gemini-3.8-live-extended-thinking` aceita `low`, `medium` e `high`.",
+			"hi": "केवल Google के थिंकिंग मॉडल। `google/gemini-4-live` `minimal` (इसका तेज़ डिफ़ॉल्ट), `low`, `medium` और `high` स्वीकार करता है; `google/gemini-3.8-live-extended-thinking` `low`, `medium` और `high` स्वीकार करता है।",
+			"ja": "Google の思考モデルのみ。`google/gemini-4-live` は `minimal`（高速な既定値）、`low`、`medium`、`high` を受け付けます。`google/gemini-3.8-live-extended-thinking` は `low`、`medium`、`high` を受け付けます。",
+			"zh-Hans": "仅限 Google 思考模型。`google/gemini-4-live` 接受 `minimal`（其快速默认值）、`low`、`medium` 和 `high`；`google/gemini-3.8-live-extended-thinking` 接受 `low`、`medium` 和 `high`。",
+			"ar": "نماذج Google ذات التفكير فقط. يقبل `google/gemini-4-live` القيم `minimal` (الوضع السريع الافتراضي) و`low` و`medium` و`high`، ويقبل `google/gemini-3.8-live-extended-thinking` القيم `low` و`medium` و`high`."
+		},
+		"Required for Live Translate models such as `google/gemini-4-live-translate`, and rejected for other models.": {
+			"es": "Obligatorio para los modelos Live Translate como `google/gemini-4-live-translate` y rechazado para otros modelos.",
+			"fr": "Obligatoire pour les modèles Live Translate comme `google/gemini-4-live-translate`, et refusé pour les autres modèles.",
+			"de": "Erforderlich für Live-Translate-Modelle wie `google/gemini-4-live-translate` und für andere Modelle abgelehnt.",
+			"pt-BR": "Obrigatório para modelos Live Translate, como `google/gemini-4-live-translate`, e rejeitado para outros modelos.",
+			"hi": "`google/gemini-4-live-translate` जैसे Live Translate मॉडल के लिए ज़रूरी, और अन्य मॉडल के लिए अस्वीकार किया जाता है।",
+			"ja": "`google/gemini-4-live-translate` などの Live Translate モデルでは必須で、その他のモデルでは拒否されます。",
+			"zh-Hans": "`google/gemini-4-live-translate` 等 Live Translate 模型必填，其他模型会拒绝。",
+			"ar": "مطلوب لنماذج Live Translate مثل `google/gemini-4-live-translate`، ومرفوض للنماذج الأخرى."
+		},
+		"BCP-47 code of the language to speak, for example `es` or `pt-BR`.": {
+			"es": "Código BCP-47 del idioma en el que hablar, por ejemplo `es` o `pt-BR`.",
+			"fr": "Code BCP-47 de la langue à parler, par exemple `es` ou `pt-BR`.",
+			"de": "BCP-47-Code der zu sprechenden Sprache, zum Beispiel `es` oder `pt-BR`.",
+			"pt-BR": "Código BCP-47 do idioma a ser falado, por exemplo `es` ou `pt-BR`.",
+			"hi": "बोली जाने वाली भाषा का BCP-47 कोड, जैसे `es` या `pt-BR`।",
+			"ja": "話す言語の BCP-47 コード（例: `es`、`pt-BR`）。",
+			"zh-Hans": "要说的语言的 BCP-47 代码，例如 `es` 或 `pt-BR`。",
+			"ar": "رمز BCP-47 للغة التي يتم التحدث بها، مثل `es` أو `pt-BR`."
+		},
+		"Also speak input that is already in the target language.": {
+			"es": "Decir también lo que ya está en el idioma de destino.",
+			"fr": "Prononcer aussi les propos déjà dans la langue cible.",
+			"de": "Auch Eingaben sprechen, die bereits in der Zielsprache sind.",
+			"pt-BR": "Falar também o que já está no idioma de destino.",
+			"hi": "जो इनपुट पहले से लक्ष्य भाषा में है, उसे भी बोलें।",
+			"ja": "すでに翻訳先の言語の入力も読み上げます。",
+			"zh-Hans": "同时播报已是目标语言的输入。",
+			"ar": "نطق المدخلات التي بلغة الهدف أصلًا أيضًا."
 		}
 	},
 	"GET /apps": {

@@ -1137,6 +1137,27 @@ paths:
                 instructions:
                   type: string
                   maxLength: 4000
+                thinking_level:
+                  type: string
+                  description: Modèles Google avec raisonnement uniquement. `google/gemini-4-live` accepte `minimal` (son mode rapide par défaut), `low`, `medium` et `high` ; `google/gemini-3.8-live-extended-thinking` accepte `low`, `medium` et `high`.
+                  enum:
+                    - minimal
+                    - low
+                    - medium
+                    - high
+                translation:
+                  type: object
+                  additionalProperties: false
+                  description: Obligatoire pour les modèles Live Translate comme `google/gemini-4-live-translate`, et refusé pour les autres modèles.
+                  required:
+                    - target_language_code
+                  properties:
+                    target_language_code:
+                      type: string
+                      description: Code BCP-47 de la langue à parler, par exemple `es` ou `pt-BR`.
+                    echo_target_language:
+                      type: boolean
+                      description: Prononcer aussi les propos déjà dans la langue cible.
                 source:
                   type: string
                   enum:

@@ -51,4 +51,69 @@ describe("RealtimeVoiceSelector", () => {
 		]);
 		expect(document.querySelector("button[aria-selected]")).toBeNull();
 	});
+
+	it("loads the Google voice library on open, searches it and selects library voices", async () => {
+		const library = {
+			voices: [
+				{ id: "kore", name: "Kore", language: "en-US", gender: "female" },
+				{ id: "en-gb-advisor-1", name: "Authoritative Advisor 1", language: "en-GB", gender: "male", style: "High-Trust Advisor" },
+				{ id: "ja-jp-tutor-2", name: "Tutor 2", language: "ja-JP", gender: "female", style: "Educational Tutor" },
+			],
+		};
+		const fetchMock = vi.fn(async () => new Response(JSON.stringify(library), { status: 200 }));
+		vi.stubGlobal("fetch", fetchMock);
+		const onSelectVoice = vi.fn();
+		act(() =>
+			root.render(
+				<RealtimeVoiceSelector
+					voices={[{ id: "Kore", label: "Kore" }]}
+					selectedVoiceId="Kore"
+					onSelectVoice={onSelectVoice}
+					disabled={false}
+					library
+				/>,
+			),
+		);
+		expect(fetchMock).not.toHaveBeenCalled();
+		await act(async () => {
+			container.querySelector<HTMLButtonElement>("button[aria-label=selectRealtimeVoice]")!.click();
+		});
+		await act(async () => { await Promise.resolve(); });
+		expect(fetchMock).toHaveBeenCalledWith("/realtime/google-live-voices.json");
+		const names = () => [...document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].map((button) => button.querySelector("span span")?.textContent);
+		// The classic Kore is listed once (its library duplicate is dropped).
+		expect(names()).toEqual(["Kore", "Authoritative Advisor 1", "Tutor 2"]);
+
+		const search = document.querySelector<HTMLInputElement>("input[aria-label=searchVoices]")!;
+		await act(async () => {
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+			setter.call(search, "advisor");
+			search.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		expect(names()).toEqual(["Authoritative Advisor 1"]);
+		act(() => document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")[0]!.click());
+		expect(onSelectVoice).toHaveBeenCalledWith("en-gb-advisor-1");
+		vi.unstubAllGlobals();
+	});
+
+	it("offers the speaker's own voice for Live Translate", () => {
+		const onSelectVoice = vi.fn();
+		act(() =>
+			root.render(
+				<RealtimeVoiceSelector
+					voices={[{ id: "Kore", label: "Kore" }]}
+					selectedVoiceId=""
+					onSelectVoice={onSelectVoice}
+					disabled={false}
+					allowSpeakerVoice
+				/>,
+			),
+		);
+		const trigger = container.querySelector<HTMLButtonElement>("button[aria-label=selectRealtimeVoice]")!;
+		expect(trigger.textContent).toContain("speakerVoice");
+		act(() => trigger.click());
+		const first = document.querySelector<HTMLButtonElement>("button[aria-pressed]")!;
+		expect(first.getAttribute("aria-pressed")).toBe("true");
+		expect(first.textContent).toContain("speakerVoice");
+	});
 });

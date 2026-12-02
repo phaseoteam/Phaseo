@@ -98,12 +98,16 @@ export type TranscriptLine = {
 
 export type RealtimeOrbMode = "simple" | "persona" | "off";
 
-export type GoogleThinkingLevel = "low" | "medium" | "high";
+export type GoogleThinkingLevel = "minimal" | "low" | "medium" | "high";
 
 export type RealtimeDisplaySettings = {
 	orbMode: RealtimeOrbMode;
 	systemPrompt?: string;
 	thinkingLevel?: GoogleThinkingLevel;
+	/** Live Translate: BCP-47 code of the language to speak. */
+	targetLanguage?: string;
+	/** Live Translate: also repeat speech that is already in the target language. */
+	echoTargetLanguage?: boolean;
 };
 
 export type OpenAIRealtimePriceTable = {
