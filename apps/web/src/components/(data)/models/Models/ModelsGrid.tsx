@@ -108,7 +108,7 @@ function ModelsGridContent({
 		() => chunkModels(filteredModels, columns),
 		[filteredModels, columns],
 	);
-	const shouldVirtualize = rows.length > VIRTUALIZE_AFTER_ROWS;
+	const shouldVirtualize = rows.length + SERVER_RENDERED_MODEL_COUNT / columns > VIRTUALIZE_AFTER_ROWS;
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const [scrollMargin, setScrollMargin] = useState(0);
 	const lastNonEmptyVirtualRowsRef = useRef<VirtualItem[]>([]);
@@ -132,8 +132,14 @@ function ModelsGridContent({
 		};
 
 		updateScrollMargin();
+		const prefix = containerRef.current?.previousElementSibling;
+		const observer = prefix ? new ResizeObserver(updateScrollMargin) : null;
+		if (prefix) observer?.observe(prefix);
 		window.addEventListener("resize", updateScrollMargin);
-		return () => window.removeEventListener("resize", updateScrollMargin);
+		return () => {
+			observer?.disconnect();
+			window.removeEventListener("resize", updateScrollMargin);
+		};
 	}, [shouldVirtualize, rows.length, columns]);
 
 	const rowVirtualizer = useWindowVirtualizer({
@@ -264,15 +270,15 @@ function ModelsGridContent({
 	);
 }
 
-function ServerRenderedModelsGrid({
+function FirstModelCards({
 	filteredModels,
 	showOrganisationPrefix = false,
 }: ModelsGridProps) {
 	return (
 		<div className="bg-border/70">
-			<div className="grid grid-cols-1 gap-px md:grid-cols-2 2xl:grid-cols-3">
+			<div className="flex flex-wrap gap-px">
 				{filteredModels.slice(0, SERVER_RENDERED_MODEL_COUNT).map((model) => (
-					<div key={model.model_id} className="bg-background">
+					<div key={model.model_id} className="min-w-0 grow basis-full bg-background md:basis-[calc((100%-1px)/2)] 2xl:basis-[calc((100%-2px)/3)]">
 						<ModelCard
 							model={model}
 							showOrganisationPrefix={showOrganisationPrefix}
@@ -288,6 +294,10 @@ function ServerRenderedModelsGrid({
 function ModelsGridImpl(props: ModelsGridProps) {
 	const t = useTranslations("Catalogue.models");
 	const columns = useColumnCount();
+	const remainingModels = useMemo(
+		() => columns === null ? [] : props.filteredModels.slice(SERVER_RENDERED_MODEL_COUNT),
+		[columns, props.filteredModels],
+	);
 
 	if (props.filteredModels.length === 0) {
 		return (
@@ -296,11 +306,21 @@ function ModelsGridImpl(props: ModelsGridProps) {
 			</div>
 		);
 	}
-	if (columns === null) {
-		return <ServerRenderedModelsGrid {...props} />;
-	}
-
-	return <ModelsGridContent key={columns} {...props} columns={columns} />;
+	// Keep the server-rendered links mounted as the viewport and catalogue resolve.
+	// Eighteen cards end on a complete row at every supported column count.
+	return (
+		<>
+			<FirstModelCards {...props} />
+			{columns !== null && remainingModels.length > 0 && (
+				<ModelsGridContent
+					key={columns}
+					columns={columns}
+					filteredModels={remainingModels}
+					showOrganisationPrefix={props.showOrganisationPrefix}
+				/>
+			)}
+		</>
+	);
 }
 
 export const ModelsGrid = React.memo(ModelsGridImpl);
