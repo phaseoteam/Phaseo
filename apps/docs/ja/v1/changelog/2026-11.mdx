@@ -1,0 +1,286 @@
+---
+title: "11月"
+description: "Phaseo 全体の 2026 年 11 月の製品アップデートとモデルリリース。"
+---
+
+import { ChangelogFilters } from "/snippets/changelog-filters.jsx";
+
+<ChangelogFilters labels={{"product":"製品","api":"API と SDK","models":"モデル"}} clearLabel="クリア" />
+
+<Update label="2026年11月30日">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">モデル</p>
+
+- [Liquid AI: D1.3 Ultra](https://phaseo.app/models/liquid-ai/d1.3-ultra)
+
+</div>
+
+</Update>
+
+<Update label="2026年11月28日">
+
+<div data-changelog-category="api">
+
+<p className="changelog-category">API と SDK</p>
+
+- `POST /v1/decisions` は、選択肢ごとの確率を返す判定モデルで `ranking` の質問を受け付けます。選択肢を良い順に並べるか、上位 `top_k` 件を返します。詳しくは [判断を行う](./api-reference/endpoint/decisions.mdx) ([#3830](https://github.com/phaseoteam/Phaseo/pull/3830))。
+
+</div>
+
+</Update>
+
+<Update label="2026年11月20日">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">モデル</p>
+
+- [Base Labs: Bison-1](https://phaseo.app/models/baselabs/bison-1)
+- [Base Labs: Groundhog-1](https://phaseo.app/models/baselabs/groundhog-1)
+
+</div>
+
+</Update>
+
+<Update label="2026年11月19日">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">モデル</p>
+
+- [Cloudflare: Clairic Flash](https://phaseo.app/models/cloudflare/clairic-flash)
+
+</div>
+
+</Update>
+
+<Update label="2026年11月18日">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">モデル</p>
+
+- [Google: Gemini 4 Neon](https://phaseo.app/models/google/gemini-4-neon)
+
+</div>
+
+</Update>
+
+<Update label="2026年11月17日">
+
+<div data-changelog-category="api">
+
+<p className="changelog-category">API と SDK</p>
+
+- `@phaseo/cli` `0.4.0` は一覧を表形式で表示し、`phaseo pricing models` で入力・出力・キャッシュ読み取りの料金を示し、`phaseo pricing get <model>` を追加します。詳しくは [Phaseo CLI](./guides/integrations/phaseo-cli.mdx) ([#3774](https://github.com/phaseoteam/Phaseo/pull/3774), [#3780](https://github.com/phaseoteam/Phaseo/pull/3780))。
+- `@phaseo/cli` `0.4.0` は、`spend-rules`、`budgets`、`byok`、`rate-limits`、`classifiers` を含むすべての `/v1` 管理ルートのコマンドを追加します ([#3312](https://github.com/phaseoteam/Phaseo/pull/3312), [#3323](https://github.com/phaseoteam/Phaseo/pull/3323))。
+- `phaseo mcp` は `phaseo login` のアカウントでローカルエージェント向けに Phaseo MCP サーバーを起動します。`--manage` を指定しない限り読み取り専用です ([#3659](https://github.com/phaseoteam/Phaseo/pull/3659))。
+- `phaseo codex` などのコーディングエージェントのセットアップでは、CLI のサインインでキーを作成する代わりに、ダッシュボードで API キーを承認するよう求めます ([#3584](https://github.com/phaseoteam/Phaseo/pull/3584))。
+- `GET /v1/pricing/models` は各項目の `service_tier` を返します。詳しくは [モデルの料金を一覧表示](./api-reference/endpoint/pricing-models.mdx) ([#3774](https://github.com/phaseoteam/Phaseo/pull/3774))。
+- `GET /v1/analytics` は、`Liquid AI` のように Phaseo の表示どおりのプロバイダー名を返します ([#3777](https://github.com/phaseoteam/Phaseo/pull/3777))。
+
+</div>
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">モデル</p>
+
+- [OpenAI: GPT-6.2 Astra](https://phaseo.app/models/openai/gpt-6.2-astra)
+- [OpenAI: GPT-6.2 Sol](https://phaseo.app/models/openai/gpt-6.2-sol)
+- [OpenAI: GPT-6.2 Astra Pro](https://phaseo.app/models/openai/gpt-6.2-astra-pro)
+- [OpenAI: GPT-6.2 Sol Pro](https://phaseo.app/models/openai/gpt-6.2-sol-pro)
+- [Meta: Muse Spark Open](https://phaseo.app/models/meta/muse-spark-open)
+- [dealign.ai: DeepSeek V4.1 Flash 1017 Uncensored](https://phaseo.app/models/dealignai/deepseek-v4.1-flash-1017-uncensored)
+- [dealign.ai: GLM 5.3 Flash Uncensored](https://phaseo.app/models/dealignai/glm-5.3-flash-uncensored)
+
+</div>
+
+</Update>
+
+<Update label="2026年11月16日">
+
+<div data-changelog-category="api">
+
+<p className="changelog-category">API と SDK</p>
+
+- `POST /v1/decisions` は `liquid-ai/d1.2` と `liquid-ai/d1.2-ultra` で音声クリップと、テキスト・数値・日付・範囲・ボックス・複数選択の質問を受け付けます。詳しくは [判断を行う](./api-reference/endpoint/decisions.mdx) ([#3758](https://github.com/phaseoteam/Phaseo/pull/3758))。
+
+</div>
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">モデル</p>
+
+- [Qwen: Qwen 4 Max](https://phaseo.app/models/qwen/qwen4-max)
+- [Liquid AI: D1](https://phaseo.app/models/liquid-ai/d1)
+- [Liquid AI: D1.1](https://phaseo.app/models/liquid-ai/d1.1)
+- [Liquid AI: D1 Ultra](https://phaseo.app/models/liquid-ai/d1-ultra)
+- [Liquid AI: D1.2](https://phaseo.app/models/liquid-ai/d1.2)
+- [Liquid AI: D1.2 Ultra](https://phaseo.app/models/liquid-ai/d1.2-ultra)
+
+</div>
+
+</Update>
+
+<Update label="2026年11月12日">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">モデル</p>
+
+- [Google: Gemini 4 Hydrogen](https://phaseo.app/models/google/gemini-4-hydrogen)
+
+</div>
+
+</Update>
+
+<Update label="2026年11月11日">
+
+<div data-changelog-category="product">
+
+<p className="changelog-category">製品</p>
+
+- **ベータ:** リアルタイム音声がすべてのユーザーの [Chat → Realtime](https://phaseo.app/chat/realtime) で利用できるようになりました。OpenAI、Google、xAI、ElevenLabs の音声モデルに対応しています。詳しくは [Chat のリアルタイム音声](https://phaseo.app/blog/realtime-voice-in-chat) をご覧ください ([#3675](https://github.com/phaseoteam/Phaseo/pull/3675))。
+
+</div>
+
+<div data-changelog-category="api">
+
+<p className="changelog-category">API と SDK</p>
+
+- `POST /v1/decisions` は `google/gemini-decision-1` で最大 1,000 個の質問を受け付けます。ほかのモデルの既定は 128 個で、これより少ないモデルもあります。モデルの上限を超えるリクエストは `400` を返します。詳しくは [判断を行う](./api-reference/endpoint/decisions.mdx) ([#3682](https://github.com/phaseoteam/Phaseo/pull/3682))。
+
+</div>
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">モデル</p>
+
+- [Google: Gemini Decision 1](https://phaseo.app/models/google/gemini-decision-1)
+- [ElevenLabs: Scribe V3](https://phaseo.app/models/eleven-labs/scribe-v3)
+- [ElevenLabs: Scribe V3 Live](https://phaseo.app/models/eleven-labs/scribe-v3-live)
+
+</div>
+
+</Update>
+
+<Update label="2026年11月10日">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">モデル</p>
+
+![Gemini 4 Carbon](/images/model-releases/2026-11-10--google--gemini-4-carbon.png)
+
+- [Google: Gemini 4 Carbon](https://phaseo.app/models/google/gemini-4-carbon)
+- [MiniMax: MiniMax H3-Image](https://phaseo.app/models/minimax/minimax-h3-image)
+- [MiniMax: MiniMax H3-Image Highspeed](https://phaseo.app/models/minimax/minimax-h3-image-highspeed)
+
+</div>
+
+</Update>
+
+<Update label="2026年11月9日">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">モデル</p>
+
+![Claude Fable 5.2](/images/model-releases/2026-11-09--anthropic--claude-fable-5.2.png)
+
+- [Anthropic: Claude Fable 5.2](https://phaseo.app/models/anthropic/claude-fable-5.2)
+- [Parallel: Decisions Fast](https://phaseo.app/models/parallel/decisions-fast)
+- [Meta: Muse Ember 1.0](https://phaseo.app/models/meta/muse-ember-1.0)
+
+</div>
+
+</Update>
+
+<Update label="2026年11月5日">
+
+<div data-changelog-category="api">
+
+<p className="changelog-category">API と SDK</p>
+
+- GPT Image 2.6 へのリクエストで `complexity`、アニメーション GIF 出力、`svg.model` で指定した OpenAI モデルが書く SVG 出力、`markup` による編集を指定できるようになりました。詳しくは [画像を生成](./api-reference/endpoint/images-generations.mdx) ([#3571](https://github.com/phaseoteam/Phaseo/pull/3571))。
+
+</div>
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">モデル</p>
+
+![Inkling 2 Small](/images/model-releases/2026-11-05--thinking-machines--inkling-2-small.png)
+
+- [Thinking Machines: Inkling 2 Small](https://phaseo.app/models/thinking-machines/inkling-2-small)
+- [Google: Gemini Omni 1.2 Flash](https://phaseo.app/models/google/gemini-omni-1.2-flash)
+
+</div>
+
+</Update>
+
+<Update label="2026年11月4日">
+
+<div data-changelog-category="product">
+
+<p className="changelog-category">製品</p>
+
+- ランキングに、判断モデルをトークン量で順位付けする[判断](https://phaseo.app/rankings/decisions)ページが追加され、テキストランキングは判断リクエストを集計しなくなりました ([#3527](https://github.com/phaseoteam/Phaseo/pull/3527))。
+
+</div>
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">モデル</p>
+
+![GPT Image 2.6](/images/model-releases/2026-11-04--openai--gpt-image-2.6.png)
+
+- [OpenAI: GPT Image 2.6 Flare](https://phaseo.app/models/openai/gpt-image-2.6-flare)
+- [OpenAI: GPT Image 2.6 Sunburst](https://phaseo.app/models/openai/gpt-image-2.6-sunburst)
+- [Ricursive Intelligence: Ripple 65B Preview](https://phaseo.app/models/ricursive/ripple-65b-preview)
+- [OpenAI: GPT-6.1 Terra Pro](https://phaseo.app/models/openai/gpt-6.1-terra-pro)
+- [Cohere: Rerank 5 Fast](https://phaseo.app/models/cohere/rerank-v5.0-fast)
+- [Cohere: Rerank 5 Pro](https://phaseo.app/models/cohere/rerank-v5.0-pro)
+- [Morph: Reflex](https://phaseo.app/models/morph/reflex)
+
+</div>
+
+</Update>
+
+<Update label="2026年11月3日">
+
+<div data-changelog-category="product">
+
+<p className="changelog-category">製品</p>
+
+- モデルページのツール呼び出しと構造化出力の成功率は、Phaseo が検証した応答だけで集計されるようになりました。以前は失敗したリクエストが有効な JSON として数えられ、データのない時間帯は 100% と表示されていました ([#3475](https://github.com/phaseoteam/Phaseo/pull/3475))。
+- モデルページの出力速度は回答前の非表示の推論を除外し、回答が一度に届いた場合は値を表示しません。詳しくは [料金と性能を測る](./exploring/pricing-performance.mdx) を参照してください ([#3465](https://github.com/phaseoteam/Phaseo/pull/3465), [#3476](https://github.com/phaseoteam/Phaseo/pull/3476))。
+
+</div>
+
+<div data-changelog-category="api">
+
+<p className="changelog-category">API と SDK</p>
+
+- Google AI Studio の Gemini 2.5、3、3.1 のテキストモデル、Gemini 3.5〜3.8 Flash、Gemma 4 へのストリーミングリクエストは、まとめてではなくトークンごとに届くようになりました ([#3483](https://github.com/phaseoteam/Phaseo/pull/3483))。
+
+</div>
+
+</Update>
+
+<Update label="2026年11月2日">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">モデル</p>
+
+![GLM 5.3 FlashX Legal](/images/model-releases/2026-11-02--z-ai--glm-5.3-flashx-legal.png)
+
+- [z.AI: GLM 5.3 FlashX Legal](https://phaseo.app/models/z-ai/glm-5.3-flashx-legal)
+- [Meituan: LongCat 2.5](https://phaseo.app/models/meituan/longcat-2.5)
+
+</div>
+
+</Update>

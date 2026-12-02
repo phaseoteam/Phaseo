@@ -1087,6 +1087,7 @@
                 "group": "2026",
                 "pages": [
                   "v1/changelog",
+                  "v1/changelog/2026-11",
                   "v1/changelog/2026-10",
                   "v1/changelog/2026-09",
                   "v1/changelog/2026-08",
@@ -2156,6 +2157,7 @@
                 "group": "2026",
                 "pages": [
                   "es/v1/changelog",
+                  "es/v1/changelog/2026-11",
                   "es/v1/changelog/2026-10",
                   "es/v1/changelog/2026-09",
                   "es/v1/changelog/2026-08",
@@ -3259,6 +3261,7 @@
                 "group": "2026",
                 "pages": [
                   "fr/v1/changelog",
+                  "fr/v1/changelog/2026-11",
                   "fr/v1/changelog/2026-10",
                   "fr/v1/changelog/2026-09",
                   "fr/v1/changelog/2026-08",
@@ -4362,6 +4365,7 @@
                 "group": "2026",
                 "pages": [
                   "de/v1/changelog",
+                  "de/v1/changelog/2026-11",
                   "de/v1/changelog/2026-10",
                   "de/v1/changelog/2026-09",
                   "de/v1/changelog/2026-08",
@@ -5465,6 +5469,7 @@
                 "group": "2026",
                 "pages": [
                   "pt-BR/v1/changelog",
+                  "pt-BR/v1/changelog/2026-11",
                   "pt-BR/v1/changelog/2026-10",
                   "pt-BR/v1/changelog/2026-09",
                   "pt-BR/v1/changelog/2026-08",
@@ -6568,6 +6573,7 @@
                 "group": "2026",
                 "pages": [
                   "ja/v1/changelog",
+                  "ja/v1/changelog/2026-11",
                   "ja/v1/changelog/2026-10",
                   "ja/v1/changelog/2026-09",
                   "ja/v1/changelog/2026-08",
@@ -7671,6 +7677,7 @@
                 "group": "2026",
                 "pages": [
                   "zh-Hans/v1/changelog",
+                  "zh-Hans/v1/changelog/2026-11",
                   "zh-Hans/v1/changelog/2026-10",
                   "zh-Hans/v1/changelog/2026-09",
                   "zh-Hans/v1/changelog/2026-08",
@@ -8774,6 +8781,7 @@
                 "group": "2026",
                 "pages": [
                   "hi/v1/changelog",
+                  "hi/v1/changelog/2026-11",
                   "hi/v1/changelog/2026-10",
                   "hi/v1/changelog/2026-09",
                   "hi/v1/changelog/2026-08",
@@ -9877,6 +9885,7 @@
                 "group": "2026",
                 "pages": [
                   "ar/v1/changelog",
+                  "ar/v1/changelog/2026-11",
                   "ar/v1/changelog/2026-10",
                   "ar/v1/changelog/2026-09",
                   "ar/v1/changelog/2026-08",
