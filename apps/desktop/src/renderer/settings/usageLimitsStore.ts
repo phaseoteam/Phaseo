@@ -32,7 +32,8 @@ function restore(): UsageLimitsState {
 let state: UsageLimitsState = typeof window === "undefined" ? { statuses: {}, hubs: [], snapshots: {}, importableHubs: [], error: "", kept: { statuses: {}, snapshots: {} } } : restore();
 
 type Kept = UsageLimitsState["kept"];
-const failedRead = (status: AccountStatus) => status.authenticated !== false && !status.usage?.length && !!status.usageError;
+// A login without plan limits (an API key, a setup token) is a real reading, not a failed one: its note replaces the old usage.
+const failedRead = (status: AccountStatus) => status.authenticated !== false && !status.noPlanLimits && !status.usage?.length && !!status.usageError;
 /** A login's new reading, or its last good one when the new read failed but the login wasn't signed out. */
 function keptStatus(previous: Kept["statuses"][string] | undefined, next: Kept["statuses"][string]): Kept["statuses"][string] {
 	if (!previous || "error" in previous || !previous.usage?.length) return next;

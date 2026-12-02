@@ -14,6 +14,9 @@ describe("kept usage readings", () => {
 		expect(keepReadings(kept, { claude: failed }, {}).statuses.claude).toEqual({ ...good(40), usageError: failed.usageError });
 		expect(keepReadings(kept, { claude: { checkedAt: "2026-12-01T11:00:00Z", authenticated: false } }, {}).statuses.claude).toMatchObject({ authenticated: false });
 		expect(keepReadings(kept, { claude: good(70) }, {}).statuses.claude).toEqual(good(70));
+		// A switch to a login without plan limits (a setup token) replaces the old subscription reading.
+		const token: AccountStatus = { checkedAt: "2026-12-01T11:00:00Z", authenticated: true, noPlanLimits: true, usageError: "This login has no plan limits." };
+		expect(keepReadings(kept, { claude: token }, {}).statuses.claude).toEqual(token);
 		// Nothing to keep: the failure is what there is.
 		expect(keepReadings(empty, { claude: { error: "Timed out" } }, {}).statuses.claude).toEqual({ error: "Timed out" });
 	});
