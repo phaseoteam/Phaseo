@@ -8,7 +8,7 @@ import { fetchFrontendBenchmark, fetchFrontendBenchmarkDirectory } from "@/lib/f
 const LEADERS = 5;
 const RANKED = 15;
 
-export type PublisherRanked = { rank: number | null; modelId: string; modelName: string; organisationId: string | null; organisationColour: string | null; score: number; ciLow: number | null; ciHigh: number | null };
+export type PublisherRanked = { rank: number | null; modelId: string; modelName: string; organisationId: string | null; organisationColour: string | null; score: number; ciLow: number | null; ciHigh: number | null; /** The model's best score is its developer's own claim: it has no independent result on this board. */ selfReported: boolean };
 export type PublisherLeader = PublisherRanked & { barWidth: number };
 /** A lead board with its top five for the list and its top fifteen, with their intervals, for the chart. */
 export type PublisherLeadBoard = PublisherBoard & { leaders: PublisherLeader[]; ranked: PublisherRanked[] };
@@ -60,6 +60,7 @@ export const getPublisherPageData = createServerFn({ method: "GET" })
 					score: best.score!,
 					ciLow: best.ciLow,
 					ciHigh: best.ciHigh,
+					selfReported: best.selfReported,
 				}));
 				const top = scored.slice(0, LEADERS);
 				const widths = new Map(neighbourWindow(top, top[0]?.best.modelId ?? "", { around: LEADERS, higherIsBetter: board.higherIsBetter }).entries.map((item) => [item.entry.best.modelId, item.width]));

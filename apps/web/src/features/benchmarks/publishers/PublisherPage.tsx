@@ -11,6 +11,7 @@ import { relativeAge } from "@/components/(data)/benchmarks/BenchmarksDirectory"
 import { buildLocalizedPageMetadata } from "@/lib/auth/localized-metadata";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { SelfReportedBadge } from "@/components/(data)/benchmark/board/BenchmarkLeaderboard";
 import { formatBenchmarkValue, formatInterval, niceTicks, publisherDisplayName, unitKind, visibleLabColour, type BenchmarkScale, type PublisherRole } from "@/lib/benchmarks/boardResults";
 import { cn } from "@/lib/utils";
 import { leadBoards, publisherBoards, type PublisherBoard } from "@/lib/benchmarks/publishers";
@@ -65,7 +66,7 @@ function LeadBoard({ board, names }: { board: PublisherLeadBoard; names: string[
 						<span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{leader.rank ?? "—"}</span>
 						<span className="relative size-5 shrink-0 overflow-hidden rounded-[4px] bg-muted"><Logo id={leader.organisationId ?? leader.modelId} alt="" fill className="object-contain p-0.5" /></span>
 						<span className="min-w-0 flex-1">
-							<Link href={`/models/${leader.modelId}`} className="block truncate hover:underline">{leader.modelName}</Link>
+							<span className="flex min-w-0 items-center gap-2"><Link href={`/models/${leader.modelId}`} className="truncate hover:underline">{leader.modelName}</Link>{leader.selfReported ? <SelfReportedBadge /> : null}</span>
 							<span aria-hidden className="mt-1 block h-1.5 rounded-sm bg-muted">
 								<span className="block h-full rounded-sm" style={{ width: `${leader.barWidth}%`, backgroundColor: visibleLabColour(leader.organisationColour) ?? "var(--foreground)", opacity: 0.85 }} />
 							</span>
@@ -136,7 +137,7 @@ function RankedChart({ leads, names }: { leads: PublisherLeadBoard[]; names: str
 								<span className="text-right tabular-nums text-muted-foreground">{item.rank ?? "—"}</span>
 								<Link href={`/models/${item.modelId}`} className="flex min-w-0 items-center gap-2 hover:underline">
 									<span className="relative hidden size-4 shrink-0 overflow-hidden rounded-[3px] bg-muted sm:block"><Logo id={item.organisationId ?? item.modelId} alt="" fill className="object-contain p-px" /></span>
-									<span className="truncate">{item.modelName}</span>
+									<span className="truncate">{item.modelName}</span>{item.selfReported ? <SelfReportedBadge className="hidden sm:inline-flex" /> : null}
 								</Link>
 								<span aria-hidden className="relative h-full">
 									{gridlines}
