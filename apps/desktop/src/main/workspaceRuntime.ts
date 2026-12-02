@@ -194,6 +194,8 @@ export class WorkspaceRuntime {
 	pullRequestGuideTools?: { write: (root: string, repository: string, number: number) => Promise<"started" | "running">; read: (root: string, repository: string, number: number) => Promise<PullRequestGuideResult> };
 	/** GitHub issue reads through gh: linking and read_issue, and the context `#` references add to a prompt. Tests replace it. */
 	github: { readIssue: (root: string, repository: string, number: number) => Promise<IssueDetails>; referenceContext: (root: string, urls: string[]) => Promise<string> } = { readIssue: (root, repository, number) => readIssue(root, repository, number), referenceContext: (root, urls) => githubReferenceContext(root, urls) };
+	/** Linear and Jira issue links: a URL read through its connected account. Set by the app once its trackers load. */
+	issueTrackers?: { resolve: (url: string) => Promise<{ tracker: "linear" | "jira"; accountId: string; key: string; url: string; title: string }> };
 	/** Files an issue through gh and returns what gh prints, ending with the issue's URL; the body goes in on stdin, so no file holds it. Tests replace it. */
 	createIssue = (root: string, repository: string, title: string, body: string) => runGh(root, ["issue", "create", "--repo", repository, "--title", title, "--body-file", "-"], body);
 	/** The person's instructions for every chat, set by the app once loaded; read_global_instructions and update_global_instructions. */
@@ -1395,6 +1397,13 @@ export class WorkspaceRuntime {
 				repository = githubRepository(remote);
 			}
 			command.repository = repository; command.number = reference.number;
+		}
+		if (command.type === "link-tracker-issue") {
+			if (!this.issueTrackers) throw new Error("Linear and Jira are unavailable.");
+			this.store.getTask(command.id);
+			command.resolved = await this.issueTrackers.resolve(command.url);
+			this.store.apply(command); this.broadcast();
+			return this.store.getOverview();
 		}
 		if (command.type === "link-issue") {
 			const reference = parseIssueReference(command.reference);

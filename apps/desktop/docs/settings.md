@@ -40,6 +40,13 @@ Settings ▸ Code hosts saves tokens for GitLab, Forgejo or Gitea, Bitbucket and
 and az are installed, and names self-hosted servers whose address doesn't say what they run. Saved tokens can't be
 viewed again; save a new one to replace it or Remove to delete it. See [Other code hosts](pull-requests.md#other-code-hosts).
 
+## Issue trackers
+
+Settings ▸ Issue trackers connects Linear workspaces (a personal API key each; add one key per workspace) and Jira Cloud
+sites (site, Atlassian email and API token) for the Issues page. Phaseo asks who the key signs in as before saving it,
+keeps the key in the credential vault and lists only the workspace or site name in `issue-trackers.json`. GitHub issues
+need nothing here: they come from each project's repository through GitHub CLI. See [Issues page](chats-and-tools.md#issues-page).
+
 ## Outside agents
 
 Settings ▸ Outside agents turns on the local MCP server for agents you run yourself, sets its port, and makes and

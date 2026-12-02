@@ -146,6 +146,17 @@ Every write goes through the project's GitHub CLI login in the main process and 
 
 Live native tabs now retain their configured viewport when the tools panel remounts, even if an immediate rotate/close leaves older saved metadata. Saved preview settings apply only to a fresh unconfigured surface. Source/archive regression checks reproduce the former portrait reversion and verify both live landscape preservation and fresh phone restoration. `pnpm --filter @phaseo/desktop test:browser-viewport` runs 96 native geometry cases across four device orientations, eight fractional panel sizes and app zoom factors of 1, 1.25 and 1.5; it verifies exact page/screen dimensions, containment and centring. The evidence is written to `output/playwright/browser-viewport/geometry.json` and uploaded by Windows CI. Physical display scaling and other operating systems remain unverified.
 
+### Issues page
+
+**Issues**, under Pull requests in the Code sidebar (or **Open issues** in the command palette), lists the issues of every project's GitHub repository and of the Linear workspaces and Jira Cloud sites connected in [Settings ▸ Issue trackers](settings.md#issue-trackers).
+
+- **Group** by tracker or by project (repository, Linear team or Jira project). **Sort** by recently updated or newest created. **Search** matches titles, keys, labels, projects, statuses and people in the loaded rows.
+- **Filters**: state (Open by default, Closed, All) and assignee (Anyone, Assigned to me) are asked of each tracker; labels (every chosen one) and project narrow the rows loaded. Choices are remembered.
+- Each source reads 50 issues at a time (Load more, up to 200), following GitHub, Linear and Jira cursors. A tracker that fails is named above the list while the others still show.
+- A row opens the issue beside the list: its title, state, labels and assignees, the Markdown description, the latest 50 comments, a comment box (Ctrl+Enter posts), **Open in browser**, the chats linked to it, and **Start a chat from this issue**, which puts the issue in the new-chat composer and links it to the chat once it is sent.
+
+Every call runs in the main process with a 20-second deadline and no redirects; keys never reach the window. Agents' `link_issue` and `unlink_issue` also take Linear and Jira issue URLs from a connected workspace or site; only GitHub issues can be watched. GitLab, Azure DevOps and Forgejo issues and hover previews of issue links are not done yet.
+
 ## Project instructions
 
 Phaseo project Chats load the project's root `AGENTS.md`. Code and Plan also load directory-scoped `AGENTS.md` files when inspecting files or directories. Edit these files through the existing Files panel. Personal Chats do not load project instructions; native harnesses retain their own discovery rules.
