@@ -67,7 +67,7 @@ Google 还会在大约 10 分钟后替换每个连接。中继会利用 Google �
 
 `google/gemini-4-live` 默认响应最快。将 `thinking_level` 设为 `low`、`medium` 或 `high`，模型会在继续说话的同时在后台推理；设为 `minimal` 则使用快速默认模式。`google/gemini-3.8-live-extended-thinking` 接受 `low`（默认）、`medium` 或 `high`。其他模型会拒绝 `thinking_level`。思考 token 按文本输出计费。
 
-`voice` 可使用 Google 2,000 多个预设声音中的任意一个，按名称（`Kore`）或 ID（`en-gb-advisor-1`）指定。可通过 Google 的 `GET /v1beta/voices?type=prebuilt` 获取列表。未指定 `voice` 时，Phaseo 发送 `Puck`。
+`voice` 可使用 Google 2,000 多个预设声音中的任意一个，按名称（`Kore`）或 ID（`en-gb-advisor-1`）指定。可通过 Google 的 `GET /v1beta/voices?type=prebuilt` 获取列表。省略 `voice` 时，Live Translate 会保留说话者的声音。对于其他 Google Live 模型，Phaseo 会发送 `Puck`。
 
 ### GPT Live 会话
 

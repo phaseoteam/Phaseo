@@ -83,6 +83,24 @@ describe("RealtimeVoiceSelector", () => {
 		const names = () => [...document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].map((button) => button.querySelector("span span")?.textContent);
 		// The classic Kore is listed once (its library duplicate is dropped).
 		expect(names()).toEqual(["Kore", "Authoritative Advisor 1", "Tutor 2"]);
+		const language = document.querySelector<HTMLSelectElement>("select[aria-label=allLanguages]")!;
+		act(() => {
+			language.value = "en-US";
+			language.dispatchEvent(new Event("change", { bubbles: true }));
+		});
+		expect(names()).toEqual(["Kore"]);
+		act(() => {
+			language.value = "ja-JP";
+			language.dispatchEvent(new Event("change", { bubbles: true }));
+		});
+		act(() => root.render(<RealtimeVoiceSelector voices={[{ id: "alloy", label: "Alloy" }]} selectedVoiceId="alloy" onSelectVoice={onSelectVoice} disabled={false} />));
+		expect(names()).toEqual(["Alloy"]);
+		act(() => root.render(<RealtimeVoiceSelector voices={[{ id: "Kore", label: "Kore" }]} selectedVoiceId="Kore" onSelectVoice={onSelectVoice} disabled={false} library />));
+		act(() => {
+			const restoredLanguage = document.querySelector<HTMLSelectElement>("select[aria-label=allLanguages]")!;
+			restoredLanguage.value = "__all__";
+			restoredLanguage.dispatchEvent(new Event("change", { bubbles: true }));
+		});
 
 		const search = document.querySelector<HTMLInputElement>("input[aria-label=searchVoices]")!;
 		await act(async () => {

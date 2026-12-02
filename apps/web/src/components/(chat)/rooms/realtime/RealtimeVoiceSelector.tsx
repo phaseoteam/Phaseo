@@ -81,16 +81,16 @@ export function RealtimeVoiceSelector({
 	// Classic voices are listed first; drop their duplicates from the library list.
 	const classicNames = useMemo(() => new Set(voices.map((voice) => (voice.label ?? voice.id).toLowerCase())), [voices]);
 	const libraryOnly = useMemo(
-		() => (libraryVoices ?? []).filter((voice) => !classicNames.has(voice.name.toLowerCase())),
-		[libraryVoices, classicNames],
+		() => (libraryVoices ?? []).filter((voice) => language !== ALL_LANGUAGES || !classicNames.has(voice.name.toLowerCase())),
+		[libraryVoices, classicNames, language],
 	);
 	const languages = useMemo(
-		() => libraryLanguages(libraryOnly)
+		() => libraryLanguages(libraryVoices ?? [])
 			.map((code) => ({ code, label: liveTranslateLanguageName(code, locale) }))
 			.sort((a, b) => a.label.localeCompare(b.label, locale)),
-		[libraryOnly, locale],
+		[libraryVoices, locale],
 	);
-	const filtering = query.trim() !== "" || language !== ALL_LANGUAGES;
+	const filtering = library && (query.trim() !== "" || language !== ALL_LANGUAGES);
 	const matches = useMemo(
 		() => filterLibraryVoices(libraryOnly, { query, language: language === ALL_LANGUAGES ? null : language }),
 		[libraryOnly, query, language],
@@ -164,7 +164,7 @@ export function RealtimeVoiceSelector({
 			genderLabel(voice.gender),
 			voice.style,
 		].filter(Boolean).join(", ");
-		return row(voice.id, voice.id === selectedVoiceId, voice.name, voice.description ? `${details}. ${voice.description}` : details, () => choose(voice.id));
+		return row(voice.id, voice.id === selectedVoiceId, voice.name, details, () => choose(voice.id));
 	});
 
 	const list = (

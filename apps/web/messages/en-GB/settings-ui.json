@@ -6175,7 +6175,7 @@
 		"speakerVoiceDescription": "Keeps the speaker's own voice",
 		"searchVoices": "Search voices",
 		"allLanguages": "All languages",
-		"voiceLibraryCount": "{count} voices",
+		"voiceLibraryCount": "{count, plural, one {# voice} other {# voices}}",
 		"noVoicesMatch": "No voices match",
 		"loadingVoices": "Loading voices…",
 		"voicesLoadFailed": "Couldn't load the voice library. Showing the classic voices.",

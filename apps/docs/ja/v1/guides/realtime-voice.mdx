@@ -67,7 +67,7 @@ Google は約 10 分ごとに接続も入れ替えます。リレーは Google �
 
 `google/gemini-4-live` は既定で最も速く応答します。`thinking_level` を `low`、`medium`、`high` にすると、話し続けながらバックグラウンドで推論します。`minimal` は高速な既定値です。`google/gemini-3.8-live-extended-thinking` は `low`（既定値）、`medium`、`high` を受け付けます。その他のモデルは `thinking_level` を拒否します。思考トークンはテキスト出力として課金されます。
 
-`voice` には Google の 2,000 種類以上のプリセット音声を、名前（`Kore`）または ID（`en-gb-advisor-1`）で指定できます。一覧は Google の `GET /v1beta/voices?type=prebuilt` で取得できます。`voice` を省略すると Phaseo は `Puck` を送信します。
+`voice` には Google の 2,000 種類以上のプリセット音声を、名前（`Kore`）または ID（`en-gb-advisor-1`）で指定できます。一覧は Google の `GET /v1beta/voices?type=prebuilt` で取得できます。`voice` を省略すると、Live Translate は話者の声を維持します。他の Google Live モデルでは Phaseo は `Puck` を送信します。
 
 ### GPT Live セッション
 

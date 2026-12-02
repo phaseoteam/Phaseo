@@ -34,7 +34,7 @@ const out = voices
 		gender: voice.gender,
 		style: style(voice.persona),
 		accent: voice.accent || undefined,
-		description: voice.description || undefined,
+		description: voice.description?.replaceAll("Tamil Nadu, India Nadu, India", "Tamil Nadu, India") || undefined,
 	}))
 	.sort((a, b) => a.language.localeCompare(b.language) || a.name.localeCompare(b.name, "en", { numeric: true }));
 

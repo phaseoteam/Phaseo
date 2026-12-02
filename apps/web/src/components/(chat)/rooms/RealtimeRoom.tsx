@@ -492,7 +492,7 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 					}))
 				}
 				systemPrompt={displaySettings.systemPrompt ?? ""}
-				defaultSystemPrompt={defaultSystemPrompt}
+				defaultSystemPrompt={googleTranslate ? "" : defaultSystemPrompt}
 				onSystemPromptChange={(systemPrompt) =>
 					setDisplaySettings((current) => ({
 						...current,

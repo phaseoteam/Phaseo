@@ -67,7 +67,7 @@ Google ersetzt außerdem jede Verbindung nach etwa 10 Minuten. Das Relay verlegt
 
 `google/gemini-4-live` antwortet standardmäßig am schnellsten. Setze `thinking_level` auf `low`, `medium` oder `high`, damit das Modell im Hintergrund nachdenkt, während es weiterspricht, oder auf `minimal` für den schnellen Standard. `google/gemini-3.8-live-extended-thinking` akzeptiert `low` (Standard), `medium` oder `high`. Andere Modelle lehnen `thinking_level` ab. Denk-Tokens werden als Textausgabe abgerechnet.
 
-`voice` akzeptiert jede der über 2.000 vordefinierten Stimmen von Google, per Name (`Kore`) oder ID (`en-gb-advisor-1`). Die Liste liefert Googles `GET /v1beta/voices?type=prebuilt`. Ohne `voice` sendet Phaseo `Puck`.
+`voice` akzeptiert jede der über 2.000 vordefinierten Stimmen von Google, per Name (`Kore`) oder ID (`en-gb-advisor-1`). Die Liste liefert Googles `GET /v1beta/voices?type=prebuilt`. Ohne `voice` behält Live Translate die Stimme der sprechenden Person bei. Bei anderen Google-Live-Modellen sendet Phaseo `Puck`.
 
 ### GPT-Live-Sitzungen
 

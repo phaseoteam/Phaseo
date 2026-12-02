@@ -31,6 +31,7 @@ export function RealtimeTranslateLanguageSelector({
 			options={options}
 			// Any BCP-47 code Google supports can be typed in; the gateway validates it.
 			allowCustom
+			validateCustom={(code) => LANGUAGE_CODE.test(code)}
 			onValueChange={(next) => {
 				const code = next.trim();
 				if (LANGUAGE_CODE.test(code)) onChange(code);
