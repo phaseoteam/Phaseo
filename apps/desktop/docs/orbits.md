@@ -16,7 +16,7 @@ New Orbit asks for a name, a picture, a personality, the model and, optionally, 
 
 Everything below is in the Orbit's details (click its name), and most of it in New Orbit too:
 
-- **Picture**: any Lucide icon (searchable) or any emoji, on one of nine colours, like a contact's picture (`OrbitAvatar.tsx`, `AvatarEditor.tsx`).
+- **Picture**: any Lucide icon or any emoji, on one of nine colours, like a contact's picture. The picker (`components/IconEmojiPicker.tsx`) searches every Lucide icon by name and tag (`lucideTags.json`, from `scripts/lucide-tags.mjs`) and every emoji by name and keyword (`emojibase-data`), with categories, recently used, skin tones and arrow keys.
 - **Personality**: tone (friendly, direct, playful, formal, calm), reply length, emoji, and anything else in the person's words.
 - **Behaviour**: how readily it acts (ask often, balanced, independent) and up to 20 rules, each an action in plain words with what to do: do it without asking, ask first, or hand it to the person. Rules are instructions; the hard limit is the chat's permission setting.
 - **Check-in**: off, every day, weekdays or weekly at a time. The Orbit keeps it as one scheduled task posting in its chat; changing it tells the Orbit at once.
