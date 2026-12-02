@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "@/index";
 
-// Restricted mode on the team routes that do not resolve their workspace through
-// requireAccountWorkspace (Codex review on #3877): a restricted workspace cannot be deleted, its
-// invites cannot be removed or accepted, and its join requests cannot be decided. Leaving goes
-// through requireAccountWorkspace and is refused too.
+// Restricted mode on the team routes: a restricted workspace can't send invites, take new members
+// (accepting an invite, approving a join request) or be deleted while it is under review. Removing
+// an invite, turning a join request away and leaving are deletions, so they go ahead.
 
 const env = {
 	ENV: "development" as const,
@@ -58,9 +57,23 @@ describe("team routes for a restricted workspace", () => {
 		expect(writes).toEqual(["POST /rest/v1/rpc/delete_owned_team_workspace"]);
 	});
 
-	it("refuses to remove an invite", async () => {
+	it("refuses to send an invite", async () => {
 		const writes = stubDatabase("2026-12-01T10:00:00Z");
-		await expectRestricted(await send("DELETE", "/teams/invites/invite-1"));
+		await expectRestricted(await send("POST", "/teams/workspace-2/invites", { role: "member" }));
+		expect(writes).toEqual([]);
+	});
+
+	it("fails closed when the status can't be read for approving a join request", async () => {
+		const writes = stubDatabase(null);
+		const fetchStub = globalThis.fetch;
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const request = input instanceof Request ? input : new Request(String(input), init);
+			const url = new URL(request.url);
+			if (url.pathname.endsWith("/workspaces") && url.searchParams.get("select") === "restricted_at") return new Response(JSON.stringify({ message: "timeout" }), { status: 500 });
+			return fetchStub(input, init);
+		}));
+		const response = await send("POST", "/teams/join-requests/join-1/approve");
+		expect(response.status).toBe(503);
 		expect(writes).toEqual([]);
 	});
 
@@ -75,16 +88,30 @@ describe("team routes for a restricted workspace", () => {
 		expect(writes).toEqual([]);
 	});
 
-	it.each(["approve", "reject"])("refuses to %s a join request", async (decision) => {
+	it("refuses to approve a join request", async () => {
 		const writes = stubDatabase("2026-12-01T10:00:00Z");
-		await expectRestricted(await send("POST", `/teams/join-requests/join-1/${decision}`));
+		await expectRestricted(await send("POST", "/teams/join-requests/join-1/approve"));
 		expect(writes).toEqual([]);
 	});
 
-	it("refuses to let a member leave", async () => {
+	it("still removes an invite", async () => {
 		const writes = stubDatabase("2026-12-01T10:00:00Z");
-		await expectRestricted(await send("DELETE", "/teams/workspace-2/members/owner-1"));
-		expect(writes).toEqual([]);
+		const response = await send("DELETE", "/teams/invites/invite-1");
+		expect(response.status).toBe(200);
+		expect(writes).toEqual(["DELETE /rest/v1/workspace_invites"]);
+	});
+
+	it("still turns a join request away", async () => {
+		const writes = stubDatabase("2026-12-01T10:00:00Z");
+		const response = await send("POST", "/teams/join-requests/join-1/reject");
+		expect(response.status).toBe(200);
+		expect(writes).toEqual(["POST /rest/v1/rpc/reject_workspace_join_request"]);
+	});
+
+	it("still lets a member leave", async () => {
+		stubDatabase("2026-12-01T10:00:00Z");
+		const response = await send("DELETE", "/teams/workspace-2/members/owner-1");
+		expect(response.status).not.toBe(403);
 	});
 });
 

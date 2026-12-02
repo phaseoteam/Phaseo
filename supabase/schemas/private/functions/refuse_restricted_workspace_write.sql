@@ -8,10 +8,10 @@ declare
   v_restricted_at timestamp with time zone;
 begin
   -- The database backstop for workspace restricted mode, whichever role or route writes: a
-  -- restricted workspace cannot be deleted (staff unrestrict it first), and no key, management
-  -- key, provider key, invite or join request can be added to it, whether inserted or moved in
-  -- from another workspace (UPDATE OF workspace_id). Revoking or deleting existing keys stays
-  -- allowed.
+  -- restricted workspace cannot be deleted (staff unrestrict it first), and no invite or join
+  -- request can be added to it, whether inserted or moved in from another workspace (UPDATE OF
+  -- workspace_id). Keys, management keys and provider keys are no longer guarded here: a
+  -- restricted workspace may manage them, and the gateway refuses its keys anyway.
   if tg_op = 'DELETE' then
     if old.restricted_at is not null then
       raise exception 'workspace_restricted'

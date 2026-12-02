@@ -3927,6 +3927,7 @@
 		"selectTeam": "Selecionar equipe",
 		"code": "Código",
 		"creditCodesInvoiceDisabled": "Os códigos de crédito estão desativados para equipes com faturamento por fatura.",
+		"creditCodesWorkspaceRestricted": "Esta conta está em análise, então não é possível resgatar códigos de crédito agora. Entre em contato com support@phaseo.app se você acha que isso é um erro.",
 		"enterCreditCode": "Insira um código de crédito.",
 		"selectTeamError": "Selecione uma equipe.",
 		"selectedTeam": "equipe selecionada",
@@ -8272,14 +8273,16 @@
 	},
 	"accountReview": {
 		"title": "Sua conta está em análise",
-		"body": "Pausamos este espaço de trabalho enquanto o analisamos. Você ainda pode entrar, mas não pode usar a API, criar chaves nem fazer alterações até a análise terminar.",
+		"body": "Pausamos alguns recursos enquanto analisamos este espaço de trabalho. Solicitações de API, chat, compras, códigos de crédito, convites e integrações de saída, como webhooks, estão pausados. Você ainda pode entrar, ver seus logs e seu uso e gerenciar suas configurações e chaves.",
 		"contactPrompt": "Se você acha que isso é um engano, entre em contato e vamos verificar.",
 		"emailSupport": "Enviar e-mail ao suporte",
-		"contactForm": "Formulário de contato"
+		"contactForm": "Formulário de contato",
+		"banner": "Esta conta está em análise. Solicitações de API, chat e compras estão pausados.",
+		"bannerContact": "Falar com o suporte"
 	},
 	"workspaceRestrictions": {
 		"title": "Restrições de espaços de trabalho",
-		"description": "Membros de um espaço de trabalho restrito podem entrar, mas veem apenas uma página de conta em análise. As chaves de API dele são recusadas em cerca de um minuto e as alterações na conta ficam bloqueadas. Remover a restrição devolve o acesso completo; nada é excluído.",
+		"description": "Membros de um espaço de trabalho restrito podem entrar e usar o painel, mas as chaves de API dele são recusadas em cerca de um minuto, e chat, compras, códigos de crédito, convites, apps OAuth e integrações de saída ficam bloqueados. Remover a restrição restaura o acesso completo; nada é excluído.",
 		"restrictedList": "Espaços de trabalho restritos",
 		"results": "Resultados da busca",
 		"searchLabel": "Encontrar um espaço de trabalho",

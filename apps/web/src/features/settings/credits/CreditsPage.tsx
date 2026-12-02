@@ -18,6 +18,7 @@ import { creditsInitialDataQuery } from "./credits.functions";
 import { projectCreditRunway } from "@/lib/gateway/usage/creditRunway";
 import { getSettingsMessages } from "@/i18n/settings";
 import { isPublicLocale, type PublicLocale } from "@/i18n/routing";
+import { ReviewGate } from "@/features/account-review/AccountUnderReview";
 
 export async function getCreditsMetadata(): Promise<PageMetadata> {
 	const t = await getTranslations("SettingsUI");
@@ -84,6 +85,8 @@ function CreditsSettingsContent() {
 			/>
 
 			<div className="space-y-4">
+				{/* A restricted workspace can't buy credit or turn on auto top-up. */}
+				<ReviewGate>
 				<Card size="sm" className="py-0">
 					<CardContent className="p-0">
 						<div className="grid grid-cols-1 md:grid-cols-2">
@@ -106,6 +109,7 @@ function CreditsSettingsContent() {
 						</div>
 					</CardContent>
 				</Card>
+				</ReviewGate>
 			</div>
 
 			<StripeSandboxTestCard result={typeof searchParams.stripe_sandbox === "string" ? searchParams.stripe_sandbox : null} />

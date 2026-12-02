@@ -3927,6 +3927,7 @@
 		"selectTeam": "Select team",
 		"code": "Code",
 		"creditCodesInvoiceDisabled": "Credit codes are disabled for invoice billing teams.",
+		"creditCodesWorkspaceRestricted": "This account is under review, so credit codes can't be redeemed right now. Contact support@phaseo.app if you think this is a mistake.",
 		"enterCreditCode": "Enter a credit code.",
 		"selectTeamError": "Select a team.",
 		"selectedTeam": "selected team",
@@ -8272,14 +8273,16 @@
 	},
 	"accountReview": {
 		"title": "Your account is under review",
-		"body": "We've paused this workspace while we review it. You can still sign in, but you can't use the API, create keys or make changes until the review is finished.",
+		"body": "We've paused some features while we review this workspace. API requests, chat, purchases, credit codes, invites and outbound integrations such as webhooks are paused. You can still sign in, see your logs and usage, and manage your settings and keys.",
 		"contactPrompt": "If you think this is a mistake, contact us and we'll take a look.",
 		"emailSupport": "Email support",
-		"contactForm": "Contact form"
+		"contactForm": "Contact form",
+		"banner": "This account is under review. API requests, chat and purchases are paused.",
+		"bannerContact": "Contact support"
 	},
 	"workspaceRestrictions": {
 		"title": "Workspace restrictions",
-		"description": "Members of a restricted workspace can sign in but only see an account under review page. Its API keys are refused within about a minute and account changes are blocked. Unrestricting restores full access; nothing is deleted.",
+		"description": "Members of a restricted workspace can sign in and use the dashboard, but its API keys are refused within about a minute, and chat, purchases, credit codes, invites, OAuth apps and outbound integrations are blocked. Unrestricting restores full access; nothing is deleted.",
 		"restrictedList": "Restricted workspaces",
 		"results": "Search results",
 		"searchLabel": "Find a workspace",

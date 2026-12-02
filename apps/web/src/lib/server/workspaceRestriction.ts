@@ -9,6 +9,9 @@ type WorkspaceRestrictionClient = { from: (table: "workspaces") => any };
 export const WORKSPACE_RESTRICTED_PURCHASE_MESSAGE =
 	"This account is under review, so purchases are paused. Contact support@phaseo.app if you think this is a mistake.";
 
+export const WORKSPACE_RESTRICTED_REDEEM_MESSAGE =
+	"This account is under review, so credit codes can't be redeemed. Contact support@phaseo.app if you think this is a mistake.";
+
 export type WorkspaceRestrictionState = "restricted" | "open" | "unknown";
 
 export async function readWorkspaceRestriction(client: WorkspaceRestrictionClient, workspaceId: string): Promise<WorkspaceRestrictionState> {

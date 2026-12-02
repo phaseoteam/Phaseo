@@ -3927,6 +3927,7 @@
 		"selectTeam": "选择团队",
 		"code": "代码",
 		"creditCodesInvoiceDisabled": "采用发票计费的团队无法使用额度代码。",
+		"creditCodesWorkspaceRestricted": "此账户正在审核中，因此目前无法兑换额度码。如果你认为这是误判，请联系 support@phaseo.app。",
 		"enterCreditCode": "输入额度代码。",
 		"selectTeamError": "选择一个团队。",
 		"selectedTeam": "选定的团队",
@@ -8272,14 +8273,16 @@
 	},
 	"accountReview": {
 		"title": "你的账户正在审核中",
-		"body": "我们已暂停此工作区以便进行审核。你仍然可以登录，但在审核完成前无法使用 API、创建密钥或进行更改。",
+		"body": "在审核此工作区期间，我们暂停了部分功能。API 请求、聊天、购买、额度码、邀请以及 Webhook 等外发集成均已暂停。你仍然可以登录、查看日志和用量，并管理设置和密钥。",
 		"contactPrompt": "如果你认为这是误判，请联系我们，我们会进行核查。",
 		"emailSupport": "发送邮件给支持团队",
-		"contactForm": "联系表单"
+		"contactForm": "联系表单",
+		"banner": "此账户正在审核中。API 请求、聊天和购买已暂停。",
+		"bannerContact": "联系支持团队"
 	},
 	"workspaceRestrictions": {
 		"title": "工作区限制",
-		"description": "受限工作区的成员可以登录，但只能看到账户审核中的页面。其 API 密钥会在大约一分钟内被拒绝，账户更改也会被阻止。解除限制后即可恢复全部访问权限，不会删除任何内容。",
+		"description": "受限工作区的成员可以登录并使用控制台，但其 API 密钥会在约一分钟内被拒绝，聊天、购买、额度码、邀请、OAuth 应用和外发集成也会被阻止。解除限制即可恢复全部访问权限，不会删除任何内容。",
 		"restrictedList": "受限工作区",
 		"results": "搜索结果",
 		"searchLabel": "查找工作区",

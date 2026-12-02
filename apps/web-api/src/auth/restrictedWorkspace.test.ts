@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "@/env";
 import app from "@/index";
-import { isRestrictedRevocationRequest, WORKSPACE_RESTRICTED_MESSAGE } from "./restrictedWorkspace";
+import { isRestrictedSettingsRequest, WORKSPACE_RESTRICTED_MESSAGE } from "./restrictedWorkspace";
 
-// Workspace restricted mode in web-api: every write to a restricted workspace is refused with one 403, from the
-// shared workspace guard (requireAccountWorkspace, and the credits routes' requireWorkspace). Supabase is faked
-// at the fetch boundary.
+// Workspace restricted mode in web-api is a denylist: a restricted workspace can read and change almost
+// everything, but money in (redeeming credit, auto top-up) and outbound side effects (invites, OAuth apps,
+// webhooks, observability and notification destinations, Slack) are refused with one 403, and fail closed with a
+// 503 when the workspace's status can't be read. Supabase is faked at the fetch boundary.
 
 const env = { SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "service" } as Env;
 const executionCtx = { waitUntil: () => undefined, passThroughOnException: () => undefined, props: {} } as never;
@@ -21,9 +22,11 @@ function token() {
 type Workspace = { id: string; restricted_at: string | null };
 let workspaces: Workspace[];
 let calls: Array<{ method: string; path: string; query: string }>;
+let failWorkspaceStatus: boolean;
 
 beforeEach(() => {
 	calls = [];
+	failWorkspaceStatus = false;
 	vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 		const request = input instanceof Request ? input : new Request(String(input), init);
 		const url = new URL(request.url);
@@ -41,6 +44,8 @@ beforeEach(() => {
 			return answer(rows.map((workspace) => ({ role: "owner", workspace_id: workspace.id })));
 		}
 		if (url.pathname === "/rest/v1/workspaces" && request.method === "GET") {
+			// The restriction check's own lookup (select=restricted_at) failing; the guard's membership read still works.
+			if (failWorkspaceStatus && url.searchParams.get("select") === "restricted_at") return Response.json({ message: "timeout" }, { status: 500 });
 			const id = url.searchParams.get("id")?.replace(/^eq\./, "");
 			const owner = url.searchParams.get("owner_user_id");
 			const rows = workspaces.filter((workspace) => (id ? workspace.id === id : Boolean(owner)));
@@ -65,22 +70,41 @@ async function send(method: string, path: string, body: unknown = {}) {
 }
 
 const refusal = { error: "workspace_restricted", reason: "workspace_restricted", message: WORKSPACE_RESTRICTED_MESSAGE };
-const restrictedRoutes: Array<[method: string, path: string, body: Record<string, unknown>, label: string]> = [
+const blockedRoutes: Array<[method: string, path: string, body: Record<string, unknown>, label: string]> = [
+	["POST", `/api/account/settings/teams/${RESTRICTED}/invites`, { role: "member" }, "invite someone"],
+	["PUT", "/api/account/credits/auto-top-up", { workspaceId: RESTRICTED, enabled: true }, "turn on auto top-up"],
+	["POST", "/api/account/credits/redeem", { workspaceId: RESTRICTED, code: "WELCOME10" }, "redeem a credit code"],
+	["POST", "/api/account/credits/notification-destinations", { workspaceId: RESTRICTED, name: "Ops", type: "email", target: "ops@example.com" }, "add a notification destination"],
+	["POST", "/api/account/credits/notification-destinations/test", { workspaceId: RESTRICTED, type: "email", target: "ops@example.com" }, "send a test notification"],
+	["POST", "/api/account/settings/webhooks", { workspaceId: RESTRICTED, url: "https://example.com/hook" }, "add a webhook endpoint"],
+	["POST", "/api/account/settings/broadcast", { workspaceId: RESTRICTED, destinationId: "webhook", name: "Logs" }, "add an observability destination"],
+];
+const allowedRoutes: Array<[method: string, path: string, body: Record<string, unknown>, label: string]> = [
 	["POST", "/api/account/settings/keys", { workspaceId: RESTRICTED, name: "bot key" }, "create an API key"],
 	["POST", "/api/account/settings/management-keys", { workspaceId: RESTRICTED, template: "read_only" }, "create a management key"],
 	["POST", "/api/account/settings/byok", { workspaceId: RESTRICTED, providerId: "openai", name: "mine", value: "sk-test" }, "add a BYOK key"],
-	["POST", `/api/account/settings/teams/${RESTRICTED}/invites`, { role: "member" }, "invite someone"],
-	["PUT", "/api/account/credits/auto-top-up", { workspaceId: RESTRICTED, enabled: true }, "turn on auto top-up"],
+	["PUT", `/api/account/settings/teams/${RESTRICTED}`, { name: "Renamed" }, "rename the workspace"],
+	["PUT", "/api/account/credits/low-balance-alert", { workspaceId: RESTRICTED, enabled: true, thresholdUsd: 5 }, "change the low-balance alert"],
+	["PUT", "/api/account/credits/auto-top-up", { workspaceId: RESTRICTED, enabled: false }, "turn off auto top-up"],
+	["POST", "/api/account/settings/usage/actions", { workspaceId: RESTRICTED, operation: "funStats", args: [] }, "read usage"],
 ];
 
 describe("restricted mode in web-api", () => {
-	it.each(restrictedRoutes)("refuses %s %s (%s) for a restricted workspace before it changes anything", async (method, path, body) => {
+	it.each(blockedRoutes)("refuses %s %s (%s) for a restricted workspace before it changes anything", async (method, path, body) => {
 		workspaces = [{ id: RESTRICTED, restricted_at: "2026-12-01T10:00:00Z" }, { id: OPEN, restricted_at: null }];
 		const { status, body: payload } = await send(method, path, body);
 		expect(status).toBe(403);
 		expect(payload).toEqual(refusal);
 		// Only reads happened: the session, the membership and the workspace row.
 		expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+	});
+
+	it("refuses redeeming a credit code with the restricted message, not the generic redeem error", async () => {
+		workspaces = [{ id: RESTRICTED, restricted_at: "2026-12-01T10:00:00Z" }];
+		const { status, body } = await send("POST", "/api/account/credits/redeem", { workspaceId: RESTRICTED, code: "WELCOME10" });
+		expect(status).toBe(403);
+		expect(body?.message).toBe(WORKSPACE_RESTRICTED_MESSAGE);
+		expect(calls).not.toContainEqual(expect.objectContaining({ path: "/rest/v1/rpc/redeem_credit_code" }));
 	});
 
 	it("refuses creating an OAuth app in a restricted workspace", async () => {
@@ -95,9 +119,73 @@ describe("restricted mode in web-api", () => {
 		expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
 	});
 
-	it.each(restrictedRoutes)("lets %s %s (%s) through for an unrestricted workspace", async (method, path, body) => {
+	it.each(blockedRoutes)("lets %s %s (%s) through for an unrestricted workspace", async (method, path, body) => {
 		workspaces = [{ id: RESTRICTED, restricted_at: null }];
 		expect((await send(method, path, body)).body).not.toEqual(refusal);
+	});
+
+	it.each(allowedRoutes)("lets a restricted workspace %s %s (%s)", async (method, path, body) => {
+		workspaces = [{ id: RESTRICTED, restricted_at: "2026-12-01T10:00:00Z" }];
+		const { status, body: payload } = await send(method, path, body);
+		expect(payload).not.toEqual(refusal);
+		expect(status).not.toBe(403);
+	});
+
+	it("goes ahead with a new API key for a restricted workspace", async () => {
+		workspaces = [{ id: RESTRICTED, restricted_at: "2026-12-01T10:00:00Z" }];
+		await send("POST", "/api/account/settings/keys", { workspaceId: RESTRICTED, name: "bot key" });
+		expect(calls.some((call) => call.method !== "GET" && call.path !== "/auth/v1/user")).toBe(true);
+	});
+
+	it.each([
+		["POST", "/api/account/credits/redeem", { workspaceId: RESTRICTED, code: "WELCOME10" }],
+		["PUT", "/api/account/credits/auto-top-up", { workspaceId: RESTRICTED, enabled: true }],
+		["POST", "/api/account/credits/notification-destinations", { workspaceId: RESTRICTED, name: "Ops", type: "email", target: "ops@example.com" }],
+	] as const)("fails closed with a retryable 503 when the status can't be read: %s %s", async (method, path, body) => {
+		workspaces = [{ id: RESTRICTED, restricted_at: null }];
+		failWorkspaceStatus = true;
+		const response = await app.request(`https://phaseo.app${path}`, {
+			method,
+			headers: { authorization: `Bearer ${token()}`, "content-type": "application/json" },
+			body: JSON.stringify(body),
+		}, env, executionCtx);
+		expect(response.status).toBe(503);
+		expect(response.headers.get("retry-after")).toBe("1");
+		expect(await response.json()).toMatchObject({ error: "workspace_status_unavailable", retryable: true });
+		expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+	});
+
+	it("never looks the status up for allowed credits routes", async () => {
+		workspaces = [{ id: RESTRICTED, restricted_at: null }];
+		failWorkspaceStatus = true;
+		const { status } = await send("PUT", "/api/account/credits/low-balance-alert", { workspaceId: RESTRICTED, enabled: true, thresholdUsd: 5 });
+		expect(status).not.toBe(503);
+		expect(calls).not.toContainEqual(expect.objectContaining({ path: "/rest/v1/workspaces", query: expect.stringContaining("select=restricted_at") }));
+	});
+
+	it("refuses to send a chat message for a restricted workspace, before creating a key or calling the gateway", async () => {
+		workspaces = [{ id: RESTRICTED, restricted_at: "2026-12-01T10:00:00Z" }];
+		const response = await app.request("https://phaseo.app/api/chat/text", {
+			method: "POST",
+			headers: { authorization: `Bearer ${token()}`, "content-type": "application/json" },
+			body: JSON.stringify({ requestBody: { model: "openai/gpt-5-nano", input: "hello" } }),
+		}, { ...env, CHAT_ROUTE_KEY_SEED: "seed", KEY_PEPPER_ACTIVE: "pepper", AI_STATS_GATEWAY_URL: "https://gateway.phaseo.test" } as Env, executionCtx);
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({ error: "workspace_restricted", message: WORKSPACE_RESTRICTED_MESSAGE });
+		expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+		expect(calls.some((call) => call.path.startsWith("/v1/") || call.path === "/responses")).toBe(false);
+	});
+
+	it("fails chat closed when the workspace status can't be read", async () => {
+		workspaces = [{ id: RESTRICTED, restricted_at: null }];
+		failWorkspaceStatus = true;
+		const response = await app.request("https://phaseo.app/api/chat/text", {
+			method: "POST",
+			headers: { authorization: `Bearer ${token()}`, "content-type": "application/json" },
+			body: JSON.stringify({ requestBody: { model: "openai/gpt-5-nano", input: "hello" } }),
+		}, { ...env, CHAT_ROUTE_KEY_SEED: "seed", KEY_PEPPER_ACTIVE: "pepper", AI_STATS_GATEWAY_URL: "https://gateway.phaseo.test" } as Env, executionCtx);
+		expect(response.status).toBe(503);
+		expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
 	});
 
 	it("still lets a restricted workspace revoke an existing management key", async () => {
@@ -108,26 +196,38 @@ describe("restricted mode in web-api", () => {
 		expect(calls).toContainEqual(expect.objectContaining({ method: "DELETE", path: "/rest/v1/management_keys" }));
 	});
 
-	it("treats only credential revocations as allowed writes", () => {
+	it("matches only the settings writes with outbound side effects", () => {
 		const request = (method: string, path: string) => new Request(`https://phaseo.app${path}`, { method });
-		for (const path of [
-			"/api/account/settings/keys/k1",
-			"/api/account/settings/management-keys/mk1",
-			"/api/account/settings/byok/b1",
-			"/api/account/settings/oauth-apps/c1",
-			`/api/account/settings/teams/${RESTRICTED}/scim/tokens/t1`,
-			"/api/account/settings/trusted-workloads/policies/p1",
-		]) expect(isRestrictedRevocationRequest(request("DELETE", path))).toBe(true);
 		for (const [method, path] of [
+			["POST", `/api/account/settings/teams/${RESTRICTED}/invites`],
+			["POST", "/api/account/settings/oauth-apps"],
+			["PUT", "/api/account/settings/oauth-apps/c1"],
+			["POST", "/api/account/settings/webhooks"],
+			["PATCH", "/api/account/settings/webhooks/w1"],
+			["POST", "/api/account/settings/broadcast"],
+			["POST", "/api/account/settings/broadcast/d1/sample"],
+			["POST", "/api/account/settings/broadcast/d1/status"],
+			["POST", "/api/account/settings/slack/install"],
+			["POST", "/api/account/settings/slack/link"],
+			["PUT", "/api/account/settings/slack/custom-app"],
+		] as const) expect(isRestrictedSettingsRequest(request(method, path))).toBe(true);
+		for (const [method, path] of [
+			["GET", "/api/account/settings/webhooks"],
 			["POST", "/api/account/settings/keys"],
-			["PATCH", "/api/account/settings/keys/k1"],
+			["PUT", "/api/account/settings/keys/k1"],
 			["POST", "/api/account/settings/keys/k1/rotate"],
+			["DELETE", "/api/account/settings/keys/k1"],
+			["POST", "/api/account/settings/management-keys"],
+			["POST", "/api/account/settings/byok"],
+			["DELETE", "/api/account/settings/oauth-apps/c1"],
 			["POST", "/api/account/settings/oauth-apps/c1/regenerate-secret"],
-			["POST", `/api/account/settings/teams/${RESTRICTED}/scim/tokens`],
-			["DELETE", `/api/account/settings/teams/${RESTRICTED}`],
+			["DELETE", "/api/account/settings/webhooks/w1"],
+			["DELETE", "/api/account/settings/broadcast/d1"],
+			["PUT", "/api/account/settings/preferences"],
+			["PUT", "/api/account/settings/account/profile"],
 			["DELETE", "/api/account/settings/teams/invites/i1"],
-			["DELETE", "/api/account/settings/data-contribution/classifiers/c1"],
-		] as const) expect(isRestrictedRevocationRequest(request(method, path))).toBe(false);
+			["POST", "/api/account/settings/usage/actions"],
+		] as const) expect(isRestrictedSettingsRequest(request(method, path))).toBe(false);
 	});
 
 	it("still lets members read a restricted workspace", async () => {

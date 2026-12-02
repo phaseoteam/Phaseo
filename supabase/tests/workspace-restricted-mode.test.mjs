@@ -8,6 +8,9 @@ const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pgli
 
 const migrationName = '20261201115800_workspace_restricted_mode.sql';
 const migration = await readFile(new URL(`../migrations/${migrationName}`, import.meta.url), 'utf8');
+// Restricted mode as a denylist: the key-table backstop triggers are dropped, the rest stay.
+const softenName = '20261202102500_soften_workspace_restricted_mode.sql';
+const soften = await readFile(new URL(`../migrations/${softenName}`, import.meta.url), 'utf8');
 const schema = (path) => readFile(new URL(`../schemas/${path}`, import.meta.url), 'utf8').then((text) => text.replace(/\r\n/g, '\n').trimEnd());
 
 // The migration carries every declarative definition it changes, verbatim.
@@ -20,16 +23,22 @@ for (const path of [
   'public/functions/admin_list_workspace_restrictions.sql',
   'private/functions/gateway_context_access.sql',
   'public/functions/gateway_fetch_request_context_without_workspace_budget.sql',
-  'private/functions/refuse_restricted_workspace_write.sql',
   'public/functions/delete_owned_team_workspace.sql',
 ]) {
   assert.ok(migration.includes(await schema(path)), `migration includes ${path}`);
 }
+// The guard function's latest definition is the one the softening migration carries.
+assert.ok(soften.includes(await schema('private/functions/refuse_restricted_workspace_write.sql')), 'soften migration includes the guard function');
+assert.doesNotMatch(soften.replace(/\$function\$[\s\S]*?\$function\$/g, ''), /\b(DROP TABLE|DROP COLUMN|TRUNCATE|DELETE FROM)\b/i);
 // The database backstop: the same triggers in the migration and in each table's declarative file.
+const droppedTables = ['keys', 'management_keys', 'byok_keys'];
+for (const table of droppedTables) {
+  for (const name of ['refuse_restricted_workspace_insert', 'refuse_restricted_workspace_move']) {
+    assert.ok(soften.includes(`DROP TRIGGER IF EXISTS ${name} ON public.${table};`), `soften migration drops ${name} on ${table}`);
+    assert.ok(!(await schema(`public/tables/${table}.sql`)).includes(name), `${table}.sql no longer declares ${name}`);
+  }
+}
 const guardTriggers = [
-  ['keys', 'refuse_restricted_workspace_insert', 'BEFORE INSERT'],
-  ['management_keys', 'refuse_restricted_workspace_insert', 'BEFORE INSERT'],
-  ['byok_keys', 'refuse_restricted_workspace_insert', 'BEFORE INSERT'],
   ['workspace_invites', 'refuse_restricted_workspace_insert', 'BEFORE INSERT'],
   ['workspace_join_requests', 'refuse_restricted_workspace_insert', 'BEFORE INSERT'],
   ['workspaces', 'refuse_restricted_workspace_delete', 'BEFORE DELETE'],
@@ -116,6 +125,7 @@ try {
     grant all on public.keys, public.management_keys, public.byok_keys, public.workspace_invites, public.workspace_join_requests, public.workspaces to service_role;
   `);
   await db.exec(migration);
+  await db.exec(soften);
 
   // Sign-up auto-restriction (BEFORE INSERT on workspaces, any creation path).
   await db.query(`insert into auth.users(id,email) values
@@ -187,12 +197,16 @@ try {
   assert.equal((await rows('select * from public.admin_list_workspace_restrictions($1)', [wsA])).length, 1);
   assert.equal((await rows("select * from public.admin_list_workspace_restrictions('owner@example.com')")).length, 1);
 
-  // Database backstop, for the service role too (web-api and the gateway write with it): nothing
-  // can be added to a restricted workspace and it cannot be deleted; existing keys can still be revoked.
-  const guardedInserts = {
+  // Database backstop, for the service role too (web-api and the gateway write with it): no invite
+  // or join request can be added to a restricted workspace and it cannot be deleted. Keys,
+  // management keys and BYOK keys can be created (the gateway refuses the keys anyway).
+  const allowedInserts = {
     keys: `insert into public.keys(id,workspace_id,status,created_at) values (gen_random_uuid(),'${wsA}','active',now())`,
     management_keys: `insert into public.management_keys(workspace_id,name) values ('${wsA}','m')`,
     byok_keys: `insert into public.byok_keys(id,workspace_id,provider_id,enabled) values (gen_random_uuid(),'${wsA}','openai',true)`,
+  };
+  for (const sql of Object.values(allowedInserts)) await db.exec(sql);
+  const guardedInserts = {
     workspace_invites: `insert into public.workspace_invites(workspace_id,role) values ('${wsA}','member')`,
     workspace_join_requests: `insert into public.workspace_join_requests(workspace_id,requester_user_id) values ('${wsA}','${users.normal}')`,
   };
@@ -201,12 +215,10 @@ try {
   }
   await assert.rejects(db.query('delete from public.workspaces where id=$1', [wsA]), /workspace_restricted/, 'a restricted workspace cannot be deleted');
   await assert.rejects(db.query('delete from public.workspaces where id=$1', [botWs.id]), /workspace_restricted/, 'nor an auto-restricted one');
-  await db.exec('reset role');
   const spareKey = '20000000-0000-4000-8000-0000000000aa';
-  await db.exec(`alter table public.keys disable trigger refuse_restricted_workspace_insert;
-    insert into public.keys(id,workspace_id,status,created_at) values ('${spareKey}','${wsA}','active',now());
-    alter table public.keys enable trigger refuse_restricted_workspace_insert;`);
-  await db.exec('set role service_role');
+  await db.query(`insert into public.keys(id,workspace_id,status,created_at) values ($1,$2,'active',now())`, [spareKey, wsA]);
+  // The new key is still refused by the gateway context while the workspace is restricted.
+  assert.deepEqual((await one('select public.gateway_fetch_request_context_without_workspace_budget($1,$2,$3,$4) as value', [wsA, 'lab/model', 'responses', spareKey])).value.key_ok, expected);
   await db.query(`update public.keys set status='revoked' where id=$1`, [spareKey]);
   assert.equal((await one('select status from public.keys where id=$1', [spareKey])).status, 'revoked', 'revoking still works');
 
@@ -233,7 +245,9 @@ try {
   await assert.rejects(db.query('update public.workspace_invites set workspace_id=$1 where id=$2', [botWs.id, movable.id]), /workspace_restricted/, 'no invite moved into a restricted workspace');
   await db.query("update public.workspace_invites set role='admin', workspace_id=workspace_id where id=$1", [movable.id]);
   assert.equal((await one('select role from public.workspace_invites where id=$1', [movable.id])).role, 'admin', 'updates that keep the workspace still work');
-  await assert.rejects(db.query('update public.keys set workspace_id=$1 where id=$2', [botWs.id, keyA]), /workspace_restricted/, 'no key moved into a restricted workspace');
+  // Keys are no longer guarded: one can move into a restricted workspace (where the gateway refuses it), and back.
+  await db.query('update public.keys set workspace_id=$1 where id=$2', [botWs.id, keyA]);
+  await db.query('update public.keys set workspace_id=$1 where id=$2', [wsA, keyA]);
   await db.query('update public.workspace_invites set workspace_id=$1 where id=$2', [wsA, movable.id]);
   assert.equal((await one('select workspace_id from public.workspace_invites where id=$1', [movable.id])).workspace_id, wsA, 'moving between unrestricted workspaces still works');
   await db.exec('reset role');
@@ -305,7 +319,7 @@ try {
   assert.deepEqual(await childCounts(team), { members: 0, invites: 0, requests: 0, workspace: 0 });
   await db.exec('reset role');
 
-  console.log('Workspace restricted mode SQL: blocklist auto-restriction, inheritance, client lockout, staff RPCs, history order, gateway context refusal, publication, move refusal and atomic team delete passed.');
+  console.log('Workspace restricted mode SQL: blocklist auto-restriction, inheritance, client lockout, staff RPCs, history order, gateway context refusal, publication, key writes allowed, invite and join request refusal, move refusal and atomic team delete passed.');
 } finally {
   await db.close();
 }
