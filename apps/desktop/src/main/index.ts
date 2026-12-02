@@ -1134,6 +1134,22 @@ ipcMain.handle("workspace:update-project", (event, value: unknown) => {
 	if (!senderWindow(event) || shutdownStarted) throw new Error("Invalid project request.");
 	return workspaceRuntime.updateProject(validateProjectUpdate(value));
 });
+const projectRequestId = (value: unknown) => { if (typeof value !== "string" || !value || value.length > 200) throw new Error("Invalid project request."); return value; };
+ipcMain.handle("workspace:project-folder-state", (event, id: unknown) => {
+	if (!senderWindow(event)) throw new Error("Invalid project request.");
+	return workspaceRuntime.projectFolderState(projectRequestId(id));
+});
+// Choose folder… for a project whose folder is missing; the runtime checks the chosen folder.
+ipcMain.handle("workspace:relink-project", async (event, id: unknown) => {
+	const window = senderWindow(event);
+	if (!window || shutdownStarted) throw new Error("Invalid project request.");
+	const project = workspaceRuntime.store.getProjects().find(value => value.id === projectRequestId(id));
+	if (!project) throw new Error("Project no longer exists.");
+	const parent = path.dirname(project.directory);
+	const result = await dialog.showOpenDialog(window, { properties: ["openDirectory"], title: `Choose the folder for ${project.name}`, buttonLabel: "Choose folder", ...existingFolder(parent) ? { defaultPath: parent } : {} });
+	if (result.canceled || !result.filePaths[0]) return undefined;
+	return workspaceRuntime.relinkProject(project.id, path.resolve(result.filePaths[0]));
+});
 ipcMain.handle("workspace:paste-image", async (event, id: unknown, name: unknown, data: unknown) => {
 	if (!senderWindow(event) || typeof id !== "string" || typeof name !== "string" || name.length > 200 || !(data instanceof Uint8Array) || data.byteLength > 10 * 1024 * 1024 || shutdownStarted) throw new Error("Invalid pasted image.");
 	if (workspaceRuntime.store.getTask(id).archived) throw new Error("Restore this chat before attaching images.");
