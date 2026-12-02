@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { finalResponse, type Account, type Attachment, type Harness, type ModelOption, type Task, type WorkspaceCommand } from "../shared/workspace";
 import { agentLimitMessage, type AgentCatalog, type AgentCatalogAccount, type AgentCatalogModel, type ChildWorktree, type DelegateRequest, type PendingQuestion, type LaunchRequest, type LaunchResult, type LaunchWorkspace, type ScheduledTask, type ThreadTools, waitDefaultMs, waitMaximumMs } from "../shared/orchestration";
-import { validateMissionCommand, type Mission, type MissionCommand } from "../shared/missions";
+import { requireNextRun, validateMissionCommand, type Mission, type MissionCommand } from "../shared/missions";
 import { tagsInUse } from "../shared/tags";
 import type { WorkspaceOverview } from "../shared/workspaceOverview";
 import type { WorkspaceStore } from "./workspaceStore";
@@ -83,13 +83,13 @@ export function childPrivileges(parent: Pick<Task, "mode" | "permissionMode">, r
 	return { mode: request.mode ?? parent.mode, permissionMode: request.permissionMode ?? parent.permissionMode };
 }
 /** Harnesses an agent can target by name; ACP agents need a configured agent and are only reachable by inheritance. */
-const delegationHarnesses = ["phaseo", "codex", "claude", "opencode", "pi", "cursor", "grok"] as const satisfies readonly Harness[];
+const delegationHarnesses = ["phaseo", "codex", "claude", "opencode", "pi", "cursor", "grok", "antigravity"] as const satisfies readonly Harness[];
 const accountRequired = (harness: Harness) => harness === "phaseo" || harness === "cursor";
 const harnessName: Partial<Record<Harness, string>> = { phaseo: "Phaseo", cursor: "Cursor" };
 const catalogBytes = 60000;
 type PreparedLaunch = { request: LaunchRequest; worktree?: { sourceId: string; branch: string; baseRef: string }; command: Extract<WorkspaceCommand, { type: "create-task" }> };
 const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
-const scheduledTask = ({ id, title, prompt, templateTaskId, threadTaskId, schedule, enabled, nextRunAt, lastRunAt, lastTaskId, lastStatus, runCount, error }: Mission): ScheduledTask => ({ id, title, prompt: prompt.slice(0, 8000), templateTaskId, ...(threadTaskId ? { threadTaskId } : {}), schedule, enabled, nextRunAt, lastRunAt, lastTaskId, lastStatus, runCount, error });
+const scheduledTask = ({ id, title, prompt, templateTaskId, threadTaskId, schedule, enabled, nextRunAt, lastRunAt, lastTaskId, lastStatus, runCount, error, missedAt }: Mission): ScheduledTask => ({ id, title, prompt: prompt.slice(0, 8000), templateTaskId, ...(threadTaskId ? { threadTaskId } : {}), schedule, enabled, nextRunAt, lastRunAt, lastTaskId, lastStatus, runCount, error, ...(missedAt ? { missedAt } : {}) });
 
 export class WorkspaceThreads {
 	private readonly listeners = new Set<() => void>();
@@ -752,6 +752,8 @@ export class WorkspaceThreads {
 				const { caller, command } = this.scheduler(parentId, "Scheduling a task"), templateTaskId = request.templateTaskId ?? parentId;
 				if (request.postInThisChat && templateTaskId !== parentId) throw new Error("A schedule that posts in this chat runs like this chat; omit templateTaskId.");
 				this.assertTemplate(caller, templateTaskId);
+				// Refused before saving, so a one-off in the past leaves no paused task behind.
+				if (request.enabled !== false) requireNextRun(request.schedule, Date.now());
 				const before = new Set(this.host.store.missions.list().map(mission => mission.id));
 				const saved = command(validateMissionCommand({ type: "save", title: request.title, prompt: request.prompt, templateTaskId, ...(request.postInThisChat ? { threadTaskId: parentId } : {}), schedule: request.schedule })).find(mission => !before.has(mission.id));
 				if (!saved) throw new Error("The schedule could not be saved.");

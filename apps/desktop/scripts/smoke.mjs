@@ -77,7 +77,7 @@ app.whenReady().then(async () => {
 			const initial = await api.get();
 			if (initial.tasks.length) throw new Error('Isolated workspace is not empty');
 			const installations = await api.installations();
-			if (installations.length !== 6 || new Set(installations.map(value=>value.harness)).size !== 6) throw new Error('Harness installation bridge returned incomplete rows');
+			if (installations.length !== 7 || new Set(installations.map(value=>value.harness)).size !== 7) throw new Error('Harness installation bridge returned incomplete rows');
 			for (const value of installations) {
 				if (['codex','claude','pi','grok'].includes(value.harness) && value.installed && !/^[0-9]+[.][0-9]+[.][0-9]+/.test(value.version ?? '')) throw new Error('Installed CLI has no confirmed version');
 				if (!value.installed && !value.error) throw new Error('Unavailable harness has no installation feedback');

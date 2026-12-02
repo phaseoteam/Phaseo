@@ -83,6 +83,7 @@ describe("UsageHubs", () => {
 		const [hub] = await hubs.request({ type: "add", url: "http://hub.local:8317", key: "secret" }) as UsageHub[];
 		const snapshot = await hubs.request({ type: "check", id: hub.id }) as UsageHubSnapshot;
 		expect(snapshot.skipped).toBe(1);
+		expect(snapshot.unreadProviders).toEqual(["gemini"]);
 		expect(snapshot.accounts.map(account => [account.id, account.provider, account.email])).toEqual([["codex.json", "codex", "a@example.invalid"], ["claude.json", "claude", "b@example.invalid"], ["broken.json", "claude", undefined]]);
 		expect(snapshot.accounts[0].status).toMatchObject({ plan: "ChatGPT Plus", identity: "a@example.invalid", usage: [{ primary: { usedPercent: 40, windowDurationMins: 300 } }] });
 		expect(snapshot.accounts[1].status).toMatchObject({ plan: "Claude Max 5x", usage: [{ primary: { usedPercent: 20 } }] });

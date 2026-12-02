@@ -3,7 +3,7 @@ import type { AccountStatus } from "./workspace";
 /** A CLIProxyAPI hub whose accounts' limits Phaseo reads. Its management key stays in secure storage. */
 export type UsageHub = { id: string; label: string; url: string; createdAt: string };
 export type UsageHubAccount = { id: string; provider: "codex" | "claude"; email?: string; status: AccountStatus };
-export type UsageHubSnapshot = { hubId: string; checkedAt: string; accounts: UsageHubAccount[]; /** Accounts on the hub for providers Phaseo can't read limits for. */ skipped: number; error?: string };
+export type UsageHubSnapshot = { hubId: string; checkedAt: string; accounts: UsageHubAccount[]; /** Accounts on the hub for providers Phaseo can't read limits for. */ skipped: number; /** Those providers, as the hub names them. */ unreadProviders?: string[]; error?: string };
 
 export type UsageHubRequest =
 	| { type: "list" }

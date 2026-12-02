@@ -56,6 +56,15 @@ describe("ScaleDown Classify-1", () => {
 			expect(mock.calls[0].bodyJson.questions).toEqual({ urgent: { type: "noul", instructions: "{\"ask\":\"Is it urgent?\"}" } });
 		} finally { mock.restore(); }
 	});
+	it("sends structured state as JSON text, which ScaleDown requires", async () => {
+		const mock = installFetchMock([{ match: () => true,
+			response: jsonResponse({ answers: { category: { type: "choice", choice: "billing", probabilities: { billing: 0.9, technical: 0.1 }, confidence: 0.9 } }, usage: { input_tokens: 30, output_tokens: 1 } }) }]);
+		try {
+			const result = await executor(argsFor({ state: { customer_message: "Charged twice", days_waiting: 3 } } as Partial<IRDecisionsRequest>));
+			expect(result.upstream.status).toBe(200);
+			expect(mock.calls[0].bodyJson.state).toBe("{\"customer_message\":\"Charged twice\",\"days_waiting\":3}");
+		} finally { mock.restore(); }
+	});
 	it.each([
 		{ images: ["data:image/png;base64,eA=="] },
 		{ questions: { one: { type: "choice", instructions: "Pick", criteria: { only: "One option" } } } },

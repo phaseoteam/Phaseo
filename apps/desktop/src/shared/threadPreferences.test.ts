@@ -6,7 +6,7 @@ describe("threads preferences", () => {
 	it("gives older saved preferences today's behaviour", () => {
 		expect(validateThreadPreferences(undefined)).toEqual(defaultThreadPreferences);
 		expect(validateThreadPreferences({})).toEqual(defaultThreadPreferences);
-		expect(defaultThreadPreferences).toMatchObject({ autoResumeLimited: false, snoozeLimited: false, continueAfterRestart: true, idleCompaction: "onReturn", responseStreaming: "live", providerHealthMinutes: 10, providerUpdateChecks: true, recordingsAfterDays: null, logsAfterDays: null });
+		expect(defaultThreadPreferences).toMatchObject({ autoResumeLimited: false, snoozeLimited: false, continueAfterRestart: true, idleCompaction: "onReturn", responseStreaming: "live", providerHealthMinutes: 10, providerUpdateChecks: true, keepAwake: true, recordingsAfterDays: null, logsAfterDays: null });
 		expect(defaultThreadPreferences.snoozePresets).toEqual(defaultSnoozePresets);
 		const { threads, ...older } = defaultPreferences;
 		expect(validatePreferences(older).threads).toEqual(threads);
@@ -20,6 +20,7 @@ describe("threads preferences", () => {
 	it("rejects values that are present but invalid, with a readable reason", () => {
 		expect(() => validateThreadPreferences([])).toThrow("Invalid threads preferences.");
 		expect(() => validateThreadPreferences({ autoResumeLimited: "yes" })).toThrow("Invalid threads setting.");
+		expect(() => validateThreadPreferences({ keepAwake: "on" })).toThrow("Invalid threads setting.");
 		expect(() => validateThreadPreferences({ idleCompaction: "always" })).toThrow("Choose when to compact idle chats.");
 		expect(() => validateThreadPreferences({ responseStreaming: "word" })).toThrow("Choose how responses stream.");
 		expect(() => validateThreadPreferences({ providerHealthMinutes: 0 })).toThrow("Agent checks");

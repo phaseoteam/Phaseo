@@ -86,7 +86,7 @@ describe("desktop missions", () => {
 	});
 	it("validates intervals and computes the next selected local weekday", () => {
 		expect(() => validateMissionCommand({ type: "save", title: "Name", prompt: "Instruction", templateTaskId: "task", schedule: { type: "interval", minutes: 0 } })).toThrow();
-		const after = new Date(2026, 9, 5, 10, 0, 0); const next = new Date(nextMissionRun({ type: "daily", time: "09:30", weekdays: [1] }, after.getTime())); expect(next.getDay()).toBe(1); expect(next.getHours()).toBe(9); expect(next.getMinutes()).toBe(30); expect(next.getDate()).toBe(12);
+		const after = new Date(2026, 9, 5, 10, 0, 0); const next = new Date(nextMissionRun({ type: "daily", time: "09:30", weekdays: [1] }, after.getTime())!); expect(next.getDay()).toBe(1); expect(next.getHours()).toBe(9); expect(next.getMinutes()).toBe(30); expect(next.getDate()).toBe(12);
 	});
 	it("blocks new runs while an older mission task has been resumed", async () => {
 		const value = fixture(); try {

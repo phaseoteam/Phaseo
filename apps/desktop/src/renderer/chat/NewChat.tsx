@@ -20,7 +20,7 @@ import { ComposerOverflowMenu, ModeBlock, PermissionMenu, PermissionsFooterMenu,
 import { useComposerMenu } from "./ComposerMenu";
 import { openModelPickerEvent, useModelSettingActions, type ComposerAction } from "./composerActions";
 import { useComposerEditor } from "./composerEditor";
-import { composeMessage, mentionToken } from "../lib/mentions";
+import { composeMessage, mentionToken, type Mention } from "../lib/mentions";
 import { endTriage, startTriage, useTriage } from "../shell/Triage";
 import { triageTitle, withoutPlaybookLink, type TriagePreparation } from "../../shared/triage";
 import { Switch } from "../components/ui/switch";
@@ -188,6 +188,16 @@ export function NewChat() {
 		finally { setBusy(false); }
 	}
 
+	/** A drawn-on image takes the original's place under a new id, so its chips and thumbnail show the drawing. */
+	async function replaceImage(image: Mention, file: File) {
+		if (file.size > 10 * 1024 * 1024) { setError("Attach up to 10 files, each under 10 MB."); return false; }
+		const id = crypto.randomUUID();
+		// The original stays while the draft lasts: undo in the message box brings its chip back. Only images whose chips
+		// are in the message are sent, so a kept original costs nothing.
+		setImages(current => ({ ...current, [id]: file }));
+		editor.replace(image.ref, { kind: "image", ref: id, label: file.name });
+		return true;
+	}
 	function addImages(files: File[]) {
 		// Images, PDFs and text upload once the chat exists; the main process checks each then.
 		const added = files.filter(file => file.size > 0 || file.type);
@@ -221,7 +231,7 @@ export function NewChat() {
 				{triaging ? <TriageStatus onRetry={() => { if (api) { endTriage(); startTriage(api); } }} /> : code && <div className="mt-4 flex justify-center">{projectMenu}</div>}
 			</div>
 			<input ref={fileInput} type="file" multiple hidden onChange={event => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ""; addImages(files); editor.focus("end"); }} />
-			<Composer size="large" editor={editor} onSubmit={() => void submit()} disabled={busy} canSend={canSend} collapsible={false} files={images}
+			<Composer size="large" editor={editor} onSubmit={() => void submit()} disabled={busy} canSend={canSend} collapsible={false} files={images} onAnnotate={replaceImage}
 				menu={menu}
 				attach={{ onClick: () => fileInput.current?.click(), disabled: busy }}
 				chips={compare || fanOut ? <>

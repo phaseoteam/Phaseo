@@ -2,14 +2,14 @@
  * Workspace preferences for usage limit resumes and snoozes, snooze times, restarts, idle compaction, response streaming, provider checks and storage retention (Settings → Threads, Maintenance and Agents). Saved with the rest in WorkspacePreferences.threads.
  * autoResumeLimited resumes a chat on its own agent and plan when its usage limit resets; snoozeLimited snoozes it until then. continueAfterRestart resumes chats a quit or crash interrupted, instead of offering to.
  * idleCompaction compacts large idle chats: when you come back to one, or just before its prompt cache expires. responseStreaming is how a running answer appears. providerHealthMinutes is how often agent CLIs are re-checked (null never);
- * providerUpdateChecks looks for newer agent CLI versions. recordingsAfterDays and logsAfterDays remove browser recordings and old log files after that many days (null keeps them).
+ * providerUpdateChecks looks for newer agent CLI versions. keepAwake stops the computer sleeping while any chat works. recordingsAfterDays and logsAfterDays remove browser recordings and old log files after that many days (null keeps them).
  */
 export type SnoozePresetDay = "today" | "tomorrow" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
 /** `after` wakes a fixed time from now; `at` wakes at a local time, a weekday being its next occurrence after today. */
 export type SnoozePreset = { kind: "after"; minutes: number } | { kind: "at"; day: SnoozePresetDay; time: string };
 export type IdleCompactionMode = "off" | "onReturn" | "beforeCacheExpires";
 export type ResponseStreamingMode = "live" | "paragraph" | "turn";
-export type ThreadPreferences = { autoResumeLimited: boolean; snoozeLimited: boolean; snoozePresets: SnoozePreset[]; continueAfterRestart: boolean; idleCompaction: IdleCompactionMode; responseStreaming: ResponseStreamingMode; providerHealthMinutes: number | null; providerUpdateChecks: boolean; recordingsAfterDays: number | null; logsAfterDays: number | null };
+export type ThreadPreferences = { autoResumeLimited: boolean; snoozeLimited: boolean; snoozePresets: SnoozePreset[]; continueAfterRestart: boolean; idleCompaction: IdleCompactionMode; responseStreaming: ResponseStreamingMode; providerHealthMinutes: number | null; providerUpdateChecks: boolean; keepAwake: boolean; recordingsAfterDays: number | null; logsAfterDays: number | null };
 
 export const snoozePresetDays: SnoozePresetDay[] = ["today", "tomorrow", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 export const snoozePresetLimits = { maximum: 8, maximumMinutes: 30 * 24 * 60 };
@@ -20,7 +20,7 @@ export const responseStreamingModes: ResponseStreamingMode[] = ["live", "paragra
 /** Minutes between agent CLI checks. Ten is how often the app has always checked. */
 export const providerHealthOptions = [1, 5, 10, 30, 60];
 export const retentionDays = { minimum: 1, maximum: 3650 };
-export const defaultThreadPreferences: ThreadPreferences = { autoResumeLimited: false, snoozeLimited: false, snoozePresets: defaultSnoozePresets, continueAfterRestart: true, idleCompaction: "onReturn", responseStreaming: "live", providerHealthMinutes: 10, providerUpdateChecks: true, recordingsAfterDays: null, logsAfterDays: null };
+export const defaultThreadPreferences: ThreadPreferences = { autoResumeLimited: false, snoozeLimited: false, snoozePresets: defaultSnoozePresets, continueAfterRestart: true, idleCompaction: "onReturn", responseStreaming: "live", providerHealthMinutes: 10, providerUpdateChecks: true, keepAwake: true, recordingsAfterDays: null, logsAfterDays: null };
 
 /** "after:60" or "at:monday:09:00": two presets with the same id are the same menu choice. */
 export const snoozePresetId = (preset: SnoozePreset) => preset.kind === "after" ? `after:${preset.minutes}` : `at:${preset.day}:${preset.time}`;
@@ -48,7 +48,7 @@ export function validateThreadPreferences(value: unknown): ThreadPreferences {
 		idleCompaction: read("idleCompaction", entry => idleCompactionModes.includes(entry as IdleCompactionMode), "Choose when to compact idle chats."),
 		responseStreaming: read("responseStreaming", entry => responseStreamingModes.includes(entry as ResponseStreamingMode), "Choose how responses stream."),
 		providerHealthMinutes: read("providerHealthMinutes", entry => entry === null || (typeof entry === "number" && Number.isInteger(entry) && entry >= 1 && entry <= 1440), "Agent checks must run every 1 to 1,440 minutes, or never."),
-		providerUpdateChecks: flag("providerUpdateChecks"),
+		providerUpdateChecks: flag("providerUpdateChecks"), keepAwake: flag("keepAwake"),
 		recordingsAfterDays: read("recordingsAfterDays", days, `Keep browser recordings for ${retentionDays.minimum} to ${retentionDays.maximum} days, or forever.`),
 		logsAfterDays: read("logsAfterDays", days, `Keep logs for ${retentionDays.minimum} to ${retentionDays.maximum} days, or forever.`),
 	};
