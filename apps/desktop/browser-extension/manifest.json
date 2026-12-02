@@ -2,7 +2,7 @@
 	"manifest_version": 3,
 	"name": "Phaseo",
 	"short_name": "Phaseo",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"description": "Lets Phaseo agents use your browser with your logins: in background tabs they open, and in tabs you lend them.",
 	"minimum_chrome_version": "116",
 	"permissions": ["alarms", "debugger", "downloads", "storage", "tabGroups", "tabs", "webNavigation"],
