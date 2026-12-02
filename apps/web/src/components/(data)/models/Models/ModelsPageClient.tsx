@@ -4,6 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 // the first cards in a streamed block revealed by script instead of in the HTML.
 import ModelsDisplay from "./ModelsDisplay";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { modelsListCataloguePath, modelsListFirstPaintQuery, modelsListFirstPaintQueryKey } from "@/features/models/page.queries";
 import type { ModelsPageData } from "./modelsDisplay.types";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/lib/query/models";
 import { compactModelsPageData, expandModelsPageData } from "@/lib/query/modelsPageCompaction";
 import { useRefetchOnResume } from "@/lib/query/refetchOnResume";
+import { prefetchFromStream } from "@/lib/web-api/streamPrefetch";
 import { ModelsPageSkeleton } from "./ModelsPageSkeleton";
 import type { AuthenticatedProviderCatalogPreview } from "@/lib/query/providerCatalogPreviews";
 import { WEB_QUERY_POLICIES } from "@/lib/query/policies";
@@ -78,6 +80,10 @@ function ModelsPageDataClient(props: ModelsPageClientProps) {
 		queryClient.getQueryState(modelsListFirstPaintQueryKey(catalogueVersion, scope)) !== undefined
 		&& queryClient.getQueryData(catalogueQueryOptions({ ...props, scope }).queryKey) === undefined,
 	);
+	// The browser fetches the whole catalogue as soon as it hydrates; the HTML
+	// starts that request so it runs while the page's JavaScript downloads.
+	const router = useRouter({ warn: false });
+	if (firstPaint) prefetchFromStream(router, modelsListCataloguePath(catalogueVersion));
 	return firstPaint
 		? <FirstPaintModelsPageData {...props} scope={scope} catalogueVersion={catalogueVersion} />
 		: <FullModelsPageData {...props} scope={scope} />;

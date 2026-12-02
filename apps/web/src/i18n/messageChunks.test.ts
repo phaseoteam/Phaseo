@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { chunkOf, isChunkId, mergeChunk, messageBootstrapScript, messagePrefetchSource, pickChunk } from "./messageChunks";
+import { chunkOf, isChunkId, mergeChunk, messageBootstrapScript, messageInlineSource, pickChunk } from "./messageChunks";
 
 describe("chunkOf", () => {
 	it("splits large namespaces by their second-level key", () => {
@@ -63,7 +63,7 @@ describe("chunk ids", () => {
 
 describe("stream scripts", () => {
 	it("are plain statements that cannot close the script element", () => {
-		for (const source of [messageBootstrapScript("en-GB"), messagePrefetchSource("Catalogue.models")]) {
+		for (const source of [messageBootstrapScript("en-GB"), messageInlineSource("Catalogue.models", { title: "</script><!--" })]) {
 			expect(source).not.toContain("</");
 			expect(source).not.toContain("<!--");
 			expect(() => new Function(source)).not.toThrow();
@@ -71,23 +71,24 @@ describe("stream scripts", () => {
 	});
 
 	it("escape values that could end the script element or a line", () => {
-		const source = messagePrefetchSource("x</script><script>alert(1)</script>&\u2028");
-		expect(source.slice(source.indexOf(".need("))).not.toMatch(/[<>&\u2028]/);
+		const source = messageInlineSource("x</script><script>alert(1)</script>&\u2028", { a: "</script>&\u2028\u2029" });
+		expect(source.slice(source.indexOf(".put("))).not.toMatch(/[<>&\u2028\u2029]/);
 		expect(() => new Function("self", "__phaseoMessages", source)).not.toThrow();
 		expect(messageBootstrapScript("en-GB</script>")).not.toContain("</script>");
 	});
 
-	it("fetch each chunk once through the bootstrap global", async () => {
+	it("hand over the page's chunks and fetch any other chunk once", async () => {
 		const requested: string[] = [];
 		const scope = { fetch: async (url: string) => { requested.push(url); return { ok: true, json: async () => ({ url }) }; } } as Record<string, unknown>;
 		scope.self = scope;
 		new Function("self", "fetch", messageBootstrapScript("fr-FR"))(scope, scope.fetch);
-		const need = (chunk: string) => new Function("self", "__phaseoMessages", messagePrefetchSource(chunk))(scope, scope.__phaseoMessages);
-		need("Catalogue.models");
-		need("Catalogue.models");
-		need("Auth");
-		expect(requested).toHaveLength(2);
-		expect(requested[0]).toMatch(/^\/api\/i18n\/fr-FR\/Catalogue\.models\?v=/);
-		await expect((scope.__phaseoMessages as { requests: Record<string, Promise<unknown>> }).requests.Auth).resolves.toEqual({ url: requested[1] });
+		const prefetch = scope.__phaseoMessages as { values: Record<string, unknown>; need: (chunk: string) => Promise<unknown> };
+		new Function("self", "__phaseoMessages", messageInlineSource("Catalogue.models", { title: "Modèles" }))(scope, prefetch);
+		expect(prefetch.values["Catalogue.models"]).toEqual({ title: "Modèles" });
+		await expect(prefetch.need("Catalogue.models")).resolves.toEqual({ title: "Modèles" });
+		void prefetch.need("Auth");
+		void prefetch.need("Auth");
+		expect(requested).toHaveLength(1);
+		expect(requested[0]).toMatch(/^\/api\/i18n\/fr-FR\/Auth\?v=/);
 	});
 });

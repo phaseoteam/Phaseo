@@ -72,6 +72,29 @@ describe("chunk loading in the browser", () => {
 		expect(container.textContent).toBe("Models");
 	});
 
+	it("renders a chunk the page's HTML carried without fetching or waiting", async () => {
+		const fetchSpy = vi.fn(async () => ({ ok: true, json: async () => ({}) }));
+		vi.stubGlobal("fetch", fetchSpy);
+		vi.stubGlobal("__phaseoMessages", {
+			locale: "test-inline",
+			values: { "Catalogue.models": { title: "Inline" } },
+			need: () => Promise.reject(new Error("not carried")),
+		});
+		function Title() {
+			const t = useTranslations("Catalogue.models" as never) as unknown as T;
+			return <h1>{t("title")}</h1>;
+		}
+		await show(
+			<AppIntlProvider locale="en-GB" messages={getClientMessages("test-inline") as never}>
+				<Suspense fallback={<p>loading</p>}>
+					<Title />
+				</Suspense>
+			</AppIntlProvider>,
+		);
+		expect(container.textContent).toBe("Inline");
+		expect(fetchSpy).not.toHaveBeenCalled();
+	});
+
 	it("loads the chunk that a key read without a namespace names", async () => {
 		vi.stubGlobal("fetch", async (url: string) => ({ ok: true, json: async () => (url.includes("/Common.nav?") ? { home: "Home" } : {}) }));
 		function Nav() {
