@@ -83,6 +83,8 @@ import { executor as modalText } from "./modal/text-generate";
 import { executor as assemblyaiSpeech } from "./assemblyai/audio-speech";
 import { executor as assemblyaiTranscription } from "./assemblyai/audio-transcription";
 import { executor as speechifySpeech } from "./speechify/audio-speech";
+import { executor as fishAudioSpeech } from "./fish-audio/audio-speech";
+import { executor as fishAudioTranscription } from "./fish-audio/audio-transcription";
 import { executor as lgText } from "./lg/text-generate";
 import { executor as arceeText } from "./arcee/text-generate";
 import { executor as alibabaCloudText } from "./alibaba-cloud/text-generate";
@@ -332,6 +334,10 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	},
 	speechify: {
 		"audio.speech": speechifySpeech,
+	},
+	"fish-audio": {
+		"audio.speech": fishAudioSpeech,
+		"audio.transcription": fishAudioTranscription,
 	},
 	akashml: {
 		"text.generate": akashmlText,
