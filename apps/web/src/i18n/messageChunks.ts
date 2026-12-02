@@ -5,10 +5,12 @@
 // which the browser fetches while idle so strings used later (toasts, dialogs,
 // the next page) are already there.
 //
-// The server records the chunks a page renders and adds a script to the stream
-// for each (see RootIntlProvider), so the browser fetches them alongside the
-// page's JavaScript; a component that needs a chunk the browser lacks waits for
-// it (see useTranslations in ./react).
+// The server records the chunks a page renders and writes each into the HTML
+// stream (see ./messageStore), so hydrating never waits on a request. A
+// component that needs a chunk the browser lacks fetches it and waits (see
+// useTranslations in ./react).
+
+import { scriptLiteral } from "@/lib/start/inlineScript";
 
 declare const __PHASEO_BUILD_ID__: string;
 
@@ -66,34 +68,22 @@ export function mergeChunk(messages: Record<string, unknown>, chunk: string, val
 	if (!(top in messages)) messages[top] = value;
 }
 
-/**
- * A JavaScript string literal that is safe inside an inline <script>: JSON with
- * the characters that could end the element or a line escaped.
- */
-function scriptString(value: string): string {
-	return JSON.stringify(value)
-		.replace(/</g, "\\u003c")
-		.replace(/>/g, "\\u003e")
-		.replace(/&/g, "\\u0026")
-		.replace(/\u2028/g, "\\u2028")
-		.replace(/\u2029/g, "\\u2029");
-}
-
 /** Name of the global the head script defines (see messageBootstrapScript). */
 export const MESSAGE_PREFETCH_GLOBAL = "__phaseoMessages";
 
 /**
- * Runs in <head> before the page body. `__phaseoMessages.need(chunk)` starts
- * fetching a chunk once; the scripts the server adds to the stream call it, and
- * the client store picks the requests up instead of fetching again.
+ * Runs in <head> before the page body. The scripts the server adds to the
+ * stream call `__phaseoMessages.put(chunk, messages)` for each chunk the page
+ * rendered, and the client store reads `values` synchronously. `need(chunk)`
+ * returns a chunk, fetching it once when the page did not include it.
  */
 export function messageBootstrapScript(locale: string): string {
-	const prefix = scriptString(`/api/i18n/${locale}/`);
-	const suffix = scriptString(`?v=${__PHASEO_BUILD_ID__}`);
-	return `(()=>{const r={};self.${MESSAGE_PREFETCH_GLOBAL}={locale:${scriptString(locale)},requests:r,need(c){return r[c]||(r[c]=fetch(${prefix}+c+${suffix},{credentials:"omit"}).then(s=>{if(!s.ok)throw new Error("Messages "+c+" returned "+s.status);return s.json()}))}}})()`;
+	const prefix = scriptLiteral(`/api/i18n/${locale}/`);
+	const suffix = scriptLiteral(`?v=${__PHASEO_BUILD_ID__}`);
+	return `(()=>{const r={},v={};self.${MESSAGE_PREFETCH_GLOBAL}={locale:${scriptLiteral(locale)},requests:r,values:v,put(c,m){v[c]=m},need(c){if(Object.hasOwn(v,c))return Promise.resolve(v[c]);return r[c]||(r[c]=fetch(${prefix}+c+${suffix},{credentials:"omit"}).then(s=>{if(!s.ok)throw new Error("Messages "+c+" returned "+s.status);return s.json()}))}}})()`;
 }
 
-/** The stream script that starts fetching one chunk. */
-export function messagePrefetchSource(chunk: string): string {
-	return `self.${MESSAGE_PREFETCH_GLOBAL}&&${MESSAGE_PREFETCH_GLOBAL}.need(${scriptString(chunk)})`;
+/** The stream script that hands the browser one chunk the page rendered. */
+export function messageInlineSource(chunk: string, messages: unknown): string {
+	return `self.${MESSAGE_PREFETCH_GLOBAL}&&${MESSAGE_PREFETCH_GLOBAL}.put(${scriptLiteral(chunk)},${scriptLiteral(messages)})`;
 }

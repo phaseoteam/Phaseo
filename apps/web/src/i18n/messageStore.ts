@@ -2,12 +2,13 @@
 // chunk it reads is there (see ./messageChunks for the chunk layout).
 //
 // Server: the provider holds the locale's whole catalogue, and each chunk a
-// render reads is recorded once per request and added to the HTML stream as a
-// script that starts fetching it, so the browser asks for exactly the page's
-// chunks while its JavaScript downloads.
+// render reads is written into the HTML stream once per request, so the
+// browser has the page's chunks before it hydrates and never waits on a
+// request for them. (Fetching them instead cost up to a second on a slow
+// device or a cold Worker, and hydration waited for the slowest.)
 //
 // Browser: the provider holds a tree that starts with empty split namespaces
-// and fills in place as chunks arrive. A render that reads a missing chunk
+// and fills in place: from the page's own chunks first, then by fetching. A render that reads a missing chunk
 // suspends until it has loaded; anywhere else (an event handler) the chunk
 // starts loading and the read falls back. Once a chunk loads, the rest of its
 // namespace loads while the browser is idle, so later strings are ready.
@@ -18,13 +19,15 @@ import {
 	MESSAGE_PREFETCH_GLOBAL,
 	mergeChunk,
 	messageChunkUrl,
-	messagePrefetchSource,
+	messageInlineSource,
+	pickChunk,
 	SPLIT_NAMESPACES,
 } from "./messageChunks";
+import { pushStreamScript } from "@/lib/start/inlineScript";
 
 type MessageTree = Record<string, unknown>;
 
-type PrefetchGlobal = { locale: string; need: (chunk: string) => Promise<unknown> };
+type PrefetchGlobal = { locale: string; values?: Record<string, unknown>; need: (chunk: string) => Promise<unknown> };
 
 type ClientStore = {
 	locale: string;
@@ -32,11 +35,6 @@ type ClientStore = {
 	loaded: Set<string>;
 	pending: Map<string, Promise<void>>;
 	idleQueued: Set<string>;
-};
-
-/** The router's server-render hooks this module uses (internal to TanStack Router). */
-type StreamingRouter = {
-	serverSsr?: { hydrationScripts?: { pushSource?: (source: string) => boolean } };
 };
 
 const clientStores = new Map<string, ClientStore>();
@@ -51,14 +49,16 @@ export function registerServerMessages(messages: object): void {
 	serverTrees.add(messages);
 }
 
-function recordChunk(router: StreamingRouter | undefined, chunk: string): void {
+function recordChunk(router: unknown, messages: object, chunk: string): void {
 	// Chunk names come from message paths, which can be built from data.
-	if (!router || !isChunkId(chunk)) return;
+	if (!router || typeof router !== "object" || !isChunkId(chunk)) return;
 	let chunks = recordedChunks.get(router);
 	if (!chunks) recordedChunks.set(router, (chunks = new Set()));
 	if (chunks.has(chunk)) return;
 	chunks.add(chunk);
-	router.serverSsr?.hydrationScripts?.pushSource?.(messagePrefetchSource(chunk));
+	const value = pickChunk(messages as MessageTree, chunk);
+	if (value === undefined) return;
+	pushStreamScript(router, messageInlineSource(chunk, value));
 }
 
 // ---- browser ------------------------------------------------------------
@@ -85,6 +85,16 @@ function isLoaded(store: ClientStore, chunk: string): boolean {
 function prefetchGlobal(locale: string): PrefetchGlobal | undefined {
 	const prefetch = (globalThis as Record<string, unknown>)[MESSAGE_PREFETCH_GLOBAL] as PrefetchGlobal | undefined;
 	return prefetch?.locale === locale ? prefetch : undefined;
+}
+
+/** Fills a chunk from the ones the page's HTML carried; true when it did. */
+function takeInlineChunk(store: ClientStore, chunk: string): boolean {
+	const values = prefetchGlobal(store.locale)?.values;
+	if (!values || !Object.hasOwn(values, chunk)) return false;
+	mergeChunk(store.messages, chunk, values[chunk]);
+	store.loaded.add(chunk);
+	queueNamespace(store, chunk);
+	return true;
 }
 
 async function fetchChunk(locale: string, chunk: string): Promise<unknown> {
@@ -174,13 +184,13 @@ export function chunkContextFor(messages: unknown, router: unknown): ChunkContex
 	if (!messages || typeof messages !== "object") return undefined;
 	if (typeof window === "undefined") {
 		if (!serverTrees.has(messages)) return undefined;
-		return { need: (chunk) => recordChunk(router as StreamingRouter | undefined, chunk) };
+		return { need: (chunk) => recordChunk(router, messages, chunk) };
 	}
 	const store = storeByTree.get(messages);
 	if (!store) return undefined;
 	return {
 		need(chunk) {
-			if (isLoaded(store, chunk)) return;
+			if (isLoaded(store, chunk) || takeInlineChunk(store, chunk)) return;
 			const promise = loadChunk(store, chunk);
 			promise.catch(() => {});
 			// Suspend by throwing the promise rather than use(): reads can come from

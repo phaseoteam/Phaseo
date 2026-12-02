@@ -1,6 +1,7 @@
 import { sdkExportStore, sdkRequestFromChat } from "@/lib/chat/sdkExport";
 import { isPublicLocale } from "@/i18n/locales";
 import { anySignal, timeoutSignal } from "@/lib/abortSignals";
+import { takeStreamPrefetch } from "./streamPrefetch";
 
 const DEFAULT_WEB_API_ORIGIN = "https://phaseo.app";
 const PUBLIC_WEB_API_TIMEOUT_MS = 15_000;
@@ -62,6 +63,17 @@ async function fetchPublicWebApiUncached<T>(
 	path: `/api/_web/${string}`,
 	options: { signal?: AbortSignal; credentials?: RequestCredentials } = {},
 ): Promise<T> {
+	// The page's HTML may already have started this request (streamPrefetch).
+	if ((options.credentials ?? "omit") === "omit") {
+		const prefetched = takeStreamPrefetch<T>(path);
+		if (prefetched) {
+			try {
+				return await prefetched;
+			} catch {
+				// Fetched again below.
+			}
+		}
+	}
 	// Bound both fetching and reading the body so a slow upstream lets the page
 	// reach its fallback instead of hanging.
 	const deadline = timeoutSignal(PUBLIC_WEB_API_TIMEOUT_MS);

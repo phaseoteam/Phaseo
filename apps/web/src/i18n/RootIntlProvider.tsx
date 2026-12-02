@@ -1,7 +1,7 @@
 // The whole site renders with the locale's catalogue. The server reads all of it
-// from the bundle; a browser loads only the chunks it reads (./messageStore),
-// starting with the ones the server rendered, so the catalogue never sits in
-// the HTML and a page never waits for parts of it that it does not show.
+// from the bundle; a browser gets only the chunks it reads (./messageStore):
+// the ones the server rendered arrive in the HTML, and any others are fetched,
+// so a page never waits for parts of the catalogue that it does not show.
 import { createServerOnlyFn } from "@tanstack/react-start";
 import { use, type ReactNode } from "react";
 import type { AbstractIntlMessages } from "use-intl";

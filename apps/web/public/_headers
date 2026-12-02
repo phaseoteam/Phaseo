@@ -1,0 +1,6 @@
+# Cloudflare Workers static assets: response headers by path.
+# Files under /assets/ have a content hash in their name, so a browser can keep
+# them for a year without asking again. (The default, max-age=0 with
+# must-revalidate, made every visit re-check each of the page's 300 files.)
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
