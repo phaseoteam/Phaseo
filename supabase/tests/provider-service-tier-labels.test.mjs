@@ -4,12 +4,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pglite');
-const migrationFile = '../migrations/20261117160000_expose_provider_service_tier_labels.sql';
+// external-provider-pricing.test.mjs checks this definition against its migration.
 const schemaFile = '../schemas/public/functions/get_v2_model_pricing.sql';
-const migration = await readFile(new URL(migrationFile, import.meta.url), 'utf8');
 const schema = await readFile(new URL(schemaFile, import.meta.url), 'utf8');
-const body = (sql) => sql.slice(sql.indexOf('$function$'), sql.lastIndexOf('$function$'));
-assert.equal(body(schema), body(migration), 'declarative definition matches the migration');
 
 const db = new PGlite();
 await db.exec(`
@@ -23,7 +20,7 @@ insert into v2_providers values
   ('bad', '{"service_tier_labels":"Highspeed"}'),
   ('hidden', '{"service_tier_labels":{"priority":"Secret"}}');
 insert into v2_model_provider_routes values ('named:m', false), ('unnamed:m', false), ('bad:m', false), ('hidden:m', true);
-create function get_v2_model_pricing_without_stealth_redaction(p_model_slug text, p_region text, p_service_tier text)
+create function get_v2_model_pricing_without_stealth_redaction(p_model_slug text, p_region text, p_service_tier text, p_include_external boolean)
 returns setof jsonb language sql as $$
   select jsonb_build_object(
     'provider', jsonb_build_object('api_provider_id', slug, 'service_tier_data_policies', '{}'::jsonb),
@@ -33,7 +30,7 @@ returns setof jsonb language sql as $$
   union all select '{"provider_models":[],"pricing_rules":[]}'::jsonb
 $$;
 `);
-await db.exec(migration);
+await db.exec(schema);
 
 const rows = (await db.query("select * from get_v2_model_pricing('m')")).rows.map((row) => row.get_v2_model_pricing);
 const byProvider = Object.fromEntries(rows.filter((row) => row.provider).map((row) => [row.provider.api_provider_id, row.provider]));
