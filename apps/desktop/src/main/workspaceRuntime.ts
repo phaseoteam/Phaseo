@@ -76,6 +76,7 @@ import { secretLifetimeMs, secretRef, secretRefPattern, type SecretRequest, type
 import { branchNamePrompt, temporaryWorktreeBranch, type WorktreeChatRequest } from "../shared/worktreeChat";
 import { grokModelCatalog } from "./grokModelCatalog";
 import { GrokAdapter } from "./grokAdapter";
+import { AntigravityAdapter } from "./antigravityAdapter";
 import { codexModels } from "./modelCatalog";
 import type { Mission, MissionCommand } from "../shared/missions";
 import { span, startSpan, type ActiveSpan } from "./diagnostics/tracer";
@@ -95,6 +96,7 @@ function createAdapter(harness: Harness, agent?: AgentConnection, openCode?: Ope
 	if (harness === "opencode") return new OpenCodeAdapter(openCode ? signal => openCode.connect(signal) : undefined, mcp, openCode?.mcp, openCode ? (signal, options) => openCode.isolated(signal, options) : undefined);
 	if (harness === "pi") return new PiAdapter(active);
 	if (harness === "grok") return new GrokAdapter(active);
+	if (harness === "antigravity") return new AntigravityAdapter(active);
 	if (harness === "acp" && agent) return new AcpAdapter(agent, active);
 	throw new Error(`${harness} execution is not connected yet. Your message remains queued.`);
 }
@@ -1048,7 +1050,7 @@ export class WorkspaceRuntime {
 		const connection = command.connection; const workspace = this.store.getOverview(); const previous = workspace.mcpConnections.find(value => value.id === connection.id);
 		if (connection.projectId && !workspace.projects.some(project => project.id === connection.projectId)) throw new Error("Project no longer exists.");
 		if (!previous && workspace.mcpConnections.length >= 100) throw new Error("The workspace supports up to 100 MCP connections.");
-		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "grok"].includes(task.harness) && ((!connection.projectId || task.projectId === connection.projectId) || (previous && (!previous.projectId || task.projectId === previous.projectId))))) throw new Error("Stop affected tasks before changing their MCP connections.");
+		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "grok", "antigravity"].includes(task.harness) && ((!connection.projectId || task.projectId === connection.projectId) || (previous && (!previous.projectId || task.projectId === previous.projectId))))) throw new Error("Stop affected tasks before changing their MCP connections.");
 		const stored = await this.mcpHeaders.save(connection, command.headers, this.store.getMcpConnections().find(value => value.id === connection.id));
 		this.store.saveMcp(stored);
 		// Servers kept warm between turns would otherwise outlive the settings that started them.
@@ -1475,6 +1477,12 @@ export class WorkspaceRuntime {
 			this.assertHarnessAvailable(task.harness);
 			assertForkCheckoutSafe(task, task.harness);
 			if (task.queue[0]?.nativeAction && !["opencode", "pi", "claude", "codex", "phaseo"].includes(task.harness)) throw new Error("This native action requires a supported native harness.");
+			// An Antigravity chat started without an account takes the first signed-in profile and keeps it, so later turns resume
+			// its session in the same profile and the account guards below apply.
+			if (task.harness === "antigravity" && !task.accountId) {
+				const profile = this.store.getAccounts().find(account => account.harness === "antigravity" && account.kind === "native" && account.configured && !account.archived);
+				if (profile) { const current = this.store.getTask(id); current.accountId = task.accountId = profile.id; this.store.saveTask(current, true); this.broadcast(); }
+			}
 			if (task.accountId && this.signingInAccounts.has(task.accountId)) throw new Error("Finish this account's sign-in before retrying the instruction.");
 			if (task.accountId && this.credentialChanges.has(task.accountId)) throw new Error("Wait for this account's credential change to finish.");
 			// Every mode gets the orchestration server; adapters admit only it in Chat. OpenCode denies every tool in Chat, and gets it
@@ -1708,7 +1716,7 @@ export class WorkspaceRuntime {
 			if (current.status !== "interrupted") current.status = "failed";
 			current.error = error instanceof Error ? error.message : "Agent execution failed.";
 			// Usage-limit recovery: a plan limit leaves the chat limited, to resume when the limit resets.
-			const limit = (current.harness === "claude" || current.harness === "codex") && current.status === "failed" ? usageLimitError(current.error) : undefined;
+			const limit = (current.harness === "claude" || current.harness === "codex" || current.harness === "antigravity") && current.status === "failed" ? usageLimitError(current.error) : undefined;
 			if (limit) { current.status = "limited"; current.usageLimit = { at: new Date().toISOString(), ...limit.resetsAt ? { resetsAt: new Date(limit.resetsAt).toISOString() } : {} }; }
 			// A message the agent never answered goes back to the queue, so Resume sends it again.
 			if ((error instanceof AgentInputRejectedError || limit) && !current.messages.some(value => value.role === "assistant" && value.id.startsWith(`${message.id}:`))) { current.messages = current.messages.filter(value => value.id !== message.id); if (!current.queue.some(value => value.id === message.id)) current.queue.unshift(message); }
