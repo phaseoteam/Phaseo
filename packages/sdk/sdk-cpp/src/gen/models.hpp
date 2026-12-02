@@ -3309,6 +3309,7 @@ struct ProviderOptions {
 	std::map<std::string, std::any> anthropic;
 	std::map<std::string, std::any> google;
 	std::map<std::string, std::any> openai;
+	std::map<std::string, std::any> scaledown;
 	std::map<std::string, std::any> xai;
 };
 

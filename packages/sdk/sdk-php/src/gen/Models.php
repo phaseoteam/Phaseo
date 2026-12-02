@@ -5806,6 +5806,8 @@ class ProviderOptions
 	/** @var array<string, mixed>|null */
 	public $openai;
 	/** @var array<string, mixed>|null */
+	public $scaledown;
+	/** @var array<string, mixed>|null */
 	public $xai;
 }
 

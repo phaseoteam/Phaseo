@@ -11232,6 +11232,21 @@ components:
               type: string
             cache_ttl:
               type: string
+        scaledown:
+          type: object
+          description: Optionen für ScaleDown Compress. Die letzte Nutzernachricht ist die Frage, frühere Nachrichten bilden den Kontext. Ausgabetokenlimits werden nicht unterstützt; verwenden Sie Chat Completions oder Responses ohne Limit.
+          properties:
+            rate:
+              description: 'Kompressionsrate: auto (Standard) oder der Anteil der zu entfernenden Tokens, strikt zwischen 0 und 1.'
+              oneOf:
+                - type: string
+                  enum:
+                    - auto
+                - type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 1
+                  exclusiveMaximum: true
     Provider:
       type: object
       properties:

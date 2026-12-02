@@ -2945,6 +2945,7 @@ class ProviderOptions(TypedDict):
 	anthropic: NotRequired[Dict[str, Any]]
 	google: NotRequired[Dict[str, Any]]
 	openai: NotRequired[Dict[str, Any]]
+	scaledown: NotRequired[Dict[str, Any]]
 	xai: NotRequired[Dict[str, Any]]
 
 class ProviderRoutingOptions(TypedDict):

@@ -1170,6 +1170,9 @@ export type CreateAnthropicMessageParams = {
         };
         prompt_cache_retention?: string;
       };
+      scaledown?: {
+        rate?: "auto" | number;
+      };
       xai?: {
         conversation_id?: string;
       };
@@ -2545,6 +2548,9 @@ export type CreateChatCompletionParams = {
           [key: string]: unknown;
         };
         prompt_cache_retention?: string;
+      };
+      scaledown?: {
+        rate?: "auto" | number;
       };
       xai?: {
         conversation_id?: string;
@@ -6669,6 +6675,9 @@ export type CreateResponseParams = {
           [key: string]: unknown;
         };
         prompt_cache_retention?: string;
+      };
+      scaledown?: {
+        rate?: "auto" | number;
       };
       xai?: {
         conversation_id?: string;
