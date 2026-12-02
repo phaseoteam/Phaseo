@@ -852,7 +852,7 @@ export default function ModelPricingClient({
 	const tSortState = useTranslations("Common.ui.finalSharedCopy");
 	const tPricingEmpty = useTranslations("Catalogue.modelDetail.emptyStates");
     const pricingTimeMs = usePricingClock(initialPricingTimeMs);
-	const pricingPath = `/api/_web/models/${encodeURIComponent(modelId)}/pricing` as const;
+	const pricingPath = `/api/_web/models/${encodeURIComponent(modelId)}/pricing?include_external=true` as const;
 	const pricingQuery = useQuery<ProviderPricing[]>({
 		queryKey: webQueryKeys.public.modelPricing(modelId),
 		queryFn: async ({ signal }) => {

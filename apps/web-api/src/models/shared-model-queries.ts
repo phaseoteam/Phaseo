@@ -16,18 +16,24 @@ function sharedModelQuery<T>(kind: string, parts: Array<string | number | null>,
 	return sharedPayload(`model-query/v1/${kind}/${key}`, SHARED_MODEL_QUERY_TTL_SECONDS, load);
 }
 
-/** get_v2_model_pricing rows for one model, region and service tier. */
+/**
+ * get_v2_model_pricing rows for one model, region and service tier. External providers are
+ * catalogue listings that Phaseo cannot route to, so only the model page's provider table asks
+ * for them.
+ */
 export function sharedModelPricingRows(
 	env: Env,
 	modelId: string,
 	region: string | null,
 	serviceTier: string | null,
+	includeExternal = false,
 ): Promise<Array<Record<string, unknown>>> {
-	return sharedModelQuery("pricing", [modelId, region, serviceTier], async () => {
+	return sharedModelQuery("pricing", [modelId, region, serviceTier, includeExternal ? "external" : null], async () => {
 		const { data, error } = await getDataClient(env).rpc("get_v2_model_pricing", {
 			p_model_slug: modelId,
 			p_region: region,
 			p_service_tier: serviceTier,
+			...(includeExternal ? { p_include_external: true } : {}),
 		});
 		if (error) throw error;
 		if (!Array.isArray(data)) throw new Error("V2 pricing query returned an invalid payload");
