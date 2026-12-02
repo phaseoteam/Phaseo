@@ -92,6 +92,8 @@ describe("MCP OAuth sign-in", () => {
 		await expect(discoverOAuth(insecure, serverUrl)).rejects.toThrow("HTTPS");
 		// Metadata for /mcp doesn't cover /mcp-v2 (RFC 9728 §3.3 wants an exact match).
 		await expect(discoverOAuth(fake.fetchImpl, "https://mcp.example.test/mcp-v2", { resourceMetadata: "https://mcp.example.test/.well-known/oauth-protected-resource/mcp" })).rejects.toThrow("different address");
+		// Nor for /mcp/: identifiers must be identical, trailing slash included.
+		await expect(discoverOAuth(fake.fetchImpl, "https://mcp.example.test/mcp/", { resourceMetadata: "https://mcp.example.test/.well-known/oauth-protected-resource/mcp" })).rejects.toThrow("different address");
 		const malformed = vi.fn(async (input: string | URL | Request) => String(input).includes("protected-resource") ? json({ resource: serverUrl, authorization_servers: issuer }) : fake.fetchImpl(input)) as unknown as typeof fetch;
 		await expect(discoverOAuth(malformed, serverUrl)).rejects.toThrow("malformed");
 		// Metadata is read with redirects refused, and a body over 1 MB is not parsed.
@@ -173,6 +175,16 @@ describe("MCP OAuth sign-in", () => {
 		oauth.fetchImpl = vi.fn(async () => { throw new DOMException("timed out", "TimeoutError"); }) as unknown as typeof fetch;
 		vault.values.set(id, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() + 10_000 } }));
 		expect(await oauth.token(http.id)).toBe("access-1");
+		let fail!: (error: Error) => void, asked!: () => void; const sent = new Promise<void>(resolve => { asked = resolve; });
+		oauth.fetchImpl = vi.fn(() => { asked(); return new Promise<Response>((_resolve, reject) => { fail = reject; }); }) as unknown as typeof fetch;
+		vault.values.set(id, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() + 10_000 } }));
+		vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+		try {
+			const late = oauth.token(http.id);
+			await sent; vi.setSystemTime(Date.now() + 15_000); fail(new DOMException("timed out", "TimeoutError"));
+			await expect(late).rejects.toThrow("couldn't be refreshed");
+		} finally { vi.useRealTimers(); }
+		oauth.fetchImpl = vi.fn(async () => { throw new DOMException("timed out", "TimeoutError"); }) as unknown as typeof fetch;
 		vault.values.set(id, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() - 1000 } }));
 		await expect(oauth.resolve([{ ...http, oauth: { status: "signed-in" } }], () => true)).rejects.toThrow("Couldn't refresh the sign-in");
 	});
@@ -182,10 +194,10 @@ describe("MCP OAuth sign-in", () => {
 		oauth.open = browser(fake); await oauth.signIn(http);
 		const id = `mcp-oauth-${http.id}`, stored = JSON.parse(vault.values.get(id)!);
 		vault.values.set(id, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() - 1000 } }));
-		let finish!: () => void; const held = new Promise<void>(resolve => { finish = resolve; });
-		oauth.fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => { if (String(input) === `${issuer}/token`) await held; return fake.fetchImpl(input, init); }) as unknown as typeof fetch;
+		let finish!: () => void, started!: () => void; const held = new Promise<void>(resolve => { finish = resolve; }), refreshing = new Promise<void>(resolve => { started = resolve; });
+		oauth.fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => { if (String(input) === `${issuer}/token`) { started(); await held; } return fake.fetchImpl(input, init); }) as unknown as typeof fetch;
 		const refresh = oauth.token(http.id);
-		await vi.waitFor(() => expect(oauth.fetchImpl).toHaveBeenCalled());
+		await refreshing;
 		await oauth.signOut(http); finish();
 		await expect(refresh).rejects.toThrow("changed while it was being refreshed");
 		await expect(oauth.token(http.id)).rejects.toThrow("Not signed in");
@@ -193,6 +205,22 @@ describe("MCP OAuth sign-in", () => {
 		oauth.fetchImpl = fake.fetchImpl; oauth.open = browser(fake); await oauth.signIn(http);
 		await expect(oauth.token(http.id, false, "https://other.example.test/mcp")).rejects.toThrow("different address");
 		await expect(oauth.resolve([{ ...http, url: "https://other.example.test/mcp", oauth: { status: "signed-in" } }], () => true)).rejects.toThrow("expired or was revoked");
+	});
+
+	it("cancels an open sign-in when the client secret changes, and keeps the new secret", async () => {
+		const fake = fakeServers({ registration: false }), vault = memoryVault(), oauth = new McpOAuth(vault, fake.fetchImpl);
+		const own = await oauth.save({ ...http, oauth: { clientId: "my-client" } }, "old-secret", http);
+		let back!: () => void; const returned = new Promise<void>(resolve => { back = resolve; });
+		const play = browser(fake); oauth.open = async address => { await play(address); back(); };
+		// The token exchange waits until the secret has changed, as if the person saved while the browser came back.
+		let exchange!: () => void; const exchanged = new Promise<void>(resolve => { exchange = resolve; });
+		const original = oauth.fetchImpl;
+		oauth.fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => { if (String(input) === `${issuer}/token`) await exchanged; return original(input, init); }) as unknown as typeof fetch;
+		const pending = oauth.signIn(own);
+		await returned;
+		await oauth.save({ ...http, oauth: { clientId: "my-client" } }, "new-secret", own); exchange();
+		await expect(pending).rejects.toThrow("cancelled");
+		expect(JSON.parse(vault.values.get(`mcp-oauth-${http.id}`)!)).toEqual({ clientSecret: "new-secret" });
 	});
 
 	it("cancels an open sign-in when the server's address changes, and drops the person's secret with it", async () => {
@@ -206,6 +234,20 @@ describe("MCP OAuth sign-in", () => {
 		await expect(pending).rejects.toThrow("cancelled");
 		expect(moved).toMatchObject({ oauth: { clientId: "my-client" } }); expect(moved).not.toHaveProperty("oauth.clientSecret");
 		expect(vault.values.has(`mcp-oauth-${http.id}`)).toBe(false);
+	});
+
+	it("marks a server needing sign-in from its protected-resource metadata, even with no challenge and its authorization server down", async () => {
+		const fake = fakeServers();
+		const quiet = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+			const url = String(input);
+			if (url === serverUrl) return new Response(null, { status: 401 });
+			if (url.startsWith(issuer)) throw new TypeError("fetch failed");
+			return fake.fetchImpl(input, init);
+		}) as unknown as typeof fetch;
+		expect(await new McpOAuth(memoryVault(), quiet).check(http)).toBe("needs-sign-in");
+		// A 401 from a server with no metadata at all isn't taken for an OAuth one.
+		const bare = vi.fn(async (input: string | URL | Request) => new Response(null, { status: String(input) === serverUrl ? 401 : 404 })) as unknown as typeof fetch;
+		expect(await new McpOAuth(memoryVault(), bare).check(http)).toBeUndefined();
 	});
 
 	it("validates sign-in commands and OAuth settings, dropping a status the renderer sends", () => {

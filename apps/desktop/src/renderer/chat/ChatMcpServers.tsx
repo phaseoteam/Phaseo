@@ -30,6 +30,8 @@ export function ChatMcpServers({ task, connections, onChange, onManage, disabled
 	const sent = useRef<Record<string, boolean>>(undefined);
 	if (sent.current && sameChoices(sent.current, task.mcpServers)) sent.current = undefined;
 	const chat: ChatServers = { projectId: task.projectId, mcpServers: sent.current ?? task.mcpServers };
+	// Handlers read the map when they run, not as it was at the last render, so a toggle right after another keeps both.
+	const latest = (): ChatServers => ({ projectId: task.projectId, mcpServers: sent.current ?? task.mcpServers });
 	const change = (choices: Record<string, boolean>) => { sent.current = choices; onChange(choices); };
 	const servers = connections.filter(connection => mcpInScope(connection, task.projectId)).sort((left, right) => left.name.localeCompare(right.name));
 	if (!servers.length) return null;
@@ -45,7 +47,7 @@ export function ChatMcpServers({ task, connections, onChange, onManage, disabled
 		<DropdownMenuContent align="start" side="top" sideOffset={8} className="w-auto min-w-60 max-w-80 p-1">
 			<DropdownMenuLabel className="px-2 py-1.5 text-xs font-medium text-muted-foreground">MCP servers for this chat</DropdownMenuLabel>
 			{servers.map(connection => <DropdownMenuCheckboxItem key={connection.id} checked={mcpOnForChat(connection, chat)} closeOnClick={false}
-				onCheckedChange={value => change(nextMcpChoices(connection, value, chat))}>
+				onCheckedChange={value => change(nextMcpChoices(connection, value, latest()))}>
 				<span className="flex min-w-0 flex-col">
 					<span className="truncate text-[13px]">{connection.name}</span>
 					{needsSignIn(connection) ? <span className="flex items-center gap-1 text-xs text-warning"><TriangleAlert aria-hidden className="size-3" />Sign in from Settings to use it</span>

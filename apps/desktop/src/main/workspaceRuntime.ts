@@ -1050,6 +1050,8 @@ export class WorkspaceRuntime {
 	readonly mcpOAuth: McpOAuth;
 	/** When each server was last asked whether it needs a sign-in, so opening Settings doesn't ask again every time. */
 	private readonly mcpChecks = new Map<string, number>();
+	/** Counts saves per server, so a check that started before a save (new headers, say) doesn't record its older answer. */
+	private readonly mcpRevisions = new Map<string, number>();
 	/**
 	 * Saved MCP connections as a chat's turn connects to them: `enabled` is the chat's own choice (`mcpServers`) over
 	 * Settings', then header values and OAuth tokens are filled in for those it uses. Main only.
@@ -1075,11 +1077,12 @@ export class WorkspaceRuntime {
 			if (connection.transport !== "http" || connection.archived || (!connection.oauth && safeLocal(connection.url))) return;
 			if (!force && Date.now() - (this.mcpChecks.get(connection.id) ?? 0) < 5 * 60_000) return;
 			this.mcpChecks.set(connection.id, Date.now());
+			const revision = this.mcpRevisions.get(connection.id) ?? 0;
 			const [resolved] = await this.mcpHeaders.resolve([connection]).catch(() => [connection]);
 			const status = await this.mcpOAuth.check(resolved);
 			// A sign-in, sign-out or edit that finished while the server was asked wins over this older answer.
 			const current = this.store.getMcpConnections().find(value => value.id === connection.id);
-			if (current?.transport === "http" && current.url === connection.url && current.oauth?.status === connection.oauth?.status) this.setMcpSignIn(connection.id, status);
+			if (current?.transport === "http" && current.url === connection.url && current.oauth?.status === connection.oauth?.status && (this.mcpRevisions.get(connection.id) ?? 0) === revision) this.setMcpSignIn(connection.id, status);
 		}));
 	}
 	async mcp(command: McpCommand): Promise<WorkspaceOverview> {
@@ -1103,7 +1106,7 @@ export class WorkspaceRuntime {
 		const stored = await this.mcpOAuth.save(await this.mcpHeaders.save(connection, command.headers, saved), command.clientSecret, saved);
 		this.store.saveMcp(stored);
 		// The next check (Settings asks after a save) asks this server again whether it needs a sign-in.
-		this.mcpChecks.delete(stored.id);
+		this.mcpChecks.delete(stored.id); this.mcpRevisions.set(stored.id, (this.mcpRevisions.get(stored.id) ?? 0) + 1);
 		// Servers kept warm between turns would otherwise outlive the settings that started them.
 		await closePhaseoMcpConnection(connection.id);
 		this.broadcast(); return this.store.getOverview();
