@@ -18,7 +18,8 @@ import { autoSettleRules, settingsProject, settleScriptTarget, worktreeCreateScr
 import { runProjectCommand } from "./runProjectCommand";
 import { mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { AgentActivity, AgentConnection, ApprovalDecision, ModelOption, Task, WorkspaceCommand, AgentQuestion, QuestionRequest } from "../shared/workspace";
+import type { AgentActivity, AgentConnection, ApprovalDecision, ModelOption, Task, WorkspaceCommand, AgentQuestion, QuestionRequest, ProjectFolderState } from "../shared/workspace";
+import { applyTaskMove, dropCheckpoints, moveTaskBlocker, moveTaskTarget } from "./taskMove";
 import { optionValue, questionAnswerError, questionOptions } from "../shared/agentQuestions";
 import { WorkspaceThreads } from "./workspaceThreads";
 import { git } from "./gitProcess";
@@ -689,6 +690,55 @@ export class WorkspaceRuntime {
 			return { projectId, branch: request.branch, continuation: Boolean(request.continuationPrompt), message: request.continuationPrompt ? "Moved. End your turn now: the continuation prompt starts the next turn inside the worktree, with this conversation." : "Moved. End your turn now: the chat continues inside the worktree when the user sends the next message." };
 		} finally { this.moving.delete(id); }
 	}
+	/** Move to project (main/taskMove.ts). Nothing awaits between the checks and the save, so no turn can start in between. */
+	private moveTaskProject(id: string, projectId: string | null) {
+		const task = this.store.getTask(id);
+		const blocked = moveTaskBlocker(task, this.executions.has(id) || this.steeringExecutions.has(id) || this.moving.has(id) || this.worktreeSetups.has(id));
+		if (blocked) throw new Error(blocked);
+		const projects = this.store.getProjects(), target = moveTaskTarget(task, projects, projectId);
+		if (target) this.assertProjectAvailable(target.id);
+		applyTaskMove(task, projects.find(project => project.id === task.projectId), target);
+		this.store.saveTask(task); this.broadcast();
+		return this.store.getOverview();
+	}
+	/** Whether a project's folder is on disk, for the missing-folder notice. A removed worktree is "removed", not missing. */
+	projectFolderState(projectId: string): ProjectFolderState {
+		const project = this.store.getProjects().find(value => value.id === projectId);
+		if (!project) throw new Error("Project no longer exists.");
+		if (project.worktree?.removedAt) return "removed";
+		try { return statSync(project.directory).isDirectory() ? "present" : "missing"; } catch { return "missing"; }
+	}
+	/**
+	 * Points a project whose folder is gone at a folder the person chose (Choose folder…). The new folder must exist, be a
+	 * directory and belong to no other project. Its chats' native sessions ran in the old folder, so each starts fresh
+	 * with its conversation as context. Worktrees keep their recorded checkout, so only projects can be relinked.
+	 */
+	relinkProject(projectId: string, folder: string): WorkspaceOverview {
+		if (this.closing) throw new Error("The workspace is shutting down.");
+		const project = this.store.getProjects().find(value => value.id === projectId);
+		if (!project) throw new Error("Project no longer exists.");
+		if (project.worktree) throw new Error("A worktree can't be pointed at another folder. Move its chats to another project instead.");
+		if (this.projectFolderState(projectId) !== "missing") throw new Error("The project folder is still there, so there is nothing to relink.");
+		if (typeof folder !== "string" || !path.isAbsolute(folder)) throw new Error("Choose a folder on this computer.");
+		let directory: string;
+		try { if (!statSync(folder).isDirectory()) throw new Error("not a folder"); directory = realpathSync(folder); } catch { throw new Error("Choose a folder that exists."); }
+		const resolved = (value: string) => { try { return realpathSync(value); } catch { return path.resolve(value); } };
+		if (this.store.getProjects().some(value => value.id !== projectId && !value.worktree?.removedAt && !path.relative(resolved(value.directory), directory))) throw new Error("Another project already uses this folder. Move the chat to that project instead.");
+		const chats = this.store.getOverview().tasks.filter(task => task.projectId === projectId);
+		if (chats.some(task => this.executions.has(task.id) || ["running", "waiting"].includes(task.status))) throw new Error("Stop the chats running in this project before choosing its folder.");
+		project.directory = directory; this.store.saveProject(project);
+		for (const { id } of chats) {
+			const task = this.store.getTask(id);
+			// Nothing proves the chosen folder is the same checkout, so its snapshots could restore another checkout's files.
+			const dropped = dropCheckpoints(task);
+			if (!dropped && !task.nativeSessionId && !task.nativeForkFrom) continue;
+			task.nativeSessionId = undefined; task.nativeForkFrom = undefined;
+			if (task.harness !== "phaseo") task.handoffFrom = task.harness;
+			this.store.saveTask(task, true);
+		}
+		this.broadcast();
+		return this.store.getOverview();
+	}
 	/** Puts a page on the chat's running turn; the chat shows it above the reply. */
 	private htmlRender(id: string, request: HtmlRenderRequest) {
 		const note = this.turnNotes.get(id);
@@ -743,8 +793,8 @@ export class WorkspaceRuntime {
 	}
 	assertProjectAvailable(projectId: string) {
 		const project = this.store.getProjects().find(value => value.id === projectId);
-		if (!project || project.worktree?.removedAt) throw new Error("This project is unavailable. Use Handoff to continue in another project.");
-		try { realpathSync(project.directory); } catch { throw new Error("The project folder is unavailable. Open its current location or use Handoff."); }
+		if (!project || project.worktree?.removedAt) throw new Error("This project is unavailable. Move this chat to another project, or use Handoff.");
+		try { realpathSync(project.directory); } catch { throw new Error("The project folder is missing. Choose its new location, or move this chat to another project."); }
 		if ([...this.removingWorktrees].some(id => { const removing = this.store.getProjects().find(value => value.id === id); if (!removing) return false; try { return !path.relative(realpathSync(removing.directory), realpathSync(project.directory)); } catch { return !path.relative(removing.directory, project.directory); } })) throw new Error("Worktree removal is in progress.");
 	}
 	/** Snapshot work still running git in a project; close waits for it so the folder is released. */
@@ -762,7 +812,8 @@ export class WorkspaceRuntime {
 		if (this.closing) return;
 		try {
 			const task = this.store.getTask(id); const input = task.messages.find(item => item.id === messageId);
-			if (!input) return;
+			// A chat moved, or a project relinked, while the snapshot was taken: it belongs to the old folder.
+			if (!input || this.store.getProjects().find(project => project.id === task.projectId)?.directory !== directory) return;
 			input.checkpoint = { before: start, ...(end ? { after: end } : {}) }; this.store.saveTask(task); this.broadcast();
 		} catch { /* The chat was deleted while the snapshot was taken. */ }
 	}
@@ -1135,6 +1186,7 @@ export class WorkspaceRuntime {
 		if (command.type === "remove-project") return this.removeProject(command.id);
 		if (command.type === "regenerate-title") { await this.nameChat(command.id, true); return this.store.getOverview(); }
 		if (command.type === "resume-at-reset") return this.resumeAtReset(command.id, command.cancel === true);
+		if (command.type === "move-task-project") return this.moveTaskProject(command.id, command.projectId);
 		const firstMessage = command.type === "send" && this.store.getTask(command.id).title === "New task";
 		if (command.type === "reorder") { this.store.reorder(command.ids); this.broadcast(); return this.store.getOverview(); }
 		if (command.type === "organize-project") {

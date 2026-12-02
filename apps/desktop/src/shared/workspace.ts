@@ -68,8 +68,8 @@ export function finalResponse(messages: readonly Message[], include: (message: M
 	if (!last?.item) return last?.text;
 	return messages.filter(message => message.role === "assistant" && (message.id === last.item || message.item === last.item)).map(message => message.text).join("");
 }
-/** `outside-agent` is a prompt an agent outside Phaseo sent through its MCP server; the summary names the agent. `side-chat` is what the person brought back from a side chat. */
-export type MessageNotice = { kind: "pull-request" | "issue" | "outside-agent" | "side-chat"; summary: string; outcome: "failed" | "completed" | "updated"; url?: string; /** The side chat it came from. */ taskId?: string };
+/** `outside-agent` is a prompt an agent outside Phaseo sent through its MCP server; the summary names the agent. `side-chat` is what the person brought back from a side chat. `moved` marks where the chat moved to another project; it is never a turn of its own. */
+export type MessageNotice = { kind: "pull-request" | "issue" | "outside-agent" | "side-chat" | "moved"; summary: string; outcome: "failed" | "completed" | "updated"; url?: string; /** The side chat it came from. */ taskId?: string };
 export type QueuedMessage = { autopilot?: true; notice?: MessageNotice; sourceTaskId?: string; sourceTaskIds?: string[]; threadReferences?: string[]; githubReferences?: string[]; nativeAction?: NativeAction; id: string; text: string; attachments?: Attachment[]; createdAt: string };
 export type SteeringMessage = QueuedMessage & { status: "sending" | "rejected" | "unconfirmed"; error?: string };
 export type AgentActivity = { timelineOrder?: number; /** When the app first saw it running, for a live timer. */ startedAt?: string; nativeAgent?: { id: string; model?: string; status: "pending" | "running" | "completed" | "failed" | "interrupted" }; id: string; type: "tool" | "reasoning" | "plan" | "usage" | "compaction"; title: string; text: string; status?: "running" | "completed" | "failed"; steps?: PlanStep[]; explanation?: string; summary?: string; compaction?: { beforeTokens: number; afterTokens?: number; durationMs?: number }; /** A plan the agent proposed (its Markdown is the text), and what the person did with it. */ proposed?: { outcome?: "implemented" | "revised" | "declined"; feedback?: string };
@@ -170,6 +170,7 @@ export type Task = {
 	/** The agent's request_secret asks and their outcomes; never the values (shared/secretRequests.ts). */
 	secretRequests?: SecretRequest[];
 };
+export type ProjectFolderState = "present" | "missing" | "removed";
 export type Workspace = { version: 1; projects: Project[]; accounts: Account[]; agents: AgentConnection[]; tasks: Task[]; mcpConnections: McpConnection[] };
 export type HarnessInstallation = { harness: Harness; installed: boolean; version?: string; error?: string; /** A newer published version, when Provider update checks is on. */ latestVersion?: string; maintenance?: { method: "npm" | "native" | "manual"; canUpdate: boolean } };
 /** One per-model setting a harness accepts, shown in the composer's settings menu. */
@@ -209,6 +210,8 @@ export type WorkspaceCommand =
 	| { type: "remove-project"; id: string }
 	/** Pins or archives a project (not a worktree); its chats are untouched. */
 	| { type: "organize-project"; id: string; pinned?: boolean; archived?: boolean }
+	/** Moves a stopped chat to another project, or to none (null). Files stay where they are; the next turn starts a fresh native session with the conversation as context. */
+	| { type: "move-task-project"; id: string; projectId: string | null }
 	| { type: "regenerate-title"; id: string }
 	/** The chats of one sidebar section in the order the person dragged them into. */
 	| { type: "reorder"; ids: string[] }
@@ -300,6 +303,10 @@ export type WorkspaceApi = {
 	issueDraft: (taskId: string, action: "file" | "discard", edit?: { title: string; body: string }) => Promise<void>;
 	/** Renames a project or replaces its settings (Project settings). */
 	updateProject: (update: ProjectUpdate) => Promise<WorkspaceOverview>;
+	/** Whether a project's folder is still on disk; "removed" is a worktree Phaseo removed. */
+	projectFolderState: (projectId: string) => Promise<ProjectFolderState>;
+	/** Asks for a folder and points a project whose folder is missing at it; undefined if cancelled. */
+	relinkProject: (projectId: string) => Promise<WorkspaceOverview | undefined>;
 	/** The scripts in a project checkout's checked-in project file (t3.json). */
 	projectFile: (projectId: string) => Promise<ProjectFileState>;
 	createWorktree: (projectId: string, branch: string, base: string) => Promise<{ workspace: WorkspaceOverview; projectId: string }>;
@@ -596,6 +603,7 @@ export function validateCommand(value: unknown): WorkspaceCommand {
 			case "snooze": string("until", true, 100); if (Number.isNaN(Date.parse(command.until as string))) throw new Error("Invalid snooze time."); break;
 			case "visit": string("at", true, 100); if (Number.isNaN(Date.parse(command.at as string))) throw new Error("Invalid visit time."); break;
 			case "auto-settle": if (typeof command.enabled !== "boolean") throw new Error("Invalid auto-settle setting."); break;
+			case "move-task-project": if (command.projectId !== null) string("projectId", true, 200); break;
 			case "organize-project":
 				if ((command.pinned === undefined && command.archived === undefined) || (command.pinned !== undefined && typeof command.pinned !== "boolean") || (command.archived !== undefined && typeof command.archived !== "boolean")) throw new Error("Invalid project change.");
 				break;

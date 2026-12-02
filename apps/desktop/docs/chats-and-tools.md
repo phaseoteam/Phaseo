@@ -182,6 +182,17 @@ A side chat lets you ask about a chat without adding to it or interrupting it. S
 - **Bring back** (at the top of the side chat, once it has replied) puts its questions and answers in the main chat as one queued message, shown there as **From side chat: …**, which expands to the full text. An idle chat reads it straight away, a working one when its turn ends. Bringing it back again replaces a copy that is still waiting.
 - **Close and delete**: closing the tab of a side chat you never sent anything in deletes it; one you used stays in the list. **Delete** (the bin) deletes it, with Undo. Deleting a chat deletes its side chats. A side chat takes text only and cannot start another side chat.
 
+## Moving a chat to another project
+
+**Move to project…** (the chat's menu in the sidebar and header, and the command palette) moves a chat to another project or to **No project**. The conversation moves; files stay in their old folder.
+
+- **When**: only a stopped chat with no pending approvals, questions or forms, not archived and not an agent's chat. The destination must be an unarchived project whose folder exists and whose settings don't turn off the chat's agent.
+- **What changes** (`move-task-project`, `main/taskMove.ts`): the chat's project; its worktree setup and the turn snapshots Edit from here would restore (they belong to the old folder). A worktree is only detached, never deleted, and the notice says where it is. Linked pull requests and issues stay.
+- **The agent**: native sessions belong to their folder, so the next turn starts a fresh session in the new folder with the visible conversation as context, as a handoff does (`handoffPrompt`). The Phaseo harness rebuilds its run from the transcript anyway.
+- **Timeline**: a **Moved to …** notice marks the move and expands to the old and new folders.
+
+**Missing folders.** A chat whose project folder is gone from disk, or whose worktree was removed, shows a notice at its end. **Choose folder…** points the project at the folder you pick (it must exist, be a folder and belong to no other project; only projects, not worktrees, can be relinked), and the project's chats start fresh native sessions there. **Move to another project** opens the move dialog. Sending in such a chat is refused, as before.
+
 ## Mentions
 
 Type `@` anywhere in a message to mention a chat or a file. You can also drag a chat from the sidebar onto the composer: its chip goes in where you drop it, or at the caret if you drop it outside the text. Chats appear first, most recent first; in a project, files and folders follow, matched by name first and then by path, from the files Git tracks or would track (ignored files are skipped; outside Git, everything except `.git` and `node_modules`). A choice becomes a chip in the text where you typed it, and Backspace removes it whole. Attached and pasted files land as chips at the caret too. When you send, a file chip reaches the agent as `@path`, a chat chip as a reference it can read with `read_thread` (up to 10 per message), and attachments as attachments.
