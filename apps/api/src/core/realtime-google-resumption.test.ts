@@ -385,6 +385,33 @@ describe("Google Live Translate streaming (recorded 2026-12-02)", () => {
 		});
 	});
 
+	it("counts delivered translation as a successful response", async () => {
+		const { object, first } = translateRelay();
+		await play(object, events, first);
+		expect(object.providerCompletedResponseSeen).toBe(true);
+		await object.handleClientMessage(JSON.stringify({ type: "session.end" }));
+		expect(mocks.settleRealtimeSession.mock.calls[0][0]).toMatchObject({ status: "completed" });
+	});
+
+	it("finishes a session.end waiting on usage as soon as the next translation usage arrives", async () => {
+		const { object, first } = translateRelay();
+		await play(object, events, first);
+		object.providerSetupComplete = true;
+		await clientAudio(object, speech(500));
+		await object.handleClientMessage(JSON.stringify({ type: "session.end" }));
+		expect(mocks.settleRealtimeSession).not.toHaveBeenCalled();
+		await object.handleUpstreamMessage(JSON.stringify({
+			serverContent: {},
+			usageMetadata: { promptTokenCount: 25, responseTokenCount: 25, promptTokensDetails: [{ modality: "AUDIO", tokenCount: 25 }], responseTokensDetails: [{ modality: "AUDIO", tokenCount: 25 }] },
+		}), first);
+		expect(mocks.settleRealtimeSession).toHaveBeenCalledOnce();
+		expect(mocks.settleRealtimeSession.mock.calls[0][0]).toMatchObject({
+			status: "completed",
+			usage: expect.objectContaining({ input_audio_tokens: 175, output_audio_tokens: 175 }),
+			estimated: false,
+		});
+	});
+
 	it("sends translationConfig on resumed connections too", () => {
 		const { object } = translateRelay();
 		const metadata = object.session.metadata;

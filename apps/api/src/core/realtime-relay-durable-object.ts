@@ -2407,7 +2407,12 @@ export class RealtimeRelayDurableObject {
 			}
 			const usageMetadata = getRecordField(event, "usageMetadata");
 			if (usageMetadata && translate) {
-				this.usage = addTokenUsage(this.usage, googleUsageSnapshot(usageMetadata));
+				const delta = googleUsageSnapshot(usageMetadata);
+				this.usage = addTokenUsage(this.usage, delta);
+				// Translated speech was delivered and billed: the call has a successful response.
+				if (toNumber(delta.output_audio_tokens) + toNumber(delta.output_text_tokens) > 0) {
+					this.markProviderResponseCompleted();
+				}
 				// The audio this usage covers is now billed exactly, so nothing is left to estimate.
 				this.clearResponseState(true);
 				translateUsageAdded = true;
@@ -2432,7 +2437,12 @@ export class RealtimeRelayDurableObject {
 		forward();
 
 		if (type === "response.output_audio.delta" && isDurationBilledRealtimeProvider(provider)) void this.maybePersistUsage();
-		if (translateUsageAdded) void this.maybePersistUsage();
+		if (translateUsageAdded) {
+			void this.maybePersistUsage();
+			// Translate sends no turnComplete, so a pending session.end or disconnect finishes
+			// here, once the usage for the audio sent so far has arrived.
+			await this.afterResponseComplete();
+		}
 		if (completedTurn) {
 			await this.persistUsage();
 			if (completedTurn.responseId !== "") {

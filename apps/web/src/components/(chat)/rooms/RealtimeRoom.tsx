@@ -217,9 +217,14 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 		return () => window.clearTimeout(timeout);
 	}, [selectedModel?.id, showRichPersonaOrb]);
 
+	// A library voice picked for this model survives re-renders; a voice carried over
+	// from another model (for example OpenAI's "marin") is reset when the model changes.
+	const voiceModelIdRef = useRef<string | null>(null);
 	useEffect(() => {
 		if (!selectedModel) return;
-		if (voiceLibrary && selectedVoiceId) return;
+		const modelChanged = voiceModelIdRef.current !== selectedModel.id;
+		voiceModelIdRef.current = selectedModel.id;
+		if (voiceLibrary && selectedVoiceId && !modelChanged) return;
 		const hasSelectedVoice = selectedModel.voices.some(
 			(voice) => voice.id === selectedVoiceId,
 		);
