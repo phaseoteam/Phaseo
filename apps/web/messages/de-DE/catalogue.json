@@ -2193,6 +2193,9 @@
 			"chartHelpHigher": "Jeder Punkt ist ein Modell in seiner besten Konfiguration. Höher ist besser.",
 			"chartHelpLower": "Jeder Punkt ist ein Modell in seiner besten Konfiguration. Niedriger ist besser.",
 			"chartAxis": "Diagrammachse",
+			"chartFrontierRelease": "Die Top 10 sind in der Farbe ihres Labs; die Linie zeigt den bisher besten Wert.",
+			"chartFrontierCost": "Die Top 10 sind in der Farbe ihres Labs; die Linie zeigt den besten Wert bei gleichen oder geringeren Kosten.",
+			"chartIntervals": "Die Fehlerbalken zeigen das vom Herausgeber angegebene Konfidenzintervall.",
 			"axisCost": "Kosten",
 			"axisRelease": "Veröffentlichungsdatum",
 			"moreFromPublisher": "Mehr von {publisher}",
@@ -2320,8 +2323,10 @@
 			"aboutTitle": "Über diese Daten",
 			"aboutBody": "Phaseo übernimmt diese Ergebnisse aus den veröffentlichten Bestenlisten von {publisher} und speichert die Konfiguration jedes Modells, etwa den Reasoning-Aufwand, zusammen mit seinem Ergebnis. Vom Entwickler selbst gemeldete Ergebnisse werden in jeder Bestenliste getrennt geführt.",
 			"attribution": "Quelle: {attribution}",
-			"chartTitle": "Ergebnisse im Zeitverlauf",
-			"chartBoard": "Im Diagramm gezeigter Benchmark"
+			"chartTitle": "Top {count} Modelle",
+			"chartBoard": "Im Diagramm gezeigter Benchmark",
+			"rankedHelp": "Jeder Punkt ist der beste Wert eines Modells.",
+			"rankedIntervals": "Die Linien zeigen das vom Herausgeber angegebene Konfidenzintervall; Modelle mit überlappenden Linien unterscheiden sich womöglich nicht wirklich."
 		}
 	},
 	"rankings": {

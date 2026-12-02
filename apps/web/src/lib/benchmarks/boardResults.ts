@@ -773,3 +773,28 @@ export function citationLabel(source: string | null | undefined, href: string | 
 export function utcDateFormat(locale: string, options: Intl.DateTimeFormatOptions) {
 	return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
 }
+
+/**
+ * The best score so far as x grows: by release date, the state of the art over time; by cost, the best score
+ * at each price or less. Points are returned in x order, each one better than every point before it.
+ */
+export function chartFrontier<T extends { x: number; y: number }>(points: T[], higherIsBetter: boolean): T[] {
+	const frontier: T[] = [];
+	for (const point of [...points].sort((a, b) => a.x - b.x || (higherIsBetter ? b.y - a.y : a.y - b.y))) {
+		const last = frontier[frontier.length - 1];
+		if (!last || isBetter(point.y, last.y, higherIsBetter)) frontier.push(point);
+	}
+	return frontier;
+}
+
+/** Up to about `count` round ticks (steps of 1, 2 or 5 times a power of ten) covering min to max. */
+export function niceTicks(min: number, max: number, count = 5): number[] {
+	if (!Number.isFinite(min) || !Number.isFinite(max)) return [];
+	if (min === max) return [min];
+	const rough = (max - min) / Math.max(1, count - 1);
+	const power = 10 ** Math.floor(Math.log10(rough));
+	const step = [1, 2, 5, 10].map((multiple) => multiple * power).find((candidate) => candidate >= rough) ?? 10 * power;
+	const ticks: number[] = [];
+	for (let tick = Math.ceil(min / step) * step; tick <= max + step * 1e-9; tick += step) ticks.push(Number(tick.toPrecision(12)));
+	return ticks;
+}

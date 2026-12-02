@@ -20,6 +20,8 @@ import {
 	groupByPublisher,
 	splitFeaturedPublishers,
 	neighbourWindow,
+	chartFrontier,
+	niceTicks,
 	headlineIndexes,
 	normalizeCategory,
 	profileEfforts,
@@ -465,5 +467,29 @@ describe("utcDateFormat", () => {
 		const format = utcDateFormat("en-US", { month: "short", year: "numeric" });
 		expect(format.resolvedOptions().timeZone).toBe("UTC");
 		expect(format.format(new Date(Date.UTC(2026, 2, 1)))).toBe("Mar 2026");
+	});
+});
+
+describe("chartFrontier", () => {
+	const points = [{ x: 3, y: 50 }, { x: 1, y: 40 }, { x: 2, y: 35 }, { x: 4, y: 70 }, { x: 4, y: 60 }, { x: 5, y: 65 }];
+
+	it("keeps each point that beats every point to its left", () => {
+		expect(chartFrontier(points, true)).toEqual([{ x: 1, y: 40 }, { x: 3, y: 50 }, { x: 4, y: 70 }]);
+	});
+
+	it("follows the lowest score when lower is better", () => {
+		expect(chartFrontier(points, false)).toEqual([{ x: 1, y: 40 }, { x: 2, y: 35 }]);
+	});
+});
+
+describe("niceTicks", () => {
+	it("picks round steps", () => {
+		expect(niceTicks(1380, 1512)).toEqual([1400, 1450, 1500]);
+		expect(niceTicks(12.3, 87.9)).toEqual([20, 40, 60, 80]);
+		expect(niceTicks(0.02, 0.11)).toEqual([0.05, 0.1]);
+	});
+
+	it("handles a single value", () => {
+		expect(niceTicks(5, 5)).toEqual([5]);
 	});
 });

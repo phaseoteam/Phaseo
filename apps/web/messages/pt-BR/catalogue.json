@@ -2193,6 +2193,9 @@
 			"chartHelpHigher": "Cada ponto é um modelo na sua melhor configuração. Maior é melhor.",
 			"chartHelpLower": "Cada ponto é um modelo na sua melhor configuração. Menor é melhor.",
 			"chartAxis": "Eixo do gráfico",
+			"chartFrontierRelease": "Os 10 primeiros aparecem na cor do laboratório, e a linha acompanha a melhor pontuação até então.",
+			"chartFrontierCost": "Os 10 primeiros aparecem na cor do laboratório, e a linha acompanha a melhor pontuação com custo igual ou menor.",
+			"chartIntervals": "As barras de erro mostram o intervalo de confiança informado pelo publicador.",
 			"axisCost": "Custo",
 			"axisRelease": "Data de lançamento",
 			"moreFromPublisher": "Mais de {publisher}",
@@ -2320,8 +2323,10 @@
 			"aboutTitle": "Sobre estes dados",
 			"aboutBody": "O Phaseo obtém estes resultados dos rankings publicados por {publisher} e guarda a configuração de cada modelo, como o esforço de raciocínio, junto com a pontuação. Pontuações informadas pelo próprio desenvolvedor do modelo ficam separadas em cada ranking.",
 			"attribution": "Fonte: {attribution}",
-			"chartTitle": "Pontuações ao longo do tempo",
-			"chartBoard": "Benchmark exibido no gráfico"
+			"chartTitle": "Top {count} modelos",
+			"chartBoard": "Benchmark exibido no gráfico",
+			"rankedHelp": "Cada ponto é a melhor pontuação de um modelo.",
+			"rankedIntervals": "As linhas mostram o intervalo de confiança informado pelo publicador; modelos cujas linhas se sobrepõem podem não diferir de fato."
 		}
 	},
 	"rankings": {

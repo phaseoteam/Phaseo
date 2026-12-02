@@ -11,8 +11,7 @@ import { relativeAge } from "@/components/(data)/benchmarks/BenchmarksDirectory"
 import { buildLocalizedPageMetadata } from "@/lib/auth/localized-metadata";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { BenchmarkBoardChart } from "@/components/(data)/benchmark/board/BenchmarkBoardChart";
-import { chartAxes, formatBenchmarkValue, publisherDisplayName, visibleLabColour, type PublisherRole } from "@/lib/benchmarks/boardResults";
+import { formatBenchmarkValue, formatInterval, niceTicks, publisherDisplayName, unitKind, visibleLabColour, type BenchmarkScale, type PublisherRole } from "@/lib/benchmarks/boardResults";
 import { cn } from "@/lib/utils";
 import { leadBoards, publisherBoards, type PublisherBoard } from "@/lib/benchmarks/publishers";
 import { fetchFrontendBenchmarkDirectory } from "@/lib/fetchers/frontend/fetchPublicCatalog";
@@ -71,7 +70,10 @@ function LeadBoard({ board, names }: { board: PublisherLeadBoard; names: string[
 								<span className="block h-full rounded-sm" style={{ width: `${leader.barWidth}%`, backgroundColor: visibleLabColour(leader.organisationColour) ?? "var(--foreground)", opacity: 0.85 }} />
 							</span>
 						</span>
-						<span className="shrink-0 font-semibold tabular-nums">{leader.score == null ? "—" : formatBenchmarkValue(leader.score, board, locale)}</span>
+						<span className="shrink-0 text-right">
+							<span className="block font-semibold tabular-nums">{formatBenchmarkValue(leader.score, board, locale)}</span>
+							{formatInterval(leader.ciLow, leader.ciHigh, board, locale) ? <span className="block text-[11px] tabular-nums text-muted-foreground">{formatInterval(leader.ciLow, leader.ciHigh, board, locale)}</span> : null}
+						</span>
 					</li>
 				))}
 			</ol>
@@ -80,15 +82,40 @@ function LeadBoard({ board, names }: { board: PublisherLeadBoard; names: string[
 	);
 }
 
-/** The board page's score chart for one of the publisher's lead boards, with a switch between them. */
-function LeadChart({ leads, names }: { leads: PublisherLeadBoard[]; names: string[] }) {
+/** The scale a ranked chart draws on: every score and interval bound, padded, kept within 0–100% for percentages. */
+function rankedDomain(ranked: PublisherLeadBoard["ranked"], scale: BenchmarkScale): [number, number] {
+	const values = ranked.flatMap((item) => [item.score, item.ciLow ?? item.score, item.ciHigh ?? item.score]);
+	const low = Math.min(...values);
+	const high = Math.max(...values);
+	const pad = (high - low) * 0.08 || Math.abs(high) * 0.05 || 1;
+	return unitKind(scale) === "percent" ? [Math.max(0, low - pad), Math.min(100, high + pad)] : [low - pad, high + pad];
+}
+
+/**
+ * The top models on one of the publisher's lead boards, best first, each as a dot at its score with a line across
+ * the confidence interval the publisher reports. A ranked list stays readable where a scatter of hundreds doesn't.
+ */
+function RankedChart({ leads, names }: { leads: PublisherLeadBoard[]; names: string[] }) {
 	const t = useTranslations("Catalogue.benchmarks.publisherPage");
-	const charted = leads.filter((board) => chartAxes(board.chart.map((entry) => entry.best)).length);
+	const boardT = useTranslations("Catalogue.benchmarks.board");
+	const locale = useLocale();
+	const charted = leads.filter((board) => board.ranked.length >= 3);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const board = charted.find((item) => item.id === selectedId) ?? charted[0];
 	if (!board) return null;
+	const scale: BenchmarkScale = { unit: board.unit ?? null, type: board.type ?? null, higherIsBetter: board.higherIsBetter };
+	const [min, max] = rankedDomain(board.ranked, scale);
+	const at = (value: number) => ((value - min) / (max - min || 1)) * 100;
+	const ticks = niceTicks(min, max, 5).filter((tick) => tick >= min && tick <= max);
+	const hasIntervals = board.ranked.some((item) => item.ciLow != null && item.ciHigh != null);
+	const columns = "grid grid-cols-[1.25rem_minmax(0,7rem)_minmax(0,1fr)_3.75rem] items-center gap-x-2 sm:grid-cols-[1.5rem_minmax(0,13rem)_minmax(0,1fr)_4.5rem] sm:gap-x-3";
+	const gridlines = ticks.map((tick) => <span key={tick} aria-hidden className="absolute inset-y-0 w-px bg-border/60" style={{ left: `${at(tick)}%` }} />);
 	return (
-		<section aria-label={t("chartTitle")} className="space-y-3">
+		<section aria-labelledby="publisher-ranked-chart" className="space-y-4">
+			<div>
+				<h2 id="publisher-ranked-chart" className="text-xl font-semibold tracking-tight">{t("chartTitle", { count: board.ranked.length })}</h2>
+				<p className="mt-1 text-sm text-muted-foreground">{t("rankedHelp")}{hasIntervals ? ` ${t("rankedIntervals")}` : ""}</p>
+			</div>
 			{charted.length > 1 ? (
 				<div role="group" aria-label={t("chartBoard")} className="flex flex-wrap gap-1">
 					{charted.map((item) => (
@@ -98,8 +125,40 @@ function LeadChart({ leads, names }: { leads: PublisherLeadBoard[]; names: strin
 					))}
 				</div>
 			) : null}
-			{/* Keyed so the axis choice resets when the board changes. */}
-			<BenchmarkBoardChart key={board.id} entries={board.chart} scale={{ unit: board.unit ?? null, type: board.type ?? null, higherIsBetter: board.higherIsBetter }} axes={chartAxes(board.chart.map((entry) => entry.best))} />
+			<div className="rounded-md border px-3 py-3 sm:px-4">
+				<ol>
+					{board.ranked.map((item) => {
+						const colour = visibleLabColour(item.organisationColour) ?? "var(--foreground)";
+						const interval = formatInterval(item.ciLow, item.ciHigh, scale, locale);
+						const value = formatBenchmarkValue(item.score, scale, locale);
+						return (
+							<li key={item.modelId} className={cn(columns, "h-8 text-xs")} title={interval ? `${item.modelName}: ${value} (${interval})` : `${item.modelName}: ${value}`}>
+								<span className="text-right tabular-nums text-muted-foreground">{item.rank ?? "—"}</span>
+								<Link href={`/models/${item.modelId}`} className="flex min-w-0 items-center gap-2 hover:underline">
+									<span className="relative hidden size-4 shrink-0 overflow-hidden rounded-[3px] bg-muted sm:block"><Logo id={item.organisationId ?? item.modelId} alt="" fill className="object-contain p-px" /></span>
+									<span className="truncate">{item.modelName}</span>
+								</Link>
+								<span aria-hidden className="relative h-full">
+									{gridlines}
+									{item.ciLow != null && item.ciHigh != null ? (
+										<span className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-sm" style={{ left: `${at(Math.max(min, item.ciLow))}%`, width: `${Math.max(0.5, at(Math.min(max, item.ciHigh)) - at(Math.max(min, item.ciLow)))}%`, backgroundColor: colour, opacity: 0.45 }} />
+									) : null}
+									<span className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-background" style={{ left: `${at(item.score)}%`, backgroundColor: colour }} />
+								</span>
+								<span className="text-right font-medium tabular-nums">{value}</span>
+							</li>
+						);
+					})}
+				</ol>
+				<div aria-hidden className={cn(columns, "mt-1 border-t pt-1.5 text-[11px] text-muted-foreground")}>
+					<span />
+					<span className="truncate">{board.higherIsBetter ? boardT("higherIsBetter") : boardT("lowerIsBetter")}</span>
+					<span className="relative h-4">
+						{ticks.map((tick) => <span key={tick} className="absolute -translate-x-1/2 tabular-nums" style={{ left: `${at(tick)}%` }}>{formatBenchmarkValue(tick, scale, locale)}</span>)}
+					</span>
+					<span />
+				</div>
+			</div>
 			<Link href={`/benchmarks/${board.id}`} className="inline-block text-xs text-muted-foreground hover:text-foreground hover:underline">{t("fullLeaderboard")}</Link>
 		</section>
 	);
@@ -218,7 +277,7 @@ export default function PublisherPage() {
 					</section>
 				) : null}
 
-				{data.leads.length ? <LeadChart leads={data.leads} names={names} /> : null}
+				{data.leads.length ? <RankedChart leads={data.leads} names={names} /> : null}
 
 				<section aria-labelledby="publisher-boards-heading" className="space-y-6">
 					<h2 id="publisher-boards-heading" className="text-lg font-semibold">{t("allBenchmarks", { count: data.boards.length })}</h2>

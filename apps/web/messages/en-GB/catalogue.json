@@ -2193,6 +2193,9 @@
 			"chartHelpHigher": "Each point is a model at its best configuration. Higher is better.",
 			"chartHelpLower": "Each point is a model at its best configuration. Lower is better.",
 			"chartAxis": "Chart axis",
+			"chartFrontierRelease": "The top 10 are in their lab's colour, and the line follows the best score so far.",
+			"chartFrontierCost": "The top 10 are in their lab's colour, and the line follows the best score at each cost or less.",
+			"chartIntervals": "Whiskers show the confidence interval the publisher reports.",
 			"axisCost": "Cost",
 			"axisRelease": "Release date",
 			"moreFromPublisher": "More from {publisher}",
@@ -2320,8 +2323,10 @@
 			"aboutTitle": "About this data",
 			"aboutBody": "Phaseo reads these results from {publisher}'s published leaderboards and keeps each model's configuration, such as its reasoning effort, with its score. Scores a model's developer reports themselves are kept separate on each leaderboard.",
 			"attribution": "Source: {attribution}",
-			"chartTitle": "Scores over time",
-			"chartBoard": "Benchmark shown in the chart"
+			"chartTitle": "Top {count} models",
+			"chartBoard": "Benchmark shown in the chart",
+			"rankedHelp": "Each dot is a model's best score.",
+			"rankedIntervals": "Lines show the confidence interval the publisher reports; models whose lines overlap may not truly differ."
 		}
 	},
 	"rankings": {

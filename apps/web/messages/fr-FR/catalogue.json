@@ -2193,6 +2193,9 @@
 			"chartHelpHigher": "Chaque point est un modèle dans sa meilleure configuration. Plus haut, c'est mieux.",
 			"chartHelpLower": "Chaque point est un modèle dans sa meilleure configuration. Plus bas, c'est mieux.",
 			"chartAxis": "Axe du graphique",
+			"chartFrontierRelease": "Les 10 premiers sont aux couleurs de leur labo, et la ligne suit le meilleur score à date.",
+			"chartFrontierCost": "Les 10 premiers sont aux couleurs de leur labo, et la ligne suit le meilleur score à coût égal ou inférieur.",
+			"chartIntervals": "Les barres d’erreur indiquent l’intervalle de confiance publié par l’éditeur.",
 			"axisCost": "Coût",
 			"axisRelease": "Date de sortie",
 			"moreFromPublisher": "Plus de {publisher}",
@@ -2320,8 +2323,10 @@
 			"aboutTitle": "À propos de ces données",
 			"aboutBody": "Phaseo reprend ces résultats des classements publiés par {publisher} et conserve la configuration de chaque modèle, comme son effort de raisonnement, avec son score. Les scores annoncés par le développeur du modèle lui-même sont présentés à part dans chaque classement.",
 			"attribution": "Source : {attribution}",
-			"chartTitle": "Scores dans le temps",
-			"chartBoard": "Benchmark affiché dans le graphique"
+			"chartTitle": "Top {count} des modèles",
+			"chartBoard": "Benchmark affiché dans le graphique",
+			"rankedHelp": "Chaque point est le meilleur score d’un modèle.",
+			"rankedIntervals": "Les lignes indiquent l’intervalle de confiance publié par l’éditeur ; des modèles dont les lignes se chevauchent ne diffèrent peut-être pas vraiment."
 		}
 	},
 	"rankings": {

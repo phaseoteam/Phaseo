@@ -2193,6 +2193,9 @@
 			"chartHelpHigher": "各点は最良構成のモデルです。高いほど良い。",
 			"chartHelpLower": "各点は最良構成のモデルです。低いほど良い。",
 			"chartAxis": "グラフの軸",
+			"chartFrontierRelease": "上位10モデルはラボの色で表示し、線はその時点までの最高スコアを示します。",
+			"chartFrontierCost": "上位10モデルはラボの色で表示し、線は同じかそれ以下のコストでの最高スコアを示します。",
+			"chartIntervals": "エラーバーは公開元が報告する信頼区間です。",
 			"axisCost": "コスト",
 			"axisRelease": "リリース日",
 			"moreFromPublisher": "{publisher} のその他のリーダーボード",
@@ -2320,8 +2323,10 @@
 			"aboutTitle": "このデータについて",
 			"aboutBody": "Phaseo はこれらの結果を {publisher} が公開するリーダーボードから取得し、推論の強度など各モデルの構成をスコアとともに保存しています。モデルの開発元が自ら報告したスコアは、各リーダーボードで区別して表示します。",
 			"attribution": "出典：{attribution}",
-			"chartTitle": "スコアの推移",
-			"chartBoard": "グラフに表示するベンチマーク"
+			"chartTitle": "上位{count}モデル",
+			"chartBoard": "グラフに表示するベンチマーク",
+			"rankedHelp": "各点はモデルの最高スコアです。",
+			"rankedIntervals": "線は公開元が報告する信頼区間です。線が重なるモデル同士には実質的な差がない可能性があります。"
 		}
 	},
 	"rankings": {
