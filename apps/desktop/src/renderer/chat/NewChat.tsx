@@ -192,7 +192,9 @@ export function NewChat() {
 	async function replaceImage(image: Mention, file: File) {
 		if (file.size > 10 * 1024 * 1024) { setError("Attach up to 10 files, each under 10 MB."); return false; }
 		const id = crypto.randomUUID();
-		setImages(current => { const next = { ...current, [id]: file }; delete next[image.ref]; return next; });
+		// The original stays while the draft lasts: undo in the message box brings its chip back. Only images whose chips
+		// are in the message are sent, so a kept original costs nothing.
+		setImages(current => ({ ...current, [id]: file }));
 		editor.replace(image.ref, { kind: "image", ref: id, label: file.name });
 		return true;
 	}
