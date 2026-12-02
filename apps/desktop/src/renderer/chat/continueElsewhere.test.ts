@@ -17,6 +17,19 @@ describe("out of usage", () => {
 		expect(outOfUsage({ ordinaryUsageAllowed: false }, now)).toBe(true);
 	});
 
+	it("counts a spent per-model limit only for its own model", () => {
+		const opus = { authenticated: true, usage: [{ id: "claude", name: "Claude", primary: window(40), secondary: null, spendControlReached: null }, { id: "claude:Opus", name: "Opus weekly", primary: window(100), secondary: null, spendControlReached: null }] };
+		expect(outOfUsage(opus, now)).toBe(false);
+		expect(outOfUsage(opus, now, "claude-opus-5-5")).toBe(true);
+		expect(outOfUsage(opus, now, "opus")).toBe(true);
+		expect(outOfUsage(opus, now, "claude-sonnet-5-5")).toBe(false);
+		const spark = { authenticated: true, usage: [{ id: "codex", name: "Codex", primary: window(10), secondary: null, spendControlReached: null }, { id: "codex_bengalfox", name: "GPT-5.3-Codex-Spark", primary: window(100), secondary: null, spendControlReached: null }] };
+		expect(outOfUsage(spark, now, "gpt-6.1-terra")).toBe(false);
+		expect(outOfUsage(spark, now, "gpt-5.3-codex-spark")).toBe(true);
+		// A login spent on Opus is still offered for a Sonnet chat.
+		expect(otherLogins({ harness: "claude", model: "claude-sonnet-5-5" }, [{ key: "work", harness: "claude", accountId: "work", title: "Work" }], { work: opus }, now)).toHaveLength(1);
+		expect(otherLogins({ harness: "claude", model: "claude-opus-5-5" }, [{ key: "work", harness: "claude", accountId: "work", title: "Work" }], { work: opus }, now)).toHaveLength(0);
+	});
 	it("offers only the agent's other signed-in logins that have usage left and have been read", () => {
 		const logins = [
 			{ key: "claude", harness: "claude", title: "Claude Code login" },

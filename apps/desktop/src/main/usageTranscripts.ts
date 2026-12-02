@@ -22,7 +22,8 @@ export type TranscriptState = { sessionId?: string; cwd?: string; model?: string
  * session's root, so a fork of a fork resolves to the same one.
  */
 export type ThreadRoots = { rootOf(id: string): string | undefined; remember(id: string, root: string): void };
-export type TranscriptFile = { size: number; mtimeMs: number; offset: number; state: TranscriptState };
+/** identity is the file's device and inode: a file renamed over the path (an atomic rewrite) is new even when it grew. */
+export type TranscriptFile = { size: number; mtimeMs: number; offset: number; state: TranscriptState; identity?: string };
 
 /**
  * Where Claude Code and Codex keep transcripts on this computer: their default folders, the folders the environment
@@ -42,9 +43,9 @@ export function transcriptFolders(accounts: readonly Account[], added: readonly 
 }
 
 /** The transcript files under a folder changed within `days`, newest last. Missing folders have none. */
-export async function transcriptFiles(folder: TranscriptFolder, days = 91, now = Date.now()): Promise<{ path: string; size: number; mtimeMs: number }[]> {
+export async function transcriptFiles(folder: TranscriptFolder, days = 91, now = Date.now()): Promise<{ path: string; size: number; mtimeMs: number; identity: string }[]> {
 	const roots = folder.harness === "claude" ? [path.join(folder.directory, "projects")] : [path.join(folder.directory, "sessions"), path.join(folder.directory, "archived_sessions")];
-	const found: { path: string; size: number; mtimeMs: number }[] = [];
+	const found: { path: string; size: number; mtimeMs: number; identity: string }[] = [];
 	// A folder at a time, synchronously, yielding between: on Windows an awaited stat per file took twenty times as long.
 	const walk = async (directory: string, depth: number): Promise<void> => {
 		let entries;
@@ -56,8 +57,10 @@ export async function transcriptFiles(folder: TranscriptFolder, days = 91, now =
 			// Codex compresses finished sessions to .jsonl.zst; most of its history is in those.
 			else if (entry.isFile() && (entry.name.endsWith(".jsonl") || entry.name.endsWith(".jsonl.zst"))) {
 				let info;
-				try { info = statSync(full); } catch { continue; }
-				if (info && now - info.mtimeMs < days * 86_400_000) found.push({ path: full, size: info.size, mtimeMs: info.mtimeMs });
+				// Inode numbers on Windows can pass 2^53, so they are read as bigints.
+				try { info = statSync(full, { bigint: true }); } catch { continue; }
+				const mtimeMs = Number(info.mtimeMs);
+				if (info && now - mtimeMs < days * 86_400_000) found.push({ path: full, size: Number(info.size), mtimeMs, identity: `${info.dev}:${info.ino}` });
 			}
 		}
 		await new Promise(resolve => setImmediate(resolve));
@@ -164,13 +167,14 @@ class TranscriptLines {
  * Reads what a file gained since `from`: whole lines only, so a line being written is read next time. Reads in chunks
  * and yields between them, so a first read of gigabytes doesn't hold up the app.
  */
-export async function readTranscript(file: string, harness: "claude" | "codex", from: TranscriptFile | undefined, size: number, mtimeMs: number, onUsage: (usage: TranscriptUsage[]) => void, roots?: ThreadRoots): Promise<TranscriptFile> {
-	if (file.endsWith(".zst")) return readCompressed(file, harness, size, mtimeMs, onUsage, roots);
-	// A file that shrank was replaced; read it again from the start.
-	const restart = !from || size < from.offset;
+export async function readTranscript(file: string, harness: "claude" | "codex", from: TranscriptFile | undefined, size: number, mtimeMs: number, onUsage: (usage: TranscriptUsage[]) => void, roots?: ThreadRoots, identity?: string): Promise<TranscriptFile> {
+	if (file.endsWith(".zst")) return { ...await readCompressed(file, harness, size, mtimeMs, onUsage, roots), ...identity ? { identity } : {} };
+	// A file that shrank, or another file renamed over this one, was replaced; read it again from the start. The ledger
+	// keeps the larger count per response, so lines read before count once.
+	const restart = !from || size < from.offset || replaced(from, identity);
 	const state: TranscriptState = restart ? {} : { ...from.state };
 	const start = restart ? 0 : from.offset;
-	if (start >= size) return { size, mtimeMs, offset: start, state };
+	if (start >= size) return { size, mtimeMs, offset: start, state, ...identity ? { identity } : {} };
 	let found: TranscriptUsage[] = [];
 	const lines = new TranscriptLines(harness, line => { const usage = transcriptLine(harness, line, state, roots); if (usage) found.push(usage); });
 	const handle = await open(file, "r");
@@ -184,8 +188,10 @@ export async function readTranscript(file: string, harness: "claude" | "codex", 
 			await new Promise(resolve => setImmediate(resolve));
 		}
 	} finally { await handle.close(); }
-	return { size, mtimeMs, offset: start + lines.consumed, state };
+	return { size, mtimeMs, offset: start + lines.consumed, state, ...identity ? { identity } : {} };
 }
+/** Whether the file at the path is no longer the one read before; files recorded before identities were kept count as the same. */
+export const replaced = (from: TranscriptFile, identity?: string) => !!identity && !!from.identity && from.identity !== identity;
 
 /**
  * A compressed transcript, read whole as it streams out of zstd: Codex writes these once, when a session is done, so
@@ -228,9 +234,9 @@ export function codexSession(file: string): { id: string; parent?: string } | un
 }
 
 /** One file for a reader: where to start, and the root of the session it was forked from (see ThreadRoots). */
-export type TranscriptJob = { path: string; harness: "claude" | "codex"; from?: TranscriptFile; size: number; mtimeMs: number; roots: Record<string, string> };
+export type TranscriptJob = { path: string; harness: "claude" | "codex"; from?: TranscriptFile; size: number; mtimeMs: number; identity?: string; roots: Record<string, string> };
 type ReadJob = (job: TranscriptJob, onUsage: (usage: TranscriptUsage[]) => void) => Promise<TranscriptFile>;
-const readHere: ReadJob = (job, onUsage) => readTranscript(job.path, job.harness, job.from, job.size, job.mtimeMs, onUsage, { rootOf: id => job.roots[id], remember() {} });
+const readHere: ReadJob = (job, onUsage) => readTranscript(job.path, job.harness, job.from, job.size, job.mtimeMs, onUsage, { rootOf: id => job.roots[id], remember() {} }, job.identity);
 
 /**
  * Worker threads that read transcripts, a few files at once: decompressing and parsing Codex's history is most of a
@@ -347,7 +353,7 @@ export class TranscriptScanner {
 				if (seen.has(file.path.toLowerCase())) continue;
 				seen.add(file.path.toLowerCase());
 				const known = this.store.transcriptFile(file.path);
-				if (known && known.size === file.size && known.mtimeMs === file.mtimeMs) continue;
+				if (known && known.size === file.size && known.mtimeMs === file.mtimeMs && !replaced(known, file.identity)) continue;
 				jobs.push({ ...file, harness: folder.harness, ...known ? { from: known } : {}, roots: {} });
 			}
 		}
@@ -360,7 +366,7 @@ export class TranscriptScanner {
 		// Written two thousand rows to a transaction: one per worker message cost twice as long, and more holds up the app.
 		const write = () => { if (!pending.length) return; writer.record(pending); added += pending.length; unannounced += pending.length; pending = []; };
 		try {
-			await this.resolveRoots(jobs.filter(job => job.harness === "codex" && (job.path.endsWith(".zst") || !job.from || job.size < job.from.offset)), readers);
+			await this.resolveRoots(jobs.filter(job => job.harness === "codex" && (job.path.endsWith(".zst") || !job.from || job.size < job.from.offset || replaced(job.from, job.identity))), readers);
 			await Promise.all(Array.from({ length: Math.min(readers.size, jobs.length) }, async () => {
 				while (next < jobs.length) {
 					const job = jobs[next++]!;

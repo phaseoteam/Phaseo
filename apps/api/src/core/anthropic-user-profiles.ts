@@ -9,9 +9,7 @@
 //   `anthropic-user-profile-id`. A workspace without one is served unattributed while a
 //   background task creates its profile. A scheduled sync copies Anthropic's enforcement
 //   status onto the stored rows, because Anthropic sends no webhooks for it.
-// Off unless ANTHROPIC_USER_PROFILES_ENABLED is "true". It is deliberately not in the wrangler
-//   configs: phaseo-gateway is at Cloudflare's 200 text-binding limit, so free a binding before
-//   setting it there.
+// Always on when the gateway has an Anthropic key (ANTHROPIC_API_KEY).
 
 import { dispatchBackground, getBindingsIfConfigured, getSupabaseAdmin } from "@/runtime/env";
 import { tieredRead, writeTiered } from "@core/tiered-cache";
@@ -66,9 +64,9 @@ function bindings(): Record<string, string | undefined> {
 	return (getBindingsIfConfigured() ?? {}) as unknown as Record<string, string | undefined>;
 }
 
+/** Profiles are created and sent whenever the gateway has its own Anthropic key. */
 export function anthropicUserProfilesEnabled(): boolean {
-	const env = bindings();
-	return env.ANTHROPIC_USER_PROFILES_ENABLED === "true" && Boolean(env.ANTHROPIC_API_KEY?.trim());
+	return Boolean(bindings().ANTHROPIC_API_KEY?.trim());
 }
 
 function anthropicApiBase(): string {

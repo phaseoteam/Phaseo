@@ -42,6 +42,14 @@ describe("ScaleDown Summarize and Extract", () => {
 		expect(body).toMatchObject({ model: "extract-1", stream: false, response_format: { type: "json_schema", json_schema: { strict: false } } });
 		expect(body.temperature).toBeUndefined();
 	});
+	it("accepts Extract over Messages, whose output_config schema is always strict", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(completion({ entities: [], structured_result: null }));
+		const result = await executor({ ...argsFor("extract-1", { responseFormat: { ...invoice, strict: true }, maxTokens: 1024 }), protocol: "anthropic.messages" } as ExecutorExecuteArgs);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+		expect(body.response_format.json_schema.strict).toBe(false);
+		expect(result.upstream.status).toBe(200);
+	});
 	it("sends Summarize with max_tokens and no sampling params", async () => {
 		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(completion({ summary: "Acme billed $500." }));
 		const result = await executor(argsFor("summarize-1", { maxTokens: 150 }));

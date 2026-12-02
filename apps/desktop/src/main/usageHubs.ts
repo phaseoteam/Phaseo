@@ -193,7 +193,9 @@ export class UsageHubs {
 			} catch (error) { base.usageError = error instanceof HubError ? error.message : "Phaseo couldn't read this account's usage."; }
 			return { id: text(file.id) ?? (file.auth_index as string), provider, ...email ? { email } : {}, status: base };
 		});
-		return { hubId: hub.id, checkedAt, accounts, skipped: files.length - readable.length };
+		// The providers left out are named, so "not read" says which ones rather than looking like missing accounts.
+		const unreadProviders = [...new Set(files.filter(file => !readable.includes(file)).map(file => text(file.provider) ?? "unknown"))].sort();
+		return { hubId: hub.id, checkedAt, accounts, skipped: files.length - readable.length, ...unreadProviders.length ? { unreadProviders } : {} };
 	}
 }
 

@@ -75,6 +75,18 @@ export const logoManifest = {
 		light: "/logos/zed_light.svg",
 		dark: "/logos/zed_dark.svg",
 	},
+	abacus: {
+		light: "/logos/abacus_light.svg",
+		dark: "/logos/abacus_dark.svg",
+	},
+	"agnes-ai": {
+		light: "/logos/agnes-ai_light.svg",
+		dark: "/logos/agnes-ai_dark.svg",
+	},
+	aimlapi: {
+		light: "/logos/aimlapi_light.svg",
+		dark: "/logos/aimlapi_dark.svg",
+	},
 	aionlabs: {
 		color: "/logos/aionlabs.svg",
 	},
@@ -103,6 +115,12 @@ export const logoManifest = {
 	ambient: {
 		light: "/logos/ambient_light.svg",
 		dark: "/logos/ambient_dark.svg",
+	},
+	"ant-digital": {
+		color: "/logos/ant-digital.svg",
+	},
+	avian: {
+		color: "/logos/avian.svg",
 	},
 	aws: {
 		light: "/logos/aws_light.svg",
@@ -142,6 +160,10 @@ export const logoManifest = {
 	baselabs: {
 		// Lossless vector of the official grid icon: https://labs.baseten.co/favicon.ico.
 		color: "/logos/baselabs.svg",
+	},
+	berget: {
+		light: "/logos/berget_light.svg",
+		dark: "/logos/berget_dark.svg",
 	},
 	"black-forest-labs": {
 		light: "/logos/black-forest-labs_light.svg",
@@ -187,6 +209,10 @@ export const logoManifest = {
 		light: "/logos/cline_light.svg",
 		dark: "/logos/cline_dark.svg",
 	},
+	"cloudferro-sherlock": {
+		light: "/logos/cloudferro-sherlock_light.svg",
+		dark: "/logos/cloudferro-sherlock_dark.svg",
+	},
 	cloudflare: {
 		color: "/logos/cloudflare.svg",
 	},
@@ -195,6 +221,9 @@ export const logoManifest = {
 	},
 	codex: {
 		color: "/logos/codex.svg",
+	},
+	crossmodel: {
+		color: "/logos/crossmodel.svg",
 	},
 	crusoe: {
 		light: "/logos/crusoe_light.svg",
@@ -217,8 +246,14 @@ export const logoManifest = {
 		light: "/logos/cursor_light.svg",
 		dark: "/logos/cursor_dark.svg",
 	},
+	decart: {
+		color: "/logos/decart.svg",
+	},
 	deepinfra: {
 		color: "/logos/deepinfra.svg",
+	},
+	dekallm: {
+		color: "/logos/dekallm.svg",
 	},
 	doubleword: {
 		light: "/logos/doubleword_light.svg",
@@ -245,6 +280,74 @@ export const logoManifest = {
 	},
 	essentialai: {
 		color: "/logos/essential-ai.svg",
+	},
+	evroc: {
+		color: "/logos/evroc.svg",
+	},
+	fal: {
+		light: "/logos/fal_light.svg",
+		dark: "/logos/fal_dark.svg",
+	},
+	fastrouter: {
+		color: "/logos/fastrouter.svg",
+	},
+	"fish-audio": {
+		light: "/logos/fish-audio_light.svg",
+		dark: "/logos/fish-audio_dark.svg",
+	},
+	"hpc-ai": {
+		color: "/logos/hpc-ai.svg",
+	},
+	jiekou: {
+		light: "/logos/jiekou_light.svg",
+		dark: "/logos/jiekou_dark.svg",
+	},
+	lilac: {
+		color: "/logos/lilac.svg",
+	},
+	mara: {
+		light: "/logos/mara_light.svg",
+		dark: "/logos/mara_dark.svg",
+	},
+	"merge-gateway": {
+		light: "/logos/merge-gateway_light.svg",
+		dark: "/logos/merge-gateway_dark.svg",
+	},
+	mixlayer: {
+		color: "/logos/mixlayer.svg",
+	},
+	morpheus: {
+		color: "/logos/morpheus.svg",
+	},
+	"nano-gpt": {
+		color: "/logos/nano-gpt.svg",
+	},
+	neuralwatt: {
+		color: "/logos/neuralwatt.svg",
+	},
+	ofox: {
+		light: "/logos/ofox_light.svg",
+		dark: "/logos/ofox_dark.svg",
+	},
+	openinference: {
+		light: "/logos/openinference_light.svg",
+		dark: "/logos/openinference_dark.svg",
+	},
+	orcarouter: {
+		light: "/logos/orcarouter_light.svg",
+		dark: "/logos/orcarouter_dark.svg",
+	},
+	recraft: {
+		light: "/logos/recraft_light.svg",
+		dark: "/logos/recraft_dark.svg",
+	},
+	runway: {
+		light: "/logos/runway_light.svg",
+		dark: "/logos/runway_dark.svg",
+	},
+	stackit: {
+		light: "/logos/stackit_light.svg",
+		dark: "/logos/stackit_dark.svg",
 	},
 	stealth: {
 		light: "/logos/stealth_light.svg",
@@ -654,6 +757,9 @@ export const logoManifest = {
 	},
 	synthetic: {
 		color: "/logos/synthetic.svg",
+	},
+	tensorix: {
+		color: "/logos/tensorix.svg",
 	},
 	typesafe: {
 		light: "/logos/typesafe_light.svg",

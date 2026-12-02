@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { limitRecoveryPlan, limitResetAt, usageLimitError } from "../shared/usageLimitRecovery";
+import { limitRecoveryPlan, limitResetAt, usageLimitError, bucketCovers } from "../shared/usageLimitRecovery";
 import { WorkspaceRuntime } from "./workspaceRuntime";
 
 describe("usage-limit errors", () => {
@@ -14,11 +14,31 @@ describe("usage-limit errors", () => {
 		expect(usageLimitError("Claude stopped before completing the turn.", now)).toBeUndefined();
 	});
 
+	it("reads Codex's local reset time, CLIProxyAPI cooldowns and Google's quota durations", () => {
+		const local = (day: number, hour: number, minute: number) => new Date(2026, 9, day, hour, minute).getTime();
+		const morning = local(27, 9, 0);
+		// Codex drops the seconds, so the resume waits for the minute after; a time already past is unknown.
+		expect(usageLimitError("You've hit your usage limit. Try again at 3:37 PM.", morning)).toEqual({ resetsAt: local(27, 15, 38) });
+		expect(usageLimitError("You've hit your usage limit. Upgrade, or try again at Nov 11th, 2026 12:05 AM.", morning)).toEqual({ resetsAt: new Date(2026, 10, 11, 0, 6).getTime() });
+		expect(usageLimitError("You've hit your usage limit. Try again at 8:15 AM.", morning)).toEqual({});
+		expect(usageLimitError("API Error: Request rejected (429) · All credentials for model claude-opus-5-5 are cooling down via provider claude (last error: rate_limit_error: Please try again later.) (reset after 2h16m10s)", now)).toEqual({ resetsAt: now + (2 * 3600 + 16 * 60 + 10) * 1000 });
+		expect(usageLimitError("API Error: Request rejected (429) · All credentials for model gpt-6 are cooling down (reset after 4m 6s)", now)).toEqual({ resetsAt: now + 246_000 });
+		expect(usageLimitError("You have reached your Antigravity quota for this period. Resets in 4m42s.", now)).toEqual({ resetsAt: now + 282_000 });
+		expect(usageLimitError("Error 429, Message: Resource has been exhausted, Status: RESOURCE_EXHAUSTED [reason:QUOTA_EXHAUSTED quotaResetDelay:1h30m0.5s]", now)).toEqual({ resetsAt: now + 5_400_500 });
+		expect(usageLimitError("RESOURCE_EXHAUSTED (code 429): slow down [retryDelay:30s]", now)).toEqual({ resetsAt: now + 30_000 });
+		expect(usageLimitError("QUOTA_EXHAUSTED [quotaResetTimeStamp:2026-10-27T18:00:00Z]", now)).toEqual({ resetsAt: Date.parse("2026-10-27T18:00:00Z") });
+	});
+
 	it("takes the latest reset among exhausted limit windows", () => {
 		const window = (usedPercent: number, resetsAt: number) => ({ usedPercent, windowDurationMins: 300, resetsAt });
 		const status = { usage: [{ id: "a", name: "Plan", primary: window(100, now / 1000 + 3600), secondary: window(100, now / 1000 + 7200), spendControlReached: null }, { id: "b", name: "Other", primary: window(40, now / 1000 + 60), secondary: null, spendControlReached: null }] };
 		expect(limitResetAt(status, now)).toBe(now + 7_200_000);
 		expect(limitResetAt({ usage: [{ id: "b", name: "Other", primary: window(40, now / 1000 + 60), secondary: null, spendControlReached: null }] }, now)).toBeUndefined();
+		// A spent Opus weekly limit gives the reset for an Opus chat only.
+		const opus = { usage: [{ id: "claude", name: "Claude", primary: window(30, now / 1000 + 60), secondary: null, spendControlReached: null }, { id: "claude:Opus", name: "Opus weekly", primary: window(100, now / 1000 + 86_400), secondary: null, spendControlReached: null }] };
+		expect(limitResetAt(opus, now, "claude-opus-5-5")).toBe(now + 86_400_000);
+		expect(limitResetAt(opus, now, "claude-sonnet-5-5")).toBeUndefined();
+		expect(limitResetAt(opus, now)).toBeUndefined();
 	});
 });
 
@@ -51,6 +71,7 @@ describe("usage limit settings", () => {
 		const later = new Date(reset + 7_200_000).toISOString();
 		expect(limitRecoveryPlan(limited({}, { snoozedUntil: later }), both, now)).toEqual({ resumeAt: new Date(reset + 7_200_000 + 60_000).toISOString() });
 		expect(limitRecoveryPlan(limited({}, { settledOverride: "settled" }), { autoResumeLimited: false, snoozeLimited: true }, now)).toEqual({});
+		expect(limitRecoveryPlan(limited({}, { settledOverride: "settled" }), both, now)).toEqual({});
 	});
 });
 
@@ -81,6 +102,13 @@ describe("usage-limit recovery in the runtime", () => {
 			await runtime.command({ type: "resume-at-reset", id });
 			runtime.limitPreferencesChanged();
 			expect(runtime.store.getTask(id).usageLimit?.resumeAt).toBe(new Date(resetsAt + 60_000).toISOString());
+			// Settling the chat puts it away: the armed resume is dropped and the settings don't arm it again.
+			const queued = runtime.store.getTask(id); queued.queue = []; runtime.store.saveTask(queued);
+			await runtime.command({ type: "settle", id });
+			expect(runtime.store.getTask(id).usageLimit?.resumeAt).toBeUndefined();
+			runtime.store.savePreferences({ ...preferences, threads: { ...preferences.threads, autoResumeLimited: true, snoozeLimited: true } });
+			runtime.limitPreferencesChanged();
+			expect(runtime.store.getTask(id).usageLimit?.resumeAt).toBeUndefined();
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
 	}, 30000);
 
@@ -114,4 +142,9 @@ describe("usage-limit recovery in the runtime", () => {
 			expect(runtime.store.getTask(id).error).toBe("Phaseo quit during this turn. Resume to continue.");
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
 	}, 30000);
+	it("counts an unnamed Codex model bucket for every model, a named one only for its model", () => {
+		expect(bucketCovers({ id: "codex_bengalfox", name: "codex_bengalfox" }, "gpt-5.3-codex-spark")).toBe(true);
+		expect(bucketCovers({ id: "codex_bengalfox", name: "GPT-5.3-Codex-Spark" }, "gpt-5.3-codex-spark")).toBe(true);
+		expect(bucketCovers({ id: "codex_bengalfox", name: "GPT-5.3-Codex-Spark" }, "gpt-5.5")).toBe(false);
+	});
 });
