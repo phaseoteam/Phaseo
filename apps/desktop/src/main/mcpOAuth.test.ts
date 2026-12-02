@@ -252,6 +252,40 @@ describe("MCP OAuth sign-in", () => {
 		await expect(late).rejects.toThrow("changed while it was being refreshed");
 	});
 
+	it("doesn't hand out the old token when it expires while the refresh settles", async () => {
+		const fake = fakeServers(), vault = memoryVault(), oauth = new McpOAuth(vault, fake.fetchImpl);
+		oauth.open = browser(fake); await oauth.signIn(http);
+		const id = `mcp-oauth-${http.id}`, stored = JSON.parse(vault.values.get(id)!);
+		vault.values.set(id, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() + 10_000 } }));
+		oauth.fetchImpl = vi.fn(async () => { throw new DOMException("timed out", "TimeoutError"); }) as unknown as typeof fetch;
+		// The refresh fails while the token still has 10 s; its vault step is held until the clock has passed expiry.
+		let release!: () => void, writing!: () => void; const held = new Promise<void>(resolve => { release = resolve; }), pendingWrite = new Promise<void>(resolve => { writing = resolve; });
+		const set = vault.set; vault.set = async (key: string, value: string) => { writing(); await held; return set(key, value); };
+		vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+		try {
+			const late = oauth.token(http.id);
+			await pendingWrite; vi.setSystemTime(Date.now() + 15_000); release();
+			await expect(late).rejects.toThrow("couldn't be refreshed");
+		} finally { vi.useRealTimers(); vault.set = set; }
+	});
+
+	it("removes a cancelled sign-in's session when a new secret is saved during its vault write", async () => {
+		const fake = fakeServers({ registration: false }), vault = memoryVault(), statuses: (McpOAuthStatus | undefined)[] = [];
+		const oauth = new McpOAuth(vault, fake.fetchImpl, (_id, status) => statuses.push(status));
+		const own = await oauth.save({ ...http, oauth: { clientId: "my-client" } }, "old-secret", http);
+		oauth.open = browser(fake);
+		// The sign-in's session write is held; the person saves a new secret meanwhile, then the write lands.
+		let release!: () => void, writing!: () => void; const held = new Promise<void>(resolve => { release = resolve; }), pendingWrite = new Promise<void>(resolve => { writing = resolve; });
+		const set = vault.set; let hold = true;
+		vault.set = async (key: string, value: string) => { if (hold && JSON.parse(value).session) { hold = false; writing(); await held; } return set(key, value); };
+		const pending = oauth.signIn(own);
+		await pendingWrite;
+		const saved = oauth.save({ ...http, oauth: { clientId: "my-client" } }, "new-secret", own); release();
+		await expect(pending).rejects.toThrow("cancelled"); await saved; vault.set = set;
+		expect(JSON.parse(vault.values.get(`mcp-oauth-${http.id}`)!)).toEqual({ clientSecret: "new-secret" });
+		expect(statuses).not.toContain("signed-in");
+	});
+
 	it("cancels an open sign-in when the client secret changes, and keeps the new secret", async () => {
 		const fake = fakeServers({ registration: false }), vault = memoryVault(), oauth = new McpOAuth(vault, fake.fetchImpl);
 		const own = await oauth.save({ ...http, oauth: { clientId: "my-client" } }, "old-secret", http);
@@ -332,6 +366,29 @@ describe("MCP sign-in in the workspace", () => {
 			// Signing out leaves the server needing a sign-in again.
 			expect((await runtime.mcp({ type: "sign-out", id: http.id })).mcpConnections[0]).toMatchObject({ oauth: { status: "needs-sign-in" } });
 		} finally { release?.(); await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
+});
+
+describe("Settings checks", () => {
+	it("drops a check's 401 when the server's headers are saved while it runs, and records it otherwise", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-mcp-check-"));
+		const runtime = new WorkspaceRuntime(directory, undefined, new SecretVault(path.join(directory, "credentials"), encryption));
+		try {
+			const fake = fakeServers();
+			let release!: () => void, asked!: () => void; let held = new Promise<void>(resolve => { release = resolve; }), probing = new Promise<void>(resolve => { asked = resolve; });
+			runtime.mcpOAuth.fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => { if (String(input) === serverUrl && init?.method === "POST") { asked(); await held; } return fake.fetchImpl(input, init); }) as unknown as typeof fetch;
+			await runtime.mcp({ type: "save", connection: http });
+			const check = runtime.mcp({ type: "check" });
+			await probing;
+			await runtime.mcp({ type: "save", connection: { ...http, secretHeaders: ["Authorization"] }, headers: { Authorization: "Bearer fixed" } });
+			release(); await check;
+			expect(runtime.store.getMcpConnections()[0]).not.toHaveProperty("oauth");
+			// Unchanged since it started, a check's answer is recorded.
+			held = new Promise<void>(resolve => { release = resolve; }); probing = new Promise<void>(resolve => { asked = resolve; });
+			const again = runtime.mcp({ type: "check" });
+			await probing; release();
+			expect((await again).mcpConnections[0]).toMatchObject({ oauth: { status: "needs-sign-in" } });
+		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
 });
 

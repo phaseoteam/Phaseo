@@ -188,7 +188,9 @@ const refused = (result: { error: string; status: number }) => ["invalid_grant",
 export class McpOAuth {
 	/** Opens the authorization page in the person's browser; main sets it to shell.openExternal. */
 	open: (url: string) => unknown = () => { throw new Error("A browser isn't available for sign-in."); };
-	private readonly signIns = new Map<string, AbortController>();
+	private readonly signIns = new Map<string, { controller: AbortController; sessionId: string }>();
+	/** Sessions of sign-ins that were cancelled; a save that cancelled one removes it from the vault if its write got there first. */
+	private readonly abandoned = new Set<string>();
 	private readonly refreshes = new Map<string, Promise<string>>();
 	/** Each connection's vault entry changes one read-change-write at a time, so no change writes back an older copy. */
 	private readonly locks = new Map<string, Promise<unknown>>();
@@ -235,6 +237,8 @@ export class McpOAuth {
 		if ((before?.oauth && (movedServer || changedClient || (before.oauth.clientSecret && !incoming.clientId))) || clientSecret) {
 			// A new address drops what was saved, so an unreadable entry need not stop the save; otherwise it does.
 			await this.update(connection.id, stored => {
+				// A sign-in this save cancelled may have written its session just before; it doesn't survive the save.
+				if (stored.session && this.abandoned.has(stored.session.sessionId)) delete stored.session;
 				if (movedServer || changedClient) { delete stored.session; if (movedServer) delete stored.registered; }
 				// The person's secret belongs to the server it was entered for.
 				if (movedServer || changedClient || !incoming.clientId) delete stored.clientSecret;
@@ -256,7 +260,8 @@ export class McpOAuth {
 		if (connection.transport !== "http") throw new Error("Only HTTP MCP servers sign in.");
 		if (!this.vault || !await this.vault.available()) throw unavailable();
 		if (this.signIns.has(connection.id)) throw new Error("A sign-in to this server is already open in your browser.");
-		const controller = new AbortController(); this.signIns.set(connection.id, controller);
+		const controller = new AbortController(), sessionId = randomBytes(12).toString("base64url");
+		this.signIns.set(connection.id, { controller, sessionId });
 		const aborted = AbortSignal.any([controller.signal, AbortSignal.timeout(signInTimeoutMs), ...signal ? [signal] : []]);
 		let listener: Awaited<ReturnType<typeof loopbackListener>> | undefined;
 		try {
@@ -288,13 +293,17 @@ export class McpOAuth {
 			if (error || !code) throw new Error(error === "access_denied" ? "Sign-in was declined." : "The server didn't finish the sign-in.");
 			const tokens = await tokenRequest(this.fetchImpl, metadata.token_endpoint, client, { grant_type: "authorization_code", code, redirect_uri: listener.redirectUri, code_verifier: pkce.verifier, resource }, aborted);
 			if ("error" in tokens) throw new Error(`The server didn't issue a token (${tokens.error}).`);
-			const session: Session = { ...client, sessionId: randomBytes(12).toString("base64url"), serverUrl: connection.url, issuer: metadata.issuer, tokenEndpoint: metadata.token_endpoint, ...metadata.revocation_endpoint ? { revocationEndpoint: metadata.revocation_endpoint } : {}, resource, ...tokens };
+			const session: Session = { ...client, sessionId, serverUrl: connection.url, issuer: metadata.issuer, tokenEndpoint: metadata.token_endpoint, ...metadata.revocation_endpoint ? { revocationEndpoint: metadata.revocation_endpoint } : {}, resource, ...tokens };
 			// A save that changed the server, client or secret while the browser was open cancelled this sign-in. The commit
 			// waits its turn behind such a save, adds the session to what the vault holds then, and checks again after writing.
 			await this.update(connection.id, latest => { if (controller.signal.aborted) throw new Error("Sign-in cancelled."); latest.session = session; });
-			if (controller.signal.aborted) throw new Error("Sign-in cancelled.");
+			if (controller.signal.aborted) {
+				// Cancelled while its write was under way: the session it wrote goes again, unless something replaced it since.
+				await this.update(connection.id, latest => { if (latest.session?.sessionId === sessionId) delete latest.session; });
+				throw new Error("Sign-in cancelled.");
+			}
 			this.setStatus(connection.id, "signed-in");
-		} finally { listener?.close(); this.signIns.delete(connection.id); }
+		} finally { listener?.close(); this.signIns.delete(connection.id); this.abandoned.delete(sessionId); }
 	}
 
 	private async register(endpoint: string, redirectUri: string, signal: AbortSignal): Promise<Client> {
@@ -306,7 +315,7 @@ export class McpOAuth {
 		return { clientId: value.client_id, ...secret ? { clientSecret: secret } : {}, authMethod: !secret ? "none" : method === "client_secret_post" ? "client_secret_post" : "client_secret_basic" };
 	}
 
-	cancel(id: string) { this.signIns.get(id)?.abort(); }
+	cancel(id: string) { const open = this.signIns.get(id); if (!open) return; this.abandoned.add(open.sessionId); open.controller.abort(); }
 
 	/** Forgets the sign-in (asking the server to revoke it, best effort); the person's own client stays. */
 	async signOut(connection: McpConnection) {
@@ -347,14 +356,18 @@ export class McpOAuth {
 			if ((!result || "error" in result) && (force || session.expiresAt! <= Date.now())) throw new Error("The sign-in couldn't be refreshed.");
 			// Every outcome is settled in the same serialized step as sign-in, sign-out and saves (update): a token goes out only
 			// while its sign-in is still the one in the vault, so a sign-out or new sign-in that landed meanwhile always wins.
-			return this.update(id, current => {
+			const fallback = !result || "error" in result;
+			const token = await this.update(id, current => {
 				if (current.session?.sessionId !== session.sessionId) throw new Error("The sign-in changed while it was being refreshed. Try again.");
-				// A timeout, or a server that failed for now: the current token, which still works.
-				if (!result || "error" in result) return session.accessToken;
+				// A timeout, or a server that failed for now: the current token, if it still works (checked below).
+				if (fallback) return session.accessToken;
 				// A server that doesn't rotate refresh tokens keeps the old one valid.
 				current.session = { ...current.session, ...result, refreshToken: result.refreshToken ?? session.refreshToken };
 				return result.accessToken;
 			});
+			// The step above may have waited on other vault changes; the old token goes out only if it is still valid now.
+			if (fallback && (force || session.expiresAt! <= Date.now())) throw new Error("The sign-in couldn't be refreshed.");
+			return token;
 		})().finally(() => this.refreshes.delete(key));
 		this.refreshes.set(key, refresh);
 		return refresh;
