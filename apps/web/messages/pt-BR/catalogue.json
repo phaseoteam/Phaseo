@@ -2193,10 +2193,14 @@
 			"chartHelpHigher": "Cada ponto é um modelo na sua melhor configuração. Maior é melhor.",
 			"chartHelpLower": "Cada ponto é um modelo na sua melhor configuração. Menor é melhor.",
 			"chartAxis": "Eixo do gráfico",
+			"chartFrontierRelease": "Os 10 primeiros aparecem na cor do laboratório, e a linha acompanha a melhor pontuação até então.",
+			"chartFrontierCost": "Os 10 primeiros aparecem na cor do laboratório, e a linha acompanha a melhor pontuação com custo igual ou menor.",
+			"chartIntervals": "As barras de erro mostram o intervalo de confiança informado pelo publicador.",
 			"axisCost": "Custo",
 			"axisRelease": "Data de lançamento",
 			"moreFromPublisher": "Mais de {publisher}",
 			"allFromPublisher": "Todos os {count} rankings",
+			"moreInCategory": "Mais benchmarks de {category}",
 			"indexTag": "Índice",
 			"modelCount": "{count, plural, one {{formatted} modelo} other {{formatted} modelos}}"
 		},
@@ -2210,7 +2214,28 @@
 			"benchmark": "Benchmark",
 			"category": "Categoria",
 			"updated": "Atualizado",
-			"curated": "Curadoria da Phaseo"
+			"curated": "Curadoria da Phaseo",
+			"publishersTitle": "Editores",
+			"allPublishers": "Todos os {count} editores",
+			"sections": {
+				"capabilities": "Capacidades",
+				"modalities": "Modalidades",
+				"domains": "Áreas",
+				"operations": "Segurança e desempenho"
+			},
+			"variants": "{count, plural, one {+{formatted} variante} other {+{formatted} variantes}}",
+			"boards": "{count, plural, one {{formatted} ranking} other {{formatted} rankings}}",
+			"hover": {
+				"by": "por {source}",
+				"leaders": "Modelos líderes",
+				"noScores": "Ainda sem pontuações",
+				"models": "Modelos",
+				"results": "Resultados",
+				"independent": "{results} ({independent} independentes)",
+				"scoring": "Pontuação",
+				"higherIsBetter": "Maior é melhor",
+				"lowerIsBetter": "Menor é melhor"
+			}
 		},
 		"categories": {
 			"general": "Geral",
@@ -2244,7 +2269,8 @@
 			"speed": "Velocidade",
 			"cost": "Custo",
 			"usage": "Uso",
-			"other": "Outros"
+			"other": "Outros",
+			"embeddings": "Embeddings e recuperação"
 		},
 		"profile": {
 			"rankOf": "Nº {rank} de {total}",
@@ -2284,8 +2310,7 @@
 				"evaluations": "Avaliações",
 				"performance": "Velocidade, preço e confiabilidade",
 				"charts": "Gráficos",
-				"more": "Mais benchmarks",
-				"moreCount": "{publishers, plural, one {# editor} other {# editores}}, {results, plural, one {# resultado} other {# resultados}}"
+				"more": "Mais benchmarks"
 			},
 			"context": {
 				"show": "Comparar com modelos próximos em {benchmark}",
@@ -2295,6 +2320,39 @@
 				"fullLeaderboard": "Ranking completo",
 				"unavailable": "O ranking não está disponível no momento."
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "Editores de benchmarks",
+			"indexMetadataTitle": "Editores de benchmarks e rankings de IA",
+			"indexDescription": "As organizações que publicam uma pontuação geral dos modelos de IA além de seus próprios benchmarks, com todos os seus rankings.",
+			"fallbackTitle": "Editor de benchmarks de IA",
+			"metadataTitle": "Benchmarks e rankings de {publisher}",
+			"metadataDescription": "{count, plural, one {O # benchmark de {publisher}} other {Os # benchmarks de {publisher}}} no Phaseo, incluindo {lead}: principais modelos, pontuações e configurações, alinhados aos rankings publicados por {publisher}.",
+			"subtitle": "Benchmarks e rankings publicados por {publisher}",
+			"website": "Visitar {host}",
+			"breadcrumb": "Trilha de navegação",
+			"publisher": "Editor",
+			"benchmarks": "Benchmarks",
+			"largestBoard": "Mais modelos em uma tabela",
+			"updated": "Atualizado",
+			"leadersIndexes": "Líderes dos índices",
+			"leadersBoards": "Principais modelos",
+			"fullLeaderboard": "Ranking completo",
+			"allBenchmarks": "{count, plural, one {# benchmark} other {Todos os # benchmarks}}",
+			"aboutTitle": "Sobre estes dados",
+			"aboutBody": "O Phaseo obtém estes resultados dos rankings publicados por {publisher} e guarda a configuração de cada modelo, como o esforço de raciocínio, junto com a pontuação. Pontuações informadas pelo próprio desenvolvedor do modelo ficam separadas em cada ranking.",
+			"attribution": "Fonte: {attribution}",
+			"chartTitle": "Top {count} modelos",
+			"chartBoard": "Benchmark exibido no gráfico",
+			"rankedHelp": "Cada ponto é a melhor pontuação de um modelo.",
+			"rankedIntervals": "As linhas mostram o intervalo de confiança informado pelo publicador; modelos cujas linhas se sobrepõem podem não diferir de fato."
+		},
+		"overall": {
+			"title": "Pontuações gerais",
+			"description": "Editores que combinam muitas avaliações em uma única pontuação, e os modelos que lideram cada uma.",
+			"allPublishers": "Todos os editores",
+			"models": "{count, plural, one {{formatted} modelo} other {{formatted} modelos}}",
+			"boards": "{count, plural, one {{formatted} ranking} other {{formatted} rankings}}"
 		}
 	},
 	"rankings": {

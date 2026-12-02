@@ -3,10 +3,10 @@ import { useState } from "react";
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Button } from "@/components/ui/button";
-import { activeChartAxis, formatBenchmarkValue, utcDateFormat, type BenchmarkScale, type LeaderboardEntry } from "@/lib/benchmarks/boardResults";
+import { activeChartAxis, chartFrontier, formatBenchmarkValue, formatInterval, utcDateFormat, visibleLabColour, type BenchmarkScale, type LeaderboardEntry } from "@/lib/benchmarks/boardResults";
 import { cn } from "@/lib/utils";
 
-type Point = { x: number; y: number; name: string; colour: string; top: boolean };
+type Point = { x: number; y: number; name: string; colour: string; top: boolean; ciLow: number | null; ciHigh: number | null };
 
 const NEUTRAL = "var(--muted-foreground)";
 
@@ -51,8 +51,16 @@ export function BenchmarkBoardChart({ entries, scale, axes }: { entries: Leaderb
 		const row = entry.best;
 		const x = axis === "cost" ? row.costUsd : row.releaseDate ? new Date(row.releaseDate).getTime() : null;
 		if (x == null || !Number.isFinite(x) || (axis === "cost" && x <= 0)) return [];
-		return [{ x, y: row.score!, name: row.modelName, colour: row.organisationColour || NEUTRAL, top: topIds.has(row.modelId) }];
+		const point: Point = { x, y: row.score!, name: row.modelName, colour: visibleLabColour(row.organisationColour) ?? "var(--foreground)", top: topIds.has(row.modelId), ciLow: row.ciLow, ciHigh: row.ciHigh };
+		return [point];
 	});
+	// Hundreds of lab colours read as noise, so only the top ten keep theirs; the rest are grey context behind them.
+	const top = points.filter((point) => point.top);
+	const rest = points.filter((point) => !point.top);
+	const frontier = chartFrontier(points, scale.higherIsBetter);
+	// Each top-ten interval is drawn as its own two-point line, from the low bound to the high one.
+	const whiskers = top.flatMap((point) => (point.ciLow != null && point.ciHigh != null ? [{ point, ends: [{ x: point.x, y: point.ciLow }, { x: point.x, y: point.ciHigh }] }] : []));
+	const hasIntervals = whiskers.length > 0;
 	// Ticks and release dates are UTC midnights; local formatting would show the previous month west of UTC.
 	const dateFormat = utcDateFormat(locale, { month: "short", year: "numeric" });
 	const formatX = (value: number) => (axis === "cost" ? formatUsdCost(value) ?? "—" : dateFormat.format(new Date(value)));
@@ -63,7 +71,7 @@ export function BenchmarkBoardChart({ entries, scale, axes }: { entries: Leaderb
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 				<div>
 					<h2 className="text-xl font-semibold tracking-tight">{axis === "cost" ? t("chartCostTitle") : t("chartReleaseTitle")}</h2>
-					<p className="mt-1 text-sm text-muted-foreground">{scale.higherIsBetter ? t("chartHelpHigher") : t("chartHelpLower")}</p>
+					<p className="mt-1 text-sm text-muted-foreground">{scale.higherIsBetter ? t("chartHelpHigher") : t("chartHelpLower")} {axis === "cost" ? t("chartFrontierCost") : t("chartFrontierRelease")}{hasIntervals ? ` ${t("chartIntervals")}` : ""}</p>
 				</div>
 				{axes.length > 1 ? (
 					<div role="group" aria-label={t("chartAxis")} className="inline-flex rounded-md border p-0.5">
@@ -99,17 +107,27 @@ export function BenchmarkBoardChart({ entries, scale, axes }: { entries: Leaderb
 								return (
 									<div className="rounded-md border bg-popover px-3 py-2 text-xs shadow-md">
 										<p className="font-medium">{point.name}</p>
-										<p className="mt-1 tabular-nums">{formatY(point.y)}</p>
+										<p className="mt-1 tabular-nums">{formatY(point.y)}{point.ciLow != null && point.ciHigh != null ? <span className="text-muted-foreground"> ({formatInterval(point.ciLow, point.ciHigh, scale, locale)})</span> : null}</p>
 										<p className="tabular-nums text-muted-foreground">{formatX(point.x)}</p>
 									</div>
 								);
 							}}
 						/>
 						<Scatter
-							data={points}
+							data={rest}
+							isAnimationActive={false}
+							shape={(props: { cx?: number; cy?: number }) => <circle cx={props.cx} cy={props.cy} r={3} fill={NEUTRAL} fillOpacity={0.3} />}
+						/>
+						{/* The frontier: no markers of its own, just the line through the points that set it. */}
+						<Scatter data={frontier} isAnimationActive={false} line={{ stroke: "var(--foreground)", strokeOpacity: 0.45, strokeWidth: 1.25 }} lineType="joint" shape={() => <g />} tooltipType="none" />
+						{whiskers.map(({ point, ends }) => (
+							<Scatter key={`ci-${point.name}-${point.x}`} data={ends} isAnimationActive={false} line={{ stroke: point.colour, strokeOpacity: 0.6, strokeWidth: 1.5 }} lineType="joint" shape={() => <g />} tooltipType="none" />
+						))}
+						<Scatter
+							data={top}
 							isAnimationActive={false}
 							shape={(props: { cx?: number; cy?: number; payload?: Point }) => (
-								<circle cx={props.cx} cy={props.cy} r={props.payload?.top ? 5 : 3.5} fill={props.payload?.colour ?? NEUTRAL} fillOpacity={props.payload?.top ? 0.95 : 0.55} stroke="var(--background)" strokeWidth={1} />
+								<circle cx={props.cx} cy={props.cy} r={5} fill={props.payload?.colour ?? NEUTRAL} stroke="var(--background)" strokeWidth={1.5} />
 							)}
 						/>
 					</ScatterChart>

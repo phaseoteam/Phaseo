@@ -42,7 +42,7 @@ describe("Artificial Analysis catalogue", () => {
 		vi.stubGlobal("fetch", fetch);
 		const response = await app.request("https://phaseo.app/api/_web/search", {}, env);
 		expect(response.status).toBe(200);
-		expect(fetch).toHaveBeenCalledTimes(4);
+		expect(fetch).toHaveBeenCalledTimes(5);
 		expect(fetch.mock.calls.some(([input]) => String(input).includes("v2_benchmark_results"))).toBe(false);
 	});
 	it("preserves physical search destinations when metadata has no populated versioned index", async () => {
@@ -91,7 +91,7 @@ describe("Artificial Analysis catalogue", () => {
 		const search = await app.request("https://phaseo.app/api/_web/search", {}, env);
 		expect(search.status).toBe(200);
 		const payload = await search.json() as { b: string[][] };
-		expect(payload.b.filter((row) => row[1] === "Artificial Analysis")).toEqual([["artificial-analysis", "Artificial Analysis", "Intelligence, Coding, Agentic, Evaluation Cost", "/benchmarks/artificial-analysis"]]);
+		expect(payload.b.filter((row) => row[1] === "Artificial Analysis")).toEqual([["artificial-analysis", "Artificial Analysis", "Intelligence, Coding, Agentic, Evaluation Cost", "/benchmarks/artificial-analysis", "Artificial Analysis", 0]]);
 		const listing = await app.request("https://phaseo.app/api/_web/benchmarks", {}, env);
 		expect(listing.status).toBe(200);
 		expect(await listing.json()).toMatchObject({ benchmarks: [

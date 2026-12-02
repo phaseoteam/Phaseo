@@ -2193,10 +2193,14 @@
 			"chartHelpHigher": "每个点代表一个模型的最佳配置。越高越好。",
 			"chartHelpLower": "每个点代表一个模型的最佳配置。越低越好。",
 			"chartAxis": "图表坐标轴",
+			"chartFrontierRelease": "前 10 名以所属实验室的颜色显示，折线表示截至当时的最高分。",
+			"chartFrontierCost": "前 10 名以所属实验室的颜色显示，折线表示在相同或更低成本下的最高分。",
+			"chartIntervals": "误差线表示发布方报告的置信区间。",
 			"axisCost": "成本",
 			"axisRelease": "发布日期",
 			"moreFromPublisher": "{publisher} 的更多榜单",
 			"allFromPublisher": "全部 {count} 个榜单",
+			"moreInCategory": "更多{category}基准测试",
 			"indexTag": "指数",
 			"modelCount": "{count, plural, other {{formatted} 个模型}}"
 		},
@@ -2210,7 +2214,28 @@
 			"benchmark": "基准",
 			"category": "类别",
 			"updated": "更新时间",
-			"curated": "由 Phaseo 整理"
+			"curated": "由 Phaseo 整理",
+			"publishersTitle": "发布方",
+			"allPublishers": "全部 {count} 个发布方",
+			"sections": {
+				"capabilities": "能力",
+				"modalities": "模态",
+				"domains": "领域",
+				"operations": "安全与性能"
+			},
+			"variants": "{count, plural, one {+{formatted} 个变体} other {+{formatted} 个变体}}",
+			"boards": "{count, plural, one {{formatted} 个榜单} other {{formatted} 个榜单}}",
+			"hover": {
+				"by": "来自 {source}",
+				"leaders": "领先模型",
+				"noScores": "暂无得分",
+				"models": "模型",
+				"results": "结果",
+				"independent": "{results}（{independent} 项独立）",
+				"scoring": "计分方式",
+				"higherIsBetter": "越高越好",
+				"lowerIsBetter": "越低越好"
+			}
 		},
 		"categories": {
 			"general": "综合",
@@ -2244,7 +2269,8 @@
 			"speed": "速度",
 			"cost": "成本",
 			"usage": "使用量",
-			"other": "其他"
+			"other": "其他",
+			"embeddings": "嵌入与检索"
 		},
 		"profile": {
 			"rankOf": "第 {rank} 名（共 {total} 个）",
@@ -2284,8 +2310,7 @@
 				"evaluations": "评测",
 				"performance": "速度、价格与可靠性",
 				"charts": "图表",
-				"more": "更多基准测试",
-				"moreCount": "{publishers, plural, other {# 个发布方}}，{results, plural, other {# 项结果}}"
+				"more": "更多基准测试"
 			},
 			"context": {
 				"show": "与 {benchmark} 上排名相近的模型比较",
@@ -2295,6 +2320,39 @@
 				"fullLeaderboard": "完整排行榜",
 				"unavailable": "排行榜暂时无法显示。"
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "基准测试发布方",
+			"indexMetadataTitle": "AI 基准测试与排行榜发布方",
+			"indexDescription": "除自有基准测试外还发布 AI 模型综合评分的机构，以及各机构发布的全部排行榜。",
+			"fallbackTitle": "AI 基准测试发布方",
+			"metadataTitle": "{publisher} 的基准测试与排行榜",
+			"metadataDescription": "Phaseo 收录的 {publisher} 基准测试共 {count} 项，包括 {lead}：领先模型、分数和配置，与 {publisher} 公布的排行榜保持一致。",
+			"subtitle": "{publisher} 发布的基准测试与排行榜",
+			"website": "访问 {host}",
+			"breadcrumb": "导航路径",
+			"publisher": "发布方",
+			"benchmarks": "基准测试",
+			"largestBoard": "单个榜单最多模型数",
+			"updated": "更新于",
+			"leadersIndexes": "各指数领先模型",
+			"leadersBoards": "领先模型",
+			"fullLeaderboard": "完整排行榜",
+			"allBenchmarks": "全部 {count} 项基准测试",
+			"aboutTitle": "关于这些数据",
+			"aboutBody": "Phaseo 从 {publisher} 公布的排行榜读取这些结果，并将每个模型的配置（例如推理强度）与分数一起保存。模型开发方自行报告的分数会在各排行榜中单独列出。",
+			"attribution": "来源：{attribution}",
+			"chartTitle": "前 {count} 名模型",
+			"chartBoard": "图表中显示的基准测试",
+			"rankedHelp": "每个点表示模型的最高分。",
+			"rankedIntervals": "线段表示发布方报告的置信区间；线段重叠的模型之间可能并无实质差异。"
+		},
+		"overall": {
+			"title": "综合得分",
+			"description": "将多项评测合并为一个分数的发布方，以及各自领先的模型。",
+			"allPublishers": "全部发布方",
+			"models": "{count, plural, one {{formatted} 个模型} other {{formatted} 个模型}}",
+			"boards": "{count, plural, one {{formatted} 个榜单} other {{formatted} 个榜单}}"
 		}
 	},
 	"rankings": {

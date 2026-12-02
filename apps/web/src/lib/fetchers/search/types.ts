@@ -21,6 +21,10 @@ export interface SearchableBenchmark {
 	title: string;
 	subtitle: string | null;
 	href: string;
+	/** The board's publisher, or for a publisher's own row its name: either way, whose logo the row shows. */
+	publisher?: string | null;
+	/** How many models the board covers, for ordering equally good matches. */
+	models?: number;
 }
 
 export interface SearchableAPIProvider {
@@ -58,7 +62,7 @@ export interface SearchData {
 
 type SearchModelTuple = [string, string, string | null, string, string, string | null];
 type SearchLogoTuple = [string, string, string | null, string, string];
-type SearchBenchmarkTuple = [string, string, string | null, string];
+type SearchBenchmarkTuple = [string, string, string | null, string, (string | null)?, number?];
 type SearchNullableLogoTuple = [string, string, string | null, string, string | null];
 type SearchCountryTuple = [string, string, string | null, string, string];
 
@@ -66,6 +70,8 @@ export interface CompactSearchData {
 	m: SearchModelTuple[];
 	o: SearchLogoTuple[];
 	b: SearchBenchmarkTuple[];
+	/** Benchmark publishers, each searchable as a row of its own. Older index payloads leave it out. */
+	bp?: string[];
 	p: SearchLogoTuple[];
 	s: SearchNullableLogoTuple[];
 	c: SearchCountryTuple[];

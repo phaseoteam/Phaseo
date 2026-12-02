@@ -2193,10 +2193,14 @@
 			"chartHelpHigher": "Chaque point est un modèle dans sa meilleure configuration. Plus haut, c'est mieux.",
 			"chartHelpLower": "Chaque point est un modèle dans sa meilleure configuration. Plus bas, c'est mieux.",
 			"chartAxis": "Axe du graphique",
+			"chartFrontierRelease": "Les 10 premiers sont aux couleurs de leur labo, et la ligne suit le meilleur score à date.",
+			"chartFrontierCost": "Les 10 premiers sont aux couleurs de leur labo, et la ligne suit le meilleur score à coût égal ou inférieur.",
+			"chartIntervals": "Les barres d’erreur indiquent l’intervalle de confiance publié par l’éditeur.",
 			"axisCost": "Coût",
 			"axisRelease": "Date de sortie",
 			"moreFromPublisher": "Plus de {publisher}",
 			"allFromPublisher": "Les {count} classements",
+			"moreInCategory": "Autres benchmarks : {category}",
 			"indexTag": "Indice",
 			"modelCount": "{count, plural, one {{formatted} modèle} other {{formatted} modèles}}"
 		},
@@ -2210,7 +2214,28 @@
 			"benchmark": "Benchmark",
 			"category": "Catégorie",
 			"updated": "Mis à jour",
-			"curated": "Sélectionné par Phaseo"
+			"curated": "Sélectionné par Phaseo",
+			"publishersTitle": "Éditeurs",
+			"allPublishers": "Les {count} éditeurs",
+			"sections": {
+				"capabilities": "Capacités",
+				"modalities": "Modalités",
+				"domains": "Domaines",
+				"operations": "Sécurité et performances"
+			},
+			"variants": "{count, plural, one {+{formatted} variante} other {+{formatted} variantes}}",
+			"boards": "{count, plural, one {{formatted} classement} other {{formatted} classements}}",
+			"hover": {
+				"by": "par {source}",
+				"leaders": "Modèles en tête",
+				"noScores": "Pas encore de scores",
+				"models": "Modèles",
+				"results": "Résultats",
+				"independent": "{results} ({independent} indépendants)",
+				"scoring": "Notation",
+				"higherIsBetter": "Plus haut est meilleur",
+				"lowerIsBetter": "Plus bas est meilleur"
+			}
 		},
 		"categories": {
 			"general": "Général",
@@ -2244,7 +2269,8 @@
 			"speed": "Vitesse",
 			"cost": "Coût",
 			"usage": "Utilisation",
-			"other": "Autres"
+			"other": "Autres",
+			"embeddings": "Embeddings et recherche"
 		},
 		"profile": {
 			"rankOf": "N° {rank} sur {total}",
@@ -2284,8 +2310,7 @@
 				"evaluations": "Évaluations",
 				"performance": "Vitesse, prix et fiabilité",
 				"charts": "Graphiques",
-				"more": "Autres benchmarks",
-				"moreCount": "{publishers, plural, one {# éditeur} other {# éditeurs}}, {results, plural, one {# résultat} other {# résultats}}"
+				"more": "Autres benchmarks"
 			},
 			"context": {
 				"show": "Comparer aux modèles proches sur {benchmark}",
@@ -2295,6 +2320,39 @@
 				"fullLeaderboard": "Classement complet",
 				"unavailable": "Le classement n'est pas disponible pour le moment."
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "Éditeurs de benchmarks",
+			"indexMetadataTitle": "Éditeurs de benchmarks et classements d’IA",
+			"indexDescription": "Les organisations qui publient un score global des modèles d’IA en plus de leurs propres benchmarks, avec tous leurs classements.",
+			"fallbackTitle": "Éditeur de benchmarks d’IA",
+			"metadataTitle": "Benchmarks et classements de {publisher}",
+			"metadataDescription": "{count, plural, one {Le # benchmark de {publisher}} other {Les # benchmarks de {publisher}}} sur Phaseo, dont {lead} : meilleurs modèles, scores et configurations, alignés sur les classements publiés par {publisher}.",
+			"subtitle": "Benchmarks et classements publiés par {publisher}",
+			"website": "Visiter {host}",
+			"breadcrumb": "Fil d’Ariane",
+			"publisher": "Éditeur",
+			"benchmarks": "Benchmarks",
+			"largestBoard": "Le plus de modèles sur un tableau",
+			"updated": "Mis à jour",
+			"leadersIndexes": "En tête des indices",
+			"leadersBoards": "Meilleurs modèles",
+			"fullLeaderboard": "Classement complet",
+			"allBenchmarks": "{count, plural, one {# benchmark} other {Les # benchmarks}}",
+			"aboutTitle": "À propos de ces données",
+			"aboutBody": "Phaseo reprend ces résultats des classements publiés par {publisher} et conserve la configuration de chaque modèle, comme son effort de raisonnement, avec son score. Les scores annoncés par le développeur du modèle lui-même sont présentés à part dans chaque classement.",
+			"attribution": "Source : {attribution}",
+			"chartTitle": "Top {count} des modèles",
+			"chartBoard": "Benchmark affiché dans le graphique",
+			"rankedHelp": "Chaque point est le meilleur score d’un modèle.",
+			"rankedIntervals": "Les lignes indiquent l’intervalle de confiance publié par l’éditeur ; des modèles dont les lignes se chevauchent ne diffèrent peut-être pas vraiment."
+		},
+		"overall": {
+			"title": "Scores globaux",
+			"description": "Les éditeurs qui combinent de nombreuses évaluations en un seul score, et les modèles en tête de chacun.",
+			"allPublishers": "Tous les éditeurs",
+			"models": "{count, plural, one {{formatted} modèle} other {{formatted} modèles}}",
+			"boards": "{count, plural, one {{formatted} classement} other {{formatted} classements}}"
 		}
 	},
 	"rankings": {

@@ -14,12 +14,19 @@ import {
 	citationLabel,
 	comparableScore,
 	directoryCategories,
+	CATEGORY_SECTIONS,
+	BENCHMARK_CATEGORIES,
 	formatBenchmarkValue,
 	formatInterval,
 	groupByCategory,
 	groupByPublisher,
 	splitFeaturedPublishers,
+	FEATURED_PUBLISHERS,
+	INDEX_DEFINITIONS,
+	isMainPublisher,
 	neighbourWindow,
+	chartFrontier,
+	niceTicks,
 	headlineIndexes,
 	normalizeCategory,
 	profileEfforts,
@@ -211,6 +218,20 @@ describe("buildProfile", () => {
 		expect(normalizeCategory("unheard-of")).toBe("other");
 	});
 
+	it("folds the narrower labels sources use into a reader-facing category", () => {
+		expect(normalizeCategory("biology")).toBe("science");
+		expect(normalizeCategory("general-knowledge")).toBe("knowledge");
+		expect(normalizeCategory("lean_reasoning")).toBe("math");
+		expect(normalizeCategory("image_to_text")).toBe("vision");
+		expect(normalizeCategory("embeddings")).toBe("embeddings");
+	});
+
+	it("puts every category but other in exactly one sidebar section", () => {
+		const listed = CATEGORY_SECTIONS.flatMap((section) => section.categories);
+		expect(new Set(listed).size).toBe(listed.length);
+		expect([...listed, "other"].sort()).toEqual([...BENCHMARK_CATEGORIES].sort());
+	});
+
 	it("picks headline indexes that have a value, newest AA version first", () => {
 		const indexes = headlineIndexes(buildProfile([
 			profile({ benchmarkId: "aa-intelligence-index-v4", score: 60 }),
@@ -360,9 +381,16 @@ describe("groupByPublisher", () => {
 			profile({ id: "vals", benchmarkId: "vals-index", benchmarkName: "Vals Index", score: 61, sourceId: "vals-index", publisher: "Vals AI", category: "general" }),
 			profile({ id: "design", benchmarkId: "design-arena-website", benchmarkName: "Design Arena: Website", score: 1300, sourceId: "design-arena", publisher: "Intelligence (formerly Design Arena)", category: "creative" }),
 		])));
-		expect(featured.map((group) => group.publisher)).toEqual(["Artificial Analysis", "Intelligence (formerly Design Arena)", "Vals AI"]);
+		expect(featured.map((group) => group.publisher)).toEqual(["Artificial Analysis", "Intelligence (formerly Design Arena)", "Vals AI", "Arena"]);
 		expect(featured.find((group) => group.publisher === "Intelligence (formerly Design Arena)")?.evaluations.map((item) => item.benchmarkId)).toEqual(["design-arena-website"]);
-		expect(rest.map((group) => group.publisher ?? group.kind)).toEqual(["Arena", "other", "claims"]);
+		expect(rest.map((group) => group.publisher ?? group.kind)).toEqual(["other", "claims"]);
+	});
+
+	it("treats exactly the publishers with a headline index as main publishers", () => {
+		expect(new Set(INDEX_DEFINITIONS.map((definition) => definition.publisher))).toEqual(new Set(FEATURED_PUBLISHERS));
+		expect(isMainPublisher("Arena")).toBe(true);
+		expect(isMainPublisher("boggs.tech")).toBe(false);
+		expect(isMainPublisher(null)).toBe(false);
 	});
 
 	it("names roles", () => {
@@ -465,5 +493,29 @@ describe("utcDateFormat", () => {
 		const format = utcDateFormat("en-US", { month: "short", year: "numeric" });
 		expect(format.resolvedOptions().timeZone).toBe("UTC");
 		expect(format.format(new Date(Date.UTC(2026, 2, 1)))).toBe("Mar 2026");
+	});
+});
+
+describe("chartFrontier", () => {
+	const points = [{ x: 3, y: 50 }, { x: 1, y: 40 }, { x: 2, y: 35 }, { x: 4, y: 70 }, { x: 4, y: 60 }, { x: 5, y: 65 }];
+
+	it("keeps each point that beats every point to its left", () => {
+		expect(chartFrontier(points, true)).toEqual([{ x: 1, y: 40 }, { x: 3, y: 50 }, { x: 4, y: 70 }]);
+	});
+
+	it("follows the lowest score when lower is better", () => {
+		expect(chartFrontier(points, false)).toEqual([{ x: 1, y: 40 }, { x: 2, y: 35 }]);
+	});
+});
+
+describe("niceTicks", () => {
+	it("picks round steps", () => {
+		expect(niceTicks(1380, 1512)).toEqual([1400, 1450, 1500]);
+		expect(niceTicks(12.3, 87.9)).toEqual([20, 40, 60, 80]);
+		expect(niceTicks(0.02, 0.11)).toEqual([0.05, 0.1]);
+	});
+
+	it("handles a single value", () => {
+		expect(niceTicks(5, 5)).toEqual([5]);
 	});
 });

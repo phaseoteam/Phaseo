@@ -2193,10 +2193,14 @@
 			"chartHelpHigher": "हर बिंदु अपने सबसे अच्छे कॉन्फ़िगरेशन में एक मॉडल है। ज़्यादा बेहतर है।",
 			"chartHelpLower": "हर बिंदु अपने सबसे अच्छे कॉन्फ़िगरेशन में एक मॉडल है। कम बेहतर है।",
 			"chartAxis": "चार्ट अक्ष",
+			"chartFrontierRelease": "शीर्ष 10 अपनी लैब के रंग में हैं, और रेखा अब तक का सबसे अच्छा स्कोर दिखाती है।",
+			"chartFrontierCost": "शीर्ष 10 अपनी लैब के रंग में हैं, और रेखा उतनी या कम लागत पर सबसे अच्छा स्कोर दिखाती है।",
+			"chartIntervals": "एरर बार प्रकाशक द्वारा बताया गया विश्वास अंतराल दिखाते हैं।",
 			"axisCost": "लागत",
 			"axisRelease": "रिलीज़ तिथि",
 			"moreFromPublisher": "{publisher} के और लीडरबोर्ड",
 			"allFromPublisher": "सभी {count} लीडरबोर्ड",
+			"moreInCategory": "{category} के और बेंचमार्क",
 			"indexTag": "सूचकांक",
 			"modelCount": "{count, plural, one {{formatted} मॉडल} other {{formatted} मॉडल}}"
 		},
@@ -2210,7 +2214,28 @@
 			"benchmark": "बेंचमार्क",
 			"category": "श्रेणी",
 			"updated": "अपडेट",
-			"curated": "Phaseo द्वारा संकलित"
+			"curated": "Phaseo द्वारा संकलित",
+			"publishersTitle": "प्रकाशक",
+			"allPublishers": "सभी {count} प्रकाशक",
+			"sections": {
+				"capabilities": "क्षमताएँ",
+				"modalities": "मोडैलिटी",
+				"domains": "क्षेत्र",
+				"operations": "सुरक्षा और प्रदर्शन"
+			},
+			"variants": "{count, plural, one {+{formatted} वैरिएंट} other {+{formatted} वैरिएंट}}",
+			"boards": "{count, plural, one {{formatted} बोर्ड} other {{formatted} बोर्ड}}",
+			"hover": {
+				"by": "{source} द्वारा",
+				"leaders": "शीर्ष मॉडल",
+				"noScores": "अभी कोई स्कोर नहीं",
+				"models": "मॉडल",
+				"results": "परिणाम",
+				"independent": "{results} ({independent} स्वतंत्र)",
+				"scoring": "स्कोरिंग",
+				"higherIsBetter": "अधिक बेहतर है",
+				"lowerIsBetter": "कम बेहतर है"
+			}
 		},
 		"categories": {
 			"general": "सामान्य",
@@ -2244,7 +2269,8 @@
 			"speed": "गति",
 			"cost": "लागत",
 			"usage": "उपयोग",
-			"other": "अन्य"
+			"other": "अन्य",
+			"embeddings": "एम्बेडिंग और रिट्रीवल"
 		},
 		"profile": {
 			"rankOf": "{total} में #{rank}",
@@ -2284,8 +2310,7 @@
 				"evaluations": "मूल्यांकन",
 				"performance": "गति, मूल्य और विश्वसनीयता",
 				"charts": "चार्ट",
-				"more": "और बेंचमार्क",
-				"moreCount": "{publishers, plural, one {# प्रकाशक} other {# प्रकाशक}}, {results, plural, one {# परिणाम} other {# परिणाम}}"
+				"more": "और बेंचमार्क"
 			},
 			"context": {
 				"show": "{benchmark} पर आसपास के मॉडल से तुलना करें",
@@ -2295,6 +2320,39 @@
 				"fullLeaderboard": "पूरा लीडरबोर्ड",
 				"unavailable": "लीडरबोर्ड अभी उपलब्ध नहीं है।"
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "बेंचमार्क प्रकाशक",
+			"indexMetadataTitle": "AI बेंचमार्क और लीडरबोर्ड के प्रकाशक",
+			"indexDescription": "वे संगठन जो अपने बेंचमार्क के साथ AI मॉडलों का समग्र स्कोर भी प्रकाशित करते हैं, और उनके सभी लीडरबोर्ड।",
+			"fallbackTitle": "AI बेंचमार्क प्रकाशक",
+			"metadataTitle": "{publisher} के बेंचमार्क और लीडरबोर्ड",
+			"metadataDescription": "Phaseo पर {publisher} के {count} बेंचमार्क, जिनमें {lead} शामिल है: शीर्ष मॉडल, स्कोर और कॉन्फ़िगरेशन, {publisher} के प्रकाशित लीडरबोर्ड के अनुसार।",
+			"subtitle": "{publisher} द्वारा प्रकाशित बेंचमार्क और लीडरबोर्ड",
+			"website": "{host} पर जाएँ",
+			"breadcrumb": "ब्रेडक्रंब",
+			"publisher": "प्रकाशक",
+			"benchmarks": "बेंचमार्क",
+			"largestBoard": "किसी एक बोर्ड पर सबसे ज़्यादा मॉडल",
+			"updated": "अपडेट किया गया",
+			"leadersIndexes": "इंडेक्स में सबसे आगे",
+			"leadersBoards": "शीर्ष मॉडल",
+			"fullLeaderboard": "पूरा लीडरबोर्ड",
+			"allBenchmarks": "सभी {count} बेंचमार्क",
+			"aboutTitle": "इस डेटा के बारे में",
+			"aboutBody": "Phaseo ये परिणाम {publisher} के प्रकाशित लीडरबोर्ड से लेता है और हर मॉडल का कॉन्फ़िगरेशन, जैसे रीज़निंग प्रयास, उसके स्कोर के साथ रखता है। मॉडल डेवलपर द्वारा ख़ुद बताए गए स्कोर हर लीडरबोर्ड पर अलग दिखाए जाते हैं।",
+			"attribution": "स्रोत: {attribution}",
+			"chartTitle": "शीर्ष {count} मॉडल",
+			"chartBoard": "चार्ट में दिखाया गया बेंचमार्क",
+			"rankedHelp": "हर बिंदु किसी मॉडल का सबसे अच्छा स्कोर है।",
+			"rankedIntervals": "रेखाएँ प्रकाशक द्वारा बताया गया विश्वास अंतराल दिखाती हैं; जिन मॉडलों की रेखाएँ एक-दूसरे पर चढ़ती हैं, उनमें शायद वास्तविक अंतर न हो।"
+		},
+		"overall": {
+			"title": "समग्र स्कोर",
+			"description": "कई मूल्यांकनों को एक स्कोर में जोड़ने वाले प्रकाशक, और हर एक में आगे चल रहे मॉडल।",
+			"allPublishers": "सभी प्रकाशक",
+			"models": "{count, plural, one {{formatted} मॉडल} other {{formatted} मॉडल}}",
+			"boards": "{count, plural, one {{formatted} बोर्ड} other {{formatted} बोर्ड}}"
 		}
 	},
 	"rankings": {

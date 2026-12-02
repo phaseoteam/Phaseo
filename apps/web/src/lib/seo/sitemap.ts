@@ -6,6 +6,7 @@ import { getAnnouncementPosts } from "@/lib/content/announcements";
 import { getMigrationPosts } from "@/lib/content/migrations";
 import {
 	fetchFrontendAPIProviders,
+	fetchFrontendBenchmarkDirectory,
 	fetchFrontendBenchmarks,
 	fetchFrontendCountrySummaries,
 	fetchFrontendMarketplacePresets,
@@ -13,6 +14,7 @@ import {
 	fetchFrontendOrganisations,
 	fetchFrontendSubscriptionPlans,
 } from "@/lib/fetchers/frontend/fetchPublicCatalog";
+import { summarisePublishers } from "@/lib/benchmarks/publishers";
 import { SITE_URL } from "@/lib/seo";
 import { analyseModelCardIndexability } from "@/lib/seo/modelIndexability";
 
@@ -50,6 +52,7 @@ const staticRoutes: Array<{
         { path: "/models", changeFrequency: "weekly", priority: 0.9 },
         { path: "/api-providers", changeFrequency: "weekly", priority: 0.8 },
         { path: "/benchmarks", changeFrequency: "weekly", priority: 0.8 },
+        { path: "/benchmarks/publishers", changeFrequency: "weekly", priority: 0.7 },
         { path: "/organisations", changeFrequency: "weekly", priority: 0.75 },
         { path: "/countries", changeFrequency: "weekly", priority: 0.75 },
         { path: "/families", changeFrequency: "weekly", priority: 0.75 },
@@ -307,6 +310,7 @@ export async function buildSitemap(): Promise<{ entries: SitemapEntry[]; complet
 		helpCategoryResult,
 		helpArticleResult,
 		blogPostsResult,
+		benchmarkDirectoryResult,
 	] = await Promise.allSettled([
 		fetchFrontendAPIProviders(),
 		fetchFrontendOrganisations(),
@@ -319,6 +323,7 @@ export async function buildSitemap(): Promise<{ entries: SitemapEntry[]; complet
 		getHelpCategoryParams(),
 		getHelpArticleParams(),
 		getAnnouncementPosts(),
+		fetchFrontendBenchmarkDirectory(),
 	]);
 
 	const providersForSitemap = fromSettled(
@@ -440,6 +445,11 @@ export async function buildSitemap(): Promise<{ entries: SitemapEntry[]; complet
 	// `/compare/a-vs-b` pages are noindex (see comparePairMetadata), so they are
 	// not listed here.
 
+	// Publishers with a dedicated page (Artificial Analysis) are already listed as benchmarks.
+	const publisherItems = summarisePublishers(fromSettled(benchmarkDirectoryResult, "benchmark directory for sitemap", []))
+		.filter((summary) => summary.href === `/benchmarks/publishers/${summary.slug}`)
+		.map((summary) => createItem(summary.href, "weekly", 0.7, resolveLastModified(summary.updatedAt)));
+
 	const migrationItems = getMigrationPosts().map((post) =>
 		createItem(
 			`/migrate/${post.slug}`,
@@ -499,7 +509,7 @@ export async function buildSitemap(): Promise<{ entries: SitemapEntry[]; complet
 
 	const complete = [
 		apiProvidersResult, organisationsResult, benchmarksResult, plansResult, countriesResult,
-		marketplacePresetsResult, modelsResult, helpCategoryResult, helpArticleResult, blogPostsResult,
+		marketplacePresetsResult, modelsResult, helpCategoryResult, helpArticleResult, blogPostsResult, benchmarkDirectoryResult,
 	].every((result) => result.status === "fulfilled") && modelEntries.length > 0 &&
 		// Provider counts are unknown when gateway enrichment timed out; serve the
 		// sitemap without the provider gate, but do not cache it.
@@ -513,6 +523,7 @@ export async function buildSitemap(): Promise<{ entries: SitemapEntry[]; complet
 			...helpArticleItems,
 			...blogItems,
 			...dynamicItems,
+			...publisherItems,
 			...migrationItems,
 		],
 	};

@@ -12,6 +12,24 @@ afterEach(() => {
 });
 
 describe("public reference-data routes", () => {
+	it("reads the whole benchmark directory past the API's thousand-row cap", async () => {
+		const row = (index: number) => ({ benchmark_id: `board-${String(index).padStart(4, "0")}`, name: `Board ${index}`, model_count: 3, higher_is_better: true });
+		const fetch = vi.fn(async (input: RequestInfo | URL) => {
+			const url = new URL(String(input));
+			expect(url.pathname).toContain("/rpc/get_benchmark_directory");
+			expect(url.searchParams.get("order")).toBe("benchmark_id.asc");
+			const offset = Number(url.searchParams.get("offset") ?? 0);
+			const count = offset === 0 ? 1_000 : 167;
+			return Response.json(Array.from({ length: count }, (_, index) => row(offset + index)));
+		});
+		vi.stubGlobal("fetch", fetch);
+		const response = await app.request("https://phaseo.app/api/_web/benchmark-directory", {}, env);
+		expect(response.status).toBe(200);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		const { benchmarks } = await response.json() as { benchmarks: Array<{ id: string }> };
+		expect(benchmarks).toHaveLength(1_167);
+		expect(benchmarks.at(-1)?.id).toBe("board-1166");
+	});
 	it("loads bounded AA data for a selected model and major", async () => {
 		const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			expect(String(input)).toContain("/rpc/get_artificial_analysis_public_models");
