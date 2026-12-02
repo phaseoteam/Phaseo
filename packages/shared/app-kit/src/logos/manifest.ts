@@ -388,6 +388,10 @@ export const logoManifest = {
 	mancer: {
 		color: "/logos/mancer.svg",
 	},
+	meganova: {
+		light: "/logos/meganova_light.svg",
+		dark: "/logos/meganova_dark.svg",
+	},
 	meituan: {
 		light: "/logos/meituan_light.svg",
 		dark: "/logos/meituan_dark.svg",
