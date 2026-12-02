@@ -1076,7 +1076,10 @@ export class WorkspaceRuntime {
 			if (!force && Date.now() - (this.mcpChecks.get(connection.id) ?? 0) < 5 * 60_000) return;
 			this.mcpChecks.set(connection.id, Date.now());
 			const [resolved] = await this.mcpHeaders.resolve([connection]).catch(() => [connection]);
-			this.setMcpSignIn(connection.id, await this.mcpOAuth.check(resolved));
+			const status = await this.mcpOAuth.check(resolved);
+			// A sign-in, sign-out or edit that finished while the server was asked wins over this older answer.
+			const current = this.store.getMcpConnections().find(value => value.id === connection.id);
+			if (current?.transport === "http" && current.url === connection.url && current.oauth?.status === connection.oauth?.status) this.setMcpSignIn(connection.id, status);
 		}));
 	}
 	async mcp(command: McpCommand): Promise<WorkspaceOverview> {

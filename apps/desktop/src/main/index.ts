@@ -730,7 +730,15 @@ ipcMain.handle("workspace:mcp-prompts", async (event, id: unknown, request: unkn
  const abort = () => controller.abort(); event.sender.once("destroyed", abort);
  try {
   if (!task.projectId) await mkdir(cwd, { recursive: true });
-  return await new McpPromptCatalogService(await workspaceRuntime.resolvedMcpConnections(task.projectId, task.mcpServers), cwd, task.projectId).request(request, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
+  // The deadline covers reading sign-ins too, and a cancelled request stops waiting for them (a shared refresh carries on).
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
+  const connections = await new Promise<Awaited<ReturnType<typeof workspaceRuntime.resolvedMcpConnections>>>((resolve, reject) => {
+   const stop = () => reject(new Error("MCP prompt loading was cancelled or timed out."));
+   if (signal.aborted) { stop(); return; }
+   signal.addEventListener("abort", stop, { once: true });
+   workspaceRuntime.resolvedMcpConnections(task.projectId, task.mcpServers).then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+  });
+  return await new McpPromptCatalogService(connections, cwd, task.projectId).request(request, signal);
  } finally { event.sender.removeListener("destroyed", abort); mcpPromptChecks.delete(requestId); nativeCatalogChecks.delete(controller); }
 });
 ipcMain.handle("workspace:search-files", (event, id: unknown, query: unknown) => { const root = projectRoot(event, id); return span("files.search", undefined, () => searchProjectFiles(root, query as string)); });

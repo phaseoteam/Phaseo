@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -90,6 +90,14 @@ describe("MCP OAuth sign-in", () => {
 		await expect(discoverOAuth(noPkce, serverUrl)).rejects.toThrow("PKCE");
 		const insecure = vi.fn(async (input: string | URL | Request) => String(input).includes("authorization-server") ? json({ issuer, authorization_endpoint: "http://auth.example.test/authorize", token_endpoint: `${issuer}/token`, code_challenge_methods_supported: ["S256"] }) : fake.fetchImpl(input)) as unknown as typeof fetch;
 		await expect(discoverOAuth(insecure, serverUrl)).rejects.toThrow("HTTPS");
+		// Metadata for /mcp doesn't cover /mcp-v2 (RFC 9728 §3.3 wants an exact match).
+		await expect(discoverOAuth(fake.fetchImpl, "https://mcp.example.test/mcp-v2", { resourceMetadata: "https://mcp.example.test/.well-known/oauth-protected-resource/mcp" })).rejects.toThrow("different address");
+		const malformed = vi.fn(async (input: string | URL | Request) => String(input).includes("protected-resource") ? json({ resource: serverUrl, authorization_servers: issuer }) : fake.fetchImpl(input)) as unknown as typeof fetch;
+		await expect(discoverOAuth(malformed, serverUrl)).rejects.toThrow("malformed");
+		// Metadata is read with redirects refused, and a body over 1 MB is not parsed.
+		expect(fake.calls.find(call => call.url.includes("protected-resource"))?.init?.redirect).toBe("error");
+		const huge = vi.fn(async () => new Response("{\"resource\":\"" + "x".repeat(1_100_000) + "\"}")) as unknown as typeof fetch;
+		await expect(discoverOAuth(huge, serverUrl)).rejects.toThrow("doesn't publish");
 	});
 
 	it("registers itself, signs in with PKCE through a loopback redirect, and keeps tokens in the vault", async () => {
@@ -149,11 +157,55 @@ describe("MCP OAuth sign-in", () => {
 
 		const revoked = fakeServers({ refresh: "invalid_grant" }), other = new McpOAuth(vault, revoked.fetchImpl, (_id, status) => statuses.push(status));
 		vault.values.set(id, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() - 1000 } }));
-		const [resolved] = await other.resolve([{ ...http, oauth: { status: "signed-in" } }], () => true);
-		expect(resolved).toMatchObject({ enabled: false }); expect(resolved).not.toHaveProperty("headers.Authorization");
+		// A chosen server whose sign-in is gone stops the turn with a way out, rather than quietly dropping its tools.
+		await expect(other.resolve([{ ...http, oauth: { status: "signed-in" } }], () => true)).rejects.toThrow("sign-in expired or was revoked. Sign in from Settings");
 		expect(statuses.at(-1)).toBe("expired");
-		// A server that needs a sign-in nobody made is left out of the turn rather than connected without one.
-		expect((await other.resolve([{ ...http, oauth: { status: "needs-sign-in" } }], () => true))[0].enabled).toBe(false);
+		await expect(other.resolve([{ ...http, oauth: { status: "needs-sign-in" } }], () => true)).rejects.toThrow("needs you to sign in");
+		// So does a server with the person's own client before anyone signed in; one the chat turned off is left alone.
+		await expect(other.resolve([{ ...http, oauth: { clientId: "mine" } }], () => true)).rejects.toThrow("needs you to sign in");
+		expect(await other.resolve([{ ...http, oauth: { status: "needs-sign-in" } }], () => false)).toHaveLength(1);
+	});
+
+	it("keeps a still-valid token when a refresh times out, and fails a refresh of an expired one", async () => {
+		const fake = fakeServers(), vault = memoryVault(), oauth = new McpOAuth(vault, fake.fetchImpl);
+		oauth.open = browser(fake); await oauth.signIn(http);
+		const id = `mcp-oauth-${http.id}`, stored = JSON.parse(vault.values.get(id)!);
+		oauth.fetchImpl = vi.fn(async () => { throw new DOMException("timed out", "TimeoutError"); }) as unknown as typeof fetch;
+		vault.values.set(id, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() + 10_000 } }));
+		expect(await oauth.token(http.id)).toBe("access-1");
+		vault.values.set(id, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() - 1000 } }));
+		await expect(oauth.resolve([{ ...http, oauth: { status: "signed-in" } }], () => true)).rejects.toThrow("Couldn't refresh the sign-in");
+	});
+
+	it("drops a refresh that finishes after sign-out, and never sends a token to another address", async () => {
+		const fake = fakeServers(), vault = memoryVault(), oauth = new McpOAuth(vault, fake.fetchImpl);
+		oauth.open = browser(fake); await oauth.signIn(http);
+		const id = `mcp-oauth-${http.id}`, stored = JSON.parse(vault.values.get(id)!);
+		vault.values.set(id, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() - 1000 } }));
+		let finish!: () => void; const held = new Promise<void>(resolve => { finish = resolve; });
+		oauth.fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => { if (String(input) === `${issuer}/token`) await held; return fake.fetchImpl(input, init); }) as unknown as typeof fetch;
+		const refresh = oauth.token(http.id);
+		await vi.waitFor(() => expect(oauth.fetchImpl).toHaveBeenCalled());
+		await oauth.signOut(http); finish();
+		await expect(refresh).rejects.toThrow("changed while it was being refreshed");
+		await expect(oauth.token(http.id)).rejects.toThrow("Not signed in");
+
+		oauth.fetchImpl = fake.fetchImpl; oauth.open = browser(fake); await oauth.signIn(http);
+		await expect(oauth.token(http.id, false, "https://other.example.test/mcp")).rejects.toThrow("different address");
+		await expect(oauth.resolve([{ ...http, url: "https://other.example.test/mcp", oauth: { status: "signed-in" } }], () => true)).rejects.toThrow("expired or was revoked");
+	});
+
+	it("cancels an open sign-in when the server's address changes, and drops the person's secret with it", async () => {
+		const fake = fakeServers({ registration: false }), vault = memoryVault(), oauth = new McpOAuth(vault, fake.fetchImpl);
+		const own = await oauth.save({ ...http, oauth: { clientId: "my-client" } }, "my-secret", http);
+		let opened!: () => void; const open = new Promise<void>(resolve => { opened = resolve; });
+		oauth.open = () => { opened(); };
+		const pending = oauth.signIn(own);
+		await open;
+		const moved = await oauth.save({ ...http, url: "https://moved.example.test/mcp", oauth: { clientId: "my-client" } }, undefined, own);
+		await expect(pending).rejects.toThrow("cancelled");
+		expect(moved).toMatchObject({ oauth: { clientId: "my-client" } }); expect(moved).not.toHaveProperty("oauth.clientSecret");
+		expect(vault.values.has(`mcp-oauth-${http.id}`)).toBe(false);
 	});
 
 	it("validates sign-in commands and OAuth settings, dropping a status the renderer sends", () => {
@@ -176,10 +228,11 @@ describe("MCP sign-in in the workspace", () => {
 			await runtime.mcp({ type: "save", connection: http });
 			// Settings asks; the server's 401 marks it as needing a sign-in, and a chat leaves it out until then.
 			expect((await runtime.mcp({ type: "check" })).mcpConnections[0]).toMatchObject({ oauth: { status: "needs-sign-in" } });
-			expect((await runtime.resolvedMcpConnections())[0]).toMatchObject({ enabled: false });
+			await expect(runtime.resolvedMcpConnections()).rejects.toThrow("needs you to sign in");
 			const overview = await runtime.mcp({ type: "sign-in", id: http.id });
 			expect(overview.mcpConnections[0]).toMatchObject({ oauth: { status: "signed-in" } });
-			const everywhere = [readFileSync(path.join(directory, "workspace.sqlite")).toString("latin1"), ...readdirSync(path.join(directory, "credentials")).map(file => readFileSync(path.join(directory, "credentials", file)).toString("latin1"))].join("\n");
+			// The write-ahead log too: committed rows can sit there until a checkpoint.
+			const everywhere = [...["workspace.sqlite", "workspace.sqlite-wal"].filter(file => existsSync(path.join(directory, file))).map(file => readFileSync(path.join(directory, file)).toString("latin1")), ...readdirSync(path.join(directory, "credentials")).map(file => readFileSync(path.join(directory, "credentials", file)).toString("latin1"))].join("\n");
 			expect(everywhere).not.toContain("access-1"); expect(everywhere).not.toContain("refresh-1");
 			expect(JSON.stringify([overview, runtime.store.get(), runtime.store.getMcpConnections()])).not.toContain("access-1");
 			// A rename keeps the sign-in.

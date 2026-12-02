@@ -17,12 +17,15 @@ export type ProtectedResource = { resource: string; authorization_servers?: stri
 export type AuthorizationServer = { issuer: string; authorization_endpoint: string; token_endpoint: string; registration_endpoint?: string; revocation_endpoint?: string; code_challenge_methods_supported?: string[]; token_endpoint_auth_methods_supported?: string[]; scopes_supported?: string[] };
 type AuthMethod = "none" | "client_secret_basic" | "client_secret_post";
 type Client = { clientId: string; clientSecret?: string; authMethod: AuthMethod };
-/** A sign-in: its tokens, and the client and endpoint that refresh them, so a refresh needs no discovery. */
-type Session = Client & { issuer: string; tokenEndpoint: string; revocationEndpoint?: string; resource: string; accessToken: string; refreshToken?: string; expiresAt?: number; scope?: string };
+/**
+ * A sign-in: its tokens, and the client and endpoint that refresh them, so a refresh needs no discovery. `serverUrl` is the
+ * address it was made for, so a token is never sent to another; `sessionId` tells a refresh whether its sign-in is still current.
+ */
+type Session = Client & { sessionId: string; serverUrl: string; issuer: string; tokenEndpoint: string; revocationEndpoint?: string; resource: string; accessToken: string; refreshToken?: string; expiresAt?: number; scope?: string };
 /** One vault entry per connection: the person's client secret, a client this app registered, and the sign-in. */
 type Stored = { clientSecret?: string; registered?: Client & { issuer: string; redirectUri: string }; session?: Session };
 
-const requestTimeoutMs = 15_000, signInTimeoutMs = 5 * 60_000, refreshMarginMs = 60_000;
+const maximumJsonBytes = 1_000_000, requestTimeoutMs = 15_000, signInTimeoutMs = 5 * 60_000, refreshMarginMs = 60_000;
 const secretId = (connectionId: string) => `mcp-oauth-${connectionId}`;
 const unavailable = () => new Error("Secure credential storage is unavailable on this device, so MCP sign-ins cannot be saved.");
 /** The sign-in no longer works: the server refused the refresh token, or the token expired with none to refresh it. */
@@ -55,14 +58,31 @@ export function pkcePair() {
 }
 
 const timed = (signal?: AbortSignal) => AbortSignal.any([AbortSignal.timeout(requestTimeoutMs), ...signal ? [signal] : []]);
+/** A JSON object from a response, read up to 1 MB; a bigger or malformed body is cancelled and reads as undefined. */
+export async function readJsonObject(response: Response): Promise<Record<string, unknown> | undefined> {
+	const reader = response.body?.getReader();
+	if (!reader) return undefined;
+	if (Number(response.headers.get("content-length")) > maximumJsonBytes) { await reader.cancel().catch(() => {}); return undefined; }
+	const chunks: Uint8Array[] = []; let total = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		total += value.byteLength;
+		if (total > maximumJsonBytes) { await reader.cancel().catch(() => {}); return undefined; }
+		chunks.push(value);
+	}
+	try { const value = JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown; return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined; }
+	catch { return undefined; }
+}
 async function getJson<T>(fetchImpl: Fetch, url: string, signal?: AbortSignal): Promise<T | undefined> {
 	try {
-		const response = await fetchImpl(url, { headers: { Accept: "application/json", "MCP-Protocol-Version": "2025-11-25" }, signal: timed(signal) });
+		// Redirects are refused: one could lead off HTTPS, past safeUrl.
+		const response = await fetchImpl(url, { headers: { Accept: "application/json", "MCP-Protocol-Version": "2025-11-25" }, redirect: "error", signal: timed(signal) });
 		if (!response.ok) { await response.body?.cancel().catch(() => {}); return undefined; }
-		const value = await response.json() as unknown;
-		return value && typeof value === "object" && !Array.isArray(value) ? value as T : undefined;
+		return await readJsonObject(response) as T | undefined;
 	} catch (error) { if (signal?.aborted) throw error; return undefined; }
 }
+const stringList = (value: unknown) => value === undefined || (Array.isArray(value) && value.every(item => typeof item === "string"));
 
 /**
  * Asks the server to start an MCP session, for its answer alone: a 401 and its challenge, or that it lets this request
@@ -73,7 +93,7 @@ export async function probeMcp(fetchImpl: Fetch, url: string, headers: Record<st
 		body: JSON.stringify({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "Phaseo", version: "1" } } }) });
 	await response.body?.cancel().catch(() => {});
 	const session = response.headers.get("mcp-session-id");
-	if (response.ok && session) void fetchImpl(url, { method: "DELETE", headers: { ...headers, "Mcp-Session-Id": session }, signal: timed() }).then(value => value.body?.cancel(), () => {});
+	if (response.ok && session) void fetchImpl(url, { method: "DELETE", redirect: "error", headers: { ...headers, "Mcp-Session-Id": session }, signal: timed() }).then(value => value.body?.cancel(), () => {});
 	return { status: response.status, challenge: response.status === 401 ? parseWwwAuthenticate(response.headers.get("www-authenticate")) : undefined };
 }
 
@@ -91,26 +111,31 @@ export async function discoverOAuth(fetchImpl: Fetch, serverUrl: string, challen
 	const server = new URL(serverUrl), path = server.pathname.replace(/\/+$/, "");
 	const linked = challenge?.resourceMetadata ? safeUrl(challenge.resourceMetadata, server.href) : undefined;
 	const candidates = linked ? [linked.href] : [...new Set([...path ? [`${server.origin}/.well-known/oauth-protected-resource${path}`] : [], `${server.origin}/.well-known/oauth-protected-resource`])];
+	// RFC 9728 §3.3: metadata a 401 linked to must name this server exactly; a well-known address Phaseo built names the
+	// resource it was built from (what follows the well-known part). Anything else could send another server's sign-in here.
+	const marker = "/.well-known/oauth-protected-resource";
+	const expected = (address: string) => { const url = new URL(address); return !linked && url.pathname.startsWith(marker) ? url.origin + url.pathname.slice(marker.length) : server.href; };
 	let resource: ProtectedResource | undefined;
 	for (const candidate of candidates) {
 		const value = await getJson<ProtectedResource>(fetchImpl, candidate, signal);
 		if (typeof value?.resource !== "string") continue;
-		// RFC 9728 §3.3: the metadata must be for this server, or another server could send its sign-in here.
 		const named = safeUrl(value.resource);
-		if (!named || named.origin !== server.origin || !(server.href.startsWith(named.href) || sameUrl(named.href, server.href))) throw new Error("The server's sign-in details are for a different address.");
+		if (!named || named.origin !== server.origin || !sameUrl(named.href, new URL(expected(candidate)).href)) throw new Error("The server's sign-in details are for a different address.");
+		if (!stringList(value.authorization_servers) || !stringList(value.scopes_supported)) throw new Error("The server's sign-in details are malformed.");
 		resource = value; break;
 	}
-	const issuer = safeUrl(resource?.authorization_servers?.find(value => typeof value === "string") ?? server.origin);
+	const issuer = safeUrl(resource?.authorization_servers?.[0] ?? server.origin);
 	if (!issuer) throw new Error("The server's sign-in uses an address that isn't HTTPS.");
 	let metadata: AuthorizationServer | undefined;
 	for (const candidate of authorizationServerCandidates(issuer)) if ((metadata = await getJson<AuthorizationServer>(fetchImpl, candidate, signal))) break;
 	if (!metadata) throw new Error("The server doesn't publish its sign-in details.");
 	if (typeof metadata.issuer !== "string" || !sameUrl(metadata.issuer, issuer.href)) throw new Error("The server's sign-in details name a different issuer.");
+	if (!stringList(metadata.code_challenge_methods_supported) || !stringList(metadata.token_endpoint_auth_methods_supported) || !stringList(metadata.scopes_supported)) throw new Error("The server's sign-in details are malformed.");
 	for (const key of ["authorization_endpoint", "token_endpoint", "registration_endpoint", "revocation_endpoint"] as const) if (metadata[key] !== undefined && !safeUrl(metadata[key])) throw new Error("The server's sign-in uses an address that isn't HTTPS.");
 	if (!safeUrl(metadata.authorization_endpoint) || !safeUrl(metadata.token_endpoint)) throw new Error("The server doesn't publish its sign-in details.");
 	// The spec has clients refuse a server that doesn't say it supports S256.
 	if (!metadata.code_challenge_methods_supported?.includes("S256")) throw new Error("The server's sign-in doesn't support PKCE, so Phaseo can't sign in safely.");
-	return { resource: resource?.resource ?? server.href, scopes: resource?.scopes_supported?.filter(value => typeof value === "string"), metadata };
+	return { resource: resource?.resource ?? server.href, scopes: resource?.scopes_supported, metadata, protectedResource: Boolean(resource) };
 }
 
 /** A one-time listener on 127.0.0.1 for the browser's return; `port` 0 picks a free one. */
@@ -122,7 +147,7 @@ export async function loopbackListener(port: number) {
 		const url = new URL(request.url ?? "/", "http://127.0.0.1");
 		if (request.method !== "GET" || url.pathname !== "/callback") { response.writeHead(404).end(); return; }
 		const failed = url.searchParams.has("error") || !url.searchParams.has("code");
-		response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }).end(`<!doctype html><meta charset="utf-8"><title>Phaseo</title><body style="font:15px system-ui;margin:48px">${failed ? "Sign-in didn't finish. You can close this window and try again in Phaseo." : "Signed in. You can close this window and go back to Phaseo."}</body>`);
+		response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }).end(`<!doctype html><meta charset="utf-8"><title>Phaseo</title><body style="font:15px system-ui;margin:48px">${failed ? "Sign-in didn't finish. You can close this window and try again in Phaseo." : "You can close this window. Phaseo shows whether the sign-in worked."}</body>`);
 		settle.resolve(url.searchParams);
 	});
 	await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(port, "127.0.0.1", () => { server.off("error", reject); resolve(); }); });
@@ -140,7 +165,7 @@ async function tokenRequest(fetchImpl: Fetch, endpoint: string, client: Client, 
 	if (client.authMethod === "client_secret_basic" && client.clientSecret) headers.Authorization = `Basic ${Buffer.from(`${encodeURIComponent(client.clientId)}:${encodeURIComponent(client.clientSecret)}`).toString("base64")}`;
 	else { body.set("client_id", client.clientId); if (client.authMethod === "client_secret_post" && client.clientSecret) body.set("client_secret", client.clientSecret); }
 	const response = await fetchImpl(endpoint, { method: "POST", headers, body, redirect: "error", signal: timed(signal) });
-	const value = await response.json().catch(() => undefined) as Record<string, unknown> | undefined;
+	const value = await readJsonObject(response).catch(() => undefined);
 	if (!response.ok || typeof value?.access_token !== "string" || (typeof value.token_type === "string" && value.token_type.toLowerCase() !== "bearer")) {
 		const code = typeof value?.error === "string" && /^[\w.-]{1,64}$/.test(value.error) ? value.error : undefined;
 		return { error: code ?? `http_${response.status}`, status: response.status };
@@ -182,11 +207,14 @@ export class McpOAuth {
 		const movedServer = !before || before.url !== connection.url, changedClient = (before?.oauth?.clientId ?? "") !== (incoming.clientId ?? "");
 		const oauth: McpOAuthSettings = { ...incoming };
 		if (!movedServer && before?.oauth?.status) oauth.status = changedClient && before.oauth.status !== "needs-sign-in" ? "needs-sign-in" : before.oauth.status;
+		// A sign-in still open in the browser was for the old server or client; it must not finish for this one.
+		if (before && (movedServer || changedClient)) this.cancel(connection.id);
 		if (before?.oauth && (movedServer || changedClient || clientSecret || (before.oauth.clientSecret && !incoming.clientId))) {
 			// A new address drops what was saved, so an unreadable entry need not stop the save; otherwise it does.
 			const stored = await this.read(connection.id).catch(error => { if (movedServer) return {} as Stored; throw error; });
 			if (movedServer || changedClient) { delete stored.session; if (movedServer) delete stored.registered; }
-			if (changedClient || !incoming.clientId) delete stored.clientSecret;
+			// The person's secret belongs to the server it was entered for.
+			if (movedServer || changedClient || !incoming.clientId) delete stored.clientSecret;
 			if (clientSecret) stored.clientSecret = clientSecret;
 			await this.write(connection.id, stored);
 		} else if (clientSecret) await this.write(connection.id, { ...await this.read(connection.id), clientSecret });
@@ -232,7 +260,9 @@ export class McpOAuth {
 			if (error || !code) throw new Error(error === "access_denied" ? "Sign-in was declined." : "The server didn't finish the sign-in.");
 			const tokens = await tokenRequest(this.fetchImpl, metadata.token_endpoint, client, { grant_type: "authorization_code", code, redirect_uri: listener.redirectUri, code_verifier: pkce.verifier, resource }, aborted);
 			if ("error" in tokens) throw new Error(`The server didn't issue a token (${tokens.error}).`);
-			stored.session = { ...client, issuer: metadata.issuer, tokenEndpoint: metadata.token_endpoint, ...metadata.revocation_endpoint ? { revocationEndpoint: metadata.revocation_endpoint } : {}, resource, ...tokens };
+			stored.session = { ...client, sessionId: randomBytes(12).toString("base64url"), serverUrl: connection.url, issuer: metadata.issuer, tokenEndpoint: metadata.token_endpoint, ...metadata.revocation_endpoint ? { revocationEndpoint: metadata.revocation_endpoint } : {}, resource, ...tokens };
+			// A save that changed the server or client while the browser was open cancelled this sign-in.
+			if (controller.signal.aborted) throw new Error("Sign-in cancelled.");
 			await this.write(connection.id, stored);
 			this.setStatus(connection.id, "signed-in");
 		} finally { listener?.close(); this.signIns.delete(connection.id); }
@@ -241,7 +271,7 @@ export class McpOAuth {
 	private async register(endpoint: string, redirectUri: string, signal: AbortSignal): Promise<Client> {
 		const response = await this.fetchImpl(endpoint, { method: "POST", redirect: "error", signal: timed(signal), headers: { "Content-Type": "application/json", Accept: "application/json" },
 			body: JSON.stringify({ client_name: "Phaseo", redirect_uris: [redirectUri], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }) });
-		const value = await response.json().catch(() => undefined) as Record<string, unknown> | undefined;
+		const value = await readJsonObject(response).catch(() => undefined);
 		if (!response.ok || typeof value?.client_id !== "string") throw new Error("The server didn't register Phaseo for sign-in. Add your own OAuth client instead.");
 		const secret = typeof value.client_secret === "string" ? value.client_secret : undefined, method = value.token_endpoint_auth_method;
 		return { clientId: value.client_id, ...secret ? { clientSecret: secret } : {}, authMethod: !secret ? "none" : method === "client_secret_post" ? "client_secret_post" : "client_secret_basic" };
@@ -271,46 +301,60 @@ export class McpOAuth {
 	 * A current access token: the saved one, or a refreshed one once it is within a minute of expiring (`force` refreshes
 	 * anyway, after a 401). Concurrent turns share one refresh. Throws McpSignInExpiredError when the sign-in is gone for good.
 	 */
-	async token(id: string, force = false): Promise<string> {
+	async token(id: string, force = false, serverUrl?: string): Promise<string> {
 		const session = (await this.read(id)).session;
 		if (!session) throw new McpSignInExpiredError("Not signed in.");
+		if (serverUrl !== undefined && session.serverUrl !== serverUrl) throw new McpSignInExpiredError("The sign-in was for a different address.");
 		if (!force && (!session.expiresAt || session.expiresAt - Date.now() > refreshMarginMs)) return session.accessToken;
 		if (!session.refreshToken) { if (!force && session.expiresAt! > Date.now()) return session.accessToken; throw new McpSignInExpiredError("The sign-in expired."); }
-		const pending = this.refreshes.get(id);
+		const key = `${id}:${session.sessionId}`, pending = this.refreshes.get(key);
 		if (pending) return pending;
 		const refresh = (async () => {
-			const result = await tokenRequest(this.fetchImpl, session.tokenEndpoint, session, { grant_type: "refresh_token", refresh_token: session.refreshToken!, resource: session.resource });
+			const stillValid = !force && session.expiresAt! > Date.now();
+			const result = await tokenRequest(this.fetchImpl, session.tokenEndpoint, session, { grant_type: "refresh_token", refresh_token: session.refreshToken!, resource: session.resource }).catch(error => {
+				// A timeout or dropped connection: the current token still works for now.
+				if (stillValid) return undefined;
+				throw new Error("The sign-in couldn't be refreshed.", { cause: error });
+			});
+			if (!result) return session.accessToken;
 			if ("error" in result) {
 				if (refused(result)) throw new McpSignInExpiredError("The server refused the sign-in.");
 				if (!force && session.expiresAt! > Date.now()) return session.accessToken;
 				throw new Error("The sign-in couldn't be refreshed.");
 			}
-			// A server that doesn't rotate refresh tokens keeps the old one valid.
+			// Signed out or signed in again meanwhile: this refresh belongs to a sign-in that is gone, so it is dropped.
 			const current = await this.read(id);
+			if (current.session?.sessionId !== session.sessionId) throw new Error("The sign-in changed while it was being refreshed. Try again.");
+			// A server that doesn't rotate refresh tokens keeps the old one valid.
 			current.session = { ...session, ...result, refreshToken: result.refreshToken ?? session.refreshToken };
 			await this.write(id, current);
 			return result.accessToken;
-		})().finally(() => this.refreshes.delete(id));
-		this.refreshes.set(id, refresh);
+		})().finally(() => this.refreshes.delete(key));
+		this.refreshes.set(key, refresh);
 		return refresh;
 	}
 
 	/**
 	 * Connections with their bearer tokens, for a turn: those `wanted` keeps and that are signed in get Authorization
-	 * (over any saved header of that name). One that needs a sign-in is turned off for the turn, so no harness connects
-	 * to it without one; a sign-in found expired or revoked says so in Settings.
+	 * (over any saved header of that name). A chosen server that needs a sign-in (one the server asked for, or the person's
+	 * own client configured) stops the turn with a way out, rather than connecting without it or quietly leaving it out;
+	 * a sign-in found expired or revoked also says so in Settings.
 	 */
 	resolve(connections: McpConnection[], wanted: (connection: McpConnection) => boolean): Promise<McpConnection[]> {
 		return Promise.all(connections.map(async connection => {
-			if (connection.transport !== "http" || !connection.oauth?.status || !wanted(connection)) return connection;
-			if (connection.oauth.status !== "signed-in") return { ...connection, enabled: false };
+			if (connection.transport !== "http" || !wanted(connection)) return connection;
+			const status = connection.oauth?.status ?? (connection.oauth?.clientId ? "needs-sign-in" : undefined);
+			if (!status) return connection;
+			const blocked = (what: string) => new Error(`MCP server “${connection.name}” ${what}. Sign in from Settings → MCP servers, or turn it off for this chat.`);
+			if (status !== "signed-in") throw blocked(status === "expired" ? "sign-in expired or was revoked" : "needs you to sign in");
 			try {
-				const token = await this.token(connection.id);
+				const token = await this.token(connection.id, false, connection.url);
 				const headers = Object.fromEntries(Object.entries(connection.headers ?? {}).filter(([name]) => name.toLowerCase() !== "authorization"));
 				return { ...connection, headers: { ...headers, Authorization: `Bearer ${token}` } };
 			} catch (error) {
-				if (error instanceof McpSignInExpiredError) this.setStatus(connection.id, "expired");
-				return { ...connection, enabled: false };
+				if (!(error instanceof McpSignInExpiredError)) throw new Error(`Couldn't refresh the sign-in for MCP server “${connection.name}”. Try again.`, { cause: error });
+				this.setStatus(connection.id, "expired");
+				throw blocked("sign-in expired or was revoked");
 			}
 		}));
 	}
@@ -324,11 +368,12 @@ export class McpOAuth {
 		const status = connection.oauth?.status, headers = Object.fromEntries(Object.entries(connection.headers ?? {}).filter(([name]) => name.toLowerCase() !== "authorization" || status !== "signed-in"));
 		try {
 			if (status === "signed-in") {
-				const probe = async (force: boolean) => (await probeMcp(this.fetchImpl, connection.url, { ...headers, Authorization: `Bearer ${await this.token(connection.id, force)}` })).status;
+				const probe = async (force: boolean) => (await probeMcp(this.fetchImpl, connection.url, { ...headers, Authorization: `Bearer ${await this.token(connection.id, force, connection.url)}` })).status;
 				return await probe(false) !== 401 || await probe(true) !== 401 ? "signed-in" : "expired";
 			}
 			const result = await probeMcp(this.fetchImpl, connection.url, headers);
-			if (result.status === 401 && result.challenge) return status === "expired" ? "expired" : "needs-sign-in";
+			// A 401 without a Bearer challenge counts only if the server publishes protected-resource metadata.
+			if (result.status === 401 && (result.challenge || await discoverOAuth(this.fetchImpl, connection.url).then(found => found.protectedResource, () => false))) return status === "expired" ? "expired" : "needs-sign-in";
 			return result.status < 400 ? undefined : status;
 		} catch (error) { return error instanceof McpSignInExpiredError ? "expired" : status; }
 	}
