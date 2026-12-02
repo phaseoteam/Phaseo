@@ -13,6 +13,8 @@ export type PaletteItem = {
 	href?: string;
 	logoId?: string | null;
 	flagIso?: string;
+	/** A benchmark row's publisher, whose logo it shows. */
+	publisher?: string | null;
 	keywords?: readonly string[];
 	external?: boolean;
 	action?: PaletteAction;

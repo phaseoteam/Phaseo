@@ -17,8 +17,10 @@ import { KeyboardShortcut } from "@/components/ui/keyboard-shortcut";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Logo } from "@/components/Logo";
 import { EpochLogo } from "@/components/EpochLogo";
-import { isEpochSearchResult, benchmarkSearchAliases, isExactBenchmarkAlias } from "./Search.benchmarks";
+import { isEpochSearchResult, benchmarkSearchAliases, isExactBenchmarkAlias, PUBLISHER_ROW_PREFIX, withPublisherRows } from "./Search.benchmarks";
 import { ArtificialAnalysisLogo } from "@/components/ArtificialAnalysisLogo";
+import { PublisherLogo } from "@/components/(data)/benchmark/PublisherLogo";
+import { publisherLogo } from "@/lib/benchmarks/publisherLogos";
 import { DisplayNumber } from "@/components/display/DisplayValue";
 import { cn } from "@/lib/utils";
 import {
@@ -271,12 +273,13 @@ function expandSearchData(value: SearchData | CompactSearchData): SearchData {
 			href,
 			logoId,
 		})),
-		benchmarks: value.b.map(([id, title, subtitle, href]) => ({
+		benchmarks: withPublisherRows(value.b.map(([id, title, subtitle, href, publisher]) => ({
 			id,
 			title,
 			subtitle,
 			href,
-		})),
+			publisher: publisher ?? null,
+		})), value.bp ?? []),
 		apiProviders: value.p.map(([id, title, subtitle, href, logoId]) => ({
 			id,
 			title,
@@ -632,6 +635,11 @@ function SearchBrowseIcon({
 		if (isEpochSearchResult(item.href ?? "")) return <EpochLogo size={20} />;
 		if (/\/benchmarks\/(?:artificial-analysis|aa-[^/?#]+)(?:[/?#]|$)/.test(item.href ?? "")) {
 			return <ArtificialAnalysisLogo size={20} />;
+		}
+		// A publisher's own row always shows its mark (its initial without a logo); a board shows its publisher's logo when there is one.
+		const isPublisherRow = item.id.startsWith(PUBLISHER_ROW_PREFIX);
+		if (item.publisher && (isPublisherRow || publisherLogo(item.publisher))) {
+			return <span className="flex size-5 shrink-0 items-center justify-center"><PublisherLogo publisher={item.publisher} size="sm" /></span>;
 		}
 		return (
 			<div className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground">
@@ -1058,9 +1066,10 @@ export default function Search({
 			subscriptionPlans: createSearchIndex(searchData.subscriptionPlans),
 			apiProviders: createSearchIndex(searchData.apiProviders),
 			organisations: createSearchIndex(searchData.organisations),
-			benchmarks: createSearchIndex(searchData.benchmarks),
+			// The index payload has no words to translate, so publisher rows get their label here.
+			benchmarks: createSearchIndex(searchData.benchmarks.map((item) => (item.id.startsWith(PUBLISHER_ROW_PREFIX) ? { ...item, subtitle: t("benchmarkPublisher"), keywords: [t("benchmarkPublisher")] } : item))),
 		};
-	}, [searchData]);
+	}, [searchData, t]);
 	const contextSearchIndex = useMemo(() => createSearchIndex(contextItems), [contextItems]);
 	const workspaceSearchIndex = useMemo(
 		() => createSearchIndex(workspaceItems),
