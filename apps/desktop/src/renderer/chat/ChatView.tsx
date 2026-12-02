@@ -29,7 +29,7 @@ import { StashBadge, StashDrawer } from "./ComposerStash";
 import { useTypingGuard } from "./composerTypingGuard";
 import { useComposerMenu } from "./ComposerMenu";
 import { ComposerTaskContext, useComposerEditor } from "./composerEditor";
-import { composeMessage, mentionPlainText } from "../lib/mentions";
+import { composeMessage, mentionPlainText, type Mention } from "../lib/mentions";
 import { UsageMeters } from "../settings/UsageMeters";
 import { Conversation } from "./Conversation";
 import { harnessNames } from "./ModelPicker";
@@ -323,6 +323,16 @@ function ChatComposer({ task }: { task: Task }) {
 		} finally { setUploading(false); }
 		if (errors.length) setError(errors.join("\n"));
 	}
+	/** A drawn-on image uploads as a new attachment and its chips point at it; the original is left out of the message. */
+	async function attachAnnotated(image: Mention, file: File) {
+		if (!api || task.archived) return false;
+		if (file.size > 10 * 1024 * 1024) { setError(`The drawn-on ${file.name} is larger than 10 MB.`); return false; }
+		try {
+			const attachment = await api.pasteFile(task.id, file.name, new Uint8Array(await file.arrayBuffer()));
+			editor.replace(image.ref, { kind: "attachment", ref: attachment.id, label: attachment.name });
+			return true;
+		} catch (reason) { setError(`${file.name}: ${errorText(reason)}`); return false; }
+	}
 	/** Settings changes send explicit values; an empty effort or speed returns to the model's default. */
 	async function changeSettings(next: ModelSelection) {
 		await command({ type: "update-task", id: task.id,
@@ -349,7 +359,7 @@ function ChatComposer({ task }: { task: Task }) {
 			collapsible={!task.questions?.length && !plan && !editing}
 			menu={task.archived ? undefined : menu}
 			keys={event => stash.open && !menu.expanded ? stashKeys.current?.(event) ?? false : false}
-			attach={{ onClick: () => void attach(), disabled: uploading || task.archived }}
+			attach={{ onClick: () => void attach(), disabled: uploading || task.archived }} onAnnotate={attachAnnotated}
 			banners={<>
 				<QueuePanel task={task} editingId={editing?.id} onEdit={editQueued} onSteer={steerQueued} />
 				{limits && <ComposerNotice icon={<Gauge />} title="Usage limits" description={limitsLabel} dismissLabel="Hide usage limits" onDismiss={() => setLimits(undefined)}>
