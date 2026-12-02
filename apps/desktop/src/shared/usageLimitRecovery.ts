@@ -77,6 +77,8 @@ const modelKey = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-"
 export function bucketCovers(bucket: Pick<UsageBucket, "id" | "name">, model?: string) {
 	const claude = bucket.id.startsWith("claude:"), codex = bucket.id !== "codex" && bucket.id.startsWith("codex");
 	if (!claude && !codex) return true;
+	// A Codex bucket named only by its raw id ("codex_bengalfox") names no model we can match, so it counts for every model.
+	if (codex && modelKey(bucket.name) === modelKey(bucket.id)) return true;
 	if (!model || model === "default") return false;
 	const name = modelKey(claude ? bucket.id.slice("claude:".length) : bucket.name.replace(/\s+(weekly|daily)$/i, ""));
 	return !!name && `-${modelKey(model)}-`.includes(`-${name}-`);

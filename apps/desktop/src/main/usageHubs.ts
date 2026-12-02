@@ -194,7 +194,7 @@ export class UsageHubs {
 			return { id: text(file.id) ?? (file.auth_index as string), provider, ...email ? { email } : {}, status: base };
 		});
 		// The providers left out are named, so "not read" says which ones rather than looking like missing accounts.
-		const unreadProviders = [...new Set(files.filter(file => !readable.includes(file)).map(file => text(file.provider)?.slice(0, 40) ?? "unknown"))].sort();
+		const unreadProviders = [...new Set(files.filter(file => !readable.includes(file)).map(file => text(file.provider) ?? "unknown"))].sort().map(name => name.length > 40 ? `${name.slice(0, 39)}…` : name);
 		return { hubId: hub.id, checkedAt, accounts, skipped: files.length - readable.length, ...unreadProviders.length ? { unreadProviders } : {} };
 	}
 }

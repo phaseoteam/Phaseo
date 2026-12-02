@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { limitRecoveryPlan, limitResetAt, usageLimitError } from "../shared/usageLimitRecovery";
+import { limitRecoveryPlan, limitResetAt, usageLimitError, bucketCovers } from "../shared/usageLimitRecovery";
 import { WorkspaceRuntime } from "./workspaceRuntime";
 
 describe("usage-limit errors", () => {
@@ -142,4 +142,9 @@ describe("usage-limit recovery in the runtime", () => {
 			expect(runtime.store.getTask(id).error).toBe("Phaseo quit during this turn. Resume to continue.");
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
 	}, 30000);
+	it("counts an unnamed Codex model bucket for every model, a named one only for its model", () => {
+		expect(bucketCovers({ id: "codex_bengalfox", name: "codex_bengalfox" }, "gpt-5.3-codex-spark")).toBe(true);
+		expect(bucketCovers({ id: "codex_bengalfox", name: "GPT-5.3-Codex-Spark" }, "gpt-5.3-codex-spark")).toBe(true);
+		expect(bucketCovers({ id: "codex_bengalfox", name: "GPT-5.3-Codex-Spark" }, "gpt-5.5")).toBe(false);
+	});
 });

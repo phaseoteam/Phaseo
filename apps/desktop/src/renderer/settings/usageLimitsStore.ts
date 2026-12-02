@@ -38,13 +38,17 @@ const failedRead = (status: AccountStatus) => status.authenticated !== false && 
 function keptStatus(previous: Kept["statuses"][string] | undefined, next: Kept["statuses"][string]): Kept["statuses"][string] {
 	if (!previous || "error" in previous || !previous.usage?.length) return next;
 	if ("error" in next) return previous;
+	// Another login under the same key (signed in as someone else) shows its own status, never the last one's usage.
+	if (next.identity && previous.identity?.toLowerCase() !== next.identity.toLowerCase()) return next;
 	return failedRead(next) ? { ...previous, usageError: next.usageError } : next;
 }
 /** A hub's new snapshot, keeping each account's last good reading when the hub or that account's read failed. */
 function keptSnapshot(previous: UsageHubSnapshot | undefined, next: UsageHubSnapshot): UsageHubSnapshot {
 	if (!previous) return next;
 	if (next.error && !next.accounts.length) return { ...previous, error: next.error };
-	const before = (account: UsageHubSnapshot["accounts"][number]) => previous.accounts.find(value => value.id === account.id || (!!account.email && value.provider === account.provider && value.email?.toLowerCase() === account.email.toLowerCase()));
+	// The same login only: a credential replaced under the same id with another email doesn't inherit the old usage.
+	const sameLogin = (value: UsageHubSnapshot["accounts"][number], account: UsageHubSnapshot["accounts"][number]) => !value.email || !account.email || value.email.toLowerCase() === account.email.toLowerCase();
+	const before = (account: UsageHubSnapshot["accounts"][number]) => previous.accounts.find(value => (value.id === account.id && sameLogin(value, account)) || (!!account.email && value.provider === account.provider && value.email?.toLowerCase() === account.email.toLowerCase()));
 	return { ...next, accounts: next.accounts.map(account => { const old = before(account); return old?.status.usage?.length && failedRead(account.status) ? { ...account, status: { ...old.status, usageError: account.status.usageError } } : account; }) };
 }
 /** The readings kept for the rings and pools: finished ones replace the last, except a failed read, which keeps the last good one. */

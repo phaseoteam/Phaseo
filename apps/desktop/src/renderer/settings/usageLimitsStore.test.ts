@@ -19,6 +19,9 @@ describe("kept usage readings", () => {
 		expect(keepReadings(kept, { claude: token }, {}).statuses.claude).toEqual(token);
 		// Nothing to keep: the failure is what there is.
 		expect(keepReadings(empty, { claude: { error: "Timed out" } }, {}).statuses.claude).toEqual({ error: "Timed out" });
+		// Signed in as someone else and their read failed: their own status, not the last login's usage.
+		const other: AccountStatus = { ...failed, identity: "other@x.io" };
+		expect(keepReadings(kept, { claude: other }, {}).statuses.claude).toEqual(other);
 	});
 
 	it("keeps a hub's accounts when the hub can't list them, and each account's reading when only its read fails", () => {
@@ -30,5 +33,8 @@ describe("kept usage readings", () => {
 		// Account a's read failed (matched by email after a rename), account b has a fresh reading.
 		const partial = keepReadings(kept, {}, { hub: snapshot([{ id: "a-renamed.json", provider: "claude", email: "A@x.io", status: failed }, { id: "b.json", provider: "claude", email: "b@x.io", status: good(90) }]) }).snapshots.hub;
 		expect(partial.accounts.map(account => [account.id, account.status.usage?.[0].primary?.usedPercent, account.status.usageError])).toEqual([["a-renamed.json", 20, failed.usageError], ["b.json", 90, undefined]]);
+		// A credential replaced under the same id with another login keeps nothing of the old one.
+		const replaced = keepReadings(kept, {}, { hub: snapshot([{ id: "a.json", provider: "claude", email: "c@x.io", status: failed }]) }).snapshots.hub;
+		expect(replaced.accounts[0].status).toEqual(failed);
 	});
 });
