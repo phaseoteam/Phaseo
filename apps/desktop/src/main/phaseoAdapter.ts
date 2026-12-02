@@ -16,6 +16,7 @@ import type { AgentMessage } from "@phaseo/agent-sdk";
 import type { QueuedMessage } from "../shared/workspace";
 import { phaseoConversationMessages } from "./attachmentPrompt";
 import type { PhaseoExtras } from "./phaseoCodingAdapter";
+import { messagesSinceClear } from "../shared/contextClear";
 
 /** Compatible Chat inference, with durable skill execution when a run store is supplied. */
 export class PhaseoAdapter implements AgentAdapter {
@@ -43,7 +44,7 @@ export class PhaseoAdapter implements AgentAdapter {
 			}
 		}
 		const endpoint = `${account.endpoint.replace(/\/$/, "")}/chat/completions`;
-		const messages: { role: string; content: string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[] }[] = task.messages.filter(message => message.role === "user" || message.role === "assistant").map(message => {
+		const messages: { role: string; content: string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[] }[] = messagesSinceClear(task.messages).filter(message => message.role === "user" || message.role === "assistant").map(message => {
 			const files = attachments.filter(attachment => message.attachments?.some(value => value.id === attachment.id));
 			const images = files.filter(attachment => attachment.kind === "image");
 			const content = attachmentPrompt(nativeAction && message === task.messages.at(-1) && message.role === "user" ? nativeAction.arguments : message.text, files);

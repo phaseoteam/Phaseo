@@ -40,6 +40,13 @@ Settings ▸ Code hosts saves tokens for GitLab, Forgejo or Gitea, Bitbucket and
 and az are installed, and names self-hosted servers whose address doesn't say what they run. Saved tokens can't be
 viewed again; save a new one to replace it or Remove to delete it. See [Other code hosts](pull-requests.md#other-code-hosts).
 
+## Issue trackers
+
+Settings ▸ Issue trackers connects Linear workspaces (a personal API key each; add one key per workspace) and Jira Cloud
+sites (site, Atlassian email and API token) for the Issues page. Phaseo asks who the key signs in as before saving it,
+keeps the key in the credential vault and lists only the workspace or site name in `issue-trackers.json`. GitHub issues
+need nothing here: they come from each project's repository through GitHub CLI. See [Issues page](chats-and-tools.md#issues-page).
+
 ## Outside agents
 
 Settings ▸ Outside agents turns on the local MCP server for agents you run yourself, sets its port, and makes and
@@ -76,6 +83,10 @@ Phaseo Connect is disconnected.
   workspace owners and admins can switch it.
 
 The frames and envelopes are in `packages/shared/phone-protocol`; the server is `src/main/phone`.
+
+## Sleep
+
+**Settings → Maintenance → Keep the computer awake while agents work** (on by default) stops the computer from sleeping while any chat is working or waiting on its own work, which includes scheduled tasks, Factory stages and delegated chats. It uses Electron's `prevent-app-suspension` power-save blocker, held once however many chats run and released a minute after the last one stops or the setting is turned off (so back-to-back runs don't let it sleep in between), and at once when Phaseo quits. The screen can still turn off, and closing a laptop lid still puts it to sleep. The on/off logic is `src/main/keepAwake.ts`.
 
 ## Notifications
 

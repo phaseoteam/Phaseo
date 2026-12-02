@@ -11949,6 +11949,20 @@ components:
               type: string
             cache_ttl:
               type: string
+        scaledown:
+          type: object
+          description: Options for ScaleDown Compress. The final user message is the prompt; preceding messages are the context to compress. Output-token limits are unsupported, so use Chat Completions or Responses without a limit.
+          properties:
+            rate:
+              description: 'Compression rate: auto (the default), or a fraction strictly between 0 and 1 representing the tokens to remove.'
+              oneOf:
+                - type: string
+                  enum: [auto]
+                - type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 1
+                  exclusiveMaximum: true
     Provider:
       type: object
       properties:

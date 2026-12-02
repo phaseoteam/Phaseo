@@ -22,6 +22,7 @@ import { phaseoRequestSettings } from "./phaseoModelOptions";
 import { approvalRule, imageResultsToMessages, phaseoOrchestrationPrompt, runPhaseoTurn } from "./phaseoTurn";
 import { userBrowserApproval } from "../shared/userBrowser";
 import { phaseoAnthropicCache } from "./phaseoCodingAdapter";
+import { messagesSinceClear } from "../shared/contextClear";
 
 const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const streamIdleMs = 180_000;
@@ -79,7 +80,7 @@ export async function runPhaseoChat(task: Task, cwd: string, text: string, callb
  } };
  await runPhaseoTurn({
   task, input: requested ? requested.arguments : text, callbacks, signal, store, client, tools, facts: dependencies.facts, steering, streamed,
-  transcript: () => phaseoConversationMessages(task.messages, text, attachments, requested?.arguments), followUp: () => phaseoConversationMessages(recentTurns(task).messages, text, attachments, requested?.arguments).slice(-1), previous, labels: mcp.labels,
+  transcript: () => phaseoConversationMessages(messagesSinceClear(task.messages), text, attachments, requested?.arguments), followUp: () => phaseoConversationMessages(recentTurns(task).messages, text, attachments, requested?.arguments).slice(-1), previous, labels: mcp.labels,
   context: { ...record(unfinished?.run.context), ...(nativeAction ? { phaseoSkill: { id: nativeAction.id, name: nativeAction.name } } : {}), ...(toolkit?.snapshot().length ? { phaseoModelSkills: toolkit.snapshot() } : {}) },
   overrides: () => ({ ...(nativeAction ? { phaseoSkill: { id: nativeAction.id, name: nativeAction.name } } : {}), ...(toolkit?.snapshot().length ? { phaseoModelSkills: toolkit.snapshot() } : {}) }),
   decorate: result => { const active = toolkit?.snapshot(); return active?.length ? { ...result, run: { ...result.run, context: { ...record(result.run.context), phaseoModelSkills: active } } } : result; },

@@ -31,10 +31,11 @@ import type { PullRequestStack } from "../shared/pullRequestStacks";
 import { newPullRequestWatch, type PullRequestWatchMessage, type PullRequestWatchState } from "../shared/pullRequestWatch";
 import { issueUrl, maximumIssueLinks, sameIssue, sameIssueSnapshot, unwatchedIssue, validateIssueLinks, type IssueLinkSnapshot } from "../shared/issueView";
 import { newIssueWatch, type IssueWatchMessage, type IssueWatchState } from "../shared/issueWatch";
+import { maximumTrackerIssueLinks, sameTrackerIssue, validateTrackerIssueLinks } from "../shared/issueTrackers";
 import { recordIfSlow } from "./diagnostics/tracer";
 import { untrustedBlock, untrustedLabel } from "../shared/untrustedContent";
 import { AgentRuns, agentRunsSchema } from "./agentRuns";
-import { requeued, rewindConversation } from "./taskRewind";
+import { clearConversationContext, requeued, rewindConversation } from "./taskRewind";
 
 /** Store transactions this slow are traced; faster ones are not, so streaming writes cost nothing on disk. */
 const SLOW_STORE_MS = 50;
@@ -327,7 +328,7 @@ export class WorkspaceStore {
 			side.delegation = { parentTaskId: parentId, requestId: randomUUID(), kind: "side", sourceTaskId: parentId, sourceMessageId: side.messages.at(-1)?.id };
 			side.title = sideChatTitle(text);
 			side.mode = parent.mode === "chat" ? "chat" : "code"; side.permissionMode = "supervised";
-			side.autopilot = side.pullRequests = side.issues = side.tags = side.settledOverride = side.settledAt = side.snoozedUntil = side.snoozedAt = side.orderKey = undefined;
+			side.autopilot = side.pullRequests = side.issues = side.trackerIssues = side.tags = side.settledOverride = side.settledAt = side.snoozedUntil = side.snoozedAt = side.orderKey = undefined;
 			if (text.trim()) side.queue.push({ id: randomUUID(), text: text.trim(), createdAt: new Date().toISOString() });
 			this.saveTask(side); this.db.exec("COMMIT"); return side;
 		} catch (error) { this.db.exec("ROLLBACK"); throw error; }
@@ -926,6 +927,7 @@ export class WorkspaceStore {
 			destination.title = `${source.title} (handoff)`; destination.parentId = source.id; destination.handoffFrom = source.harness;
 			if (source.untrustedCheckout) destination.untrustedCheckout = true;
 			if (source.forkCheckout) destination.forkCheckout = true;
+			if (source.mcpServers) destination.mcpServers = { ...source.mcpServers };
 			destination.messages = source.messages; this.saveTask(destination); return destination;
 		}
 		if (command.type === "create-task") {
@@ -990,6 +992,12 @@ export class WorkspaceStore {
 				// Pinning promotes: a settled chat comes back, and a snoozed one wakes.
 				if (command.pinned) { if (task.settledOverride === "settled") { task.settledOverride = "active"; task.settledAt = undefined; task.unsettledAt = new Date().toISOString(); } if (task.snoozedUntil) { task.snoozedUntil = task.snoozedAt = undefined; task.lastSnoozeWakeAt = new Date().toISOString(); } }
 				if (command.tags !== undefined) task.tags = command.tags.length ? command.tags : undefined;
+				// Saved servers only: an ID that is gone, archived or the orchestration server's is dropped. A running turn keeps what it started with.
+				if (command.mcpServers !== undefined) {
+					const known = new Set(this.getMcpConnections().filter(connection => !connection.archived && !connection.orchestration).map(connection => connection.id));
+					const choices = Object.entries(command.mcpServers).filter(([id]) => known.has(id));
+					task.mcpServers = choices.length ? Object.fromEntries(choices) : undefined;
+				}
 				if (command.archived !== undefined) {
 					if (task.status === "running" || task.status === "waiting") throw new Error("Stop this task before archiving it.");
 					task.archived = command.archived;
@@ -1027,11 +1035,14 @@ export class WorkspaceStore {
 				if (command.resend) task.queue.unshift(requeued(message));
 				break;
 			}
+			case "clear-context": clearConversationContext(task); break;
 			case "queue-remove": task.queue = task.queue.filter(message => message.id !== command.messageId); break;
 			case "link-pull-request": case "unlink-pull-request": case "watch-pull-request":
 				applyPullRequestLink(task, command); this.saveTask(task, true); return task;
 			case "link-issue": case "unlink-issue": case "watch-issue":
 				applyIssueLink(task, command); this.saveTask(task, true); return task;
+			case "link-tracker-issue": case "unlink-tracker-issue":
+				applyTrackerIssueLink(task, command); this.saveTask(task, true); return task;
 			case "settle": case "unsettle": case "wake": case "mark-unread": case "snooze": case "visit": case "auto-settle":
 				applyLifecycle(task, command); this.saveTask(task, true); return task;
 			case "inbox-read":
@@ -1093,6 +1104,24 @@ function applyIssueLink(task: Task, command: IssueLinkCommand) {
 		}
 	}
 	task.issues = links.length ? links : undefined;
+}
+
+/** Chat to Linear or Jira issue links: the main process has read the issue before linking it. */
+function applyTrackerIssueLink(task: Task, command: Extract<WorkspaceCommand, { type: "link-tracker-issue" | "unlink-tracker-issue" }>) {
+	const links = validateTrackerIssueLinks(task.trackerIssues) ?? [];
+	if (command.type === "link-tracker-issue") {
+		const resolved = command.resolved;
+		if (!resolved) throw new Error("Choose a Linear or Jira issue to link.");
+		if (!links.some(link => sameTrackerIssue(link, resolved))) {
+			if (links.length >= maximumTrackerIssueLinks) throw new Error(`A chat can link up to ${maximumTrackerIssueLinks} Linear and Jira issues.`);
+			links.push({ ...resolved, linkedAt: new Date().toISOString(), source: command.source ?? "user" });
+		}
+	} else {
+		const index = links.findIndex(link => sameTrackerIssue(link, command));
+		if (index < 0) throw new Error("This issue is not linked to this chat.");
+		links.splice(index, 1);
+	}
+	task.trackerIssues = links.length ? validateTrackerIssueLinks(links) : undefined;
 }
 
 type PullRequestLinkCommand = Extract<WorkspaceCommand, { type: "link-pull-request" | "unlink-pull-request" | "watch-pull-request" }>;

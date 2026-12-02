@@ -78,12 +78,29 @@ const SUMMARY_SOURCE =
 
 /**
  * ScaleDown task models need task-shaped requests: Extract requires a JSON schema,
- * Toolcall requires tools, and Summarize takes the text to summarize.
+ * Toolcall requires tools, Summarize takes the text to summarize, and Compress takes
+ * context to shorten plus a question.
  */
 function scaledownExamplePayload(normalized: string, model: string): Record<string, unknown> | null {
-	const task = /^scaledown\/(summarize|extract|toolcall)(?:-\d+)?$/i.exec(model.trim())?.[1]?.toLowerCase();
+	const task = /^scaledown\/(summarize|extract|toolcall|compress)(?:-\d+)?$/i.exec(model.trim())?.[1]?.toLowerCase();
 	const surface = textEndpoint(normalized);
 	if (!task || !surface) return null;
+	if (task === "compress") {
+		// The context to shorten goes in the system prompt; the last user message is the question.
+		const question = "How does Phaseo choose a provider?";
+		const options = { scaledown: { rate: "auto" } };
+		if (surface === "responses") {
+			return { model, instructions: SUMMARY_SOURCE, input: question, provider_options: options };
+		}
+		return {
+			model,
+			messages: [
+				{ role: "system", content: SUMMARY_SOURCE },
+				{ role: "user", content: question },
+			],
+			provider_options: options,
+		};
+	}
 	if (task === "toolcall") {
 		const question = "What's the weather in Paris right now?";
 		if (surface === "messages") {

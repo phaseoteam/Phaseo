@@ -21,7 +21,7 @@ import { importMcpPromptAttachments } from "./mcpPromptAttachments";
 import { projectPullRequestContents } from "./projectPullRequestContents";
 import { projectPullRequestFiles, projectPullRequestFilesViewed, projectSetPullRequestFilesViewed } from "./projectPullRequestFiles";
 import { projectPullRequestThreads } from "./projectPullRequestThreads";
-import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, safeStorage, screen, shell } from "electron";
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, powerSaveBlocker, safeStorage, screen, shell } from "electron";
 import path from "node:path";
 import { BrowserHost } from "./browserHost";
 import { BrowserAgent } from "./browserAgent";
@@ -65,6 +65,9 @@ import { SecretVault } from "./secretVault";
 import { stopCredentialHelper, windowsCredentialEncryption } from "./windowsCredentialEncryption";
 import { warmMcpSdk } from "./mcpSdk";
 import { signInNative } from "./accountConnections";
+import { antigravitySignIn } from "./antigravitySignIn";
+import { antigravityProbe } from "./antigravityProbe";
+import { antigravityVersion } from "./antigravityLaunch";
 import { gitReview, gitWorkingStatus, listProjectFiles, projectRelativePath, readFilePreview, readProjectFile } from "./projectFiles";
 import { gitCommits, gitRefs, gitScopedDiff, readScopedDiffContents } from "./gitDiffScopes";
 import { turnChanges } from "./gitCheckpoints";
@@ -121,6 +124,7 @@ import { phoneFilePreview } from "./phone/phoneFiles";
 import { codeHostSettings, configureCodeHosts, removeCodeHostToken, saveCodeHostToken, saveCustomCodeHosts } from "./codeHosts";
 import { codeHostKinds, validHostName, type CodeHostKind } from "../shared/codeHosts";
 import { validateCodeHostTokenRequest } from "../shared/codeHostSettings";
+import { IssueTrackers } from "./issueTrackers";
 import { githubRepository } from "./projectPullRequests";
 import { parsePullRequestReference, pullRequestLinkSnapshot } from "../shared/pullRequestView";
 import { readGitHunks } from "./gitHunks";
@@ -135,6 +139,7 @@ import { validatePreferences } from "../shared/preferences";
 import { validateRememberedModels, type RememberedModels } from "../shared/rememberedModels";
 import { cachedConnectedHarnesses } from "./connectedHarnesses";
 import { QuitGuard, workingChats } from "./quitGuard";
+import { KeepAwake } from "./keepAwake";
 import { QuitHold } from "./quitHold";
 import { settingsProject, validateProjectUpdate } from "../shared/projectSettings";
 import { TaskNotifications } from "./taskNotifications";
@@ -189,9 +194,16 @@ const quitGuard = new QuitGuard({
 	quit: () => app.quit(),
 });
 // "Hold the shortcut to quit": ⌘Q, or Ctrl+Q on Windows and Linux, quits once held; the window shows the hold.
+// Settings → Maintenance → Keep the computer awake while agents work. Every chat counts: scheduled tasks, Factory stages and delegated chats are chats too.
+const keepAwake = new KeepAwake({ start: () => powerSaveBlocker.start("prevent-app-suspension"), stop: id => { if (powerSaveBlocker.isStarted(id)) powerSaveBlocker.stop(id); } });
+const updateKeepAwake = (tasks = workspaceRuntime?.store.getOverview().tasks) => { if (workspaceRuntime && tasks && !shutdownStarted) keepAwake.update(workspaceRuntime.store.getPreferences().threads.keepAwake && workingChats(tasks) > 0); };
 const quitHold = new QuitHold({ mac: process.platform === "darwin", enabled: () => workspaceRuntime?.store.getPreferences().chat.quitConfirmation === "hold", quit: () => quitGuard.quitNow() });
 const quitHoldInput = (input: Electron.Input, window: BrowserWindow) => quitHold.input(input, state => { if (!window.isDestroyed()) window.webContents.send("desktop:quit-hold", state); });
 const signIns = new Map<string, AbortController>();
+/** Antigravity sign-ins waiting for the code its sign-in page shows, by account. */
+const signInCodes = new Map<string, (code: string) => void>();
+/** The signed-in Antigravity profile a chat or check uses when none is named: the first active one. */
+const antigravityProfile = (accountId?: string) => workspaceRuntime.store.getAccounts().find(value => value.harness === "antigravity" && value.kind === "native" && !value.archived && (accountId ? value.id === accountId : value.configured));
 const phaseoSignIns = new Map<number, AbortController>();
 const modelChecks = new Map<Harness, number>();
 const nativeCatalogChecks = new Set<AbortController>();
@@ -202,6 +214,7 @@ const accountChecks = new Map<string, AbortController>();
 const accountStatusRuns = new Map<string, Promise<AccountStatus>>();
 const agentChecks = new Map<string, AbortController>();
 let credentialVault: SecretVault;
+let issueTrackers: IssueTrackers | undefined;
 let browserBridge: BrowserBridge | undefined;
 let userBrowserService: UserBrowser | undefined;
 /** The apps (Claude Code, Cursor…) allowed to use Your browser as an MCP server, each with its own token, kept in the vault. */
@@ -303,7 +316,7 @@ ipcMain.handle("workspace:autopilot-log", event => { if (!senderWindow(event)) t
 ipcMain.handle("workspace:global-instructions", event => { if (!senderWindow(event)) throw new Error("Untrusted instruction request."); return globalInstructions.read(); });
 ipcMain.handle("workspace:save-global-instructions", (event, edit: unknown) => { if (!senderWindow(event) || shutdownStarted) throw new Error("Instruction editing is unavailable."); return globalInstructions.save(edit); });
 ipcMain.handle("workspace:preferences", event => { if (!senderWindow(event)) throw new Error("Invalid preferences request."); return { preferences: workspaceRuntime.store.getPreferences(), notificationsSupported: Notification.isSupported() }; });
-ipcMain.handle("workspace:save-preferences", (event, value: unknown) => { if (!senderWindow(event)) throw new Error("Invalid preferences request."); if (!value || typeof value !== "object") throw new Error("Invalid workspace preferences."); const preferences = workspaceRuntime.store.savePreferences(validatePreferences({ ...workspaceRuntime.store.getPreferences(), ...value })); taskNotifications.configure(preferences); workspaceRuntime.limitPreferencesChanged(); appAnalytics?.configure(preferences.analyticsEnabled); return preferences; });
+ipcMain.handle("workspace:save-preferences", (event, value: unknown) => { if (!senderWindow(event)) throw new Error("Invalid preferences request."); if (!value || typeof value !== "object") throw new Error("Invalid workspace preferences."); const preferences = workspaceRuntime.store.savePreferences(validatePreferences({ ...workspaceRuntime.store.getPreferences(), ...value })); taskNotifications.configure(preferences); workspaceRuntime.limitPreferencesChanged(); updateKeepAwake(); appAnalytics?.configure(preferences.analyticsEnabled); return preferences; });
 ipcMain.handle("workspace:mcp", (event, value: unknown) => {
 	if (!senderWindow(event)) throw new Error("Invalid MCP request.");
 	return workspaceRuntime.mcp(validateMcpCommand(value));
@@ -552,10 +565,16 @@ async function discoverModels(harness: Harness, accountId: string | undefined, p
 			return claudeModelsFor(aliases, version);
 		}
 		if (harness === "grok") return await grokModelCatalog(cwd, account);
+		if (harness === "antigravity") {
+			const profile = account ?? antigravityProfile(); if (!profile) throw new Error("Sign in to an Antigravity account in Settings → Accounts.");
+			const probe = await antigravityProbe(profile, AbortSignal.any([AbortSignal.timeout(30000), modelDiscovery.signal]));
+			if (probe.status.authenticated !== true) throw new Error("Sign in to this Antigravity account in Settings → Accounts.");
+			return probe.models;
+		}
 		return await codexModels(cwd, account);
 }
 async function modelRequest(event: Electron.IpcMainInvokeEvent, harness: unknown, accountId: unknown, projectId: unknown, force: boolean) {
-	if (!senderWindow(event) || !["codex", "claude", "phaseo", "opencode", "pi", "cursor", "grok"].includes(String(harness)) || (accountId !== undefined && typeof accountId !== "string") || (projectId !== undefined && typeof projectId !== "string")) throw new Error("Model discovery is unavailable for this harness.");
+	if (!senderWindow(event) || !["codex", "claude", "phaseo", "opencode", "pi", "cursor", "grok", "antigravity"].includes(String(harness)) || (accountId !== undefined && typeof accountId !== "string") || (projectId !== undefined && typeof projectId !== "string")) throw new Error("Model discovery is unavailable for this harness.");
 	workspaceRuntime.assertHarnessAvailable(harness as Harness);
 	return await discoverDesktopModels(harness as Harness, accountId as string | undefined, projectId as string | undefined, force);
 }
@@ -577,6 +596,7 @@ app.on("before-quit", event => {
 	event.preventDefault();
 	if (shutdownStarted || quitGuard.intercept()) return;
 	shutdownStarted = true;
+	keepAwake.close();
 	void stopCredentialHelper();
 	browserHost.downloads.close();
 	browserBridge?.close();
@@ -623,6 +643,14 @@ ipcMain.handle("workspace:sign-in", async (event, id: unknown) => {
 			if (shutdownStarted || controller.signal.aborted) { credentialVault.remove(newSecret); throw new Error("Sign-in cancelled."); }
 			current.secretId = newSecret; current.configured = true;
 			try { workspaceRuntime.store.saveAccount(current); } catch (error) { credentialVault.remove(newSecret); throw error; } credentialVault.remove(oldSecret);
+		} else if (account.harness === "antigravity") {
+			await antigravitySignIn(account, url => shell.openExternal(url), submit => signInCodes.set(id, submit), controller.signal);
+			if (shutdownStarted || controller.signal.aborted) throw new Error("Sign-in cancelled.");
+			const { status } = await antigravityProbe(account, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
+			if (status.authenticated !== true) throw new Error("Antigravity did not confirm this profile is signed in.");
+			if (shutdownStarted || controller.signal.aborted) throw new Error("Sign-in cancelled.");
+			const current = workspaceRuntime.store.getAccounts().find(value => value.id === account.id); if (!current) throw new Error("Account no longer exists.");
+			current.configured = true; workspaceRuntime.store.saveAccount(current);
 		} else {
 			await signInNative(account, url => shell.openExternal(url), controller.signal);
 			if (shutdownStarted || controller.signal.aborted) throw new Error("Sign-in cancelled.");
@@ -635,7 +663,12 @@ ipcMain.handle("workspace:sign-in", async (event, id: unknown) => {
 			current.configured = true; workspaceRuntime.store.saveAccount(current);
 		}
 		const state = workspaceRuntime.store.getOverview(); workspaceRuntime.onChange(state); return state;
-	} finally { signIns.delete(id); releaseAccount(); }
+	} finally { signIns.delete(id); signInCodes.delete(id); releaseAccount(); }
+});
+ipcMain.handle("workspace:sign-in-code", (event, id: unknown, code: unknown) => {
+	if (!senderWindow(event) || typeof id !== "string" || typeof code !== "string" || code.length > 8192) throw new Error("Invalid sign-in code.");
+	const submit = signInCodes.get(id); if (!submit) throw new Error("This sign-in is not waiting for a code. Start sign-in again.");
+	submit(code); signInCodes.delete(id);
 });
 ipcMain.handle("workspace:cancel-sign-in", (event, id: unknown) => {
 	if (!senderWindow(event) || typeof id !== "string") throw new Error("Invalid sign-in request.");
@@ -649,11 +682,12 @@ ipcMain.handle("workspace:usage-hubs", async (event, request: unknown) => {
 	return usageHubs.request(validateUsageHubRequest(request));
 });
 ipcMain.handle("workspace:account-status", async (event, harness: unknown, id: unknown) => {
-	if (!senderWindow(event) || (harness !== "codex" && harness !== "claude" && harness !== "cursor" && harness !== "grok") || (id !== undefined && typeof id !== "string")) throw new Error("Invalid account status request.");
+	if (!senderWindow(event) || (harness !== "codex" && harness !== "claude" && harness !== "cursor" && harness !== "grok" && harness !== "antigravity") || (id !== undefined && typeof id !== "string")) throw new Error("Invalid account status request.");
 	return accountStatus(harness, id as string | undefined);
 });
 /** Whether a CLI (or one of its accounts) is signed in, as Settings checks it; concurrent checks of one key share a run. */
-function accountStatus(harness: "codex" | "claude" | "cursor" | "grok", id?: string) {
+function accountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", id?: string) {
+	if (harness === "antigravity" && !id) throw new Error("Choose an Antigravity account to check.");
 	const account = id ? workspaceRuntime.store.getAccounts().find(value => value.id === id && value.harness === harness && (value.kind === "native" || harness === "cursor")) : undefined;
 	if (id && !account) throw new Error("Account no longer exists.");
 	workspaceRuntime.assertHarnessAvailable(harness);
@@ -663,7 +697,7 @@ function accountStatus(harness: "codex" | "claude" | "cursor" | "grok", id?: str
 	const run = (async () => {
 		const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
 		const cwd = account?.configDirectory ?? app.getPath("userData");
-		const status = harness === "cursor" ? await cursorAccountStatus(account?.configured ? await credentialVault.get(account.secretId ?? account.id) : undefined) : harness === "grok" ? await grokAccountStatus(cwd, account, signal) : await nativeAccountStatus(harness, cwd, account, signal);
+		const status = harness === "antigravity" ? (await antigravityProbe(account!, signal)).status : harness === "cursor" ? await cursorAccountStatus(account?.configured ? await credentialVault.get(account.secretId ?? account.id) : undefined) : harness === "grok" ? await grokAccountStatus(cwd, account, signal) : await nativeAccountStatus(harness, cwd, account, signal);
 		if (shutdownStarted) throw new Error("The workspace is shutting down.");
 		if (account && status.authenticated !== null) { const current = workspaceRuntime.store.getAccounts().find(value => value.id === account.id); if (current) { current.configured = status.authenticated; workspaceRuntime.store.saveAccount(current); workspaceRuntime.onChange(workspaceRuntime.store.getOverview()); } }
 		return status;
@@ -730,7 +764,15 @@ ipcMain.handle("workspace:mcp-prompts", async (event, id: unknown, request: unkn
  const abort = () => controller.abort(); event.sender.once("destroyed", abort);
  try {
   if (!task.projectId) await mkdir(cwd, { recursive: true });
-  return await new McpPromptCatalogService(await workspaceRuntime.resolvedMcpConnections(task.projectId), cwd, task.projectId).request(request, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
+  // The deadline covers reading sign-ins too, and a cancelled request stops waiting for them (a shared refresh carries on).
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
+  const connections = await new Promise<Awaited<ReturnType<typeof workspaceRuntime.resolvedMcpConnections>>>((resolve, reject) => {
+   const stop = () => reject(new Error("MCP prompt loading was cancelled or timed out."));
+   if (signal.aborted) { stop(); return; }
+   signal.addEventListener("abort", stop, { once: true });
+   workspaceRuntime.resolvedMcpConnections(task.projectId, task.mcpServers).then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+  });
+  return await new McpPromptCatalogService(connections, cwd, task.projectId).request(request, signal);
  } finally { event.sender.removeListener("destroyed", abort); mcpPromptChecks.delete(requestId); nativeCatalogChecks.delete(controller); }
 });
 ipcMain.handle("workspace:search-files", (event, id: unknown, query: unknown) => { const root = projectRoot(event, id); return span("files.search", undefined, () => searchProjectFiles(root, query as string)); });
@@ -822,6 +864,15 @@ ipcMain.handle("workspace:code-host-token-remove", (event, kind: unknown, host: 
 	removeCodeHostToken(kind as CodeHostKind, host);
 	return codeHostSettings();
 });
+/** Settings ▸ Issue trackers and the Issues page. Every tracker call runs here; keys never reach the window. */
+function trackers(event: Electron.IpcMainInvokeEvent) { if (!senderWindow(event) || !issueTrackers) throw new Error("Invalid request."); return issueTrackers; }
+const issueProjects = () => workspaceRuntime.store.getProjects().filter(project => { try { workspaceRuntime.assertProjectAvailable(project.id); return true; } catch { return false; } });
+ipcMain.handle("workspace:issue-trackers", event => trackers(event).settings());
+ipcMain.handle("workspace:issue-tracker-connect", (event, request: unknown) => { if (shutdownStarted) throw new Error("The workspace is shutting down."); return trackers(event).connect(request); });
+ipcMain.handle("workspace:issue-tracker-disconnect", (event, id: unknown) => trackers(event).disconnect(id));
+ipcMain.handle("workspace:issue-directory", (event, query: unknown) => { const service = trackers(event); return span("issues.directory", undefined, () => service.directory(issueProjects(), query)); });
+ipcMain.handle("workspace:tracker-issue", (event, ref: unknown) => { const service = trackers(event); return span("issues.read", undefined, () => service.issue(issueProjects(), ref)); });
+ipcMain.handle("workspace:tracker-issue-comment", (event, ref: unknown, body: unknown) => { const service = trackers(event); if (shutdownStarted) throw new Error("The workspace is shutting down."); return service.comment(issueProjects(), ref, body); });
 ipcMain.handle("workspace:code-host-servers", (event, value: unknown) => { if (!senderWindow(event)) throw new Error("Invalid request."); saveCustomCodeHosts(value); return codeHostSettings(); });
 ipcMain.handle("workspace:project-repository", async (event, id: unknown) => {
 	const root = projectRoot(event, id);
@@ -1134,6 +1185,22 @@ ipcMain.handle("workspace:update-project", (event, value: unknown) => {
 	if (!senderWindow(event) || shutdownStarted) throw new Error("Invalid project request.");
 	return workspaceRuntime.updateProject(validateProjectUpdate(value));
 });
+const projectRequestId = (value: unknown) => { if (typeof value !== "string" || !value || value.length > 200) throw new Error("Invalid project request."); return value; };
+ipcMain.handle("workspace:project-folder-state", (event, id: unknown) => {
+	if (!senderWindow(event)) throw new Error("Invalid project request.");
+	return workspaceRuntime.projectFolderState(projectRequestId(id));
+});
+// Choose folder… for a project whose folder is missing; the runtime checks the chosen folder.
+ipcMain.handle("workspace:relink-project", async (event, id: unknown) => {
+	const window = senderWindow(event);
+	if (!window || shutdownStarted) throw new Error("Invalid project request.");
+	const project = workspaceRuntime.store.getProjects().find(value => value.id === projectRequestId(id));
+	if (!project) throw new Error("Project no longer exists.");
+	const parent = path.dirname(project.directory);
+	const result = await dialog.showOpenDialog(window, { properties: ["openDirectory"], title: `Choose the folder for ${project.name}`, buttonLabel: "Choose folder", ...existingFolder(parent) ? { defaultPath: parent } : {} });
+	if (result.canceled || !result.filePaths[0]) return undefined;
+	return workspaceRuntime.relinkProject(project.id, path.resolve(result.filePaths[0]));
+});
 ipcMain.handle("workspace:paste-image", async (event, id: unknown, name: unknown, data: unknown) => {
 	if (!senderWindow(event) || typeof id !== "string" || typeof name !== "string" || name.length > 200 || !(data instanceof Uint8Array) || data.byteLength > 10 * 1024 * 1024 || shutdownStarted) throw new Error("Invalid pasted image.");
 	if (workspaceRuntime.store.getTask(id).archived) throw new Error("Restore this chat before attaching images.");
@@ -1197,8 +1264,9 @@ ipcMain.handle("workspace:save-attachment", async (event, taskId: unknown, id: u
 	return true;
 });
 function harnessInstallations() {
-	return Promise.all((["codex", "claude", "opencode", "pi", "cursor", "grok"] as const).map(async harness => {
+	return Promise.all((["codex", "claude", "opencode", "pi", "cursor", "grok", "antigravity"] as const).map(async harness => {
 		try {
+			if (harness === "antigravity") return { harness, installed: true, version: await antigravityVersion() };
 			if (harness === "cursor") return { harness, installed: true, version: "SDK 1.0.31" };
 			if (harness === "grok") return { harness, installed: true, version: await harnessVersion(await resolveGrokCommand(), app.getPath("userData")) };
 			if (harness === "opencode") { const command = await resolveOpenCodeCommand(app.getPath("userData")); return { harness, installed: true, version: command.version }; }
@@ -1219,6 +1287,7 @@ ipcMain.handle("workspace:installations", async event => {
 const connectedLocalHarnesses = cachedConnectedHarnesses({
 	installations: harnessInstallations,
 	authenticated: async harness => (await accountStatus(harness)).authenticated === true,
+	signedInProfile: () => Boolean(antigravityProfile()),
 	models: async harness => { workspaceRuntime.assertHarnessAvailable(harness); return await discoverDesktopModels(harness); },
 });
 ipcMain.handle("workspace:connected-harnesses", async (event, force: unknown) => {
@@ -1495,6 +1564,10 @@ app.whenReady().then(() => {
 	modelCatalogCache = new ModelCatalogCache(path.join(app.getPath("userData"), "cache"), ({ accountId }) => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:models-changed", { harness: "phaseo", accountId }); });
 	harnessModelCache = new HarnessModelCache(path.join(app.getPath("userData"), "cache", "harness-models.json"), (harness, accountId) => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:models-changed", { harness, accountId }); });
 	workspaceRuntime = new WorkspaceRuntime(workspaceDirectory, undefined, vault);
+	// MCP sign-ins open in the person's browser, and only for addresses the sign-in found (https, see mcpOAuth.ts).
+	workspaceRuntime.mcpOAuth.open = url => { if (new URL(url).protocol !== "https:" && !/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error("The sign-in page must use HTTPS."); return shell.openExternal(url); };
+	const trackerService = new IssueTrackers(workspaceDirectory, { vault: { set: (id, value) => vault.set(id, value), get: id => vault.get(id), remove: id => vault.remove(id) } });
+	issueTrackers = trackerService; workspaceRuntime.issueTrackers = { resolve: url => trackerService.resolve(url) };
 	appAnalytics = createDesktopAnalytics(workspaceDirectory, app.isPackaged);
 	appAnalytics.configure(workspaceRuntime.store.getPreferences().analyticsEnabled);
 	workspaceRuntime.phaseo.background = backgroundCommands();
@@ -1624,10 +1697,10 @@ app.whenReady().then(() => {
 	workspaceRuntime.runProjectScript = (projectId, script) => { terminalService.runScript(projectId, script); };
 	workspaceRuntime.runSetupScript = (projectId, script, taskId) => terminalService.runSetup(projectId, script, taskId);
 	// Usage-limit recovery reads the reset time from the same limits Settings → Usage shows, unless a check is running.
-	workspaceRuntime.usageLimitReset = async (harness, accountId) => {
+	workspaceRuntime.usageLimitReset = async (harness, accountId, model) => {
 		const account = accountId ? workspaceRuntime.store.getAccounts().find(value => value.id === accountId && value.harness === harness && value.kind === "native") : undefined;
 		if (accountChecks.has(accountId ?? harness) || shutdownStarted) return undefined;
-		return limitResetAt(await nativeAccountStatus(harness, account?.configDirectory ?? app.getPath("userData"), account, AbortSignal.timeout(30000)));
+		return limitResetAt(await nativeAccountStatus(harness, account?.configDirectory ?? app.getPath("userData"), account, AbortSignal.timeout(30000)), Date.now(), model);
 	};
 	workspaceRuntime.browserTools = chatId => browserAgent.forChat(chatId);
 	// Your browser: the Phaseo extension in the person's Chrome, Edge or Brave connects to a localhost bridge; paired keys stay in the vault.
@@ -1662,6 +1735,7 @@ app.whenReady().then(() => {
 		missionService.observe(state);
 		phoneService?.overviewChanged(state);
 		taskNotifications.update(state);
+		updateKeepAwake(state.tasks);
 		const overview = state;
 		for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:overview-changed", overview);
 	};

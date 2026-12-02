@@ -1,4 +1,5 @@
-// Purpose: ScaleDown Summarize, Extract and Toolcall over OpenAI-compatible Chat Completions.
+// Purpose: ScaleDown Summarize, Extract and Toolcall over OpenAI-compatible Chat Completions,
+// and Compress over its own API (see ./compress.ts).
 // Why: Summarize and Extract are task models with fixed sampling and no tools; the result
 // is a JSON string in choices[0].message.content. Toolcall needs tools and returns exactly
 // one tool call with null content (https://docs.scaledown.ai/api-reference/toolcall).
@@ -15,6 +16,7 @@ import { buildTextExecutor, cherryPickIRParams } from "@executors/_shared/text-g
 import { encodeOpenAIChatResponse } from "@protocols/openai-chat/encode";
 import { buildSyntheticServerToolStream } from "@pipeline/surfaces/server-tools.stream";
 import type { ProviderExecutor } from "../../types";
+import { compressInput, executeCompress } from "./compress";
 
 const SUPPORTED_PARAMS = ["max_tokens", "response_format"];
 
@@ -24,11 +26,12 @@ function invalid(args: ExecutorExecuteArgs, message: string): ExecutorResult {
 		bill: { cost_cents: 0, currency: "USD" } };
 }
 
-function scaledownTask(model: string): "summarize" | "extract" | "toolcall" | null {
+function scaledownTask(model: string): "summarize" | "extract" | "toolcall" | "compress" | null {
 	const name = model.trim().toLowerCase().split("/").pop() ?? "";
 	if (/^summarize(?:-\d+)?$/.test(name)) return "summarize";
 	if (/^extract(?:-\d+)?$/.test(name)) return "extract";
 	if (/^toolcall(?:-\d+)?$/.test(name)) return "toolcall";
+	if (/^compress(?:-\d+)?$/.test(name)) return "compress";
 	return null;
 }
 
@@ -68,8 +71,12 @@ export function preprocess(ir: IRChatRequest, args?: ExecutorExecuteArgs): IRCha
 function rejection(args: ExecutorExecuteArgs): ExecutorResult | null {
 	const ir = args.ir as IRChatRequest;
 	const task = scaledownTask(args.providerModelSlug?.trim() || ir.model);
-	if (!task) return invalid(args, "ScaleDown Chat Completions supports summarize, extract and toolcall.");
+	if (!task) return invalid(args, "ScaleDown Chat Completions supports summarize, extract, toolcall and compress.");
 	if (task === "toolcall") return toolcallRejection(args, ir);
+	if (task === "compress") {
+		const input = compressInput(ir);
+		return typeof input === "string" ? invalid(args, input) : null;
+	}
 	if (ir.tools?.length) return invalid(args, "ScaleDown Summarize and Extract do not support tools.");
 	const unsupported = ([
 		...SAMPLING_PARAMS,
@@ -131,4 +138,15 @@ const textExecutor = buildTextExecutor({
 	transformStream: (stream) => stream,
 });
 
-export const executor: ProviderExecutor = async args => rejection(args) ?? textExecutor(args);
+export const executor: ProviderExecutor = async args => {
+	const rejected = rejection(args);
+	if (rejected) return rejected;
+	const ir = args.ir as IRChatRequest;
+	if (scaledownTask(args.providerModelSlug?.trim() || ir.model) === "compress") {
+		const input = compressInput(ir);
+		if (typeof input === "string") return invalid(args, input);
+		const result = await executeCompress(args, input);
+		return ir.stream ? replayAsStream(args, result) : result;
+	}
+	return textExecutor(args);
+};

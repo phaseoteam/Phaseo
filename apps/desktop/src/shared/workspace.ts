@@ -19,8 +19,9 @@ import type { BranchPullRequest, CreatedPullRequestResult, ProjectPullRequests, 
 import type { PullRequestDirectoryQuery, PullRequestDirectoryResult } from "./pullRequestDirectory";
 import { parsePullRequestReference, validRepository, type PullRequestActionRequest, type PullRequestActionResult, type PullRequestCandidates, type PullRequestView, type TaskPullRequestLink } from "./pullRequestView";
 import { parseIssueReference, validGithubReferences, type GithubReferenceSearch, type TaskIssueLink } from "./issueView";
+import { parseTrackerIssueUrl, type IssueDirectoryQuery, type IssueDirectoryResult, type IssueTrackerConnectRequest, type IssueTrackerSettings, type TrackerIssueCommentResult, type TrackerIssueDetails, type TrackerIssueLink, type TrackerIssueRef } from "./issueTrackers";
 import type { AgentForm, FormAnswer } from "./agentForms";
-import type { McpCommand, McpConnection } from "./mcp";
+import { validateMcpChoices, type McpCommand, type McpConnection } from "./mcp";
 import type { WorkspacePreferences } from "./preferences";
 import type { InstructionDocument, InstructionEdit } from "./instructions";
 import type { Mission, MissionCommand } from "./missions";
@@ -47,8 +48,8 @@ import type { ThreadServer } from "./threadServers";
 import type { NativeSession, NativeSessionImport } from "./sessionImport";
 export const harnesses = ["phaseo", "codex", "claude", "opencode", "pi", "cursor", "grok", "antigravity", "acp"] as const;
 export type Harness = typeof harnesses[number];
-/** Harnesses a chat can run on. Antigravity stays a harness so usage history keeps its name, but it has no adapter yet, so it is offered nowhere. */
-export const runnableHarnesses: readonly Harness[] = harnesses.filter(harness => harness !== "antigravity");
+/** Harnesses a chat can run on. */
+export const runnableHarnesses: readonly Harness[] = harnesses;
 export type TaskStatus = "idle" | "running" | "waiting" | "limited" | "failed" | "interrupted" | "completed";
 export type Project = { id: string; name: string; directory: string; createdAt: string; worktree?: { sourceProjectId: string; branch: string; baseCommit: string; removedAt?: string; /** The folder it was made in, so it can be removed after the worktree location changes; absent for older worktrees, made in the default folder. */ root?: string; /** Why Settings → Worktrees → Submodules could not check them out when the worktree was made; shown in the chat's Git section. */ submoduleError?: string }; /** Auto-settle overrides and scripts (Project settings). Worktrees use their source project's. */ settings?: ProjectSettings; /** A checkout of the app's own source made by Triage (shared/triage.ts). */ triage?: TriageProject; /** Pinned projects lead the project picker; archived ones, and their chats, leave the sidebar and pickers until unarchived. */ pinned?: boolean; archived?: boolean };
 export type PhaseoSignInMethod = { provider: "github" | "google" | "gitlab" } | { email: string; password: string };
@@ -68,8 +69,8 @@ export function finalResponse(messages: readonly Message[], include: (message: M
 	if (!last?.item) return last?.text;
 	return messages.filter(message => message.role === "assistant" && (message.id === last.item || message.item === last.item)).map(message => message.text).join("");
 }
-/** `outside-agent` is a prompt an agent outside Phaseo sent through its MCP server; the summary names the agent. `side-chat` is what the person brought back from a side chat. */
-export type MessageNotice = { kind: "pull-request" | "issue" | "outside-agent" | "side-chat"; summary: string; outcome: "failed" | "completed" | "updated"; url?: string; /** The side chat it came from. */ taskId?: string };
+/** `outside-agent` is a prompt an agent outside Phaseo sent through its MCP server; the summary names the agent. `side-chat` is what the person brought back from a side chat. `moved` marks where the chat moved to another project; it is never a turn of its own. */
+export type MessageNotice = { kind: "pull-request" | "issue" | "outside-agent" | "side-chat" | "context-cleared" | "moved"; summary: string; outcome: "failed" | "completed" | "updated"; url?: string; /** The side chat it came from. */ taskId?: string };
 export type QueuedMessage = { autopilot?: true; notice?: MessageNotice; sourceTaskId?: string; sourceTaskIds?: string[]; threadReferences?: string[]; githubReferences?: string[]; nativeAction?: NativeAction; id: string; text: string; attachments?: Attachment[]; createdAt: string };
 export type SteeringMessage = QueuedMessage & { status: "sending" | "rejected" | "unconfirmed"; error?: string };
 export type AgentActivity = { timelineOrder?: number; /** When the app first saw it running, for a live timer. */ startedAt?: string; nativeAgent?: { id: string; model?: string; status: "pending" | "running" | "completed" | "failed" | "interrupted" }; id: string; type: "tool" | "reasoning" | "plan" | "usage" | "compaction"; title: string; text: string; status?: "running" | "completed" | "failed"; steps?: PlanStep[]; explanation?: string; summary?: string; compaction?: { beforeTokens: number; afterTokens?: number; durationMs?: number }; /** A plan the agent proposed (its Markdown is the text), and what the person did with it. */ proposed?: { outcome?: "implemented" | "revised" | "declined"; feedback?: string };
@@ -157,6 +158,8 @@ export type Task = {
 	pullRequests?: TaskPullRequestLink[];
 	/** GitHub issues linked to this chat, beside its pull requests. */
 	issues?: TaskIssueLink[];
+	/** Linear and Jira issues linked to this chat. */
+	trackerIssues?: TrackerIssueLink[];
 	/** An issue a triage chat's agent drafted (draft_issue); filed only when the person chooses to. */
 	issueDraft?: IssueDraft;
 	/** Started in a new worktree from the new-chat composer: its setup, shown until the agent starts (shared/worktreeChat.ts). */
@@ -169,7 +172,10 @@ export type Task = {
 	interruptedAt?: string;
 	/** The agent's request_secret asks and their outcomes; never the values (shared/secretRequests.ts). */
 	secretRequests?: SecretRequest[];
+	/** MCP servers this chat turned on or off, by connection ID, over Settings' default; others follow Settings (shared/mcp.ts). */
+	mcpServers?: Record<string, boolean>;
 };
+export type ProjectFolderState = "present" | "missing" | "removed";
 export type Workspace = { version: 1; projects: Project[]; accounts: Account[]; agents: AgentConnection[]; tasks: Task[]; mcpConnections: McpConnection[] };
 export type HarnessInstallation = { harness: Harness; installed: boolean; version?: string; error?: string; /** A newer published version, when Provider update checks is on. */ latestVersion?: string; maintenance?: { method: "npm" | "native" | "manual"; canUpdate: boolean } };
 /** One per-model setting a harness accepts, shown in the composer's settings menu. */
@@ -203,12 +209,16 @@ export type WorkspaceCommand =
 	| { type: "delete-task"; id: string; onlyIfUnused?: boolean }
 	/** Opens a side chat beside the chat `id`, copied from its conversation, and sends it `text` when there is one. */
 	| { type: "side-chat"; id: string; text: string }
+	/** /clear: the chat's next message starts a fresh agent session that doesn't see the messages before it, which stay in the chat (contextClear.ts). */
+	| { type: "clear-context"; id: string }
 	/** Queues the side chat `id`'s questions and replies in its main chat, which runs them when it is free. */
 	| { type: "bring-back"; id: string }
 	/** Removes a project entry, its worktree entries and their chats. Files on disk are not touched. */
 	| { type: "remove-project"; id: string }
 	/** Pins or archives a project (not a worktree); its chats are untouched. */
 	| { type: "organize-project"; id: string; pinned?: boolean; archived?: boolean }
+	/** Moves a stopped chat to another project, or to none (null). Files stay where they are; the next turn starts a fresh native session with the conversation as context. */
+	| { type: "move-task-project"; id: string; projectId: string | null }
 	| { type: "regenerate-title"; id: string }
 	/** The chats of one sidebar section in the order the person dragged them into. */
 	| { type: "reorder"; ids: string[] }
@@ -223,13 +233,16 @@ export type WorkspaceCommand =
 	| { type: "link-issue"; id: string; reference: string; repository?: string; number?: number; /** Set only in the main process (agent tools). */ source?: "agent" }
 	| { type: "unlink-issue"; id: string; repository: string; number: number }
 	| { type: "watch-issue"; id: string; repository: string; number: number; watching: boolean }
-	| { type: "add-account"; name: string; harness: "codex" | "claude" | "phaseo" | "cursor" | "grok"; kind: "native" | "api"; endpoint?: string; apiKey?: string }
+	/** A Linear or Jira issue URL from a connected workspace or site; the main process reads the issue and fills in `resolved`. */
+	| { type: "link-tracker-issue"; id: string; url: string; /** Set only in the main process. */ source?: "agent"; resolved?: Omit<TrackerIssueLink, "linkedAt" | "source"> }
+	| { type: "unlink-tracker-issue"; id: string; accountId: string; key: string }
+	| { type: "add-account"; name: string; harness: "codex" | "claude" | "phaseo" | "cursor" | "grok" | "antigravity"; kind: "native" | "api"; endpoint?: string; apiKey?: string }
 	| { type: "update-account"; id: string; name?: string; endpoint?: string; apiKey?: string; archived?: boolean }
 	| { type: "add-agent"; name: string; executable: string; arguments: string[] }
 	| { type: "update-agent"; id: string; name?: string; executable?: string; arguments?: string[]; archived?: boolean }
 	| { type: "create-task"; projectId?: string; harness: Harness; accountId?: string; agentId?: string; model: string; mode: Task["mode"]; permissionMode?: Task["permissionMode"]; reasoningEffort?: string; serviceTier?: string; modelOptions?: ModelOptionValues; autopilot?: { capNanos: number | null }; untrustedCheckout?: true; forkCheckout?: true }
 	| { type: "handoff"; id: string; projectId?: string; harness: Harness; accountId?: string; agentId?: string; model: string; mode: Task["mode"]; permissionMode?: Task["permissionMode"]; reasoningEffort?: string; serviceTier?: string; modelOptions?: ModelOptionValues }
-	| { type: "update-task"; id: string; title?: string; pinned?: boolean; archived?: boolean; tags?: string[]; model?: string; mode?: Task["mode"]; permissionMode?: Task["permissionMode"]; serviceTier?: string; reasoningEffort?: string; nativeMode?: string; modelOptions?: ModelOptionValues; /** Turns Autopilot on with a spend cap, or off with null. */ autopilot?: { capNanos: number | null } | null }
+	| { type: "update-task"; id: string; title?: string; pinned?: boolean; archived?: boolean; tags?: string[]; model?: string; mode?: Task["mode"]; permissionMode?: Task["permissionMode"]; serviceTier?: string; reasoningEffort?: string; nativeMode?: string; modelOptions?: ModelOptionValues; /** Turns Autopilot on with a spend cap, or off with null. */ autopilot?: { capNanos: number | null } | null; /** The chat's MCP server choices, replacing its earlier ones; {} follows Settings again. */ mcpServers?: Record<string, boolean> }
 	| { type: "send"; id: string; text: string; threadReferences?: string[]; /** Issue and pull request URLs from `#` chips. */ githubReferences?: string[]; attachments?: string[]; nativeAction?: NativeAction }
 	| { type: "steer"; id: string; text: string; attachments?: string[]; /** Sends this queued message into the running turn instead; it returns to the queue if the agent refuses it. */ queuedId?: string }
 	| { type: "steer-queue" | "steer-discard"; id: string; messageId: string }
@@ -300,6 +313,10 @@ export type WorkspaceApi = {
 	issueDraft: (taskId: string, action: "file" | "discard", edit?: { title: string; body: string }) => Promise<void>;
 	/** Renames a project or replaces its settings (Project settings). */
 	updateProject: (update: ProjectUpdate) => Promise<WorkspaceOverview>;
+	/** Whether a project's folder is still on disk; "removed" is a worktree Phaseo removed. */
+	projectFolderState: (projectId: string) => Promise<ProjectFolderState>;
+	/** Asks for a folder and points a project whose folder is missing at it; undefined if cancelled. */
+	relinkProject: (projectId: string) => Promise<WorkspaceOverview | undefined>;
 	/** The scripts in a project checkout's checked-in project file (t3.json). */
 	projectFile: (projectId: string) => Promise<ProjectFileState>;
 	createWorktree: (projectId: string, branch: string, base: string) => Promise<{ workspace: WorkspaceOverview; projectId: string }>;
@@ -365,7 +382,9 @@ export type WorkspaceApi = {
 	verifyPhaseoSignIn: (code: string) => Promise<PhaseoSignInResult>;
 	cancelPhaseoSignIn: () => Promise<void>;
 	signIn: (accountId: string) => Promise<WorkspaceOverview>;
-	accountStatus: (harness: "codex" | "claude" | "cursor" | "grok", accountId?: string) => Promise<AccountStatus>;
+	accountStatus: (harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", accountId?: string) => Promise<AccountStatus>;
+	/** Antigravity's Google sign-in: the code the sign-in page shows, for the account signing in now. */
+	submitSignInCode: (accountId: string, code: string) => Promise<void>;
 	/** CLIProxyAPI hubs: list, add (checks the key first), remove, or read every account's limits. */
 	usageHubs: <R extends UsageHubRequest>(request: R) => Promise<R extends { type: "check" } ? UsageHubSnapshot : R extends { type: "importable-hubs" } ? ImportableHub[] : UsageHub[]>;
 	cancelSignIn: (accountId: string) => Promise<void>;
@@ -433,6 +452,14 @@ export type WorkspaceApi = {
 	saveCodeHostToken: (request: CodeHostTokenRequest) => Promise<CodeHostSettings>;
 	removeCodeHostToken: (kind: CodeHostKind, host: string) => Promise<CodeHostSettings>;
 	saveCodeHostServers: (servers: CustomCodeHost[]) => Promise<CodeHostSettings>;
+	/** Settings ▸ Issue trackers: the connected Linear workspaces and Jira sites. Keys never come back. */
+	issueTrackers: () => Promise<IssueTrackerSettings>;
+	connectIssueTracker: (request: IssueTrackerConnectRequest) => Promise<IssueTrackerSettings>;
+	disconnectIssueTracker: (id: string) => Promise<IssueTrackerSettings>;
+	/** The Issues page: issues from every project's GitHub repository and every connected tracker. */
+	issueDirectory: (query: IssueDirectoryQuery) => Promise<IssueDirectoryResult>;
+	trackerIssue: (ref: TrackerIssueRef) => Promise<TrackerIssueDetails>;
+	commentOnTrackerIssue: (ref: TrackerIssueRef, body: string) => Promise<TrackerIssueCommentResult>;
 	/** The native GitHub stack a pull request is in, cached for a minute unless `fresh`; linked chats pick up its layers. */
 	pullRequestStack: (projectId: string, number: number, fresh?: boolean) => Promise<PullRequestStackRead>;
 	/** Merge stack (through this layer) or Rebase stack (from the top), refused if any expected head moved. */
@@ -502,7 +529,7 @@ export function validateCommand(value: unknown): WorkspaceCommand {
 		if (!Array.isArray(command.arguments) || command.arguments.length > 100 || command.arguments.some(value => typeof value !== "string" || value.includes("\0") || value.length > 10000)) throw new Error("Invalid agent arguments.");
 	} else if (command.type === "add-account") {
 		string("name", true, 100);
-		if (!["codex", "claude", "phaseo", "cursor", "grok"].includes(command.harness as string)) throw new Error("Invalid account harness.");
+		if (!["codex", "claude", "phaseo", "cursor", "grok", "antigravity"].includes(command.harness as string)) throw new Error("Invalid account harness.");
 		if (command.kind === "api" && command.harness === "phaseo") {
 			string("endpoint"); string("apiKey", true, 10000);
 			validateApiEndpoint(command.endpoint as string);
@@ -512,7 +539,6 @@ export function validateCommand(value: unknown): WorkspaceCommand {
 		if (!Array.isArray(command.ids) || !command.ids.length || command.ids.length > 500 || command.ids.some(id => typeof id !== "string" || !id || id.length > 100) || new Set(command.ids).size !== command.ids.length) throw new Error("Invalid chat order.");
 	} else if (command.type === "create-task" || command.type === "handoff") {
 		if (command.type === "handoff") string("id");
-		if (command.harness === "antigravity") throw new Error("Antigravity chats are not available yet.");
 		if (!harnesses.includes(command.harness as Harness)) throw new Error("Unknown harness.");
 		if (command.permissionMode !== undefined && !["supervised", "accept-edits", "full-access"].includes(command.permissionMode as string)) throw new Error("Invalid permissions.");
 		if (!["chat", "code", "plan"].includes(command.mode as string)) throw new Error("Invalid task mode.");
@@ -548,6 +574,7 @@ export function validateCommand(value: unknown): WorkspaceCommand {
 				validateModelOptions(command.modelOptions);
 				for (const key of ["pinned", "archived"]) if (command[key] !== undefined && typeof command[key] !== "boolean") throw new Error(`Invalid ${key}.`);
 				if (command.tags !== undefined) command.tags = normalizeTags(command.tags);
+				if (command.mcpServers !== undefined) command.mcpServers = validateMcpChoices(command.mcpServers);
 				break;
 			case "send": case "steer":
 				if (command.threadReferences !== undefined && (command.type !== "send" || !Array.isArray(command.threadReferences) || command.threadReferences.length > 10 || command.threadReferences.some(id => typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id)))) throw new Error("Invalid chat references.");
@@ -589,12 +616,13 @@ export function validateCommand(value: unknown): WorkspaceCommand {
 				break;
 			}
 			case "inbox-read": string("revision", true, 100); break;
-			case "settle": case "unsettle": case "wake": case "mark-unread": case "remove-project": case "regenerate-title": case "bring-back": break;
+			case "settle": case "unsettle": case "wake": case "mark-unread": case "remove-project": case "regenerate-title": case "bring-back": case "clear-context": break;
 			case "delete-task": if (command.onlyIfUnused !== undefined && typeof command.onlyIfUnused !== "boolean") throw new Error("Invalid delete setting."); break;
 			case "side-chat": if (typeof command.text !== "string" || command.text.length > 100000) throw new Error("Invalid text."); break;
 			case "snooze": string("until", true, 100); if (Number.isNaN(Date.parse(command.until as string))) throw new Error("Invalid snooze time."); break;
 			case "visit": string("at", true, 100); if (Number.isNaN(Date.parse(command.at as string))) throw new Error("Invalid visit time."); break;
 			case "auto-settle": if (typeof command.enabled !== "boolean") throw new Error("Invalid auto-settle setting."); break;
+			case "move-task-project": if (command.projectId !== null) string("projectId", true, 200); break;
 			case "organize-project":
 				if ((command.pinned === undefined && command.archived === undefined) || (command.pinned !== undefined && typeof command.pinned !== "boolean") || (command.archived !== undefined && typeof command.archived !== "boolean")) throw new Error("Invalid project change.");
 				break;
@@ -613,6 +641,12 @@ export function validateCommand(value: unknown): WorkspaceCommand {
 			case "unlink-issue": case "watch-issue":
 				if (!validRepository(command.repository) || !Number.isSafeInteger(command.number) || Number(command.number) < 1 || Number(command.number) > 2147483647) throw new Error("Invalid issue.");
 				if (command.type === "watch-issue" && typeof command.watching !== "boolean") throw new Error("Invalid watch setting.");
+				break;
+			case "link-tracker-issue":
+				if (!parseTrackerIssueUrl(command.url)) throw new Error("Paste a Linear or Jira issue URL.");
+				delete command.source; delete command.resolved; break;
+			case "unlink-tracker-issue":
+				if (typeof command.accountId !== "string" || !/^[a-f0-9-]{36}$/.test(command.accountId) || typeof command.key !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(command.key)) throw new Error("Invalid issue.");
 				break;
 			case "queue-remove": case "steer-queue": case "steer-discard": string("messageId"); break;
 			case "queue-edit": string("messageId"); string("text", true, 100000); break;

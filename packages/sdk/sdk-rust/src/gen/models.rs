@@ -3310,6 +3310,7 @@ pub struct ProviderOptions {
 	pub anthropic: Option<HashMap<String, String>>,
 	pub google: Option<HashMap<String, String>>,
 	pub openai: Option<HashMap<String, String>>,
+	pub scaledown: Option<HashMap<String, String>>,
 	pub xai: Option<HashMap<String, String>>,
 }
 

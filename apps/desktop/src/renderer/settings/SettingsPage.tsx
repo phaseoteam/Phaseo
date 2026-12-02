@@ -7,6 +7,7 @@ import { useWorkspace, type SettingsPage as Page } from "../app/workspace";
 import { cn } from "../lib/utils";
 import { ExperimentalSettings, GeneralSettings, NotificationSettings } from "./GeneralSettings";
 import { CodeHostSettings } from "./CodeHostSettings";
+import { IssueTrackerSettings } from "./IssueTrackerSettings";
 import { OutsideAgentSettings } from "./OutsideAgentSettings";
 import { PhoneSettings } from "./PhoneSettings";
 import { UsageSettings } from "./UsageSettings";
@@ -40,7 +41,7 @@ const groups: { label: string; pages: Entry[] }[] = [
 		{ id: "worktrees", label: "Worktrees", icon: <FolderTree />, keywords: worktreeSettingsKeywords },
 	] },
 	{ label: "Accounts", pages: [
-		{ id: "accounts", label: "Accounts", icon: <UserRound />, keywords: "sign in login api key subscription codex claude cursor grok phaseo" },
+		{ id: "accounts", label: "Accounts", icon: <UserRound />, keywords: "sign in login api key subscription codex claude cursor grok antigravity agy gemini google phaseo" },
 		{ id: "usage", label: "Usage sources", icon: <Gauge />, keywords: "usage limits hubs rate limits plan weekly 5-hour reset quota billing credits CLIProxyAPI" },
 	] },
 	{ label: "Integrations", pages: [
@@ -49,6 +50,7 @@ const groups: { label: string; pages: Entry[] }[] = [
 		{ id: "phone", label: "Remote access", icon: <MonitorSmartphone />, keywords: "phone mobile app pair qr code tailscale wi-fi lan remote access phaseo connect relay devices" },
 		{ id: "outside-agents", label: "Outside agents", icon: <Cable />, keywords: "mcp server claude code codex terminal token local loopback external agents drive chats" },
 		{ id: "code-hosts", label: "Code hosts", icon: <GitMerge />, keywords: "gitlab forgejo gitea codeberg bitbucket azure devops glab tea az token merge requests pull requests self-hosted server" },
+		{ id: "issue-trackers", label: "Issue trackers", icon: <CircleDot />, keywords: "issues linear jira atlassian api key token tickets tracker workspace site connect" },
 	] },
 	// Code ▸ Factory's settings. Its agents are the desktop's own accounts and models.
 	{ label: "Factory", pages: [
@@ -123,6 +125,7 @@ export function SettingsPage() {
 		{settings === "project" && <ProjectSettingsPage />}
 		{settings === "mcp" && <McpConnections />}
 		{settings === "code-hosts" && <CodeHostSettings />}
+		{settings === "issue-trackers" && <IssueTrackerSettings />}
 		{settings === "outside-agents" && <OutsideAgentSettings />}
 		{settings === "phone" && <PhoneSettings />}
 		{settings === "diagnostics" && <DiagnosticsSettings />}

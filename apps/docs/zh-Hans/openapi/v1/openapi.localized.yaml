@@ -11253,6 +11253,21 @@ components:
               type: string
             cache_ttl:
               type: string
+        scaledown:
+          type: object
+          description: ScaleDown Compress 选项。最后一条用户消息是问题，之前的消息是上下文。不支持输出 token 限制；请使用不设限制的 Chat Completions 或 Responses。
+          properties:
+            rate:
+              description: 压缩率：auto（默认），或要移除的 token 比例，严格介于 0 和 1 之间。
+              oneOf:
+                - type: string
+                  enum:
+                    - auto
+                - type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 1
+                  exclusiveMaximum: true
     Provider:
       type: object
       properties:

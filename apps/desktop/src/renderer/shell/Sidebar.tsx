@@ -4,7 +4,7 @@ import { prefetchTask } from "../lib/useSelectedTask";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { JumpHint, publishSidebarOrder, useJumpHints } from "../lib/sidebarOrder";
-import { Archive, ArchiveRestore, CalendarClock, Copy, Mail, Trash2, ChartLine, Inbox, Columns3, GitPullRequestArrow, Ellipsis, ExternalLink, LogIn, RefreshCw, Pencil, Pin, PinOff, Plus, Settings, Gauge, UserRound } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarClock, Copy, Mail, Trash2, ChartLine, Inbox, Columns3, GitPullRequestArrow, CircleDot, Ellipsis, ExternalLink, LogIn, RefreshCw, Pencil, Pin, PinOff, Plus, Settings, Gauge, UserRound } from "lucide-react";
 import { ScrollArea } from "../components/ui/scroll-area";
 import { chatDragType } from "../../shared/mentions";
 import type { TaskOverview } from "../../shared/workspaceOverview";
@@ -254,6 +254,15 @@ function PullRequestsLink() {
 	</button>;
 }
 
+/** Issues sits under Pull requests: GitHub, Linear and Jira issues in one list. */
+function IssuesLink() {
+	const { issuesPage, openIssues } = useWorkspace();
+	return <button type="button" aria-current={issuesPage ? "page" : undefined} onClick={openIssues}
+		className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-[13px] text-sidebar-foreground/85 hover:bg-sidebar-accent/70", issuesPage && "bg-sidebar-accent text-sidebar-foreground")}>
+		<CircleDot className="size-4 text-muted-foreground" />Issues
+	</button>;
+}
+
 const sidebarWidths = { min: 200, max: 480, default: 256 };
 
 /** The sidebar's frame: its width is dragged from the right edge and remembered. */
@@ -281,12 +290,12 @@ function SidebarFrame({ label, children }: { label: string; children: ReactNode 
 }
 
 export function Sidebar() {
-	const { mode, codeView, factoryRoute, openFactory, select, selectedId, compareId, setNewChatProjectId, settings, scheduled, pullRequestsPage, inboxPage } = useWorkspace();
+	const { mode, codeView, factoryRoute, openFactory, select, selectedId, compareId, setNewChatProjectId, settings, scheduled, pullRequestsPage, issuesPage, inboxPage } = useWorkspace();
 	const factory = mode === "code" && codeView === "factory";
 	const writing = factory && factoryRoute.page === "new" && !inboxPage;
 	const [chatViewport, setChatViewport] = useState<HTMLDivElement | null>(null);
 	const [codeViewport, setCodeViewport] = useState<HTMLDivElement | null>(null);
-	const fresh = !factory && !selectedId && !compareId && !scheduled && !pullRequestsPage && !inboxPage;
+	const fresh = !factory && !selectedId && !compareId && !scheduled && !pullRequestsPage && !issuesPage && !inboxPage;
 	// The settings list is taller than short windows, so it scrolls like the chat list does.
 	if (settings) return <SidebarFrame label="Settings"><ScrollArea className="min-h-0 flex-1"><Suspense fallback={null}><SettingsNav /></Suspense></ScrollArea></SidebarFrame>;
 	return <SidebarFrame label={mode === "chat" ? "Chats" : factory ? "Factory" : "Projects"}>
@@ -299,7 +308,7 @@ export function Sidebar() {
 				<Plus className="size-4" />New chat<span className={cn("ml-auto text-[10.5px] font-medium", fresh ? "text-muted-foreground" : "text-primary-foreground/70")}>{shortcut("chat.new")}</span>
 			</button>}
 			<InboxLink />
-			{mode === "code" && !factory && <PullRequestsLink />}
+			{mode === "code" && !factory && <><PullRequestsLink /><IssuesLink /></>}
 		</div>
 		{factory
 			? <Suspense fallback={null}><FactorySidebar /></Suspense>

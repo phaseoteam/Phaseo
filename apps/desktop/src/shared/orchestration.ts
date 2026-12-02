@@ -35,7 +35,7 @@ export const organizeActions = ["pin", "unpin", "archive", "unarchive", "rename"
 export type OrganizeAction = typeof organizeActions[number];
 export type ScheduleRequest = { title: string; prompt: string; schedule: MissionSchedule; templateTaskId?: string; enabled?: boolean; postInThisChat?: boolean };
 export type ScheduleUpdate = { enabled?: boolean; title?: string; prompt?: string; schedule?: MissionSchedule };
-export type ScheduledTask = Pick<Mission, "id" | "title" | "prompt" | "templateTaskId" | "threadTaskId" | "schedule" | "enabled" | "nextRunAt" | "lastRunAt" | "lastTaskId" | "lastStatus" | "runCount" | "error">;
+export type ScheduledTask = Pick<Mission, "id" | "title" | "prompt" | "templateTaskId" | "threadTaskId" | "schedule" | "enabled" | "nextRunAt" | "lastRunAt" | "lastTaskId" | "lastStatus" | "runCount" | "error" | "missedAt">;
 export type AgentCatalogModel ={ id: string; name: string; legacy?: boolean; default?: boolean; options?: ModelOptionDescriptor[] };
 export type AgentCatalogAccount = { id?: string; name: string; models: AgentCatalogModel[]; total: number; error?: string };
 export type AgentCatalog = { harnesses: { harness: Harness; accountRequired: boolean; accounts: AgentCatalogAccount[] }[]; unavailable: { harness: Harness; reason: string }[]; limits: { activeAgents: number; maxActiveAgents: number }; truncated?: boolean };
@@ -54,7 +54,9 @@ export const issueToolActions = ["link", "unlink", "watch", "unwatch"] as const;
 export type IssueToolAction = typeof issueToolActions[number];
 /** An issue by URL, by repository and number, or by number alone in the chat's project. */
 export type IssueToolTarget = PullRequestToolTarget;
-export type IssueToolResult = { repository: string; number: number; url: string; alreadyLinked?: boolean; wasLinked?: boolean; watching?: boolean; wasWatching?: boolean };
+export type IssueToolResult = { repository: string; number: number; url: string; alreadyLinked?: boolean; wasLinked?: boolean; watching?: boolean; wasWatching?: boolean }
+	/** A Linear or Jira issue, which can be linked but not watched. */
+	| { tracker: "linear" | "jira"; key: string; url: string; alreadyLinked?: boolean; wasLinked?: boolean };
 /** One linked issue as list_thread_issues reports it. */
 export type ThreadIssueEntry = { repository: string; number: number; url: string; source: string; watching: boolean; state: "open" | "closed" | null; title: string | null; labels: string[] };
 /** read_issue: the issue with its latest comments; body and comment text is fenced as third-party text. */

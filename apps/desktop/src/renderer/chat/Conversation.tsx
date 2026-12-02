@@ -1,6 +1,6 @@
 import { activitySummary } from "../../shared/activitySummary";
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, Plane, Bot, Brain, Check, ChevronRight, Circle, CircleDot, CornerDownRight, CircleSlash, Copy, FilePen, FileText, FolderSearch, GitBranch, GitPullRequestArrow, Layers, ListChecks, LoaderCircle, MessagesSquare, PenLine, RotateCcw, Search, BookOpen, SquareTerminal, Wrench, X } from "lucide-react";
+import { ArrowDown, Plane, Bot, Brain, Check, ChevronRight, Circle, CircleDot, CornerDownRight, CircleSlash, Copy, Eraser, FilePen, FileText, FolderInput, FolderSearch, GitBranch, GitPullRequestArrow, Layers, ListChecks, LoaderCircle, MessagesSquare, PenLine, RotateCcw, Search, BookOpen, SquareTerminal, Wrench, X } from "lucide-react";
 import { ScrollArea } from "../components/ui/scroll-area";
 import { MessageNavigationRail, type RailTurn } from "./MessageNavigationRail";
 import type { AgentActivity, Message, Task } from "../../shared/workspace";
@@ -87,7 +87,7 @@ function WatchNotice({ message }: { message: Message }) {
 	const [open, setOpen] = useState(false), notice = message.notice!;
 	return <div data-conversation-id={`message:${message.id}`} data-notice={notice.kind} className="text-[12.5px]">
 		<button type="button" onClick={() => setOpen(value => !value)} aria-expanded={open} className="group/notice flex w-full min-w-0 items-center gap-2 rounded-md py-1 text-left text-muted-foreground hover:text-foreground">
-			{notice.kind === "issue" ? <CircleDot aria-hidden className={cn("size-3.5 shrink-0", noticeTones[notice.outcome])} /> : notice.kind === "outside-agent" ? <Bot aria-hidden className="size-3.5 shrink-0" /> : notice.kind === "side-chat" ? <MessagesSquare aria-hidden className="size-3.5 shrink-0" /> : <GitPullRequestArrow aria-hidden className={cn("size-3.5 shrink-0", noticeTones[notice.outcome])} />}
+			{notice.kind === "issue" ? <CircleDot aria-hidden className={cn("size-3.5 shrink-0", noticeTones[notice.outcome])} /> : notice.kind === "outside-agent" ? <Bot aria-hidden className="size-3.5 shrink-0" /> : notice.kind === "side-chat" ? <MessagesSquare aria-hidden className="size-3.5 shrink-0" /> : notice.kind === "moved" ? <FolderInput aria-hidden className="size-3.5 shrink-0" /> : <GitPullRequestArrow aria-hidden className={cn("size-3.5 shrink-0", noticeTones[notice.outcome])} />}
 			<span className="min-w-0 truncate font-medium text-foreground/85">{notice.kind === "pull-request" ? `Pull request ${notice.summary}` : notice.summary}</span>
 			<time dateTime={message.createdAt} title={fullMessageTime(message.createdAt)} className="shrink-0 text-[11px]">{messageTime(message.createdAt)}</time>
 			<ChevronRight aria-hidden className={cn("size-3.5 shrink-0 opacity-0 transition group-hover/notice:opacity-100", open && "rotate-90 opacity-100")} />
@@ -209,6 +209,14 @@ function AssistantHeader({ task }: { task: Task }) {
 }
 
 const noActivities: AgentActivity[] = [];
+/** Where /clear started a fresh agent session: a divider, since the turns above are no longer the agent's context. */
+function ContextClearedDivider({ message }: { message: Message }) {
+	return <div role="separator" aria-label={message.notice!.summary} data-conversation-id={`message:${message.id}`} data-notice="context-cleared" title={message.text} className="flex items-center gap-3 text-[11px] font-medium text-muted-foreground">
+		<span aria-hidden className="h-px flex-1 bg-border" />
+		<span className="flex items-center gap-1.5"><Eraser aria-hidden className="size-3.5" />{message.notice!.summary}<time dateTime={message.createdAt} title={fullMessageTime(message.createdAt)} className="font-normal">{messageTime(message.createdAt)}</time></span>
+		<span aria-hidden className="h-px flex-1 bg-border" />
+	</div>;
+}
 function UnreadDivider() {
 	return <div role="separator" aria-label="New since your last visit" className="flex items-center gap-3 text-[11px] font-medium text-primary"><span aria-hidden className="h-px flex-1 bg-primary/40" />New since your last visit<span aria-hidden className="h-px flex-1 bg-primary/40" /></div>;
 }
@@ -300,7 +308,7 @@ const Turn = memo(function Turn({ user, span, entries, usageActivities, live, co
 	return <div data-turn-id={user && user.delivery !== "subagent" && !user.notice ? user.id : undefined} className={cn("flex flex-col gap-4", burst?.next && "-mb-6")}>
 		<NearView id={turnId} eager={eager || live} estimate={() => turnEstimate(user, entries)} markers={() => [`turn:${turnId}`, ...user ? [`message:${user.id}`] : [], ...final?.kind === "message" ? [`message:${final.value.id}`] : []]}>
 		{unread === "start" && <UnreadDivider />}
-		{user && (user.notice ? <WatchNotice message={user} /> : user.delivery === "subagent" ? <AgentResult message={user} projectId={task.projectId} /> : <UserMessage message={user} taskId={task.id} projectId={task.projectId} onAttachment={onAttachment} onBranch={onBranch} onRewind={onRewind} canBranch={canBranch} burst={burst} compact={compact} />)}
+		{user && (user.notice?.kind === "context-cleared" ? <ContextClearedDivider message={user} /> : user.notice ? <WatchNotice message={user} /> : user.delivery === "subagent" ? <AgentResult message={user} projectId={task.projectId} /> : <UserMessage message={user} taskId={task.id} projectId={task.projectId} onAttachment={onAttachment} onBranch={onBranch} onRewind={onRewind} canBranch={canBranch} burst={burst} compact={compact} />)}
 		{unread === "answer" && hasAssistant && <UnreadDivider />}
 		{hasAssistant && <div data-conversation-id={`turn:${user?.id ?? entries[0]?.value.id}`} className="group/turn flex flex-col gap-3">
 			{/* Messages are headings, so a screen reader's heading keys move between them. */}

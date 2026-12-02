@@ -32,6 +32,9 @@ export interface ProviderOptions {
     };
     prompt_cache_retention?: string;
   };
+  scaledown?: {
+    rate?: "auto" | number;
+  };
   xai?: {
     conversation_id?: string;
   };

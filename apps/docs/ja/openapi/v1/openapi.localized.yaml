@@ -11253,6 +11253,21 @@ components:
               type: string
             cache_ttl:
               type: string
+        scaledown:
+          type: object
+          description: ScaleDown Compress のオプションです。最後のユーザーメッセージが質問、それ以前のメッセージがコンテキストです。出力トークンの上限には対応していないため、上限を指定せず Chat Completions または Responses を使用してください。
+          properties:
+            rate:
+              description: '圧縮率: auto（既定）または削除するトークンの割合を 0 より大きく 1 より小さい数値で指定します。'
+              oneOf:
+                - type: string
+                  enum:
+                    - auto
+                - type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 1
+                  exclusiveMaximum: true
     Provider:
       type: object
       properties:

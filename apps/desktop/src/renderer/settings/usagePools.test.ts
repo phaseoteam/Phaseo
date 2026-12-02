@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { accountHue, initials, rankRings, tierTag, uniqueAccounts, usagePools, usageRings, sidebarRings, type ProviderRings, type UsageAccount } from "./usagePools";
+import { accountHue, initials, rankRings, tierTag, uniqueAccounts, usagePools as poolsAt, usageRings, sidebarRings, type ProviderRings, type UsageAccount } from "./usagePools";
+
+// The fixtures reset near the epoch, so pool them as read then.
+const usagePools = (accounts: UsageAccount[]) => poolsAt(accounts, 0);
 
 const account = (key: string, provider: UsageAccount["provider"], email: string | undefined, usage: NonNullable<UsageAccount["status"]["usage"]>, source = "Hub"): UsageAccount =>
 	({ key, provider, email, label: email ?? key, source, status: { checkedAt: "2026-10-15T12:00:00Z", authenticated: true, usage } });
@@ -18,6 +21,19 @@ describe("usage pools", () => {
 		expect(claude[0].nextRefill).toEqual({ at: 1000, restores: 30 });
 		expect(claude[2].nextRefill).toBeUndefined();
 		expect(pools[0].windows).toMatchObject([{ label: "Weekly", remaining: 97 }]);
+	});
+	it("keeps Codex model buckets out of the plan's own pools, naming each window", () => {
+		const pools = usagePools([account("a", "codex", "a@x.io", [
+			{ id: "codex", name: "Codex", primary: window(10, 300, 9000), secondary: window(40, 10080, 9500), spendControlReached: null },
+			{ id: "codex_bengalfox", name: "GPT-5.3-Codex-Spark", primary: window(100, 300, 9100), secondary: window(70, 10080, 9600), spendControlReached: null },
+		])]);
+		expect(pools[0].windows.map(pool => [pool.label, pool.remaining, pool.columns.length, pool.perModel ?? false])).toEqual([["5-hour", 90, 1, false], ["Weekly", 60, 1, false], ["GPT-5.3-Codex-Spark weekly", 30, 1, true], ["GPT-5.3-Codex-Spark 5-hour", 0, 1, true]]);
+		const [rings] = usageRings(pools, 0);
+		expect([rings.inner?.remaining, rings.outer?.remaining]).toEqual([90, 60]);
+	});
+	it("counts a kept reading whose window has reset as full, with no refill to come", () => {
+		const [claude] = poolsAt([account("a", "claude", "a@x.io", [{ id: "claude", name: "Claude", primary: window(100, 300, 2000), secondary: window(40, 10080, 9000), spendControlReached: null }])], 3_000_000);
+		expect(claude.windows.map(pool => [pool.label, pool.remaining, pool.nextRefill])).toEqual([["5-hour", 100, undefined], ["Weekly", 60, { at: 9000, restores: 40 }]]);
 	});
 	it("counts an account seen locally and through a hub once", () => {
 		const local = account("local", "codex", "Me@x.io", [], "This computer"), hub = account("hub", "codex", "me@x.io", []), other = account("other", "codex", undefined, []);

@@ -11253,6 +11253,21 @@ components:
               type: string
             cache_ttl:
               type: string
+        scaledown:
+          type: object
+          description: ScaleDown Compress के विकल्प। अंतिम उपयोगकर्ता संदेश प्रश्न है और पिछले संदेश संदर्भ हैं। आउटपुट टोकन सीमा समर्थित नहीं है; बिना सीमा के Chat Completions या Responses का उपयोग करें।
+          properties:
+            rate:
+              description: 'संपीड़न दर: auto (डिफ़ॉल्ट), या हटाए जाने वाले टोकन का 0 और 1 के बीच का अनुपात, दोनों सीमाओं को छोड़कर।'
+              oneOf:
+                - type: string
+                  enum:
+                    - auto
+                - type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 1
+                  exclusiveMaximum: true
     Provider:
       type: object
       properties:

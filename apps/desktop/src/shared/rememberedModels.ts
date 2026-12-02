@@ -2,7 +2,7 @@ import type { ProjectModelDefault } from "./projectSettings";
 import type { Harness } from "./workspace";
 import type { WorkspaceOverview } from "./workspaceOverview";
 
-const selectionHarnesses = ["codex", "claude", "phaseo", "opencode", "pi", "cursor", "grok", "acp"];
+const selectionHarnesses = ["codex", "claude", "phaseo", "opencode", "pi", "cursor", "grok", "antigravity", "acp"];
 
 /** A model and its settings as the picker chooses them ("default" and "auto" aren't real choices to remember). */
 export function isModelSelection(value: unknown): value is ProjectModelDefault {

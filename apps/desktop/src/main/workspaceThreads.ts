@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { finalResponse, type Account, type Attachment, type Harness, type ModelOption, type Task, type WorkspaceCommand } from "../shared/workspace";
 import { agentLimitMessage, type AgentCatalog, type AgentCatalogAccount, type AgentCatalogModel, type ChildWorktree, type DelegateRequest, type PendingQuestion, type LaunchRequest, type LaunchResult, type LaunchWorkspace, type ScheduledTask, type ThreadTools, waitDefaultMs, waitMaximumMs } from "../shared/orchestration";
-import { validateMissionCommand, type Mission, type MissionCommand } from "../shared/missions";
+import { requireNextRun, validateMissionCommand, type Mission, type MissionCommand } from "../shared/missions";
 import { tagsInUse } from "../shared/tags";
 import type { WorkspaceOverview } from "../shared/workspaceOverview";
 import type { WorkspaceStore } from "./workspaceStore";
@@ -19,6 +19,7 @@ import { githubRepository } from "./projectPullRequests";
 import { isPullRequestUrl, issueUrl, parseIssueReference, sameIssue, validateIssueLinks, type IssueDetails, type TaskIssueLink } from "../shared/issueView";
 import type { IssueRead, IssueToolTarget, ThreadIssueEntry } from "../shared/orchestration";
 import { untrustedBlock, untrustedNotice } from "../shared/untrustedContent";
+import { parseTrackerIssueUrl, sameTrackerAddress, sameTrackerIssue, validateTrackerIssueLinks } from "../shared/issueTrackers";
 import { withoutHtmlComments } from "../shared/htmlText";
 import { generatedBranchName } from "../shared/worktreeChat";
 import { harnessDisabled } from "../shared/projectSettings";
@@ -83,13 +84,13 @@ export function childPrivileges(parent: Pick<Task, "mode" | "permissionMode">, r
 	return { mode: request.mode ?? parent.mode, permissionMode: request.permissionMode ?? parent.permissionMode };
 }
 /** Harnesses an agent can target by name; ACP agents need a configured agent and are only reachable by inheritance. */
-const delegationHarnesses = ["phaseo", "codex", "claude", "opencode", "pi", "cursor", "grok"] as const satisfies readonly Harness[];
+const delegationHarnesses = ["phaseo", "codex", "claude", "opencode", "pi", "cursor", "grok", "antigravity"] as const satisfies readonly Harness[];
 const accountRequired = (harness: Harness) => harness === "phaseo" || harness === "cursor";
 const harnessName: Partial<Record<Harness, string>> = { phaseo: "Phaseo", cursor: "Cursor" };
 const catalogBytes = 60000;
 type PreparedLaunch = { request: LaunchRequest; worktree?: { sourceId: string; branch: string; baseRef: string }; command: Extract<WorkspaceCommand, { type: "create-task" }> };
 const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
-const scheduledTask = ({ id, title, prompt, templateTaskId, threadTaskId, schedule, enabled, nextRunAt, lastRunAt, lastTaskId, lastStatus, runCount, error }: Mission): ScheduledTask => ({ id, title, prompt: prompt.slice(0, 8000), templateTaskId, ...(threadTaskId ? { threadTaskId } : {}), schedule, enabled, nextRunAt, lastRunAt, lastTaskId, lastStatus, runCount, error });
+const scheduledTask = ({ id, title, prompt, templateTaskId, threadTaskId, schedule, enabled, nextRunAt, lastRunAt, lastTaskId, lastStatus, runCount, error, missedAt }: Mission): ScheduledTask => ({ id, title, prompt: prompt.slice(0, 8000), templateTaskId, ...(threadTaskId ? { threadTaskId } : {}), schedule, enabled, nextRunAt, lastRunAt, lastTaskId, lastStatus, runCount, error, ...(missedAt ? { missedAt } : {}) });
 
 export class WorkspaceThreads {
 	private readonly listeners = new Set<() => void>();
@@ -681,6 +682,25 @@ export class WorkspaceThreads {
 				const id = requested ?? parentId, task = id === parentId ? this.host.store.getTask(id) : scoped(id, true, true);
 				if (this.host.isClosing()) throw new Error("The workspace is shutting down.");
 				if (action === "watch" && task.delegation?.parentTaskId) throw new Error("This chat is a delegated agent, so it cannot watch issues. Its parent chat owns the issue: finish your task and report back instead.");
+				// A Linear or Jira URL links through its connected account; only GitHub issues can be watched.
+				const address = target.url ? parseTrackerIssueUrl(target.url) : undefined;
+				if (address) {
+					if (action === "watch" || action === "unwatch") throw new Error("Only GitHub issues can be watched. Linear and Jira issues can be linked.");
+					const trackerLinks = () => validateTrackerIssueLinks(this.host.store.getTask(id).trackerIssues) ?? [];
+					if (action === "unlink") {
+						// The workspace or site counts too: two connected Jira sites can both have ENG-7.
+						const link = trackerLinks().find(entry => { const stored = parseTrackerIssueUrl(entry.url); return Boolean(stored) && sameTrackerAddress(stored!, address); });
+						if (!link) return { tracker: address.tracker, key: address.key, url: target.url!, wasLinked: false };
+						await this.host.command({ type: "unlink-tracker-issue", id, accountId: link.accountId, key: link.key });
+						return { tracker: link.tracker, key: link.key, url: link.url, wasLinked: true };
+					}
+					const before = trackerLinks();
+					const command: Extract<WorkspaceCommand, { type: "link-tracker-issue" }> = { type: "link-tracker-issue", id, url: target.url!, source: "agent" };
+					await this.host.command(command);
+					const resolved = command.resolved;
+					if (!resolved) throw new Error("Could not link the issue.");
+					return { tracker: resolved.tracker, key: resolved.key, url: resolved.url, alreadyLinked: before.some(link => sameTrackerIssue(link, resolved)) };
+				}
 				const parsed = issueToolReference(target);
 				const links = () => validateIssueLinks(this.host.store.getTask(id).issues) ?? [];
 				const find = (repository?: string) => links().filter(link => link.number === parsed.number && (!repository || sameIssue(link, { repository, number: parsed.number })));
@@ -752,6 +772,8 @@ export class WorkspaceThreads {
 				const { caller, command } = this.scheduler(parentId, "Scheduling a task"), templateTaskId = request.templateTaskId ?? parentId;
 				if (request.postInThisChat && templateTaskId !== parentId) throw new Error("A schedule that posts in this chat runs like this chat; omit templateTaskId.");
 				this.assertTemplate(caller, templateTaskId);
+				// Refused before saving, so a one-off in the past leaves no paused task behind.
+				if (request.enabled !== false) requireNextRun(request.schedule, Date.now());
 				const before = new Set(this.host.store.missions.list().map(mission => mission.id));
 				const saved = command(validateMissionCommand({ type: "save", title: request.title, prompt: request.prompt, templateTaskId, ...(request.postInThisChat ? { threadTaskId: parentId } : {}), schedule: request.schedule })).find(mission => !before.has(mission.id));
 				if (!saved) throw new Error("The schedule could not be saved.");

@@ -347,8 +347,12 @@ export default function Quickstart({
 		curl: "curl",
 	}[preferences.codeLanguage];
 	const supportedEndpointOptions = useMemo(
-		() => getSupportedEndpointOptions(supportedEndpoints, endpoint),
-		[supportedEndpoints, endpoint],
+		() => {
+			const options = getSupportedEndpointOptions(supportedEndpoints, endpoint);
+			return /^scaledown\/compress(?:-\d+)?$/i.test(modelId ?? "")
+				? options.filter((option) => option.value !== "messages") : options;
+		},
+		[supportedEndpoints, endpoint, modelId],
 	);
 	const isModelMetadataQuickstart = mode === "model-metadata" || supportedEndpointOptions.length === 0;
 

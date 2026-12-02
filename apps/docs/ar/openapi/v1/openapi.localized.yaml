@@ -11253,6 +11253,21 @@ components:
               type: string
             cache_ttl:
               type: string
+        scaledown:
+          type: object
+          description: خيارات ScaleDown Compress. رسالة المستخدم الأخيرة هي السؤال والرسائل السابقة هي السياق. لا تُدعم حدود رموز الإخراج؛ استخدم Chat Completions أو Responses دون حد.
+          properties:
+            rate:
+              description: 'معدل الضغط: auto (الافتراضي)، أو نسبة الرموز المطلوب إزالتها بين 0 و1 حصريًا.'
+              oneOf:
+                - type: string
+                  enum:
+                    - auto
+                - type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 1
+                  exclusiveMaximum: true
     Provider:
       type: object
       properties:

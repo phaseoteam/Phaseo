@@ -2,7 +2,7 @@ import { formatDateParts, formatDateTime } from "@phaseo/app-kit/format";
 import { useState } from "react";
 import { CalendarClock, Ellipsis, MessageSquarePlus, Pencil, Play, Plus, SquareArrowOutUpRight, Trash2 } from "lucide-react";
 import type { Mission, MissionCommand, MissionSchedule } from "../../shared/missions";
-import { scheduleLabel } from "../../shared/missions";
+import { localParts, onceDone, onceRunAt, scheduleLabel } from "../../shared/missions";
 import { errorText, useWorkspace } from "../app/workspace";
 import { Select } from "../components/Select";
 import { ScrollArea } from "../components/ui/scroll-area";
@@ -20,15 +20,19 @@ const statusText: Record<Mission["lastStatus"], string> = { never: "Not run yet"
 // Scheduled tasks, kept current across the app (scheduledTasksData). Storage still calls them missions.
 export { useScheduledTasks };
 
-type Draft = { id?: string; title: string; prompt: string; templateTaskId: string; repeat: MissionSchedule["type"]; every: number; unit: "minutes" | "hours"; time: string; weekdays: number[] };
-const emptyDraft: Draft = { title: "", prompt: "", templateTaskId: "", repeat: "daily", every: 1, unit: "hours", time: "09:00", weekdays: [] };
+/** `date` is the local day a one-off runs on, with `time`; `runAt` is its saved time, kept unless they change. */
+type Draft = { id?: string; title: string; prompt: string; templateTaskId: string; repeat: MissionSchedule["type"]; every: number; unit: "minutes" | "hours"; time: string; weekdays: number[]; date: string; runAt?: string };
+const today = () => localParts(new Date().toISOString()).date;
+const emptyDraft = (): Draft => ({ title: "", prompt: "", templateTaskId: "", repeat: "daily", every: 1, unit: "hours", time: "09:00", weekdays: [], date: today() });
+const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 function draftFrom(task: Mission): Draft {
 	const { schedule } = task;
 	const hours = schedule.type === "interval" && schedule.minutes % 60 === 0;
 	return { id: task.id, title: task.title, prompt: task.prompt, templateTaskId: task.templateTaskId, repeat: schedule.type,
 		every: schedule.type === "interval" ? (hours ? schedule.minutes / 60 : schedule.minutes) : 1, unit: schedule.type === "interval" && !hours ? "minutes" : "hours",
-		time: schedule.type === "daily" ? schedule.time : "09:00", weekdays: schedule.type === "daily" ? schedule.weekdays : [] };
+		time: schedule.type === "daily" ? schedule.time : schedule.type === "once" ? localParts(schedule.runAt).time : "09:00", weekdays: schedule.type === "daily" ? schedule.weekdays : [],
+		date: schedule.type === "once" ? localParts(schedule.runAt).date : today(), ...(schedule.type === "once" ? { runAt: schedule.runAt } : {}) };
 }
 
 function ScheduledTaskForm({ draft, setDraft, busy, onSubmit, onCancel }: { draft: Draft; setDraft: (draft: Draft) => void; busy: boolean; onSubmit: () => void; onCancel: () => void }) {
@@ -43,16 +47,20 @@ function ScheduledTaskForm({ draft, setDraft, busy, onSubmit, onCancel }: { draf
 			<Select label="Run like" value={draft.templateTaskId} onValueChange={templateTaskId => set({ templateTaskId })} options={[{ value: "", label: "Choose a chat" }, ...templates.map(task => ({ value: task.id, label: [task.title, modelName(task), project(task.projectId)].filter(Boolean).join(" · ") }))]} />
 		</SettingsField>
 		<div className="flex flex-wrap items-end gap-3">
-			<SettingsField label="Repeat"><Select label="Repeat" value={draft.repeat} onValueChange={repeat => set({ repeat: repeat as Draft["repeat"] })} options={[{ value: "daily", label: "At a time of day" }, { value: "interval", label: "Every few minutes or hours" }]} /></SettingsField>
+			<SettingsField label="When"><Select label="When" value={draft.repeat} onValueChange={repeat => set({ repeat: repeat as Draft["repeat"] })} options={[{ value: "daily", label: "At a time of day" }, { value: "interval", label: "Every few minutes or hours" }, { value: "once", label: "Once, on a date" }]} /></SettingsField>
 			{draft.repeat === "interval"
 				? <>
 					<SettingsField label="Every"><input aria-label="Every" type="number" required min={1} max={draft.unit === "hours" ? 168 : 10080} value={draft.every} onChange={event => set({ every: Number(event.target.value) })} className={cn(settingsInput, "h-9 w-20")} /></SettingsField>
 					<div><Select label="Interval unit" value={draft.unit} onValueChange={unit => set({ unit: unit as Draft["unit"] })} options={[{ value: "minutes", label: "Minutes" }, { value: "hours", label: "Hours" }]} /></div>
 				</>
-				: <SettingsField label="Time"><input aria-label="Time" type="time" required value={draft.time} onChange={event => set({ time: event.target.value })} className={cn(settingsInput, "h-9 w-32")} /></SettingsField>}
+				: <>
+					{draft.repeat === "once" && <SettingsField label="Date"><input aria-label="Date" type="date" required min="2000-01-01" max="9999-12-31" value={draft.date} onChange={event => set({ date: event.target.value })} className={cn(settingsInput, "h-9 w-40")} /></SettingsField>}
+					<SettingsField label="Time"><input aria-label="Time" type="time" required value={draft.time} onChange={event => set({ time: event.target.value })} className={cn(settingsInput, "h-9 w-32")} /></SettingsField>
+				</>}
 		</div>
+		{draft.repeat === "once" && <p className="-mt-2 text-xs text-muted-foreground">Runs once, in {timeZone()}, then turns off and shows as done; edit it to run it again. If Phaseo is closed at that time, it runs when Phaseo next opens, up to 12 hours late.</p>}
 		{draft.repeat === "daily" && <fieldset className="flex flex-col gap-1.5">
-			<legend className="mb-1.5 text-xs font-medium text-muted-foreground">Days <span className="font-normal">· none selected runs every day, in {Intl.DateTimeFormat().resolvedOptions().timeZone}</span></legend>
+			<legend className="mb-1.5 text-xs font-medium text-muted-foreground">Days <span className="font-normal">· none selected runs every day, in {timeZone()}</span></legend>
 			<div className="flex flex-wrap gap-1.5">{days.map((day, index) => {
 				const on = draft.weekdays.includes(index);
 				return <button key={day} type="button" aria-pressed={on} onClick={() => set({ weekdays: on ? draft.weekdays.filter(value => value !== index) : [...draft.weekdays, index].sort() })}
@@ -72,13 +80,17 @@ function ScheduledTaskRow({ task, busy, run, onEdit }: { task: Mission; busy: bo
 	const runs = overview.tasks.filter(value => value.missionId === task.id);
 	const running = task.lastStatus === "running";
 	const thread = task.threadTaskId ? overview.tasks.find(value => value.id === task.threadTaskId) : undefined;
-	const next = task.enabled && task.nextRunAt ? `Next ${formatDateParts(task.nextRunAt, { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : task.enabled ? undefined : "Paused";
+	const once = task.schedule.type === "once", latest = task.lastTaskId ? overview.tasks.find(value => value.id === task.lastTaskId) : undefined;
+	// A one-off's label already says when; it ends done, or missed when Phaseo was closed too long after its time.
+	const next = once ? (task.missedAt && !task.enabled ? "Missed, Phaseo was closed at that time" : onceDone(task) ? "Done" : task.enabled ? undefined : "Paused")
+		: task.enabled && task.nextRunAt ? `Next ${formatDateParts(task.nextRunAt, { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : task.enabled ? undefined : "Paused";
 	return <article data-scheduled-task={task.id} className="flex flex-col gap-2 px-4 py-3.5">
 		<div className="flex items-center gap-4">
 			<span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><CalendarClock className="size-4" /></span>
 			<div className="min-w-0 flex-1">
 				<h3 className="truncate text-[13px] font-semibold">{task.title}</h3>
 				<p className="mt-0.5 text-xs text-muted-foreground">{[scheduleLabel(task.schedule), next, statusText[task.lastStatus]].filter(Boolean).join(" · ")}</p>
+				{!task.threadTaskId && latest && <p className="mt-0.5 truncate text-xs text-muted-foreground">{once && onceDone(task) ? "Ran in" : "Latest run in"} <button type="button" className="hover:text-foreground hover:underline" onClick={() => select(latest.id)}>{latest.title}</button></p>}
 				{task.threadTaskId && <p className="mt-0.5 truncate text-xs text-muted-foreground">Posts in {thread ? <button type="button" className="hover:text-foreground hover:underline" onClick={() => select(thread.id)}>{thread.title}</button> : "a chat that no longer exists"}</p>}
 			</div>
 			<SettingsButton variant="ghost" disabled={busy || running} onClick={() => run({ type: "run", id: task.id })}><Play className="size-3.5" />Run now</SettingsButton>
@@ -119,20 +131,22 @@ export function ScheduledTasks() {
 	function save() {
 		if (!draft) return;
 		const minutes = draft.unit === "hours" ? draft.every * 60 : draft.every;
-		const schedule: MissionSchedule = draft.repeat === "interval" ? { type: "interval", minutes } : { type: "daily", time: draft.time, weekdays: draft.weekdays };
+		const runAt = draft.repeat === "once" ? onceRunAt(draft.date, draft.time, draft.runAt) : undefined;
+		if (draft.repeat === "once" && !runAt) { setError("Choose a valid date and time to run once."); return; }
+		const schedule: MissionSchedule = draft.repeat === "interval" ? { type: "interval", minutes } : runAt ? { type: "once", runAt } : { type: "daily", time: draft.time, weekdays: draft.weekdays };
 		void run({ type: "save", ...(draft.id ? { id: draft.id } : {}), title: draft.title, prompt: draft.prompt, templateTaskId: draft.templateTaskId, schedule }).then(saved => { if (saved) setDraft(undefined); });
 	}
 	const form = draft && <ScheduledTaskForm draft={draft} setDraft={setDraft} busy={busy} onSubmit={save} onCancel={() => setDraft(undefined)} />;
 	return <ScrollArea className="h-full">
-		<SettingsPageLayout title="Scheduled tasks" description="Chats that start themselves on a schedule while Phaseo is open. Missed runs are skipped."
-			actions={!draft && <SettingsButton variant="primary" onClick={() => setDraft(emptyDraft)}><Plus className="size-3.5" />New scheduled task</SettingsButton>}>
+		<SettingsPageLayout title="Scheduled tasks" description="Chats that start themselves on a schedule, or once at a set time, while Phaseo is open. Missed repeating runs are skipped; a missed one-off runs when Phaseo next opens, up to 12 hours late."
+			actions={!draft && <SettingsButton variant="primary" onClick={() => setDraft(emptyDraft())}><Plus className="size-3.5" />New scheduled task</SettingsButton>}>
 			{error && <SettingsNote tone="error" role="alert">{error}</SettingsNote>}
 			{draft && !draft.id && <SettingsSection title="New scheduled task">{form}</SettingsSection>}
 			{(tasks.length > 0 || !draft) && <SettingsSection title={tasks.length ? "Your scheduled tasks" : "No scheduled tasks yet"} label="Your scheduled tasks" description={tasks.length ? undefined : "Agents can also schedule tasks for you from a chat."}>
 				{tasks.length ? tasks.map(task => draft?.id === task.id
 					? <div key={task.id}><h3 className="px-4 pt-3.5 text-[13px] font-semibold">Edit {task.title}</h3>{form}</div>
 					: <ScheduledTaskRow key={task.id} task={task} busy={busy} run={value => void run(value)} onEdit={() => setDraft(draftFrom(task))} />)
-					: <button type="button" onClick={() => setDraft(emptyDraft)} className="flex items-center gap-2 px-4 py-3.5 text-left text-[13px] text-muted-foreground hover:bg-muted/40 hover:text-foreground"><Plus className="size-4" />Schedule a chat to run every morning, every hour, or on chosen days</button>}
+					: <button type="button" onClick={() => setDraft(emptyDraft())} className="flex items-center gap-2 px-4 py-3.5 text-left text-[13px] text-muted-foreground hover:bg-muted/40 hover:text-foreground"><Plus className="size-4" />Schedule a chat to run every morning, every hour, on chosen days, or once</button>}
 			</SettingsSection>}
 		</SettingsPageLayout>
 	</ScrollArea>;

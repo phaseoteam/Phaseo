@@ -4660,9 +4660,11 @@ module Phaseo
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] openai
     #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] scaledown
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] xai
     #   @return [Hash{String => Object}, nil]
-    ProviderOptions = Struct.new(:anthropic, :google, :openai, :xai, keyword_init: true)
+    ProviderOptions = Struct.new(:anthropic, :google, :openai, :scaledown, :xai, keyword_init: true)
     # @!attribute [rw] allow_fallbacks
     #   @return [Boolean, nil]
     # @!attribute [rw] data_collection

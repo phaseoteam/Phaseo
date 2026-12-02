@@ -5,7 +5,7 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { Readable, Writable } from "node:stream";
 import path from "node:path";
 import { client, ndJsonStream, PROTOCOL_VERSION, RequestError } from "@agentclientprotocol/sdk";
-import type { ClientConnection, NewSessionResponse, PromptRequest, ToolCallUpdate } from "@agentclientprotocol/sdk";
+import type { ClientConnection, InitializeResponse, NewSessionResponse, PromptRequest, PromptResponse, ToolCallUpdate } from "@agentclientprotocol/sdk";
 import type { Account, AgentConnection, ModelOption, Task } from "../shared/workspace";
 import type { AgentAdapter, AgentCallbacks } from "./agentAdapter";
 import { readProjectFile } from "./projectFiles";
@@ -25,6 +25,20 @@ const permissionKinds: Record<ApprovalDecision, string> = { accept: "allow_once"
 import { grokModels, grokModelStream } from "./grokModels";
 import { orchestrationInstructions } from "../shared/orchestration";
 
+/** How a particular agent differs from plain ACP; leaving every field out keeps the generic behaviour. */
+export type AcpOptions = {
+	/** Protocol versions the agent may answer with (default: only the SDK's). */
+	protocolVersions?: readonly number[];
+	/** false keeps file writes and terminals on the agent's side: no client fs/write_text_file or terminal capability. */
+	clientTools?: boolean;
+	/** How a saved session reopens: "resume" (no replay) when the agent supports it, else "load". */
+	resume?: "load" | "resume";
+	/** Runs after initialize, before the session opens: version checks, eager authentication. */
+	afterInitialize?: (connection: ClientConnection, initialized: InitializeResponse) => Promise<void>;
+	/** Called before the prompt is sent; the returned check sees the prompt's result first and may throw the turn's real failure. */
+	promptOutcome?: (sessionId: string, promptId: string, callbacks: AgentCallbacks) => Promise<(result: PromptResponse) => void>;
+};
+
 export class AcpAdapter implements AgentAdapter {
 	private child?: ChildProcessWithoutNullStreams;
 	private connection?: ClientConnection;
@@ -33,7 +47,7 @@ export class AcpAdapter implements AgentAdapter {
 	private readonly controller = new AbortController();
 	private terminals?: AcpTerminals;
 	private grok = false;
-	constructor(private readonly agent: AgentConnection, private readonly mcp: McpConnection[] = [], private readonly environment?: NodeJS.ProcessEnv) {}
+	constructor(private readonly agent: AgentConnection, private readonly mcp: McpConnection[] = [], private readonly environment?: NodeJS.ProcessEnv, private readonly options: AcpOptions = {}) {}
 	async run(task: Task, cwd: string, text: string, callbacks: AgentCallbacks, _account?: Account, attachments: AttachmentContent[] = []) {
 		if (this.cancelled) throw new Error("Task stopped.");
 		this.grok = task.harness === "grok";
@@ -125,9 +139,10 @@ export class AcpAdapter implements AgentAdapter {
 		child.on("error", error => connection.close(error)); child.on("exit", () => connection.close(new Error("ACP agent stopped.")));
 		const startup = setTimeout(() => connection.close(new Error("ACP initialization timed out.")), 30000);
 		try {
-			const initialized = await connection.agent.request("initialize", { protocolVersion: PROTOCOL_VERSION, clientInfo: { name: "phaseo-desktop", version: "0.1.0" }, ...(this.grok ? { _meta: { clientType: "extension" } } : {}), clientCapabilities: { fs: { readTextFile: task.mode !== "chat", writeTextFile: task.mode === "code" }, terminal: task.mode === "code", auth: { terminal: Boolean(callbacks.onTerminalAuth) }, ...callbacks.onQuestion || callbacks.onForm ? { elicitation: { form: {} } } : {} } });
+			const initialized = await connection.agent.request("initialize", { protocolVersion: PROTOCOL_VERSION, clientInfo: { name: "phaseo-desktop", version: "0.1.0" }, ...(this.grok ? { _meta: { clientType: "extension" } } : {}), clientCapabilities: { fs: { readTextFile: task.mode !== "chat", writeTextFile: task.mode === "code" && this.options.clientTools !== false }, terminal: task.mode === "code" && this.options.clientTools !== false, auth: { terminal: Boolean(callbacks.onTerminalAuth) }, ...callbacks.onQuestion || callbacks.onForm ? { elicitation: { form: {} } } : {} } });
 			clearTimeout(startup);
-			if (initialized.protocolVersion !== PROTOCOL_VERSION) throw new Error("This agent uses an unsupported ACP protocol version.");
+			if (!(this.options.protocolVersions ?? [PROTOCOL_VERSION]).includes(initialized.protocolVersion)) throw new Error("This agent uses an unsupported ACP protocol version.");
+			await this.options.afterInitialize?.(connection, initialized);
 			// Chat admits only the orchestration server; file and terminal capabilities stay off.
 			// Orchestration is offered over HTTP only, so agents without HTTP MCP run without it rather than failing.
 			const http = Boolean(initialized.agentCapabilities?.mcpCapabilities?.http);
@@ -138,7 +153,11 @@ export class AcpAdapter implements AgentAdapter {
 			const openSession = async (): Promise<NewSessionResponse> => {
 				const timeout = setTimeout(() => connection.close(new Error("ACP session startup timed out.")), 30000);
 				try {
-					if (task.nativeSessionId) {
+					if (task.nativeSessionId && this.options.resume === "resume" && initialized.agentCapabilities?.sessionCapabilities?.resume) {
+						// Resume reopens the session without replaying its history as updates.
+						this.sessionId = task.nativeSessionId;
+						return { ...await connection.agent.request("session/resume", { sessionId: task.nativeSessionId, cwd, mcpServers }), sessionId: task.nativeSessionId };
+					} else if (task.nativeSessionId) {
 						if (!initialized.agentCapabilities?.loadSession) throw new Error("This agent cannot resume sessions. Start a new task.");
 						this.sessionId = task.nativeSessionId;
 						return { ...await connection.agent.request("session/load", { sessionId: task.nativeSessionId, cwd, mcpServers }), sessionId: task.nativeSessionId };
@@ -207,8 +226,12 @@ export class AcpAdapter implements AgentAdapter {
 			clearTimeout(startup); receiving = true;
 			const promptId = randomUUID();
 			const prompt: PromptRequest = { sessionId: session.sessionId, _meta: { promptId, requestId: promptId }, prompt: [...!task.nativeSessionId && servers.some(server => server.orchestration) ? [{ type: "text" as const, text: orchestrationInstructions }] : [], { type: "text", text: attachmentPrompt(text, attachments) }, ...attachments.filter(attachment => attachment.kind === "image").map(attachment => ({ type: "image" as const, data: attachment.dataUrl!.split(",")[1], mimeType: attachment.mimeType }))] };
+			const outcome = await this.options.promptOutcome?.(session.sessionId, promptId, callbacks);
 			promptSubmitted = true;
-			const result = await completion.run(session.sessionId, promptId, () => connection.agent.request("session/prompt", prompt), this.controller.signal);
+			// The full response carries the turn's usage; a Grok completion notification may finish the turn without one.
+			let response: PromptResponse | undefined;
+			const result = await completion.run(session.sessionId, promptId, async () => response = await connection.agent.request("session/prompt", prompt), this.controller.signal);
+			outcome?.(response?.stopReason === result.stopReason ? response : result as PromptResponse);
 			if (result.stopReason !== "end_turn") throw new Error(`ACP turn stopped: ${result.stopReason}.`);
 		} catch (error) { if (!promptSubmitted && !(error instanceof AgentInputRejectedError)) throw new AgentInputRejectedError(error instanceof Error ? error.message : "ACP setup failed.", { cause: error }); throw error; }
 		finally { clearTimeout(startup); connection.close(); child.kill(); await terminals.close(); }
