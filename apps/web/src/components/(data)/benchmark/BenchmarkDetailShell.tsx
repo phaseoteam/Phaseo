@@ -12,6 +12,7 @@ import ModelPageToc, { type ModelPageTocItem } from "@/components/(data)/model/M
 import BenchmarkEditButton from "./edit/BenchmarkEditButton";
 import { Link } from "@/i18n/navigation";
 import { publisherHref } from "@/lib/benchmarks/publishers";
+import { PublisherLogo } from "@/components/(data)/benchmark/PublisherLogo";
 
 interface BenchmarkDetailShellProps {
 	benchmark: BenchmarkPage;
@@ -80,7 +81,7 @@ export default function BenchmarkDetailShell({
 				<div id="benchmark-detail-primary-header" className="mb-6 flex w-full items-start justify-between gap-4">
 					<div className="flex min-w-0 items-center gap-4">
 						<div className={epochCapabilitiesIndex ? "flex h-14 w-44 shrink-0 items-center justify-center rounded-md border border-border/70 bg-card/40 px-3" : "flex size-14 shrink-0 items-center justify-center rounded-md border border-border/70 bg-card/40"}>
-							{artificialAnalysis ? <ArtificialAnalysisLogo size={32} /> : epochCapabilitiesIndex ? <><Image src="/benchmarks/epoch-ai.svg" alt="Epoch AI" width={150} height={26} className="h-[26px] w-auto dark:hidden" /><Image src="/benchmarks/epoch-ai_dark.svg" alt="" aria-hidden="true" width={150} height={26} className="hidden h-[26px] w-auto dark:block" /></> : <Trophy className="size-7 text-muted-foreground" />}
+							{artificialAnalysis ? <ArtificialAnalysisLogo size={32} /> : epochCapabilitiesIndex ? <><Image src="/benchmarks/epoch-ai.svg" alt="Epoch AI" width={150} height={26} className="h-[26px] w-auto dark:hidden" /><Image src="/benchmarks/epoch-ai_dark.svg" alt="" aria-hidden="true" width={150} height={26} className="hidden h-[26px] w-auto dark:block" /></> : publisher && publisherHref(publisher) ? <PublisherLogo publisher={publisher} size="lg" className="size-8" /> : <Trophy className="size-7 text-muted-foreground" />}
 						</div>
 						<div className="min-w-0">
 							<h1 className={`${artificialAnalysis ? "text-xl sm:text-2xl" : "text-2xl"} font-semibold tracking-tight md:text-3xl`}>

@@ -5,6 +5,7 @@ import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CATEGORY_SECTIONS, directoryCategories, normalizeCategory, type BenchmarkCategory } from "@/lib/benchmarks/boardResults";
 import { groupFamilies, type DirectoryFamily } from "@/lib/benchmarks/directoryFamilies";
@@ -138,15 +139,19 @@ export function BenchmarksDirectory({ entries }: { entries: BenchmarkDirectoryEn
 			<div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
 				<nav aria-label={t("directory.categories")} className="hidden lg:block">
 					{/* Scrolls on its own, so every category stays in reach beside a long list. */}
-					<div className="sticky top-20 max-h-[calc(100dvh-6rem)] space-y-4 overflow-y-auto overscroll-contain pb-4 pr-1 [scrollbar-width:thin]">
-						{categoryButton(null, inScope.length)}
-						{sections.map((section) => (
-							<div key={section.key} className="space-y-0.5">
-								<p className="px-2.5 pb-1 text-xs font-medium text-muted-foreground/80">{t(`directory.sections.${section.key}`)}</p>
-								{section.categories.map((key) => categoryButton(key, counted.get(key) ?? 0))}
+					<div className="sticky top-20">
+						<ScrollArea viewportClassName="max-h-[calc(100dvh-6rem)] overscroll-contain pr-3">
+							<div className="space-y-4 pb-4">
+								{categoryButton(null, inScope.length)}
+								{sections.map((section) => (
+									<div key={section.key} className="space-y-0.5">
+										<p className="px-2.5 pb-1 text-xs font-medium text-muted-foreground/80">{t(`directory.sections.${section.key}`)}</p>
+										{section.categories.map((key) => categoryButton(key, counted.get(key) ?? 0))}
+									</div>
+								))}
+								{counted.has("other") ? <div className="border-t pt-2">{categoryButton("other", counted.get("other") ?? 0)}</div> : null}
 							</div>
-						))}
-						{counted.has("other") ? <div className="border-t pt-2">{categoryButton("other", counted.get("other") ?? 0)}</div> : null}
+						</ScrollArea>
 					</div>
 				</nav>
 				<div className="lg:hidden">
