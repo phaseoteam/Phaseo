@@ -110,14 +110,18 @@ export const modelPageNoticeQuery = (modelId: string, includeHidden = false) =>
 		queryFn: () => fetchFrontendModelPageNotice(modelId, includeHidden).catch(() => null),
 	});
 
-/** Raw `fetchFrontendModelPricing(modelId, undefined, includeHidden)` (errors propagate). */
-export const modelPricingQuery = (modelId: string, includeHidden = false) =>
+/**
+ * Raw `fetchFrontendModelPricing(modelId, undefined, includeHidden)` (errors propagate).
+ * `includeExternal` adds external catalogue listings, for the provider table only; the hidden
+ * (admin) source already contains them.
+ */
+export const modelPricingQuery = (modelId: string, includeHidden = false, includeExternal = false) =>
 	queryOptions({
-		queryKey: [...catalogueModelRoot, "pricing", modelId, includeHidden] as const,
+		queryKey: [...catalogueModelRoot, "pricing", modelId, includeHidden, includeExternal] as const,
 		queryFn: () =>
 			includeHidden
 				? (getHiddenModelPricing({ data: modelId }) as ReturnType<typeof fetchFrontendModelPricing>)
-				: fetchFrontendModelPricing(modelId, undefined, false),
+				: fetchFrontendModelPricing(modelId, undefined, false, includeExternal),
 	});
 
 /** `fetchFrontendModelPerformance(modelId, 24)`; failures resolve to null (as the model page did). */

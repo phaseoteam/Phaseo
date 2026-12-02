@@ -1,7 +1,8 @@
 CREATE OR REPLACE FUNCTION public.get_v2_model_pricing (
   p_model_slug   text,
   p_region       text DEFAULT NULL::text,
-  p_service_tier text DEFAULT NULL::text
+  p_service_tier text DEFAULT NULL::text,
+  p_include_external boolean DEFAULT false
 )
   RETURNS SETOF jsonb
   LANGUAGE sql
@@ -14,7 +15,8 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing (
     from public.get_v2_model_pricing_without_stealth_redaction(
       p_model_slug,
       p_region,
-      p_service_tier
+      p_service_tier,
+      p_include_external
     ) as pricing(payload)
   ), marked as (
     select
@@ -114,10 +116,10 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing (
   from marked;
 $function$;
 
-GRANT EXECUTE ON FUNCTION "public"."get_v2_model_pricing"(text, text, text) TO "service_role";
+GRANT EXECUTE ON FUNCTION "public"."get_v2_model_pricing"(text, text, text, boolean) TO "service_role";
 
-REVOKE ALL ON FUNCTION "public"."get_v2_model_pricing"(text, text, text) FROM "postgres";
+REVOKE ALL ON FUNCTION "public"."get_v2_model_pricing"(text, text, text, boolean) FROM "postgres";
 
-GRANT EXECUTE ON FUNCTION "public"."get_v2_model_pricing"(text, text, text) TO "postgres";
+GRANT EXECUTE ON FUNCTION "public"."get_v2_model_pricing"(text, text, text, boolean) TO "postgres";
 
-REVOKE ALL ON FUNCTION "public"."get_v2_model_pricing"(text, text, text) FROM PUBLIC, "anon", "authenticated";
+REVOKE ALL ON FUNCTION "public"."get_v2_model_pricing"(text, text, text, boolean) FROM PUBLIC, "anon", "authenticated";

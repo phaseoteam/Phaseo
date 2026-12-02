@@ -1725,9 +1725,12 @@ publicModelsRouter.get("/:modelId/pricing", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
 		const requestedServiceTier = c.req.query("service_tier")?.trim().toLowerCase() || null;
-		const pricingRows = await sharedModelPricingRows(c.env, modelId, c.req.query("region")?.trim().toLowerCase() || null, requestedServiceTier);
+		const sourceShape = c.req.query("shape") === "source";
+		// The source shape feeds headline prices, so external listings never reach it.
+		const includeExternal = !sourceShape && c.req.query("include_external") === "true";
+		const pricingRows = await sharedModelPricingRows(c.env, modelId, c.req.query("region")?.trim().toLowerCase() || null, requestedServiceTier, includeExternal);
 		const providers = publicProviderPayload(pricingRows);
-		if (c.req.query("shape") === "source") {
+		if (sourceShape) {
 			return withPublicCache(c.json({
 				modelId,
 				provider_rows: providers.map((row) => row.provider).filter(Boolean),

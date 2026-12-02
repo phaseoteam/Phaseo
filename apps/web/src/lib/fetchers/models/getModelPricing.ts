@@ -274,10 +274,12 @@ export default async function getModelPricing(
     includeHidden: boolean,
     includeInternal = false,
 	signal?: AbortSignal,
+	// External providers are listings Phaseo cannot route to; only the provider table shows them.
+	includeExternal = false,
 ): Promise<ProviderPricing[]> {
 	if (!includeHidden && !includeInternal) {
 		return (await fetchPublicWebApi<{ providers: ProviderPricing[] }>(
-			`/api/_web/models/${encodeURIComponent(modelId)}/pricing`,
+			`/api/_web/models/${encodeURIComponent(modelId)}/pricing${includeExternal ? "?include_external=true" : ""}`,
 			{ signal },
 		)).providers;
 	}

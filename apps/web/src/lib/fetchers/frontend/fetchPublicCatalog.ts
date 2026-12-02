@@ -358,8 +358,9 @@ export async function fetchFrontendModelPricing(
 	modelId: string,
 	signal?: AbortSignal,
 	includeHidden = false,
+	includeExternal = false,
 ): Promise<ProviderPricing[]> {
-	return getModelPricing(modelId, includeHidden, includeHidden, signal);
+	return getModelPricing(modelId, includeHidden, includeHidden, signal, includeExternal);
 }
 
 export async function fetchFrontendModelPricingHistory(
