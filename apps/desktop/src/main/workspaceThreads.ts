@@ -83,7 +83,7 @@ export function childPrivileges(parent: Pick<Task, "mode" | "permissionMode">, r
 	return { mode: request.mode ?? parent.mode, permissionMode: request.permissionMode ?? parent.permissionMode };
 }
 /** Harnesses an agent can target by name; ACP agents need a configured agent and are only reachable by inheritance. */
-const delegationHarnesses = ["phaseo", "codex", "claude", "opencode", "pi", "cursor", "grok"] as const satisfies readonly Harness[];
+const delegationHarnesses = ["phaseo", "codex", "claude", "opencode", "pi", "cursor", "grok", "antigravity"] as const satisfies readonly Harness[];
 const accountRequired = (harness: Harness) => harness === "phaseo" || harness === "cursor";
 const harnessName: Partial<Record<Harness, string>> = { phaseo: "Phaseo", cursor: "Cursor" };
 const catalogBytes = 60000;
