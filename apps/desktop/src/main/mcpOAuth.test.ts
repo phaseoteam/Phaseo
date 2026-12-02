@@ -320,7 +320,7 @@ describe("MCP OAuth sign-in", () => {
 		const quiet = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
 			const url = String(input);
 			if (url === serverUrl) return new Response(null, { status: 401 });
-			if (url.startsWith(issuer)) throw new TypeError("fetch failed");
+			if (new URL(url).origin === new URL(issuer).origin) throw new TypeError("fetch failed");
 			return fake.fetchImpl(input, init);
 		}) as unknown as typeof fetch;
 		expect(await new McpOAuth(memoryVault(), quiet).check(http)).toBe("needs-sign-in");
