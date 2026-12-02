@@ -3927,6 +3927,7 @@
 		"selectTeam": "Sélectionner l'équipe",
 		"code": "Code",
 		"creditCodesInvoiceDisabled": "Les codes de crédit sont désactivés pour les équipes de facturation par facture.",
+		"creditCodesWorkspaceRestricted": "Ce compte est en cours d'examen, les codes de crédit ne peuvent donc pas être utilisés pour le moment. Contactez support@phaseo.app si vous pensez qu'il s'agit d'une erreur.",
 		"enterCreditCode": "Entrez un code de crédit.",
 		"selectTeamError": "Sélectionnez un team.",
 		"selectedTeam": "équipe sélectionnée",
@@ -8272,14 +8273,16 @@
 	},
 	"accountReview": {
 		"title": "Votre compte est en cours d'examen",
-		"body": "Nous avons suspendu cet espace de travail le temps de l'examiner. Vous pouvez toujours vous connecter, mais vous ne pouvez pas utiliser l'API, créer de clés ni apporter de modifications avant la fin de l'examen.",
+		"body": "Nous avons suspendu certaines fonctionnalités pendant l'examen de cet espace de travail. Les requêtes API, le chat, les achats, les codes de crédit, les invitations et les intégrations sortantes comme les webhooks sont suspendus. Vous pouvez toujours vous connecter, consulter vos journaux et votre utilisation, et gérer vos paramètres et vos clés.",
 		"contactPrompt": "Si vous pensez qu'il s'agit d'une erreur, contactez-nous et nous examinerons la situation.",
 		"emailSupport": "Écrire au support",
-		"contactForm": "Formulaire de contact"
+		"contactForm": "Formulaire de contact",
+		"banner": "Ce compte est en cours d'examen. Les requêtes API, le chat et les achats sont suspendus.",
+		"bannerContact": "Contacter le support"
 	},
 	"workspaceRestrictions": {
 		"title": "Restrictions des espaces de travail",
-		"description": "Les membres d'un espace de travail restreint peuvent se connecter, mais ne voient qu'une page indiquant que le compte est en cours d'examen. Ses clés API sont refusées en une minute environ et les modifications du compte sont bloquées. Lever la restriction rétablit l'accès complet ; rien n'est supprimé.",
+		"description": "Les membres d'un espace de travail restreint peuvent se connecter et utiliser le tableau de bord, mais ses clés API sont refusées en une minute environ, et le chat, les achats, les codes de crédit, les invitations, les applications OAuth et les intégrations sortantes sont bloqués. Lever la restriction rétablit l'accès complet ; rien n'est supprimé.",
 		"restrictedList": "Espaces de travail restreints",
 		"results": "Résultats de recherche",
 		"searchLabel": "Rechercher un espace de travail",

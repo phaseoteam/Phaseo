@@ -2,7 +2,7 @@ import { getSupabaseActor } from "@/lib/oauth/service";
 import type { AuthSuccess } from "@/pipeline/before/auth";
 import { getSupabaseAdmin } from "@/runtime/env";
 import { json } from "@/routes/utils";
-import { isMutatingMethod, isRestrictedRevocationRequest, workspaceRestrictedResponse } from "@/pipeline/before/guards";
+import { refuseRestrictedWorkspaces, restrictedBlockedRequestWorkspaces, workspaceRestrictedResponse } from "@/pipeline/before/guards";
 import { requestIdFor } from "@/runtime/request-id";
 
 // The dashboard calls a few control routes through web-api with the signed-in
@@ -49,10 +49,15 @@ export async function authenticateDashboardSession(req: Request, scopes: string[
 	const access = await workspaceAccess(workspaceId, actor.userId);
 	if (access === null) return json({ error: "forbidden" }, 403, NO_STORE);
 	const { role } = access;
-	// Restricted mode: members (and staff acting as them) can read and revoke existing
-	// credentials, but no other dashboard write goes through.
-	if (access.restricted && isMutatingMethod(req.method) && !isRestrictedRevocationRequest(req.method, req.url)) {
-		return workspaceRestrictedResponse({ workspaceId, requestId: requestIdFor(req) });
+	// Restricted mode: only the writes that bring money in or send requests or email somewhere the
+	// account chooses are refused (see RESTRICTED_BLOCKED_ROUTES); everything else goes through.
+	const blocked = restrictedBlockedRequestWorkspaces(req.method, req.url);
+	if (blocked) {
+		if (access.restricted) return workspaceRestrictedResponse({ workspaceId, requestId: requestIdFor(req) });
+		if (blocked.pathWorkspaceId && blocked.pathWorkspaceId !== workspaceId) {
+			const refused = await refuseRestrictedWorkspaces({ workspaceIds: [blocked.pathWorkspaceId], requestId: requestIdFor(req) });
+			if (refused) return refused;
+		}
 	}
 	return {
 		role,

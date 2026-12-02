@@ -58,8 +58,10 @@ export default function CreditTopupReviewActions(props: {
 	resume?: boolean;
 	declaredCountryCode: string | null;
 	copy: CreditTopupReviewCopy;
+	/** The workspace is under review: it can't pay, so only Decline is offered (the notice is shown above). */
+	restricted?: boolean;
 }) {
-	const { id, token, flow, resume = false, declaredCountryCode, copy } = props;
+	const { id, token, flow, resume = false, declaredCountryCode, copy, restricted = false } = props;
 	const router = useRouter();
 	const [countryCode, setCountryCode] = useState(declaredCountryCode ?? "");
 	const [busy, setBusy] = useState<"confirm" | "decline" | null>(null);
@@ -132,6 +134,19 @@ export default function CreditTopupReviewActions(props: {
 	if (outcome === "processing") return <Callout tone="info" role="status" title={copy.processingTitle}>{copy.processingBody}</Callout>;
 	if (outcome === "failed") return <Callout tone="critical" role="alert" title={copy.failedTitle}>{copy.failedBody}</Callout>;
 	if (outcome === "authentication_failed") return <Callout tone="critical" role="alert" title={copy.failedTitle}>{copy.authenticationFailed}</Callout>;
+
+	if (restricted) {
+		if (resume) return null;
+		return (
+			<div className="space-y-4">
+				{outcome === "not_pending" ? <Callout tone="warning" role="alert">{copy.notPending}</Callout> : null}
+				{outcome === "error" ? <Callout tone="critical" role="alert">{copy.genericError}</Callout> : null}
+				<Button className="rounded-md" variant="outline" onClick={decline} disabled={busy !== null}>
+					{copy.decline}
+				</Button>
+			</div>
+		);
+	}
 
 	return (
 		<div className="space-y-4">

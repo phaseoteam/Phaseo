@@ -14,7 +14,6 @@ import { getSettingsMessages } from "@/i18n/settings";
 import { isPublicLocale, type PublicLocale } from "@/i18n/routing";
 import { PrivateSettingsProvider } from "@/components/(gateway)/settings/PrivateSettingsQuery";
 import { settingsLayoutQuery } from "./settings.functions";
-import { WorkspaceReviewGate } from "@/features/account-review/AccountUnderReview";
 
 export async function getSettingsLayoutMetadata({ params }: RouteMetadataInput) {
 	const { locale } = params;
@@ -29,7 +28,7 @@ export default function SettingsLayout() {
 	if (!data.signedIn) return null;
 
 	return (
-		<WorkspaceReviewGate>
+		<>
 			<NoFooterStyle />
 
 			<SidebarProvider defaultOpen className="flex min-h-[calc(100dvh-var(--site-header-height,3.75rem)-var(--site-notice-height,0px)-1px)] overflow-visible">
@@ -53,6 +52,6 @@ export default function SettingsLayout() {
 					</div>
 				</SidebarInset>
 			</SidebarProvider>
-		</WorkspaceReviewGate>
+		</>
 	);
 }

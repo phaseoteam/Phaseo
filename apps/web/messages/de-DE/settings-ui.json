@@ -3927,6 +3927,7 @@
 		"selectTeam": "Team auswählen",
 		"code": "Code",
 		"creditCodesInvoiceDisabled": "Guthabencodes sind für Teams mit Rechnungsabrechnung deaktiviert.",
+		"creditCodesWorkspaceRestricted": "Dieses Konto wird überprüft, daher können gerade keine Guthabencodes eingelöst werden. Wende dich an support@phaseo.app, wenn du glaubst, dass es sich um einen Fehler handelt.",
 		"enterCreditCode": "Gib einen Guthabencode ein.",
 		"selectTeamError": "Wähle ein Team aus.",
 		"selectedTeam": "ausgewählten Team",
@@ -8272,14 +8273,16 @@
 	},
 	"accountReview": {
 		"title": "Dein Konto wird überprüft",
-		"body": "Wir haben diesen Arbeitsbereich für eine Überprüfung pausiert. Du kannst dich weiterhin anmelden, aber bis zum Abschluss der Überprüfung keine API nutzen, keine Schlüssel erstellen und keine Änderungen vornehmen.",
+		"body": "Wir haben einige Funktionen pausiert, während wir diesen Arbeitsbereich überprüfen. API-Anfragen, Chat, Käufe, Guthabencodes, Einladungen und ausgehende Integrationen wie Webhooks sind pausiert. Du kannst dich weiterhin anmelden, deine Logs und Nutzung ansehen und deine Einstellungen und Schlüssel verwalten.",
 		"contactPrompt": "Wenn du glaubst, dass es sich um einen Fehler handelt, kontaktiere uns und wir sehen es uns an.",
 		"emailSupport": "Support per E-Mail",
-		"contactForm": "Kontaktformular"
+		"contactForm": "Kontaktformular",
+		"banner": "Dieses Konto wird überprüft. API-Anfragen, Chat und Käufe sind pausiert.",
+		"bannerContact": "Support kontaktieren"
 	},
 	"workspaceRestrictions": {
 		"title": "Arbeitsbereich-Sperren",
-		"description": "Mitglieder eines gesperrten Arbeitsbereichs können sich anmelden, sehen aber nur eine Seite mit dem Hinweis, dass das Konto überprüft wird. Seine API-Schlüssel werden innerhalb von etwa einer Minute abgelehnt und Kontoänderungen sind blockiert. Das Aufheben der Sperre stellt den vollen Zugriff wieder her; es wird nichts gelöscht.",
+		"description": "Mitglieder eines gesperrten Arbeitsbereichs können sich anmelden und das Dashboard nutzen, aber seine API-Schlüssel werden innerhalb von etwa einer Minute abgelehnt, und Chat, Käufe, Guthabencodes, Einladungen, OAuth-Apps und ausgehende Integrationen sind blockiert. Das Aufheben der Sperre stellt den vollen Zugriff wieder her; es wird nichts gelöscht.",
 		"restrictedList": "Gesperrte Arbeitsbereiche",
 		"results": "Suchergebnisse",
 		"searchLabel": "Arbeitsbereich suchen",

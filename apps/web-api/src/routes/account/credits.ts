@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { requireUser } from "@/auth/requireUser";
-import { isWriteMethod, WorkspaceRestrictedError } from "@/auth/restrictedWorkspace";
+import { refuseIfWorkspaceRestricted } from "@/auth/restrictedWorkspace";
 import { getAuthenticatedDataClient, getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -40,7 +40,12 @@ function cookieValue(request: Request, name: string): string | null {
 	return null;
 }
 
-async function requireWorkspace(c: { req: { raw: Request; query: (key: string) => string | undefined }; env: Env }) {
+/**
+ * The signed-in member's workspace for a credits route. refuseRestricted is for the actions restricted mode
+ * refuses (money in, notification destinations): they throw for a restricted workspace, and fail closed when its
+ * status can't be read. Every other credits route never looks the status up.
+ */
+async function requireWorkspace(c: { req: { raw: Request; query: (key: string) => string | undefined }; env: Env }, options: { refuseRestricted?: boolean } = {}) {
 	const user = await requireUser(c.req.raw, c.env);
 	const workspaceId = c.req.query("workspaceId")?.trim()
 		?? cookieValue(c.req.raw, "activeWorkspaceId")?.trim();
@@ -55,11 +60,7 @@ async function requireWorkspace(c: { req: { raw: Request; query: (key: string) =
 		.eq("user_id", user.id)
 		.maybeSingle();
 	if (error || !data) return null;
-	if (isWriteMethod(c.req.raw.method)) {
-		const workspace = await client.from("workspaces").select("restricted_at").eq("id", workspaceId).maybeSingle();
-		if (workspace.error) return null;
-		if (workspace.data?.restricted_at) throw new WorkspaceRestrictedError(workspaceId);
-	}
+	if (options.refuseRestricted) await refuseIfWorkspaceRestricted(client, workspaceId);
 	return { client, user, userClient, workspaceId };
 }
 
@@ -214,7 +215,7 @@ creditsRouter.get("/tier-summary", async (c) => {
 creditsRouter.put("/auto-top-up", async (c) => {
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
 	const workspaceId = String(body.workspaceId ?? "").trim();
-	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env });
+	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env }, { refuseRestricted: body.enabled !== false });
 	if (!context) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const membership = await context.client.from("workspace_members").select("role").eq("workspace_id", workspaceId).eq("user_id", context.user.id).maybeSingle();
 	if (membership.error || !["owner", "admin"].includes(String(membership.data?.role ?? "").toLowerCase())) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
@@ -300,7 +301,7 @@ creditsRouter.put("/notification-preferences", async (c) => {
 creditsRouter.post("/notification-destinations", async (c) => {
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
 	const workspaceId = String(body.workspaceId ?? "").trim();
-	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env });
+	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env }, { refuseRestricted: true });
 	if (!context) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const membership = await context.client.from("workspace_members").select("role").eq("workspace_id", workspaceId).eq("user_id", context.user.id).maybeSingle();
 	if (membership.error || !["owner", "admin"].includes(String(membership.data?.role ?? "").toLowerCase())) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
@@ -372,7 +373,7 @@ creditsRouter.put("/notification-routes/:eventKind", async (c) => {
 creditsRouter.post("/notification-destinations/test", async (c) => {
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
 	const workspaceId = String(body.workspaceId ?? "").trim();
-	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env });
+	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env }, { refuseRestricted: true });
 	if (!context) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const membership = await context.client.from("workspace_members").select("role").eq("workspace_id", workspaceId).eq("user_id", context.user.id).maybeSingle();
 	if (membership.error || !["owner", "admin"].includes(String(membership.data?.role ?? "").toLowerCase())) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
@@ -396,7 +397,7 @@ creditsRouter.post("/notification-destinations/test", async (c) => {
 creditsRouter.post("/notification-destinations/:destinationId/test", async (c) => {
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
 	const workspaceId = String(body.workspaceId ?? "").trim();
-	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env });
+	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env }, { refuseRestricted: true });
 	if (!context) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const membership = await context.client.from("workspace_members").select("role").eq("workspace_id", workspaceId).eq("user_id", context.user.id).maybeSingle();
 	if (membership.error || !["owner", "admin"].includes(String(membership.data?.role ?? "").toLowerCase())) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
@@ -422,7 +423,7 @@ creditsRouter.post("/redeem", async (c) => {
 	const workspaceId = String(body.workspaceId ?? "").trim();
 	const code = String(body.code ?? "").trim().toUpperCase();
 	if (!/^[A-Z0-9_-]{2,}$/.test(code)) return c.json({ status: "invalid_code_format", message: "Credit code format is invalid." }, 400, PRIVATE_NO_STORE_HEADERS);
-	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env });
+	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env }, { refuseRestricted: true });
 	if (!context) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const result = await context.userClient.rpc("redeem_credit_code", { p_code: code, p_workspace_id: workspaceId });
 	if (result.error) return c.json({ status: "error", message: "We could not redeem that credit code right now." }, 503, PRIVATE_NO_STORE_HEADERS);

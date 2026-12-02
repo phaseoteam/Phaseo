@@ -3927,6 +3927,7 @@
 		"selectTeam": "Seleccionar equipo",
 		"code": "Código",
 		"creditCodesInvoiceDisabled": "Los códigos de crédito están deshabilitados para los equipos que usan facturación con factura.",
+		"creditCodesWorkspaceRestricted": "Esta cuenta está en revisión, así que ahora no se pueden canjear códigos de crédito. Escribe a support@phaseo.app si crees que es un error.",
 		"enterCreditCode": "Introduce un código de crédito.",
 		"selectTeamError": "Selecciona un equipo.",
 		"selectedTeam": "equipo seleccionado",
@@ -8272,14 +8273,16 @@
 	},
 	"accountReview": {
 		"title": "Tu cuenta está en revisión",
-		"body": "Hemos pausado este espacio de trabajo mientras lo revisamos. Puedes seguir iniciando sesión, pero no puedes usar la API, crear claves ni hacer cambios hasta que termine la revisión.",
+		"body": "Hemos pausado algunas funciones mientras revisamos este espacio de trabajo. Las solicitudes a la API, el chat, las compras, los códigos de crédito, las invitaciones y las integraciones salientes, como los webhooks, están en pausa. Puedes seguir iniciando sesión, ver tus registros y tu uso, y gestionar tus ajustes y claves.",
 		"contactPrompt": "Si crees que se trata de un error, ponte en contacto con nosotros y lo revisaremos.",
 		"emailSupport": "Escribir a soporte",
-		"contactForm": "Formulario de contacto"
+		"contactForm": "Formulario de contacto",
+		"banner": "Esta cuenta está en revisión. Las solicitudes a la API, el chat y las compras están en pausa.",
+		"bannerContact": "Contactar con soporte"
 	},
 	"workspaceRestrictions": {
 		"title": "Restricciones de espacios de trabajo",
-		"description": "Los miembros de un espacio de trabajo restringido pueden iniciar sesión, pero solo ven una página de cuenta en revisión. Sus claves de API se rechazan en aproximadamente un minuto y los cambios en la cuenta quedan bloqueados. Quitar la restricción devuelve el acceso completo; no se elimina nada.",
+		"description": "Los miembros de un espacio de trabajo restringido pueden iniciar sesión y usar el panel, pero sus claves de API se rechazan en aproximadamente un minuto, y el chat, las compras, los códigos de crédito, las invitaciones, las aplicaciones OAuth y las integraciones salientes quedan bloqueados. Quitar la restricción restablece el acceso completo; no se elimina nada.",
 		"restrictedList": "Espacios de trabajo restringidos",
 		"results": "Resultados de la búsqueda",
 		"searchLabel": "Buscar un espacio de trabajo",

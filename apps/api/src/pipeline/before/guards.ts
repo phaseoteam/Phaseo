@@ -280,37 +280,58 @@ export function isMutatingMethod(method: string): boolean {
 }
 
 /**
- * Writes that only take access away, so a restricted workspace can still shut off credentials
- * it already has: deleting an API key (and clearing its cache entry), a management key, a BYOK
- * provider key, an OAuth client, a workload identity trust policy or an authorised app, and
- * revoking a SCIM token. Matched on method plus the path under /v1 (the control routes mount
- * at the root of /v1). Everything else that creates or changes something stays refused.
+ * Restricted mode is a denylist: a restricted workspace keeps every control-plane read and write
+ * (keys, management keys, BYOK, settings, presets, deletions, ...) except the ones below, which
+ * either bring money in or make Phaseo send requests or email somewhere the account chooses.
+ * Inference is refused separately, by the gateway context (guardContext). Matched on method plus
+ * the path under /v1 (the control routes mount at the root of /v1). A named `workspace` group
+ * names a workspace in the path, which is checked as well as the caller's own.
  */
-const RESTRICTED_REVOCATION_ROUTES: ReadonlyArray<{ method: string; path: RegExp }> = [
-	{ method: "DELETE", path: /^\/keys\/[^/]+$/ },
-	{ method: "POST", path: /^\/keys\/[^/]+\/invalidate$/ },
-	{ method: "DELETE", path: /^\/management-keys\/[^/]+$/ },
-	{ method: "DELETE", path: /^\/byok\/[^/]+$/ },
-	{ method: "DELETE", path: /^\/identity\/scim\/tokens\/[^/]+$/ },
-	{ method: "DELETE", path: /^\/oauth-clients\/[^/]+$/ },
-	{ method: "DELETE", path: /^\/workload-identity\/policies\/[^/]+$/ },
-	{ method: "DELETE", path: /^\/me\/authorized-apps\/[^/]+$/ },
+const RESTRICTED_BLOCKED_ROUTES: ReadonlyArray<{ method: string; path: RegExp }> = [
+	// Money in: agent and CLI top-ups.
+	{ method: "POST", path: /^\/credits\/topups$/ },
+	// Growing the team: invites email whoever the account picks, approving a join request adds them.
+	{ method: "POST", path: /^\/workspaces\/(?<workspace>[^/]+)\/invites$/ },
+	{ method: "POST", path: /^\/workspaces\/(?<workspace>[^/]+)\/join-requests\/[^/]+\/approve$/ },
+	// Bulk member add approves pending join requests too (management_decide_workspace_join_request).
+	{ method: "POST", path: /^\/workspaces\/(?<workspace>[^/]+)\/members\/add$/ },
+	// OAuth clients put the account's name and redirect URLs on Phaseo's consent screen.
+	{ method: "POST", path: /^\/oauth-clients$/ },
+	{ method: "PATCH", path: /^\/oauth-clients\/[^/]+$/ },
+	// Webhook endpoints, observability (broadcast) destinations and notification destinations send
+	// requests or email to a target the account chooses; so do their test and sample sends.
+	{ method: "POST", path: /^\/webhook-endpoints$/ },
+	{ method: "PATCH", path: /^\/webhook-endpoints\/[^/]+$/ },
+	{ method: "POST", path: /^\/webhook-endpoints\/[^/]+\/test$/ },
+	{ method: "POST", path: /^\/observability\/destinations(?:\/test|\/[^/]+\/(?:test|sample))?$/ },
+	{ method: "PATCH", path: /^\/observability\/destinations\/[^/]+$/ },
+	{ method: "POST", path: /^\/notifications\/destinations(?:\/test|\/[^/]+\/test)?$/ },
+	{ method: "POST", path: /^\/spend-rules\/[^/]+\/test$/ },
 ];
 
-/** True for the credential revocations a restricted workspace may still make. */
-export function isRestrictedRevocationRequest(method: string, url: string): boolean {
+/**
+ * The workspaces to check when a request is one restricted mode refuses (the caller's own plus any
+ * named in the path); null for everything a restricted workspace may still do.
+ */
+export function restrictedBlockedRequestWorkspaces(method: string, url: string): { pathWorkspaceId: string | null } | null {
+	if (!isMutatingMethod(method)) return null;
 	let pathname: string;
 	try {
 		pathname = new URL(url).pathname;
 	} catch {
-		return false;
+		return null;
 	}
 	const path = pathname.replace(/\/+$/, "").replace(/^\/v1(?=\/)/, "").replace(/^\/control(?=\/)/, "");
 	const upper = method.toUpperCase();
-	return RESTRICTED_REVOCATION_ROUTES.some((route) => route.method === upper && route.path.test(path));
+	for (const route of RESTRICTED_BLOCKED_ROUTES) {
+		if (route.method !== upper) continue;
+		const match = route.path.exec(path);
+		if (match) return { pathWorkspaceId: match.groups?.workspace ? decodeURIComponent(match.groups.workspace) : null };
+	}
+	return null;
 }
 
-/** A failed restriction lookup on a write: temporary, so the caller retries rather than giving up. */
+/** A failed restriction lookup on a refused action: temporary, so the caller retries rather than giving up. */
 export function workspaceRestrictionUnavailableResponse(args: { workspaceId: string; requestId: string }): Response {
 	const status = 503;
 	const body = withErrorObject({
@@ -326,30 +347,50 @@ export function workspaceRestrictionUnavailableResponse(args: { workspaceId: str
 	});
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
- * Control-plane writes for a restricted workspace get the same 403 workspace_restricted as its
- * gateway requests; reads and credential revocations stay open. Null when the request may go
- * ahead. A failed lookup on a write fails closed with a retryable 503: not every write is
- * covered by the database backstop (private.refuse_restricted_workspace_write), presets for one.
+ * 403 workspace_restricted when any of the workspaces is restricted, a retryable 503 when the lookup
+ * fails (fail closed: only actions restricted mode refuses call this), else null.
+ */
+export async function refuseRestrictedWorkspaces(args: { workspaceIds: string[]; requestId: string }): Promise<Response | null> {
+	const workspaceIds = [...new Set(args.workspaceIds.filter(Boolean))];
+	if (!workspaceIds.length) return null;
+	const primary = workspaceIds[0]!;
+	// Path identifiers may be slugs (the workspace routes accept either); workspaces.id is a uuid column,
+	// so slugs are looked up by slug rather than breaking the id filter.
+	const ids = workspaceIds.filter((value) => UUID_PATTERN.test(value));
+	const slugs = workspaceIds.filter((value) => !UUID_PATTERN.test(value)).map((value) => value.trim().toLowerCase());
+	try {
+		const admin = getSupabaseAdmin();
+		const lookups = await Promise.all([
+			ids.length ? admin.from("workspaces").select("id,restricted_at").in("id", ids) : Promise.resolve({ data: [], error: null }),
+			slugs.length ? admin.from("workspaces").select("id,restricted_at").in("slug", slugs) : Promise.resolve({ data: [], error: null }),
+		]);
+		const failed = lookups.find((lookup) => lookup.error);
+		if (failed?.error) {
+			console.warn("workspace_restriction_lookup_failed", { workspaceIds, error: failed.error.message });
+			return workspaceRestrictionUnavailableResponse({ workspaceId: primary, requestId: args.requestId });
+		}
+		const data = lookups.flatMap((lookup) => (lookup.data ?? []) as Array<{ id?: string; restricted_at?: string | null }>);
+		const restricted = data.find((row) => row.restricted_at);
+		return restricted ? workspaceRestrictedResponse({ workspaceId: String(restricted.id ?? primary), requestId: args.requestId }) : null;
+	} catch (error) {
+		console.warn("workspace_restriction_lookup_failed", { workspaceIds, error: String(error) });
+		return workspaceRestrictionUnavailableResponse({ workspaceId: primary, requestId: args.requestId });
+	}
+}
+
+/**
+ * Control-plane requests restricted mode refuses (RESTRICTED_BLOCKED_ROUTES) get the same 403
+ * workspace_restricted as the workspace's gateway requests. Everything else returns null without
+ * a lookup, so allowed actions never depend on it.
  */
 export async function guardWorkspaceNotRestricted(args: { method: string; url?: string; workspaceId: string; requestId: string }): Promise<Response | null> {
-	if (!isMutatingMethod(args.method) || !args.workspaceId) return null;
-	if (args.url && isRestrictedRevocationRequest(args.method, args.url)) return null;
-	try {
-		const { data, error } = await getSupabaseAdmin()
-			.from("workspaces")
-			.select("restricted_at")
-			.eq("id", args.workspaceId)
-			.maybeSingle();
-		if (error) {
-			console.warn("workspace_restriction_lookup_failed", { workspaceId: args.workspaceId, error: error.message });
-			return workspaceRestrictionUnavailableResponse(args);
-		}
-		return (data as { restricted_at?: string | null } | null)?.restricted_at ? workspaceRestrictedResponse(args) : null;
-	} catch (error) {
-		console.warn("workspace_restriction_lookup_failed", { workspaceId: args.workspaceId, error: String(error) });
-		return workspaceRestrictionUnavailableResponse(args);
-	}
+	if (!args.url) return null;
+	const blocked = restrictedBlockedRequestWorkspaces(args.method, args.url);
+	if (!blocked) return null;
+	return refuseRestrictedWorkspaces({ workspaceIds: [args.workspaceId, blocked.pathWorkspaceId ?? ""], requestId: args.requestId });
 }
 
 /** Seconds until a key cap or workspace budget window resets, for Retry-After; null when it never resets. */
@@ -582,8 +623,8 @@ export async function guardManagementAuth(req: Request, options: GuardAuthOption
         const { reason, message } = auth as AuthFailure;
         return { ok: false, response: err("unauthorised", { reason, ...(message ? { message } : {}), request_id: requestId }) };
     }
-    // Restricted mode: every control route that authenticates here (keys, management keys,
-    // presets, guardrails, workspaces, ...) refuses writes for a restricted workspace.
+    // Restricted mode: the control routes that bring money in or send requests or email somewhere
+    // the account chooses refuse a restricted workspace; everything else goes ahead.
     if (!auth.internal) {
         const restricted = await guardWorkspaceNotRestricted({ method: req.method, url: req.url, workspaceId: auth.workspaceId, requestId });
         if (restricted) return { ok: false, response: restricted };

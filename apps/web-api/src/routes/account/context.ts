@@ -1,7 +1,7 @@
 import { requireUser, type AuthenticatedUser } from "@/auth/requireUser";
 import { getAuthenticatedDataClient, getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
-import { isRestrictedRevocationRequest, isWriteMethod, WorkspaceRestrictedError } from "@/auth/restrictedWorkspace";
+import { isRestrictedSettingsRequest, WorkspaceRestrictedError } from "@/auth/restrictedWorkspace";
 
 export type AccountWorkspaceContext = {
 	user: AuthenticatedUser;
@@ -56,9 +56,9 @@ export async function requireAccountWorkspace(args: {
 	if (membershipResult.error || workspaceResult.error) return null;
 	const isOwner = workspaceResult.data?.owner_user_id === user.id;
 	if (!membershipResult.data && !isOwner) return null;
-	// Restricted mode: members may read and revoke existing credentials, but no route may otherwise change a
-	// restricted workspace.
-	if (workspaceResult.data?.restricted_at && isWriteMethod(args.request.method) && !isRestrictedRevocationRequest(args.request)) {
+	// Restricted mode: only the settings writes that make Phaseo send invites, requests or email somewhere the
+	// account chooses are refused (RESTRICTED_SETTINGS_ROUTES); everything else goes ahead.
+	if (workspaceResult.data?.restricted_at && isRestrictedSettingsRequest(args.request)) {
 		throw new WorkspaceRestrictedError(workspaceId);
 	}
 	return {
