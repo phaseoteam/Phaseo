@@ -2,7 +2,7 @@
   "version": 1,
   "locales": {
     "ar": {
-      "@openapi": "0e226d8caade9a611f8a89b8671b10c2f1b3a9e2df5f7f6cda17e4936972e8f1",
+      "@openapi": "9207d924ac1eb4575d11d0e5ecf52e14b5bf785a40ea600997a2b90bed306598",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -388,7 +388,7 @@
       "guides/provider-qualified-models.mdx": "73e1e12275b916546abb7aab3d937cc4776a97114463a6deb9d9a164ed619116",
       "guides/provider-statuses.mdx": "4ffd47b3b35ace686ebc81cea3bcfdd68ecda7a371205f74a9e4ed7da762af30",
       "guides/quantization.mdx": "e60ba072b9b6c251ff6a6d6717281e901b09a23ab2383dfac42d533306dd7bf8",
-      "guides/realtime-voice.mdx": "c138bc7da5ffaafbc2c3cb86dd12224229d2daee1969f79a921a8a067af3f3c6",
+      "guides/realtime-voice.mdx": "c832e1293f64c2648407537eb67a004df28313b4daeb50f37d456fdc7cfbd5e9",
       "guides/reasoning-effort.mdx": "2f9c03ebf8612e954c7ae7777cfa08a7fa06e4304e13e3bfc7c3ff842aad1340",
       "guides/regional-routing.mdx": "6b43d5748bd76daec5f41a1100852c873140e61e21e47c6260398d7184b3236c",
       "guides/request-classifiers.mdx": "9f38757f523aa71a0afb41a8f885ef29e066811d3bfe99158655a6a8f2453dcc",
@@ -497,7 +497,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "de": {
-      "@openapi": "0e226d8caade9a611f8a89b8671b10c2f1b3a9e2df5f7f6cda17e4936972e8f1",
+      "@openapi": "9207d924ac1eb4575d11d0e5ecf52e14b5bf785a40ea600997a2b90bed306598",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -883,7 +883,7 @@
       "guides/provider-qualified-models.mdx": "73e1e12275b916546abb7aab3d937cc4776a97114463a6deb9d9a164ed619116",
       "guides/provider-statuses.mdx": "4ffd47b3b35ace686ebc81cea3bcfdd68ecda7a371205f74a9e4ed7da762af30",
       "guides/quantization.mdx": "e60ba072b9b6c251ff6a6d6717281e901b09a23ab2383dfac42d533306dd7bf8",
-      "guides/realtime-voice.mdx": "c138bc7da5ffaafbc2c3cb86dd12224229d2daee1969f79a921a8a067af3f3c6",
+      "guides/realtime-voice.mdx": "c832e1293f64c2648407537eb67a004df28313b4daeb50f37d456fdc7cfbd5e9",
       "guides/reasoning-effort.mdx": "2f9c03ebf8612e954c7ae7777cfa08a7fa06e4304e13e3bfc7c3ff842aad1340",
       "guides/regional-routing.mdx": "6b43d5748bd76daec5f41a1100852c873140e61e21e47c6260398d7184b3236c",
       "guides/request-classifiers.mdx": "9f38757f523aa71a0afb41a8f885ef29e066811d3bfe99158655a6a8f2453dcc",
@@ -992,7 +992,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "es": {
-      "@openapi": "0e226d8caade9a611f8a89b8671b10c2f1b3a9e2df5f7f6cda17e4936972e8f1",
+      "@openapi": "9207d924ac1eb4575d11d0e5ecf52e14b5bf785a40ea600997a2b90bed306598",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -1378,7 +1378,7 @@
       "guides/provider-qualified-models.mdx": "73e1e12275b916546abb7aab3d937cc4776a97114463a6deb9d9a164ed619116",
       "guides/provider-statuses.mdx": "4ffd47b3b35ace686ebc81cea3bcfdd68ecda7a371205f74a9e4ed7da762af30",
       "guides/quantization.mdx": "e60ba072b9b6c251ff6a6d6717281e901b09a23ab2383dfac42d533306dd7bf8",
-      "guides/realtime-voice.mdx": "c138bc7da5ffaafbc2c3cb86dd12224229d2daee1969f79a921a8a067af3f3c6",
+      "guides/realtime-voice.mdx": "c832e1293f64c2648407537eb67a004df28313b4daeb50f37d456fdc7cfbd5e9",
       "guides/reasoning-effort.mdx": "2f9c03ebf8612e954c7ae7777cfa08a7fa06e4304e13e3bfc7c3ff842aad1340",
       "guides/regional-routing.mdx": "6b43d5748bd76daec5f41a1100852c873140e61e21e47c6260398d7184b3236c",
       "guides/request-classifiers.mdx": "9f38757f523aa71a0afb41a8f885ef29e066811d3bfe99158655a6a8f2453dcc",
@@ -1487,7 +1487,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "fr": {
-      "@openapi": "0e226d8caade9a611f8a89b8671b10c2f1b3a9e2df5f7f6cda17e4936972e8f1",
+      "@openapi": "9207d924ac1eb4575d11d0e5ecf52e14b5bf785a40ea600997a2b90bed306598",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -1873,7 +1873,7 @@
       "guides/provider-qualified-models.mdx": "73e1e12275b916546abb7aab3d937cc4776a97114463a6deb9d9a164ed619116",
       "guides/provider-statuses.mdx": "4ffd47b3b35ace686ebc81cea3bcfdd68ecda7a371205f74a9e4ed7da762af30",
       "guides/quantization.mdx": "e60ba072b9b6c251ff6a6d6717281e901b09a23ab2383dfac42d533306dd7bf8",
-      "guides/realtime-voice.mdx": "c138bc7da5ffaafbc2c3cb86dd12224229d2daee1969f79a921a8a067af3f3c6",
+      "guides/realtime-voice.mdx": "c832e1293f64c2648407537eb67a004df28313b4daeb50f37d456fdc7cfbd5e9",
       "guides/reasoning-effort.mdx": "2f9c03ebf8612e954c7ae7777cfa08a7fa06e4304e13e3bfc7c3ff842aad1340",
       "guides/regional-routing.mdx": "6b43d5748bd76daec5f41a1100852c873140e61e21e47c6260398d7184b3236c",
       "guides/request-classifiers.mdx": "9f38757f523aa71a0afb41a8f885ef29e066811d3bfe99158655a6a8f2453dcc",
@@ -1982,7 +1982,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "hi": {
-      "@openapi": "0e226d8caade9a611f8a89b8671b10c2f1b3a9e2df5f7f6cda17e4936972e8f1",
+      "@openapi": "9207d924ac1eb4575d11d0e5ecf52e14b5bf785a40ea600997a2b90bed306598",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -2368,7 +2368,7 @@
       "guides/provider-qualified-models.mdx": "73e1e12275b916546abb7aab3d937cc4776a97114463a6deb9d9a164ed619116",
       "guides/provider-statuses.mdx": "4ffd47b3b35ace686ebc81cea3bcfdd68ecda7a371205f74a9e4ed7da762af30",
       "guides/quantization.mdx": "e60ba072b9b6c251ff6a6d6717281e901b09a23ab2383dfac42d533306dd7bf8",
-      "guides/realtime-voice.mdx": "c138bc7da5ffaafbc2c3cb86dd12224229d2daee1969f79a921a8a067af3f3c6",
+      "guides/realtime-voice.mdx": "c832e1293f64c2648407537eb67a004df28313b4daeb50f37d456fdc7cfbd5e9",
       "guides/reasoning-effort.mdx": "2f9c03ebf8612e954c7ae7777cfa08a7fa06e4304e13e3bfc7c3ff842aad1340",
       "guides/regional-routing.mdx": "6b43d5748bd76daec5f41a1100852c873140e61e21e47c6260398d7184b3236c",
       "guides/request-classifiers.mdx": "9f38757f523aa71a0afb41a8f885ef29e066811d3bfe99158655a6a8f2453dcc",
@@ -2477,7 +2477,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "ja": {
-      "@openapi": "0e226d8caade9a611f8a89b8671b10c2f1b3a9e2df5f7f6cda17e4936972e8f1",
+      "@openapi": "9207d924ac1eb4575d11d0e5ecf52e14b5bf785a40ea600997a2b90bed306598",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -2863,7 +2863,7 @@
       "guides/provider-qualified-models.mdx": "73e1e12275b916546abb7aab3d937cc4776a97114463a6deb9d9a164ed619116",
       "guides/provider-statuses.mdx": "4ffd47b3b35ace686ebc81cea3bcfdd68ecda7a371205f74a9e4ed7da762af30",
       "guides/quantization.mdx": "e60ba072b9b6c251ff6a6d6717281e901b09a23ab2383dfac42d533306dd7bf8",
-      "guides/realtime-voice.mdx": "c138bc7da5ffaafbc2c3cb86dd12224229d2daee1969f79a921a8a067af3f3c6",
+      "guides/realtime-voice.mdx": "c832e1293f64c2648407537eb67a004df28313b4daeb50f37d456fdc7cfbd5e9",
       "guides/reasoning-effort.mdx": "2f9c03ebf8612e954c7ae7777cfa08a7fa06e4304e13e3bfc7c3ff842aad1340",
       "guides/regional-routing.mdx": "6b43d5748bd76daec5f41a1100852c873140e61e21e47c6260398d7184b3236c",
       "guides/request-classifiers.mdx": "9f38757f523aa71a0afb41a8f885ef29e066811d3bfe99158655a6a8f2453dcc",
@@ -2972,7 +2972,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "pt-BR": {
-      "@openapi": "0e226d8caade9a611f8a89b8671b10c2f1b3a9e2df5f7f6cda17e4936972e8f1",
+      "@openapi": "9207d924ac1eb4575d11d0e5ecf52e14b5bf785a40ea600997a2b90bed306598",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -3358,7 +3358,7 @@
       "guides/provider-qualified-models.mdx": "73e1e12275b916546abb7aab3d937cc4776a97114463a6deb9d9a164ed619116",
       "guides/provider-statuses.mdx": "4ffd47b3b35ace686ebc81cea3bcfdd68ecda7a371205f74a9e4ed7da762af30",
       "guides/quantization.mdx": "e60ba072b9b6c251ff6a6d6717281e901b09a23ab2383dfac42d533306dd7bf8",
-      "guides/realtime-voice.mdx": "c138bc7da5ffaafbc2c3cb86dd12224229d2daee1969f79a921a8a067af3f3c6",
+      "guides/realtime-voice.mdx": "c832e1293f64c2648407537eb67a004df28313b4daeb50f37d456fdc7cfbd5e9",
       "guides/reasoning-effort.mdx": "2f9c03ebf8612e954c7ae7777cfa08a7fa06e4304e13e3bfc7c3ff842aad1340",
       "guides/regional-routing.mdx": "6b43d5748bd76daec5f41a1100852c873140e61e21e47c6260398d7184b3236c",
       "guides/request-classifiers.mdx": "9f38757f523aa71a0afb41a8f885ef29e066811d3bfe99158655a6a8f2453dcc",
@@ -3467,7 +3467,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "zh-Hans": {
-      "@openapi": "0e226d8caade9a611f8a89b8671b10c2f1b3a9e2df5f7f6cda17e4936972e8f1",
+      "@openapi": "9207d924ac1eb4575d11d0e5ecf52e14b5bf785a40ea600997a2b90bed306598",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -3853,7 +3853,7 @@
       "guides/provider-qualified-models.mdx": "73e1e12275b916546abb7aab3d937cc4776a97114463a6deb9d9a164ed619116",
       "guides/provider-statuses.mdx": "4ffd47b3b35ace686ebc81cea3bcfdd68ecda7a371205f74a9e4ed7da762af30",
       "guides/quantization.mdx": "e60ba072b9b6c251ff6a6d6717281e901b09a23ab2383dfac42d533306dd7bf8",
-      "guides/realtime-voice.mdx": "c138bc7da5ffaafbc2c3cb86dd12224229d2daee1969f79a921a8a067af3f3c6",
+      "guides/realtime-voice.mdx": "c832e1293f64c2648407537eb67a004df28313b4daeb50f37d456fdc7cfbd5e9",
       "guides/reasoning-effort.mdx": "2f9c03ebf8612e954c7ae7777cfa08a7fa06e4304e13e3bfc7c3ff842aad1340",
       "guides/regional-routing.mdx": "6b43d5748bd76daec5f41a1100852c873140e61e21e47c6260398d7184b3236c",
       "guides/request-classifiers.mdx": "9f38757f523aa71a0afb41a8f885ef29e066811d3bfe99158655a6a8f2453dcc",

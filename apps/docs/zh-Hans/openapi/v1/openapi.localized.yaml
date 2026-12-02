@@ -1137,6 +1137,27 @@ paths:
                 instructions:
                   type: string
                   maxLength: 4000
+                thinking_level:
+                  type: string
+                  description: 仅限 Google 思考模型。`google/gemini-4-live` 接受 `minimal`（其快速默认值）、`low`、`medium` 和 `high`；`google/gemini-3.8-live-extended-thinking` 接受 `low`、`medium` 和 `high`。
+                  enum:
+                    - minimal
+                    - low
+                    - medium
+                    - high
+                translation:
+                  type: object
+                  additionalProperties: false
+                  description: '`google/gemini-4-live-translate` 等 Live Translate 模型必填，其他模型会拒绝。'
+                  required:
+                    - target_language_code
+                  properties:
+                    target_language_code:
+                      type: string
+                      description: 要说的语言的 BCP-47 代码，例如 `es` 或 `pt-BR`。
+                    echo_target_language:
+                      type: boolean
+                      description: 同时播报已是目标语言的输入。
                 source:
                   type: string
                   enum:

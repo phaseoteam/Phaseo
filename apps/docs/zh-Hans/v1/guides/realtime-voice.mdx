@@ -63,6 +63,12 @@ C++ SDK 没有实时客户端。
 
 Google 还会在大约 10 分钟后替换每个连接。中继会利用 Google 的会话恢复把通话迁移到新连接上，保持你的套接字打开，并在切换完成后发送 `{"type": "relay.provider_reconnected", "reconnects": 1}`。切换期间（通常不到一秒）你发送的音频会被暂存并继续转发。恢复后的连接会重新处理到目前为止的对话，Google 会在下一轮把这部分再次按输入 token 计费，因此每次切换后，长通话的每轮费用会略高一些。所有这些都包含在 `usage` 和账单中。只有在无法恢复时，中继才会发出 `provider_closing` 警告，通话随后在 Google 关闭连接时结束。
 
+### Gemini 思考级别和声音
+
+`google/gemini-4-live` 默认响应最快。将 `thinking_level` 设为 `low`、`medium` 或 `high`，模型会在继续说话的同时在后台推理；设为 `minimal` 则使用快速默认模式。`google/gemini-3.8-live-extended-thinking` 接受 `low`（默认）、`medium` 或 `high`。其他模型会拒绝 `thinking_level`。思考 token 按文本输出计费。
+
+`voice` 可使用 Google 2,000 多个预设声音中的任意一个，按名称（`Kore`）或 ID（`en-gb-advisor-1`）指定。可通过 Google 的 `GET /v1beta/voices?type=prebuilt` 获取列表。省略 `voice` 时，Live Translate 会保留说话者的声音。对于其他 Google Live 模型，Phaseo 会发送 `Puck`。
+
 ### GPT Live 会话
 
 GPT Live（`openai/gpt-live-1`、`openai/gpt-live-1.1`）负责语音，并把推理交给一个 Responses 后端模型。使用 `POST /v1/live/sessions` 创建它：
