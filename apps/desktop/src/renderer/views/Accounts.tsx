@@ -7,6 +7,7 @@ import { RedactedEmails } from "../components/RedactedText";
 import type { AccountStatus as NativeAccountStatus, WorkspaceCommand } from "../../shared/workspace";
 import { emptyOverview, type WorkspaceOverview } from "../../shared/workspaceOverview";
 import { UsageMeters } from "../settings/UsageMeters";
+import { clearUsageLocal } from "../settings/usageLimitsStore";
 import { SettingsButton, SettingsField, SettingsNote, SettingsPageLayout, SettingsRow, SettingsSection, settingsInput } from "../settings/SettingsLayout";
 
 const harnessLabel: Record<string, string> = { codex: "Codex", claude: "Claude Code", phaseo: "Phaseo API", cursor: "Cursor", grok: "Grok", antigravity: "Antigravity", opencode: "OpenCode", pi: "Pi" };
@@ -49,7 +50,14 @@ export function Accounts() {
 	async function signIn(id: string) {
 		if (!api) return;
 		setSigningIn(id); setError("");
-		try { setWorkspace(await api.signIn(id)); }
+		try {
+			const next = await api.signIn(id);
+			if (next.accounts.some(account => account.id === id && account.harness === "antigravity")) {
+				clearUsageLocal(id);
+				setStatuses(current => { const { [id]: _previous, ...rest } = current; return rest; });
+			}
+			setWorkspace(next);
+		}
 		catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
 		finally { setSigningIn(undefined); setSignInCode(""); }
 	}

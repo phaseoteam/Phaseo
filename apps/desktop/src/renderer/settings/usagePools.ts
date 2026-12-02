@@ -1,14 +1,13 @@
 import type { AccountStatus } from "../../shared/workspace";
 import { windowName } from "./UsageMeters";
 
-export type UsageProvider = "codex" | "claude" | "cursor" | "grok";
+export const localUsageProviders = ["codex", "claude", "cursor", "grok", "antigravity"] as const;
+export type UsageProvider = typeof localUsageProviders[number];
 /** One account whose limits we know: a login on this computer, an account added in Phaseo, or one on a hub. */
 export type UsageAccount = { key: string; provider: UsageProvider; email?: string; label: string; plan?: string; source: string; status: AccountStatus };
 export type PoolColumn = { account: UsageAccount; remaining: number; resetsAt: number | null };
-export type PoolWindow = { id: string; label: string; remaining: number; columns: PoolColumn[]; /** A bucket for some models only (Opus weekly, a Codex model bucket), not the plan's own window. */ perModel?: true; /** The soonest reset that gives something back, and how much of the pool it restores. */ nextRefill?: { at: number; restores: number } };
+export type PoolWindow = { id: string; label: string; remaining: number; columns: PoolColumn[]; windowDurationMins?: number | null; /** A bucket for some models only (Opus weekly, a Codex model bucket), not the plan's own window. */ perModel?: true; /** The soonest reset that gives something back, and how much of the pool it restores. */ nextRefill?: { at: number; restores: number } };
 export type ProviderPool = { provider: UsageProvider; windows: PoolWindow[] };
-
-const providerOrder: UsageProvider[] = ["codex", "claude", "cursor", "grok"];
 
 /**
  * The same account can be seen on this computer and through a hub; it counts once, keeping the first seen
@@ -42,10 +41,11 @@ export function usagePools(accounts: UsageAccount[], now = Date.now()): Provider
 			for (const window of [bucket.primary, bucket.secondary]) {
 				if (!window) continue;
 				// A model bucket with two windows names each by length, so they don't merge into one pool.
-				const label = main ? windowName(window.windowDurationMins, bucket.name) : both ? `${bucket.name} ${windowName(window.windowDurationMins, "").toLowerCase()}` : bucket.name;
+				const label = main ? windowName(window.windowDurationMins, bucket.name) : both || (account.provider === "antigravity" && window.windowDurationMins !== null)
+					? `${bucket.name} ${windowName(window.windowDurationMins, "").toLowerCase()}` : bucket.name;
 				const windows = byProvider.get(account.provider) ?? new Map<string, PoolWindow>();
 				byProvider.set(account.provider, windows);
-				const pool: PoolWindow = windows.get(label) ?? { id: `${account.provider}:${label}`, label, remaining: 0, columns: [], ...main ? {} : { perModel: true as const } };
+				const pool: PoolWindow = windows.get(label) ?? { id: `${account.provider}:${label}`, label, remaining: 0, columns: [], windowDurationMins: window.windowDurationMins, ...main ? {} : { perModel: true as const } };
 				windows.set(label, pool);
 				const elapsed = window.resetsAt !== null && window.resetsAt * 1000 <= now;
 				pool.columns.push({ account, remaining: elapsed ? 100 : Math.round(Math.max(0, 100 - window.usedPercent)), resetsAt: elapsed ? null : window.resetsAt });
@@ -53,7 +53,7 @@ export function usagePools(accounts: UsageAccount[], now = Date.now()): Provider
 		}
 	}
 	const rank = (label: string) => label === "5-hour" ? 0 : label === "Daily" ? 1 : label === "Weekly" ? 2 : label.endsWith("weekly") ? 3 : 4;
-	return providerOrder.filter(provider => byProvider.has(provider)).map(provider => ({
+	return localUsageProviders.filter(provider => byProvider.has(provider)).map(provider => ({
 		provider,
 		windows: [...byProvider.get(provider)!.values()].sort((a, b) => rank(a.label) - rank(b.label) || a.label.localeCompare(b.label)).map(pool => {
 			const remaining = Math.round(pool.columns.reduce((sum, column) => sum + column.remaining, 0) / pool.columns.length);
@@ -102,10 +102,14 @@ export function usageRings(pools: ProviderPool[], now = Date.now()): ProviderRin
 	const pair = (provider: UsageProvider, all: PoolWindow[], tier?: string): ProviderRings => {
 		const windows = all.map(window => ({ ...window, columns: window.columns.map(current) })).filter(window => window.columns.length);
 		const own = windows.filter(window => !perModel(window));
-		const fiveHour = own.find(window => window.label === "5-hour") ?? own.find(window => window.label === "Daily");
+		const leastRemaining = (candidates: PoolWindow[]) => candidates.map(window => ({ window, left: ring(window.label, window.columns)!.remaining })).sort((a, b) => a.left - b.left)[0]?.window;
+		const fiveHour = provider === "antigravity"
+			? leastRemaining(windows.filter(window => window.windowDurationMins === 300))
+			: own.find(window => window.label === "5-hour") ?? own.find(window => window.label === "Daily");
 		// Without a plan-wide weekly window, the tightest per-model one (Fable weekly) is the week's limit.
-		const tightest = windows.filter(perModel).map(window => ({ window, left: ring(window.label, window.columns)!.remaining })).sort((a, b) => a.left - b.left)[0]?.window;
-		const weekly = own.find(window => window.label === "Weekly") ?? own.find(window => window !== fiveHour) ?? tightest;
+		const weekly = provider === "antigravity"
+			? leastRemaining(windows.filter(window => window.windowDurationMins === 10080))
+			: own.find(window => window.label === "Weekly") ?? own.find(window => window !== fiveHour) ?? leastRemaining(windows.filter(perModel));
 		// A plan with one window draws it as the outer ring, so its per-account arcs still show.
 		const [short, long] = weekly ? [fiveHour, weekly] : [undefined, fiveHour];
 		const shortColumns = short?.columns ?? [], longColumns = long?.columns ?? [];

@@ -35,6 +35,27 @@ describe("usage pools", () => {
 		const [claude] = poolsAt([account("a", "claude", "a@x.io", [{ id: "claude", name: "Claude", primary: window(100, 300, 2000), secondary: window(40, 10080, 9000), spendControlReached: null }])], 3_000_000);
 		expect(claude.windows.map(pool => [pool.label, pool.remaining, pool.nextRefill])).toEqual([["5-hour", 100, undefined], ["Weekly", 60, { at: 9000, restores: 40 }]]);
 	});
+	it("keeps Antigravity model groups separate and picks the tightest limit for each sidebar ring", () => {
+		const pools = usagePools([account("a", "antigravity", undefined, [
+			{ id: "gemini-5h", name: "Gemini Models", primary: window(80, 300, 4000), secondary: window(20, 10080, 9000), spendControlReached: null },
+			{ id: "third-party-weekly", name: "Claude and GPT models", primary: window(60, 10080, 8000), secondary: null, spendControlReached: null },
+		])]);
+		expect(pools[0].windows.map(({ label, remaining }) => [label, remaining])).toEqual([
+			["Claude and GPT models weekly", 40], ["Gemini Models weekly", 80], ["Gemini Models 5-hour", 20],
+		]);
+		const [rings] = usageRings(pools, 0);
+		expect(rings.inner).toEqual({ label: "Gemini Models 5-hour", remaining: 20, resetsAt: 4000 });
+		expect(rings.outer).toEqual({ label: "Claude and GPT models weekly", remaining: 40, resetsAt: 8000 });
+	});
+	it("shows the tightest Antigravity 5-hour window alone when there is no weekly window", () => {
+		const pools = usagePools([account("a", "antigravity", undefined, [
+			{ id: "gemini-5h", name: "Gemini Models", primary: window(80, 300, 4000), secondary: null, spendControlReached: null },
+			{ id: "third-party-5h", name: "Claude and GPT models", primary: window(40, 300, 5000), secondary: null, spendControlReached: null },
+		])]);
+		const [rings] = usageRings(pools, 0);
+		expect(rings.inner).toBeNull();
+		expect(rings.outer).toEqual({ label: "Gemini Models 5-hour", remaining: 20, resetsAt: 4000 });
+	});
 	it("counts an account seen locally and through a hub once", () => {
 		const local = account("local", "codex", "Me@x.io", [], "This computer"), hub = account("hub", "codex", "me@x.io", []), other = account("other", "codex", undefined, []);
 		expect(uniqueAccounts([local, hub, other]).map(value => value.key)).toEqual(["local", "other"]);

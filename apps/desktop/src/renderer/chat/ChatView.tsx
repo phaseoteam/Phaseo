@@ -34,6 +34,7 @@ import { ComposerTaskContext, useComposerEditor } from "./composerEditor";
 import { composeMessage, mentionPlainText, type Mention } from "../lib/mentions";
 import { isClearCommand, isContextCleared } from "../../shared/contextClear";
 import { UsageMeters } from "../settings/UsageMeters";
+import { localUsageProviders } from "../settings/usagePools";
 import { Conversation } from "./Conversation";
 import { harnessNames } from "./ModelPicker";
 import { ModelControl } from "./ModelSettings";
@@ -140,11 +141,12 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 	// /usage shows this agent's plan limits above the composer until dismissed.
 	const [limits, setLimits] = useState<AccountStatus | { error: string } | "loading">();
 	useEffect(() => { setLimits(undefined); }, [task.id]);
-	const limitHarness = (["codex", "claude", "cursor", "grok"] as const).find(value => value === task.harness);
+	const limitHarness = localUsageProviders.find(value => value === task.harness);
+	const limitAccountId = task.accountId ?? (limitHarness === "antigravity" ? overview.accounts.find(account => account.harness === "antigravity" && account.kind === "native" && account.configured && !account.archived)?.id : undefined);
 	const showLimits = async () => {
-		if (!api || !limitHarness) { openUsage("limits"); return; }
+		if (!api || !limitHarness || (limitHarness === "antigravity" && !limitAccountId)) { openUsage("limits"); return; }
 		setLimits("loading");
-		try { setLimits(await api.accountStatus(limitHarness, task.accountId)); } catch (reason) { setLimits({ error: errorText(reason) }); }
+		try { setLimits(await api.accountStatus(limitHarness, limitAccountId)); } catch (reason) { setLimits({ error: errorText(reason) }); }
 	};
 	const running = ["running", "waiting"].includes(task.status);
 	const code = task.mode !== "chat";

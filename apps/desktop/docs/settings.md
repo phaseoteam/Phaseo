@@ -24,7 +24,8 @@ Each project has a page under **Projects** in the settings sidebar, also opened 
 
 - **Codex**: the 5-hour and weekly windows from the Codex app server (`account/rateLimits/read`), and the ChatGPT plan.
 - **Claude Code**: the 5-hour and weekly windows, per-model weekly windows and extra usage, from the Agent SDK's usage call (the data behind Claude Code's `/usage`). Logins made with a long-lived token (`claude setup-token`), API keys and cloud providers have no plan limits to read; a normal `/login` sign-in does.
-- Typing `/usage` in a Codex or Claude chat shows that chat's limits above the composer.
+- **Antigravity** reads each signed-in Phaseo account's model-group limits and reset times using `agy usage --json` (1.5.22 or later). The sidebar shows the lowest remaining 5-hour and weekly windows.
+- Choose **Usage** in a Codex, Claude Code or Antigravity chat's command menu to see that account's limits above the composer.
 
 On Windows, Codex installed with npm is started from its bundled `codex.exe` rather than its `codex.js` launcher, which would otherwise open a console window for every check or run.
 
