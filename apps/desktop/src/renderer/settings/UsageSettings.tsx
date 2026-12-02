@@ -9,7 +9,7 @@ import { usagePools, type UsageProvider } from "./usagePools";
 import { ProviderPoolSection } from "./UsageLimits";
 import { checkAllUsage, checkUsageHub, refreshUsageIfStale, setImportableHubs, setUsageError, setUsageHubs, usageAccounts, usageChecking, usageLocals, useUsageLimits, type UsageLocal as Local, type UsageResult as Result } from "./usageLimitsStore";
 
-const names: Record<UsageProvider, string> = { codex: "Codex", claude: "Claude Code", cursor: "Cursor", grok: "Grok" };
+const names: Record<UsageProvider, string> = { codex: "Codex", claude: "Claude Code", cursor: "Cursor", grok: "Grok", antigravity: "Antigravity" };
 
 /** Checks every login and hub on opening unless the rings checked them in the last five minutes; each check starts an agent or calls a hub. */
 function useUsageChecks() {
@@ -46,7 +46,7 @@ export function UsageLimitsPanel() {
 		</div>
 		{unread.length > 0 && <div role="status" className="flex flex-col gap-1 rounded-md border border-warning/30 bg-warning/5 px-4 py-3 text-xs text-muted-foreground">{unread.map(line => <p key={line}>{line}</p>)}</div>}
 		{pools.map(pool => <ProviderPoolSection key={pool.provider} pool={pool} />)}
-		{!pools.length && <p className="text-[13px] text-muted-foreground">{busy ? "Checking your subscriptions…" : "No limits to show yet. Sign in to Codex or Claude Code, or add a usage hub in Settings."}</p>}
+		{!pools.length && <p className="text-[13px] text-muted-foreground">{busy ? "Checking your subscriptions…" : "No limits to show yet. Sign in to a supported subscription or add a usage hub in Settings."}</p>}
 	</div>;
 }
 

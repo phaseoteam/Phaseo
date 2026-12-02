@@ -114,14 +114,15 @@ export function UsageRings() {
 	const { shown: row, hidden } = sidebarRings(ranked), shown = row.length;
 	// A check that failed (an agent timing out, a hub offline) is tried again; only finding no subscription stops checks.
 	const failed = Object.values(limits.statuses).some(status => typeof status === "object" && "error" in status) || Object.values(limits.snapshots).some(snapshot => typeof snapshot === "object" && Boolean(snapshot.error));
-	const tracked = rings.length > 0 || limits.checkedAt === undefined || failed;
+	const newSource = locals.some(local => !limits.statuses[local.key]);
+	const busy = usageChecking(limits);
+	const tracked = rings.length > 0 || limits.checkedAt === undefined || failed || newSource;
 	const refresh = (maxAge: number) => { if (api && tracked) refreshUsageIfStale(api, locals, maxAge); };
-	useEffect(() => { refresh(5 * minute); }, [api]);
+	useEffect(() => { if (!busy) refresh(5 * minute); }, [api, newSource, busy]);
 	// A turn that ends has used some of the window, so the rings are read again then.
 	const running = overview.tasks.filter(task => task.status === "running").length, previous = useRef(running);
 	useEffect(() => { if (running < previous.current) refresh(5 * minute); previous.current = running; }, [running]);
 	if (!rings.length) return null;
-	const busy = usageChecking(limits);
 	const summary = ranked.map(pair => [pairName(pair), pair.inner && `${pair.inner.label} ${pair.inner.remaining}% left`, pair.outer && `${pair.outer.label} ${pair.outer.remaining}% left`].filter(Boolean).join(", ")).join("; ");
 	const toggle = (list: string[], key: string) => list.includes(key) ? list.filter(value => value !== key) : [...list, key];
 	const line = (pair: ProviderRings) => <PairLine key={pair.key} pair={pair} open={ranked.length === 1 || opened.includes(pair.key)} pinned={pins.includes(pair.key)}

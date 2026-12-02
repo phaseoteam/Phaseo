@@ -66,7 +66,7 @@ import { stopCredentialHelper, windowsCredentialEncryption } from "./windowsCred
 import { warmMcpSdk } from "./mcpSdk";
 import { signInNative } from "./accountConnections";
 import { antigravitySignIn } from "./antigravitySignIn";
-import { antigravityProbe } from "./antigravityProbe";
+import { antigravityAccountStatus, antigravityProbe } from "./antigravityProbe";
 import { antigravityVersion } from "./antigravityLaunch";
 import { gitReview, gitWorkingStatus, listProjectFiles, projectRelativePath, readFilePreview, readProjectFile } from "./projectFiles";
 import { gitCommits, gitRefs, gitScopedDiff, readScopedDiffContents } from "./gitDiffScopes";
@@ -697,7 +697,7 @@ function accountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigr
 	const run = (async () => {
 		const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
 		const cwd = account?.configDirectory ?? app.getPath("userData");
-		const status = harness === "antigravity" ? (await antigravityProbe(account!, signal)).status : harness === "cursor" ? await cursorAccountStatus(account?.configured ? await credentialVault.get(account.secretId ?? account.id) : undefined) : harness === "grok" ? await grokAccountStatus(cwd, account, signal) : await nativeAccountStatus(harness, cwd, account, signal);
+		const status = harness === "antigravity" ? await antigravityAccountStatus(account!, signal) : harness === "cursor" ? await cursorAccountStatus(account?.configured ? await credentialVault.get(account.secretId ?? account.id) : undefined) : harness === "grok" ? await grokAccountStatus(cwd, account, signal) : await nativeAccountStatus(harness, cwd, account, signal);
 		if (shutdownStarted) throw new Error("The workspace is shutting down.");
 		if (account && status.authenticated !== null) { const current = workspaceRuntime.store.getAccounts().find(value => value.id === account.id); if (current) { current.configured = status.authenticated; workspaceRuntime.store.saveAccount(current); workspaceRuntime.onChange(workspaceRuntime.store.getOverview()); } }
 		return status;

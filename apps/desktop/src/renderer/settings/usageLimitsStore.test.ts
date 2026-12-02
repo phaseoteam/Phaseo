@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
-import type { AccountStatus } from "../../shared/workspace";
+import type { Account, AccountStatus } from "../../shared/workspace";
 import type { UsageHubSnapshot } from "../../shared/usageHubs";
-import { keepReadings } from "./usageLimitsStore";
+import { keepReadings, usageLocals } from "./usageLimitsStore";
 
 const good = (usedPercent: number, extra: Partial<AccountStatus> = {}): AccountStatus => ({ checkedAt: "2026-12-01T10:00:00Z", authenticated: true, identity: "me@x.io", usage: [{ id: "claude", name: "Claude", primary: { usedPercent, windowDurationMins: 300, resetsAt: 2_000_000_000 }, secondary: null, spendControlReached: null }], ...extra });
 const failed: AccountStatus = { checkedAt: "2026-12-01T11:00:00Z", authenticated: true, usageError: "Claude Code couldn't read limits." };
 const empty = { statuses: {}, snapshots: {} };
+
+it("includes signed-in native Antigravity profiles as distinct local sources", () => {
+	const account: Account = { id: "agy-1", name: "Personal", kind: "native", harness: "antigravity", configured: true };
+	expect(usageLocals([account, { ...account, id: "agy-2", name: "Work" }, { ...account, id: "agy-3", archived: true }, { ...account, id: "agy-4", configured: false }]).filter(local => local.harness === "antigravity")).toEqual([
+		{ key: "agy-1", accountId: "agy-1", harness: "antigravity", title: "Personal" },
+		{ key: "agy-2", accountId: "agy-2", harness: "antigravity", title: "Work" },
+	]);
+});
 
 describe("kept usage readings", () => {
 	it("keeps a login's last good reading when a check fails, but not when it signed out", () => {

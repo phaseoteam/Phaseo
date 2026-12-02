@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
-import type { Account, AccountStatus, Harness, WorkspaceApi } from "../../shared/workspace";
+import type { Account, AccountStatus, WorkspaceApi } from "../../shared/workspace";
 import type { ImportableHub, UsageHub, UsageHubSnapshot } from "../../shared/usageHubs";
 import { errorText } from "../app/workspace";
-import type { UsageAccount, UsageProvider } from "./usagePools";
+import { localUsageProviders, type UsageAccount, type UsageProvider } from "./usagePools";
 
 export type UsageLocal = { key: string; harness: UsageProvider; accountId?: string; title: string };
 export type UsageResult = AccountStatus | { error: string } | "checking";
@@ -80,8 +80,11 @@ export function usageLocals(accounts: Account[]): UsageLocal[] {
 	return [
 		{ key: "codex", harness: "codex", title: "Codex login" },
 		{ key: "claude", harness: "claude", title: "Claude Code login" },
-		...accounts.filter(account => !account.archived && account.kind === "native" && (["codex", "claude", "cursor", "grok"] as Harness[]).includes(account.harness))
-			.map(account => ({ key: account.id, harness: account.harness as UsageProvider, accountId: account.id, title: account.name })),
+		...accounts.flatMap(account => {
+			const harness = localUsageProviders.find(provider => provider === account.harness);
+			if (!harness || account.archived || account.kind !== "native" || (harness === "antigravity" && !account.configured)) return [];
+			return [{ key: account.id, harness, accountId: account.id, title: account.name }];
+		}),
 	];
 }
 
@@ -115,9 +118,10 @@ export async function checkAllUsage(api: WorkspaceApi, locals: UsageLocal[]) {
 	void api.usageHubs({ type: "importable-hubs" }).then(setImportableHubs, () => {});
 }
 
-/** Checks again only when the last full check is older than `maxAgeMs` and nothing is being checked now. */
+/** Rechecks an idle store when a local source is new or the last full check is older than `maxAgeMs`. */
 export function refreshUsageIfStale(api: WorkspaceApi, locals: UsageLocal[], maxAgeMs: number, now = Date.now()) {
-	if (usageChecking(state) || (state.checkedAt !== undefined && now - state.checkedAt < maxAgeMs)) return false;
+	const newSource = locals.some(local => !state.statuses[local.key]);
+	if (usageChecking(state) || (!newSource && state.checkedAt !== undefined && now - state.checkedAt < maxAgeMs)) return false;
 	void checkAllUsage(api, locals);
 	return true;
 }

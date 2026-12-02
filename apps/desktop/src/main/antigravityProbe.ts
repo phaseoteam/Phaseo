@@ -9,6 +9,7 @@ import { acpModels } from "./acpModels";
 import { antigravityArgs, antigravityEnvironment, parseAntigravityVersion, prepareAntigravityProfile, resolveAntigravityCommand } from "./antigravityLaunch";
 import { antigravityProtocolVersions, antigravityStart, antigravitySignInRequired } from "./antigravityAdapter";
 import { AgentInputRejectedError } from "./agentAdapter";
+import { readAntigravityLimits } from "./antigravityLimits";
 
 export type AntigravityProbe = { status: AccountStatus; models: ModelOption[]; version?: string };
 
@@ -40,6 +41,12 @@ export async function antigravityProbe(account: Account, signal: AbortSignal = A
 			throw error;
 		}
 		const session = await connection.agent.request("session/new", { cwd, mcpServers: [] });
-		return { status: { checkedAt, authenticated: true, method: "Google account", noPlanLimits: true, usageError: "Antigravity doesn't report plan limits to other apps." }, models: acpModels(session.configOptions), ...version ? { version } : {} };
+		return { status: { checkedAt, authenticated: true, method: "Google account" }, models: acpModels(session.configOptions), ...version ? { version } : {} };
 	} finally { signal.removeEventListener("abort", abort); connection.close(); child.kill(); await rm(cwd, { recursive: true, force: true }).catch(() => {}); }
+}
+
+export async function antigravityAccountStatus(account: Account, signal: AbortSignal): Promise<AccountStatus> {
+	const { status, version } = await antigravityProbe(account, signal);
+	if (!status.authenticated) return status;
+	return { ...status, ...await readAntigravityLimits(account, version, signal), checkedAt: new Date().toISOString() };
 }

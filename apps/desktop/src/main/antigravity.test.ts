@@ -19,8 +19,8 @@ describe("Antigravity launch", () => {
 		expect(antigravityArgs("/profiles/a")).toEqual(["acp", "--gemini-dir", "/profiles/a", "--app-data-dir", "antigravity-acp"]);
 	});
 	it("drops inherited Google credentials (any case) and pins the profile, file storage and the update switch", () => {
-		const environment = antigravityEnvironment(account(), { GEMINI_API_KEY: "secret", google_api_key: "secret", GOOGLE_CLOUD_PROJECT: "p", BROWSER: "x", PATH: "/bin" });
-		expect(environment).toMatchObject({ GEMINI_API_KEY: undefined, google_api_key: undefined, GOOGLE_CLOUD_PROJECT: undefined, BROWSER: undefined, GEMINI_HOME: "/profiles/a", AGY_ACP_FORCE_FILE_STORAGE: "1", AGY_CLI_DISABLE_AUTO_UPDATE: "true", SSH_CONNECTION: "127.0.0.1 0 127.0.0.1 0" });
+		const environment = antigravityEnvironment(account(), { GEMINI_API_KEY: "secret", google_api_key: "secret", GOOGLE_CLOUD_PROJECT: "p", AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "0", BROWSER: "x", PATH: "/bin" });
+		expect(environment).toMatchObject({ GEMINI_API_KEY: undefined, google_api_key: undefined, GOOGLE_CLOUD_PROJECT: undefined, BROWSER: undefined, GEMINI_HOME: "/profiles/a", AGY_ACP_FORCE_FILE_STORAGE: "1", AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1", AGY_CLI_DISABLE_AUTO_UPDATE: "true", SSH_CONNECTION: "127.0.0.1 0 127.0.0.1 0" });
 		expect(environment).not.toHaveProperty("PATH");
 		expect(Object.values(environment)).not.toContain("secret");
 	});
