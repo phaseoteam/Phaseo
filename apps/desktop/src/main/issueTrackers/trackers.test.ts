@@ -184,7 +184,7 @@ describe("IssueTrackers", () => {
 		const { trackers, secrets } = make(fetcher);
 		await expect(trackers.connect({ kind: "jira", site: "acme", email: "me@example.com", token: jiraToken })).rejects.toThrow(/rejected/);
 		expect(secrets.size).toBe(0);
-		await expect(trackers.connect({ kind: "jira", site: "http://acme.atlassian.net", email: "me@example.com", token: jiraToken })).rejects.toThrow(/yourteam.atlassian.net/);
+		await expect(trackers.connect({ kind: "jira", site: "http://acme.atlassian.net", email: "me@example.com", token: jiraToken })).rejects.toThrow(/yourteam\.atlassian\.net/);
 	});
 	it("lists every source together and reports a failing one beside the rest", async () => {
 		const { fetcher } = fakeFetch(viewer, viewer, new TypeError("network down"));

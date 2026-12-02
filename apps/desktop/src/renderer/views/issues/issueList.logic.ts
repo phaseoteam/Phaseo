@@ -87,7 +87,10 @@ export function linkedChats<T extends ChatLinks>(tasks: readonly T[], issue: Pic
 const promptBodyLimit = 4000;
 /** The new chat's first message for "Start a chat": the issue, its address and its description for the person to read over and send. */
 export function issueChatPrompt(issue: Pick<TrackerIssueDetails, "tracker" | "key" | "title" | "url" | "body">) {
-	const body = issue.body.replace(/<!--[\s\S]*?-->/g, "").trim();
+	// Template comments are dropped until none are left, then any unclosed opener: the text only feeds a prompt, never HTML.
+	let body = issue.body;
+	for (let previous = ""; previous !== body;) { previous = body; body = body.replace(/<!--[\s\S]*?-->/g, ""); }
+	body = body.replaceAll("<!--", "").trim();
 	const excerpt = body.length > promptBodyLimit ? `${body.slice(0, promptBodyLimit - 3)}...` : body;
 	const reader = issue.tracker === "github" ? " Read it in full with read_issue." : "";
 	return `Work on ${issueTrackerNames[issue.tracker]} issue ${issueLabel(issue)}: ${issue.title}\n${issue.url}${reader}\n${excerpt ? `\nThe issue says:\n\n${excerpt.replace(/^/gm, "> ")}\n` : ""}`;
