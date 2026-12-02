@@ -42,7 +42,7 @@ export function githubTracker(repository: string, root: string, gh: Gh = runGh):
 						tracker: "github", sourceId: source.id, sourceName: source.name, key: String(number), title: text(item.title, 500), url: issueUrl(repository, number),
 						state: item.state === "CLOSED" ? "closed" : "open", status: item.state === "CLOSED" ? "Closed" : "Open",
 						labels: list(record(item.labels).nodes).map(label => text(label.name, 200)).filter(Boolean), assignees,
-						mine: Boolean(viewer) && assignees.some(login => login.toLowerCase() === viewer.toLowerCase()),
+						mine: mine || Boolean(viewer) && assignees.some(login => login.toLowerCase() === viewer.toLowerCase()),
 						project: repository, author: text(record(item.author).login, 100) || null, createdAt: text(item.createdAt, 100), updatedAt: text(item.updatedAt, 100),
 						...(Number.isSafeInteger(record(item.comments).totalCount) ? { commentCount: Number(record(item.comments).totalCount) } : {}),
 					});

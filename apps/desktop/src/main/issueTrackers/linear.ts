@@ -65,7 +65,7 @@ export function linearTracker(source: Source, request: LinearRequest): IssueTrac
 			while (more && issues.length < limit) {
 				const data = await request(`query($first:Int!,$after:String,$filter:IssueFilter){issues(first:$first,after:$after,filter:$filter,orderBy:updatedAt){nodes{${issueFields}} pageInfo{hasNextPage endCursor}}}`, { first: Math.min(linearPageSize, limit - issues.length), after: after ?? null, filter });
 				const page = record(data.issues), info = record(page.pageInfo);
-				for (const node of list(page.nodes)) { const value = issue(source, me, node); if (value) issues.push(value); }
+				for (const node of list(page.nodes)) { const value = issue(source, me, node); if (value) issues.push(mine ? { ...value, mine: true } : value); }
 				more = info.hasNextPage === true && typeof info.endCursor === "string" && info.endCursor !== after;
 				after = typeof info.endCursor === "string" ? info.endCursor : undefined;
 			}

@@ -95,7 +95,7 @@ export function jiraTracker(source: { id: string; name: string; origin: string }
 			let token: string | undefined, more = true;
 			while (more && issues.length < limit) {
 				const page = record(await request("POST", "/rest/api/3/search/jql", { jql, maxResults: Math.min(jiraPageSize, limit - issues.length), fields, ...(token ? { nextPageToken: token } : {}) }));
-				for (const item of list(page.issues)) { const value = issue(source, account, item); if (value) issues.push(value); }
+				for (const item of list(page.issues)) { const value = issue(source, account, item); if (value) issues.push(mine ? { ...value, mine: true } : value); }
 				const next = typeof page.nextPageToken === "string" && page.nextPageToken && page.nextPageToken !== token ? page.nextPageToken : undefined;
 				more = Boolean(next) && page.isLast !== true; token = next;
 			}
