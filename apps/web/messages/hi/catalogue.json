@@ -2200,6 +2200,7 @@
 			"axisRelease": "रिलीज़ तिथि",
 			"moreFromPublisher": "{publisher} के और लीडरबोर्ड",
 			"allFromPublisher": "सभी {count} लीडरबोर्ड",
+			"moreInCategory": "{category} के और बेंचमार्क",
 			"indexTag": "सूचकांक",
 			"modelCount": "{count, plural, one {{formatted} मॉडल} other {{formatted} मॉडल}}"
 		},
@@ -2289,9 +2290,7 @@
 				"evaluations": "मूल्यांकन",
 				"performance": "गति, मूल्य और विश्वसनीयता",
 				"charts": "चार्ट",
-				"more": "और बेंचमार्क",
-				"moreCount": "{publishers, plural, one {# प्रकाशक} other {# प्रकाशक}}, {results, plural, one {# परिणाम} other {# परिणाम}}",
-				"viewPublisher": "{publisher} के सभी बेंचमार्क"
+				"more": "और बेंचमार्क"
 			},
 			"context": {
 				"show": "{benchmark} पर आसपास के मॉडल से तुलना करें",
@@ -2305,7 +2304,7 @@
 		"publisherPage": {
 			"indexTitle": "बेंचमार्क प्रकाशक",
 			"indexMetadataTitle": "AI बेंचमार्क और लीडरबोर्ड के प्रकाशक",
-			"indexDescription": "Phaseo जिन बेंचमार्क और लीडरबोर्ड को ट्रैक करता है, उनके पीछे के संगठन, और हर संगठन के सभी बोर्ड।",
+			"indexDescription": "वे संगठन जो अपने बेंचमार्क के साथ AI मॉडलों का समग्र स्कोर भी प्रकाशित करते हैं, और उनके सभी लीडरबोर्ड।",
 			"fallbackTitle": "AI बेंचमार्क प्रकाशक",
 			"metadataTitle": "{publisher} के बेंचमार्क और लीडरबोर्ड",
 			"metadataDescription": "Phaseo पर {publisher} के {count} बेंचमार्क, जिनमें {lead} शामिल है: शीर्ष मॉडल, स्कोर और कॉन्फ़िगरेशन, {publisher} के प्रकाशित लीडरबोर्ड के अनुसार।",

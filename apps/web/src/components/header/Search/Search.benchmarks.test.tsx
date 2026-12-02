@@ -29,7 +29,7 @@ it("lists each publisher ahead of its boards, linking to its page, and never twi
 		{ id: "artificial-analysis", title: "Artificial Analysis", subtitle: null, href: "/benchmarks/artificial-analysis", publisher: "Artificial Analysis" },
 		{ id: "vals-index", title: "Vals Index", subtitle: "38 models", href: "/benchmarks/vals-index", publisher: "Vals AI" },
 	];
-	const rows = withPublisherRows(boards, ["Artificial Analysis", "Intelligence (formerly Design Arena)", "Vals AI"]);
+	const rows = withPublisherRows(boards, ["Artificial Analysis", "boggs.tech", "Intelligence (formerly Design Arena)", "Vals AI"]);
 	expect(rows.map((row) => [row.id, row.href, row.publisher])).toEqual([
 		[`${PUBLISHER_ROW_PREFIX}design-arena`, "/benchmarks/publishers/design-arena", "Intelligence (formerly Design Arena)"],
 		[`${PUBLISHER_ROW_PREFIX}vals-ai`, "/benchmarks/publishers/vals-ai", "Vals AI"],
@@ -50,10 +50,11 @@ it("orders a publisher, then its headline index, then other indexes, then boards
 	expect(ranked.map((item) => item.title)).toEqual(["Epoch AI", "Epoch Capabilities Index", "Finance Index", "GPQA Diamond (Epoch AI run)", "Chess Puzzles (Epoch AI)"]);
 });
 
-it("brands AA and the ECI from their links when the index payload has no publisher", () => {
+it("shows only main publishers' logos, and brands AA and the ECI when the index payload has no publisher", () => {
 	expect(benchmarkRowPublisher({ href: "/benchmarks/artificial-analysis" })).toBe("Artificial Analysis");
 	expect(benchmarkRowPublisher({ href: "/benchmarks/aa-hle" })).toBe("Artificial Analysis");
 	expect(benchmarkRowPublisher({ href: "/benchmarks/epoch-capabilities-index" })).toBe("Epoch AI");
 	expect(benchmarkRowPublisher({ href: "/benchmarks/gpqa" })).toBeNull();
 	expect(benchmarkRowPublisher({ href: "/benchmarks/gpqa", publisher: "Vals AI" })).toBe("Vals AI");
+	expect(benchmarkRowPublisher({ href: "/benchmarks/arena-hard", publisher: "boggs.tech" })).toBeNull();
 });

@@ -1,4 +1,4 @@
-import { isHeadlineIndex } from "@/lib/benchmarks/boardResults";
+import { isHeadlineIndex, isMainPublisher } from "@/lib/benchmarks/boardResults";
 import { publisherHref, publisherSlug } from "@/lib/benchmarks/publishers";
 import type { SearchData } from "@/lib/fetchers/search/types";
 
@@ -18,14 +18,16 @@ export function isExactBenchmarkAlias(href: string, term: string) {
 export const PUBLISHER_ROW_PREFIX = "benchmark-publisher:";
 
 /**
- * Each publisher as a row of its own, ahead of the boards so "Vals" finds Vals AI before Vals Index, which
- * matches as well. A publisher whose page is already a row (Artificial Analysis) isn't listed twice.
+ * Each main publisher as a row of its own, ahead of the boards so "Vals" finds Vals AI before Vals Index, which
+ * matches as well. Other sources get no row: their boards are benchmarks in their own right. A publisher whose page
+ * is already a row (Artificial Analysis) isn't listed twice.
  */
 export function withPublisherRows(boards: SearchData["benchmarks"], publishers: readonly string[]): SearchData["benchmarks"] {
 	const hrefs = new Set(boards.map((board) => board.href));
-	const rows = publishers
-		.filter((publisher) => !hrefs.has(publisherHref(publisher)))
-		.map((publisher) => ({ id: `${PUBLISHER_ROW_PREFIX}${publisherSlug(publisher)}`, title: publisher, subtitle: null, href: publisherHref(publisher), publisher }));
+	const rows = publishers.flatMap((publisher) => {
+		const href = publisherHref(publisher);
+		return href && !hrefs.has(href) ? [{ id: `${PUBLISHER_ROW_PREFIX}${publisherSlug(publisher)}`, title: publisher, subtitle: null, href, publisher }] : [];
+	});
 	return [...rows, ...boards];
 }
 
@@ -33,9 +35,12 @@ function isArtificialAnalysisResult(href: string) {
 	return /\/benchmarks\/(?:artificial-analysis|aa-[^/?#]+)(?:[/?#]|$)/.test(href);
 }
 
-/** Whose logo a benchmark row shows. Index payloads from before boards carried their publisher still brand AA and the ECI. */
+/**
+ * Whose logo a benchmark row shows: a main publisher's, else none. Index payloads from before boards carried their
+ * publisher still brand AA and the ECI.
+ */
 export function benchmarkRowPublisher(item: { publisher?: string | null; href?: string }): string | null {
-	if (item.publisher) return item.publisher;
+	if (item.publisher) return isMainPublisher(item.publisher) ? item.publisher : null;
 	const href = item.href ?? "";
 	return isArtificialAnalysisResult(href) ? "Artificial Analysis" : isEpochSearchResult(href) ? "Epoch AI" : null;
 }

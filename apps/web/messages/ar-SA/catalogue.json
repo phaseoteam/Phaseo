@@ -2200,6 +2200,7 @@
 			"axisRelease": "تاريخ الإصدار",
 			"moreFromPublisher": "المزيد من {publisher}",
 			"allFromPublisher": "كل لوحات الصدارة ({count})",
+			"moreInCategory": "المزيد من معايير الأداء: {category}",
 			"indexTag": "مؤشر",
 			"modelCount": "{count, plural, zero {{formatted} نموذج} one {نموذج واحد} two {نموذجان} few {{formatted} نماذج} many {{formatted} نموذجًا} other {{formatted} نموذج}}"
 		},
@@ -2289,9 +2290,7 @@
 				"evaluations": "التقييمات",
 				"performance": "السرعة والسعر والموثوقية",
 				"charts": "الرسوم البيانية",
-				"more": "المزيد من المعايير",
-				"moreCount": "{publishers, plural, zero {# ناشر} one {ناشر واحد} two {ناشران} few {# ناشرين} many {# ناشرًا} other {# ناشر}}، {results, plural, zero {# نتيجة} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}",
-				"viewPublisher": "كل معايير {publisher}"
+				"more": "المزيد من المعايير"
 			},
 			"context": {
 				"show": "قارن بالنماذج القريبة في {benchmark}",
@@ -2305,7 +2304,7 @@
 		"publisherPage": {
 			"indexTitle": "ناشرو المعايير",
 			"indexMetadataTitle": "ناشرو معايير ولوحات صدارة الذكاء الاصطناعي",
-			"indexDescription": "المؤسسات التي تقف وراء المعايير ولوحات الصدارة التي يتابعها Phaseo، مع كل لوحة تنشرها كل مؤسسة.",
+			"indexDescription": "الجهات التي تنشر نتيجة إجمالية لنماذج الذكاء الاصطناعي إلى جانب معايير الأداء الخاصة بها، مع جميع لوحات الصدارة التي تنشرها.",
 			"fallbackTitle": "ناشر معايير الذكاء الاصطناعي",
 			"metadataTitle": "معايير {publisher} ولوحات صدارتها",
 			"metadataDescription": "معايير {publisher} على Phaseo وعددها {count}، ومنها {lead}: أفضل النماذج والنتائج والإعدادات، متوافقة مع لوحات الصدارة التي ينشرها {publisher}.",

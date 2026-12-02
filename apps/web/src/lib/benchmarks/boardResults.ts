@@ -620,8 +620,18 @@ export type PublisherGroup = {
 /** Fewest results a publisher without an index needs for its own section. */
 const MIN_PUBLISHER_SECTION = 3;
 
-/** The publishers whose sections the model page shows open, in this order; every other publisher starts collapsed. */
-export const FEATURED_PUBLISHERS = ["Artificial Analysis", "Epoch AI", "Intelligence (formerly Design Arena)", "Vals AI"] as const;
+/**
+ * The publishers that report an overall score (a headline index) on top of their own benchmarks, in the order the model
+ * page shows them. Only these are presented as publishers, with sections, pages and logos. Every other source, including
+ * aggregators that collect other people's leaderboards, is credited on its boards but its boards stand as benchmarks
+ * in their own right.
+ */
+export const FEATURED_PUBLISHERS = ["Artificial Analysis", "Epoch AI", "Intelligence (formerly Design Arena)", "Vals AI", "Arena"] as const;
+
+/** Whether a publisher is one of the {@link FEATURED_PUBLISHERS}. */
+export function isMainPublisher(publisher: string | null | undefined): boolean {
+	return Boolean(publisher) && (FEATURED_PUBLISHERS as readonly string[]).includes(publisher!);
+}
 
 function featuredOrder(group: PublisherGroup) {
 	const position = group.publisher ? (FEATURED_PUBLISHERS as readonly string[]).indexOf(group.publisher) : -1;

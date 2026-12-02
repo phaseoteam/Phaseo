@@ -2200,6 +2200,7 @@
 			"axisRelease": "Veröffentlichungsdatum",
 			"moreFromPublisher": "Mehr von {publisher}",
 			"allFromPublisher": "Alle {count} Ranglisten",
+			"moreInCategory": "Weitere Benchmarks: {category}",
 			"indexTag": "Index",
 			"modelCount": "{count, plural, one {{formatted} Modell} other {{formatted} Modelle}}"
 		},
@@ -2289,9 +2290,7 @@
 				"evaluations": "Evaluierungen",
 				"performance": "Geschwindigkeit, Preis und Zuverlässigkeit",
 				"charts": "Diagramme",
-				"more": "Weitere Benchmarks",
-				"moreCount": "{publishers, plural, one {# Herausgeber} other {# Herausgeber}}, {results, plural, one {# Ergebnis} other {# Ergebnisse}}",
-				"viewPublisher": "Alle Benchmarks von {publisher}"
+				"more": "Weitere Benchmarks"
 			},
 			"context": {
 				"show": "Mit Modellen in der Nähe auf {benchmark} vergleichen",
@@ -2305,7 +2304,7 @@
 		"publisherPage": {
 			"indexTitle": "Benchmark-Herausgeber",
 			"indexMetadataTitle": "Herausgeber von KI-Benchmarks und Bestenlisten",
-			"indexDescription": "Die Organisationen hinter den Benchmarks und Bestenlisten, die Phaseo verfolgt, mit allen Ranglisten, die sie jeweils veröffentlichen.",
+			"indexDescription": "Die Organisationen, die neben eigenen Benchmarks einen Gesamtwert für KI-Modelle veröffentlichen, mit allen ihren Bestenlisten.",
 			"fallbackTitle": "Herausgeber von KI-Benchmarks",
 			"metadataTitle": "{publisher}: Benchmarks und Bestenlisten",
 			"metadataDescription": "{count, plural, one {Der # Benchmark von {publisher}} other {Alle # Benchmarks von {publisher}}} auf Phaseo, darunter {lead}: führende Modelle, Ergebnisse und Konfigurationen, abgeglichen mit den veröffentlichten Bestenlisten von {publisher}.",

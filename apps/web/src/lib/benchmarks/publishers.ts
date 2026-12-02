@@ -1,5 +1,5 @@
 import type { BenchmarkDirectoryEntry } from "@/lib/fetchers/benchmarks/types";
-import { INDEX_DEFINITIONS, normalizeCategory, publisherRole, type BenchmarkCategory, type PublisherRole } from "@/lib/benchmarks/boardResults";
+import { INDEX_DEFINITIONS, isMainPublisher, normalizeCategory, publisherRole, type BenchmarkCategory, type PublisherRole } from "@/lib/benchmarks/boardResults";
 
 /** Publishers with a page of their own elsewhere on the site, which their publisher links lead to instead. */
 const DEDICATED_PAGES: Readonly<Record<string, string>> = { "Artificial Analysis": "/benchmarks/artificial-analysis" };
@@ -24,8 +24,12 @@ export function publisherSlug(publisher: string): string {
 	return slug || "publisher";
 }
 
-/** Where a publisher's name links on the site: its dedicated page if it has one, else its publisher page. */
-export function publisherHref(publisher: string): string {
+/**
+ * Where a publisher's name links on the site: its dedicated page if it has one, else its publisher page. Only the main
+ * publishers have one; any other source gives `null`, and its name stays plain text.
+ */
+export function publisherHref(publisher: string): string | null {
+	if (!isMainPublisher(publisher)) return null;
 	return DEDICATED_PAGES[publisher] ?? `/benchmarks/publishers/${publisherSlug(publisher)}`;
 }
 
@@ -95,9 +99,9 @@ function toBoard(entry: BenchmarkDirectoryEntry): PublisherBoard {
 	};
 }
 
-/** A publisher's boards from the benchmarks directory: indexes first (headline order), then by reach. */
+/** A main publisher's boards from the benchmarks directory: indexes first (headline order), then by reach. */
 export function publisherBoards(directory: BenchmarkDirectoryEntry[], slug: string): { publisher: string; boards: PublisherBoard[] } | null {
-	const entries = directory.filter((entry) => entry.publisher && publisherSlug(entry.publisher) === slug);
+	const entries = directory.filter((entry) => isMainPublisher(entry.publisher) && publisherSlug(entry.publisher!) === slug);
 	if (!entries.length) return null;
 	const superseded = supersededIndexIds(entries);
 	const boards = entries
@@ -121,11 +125,11 @@ export function leadBoards(boards: PublisherBoard[], limit = 4): PublisherBoard[
 	return (indexes.length ? indexes : [...ranked].sort((a, b) => b.models - a.models)).slice(0, limit);
 }
 
-/** Every publisher in the directory, most boards first. */
+/** Every main publisher in the directory, most boards first. */
 export function summarisePublishers(directory: BenchmarkDirectoryEntry[]): PublisherSummary[] {
 	const groups = new Map<string, BenchmarkDirectoryEntry[]>();
 	for (const entry of directory) {
-		if (!entry.publisher) continue;
+		if (!entry.publisher || !isMainPublisher(entry.publisher)) continue;
 		groups.set(entry.publisher, [...(groups.get(entry.publisher) ?? []), entry]);
 	}
 	return [...groups.entries()].map(([publisher, entries]) => {
@@ -136,7 +140,7 @@ export function summarisePublishers(directory: BenchmarkDirectoryEntry[]): Publi
 		return {
 			publisher,
 			slug: publisherSlug(publisher),
-			href: publisherHref(publisher),
+			href: publisherHref(publisher)!,
 			boards: boards.length,
 			indexes: boards.filter((board) => board.role === "index").length,
 			results: boards.reduce((sum, board) => sum + board.results, 0),

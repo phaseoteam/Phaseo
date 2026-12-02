@@ -32,6 +32,12 @@ describe("publisherHref", () => {
 	it("sends Artificial Analysis to its dedicated page", () => {
 		expect(publisherHref("Artificial Analysis")).toBe("/benchmarks/artificial-analysis");
 		expect(publisherHref("Vals AI")).toBe("/benchmarks/publishers/vals-ai");
+		expect(publisherHref("Intelligence (formerly Design Arena)")).toBe("/benchmarks/publishers/design-arena");
+	});
+
+	it("gives no page to sources without an overall score", () => {
+		expect(publisherHref("boggs.tech")).toBeNull();
+		expect(publisherHref("Lech Mazur")).toBeNull();
 	});
 });
 
@@ -42,6 +48,7 @@ describe("publisherBoards", () => {
 		entry("aa-gpqa-diamond", "Artificial Analysis", { models: 200 }),
 		entry("aa-output-speed", "Artificial Analysis", { category: "speed", models: 400 }),
 		entry("vals-index", "Vals AI"),
+		entry("arena-hard", "boggs.tech"),
 		entry("curated", undefined),
 	];
 
@@ -55,13 +62,14 @@ describe("publisherBoards", () => {
 		]);
 	});
 
-	it("returns null for an unknown publisher", () => {
+	it("returns null for an unknown publisher or a source without an overall score", () => {
 		expect(publisherBoards(directory, "nobody")).toBeNull();
+		expect(publisherBoards(directory, "boggs-tech")).toBeNull();
 	});
 
 	it("leads with indexes, else the widest evaluations, never performance", () => {
 		expect(leadBoards(publisherBoards(directory, "artificial-analysis")!.boards).map((board) => board.id)).toEqual(["aa-intelligence-index-v5"]);
-		const noIndex = publisherBoards([entry("a", "P", { models: 5 }), entry("b", "P", { models: 50 }), entry("s", "P", { category: "speed", models: 99 })], "p")!;
+		const noIndex = publisherBoards([entry("a", "Epoch AI", { models: 5 }), entry("b", "Epoch AI", { models: 50 }), entry("s", "Epoch AI", { category: "speed", models: 99 })], "epoch-ai")!;
 		expect(leadBoards(noIndex.boards).map((board) => board.id)).toEqual(["b", "a"]);
 	});
 });
@@ -72,6 +80,8 @@ describe("summarisePublishers", () => {
 			entry("vals-index", "Vals AI", { results: 5, updatedAt: "2026-11-01" }),
 			entry("vals-legal", "Vals AI", { category: "legal", results: 7, models: 40, updatedAt: "2026-11-20" }),
 			entry("arena-text", "Arena"),
+			entry("arena-hard", "boggs.tech"),
+			entry("ruler", "Benchmark Heaven"),
 			entry("curated", undefined),
 		]);
 		expect(summaries.map((summary) => summary.publisher)).toEqual(["Vals AI", "Arena"]);

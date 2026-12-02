@@ -2200,6 +2200,7 @@
 			"axisRelease": "Fecha de lanzamiento",
 			"moreFromPublisher": "Más de {publisher}",
 			"allFromPublisher": "Las {count} clasificaciones",
+			"moreInCategory": "Más benchmarks de {category}",
 			"indexTag": "Índice",
 			"modelCount": "{count, plural, one {{formatted} modelo} other {{formatted} modelos}}"
 		},
@@ -2289,9 +2290,7 @@
 				"evaluations": "Evaluaciones",
 				"performance": "Velocidad, precio y fiabilidad",
 				"charts": "Gráficos",
-				"more": "Más benchmarks",
-				"moreCount": "{publishers, plural, one {# editor} other {# editores}}, {results, plural, one {# resultado} other {# resultados}}",
-				"viewPublisher": "Todos los benchmarks de {publisher}"
+				"more": "Más benchmarks"
 			},
 			"context": {
 				"show": "Comparar con modelos cercanos en {benchmark}",
@@ -2305,7 +2304,7 @@
 		"publisherPage": {
 			"indexTitle": "Editores de benchmarks",
 			"indexMetadataTitle": "Editores de benchmarks y clasificaciones de IA",
-			"indexDescription": "Las organizaciones detrás de los benchmarks y clasificaciones que sigue Phaseo, con todas las tablas que publica cada una.",
+			"indexDescription": "Las organizaciones que publican una puntuación global de los modelos de IA además de sus propios benchmarks, con todas sus clasificaciones.",
 			"fallbackTitle": "Editor de benchmarks de IA",
 			"metadataTitle": "Benchmarks y clasificaciones de {publisher}",
 			"metadataDescription": "{count, plural, one {El # benchmark de {publisher}} other {Los # benchmarks de {publisher}}} en Phaseo, incluido {lead}: modelos líderes, puntuaciones y configuraciones, al día con las clasificaciones publicadas por {publisher}.",

@@ -2200,6 +2200,7 @@
 			"axisRelease": "リリース日",
 			"moreFromPublisher": "{publisher} のその他のリーダーボード",
 			"allFromPublisher": "全 {count} 件",
+			"moreInCategory": "{category}のその他のベンチマーク",
 			"indexTag": "インデックス",
 			"modelCount": "{count, plural, other {{formatted} モデル}}"
 		},
@@ -2289,9 +2290,7 @@
 				"evaluations": "評価",
 				"performance": "速度・価格・信頼性",
 				"charts": "グラフ",
-				"more": "その他のベンチマーク",
-				"moreCount": "{publishers, plural, other {# 件の発行元}}、{results, plural, other {# 件の結果}}",
-				"viewPublisher": "{publisher} のすべてのベンチマーク"
+				"more": "その他のベンチマーク"
 			},
 			"context": {
 				"show": "{benchmark} で近い順位のモデルと比較",
@@ -2305,7 +2304,7 @@
 		"publisherPage": {
 			"indexTitle": "ベンチマークの公開元",
 			"indexMetadataTitle": "AI ベンチマークとリーダーボードの公開元",
-			"indexDescription": "Phaseo が追跡しているベンチマークとリーダーボードを公開している組織と、各組織が公開するすべてのボード。",
+			"indexDescription": "独自のベンチマークに加えてAIモデルの総合スコアを公開している組織と、各組織が公開するすべてのリーダーボード。",
 			"fallbackTitle": "AI ベンチマークの公開元",
 			"metadataTitle": "{publisher} のベンチマークとリーダーボード",
 			"metadataDescription": "Phaseo 上の {publisher} のベンチマーク {count} 件（{lead} を含む）。上位モデル、スコア、構成を {publisher} が公開するリーダーボードに合わせて掲載しています。",

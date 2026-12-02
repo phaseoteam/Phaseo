@@ -2200,6 +2200,7 @@
 			"axisRelease": "发布日期",
 			"moreFromPublisher": "{publisher} 的更多榜单",
 			"allFromPublisher": "全部 {count} 个榜单",
+			"moreInCategory": "更多{category}基准测试",
 			"indexTag": "指数",
 			"modelCount": "{count, plural, other {{formatted} 个模型}}"
 		},
@@ -2289,9 +2290,7 @@
 				"evaluations": "评测",
 				"performance": "速度、价格与可靠性",
 				"charts": "图表",
-				"more": "更多基准测试",
-				"moreCount": "{publishers, plural, other {# 个发布方}}，{results, plural, other {# 项结果}}",
-				"viewPublisher": "{publisher} 的全部基准测试"
+				"more": "更多基准测试"
 			},
 			"context": {
 				"show": "与 {benchmark} 上排名相近的模型比较",
@@ -2305,7 +2304,7 @@
 		"publisherPage": {
 			"indexTitle": "基准测试发布方",
 			"indexMetadataTitle": "AI 基准测试与排行榜发布方",
-			"indexDescription": "Phaseo 跟踪的基准测试和排行榜背后的机构，以及每个机构发布的全部榜单。",
+			"indexDescription": "除自有基准测试外还发布 AI 模型综合评分的机构，以及各机构发布的全部排行榜。",
 			"fallbackTitle": "AI 基准测试发布方",
 			"metadataTitle": "{publisher} 的基准测试与排行榜",
 			"metadataDescription": "Phaseo 收录的 {publisher} 基准测试共 {count} 项，包括 {lead}：领先模型、分数和配置，与 {publisher} 公布的排行榜保持一致。",

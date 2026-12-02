@@ -54,7 +54,7 @@ function PublisherStrip({ entries }: { entries: BenchmarkDirectoryEntry[] }) {
       <h2 id="benchmark-publishers-heading" className="text-lg font-semibold">{t("directory.publishersTitle")}</h2>
       <Link href="/benchmarks/publishers" className="text-xs text-muted-foreground hover:text-foreground hover:underline">{t("directory.allPublishers", { count: number.format(publishers.length) })}</Link>
     </div>
-    <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-5">
       {publishers.slice(0, STRIP_LIMIT).map((item) => <li key={item.publisher} className="border-b">
         <Link href={item.href} className="group flex items-center gap-2.5 py-2.5">
           <PublisherLogo publisher={item.publisher} size="md" />

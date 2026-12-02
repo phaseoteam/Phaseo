@@ -2200,6 +2200,7 @@
 			"axisRelease": "Release date",
 			"moreFromPublisher": "More from {publisher}",
 			"allFromPublisher": "All {count} boards",
+			"moreInCategory": "More {category} benchmarks",
 			"indexTag": "Index",
 			"modelCount": "{count, plural, one {{formatted} model} other {{formatted} models}}"
 		},
@@ -2289,9 +2290,7 @@
 				"evaluations": "Evaluations",
 				"performance": "Speed, price and reliability",
 				"charts": "Charts",
-				"more": "More benchmarks",
-				"moreCount": "{publishers, plural, one {# publisher} other {# publishers}}, {results, plural, one {# result} other {# results}}",
-				"viewPublisher": "All {publisher} benchmarks"
+				"more": "More benchmarks"
 			},
 			"context": {
 				"show": "Compare with nearby models on {benchmark}",
@@ -2305,7 +2304,7 @@
 		"publisherPage": {
 			"indexTitle": "Benchmark publishers",
 			"indexMetadataTitle": "AI benchmark publishers and leaderboards",
-			"indexDescription": "The organisations behind the benchmarks and leaderboards Phaseo tracks, with every board each one publishes.",
+			"indexDescription": "The organisations that publish an overall score for AI models as well as their own benchmarks, with every board each one publishes.",
 			"fallbackTitle": "AI benchmark publisher",
 			"metadataTitle": "{publisher} benchmarks and leaderboards",
 			"metadataDescription": "{count, plural, one {The # {publisher} benchmark} other {All # {publisher} benchmarks}} on Phaseo, including {lead}: top models, scores and configurations, kept in step with {publisher}'s published leaderboards.",
