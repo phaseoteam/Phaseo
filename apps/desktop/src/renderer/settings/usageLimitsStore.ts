@@ -31,12 +31,37 @@ function restore(): UsageLimitsState {
 }
 let state: UsageLimitsState = typeof window === "undefined" ? { statuses: {}, hubs: [], snapshots: {}, importableHubs: [], error: "", kept: { statuses: {}, snapshots: {} } } : restore();
 
+type Kept = UsageLimitsState["kept"];
+const failedRead = (status: AccountStatus) => status.authenticated !== false && !status.usage?.length && !!status.usageError;
+/** A login's new reading, or its last good one when the new read failed but the login wasn't signed out. */
+function keptStatus(previous: Kept["statuses"][string] | undefined, next: Kept["statuses"][string]): Kept["statuses"][string] {
+	if (!previous || "error" in previous || !previous.usage?.length) return next;
+	if ("error" in next) return previous;
+	return failedRead(next) ? { ...previous, usageError: next.usageError } : next;
+}
+/** A hub's new snapshot, keeping each account's last good reading when the hub or that account's read failed. */
+function keptSnapshot(previous: UsageHubSnapshot | undefined, next: UsageHubSnapshot): UsageHubSnapshot {
+	if (!previous) return next;
+	if (next.error && !next.accounts.length) return { ...previous, error: next.error };
+	const before = (account: UsageHubSnapshot["accounts"][number]) => previous.accounts.find(value => value.id === account.id || (!!account.email && value.provider === account.provider && value.email?.toLowerCase() === account.email.toLowerCase()));
+	return { ...next, accounts: next.accounts.map(account => { const old = before(account); return old?.status.usage?.length && failedRead(account.status) ? { ...account, status: { ...old.status, usageError: account.status.usageError } } : account; }) };
+}
+/** The readings kept for the rings and pools: finished ones replace the last, except a failed read, which keeps the last good one. */
+export function keepReadings(kept: Kept, statuses: Kept["statuses"], snapshots: Kept["snapshots"]): Kept {
+	return {
+		statuses: { ...kept.statuses, ...Object.fromEntries(Object.entries(statuses).map(([key, value]) => [key, keptStatus(kept.statuses[key], value)])) },
+		snapshots: { ...kept.snapshots, ...Object.fromEntries(Object.entries(snapshots).map(([id, value]) => [id, keptSnapshot(kept.snapshots[id], value)])) },
+	};
+}
+
 function update(change: (current: UsageLimitsState) => Partial<UsageLimitsState>) {
 	const next = { ...state, ...change(state) };
 	// Only finished readings are kept; a check cut short by quitting starts again next time.
 	const settled = <T,>(values: Record<string, T | "checking">) => Object.fromEntries(Object.entries(values).filter(([, value]) => value !== "checking")) as Record<string, T>;
 	const hubIds = new Set(next.hubs.map(hub => hub.id));
-	state = { ...next, kept: { statuses: { ...next.kept.statuses, ...settled(next.statuses) }, snapshots: Object.fromEntries(Object.entries({ ...next.kept.snapshots, ...settled(next.snapshots) }).filter(([id]) => hubIds.has(id))) } };
+	// Readings already kept are passed again on every update; keeping the last good one for each is idempotent.
+	const kept = keepReadings(next.kept, settled(next.statuses), settled(next.snapshots));
+	state = { ...next, kept: { statuses: kept.statuses, snapshots: Object.fromEntries(Object.entries(kept.snapshots).filter(([id]) => hubIds.has(id))) } };
 	try { window.localStorage.setItem(storageKey, JSON.stringify({ statuses: state.kept.statuses, hubs: state.hubs, snapshots: state.kept.snapshots, checkedAt: state.checkedAt })); } catch { /* Readings are a convenience; storage failures leave the session as it is. */ }
 	for (const listener of listeners) listener();
 }

@@ -5,7 +5,7 @@ export type UsageProvider = "codex" | "claude" | "cursor" | "grok";
 /** One account whose limits we know: a login on this computer, an account added in Phaseo, or one on a hub. */
 export type UsageAccount = { key: string; provider: UsageProvider; email?: string; label: string; plan?: string; source: string; status: AccountStatus };
 export type PoolColumn = { account: UsageAccount; remaining: number; resetsAt: number | null };
-export type PoolWindow = { id: string; label: string; remaining: number; columns: PoolColumn[]; /** The soonest reset that gives something back, and how much of the pool it restores. */ nextRefill?: { at: number; restores: number } };
+export type PoolWindow = { id: string; label: string; remaining: number; columns: PoolColumn[]; /** A bucket for some models only (Opus weekly, a Codex model bucket), not the plan's own window. */ perModel?: true; /** The soonest reset that gives something back, and how much of the pool it restores. */ nextRefill?: { at: number; restores: number } };
 export type ProviderPool = { provider: UsageProvider; windows: PoolWindow[] };
 
 const providerOrder: UsageProvider[] = ["codex", "claude", "cursor", "grok"];
@@ -29,21 +29,26 @@ export function uniqueAccounts(accounts: UsageAccount[]) {
 /**
  * Accounts pooled per provider, one window per kind: the provider's own windows by length (5-hour, Weekly),
  * per-model buckets by name (Opus weekly). The pool's figure is the average left across its accounts, each
- * counting equally.
+ * counting equally. Only the provider's own bucket is the plan's: Codex names its model buckets without a colon, so
+ * they must not join the 5-hour and Weekly pools. Readings are kept between checks, so a window whose reset has passed
+ * counts as full again.
  */
-export function usagePools(accounts: UsageAccount[]): ProviderPool[] {
+export function usagePools(accounts: UsageAccount[], now = Date.now()): ProviderPool[] {
 	const byProvider = new Map<UsageProvider, Map<string, PoolWindow>>();
 	for (const account of uniqueAccounts(accounts)) {
 		for (const bucket of account.status.usage ?? []) {
-			const main = bucket.id === account.provider || !bucket.id.includes(":");
+			const main = bucket.id === account.provider;
+			const both = !!bucket.primary && !!bucket.secondary;
 			for (const window of [bucket.primary, bucket.secondary]) {
 				if (!window) continue;
-				const label = main ? windowName(window.windowDurationMins, bucket.name) : bucket.name;
+				// A model bucket with two windows names each by length, so they don't merge into one pool.
+				const label = main ? windowName(window.windowDurationMins, bucket.name) : both ? `${bucket.name} ${windowName(window.windowDurationMins, "").toLowerCase()}` : bucket.name;
 				const windows = byProvider.get(account.provider) ?? new Map<string, PoolWindow>();
 				byProvider.set(account.provider, windows);
-				const pool = windows.get(label) ?? { id: `${account.provider}:${label}`, label, remaining: 0, columns: [] };
+				const pool: PoolWindow = windows.get(label) ?? { id: `${account.provider}:${label}`, label, remaining: 0, columns: [], ...main ? {} : { perModel: true as const } };
 				windows.set(label, pool);
-				pool.columns.push({ account, remaining: Math.round(Math.max(0, 100 - window.usedPercent)), resetsAt: window.resetsAt });
+				const elapsed = window.resetsAt !== null && window.resetsAt * 1000 <= now;
+				pool.columns.push({ account, remaining: elapsed ? 100 : Math.round(Math.max(0, 100 - window.usedPercent)), resetsAt: elapsed ? null : window.resetsAt });
 			}
 		}
 	}
@@ -80,7 +85,7 @@ export type RingAccount = { account: UsageAccount; inner: UsageRing | null; oute
 export type ProviderRings = { key: string; provider: UsageProvider; tier?: string; inner: UsageRing | null; outer: UsageRing | null; accounts: RingAccount[]; segments?: number[] };
 export const maxSegments = 6;
 /** Per-model buckets are named after their model ("Fable weekly"); the plan's own windows aren't. */
-const perModel = (window: PoolWindow) => window.label.endsWith(" weekly");
+const perModel = (window: PoolWindow) => window.perModel === true;
 
 /**
  * The sidebar's rings. Readings are kept between checks, so an account whose window has reset since it was read

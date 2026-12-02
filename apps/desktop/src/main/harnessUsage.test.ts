@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { zstdCompressSync } from "node:zlib";
 import path from "node:path";
 import { claudeUsage, codexResponseUsage } from "./harnessUsage";
-import { codexSession, readTranscript, TranscriptScanner, transcriptFolders, transcriptLine, type TranscriptFile, type TranscriptUsage } from "./usageTranscripts";
+import { codexSession, readTranscript, replaced, TranscriptScanner, transcriptFolders, transcriptLine, type TranscriptFile, type TranscriptUsage } from "./usageTranscripts";
 import { usageTokens } from "../shared/usageAmounts";
 import { estimateNanos, modelMatchKey } from "../shared/usageLedger";
 
@@ -64,6 +64,22 @@ describe("harness usage", () => {
 			writeFileSync(file, `${line("c")}\n`);
 			await readTranscript(file, "claude", state, statSync(file).size, 3, collect);
 			expect(read).toEqual(["claude:a", "claude:b", "claude:c"]);
+		} finally { rmSync(directory, { recursive: true, force: true }); }
+	});
+
+	it("reads a transcript renamed over the old one again from the start, even when it grew", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-transcripts-")), file = path.join(directory, "session.jsonl"), next = path.join(directory, "session.jsonl.tmp");
+		try {
+			const line = (id: string) => JSON.stringify({ type: "assistant", timestamp: "2026-10-12T20:30:58Z", sessionId: "s", message: { id, model: "claude-opus-5-5", usage: { input_tokens: 1, output_tokens: 1 } } });
+			const identity = () => { const info = statSync(file, { bigint: true }); return `${info.dev}:${info.ino}`; };
+			writeFileSync(file, `${line("a")}\n`);
+			const read: string[] = [], collect = (rows: { key: string }[]) => read.push(...rows.map(row => row.key));
+			const state = await readTranscript(file, "claude", undefined, statSync(file).size, 1, collect, undefined, identity());
+			// An atomic rewrite: a longer file with different early lines takes the path.
+			writeFileSync(next, `${line("x")}\n${line("y")}\n${line("z")}\n`); renameSync(next, file);
+			expect(replaced(state, identity())).toBe(true);
+			await readTranscript(file, "claude", state, statSync(file).size, 2, collect, undefined, identity());
+			expect(read).toEqual(["claude:a", "claude:x", "claude:y", "claude:z"]);
 		} finally { rmSync(directory, { recursive: true, force: true }); }
 	});
 

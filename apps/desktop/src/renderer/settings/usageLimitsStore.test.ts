@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import type { AccountStatus } from "../../shared/workspace";
+import type { UsageHubSnapshot } from "../../shared/usageHubs";
+import { keepReadings } from "./usageLimitsStore";
+
+const good = (usedPercent: number, extra: Partial<AccountStatus> = {}): AccountStatus => ({ checkedAt: "2026-12-01T10:00:00Z", authenticated: true, identity: "me@x.io", usage: [{ id: "claude", name: "Claude", primary: { usedPercent, windowDurationMins: 300, resetsAt: 2_000_000_000 }, secondary: null, spendControlReached: null }], ...extra });
+const failed: AccountStatus = { checkedAt: "2026-12-01T11:00:00Z", authenticated: true, usageError: "Claude Code couldn't read limits." };
+const empty = { statuses: {}, snapshots: {} };
+
+describe("kept usage readings", () => {
+	it("keeps a login's last good reading when a check fails, but not when it signed out", () => {
+		const kept = keepReadings(empty, { claude: good(40) }, {});
+		expect(keepReadings(kept, { claude: { error: "Timed out" } }, {}).statuses.claude).toEqual(good(40));
+		expect(keepReadings(kept, { claude: failed }, {}).statuses.claude).toEqual({ ...good(40), usageError: failed.usageError });
+		expect(keepReadings(kept, { claude: { checkedAt: "2026-12-01T11:00:00Z", authenticated: false } }, {}).statuses.claude).toMatchObject({ authenticated: false });
+		expect(keepReadings(kept, { claude: good(70) }, {}).statuses.claude).toEqual(good(70));
+		// Nothing to keep: the failure is what there is.
+		expect(keepReadings(empty, { claude: { error: "Timed out" } }, {}).statuses.claude).toEqual({ error: "Timed out" });
+	});
+
+	it("keeps a hub's accounts when the hub can't list them, and each account's reading when only its read fails", () => {
+		const snapshot = (accounts: UsageHubSnapshot["accounts"], error?: string): UsageHubSnapshot => ({ hubId: "hub", checkedAt: "2026-12-01T11:00:00Z", accounts, skipped: 0, ...error ? { error } : {} });
+		const kept = keepReadings(empty, {}, { hub: snapshot([{ id: "a.json", provider: "claude", email: "a@x.io", status: good(20) }, { id: "b.json", provider: "claude", email: "b@x.io", status: good(60) }]) });
+		const refused = keepReadings(kept, {}, { hub: snapshot([], "The hub refused the key.") }).snapshots.hub;
+		expect(refused.accounts.map(account => account.status.usage?.[0].primary?.usedPercent)).toEqual([20, 60]);
+		expect(refused.error).toBe("The hub refused the key.");
+		// Account a's read failed (matched by email after a rename), account b has a fresh reading.
+		const partial = keepReadings(kept, {}, { hub: snapshot([{ id: "a-renamed.json", provider: "claude", email: "A@x.io", status: failed }, { id: "b.json", provider: "claude", email: "b@x.io", status: good(90) }]) }).snapshots.hub;
+		expect(partial.accounts.map(account => [account.id, account.status.usage?.[0].primary?.usedPercent, account.status.usageError])).toEqual([["a-renamed.json", 20, failed.usageError], ["b.json", 90, undefined]]);
+	});
+});

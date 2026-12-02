@@ -39,11 +39,11 @@ export function useContinueOffers(current: ModelSelection | undefined, enabled =
 	}, [api, logins, kept.statuses, statuses]);
 	const readings = Object.fromEntries(Object.entries(kept.statuses).flatMap(([key, value]) => "error" in value ? [] : [[key, value]]));
 	const own = current ? readings[current.accountId ?? current.harness] : undefined;
-	const exhausted = plan && !!own && own.authenticated === true && outOfUsage(own);
+	const exhausted = plan && !!own && own.authenticated === true && outOfUsage(own, Date.now(), current?.model);
 	const phaseoAccount = usablePhaseoAccounts(overview)[0];
 	const { models: catalog } = useModels("phaseo", phaseoAccount?.id, undefined, undefined, plan && !!phaseoAccount);
 	if (!plan || !current) return { exhausted: false, offers: [] as ContinueOffer[] };
-	const resetsAt = exhausted ? limitResetAt(own!) : undefined;
+	const resetsAt = exhausted ? limitResetAt(own!, Date.now(), current.model) : undefined;
 	const offers: ContinueOffer[] = otherLogins(current, logins, readings).map(login => ({
 		key: login.key, label: login.title,
 		selection: { harness: current.harness, model: current.model, ...login.accountId ? { accountId: login.accountId } : {}, ...current.reasoningEffort ? { reasoningEffort: current.reasoningEffort } : {}, ...current.serviceTier ? { serviceTier: current.serviceTier } : {}, ...current.options ? { options: current.options } : {} },
