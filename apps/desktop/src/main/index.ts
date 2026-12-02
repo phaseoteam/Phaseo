@@ -21,7 +21,7 @@ import { importMcpPromptAttachments } from "./mcpPromptAttachments";
 import { projectPullRequestContents } from "./projectPullRequestContents";
 import { projectPullRequestFiles, projectPullRequestFilesViewed, projectSetPullRequestFilesViewed } from "./projectPullRequestFiles";
 import { projectPullRequestThreads } from "./projectPullRequestThreads";
-import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, safeStorage, screen, shell } from "electron";
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, powerSaveBlocker, safeStorage, screen, shell } from "electron";
 import path from "node:path";
 import { BrowserHost } from "./browserHost";
 import { BrowserAgent } from "./browserAgent";
@@ -138,6 +138,7 @@ import { validatePreferences } from "../shared/preferences";
 import { validateRememberedModels, type RememberedModels } from "../shared/rememberedModels";
 import { cachedConnectedHarnesses } from "./connectedHarnesses";
 import { QuitGuard, workingChats } from "./quitGuard";
+import { KeepAwake } from "./keepAwake";
 import { QuitHold } from "./quitHold";
 import { settingsProject, validateProjectUpdate } from "../shared/projectSettings";
 import { TaskNotifications } from "./taskNotifications";
@@ -192,6 +193,9 @@ const quitGuard = new QuitGuard({
 	quit: () => app.quit(),
 });
 // "Hold the shortcut to quit": ⌘Q, or Ctrl+Q on Windows and Linux, quits once held; the window shows the hold.
+// Settings → Maintenance → Keep the computer awake while agents work. Every chat counts: scheduled tasks, Factory stages and delegated chats are chats too.
+const keepAwake = new KeepAwake({ start: () => powerSaveBlocker.start("prevent-app-suspension"), stop: id => { if (powerSaveBlocker.isStarted(id)) powerSaveBlocker.stop(id); } });
+const updateKeepAwake = (tasks = workspaceRuntime?.store.getOverview().tasks) => { if (workspaceRuntime && tasks && !shutdownStarted) keepAwake.update(workspaceRuntime.store.getPreferences().threads.keepAwake && workingChats(tasks) > 0); };
 const quitHold = new QuitHold({ mac: process.platform === "darwin", enabled: () => workspaceRuntime?.store.getPreferences().chat.quitConfirmation === "hold", quit: () => quitGuard.quitNow() });
 const quitHoldInput = (input: Electron.Input, window: BrowserWindow) => quitHold.input(input, state => { if (!window.isDestroyed()) window.webContents.send("desktop:quit-hold", state); });
 const signIns = new Map<string, AbortController>();
@@ -310,7 +314,7 @@ ipcMain.handle("workspace:autopilot-log", event => { if (!senderWindow(event)) t
 ipcMain.handle("workspace:global-instructions", event => { if (!senderWindow(event)) throw new Error("Untrusted instruction request."); return globalInstructions.read(); });
 ipcMain.handle("workspace:save-global-instructions", (event, edit: unknown) => { if (!senderWindow(event) || shutdownStarted) throw new Error("Instruction editing is unavailable."); return globalInstructions.save(edit); });
 ipcMain.handle("workspace:preferences", event => { if (!senderWindow(event)) throw new Error("Invalid preferences request."); return { preferences: workspaceRuntime.store.getPreferences(), notificationsSupported: Notification.isSupported() }; });
-ipcMain.handle("workspace:save-preferences", (event, value: unknown) => { if (!senderWindow(event)) throw new Error("Invalid preferences request."); if (!value || typeof value !== "object") throw new Error("Invalid workspace preferences."); const preferences = workspaceRuntime.store.savePreferences(validatePreferences({ ...workspaceRuntime.store.getPreferences(), ...value })); taskNotifications.configure(preferences); workspaceRuntime.limitPreferencesChanged(); appAnalytics?.configure(preferences.analyticsEnabled); return preferences; });
+ipcMain.handle("workspace:save-preferences", (event, value: unknown) => { if (!senderWindow(event)) throw new Error("Invalid preferences request."); if (!value || typeof value !== "object") throw new Error("Invalid workspace preferences."); const preferences = workspaceRuntime.store.savePreferences(validatePreferences({ ...workspaceRuntime.store.getPreferences(), ...value })); taskNotifications.configure(preferences); workspaceRuntime.limitPreferencesChanged(); updateKeepAwake(); appAnalytics?.configure(preferences.analyticsEnabled); return preferences; });
 ipcMain.handle("workspace:mcp", (event, value: unknown) => {
 	if (!senderWindow(event)) throw new Error("Invalid MCP request.");
 	return workspaceRuntime.mcp(validateMcpCommand(value));
@@ -590,6 +594,7 @@ app.on("before-quit", event => {
 	event.preventDefault();
 	if (shutdownStarted || quitGuard.intercept()) return;
 	shutdownStarted = true;
+	keepAwake.close();
 	void stopCredentialHelper();
 	browserHost.downloads.close();
 	browserBridge?.close();
@@ -1691,6 +1696,7 @@ app.whenReady().then(() => {
 		missionService.observe(state);
 		phoneService?.overviewChanged(state);
 		taskNotifications.update(state);
+		updateKeepAwake(state.tasks);
 		const overview = state;
 		for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:overview-changed", overview);
 	};

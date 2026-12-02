@@ -77,6 +77,10 @@ Phaseo Connect is disconnected.
 
 The frames and envelopes are in `packages/shared/phone-protocol`; the server is `src/main/phone`.
 
+## Sleep
+
+**Settings → Maintenance → Keep the computer awake while agents work** (on by default) stops the computer from sleeping while any chat is working or waiting on its own work, which includes scheduled tasks, Factory stages and delegated chats. It uses Electron's `prevent-app-suspension` power-save blocker, held once however many chats run and released a minute after the last one stops or the setting is turned off (so back-to-back runs don't let it sleep in between), and at once when Phaseo quits. The screen can still turn off, and closing a laptop lid still puts it to sleep. The on/off logic is `src/main/keepAwake.ts`.
+
 ## Notifications
 
 **Settings → Notifications → Desktop alerts** sends a system notification when a chat needs you (Needs attention) or for every update, while Phaseo is in the background; **Show chat titles** names the chat in them. Under **In the app**, **In-app notices** (on by default) shows a toast while Phaseo has focus when a chat other than the open one finishes or needs you, with **Open**; several at once become one toast. **Unread count on the app icon** (on by default) counts chats with an unread reply or a request waiting on you on the dock (macOS), the launcher (Linux) or the taskbar button (Windows, as a small badge).
