@@ -59,18 +59,43 @@ async function readJsonPayload<T>(
  * the web API Worker's Cloudflare cache. Server renders add a short layer on
  * top (renderCache below) so a page doesn't wait on that round trip each time.
  */
+/** Settles with `promise`, or rejects with the signal's reason once it aborts. */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+	if (signal.aborted) return Promise.reject(signal.reason);
+	return new Promise<T>((resolve, reject) => {
+		const onAbort = () => reject(signal.reason);
+		signal.addEventListener("abort", onAbort, { once: true });
+		promise.then(
+			(value) => {
+				signal.removeEventListener("abort", onAbort);
+				resolve(value);
+			},
+			(error: unknown) => {
+				signal.removeEventListener("abort", onAbort);
+				reject(error);
+			},
+		);
+	});
+}
+
 async function fetchPublicWebApiUncached<T>(
 	path: `/api/_web/${string}`,
 	options: { signal?: AbortSignal; credentials?: RequestCredentials } = {},
 ): Promise<T> {
 	// The page's HTML may already have started this request (streamPrefetch).
+	// It gets the same deadline and cancellation as a request made here; when
+	// it fails or runs out of time, the request is made again below.
 	if ((options.credentials ?? "omit") === "omit") {
 		const prefetched = takeStreamPrefetch<T>(path);
 		if (prefetched) {
+			const prefetchDeadline = timeoutSignal(PUBLIC_WEB_API_TIMEOUT_MS);
 			try {
-				return await prefetched;
-			} catch {
-				// Fetched again below.
+				return await untilAborted(
+					prefetched,
+					options.signal ? anySignal([options.signal, prefetchDeadline]) : prefetchDeadline,
+				);
+			} catch (error) {
+				if (options.signal?.aborted) throw error;
 			}
 		}
 	}
