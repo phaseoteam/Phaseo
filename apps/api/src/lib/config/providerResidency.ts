@@ -21,7 +21,7 @@ export type ResidencyRequirement = {
 	requireZeroDataRetention?: boolean | null;
 };
 
-type ProviderResidencyOverride = Partial<ProviderResidencyMetadata>;
+export type ProviderResidencyOverride = Partial<ProviderResidencyMetadata>;
 
 const PROVIDER_RESIDENCY_DEFAULTS: Record<string, ProviderResidencyMetadata> = {
 	openai: {
@@ -114,6 +114,51 @@ const PROVIDER_RESIDENCY_DEFAULTS: Record<string, ProviderResidencyMetadata> = {
 
 const PROVIDER_MODEL_RESIDENCY_OVERRIDES: Record<string, ProviderResidencyOverride> = {};
 
+const BEDROCK_PROFILE_RESIDENCY_SOURCE_URL =
+	"https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html";
+
+// Amazon Bedrock cross-Region inference profile prefixes and where they run.
+// A geographic profile (`us.`, `eu.`, ...) keeps requests inside that
+// geography; a `global.` profile can run in any commercial Region.
+const BEDROCK_PROFILE_REGIONS: Record<string, string> = {
+	us: "us",
+	"us-gov": "us",
+	eu: "eu",
+	apac: "apac",
+	jp: "jp",
+	au: "au",
+	global: "global",
+};
+
+/**
+ * On Amazon Bedrock the model ID decides where a request runs, so a route on a
+ * cross-Region inference profile carries the profile's geography. Plain model
+ * IDs (Mantle or In-Region) keep the provider defaults.
+ */
+function bedrockProfileResidency(providerModelSlug: string): ProviderResidencyOverride | null {
+	const prefix = /^([a-z-]+)\./.exec(providerModelSlug)?.[1];
+	const region = prefix ? BEDROCK_PROFILE_REGIONS[prefix] : undefined;
+	if (!region) return null;
+	if (region === "global") {
+		// "global" matches no regional requirement, so a residency-bound
+		// request never lands on a profile that can leave its region.
+		return {
+			residencyMode: "provider_managed",
+			executionRegions: ["global"],
+			dataRegions: ["global"],
+			residencyNotes: "Global cross-Region inference profile: requests can run in any commercial AWS Region.",
+			residencySourceUrl: BEDROCK_PROFILE_RESIDENCY_SOURCE_URL,
+		};
+	}
+	return {
+		residencyMode: "provider_managed",
+		executionRegions: [region],
+		dataRegions: [region],
+		residencyNotes: `Geographic cross-Region inference profile: requests stay within the ${region.toUpperCase()} geography.`,
+		residencySourceUrl: BEDROCK_PROFILE_RESIDENCY_SOURCE_URL,
+	};
+}
+
 function normalizeRegionList(value: string[] | null | undefined): string[] | null {
 	if (!Array.isArray(value)) return null;
 	const normalized = Array.from(
@@ -157,8 +202,24 @@ export function getProviderResidencyMetadata(args: {
 			residencyNotes: null,
 			residencySourceUrl: null,
 		};
-	const overrideKey = `${providerId}::${providerModelSlug}`;
-	return mergeMetadata(base, PROVIDER_MODEL_RESIDENCY_OVERRIDES[overrideKey]);
+	return mergeMetadata(base, getRouteResidencyOverride(args));
+}
+
+/**
+ * Residency fixed by the route itself (its upstream model ID), as opposed to
+ * the provider's defaults. Callers must apply it ahead of provider-level
+ * regions from the catalogue, which describe the provider as a whole.
+ */
+export function getRouteResidencyOverride(args: {
+	providerId: string;
+	providerModelSlug?: string | null;
+}): ProviderResidencyOverride | null {
+	const providerId = String(args.providerId ?? "").trim().toLowerCase();
+	const providerModelSlug = String(args.providerModelSlug ?? "").trim().toLowerCase();
+	return (
+		PROVIDER_MODEL_RESIDENCY_OVERRIDES[`${providerId}::${providerModelSlug}`] ??
+		(providerId === "amazon-bedrock" ? bedrockProfileResidency(providerModelSlug) : null)
+	);
 }
 
 function includesRegion(
