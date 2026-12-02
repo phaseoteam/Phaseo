@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Callout } from "@/components/ui/callout";
 import type { CreditTopupStatus } from "@/lib/server/creditTopups";
 import { creditTopupReviewQuery } from "../../credits.functions";
-import { ReviewGate } from "@/features/account-review/AccountUnderReview";
+import { AccountUnderReview } from "@/features/account-review/AccountUnderReview";
 
 export async function getTopupMetadata(): Promise<PageMetadata> {
 	const t = await getTranslations("SettingsUI.creditTopups");
@@ -87,9 +87,11 @@ export default function CreditTopupReviewPage() {
 			</Card>
 
 			{status === "pending" || resume ? (
-				// A restricted workspace can't pay for a top-up.
-				<ReviewGate>
+				// A restricted workspace (the top-up's own) can't pay for a top-up, but can still decline it.
+				<div className="space-y-4">
+				{review.restricted ? <AccountUnderReview /> : null}
 				<CreditTopupReviewActions
+					restricted={review.restricted}
 					id={row.id}
 					token={token}
 					flow={row.flow}
@@ -119,7 +121,7 @@ export default function CreditTopupReviewPage() {
 						resumeNotice: t("resumeNotice"),
 					}}
 				/>
-				</ReviewGate>
+				</div>
 			) : (
 				<StatusNotice status={status} reason={row.reason} amount={amount} workspace={review.workspaceName} t={t} />
 			)}

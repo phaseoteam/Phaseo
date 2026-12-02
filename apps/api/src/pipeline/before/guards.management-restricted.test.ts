@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
 	throwOnLookup: false,
 	lookups: 0,
 	lookedUpIds: [] as string[],
+	lookedUpColumns: [] as Array<[string, string[]]>,
 	pathWorkspaceRestricted: false,
 	ownerUserId: "user_owner",
 	management: { ok: true, workspaceId: "ws_restricted", apiKeyId: "mk_1", apiKeyRef: "ref", apiKeyKid: "kid", internal: false } as Record<string, unknown>,
@@ -24,9 +25,10 @@ vi.mock("@/runtime/env", async (importOriginal) => ({
 			const query = {
 				select: () => query,
 				eq: () => query,
-				in: async (_column: string, ids: string[]) => {
+				in: async (column: string, ids: string[]) => {
 					state.lookups += 1;
 					state.lookedUpIds = ids;
+					state.lookedUpColumns.push([column, ids]);
 					if (state.throwOnLookup) throw new Error("network down");
 					if (state.lookupError) return { data: null, error: state.lookupError };
 					const restrictedAt = (id: string) => {
@@ -82,6 +84,7 @@ const BLOCKED: Array<[string, string]> = [
 	["POST", "/v1/credits/topups"],
 	["POST", "/v1/workspaces/ws_restricted/invites"],
 	["POST", "/v1/workspaces/ws_restricted/join-requests/req_1/approve"],
+	["POST", "/v1/workspaces/ws_restricted/members/add"],
 	["POST", "/v1/oauth-clients"],
 	["PATCH", "/v1/oauth-clients/client_1"],
 	["POST", "/v1/webhook-endpoints"],
@@ -127,6 +130,7 @@ beforeEach(() => {
 	state.lookupError = null;
 	state.lookups = 0;
 	state.lookedUpIds = [];
+	state.lookedUpColumns = [];
 	state.pathWorkspaceRestricted = false;
 	state.management = { ok: true, workspaceId: "ws_restricted", apiKeyId: "mk_1", apiKeyRef: "ref", apiKeyKid: "kid", internal: false };
 });
@@ -167,6 +171,14 @@ describe("guardManagementAuth for a restricted workspace", () => {
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
 		await expectRestricted(result.response, "ws_other");
+	});
+
+	it("looks up a workspace slug in the path by slug, not by the uuid id column", async () => {
+		const callerId = "10000000-0000-4000-8000-000000000001";
+		state.management = { ...state.management, workspaceId: callerId };
+		const result = await guardManagementAuth(request("POST", {}, "/v1/workspaces/My-Team/invites"), { useKvCache: false });
+		expect(state.lookedUpColumns).toEqual([["id", [callerId]], ["slug", ["my-team"]]]);
+		expect(result.ok).toBe(true);
 	});
 
 	it("does not check gateway-internal callers", async () => {

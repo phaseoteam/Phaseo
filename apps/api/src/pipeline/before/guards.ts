@@ -293,6 +293,8 @@ const RESTRICTED_BLOCKED_ROUTES: ReadonlyArray<{ method: string; path: RegExp }>
 	// Growing the team: invites email whoever the account picks, approving a join request adds them.
 	{ method: "POST", path: /^\/workspaces\/(?<workspace>[^/]+)\/invites$/ },
 	{ method: "POST", path: /^\/workspaces\/(?<workspace>[^/]+)\/join-requests\/[^/]+\/approve$/ },
+	// Bulk member add approves pending join requests too (management_decide_workspace_join_request).
+	{ method: "POST", path: /^\/workspaces\/(?<workspace>[^/]+)\/members\/add$/ },
 	// OAuth clients put the account's name and redirect URLs on Phaseo's consent screen.
 	{ method: "POST", path: /^\/oauth-clients$/ },
 	{ method: "PATCH", path: /^\/oauth-clients\/[^/]+$/ },
@@ -345,6 +347,8 @@ export function workspaceRestrictionUnavailableResponse(args: { workspaceId: str
 	});
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * 403 workspace_restricted when any of the workspaces is restricted, a retryable 503 when the lookup
  * fails (fail closed: only actions restricted mode refuses call this), else null.
@@ -353,16 +357,23 @@ export async function refuseRestrictedWorkspaces(args: { workspaceIds: string[];
 	const workspaceIds = [...new Set(args.workspaceIds.filter(Boolean))];
 	if (!workspaceIds.length) return null;
 	const primary = workspaceIds[0]!;
+	// Path identifiers may be slugs (the workspace routes accept either); workspaces.id is a uuid column,
+	// so slugs are looked up by slug rather than breaking the id filter.
+	const ids = workspaceIds.filter((value) => UUID_PATTERN.test(value));
+	const slugs = workspaceIds.filter((value) => !UUID_PATTERN.test(value)).map((value) => value.trim().toLowerCase());
 	try {
-		const { data, error } = await getSupabaseAdmin()
-			.from("workspaces")
-			.select("id,restricted_at")
-			.in("id", workspaceIds);
-		if (error) {
-			console.warn("workspace_restriction_lookup_failed", { workspaceIds, error: error.message });
+		const admin = getSupabaseAdmin();
+		const lookups = await Promise.all([
+			ids.length ? admin.from("workspaces").select("id,restricted_at").in("id", ids) : Promise.resolve({ data: [], error: null }),
+			slugs.length ? admin.from("workspaces").select("id,restricted_at").in("slug", slugs) : Promise.resolve({ data: [], error: null }),
+		]);
+		const failed = lookups.find((lookup) => lookup.error);
+		if (failed?.error) {
+			console.warn("workspace_restriction_lookup_failed", { workspaceIds, error: failed.error.message });
 			return workspaceRestrictionUnavailableResponse({ workspaceId: primary, requestId: args.requestId });
 		}
-		const restricted = ((data ?? []) as Array<{ id?: string; restricted_at?: string | null }>).find((row) => row.restricted_at);
+		const data = lookups.flatMap((lookup) => (lookup.data ?? []) as Array<{ id?: string; restricted_at?: string | null }>);
+		const restricted = data.find((row) => row.restricted_at);
 		return restricted ? workspaceRestrictedResponse({ workspaceId: String(restricted.id ?? primary), requestId: args.requestId }) : null;
 	} catch (error) {
 		console.warn("workspace_restriction_lookup_failed", { workspaceIds, error: String(error) });

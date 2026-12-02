@@ -7,7 +7,6 @@ import RedeemCreditCodeCard from "@/components/(gateway)/credits/RedeemCreditCod
 import { getSettingsMessages } from "@/i18n/settings";
 import { isPublicLocale, type PublicLocale } from "@/i18n/routing";
 import { getRedeemMessages } from "@/i18n/redeem";
-import { ReviewGate } from "@/features/account-review/AccountUnderReview";
 import { redeemCodeFromSearch, redeemPageQuery } from "./redeem.functions";
 
 export async function getRedeemMetadata({ params }: RouteMetadataInput): Promise<PageMetadata> {
@@ -28,8 +27,6 @@ export default function RedeemPage() {
 	return (
 		<div className="container mx-auto flex w-full flex-1 min-h-0 flex-col justify-center px-4 py-4 sm:py-6">
 			<div className="mx-auto w-full max-w-2xl">
-				{/* A restricted workspace can't redeem credit. */}
-				<ReviewGate>
 				<RedeemCreditCodeCard
 					teams={initialData.teamOptions}
 					invoiceTeamIds={initialData.invoiceTeamIds}
@@ -41,7 +38,6 @@ export default function RedeemPage() {
 					showDisclaimer
 					initialCode={code}
 				/>
-				</ReviewGate>
 			</div>
 		</div>
 	);

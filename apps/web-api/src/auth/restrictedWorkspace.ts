@@ -47,8 +47,12 @@ const RESTRICTED_SETTINGS_ROUTES: ReadonlyArray<{ method: string; path: RegExp }
 	// Webhook endpoints and observability destinations send requests to a URL the account chooses.
 	{ method: "POST", path: /^\/webhooks$/ },
 	{ method: "PATCH", path: /^\/webhooks\/[^/]+$/ },
+	{ method: "POST", path: /^\/webhooks\/[^/]+\/test$/ },
 	{ method: "POST", path: /^\/broadcast$/ },
+	{ method: "POST", path: /^\/broadcast\/test-config$/ },
 	{ method: "POST", path: /^\/broadcast\/[^/]+\/(?:sample|status)$/ },
+	// Spend-rule tests send to the rule's notification destinations.
+	{ method: "POST", path: /^\/spend-rules\/[^/]+\/test$/ },
 	// Connecting Slack lets the agent post into a Slack workspace the account chooses.
 	{ method: "POST", path: /^\/slack\/(?:install|link)$/ },
 	{ method: "PUT", path: /^\/slack\/custom-app$/ },

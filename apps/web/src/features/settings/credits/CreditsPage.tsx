@@ -85,18 +85,20 @@ function CreditsSettingsContent() {
 			/>
 
 			<div className="space-y-4">
-				{/* A restricted workspace can't buy credit or turn on auto top-up. */}
-				<ReviewGate>
 				<Card size="sm" className="py-0">
 					<CardContent className="p-0">
 						<div className="grid grid-cols-1 md:grid-cols-2">
 							<div className="p-4 md:p-5">
-								<BuyCreditsClient
-									declaredCountryCode={initialData.declaredCountryCode}
-									wallet={initialData.wallet}
-									stripeInfo={initialData.stripeInfo}
-									embedded
-								/>
+								{/* A restricted workspace can't buy credit. Auto top-up stays visible so it can be switched off;
+								    turning it on is refused by web-api with the under-review message. */}
+								<ReviewGate>
+									<BuyCreditsClient
+										declaredCountryCode={initialData.declaredCountryCode}
+										wallet={initialData.wallet}
+										stripeInfo={initialData.stripeInfo}
+										embedded
+									/>
+								</ReviewGate>
 							</div>
 							<div className="border-t p-4 md:border-t-0 md:border-l md:p-5">
 								<AutoTopUpClient
@@ -109,7 +111,6 @@ function CreditsSettingsContent() {
 						</div>
 					</CardContent>
 				</Card>
-				</ReviewGate>
 			</div>
 
 			<StripeSandboxTestCard result={typeof searchParams.stripe_sandbox === "string" ? searchParams.stripe_sandbox : null} />
