@@ -77,6 +77,7 @@ export const logoLabels: Partial<Record<KnownLogoId, string>> = {
 	"qiniu-ai": "Qiniu AI",
 	runinfra: "RunInfra",
 	sakana: "Sakana AI",
+	scaledown: "ScaleDown",
 	"sail-research": "Sail Research",
 	stepfun: "StepFun",
 	submodel: "SubModel",
