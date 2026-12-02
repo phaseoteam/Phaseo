@@ -30,7 +30,7 @@ afterEach(teardownTestRuntime);
 
 describe("ScaleDown Classify-1", () => {
 	it("sends Jev-shaped questions with the x-api-key header and bills input tokens", async () => {
-		const mock = installFetchMock([{ match: url => url === "https://api.scaledown.xyz/v1/scaledown",
+		const mock = installFetchMock([{ match: url => url === "https://api.scaledown.ai/v1/scaledown",
 			response: jsonResponse({ model: "classify-1",
 				answers: { category: { type: "choice", choice: "billing", probabilities: { billing: 0.94, technical: 0.06 }, confidence: 0.94 } },
 				usage: { input_tokens: 62, output_tokens: 1, cost: 0.0000026 } }),

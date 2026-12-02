@@ -25,7 +25,7 @@ AMAZON_BEDROCK_API_KEY=replace-with-a-bedrock-api-key
 
 # ScaleDown Summarize, Extract and Classify (enable catalogue routing separately).
 # SCALEDOWN_API_KEY=replace-with-a-scaledown-api-key
-# SCALEDOWN_BASE_URL=https://api.scaledown.xyz
+# SCALEDOWN_BASE_URL=https://api.scaledown.ai
 
 # Keys for providers without a binding of their own, as one JSON object (see README).
 # GATEWAY_PROVIDER_KEYS={"PARETO_INFERENCE_API_KEY":"replace-me","MODAL_API_KEY":"wk-id.ws-secret"}
