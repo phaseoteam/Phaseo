@@ -245,6 +245,25 @@ function keyLimitExceededResponse(gate: GateCheck, args: { workspaceId: string; 
 
 export const WORKSPACE_RESTRICTED_REASON = "workspace_restricted";
 
+const CONTEXT_UNAVAILABLE_RETRY_AFTER_SECONDS = 2;
+
+// Postgres and PostgREST messages for a database that is busy rather than broken:
+// statement or lock timeouts (57014, 55P03) and exhausted connections (53300).
+const TRANSIENT_DATABASE_ERROR = /statement timeout|lock timeout|\b(?:57014|55P03|53300)\b|too many (?:connections|clients)|remaining connection slots/i;
+
+/** True when a context-loading failure is a busy database, which a retry can fix. */
+export function isTransientDatabaseError(error: unknown): boolean {
+    for (let current = error, depth = 0; current != null && depth < 4; depth += 1) {
+        if (typeof current === "string") return TRANSIENT_DATABASE_ERROR.test(current);
+        if (typeof current !== "object") return false;
+        const { message, code, cause } = current as { message?: unknown; code?: unknown; cause?: unknown };
+        if (typeof message === "string" && TRANSIENT_DATABASE_ERROR.test(message)) return true;
+        if (typeof code === "string" && TRANSIENT_DATABASE_ERROR.test(code)) return true;
+        current = cause;
+    }
+    return false;
+}
+
 /** The 403 every request from a restricted workspace gets, whichever endpoint or model it asks for. */
 export function workspaceRestrictedResponse(args: { workspaceId: string; requestId: string }): Response {
 	return err("workspace_restricted", {
@@ -844,6 +863,19 @@ export async function guardContext(args: {
                     workspace_id: args.workspaceId,
                 }),
             };
+        }
+        if (isTransientDatabaseError(e)) {
+            // A database timeout under load is temporary and nothing has run yet, so tell the
+            // client to retry rather than report a gateway fault.
+            console.warn("[guardContext] gateway_context_unavailable", message);
+            const response = err("service_unavailable", {
+                reason: "gateway_context_unavailable",
+                retryable: true,
+                request_id: args.requestId,
+                workspace_id: args.workspaceId,
+            });
+            response.headers.set("Retry-After", String(CONTEXT_UNAVAILABLE_RETRY_AFTER_SECONDS));
+            return { ok: false, response };
         }
         console.error("[guardContext] gateway_context_failed", e);
         return {
