@@ -335,7 +335,8 @@ export class McpOAuth {
 		if (!force && (!session.expiresAt || session.expiresAt - Date.now() > refreshMarginMs)) return session.accessToken;
 		if (!session.refreshToken) { if (!force && session.expiresAt! > Date.now()) return session.accessToken; throw new McpSignInExpiredError("The sign-in expired."); }
 		const key = `${id}:${session.sessionId}`, pending = this.refreshes.get(key);
-		if (pending) return pending;
+		// A forced refresh (the server refused this token) that joins a proactive one never takes its fallback: that's the refused token.
+		if (pending) return force ? pending.then(token => { if (token === session.accessToken) throw new Error("The sign-in couldn't be refreshed."); return token; }) : pending;
 		const refresh = (async () => {
 			const result = await tokenRequest(this.fetchImpl, session.tokenEndpoint, session, { grant_type: "refresh_token", refresh_token: session.refreshToken!, resource: session.resource }).catch(error => {
 				// A timeout or dropped connection: the current token is used if it still works now, when the request gave up.

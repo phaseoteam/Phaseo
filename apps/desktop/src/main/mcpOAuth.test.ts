@@ -189,6 +189,21 @@ describe("MCP OAuth sign-in", () => {
 		await expect(oauth.resolve([{ ...http, oauth: { status: "signed-in" } }], () => true)).rejects.toThrow("Couldn't refresh the sign-in");
 	});
 
+	it("never gives a forced refresh that joins a proactive one the refused token", async () => {
+		const fake = fakeServers(), vault = memoryVault(), oauth = new McpOAuth(vault, fake.fetchImpl);
+		oauth.open = browser(fake); await oauth.signIn(http);
+		const id = `mcp-oauth-${http.id}`, stored = JSON.parse(vault.values.get(id)!);
+		vault.values.set(id, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() + 30_000 } }));
+		let fail!: (error: Error) => void, asked!: () => void; const sent = new Promise<void>(resolve => { asked = resolve; });
+		oauth.fetchImpl = vi.fn(() => { asked(); return new Promise<Response>((_resolve, reject) => { fail = reject; }); }) as unknown as typeof fetch;
+		const proactive = oauth.token(http.id); await sent;
+		const forced = oauth.token(http.id, true);
+		fail(new DOMException("timed out", "TimeoutError"));
+		// The proactive caller keeps the still-valid token; the forced one (its server refused that token) fails instead.
+		expect(await proactive).toBe("access-1");
+		await expect(forced).rejects.toThrow("couldn't be refreshed");
+	});
+
 	it("drops a refresh that finishes after sign-out, and never sends a token to another address", async () => {
 		const fake = fakeServers(), vault = memoryVault(), oauth = new McpOAuth(vault, fake.fetchImpl);
 		oauth.open = browser(fake); await oauth.signIn(http);
