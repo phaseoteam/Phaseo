@@ -79,7 +79,9 @@ function rejection(args: ExecutorExecuteArgs): ExecutorResult | null {
 	if (task === "extract" && ir.responseFormat?.type !== "json_schema") {
 		return invalid(args, "ScaleDown Extract requires response_format with type json_schema describing the fields to extract.");
 	}
-	if (ir.responseFormat?.type === "json_schema" && ir.responseFormat.strict === true) {
+	// Messages' output_config schema is always strict and has no non-strict form, so only
+	// an explicit strict request on the OpenAI surfaces is refused.
+	if (ir.responseFormat?.type === "json_schema" && ir.responseFormat.strict === true && args.protocol !== "anthropic.messages") {
 		return invalid(args, "ScaleDown models do not support strict JSON schemas.");
 	}
 	return null;

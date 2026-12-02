@@ -37,11 +37,114 @@ function resolveSpeechVoiceForModel(model: string): string | undefined {
 	return "alloy";
 }
 
+type TextEndpoint = "chat.completions" | "responses" | "messages";
+
+function textEndpoint(normalized: string): TextEndpoint | null {
+	if (normalized === "messages") return "messages";
+	if (normalized === "responses") return "responses";
+	if (!normalized || normalized === "chat.completions" || normalized === "text.generate") return "chat.completions";
+	return null;
+}
+
+const WEATHER_TOOL = {
+	name: "get_weather",
+	description: "Get the current weather for a city.",
+	parameters: {
+		type: "object",
+		properties: { city: { type: "string", description: "City name, e.g. Paris" } },
+		required: ["city"],
+	},
+};
+const TIME_TOOL = {
+	name: "get_time",
+	description: "Get the current local time in an IANA time zone.",
+	parameters: {
+		type: "object",
+		properties: { tz: { type: "string", description: "IANA time zone, e.g. Europe/Paris" } },
+		required: ["tz"],
+	},
+};
+const INVOICE_TEXT = "Invoice INV-2291 from Acme Corp. Total due: USD 1080, payable within 30 days.";
+const INVOICE_SCHEMA = {
+	type: "object",
+	properties: {
+		vendor: { type: "string", description: "Company that issued the invoice" },
+		invoice_number: { type: "string", description: "Invoice identifier" },
+		total: { type: "number", description: "Total amount due" },
+	},
+};
+const SUMMARY_SOURCE =
+	"Phaseo routes each request to the best available provider for a model. It tracks latency, uptime and price for every provider, retries on another provider when one fails, and records usage and cost per request so teams can see where their spend goes.";
+
+/**
+ * ScaleDown task models need task-shaped requests: Extract requires a JSON schema,
+ * Toolcall requires tools, and Summarize takes the text to summarize.
+ */
+function scaledownExamplePayload(normalized: string, model: string): Record<string, unknown> | null {
+	const task = /^scaledown\/(summarize|extract|toolcall)(?:-\d+)?$/i.exec(model.trim())?.[1]?.toLowerCase();
+	const surface = textEndpoint(normalized);
+	if (!task || !surface) return null;
+	if (task === "toolcall") {
+		const question = "What's the weather in Paris right now?";
+		if (surface === "messages") {
+			return {
+				model,
+				max_tokens: 256,
+				messages: [{ role: "user", content: question }],
+				tools: [WEATHER_TOOL, TIME_TOOL].map(({ parameters, ...tool }) => ({ ...tool, input_schema: parameters })),
+			};
+		}
+		if (surface === "responses") {
+			return { model, input: question, tools: [WEATHER_TOOL, TIME_TOOL].map((tool) => ({ type: "function", ...tool })) };
+		}
+		return {
+			model,
+			messages: [{ role: "user", content: question }],
+			tools: [WEATHER_TOOL, TIME_TOOL].map((tool) => ({ type: "function", function: tool })),
+			tool_choice: "auto",
+		};
+	}
+	if (task === "extract") {
+		if (surface === "messages") {
+			return {
+				model,
+				max_tokens: 1024,
+				messages: [{ role: "user", content: INVOICE_TEXT }],
+				output_config: { format: { type: "json_schema", schema: INVOICE_SCHEMA } },
+			};
+		}
+		if (surface === "responses") {
+			return { model, input: INVOICE_TEXT, text: { format: { type: "json_schema", name: "invoice", schema: INVOICE_SCHEMA } } };
+		}
+		return {
+			model,
+			messages: [{ role: "user", content: INVOICE_TEXT }],
+			response_format: { type: "json_schema", json_schema: { name: "invoice", schema: INVOICE_SCHEMA } },
+		};
+	}
+	const instruction = "Summarize in one sentence.";
+	if (surface === "messages") {
+		return { model, max_tokens: 256, system: instruction, messages: [{ role: "user", content: SUMMARY_SOURCE }] };
+	}
+	if (surface === "responses") {
+		return { model, instructions: instruction, input: SUMMARY_SOURCE };
+	}
+	return {
+		model,
+		messages: [
+			{ role: "system", content: instruction },
+			{ role: "user", content: SUMMARY_SOURCE },
+		],
+	};
+}
+
 export function buildExamplePayload(
 	endpoint: string | null | undefined,
 	model: string,
 ) {
 	const normalized = normalizeEndpointValue(endpoint);
+	const scaledown = scaledownExamplePayload(normalized, model);
+	if (scaledown) return scaledown;
 	switch (normalized) {
 		case "extractions":
 		case "extraction.extract":
