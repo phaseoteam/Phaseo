@@ -162,7 +162,7 @@ function fakeChrome() {
 			onRemoved: on("removed"), onUpdated: on("updated"), onCreated: on("created"), onActivated: on("activated"),
 		},
 		tabGroups: { query: async () => [], update: async () => undefined },
-		webNavigation: { onCreatedNavigationTarget: on("navigationTarget") },
+		webNavigation: { onCreatedNavigationTarget: on("navigationTarget"), onDOMContentLoaded: on("domContentLoaded") },
 		windows: { getLastFocused: async () => ({ id: 1, incognito: false }) },
 		runtime: { id: "test", getURL: (file: string) => `chrome-extension://test/${file}`, getManifest: () => ({ version: "0.2.0" }), onMessage: on("message") },
 	};
