@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 // The terminal (xterm, about 400 KB) loads when a chat first opens its drawer, not with the window.
 const TerminalDrawer = lazy(() => import("../views/Terminals").then(module => ({ default: module.TerminalDrawer })));
-import { AlarmClockOff, Archive, Box, CircleCheck, Clock, Undo2, CornerLeftUp, Download, Ellipsis, Gauge, GitBranch, Layers, ListChecks, MessagesSquare, Paperclip, Pencil, PenLine, Pin, PinOff, Plug, RotateCcw, Settings, ShieldCheck, SquarePen, UserRound } from "lucide-react";
+import { AlarmClockOff, Archive, Box, CircleCheck, Clock, Undo2, CornerLeftUp, Download, Ellipsis, Eraser, Gauge, GitBranch, Layers, ListChecks, MessagesSquare, Paperclip, Pencil, PenLine, Pin, PinOff, Plug, RotateCcw, Settings, ShieldCheck, SquarePen, UserRound } from "lucide-react";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { QuestionPanel } from "./QuestionPanel";
 import { IssueDraftPanel } from "./IssueDraftPanel";
@@ -30,6 +30,7 @@ import { useTypingGuard } from "./composerTypingGuard";
 import { useComposerMenu } from "./ComposerMenu";
 import { ComposerTaskContext, useComposerEditor } from "./composerEditor";
 import { composeMessage, mentionPlainText } from "../lib/mentions";
+import { isClearCommand, isContextCleared } from "../../shared/contextClear";
 import { UsageMeters } from "../settings/UsageMeters";
 import { Conversation } from "./Conversation";
 import { harnessNames } from "./ModelPicker";
@@ -167,6 +168,9 @@ function ChatComposer({ task }: { task: Task }) {
 	const fork = async () => { const known = new Set(overview.tasks.map(value => value.id)); const state = await command({ type: "fork", id: task.id }); const id = state?.tasks.find(value => !known.has(value.id))?.id; if (id) select(id); };
 	const planMode = task.mode === "plan", full = task.permissionMode === "full-access", edits = task.permissionMode === "accept-edits";
 	const sideChats = !isSideChat(task) && !task.archived;
+	// /clear: the next message starts a fresh agent session; the chat keeps its messages, with a marker where it was cleared.
+	const lastMessage = task.messages.at(-1), canClear = !task.archived && !running && !!lastMessage && !isContextCleared(lastMessage);
+	const clearContext = async () => Boolean(await command({ type: "clear-context", id: task.id }));
 	const setPermission = (permissionMode: PermissionMode) => void command({ type: "update-task", id: task.id, permissionMode });
 	const setPlanMode = (on: boolean) => void command({ type: "update-task", id: task.id, mode: on ? "plan" : "code" });
 	/** /side and /btw: a side chat beside this one, shown in the right pane, that leaves this chat's turn alone. */
@@ -179,6 +183,7 @@ function ChatComposer({ task }: { task: Task }) {
 	}
 	const actions: ComposerAction[] = [
 		{ id: "archive", label: "Archive", description: "Archive this chat", icon: <Archive />, run: () => void command({ type: "update-task", id: task.id, archived: true }) },
+		...canClear ? [{ id: "clear", label: "Clear context", hint: "/clear", description: "Start a fresh session in this chat; the agent won't see earlier messages", icon: <Eraser />, run: () => void clearContext() }] : [],
 		...canCompact ? [{ id: "compact", label: "Compact", description: "Summarise earlier messages to free up context", icon: <Layers />, run: () => void command({ type: "send", id: task.id, text: "/compact" }) }] : [],
 		...running ? [] : [{ id: "fork", label: "Fork chat", description: "Continue in a copy of this chat", icon: <GitBranch />, run: () => void fork() }],
 		...sideChats ? [
@@ -264,6 +269,12 @@ function ChatComposer({ task }: { task: Task }) {
 		if (!canSend) return false;
 		// /side comes before an open question, which would otherwise take the text as its answer.
 		const side = sideChats ? parseSideChatCommand(message.text) : undefined;
+		// /clear typed on its own runs Clear context rather than reaching the agent.
+		if (canClear && !answerer && !plan && !message.attachments.length && isClearCommand(mentionPlainText(message.text))) {
+			setBusy(true);
+			try { if (await clearContext()) { draft.clear(); guard.sent(); } } finally { setBusy(false); }
+			return false;
+		}
 		if (side) {
 			if (message.attachments.length) { setError("Side chats take text only. Remove the attachments, then send it again."); return false; }
 			setBusy(true);
