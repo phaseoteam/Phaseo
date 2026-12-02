@@ -47,7 +47,7 @@ function keptSnapshot(previous: UsageHubSnapshot | undefined, next: UsageHubSnap
 	if (!previous) return next;
 	if (next.error && !next.accounts.length) return { ...previous, error: next.error };
 	// The same login only: a credential replaced under the same id with another email doesn't inherit the old usage.
-	const sameLogin = (value: UsageHubSnapshot["accounts"][number], account: UsageHubSnapshot["accounts"][number]) => !value.email || !account.email || value.email.toLowerCase() === account.email.toLowerCase();
+	const sameLogin = (value: UsageHubSnapshot["accounts"][number], account: UsageHubSnapshot["accounts"][number]) => value.email && account.email ? value.email.toLowerCase() === account.email.toLowerCase() : !value.email && !account.email;
 	const before = (account: UsageHubSnapshot["accounts"][number]) => previous.accounts.find(value => (value.id === account.id && sameLogin(value, account)) || (!!account.email && value.provider === account.provider && value.email?.toLowerCase() === account.email.toLowerCase()));
 	return { ...next, accounts: next.accounts.map(account => { const old = before(account); return old?.status.usage?.length && failedRead(account.status) ? { ...account, status: { ...old.status, usageError: account.status.usageError } } : account; }) };
 }

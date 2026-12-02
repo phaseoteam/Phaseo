@@ -36,5 +36,12 @@ describe("kept usage readings", () => {
 		// A credential replaced under the same id with another login keeps nothing of the old one.
 		const replaced = keepReadings(kept, {}, { hub: snapshot([{ id: "a.json", provider: "claude", email: "c@x.io", status: failed }]) }).snapshots.hub;
 		expect(replaced.accounts[0].status).toEqual(failed);
+		// Matched by id with only one side naming its login: not proof of the same login, so nothing is kept.
+		const unnamedNow = keepReadings(kept, {}, { hub: snapshot([{ id: "a.json", provider: "claude", status: failed }]) }).snapshots.hub;
+		expect(unnamedNow.accounts[0].status).toEqual(failed);
+		const unnamedBefore = keepReadings(empty, {}, { hub: snapshot([{ id: "n.json", provider: "claude", status: good(30) }]) });
+		expect(keepReadings(unnamedBefore, {}, { hub: snapshot([{ id: "n.json", provider: "claude", email: "n@x.io", status: failed }]) }).snapshots.hub.accounts[0].status).toEqual(failed);
+		// Neither names a login: the id is all there is, so the reading is kept.
+		expect(keepReadings(unnamedBefore, {}, { hub: snapshot([{ id: "n.json", provider: "claude", status: failed }]) }).snapshots.hub.accounts[0].status.usage?.[0].primary?.usedPercent).toBe(30);
 	});
 });
