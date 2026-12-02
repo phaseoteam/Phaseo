@@ -207,6 +207,36 @@ describe("MCP OAuth sign-in", () => {
 		await expect(oauth.resolve([{ ...http, url: "https://other.example.test/mcp", oauth: { status: "signed-in" } }], () => true)).rejects.toThrow("expired or was revoked");
 	});
 
+	it("lets a sign-out that lands during a refresh's vault write win, and returns no old token after one", async () => {
+		const fake = fakeServers(), vault = memoryVault(), oauth = new McpOAuth(vault, fake.fetchImpl);
+		oauth.open = browser(fake); await oauth.signIn(http);
+		const id = `mcp-oauth-${http.id}`, stored = JSON.parse(vault.values.get(id)!);
+		vault.values.set(id, JSON.stringify({ ...stored, session: { ...stored.session, expiresAt: Date.now() - 1000 } }));
+		// The refresh's vault write is held; sign-out is started while it is pending.
+		let release!: () => void, writing!: () => void; const held = new Promise<void>(resolve => { release = resolve; }), pendingWrite = new Promise<void>(resolve => { writing = resolve; });
+		const set = vault.set; let hold = true;
+		vault.set = async (key: string, value: string) => { if (hold && JSON.parse(value).session?.accessToken === "access-2") { hold = false; writing(); await held; } return set(key, value); };
+		const refresh = oauth.token(http.id);
+		await pendingWrite;
+		const signedOut = oauth.signOut(http); release();
+		expect(await refresh).toBe("access-2");
+		await signedOut;
+		// The refresh committed first; sign-out ran after it and removed the session, so nothing brings it back.
+		expect(JSON.parse(vault.values.get(id) ?? "{}").session).toBeUndefined();
+		await expect(oauth.token(http.id)).rejects.toThrow("Not signed in");
+		vault.set = set;
+
+		// A refresh that fails for now returns the current token only while its sign-in is still current.
+		oauth.open = browser(fake); await oauth.signIn(http);
+		const again = JSON.parse(vault.values.get(id)!);
+		vault.values.set(id, JSON.stringify({ ...again, session: { ...again.session, expiresAt: Date.now() + 10_000 } }));
+		let fail!: (error: Error) => void, asked!: () => void; const sent = new Promise<void>(resolve => { asked = resolve; });
+		oauth.fetchImpl = vi.fn((input: string | URL | Request, init?: RequestInit) => String(input) === `${issuer}/token` ? (asked(), new Promise<Response>((_resolve, reject) => { fail = reject; })) : fake.fetchImpl(input, init)) as unknown as typeof fetch;
+		const late = oauth.token(http.id);
+		await sent; await oauth.signOut(http); fail(new DOMException("timed out", "TimeoutError"));
+		await expect(late).rejects.toThrow("changed while it was being refreshed");
+	});
+
 	it("cancels an open sign-in when the client secret changes, and keeps the new secret", async () => {
 		const fake = fakeServers({ registration: false }), vault = memoryVault(), oauth = new McpOAuth(vault, fake.fetchImpl);
 		const own = await oauth.save({ ...http, oauth: { clientId: "my-client" } }, "old-secret", http);

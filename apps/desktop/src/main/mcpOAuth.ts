@@ -342,19 +342,18 @@ export class McpOAuth {
 				if (!force && session.expiresAt! > Date.now()) return undefined;
 				throw new Error("The sign-in couldn't be refreshed.", { cause: error });
 			});
-			if (!result) return session.accessToken;
-			if ("error" in result) {
-				if (refused(result)) throw new McpSignInExpiredError("The server refused the sign-in.");
-				if (!force && session.expiresAt! > Date.now()) return session.accessToken;
-				throw new Error("The sign-in couldn't be refreshed.");
-			}
-			// Signed out or signed in again meanwhile: this refresh belongs to a sign-in that is gone, so it is dropped.
-			await this.update(id, current => {
+			if (result && "error" in result && refused(result)) throw new McpSignInExpiredError("The server refused the sign-in.");
+			if ((!result || "error" in result) && (force || session.expiresAt! <= Date.now())) throw new Error("The sign-in couldn't be refreshed.");
+			// Every outcome is settled in the same serialized step as sign-in, sign-out and saves (update): a token goes out only
+			// while its sign-in is still the one in the vault, so a sign-out or new sign-in that landed meanwhile always wins.
+			return this.update(id, current => {
 				if (current.session?.sessionId !== session.sessionId) throw new Error("The sign-in changed while it was being refreshed. Try again.");
+				// A timeout, or a server that failed for now: the current token, which still works.
+				if (!result || "error" in result) return session.accessToken;
 				// A server that doesn't rotate refresh tokens keeps the old one valid.
 				current.session = { ...current.session, ...result, refreshToken: result.refreshToken ?? session.refreshToken };
+				return result.accessToken;
 			});
-			return result.accessToken;
 		})().finally(() => this.refreshes.delete(key));
 		this.refreshes.set(key, refresh);
 		return refresh;
