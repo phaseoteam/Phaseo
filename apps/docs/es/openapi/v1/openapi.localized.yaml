@@ -11232,6 +11232,21 @@ components:
               type: string
             cache_ttl:
               type: string
+        scaledown:
+          type: object
+          description: Opciones de ScaleDown Compress. El último mensaje del usuario es la pregunta y los anteriores son el contexto. No admite límites de tokens de salida; usa Chat Completions o Responses sin límite.
+          properties:
+            rate:
+              description: 'Tasa de compresión: auto (predeterminado) o fracción estrictamente entre 0 y 1 de tokens que se eliminarán.'
+              oneOf:
+                - type: string
+                  enum:
+                    - auto
+                - type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 1
+                  exclusiveMaximum: true
     Provider:
       type: object
       properties:

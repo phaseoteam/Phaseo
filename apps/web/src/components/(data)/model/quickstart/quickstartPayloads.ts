@@ -89,9 +89,6 @@ function scaledownExamplePayload(normalized: string, model: string): Record<stri
 		// The context to shorten goes in the system prompt; the last user message is the question.
 		const question = "How does Phaseo choose a provider?";
 		const options = { scaledown: { rate: "auto" } };
-		if (surface === "messages") {
-			return { model, max_tokens: 1024, system: SUMMARY_SOURCE, messages: [{ role: "user", content: question }], provider_options: options };
-		}
 		if (surface === "responses") {
 			return { model, instructions: SUMMARY_SOURCE, input: question, provider_options: options };
 		}

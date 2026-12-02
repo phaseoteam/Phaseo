@@ -53,6 +53,28 @@
 			}
 		},
 		"schemas": {
+			"ProviderOptions": {
+				"/properties/scaledown/description": {
+					"es": "Opciones de ScaleDown Compress. El último mensaje del usuario es la pregunta y los anteriores son el contexto. No admite límites de tokens de salida; usa Chat Completions o Responses sin límite.",
+					"fr": "Options de ScaleDown Compress. Le dernier message utilisateur est la question et les précédents constituent le contexte. Les limites de tokens de sortie ne sont pas prises en charge ; utilisez Chat Completions ou Responses sans limite.",
+					"de": "Optionen für ScaleDown Compress. Die letzte Nutzernachricht ist die Frage, frühere Nachrichten bilden den Kontext. Ausgabetokenlimits werden nicht unterstützt; verwenden Sie Chat Completions oder Responses ohne Limit.",
+					"pt-BR": "Opções do ScaleDown Compress. A última mensagem do usuário é a pergunta e as anteriores são o contexto. Limites de tokens de saída não são aceitos; use Chat Completions ou Responses sem limite.",
+					"hi": "ScaleDown Compress के विकल्प। अंतिम उपयोगकर्ता संदेश प्रश्न है और पिछले संदेश संदर्भ हैं। आउटपुट टोकन सीमा समर्थित नहीं है; बिना सीमा के Chat Completions या Responses का उपयोग करें।",
+					"ja": "ScaleDown Compress のオプションです。最後のユーザーメッセージが質問、それ以前のメッセージがコンテキストです。出力トークンの上限には対応していないため、上限を指定せず Chat Completions または Responses を使用してください。",
+					"zh-Hans": "ScaleDown Compress 选项。最后一条用户消息是问题，之前的消息是上下文。不支持输出 token 限制；请使用不设限制的 Chat Completions 或 Responses。",
+					"ar": "خيارات ScaleDown Compress. رسالة المستخدم الأخيرة هي السؤال والرسائل السابقة هي السياق. لا تُدعم حدود رموز الإخراج؛ استخدم Chat Completions أو Responses دون حد."
+				},
+				"/properties/scaledown/properties/rate/description": {
+					"es": "Tasa de compresión: auto (predeterminado) o fracción estrictamente entre 0 y 1 de tokens que se eliminarán.",
+					"fr": "Taux de compression : auto (par défaut), ou fraction strictement comprise entre 0 et 1 des tokens à supprimer.",
+					"de": "Kompressionsrate: auto (Standard) oder der Anteil der zu entfernenden Tokens, strikt zwischen 0 und 1.",
+					"pt-BR": "Taxa de compressão: auto (padrão) ou fração estritamente entre 0 e 1 dos tokens a remover.",
+					"hi": "संपीड़न दर: auto (डिफ़ॉल्ट), या हटाए जाने वाले टोकन का 0 और 1 के बीच का अनुपात, दोनों सीमाओं को छोड़कर।",
+					"ja": "圧縮率: auto（既定）または削除するトークンの割合を 0 より大きく 1 より小さい数値で指定します。",
+					"zh-Hans": "压缩率：auto（默认），或要移除的 token 比例，严格介于 0 和 1 之间。",
+					"ar": "معدل الضغط: auto (الافتراضي)، أو نسبة الرموز المطلوب إزالتها بين 0 و1 حصريًا."
+				}
+			},
 			"DecisionInputAudio": {
 				"/description": {
 					"es": "Extensión de Phaseo para modelos de decisiones con audio, como Clef Omni. Proporciona exactamente uno: datos base64 con formato o una URL HTTPS pública o de datos de audio. Los modelos de decisiones de OpenAI no admiten esta extensión.",

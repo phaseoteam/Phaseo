@@ -3339,6 +3339,7 @@ public final class Models {
 		public Object anthropic;
 		public Object google;
 		public Object openai;
+		public Object scaledown;
 		public Object xai;
 	}
 

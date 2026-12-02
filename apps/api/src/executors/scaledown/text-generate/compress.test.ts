@@ -75,7 +75,18 @@ describe("ScaleDown Compress on the chat surfaces", () => {
 		expect(result.bill.usage).toBeUndefined();
 	});
 
+	it.each(["openai.chat.completions", "openai.responses", "anthropic.messages"])(
+		"rejects output limits before streaming or calling upstream on %s", async (protocol) => {
+			const fetchMock = vi.spyOn(globalThis, "fetch");
+			const result = await executor(argsFor({ maxTokens: 1, stream: true }, protocol));
+			expect(result.upstream.status).toBe(400);
+			expect(await result.upstream.text()).toContain("does not support output-token limits");
+			expect(fetchMock).not.toHaveBeenCalled();
+		},
+	);
+
 	it.each([
+		["an output-token limit", { maxTokens: 1 }],
 		["no context", { messages: [{ role: "user", content: text("Compress me") }] }],
 		["no user prompt", { messages: [{ role: "system", content: text(CONTEXT) }] }],
 		["rate out of range", { vendor: { scaledown: { rate: 1.5 } } }],

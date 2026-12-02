@@ -136,8 +136,5 @@ describe("ScaleDown task model quickstarts", () => {
 		expect(chat.messages.at(-1).role).toBe("user");
 		expect(chat.provider_options).toEqual({ scaledown: { rate: "auto" } });
 		expect((buildExamplePayload("responses", "scaledown/compress") as any).instructions).toContain("Phaseo routes each request");
-		const messages = buildExamplePayload("messages", "scaledown/compress") as any;
-		expect(messages.system).toContain("Phaseo routes each request");
-		expect(messages.max_tokens).toBeGreaterThan(0);
 	});
 });

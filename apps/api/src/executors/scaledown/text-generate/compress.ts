@@ -23,6 +23,7 @@ function roleLabel(message: IRMessage): string {
 
 /** Splits a chat request into ScaleDown's context and prompt, or returns why it can't. */
 export function compressInput(ir: IRChatRequest): CompressInput | string {
+	if (ir.maxTokens !== undefined && ir.maxTokens !== null) return "ScaleDown Compress does not support output-token limits. Omit max_tokens, max_completion_tokens, or max_output_tokens. The Messages API requires a limit and is not supported.";
 	if (ir.tools?.length) return "ScaleDown Compress does not support tools.";
 	if (ir.responseFormat && ir.responseFormat.type !== "text") {
 		return "ScaleDown Compress returns plain text; response_format is not supported.";
