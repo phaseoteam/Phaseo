@@ -152,7 +152,7 @@ export class WorkspaceRuntime {
 	/** Runs a setup action to completion in a terminal of the chat (TerminalService.runSetup). */
 	runSetupScript?: (projectId: string, script: ProjectScript, taskId: string) => { terminalId: string; exited: Promise<number | undefined> };
 	/** When a Claude or Codex account's exhausted plan limit resets (ms), from the limits Settings → Usage reads. */
-	usageLimitReset?: (harness: "claude" | "codex", accountId?: string) => Promise<number | undefined>;
+	usageLimitReset?: (harness: "claude" | "codex", accountId?: string, model?: string) => Promise<number | undefined>;
 	/** Secret requests waiting for the person, by request. */
 	private readonly secretWaits = new Map<string, { taskId: string; resolve: (status: SecretRequest["status"]) => void }>();
 	/** Scheduled resumes of limited chats, by chat. */
@@ -491,6 +491,9 @@ export class WorkspaceRuntime {
 	/** After a chat settles, by the person, its agent or auto-settle: clean up after it in the background. */
 	private settled(id: string) {
 		if (this.closing) return;
+		// A settled chat is put away: a resume armed for its usage limit is dropped, so it doesn't start again at the reset.
+		clearTimeout(this.limitTimers.get(id)); this.limitTimers.delete(id);
+		try { const task = this.store.getTask(id); if (task.usageLimit?.resumeAt) { task.usageLimit.resumeAt = task.usageLimit.autoResume = undefined; this.store.saveTask(task, true); this.broadcast(); } } catch { /* Deleted meanwhile. */ }
 		const work = this.cleanUpSettled(id).catch(() => undefined);
 		this.settleCleanups.add(work); void work.finally(() => this.settleCleanups.delete(work));
 	}
@@ -800,9 +803,12 @@ export class WorkspaceRuntime {
 	private async readLimitReset(id: string) {
 		let task; try { task = this.store.getTask(id); } catch { return; }
 		if (task.harness !== "claude" && task.harness !== "codex") return;
-		const resetsAt = await this.usageLimitReset?.(task.harness, task.accountId).catch(() => undefined);
+		const model = task.model;
+		const resetsAt = await this.usageLimitReset?.(task.harness, task.accountId, model).catch(() => undefined);
 		if (!resetsAt || this.closing) return;
 		try { task = this.store.getTask(id); } catch { return; }
+		// A reset read for the model the chat had before a change belongs to that model, not this one.
+		if (task.model !== model) return;
 		if (task.status !== "limited" || !task.usageLimit) return;
 		task.usageLimit.resetsAt = new Date(resetsAt).toISOString(); this.store.saveTask(task, true); this.broadcast();
 	}
@@ -827,7 +833,7 @@ export class WorkspaceRuntime {
 			this.limitTimers.delete(id);
 			if (this.closing) return;
 			let task; try { task = this.store.getTask(id); } catch { return; }
-			if (task.status !== "limited" || task.usageLimit?.resumeAt !== resumeAt) return;
+			if (task.status !== "limited" || task.usageLimit?.resumeAt !== resumeAt || task.settledOverride === "settled") return;
 			if (Date.parse(resumeAt) > Date.now()) { this.armLimitResume(id, resumeAt); return; }
 			void this.command({ type: "resume", id }).catch(() => {});
 		}, wait);

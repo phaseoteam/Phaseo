@@ -1653,10 +1653,10 @@ app.whenReady().then(() => {
 	workspaceRuntime.runProjectScript = (projectId, script) => { terminalService.runScript(projectId, script); };
 	workspaceRuntime.runSetupScript = (projectId, script, taskId) => terminalService.runSetup(projectId, script, taskId);
 	// Usage-limit recovery reads the reset time from the same limits Settings → Usage shows, unless a check is running.
-	workspaceRuntime.usageLimitReset = async (harness, accountId) => {
+	workspaceRuntime.usageLimitReset = async (harness, accountId, model) => {
 		const account = accountId ? workspaceRuntime.store.getAccounts().find(value => value.id === accountId && value.harness === harness && value.kind === "native") : undefined;
 		if (accountChecks.has(accountId ?? harness) || shutdownStarted) return undefined;
-		return limitResetAt(await nativeAccountStatus(harness, account?.configDirectory ?? app.getPath("userData"), account, AbortSignal.timeout(30000)));
+		return limitResetAt(await nativeAccountStatus(harness, account?.configDirectory ?? app.getPath("userData"), account, AbortSignal.timeout(30000)), Date.now(), model);
 	};
 	workspaceRuntime.browserTools = chatId => browserAgent.forChat(chatId);
 	// Your browser: the Phaseo extension in the person's Chrome, Edge or Brave connects to a localhost bridge; paired keys stay in the vault.
