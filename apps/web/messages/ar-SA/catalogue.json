@@ -2216,7 +2216,26 @@
 			"updated": "التحديث",
 			"curated": "اختيار Phaseo",
 			"publishersTitle": "الناشرون",
-			"allPublishers": "كل الناشرين ({count})"
+			"allPublishers": "كل الناشرين ({count})",
+			"sections": {
+				"capabilities": "القدرات",
+				"modalities": "الوسائط",
+				"domains": "المجالات",
+				"operations": "الأمان والأداء"
+			},
+			"variants": "{count, plural, one {+{formatted} نسخة} other {+{formatted} نسخ}}",
+			"boards": "{count, plural, one {{formatted} لوحة} other {{formatted} لوحة}}",
+			"hover": {
+				"by": "من {source}",
+				"leaders": "النماذج المتصدرة",
+				"noScores": "لا توجد نتائج بعد",
+				"models": "النماذج",
+				"results": "النتائج",
+				"independent": "{results} ({independent} مستقلة)",
+				"scoring": "التقييم",
+				"higherIsBetter": "الأعلى أفضل",
+				"lowerIsBetter": "الأقل أفضل"
+			}
 		},
 		"categories": {
 			"general": "عام",
@@ -2250,7 +2269,8 @@
 			"speed": "السرعة",
 			"cost": "التكلفة",
 			"usage": "الاستخدام",
-			"other": "أخرى"
+			"other": "أخرى",
+			"embeddings": "التضمينات والاسترجاع"
 		},
 		"profile": {
 			"rankOf": "#{rank} من {total}",
@@ -2326,6 +2346,13 @@
 			"chartBoard": "المعيار المعروض في المخطط",
 			"rankedHelp": "تمثل كل نقطة أفضل نتيجة لنموذج.",
 			"rankedIntervals": "تُظهر الخطوط فترة الثقة التي يعلنها الناشر؛ وقد لا يختلف النموذجان فعليًا إذا تداخلت خطوطهما."
+		},
+		"overall": {
+			"title": "النتائج الإجمالية",
+			"description": "الناشرون الذين يجمعون تقييمات كثيرة في نتيجة واحدة، والنماذج المتصدرة لكل منها.",
+			"allPublishers": "كل الناشرين",
+			"models": "{count, plural, one {{formatted} نموذج} other {{formatted} نموذج}}",
+			"boards": "{count, plural, one {{formatted} لوحة} other {{formatted} لوحة}}"
 		}
 	},
 	"rankings": {

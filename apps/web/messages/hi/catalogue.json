@@ -2216,7 +2216,26 @@
 			"updated": "अपडेट",
 			"curated": "Phaseo द्वारा संकलित",
 			"publishersTitle": "प्रकाशक",
-			"allPublishers": "सभी {count} प्रकाशक"
+			"allPublishers": "सभी {count} प्रकाशक",
+			"sections": {
+				"capabilities": "क्षमताएँ",
+				"modalities": "मोडैलिटी",
+				"domains": "क्षेत्र",
+				"operations": "सुरक्षा और प्रदर्शन"
+			},
+			"variants": "{count, plural, one {+{formatted} वैरिएंट} other {+{formatted} वैरिएंट}}",
+			"boards": "{count, plural, one {{formatted} बोर्ड} other {{formatted} बोर्ड}}",
+			"hover": {
+				"by": "{source} द्वारा",
+				"leaders": "शीर्ष मॉडल",
+				"noScores": "अभी कोई स्कोर नहीं",
+				"models": "मॉडल",
+				"results": "परिणाम",
+				"independent": "{results} ({independent} स्वतंत्र)",
+				"scoring": "स्कोरिंग",
+				"higherIsBetter": "अधिक बेहतर है",
+				"lowerIsBetter": "कम बेहतर है"
+			}
 		},
 		"categories": {
 			"general": "सामान्य",
@@ -2250,7 +2269,8 @@
 			"speed": "गति",
 			"cost": "लागत",
 			"usage": "उपयोग",
-			"other": "अन्य"
+			"other": "अन्य",
+			"embeddings": "एम्बेडिंग और रिट्रीवल"
 		},
 		"profile": {
 			"rankOf": "{total} में #{rank}",
@@ -2326,6 +2346,13 @@
 			"chartBoard": "चार्ट में दिखाया गया बेंचमार्क",
 			"rankedHelp": "हर बिंदु किसी मॉडल का सबसे अच्छा स्कोर है।",
 			"rankedIntervals": "रेखाएँ प्रकाशक द्वारा बताया गया विश्वास अंतराल दिखाती हैं; जिन मॉडलों की रेखाएँ एक-दूसरे पर चढ़ती हैं, उनमें शायद वास्तविक अंतर न हो।"
+		},
+		"overall": {
+			"title": "समग्र स्कोर",
+			"description": "कई मूल्यांकनों को एक स्कोर में जोड़ने वाले प्रकाशक, और हर एक में आगे चल रहे मॉडल।",
+			"allPublishers": "सभी प्रकाशक",
+			"models": "{count, plural, one {{formatted} मॉडल} other {{formatted} मॉडल}}",
+			"boards": "{count, plural, one {{formatted} बोर्ड} other {{formatted} बोर्ड}}"
 		}
 	},
 	"rankings": {

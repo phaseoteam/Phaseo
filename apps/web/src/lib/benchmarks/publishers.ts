@@ -151,6 +151,26 @@ export function summarisePublishers(directory: BenchmarkDirectoryEntry[]): Publi
 	}).sort((a, b) => b.boards - a.boards || b.results - a.results || a.publisher.localeCompare(b.publisher));
 }
 
+/**
+ * Each main publisher's headline board, the overall score it's known for: its first index in INDEX_DEFINITIONS that the
+ * directory has, newest version. Widest board first, so no one publisher leads by default.
+ */
+export function headlineBoards(directory: BenchmarkDirectoryEntry[]): Array<{ summary: PublisherSummary; board: BenchmarkDirectoryEntry }> {
+	const summaries = summarisePublishers(directory);
+	return summaries.flatMap((summary) => {
+		for (const definition of INDEX_DEFINITIONS.filter((candidate) => candidate.publisher === summary.publisher)) {
+			const board = directory
+				.flatMap((entry) => {
+					const version = definition.match(entry.id);
+					return version === null || entry.models <= 0 ? [] : [{ entry, version }];
+				})
+				.sort((a, b) => b.version - a.version)[0]?.entry;
+			if (board) return [{ summary, board }];
+		}
+		return [];
+	}).sort((a, b) => b.board.models - a.board.models || a.summary.publisher.localeCompare(b.summary.publisher));
+}
+
 /** Hosts that serve many publishers' pages; a publisher's own site is its full URL there, not the host. */
 const SHARED_HOSTS = new Set(["github.com", "huggingface.co", "www.kaggle.com", "kaggle.com"]);
 

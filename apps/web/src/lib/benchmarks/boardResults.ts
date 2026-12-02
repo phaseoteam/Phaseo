@@ -706,7 +706,7 @@ export function groupByPublisher(benchmarks: ProfileBenchmark[]): PublisherGroup
 
 export const BENCHMARK_CATEGORIES = [
 	"general", "reasoning", "math", "code", "agents", "knowledge", "science", "hallucinations", "multimodal", "vision",
-	"video", "audio", "3d", "creative", "games", "communication", "language", "instruction-following", "long-context",
+	"video", "audio", "3d", "embeddings", "creative", "games", "communication", "language", "instruction-following", "long-context",
 	"finance", "legal", "medical", "professional", "education", "security", "safety", "reliability", "grounding",
 	"speed", "cost", "usage", "other",
 ] as const;
@@ -722,7 +722,29 @@ const CATEGORY_ALIASES: Record<string, BenchmarkCategory> = {
 	healthcare: "medical",
 	cybersecurity: "security",
 	speech: "audio",
+	// Narrower labels some sources use, folded into the category a reader would look under.
+	biology: "science",
+	chemistry: "science",
+	planning: "reasoning",
+	spatial_reasoning: "reasoning",
+	lean_reasoning: "math",
+	mathematics: "math",
+	health: "medical",
+	general_knowledge: "knowledge",
+	factuality: "hallucinations",
+	economics: "finance",
+	ranking: "general",
+	image_to_text: "vision",
+	embodied: "vision",
 };
+
+/** The directory's sidebar: categories in sections, in reading order. "other" goes last, outside any section. */
+export const CATEGORY_SECTIONS: ReadonlyArray<{ key: "capabilities" | "modalities" | "domains" | "operations"; categories: readonly BenchmarkCategory[] }> = [
+	{ key: "capabilities", categories: ["general", "reasoning", "math", "code", "agents", "knowledge", "hallucinations", "science", "long-context", "instruction-following", "language", "communication", "creative", "games"] },
+	{ key: "modalities", categories: ["multimodal", "vision", "video", "audio", "3d", "embeddings"] },
+	{ key: "domains", categories: ["finance", "legal", "medical", "professional", "education"] },
+	{ key: "operations", categories: ["safety", "security", "reliability", "grounding", "speed", "cost", "usage"] },
+];
 
 export function normalizeCategory(raw: string | null | undefined): BenchmarkCategory {
 	const key = raw?.trim().toLowerCase().replace(/\s+/g, "-") ?? "";

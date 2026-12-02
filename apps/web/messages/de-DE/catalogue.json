@@ -2216,7 +2216,26 @@
 			"updated": "Aktualisiert",
 			"curated": "Kuratiert von Phaseo",
 			"publishersTitle": "Herausgeber",
-			"allPublishers": "Alle {count} Herausgeber"
+			"allPublishers": "Alle {count} Herausgeber",
+			"sections": {
+				"capabilities": "Fähigkeiten",
+				"modalities": "Modalitäten",
+				"domains": "Fachgebiete",
+				"operations": "Sicherheit und Leistung"
+			},
+			"variants": "{count, plural, one {+{formatted} Variante} other {+{formatted} Varianten}}",
+			"boards": "{count, plural, one {{formatted} Rangliste} other {{formatted} Ranglisten}}",
+			"hover": {
+				"by": "von {source}",
+				"leaders": "Führende Modelle",
+				"noScores": "Noch keine Ergebnisse",
+				"models": "Modelle",
+				"results": "Ergebnisse",
+				"independent": "{results} ({independent} unabhängig)",
+				"scoring": "Wertung",
+				"higherIsBetter": "Höher ist besser",
+				"lowerIsBetter": "Niedriger ist besser"
+			}
 		},
 		"categories": {
 			"general": "Allgemein",
@@ -2250,7 +2269,8 @@
 			"speed": "Geschwindigkeit",
 			"cost": "Kosten",
 			"usage": "Nutzung",
-			"other": "Sonstiges"
+			"other": "Sonstiges",
+			"embeddings": "Embeddings und Retrieval"
 		},
 		"profile": {
 			"rankOf": "#{rank} von {total}",
@@ -2326,6 +2346,13 @@
 			"chartBoard": "Im Diagramm gezeigter Benchmark",
 			"rankedHelp": "Jeder Punkt ist der beste Wert eines Modells.",
 			"rankedIntervals": "Die Linien zeigen das vom Herausgeber angegebene Konfidenzintervall; Modelle mit überlappenden Linien unterscheiden sich womöglich nicht wirklich."
+		},
+		"overall": {
+			"title": "Gesamtwertungen",
+			"description": "Herausgeber, die viele Evaluierungen zu einer Wertung bündeln, und die jeweils führenden Modelle.",
+			"allPublishers": "Alle Herausgeber",
+			"models": "{count, plural, one {{formatted} Modell} other {{formatted} Modelle}}",
+			"boards": "{count, plural, one {{formatted} Rangliste} other {{formatted} Ranglisten}}"
 		}
 	},
 	"rankings": {

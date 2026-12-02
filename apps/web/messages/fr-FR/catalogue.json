@@ -2216,7 +2216,26 @@
 			"updated": "Mis à jour",
 			"curated": "Sélectionné par Phaseo",
 			"publishersTitle": "Éditeurs",
-			"allPublishers": "Les {count} éditeurs"
+			"allPublishers": "Les {count} éditeurs",
+			"sections": {
+				"capabilities": "Capacités",
+				"modalities": "Modalités",
+				"domains": "Domaines",
+				"operations": "Sécurité et performances"
+			},
+			"variants": "{count, plural, one {+{formatted} variante} other {+{formatted} variantes}}",
+			"boards": "{count, plural, one {{formatted} classement} other {{formatted} classements}}",
+			"hover": {
+				"by": "par {source}",
+				"leaders": "Modèles en tête",
+				"noScores": "Pas encore de scores",
+				"models": "Modèles",
+				"results": "Résultats",
+				"independent": "{results} ({independent} indépendants)",
+				"scoring": "Notation",
+				"higherIsBetter": "Plus haut est meilleur",
+				"lowerIsBetter": "Plus bas est meilleur"
+			}
 		},
 		"categories": {
 			"general": "Général",
@@ -2250,7 +2269,8 @@
 			"speed": "Vitesse",
 			"cost": "Coût",
 			"usage": "Utilisation",
-			"other": "Autres"
+			"other": "Autres",
+			"embeddings": "Embeddings et recherche"
 		},
 		"profile": {
 			"rankOf": "N° {rank} sur {total}",
@@ -2326,6 +2346,13 @@
 			"chartBoard": "Benchmark affiché dans le graphique",
 			"rankedHelp": "Chaque point est le meilleur score d’un modèle.",
 			"rankedIntervals": "Les lignes indiquent l’intervalle de confiance publié par l’éditeur ; des modèles dont les lignes se chevauchent ne diffèrent peut-être pas vraiment."
+		},
+		"overall": {
+			"title": "Scores globaux",
+			"description": "Les éditeurs qui combinent de nombreuses évaluations en un seul score, et les modèles en tête de chacun.",
+			"allPublishers": "Tous les éditeurs",
+			"models": "{count, plural, one {{formatted} modèle} other {{formatted} modèles}}",
+			"boards": "{count, plural, one {{formatted} classement} other {{formatted} classements}}"
 		}
 	},
 	"rankings": {

@@ -14,6 +14,8 @@ import {
 	citationLabel,
 	comparableScore,
 	directoryCategories,
+	CATEGORY_SECTIONS,
+	BENCHMARK_CATEGORIES,
 	formatBenchmarkValue,
 	formatInterval,
 	groupByCategory,
@@ -214,6 +216,20 @@ describe("buildProfile", () => {
 		expect(normalizeCategory("instruction_following")).toBe("instruction-following");
 		expect(normalizeCategory(null)).toBe("other");
 		expect(normalizeCategory("unheard-of")).toBe("other");
+	});
+
+	it("folds the narrower labels sources use into a reader-facing category", () => {
+		expect(normalizeCategory("biology")).toBe("science");
+		expect(normalizeCategory("general-knowledge")).toBe("knowledge");
+		expect(normalizeCategory("lean_reasoning")).toBe("math");
+		expect(normalizeCategory("image_to_text")).toBe("vision");
+		expect(normalizeCategory("embeddings")).toBe("embeddings");
+	});
+
+	it("puts every category but other in exactly one sidebar section", () => {
+		const listed = CATEGORY_SECTIONS.flatMap((section) => section.categories);
+		expect(new Set(listed).size).toBe(listed.length);
+		expect([...listed, "other"].sort()).toEqual([...BENCHMARK_CATEGORIES].sort());
 	});
 
 	it("picks headline indexes that have a value, newest AA version first", () => {

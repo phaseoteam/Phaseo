@@ -2216,7 +2216,26 @@
 			"updated": "更新",
 			"curated": "Phaseo による収録",
 			"publishersTitle": "公開元",
-			"allPublishers": "すべての公開元（{count}）"
+			"allPublishers": "すべての公開元（{count}）",
+			"sections": {
+				"capabilities": "能力",
+				"modalities": "モダリティ",
+				"domains": "分野",
+				"operations": "安全性とパフォーマンス"
+			},
+			"variants": "{count, plural, one {+{formatted} バリエーション} other {+{formatted} バリエーション}}",
+			"boards": "{count, plural, one {{formatted} ボード} other {{formatted} ボード}}",
+			"hover": {
+				"by": "{source} による",
+				"leaders": "上位モデル",
+				"noScores": "スコアはまだありません",
+				"models": "モデル",
+				"results": "結果",
+				"independent": "{results}（独立 {independent}）",
+				"scoring": "評価方法",
+				"higherIsBetter": "高いほど良い",
+				"lowerIsBetter": "低いほど良い"
+			}
 		},
 		"categories": {
 			"general": "総合",
@@ -2250,7 +2269,8 @@
 			"speed": "速度",
 			"cost": "コスト",
 			"usage": "利用状況",
-			"other": "その他"
+			"other": "その他",
+			"embeddings": "埋め込みと検索"
 		},
 		"profile": {
 			"rankOf": "{total} 中 {rank} 位",
@@ -2326,6 +2346,13 @@
 			"chartBoard": "グラフに表示するベンチマーク",
 			"rankedHelp": "各点はモデルの最高スコアです。",
 			"rankedIntervals": "線は公開元が報告する信頼区間です。線が重なるモデル同士には実質的な差がない可能性があります。"
+		},
+		"overall": {
+			"title": "総合スコア",
+			"description": "多数の評価を1つのスコアにまとめる公開元と、それぞれの上位モデル。",
+			"allPublishers": "すべての公開元",
+			"models": "{count, plural, one {{formatted} モデル} other {{formatted} モデル}}",
+			"boards": "{count, plural, one {{formatted} ボード} other {{formatted} ボード}}"
 		}
 	},
 	"rankings": {

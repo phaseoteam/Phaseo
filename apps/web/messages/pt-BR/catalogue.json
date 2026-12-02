@@ -2216,7 +2216,26 @@
 			"updated": "Atualizado",
 			"curated": "Curadoria da Phaseo",
 			"publishersTitle": "Editores",
-			"allPublishers": "Todos os {count} editores"
+			"allPublishers": "Todos os {count} editores",
+			"sections": {
+				"capabilities": "Capacidades",
+				"modalities": "Modalidades",
+				"domains": "Áreas",
+				"operations": "Segurança e desempenho"
+			},
+			"variants": "{count, plural, one {+{formatted} variante} other {+{formatted} variantes}}",
+			"boards": "{count, plural, one {{formatted} ranking} other {{formatted} rankings}}",
+			"hover": {
+				"by": "por {source}",
+				"leaders": "Modelos líderes",
+				"noScores": "Ainda sem pontuações",
+				"models": "Modelos",
+				"results": "Resultados",
+				"independent": "{results} ({independent} independentes)",
+				"scoring": "Pontuação",
+				"higherIsBetter": "Maior é melhor",
+				"lowerIsBetter": "Menor é melhor"
+			}
 		},
 		"categories": {
 			"general": "Geral",
@@ -2250,7 +2269,8 @@
 			"speed": "Velocidade",
 			"cost": "Custo",
 			"usage": "Uso",
-			"other": "Outros"
+			"other": "Outros",
+			"embeddings": "Embeddings e recuperação"
 		},
 		"profile": {
 			"rankOf": "Nº {rank} de {total}",
@@ -2326,6 +2346,13 @@
 			"chartBoard": "Benchmark exibido no gráfico",
 			"rankedHelp": "Cada ponto é a melhor pontuação de um modelo.",
 			"rankedIntervals": "As linhas mostram o intervalo de confiança informado pelo publicador; modelos cujas linhas se sobrepõem podem não diferir de fato."
+		},
+		"overall": {
+			"title": "Pontuações gerais",
+			"description": "Editores que combinam muitas avaliações em uma única pontuação, e os modelos que lideram cada uma.",
+			"allPublishers": "Todos os editores",
+			"models": "{count, plural, one {{formatted} modelo} other {{formatted} modelos}}",
+			"boards": "{count, plural, one {{formatted} ranking} other {{formatted} rankings}}"
 		}
 	},
 	"rankings": {

@@ -2216,7 +2216,26 @@
 			"updated": "Updated",
 			"curated": "Curated by Phaseo",
 			"publishersTitle": "Publishers",
-			"allPublishers": "All {count} publishers"
+			"allPublishers": "All {count} publishers",
+			"sections": {
+				"capabilities": "Capabilities",
+				"modalities": "Modalities",
+				"domains": "Fields",
+				"operations": "Safety and performance"
+			},
+			"variants": "{count, plural, one {+{formatted} variant} other {+{formatted} variants}}",
+			"boards": "{count, plural, one {{formatted} board} other {{formatted} boards}}",
+			"hover": {
+				"by": "by {source}",
+				"leaders": "Leading models",
+				"noScores": "No scores yet",
+				"models": "Models",
+				"results": "Results",
+				"independent": "{results} ({independent} independent)",
+				"scoring": "Scoring",
+				"higherIsBetter": "Higher is better",
+				"lowerIsBetter": "Lower is better"
+			}
 		},
 		"categories": {
 			"general": "General",
@@ -2250,7 +2269,8 @@
 			"speed": "Speed",
 			"cost": "Cost",
 			"usage": "Usage",
-			"other": "Other"
+			"other": "Other",
+			"embeddings": "Embeddings and retrieval"
 		},
 		"profile": {
 			"rankOf": "#{rank} of {total}",
@@ -2326,6 +2346,13 @@
 			"chartBoard": "Benchmark shown in the chart",
 			"rankedHelp": "Each dot is a model's best score.",
 			"rankedIntervals": "Lines show the confidence interval the publisher reports; models whose lines overlap may not truly differ."
+		},
+		"overall": {
+			"title": "Overall scores",
+			"description": "Publishers that combine many evaluations into one score, and the models leading each.",
+			"allPublishers": "All publishers",
+			"models": "{count, plural, one {{formatted} model} other {{formatted} models}}",
+			"boards": "{count, plural, one {{formatted} board} other {{formatted} boards}}"
 		}
 	},
 	"rankings": {

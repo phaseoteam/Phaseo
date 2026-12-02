@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BenchmarkDirectoryEntry } from "@/lib/fetchers/benchmarks/types";
-import { leadBoards, publisherBoards, publisherHref, publisherSlug, publisherWebsite, summarisePublishers } from "./publishers";
+import { headlineBoards, leadBoards, publisherBoards, publisherHref, publisherSlug, publisherWebsite, summarisePublishers } from "./publishers";
 
 const entry = (id: string, publisher: string | undefined, extra: Partial<BenchmarkDirectoryEntry> = {}): BenchmarkDirectoryEntry => ({
 	id,
@@ -86,6 +86,25 @@ describe("summarisePublishers", () => {
 		]);
 		expect(summaries.map((summary) => summary.publisher)).toEqual(["Vals AI", "Arena"]);
 		expect(summaries[0]).toMatchObject({ slug: "vals-ai", href: "/benchmarks/publishers/vals-ai", boards: 2, indexes: 1, results: 12, models: 40, updatedAt: "2026-11-20" });
+	});
+});
+
+describe("headlineBoards", () => {
+	it("picks each main publisher's newest headline index, widest board first, and skips other sources", () => {
+		const boards = headlineBoards([
+			entry("aa-intelligence-index-v4", "Artificial Analysis", { models: 300 }),
+			entry("aa-intelligence-index-v5", "Artificial Analysis", { models: 250 }),
+			entry("aa-coding-index-v4", "Artificial Analysis", { models: 280 }),
+			entry("lmarena-text", "Arena", { models: 263 }),
+			entry("vals-index", "Vals AI", { models: 70 }),
+			entry("vals-legal", "Vals AI", { models: 90 }),
+			entry("arena-hard", "boggs.tech", { models: 400 }),
+		]);
+		expect(boards.map(({ summary, board }) => [summary.publisher, board.id])).toEqual([
+			["Arena", "lmarena-text"],
+			["Artificial Analysis", "aa-intelligence-index-v5"],
+			["Vals AI", "vals-index"],
+		]);
 	});
 });
 
