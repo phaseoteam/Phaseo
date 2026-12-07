@@ -12,9 +12,12 @@ import { SettingsButton, SettingsField, SettingsNote, SettingsPageLayout, Settin
 
 const harnessLabel: Record<string, string> = { codex: "Codex", claude: "Claude Code", phaseo: "Phaseo API", cursor: "Cursor", grok: "Grok", antigravity: "Antigravity", opencode: "OpenCode", pi: "Pi" };
 import { AccountEditor } from "../components/AccountEditor";
+import { useWorkspace } from "../app/workspace";
 
 export function Accounts() {
 	const api = window.phaseoDesktop?.workspace;
+	// The Welcome page installs Claude Code, Codex and Antigravity and signs in to them.
+	const { openWelcome } = useWorkspace();
 	const [workspace, setWorkspace] = useState<WorkspaceOverview>(emptyOverview);
 	const [name, setName] = useState("");
 	const [provider, setProvider] = useState<"codex" | "claude" | "phaseo" | "cursor" | "grok" | "antigravity">("codex");
@@ -78,7 +81,7 @@ export function Accounts() {
 	}
 	const visible = workspace.accounts.filter(account => Boolean(account.archived) === showArchived);
 	const state = (account: (typeof visible)[number]) => account.oauthExpiresAt ? Date.parse(account.oauthExpiresAt) <= Date.now() ? "Sign-in expired" : account.profile?.email ? `Signed in as ${account.profile.email}` : "Signed in" : account.kind === "api" ? account.harness === "cursor" ? "Cursor API key" : account.endpoint : account.configured ? "Signed in" : "Sign-in required";
-	return <SettingsPageLayout title="Accounts" description="Subscriptions and API keys your chats run on." className="accounts-page">
+	return <SettingsPageLayout title="Accounts" description="Subscriptions and API keys your chats run on." className="accounts-page" actions={<SettingsButton onClick={openWelcome}>Set up agents</SettingsButton>}>
 		{error && <p className="text-[13px] text-destructive" role="alert">{error}</p>}
 		<SettingsSection title="Logins on this computer" description="Codex and Claude Code use the login you already have in their own apps.">
 			{(["codex", "claude"] as const).map(harness => <article key={harness}>

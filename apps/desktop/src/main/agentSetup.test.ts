@@ -1,3 +1,4 @@
+import type { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -33,7 +34,7 @@ describe("vendor install scripts", () => {
 		const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn(() => { setTimeout(() => child.emit("close", null), 0); return true; }) });
 		if (exit !== null) setTimeout(() => child.emit("close", exit), 0);
 		return child;
-	}) as unknown as typeof import("node:child_process").spawn;
+	}) as unknown as typeof spawn;
 	it("reports a failed script by its exit code, never its output", async () => {
 		const calls: unknown[][] = [];
 		await expect(runVendorInstall("claude", { signal: new AbortController().signal, cwd: "/home/a", platform: "linux", spawn: fakeSpawn(0, calls) })).resolves.toBeUndefined();

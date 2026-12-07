@@ -85,6 +85,13 @@ type WorkspaceState = {
 	setCommandsOpen: (open: boolean | ((open: boolean) => boolean)) => void;
 	history: { back: () => void; forward: () => void; canBack: boolean; canForward: boolean };
 	taskById: (id: string) => TaskOverview | undefined;
+	/** The Welcome page (views/Welcome.tsx) was asked for, from the app menu or Accounts; it shows in place of a new chat. */
+	welcome: boolean;
+	/** Skipped this session: a new chat with no agent signed in shows the short sign-in card instead, until Phaseo restarts. */
+	welcomeSkipped: boolean;
+	openWelcome: () => void;
+	/** Closes the Welcome page; skipped (the default) keeps it from coming back by itself until Phaseo restarts. */
+	closeWelcome: (skipped?: boolean) => void;
 };
 
 /** Fades out and removes index.html's loading screen. */
@@ -131,6 +138,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const [settingsProjectId, setSettingsProjectId] = useState<string>();
 	const setSettings = useCallback((page?: SettingsPage) => { setSettingsState(page); if (page) { setScheduled(false); setPullRequestsPage(false); setIssuesPage(false); setInboxPage(false); setUsagePage(false); } }, []);
 	const [commandsOpen, setCommandsOpen] = useState(false);
+	const [welcome, setWelcome] = useState(false);
+	const [welcomeSkipped, setWelcomeSkipped] = useState(false);
 	const [navigation, setNavigation] = useState<{ entries: Location[]; index: number }>({ entries: [], index: -1 });
 
 	useEffect(() => {
@@ -233,6 +242,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 		commandsOpen, setCommandsOpen,
 		history: { back: () => move(-1), forward: () => move(1), canBack: navigation.index > 0, canForward: navigation.index < navigation.entries.length - 1 },
 		taskById,
+		welcome, welcomeSkipped,
+		openWelcome: () => { select(undefined); setWelcome(true); },
+		closeWelcome: (skipped = true) => { setWelcome(false); if (skipped) setWelcomeSkipped(true); },
 	};
 	return <WorkspaceContext value={value}>{children}</WorkspaceContext>;
 }
