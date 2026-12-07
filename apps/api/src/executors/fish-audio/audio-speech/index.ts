@@ -15,6 +15,7 @@ const FORMATS = new Set(["mp3", "wav", "pcm", "opus"]);
 function refuse(param: string, message: string): ExecutorResult {
 	return {
 		kind: "completed",
+		terminal: true,
 		localClientError: true,
 		upstream: Response.json({ error: { type: "invalid_request_error", code: "unsupported_parameter", param, message } }, { status: 400 }),
 		bill: { cost_cents: 0, currency: "USD" },
@@ -30,7 +31,11 @@ function voiceId(voice: IRAudioSpeechRequest["voice"]): string | undefined {
 /** The documented Fish Audio TTS body this request maps to, or the parameter it cannot honour. */
 export function buildFishSpeechBody(ir: IRAudioSpeechRequest): Record<string, unknown> | { unsupported: string; message: string } {
 	const format = ir.responseFormat ?? ir.format ?? "mp3";
-	if (!FORMATS.has(format)) return { unsupported: "response_format", message: "Fish Audio speech supports response_format mp3, wav, pcm or opus." };
+	if (!FORMATS.has(format)) {
+		// The surface copies `format` into responseFormat when response_format is absent.
+		const field = ir.format !== undefined && ir.responseFormat === ir.format ? "format" : "response_format";
+		return { unsupported: field, message: `Fish Audio speech supports ${field} mp3, wav, pcm or opus.` };
+	}
 	if (ir.streamFormat === "sse") return { unsupported: "stream_format", message: "Fish Audio speech streams raw audio only; stream_format sse is not supported." };
 	if (ir.instructions !== undefined) return { unsupported: "instructions", message: "Fish Audio speech does not take instructions; put [bracket] cues or <emphasis> tags in the input instead." };
 	if (ir.speed !== undefined && (ir.speed < 0.5 || ir.speed > 2)) return { unsupported: "speed", message: "Fish Audio speech speed must be between 0.5 and 2.0." };
@@ -84,5 +89,26 @@ export const executor: ProviderExecutor = async args => {
 		...(args.meta.echoUpstreamRequest || args.meta.returnUpstreamRequest ? { mappedRequest: JSON.stringify({ model, ...body }) } : {}),
 	};
 	if (!upstream.ok || !upstream.body) return { kind: "completed", ...common };
-	return { kind: "stream", ...common, stream: upstream.body, usageFinalizer: async () => bill };
+	return { kind: "stream", ...common, stream: failIfEmpty(upstream.body), usageFinalizer: async () => bill };
 };
+
+/** Errors a stream that ends before any audio byte, so the stream failure path suppresses billing. */
+export function failIfEmpty(source: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
+	const reader = source.getReader();
+	let sawAudio = false;
+	return new ReadableStream<Uint8Array>({
+		async pull(controller) {
+			const chunk = await reader.read();
+			if (chunk.done) {
+				if (sawAudio) controller.close();
+				else controller.error(new Error("Fish Audio speech stream ended without audio"));
+				return;
+			}
+			if (chunk.value?.byteLength) sawAudio = true;
+			controller.enqueue(chunk.value);
+		},
+		async cancel(reason) {
+			await reader.cancel(reason).catch(() => undefined);
+		},
+	});
+}

@@ -53,8 +53,23 @@ describe("fish-audio audio.transcription", () => {
 		} finally { mock.restore(); }
 	});
 
-	it("keeps timestamps off for a plain request", () => {
-		expect(buildFishTranscriptionFields({ model: "m" } as any, "transcribe-2-pro")).toEqual({ fields: [["ignore_timestamps", "true"]], wantsTimestamps: false, wantsDiarization: false });
+	it("keeps timestamps off and diarization explicitly off for a plain Pro request", () => {
+		expect(buildFishTranscriptionFields({ model: "m" } as any, "transcribe-2-pro")).toEqual({ fields: [["ignore_timestamps", "true"], ["diarize", "false"]], wantsTimestamps: false, wantsDiarization: false });
+	});
+
+	it("does not send diarize to transcribe-1, and refuses diarization there", () => {
+		expect(buildFishTranscriptionFields({ model: "m" } as any, "transcribe-1")).toEqual({ fields: [["ignore_timestamps", "true"]], wantsTimestamps: false, wantsDiarization: false });
+		for (const ir of [{ diarize: true }, { enableDiarization: true }, { responseFormat: "diarized_json" }]) {
+			expect(buildFishTranscriptionFields({ model: "m", ...ir } as any, "transcribe-1")).toMatchObject({ unsupported: expect.stringContaining("diarization") });
+		}
+	});
+
+	it("checks the combined keywords and context_bias list against Fish limits", () => {
+		const keywords = Array.from({ length: 128 }, (_, i) => `term${i}`);
+		expect(buildFishTranscriptionFields({ model: "m", keywords } as any, "transcribe-2-pro")).not.toHaveProperty("unsupported");
+		expect(buildFishTranscriptionFields({ model: "m", keywords, contextBias: ["extra"] } as any, "transcribe-2-pro")).toMatchObject({ unsupported: "keywords" });
+		expect(buildFishTranscriptionFields({ model: "m", contextBias: ["x".repeat(51)] } as any, "transcribe-2-pro")).toMatchObject({ unsupported: "keywords" });
+		expect(buildFishTranscriptionFields({ model: "m", contextBias: ["Smith, John"] } as any, "transcribe-2-pro")).toMatchObject({ unsupported: "keywords" });
 	});
 
 	it("passes Fish Audio errors through without billing", async () => {
@@ -62,6 +77,7 @@ describe("fish-audio audio.transcription", () => {
 		try {
 			const result = await executor(baseArgs({}));
 			expect(result.upstream.status).toBe(400);
+			expect(result).toMatchObject({ terminal: true, localClientError: true });
 			expect(result.bill.usage).toBeUndefined();
 		} finally { mock.restore(); }
 	});

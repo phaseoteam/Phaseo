@@ -19,6 +19,7 @@ const REMOTE_AUDIO_TIMEOUT_MS = 30_000;
 function refuse(param: string, message: string): ExecutorResult {
 	return {
 		kind: "completed",
+		terminal: true,
 		localClientError: true,
 		upstream: Response.json({ error: { type: "invalid_request_error", code: "unsupported_parameter", param, message } }, { status: 400 }),
 		bill: { cost_cents: 0, currency: "USD" },
@@ -63,9 +64,17 @@ export function buildFishTranscriptionFields(ir: IRAudioTranscriptionRequest, mo
 	if (ir.languages && ir.languages.length > 1) return no("more than one language");
 	const keyterms = [...(ir.keywords ?? []), ...(ir.contextBias ?? [])].map(term => term.trim()).filter(Boolean);
 	if (keyterms.length && !FISH_AUDIO_KEYTERM_MODELS.has(model)) return no(`keywords on ${model} (use transcribe-2-pro)`);
+	// The schema checks keywords alone; context_bias joins them here, so check the combined list.
+	if (keyterms.length > 128) return { unsupported: "keywords", message: "Fish Audio takes at most 128 keyterms across keywords and context_bias." };
+	if (keyterms.some(term => term.length > 50 || term.split(/\s+/).length > 8 || /[,<>{}\[\]\\]/.test(term))) {
+		return { unsupported: "keywords", message: "Fish Audio keyterms must be at most 50 characters and 8 words, without commas, backslashes or < > [ ] { }." };
+	}
 	// Fish returns JSON only and nothing here builds subtitles, so refuse rather than bill a JSON body.
 	if (ir.responseFormat === "srt" || ir.responseFormat === "vtt") return no(`response_format ${ir.responseFormat} (use json, text or verbose_json)`);
 	const wantsDiarization = Boolean(ir.diarize || ir.enableDiarization || ir.responseFormat === "diarized_json");
+	// Diarization and speaker_turns are Pro-only on Fish.
+	const isPro = model.endsWith("-pro");
+	if (wantsDiarization && !isPro) return no(`diarization on ${model} (use transcribe-2-pro)`);
 	// Fish timestamps are word level; only diarized speaker turns give timed segments.
 	if (ir.timestampGranularities?.includes("segment") && !wantsDiarization) return no("timestamp_granularities segment without diarization (use word)");
 	const wantsTimestamps = wantsDiarization || Boolean(ir.timestampGranularities?.length) || ir.responseFormat === "verbose_json";
@@ -74,7 +83,8 @@ export function buildFishTranscriptionFields(ir: IRAudioTranscriptionRequest, mo
 	if (language) fields.push(["language", language]);
 	// Fish defaults ignore_timestamps to true; any value other than "true" turns timestamps on.
 	fields.push(["ignore_timestamps", wantsTimestamps ? "false" : "true"]);
-	if (wantsDiarization) fields.push(["diarize", "true"]);
+	// Pro defaults diarize to auto, which leaves speaker markers in the text, so always send it there.
+	if (isPro) fields.push(["diarize", wantsDiarization ? "true" : "false"]);
 	for (const term of keyterms) fields.push(["keyterms", term]);
 	return { fields, wantsTimestamps, wantsDiarization };
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { buildFishSpeechBody, executor, utf8ByteLength } from "./index";
+import { buildFishSpeechBody, executor, failIfEmpty, utf8ByteLength } from "./index";
 import { resolveProviderExecutor } from "@executors/index";
 import { installFetchMock, jsonResponse } from "../../../../tests/helpers/mock-fetch";
 import { setupRuntimeFromEnv, teardownTestRuntime } from "../../../../tests/helpers/runtime";
@@ -47,11 +47,13 @@ describe("fish-audio audio.speech", () => {
 			const result = await executor(baseArgs({}, "s9-pro"));
 			expect(mock.calls).toHaveLength(0);
 			expect(result.upstream.status).toBe(400);
+			expect(result).toMatchObject({ terminal: true, localClientError: true });
 		} finally { mock.restore(); }
 	});
 
 	it.each([
 		[{ responseFormat: "aac" }, "response_format"],
+		[{ format: "aac", responseFormat: "aac" }, "format"],
 		[{ streamFormat: "sse" }, "stream_format"],
 		[{ instructions: "Speak warmly" }, "instructions"],
 		[{ speed: 3 }, "speed"],
@@ -67,5 +69,27 @@ describe("fish-audio audio.speech", () => {
 	it("counts UTF-8 bytes, not characters", () => {
 		expect(utf8ByteLength("abc")).toBe(3);
 		expect(utf8ByteLength("日本")).toBe(6);
+	});
+});
+
+describe("failIfEmpty", () => {
+	const read = async (stream: ReadableStream<Uint8Array>) => {
+		const reader = stream.getReader();
+		const chunks: number[] = [];
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) return chunks;
+			chunks.push(value.byteLength);
+		}
+	};
+	const from = (...chunks: Uint8Array[]) => new ReadableStream<Uint8Array>({ start(c) { for (const chunk of chunks) c.enqueue(chunk); c.close(); } });
+
+	it("errors a stream that ends before any audio, so billing is suppressed", async () => {
+		await expect(read(failIfEmpty(from()))).rejects.toThrow("without audio");
+		await expect(read(failIfEmpty(from(new Uint8Array(0))))).rejects.toThrow("without audio");
+	});
+
+	it("passes audio through unchanged", async () => {
+		await expect(read(failIfEmpty(from(new Uint8Array(3), new Uint8Array(2))))).resolves.toEqual([3, 2]);
 	});
 });
