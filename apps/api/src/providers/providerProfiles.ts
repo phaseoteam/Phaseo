@@ -739,6 +739,13 @@ const PROVIDER_PROFILES: ProviderProfile[] = [
 		text: { paramPolicy: { supportedParams: ["max_tokens", "response_format"] } },
 	},
 	{
+		// Savant always reasons and takes reasoning_effort low, high or max. The executor maps
+		// every effort itself, so efforts reach it unclamped.
+		id: "subquadratic",
+		textOnly: true,
+		text: { normalize: { preserveReasoningEffort: true } },
+	},
+	{
 		id: "mancer",
 		textOnly: true,
 		text: {

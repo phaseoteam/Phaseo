@@ -125,6 +125,8 @@ import { executor as empirioLabsText } from "./empiriolabs/text-generate";
 import { executor as empirioLabsDecisions } from "./empiriolabs/decisions";
 import { executor as scaledownText } from "./scaledown/text-generate";
 import { executor as scaledownDecisions } from "./scaledown/decisions";
+import { executor as subquadraticText } from "./subquadratic/text-generate";
+import { executor as subquadraticDecisions } from "./subquadratic/decisions";
 import { executor as avianText } from "./avian/text-generate";
 import { executor as morphText } from "./morph/text-generate";
 import { executor as morphDecisions } from "./morph/decisions";
@@ -502,6 +504,7 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	ambient: { "text.generate": ambientText },
 	empiriolabs: { "text.generate": empirioLabsText, "decisions.make": empirioLabsDecisions },
 	scaledown: { "text.generate": scaledownText, "decisions.make": scaledownDecisions },
+	subquadratic: { "text.generate": subquadraticText, "decisions.make": subquadraticDecisions },
 	avian: { "text.generate": avianText },
 	minimax: { "text.generate": minimaxText, "video.generate": minimaxVideo, "music.generate": minimaxMusic, "image.generate": nonTextAdapterExecutor, "image.edit": nonTextAdapterExecutor, "audio.speech": nonTextAdapterExecutor },
 	"minimax-lightning": { "text.generate": minimaxText },
