@@ -3,21 +3,21 @@ import type { Harness } from "../shared/workspace";
 /** The checks behind the window's Settings: what is installed, whether a CLI is signed in, and what it lists. */
 export type HarnessProbe = {
 	installations: () => Promise<readonly { harness: Harness; installed: boolean }[]>;
-	authenticated: (harness: "codex" | "claude" | "grok") => Promise<boolean>;
+	authenticated: (harness: "codex" | "claude") => Promise<boolean>;
 	models: (harness: "opencode" | "pi") => Promise<readonly unknown[]>;
 	/** Whether a profile of this agent is signed in, as last checked: Antigravity has no login outside its profiles. */
 	signedInProfile?: (harness: "antigravity") => boolean;
 };
 
 /**
- * The local agents that can run a chat now: Codex, Claude Code and Grok when installed and signed in, OpenCode and Pi
+ * The local agents that can run a chat now: Codex and Claude Code when installed and signed in, OpenCode and Pi
  * when installed and listing models. A failed check counts as not connected.
  */
 export async function localConnectedHarnesses(probe: HarnessProbe): Promise<Harness[]> {
 	const installed = await probe.installations();
 	const results = await Promise.all(installed.filter(value => value.installed).map(async ({ harness }): Promise<Harness | undefined> => {
 		try {
-			if (harness === "codex" || harness === "claude" || harness === "grok") return await probe.authenticated(harness) ? harness : undefined;
+			if (harness === "codex" || harness === "claude") return await probe.authenticated(harness) ? harness : undefined;
 			if (harness === "opencode" || harness === "pi") return (await probe.models(harness)).length ? harness : undefined;
 			if (harness === "antigravity") return probe.signedInProfile?.(harness) ? harness : undefined;
 		} catch { /* An unavailable local login is not a connected runtime. */ }

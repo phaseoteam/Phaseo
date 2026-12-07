@@ -120,13 +120,11 @@ type Section = { heading: string; entries: Entry[]; harness?: Harness; older?: n
 type Row = { type: "heading"; key: string; heading: string } | { type: "entry"; key: string; entry: Entry } | { type: "older"; key: string; harness: Harness; older: number };
 const rowHeight = (row: Row) => row.type === "heading" ? 30 : 32;
 
-export function ModelPicker({ selections, onChange, multiple, agents, disabled, className, openEvent, settings, footer, hidden }: {
+export function ModelPicker({ selections, onChange, multiple, disabled, className, openEvent, settings, footer, hidden }: {
 	selections: ModelSelection[];
 	onChange: (selections: ModelSelection[]) => void;
 	/** Ctrl/⌘-click adds models alongside the first, to compare their answers. */
 	multiple?: boolean;
-	/** Code mode: also offer agents that only run as coding agents (Grok). Local subscriptions such as Codex and Claude Code show in both modes. */
-	agents?: boolean;
 	disabled?: boolean;
 	className?: string;
 	/** A window event that opens this picker, sent by the composer's / menu. */
@@ -150,7 +148,7 @@ export function ModelPicker({ selections, onChange, multiple, agents, disabled, 
 	const connected = useConnectedHarnesses();
 	const phaseoAccount = usablePhaseoAccounts(overview)[0];
 	const hiddenKey = hidden?.join() ?? "";
-	const harnesses = useMemo(() => [...(phaseoAccount ? ["phaseo" as const] : []), ...[...connected].filter(harness => harness !== "phaseo" && harness !== "acp" && runnableHarnesses.includes(harness) && (agents || harness !== "grok"))].filter(harness => !hiddenKey.split(",").includes(harness)), [connected, agents, phaseoAccount, hiddenKey]);
+	const harnesses = useMemo(() => [...(phaseoAccount ? ["phaseo" as const] : []), ...[...connected].filter(harness => harness !== "phaseo" && harness !== "acp" && runnableHarnesses.includes(harness))].filter(harness => !hiddenKey.split(",").includes(harness)), [connected, phaseoAccount, hiddenKey]);
 	const sources = (["phaseo", "local"] as const).filter(value => harnesses.some(harness => sourceOf(harness) === value));
 	const active: Source = sources.includes(source) ? source : sources[0] ?? "phaseo";
 	const onLoad = useCallback((harness: Harness, state: { entries: Entry[]; loading: boolean; error: string }) => setCatalogs(current => ({ ...current, [harness]: state })), []);

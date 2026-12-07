@@ -33,7 +33,7 @@ app.whenReady().then(async () => {
     let modelRefreshDelay = 0;
     // Phaseo catalogs carry per-model settings as option descriptors.
     const options = [{ id: "reasoning", label: "Reasoning", type: "select", options: [{ id: "low", label: "Low", description: "Quick", isDefault: true }, { id: "high", label: "High", description: "Thorough" }] }, { id: "fastMode", label: "Fast mode", type: "boolean", default: false }];
-    // Local Codex, Claude and Grok logins on the test machine stay out of this audit: no runtime is connected until Phaseo is.
+    // Local Codex and Claude logins on the test machine stay out of this audit: no runtime is connected until Phaseo is.
     ipcMain.removeHandler("workspace:account-status");
     ipcMain.handle("workspace:account-status", () => ({ checkedAt: new Date().toISOString(), authenticated: false, ordinaryUsageAllowed: false, usage: [] }));
     ipcMain.removeHandler("workspace:connected-harnesses");

@@ -13,7 +13,7 @@ import { readsUsage } from "../../shared/usageAccess";
 import { clearUsageLocal } from "../settings/usageLimitsStore";
 import { SettingsButton, SettingsField, SettingsNote, SettingsPageLayout, SettingsRow, SettingsSection, settingsInput } from "../settings/SettingsLayout";
 
-const harnessLabel: Record<string, string> = { codex: "Codex", claude: "Claude Code", phaseo: "Phaseo API", cursor: "Cursor", grok: "Grok", antigravity: "Antigravity", opencode: "OpenCode", pi: "Pi" };
+const harnessLabel: Record<string, string> = { codex: "Codex", claude: "Claude Code", phaseo: "Phaseo API", cursor: "Grok Build", grok: "Grok CLI", antigravity: "Antigravity", opencode: "OpenCode", pi: "Pi" };
 import { AccountEditor } from "../components/AccountEditor";
 import { useWorkspace } from "../app/workspace";
 
@@ -23,7 +23,7 @@ export function Accounts() {
 	const { openWelcome } = useWorkspace();
 	const [workspace, setWorkspace] = useState<WorkspaceOverview>(emptyOverview);
 	const [name, setName] = useState("");
-	const [provider, setProvider] = useState<"codex" | "claude" | "phaseo" | "cursor" | "grok" | "antigravity">("codex");
+	const [provider, setProvider] = useState<"codex" | "claude" | "phaseo" | "cursor" | "antigravity">("codex");
 	/** The code Antigravity's Google sign-in page shows, typed while that sign-in waits. */
 	const [signInCode, setSignInCode] = useState("");
 	const [cursorKind, setCursorKind] = useState<"native" | "api">("native");
@@ -74,7 +74,7 @@ export function Accounts() {
 		try { await api.submitSignInCode(id, signInCode.trim()); setSignInCode(""); }
 		catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
 	}
-	async function check(harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", id?: string) {
+	async function check(harness: "codex" | "claude" | "cursor" | "antigravity", id?: string) {
 		if (!api || checking) return; const key = id ?? harness; setChecking(key); setError("");
 		const epoch = usageAccessEpoch(harness);
 		// A check that finishes after access was turned off keeps its sign-in details only.
@@ -87,7 +87,7 @@ export function Accounts() {
 		catch (reason) { setError(String(reason)); return false; }
 	}
 	const visible = workspace.accounts.filter(account => Boolean(account.archived) === showArchived);
-	const state = (account: (typeof visible)[number]) => account.oauthExpiresAt ? Date.parse(account.oauthExpiresAt) <= Date.now() ? "Sign-in expired" : account.profile?.email ? `Signed in as ${account.profile.email}` : "Signed in" : account.kind === "api" ? account.harness === "cursor" ? "Cursor API key" : account.endpoint : account.configured ? "Signed in" : "Sign-in required";
+	const state = (account: (typeof visible)[number]) => account.oauthExpiresAt ? Date.parse(account.oauthExpiresAt) <= Date.now() ? "Sign-in expired" : account.profile?.email ? `Signed in as ${account.profile.email}` : "Signed in" : account.kind === "api" ? account.harness === "cursor" ? "Grok Build API key" : account.endpoint : account.harness === "grok" ? "No longer supported" : account.configured ? "Signed in" : "Sign-in required";
 	return <SettingsPageLayout title="Accounts" description="Subscriptions and API keys your chats run on." className="accounts-page" actions={<SettingsButton onClick={openWelcome}>Set up agents</SettingsButton>}>
 		{error && <p className="text-[13px] text-destructive" role="alert">{error}</p>}
 		<SettingsSection title="Logins on this computer" description="Codex and Claude Code use the login you already have in their own apps.">
@@ -105,8 +105,8 @@ export function Accounts() {
 					control={<>
 						{account.oauthExpiresAt && !account.archived && phaseoAgain !== account.id && <SettingsButton onClick={() => { setEditing(undefined); setPhaseoAgain(account.id); }}>Sign in again</SettingsButton>}
 						{account.kind === "api" && account.harness === "cursor" && <SettingsButton disabled={!!checking} onClick={() => void check("cursor", account.id)}>Check status</SettingsButton>}
-						{account.kind === "native" && <>
-							<SettingsButton disabled={!!checking || signingIn === account.id} onClick={() => void check(account.harness as "codex" | "claude" | "cursor" | "grok" | "antigravity", account.id)}>{checking === account.id ? "Checking…" : "Check status"}</SettingsButton>
+						{account.kind === "native" && account.harness !== "grok" && <>
+							<SettingsButton disabled={!!checking || signingIn === account.id} onClick={() => void check(account.harness as "codex" | "claude" | "cursor" | "antigravity", account.id)}>{checking === account.id ? "Checking…" : "Check status"}</SettingsButton>
 							<SettingsButton disabled={(!!signingIn && signingIn !== account.id) || checking === account.id} onClick={() => { if (signingIn === account.id) void api?.cancelSignIn(account.id); else void signIn(account.id); }}>{signingIn === account.id ? "Cancel sign-in" : "Sign in"}</SettingsButton>
 						</>}
 						<SettingsButton variant="ghost" disabled={signingIn === account.id || checking === account.id} onClick={() => setEditing(account.id)}>Edit</SettingsButton>
@@ -130,7 +130,7 @@ export function Accounts() {
 				<form className="flex flex-col gap-3" aria-label="Add account" onSubmit={event => { event.preventDefault(); void add(); }}>
 					<div className="grid grid-cols-2 gap-3">
 						<SettingsField label="Name"><input value={name} onChange={event => setName(event.target.value)} required placeholder="Personal account" className={settingsInput} /></SettingsField>
-						<SettingsField label="Provider"><Select label="Account provider" value={provider} onValueChange={value => setProvider(value as typeof provider)} options={([["codex", "OpenAI / Codex subscription"], ["claude", "Anthropic / Claude subscription"], ["cursor", "Cursor"], ["grok", "Grok subscription"], ["antigravity", "Google Antigravity"], ["phaseo", "Phaseo / compatible API"]] as const).map(([value, label]) => ({ value, label, icon: <HarnessLogo harness={value} /> }))} /></SettingsField>
+						<SettingsField label="Provider"><Select label="Account provider" value={provider} onValueChange={value => setProvider(value as typeof provider)} options={([["codex", "OpenAI / Codex subscription"], ["claude", "Anthropic / Claude subscription"], ["cursor", "Grok Build"], ["antigravity", "Google Antigravity"], ["phaseo", "Phaseo / compatible API"]] as const).map(([value, label]) => ({ value, label, icon: <HarnessLogo harness={value} /> }))} /></SettingsField>
 						{provider === "cursor" && <SettingsField label="Connection"><Select label="Account connection" value={cursorKind} onValueChange={value => setCursorKind(value as typeof cursorKind)} options={[{ value: "native", label: "Browser sign-in" }, { value: "api", label: "API key" }]} /></SettingsField>}
 						{provider === "cursor" && cursorKind === "api" && <SettingsField label="API key"><input type="password" value={apiKey} onChange={event => setApiKey(event.target.value)} autoComplete="off" required className={settingsInput} /></SettingsField>}
 						{provider === "phaseo" && <>

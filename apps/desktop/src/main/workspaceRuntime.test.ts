@@ -113,8 +113,8 @@ describe("workspace orchestration", () => {
 		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-sign-in-queue-"));
 		const run = vi.fn(async () => {}); const runtime = new WorkspaceRuntime(directory, () => ({ run, cancel: async () => {} }));
 		try {
-			runtime.store.saveAccount({ id: "owned", name: "Owned", harness: "grok", kind: "native", configured: true, configDirectory: directory });
-			const state = await runtime.command({ type: "create-task", harness: "grok", accountId: "owned", model: "default", mode: "plan" }); const id = state.tasks[0].id;
+			runtime.store.saveAccount({ id: "owned", name: "Owned", harness: "claude", kind: "native", configured: true, configDirectory: directory });
+			const state = await runtime.command({ type: "create-task", harness: "claude", accountId: "owned", model: "default", mode: "plan" }); const id = state.tasks[0].id;
 			const release = runtime.beginAccountSignIn("owned"); expect(() => runtime.beginAccountSignIn("owned")).toThrow("already in progress");
 			await expect(runtime.command({ type: "update-account", id: "owned", archived: true })).rejects.toThrow("Finish or cancel");
 			await expect(runtime.command({ type: "update-account", id: "owned", name: "Changed during login" })).rejects.toThrow("Finish or cancel");
@@ -133,22 +133,22 @@ describe("workspace orchestration", () => {
 		const run = vi.fn(async () => { await new Promise<void>(resolve => { finish = resolve; }); });
 		const runtime = new WorkspaceRuntime(directory, () => ({ run, cancel: async () => { finish?.(); } }));
 		try {
-			runtime.store.saveAccount({ id: "owned", name: "Owned", harness: "grok", kind: "native", configured: true, configDirectory: directory });
-			const state = await runtime.command({ type: "create-task", harness: "grok", accountId: "owned", model: "default", mode: "plan" }); const id = state.tasks[0].id;
+			runtime.store.saveAccount({ id: "owned", name: "Owned", harness: "claude", kind: "native", configured: true, configDirectory: directory });
+			const state = await runtime.command({ type: "create-task", harness: "claude", accountId: "owned", model: "default", mode: "plan" }); const id = state.tasks[0].id;
 			await runtime.command({ type: "send", id, text: "Start" }); await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
 			expect(() => runtime.assertAccountIdle("owned")).toThrow("Stop this account");
 			expect(() => runtime.assertAccountIdle("unrelated")).not.toThrow();
 			await runtime.command({ type: "cancel", id }); await vi.waitFor(() => expect(() => runtime.assertAccountIdle("owned")).not.toThrow());
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
-	it("prevents managed MCP changes during Grok execution and releases the guard after cancellation", async () => {
-		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-grok-mcp-"));
+	it("prevents managed MCP changes during a native execution and releases the guard after cancellation", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-native-mcp-"));
 		let finish: (() => void) | undefined;
 		const run = vi.fn(async () => { await new Promise<void>(resolve => { finish = resolve; }); });
 		const runtime = new WorkspaceRuntime(directory, () => ({ run, cancel: async () => { finish?.(); } }));
 		const connection = { id: "fixture", name: "Fixture", transport: "http" as const, url: "https://example.invalid/mcp", enabled: false };
 		try {
-			const state = await runtime.command({ type: "create-task", harness: "grok", model: "default", mode: "plan" }); const id = state.tasks[0].id;
+			const state = await runtime.command({ type: "create-task", harness: "claude", model: "default", mode: "plan" }); const id = state.tasks[0].id;
 			await runtime.command({ type: "send", id, text: "Start" }); await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
 			await expect(runtime.mcp({ type: "save", connection })).rejects.toThrow("Stop affected tasks");
 			expect(runtime.store.get().mcpConnections).toHaveLength(0);

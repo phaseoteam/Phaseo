@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import { finalResponse, type Account, type Attachment, type Harness, type ModelOption, type Task, type WorkspaceCommand } from "../shared/workspace";
+import { finalResponse, retiredHarnesses, type Account, type Attachment, type Harness, type ModelOption, type Task, type WorkspaceCommand } from "../shared/workspace";
 import { agentLimitMessage, type AgentCatalog, type AgentCatalogAccount, type AgentCatalogModel, type ChildWorktree, type DelegateRequest, type PendingQuestion, type LaunchRequest, type LaunchResult, type LaunchWorkspace, type ScheduledTask, type ThreadTools, waitDefaultMs, waitMaximumMs } from "../shared/orchestration";
 import { requireNextRun, validateMissionCommand, type Mission, type MissionCommand } from "../shared/missions";
 import { tagsInUse } from "../shared/tags";
@@ -84,9 +84,9 @@ export function childPrivileges(parent: Pick<Task, "mode" | "permissionMode">, r
 	return { mode: request.mode ?? parent.mode, permissionMode: request.permissionMode ?? parent.permissionMode };
 }
 /** Harnesses an agent can target by name; ACP agents need a configured agent and are only reachable by inheritance. */
-const delegationHarnesses = ["phaseo", "codex", "claude", "opencode", "pi", "cursor", "grok", "antigravity"] as const satisfies readonly Harness[];
+const delegationHarnesses = ["phaseo", "codex", "claude", "opencode", "pi", "cursor", "antigravity"] as const satisfies readonly Harness[];
 const accountRequired = (harness: Harness) => harness === "phaseo" || harness === "cursor";
-const harnessName: Partial<Record<Harness, string>> = { phaseo: "Phaseo", cursor: "Cursor" };
+const harnessName: Partial<Record<Harness, string>> = { phaseo: "Phaseo", cursor: "Grok Build" };
 const catalogBytes = 60000;
 type PreparedLaunch = { request: LaunchRequest; worktree?: { sourceId: string; branch: string; baseRef: string }; command: Extract<WorkspaceCommand, { type: "create-task" }> };
 const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
@@ -158,9 +158,9 @@ export class WorkspaceThreads {
 			const installation = installations.find(value => value.harness === harness);
 			const accounts = this.usableAccounts(harness);
 			try { this.host.assertHarnessAvailable(harness); } catch (error) { unavailable.push({ harness, reason: error instanceof Error ? error.message : "Unavailable." }); continue; }
-			if (!(delegationHarnesses as readonly Harness[]).includes(harness)) unavailable.push({ harness, reason: "Agents can only delegate to this harness by inheriting it from this chat." });
+			if (retiredHarnesses.includes(harness)) unavailable.push({ harness, reason: "Grok CLI is no longer supported. Choose Grok Build or another agent." });
+			else if (!(delegationHarnesses as readonly Harness[]).includes(harness)) unavailable.push({ harness, reason: "Agents can only delegate to this harness by inheriting it from this chat." });
 			else if (installation && !installation.installed) unavailable.push({ harness, reason: installation.error ?? "Not installed." });
-			else if (harness === "grok" && parent.mode === "chat") unavailable.push({ harness, reason: "Grok supports Code and Plan; children of this Chat run in Chat mode." });
 			else if (accountRequired(harness) && !accounts.length) unavailable.push({ harness, reason: "No usable account is connected." });
 			else for (const account of accountRequired(harness) || accounts.length ? accounts : [undefined]) targets.push({ harness, account });
 		}

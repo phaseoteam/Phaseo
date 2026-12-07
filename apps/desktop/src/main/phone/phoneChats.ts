@@ -31,7 +31,7 @@ export function phoneProjects(projects: readonly Project[], repository: (directo
 	}));
 }
 
-/** The effort a chat set: a field for Codex and Grok, a model option for the rest (see phoneHost's modelEfforts). */
+/** The effort a chat set: a field for Codex, a model option for the rest (see phoneHost's modelEfforts). */
 export const effortOptionIds = ["effort", "reasoning", "thinking"];
 export function taskEffort(task: Pick<Task, "reasoningEffort" | "modelOptions">) {
 	if (task.reasoningEffort) return task.reasoningEffort;

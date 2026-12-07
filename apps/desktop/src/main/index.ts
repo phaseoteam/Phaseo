@@ -42,7 +42,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import type { DesktopAppAction, DesktopUpdateState, DesktopWindowAction } from "../shared/desktop";
 import { isAllowedExternalUrl } from "../shared/desktop";
-import { validateCommand } from "../shared/workspace";
+import { retiredHarnesses, validateCommand } from "../shared/workspace";
 import { validateWorktreeChatRequest } from "../shared/worktreeChat";
 import { validatePublishRepository } from "../shared/gitWorkflow";
 import { validateWorktreeCleanupRequest, type WorktreeSize } from "../shared/worktreeCleanup";
@@ -58,9 +58,6 @@ import { harnessVersion } from "./harnessVersion";
 import { claudeModelsFor } from "./claudeModels";
 import { resolveHarnessMaintenance } from "./harnessMaintenance";
 import { runHarnessUpdate } from "./runHarnessUpdate";
-import { resolveGrokCommand } from "./grokLaunch";
-import { grokAccountStatus } from "./grokAccountStatus";
-import { grokModelCatalog } from "./grokModelCatalog";
 import { SecretVault } from "./secretVault";
 import { stopCredentialHelper, windowsCredentialEncryption } from "./windowsCredentialEncryption";
 import { warmMcpSdk } from "./mcpSdk";
@@ -570,14 +567,13 @@ async function discoverModels(harness: Harness, accountId: string | undefined, p
 			const key = { endpoint: account.endpoint ?? "", accountId: account.id }, fetchModels = async (validators?: CatalogPageValidator[]) => apiModelCatalog(account, await credentialVault.get(account.secretId ?? account.id), validators);
 			return await (force ? modelCatalogCache.refresh(key, fetchModels) : modelCatalogCache.get(key, fetchModels));
 		}
-		if (harness === "cursor") { if (!account || account.archived) throw new Error("Choose a connected Cursor account."); return await cursorModels(await credentialVault.get(account.secretId ?? account.id)); }
+		if (harness === "cursor") { if (!account || account.archived) throw new Error("Choose a connected Grok Build account."); return await cursorModels(await credentialVault.get(account.secretId ?? account.id)); }
 		if (harness === "opencode") return await openCodeModels(cwd, await workspaceRuntime.openCode.connect());
 		if (harness === "pi") return await piModels(cwd);
 		if (harness === "claude") {
 			const [aliases, version] = await Promise.all([claudeNativeModels(cwd, AbortSignal.any([AbortSignal.timeout(15000), modelDiscovery.signal]), account), resolveNativeCommand("claude").then(command => harnessVersion(command, app.getPath("userData"))).catch(() => undefined)]);
 			return claudeModelsFor(aliases, version);
 		}
-		if (harness === "grok") return await grokModelCatalog(cwd, account);
 		if (harness === "antigravity") {
 			const profile = account ?? antigravityProfile(); if (!profile) throw new Error("Sign in to an Antigravity account in Settings → Accounts.");
 			const probe = await antigravityProbe(profile, AbortSignal.any([AbortSignal.timeout(30000), modelDiscovery.signal]));
@@ -587,7 +583,7 @@ async function discoverModels(harness: Harness, accountId: string | undefined, p
 		return await codexModels(cwd, account);
 }
 async function modelRequest(event: Electron.IpcMainInvokeEvent, harness: unknown, accountId: unknown, projectId: unknown, force: boolean) {
-	if (!senderWindow(event) || !["codex", "claude", "phaseo", "opencode", "pi", "cursor", "grok", "antigravity"].includes(String(harness)) || (accountId !== undefined && typeof accountId !== "string") || (projectId !== undefined && typeof projectId !== "string")) throw new Error("Model discovery is unavailable for this harness.");
+	if (!senderWindow(event) || !["codex", "claude", "phaseo", "opencode", "pi", "cursor", "antigravity"].includes(String(harness)) || (accountId !== undefined && typeof accountId !== "string") || (projectId !== undefined && typeof projectId !== "string")) throw new Error("Model discovery is unavailable for this harness.");
 	workspaceRuntime.assertHarnessAvailable(harness as Harness);
 	return await discoverDesktopModels(harness as Harness, accountId as string | undefined, projectId as string | undefined, force);
 }
@@ -643,6 +639,7 @@ ipcMain.handle("workspace:sign-in", async (event, id: unknown) => {
 	if (!senderWindow(event) || typeof id !== "string") throw new Error("Invalid sign-in request.");
 	const account = workspaceRuntime.store.getAccounts().find(value => value.id === id);
 	if (!account) throw new Error("Account no longer exists.");
+	if (retiredHarnesses.includes(account.harness)) throw new Error("Grok CLI is no longer supported. Add a Grok Build account instead.");
 	if (account.kind !== "native" || account.archived) throw new Error("Choose an active native account for sign-in.");
 	if (signIns.has(id) || accountChecks.has(id)) throw new Error("Sign-in or an account check is already in progress.");
 	const releaseAccount = workspaceRuntime.beginAccountSignIn(id);
@@ -667,11 +664,6 @@ ipcMain.handle("workspace:sign-in", async (event, id: unknown) => {
 		} else {
 			await signInNative(account, url => shell.openExternal(url), controller.signal);
 			if (shutdownStarted || controller.signal.aborted) throw new Error("Sign-in cancelled.");
-			if (account.harness === "grok") {
-				const status = await grokAccountStatus(account.configDirectory!, account, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
-				if (status.authenticated !== true) throw new Error("Grok did not confirm this profile is signed in.");
-				if (shutdownStarted || controller.signal.aborted) throw new Error("Sign-in cancelled.");
-			}
 			const current = workspaceRuntime.store.getAccounts().find(value => value.id === account.id); if (!current) throw new Error("Account no longer exists.");
 			current.configured = true; workspaceRuntime.store.saveAccount(current);
 		}
@@ -695,7 +687,7 @@ ipcMain.handle("workspace:usage-hubs", async (event, request: unknown) => {
 	return usageHubs.request(validateUsageHubRequest(request));
 });
 ipcMain.handle("workspace:account-status", async (event, harness: unknown, id: unknown, purpose: unknown) => {
-	if (!senderWindow(event) || (harness !== "codex" && harness !== "claude" && harness !== "cursor" && harness !== "grok" && harness !== "antigravity") || (id !== undefined && id !== null && typeof id !== "string") || (purpose !== undefined && purpose !== null && purpose !== "limits")) throw new Error("Invalid account status request.");
+	if (!senderWindow(event) || (harness !== "codex" && harness !== "claude" && harness !== "cursor" && harness !== "antigravity") || (id !== undefined && id !== null && typeof id !== "string") || (purpose !== undefined && purpose !== null && purpose !== "limits")) throw new Error("Invalid account status request.");
 	return accountStatus(harness, typeof id === "string" ? id : undefined, purpose === "limits" ? "limits" : "status");
 });
 /** Allows or refuses reading an agent's usage. Refusing stops its reads in progress; allowing Claude Code or Codex reads their history. */
@@ -710,7 +702,7 @@ ipcMain.handle("workspace:usage-access", (event, provider: unknown, answer: unkn
  * concurrent checks of one key and purpose share a run. `limits` (the limit views) starts nothing without usage access;
  * `sign-in` (pickers and phones) never reads limits, so turning access off never cancels it.
  */
-function accountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", id?: string, purpose: StatusPurpose = "status") {
+function accountStatus(harness: "codex" | "claude" | "cursor" | "antigravity", id?: string, purpose: StatusPurpose = "status") {
 	if (harness === "antigravity" && !id) throw new Error("Choose an Antigravity account to check.");
 	const account = id ? workspaceRuntime.store.getAccounts().find(value => value.id === id && value.harness === harness && (value.kind === "native" || harness === "cursor")) : undefined;
 	if (id && !account) throw new Error("Account no longer exists.");
@@ -719,7 +711,7 @@ function accountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigr
 	const key = id ?? harness;
 	return accountStatusRuns.run(key, () => statusLane(purpose, usageAccess.allowed(harness), usageAccess.generation(harness)), () => startAccountStatus(harness, key, account, purpose));
 }
-function startAccountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", key: string, account: Account | undefined, purpose: StatusPurpose) {
+function startAccountStatus(harness: "codex" | "claude" | "cursor" | "antigravity", key: string, account: Account | undefined, purpose: StatusPurpose) {
 	const id = account?.id;
 	// A limits check that waited behind another one asks again, in case access was turned off meanwhile.
 	if (purpose === "limits" && !usageAccess.allowed(harness)) return Promise.resolve(needsUsageAccessStatus());
@@ -731,7 +723,7 @@ function startAccountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "a
 		const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
 		const cwd = account?.configDirectory ?? app.getPath("userData");
 		let status: AccountStatus;
-		try { status = harness === "antigravity" ? await antigravityAccountStatus(account!, controller.signal, readLimits) : harness === "cursor" ? await cursorAccountStatus(account?.configured ? await credentialVault.get(account.secretId ?? account.id) : undefined) : harness === "grok" ? await grokAccountStatus(cwd, account, signal) : await nativeAccountStatus(harness, cwd, account, signal, readLimits); }
+		try { status = harness === "antigravity" ? await antigravityAccountStatus(account!, controller.signal, readLimits) : harness === "cursor" ? await cursorAccountStatus(account?.configured ? await credentialVault.get(account.secretId ?? account.id) : undefined) : await nativeAccountStatus(harness, cwd, account, signal, readLimits); }
 		catch (error) { if (revokedRead(controller.signal)) return needsUsageAccessStatus(); throw error; }
 		if (revokedRead(controller.signal)) return needsUsageAccessStatus();
 		if (shutdownStarted) throw new Error("The workspace is shutting down.");
@@ -1299,11 +1291,10 @@ ipcMain.handle("workspace:save-attachment", async (event, taskId: unknown, id: u
 	return true;
 });
 function harnessInstallations() {
-	return Promise.all((["codex", "claude", "opencode", "pi", "cursor", "grok", "antigravity"] as const).map(async harness => {
+	return Promise.all((["codex", "claude", "opencode", "pi", "cursor", "antigravity"] as const).map(async harness => {
 		try {
 			if (harness === "antigravity") return { harness, installed: true, version: await antigravityVersion() };
 			if (harness === "cursor") return { harness, installed: true, version: "SDK 1.0.31" };
-			if (harness === "grok") return { harness, installed: true, version: await harnessVersion(await resolveGrokCommand(), app.getPath("userData")) };
 			if (harness === "opencode") { const command = await resolveOpenCodeCommand(app.getPath("userData")); return { harness, installed: true, version: command.version }; }
 			const command = await resolveNativeCommand(harness, harness === "codex" ? "@openai/codex/bin/codex.js" : harness === "pi" ? piEntries : undefined);
 			const version = await harnessVersion(command, app.getPath("userData"));

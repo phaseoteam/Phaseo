@@ -13,7 +13,7 @@ import { cn } from "../lib/utils";
 import { HarnessLogo } from "../components/HarnessLogo";
 import { SettingsButton, SettingsField, SettingsNote, SettingsPageLayout, SettingsRow, SettingsSection, settingsInput } from "../settings/SettingsLayout";
 
-const harnessNames: Partial<Record<HarnessInstallation["harness"], string>> = { codex: "Codex", claude: "Claude Code", opencode: "OpenCode", pi: "Pi", cursor: "Cursor", grok: "Grok", antigravity: "Antigravity" };
+const harnessNames: Partial<Record<HarnessInstallation["harness"], string>> = { codex: "Codex", claude: "Claude Code", opencode: "OpenCode", pi: "Pi", cursor: "Grok Build", antigravity: "Antigravity" };
 
 export function Agents() {
 	const api = window.phaseoDesktop?.workspace;

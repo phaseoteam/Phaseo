@@ -2,7 +2,8 @@ import type { ProjectModelDefault } from "./projectSettings";
 import type { Harness } from "./workspace";
 import type { WorkspaceOverview } from "./workspaceOverview";
 
-const selectionHarnesses = ["codex", "claude", "phaseo", "opencode", "pi", "cursor", "grok", "antigravity", "acp"];
+// Grok CLI is retired: a remembered Grok CLI model is dropped, so new chats don't start on it.
+const selectionHarnesses = ["codex", "claude", "phaseo", "opencode", "pi", "cursor", "antigravity", "acp"];
 
 /** A model and its settings as the picker chooses them ("default" and "auto" aren't real choices to remember). */
 export function isModelSelection(value: unknown): value is ProjectModelDefault {

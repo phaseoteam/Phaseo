@@ -77,9 +77,9 @@ app.whenReady().then(async () => {
 			const initial = await api.get();
 			if (initial.tasks.length) throw new Error('Isolated workspace is not empty');
 			const installations = await api.installations();
-			if (installations.length !== 7 || new Set(installations.map(value=>value.harness)).size !== 7) throw new Error('Harness installation bridge returned incomplete rows');
+			if (installations.length !== 6 || new Set(installations.map(value=>value.harness)).size !== 6 || installations.some(value=>value.harness==='grok')) throw new Error('Harness installation bridge returned incomplete rows');
 			for (const value of installations) {
-				if (['codex','claude','pi','grok'].includes(value.harness) && value.installed && !/^[0-9]+[.][0-9]+[.][0-9]+/.test(value.version ?? '')) throw new Error('Installed CLI has no confirmed version');
+				if (['codex','claude','pi'].includes(value.harness) && value.installed && !/^[0-9]+[.][0-9]+[.][0-9]+/.test(value.version ?? '')) throw new Error('Installed CLI has no confirmed version');
 				if (!value.installed && !value.error) throw new Error('Unavailable harness has no installation feedback');
 			}
 			const checkNativeOpenCode = ${Boolean(openCodeBinary)};
@@ -319,25 +319,15 @@ app.whenReady().then(async () => {
 		})()`);
 		if (readFileSync(path.join(data, "workspace", "credentials", `${cursorAccount.secretId}.credential`)).includes(Buffer.from("cursor-rotated-fixture-key"))) throw new Error("Cursor key was stored without encryption");
 		result.cursorAccounts = true;
-		const grokAccount = await window.webContents.executeJavaScript(`(async () => {
+		// Grok CLI is retired for Grok Build (the cursor harness): no new Grok CLI accounts or chats.
+		result.grokRetired = await window.webContents.executeJavaScript(`(async () => {
 			const api=window.phaseoDesktop.workspace;
-			const previousTask=JSON.parse(localStorage.getItem('phaseo.desktop.selectedTask'));
-			const created=await api.command({type:'add-account',name:'Grok fixture profile',harness:'grok',kind:'native'});
-			const account=created.accounts.find(value=>value.name==='Grok fixture profile');
-			if(!account?.configDirectory || account.configured || account.kind!=='native') throw new Error('Grok profile metadata is invalid');
-			await window.__auditNavigate('Accounts'); await new Promise(resolve=>setTimeout(resolve,100));
-			const row=await window.__auditUntil(()=>Array.from(document.querySelectorAll('article')).find(article=>article.textContent.includes('Grok fixture profile')),'Grok profile row');
-			if(!row || !['Sign in','Check status','Edit','Archive'].every(label=>Array.from(row.querySelectorAll('button')).some(button=>button.textContent===label))) throw new Error('Grok profile controls missing');
-			await window.__auditChoose('Account provider','grok');
-			await api.command({type:'update-account',id:account.id,archived:true});
-			await window.__auditNavigate('Tasks'); await new Promise(resolve=>setTimeout(resolve,100));
-			// The redesigned model picker offers Grok only in Code mode; the store enforces the same rule.
-			let chatRejected=false; try{await api.command({type:'create-task',harness:'grok',model:'default',mode:'chat'});}catch(error){chatRejected=String(error).includes('Code and Plan');} if(!chatRejected) throw new Error('Grok task modes are inconsistent');
-			if(JSON.parse(localStorage.getItem('phaseo.desktop.selectedTask'))!==previousTask || !window.__auditChatTitle()) throw new Error('Previous account fixture task missing');
-			return account;
+			let accountRejected=false; try{await api.command({type:'add-account',name:'Grok fixture profile',harness:'grok',kind:'native'});}catch(error){accountRejected=String(error).includes('no longer supported');}
+			if(!accountRejected) throw new Error('Grok CLI accounts can still be added');
+			let taskRejected=false; try{await api.command({type:'create-task',harness:'grok',model:'default',mode:'code'});}catch(error){taskRejected=String(error).includes('no longer supported');}
+			if(!taskRejected) throw new Error('Grok CLI chats can still be started');
+			return true;
 		})()`);
-		if (!existsSync(grokAccount.configDirectory) || !grokAccount.configDirectory.startsWith(path.join(data, 'workspace', 'accounts'))) throw new Error('Grok profile directory is not isolated');
-		result.grokAccounts = true;
 		const agentFixture = path.join(data, "acp-fixture.cjs"); const agentRequests = path.join(data, "acp-requests.txt");
 		writeFileSync(agentFixture, `const readline=require('node:readline'); const fs=require('node:fs'); readline.createInterface({input:process.stdin}).on('line',line=>{const request=JSON.parse(line); fs.appendFileSync(${JSON.stringify(agentRequests)},request.method+'\\n'); if(request.method==='initialize') process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:request.id,result:{protocolVersion:request.params.protocolVersion,agentInfo:{name:'Smoke ACP fixture',version:'1.2.3'},agentCapabilities:{loadSession:true,promptCapabilities:{image:true}},authMethods:[{id:'browser',name:'Browser sign-in'}]}})+'\\n');});`);
 		await window.webContents.executeJavaScript(`(async () => {

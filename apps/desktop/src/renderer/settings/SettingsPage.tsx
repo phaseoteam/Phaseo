@@ -41,11 +41,11 @@ const groups: { label: string; pages: Entry[] }[] = [
 		{ id: "worktrees", label: "Worktrees", icon: <FolderTree />, keywords: worktreeSettingsKeywords },
 	] },
 	{ label: "Accounts", pages: [
-		{ id: "accounts", label: "Accounts", icon: <UserRound />, keywords: "sign in login api key subscription codex claude cursor grok antigravity agy gemini google phaseo" },
+		{ id: "accounts", label: "Accounts", icon: <UserRound />, keywords: "sign in login api key subscription codex claude grok build cursor antigravity agy gemini google phaseo" },
 		{ id: "usage", label: "Usage sources", icon: <Gauge />, keywords: "usage limits hubs rate limits plan weekly 5-hour reset quota billing credits CLIProxyAPI" },
 	] },
 	{ label: "Integrations", pages: [
-		{ id: "agents", label: "Agents", icon: <Bot />, keywords: "codex claude code opencode pi cursor grok acp install update version health check check interval sign-in status models refresh how often" },
+		{ id: "agents", label: "Agents", icon: <Bot />, keywords: "codex claude code opencode pi grok build cursor acp install update version health check check interval sign-in status models refresh how often" },
 		{ id: "mcp", label: "MCP servers", icon: <Plug />, keywords: "tools model context protocol connections" },
 		{ id: "phone", label: "Remote access", icon: <MonitorSmartphone />, keywords: "phone mobile app pair qr code tailscale wi-fi lan remote access phaseo connect relay devices" },
 		{ id: "outside-agents", label: "Outside agents", icon: <Cable />, keywords: "mcp server claude code codex terminal token local loopback external agents drive chats" },

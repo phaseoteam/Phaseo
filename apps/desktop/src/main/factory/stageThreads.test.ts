@@ -111,7 +111,7 @@ describe("stage threads", () => {
 			const parentId = parents.get(fork.id)!, stage = seen[0]!, projectId = stage.projectId;
 			expect(runtime.store.getTask(parentId)).toMatchObject({ untrustedCheckout: true, forkCheckout: true });
 			expect(stage).toMatchObject({ untrustedCheckout: true, forkCheckout: true });
-			const refused = "This thread works on a pull request from a fork, so it can't run Codex: it loads the repository's own Codex settings, which can run code on this computer. Choose Claude, Cursor, Pi, OpenCode or Phaseo.";
+			const refused = "This thread works on a pull request from a fork, so it can't run Codex: it loads the repository's own Codex settings, which can run code on this computer. Choose Claude, Grok Build, Pi, OpenCode or Phaseo.";
 			const codex = { type: "create-task", harness: "codex", model: "gpt-test", mode: "code", projectId } as const;
 			const claudeTask = { type: "create-task", harness: "claude", model: "opus", mode: "code", projectId } as const;
 			// Delegating, launching, forking or handing off to Codex is refused; to Claude it goes ahead, and the flag goes with it.
