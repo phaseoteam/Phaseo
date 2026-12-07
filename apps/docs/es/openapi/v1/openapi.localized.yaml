@@ -13712,6 +13712,7 @@ components:
             - azure-openai-responses-v1
             - xai-responses-v1
             - google-gemini-v1
+            - subquadratic-v1
     ResponsesOutputItem:
       type: object
       description: Elemento de salida de Responses API.
@@ -15794,6 +15795,12 @@ components:
           maxItems: 4
           items:
             type: string
+        transcript_mode:
+          type: string
+          description: Solo para los modelos Cohere Transcribe. verbatim conserva el habla tal como se dijo; clean elimina las muletillas y los arranques en falso, y requiere Cohere Transcribe 2.
+          enum:
+            - verbatim
+            - clean
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
     AudioTranscriptionResponse:

@@ -203,6 +203,37 @@ describe("SubQ Savant encrypted reasoning", () => {
 		expect(openReasoningState(details[0].data)).toMatchObject({ format: "subquadratic-v1", kind: "encrypted", value: TOKEN });
 	});
 
+	it("holds back a split token prefix until it completes", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => sse([
+			streamChunk({ role: "assistant", reasoning: "rt1" }),
+			streamChunk({ reasoning: ".0.payload" }),
+			streamChunk({ content: "Done." }, "stop"),
+			"[DONE]",
+		]));
+		const result = await executor(argsFor({ stream: true }));
+		const text = await readAll((result as any).stream);
+		const deltas = dataFrames(text).map((frame) => frame.choices?.[0]?.delta).filter(Boolean);
+		expect(deltas.some((delta) => delta.reasoning || delta.reasoning_content)).toBe(false);
+		const details = deltas.flatMap((delta) => delta.reasoning_details ?? []);
+		expect(details).toHaveLength(1);
+		expect(openReasoningState(details[0].data)).toMatchObject({ format: "subquadratic-v1", kind: "encrypted", value: "rt1.0.payload" });
+	});
+
+	it("releases held-back text as plain reasoning when it is not the token prefix", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => sse([
+			streamChunk({ role: "assistant", reasoning: "rt1" }),
+			streamChunk({ reasoning: " rows to check." }),
+			streamChunk({ reasoning: "r" }),
+			streamChunk({ content: "Done." }, "stop"),
+			"[DONE]",
+		]));
+		const result = await executor(argsFor({ stream: true }));
+		const text = await readAll((result as any).stream);
+		const deltas = dataFrames(text).map((frame) => frame.choices?.[0]?.delta).filter(Boolean);
+		expect(deltas.map((delta) => delta.reasoning ?? delta.reasoning_content ?? "").join("")).toBe("rt1 rows to check.r");
+		expect(deltas.flatMap((delta) => delta.reasoning_details ?? []).filter((detail: any) => detail.type === "reasoning.encrypted")).toHaveLength(0);
+	});
+
 	it("streams the token to Responses clients as the reasoning item's encrypted_content", async () => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async () => sse([
 			streamChunk({ role: "assistant", reasoning: TOKEN }),

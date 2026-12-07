@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setupTestRuntime, teardownTestRuntime } from "../../../../tests/helpers/runtime";
+import { setupRuntimeFromEnv, setupTestRuntime, teardownTestRuntime } from "../../../../tests/helpers/runtime";
 import { installFetchMock, jsonResponse } from "../../../../tests/helpers/mock-fetch";
 import { AudioTranscriptionSchema } from "@core/schemas";
-import { COHERE_TRANSCRIPTION_URL, exec, isCohereTranscribe2 } from "./audio-transcription";
+import { COHERE_TRANSCRIPTION_URL, cohereTranscriptionUrl, exec, isCohereTranscribe2 } from "./audio-transcription";
 
 beforeAll(setupTestRuntime);
 afterAll(teardownTestRuntime);
@@ -36,7 +36,7 @@ async function run(slug: string, body: Record<string, unknown> = {}, response: u
 	let headers: Headers | undefined;
 	const mock = installFetchMock([{
 		match: (url, init) => {
-			if (url !== COHERE_TRANSCRIPTION_URL) return false;
+			if (url !== cohereTranscriptionUrl()) return false;
 			form = init?.body as FormData;
 			headers = new Headers(init?.headers);
 			return true;
@@ -83,12 +83,13 @@ describe("Cohere Transcribe", () => {
 	it("keeps a client language code", async () => {
 		const { form } = await run("cohere-transcribe-2.0-nano", { language: "fr" });
 		expect(form!.get("language")).toBe("fr");
-		expect(form!.get("response_format")).toBe("json");
+		// Always verbose_json upstream, so billing reads Cohere's duration.
+		expect(form!.get("response_format")).toBe("verbose_json");
 		expect(form!.get("transcript_mode")).toBeNull();
 	});
 
 	it("needs a language code for the earlier models", async () => {
-		for (const language of [undefined, "auto"]) {
+		for (const language of [undefined, "auto", "english", "eng"]) {
 			const { result, calls } = await run("cohere-transcribe-03-2026", language ? { language } : {});
 			expect(calls).toBe(0);
 			expect(result.upstream.status).toBe(400);
@@ -121,10 +122,47 @@ describe("Cohere Transcribe", () => {
 		expect((await result.upstream.json()).error.param).toBe("file");
 	});
 
-	it("bills the measured file length when json has no duration", async () => {
+	it("bills Cohere's duration for json requests and returns only the json shape", async () => {
+		const { result, form } = await run("cohere-transcribe-2.0", { response_format: "json" }, VERBOSE);
+		expect(form!.get("response_format")).toBe("verbose_json");
+		expect(result.bill.usage).toMatchObject({ input_audio_seconds: 6.825, requests: 1 });
+		expect(result.normalized).toEqual({ text: VERBOSE.text, usage: result.bill.usage });
+	});
+
+	it("falls back to the measured file length only if Cohere omits duration", async () => {
 		const { result } = await run("cohere-transcribe-2.0", {}, { text: "Hello." });
 		expect(result.bill.usage).toMatchObject({ requests: 1 });
 		expect(result.normalized).toMatchObject({ text: "Hello." });
+	});
+
+	it("reads an extensionless upload's format from its MIME type", async () => {
+		for (const [type, extension] of [["audio/wav", "wav"], ["audio/mpeg", "mp3"]]) {
+			const { form, calls } = await run("cohere-transcribe-2.0", {}, undefined, new File(["audio"], "clip", { type }));
+			expect(calls).toBe(1);
+			expect((form!.get("file") as File).name).toBe(`clip.${extension}`);
+		}
+		// The shared schema already rejects uploads with neither an extension nor an audio MIME type.
+		for (const type of ["audio/mp4", "audio/aac"]) {
+			const { result, calls } = await run("cohere-transcribe-2.0", {}, undefined, new File(["audio"], "clip", { type }));
+			expect(calls).toBe(0);
+			expect((await result.upstream.json()).error.param).toBe("file");
+		}
+	});
+
+	it("derives the native URL from COHERE_BASE_URL's origin", () => {
+		// The test runtime sets COHERE_BASE_URL=https://api.cohere.example.
+		expect(cohereTranscriptionUrl()).toBe("https://api.cohere.example/v2/audio/transcriptions");
+		try {
+			teardownTestRuntime();
+			setupRuntimeFromEnv({ COHERE_BASE_URL: "https://proxy.example/cohere/compatibility/v1" } as any);
+			expect(cohereTranscriptionUrl()).toBe("https://proxy.example/v2/audio/transcriptions");
+			teardownTestRuntime();
+			setupRuntimeFromEnv({});
+			expect(cohereTranscriptionUrl()).toBe(COHERE_TRANSCRIPTION_URL);
+		} finally {
+			teardownTestRuntime();
+			setupTestRuntime();
+		}
 	});
 
 	it("accepts transcript_mode only for Cohere Transcribe models", () => {
