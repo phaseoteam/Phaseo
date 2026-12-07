@@ -1,0 +1,180 @@
+import { EventEmitter } from "node:events";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { PassThrough } from "node:stream";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AgentInstaller, agentSetupStates, isSetupHarness, type AgentSetupDeps } from "./agentSetup";
+import { antigravityCliTarget, installManagedAntigravity, managedAntigravity, parseAntigravityRelease, type AntigravityRelease } from "./antigravityInstallation";
+import { resolveAntigravityInstallation } from "./antigravityLaunch";
+import { antigravityNodeMessage, explainAntigravityFailure, findNodeExecutable } from "./nodeRuntime";
+import { pathWithVendorDirectories, runVendorInstall, vendorInstallCommand, vendorInstallDirectories } from "./vendorCliInstall";
+
+const sha = (bytes: Uint8Array) => createHash("sha512").update(bytes).digest("hex");
+const windowsUrl = (version: string) => `https://storage.googleapis.com/antigravity-public/antigravity-cli/${version}-123/windows-x64/cli_windows_x64.exe`;
+
+describe("vendor install scripts", () => {
+	it("runs each vendor's own PowerShell script from System32 on Windows, without a profile or prompts", () => {
+		const { command, args } = vendorInstallCommand("codex", "win32", { SystemRoot: "C:\\Windows" });
+		expect(command).toBe("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
+		expect(args).toEqual(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "$env:CODEX_NON_INTERACTIVE='1'; irm https://chatgpt.com/codex/install.ps1 | iex"]);
+		expect(vendorInstallCommand("claude", "win32", {}).args.at(-1)).toBe("irm https://claude.ai/install.ps1 | iex");
+		expect(vendorInstallCommand("antigravity", "darwin")).toEqual({ command: "/bin/sh", args: ["-c", "curl -fsSL https://antigravity.google/cli/install.sh | bash"] });
+	});
+	it("adds the per-user install folders to PATH once, ignoring case on Windows", () => {
+		const folders = vendorInstallDirectories("win32", "C:\\Users\\a", { USERPROFILE: "C:\\Users\\a", LOCALAPPDATA: "C:\\Users\\a\\AppData\\Local" });
+		expect(folders).toEqual(["C:\\Users\\a\\.local\\bin", "C:\\Users\\a\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin", "C:\\Users\\a\\AppData\\Local\\agy\\bin"]);
+		expect(pathWithVendorDirectories("C:\\Windows;c:\\users\\a\\.local\\bin\\", folders, "win32")).toBe("C:\\Windows;c:\\users\\a\\.local\\bin\\;C:\\Users\\a\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin;C:\\Users\\a\\AppData\\Local\\agy\\bin");
+		expect(vendorInstallDirectories("linux", "/home/a", {})).toEqual(["/home/a/.local/bin"]);
+	});
+	const fakeSpawn = (exit: number | null, calls: unknown[][] = []) => ((...args: unknown[]) => {
+		calls.push(args);
+		const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn(() => { setTimeout(() => child.emit("close", null), 0); return true; }) });
+		if (exit !== null) setTimeout(() => child.emit("close", exit), 0);
+		return child;
+	}) as unknown as typeof import("node:child_process").spawn;
+	it("reports a failed script by its exit code, never its output", async () => {
+		const calls: unknown[][] = [];
+		await expect(runVendorInstall("claude", { signal: new AbortController().signal, cwd: "/home/a", platform: "linux", spawn: fakeSpawn(0, calls) })).resolves.toBeUndefined();
+		expect(calls[0][2]).toMatchObject({ windowsHide: true, shell: false, stdio: ["ignore", "pipe", "pipe"] });
+		await expect(runVendorInstall("codex", { signal: new AbortController().signal, cwd: "/", platform: "linux", spawn: fakeSpawn(3) })).rejects.toThrow("The Codex installer failed (exit code 3).");
+	});
+	it("stops the script when cancelled", async () => {
+		const controller = new AbortController();
+		const run = runVendorInstall("antigravity", { signal: controller.signal, cwd: "/", platform: "linux", spawn: fakeSpawn(null) });
+		controller.abort();
+		await expect(run).rejects.toThrow("Installation cancelled.");
+	});
+});
+
+describe("Phaseo's Antigravity copy", () => {
+	let directory: string;
+	beforeEach(() => { directory = mkdtempSync(path.join(tmpdir(), "agy-managed-")); });
+	afterEach(() => rmSync(directory, { recursive: true, force: true }));
+	const bytes = new TextEncoder().encode("fake agy executable");
+	const release = (version = "1.5.30", content = bytes): AntigravityRelease => ({ version, url: windowsUrl(version), sha512: sha(content), executable: "agy.exe", format: "executable" });
+	const request = (content = bytes) => vi.fn(async () => new Response(content, { headers: { "content-length": String(content.byteLength) } })) as unknown as typeof fetch;
+
+	it("trusts only Google's https bucket path for this computer and a SHA-512", () => {
+		const valid = { version: "1.5.30", url: windowsUrl("1.5.30"), sha512: "A".repeat(128) };
+		expect(antigravityCliTarget("win32", "x64")).toBe("windows_amd64");
+		expect(parseAntigravityRelease(valid, "win32", "x64")).toEqual({ version: "1.5.30", url: valid.url, sha512: "a".repeat(128), executable: "agy.exe", format: "executable" });
+		expect(parseAntigravityRelease({ ...valid, url: valid.url.replace("https:", "http:") }, "win32", "x64")).toBeUndefined();
+		expect(parseAntigravityRelease({ ...valid, url: "https://example.com/agy.exe" }, "win32", "x64")).toBeUndefined();
+		expect(parseAntigravityRelease({ ...valid, sha512: "abc" }, "win32", "x64")).toBeUndefined();
+		expect(parseAntigravityRelease(valid, "win32", "ia32")).toBeUndefined();
+	});
+	it("installs a download that matches its hash and version, and switches to it", async () => {
+		const progress: string[] = [];
+		const installed = await installManagedAntigravity({ directory, release: release(), signal: new AbortController().signal, request: request(), version: async () => "1.5.30", onProgress: value => progress.push(value.phase) });
+		expect(installed.version).toBe("1.5.30");
+		expect(readFileSync(installed.executablePath, "utf8")).toBe("fake agy executable");
+		expect(managedAntigravity(directory)).toEqual(installed);
+		expect(progress).toEqual(["downloading", "extracting", "verifying"]);
+	});
+	it("keeps nothing when the hash or the reported version is wrong", async () => {
+		await expect(installManagedAntigravity({ directory, release: release("1.5.30", new TextEncoder().encode("other")), signal: new AbortController().signal, request: request(), version: async () => "1.5.30" })).rejects.toThrow("checksum");
+		await expect(installManagedAntigravity({ directory, release: release(), signal: new AbortController().signal, request: request(), version: async () => "1.5.29" })).rejects.toThrow("did not identify");
+		expect(managedAntigravity(directory)).toBeUndefined();
+	});
+	it("refuses a download that isn't https", async () => {
+		await expect(installManagedAntigravity({ directory, release: { ...release(), url: "http://storage.googleapis.com/x" }, signal: new AbortController().signal, request: request(), version: async () => "1.5.30" })).rejects.toThrow("https");
+	});
+	it("updates to a newer release and reads a changed executable as missing", async () => {
+		await installManagedAntigravity({ directory, release: release(), signal: new AbortController().signal, request: request(), version: async () => "1.5.30" });
+		const newer = new TextEncoder().encode("newer agy executable");
+		const updated = await installManagedAntigravity({ directory, release: release("1.6.0", newer), signal: new AbortController().signal, request: request(newer), version: async () => "1.6.0" });
+		expect(managedAntigravity(directory)?.version).toBe("1.6.0");
+		writeFileSync(updated.executablePath, "tampered and longer than before");
+		expect(managedAntigravity(directory)).toBeUndefined();
+	});
+});
+
+describe("choosing which agy runs", () => {
+	const managed = () => ({ executablePath: "/data/agy", version: "1.5.30" });
+	it("prefers a new enough agy on PATH, or one whose version check failed", async () => {
+		expect(await resolveAntigravityInstallation({ onPath: async () => ({ executable: "/usr/bin/agy", prefix: [] }), pathVersion: async () => "1.5.40", managed })).toMatchObject({ executable: "/usr/bin/agy", source: "path", version: "1.5.40" });
+		expect(await resolveAntigravityInstallation({ onPath: async () => ({ executable: "/usr/bin/agy", prefix: [] }), pathVersion: async () => undefined, managed })).toMatchObject({ source: "path" });
+	});
+	it("uses Phaseo's copy when PATH has none or one too old, and the old one only as a last resort", async () => {
+		expect(await resolveAntigravityInstallation({ onPath: async () => undefined, pathVersion: async () => undefined, managed })).toEqual({ executable: "/data/agy", prefix: [], source: "managed", version: "1.5.30" });
+		expect(await resolveAntigravityInstallation({ onPath: async () => ({ executable: "/usr/bin/agy", prefix: [] }), pathVersion: async () => "1.4.0", managed })).toMatchObject({ source: "managed" });
+		expect(await resolveAntigravityInstallation({ onPath: async () => ({ executable: "/usr/bin/agy", prefix: [] }), pathVersion: async () => "1.4.0", managed: () => undefined })).toMatchObject({ source: "path", version: "1.4.0" });
+		await expect(resolveAntigravityInstallation({ onPath: async () => undefined, pathVersion: async () => undefined, managed: () => undefined })).rejects.toThrow("Install the Antigravity CLI");
+	});
+});
+
+describe("Node.js for Antigravity", () => {
+	it("finds node on PATH, but not this app's own executable", () => {
+		const files = new Set(["C:\\app\\node.exe", "C:\\nodejs\\node.exe"]);
+		expect(findNodeExecutable({ Path: "C:\\app;\"C:\\nodejs\"" }, "win32", "C:\\APP\\node.exe", file => files.has(file))).toBe("C:\\nodejs\\node.exe");
+		expect(findNodeExecutable({ PATH: "/usr/bin" }, "linux", "/opt/phaseo", () => false)).toBeUndefined();
+	});
+	it("names Node.js when agy stops early and node is missing, and otherwise keeps the error", () => {
+		const error = new Error("Antigravity stopped before it answered.");
+		expect((explainAntigravityFailure(error, () => undefined) as Error).message).toBe(antigravityNodeMessage);
+		expect(explainAntigravityFailure(error, () => "/usr/bin/node")).toBe(error);
+		const cancelled = new Error("Sign-in cancelled.");
+		expect(explainAntigravityFailure(cancelled, () => undefined)).toBe(cancelled);
+	});
+});
+
+describe("Welcome page agents", () => {
+	const deps = (overrides: Partial<AgentSetupDeps> = {}): AgentSetupDeps => ({
+		version: async harness => { if (harness === "codex") throw new Error("codex needs a supported native installation."); return "2.1.0"; },
+		antigravity: async () => ({ executable: "/data/agy", prefix: [], source: "managed", version: "1.5.20" }),
+		signedIn: async harness => harness === "claude",
+		latestAntigravity: async () => ({ version: "1.5.30", url: windowsUrl("1.5.30"), sha512: "a".repeat(128), executable: "agy.exe", format: "executable" }),
+		runScript: async () => {},
+		installManaged: async () => ({}),
+		...overrides,
+	});
+	it("validates the agents it accepts", () => {
+		expect(isSetupHarness("antigravity")).toBe(true);
+		expect(isSetupHarness("grok")).toBe(false);
+		expect(isSetupHarness(undefined)).toBe(false);
+	});
+	it("shows each agent's state and a required update for a managed copy too old for usage limits", async () => {
+		expect(await agentSetupStates(deps())).toEqual([
+			{ harness: "claude", installed: true, version: "2.1.0", signedIn: true },
+			{ harness: "codex", installed: false, signedIn: false, error: "codex needs a supported native installation." },
+			{ harness: "antigravity", installed: true, source: "managed", version: "1.5.20", signedIn: false, update: { version: "1.5.30", required: true } },
+		]);
+	});
+	it("offers no update for a current agy on PATH", async () => {
+		const [, , antigravity] = await agentSetupStates(deps({ antigravity: async () => ({ executable: "agy", prefix: [], source: "path", version: "1.5.25" }) }));
+		expect(antigravity).toEqual({ harness: "antigravity", installed: true, source: "path", version: "1.5.25", signedIn: false });
+	});
+	it("never reinstalls a CLI that is already there", async () => {
+		const runScript = vi.fn(async () => {});
+		await new AgentInstaller(deps({ runScript })).start("claude", "install");
+		expect(runScript).not.toHaveBeenCalled();
+	});
+	it("runs the vendor script, and for Antigravity falls back to Phaseo's copy when the script fails", async () => {
+		let installed = false;
+		const installManaged = vi.fn(async (_release: AntigravityRelease, _signal: AbortSignal, onProgress: (value: { phase: "downloading"; downloadedBytes: number; totalBytes: number }) => void) => { onProgress({ phase: "downloading", downloadedBytes: 5, totalBytes: 10 }); installed = true; });
+		const installer = new AgentInstaller(deps({ antigravity: async () => { if (!installed) throw new Error("none"); return { executable: "/data/agy", prefix: [], source: "managed", version: "1.5.30" }; }, runScript: async () => { throw new Error("The Antigravity installer failed (exit code 1)."); }, installManaged }));
+		await installer.start("antigravity", "install");
+		expect(installManaged).toHaveBeenCalledOnce();
+		expect(installer.status()).toEqual({ harness: "antigravity", phase: "done" });
+	});
+	it("reports a vendor script failure for Codex and allows one install at a time", async () => {
+		let finish: () => void = () => {};
+		const installer = new AgentInstaller(deps({ runScript: () => new Promise<void>((_resolve, reject) => { finish = () => reject(new Error("The Codex installer failed (exit code 2).")); }) }));
+		const first = installer.start("codex", "install");
+		await vi.waitFor(() => expect(installer.status()?.phase).toBe("installing"));
+		await expect(installer.start("claude", "install")).rejects.toThrow("Another install is running");
+		finish();
+		await expect(first).rejects.toThrow("exit code 2");
+		expect(installer.status()).toEqual({ harness: "codex", phase: "failed", error: "The Codex installer failed (exit code 2)." });
+	});
+	it("updates only Antigravity, straight to Phaseo's copy", async () => {
+		const runScript = vi.fn(async () => {}), installManaged = vi.fn(async () => ({}));
+		const installer = new AgentInstaller(deps({ runScript, installManaged }));
+		await installer.start("antigravity", "update");
+		expect(runScript).not.toHaveBeenCalled();
+		expect(installManaged).toHaveBeenCalledOnce();
+		await expect(installer.start("codex", "update")).rejects.toThrow("Settings → Agents");
+	});
+});

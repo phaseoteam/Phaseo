@@ -3,9 +3,8 @@ import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Account, AccountStatus, UsageWindow } from "../shared/workspace";
-import { antigravityAppDirectory, antigravityEnvironment, antigravityVersionAtLeast, resolveAntigravityCommand } from "./antigravityLaunch";
+import { antigravityAppDirectory, antigravityEnvironment, antigravityVersionAtLeast, minimumUsageVersion, resolveAntigravityCommand } from "./antigravityLaunch";
 
-const minimumUsageVersion = [1, 5, 22] as const;
 const record = (value: unknown) => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const name = (value: unknown) => typeof value === "string" ? value.trim() : "";
 type Quota = NonNullable<AccountStatus["usage"]>[number];

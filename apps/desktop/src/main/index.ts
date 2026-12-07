@@ -67,7 +67,10 @@ import { warmMcpSdk } from "./mcpSdk";
 import { signInNative } from "./accountConnections";
 import { antigravitySignIn } from "./antigravitySignIn";
 import { antigravityAccountStatus, antigravityProbe } from "./antigravityProbe";
-import { antigravityVersion } from "./antigravityLaunch";
+import { antigravityVersion, managedAntigravityDirectory, resolveAntigravityInstallation, setManagedAntigravityDirectory } from "./antigravityLaunch";
+import { installManagedAntigravity, latestAntigravityRelease, type AntigravityRelease } from "./antigravityInstallation";
+import { AgentInstaller, agentSetupStates, isSetupHarness, type AgentSetupDeps } from "./agentSetup";
+import { pathWithVendorDirectories, runVendorInstall, vendorInstallDirectories } from "./vendorCliInstall";
 import { gitReview, gitWorkingStatus, listProjectFiles, projectRelativePath, readFilePreview, readProjectFile } from "./projectFiles";
 import { gitCommits, gitRefs, gitScopedDiff, readScopedDiffContents } from "./gitDiffScopes";
 import { turnChanges } from "./gitCheckpoints";
@@ -623,7 +626,7 @@ app.on("before-quit", event => {
 	const deadline = setTimeout(() => { console.error("Shutdown timed out; quitting anyway."); stopTracing(); shutdownComplete = true; app.exit(0); }, 10_000);
 	// Factory saves its running stages as interrupted before the runtime stops their threads.
 	const factoryClosed = (factoryService?.shutdown() ?? Promise.resolve()).catch(() => { console.error("Factory shutdown failed."); });
-	void Promise.allSettled([factoryClosed.then(() => Promise.allSettled([outsideAgents?.stop(), phoneService?.stop()])).then(() => workspaceRuntime.close()).catch(() => { console.error("Workspace shutdown failed."); }), harnessUpdate?.completed, closeBackgroundCommands(), closePhaseoMcpPool(), appAnalytics?.close()]).finally(() => { clearTimeout(deadline); stopTracing(); shutdownComplete = true; app.quit(); });
+	void Promise.allSettled([factoryClosed.then(() => Promise.allSettled([outsideAgents?.stop(), phoneService?.stop()])).then(() => workspaceRuntime.close()).catch(() => { console.error("Workspace shutdown failed."); }), harnessUpdate?.completed, agentInstaller.settle(), closeBackgroundCommands(), closePhaseoMcpPool(), appAnalytics?.close()]).finally(() => { clearTimeout(deadline); stopTracing(); shutdownComplete = true; app.quit(); });
 });
 
 ipcMain.handle("workspace:sign-in", async (event, id: unknown) => {
@@ -1305,6 +1308,7 @@ ipcMain.handle("workspace:update-harness", async (event, harness: unknown) => {
 	if (!senderWindow(event) || (harness !== "codex" && harness !== "claude" && harness !== "pi")) throw new Error("Invalid harness update request.");
 	if (shutdownStarted) throw new Error("The workspace is shutting down.");
 	if (harnessUpdate) throw new Error("A harness update is already in progress.");
+	if (agentInstaller.busy()) throw new Error("Finish the install on the Welcome page first.");
 	if (modelChecks.has(harness)) throw new Error("Finish this harness's catalog check before updating it.");
 	const accounts = workspaceRuntime.store.getAccounts();
 	if ([...accountChecks.keys()].some(key => key === harness || accounts.some(account => account.id === key && account.harness === harness))) throw new Error("Finish this harness's account check before updating it.");
@@ -1328,6 +1332,51 @@ ipcMain.handle("workspace:cancel-harness-update", event => {
 ipcMain.handle("workspace:harness-update-status", event => {
 	if (!senderWindow(event)) throw new Error("Invalid harness update request.");
 	return harnessUpdate?.harness;
+});
+
+// The Welcome page: install and sign in to Claude Code, Codex and Antigravity. Vendor scripts put their CLIs in
+// per-user folders that a running app's PATH lacks, so those are added, and Phaseo's own agy copy lives in user data.
+process.env.PATH = pathWithVendorDirectories(process.env.PATH, vendorInstallDirectories(process.platform, homedir(), process.env));
+setManagedAntigravityDirectory(path.join(app.getPath("userData"), "tools", "antigravity", `${process.platform}-${process.arch}`));
+let antigravityRelease: { at: number; release?: AntigravityRelease } | undefined;
+const agentSetupDeps: AgentSetupDeps = {
+	version: async harness => harnessVersion(await resolveNativeCommand(harness, harness === "codex" ? "@openai/codex/bin/codex.js" : undefined), app.getPath("userData")),
+	antigravity: () => resolveAntigravityInstallation(),
+	signedIn: async harness => {
+		if (workspaceRuntime.store.getAccounts().some(account => account.harness === harness && account.kind === "native" && account.configured && !account.archived)) return true;
+		// Codex and Claude Code also run on the login already on this computer; Antigravity only on Phaseo profiles.
+		return harness !== "antigravity" && (await accountStatus(harness)).authenticated === true;
+	},
+	// Google's manifest, read at most hourly; a failed read is retried next time.
+	latestAntigravity: async () => {
+		if (antigravityRelease && Date.now() - antigravityRelease.at < 3_600_000) return antigravityRelease.release;
+		const release = await latestAntigravityRelease();
+		antigravityRelease = release ? { at: Date.now(), release } : undefined;
+		return release;
+	},
+	runScript: (harness, signal) => runVendorInstall(harness, { signal, cwd: homedir() }),
+	installManaged: (release, signal, onProgress) => installManagedAntigravity({ directory: managedAntigravityDirectory()!, release, signal, onProgress }),
+};
+const agentInstaller = new AgentInstaller(agentSetupDeps);
+ipcMain.handle("workspace:agent-setup", async event => {
+	if (!senderWindow(event)) throw new Error("Untrusted workspace request.");
+	return agentSetupStates(agentSetupDeps);
+});
+ipcMain.handle("workspace:install-agent", async (event, harness: unknown, action: unknown) => {
+	if (!senderWindow(event) || !isSetupHarness(harness) || (action !== "install" && action !== "update") || (action === "update" && harness !== "antigravity")) throw new Error("Invalid install request.");
+	if (shutdownStarted) throw new Error("The workspace is shutting down.");
+	if (harnessUpdate) throw new Error("Finish the agent update in Settings → Agents first.");
+	await agentInstaller.start(harness, action);
+	// Pickers and phones see the new agent at once, not a minute later.
+	void connectedLocalHarnesses(true).catch(() => {});
+});
+ipcMain.handle("workspace:agent-install-status", event => {
+	if (!senderWindow(event)) throw new Error("Invalid install request.");
+	return agentInstaller.status();
+});
+ipcMain.handle("workspace:cancel-agent-install", event => {
+	if (!senderWindow(event)) throw new Error("Invalid install request.");
+	agentInstaller.cancel();
 });
 
 function getWindowState(window: BrowserWindow) {

@@ -10,6 +10,7 @@ import { antigravityArgs, antigravityEnvironment, parseAntigravityVersion, prepa
 import { antigravityProtocolVersions, antigravityStart, antigravitySignInRequired } from "./antigravityAdapter";
 import { AgentInputRejectedError } from "./agentAdapter";
 import { readAntigravityLimits } from "./antigravityLimits";
+import { explainAntigravityFailure } from "./nodeRuntime";
 
 export type AntigravityProbe = { status: AccountStatus; models: ModelOption[]; version?: string };
 
@@ -27,11 +28,14 @@ export async function antigravityProbe(account: Account, signal: AbortSignal = A
 	child.stderr.resume();
 	const connection = client({ name: "phaseo-account-check" }).connect(ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>));
 	child.on("error", () => connection.close(new Error("Antigravity could not start. Install the Antigravity CLI (agy).")));
-	child.on("exit", () => connection.close(new Error("Antigravity stopped during the account check.")));
+	// Stopping before it answered means agy itself could not run, which a missing Node.js would explain.
+	let started = false;
+	child.on("exit", () => connection.close(started ? new Error("Antigravity stopped during the account check.") : explainAntigravityFailure(new Error("Antigravity stopped before it answered. Check its installation and try again.")) as Error));
 	const abort = () => connection.close(new Error("Account status check cancelled."));
 	signal.addEventListener("abort", abort, { once: true });
 	try {
 		const initialized = await connection.agent.request("initialize", { protocolVersion: PROTOCOL_VERSION, clientInfo: { name: "phaseo-desktop", version: "0.1.0" }, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } });
+		started = true;
 		if (!(antigravityProtocolVersions as readonly number[]).includes(initialized.protocolVersion)) throw new Error("Antigravity uses an unsupported ACP protocol version.");
 		const version = parseAntigravityVersion(initialized.agentInfo?.version);
 		const checkedAt = new Date().toISOString();

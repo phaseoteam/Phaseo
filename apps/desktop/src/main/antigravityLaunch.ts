@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Account } from "../shared/workspace";
+import { managedAntigravity, reportedAntigravityVersion, type ManagedAntigravity } from "./antigravityInstallation";
 import { resolveNativeCommand } from "./nativeProcess";
 
 /** Antigravity 1.5.0 serves only allowlisted editors; earlier releases have no usable ACP server. */
@@ -10,7 +11,50 @@ export const minimumAntigravityVersion = [1, 5, 1] as const;
 export const antigravityAuthMethod = "oauth-personal";
 export const antigravityAppDirectory = "antigravity-acp";
 
-export async function resolveAntigravityCommand() { return resolveNativeCommand("agy"); }
+/** `agy usage --json` (Usage & limits) arrived in 1.5.22, so a managed copy older than this offers an update. */
+export const minimumUsageVersion = [1, 5, 22] as const;
+
+/** Where Phaseo keeps its own copy of the CLI (antigravityInstallation.ts); set once main knows its user-data folder. */
+let managedDirectory: string | undefined;
+export function setManagedAntigravityDirectory(directory: string) { managedDirectory = directory; }
+export function managedAntigravityDirectory() { return managedDirectory; }
+
+export type AntigravityInstallation = { executable: string; prefix: string[]; source: "path" | "managed"; version?: string };
+type InstallationSources = { onPath: () => Promise<{ executable: string; prefix: string[] } | undefined>; pathVersion: (executable: string) => Promise<string | undefined>; managed: () => ManagedAntigravity | undefined };
+
+// `agy --version` on PATH, by file and its size and time, so each chat doesn't start the CLI twice.
+const pathVersions = new Map<string, { stamp: string; version?: string }>();
+async function cachedPathVersion(executable: string) {
+	let stamp = "";
+	try { const info = statSync(executable); stamp = `${info.size}:${info.mtimeMs}`; } catch { /* Not a file Phaseo can stat (a POSIX name); checked each time. */ }
+	const cached = pathVersions.get(executable);
+	if (stamp && cached?.stamp === stamp) return cached.version;
+	const version = await reportedAntigravityVersion(executable);
+	if (stamp) pathVersions.set(executable, { stamp, version });
+	return version;
+}
+const defaultSources: InstallationSources = {
+	onPath: () => resolveNativeCommand("agy").catch(() => undefined),
+	pathVersion: cachedPathVersion,
+	managed: () => managedDirectory ? managedAntigravity(managedDirectory) : undefined,
+};
+
+/**
+ * Which agy runs, as T3 Code chooses (82a879acd9): the one on PATH when it is new enough for Phaseo, or reports no
+ * version (a failed check never hides it; the ACP handshake still checks); otherwise Phaseo's managed copy; otherwise
+ * the old one on PATH, so the "too old" message says what to update.
+ */
+export async function resolveAntigravityInstallation(sources: InstallationSources = defaultSources): Promise<AntigravityInstallation> {
+	const onPath = await sources.onPath();
+	const pathVersion = onPath ? await sources.pathVersion(onPath.executable) : undefined;
+	if (onPath && (!pathVersion || antigravityVersionAtLeast(pathVersion, minimumAntigravityVersion))) return { ...onPath, source: "path", ...pathVersion ? { version: pathVersion } : {} };
+	const managed = sources.managed();
+	if (managed) return { executable: managed.executablePath, prefix: [], source: "managed", version: managed.version };
+	if (onPath) return { ...onPath, source: "path", ...pathVersion ? { version: pathVersion } : {} };
+	throw new Error("Install the Antigravity CLI (agy) to use this harness.");
+}
+
+export async function resolveAntigravityCommand() { const { executable, prefix } = await resolveAntigravityInstallation(); return { executable, prefix }; }
 
 /** `agy acp` with the account's own profile: agy places its app data beneath --gemini-dir, even for an absolute path. */
 export function antigravityArgs(profile: string): string[] { return ["acp", "--gemini-dir", profile, "--app-data-dir", antigravityAppDirectory]; }
@@ -62,7 +106,8 @@ export function assertAntigravityVersion(version: string | undefined) {
 
 /** The installed agy's version, from `agy --version`, without a shell, login or model request. */
 export async function antigravityVersion(): Promise<string> {
-	const command = await resolveAntigravityCommand();
+	const command = await resolveAntigravityInstallation();
+	if (command.version) return command.version;
 	const output = await new Promise<string>((resolve, reject) => execFile(command.executable, [...command.prefix, "--version"], { windowsHide: true, shell: false, timeout: 5000, maxBuffer: 16 * 1024, encoding: "utf8", env: { ...process.env, AGY_CLI_DISABLE_AUTO_UPDATE: "true" } }, (error, stdout) => error ? reject(new Error("The Antigravity version check failed. Check its installation and try again.")) : resolve(stdout)));
 	// Only the version is shown: never arbitrary CLI output.
 	const version = output.split(/\r?\n/).map(line => parseAntigravityVersion(line)).find(Boolean);
