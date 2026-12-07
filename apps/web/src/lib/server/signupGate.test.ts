@@ -7,9 +7,15 @@ import { verifyTurnstileToken } from "./signupGate";
 const reply = (body: unknown, status = 200) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
 
 describe("verifyTurnstileToken", () => {
-	it("skips the check when no secret is configured", async () => {
+	it("skips the check without a secret only in local development", async () => {
 		const fetcher = reply({ success: true });
-		await expect(verifyTurnstileToken("token", null, { secret: "", fetcher })).resolves.toEqual({ ok: true, skipped: true });
+		await expect(verifyTurnstileToken("token", null, { secret: "", fetcher, development: true })).resolves.toEqual({ ok: true, skipped: true });
+		expect(fetcher).not.toHaveBeenCalled();
+	});
+
+	it("fails closed when a deployed Worker has no secret", async () => {
+		const fetcher = reply({ success: true });
+		await expect(verifyTurnstileToken(null, null, { secret: "", fetcher, development: false })).resolves.toEqual({ ok: false, reason: "turnstile-not-configured" });
 		expect(fetcher).not.toHaveBeenCalled();
 	});
 

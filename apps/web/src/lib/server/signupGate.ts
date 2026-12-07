@@ -4,6 +4,7 @@
 // (public.hook_before_user_created) refuses an email sign-up without one, so a script calling
 // the public Auth API directly can't create accounts.
 import { createAdminClient } from "@/utils/supabase/admin";
+import { getPhaseoEnv } from "@/lib/deployEnv";
 
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
@@ -11,14 +12,21 @@ export type TurnstileCheck = { ok: true; skipped: boolean } | { ok: false; reaso
 
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
-/** Checks a Turnstile token. Without TURNSTILE_SECRET_KEY (local development) the check is skipped. */
+/**
+ * Checks a Turnstile token. Without TURNSTILE_SECRET_KEY the check is skipped only in local
+ * development; a deployed Worker missing the secret refuses every sign-up instead of letting
+ * scripts through (getPhaseoEnv treats an unset environment as production).
+ */
 export async function verifyTurnstileToken(
 	token: string | null | undefined,
 	remoteIp: string | null,
-	options: { secret?: string; fetcher?: FetchLike } = {},
+	options: { secret?: string; fetcher?: FetchLike; development?: boolean } = {},
 ): Promise<TurnstileCheck> {
 	const secret = options.secret ?? process.env.TURNSTILE_SECRET_KEY;
-	if (!secret) return { ok: true, skipped: true };
+	if (!secret) {
+		const development = options.development ?? getPhaseoEnv() === "development";
+		return development ? { ok: true, skipped: true } : { ok: false, reason: "turnstile-not-configured" };
+	}
 	const response = String(token ?? "").trim();
 	if (!response || response.length > 2048) return { ok: false, reason: "missing-input-response" };
 
