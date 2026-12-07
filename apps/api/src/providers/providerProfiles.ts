@@ -497,14 +497,16 @@ const PROVIDER_PROFILES: ProviderProfile[] = [
 		},
 	},
 	{
-		// Together's chat API has no stream_options; usage arrives on the last chunk.
 		// https://docs.together.ai/reference/chat-completions-1
 		id: "together",
 		text: {
 			paramPolicy: {
 				// In Together's chat API; not every catalogue route lists them.
+				// stream_options stays allowed: the gateway always streams Together upstream, and
+				// Together only sends usage (a final choices: [] chunk) when include_usage is set.
+				// Without it every Together request was billed at 0 tokens.
 				supportedParams: ["seed", "logprobs"],
-				unsupportedParams: ["stream_options", "max_tool_calls", "image_config"],
+				unsupportedParams: ["max_tool_calls", "image_config"],
 			},
 		},
 	},
