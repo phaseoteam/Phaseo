@@ -1790,6 +1790,7 @@ export class WorkspaceRuntime {
 				onModes: nativeModes => { const current = this.store.getTask(id); current.nativeModes = nativeModes; this.store.saveTask(current); this.broadcast(); },
 				// A chat moved to a worktree mid-turn starts a new session there; the old folder's session is not kept.
 				onSession: nativeSessionId => { const current = this.store.getTask(id); if (current.nativeSessionId === nativeSessionId || current.projectId !== task.projectId) return; current.nativeSessionId = nativeSessionId; this.store.saveTask(current); this.broadcast(); },
+				onSessionReset: () => { const current = this.store.getTask(id); if (current.projectId !== task.projectId) return; current.nativeSessionId = undefined; current.nativeForkFrom = undefined; if (current.harness !== "phaseo") current.handoffFrom ??= current.harness; this.store.saveTask(current); this.broadcast(); },
 				onDelta: (itemId, text) => {
 					stream(itemId, text); scheduleFlush();
 				},
