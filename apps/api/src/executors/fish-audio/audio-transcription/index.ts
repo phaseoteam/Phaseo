@@ -63,8 +63,12 @@ export function buildFishTranscriptionFields(ir: IRAudioTranscriptionRequest, mo
 	if (ir.languages && ir.languages.length > 1) return no("more than one language");
 	const keyterms = [...(ir.keywords ?? []), ...(ir.contextBias ?? [])].map(term => term.trim()).filter(Boolean);
 	if (keyterms.length && !FISH_AUDIO_KEYTERM_MODELS.has(model)) return no(`keywords on ${model} (use transcribe-2-pro)`);
+	// Fish returns JSON only and nothing here builds subtitles, so refuse rather than bill a JSON body.
+	if (ir.responseFormat === "srt" || ir.responseFormat === "vtt") return no(`response_format ${ir.responseFormat} (use json, text or verbose_json)`);
 	const wantsDiarization = Boolean(ir.diarize || ir.enableDiarization || ir.responseFormat === "diarized_json");
-	const wantsTimestamps = wantsDiarization || Boolean(ir.timestampGranularities?.length) || ir.responseFormat === "verbose_json" || ir.responseFormat === "srt" || ir.responseFormat === "vtt";
+	// Fish timestamps are word level; only diarized speaker turns give timed segments.
+	if (ir.timestampGranularities?.includes("segment") && !wantsDiarization) return no("timestamp_granularities segment without diarization (use word)");
+	const wantsTimestamps = wantsDiarization || Boolean(ir.timestampGranularities?.length) || ir.responseFormat === "verbose_json";
 	const language = ir.languages?.[0] ?? ir.language;
 	const fields: Array<[string, string]> = [];
 	if (language) fields.push(["language", language]);

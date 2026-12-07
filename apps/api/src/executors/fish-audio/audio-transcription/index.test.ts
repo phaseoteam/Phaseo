@@ -87,7 +87,16 @@ describe("fish-audio audio.transcription", () => {
 		[{ fileId: "file_1" }, "file_id"],
 		[{ chunkingStrategy: "auto" }, "chunking_strategy"],
 		[{ languages: ["en", "es"] }, "more than one language"],
+		[{ responseFormat: "srt" }, "response_format srt"],
+		[{ responseFormat: "vtt" }, "response_format vtt"],
+		[{ timestampGranularities: ["segment"] }, "timestamp_granularities segment"],
+		[{ timestampGranularities: ["word", "segment"] }, "timestamp_granularities segment"],
 	])("refuses %j", (ir, param) => {
 		expect(buildFishTranscriptionFields({ model: "m", ...ir } as any, "transcribe-2-pro")).toMatchObject({ unsupported: expect.stringContaining(param) });
+	});
+
+	it("allows segment timestamps when diarizing, since speaker turns carry start and end", () => {
+		expect(buildFishTranscriptionFields({ model: "m", timestampGranularities: ["segment"], diarize: true } as any, "transcribe-2-pro"))
+			.toMatchObject({ wantsTimestamps: true, wantsDiarization: true });
 	});
 });
