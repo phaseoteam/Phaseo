@@ -63,6 +63,12 @@ Sigue transmitiendo el audio del micrófono durante toda la llamada, incluidos l
 
 Google también sustituye cada conexión al cabo de unos 10 minutos. El relay traslada la llamada a una conexión nueva con la reanudación de sesión de Google, mantiene tu socket abierto y envía `{"type": "relay.provider_reconnected", "reconnects": 1}` cuando termina el cambio. El audio que envías durante el cambio (normalmente menos de un segundo) se retiene y se reenvía. La conexión reanudada vuelve a procesar la conversación hasta ese momento, y Google lo factura de nuevo como tokens de entrada en el siguiente turno, así que una llamada larga cuesta un poco más por turno después de cada cambio. Todo se incluye en `usage` y en la factura. El relay solo avisa con `provider_closing` si no puede reanudar, y entonces la llamada termina cuando Google cierra la conexión.
 
+### Niveles de razonamiento y voces de Gemini
+
+`google/gemini-4-live` responde lo más rápido posible de forma predeterminada. Configura `thinking_level` en `low`, `medium` o `high` para que razone en segundo plano mientras sigue hablando, o en `minimal` para el modo rápido predeterminado. `google/gemini-3.8-live-extended-thinking` acepta `low` (su valor predeterminado), `medium` o `high`. Los demás modelos rechazan `thinking_level`. Los tokens de razonamiento se facturan como salida de texto.
+
+`voice` acepta cualquiera de las más de 2000 voces predefinidas de Google, por nombre (`Kore`) o por id (`en-gb-advisor-1`). Consúltalas con `GET /v1beta/voices?type=prebuilt` de Google. Si se omite `voice`, Live Translate conserva la voz de la persona que habla. Para otros modelos Google Live, Phaseo envía `Puck`.
+
 ### Sesiones de GPT Live
 
 GPT Live (`openai/gpt-live-1`, `openai/gpt-live-1.1`) gestiona la voz y delega el razonamiento en un modelo backend de Responses. Créala con `POST /v1/live/sessions`:

@@ -105,6 +105,19 @@ describe("Live billing", () => {
 			thinking_level: "high",
 		}).success).toBe(true);
 	});
+	it("validates Gemini 4 Live thinking levels and Live Translate settings per model", () => {
+		const parse = (body: Record<string, unknown>) => createRealtimeSessionSchema.safeParse({ provider: "google-ai-studio", ...body }).success;
+		expect(parse({ model: "google/gemini-4-live", thinking_level: "minimal" })).toBe(true);
+		expect(parse({ model: "google/gemini-4-live", thinking_level: "high" })).toBe(true);
+		expect(parse({ model: "google/gemini-3.8-live-extended-thinking", thinking_level: "minimal" })).toBe(false);
+		expect(parse({ model: "google/gemini-3.8-live", thinking_level: "low" })).toBe(false);
+		expect(parse({ model: "google/gemini-4-live-translate", translation: { target_language_code: "es" } })).toBe(true);
+		expect(parse({ model: "google/gemini-4-live-translate", translation: { target_language_code: "pt-BR", echo_target_language: true } })).toBe(true);
+		expect(parse({ model: "google/gemini-4-live-translate" })).toBe(false);
+		expect(parse({ model: "google/gemini-4-live-translate", translation: { target_language_code: "not a language" } })).toBe(false);
+		expect(parse({ model: "google/gemini-4-live-translate", translation: { target_language_code: "es" }, thinking_level: "low" })).toBe(false);
+		expect(parse({ model: "google/gemini-4-live", translation: { target_language_code: "es" } })).toBe(false);
+	});
 });
 
 describe("Live voice pricing from the catalogue", () => {

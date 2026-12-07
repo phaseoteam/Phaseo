@@ -1137,6 +1137,27 @@ paths:
                 instructions:
                   type: string
                   maxLength: 4000
+                thinking_level:
+                  type: string
+                  description: Google の思考モデルのみ。`google/gemini-4-live` は `minimal`（高速な既定値）、`low`、`medium`、`high` を受け付けます。`google/gemini-3.8-live-extended-thinking` は `low`、`medium`、`high` を受け付けます。
+                  enum:
+                    - minimal
+                    - low
+                    - medium
+                    - high
+                translation:
+                  type: object
+                  additionalProperties: false
+                  description: '`google/gemini-4-live-translate` などの Live Translate モデルでは必須で、その他のモデルでは拒否されます。'
+                  required:
+                    - target_language_code
+                  properties:
+                    target_language_code:
+                      type: string
+                      description: '話す言語の BCP-47 コード（例: `es`、`pt-BR`）。'
+                    echo_target_language:
+                      type: boolean
+                      description: すでに翻訳先の言語の入力も読み上げます。
                 source:
                   type: string
                   enum:

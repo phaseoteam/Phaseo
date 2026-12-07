@@ -33,6 +33,7 @@ export function SearchableSelect({
 	disabled = false,
 	placeholder,
 	allowCustom = false,
+	validateCustom,
 	showScrollbar = false,
 	triggerClassName,
 }: {
@@ -44,6 +45,7 @@ export function SearchableSelect({
 	disabled?: boolean;
 	placeholder?: string;
 	allowCustom?: boolean;
+	validateCustom?: (value: string) => boolean;
 	showScrollbar?: boolean;
 	triggerClassName?: string;
 }) {
@@ -81,7 +83,7 @@ export function SearchableSelect({
 						</span>
 					</CommandItem>
 				))}
-				{allowCustom && query.trim() && !options.some((option) => option.value === query.trim()) ? (
+				{allowCustom && query.trim() && (!validateCustom || validateCustom(query.trim())) && !options.some((option) => option.value === query.trim()) ? (
 					<CommandItem value={query.trim()} onSelect={() => choose(query.trim())}>
 						{t("searchableSelectCopy.useValue", { value: query.trim() })}
 					</CommandItem>
