@@ -77,7 +77,6 @@ describe("fish-audio audio.transcription", () => {
 		try {
 			const result = await executor(baseArgs({}));
 			expect(result.upstream.status).toBe(400);
-			expect(result).toMatchObject({ terminal: true, localClientError: true });
 			expect(result.bill.usage).toBeUndefined();
 		} finally { mock.restore(); }
 	});
@@ -88,6 +87,7 @@ describe("fish-audio audio.transcription", () => {
 			const result = await executor(baseArgs({}, "transcribe-stream-2"));
 			expect(mock.calls).toHaveLength(0);
 			expect(result.upstream.status).toBe(400);
+			expect(result).toMatchObject({ terminal: true, localClientError: true });
 		} finally { mock.restore(); }
 	});
 
