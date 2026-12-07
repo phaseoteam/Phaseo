@@ -1,4 +1,4 @@
-import { fetchRelatedPlans, fetchSubscriptionCatalogue } from "@/models/subscriptions";
+import { fetchRelatedPlans, sharedSubscriptionCatalogue } from "@/models/subscriptions";
 import { Hono } from "hono";
 import { PUBLIC_LIVE_DATA_CACHE } from "@/cache/publicLiveData";
 import { getDataClient } from "@/data/supabase";
@@ -501,7 +501,7 @@ publicReferenceDataRouter.get("/families/:familyId", async (c) => {
 
 publicReferenceDataRouter.get("/subscription-plans", async (c) => {
 	try {
-		const subscriptionPlans = await fetchSubscriptionCatalogue(getDataClient(c.env));
+		const subscriptionPlans = await sharedSubscriptionCatalogue(c.env);
 		return withPublicCache(c.json({ subscription_plans: subscriptionPlans }), policy("web-api-subscription-plans"));
 	} catch (error) {
 		console.error("[web-api/reference] subscription plans failed", error);
@@ -513,7 +513,7 @@ publicReferenceDataRouter.get("/subscription-plans/:planId", async (c) => {
 	const planId = c.req.param("planId");
 	try {
 		const client = getDataClient(c.env);
-		const [plan] = await fetchSubscriptionCatalogue(client, planId);
+		const [plan] = await sharedSubscriptionCatalogue(c.env, planId);
 		if (!plan) return notFound(c, "subscription_plan");
 		const related_plans = await fetchRelatedPlans(client, plan);
 		return withPublicCache(c.json({ subscription_plan: { ...plan, related_plans } }), policy(`web-api-subscription-plan-${encodeURIComponent(planId).replace(/%/g, "")}`));
