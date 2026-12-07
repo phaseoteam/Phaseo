@@ -67,6 +67,16 @@ function resolveReasoningConfig(providerId?: string): ReasoningConfig | null {
 	return null;
 }
 
+/** SubQ Savant's effort for a request that keeps reasoning on: low, high or max. */
+export function subquadraticReasoningEffort(reasoning: IRChatRequest["reasoning"]): "low" | "high" | "max" | undefined {
+	switch (reasoning?.effort) {
+		case "instant": case "minimal": case "low": return "low";
+		case "medium": case "high": return "high";
+		case "xhigh": case "max": return "max";
+		default: return undefined;
+	}
+}
+
 export function applyReasoningParams(args: {
 	ir: IRChatRequest;
 	request: any;
@@ -179,6 +189,14 @@ export function applyReasoningParams(args: {
 				: rawEffort === "xhigh" || rawEffort === "max"
 					? "max"
 					: undefined;
+		if (effort !== undefined) args.request.reasoning_effort = effort;
+		return;
+	}
+	if (args.providerId === "subquadratic") {
+		// SubQ Savant always reasons and takes reasoning_effort low, high (the default) or max;
+		// none is a 400 upstream (https://docs.subq.ai/endpoints/chat-completions-api/).
+		// The executor rejects a request that turns reasoning off before it gets here.
+		const effort = subquadraticReasoningEffort(reasoning);
 		if (effort !== undefined) args.request.reasoning_effort = effort;
 		return;
 	}

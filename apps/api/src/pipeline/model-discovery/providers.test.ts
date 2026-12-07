@@ -179,9 +179,11 @@ describe("MODEL_DISCOVERY_PROVIDERS", () => {
 			["pearl-research", "PEARL_RESEARCH_API_KEY"],
 			["ant-digital", "ANT_DIGITAL_API_KEY"],
 			["modal", "MODAL_API_KEY"],
+			["subquadratic", "SUBQ_API_KEY"],
 		]) {
 			expect(providers.get(providerId), providerId).toMatchObject({ apiKeyEnv: [apiKeyEnv], authStyle: "bearer" });
 		}
+		expect(providers.get("subquadratic")).toMatchObject({ providerName: "Subquadratic", baseUrl: "https://api.subq.ai", pathPrefix: "/v1" });
 		expect(providers.get("typesafe")).toMatchObject({
 			providerName: "TypeSafe",
 			modelsEndpoint: "https://api.typesafe.ai/v1/models",

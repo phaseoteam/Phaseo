@@ -452,6 +452,13 @@ export const PLATFORM_DISCOVERY_RULES: PlatformDiscoveryRule[] = [
         active: true,
     },
     {
+        platformId: "subquadratic",
+        platformName: "Subquadratic",
+        providerIds: ["subquadratic"],
+        modelsEndpoint: "https://api.subq.ai/v1/models",
+        active: true,
+    },
+    {
         platformId: "suno",
         platformName: "Suno",
         providerIds: [],
