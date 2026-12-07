@@ -1,4 +1,4 @@
-import { fetchSubscriptionCatalogue } from "@/models/subscriptions";
+import { sharedSubscriptionCatalogue } from "@/models/subscriptions";
 import { Hono } from "hono";
 import { normalizeCatalogueTier, normalizeCatalogueTiers } from "@/models/catalogue-tiers";
 import { PUBLIC_DATA_POLICY_CACHE, PUBLIC_MODEL_CATALOGUE_CACHE } from "@/cache/catalogue";
@@ -1730,7 +1730,7 @@ publicModelsRouter.get("/:modelId/timeline", async (c) => {
 publicModelsRouter.get("/:modelId/subscription-plans", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
-		const plans = await fetchSubscriptionCatalogue(getDataClient(c.env), undefined, modelId);
+		const plans = await sharedSubscriptionCatalogue(c.env, undefined, modelId);
 		return withPublicCache(c.json({ subscription_plans: plans, source: "v2" }), sectionPolicy("subscriptions", modelId));
 	} catch (error) {
 		console.error("[web-api/models] subscription plans failed", { modelId, error });

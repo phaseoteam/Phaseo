@@ -15,6 +15,7 @@ import {
 	runModelDiscoveryJob,
 } from "@/pipeline/model-discovery";
 import { runPublicModelAnnouncementCheck } from "@/pipeline/model-discovery/public-model-catalog-announcements";
+import { readPublicAnnouncementGate, recordPublicAnnouncementCheck } from "@/pipeline/model-discovery/public-model-announcement-gate";
 import { runExternalCatalogueSync } from "@/pipeline/external-catalogue-sync";
 import { runAsyncWebhookRetriesJob } from "@/core/async-notifications";
 import { runBatchReconciliationJob } from "@/pipeline/batch-reconciliation";
@@ -210,6 +211,8 @@ async function handleModelDiscoveryScheduledEvent(event: ScheduledController, en
 async function handlePublicModelAnnouncementsScheduledEvent(env: GatewayBindings): Promise<void> {
 	configureRuntime(env);
 	try {
+		const gate = await readPublicAnnouncementGate();
+		if (gate.skip) return;
 		const runId = crypto.randomUUID();
 		let runCreated = false;
 		let runStart: Promise<void> | null = null;
@@ -245,6 +248,8 @@ async function handlePublicModelAnnouncementsScheduledEvent(env: GatewayBindings
 				.eq("id", runId);
 			if (error) throw new Error(error.message || "Failed to finish public model announcement run");
 		}
+		// Pending announcements are retried every tick; without a webhook they cannot go out, so wait for the hourly check.
+		await recordPublicAnnouncementCheck(gate.revision, !summary.error && (summary.pending === 0 || !summary.enabled));
 		if (summary.error) {
 			console.error("public_model_announcement_check_failed", summary.error);
 		} else if (summary.detected > 0 || summary.notified > 0 || summary.pending > 0) {
