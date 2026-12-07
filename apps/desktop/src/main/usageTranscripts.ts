@@ -322,7 +322,8 @@ type ScanStore = {
  * Reads new transcript lines into the ledger: on start, then when the Usage page asks, at most once a minute. One scan
  * runs at a time; files unchanged since their last read are skipped by size and time, the rest read from where they
  * stopped, so after the first read a scan reads only what was written since. `onChange` says new usage arrived, at
- * most every few seconds while a long first read runs.
+ * most every few seconds while a long first read runs. `allowed` is the agent's usage access: history it refuses is
+ * never listed, and a file not yet read when access is turned off is skipped.
  */
 export class TranscriptScanner {
 	private running?: Promise<number>;
@@ -331,11 +332,13 @@ export class TranscriptScanner {
 	private readonly readers: () => Pick<TranscriptReaders, "size" | "read" | "sessions" | "close">;
 	private readonly folders: () => TranscriptFolder[];
 	private readonly writer: () => ScanWriter;
-	constructor(private readonly store: ScanStore, private readonly onChange: () => void, options: { now?: () => number; readers?: () => Pick<TranscriptReaders, "size" | "read" | "sessions" | "close">; folders?: () => TranscriptFolder[]; writer?: () => ScanWriter } = {}) {
+	private readonly allowed: (harness: TranscriptFolder["harness"]) => boolean;
+	constructor(private readonly store: ScanStore, private readonly onChange: () => void, options: { now?: () => number; readers?: () => Pick<TranscriptReaders, "size" | "read" | "sessions" | "close">; folders?: () => TranscriptFolder[]; writer?: () => ScanWriter; allowed?: (harness: TranscriptFolder["harness"]) => boolean } = {}) {
 		this.now = options.now ?? Date.now;
 		this.readers = options.readers ?? (() => new TranscriptReaders());
 		this.folders = options.folders ?? (() => transcriptFolders(store.getAccounts(), store.addedTranscriptFolders()));
 		this.writer = options.writer ?? (() => storeWriter(store));
+		this.allowed = options.allowed ?? (() => true);
 	}
 	scan(force = false): Promise<number> {
 		if (this.running) return this.running;
@@ -349,6 +352,7 @@ export class TranscriptScanner {
 		const owners = this.store.sessionOwners(), projects = this.store.getProjects();
 		const jobs: TranscriptJob[] = [], seen = new Set<string>();
 		for (const folder of this.folders()) {
+			if (!this.allowed(folder.harness)) continue;
 			for (const file of await transcriptFiles(folder, 91, now)) {
 				if (seen.has(file.path.toLowerCase())) continue;
 				seen.add(file.path.toLowerCase());
@@ -366,10 +370,11 @@ export class TranscriptScanner {
 		// Written two thousand rows to a transaction: one per worker message cost twice as long, and more holds up the app.
 		const write = () => { if (!pending.length) return; writer.record(pending); added += pending.length; unannounced += pending.length; pending = []; };
 		try {
-			await this.resolveRoots(jobs.filter(job => job.harness === "codex" && (job.path.endsWith(".zst") || !job.from || job.size < job.from.offset || replaced(job.from, job.identity))), readers);
+			await this.resolveRoots(jobs.filter(job => job.harness === "codex" && this.allowed("codex") && (job.path.endsWith(".zst") || !job.from || job.size < job.from.offset || replaced(job.from, job.identity))), readers);
 			await Promise.all(Array.from({ length: Math.min(readers.size, jobs.length) }, async () => {
 				while (next < jobs.length) {
 					const job = jobs[next++]!;
+					if (!this.allowed(job.harness)) continue;
 					try {
 						const done = await readers.read(job, rows => { pending.push(...rows); if (pending.length >= 2000) write(); });
 						// The rows first, so a file is never marked read past rows that weren't kept.

@@ -31,6 +31,17 @@ describe("native account status", () => {
 		const status = await nativeAccountStatus("codex", "/cwd", account); expect(status).toMatchObject({ authenticated: true, identity: "person@example.invalid", plan: "ChatGPT Pro", ordinaryUsageAllowed: false, usage: [{ name: "Codex", primary: { usedPercent: 25 }, secondary: null }] });
 		expect(methods).toEqual(["initialize", "initialized", "account/read", "account/rateLimits/read"]); expect(JSON.stringify(status)).not.toMatch(/never-expose|private-account-id/); expect(child.kill).toHaveBeenCalled(); expect(native.spawn.mock.lastCall?.[4]).toMatchObject({ CODEX_HOME: "/owned/profile", OPENAI_API_KEY: undefined });
 	});
+	it("checks Codex sign-in without asking for limits when usage access isn't allowed", async () => {
+		const methods: string[] = []; fixture((packet, send) => { methods.push(packet.method); if (packet.method === "initialize") send({ id: packet.id, result: {} }); if (packet.method === "account/read") send({ id: packet.id, result: { account: { type: "chatgpt", email: "person@example.invalid", planType: "plus" } } }); });
+		const status = await nativeAccountStatus("codex", "/cwd", undefined, AbortSignal.timeout(5000), false);
+		expect(status).toMatchObject({ authenticated: true, plan: "ChatGPT Plus", needsUsageAccess: true }); expect(status.usage).toBeUndefined();
+		expect(methods).not.toContain("account/rateLimits/read");
+	});
+	it("checks Claude sign-in without its usage call when usage access isn't allowed", async () => {
+		claude.usage.mockClear(); const child = fixture(() => {}); const checking = nativeAccountStatus("claude", "/cwd", undefined, AbortSignal.timeout(5000), false);
+		await vi.waitFor(() => expect(child.stdout.listenerCount("data")).toBe(1)); child.stdout.write(JSON.stringify({ loggedIn: true, authMethod: "claude.ai", subscriptionType: "pro" })); child.emit("exit", 0);
+		expect(await checking).toMatchObject({ authenticated: true, plan: "Claude Pro", needsUsageAccess: true }); expect(claude.usage).not.toHaveBeenCalled();
+	});
 	it("keeps authentication valid if quota data is unavailable", async () => {
 		fixture((packet, send) => { if (packet.method === "initialize") send({ id: packet.id, result: {} }); if (packet.method === "account/read") send({ id: packet.id, result: { account: { type: "chatgpt", email: null, planType: "plus" } } }); if (packet.method === "account/rateLimits/read") send({ id: packet.id, error: { code: -32601, message: "Unavailable" } }); });
 		expect(await nativeAccountStatus("codex", "/cwd")).toMatchObject({ authenticated: true, usageError: "Codex did not provide usage limits." });

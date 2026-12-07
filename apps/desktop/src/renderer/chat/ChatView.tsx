@@ -34,6 +34,8 @@ import { ComposerTaskContext, useComposerEditor } from "./composerEditor";
 import { composeMessage, mentionPlainText, type Mention } from "../lib/mentions";
 import { isClearCommand, isContextCleared } from "../../shared/contextClear";
 import { UsageMeters } from "../settings/UsageMeters";
+import { UsageAccessPrompt } from "../settings/UsageAccessPrompt";
+import { readsUsage } from "../../shared/usageAccess";
 import { localUsageProviders } from "../settings/usagePools";
 import { Conversation } from "./Conversation";
 import { harnessNames } from "./ModelPicker";
@@ -146,7 +148,8 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 	const showLimits = async () => {
 		if (!api || !limitHarness || (limitHarness === "antigravity" && !limitAccountId)) { openUsage("limits"); return; }
 		setLimits("loading");
-		try { setLimits(await api.accountStatus(limitHarness, limitAccountId)); } catch (reason) { setLimits({ error: errorText(reason) }); }
+		// Limits only: without usage access nothing is started, and the notice asks for it instead.
+		try { setLimits(await api.accountStatus(limitHarness, limitAccountId, "limits")); } catch (reason) { setLimits({ error: errorText(reason) }); }
 	};
 	const running = ["running", "waiting"].includes(task.status);
 	const code = task.mode !== "chat";
@@ -382,7 +385,7 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 			banners={<>
 				<QueuePanel task={task} editingId={editing?.id} onEdit={editQueued} onSteer={steerQueued} />
 				{limits && <ComposerNotice icon={<Gauge />} title="Usage limits" description={limitsLabel} dismissLabel="Hide usage limits" onDismiss={() => setLimits(undefined)}>
-					{limits === "loading" ? <p className="text-xs text-muted-foreground">Checking…</p> : "error" in limits ? <p className="text-xs text-destructive">{limits.error}</p> : <UsageMeters status={limits} />}
+					{limits === "loading" ? <p className="text-xs text-muted-foreground">Checking…</p> : "error" in limits ? <p className="text-xs text-destructive">{limits.error}</p> : limits.needsUsageAccess && limitHarness && readsUsage(limitHarness) ? <UsageAccessPrompt provider={limitHarness} onAllowed={() => void showLimits()} /> : <UsageMeters status={limits} />}
 				</ComposerNotice>}
 			</>}
 			drawer={<>

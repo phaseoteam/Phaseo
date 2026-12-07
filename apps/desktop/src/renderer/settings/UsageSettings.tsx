@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { Monitor, Plus, RotateCw, Server } from "lucide-react";
+import { Monitor, Plus, RotateCw, Server, ShieldOff } from "lucide-react";
 import type { ImportableHub, UsageHub, UsageHubSnapshot } from "../../shared/usageHubs";
 import type { UsageFolder } from "../../shared/usageLedger";
+import { harnessNames } from "../../shared/harnessNames";
+import { usageAccessReads, usageReaders, type UsageAccessProvider } from "../../shared/usageAccess";
+import { Switch } from "../components/ui/switch";
 import { HarnessLogo } from "../components/HarnessLogo";
 import { errorText, useWorkspace } from "../app/workspace";
 import { SettingsButton, SettingsField, SettingsNote, SettingsPageLayout, SettingsRow, SettingsSection, settingsInput } from "./SettingsLayout";
 import { usagePools, type UsageProvider } from "./usagePools";
 import { ProviderPoolSection } from "./UsageLimits";
+import { UsageAccessPrompt } from "./UsageAccessPrompt";
+import { answerUsageAccess, useUsageAccess } from "./usageAccess";
 import { checkAllUsage, checkUsageHub, refreshUsageIfStale, setImportableHubs, setUsageError, setUsageHubs, usageAccounts, usageChecking, usageLocals, useUsageLimits, type UsageLocal as Local, type UsageResult as Result } from "./usageLimitsStore";
 
 const names: Record<UsageProvider, string> = { codex: "Codex", claude: "Claude Code", cursor: "Cursor", grok: "Grok", antigravity: "Antigravity" };
@@ -30,7 +35,11 @@ export function UsageLimitsPanel() {
 	const { api, locals, limits, checkAll, busy } = useUsageChecks();
 	const { statuses, hubs, snapshots } = limits;
 	const { openSettings } = useWorkspace();
-	const pools = usagePools(usageAccounts(locals, limits));
+	const access = useUsageAccess();
+	const pools = usagePools(usageAccounts(locals, limits, access));
+	// Agents with a login here that nobody has answered for are asked here; one turned off is said once, quietly.
+	const present = usageReaders.filter(provider => locals.some(local => local.harness === provider));
+	const unasked = present.filter(provider => !access[provider]), refused = present.filter(provider => access[provider] === "denied");
 	// Limits nobody could read, said once at the top rather than repeated per account. A login whose plan has no limits
 	// (Claude Code signed in with a key while a hub holds the subscriptions) isn't a failure once something else covers
 	// that provider.
@@ -44,9 +53,11 @@ export function UsageLimitsPanel() {
 			<SettingsButton variant="ghost" onClick={() => openSettings("usage")}>Sources</SettingsButton>
 			<SettingsButton variant="ghost" disabled={busy || !api} onClick={checkAll}><RotateCw className={busy ? "animate-spin" : undefined} />{busy ? "Checking…" : "Check again"}</SettingsButton>
 		</div>
+		{unasked.map(provider => <UsageAccessPrompt key={provider} provider={provider} locals={locals} canDecline />)}
 		{unread.length > 0 && <div role="status" className="flex flex-col gap-1 rounded-md border border-warning/30 bg-warning/5 px-4 py-3 text-xs text-muted-foreground">{unread.map(line => <p key={line}>{line}</p>)}</div>}
 		{pools.map(pool => <ProviderPoolSection key={pool.provider} pool={pool} />)}
-		{!pools.length && <p className="text-[13px] text-muted-foreground">{busy ? "Checking your subscriptions…" : "No limits to show yet. Sign in to a supported subscription or add a usage hub in Settings."}</p>}
+		{refused.length > 0 && <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldOff className="size-3.5 shrink-0" />Usage access is off for {refused.map(provider => harnessNames[provider]).join(", ")}, so their limits aren't read. Turn it on in Sources.</p>}
+		{!pools.length && !unasked.length && <p className="text-[13px] text-muted-foreground">{busy ? "Checking your subscriptions…" : "No limits to show yet. Sign in to a supported subscription or add a usage hub in Settings."}</p>}
 	</div>;
 }
 
@@ -58,11 +69,32 @@ export function UsageSettings() {
 	const checkHub = (hub: UsageHub) => { if (api) void checkUsageHub(api, hub); };
 	return <SettingsPageLayout title="Usage sources" description="Where the Usage page reads your subscription limits and your Claude Code and Codex history from."
 		actions={<><SettingsButton variant="ghost" onClick={() => openUsage("limits")}>Show limits</SettingsButton><SettingsButton variant="ghost" disabled={busy || !api} onClick={checkAll}><RotateCw className={busy ? "animate-spin" : undefined} />{busy ? "Checking…" : "Check again"}</SettingsButton></>}>
+		<AccessSection locals={locals} />
 		<Sources locals={locals} statuses={statuses} hubs={hubs} snapshots={snapshots} importableHubs={importableHubs} error={error}
 			onCheckHub={checkHub} onHubs={list => { const added = list.filter(hub => !hubs.some(existing => existing.id === hub.id)); setUsageHubs(list); for (const hub of added) checkHub(hub); }} onImportableHubs={setImportableHubs} onError={setUsageError} />
 		<Transcripts />
 		<p className="px-0.5 text-xs text-muted-foreground">Phaseo API usage and credits are on your dashboard at phaseo.app.</p>
 	</SettingsPageLayout>;
+}
+
+/** Whether Phaseo may read each agent's usage. Nothing is read until it is allowed; turning it off stops reads and forgets readings. */
+function AccessSection({ locals }: { locals: Local[] }) {
+	const { api } = useWorkspace();
+	const access = useUsageAccess();
+	const [saving, setSaving] = useState<UsageAccessProvider>(), [error, setError] = useState("");
+	const change = async (provider: UsageAccessProvider, allowed: boolean) => {
+		if (!api) return;
+		setSaving(provider); setError("");
+		try { await answerUsageAccess(api, provider, allowed ? "allowed" : "denied", locals); }
+		catch (reason) { setError(errorText(reason)); }
+		finally { setSaving(undefined); }
+	};
+	return <SettingsSection title="Usage access" description="Phaseo reads an agent's plan limits and history only after you allow it. Signing in and checking sign-in don't need it.">
+		{usageReaders.map(provider => <SettingsRow key={provider} icon={<HarnessLogo harness={provider} />} title={harnessNames[provider]}
+			description={`${usageAccessReads[provider]}${access[provider] ? "" : " Not answered yet."}`}
+			control={<Switch aria-label={`Read ${harnessNames[provider]} usage`} disabled={!api || saving === provider} checked={access[provider] === "allowed"} onCheckedChange={value => void change(provider, value)} />} />)}
+		{error && <SettingsNote tone="error" role="alert">{error}</SettingsNote>}
+	</SettingsSection>;
 }
 
 /**
@@ -73,12 +105,14 @@ function Transcripts() {
 	const { api } = useWorkspace();
 	const [folders, setFolders] = useState<UsageFolder[]>();
 	const [error, setError] = useState("");
+	const access = useUsageAccess();
 	const ask = (request: Parameters<NonNullable<typeof api>["usageFolders"]>[0]) => { if (api) void api.usageFolders(request).then(value => { setFolders(value); setError(""); }, reason => setError(errorText(reason))); };
-	useEffect(() => { ask({ type: "list" }); }, [api]);
+	// Listed again when an answer changes, since a folder is only counted with its agent's usage access.
+	useEffect(() => { ask({ type: "list" }); }, [api, access.claude, access.codex]);
 	return <SettingsSection title="Transcripts" description="Claude Code and Codex history for the Usage page is read from these folders, wherever the sessions ran. Only files from the last 90 days are read."
 		action={<><SettingsButton onClick={() => ask({ type: "add", harness: "claude" })}><Plus />Claude Code folder</SettingsButton><SettingsButton onClick={() => ask({ type: "add", harness: "codex" })}><Plus />Codex folder</SettingsButton></>}>
 		{folders?.map(folder => <SettingsRow key={`${folder.harness}:${folder.directory}`} icon={<HarnessLogo harness={folder.harness} />} title={<span className="font-mono text-[12px]">{folder.directory}</span>}
-			description={`${names[folder.harness]} · ${folder.files ? `${folder.files === 1 ? "1 file" : `${folder.files.toLocaleString("en-US")} files`} from the last 90 days` : "No recent transcripts"}${folder.added ? " · added here" : ""}`}
+			description={`${names[folder.harness]} · ${folder.needsUsageAccess ? "Not read until you allow usage access" : folder.files ? `${folder.files === 1 ? "1 file" : `${folder.files.toLocaleString("en-US")} files`} from the last 90 days` : "No recent transcripts"}${folder.added ? " · added here" : ""}`}
 			control={folder.added ? <SettingsButton variant="danger" onClick={() => ask({ type: "remove", directory: folder.directory })}>Remove</SettingsButton> : undefined} />)}
 		{!folders && !error && <SettingsRow title="Looking for transcripts…" />}
 		{error && <SettingsNote tone="error" role="alert">{error}</SettingsNote>}
@@ -93,7 +127,7 @@ function Sources({ locals, statuses, hubs, snapshots, importableHubs, error, onC
 	const { api } = useWorkspace();
 	const [adding, setAdding] = useState(false), [saving, setSaving] = useState(false), [importing, setImporting] = useState(false);
 	const [url, setUrl] = useState("http://127.0.0.1:8317"), [key, setKey] = useState(""), [label, setLabel] = useState("");
-	const localLine = (local: Local) => { const status = statuses[local.key]; return !status || status === "checking" ? "Checking…" : "error" in status ? "Couldn't check" : !status.authenticated ? "Not signed in" : status.plan ?? "Signed in"; };
+	const localLine = (local: Local) => { const status = statuses[local.key]; return !status || status === "checking" ? "Checking…" : "error" in status ? "Couldn't check" : status.needsUsageAccess && status.authenticated === null ? "Usage access not allowed" : !status.authenticated ? "Not signed in" : status.plan ?? "Signed in"; };
 	async function add() {
 		if (!api) return; setSaving(true); onError("");
 		try { onHubs(await api.usageHubs({ type: "add", url, key, ...label.trim() ? { label: label.trim() } : {} })); setAdding(false); setKey(""); setLabel(""); }

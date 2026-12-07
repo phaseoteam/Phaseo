@@ -45,9 +45,11 @@ export async function antigravityProbe(account: Account, signal: AbortSignal = A
 	} finally { signal.removeEventListener("abort", abort); connection.close(); child.kill(); await rm(cwd, { recursive: true, force: true }).catch(() => {}); }
 }
 
-export async function antigravityAccountStatus(account: Account, signal: AbortSignal): Promise<AccountStatus> {
+export async function antigravityAccountStatus(account: Account, signal: AbortSignal, readLimits = true): Promise<AccountStatus> {
 	const deadline = AbortSignal.timeout(30_000);
 	const { status, version } = await antigravityProbe(account, AbortSignal.any([signal, deadline]));
 	if (!status.authenticated) return status;
+	// agy usage reads the profile's quota with its sign-in, so it waits for usage access; the sign-in probe does not.
+	if (!readLimits) return { ...status, needsUsageAccess: true };
 	return { ...status, ...await readAntigravityLimits(account, version, signal, deadline), checkedAt: new Date().toISOString() };
 }

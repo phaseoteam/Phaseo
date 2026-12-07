@@ -7,7 +7,7 @@ import { validateCommand } from "../shared/workspace";
 import { defaultPreferences, defaultWorktreeCleanup } from "../shared/preferences";
 
 // Defaults shared by the saved-preference fixtures.
-const preferenceGroups = { analyticsEnabled: false, chat: defaultPreferences.chat, browser: defaultPreferences.browser, sourceControl: defaultPreferences.sourceControl, threads: defaultPreferences.threads };
+const preferenceGroups = { analyticsEnabled: false, chat: defaultPreferences.chat, browser: defaultPreferences.browser, sourceControl: defaultPreferences.sourceControl, threads: defaultPreferences.threads, usageAccess: defaultPreferences.usageAccess };
 import { localDay, todayPace } from "../shared/usageLedger";
 import { DatabaseSync } from "node:sqlite";
 

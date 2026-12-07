@@ -143,6 +143,29 @@ describe("harness usage", () => {
 		} finally { rmSync(home, { recursive: true, force: true }); }
 	});
 
+	it("reads no history for an agent without usage access, and reads it once access is allowed", async () => {
+		const home = mkdtempSync(path.join(tmpdir(), "phaseo-codex-")), sessions = path.join(home, "sessions");
+		try {
+			mkdirSync(sessions);
+			const lines = [{ timestamp: new Date().toISOString(), type: "session_meta", payload: { id: "s" } }, { timestamp: new Date().toISOString(), type: "event_msg", payload: { type: "token_count", info: { total_token_usage: { total_tokens: 100 }, last_token_usage: { input_tokens: 90, output_tokens: 10 } } } }];
+			writeFileSync(path.join(sessions, "rollout.jsonl"), lines.map(line => JSON.stringify(line)).join("\n") + "\n");
+			const saved = new Map<string, TranscriptFile>(), keys: string[] = [], opened: string[] = [];
+			const store = {
+				getAccounts: () => [], getProjects: () => [], addedTranscriptFolders: () => [], sessionOwners: () => new Map(),
+				transcriptFile: (file: string) => { opened.push(file); return saved.get(file); }, saveTranscriptFile: (file: string, value: TranscriptFile) => { saved.set(file, value); },
+				recordTranscriptUsage: (rows: readonly TranscriptUsage[]) => { keys.push(...rows.map(row => row.key)); }, sumStaleQuarters: () => false,
+				threadRoots: { rootOf: () => undefined, remember() {} },
+			};
+			let allowed = false;
+			const scanner = new TranscriptScanner(store, () => {}, { folders: () => [{ harness: "codex", directory: home }], allowed: () => allowed });
+			expect(await scanner.scan(true)).toBe(0);
+			expect([keys, opened]).toEqual([[], []]);
+			allowed = true;
+			expect(await scanner.scan(true)).toBe(1);
+			expect(keys).toEqual(["codex:s:100"]);
+		} finally { rmSync(home, { recursive: true, force: true }); }
+	});
+
 	it("finds transcript folders once each: defaults, the environment's, accounts' and added ones", () => {
 		const folders = transcriptFolders([{ id: "a", name: "Work", harness: "claude", kind: "native", configured: true, configDirectory: "D:\\claude-work" }], [{ harness: "claude", directory: "D:\\Claude-Work" }, { harness: "codex", directory: "E:\\CodexHome" }], { CODEX_HOME: "E:\\CodexHome" }, "C:\\Users\\me");
 		expect(folders.map(folder => `${folder.harness} ${folder.directory}${folder.added ? " (added)" : ""}`)).toEqual(["claude C:\\Users\\me\\.claude", "codex C:\\Users\\me\\.codex", "codex E:\\CodexHome", "claude D:\\claude-work"]);

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Account, AccountStatus } from "../../shared/workspace";
 import type { UsageHubSnapshot } from "../../shared/usageHubs";
-import { checkUsageLocal, clearUsageLocal, keepReadings, usageLocals } from "./usageLimitsStore";
+import { checkUsageLocal, clearUsageLocal, forgetUsageReadings, keepReadings, usageAccounts, usageLocals } from "./usageLimitsStore";
 
 const good = (usedPercent: number, extra: Partial<AccountStatus> = {}): AccountStatus => ({ checkedAt: "2026-12-01T10:00:00Z", authenticated: true, identity: "me@x.io", usage: [{ id: "claude", name: "Claude", primary: { usedPercent, windowDurationMins: 300, resetsAt: 2_000_000_000 }, secondary: null, spendControlReached: null }], ...extra });
 const failed: AccountStatus = { checkedAt: "2026-12-01T11:00:00Z", authenticated: true, usageError: "Claude Code couldn't read limits." };
@@ -73,5 +73,32 @@ describe("kept usage readings", () => {
 		expect(keepReadings(unnamedBefore, {}, { hub: snapshot([{ id: "n.json", provider: "claude", email: "n@x.io", status: failed }]) }).snapshots.hub.accounts[0].status).toEqual(failed);
 		// Neither names a login: the id is all there is, so the reading is kept.
 		expect(keepReadings(unnamedBefore, {}, { hub: snapshot([{ id: "n.json", provider: "claude", status: failed }]) }).snapshots.hub.accounts[0].status.usage?.[0].primary?.usedPercent).toBe(30);
+	});
+});
+
+describe("usage access in the limit store", () => {
+	it("asks for limits only, and forgets a refused agent's readings, current and kept", async () => {
+		const setItem = vi.fn<(key: string, value: string) => void>();
+		vi.stubGlobal("window", { localStorage: { setItem } });
+		const claudeLogin = { key: "claude", harness: "claude", title: "Claude Code login" } as const, codexLogin = { key: "codex", harness: "codex", title: "Codex login" } as const;
+		try {
+			const accountStatus = vi.fn(async () => good(30));
+			await checkUsageLocal({ accountStatus }, claudeLogin);
+			await checkUsageLocal({ accountStatus }, codexLogin);
+			expect(accountStatus).toHaveBeenCalledWith("claude", undefined, "limits");
+			forgetUsageReadings(["claude", "claude-work"]);
+			const saved = JSON.parse(setItem.mock.lastCall![1]).statuses;
+			expect(saved.claude).toBeUndefined();
+			expect(saved.codex).toMatchObject({ usage: [{ primary: { usedPercent: 30 } }] });
+		} finally {
+			clearUsageLocal(claudeLogin.key); clearUsageLocal(codexLogin.key);
+			vi.unstubAllGlobals();
+		}
+	});
+	it("shows no account for an agent without usage access, even from a reading kept before", () => {
+		const locals = usageLocals([]), kept = { statuses: { claude: good(30), codex: good(50) }, snapshots: {} };
+		expect(usageAccounts(locals, { hubs: [], kept }).map(account => account.provider)).toEqual(["codex", "claude"]);
+		expect(usageAccounts(locals, { hubs: [], kept }, { codex: "allowed", claude: "denied" }).map(account => account.provider)).toEqual(["codex"]);
+		expect(usageAccounts(locals, { hubs: [], kept }, {})).toEqual([]);
 	});
 });

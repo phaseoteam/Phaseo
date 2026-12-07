@@ -7,6 +7,8 @@ import { RedactedEmails } from "../components/RedactedText";
 import type { AccountStatus as NativeAccountStatus, WorkspaceCommand } from "../../shared/workspace";
 import { emptyOverview, type WorkspaceOverview } from "../../shared/workspaceOverview";
 import { UsageMeters } from "../settings/UsageMeters";
+import { UsageAccessPrompt } from "../settings/UsageAccessPrompt";
+import { readsUsage } from "../../shared/usageAccess";
 import { clearUsageLocal } from "../settings/usageLimitsStore";
 import { SettingsButton, SettingsField, SettingsNote, SettingsPageLayout, SettingsRow, SettingsSection, settingsInput } from "../settings/SettingsLayout";
 
@@ -85,6 +87,7 @@ export function Accounts() {
 				<SettingsRow icon={<HarnessLogo harness={harness} />} title={`${harness === "codex" ? "Codex" : "Claude Code"} login`} description="Your existing sign-in"
 					control={<SettingsButton disabled={!!checking} onClick={() => void check(harness)}>{checking === harness ? "Checking…" : "Check status"}</SettingsButton>}>
 					{statuses[harness] && <UsageMeters status={statuses[harness]} />}
+					{statuses[harness]?.needsUsageAccess && <UsageAccessPrompt provider={harness} onAllowed={() => void check(harness)} />}
 				</SettingsRow>
 			</article>)}
 		</SettingsSection>
@@ -108,6 +111,7 @@ export function Accounts() {
 					{phaseoAgain === account.id && <div className="max-w-sm px-4 pb-4"><PhaseoSignInForm accountId={account.id} onCancel={() => setPhaseoAgain(undefined)} onConnected={next => { setPhaseoAgain(undefined); setWorkspace(next); }} /></div>}
 					{editing === account.id && <AccountEditor account={account} onSave={update} onCancel={() => setEditing(undefined)} />}
 					{statuses[account.id] && <UsageMeters status={statuses[account.id]} />}
+					{statuses[account.id]?.needsUsageAccess && readsUsage(account.harness) && <UsageAccessPrompt provider={account.harness} onAllowed={() => void check(account.harness as "codex" | "claude" | "antigravity", account.id)} />}
 				</SettingsRow>
 			</article>)}
 			{!visible.length && <SettingsNote>{showArchived ? "No archived accounts." : "No accounts connected yet. Add one below."}</SettingsNote>}
