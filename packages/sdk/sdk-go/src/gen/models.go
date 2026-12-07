@@ -358,6 +358,7 @@ type AudioTranscriptionRequest struct {
 	Model string `json:"model"`
 	Models *[]string `json:"models,omitempty"`
 	Provider *map[string]interface{} `json:"provider,omitempty"`
+	TranscriptMode *string `json:"transcript_mode,omitempty"`
 }
 
 type AudioTranscriptionResponse struct {
