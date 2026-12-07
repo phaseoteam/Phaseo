@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEventHandler } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEventHandler } from "react";
 import Link from "@/components/link";
 import { useFormStatus } from "react-dom";
 import { useTranslations } from "@/i18n/react";
@@ -12,6 +12,7 @@ import { defaultLocale, type PublicLocale } from "@/i18n/routing";
 import { buildLocalizedAuthPath } from "@/lib/auth/localized-paths";
 import { openAuthDialog } from "../dialog/authDialogStore";
 import { ReturningUserCallout } from "../ReturningUserCallout";
+import { TURNSTILE_SITE_KEY, TurnstileWidget, type TurnstileWidgetHandle } from "./TurnstileWidget";
 
 const SYMBOL_REGEX = /[!@#$%^&*()_+\-=[\]{};':"|<>?,./`~]/;
 const LAST_AUTH_PROVIDER_STORAGE_KEY = "phaseo:last-auth-provider";
@@ -59,6 +60,10 @@ export default function EmailPassword({
 	// This browser last signed in with email: offer sign-in here, by the email form.
 	// (A social provider gets the same offer under the provider buttons.)
 	const [emailLastUsed, setEmailLastUsed] = useState(false);
+	// Turnstile (bot check). Without a site key (local development) the form works without it.
+	const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+	const turnstileRef = useRef<TurnstileWidgetHandle>(null);
+	const turnstileReady = !TURNSTILE_SITE_KEY || Boolean(turnstileToken);
 
 	useEffect(() => {
 		try {
@@ -155,7 +160,13 @@ export default function EmailPassword({
 			<form
 				action={async (formData) => {
 					const result = await handleEmailSignup({ data: formData });
-					if (result?.notice) {
+					// Each token works once: get a fresh one for any further attempt.
+					turnstileRef.current?.reset();
+					if (result && "error" in result && result.error === "captcha") {
+						setFormError(t("captchaFailed"));
+						return;
+					}
+					if (result && "notice" in result && result.notice) {
 						openAuthDialog({ step: "sign-in", returnUrl: returnUrl ?? "/", notice: result.notice });
 					}
 				}}
@@ -275,13 +286,17 @@ export default function EmailPassword({
 					</div>
 				</div>
 
+				{TURNSTILE_SITE_KEY ? (
+					<TurnstileWidget ref={turnstileRef} siteKey={TURNSTILE_SITE_KEY} onToken={setTurnstileToken} />
+				) : null}
+
 				{formError ? (
 					<p className="text-sm text-red-600" role="alert" aria-live="polite">
 						{formError}
 					</p>
 				) : null}
 
-				<SubmitButton disabled={!email.trim() || !passwordValid} />
+				<SubmitButton disabled={!email.trim() || !passwordValid || !turnstileReady} />
 			</form>
 
 			<div className="text-center text-sm">

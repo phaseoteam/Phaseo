@@ -6,6 +6,8 @@ import { resolveAuthCallbackUrl } from '@/lib/auth/authOrigin'
 import { sanitizeReturnUrl } from '@/lib/auth/return-url'
 import { buildLocalizedAuthPath, readAuthLocale } from '@/lib/auth/localized-paths'
 import type { PublicLocale } from '@/i18n/routing'
+import { currentRequestHeaders } from '@/lib/server/currentRequest'
+import { issueSignupIntent, verifyTurnstileToken } from '@/lib/server/signupGate'
 
 const OAUTH_PROVIDERS = ['google', 'github', 'gitlab'] as const
 
@@ -65,6 +67,25 @@ export const handleEmailSignup = createServerFn({ method: "POST" })
 		const callbackUrl = await resolveAuthCallbackUrl(safeReturnUrl, locale)
 		// The sign-up dialog shows "check your email" in place instead of loading /sign-in.
 		const inDialog = formData.get('surface') === 'dialog'
+
+		// Bots: Turnstile first, then the pass Supabase Auth's before-user-created hook requires.
+		const headers = currentRequestHeaders()
+		const turnstile = await verifyTurnstileToken(
+			formData.get('cf-turnstile-response') as string | null,
+			headers.get('cf-connecting-ip'),
+		)
+		if (!turnstile.ok) {
+			console.warn('Email signup refused: Turnstile check failed', { reason: turnstile.reason })
+			return { error: 'captcha' as const }
+		}
+		try {
+			await issueSignupIntent(email)
+		} catch (intentError) {
+			// The hook refuses the sign-up without a pass; log here so the cause is visible.
+			console.error('Email signup: could not issue the sign-up pass', {
+				message: intentError instanceof Error ? intentError.message : String(intentError),
+			})
+		}
 
 		// Supabase signUp may return "User already registered" for duplicate emails.
 		const { data, error } = await supabase.auth.signUp({
