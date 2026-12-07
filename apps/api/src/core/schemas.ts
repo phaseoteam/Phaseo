@@ -2106,6 +2106,8 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
 		z.boolean().optional(),
 	),
 	output_content: z.string().optional(),
+	// Cohere Transcribe 2 only (https://docs.cohere.com/v2/docs/transcribe).
+	transcript_mode: z.enum(["verbatim", "clean"]).optional(),
 	session_id: z.string().trim().min(1).max(256).optional(),
     // Per-model rules live in the superRefine below (Voxtral 3 takes phrases).
     context_bias: z.array(z.string().min(1)).optional(),
@@ -2190,6 +2192,9 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
     }
 	if (body.keywords && !isGptTranscribe && !isXAiTranscription && !isElevenLabsTranscription && !isMetaTranscription && !isStepTranscription && !isAssemblyAITranscription) {
         ctx.addIssue({ code: "custom", path: ["keywords"], message: "keywords is not supported by this transcription model" });
+    }
+    if (body.transcript_mode && !(body.model.toLowerCase().startsWith("cohere/") || model.startsWith("cohere-transcribe"))) {
+        ctx.addIssue({ code: "custom", path: ["transcript_mode"], message: "transcript_mode is only supported by Cohere Transcribe models" });
     }
     if (body.language && body.languages) {
         ctx.addIssue({ code: "custom", path: ["languages"], message: "Send either language or languages, not both" });
