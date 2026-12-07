@@ -208,13 +208,15 @@ describe("fields the client did not send", () => {
 		expect(request).not.toHaveProperty("logprobs");
 	});
 
-	it.each(["mistral", "mistral-eu", "together"])("does not add stream_options for %s", (providerId) => {
+	it.each(["mistral", "mistral-eu"])("does not add stream_options for %s", (providerId) => {
 		expect(providerAcceptsStreamOptions(providerId)).toBe(false);
 	});
 
 	it("still adds stream_options where the provider's API defines it", () => {
 		expect(providerAcceptsStreamOptions("openai")).toBe(true);
 		expect(providerAcceptsStreamOptions("deepinfra")).toBe(true);
+		// Together streams carry usage only when include_usage is set.
+		expect(providerAcceptsStreamOptions("together")).toBe(true);
 	});
 });
 
