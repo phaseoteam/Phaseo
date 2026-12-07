@@ -102,6 +102,11 @@ test("keeps full-dataset rows that omit evaluation and token fields", () => {
 	// The page-selection path still ignores rows without those fields.
 	assert.equal(extractPublicModels(html(`a:${JSON.stringify([model, unscored])}\n`), source, null).models.length, 1);
 });
+test("ignores past index versions named in embedded article titles", () => {
+	const articles = [{ slug: "artificial-analysis-intelligence-index-v4-3", title: "Announcing the Artificial Analysis Intelligence Index v4.3", created: "2026-09-07" }, { slug: "v4-1", title: "Artificial Analysis Intelligence Index v4.1: a shift toward agentic workloads" }];
+	const page = html(`a:${JSON.stringify([model])}\nb:${JSON.stringify({ articles })}\n`).replace("v4.3.2", "v5.0.2") + `<p>Intelligence Index v5.0.2 incorporates 9 evaluations</p>`;
+	assert.deepEqual(extractPublicModels(page, source, null).methodologyVersions, ["5.0.2"]);
+});
 test("rejects corrupt data and malformed full datasets", () => {
 	const data = encrypt({ models: [model] });
 	data[0] ^= 1;

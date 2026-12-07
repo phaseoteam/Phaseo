@@ -3,7 +3,9 @@ import { gunzipSync } from "node:zlib";
 
 type JsonObject = Record<string, unknown>;
 const object = (value: unknown): value is JsonObject => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-const methodologyVersions = (html: string) => [...new Set([...html.matchAll(/(?:Intelligence Index|Current version:)[\s\S]{0,30}?v(\d+\.\d+(?:\.\d+)?)/g)].map((match) => match[1]))];
+// Pages also embed news/article lists ("title":"Announcing ... Intelligence Index v4.3"); those name past versions, not the current methodology.
+const insideTitle = (html: string, index: number) => /title\\?"\s*:\s*\\?"[^"]*$/.test(html.slice(Math.max(0, index - 200), index));
+const methodologyVersions = (html: string) => [...new Set([...html.matchAll(/(?:Intelligence Index|Current version:)[\s\S]{0,30}?v(\d+\.\d+(?:\.\d+)?)/g)].filter((match) => !insideTitle(html, match.index)).map((match) => match[1]))];
 
 /** The data file of the component that owns `ownerKey`: `initialModels` on model and evaluation pages, `initialRows` on the providers board. */
 export function publicDataManifest(html: string, ownerKey = "initialModels") {
