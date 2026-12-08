@@ -15,6 +15,7 @@ import { Conversation } from "./Conversation";
 import { Requests } from "./Requests";
 import { ComposerOverflowMenu, ModeBlock, PermissionMenu, type PermissionMode } from "./ComposerControls";
 import { useTaskDraft } from "./ChatView";
+import { isRetiredChat } from "./retiredHarness";
 
 /**
  * A side chat in the right pane: its conversation and its own message box, with Bring back, Delete and Close. It
@@ -73,7 +74,7 @@ export function SideChatPane({ id, onClose }: { id: string; onClose: () => void 
 				<button type="button" aria-label="Close side chat" onClick={onClose} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5"><X /></button>
 			</Tip>
 		</div>
-		{task ? <Conversation task={task} compact className="min-h-0 flex-1" onAttachment={setPreview} onBranch={messageId => void branch(messageId)}><Requests task={task} inlineQuestions /></Conversation> : <p className="min-h-0 flex-1 p-4 text-xs text-muted-foreground">Loading…</p>}
+		{task ? <Conversation task={task} compact className="min-h-0 flex-1" onAttachment={setPreview} onBranch={isRetiredChat(task) ? undefined : messageId => void branch(messageId)}><Requests task={task} inlineQuestions /></Conversation> : <p className="min-h-0 flex-1 p-4 text-xs text-muted-foreground">Loading…</p>}
 		<div className="shrink-0 px-3 pt-2 pb-3">
 			<Composer editor={editor} menu={menu} shortcuts={false} onSubmit={() => void send()} canSend={canSend} running={running} onStop={() => void command({ type: "cancel", id })}
 				controls={snapshot.mode !== "chat" && <ModeBlock menu={<ComposerOverflowMenu permission={permission} onPermission={setPermission} />}><PermissionMenu value={permission} onChange={setPermission} /></ModeBlock>} />
