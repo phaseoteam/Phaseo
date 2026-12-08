@@ -61,6 +61,12 @@ export default function EmailPassword({
 	// (A social provider gets the same offer under the provider buttons.)
 	const [emailLastUsed, setEmailLastUsed] = useState(false);
 	// Turnstile (bot check). Without a site key (local development) the form works without it.
+	// It loads only once someone focuses or types in the email form, so Google/GitHub sign-ups
+	// and visitors who never use the form load nothing extra.
+	const [turnstileArmed, setTurnstileArmed] = useState(false);
+	const armTurnstile = () => {
+		if (TURNSTILE_SITE_KEY && !turnstileArmed) setTurnstileArmed(true);
+	};
 	const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 	const turnstileRef = useRef<TurnstileWidgetHandle>(null);
 	const turnstileReady = !TURNSTILE_SITE_KEY || Boolean(turnstileToken);
@@ -190,7 +196,11 @@ export default function EmailPassword({
 						spellCheck={false}
 						placeholder={shared("emailPlaceholder")}
 						value={email}
-						onChange={(event) => setEmail(event.target.value)}
+						onFocus={armTurnstile}
+						onChange={(event) => {
+							armTurnstile();
+							setEmail(event.target.value);
+						}}
 						required
 					/>
 				</div>
@@ -208,7 +218,9 @@ export default function EmailPassword({
 							autoComplete="new-password"
 							value={password}
 							className={password.length > 0 ? "pe-10" : undefined}
+							onFocus={armTurnstile}
 							onChange={(event) => {
+								armTurnstile();
 								const next = event.target.value;
 								setPassword(next);
 								if (!next) setShowPassword(false);
@@ -286,7 +298,7 @@ export default function EmailPassword({
 					</div>
 				</div>
 
-				{TURNSTILE_SITE_KEY ? (
+				{TURNSTILE_SITE_KEY && turnstileArmed ? (
 					<TurnstileWidget ref={turnstileRef} siteKey={TURNSTILE_SITE_KEY} onToken={setTurnstileToken} />
 				) : null}
 
