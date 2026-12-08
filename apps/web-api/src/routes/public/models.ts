@@ -1,7 +1,7 @@
 import { sharedSubscriptionCatalogue } from "@/models/subscriptions";
 import { Hono } from "hono";
 import { normalizeCatalogueTier, normalizeCatalogueTiers } from "@/models/catalogue-tiers";
-import { PUBLIC_DATA_POLICY_CACHE, PUBLIC_MODEL_CATALOGUE_CACHE } from "@/cache/catalogue";
+import { PUBLIC_DATA_POLICY_CACHE, PUBLIC_MODEL_CATALOGUE_CACHE, PUBLIC_MODEL_CATALOGUE_CACHE_TAGS } from "@/cache/catalogue";
 import { PUBLIC_LIVE_DATA_CACHE } from "@/cache/publicLiveData";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
@@ -11,6 +11,7 @@ import { fetchModelPricingSources, publicPricingRouteIdentity } from "@/models/p
 import { publicProviderDisplayName, publicProviderPayload, STEALTH_PROVIDER_DISPLAY_NAME } from "@/models/provider-identity";
 import { buildFreeRouterCatalogueRow, fetchFreeRouterOverview } from "@/models/free-router";
 import { normalizeModelLicense } from "@/models/license";
+import { resolvePublicModelId } from "@/models/public-visibility";
 import { sharedModelPricingRows, sharedProviderAttemptHealthRows, sharedStealthProviderIds } from "@/models/shared-model-queries";
 import { withPublicCache, type PublicCachePolicy } from "@/http/cache";
 import { mapProfileRows } from "@/benchmarks/reader";
@@ -788,6 +789,29 @@ function notFound(c: { json: (value: unknown, status: number) => Response }) {
 	return c.json({ error: "model_not_found" }, 404);
 }
 
+/**
+ * How long the edge keeps a per-model 404. Short and never served stale, so a
+ * model unhidden at launch shows within a minute even if no purge reaches it.
+ */
+export const MODEL_NOT_FOUND_EDGE_TTL_SECONDS = 60;
+
+function publicModelNotFound(c: { json: (value: unknown, status: number) => Response }, modelId: string) {
+	return withPublicCache(notFound(c), {
+		edgeTtlSeconds: MODEL_NOT_FOUND_EDGE_TTL_SECONDS,
+		staleWhileRevalidateSeconds: 0,
+		staleIfErrorSeconds: 0,
+		browserTtlSeconds: 0,
+		browserStaleWhileRevalidateSeconds: 0,
+		// Catalogue edits (including unhiding) purge these tags.
+		cacheTags: [...PUBLIC_MODEL_CATALOGUE_CACHE_TAGS, modelTag(modelId)],
+	});
+}
+
+/** A cached 404 when the model is not public, otherwise null and the section continues. */
+async function guardPublicModel(c: { env: Env; json: (value: unknown, status: number) => Response }, modelId: string): Promise<Response | null> {
+	return (await resolvePublicModelId(c.env, modelId)) ? null : publicModelNotFound(c, modelId);
+}
+
 function v2ModelStatus(value: unknown): string {
 	const status = String(value ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
 	if (status === "active" || status === "available") return "Available";
@@ -1108,6 +1132,8 @@ publicModelsRouter.get("/provider-routing-health", async (c) => {
 	const nowMs = Date.now();
 	const sinceIso = new Date(nowMs - windowHours * 60 * 60 * 1000).toISOString();
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		// The primary key is (provider, model, endpoint), so one model has a row per provider and
 		// endpoint: a few hundred at most. A full page means that bound broke; fail rather than
 		// report a partial set as healthy.
@@ -1156,14 +1182,18 @@ publicModelsRouter.get("/catalog-pricing-rules", async (c) => {
 		if (skus.error) throw skus.error;
 		const skuIds = (skus.data ?? []).map((row) => row.sku_id);
 		const routeIds = [...new Set((skus.data ?? []).map((row) => row.provider_model_id))];
-		const [meters, routes] = await Promise.all([
+		const [meters, routes, nonPublicModels] = await Promise.all([
 			skuIds.length ? client.from("v2_pricing_sku_meters").select("sku_id,meter_key,unit,unit_quantity,price_nanos").in("sku_id", skuIds) : Promise.resolve({ data: [], error: null }),
 			routeIds.length ? client.from("v2_model_provider_routes").select("provider_model_id,provider_slug,model_slug,provider_model_slug,is_stealth").in("provider_model_id", routeIds) : Promise.resolve({ data: [], error: null }),
+			// Hidden and disabled models are few; their prices stay private until launch.
+			client.from("v2_models").select("model_slug").or("hidden.eq.true,status.eq.disabled"),
 		]);
 		if (meters.error) throw meters.error;
 		if (routes.error) throw routes.error;
+		if (nonPublicModels.error) throw nonPublicModels.error;
+		const nonPublicModelIds = new Set((nonPublicModels.data ?? []).map((row) => String(row.model_slug ?? "")));
 		const skuById = new Map((skus.data ?? []).map((row) => [row.sku_id, row]));
-		const routeById = new Map((routes.data ?? []).map((row) => [row.provider_model_id, publicPricingRouteIdentity(row)]));
+		const routeById = new Map((routes.data ?? []).filter((row) => !nonPublicModelIds.has(String(row.model_slug ?? ""))).map((row) => [row.provider_model_id, publicPricingRouteIdentity(row)]));
 		const rows = (meters.data ?? []).flatMap((meter) => {
 			const sku = skuById.get(meter.sku_id); const route = sku ? routeById.get(sku.provider_model_id) : null;
 			const priceNanos = Number(meter.price_nanos); if (!sku || !route || !Number.isFinite(priceNanos)) return [];
@@ -1273,6 +1303,8 @@ publicModelsRouter.get("/:modelId/realtime", async (c) => {
 	const modelId = c.req.param("modelId");
 	const windowMinutes = Math.max(1, parseBoundedInt(c.req.query("minutes"), 30, 24 * 60));
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const aliases = await modelAliases(c.env, modelId);
 		const now = new Date();
 		const sinceIso = new Date(now.getTime() - windowMinutes * 60_000).toISOString();
@@ -1320,16 +1352,9 @@ publicModelsRouter.get("/:modelId/realtime", async (c) => {
 publicModelsRouter.get("/:modelId/token-trajectory", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
-		const client = getDataClient(c.env);
-		const { data: model, error: modelError } = await client
-			.from("v2_models")
-			.select("model_slug")
-			.eq("model_slug", modelId)
-			.eq("hidden", false)
-			.maybeSingle();
-		if (modelError) throw modelError;
-		if (!model) return notFound(c);
-		const { data, error } = await client.rpc("get_model_token_trajectory", { p_model_id: modelId });
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
+		const { data, error } = await getDataClient(c.env).rpc("get_model_token_trajectory", { p_model_id: modelId });
 		if (error) throw error;
 		const row = (data?.[0] ?? null) as Record<string, unknown> | null;
 		if (!row?.release_date) {
@@ -1414,6 +1439,8 @@ publicModelsRouter.get("/:modelId/canonical", async (c) => {
 publicModelsRouter.get("/:modelId/availability", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const client = getDataClient(c.env);
 		const v2Result = await client.rpc("get_v2_model_availability", {
 			p_model_slug: modelId,
@@ -1443,6 +1470,8 @@ publicModelsRouter.get("/:modelId/usage-daily", async (c) => {
 		const requestedProviderIds = [...new Set((c.req.query("provider_ids") ?? "").split(",").map((id) => id.trim()).filter(Boolean))]; const client = getDataClient(c.env);
 		const since = parseDay(c.req.query("since")); const until = parseDay(c.req.query("until"));
 		if (since === null || until === null) return c.json({ error: "invalid_date", message: "since and until must be YYYY-MM-DD dates" }, 400);
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const stealthProviderIds = await stealthProviderIdsForModel(c.env, modelId);
 		const providerIds = internalProviderFilters(requestedProviderIds, stealthProviderIds);
 		const v2 = await client.rpc("get_v2_model_usage_daily", { p_model_slug: modelId, p_provider_ids: requestedProviderIds.length ? providerIds : null, p_since: since ?? defaultSince.toISOString().slice(0, 10), p_until: until ?? now.toISOString().slice(0, 10) });
@@ -1464,6 +1493,8 @@ publicModelsRouter.get("/:modelId/effective-pricing-daily", async (c) => {
 		const since = parseDay(c.req.query("since"));
 		const until = parseDay(c.req.query("until"));
 		if (since === null || until === null) return c.json({ error: "invalid_date", message: "since and until must be YYYY-MM-DD dates" }, 400);
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const stealthProviderIds = await stealthProviderIdsForModel(c.env, modelId);
 		const providerIds = internalProviderFilters(requestedProviderIds, stealthProviderIds);
 		const result = await getDataClient(c.env).rpc("get_v2_model_effective_pricing_daily", {
@@ -1511,6 +1542,8 @@ publicModelsRouter.get("/:modelId/provider-health", async (c) => {
 	const requestedProviderIds = [...new Set((c.req.query("provider_ids") ?? "").split(",").map((id) => id.trim()).filter(Boolean))].sort();
 	if (!requestedProviderIds.length) return withPublicCache(c.json({ rows: [] }), sectionPolicy("providerHealth", modelId));
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const stealthProviderIds = await stealthProviderIdsForModel(c.env, modelId);
 		const providerIds = internalProviderFilters(requestedProviderIds, stealthProviderIds);
 		const windowDays = Math.max(1, Math.min(90, parseBoundedInt(c.req.query("window_days"), 3, 90)));
@@ -1567,6 +1600,8 @@ publicModelsRouter.get("/:modelId/provider-health", async (c) => {
 publicModelsRouter.get("/:modelId/pricing-history", async (c) => {
 	const modelId = c.req.param("modelId"); const days = Math.max(1, Math.min(3650, parseBoundedInt(c.req.query("days"), 30, 3650))); const now = Date.now(); const windowStart = now - days * 24 * 60 * 60 * 1_000;
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const { providerRows, pricingRows } = await fetchModelPricingSources(
 			c.env,
 			[modelId],
@@ -1586,6 +1621,8 @@ publicModelsRouter.get("/:modelId/pricing-history", async (c) => {
 publicModelsRouter.get("/:modelId/gateway-metadata-source", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const source = await fetchGatewayMetadataSource(c.env, modelId);
 		if (!source) return notFound(c);
 		return withPublicCache(c.json({ source: publicProviderPayload(source) }), sectionPolicy("pricing", modelId));
@@ -1595,6 +1632,8 @@ publicModelsRouter.get("/:modelId/gateway-metadata-source", async (c) => {
 publicModelsRouter.get("/:modelId/gateway-metadata", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const source = await fetchGatewayMetadataSource(c.env, modelId);
 		if (!source) return notFound(c);
 		return withPublicCache(c.json({ metadata: composeGatewayMetadata(modelId, source) }), sectionPolicy("pricing", modelId));
@@ -1632,6 +1671,8 @@ publicModelsRouter.get("/:modelId/notice", async (c) => {
 publicModelsRouter.get("/:modelId/apps", async (c) => {
 	const modelId = c.req.param("modelId"); const limit = Math.max(1, Math.min(100, parseBoundedInt(c.req.query("limit"), 24, 100)));
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const client = getDataClient(c.env);
 		const v2 = await client.rpc("get_v2_model_apps", { p_model_slug: modelId, p_limit: limit });
 		if (!v2.error && Array.isArray(v2.data)) {
@@ -1646,6 +1687,8 @@ publicModelsRouter.get("/:modelId/apps", async (c) => {
 publicModelsRouter.get("/:modelId/benchmarks", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const client = getDataClient(c.env);
 		const v2 = await client.rpc("get_v2_model_benchmarks", { p_model_slug: modelId });
 		if (!v2.error && (v2.data == null || Array.isArray(v2.data))) {
@@ -1669,6 +1712,8 @@ publicModelsRouter.get("/:modelId/benchmarks", async (c) => {
 publicModelsRouter.get("/:modelId/benchmark-profile", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const { data, error } = await getDataClient(c.env).rpc("get_model_benchmark_profile", { p_model_slug: modelId });
 		if (error) throw error;
 		const results = mapProfileRows((Array.isArray(data) ? data : []) as Array<Record<string, unknown>>);
@@ -1682,6 +1727,8 @@ publicModelsRouter.get("/:modelId/benchmark-profile", async (c) => {
 publicModelsRouter.get("/:modelId/timeline", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const client = getDataClient(c.env);
 		const { data: model, error } = await client
 			.from("v2_models")
@@ -1730,6 +1777,8 @@ publicModelsRouter.get("/:modelId/timeline", async (c) => {
 publicModelsRouter.get("/:modelId/subscription-plans", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const plans = await sharedSubscriptionCatalogue(c.env, undefined, modelId);
 		return withPublicCache(c.json({ subscription_plans: plans, source: "v2" }), sectionPolicy("subscriptions", modelId));
 	} catch (error) {
@@ -1742,6 +1791,8 @@ publicModelsRouter.get("/:modelId/subscription-plans", async (c) => {
 publicModelsRouter.get("/:modelId/pricing", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const requestedServiceTier = c.req.query("service_tier")?.trim().toLowerCase() || null;
 		const sourceShape = c.req.query("shape") === "source";
 		// The source shape feeds headline prices, so external listings never reach it.
@@ -1766,6 +1817,8 @@ publicModelsRouter.get("/:modelId/pricing", async (c) => {
 publicModelsRouter.get("/:modelId/performance/colos", async (c) => {
 	const modelId = c.req.param("modelId");
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const client = getDataClient(c.env);
 		const result = await client.rpc("get_v2_model_performance_colos", { p_model_slug: modelId });
 		if (result.error && !/could not find|does not exist|PGRST202/i.test(result.error.message ?? "")) throw result.error;
@@ -1801,8 +1854,10 @@ publicModelsRouter.get("/:modelId/performance", async (c) => {
 	const minimumRequests = publicPerformanceMinRequests({ cloudflareColo, streamMode, contextBucket });
 	const hasSample = (value: unknown) => hasPublicSample(value, minimumRequests);
 	try {
+		const blocked = await guardPublicModel(c, modelId);
+		if (blocked) return blocked;
 		const client = getDataClient(c.env);
-		const includeHealth = !cloudflareColo && streamMode === "all" && contextBucket === "all";
+		const includeHealth =!cloudflareColo && streamMode === "all" && contextBucket === "all";
 		const [v2, health, cachedInput, providerHourly, qualityHourly, stealthProviderIds, attemptHealthRows] = await Promise.all([
 			client.rpc("get_v2_model_performance_metrics", {
 				p_model_slug: modelId,

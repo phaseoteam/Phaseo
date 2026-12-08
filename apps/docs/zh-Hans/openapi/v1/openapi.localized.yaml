@@ -13712,6 +13712,7 @@ components:
             - azure-openai-responses-v1
             - xai-responses-v1
             - google-gemini-v1
+            - subquadratic-v1
     ResponsesOutputItem:
       type: object
       description: Responses API 输出项。
@@ -15794,6 +15795,12 @@ components:
           maxItems: 4
           items:
             type: string
+        transcript_mode:
+          type: string
+          description: 仅适用于 Cohere Transcribe 模型。verbatim 按原样保留语音内容；clean 会去除填充词和说错重来的部分，且需要 Cohere Transcribe 2。
+          enum:
+            - verbatim
+            - clean
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
     AudioTranscriptionResponse:

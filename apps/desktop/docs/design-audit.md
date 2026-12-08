@@ -137,7 +137,7 @@ The sidebar now scrolls independently while Settings and Collapse remain accessi
 
 ![Initial reasoning selection](screenshots/task-initial-reasoning.png)
 
-47. **Initial Grok settings:** the shared setup picker displays Grok’s advertised reasoning choices, switches a Chat selection to Plan, and clears effort when changing harness. Four extra captures cover both themes/window sizes using an owned model fixture. Runtime fixtures verify trusted catalogue validation and persistence before creation/import/handoff, subsequent effort changes, discovery rejection and shutdown. Native packet tests verify validation before prompt submission. Live signed-in execution remains unverified.
+47. **Initial Grok settings:** (retired with the Grok CLI agent; the audit no longer captures it) the shared setup picker displays Grok’s advertised reasoning choices, switches a Chat selection to Plan, and clears effort when changing harness. Four extra captures cover both themes/window sizes using an owned model fixture. Runtime fixtures verify trusted catalogue validation and persistence before creation/import/handoff, subsequent effort changes, discovery rejection and shutdown. Native packet tests verify validation before prompt submission. Live signed-in execution remains unverified.
 
 ![Grok task setup](screenshots/grok-initial-settings.png)
 

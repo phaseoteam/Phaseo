@@ -73,11 +73,10 @@ export function PhaseoSignInForm({ accountId, onConnected, onCancel, disabled = 
 			<Button type="submit" disabled={disabled || waiting || !email.trim() || !password}>{step === "password" ? <><LoaderCircle className="animate-spin" />Signing in…</> : "Sign in"}</Button>
 		</form>
 		{error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-		<p className="text-xs text-muted-foreground">
+		<p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
 			<button type="button" className="hover:text-foreground hover:underline" onClick={() => link("https://phaseo.app/sign-in")}>Forgot your password?</button>
-			{" · "}
 			<button type="button" className="hover:text-foreground hover:underline" onClick={() => link("https://phaseo.app/sign-up")}>Create an account</button>
-			{onCancel && <>{" · "}<button type="button" className="hover:text-foreground hover:underline" onClick={cancel}>Cancel</button></>}
+			{onCancel && <button type="button" className="hover:text-foreground hover:underline" onClick={cancel}>Cancel</button>}
 		</p>
 	</div>;
 }

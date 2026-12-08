@@ -42,7 +42,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import type { DesktopAppAction, DesktopUpdateState, DesktopWindowAction } from "../shared/desktop";
 import { isAllowedExternalUrl } from "../shared/desktop";
-import { validateCommand } from "../shared/workspace";
+import { retiredHarnesses, validateCommand } from "../shared/workspace";
 import { validateWorktreeChatRequest } from "../shared/worktreeChat";
 import { validatePublishRepository } from "../shared/gitWorkflow";
 import { validateWorktreeCleanupRequest, type WorktreeSize } from "../shared/worktreeCleanup";
@@ -58,16 +58,16 @@ import { harnessVersion } from "./harnessVersion";
 import { claudeModelsFor } from "./claudeModels";
 import { resolveHarnessMaintenance } from "./harnessMaintenance";
 import { runHarnessUpdate } from "./runHarnessUpdate";
-import { resolveGrokCommand } from "./grokLaunch";
-import { grokAccountStatus } from "./grokAccountStatus";
-import { grokModelCatalog } from "./grokModelCatalog";
 import { SecretVault } from "./secretVault";
 import { stopCredentialHelper, windowsCredentialEncryption } from "./windowsCredentialEncryption";
 import { warmMcpSdk } from "./mcpSdk";
 import { signInNative } from "./accountConnections";
 import { antigravitySignIn } from "./antigravitySignIn";
 import { antigravityAccountStatus, antigravityProbe } from "./antigravityProbe";
-import { antigravityVersion } from "./antigravityLaunch";
+import { antigravityVersion, findExecutableOnPath, managedAntigravityDirectory, resolveAntigravityInstallation, setManagedAntigravityDirectory } from "./antigravityLaunch";
+import { installManagedAntigravity, latestAntigravityRelease, managedAntigravity, type AntigravityRelease } from "./antigravityInstallation";
+import { AgentCheckFailedError, AgentInstaller, agentSetupStates, isSetupHarness, type AgentSetupDeps } from "./agentSetup";
+import { pathWithVendorDirectories, runVendorInstall, vendorCliNames, vendorInstallDirectories } from "./vendorCliInstall";
 import { gitReview, gitWorkingStatus, listProjectFiles, projectRelativePath, readFilePreview, readProjectFile } from "./projectFiles";
 import { gitCommits, gitRefs, gitScopedDiff, readScopedDiffContents } from "./gitDiffScopes";
 import { turnChanges } from "./gitCheckpoints";
@@ -83,6 +83,8 @@ import { diagnosticsSection, triagePlaybook, triagePlaybookName, triageSourceRep
 import { readTraceDiagnostics } from "./diagnostics/traceDiagnostics";
 import { UsageHubs, usageHubFile } from "./usageHubs";
 import { validateUsageHubRequest } from "../shared/usageHubs";
+import { validateUsageAccessAnswer } from "../shared/usageAccess";
+import { StatusRuns, UsageAccessGate, needsUsageAccessStatus, revokedRead, statusLane, type StatusPurpose } from "./usageAccess";
 import { editorInstallations, findEditor, launchEditor, openProjectTarget } from "./projectEditors";
 import { codexModels } from "./modelCatalog";
 import { apiModelCatalog, type CatalogPageValidator } from "./apiModelCatalog";
@@ -210,8 +212,15 @@ const nativeCatalogChecks = new Set<AbortController>();
 const mcpPromptChecks = new Map<string, { controller: AbortController; taskId: string; senderId: number }>();
 let harnessUpdate: { harness: "codex" | "claude" | "pi"; controller: AbortController; completed: Promise<void> } | undefined;
 const accountChecks = new Map<string, AbortController>();
-/** A status check already running answers anyone who asks again (the sidebar and Usage & limits both read limits). */
-const accountStatusRuns = new Map<string, Promise<AccountStatus>>();
+/** A status check already running answers anyone who asks again for the same purpose (the sidebar and Usage & limits both read limits). */
+const accountStatusRuns = new StatusRuns<AccountStatus>();
+/** Whether the person allowed reading each agent's usage; refusing stops the reads it tracks (main/usageAccess.ts). */
+const usageAccess = new UsageAccessGate({
+	load: () => workspaceRuntime.store.getPreferences().usageAccess,
+	save: access => { workspaceRuntime.store.savePreferences({ ...workspaceRuntime.store.getPreferences(), usageAccess: access }); },
+	accounts: () => workspaceRuntime.store.getAccounts(),
+	broadcast: change => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:usage-access-changed", change); },
+});
 const agentChecks = new Map<string, AbortController>();
 let credentialVault: SecretVault;
 let issueTrackers: IssueTrackers | undefined;
@@ -316,7 +325,7 @@ ipcMain.handle("workspace:autopilot-log", event => { if (!senderWindow(event)) t
 ipcMain.handle("workspace:global-instructions", event => { if (!senderWindow(event)) throw new Error("Untrusted instruction request."); return globalInstructions.read(); });
 ipcMain.handle("workspace:save-global-instructions", (event, edit: unknown) => { if (!senderWindow(event) || shutdownStarted) throw new Error("Instruction editing is unavailable."); return globalInstructions.save(edit); });
 ipcMain.handle("workspace:preferences", event => { if (!senderWindow(event)) throw new Error("Invalid preferences request."); return { preferences: workspaceRuntime.store.getPreferences(), notificationsSupported: Notification.isSupported() }; });
-ipcMain.handle("workspace:save-preferences", (event, value: unknown) => { if (!senderWindow(event)) throw new Error("Invalid preferences request."); if (!value || typeof value !== "object") throw new Error("Invalid workspace preferences."); const preferences = workspaceRuntime.store.savePreferences(validatePreferences({ ...workspaceRuntime.store.getPreferences(), ...value })); taskNotifications.configure(preferences); workspaceRuntime.limitPreferencesChanged(); updateKeepAwake(); appAnalytics?.configure(preferences.analyticsEnabled); return preferences; });
+ipcMain.handle("workspace:save-preferences", (event, value: unknown) => { if (!senderWindow(event)) throw new Error("Invalid preferences request."); if (!value || typeof value !== "object") throw new Error("Invalid workspace preferences."); const current = workspaceRuntime.store.getPreferences(); const preferences = workspaceRuntime.store.savePreferences(validatePreferences({ ...current, ...value, usageAccess: current.usageAccess })); taskNotifications.configure(preferences); workspaceRuntime.limitPreferencesChanged(); updateKeepAwake(); appAnalytics?.configure(preferences.analyticsEnabled); return preferences; });
 ipcMain.handle("workspace:mcp", (event, value: unknown) => {
 	if (!senderWindow(event)) throw new Error("Invalid MCP request.");
 	return workspaceRuntime.mcp(validateMcpCommand(value));
@@ -525,7 +534,8 @@ ipcMain.handle("workspace:usage-folders", async (event, request: unknown) => {
 	} else if (type === "remove" && typeof directory === "string") store.saveAddedTranscriptFolders(added.filter(folder => folder.directory !== directory));
 	else if (type !== "list") throw new Error("Invalid usage request.");
 	const folders = transcriptFolders(store.getAccounts(), store.addedTranscriptFolders());
-	return Promise.all(folders.map(async (folder: TranscriptFolder) => ({ ...folder, files: (await transcriptFiles(folder)).length })));
+	// A folder whose agent has no usage access is listed but not opened.
+	return Promise.all(folders.map(async (folder: TranscriptFolder) => usageAccess.allowed(folder.harness) ? { ...folder, files: (await transcriptFiles(folder)).length } : { ...folder, files: 0, needsUsageAccess: true as const }));
 });
 /** Pull requests you opened and merged since a day, asked of GitHub at most every five minutes per day. */
 const pullRequestCountCache = new Map<string, { at: number; counts: Promise<{ opened: number; merged: number } | undefined> }>();
@@ -538,6 +548,8 @@ function usagePullRequests(since: string) {
 	return counts;
 }
 function discoverDesktopModels(harness: Harness, accountId?: string, projectId?: string, force = false) {
+	// A retired agent (Grok CLI) would otherwise fall through to the Codex catalogue below, e.g. from a phone's settings change.
+	if (retiredHarnesses.includes(harness)) return Promise.reject(new Error("Grok CLI is no longer supported. Choose Grok Build or another agent."));
 	return span("models.discover", { harness, force }, () => {
 		if (harness === "phaseo") return discoverModels(harness, accountId, projectId, force);
 		// Counted here rather than per request, so a background refresh also holds off a harness update.
@@ -557,14 +569,13 @@ async function discoverModels(harness: Harness, accountId: string | undefined, p
 			const key = { endpoint: account.endpoint ?? "", accountId: account.id }, fetchModels = async (validators?: CatalogPageValidator[]) => apiModelCatalog(account, await credentialVault.get(account.secretId ?? account.id), validators);
 			return await (force ? modelCatalogCache.refresh(key, fetchModels) : modelCatalogCache.get(key, fetchModels));
 		}
-		if (harness === "cursor") { if (!account || account.archived) throw new Error("Choose a connected Cursor account."); return await cursorModels(await credentialVault.get(account.secretId ?? account.id)); }
+		if (harness === "cursor") { if (!account || account.archived) throw new Error("Choose a connected Grok Build account."); return await cursorModels(await credentialVault.get(account.secretId ?? account.id)); }
 		if (harness === "opencode") return await openCodeModels(cwd, await workspaceRuntime.openCode.connect());
 		if (harness === "pi") return await piModels(cwd);
 		if (harness === "claude") {
 			const [aliases, version] = await Promise.all([claudeNativeModels(cwd, AbortSignal.any([AbortSignal.timeout(15000), modelDiscovery.signal]), account), resolveNativeCommand("claude").then(command => harnessVersion(command, app.getPath("userData"))).catch(() => undefined)]);
 			return claudeModelsFor(aliases, version);
 		}
-		if (harness === "grok") return await grokModelCatalog(cwd, account);
 		if (harness === "antigravity") {
 			const profile = account ?? antigravityProfile(); if (!profile) throw new Error("Sign in to an Antigravity account in Settings → Accounts.");
 			const probe = await antigravityProbe(profile, AbortSignal.any([AbortSignal.timeout(30000), modelDiscovery.signal]));
@@ -574,7 +585,7 @@ async function discoverModels(harness: Harness, accountId: string | undefined, p
 		return await codexModels(cwd, account);
 }
 async function modelRequest(event: Electron.IpcMainInvokeEvent, harness: unknown, accountId: unknown, projectId: unknown, force: boolean) {
-	if (!senderWindow(event) || !["codex", "claude", "phaseo", "opencode", "pi", "cursor", "grok", "antigravity"].includes(String(harness)) || (accountId !== undefined && typeof accountId !== "string") || (projectId !== undefined && typeof projectId !== "string")) throw new Error("Model discovery is unavailable for this harness.");
+	if (!senderWindow(event) || !["codex", "claude", "phaseo", "opencode", "pi", "cursor", "antigravity"].includes(String(harness)) || (accountId !== undefined && typeof accountId !== "string") || (projectId !== undefined && typeof projectId !== "string")) throw new Error("Model discovery is unavailable for this harness.");
 	workspaceRuntime.assertHarnessAvailable(harness as Harness);
 	return await discoverDesktopModels(harness as Harness, accountId as string | undefined, projectId as string | undefined, force);
 }
@@ -623,13 +634,14 @@ app.on("before-quit", event => {
 	const deadline = setTimeout(() => { console.error("Shutdown timed out; quitting anyway."); stopTracing(); shutdownComplete = true; app.exit(0); }, 10_000);
 	// Factory saves its running stages as interrupted before the runtime stops their threads.
 	const factoryClosed = (factoryService?.shutdown() ?? Promise.resolve()).catch(() => { console.error("Factory shutdown failed."); });
-	void Promise.allSettled([factoryClosed.then(() => Promise.allSettled([outsideAgents?.stop(), phoneService?.stop()])).then(() => workspaceRuntime.close()).catch(() => { console.error("Workspace shutdown failed."); }), harnessUpdate?.completed, closeBackgroundCommands(), closePhaseoMcpPool(), appAnalytics?.close()]).finally(() => { clearTimeout(deadline); stopTracing(); shutdownComplete = true; app.quit(); });
+	void Promise.allSettled([factoryClosed.then(() => Promise.allSettled([outsideAgents?.stop(), phoneService?.stop()])).then(() => workspaceRuntime.close()).catch(() => { console.error("Workspace shutdown failed."); }), harnessUpdate?.completed, agentInstaller.settle(), closeBackgroundCommands(), closePhaseoMcpPool(), appAnalytics?.close()]).finally(() => { clearTimeout(deadline); stopTracing(); shutdownComplete = true; app.quit(); });
 });
 
 ipcMain.handle("workspace:sign-in", async (event, id: unknown) => {
 	if (!senderWindow(event) || typeof id !== "string") throw new Error("Invalid sign-in request.");
 	const account = workspaceRuntime.store.getAccounts().find(value => value.id === id);
 	if (!account) throw new Error("Account no longer exists.");
+	if (retiredHarnesses.includes(account.harness)) throw new Error("Grok CLI is no longer supported. Add a Grok Build account instead.");
 	if (account.kind !== "native" || account.archived) throw new Error("Choose an active native account for sign-in.");
 	if (signIns.has(id) || accountChecks.has(id)) throw new Error("Sign-in or an account check is already in progress.");
 	const releaseAccount = workspaceRuntime.beginAccountSignIn(id);
@@ -654,11 +666,6 @@ ipcMain.handle("workspace:sign-in", async (event, id: unknown) => {
 		} else {
 			await signInNative(account, url => shell.openExternal(url), controller.signal);
 			if (shutdownStarted || controller.signal.aborted) throw new Error("Sign-in cancelled.");
-			if (account.harness === "grok") {
-				const status = await grokAccountStatus(account.configDirectory!, account, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
-				if (status.authenticated !== true) throw new Error("Grok did not confirm this profile is signed in.");
-				if (shutdownStarted || controller.signal.aborted) throw new Error("Sign-in cancelled.");
-			}
 			const current = workspaceRuntime.store.getAccounts().find(value => value.id === account.id); if (!current) throw new Error("Account no longer exists.");
 			current.configured = true; workspaceRuntime.store.saveAccount(current);
 		}
@@ -681,28 +688,50 @@ ipcMain.handle("workspace:usage-hubs", async (event, request: unknown) => {
 	if (!usageHubs) throw new Error("Usage hubs are not ready yet.");
 	return usageHubs.request(validateUsageHubRequest(request));
 });
-ipcMain.handle("workspace:account-status", async (event, harness: unknown, id: unknown) => {
-	if (!senderWindow(event) || (harness !== "codex" && harness !== "claude" && harness !== "cursor" && harness !== "grok" && harness !== "antigravity") || (id !== undefined && typeof id !== "string")) throw new Error("Invalid account status request.");
-	return accountStatus(harness, id as string | undefined);
+ipcMain.handle("workspace:account-status", async (event, harness: unknown, id: unknown, purpose: unknown) => {
+	if (!senderWindow(event) || (harness !== "codex" && harness !== "claude" && harness !== "cursor" && harness !== "antigravity") || (id !== undefined && id !== null && typeof id !== "string") || (purpose !== undefined && purpose !== null && purpose !== "limits")) throw new Error("Invalid account status request.");
+	return accountStatus(harness, typeof id === "string" ? id : undefined, purpose === "limits" ? "limits" : "status");
 });
-/** Whether a CLI (or one of its accounts) is signed in, as Settings checks it; concurrent checks of one key share a run. */
-function accountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", id?: string) {
+/** Allows or refuses reading an agent's usage. Refusing stops its reads in progress; allowing Claude Code or Codex reads their history. */
+ipcMain.handle("workspace:usage-access", (event, provider: unknown, answer: unknown) => {
+	if (!senderWindow(event) || shutdownStarted) throw new Error("Invalid usage access request.");
+	const change = validateUsageAccessAnswer(provider, answer), access = usageAccess.set(change.provider, change.answer);
+	if (change.provider === "claude" || change.provider === "codex") { if (change.answer === "denied") transcriptScanner?.revoke(change.provider); else void transcriptScanner?.scan(true).catch(() => {}); }
+	return access;
+});
+/**
+ * Whether a CLI (or one of its accounts) is signed in, as Settings checks it, and its limits when usage access allows;
+ * concurrent checks of one key and purpose share a run. `limits` (the limit views) starts nothing without usage access;
+ * `sign-in` (pickers and phones) never reads limits, so turning access off never cancels it.
+ */
+function accountStatus(harness: "codex" | "claude" | "cursor" | "antigravity", id?: string, purpose: StatusPurpose = "status") {
 	if (harness === "antigravity" && !id) throw new Error("Choose an Antigravity account to check.");
 	const account = id ? workspaceRuntime.store.getAccounts().find(value => value.id === id && value.harness === harness && (value.kind === "native" || harness === "cursor")) : undefined;
 	if (id && !account) throw new Error("Account no longer exists.");
 	workspaceRuntime.assertHarnessAvailable(harness);
-	const key = id ?? harness; const running = accountStatusRuns.get(key); if (running) return running;
+	if (purpose === "limits" && !usageAccess.allowed(harness)) return Promise.resolve(needsUsageAccessStatus());
+	const key = id ?? harness;
+	return accountStatusRuns.run(key, () => statusLane(purpose, usageAccess.allowed(harness), usageAccess.generation(harness)), () => startAccountStatus(harness, key, account, purpose));
+}
+function startAccountStatus(harness: "codex" | "claude" | "cursor" | "antigravity", key: string, account: Account | undefined, purpose: StatusPurpose) {
+	const id = account?.id;
+	// A limits check that waited behind another one asks again, in case access was turned off meanwhile.
+	if (purpose === "limits" && !usageAccess.allowed(harness)) return Promise.resolve(needsUsageAccessStatus());
 	if (accountChecks.has(key) || (id && signIns.has(id))) throw new Error("An account check or sign-in is already in progress.");
 	const controller = new AbortController(); accountChecks.set(key, controller);
+	// Limits are read only with usage access, and turning it off mid-check stops the check.
+	const readLimits = purpose !== "sign-in" && usageAccess.allowed(harness), untrack = readLimits ? usageAccess.track(harness, controller) : () => {};
 	const run = (async () => {
 		const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
 		const cwd = account?.configDirectory ?? app.getPath("userData");
-		const status = harness === "antigravity" ? await antigravityAccountStatus(account!, controller.signal) : harness === "cursor" ? await cursorAccountStatus(account?.configured ? await credentialVault.get(account.secretId ?? account.id) : undefined) : harness === "grok" ? await grokAccountStatus(cwd, account, signal) : await nativeAccountStatus(harness, cwd, account, signal);
+		let status: AccountStatus;
+		try { status = harness === "antigravity" ? await antigravityAccountStatus(account!, controller.signal, readLimits) : harness === "cursor" ? await cursorAccountStatus(account?.configured ? await credentialVault.get(account.secretId ?? account.id) : undefined) : await nativeAccountStatus(harness, cwd, account, signal, readLimits); }
+		catch (error) { if (revokedRead(controller.signal)) return needsUsageAccessStatus(); throw error; }
+		if (revokedRead(controller.signal)) return needsUsageAccessStatus();
 		if (shutdownStarted) throw new Error("The workspace is shutting down.");
 		if (account && status.authenticated !== null) { const current = workspaceRuntime.store.getAccounts().find(value => value.id === account.id); if (current) { current.configured = status.authenticated; workspaceRuntime.store.saveAccount(current); workspaceRuntime.onChange(workspaceRuntime.store.getOverview()); } }
 		return status;
-	})().finally(() => { accountChecks.delete(key); accountStatusRuns.delete(key); });
-	accountStatusRuns.set(key, run);
+	})().finally(() => { untrack(); accountChecks.delete(key); });
 	return run;
 }
 ipcMain.handle("workspace:check-agent", async (event, id: unknown) => {
@@ -1264,11 +1293,10 @@ ipcMain.handle("workspace:save-attachment", async (event, taskId: unknown, id: u
 	return true;
 });
 function harnessInstallations() {
-	return Promise.all((["codex", "claude", "opencode", "pi", "cursor", "grok", "antigravity"] as const).map(async harness => {
+	return Promise.all((["codex", "claude", "opencode", "pi", "cursor", "antigravity"] as const).map(async harness => {
 		try {
 			if (harness === "antigravity") return { harness, installed: true, version: await antigravityVersion() };
 			if (harness === "cursor") return { harness, installed: true, version: "SDK 1.0.31" };
-			if (harness === "grok") return { harness, installed: true, version: await harnessVersion(await resolveGrokCommand(), app.getPath("userData")) };
 			if (harness === "opencode") { const command = await resolveOpenCodeCommand(app.getPath("userData")); return { harness, installed: true, version: command.version }; }
 			const command = await resolveNativeCommand(harness, harness === "codex" ? "@openai/codex/bin/codex.js" : harness === "pi" ? piEntries : undefined);
 			const version = await harnessVersion(command, app.getPath("userData"));
@@ -1286,7 +1314,7 @@ ipcMain.handle("workspace:installations", async event => {
 // One check of the local agents for the window's pickers and for phones (see connectedHarnesses.ts).
 const connectedLocalHarnesses = cachedConnectedHarnesses({
 	installations: harnessInstallations,
-	authenticated: async harness => (await accountStatus(harness)).authenticated === true,
+	authenticated: async harness => (await accountStatus(harness, undefined, "sign-in")).authenticated === true,
 	signedInProfile: () => Boolean(antigravityProfile()),
 	models: async harness => { workspaceRuntime.assertHarnessAvailable(harness); return await discoverDesktopModels(harness); },
 });
@@ -1305,6 +1333,7 @@ ipcMain.handle("workspace:update-harness", async (event, harness: unknown) => {
 	if (!senderWindow(event) || (harness !== "codex" && harness !== "claude" && harness !== "pi")) throw new Error("Invalid harness update request.");
 	if (shutdownStarted) throw new Error("The workspace is shutting down.");
 	if (harnessUpdate) throw new Error("A harness update is already in progress.");
+	if (agentInstaller.busy()) throw new Error("Finish the install on the Welcome page first.");
 	if (modelChecks.has(harness)) throw new Error("Finish this harness's catalog check before updating it.");
 	const accounts = workspaceRuntime.store.getAccounts();
 	if ([...accountChecks.keys()].some(key => key === harness || accounts.some(account => account.id === key && account.harness === harness))) throw new Error("Finish this harness's account check before updating it.");
@@ -1328,6 +1357,58 @@ ipcMain.handle("workspace:cancel-harness-update", event => {
 ipcMain.handle("workspace:harness-update-status", event => {
 	if (!senderWindow(event)) throw new Error("Invalid harness update request.");
 	return harnessUpdate?.harness;
+});
+
+// The Welcome page: install and sign in to Claude Code, Codex and Antigravity. Vendor scripts put their CLIs in
+// per-user folders that a running app's PATH lacks, so those are added, and Phaseo's own agy copy lives in user data.
+process.env.PATH = pathWithVendorDirectories(process.env.PATH, vendorInstallDirectories(process.platform, homedir(), process.env));
+setManagedAntigravityDirectory(path.join(app.getPath("userData"), "tools", "antigravity", `${process.platform}-${process.arch}`));
+let antigravityRelease: { at: number; release?: AntigravityRelease } | undefined;
+const agentSetupDeps: AgentSetupDeps = {
+	// Not found (no executable, or no file on a POSIX PATH) is a missing CLI; a version check that fails or times out is not.
+	version: async harness => {
+		const launch = await resolveNativeCommand(harness, harness === "codex" ? "@openai/codex/bin/codex.js" : undefined);
+		if (process.platform !== "win32" && !findExecutableOnPath(harness)) throw new Error(`${vendorCliNames[harness]} is not installed.`);
+		try { return await harnessVersion(launch, app.getPath("userData")); }
+		catch { throw new AgentCheckFailedError(`Phaseo found ${vendorCliNames[harness]} but couldn't check its version. Check again in a moment.`); }
+	},
+	antigravity: () => resolveAntigravityInstallation(),
+	signedIn: async harness => {
+		if (workspaceRuntime.store.getAccounts().some(account => account.harness === harness && account.kind === "native" && account.configured && !account.archived)) return true;
+		// Codex and Claude Code also run on the login already on this computer; Antigravity only on Phaseo profiles.
+		return harness !== "antigravity" && (await accountStatus(harness)).authenticated === true;
+	},
+	// Google's manifest, read at most hourly; a failed read is retried next time.
+	latestAntigravity: async () => {
+		if (antigravityRelease && Date.now() - antigravityRelease.at < 3_600_000) return antigravityRelease.release;
+		const release = await latestAntigravityRelease();
+		antigravityRelease = release ? { at: Date.now(), release } : undefined;
+		return release;
+	},
+	runScript: (harness, signal) => runVendorInstall(harness, { signal, cwd: homedir() }),
+	installManaged: (release, signal, onProgress) => installManagedAntigravity({ directory: managedAntigravityDirectory()!, release, signal, onProgress }),
+	managedVersion: () => { const directory = managedAntigravityDirectory(); return directory ? managedAntigravity(directory)?.version : undefined; },
+};
+const agentInstaller = new AgentInstaller(agentSetupDeps);
+ipcMain.handle("workspace:agent-setup", async event => {
+	if (!senderWindow(event)) throw new Error("Untrusted workspace request.");
+	return agentSetupStates(agentSetupDeps);
+});
+ipcMain.handle("workspace:install-agent", async (event, harness: unknown, action: unknown) => {
+	if (!senderWindow(event) || !isSetupHarness(harness) || (action !== "install" && action !== "update") || (action === "update" && harness !== "antigravity")) throw new Error("Invalid install request.");
+	if (shutdownStarted) throw new Error("The workspace is shutting down.");
+	if (harnessUpdate) throw new Error("Finish the agent update in Settings → Agents first.");
+	await agentInstaller.start(harness, action);
+	// Pickers and phones see the new agent at once, not a minute later.
+	void connectedLocalHarnesses(true).catch(() => {});
+});
+ipcMain.handle("workspace:agent-install-status", event => {
+	if (!senderWindow(event)) throw new Error("Invalid install request.");
+	return agentInstaller.status();
+});
+ipcMain.handle("workspace:cancel-agent-install", event => {
+	if (!senderWindow(event)) throw new Error("Invalid install request.");
+	agentInstaller.cancel();
 });
 
 function getWindowState(window: BrowserWindow) {
@@ -1647,7 +1728,7 @@ app.whenReady().then(() => {
 	});
 	void phoneService.start().catch(() => {});
 	// Rows are written by a worker on its own connection, so a first read doesn't hold up the app.
-	transcriptScanner = new TranscriptScanner(workspaceRuntime.store, () => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:usage-changed"); }, { writer: () => new TranscriptWriter(workspaceRuntime.store.filename) });
+	transcriptScanner = new TranscriptScanner(workspaceRuntime.store, () => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:usage-changed"); }, { writer: () => new TranscriptWriter(workspaceRuntime.store.filename), allowed: harness => usageAccess.allowed(harness) });
 	// After the ledger's own start-up work, so a first read of large transcripts doesn't compete with opening the app.
 	setTimeout(() => { if (!shutdownStarted) void transcriptScanner?.scan(true).catch(() => {}); }, 5000).unref?.();
 	// Phaseo turns size compaction and output limits from the cached catalogue; a model not in it gets safe defaults.
@@ -1699,8 +1780,11 @@ app.whenReady().then(() => {
 	// Usage-limit recovery reads the reset time from the same limits Settings → Usage shows, unless a check is running.
 	workspaceRuntime.usageLimitReset = async (harness, accountId, model) => {
 		const account = accountId ? workspaceRuntime.store.getAccounts().find(value => value.id === accountId && value.harness === harness && value.kind === "native") : undefined;
-		if (accountChecks.has(accountId ?? harness) || shutdownStarted) return undefined;
-		return limitResetAt(await nativeAccountStatus(harness, account?.configDirectory ?? app.getPath("userData"), account, AbortSignal.timeout(30000)), Date.now(), model);
+		if (accountChecks.has(accountId ?? harness) || shutdownStarted || !usageAccess.allowed(harness)) return undefined;
+		const controller = new AbortController(), untrack = usageAccess.track(harness, controller);
+		try { return limitResetAt(await nativeAccountStatus(harness, account?.configDirectory ?? app.getPath("userData"), account, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)])), Date.now(), model); }
+		catch (error) { if (revokedRead(controller.signal)) return undefined; throw error; }
+		finally { untrack(); }
 	};
 	workspaceRuntime.browserTools = chatId => browserAgent.forChat(chatId);
 	// Your browser: the Phaseo extension in the person's Chrome, Edge or Brave connects to a localhost bridge; paired keys stay in the vault.

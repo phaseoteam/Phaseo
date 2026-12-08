@@ -242,6 +242,7 @@ println!("{}", response.body["text"]);
 | `response_format` | `json`, `text`, `srt`, `verbose_json`, `vtt` या `diarized_json`। |
 | `timestamp_granularities` | `word` और/या `segment`। |
 | `stream` | जहाँ मॉडल सपोर्ट करता है, ट्रांसक्रिप्ट बनते ही स्ट्रीम करें। |
+| `transcript_mode` | सिर्फ़ Cohere Transcribe मॉडल: `verbatim` (जैसा बोला गया) या `clean` (भराव वाले शब्द और अधूरी शुरुआतें हटाकर)। `clean` के लिए Cohere Transcribe 2 चाहिए। |
 
 पूरा स्कीमा [Transcriptions API संदर्भ](/hi/v1/api-reference/endpoint/audio-transcriptions) में है।
 

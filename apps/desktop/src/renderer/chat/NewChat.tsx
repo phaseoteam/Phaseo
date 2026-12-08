@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { pickerProjects } from "../../shared/projectShelf";
 import { BookOpen, Box, Bug, Check, ChevronDown, CircleDot, Code2, Columns3, LoaderCircle, FolderOpen, FolderPlus, Gauge, GitFork, Lightbulb, ListChecks, PenLine, Plug, PowerOff, Search, ShieldCheck, UserRound } from "lucide-react";
 import { isFactoryWorktree } from "../../shared/factory/projects";
 import { settingsProject } from "../../shared/projectSettings";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { ScrollArea } from "../components/ui/scroll-area";
-import type { Task } from "../../shared/workspace";
+import { retiredHarnesses, type Task } from "../../shared/workspace";
 import { errorText, usablePhaseoAccounts, useWorkspace } from "../app/workspace";
 import { useModelPreferences, type ModelSelection } from "../lib/modelPreferences";
 import { useModels } from "../lib/useModels";
@@ -35,6 +35,9 @@ import { newChatDraftEvent, newChatDraftKey, newChatIssueKey, type NewChatIssueL
 import { useWorktreeTarget, WorktreeTargetControls } from "./WorktreeTarget";
 import { OutOfUsageOffer } from "./OutOfUsageOffer";
 
+// Loaded when first shown: most windows never need it.
+const Welcome = lazy(() => import("../views/Welcome").then(module => ({ default: module.Welcome })));
+
 const suggestions = [
 	{ icon: PenLine, label: "Write", prompt: "Help me write " },
 	{ icon: Search, label: "Research a topic", prompt: "Research and summarise what's known about " },
@@ -49,7 +52,7 @@ function greeting() {
 }
 
 export function NewChat() {
-	const { api, overview, ready, command, setOverview, setError, mode, select, openCompare, saveCompareGroup, newChatProjectId, setNewChatProjectId, openSettings, openUsage } = useWorkspace();
+	const { api, overview, ready, command, setOverview, setError, mode, select, openCompare, saveCompareGroup, newChatProjectId, setNewChatProjectId, openSettings, openUsage, welcome, welcomeSkipped, closeWelcome } = useWorkspace();
 	const [draft, setDraft] = usePersistedState(newChatDraftKey, "");
 	// "Start a chat" on the Issues page: the issue the new chat links once it exists.
 	const [issueLink, setIssueLink] = usePersistedState<NewChatIssueLink | undefined>(newChatIssueKey, undefined);
@@ -88,7 +91,8 @@ export function NewChat() {
 		if (!code || !project || defaultsFor.current === project.id) return;
 		defaultsFor.current = project.id;
 		const settings = settingsProject(overview.projects, project.id)?.settings;
-		if (settings?.defaultModel) setSelections([settings.defaultModel]);
+		// A project default on a retired agent (Grok CLI) is skipped; new chats start with the last model picked instead.
+		if (settings?.defaultModel && !retiredHarnesses.includes(settings.defaultModel.harness)) setSelections([settings.defaultModel]);
 		if (settings?.defaultPermissionMode) setPermissionMode(settings.defaultPermissionMode);
 		if (settings?.defaultWorkspace) worktree.setMode(settings.defaultWorkspace);
 	}, [code, project, overview.projects, setPermissionMode, worktree]);
@@ -161,6 +165,7 @@ export function NewChat() {
 	// agent last time, and otherwise nothing, rather than a sign-in card that may vanish a moment later.
 	const signInUnknown = !known && !hasAgent && !hadAgent;
 	const needsSignIn = known && !hasAgent;
+	const showWelcome = needsSignIn && !welcomeSkipped;
 	const canSend = !busy && (!!message.text || attached.length > 0) && selections.length > 0 && !turnedOff && (!code || !!project) && (!fanOut || (!!worktree.createInWorktree && !triaging)) && (!triaging || (!!preparation && project?.id === preparation.projectId));
 
 	async function submit() {
@@ -223,7 +228,9 @@ export function NewChat() {
 
 	const addProject = () => { if (api) void api.chooseProject().then(state => { setOverview(state); const added = state.projects.find(value => !overview.projects.some(existing => existing.id === value.id)); if (added) setNewChatProjectId(added.id); }, reason => setError(errorText(reason))); };
 
-	if (signInUnknown) return <div className="h-full" />;
+	if (signInUnknown && !welcome) return <div className="h-full" />;
+	// The Welcome page sets up agents and Phaseo while none is signed in (a first launch), or when asked for.
+	if (welcome || showWelcome) return <Suspense fallback={<div className="h-full" />}><Welcome onClose={() => closeWelcome()} /></Suspense>;
 	if (needsSignIn) return <div className="flex h-full items-center justify-center p-8"><SignInCard onOpenSettings={() => openSettings("accounts")} /></div>;
 
 	const projectMenu = <DropdownMenu>
@@ -259,7 +266,7 @@ export function NewChat() {
 					{!compare && !fanOut && !turnedOff && selections.length === 1 && <OutOfUsageOffer selection={selections[0]} hidden={hidden} onChoose={next => setSelections([next])} />}
 				</>}
 				controls={<>
-					<ModelControl selections={selections} onChange={setSelections} onSettings={next => setSelections([next])} multiple={!code || (!!worktree.createInWorktree && !triaging)} agents={code} disabled={busy} openEvent={openModelPickerEvent} hidden={hidden}
+					<ModelControl selections={selections} onChange={setSelections} onSettings={next => setSelections([next])} multiple={!code || (!!worktree.createInWorktree && !triaging)} disabled={busy} openEvent={openModelPickerEvent} hidden={hidden}
 						footer={code ? <PermissionsFooterMenu value={shownPermission} onChange={changePermission} /> : undefined} />
 					{code && <ModeBlock menu={<ComposerOverflowMenu plan={plan} onPlan={on => setPlanMode(on ? "plan" : "code")} permission={shownPermission} onPermission={changePermission} />}>
 						<PermissionMenu always={false} value={shownPermission} onChange={changePermission} />

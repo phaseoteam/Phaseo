@@ -211,3 +211,24 @@ describe("AssemblyAI audio transcription schema", () => {
 		expect(AudioTranscriptionSchema.safeParse({ model: "whisper-1", file_url: "https://example.com/a.wav" }).success).toBe(false);
 	});
 });
+
+describe("Fish Audio audio transcription schema", () => {
+	it("accepts a file with a language and keyterms, or a URL on its own", () => {
+		const parsed = AudioTranscriptionSchema.parse({ model: "fish-audio/transcribe-2-pro", file: audioFile(), language: "pt-BR", keywords: ["Phaseo", "Ada Lovelace"] });
+		expect(parsed.keywords).toEqual(["Phaseo", "Ada Lovelace"]);
+		expect(AudioTranscriptionSchema.safeParse({ model: "fish-audio/transcribe-2-pro", file_url: "https://example.com/call.mp3" }).success).toBe(true);
+	});
+
+	it.each([
+		["no audio", {}, "file"],
+		["two audio sources", { file: audioFile(), file_url: "https://example.com/a.wav" }, "file"],
+		["more than 128 keyterms", { file: audioFile(), keywords: Array.from({ length: 129 }, (_, i) => `term${i}`) }, "keywords"],
+		["a keyterm over 50 characters", { file: audioFile(), keywords: ["x".repeat(51)] }, "keywords"],
+		["a keyterm over 8 words", { file: audioFile(), keywords: ["a b c d e f g h i"] }, "keywords"],
+		["a keyterm with a comma", { file: audioFile(), keywords: ["Smith, John"] }, "keywords"],
+	])("rejects %s", (_name, fields, expectedPath) => {
+		const result = AudioTranscriptionSchema.safeParse({ model: "fish-audio/transcribe-2-pro", ...fields });
+		expect(result.success).toBe(false);
+		if (!result.success) expect(result.error.issues.map((issue) => issue.path[0])).toContain(expectedPath);
+	});
+});

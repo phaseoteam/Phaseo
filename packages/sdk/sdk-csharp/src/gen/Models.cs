@@ -885,6 +885,9 @@ public sealed class AudioTranscriptionRequest
 	[JsonPropertyName("provider")]
 	public Dictionary<string, object>? Provider { get; set; }
 
+	[JsonPropertyName("transcript_mode")]
+	public string? TranscriptMode { get; set; }
+
 }
 
 public sealed class AudioTranscriptionResponse

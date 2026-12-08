@@ -13,6 +13,7 @@ import {
 } from "@/lib/auth/authOrigin";
 import { sanitizeReturnUrl } from "@/lib/auth/return-url";
 import { finalizePostLogin } from "@/lib/auth/post-login";
+import { sendConfirmationEmail } from "@/lib/server/confirmationEmail";
 import {
 	buildStartSsoRequest,
 	mapSsoAuthErrorMessage,
@@ -128,6 +129,12 @@ export const handlePasswordSignIn = createServerFn({ method: "POST" })
 		const inDialog = formData.get("surface") === "dialog";
 		const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 		if (error) {
+			// Right password, unconfirmed email: send a fresh code and ask for it in place. Supabase
+			// only reports this once the password matches, so it reveals nothing to a guesser.
+			if (inDialog && (error as { code?: string }).code === "email_not_confirmed") {
+				await sendConfirmationEmail(email, safeReturnUrl, locale);
+				return { step: "verify-email" as const };
+			}
 			// The sign-in dialog shows the error in place instead of loading /sign-in.
 			if (inDialog) return { error: "auth-failed" as const };
 			redirect(

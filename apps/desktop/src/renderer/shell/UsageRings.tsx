@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pin, RotateCw } from "lucide-react";
 import { useWorkspace } from "../app/workspace";
 import { HarnessLogo } from "../components/HarnessLogo";
@@ -9,9 +9,10 @@ import { cn } from "../lib/utils";
 import { RedactedText } from "../components/RedactedText";
 import { AccountChip, providerNames } from "../settings/UsageLimits";
 import { resetText } from "../settings/UsageMeters";
-import { checkAllUsage, refreshUsageIfStale, usageAccounts, usageChecking, usageLocals, useUsageLimits } from "../settings/usageLimitsStore";
+import { checkAllUsage, newUsageSource, refreshUsageIfStale, usageAccounts, usageChecking, usageLocals, useUsageLimits } from "../settings/usageLimitsStore";
 import { rankRings, usagePools, usageRings, sidebarRings, type ProviderRings, type RingAccount, type UsageProvider, type UsageRing } from "../settings/usagePools";
 import { formatRelativeTime } from "@phaseo/app-kit/format";
+import { useUsageAccess } from "../settings/usageAccess";
 
 const minute = 60_000;
 /** Colour only says how much is left, never which provider: the logo beside each pair does that. */
@@ -77,9 +78,9 @@ function PairLine({ pair, open, pinned, onToggle, onPin }: { pair: ProviderRings
 		<div className="group flex items-center gap-0.5 rounded-md hover:bg-muted/60">
 			<button type="button" aria-expanded={open} onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
 				<Logo provider={pair.provider} />
-				<span title={pair.accounts.length > 1 ? `${name} · ${pair.accounts.length} accounts` : name} className="min-w-0 flex-1 truncate"><span className="font-medium">{providerNames[pair.provider]}</span>{pair.tier && <span className="text-muted-foreground"> {planName(pair)}</span>}{pair.accounts.length > 1 && <span className="text-muted-foreground"> · {pair.accounts.length}</span>}</span>
+				<span title={pair.accounts.length > 1 ? `${name}, ${pair.accounts.length} accounts` : name} className="min-w-0 flex-1 truncate"><span className="font-medium">{providerNames[pair.provider]}</span>{pair.tier && <span className="text-muted-foreground"> {planName(pair)}</span>}{pair.accounts.length > 1 && <span className="text-muted-foreground">, {pair.accounts.length} accounts</span>}</span>
 				<RingPair rings={pair} size={18} />
-				<span className="shrink-0 text-right whitespace-nowrap tabular-nums">{rings.map((ring, index) => <Fragment key={ring.label}>{index > 0 && <span className="text-muted-foreground"> · </span>}<span className={ring.remaining <= 25 ? tone(ring.remaining) : "text-muted-foreground"}>{shortLabel(ring.label)} {ring.remaining}%</span></Fragment>)}</span>
+				<span className="flex shrink-0 gap-2 whitespace-nowrap tabular-nums">{rings.map(ring => <span key={ring.label} className={ring.remaining <= 25 ? tone(ring.remaining) : "text-muted-foreground"}>{shortLabel(ring.label)} {ring.remaining}%</span>)}</span>
 			</button>
 			<button type="button" aria-label={pinned ? `Unpin ${name} from the sidebar` : `Pin ${name} to the sidebar`} aria-pressed={pinned} title={pinned ? "Pinned to the sidebar" : "Pin to the sidebar"} onClick={onPin}
 				className={cn("grid size-6 shrink-0 place-items-center rounded-md hover:bg-muted hover:text-foreground focus-visible:opacity-100", pinned ? "text-foreground" : "text-muted-foreground opacity-0 group-hover:opacity-100")}><Pin className={cn("size-3", pinned && "fill-current")} /></button>
@@ -102,22 +103,25 @@ const Heading = ({ children }: { children: string }) => <h3 className="flex item
 export function UsageRings() {
 	const { api, overview, openUsage, selectedId } = useWorkspace();
 	const limits = useUsageLimits();
+	// Also keeps every window's answers current; an agent without usage access has no rings, even from a kept reading.
+	const access = useUsageAccess();
 	const locals = useMemo(() => usageLocals(overview.accounts), [overview.accounts]);
 	const [now, setNow] = useState(() => Date.now());
 	useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), minute); return () => window.clearInterval(timer); }, []);
 	const [pins, setPins] = usePersistedState<string[]>("phaseo.desktop.usagePins", []);
 	const [opened, setOpened] = useState<string[]>([]);
-	const rings = useMemo(() => usageRings(usagePools(usageAccounts(locals, limits)), now), [locals, limits, now]);
+	const rings = useMemo(() => usageRings(usagePools(usageAccounts(locals, limits, access)), now), [locals, limits, access, now]);
 	// What is in use: the open chat's agent and anything running now.
 	const inUse = useMemo(() => new Set(overview.tasks.filter(task => task.id === selectedId || task.status === "running").map(task => task.harness as UsageProvider)), [overview.tasks, selectedId]);
 	const ranked = useMemo(() => rankRings(rings, { inUse, pinned: new Set(pins) }), [rings, inUse, pins]);
 	const { shown: row, hidden } = sidebarRings(ranked), shown = row.length;
 	// A check that failed (an agent timing out, a hub offline) is tried again; only finding no subscription stops checks.
 	const failed = Object.values(limits.statuses).some(status => typeof status === "object" && "error" in status) || Object.values(limits.snapshots).some(snapshot => typeof snapshot === "object" && Boolean(snapshot.error));
-	const newSource = locals.some(local => !limits.statuses[local.key]);
+	// A login without usage access has no reading once access is off; it isn't a new source to check.
+	const newSource = newUsageSource(locals, limits.statuses, access);
 	const busy = usageChecking(limits);
 	const tracked = rings.length > 0 || limits.checkedAt === undefined || failed || newSource;
-	const refresh = (maxAge: number) => { if (api && tracked) refreshUsageIfStale(api, locals, maxAge); };
+	const refresh = (maxAge: number) => { if (api && tracked) refreshUsageIfStale(api, locals, maxAge, access); };
 	useEffect(() => { if (!busy) refresh(5 * minute); }, [api, newSource, busy]);
 	// A turn that ends has used some of the window, so the rings are read again then.
 	const running = overview.tasks.filter(task => task.status === "running").length, previous = useRef(running);

@@ -119,6 +119,10 @@ export default function EmailPassword({
 						openAuthDialog({ step: "mfa", returnUrl: returnUrl ?? "/" });
 						return;
 					}
+					if (result?.step === "verify-email") {
+						openAuthDialog({ step: "verify-email", returnUrl: returnUrl ?? "/", email: String(formData.get("email") ?? "").trim() });
+						return;
+					}
 					if (result?.error) {
 						setPassword("");
 						setShowPassword(false);

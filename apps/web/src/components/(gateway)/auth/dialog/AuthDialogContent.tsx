@@ -12,6 +12,7 @@ import { SignUp } from "../sign-up/SignUp";
 import { MfaStep } from "./MfaStep";
 import { ResetPasswordStep } from "./ResetPasswordStep";
 import { SsoStep } from "./SsoStep";
+import { VerifyEmailStep } from "./VerifyEmailStep";
 import type { AuthDialogState } from "./authDialogStore";
 import { useFocusAnchor, useStepHeightTransition } from "./dialogMotion";
 
@@ -39,6 +40,14 @@ function StepView({ state, locale }: { state: AuthDialogState; locale: PublicLoc
 	switch (state.step) {
 		case "sign-up":
 			return <SignUp returnUrl={state.returnUrl} locale={locale} surface="dialog" Heading={DialogTitle} />;
+		case "verify-email":
+			// The address lives in memory only, so after a page reload fall back to sign-in with
+			// the "check your inbox" notice (signing in there sends a fresh code).
+			return state.email ? (
+				<VerifyEmailStep email={state.email} returnUrl={state.returnUrl} locale={locale} Heading={DialogTitle} />
+			) : (
+				<SignInStep state={{ ...state, notice: "check-email" }} locale={locale} />
+			);
 		case "sso":
 			return <SsoStep returnUrl={state.returnUrl} locale={locale} Heading={DialogTitle} />;
 		case "mfa":
@@ -59,7 +68,8 @@ export default function AuthDialogContent({
 }) {
 	const locale = useLocale() as PublicLocale;
 	// The two-factor and new-password steps belong to a session that is already signed in.
-	const startsNewSession = state.step === "sign-in" || state.step === "sign-up" || state.step === "sso";
+	const startsNewSession =
+		state.step === "sign-in" || state.step === "sign-up" || state.step === "verify-email" || state.step === "sso";
 
 	// Motion: keep what the user is interacting with still while the step resizes, and
 	// animate the height between steps (dialogMotion.ts).

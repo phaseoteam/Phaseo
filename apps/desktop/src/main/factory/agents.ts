@@ -7,23 +7,23 @@ import type { AgentProfile, WorkItem } from "../../shared/factory/types";
  */
 
 /** Harnesses a stage can run on: the ones agents can delegate to by name. */
-export const factoryHarnesses = ["claude", "codex", "phaseo", "opencode", "pi", "cursor", "grok"] as const satisfies readonly Harness[];
+export const factoryHarnesses = ["claude", "codex", "phaseo", "opencode", "pi", "cursor"] as const satisfies readonly Harness[];
 /**
  * Harnesses Factory runs on a pull request from a fork: the ones kept from loading the checkout's own settings, hooks and MCP
- * servers (Task.untrustedCheckout). Codex, Grok and ACP agents load a repository's config whatever they're told, and it can
+ * servers (Task.untrustedCheckout). Codex and ACP agents load a repository's config whatever they're told, and it can
  * run code on this computer. Issues and pull requests from the repository itself take any harness.
  */
 export const forkSafeHarnesses = ["claude", "cursor", "pi", "opencode", "phaseo"] as const satisfies readonly Harness[];
 
 const forkSafe = (harness: Harness) => (forkSafeHarnesses as readonly Harness[]).includes(harness);
-const unsafeName = (harness: Harness) => ({ codex: "Codex", grok: "Grok", antigravity: "Antigravity" } as Partial<Record<Harness, string>>)[harness];
+const unsafeName = (harness: Harness) => ({ codex: "Codex", antigravity: "Antigravity" } as Partial<Record<Harness, string>>)[harness];
 const loadsOwnConfig = (name: string | undefined) => `it loads the repository's own ${name ? `${name} settings` : "settings"}, which can run code on this computer`;
 
 /** Refuses, before any thread is made, an agent that would load a fork's own config. */
 export function assertForkSafe(item: Pick<WorkItem, "kind" | "fork">, harness: Harness) {
 	if (item.kind !== "pull" || !item.fork || forkSafe(harness)) return;
 	const name = unsafeName(harness);
-	throw new Error(`Factory can't run ${name ?? "an ACP agent"} on a pull request from a fork: ${loadsOwnConfig(name)}. Choose Claude, Cursor, Pi, OpenCode or Phaseo for Factory, or review this pull request yourself.`);
+	throw new Error(`Factory can't run ${name ?? "an ACP agent"} on a pull request from a fork: ${loadsOwnConfig(name)}. Choose Claude, Grok Build, Pi, OpenCode or Phaseo for Factory, or review this pull request yourself.`);
 }
 
 /**
@@ -33,10 +33,10 @@ export function assertForkSafe(item: Pick<WorkItem, "kind" | "fork">, harness: H
 export function assertForkCheckoutSafe(task: Pick<Task, "forkCheckout">, harness: Harness) {
 	if (!task.forkCheckout || forkSafe(harness)) return;
 	const name = unsafeName(harness);
-	throw new Error(`This thread works on a pull request from a fork, so it can't run ${name ?? "an ACP agent"}: ${loadsOwnConfig(name)}. Choose Claude, Cursor, Pi, OpenCode or Phaseo.`);
+	throw new Error(`This thread works on a pull request from a fork, so it can't run ${name ?? "an ACP agent"}: ${loadsOwnConfig(name)}. Choose Claude, Grok Build, Pi, OpenCode or Phaseo.`);
 }
 
-/** Phaseo and Cursor run only on a connected account; the rest also run on the harness's own sign-in. */
+/** Phaseo and Grok Build run only on a connected account; the rest also run on the harness's own sign-in. */
 const accountRequired = (harness: Harness) => harness === "phaseo" || harness === "cursor";
 /** A catalog can list hundreds of models; the picker offers this many per account, current ones first. */
 const MODELS_PER_ACCOUNT = 30;
@@ -64,7 +64,7 @@ const usable = (account: Account, harness: Harness) => account.harness === harne
 
 /** The reasoning levels a model takes, and which setting carries the chosen one, the way the composer reads them. */
 export function effortsOf(harness: Harness, model: ModelOption): Pick<AgentProfile, "efforts" | "defaultEffort" | "effortSetting"> {
-	if (harness === "codex" || harness === "grok") {
+	if (harness === "codex") {
 		const efforts = model.reasoningEfforts?.map((effort) => effort.id) ?? [];
 		return efforts.length ? { efforts, defaultEffort: model.defaultReasoningEffort, effortSetting: "reasoningEffort" } : {};
 	}
@@ -90,7 +90,7 @@ export function agentFor(harness: Harness, account: Account | undefined, model: 
 }
 
 /**
- * The thread settings that carry an agent's effort: Codex and Grok take `reasoningEffort`; the others a model option, as
+ * The thread settings that carry an agent's effort: Codex takes `reasoningEffort`; the others a model option, as
  * the composer stores them. An effort the model doesn't offer is left out, so the harness uses its own.
  */
 export function effortSettings(agent: Pick<AgentProfile, "effort" | "efforts" | "effortSetting">): { reasoningEffort?: string; modelOptions?: ModelOptionValues } {

@@ -291,8 +291,6 @@ const piSummary="## Saved context\n\nKeep <untrusted> 世界 and the original fi
 seed.prepare("INSERT INTO tasks VALUES (?, ?)").run("design-pi-compaction",JSON.stringify({...codeExample,id:"design-pi-compaction",title:"Review Pi compaction",harness:"pi",mode:"chat",pinned:false,nativeSessionId:"/owned/pi-session.jsonl",messages:codeExample.messages.map(message=>({...message,attachments:undefined})),activities:[{id:"native-pi-result",type:"compaction",title:"Context compaction",status:"completed",summary:piSummary,text:JSON.stringify(piCompactionResult,null,2)}]}));
 const settingsTask = JSON.parse(seed.prepare("SELECT data FROM tasks WHERE id = ?").get("design-example").data);
 seed.prepare("INSERT INTO tasks VALUES (?, ?)").run("design-settings", JSON.stringify({ ...settingsTask, id: "design-settings", title: "Review workspace plan", pinned: false, harness: "acp", agentId: "design-agent", mode: "plan", nativeModels: [{ id: "grok-fixture-b", name: "Fixture B", default: true, reasoningEfforts: [{ id: "high", description: "High" }, { id: "low", description: "Low" }], defaultReasoningEffort: "high" }], nativeModes: [{ id: "plan", name: "Plan", default: true }] }));
-const grokSettings = JSON.parse(seed.prepare("SELECT data FROM tasks WHERE id = ?").get("design-settings").data);
-seed.prepare("INSERT INTO tasks VALUES (?, ?)").run("design-grok-settings", JSON.stringify({ ...grokSettings, id: "design-grok-settings", title: "Review Grok reasoning", harness: "grok", agentId: undefined }));
 seed.prepare("INSERT INTO tasks VALUES (?, ?)").run("design-queue", JSON.stringify({ ...settingsTask, id: "design-queue", title: "Review queued messages", pinned: false, harness: "phaseo", mode: "chat", queue: Array.from({length:12},(_,index)=>({id:"queued-"+index,text:"Queued instruction "+index+": "+"Long message content ".repeat(15),createdAt:now})) }));
 seed.prepare("INSERT INTO tasks VALUES (?, ?)").run("design-requests", JSON.stringify({ ...codeExample, id: "design-requests", title: "Review agent requests", pinned: false, approvals: [{ id: "design-approval", method: "tool", description: "Inspect the requested files\n"+"Requested file detail\n".repeat(20) }], questions: [{id:"design-question",questions:[{id:"direction",header:"Direction",question:"Which approach should the agent take?",options:[{label:"Focused",description:"Apply the requested change."},{label:"Explore",description:"Compare approaches before implementing."}]}]}] }));
 seed.exec("CREATE TABLE accounts (id TEXT PRIMARY KEY, data TEXT NOT NULL)");
@@ -326,7 +324,7 @@ ipcMain.removeHandler("workspace:editors");
 ipcMain.handle("workspace:editors",()=>[{id:"vscode",name:"VS Code",available:true},{id:"cursor",name:"Cursor",available:true},{id:"zed",name:"Zed",available:false}]);
 ipcMain.removeHandler("workspace:open-project");
 ipcMain.handle("workspace:open-project",async(_event,id,request)=>{editorCalls.push({id,...request});await new Promise((resolve,reject)=>{pendingEditor={resolve,reject};});});
-const installationFixture=[{harness:"codex",installed:true},{harness:"claude",installed:true},{harness:"opencode",installed:true,version:"2.0.22"},{harness:"pi",installed:false,error:"Owned unavailable installation: <untrusted> 世界"},{harness:"cursor",installed:true,version:"SDK 1.0.31"},{harness:"grok",installed:true}];
+const installationFixture=[{harness:"codex",installed:true},{harness:"claude",installed:true},{harness:"opencode",installed:true,version:"2.0.22"},{harness:"pi",installed:false,error:"Owned unavailable installation: <untrusted> 世界"},{harness:"cursor",installed:true,version:"SDK 1.0.31"}];
 let installationCalls=0,holdInstallations=false,failInstallations=false,emptyInstallations=false,releaseInstallations;
 ipcMain.removeHandler("workspace:installations");
 ipcMain.handle("workspace:installations",async()=>{installationCalls++;if(holdInstallations)await new Promise(resolve=>{releaseInstallations=resolve;});if(failInstallations){failInstallations=false;throw Error("Owned installation discovery failure");}return emptyInstallations?[]:installationFixture;});
@@ -348,12 +346,12 @@ ipcMain.handle("workspace:overview",async event=>{
 });
 const originalAccountStatus=ipcMain._invokeHandlers.get("workspace:account-status");
 ipcMain.removeHandler("workspace:account-status");
-ipcMain.handle("workspace:account-status",(event,harness,id)=>harness==="codex"&&!id?{checkedAt:now,authenticated:true,identity:"fixture@example.invalid",plan:"Fixture subscription",ordinaryUsageAllowed:false,usage:[{id:"fixture",name:"Included usage",spendControlReached:false,primary:{usedPercent:25,windowDurationMins:300,resetsAt:Math.floor(Date.now()/1000)+3600},secondary:{usedPercent:80,windowDurationMins:10080,resetsAt:null}},{id:"unavailable",name:"Other usage",spendControlReached:null,primary:null,secondary:null}]}:originalAccountStatus(event,harness,id));
+ipcMain.handle("workspace:account-status",(event,harness,id,purpose)=>harness==="codex"&&!id?{checkedAt:now,authenticated:true,identity:"fixture@example.invalid",plan:"Fixture subscription",ordinaryUsageAllowed:false,usage:[{id:"fixture",name:"Included usage",spendControlReached:false,primary:{usedPercent:25,windowDurationMins:300,resetsAt:Math.floor(Date.now()/1000)+3600},secondary:{usedPercent:80,windowDurationMins:10080,resetsAt:null}},{id:"unavailable",name:"Other usage",spendControlReached:null,primary:null,secondary:null}]}:originalAccountStatus(event,harness,id,purpose));
 const originalModels=ipcMain._invokeHandlers.get("workspace:models");
 ipcMain.removeHandler("workspace:models");
 let failModels=false,holdModels=false,releaseModels,modelCalls=0;
 ipcMain.handle("workspace:models",async(event,harness,...args)=>{
- if(!["codex","grok"].includes(harness))return originalModels(event,harness,...args);
+ if(harness!=="codex")return originalModels(event,harness,...args);
  modelCalls++;if(failModels){failModels=false;throw Error("Owned model catalogue failure");}
  if(holdModels){holdModels=false;await new Promise(resolve=>{releaseModels=resolve});}
  return [{id:"fixture-model",name:"Fixture model",default:true,defaultReasoningEffort:"fixture-low",reasoningEfforts:[{id:"fixture-high",description:"High"},{id:"fixture-low",description:"Low"}]}];
@@ -447,17 +445,6 @@ try {
         if(cardLayout.some(card=>card.radius!=="24px"||card.headers.some(header=>header.padding!=="20px 20px 0px"||header.border!=="0px")||card.headings.some(margin=>margin!=="0px")))throw new Error("Panel shape or heading spacing differs from the web card treatment.");
         const selectLayout = await window.webContents.executeJavaScript(`(()=>{const controls=Array.from(document.querySelectorAll('.page select,.task-workspace select'));return {scheme:getComputedStyle(document.documentElement).colorScheme,identity:document.querySelector('.workspace-identity')?.tagName,controls:controls.map(e=>{const s=getComputedStyle(e);return {appearance:s.appearance,padding:parseFloat(s.paddingRight),arrow:s.backgroundImage!=='none',font:s.fontFamily}})}})()`);
         if(selectLayout.scheme!==theme||selectLayout.identity!=="DIV"||selectLayout.controls.some(control=>control.appearance!=="none"||control.padding<34||!control.arrow||!control.font.includes("Montserrat")))throw new Error("Select controls diverge from the website treatment: "+JSON.stringify(selectLayout));
-        if(page==="Tasks"){
-          await window.webContents.executeJavaScript(`(()=>{const select=Array.from(document.querySelectorAll('.task-create-fields label')).find(label=>label.textContent.startsWith('Harness')).querySelector('select');select.value='grok';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
-          for(let attempt=0;!await window.webContents.executeJavaScript(`Boolean(document.querySelector('select[aria-label="Initial reasoning effort"] option[value="fixture-high"]'))`);attempt++){if(attempt>50)throw Error('Grok initial reasoning did not render');await new Promise(resolve=>setTimeout(resolve,20));}
-          if(!await window.webContents.executeJavaScript(`(()=>{const mode=Array.from(document.querySelectorAll('.task-create-fields label')).find(label=>label.textContent.startsWith('Mode')).querySelector('select');return mode.value==='plan'&&!mode.querySelector('option[value="chat"]')})()`))throw Error('Grok setup must exclude Chat and switch to Plan');
-          await window.webContents.executeJavaScript(`(()=>{const select=document.querySelector('select[aria-label="Initial reasoning effort"]');select.value='fixture-high';select.dispatchEvent(new Event('change',{bubbles:true}));select.scrollIntoView({block:'nearest'});})()`);
-          await window.webContents.executeJavaScript(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
-          writeFileSync(path.join(output,width+'-'+theme+'-grok-initial-settings.png'),(await window.webContents.capturePage()).toPNG());
-          await window.webContents.executeJavaScript(`(()=>{const select=Array.from(document.querySelectorAll('.task-create-fields label')).find(label=>label.textContent.startsWith('Harness')).querySelector('select');select.value='codex';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
-          await new Promise(resolve=>setTimeout(resolve,100));
-          if(!await window.webContents.executeJavaScript(`document.querySelector('select[aria-label="Initial reasoning effort"]').value===''`))throw Error('Changing harness must clear prior effort');
-        }
         if(page==="Terminals"){
           // Saved transcripts are not listed any more: a terminal closes when its process exits.
           // The surface opens empty with a New terminal action, and one terminal fills it with a floating action cluster.
@@ -589,10 +576,11 @@ try {
           await auditEditorSelection(window,output,width,theme,"mcp");
         }
         if (page === "Accounts") {
-          await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.accounts-page article')).find(article=>article.textContent.includes('Codex local login')).querySelector('button').click()`);
-          for(let attempt=0;;attempt++){if(await window.webContents.executeJavaScript(`document.querySelectorAll('.account-status progress').length===2`))break;if(attempt>50)throw new Error("Account usage fixture did not render.");await new Promise(resolve=>setTimeout(resolve,100));}
-          const usageLayout=await window.webContents.executeJavaScript(`(()=>{const status=document.querySelector('.account-status');return {meters:Array.from(status.querySelectorAll('progress')).map(meter=>({value:meter.value,width:meter.clientWidth,parent:meter.parentElement.clientWidth})),blocked:status.textContent.includes('Included usage is blocked.'),unknown:status.textContent.includes('Primary window: unavailable'),weekly:status.textContent.includes('7 days')}})()`);
-          if(usageLayout.meters[0].value!==75||usageLayout.meters[1].value!==20||usageLayout.meters.some(meter=>meter.width!==meter.parent)||!usageLayout.blocked||!usageLayout.unknown||!usageLayout.weekly)throw new Error("Account usage values or layout are inconsistent.");
+          await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.accounts-page article')).find(article=>article.textContent.includes('Codex login')).querySelector('button').click()`);
+          for(let attempt=0;;attempt++){if(await window.webContents.executeJavaScript(`document.querySelectorAll('.account-status [role="progressbar"]').length===2`))break;if(attempt>50)throw new Error("Account usage fixture did not render.");await new Promise(resolve=>setTimeout(resolve,100));}
+          const usageLayout=await window.webContents.executeJavaScript(`(()=>{const status=document.querySelector('.account-status');return {meters:Array.from(status.querySelectorAll('[role="progressbar"]')).map(meter=>({value:Number(meter.getAttribute('aria-valuenow')),width:meter.clientWidth,parent:meter.parentElement.clientWidth})),blocked:status.textContent.includes('Included usage is used up'),unknown:status.textContent.includes('Other usage: no limit reported'),weekly:status.textContent.includes('Weekly'),signedIn:status.textContent.includes('Signed in as fixture@example.invalid on Fixture subscription')&&!status.textContent.includes('·')}})()`);
+          // Meters report the share used (aria-valuenow), so 25% and 80% used in the fixture.
+          if(usageLayout.meters[0].value!==25||usageLayout.meters[1].value!==80||usageLayout.meters.some(meter=>meter.width!==meter.parent)||!usageLayout.blocked||!usageLayout.unknown||!usageLayout.weekly||!usageLayout.signedIn)throw new Error("Account usage values or layout are inconsistent.");
           await window.webContents.executeJavaScript(`document.querySelector('.account-status').scrollIntoView({block:'nearest'});new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
           writeFileSync(path.join(output,`${width}-${theme}-account-usage.png`),(await window.webContents.capturePage()).toPNG());
 
@@ -667,14 +655,6 @@ try {
           await auditPiCompaction(window,output,width,theme);
           await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.task-row')).find(row=>row.textContent.includes('Review workspace plan')).click()`);
           await new Promise(resolve => setTimeout(resolve, 100));
-          await window.webContents.executeJavaScript(`document.querySelector('button[aria-label="Task settings"]').click()`);
-          await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.task-row')).find(row=>row.textContent.includes('Review Grok reasoning')).click()`);
-          await new Promise(resolve=>setTimeout(resolve,100));
-          await window.webContents.executeJavaScript(`document.querySelector('button[aria-label="Task settings"]').click()`);
-          await new Promise(resolve=>setTimeout(resolve,100));
-          const grokReady = await window.webContents.executeJavaScript(`(()=>{const reasoning=document.querySelector('select[aria-label="Reasoning effort"]'),mode=document.querySelector('select[aria-label="Task mode"]');return reasoning?.querySelector('option[value="low"]') && !mode?.querySelector('option[value="chat"]') && document.querySelector('.task-title')?.value==='Review Grok reasoning'})()`);
-          if(!grokReady) throw new Error("Grok reasoning settings did not render.");
-          writeFileSync(path.join(output, `${width}-${theme}-grok-settings.png`), (await window.webContents.capturePage()).toPNG());
           await window.webContents.executeJavaScript(`document.querySelector('button[aria-label="Task settings"]').click()`);
           await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.task-row')).find(row=>row.textContent.includes('Review workspace plan')).click()`);
           await new Promise(resolve=>setTimeout(resolve,100));

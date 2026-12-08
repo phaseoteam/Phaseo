@@ -1,6 +1,8 @@
 import { useEffect, useMemo } from "react";
 import { formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
 import type { Harness, ModelOption } from "../../shared/workspace";
+import { usageAllowed } from "../../shared/usageAccess";
+import { grantedReadings, usageAccessEpoch, useUsageAccess } from "../settings/usageAccess";
 import { limitResetAt, otherLogins, outOfUsage, perMillionPrice, phaseoContinuation } from "../../shared/usageLimitRecovery";
 import { usablePhaseoAccounts, useWorkspace } from "../app/workspace";
 import { useModelPreferences, type ModelSelection } from "../lib/modelPreferences";
@@ -8,7 +10,7 @@ import { useModels } from "../lib/useModels";
 import { checkUsageLocal, usageLocals, useUsageLimits } from "../settings/usageLimitsStore";
 
 export type ContinueOffer = { key: string; label: string; selection: ModelSelection; /** " at $3/$15 per million tokens" for offers that cost money. */ price?: string };
-const planHarnesses: Harness[] = ["codex", "claude", "cursor", "grok"];
+const planHarnesses: Harness[] = ["codex", "claude", "cursor"];
 // A reading older than this is checked again before it decides what to offer.
 const STALE_MS = 10 * 60 * 1000;
 const asked = new Map<string, number>();
@@ -26,18 +28,21 @@ export function useContinueOffers(current: ModelSelection | undefined, enabled =
 	const plan = enabled && !!current && planHarnesses.includes(current.harness);
 	const harness = plan ? current!.harness : undefined;
 	const logins = useMemo(() => harness ? usageLocals(overview.accounts).filter(login => login.harness === harness) : [], [harness, overview.accounts]);
+	const access = useUsageAccess(), allowed = !!harness && usageAllowed(access, harness);
+	const readings = grantedReadings(kept.statuses, harness, access);
 	useEffect(() => {
-		if (!api) return;
+		// Without usage access nothing is read. The throttle starts over each time access is turned off, so allowing it
+		// again asks at once.
+		if (!api || !allowed) return;
 		for (const login of logins) {
-			const reading = kept.statuses[login.key];
-			const fresh = reading && !("error" in reading) && Date.now() - Date.parse(reading.checkedAt) < STALE_MS;
+			const reading = readings[login.key], asking = `${login.key}:${usageAccessEpoch(login.harness)}`;
+			const fresh = reading && Date.now() - Date.parse(reading.checkedAt) < STALE_MS;
 			// Each check runs the agent's CLI, so a failing login is not asked again on every render.
-			if (fresh || statuses[login.key] === "checking" || Date.now() - (asked.get(login.key) ?? 0) < STALE_MS) continue;
-			asked.set(login.key, Date.now());
+			if (fresh || statuses[login.key] === "checking" || Date.now() - (asked.get(asking) ?? 0) < STALE_MS) continue;
+			asked.set(asking, Date.now());
 			void checkUsageLocal(api, login);
 		}
-	}, [api, logins, kept.statuses, statuses]);
-	const readings = Object.fromEntries(Object.entries(kept.statuses).flatMap(([key, value]) => "error" in value ? [] : [[key, value]]));
+	}, [api, logins, kept.statuses, statuses, allowed]);
 	const own = current ? readings[current.accountId ?? current.harness] : undefined;
 	const exhausted = plan && !!own && own.authenticated === true && outOfUsage(own, Date.now(), current?.model);
 	const phaseoAccount = usablePhaseoAccounts(overview)[0];
@@ -54,12 +59,9 @@ export function useContinueOffers(current: ModelSelection | undefined, enabled =
 	return { exhausted, resetsAt, offers };
 }
 
-/** One link per offer, "Continue on Work login" or "Continue on Phaseo Claude Sonnet 4.5 at $3/$15 per million tokens". */
+/** One link per offer, "Continue on Work login" or "Continue on Phaseo Claude Sonnet 4.5 at $3/$15 per million tokens"; the row's gap spaces them. */
 export function ContinueOfferLinks({ offers, verb, busy, onChoose }: { offers: ContinueOffer[]; verb: string; busy?: boolean; onChoose: (offer: ContinueOffer) => void }) {
-	return <>{offers.map(offer => <span key={offer.key} className="contents">
-		<span aria-hidden>·</span>
-		<button type="button" disabled={busy} onClick={() => onChoose(offer)} className="font-medium text-foreground hover:underline disabled:text-muted-foreground disabled:no-underline">
-			{verb} {offer.label}{offer.price && <span className="font-normal text-muted-foreground">{offer.price}</span>}
-		</button>
-	</span>)}</>;
+	return <>{offers.map(offer => <button key={offer.key} type="button" disabled={busy} onClick={() => onChoose(offer)} className="font-medium text-foreground hover:underline disabled:text-muted-foreground disabled:no-underline">
+		{verb} {offer.label}{offer.price && <span className="font-normal text-muted-foreground">{offer.price}</span>}
+	</button>)}</>;
 }

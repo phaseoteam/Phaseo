@@ -364,6 +364,7 @@ public final class Models {
 		public String model;
 		public java.util.List<String> models;
 		public Object provider;
+		public Object transcript_mode;
 	}
 
 	public static class AudioTranscriptionResponse {

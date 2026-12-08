@@ -312,6 +312,16 @@
 		}
 	},
 	"_strings": {
+		"Cohere Transcribe models only. verbatim keeps the speech as spoken; clean removes filler words and false starts, and needs Cohere Transcribe 2.": {
+			"es": "Solo para los modelos Cohere Transcribe. verbatim conserva el habla tal como se dijo; clean elimina las muletillas y los arranques en falso, y requiere Cohere Transcribe 2.",
+			"fr": "Modèles Cohere Transcribe uniquement. verbatim conserve la parole telle qu’elle a été prononcée ; clean supprime les mots de remplissage et les faux départs, et nécessite Cohere Transcribe 2.",
+			"de": "Nur für Cohere-Transcribe-Modelle. verbatim behält die Sprache wie gesprochen bei; clean entfernt Füllwörter und Fehlstarts und erfordert Cohere Transcribe 2.",
+			"pt-BR": "Somente para os modelos Cohere Transcribe. verbatim mantém a fala como foi dita; clean remove palavras de preenchimento e falsos começos, e exige o Cohere Transcribe 2.",
+			"hi": "सिर्फ़ Cohere Transcribe मॉडल के लिए। verbatim बोली को जैसा बोला गया वैसा ही रखता है; clean भराव वाले शब्द और अधूरी शुरुआतें हटाता है, और इसके लिए Cohere Transcribe 2 चाहिए।",
+			"ja": "Cohere Transcribe モデル専用です。verbatim は発話をそのまま残し、clean はフィラーや言い直しを取り除きます。clean には Cohere Transcribe 2 が必要です。",
+			"zh-Hans": "仅适用于 Cohere Transcribe 模型。verbatim 按原样保留语音内容；clean 会去除填充词和说错重来的部分，且需要 Cohere Transcribe 2。",
+			"ar": "لنماذج Cohere Transcribe فقط. يحتفظ verbatim بالكلام كما قيل؛ ويزيل clean كلمات الحشو والبدايات الخاطئة، ويتطلب Cohere Transcribe 2."
+		},
 		"Output compression. Vertex Veo takes optimized or lossless and rejects a number; other providers that support it take an integer.": {
 			"es": "Compresión de la salida. Vertex Veo acepta optimized o lossless y rechaza un número; los demás proveedores que la admiten aceptan un entero.",
 			"fr": "Compression de la sortie. Vertex Veo accepte optimized ou lossless et refuse un nombre ; les autres fournisseurs qui la prennent en charge acceptent un entier.",

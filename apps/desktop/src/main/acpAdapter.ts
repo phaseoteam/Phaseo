@@ -37,6 +37,8 @@ export type AcpOptions = {
 	afterInitialize?: (connection: ClientConnection, initialized: InitializeResponse) => Promise<void>;
 	/** Called before the prompt is sent; the returned check sees the prompt's result first and may throw the turn's real failure. */
 	promptOutcome?: (sessionId: string, promptId: string, callbacks: AgentCallbacks) => Promise<(result: PromptResponse) => void>;
+	/** The status a tool call shows, from everything the agent has sent for it (default: the agent's own status). */
+	toolStatus?: (tool: ToolCallUpdate) => ToolCallUpdate["status"];
 };
 
 export class AcpAdapter implements AgentAdapter {
@@ -46,11 +48,9 @@ export class AcpAdapter implements AgentAdapter {
 	private cancelled = false;
 	private readonly controller = new AbortController();
 	private terminals?: AcpTerminals;
-	private grok = false;
 	constructor(private readonly agent: AgentConnection, private readonly mcp: McpConnection[] = [], private readonly environment?: NodeJS.ProcessEnv, private readonly options: AcpOptions = {}) {}
 	async run(task: Task, cwd: string, text: string, callbacks: AgentCallbacks, _account?: Account, attachments: AttachmentContent[] = []) {
 		if (this.cancelled) throw new Error("Task stopped.");
-		this.grok = task.harness === "grok";
 		const child = this.child = spawn(this.agent.executable, this.agent.arguments, { cwd, windowsHide: true, shell: false, stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", ...this.environment } }); child.stderr.resume();
 		let receiving = false; let promptSubmitted = false; let modesViaConfig = false; let nativeModes: ReturnType<typeof acpModes> = [];
 		const tools = new Map<string, ToolCallUpdate>();
@@ -106,7 +106,8 @@ export class AcpAdapter implements AgentAdapter {
 				if (update.sessionUpdate === "agent_thought_chunk" && update.content.type === "text") callbacks.onActivity?.({ id: "reasoning", type: "reasoning", title: "Reasoning", text: update.content.text, append: true });
 				if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
 					const tool = { ...tools.get(update.toolCallId), ...update }; tools.set(update.toolCallId, tool);
-					callbacks.onActivity?.({ id: tool.toolCallId, type: "tool", title: tool.title ?? "Tool", text: JSON.stringify(tool.rawOutput ?? tool.content ?? tool.rawInput ?? {}, null, 2), status: tool.status === "completed" ? "completed" : tool.status === "failed" ? "failed" : "running" });
+					const status = this.options.toolStatus ? this.options.toolStatus(tool) : tool.status;
+					callbacks.onActivity?.({ id: tool.toolCallId, type: "tool", title: tool.title ?? "Tool", text: JSON.stringify(tool.rawOutput ?? tool.content ?? tool.rawInput ?? {}, null, 2), status: status === "completed" ? "completed" : status === "failed" ? "failed" : "running" });
 				}
 				if (update.sessionUpdate === "plan") callbacks.onActivity?.({ id: "plan", type: "plan", title: "Plan", text: JSON.stringify(update.entries, null, 2), steps: parsePlanSteps(update.entries, "acp") });
 				if (update.sessionUpdate === "usage_update") callbacks.onActivity?.({ id: "usage", type: "usage", title: "Context usage", text: JSON.stringify(update, null, 2) });
@@ -139,7 +140,7 @@ export class AcpAdapter implements AgentAdapter {
 		child.on("error", error => connection.close(error)); child.on("exit", () => connection.close(new Error("ACP agent stopped.")));
 		const startup = setTimeout(() => connection.close(new Error("ACP initialization timed out.")), 30000);
 		try {
-			const initialized = await connection.agent.request("initialize", { protocolVersion: PROTOCOL_VERSION, clientInfo: { name: "phaseo-desktop", version: "0.1.0" }, ...(this.grok ? { _meta: { clientType: "extension" } } : {}), clientCapabilities: { fs: { readTextFile: task.mode !== "chat", writeTextFile: task.mode === "code" && this.options.clientTools !== false }, terminal: task.mode === "code" && this.options.clientTools !== false, auth: { terminal: Boolean(callbacks.onTerminalAuth) }, ...callbacks.onQuestion || callbacks.onForm ? { elicitation: { form: {} } } : {} } });
+			const initialized = await connection.agent.request("initialize", { protocolVersion: PROTOCOL_VERSION, clientInfo: { name: "phaseo-desktop", version: "0.1.0" }, clientCapabilities: { fs: { readTextFile: task.mode !== "chat", writeTextFile: task.mode === "code" && this.options.clientTools !== false }, terminal: task.mode === "code" && this.options.clientTools !== false, auth: { terminal: Boolean(callbacks.onTerminalAuth) }, ...callbacks.onQuestion || callbacks.onForm ? { elicitation: { form: {} } } : {} } });
 			clearTimeout(startup);
 			if (!(this.options.protocolVersions ?? [PROTOCOL_VERSION]).includes(initialized.protocolVersion)) throw new Error("This agent uses an unsupported ACP protocol version.");
 			await this.options.afterInitialize?.(connection, initialized);
@@ -239,7 +240,7 @@ export class AcpAdapter implements AgentAdapter {
 	async cancel() {
 		this.cancelled = true;
 		this.controller.abort();
-		try { if (this.connection && this.sessionId) await this.connection.agent.notify("session/cancel", { sessionId: this.sessionId, ...(this.grok ? { _meta: { cancelTrigger: "ctrl_c" } } : {}) }); }
+		try { if (this.connection && this.sessionId) await this.connection.agent.notify("session/cancel", { sessionId: this.sessionId }); }
 		catch { /* Prompt cancellation can close the connection before the notification flushes. */ }
 		finally { this.connection?.close(new Error("Task stopped.")); this.child?.kill(); await this.terminals?.close(); }
 	}

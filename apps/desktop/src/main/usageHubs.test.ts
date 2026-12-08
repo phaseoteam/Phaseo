@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { UsageHubs, claudeHubUsage, claudeProfilePlan, codexHubUsage, importableHubs, usageHubFile } from "./usageHubs";
-import type { UsageHub, UsageHubSnapshot } from "../shared/usageHubs";
+import { validateUsageHubRequest, type UsageHub, type UsageHubSnapshot } from "../shared/usageHubs";
 
 /** A CLIProxyAPI stand-in: auth-files lists accounts, api-call answers with the provider's usage. */
 function hubFixture({ key = "secret", down = false, files = [] as Record<string, unknown>[], upstream = (() => ({ status_code: 200, body: "{}" })) as (url: string, authIndex: string) => { status_code: number; body: string } } = {}) {
@@ -120,19 +120,96 @@ describe("importable hubs", () => {
 		expect(hub).toMatchObject({ label: "Claude", url: "http://127.0.0.1:8317" }); expect(secrets.get(hub.id)).toBe("secret");
 		expect(await hubs.request({ type: "importable-hubs" })).toEqual([]);
 	}));
-	it("connects importable hubs on its own once, but not one removed here or one that refuses its key", async () => withDirectory(async directory => {
+	it("never connects a found hub on its own: it is offered until the person adds it, one at a time", async () => withDirectory(async directory => {
 		const { vault, secrets } = store(), { fetcher, calls } = hubFixture();
 		const found = vi.fn(() => [{ label: "Claude", url: "http://127.0.0.1:8317", key: "secret" }, { label: "Old", url: "http://10.0.0.9:8317", key: "wrong" }]);
 		const hubs = new UsageHubs(usageHubFile(directory), vault, fetcher, found);
-		const [listed] = await Promise.all([hubs.request({ type: "list" }), hubs.request({ type: "list" })]);
-		expect((listed as UsageHub[]).map(hub => hub.url)).toEqual(["http://127.0.0.1:8317"]);
-		expect(secrets.size).toBe(1);
-		await hubs.request({ type: "list" });
-		expect(found).toHaveBeenCalledTimes(1);
-		expect(calls.filter(call => call.authorization === "Bearer wrong")).toHaveLength(1);
-		await hubs.request({ type: "remove", id: (listed as UsageHub[])[0].id });
-		expect(await new UsageHubs(usageHubFile(directory), vault, fetcher, found).request({ type: "list" })).toEqual([]);
-		// Importing on purpose brings it back.
-		expect((await new UsageHubs(usageHubFile(directory), vault, fetcher, () => found().slice(0, 1)).request({ type: "import-hubs" }) as UsageHub[]).map(hub => hub.url)).toEqual(["http://127.0.0.1:8317"]);
+		expect(await hubs.request({ type: "list" })).toEqual([]);
+		expect(calls).toHaveLength(0); expect(secrets.size).toBe(0);
+		expect(await hubs.request({ type: "importable-hubs" })).toEqual([{ label: "Claude", url: "http://127.0.0.1:8317" }, { label: "Old", url: "http://10.0.0.9:8317" }]);
+		const [added] = await hubs.request({ type: "import-hubs", url: "http://127.0.0.1:8317" }) as UsageHub[];
+		expect(added).toMatchObject({ label: "Claude", url: "http://127.0.0.1:8317" }); expect(secrets.get(added.id)).toBe("secret");
+		expect(calls.filter(call => call.authorization === "Bearer wrong")).toHaveLength(0);
+		expect(await hubs.request({ type: "importable-hubs" })).toEqual([{ label: "Old", url: "http://10.0.0.9:8317" }]);
+		await expect(hubs.request({ type: "import-hubs", url: "http://10.0.0.5:8317" })).rejects.toThrow("no longer");
+		// A hub the person added stays connected next launch; one they removed is offered again, never reconnected.
+		expect((await new UsageHubs(usageHubFile(directory), vault, fetcher, found).request({ type: "list" }) as UsageHub[]).map(hub => hub.url)).toEqual(["http://127.0.0.1:8317"]);
+		await hubs.request({ type: "remove", id: added.id });
+		const relaunched = new UsageHubs(usageHubFile(directory), vault, fetcher, found);
+		expect(await relaunched.request({ type: "list" })).toEqual([]);
+		expect((await relaunched.request({ type: "importable-hubs" }) as { url: string }[]).map(hub => hub.url)).toEqual(["http://127.0.0.1:8317", "http://10.0.0.9:8317"]);
+	}));
+	it("saves a hub once however many entries or clicks name its address", async () => withDirectory(async directory => {
+		const { vault, secrets } = store(), { fetcher } = hubFixture();
+		const found = () => [{ label: "Claude", url: "http://127.0.0.1:8317/", key: "secret" }, { label: "Claude again", url: "http://127.0.0.1:8317", key: "secret" }];
+		const hubs = new UsageHubs(usageHubFile(directory), vault, fetcher, found);
+		expect(await hubs.request({ type: "importable-hubs" })).toEqual([{ label: "Claude", url: "http://127.0.0.1:8317" }]);
+		expect(await hubs.request({ type: "import-hubs", url: "http://127.0.0.1:8317" })).toHaveLength(1);
+		const racing = new UsageHubs(path.join(directory, "racing-hubs.json"), vault, fetcher, found);
+		const [typed, imported, again] = await Promise.all([racing.request({ type: "add", url: "http://127.0.0.1:8317/", key: "secret" }), racing.request({ type: "import-hubs", url: "http://127.0.0.1:8317" }).catch(() => "gone"), racing.request({ type: "add", url: "127.0.0.1:8317", key: "secret" })]);
+		expect(typed).toHaveLength(1); expect(again).toHaveLength(1); expect(imported === "gone" || (imported as UsageHub[]).length === 1).toBe(true);
+		expect(await racing.request({ type: "list" })).toHaveLength(1);
+		expect(secrets.size).toBe(2);
+	}));
+	it("refuses an unreadable address instead of adding every found hub", async () => withDirectory(async directory => {
+		const { vault, secrets } = store(), { fetcher, calls } = hubFixture();
+		const hubs = new UsageHubs(usageHubFile(directory), vault, fetcher, () => [{ label: "Claude", url: "http://127.0.0.1:8317", key: "secret" }, { label: "Other", url: "http://10.0.0.9:8317", key: "secret" }]);
+		await expect(hubs.request({ type: "import-hubs", url: "http://[bad" })).rejects.toThrow("Enter the hub's address");
+		expect(await hubs.request({ type: "list" })).toEqual([]); expect(calls).toHaveLength(0); expect(secrets.size).toBe(0);
+	}));
+	it("keeps memory, file and vault in step when saving fails", async () => withDirectory(async directory => {
+		const { vault, secrets } = store(), { fetcher } = hubFixture(), file = usageHubFile(directory);
+		const hubs = new UsageHubs(file, vault, fetcher, none);
+		// A directory where the temporary file goes makes every save fail.
+		mkdirSync(`${file}.tmp`);
+		await expect(hubs.request({ type: "add", url: "http://127.0.0.1:8317", key: "secret" })).rejects.toThrow();
+		expect(await hubs.request({ type: "list" })).toEqual([]); expect(secrets.size).toBe(0);
+		rmSync(`${file}.tmp`, { recursive: true });
+		// The retry saves it rather than finding it already added.
+		const [hub] = await hubs.request({ type: "add", url: "http://127.0.0.1:8317", key: "secret" }) as UsageHub[];
+		expect((await new UsageHubs(file, vault, fetcher, none).request({ type: "list" }) as UsageHub[]).map(value => value.id)).toEqual([hub.id]);
+		mkdirSync(`${file}.tmp`);
+		await expect(hubs.request({ type: "remove", id: hub.id })).rejects.toThrow();
+		expect(await hubs.request({ type: "list" })).toEqual([hub]); expect(secrets.get(hub.id)).toBe("secret");
+	}));
+	it("keeps a hub removable when its key can't be deleted", async () => withDirectory(async directory => {
+		const { vault, secrets } = store(), { fetcher } = hubFixture(), file = usageHubFile(directory);
+		let failing = true;
+		const flaky = { ...vault, remove: (id: string) => { if (failing) throw new Error("locked"); vault.remove(id); } };
+		const hubs = new UsageHubs(file, flaky, fetcher, none);
+		const [hub] = await hubs.request({ type: "add", url: "http://127.0.0.1:8317", key: "secret" }) as UsageHub[];
+		await expect(hubs.request({ type: "remove", id: hub.id })).rejects.toThrow("locked");
+		expect(await hubs.request({ type: "list" })).toEqual([hub]); expect(secrets.get(hub.id)).toBe("secret");
+		expect(await new UsageHubs(file, flaky, fetcher, none).request({ type: "list" })).toEqual([hub]);
+		failing = false;
+		expect(await hubs.request({ type: "remove", id: hub.id })).toEqual([]); expect(secrets.size).toBe(0);
+		// The key and then the file both fail: the hub stays listed this session, so Remove can be tried again.
+		const [second] = await hubs.request({ type: "add", url: "http://127.0.0.1:8318", key: "secret" }) as UsageHub[];
+		failing = true;
+		const realSave = (hubs as unknown as { save: (list: UsageHub[]) => void }).save.bind(hubs);
+		let saves = 0;
+		(hubs as unknown as { save: (list: UsageHub[]) => void }).save = list => { if (++saves > 1) throw new Error("disk full"); realSave(list); };
+		await expect(hubs.request({ type: "remove", id: second.id })).rejects.toThrow("locked");
+		expect(await hubs.request({ type: "list" })).toEqual([second]);
+		failing = false; (hubs as unknown as { save: (list: UsageHub[]) => void }).save = realSave;
+		expect(await hubs.request({ type: "remove", id: second.id })).toEqual([]); expect(secrets.size).toBe(0);
+	}));
+	it("removes only a hub it has: another credential's id leaves the vault alone", async () => withDirectory(async directory => {
+		const { vault, secrets } = store(), { fetcher } = hubFixture();
+		secrets.set("issue-tracker-key", "keep me");
+		const hubs = new UsageHubs(usageHubFile(directory), vault, fetcher, none);
+		await expect(hubs.request({ type: "remove", id: "issue-tracker-key" })).rejects.toThrow("no longer set up");
+		expect(secrets.get("issue-tracker-key")).toBe("keep me");
+	}));
+	it("takes one found hub's address from a window, or none for all of them", () => {
+		expect(validateUsageHubRequest({ type: "import-hubs", url: "http://127.0.0.1:8317" })).toEqual({ type: "import-hubs", url: "http://127.0.0.1:8317" });
+		expect(validateUsageHubRequest({ type: "import-hubs" })).toEqual({ type: "import-hubs" });
+		expect(() => validateUsageHubRequest({ type: "import-hubs", url: 3 })).toThrow("Invalid usage hub url.");
+	});
+	it("keeps hubs saved by an earlier version", async () => withDirectory(async directory => {
+		const saved = { id: "hub-1", label: "Home", url: "http://127.0.0.1:8317", createdAt: "2026-12-01T00:00:00Z" };
+		writeFileSync(usageHubFile(directory), JSON.stringify({ hubs: [saved], declined: ["http://10.0.0.9:8317"] }));
+		const { vault } = store(), { fetcher } = hubFixture();
+		expect(await new UsageHubs(usageHubFile(directory), vault, fetcher, none).request({ type: "list" })).toEqual([saved]);
 	}));
 });

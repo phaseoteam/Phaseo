@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Account, AccountStatus } from "../../shared/workspace";
 import type { UsageHubSnapshot } from "../../shared/usageHubs";
-import { checkUsageLocal, clearUsageLocal, keepReadings, usageLocals } from "./usageLimitsStore";
+import { changeUsageHubs, usageLimitsState, checkUsageLocal, clearUsageLocal, forgetUsageReadings, keepReadings, newUsageSource, usageAccounts, usageLocalLine, usageLocals } from "./usageLimitsStore";
 
 const good = (usedPercent: number, extra: Partial<AccountStatus> = {}): AccountStatus => ({ checkedAt: "2026-12-01T10:00:00Z", authenticated: true, identity: "me@x.io", usage: [{ id: "claude", name: "Claude", primary: { usedPercent, windowDurationMins: 300, resetsAt: 2_000_000_000 }, secondary: null, spendControlReached: null }], ...extra });
 const failed: AccountStatus = { checkedAt: "2026-12-01T11:00:00Z", authenticated: true, usageError: "Claude Code couldn't read limits." };
@@ -73,5 +73,76 @@ describe("kept usage readings", () => {
 		expect(keepReadings(unnamedBefore, {}, { hub: snapshot([{ id: "n.json", provider: "claude", email: "n@x.io", status: failed }]) }).snapshots.hub.accounts[0].status).toEqual(failed);
 		// Neither names a login: the id is all there is, so the reading is kept.
 		expect(keepReadings(unnamedBefore, {}, { hub: snapshot([{ id: "n.json", provider: "claude", status: failed }]) }).snapshots.hub.accounts[0].status.usage?.[0].primary?.usedPercent).toBe(30);
+	});
+});
+
+describe("usage access in the limit store", () => {
+	it("asks for limits only, and forgets a refused agent's readings, current and kept", async () => {
+		const setItem = vi.fn<(key: string, value: string) => void>();
+		vi.stubGlobal("window", { localStorage: { setItem } });
+		const claudeLogin = { key: "claude", harness: "claude", title: "Claude Code login" } as const, codexLogin = { key: "codex", harness: "codex", title: "Codex login" } as const;
+		try {
+			const accountStatus = vi.fn(async () => good(30));
+			await checkUsageLocal({ accountStatus }, claudeLogin);
+			await checkUsageLocal({ accountStatus }, codexLogin);
+			expect(accountStatus).toHaveBeenCalledWith("claude", undefined, "limits");
+			forgetUsageReadings(["claude", "claude-work"]);
+			const saved = JSON.parse(setItem.mock.lastCall![1]).statuses;
+			expect(saved.claude).toBeUndefined();
+			expect(saved.codex).toMatchObject({ usage: [{ primary: { usedPercent: 30 } }] });
+		} finally {
+			clearUsageLocal(claudeLogin.key); clearUsageLocal(codexLogin.key);
+			vi.unstubAllGlobals();
+		}
+	});
+	it("shows no account for an agent without usage access, even from a reading kept before", () => {
+		const locals = usageLocals([]), kept = { statuses: { claude: good(30), codex: good(50) }, snapshots: {} };
+		expect(usageAccounts(locals, { hubs: [], kept }).map(account => account.provider)).toEqual(["codex", "claude"]);
+		expect(usageAccounts(locals, { hubs: [], kept }, { codex: "allowed", claude: "denied" }).map(account => account.provider)).toEqual(["codex"]);
+		expect(usageAccounts(locals, { hubs: [], kept }, {})).toEqual([]);
+	});
+	it("says a login's usage access is off instead of checking forever once its reading is forgotten", () => {
+		const signedIn = good(30, { plan: "Claude Max" });
+		for (const status of [undefined, "checking" as const, signedIn, { error: "boom" }]) expect(usageLocalLine(status, false)).toBe("Usage access not allowed");
+		expect(usageLocalLine(undefined, true)).toBe("Checking…");
+		expect(usageLocalLine(signedIn, true)).toBe("Claude Max");
+		expect(usageLocalLine({ checkedAt: signedIn.checkedAt, authenticated: null, needsUsageAccess: true }, true)).toBe("Usage access not allowed");
+		expect(usageLocalLine({ checkedAt: signedIn.checkedAt, authenticated: false }, true)).toBe("Not signed in");
+		expect(usageLocalLine({ error: "boom" }, true)).toBe("Couldn't check");
+	});
+	it("counts only logins it may read as new sources, so turning access off doesn't check everything again", () => {
+		const locals = usageLocals([]), statuses = { codex: good(50) };
+		expect(newUsageSource(locals, statuses, { codex: "allowed", claude: "denied" })).toBe(false);
+		expect(newUsageSource(locals, statuses, { codex: "allowed" })).toBe(false);
+		expect(newUsageSource(locals, statuses, { codex: "allowed", claude: "allowed" })).toBe(true);
+		expect(newUsageSource(locals, statuses)).toBe(true);
+	});
+});
+
+describe("usage hub changes", () => {
+	it("asks for the hubs to offer again after every add, import and removal, even one that fails", async () => {
+		vi.stubGlobal("window", { localStorage: { setItem: () => {} } });
+		const hub = { id: "hub-1", label: "Home", url: "http://127.0.0.1:8317", createdAt: "2026-12-01T00:00:00Z" };
+		const requests: string[] = [];
+		const found = { label: "Home", url: hub.url };
+		// The other app offers the hub until it is added, and again once it is removed.
+		let saved = false;
+		const usageHubs = vi.fn(async (request: { type: string; id?: string }) => {
+			requests.push(request.type);
+			if (request.type === "remove") { if (request.id !== hub.id) throw new Error("This hub is no longer set up."); saved = false; return []; }
+			if (request.type === "importable-hubs") return saved ? [] : [found];
+			saved = true; return [hub];
+		});
+		const api = { usageHubs } as unknown as Parameters<typeof changeUsageHubs>[0];
+		try {
+			expect(await changeUsageHubs(api, { type: "add", url: hub.url, key: "secret" })).toEqual([hub]);
+			expect(usageLimitsState().importableHubs).toEqual([]);
+			await changeUsageHubs(api, { type: "import-hubs", url: hub.url });
+			await expect(changeUsageHubs(api, { type: "remove", id: "hub-2" })).rejects.toThrow("no longer set up");
+			expect(usageLimitsState().importableHubs).toEqual([]);
+			await changeUsageHubs(api, { type: "remove", id: hub.id });
+			expect(usageLimitsState().importableHubs).toEqual([found]);
+			expect(requests).toEqual(["add", "importable-hubs", "import-hubs", "importable-hubs", "remove", "importable-hubs", "remove", "importable-hubs"]);
+		} finally { vi.unstubAllGlobals(); }
 	});
 });

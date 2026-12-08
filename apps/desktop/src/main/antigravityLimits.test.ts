@@ -4,10 +4,10 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { Account } from "../shared/workspace";
 import { parseAntigravityLimits, readAntigravityLimits } from "./antigravityLimits";
-import { prepareAntigravityProfile } from "./antigravityLaunch";
-import { resolveNativeCommand } from "./nativeProcess";
+import { prepareAntigravityProfile, resolveAntigravityCommand } from "./antigravityLaunch";
 
-vi.mock("./nativeProcess", () => ({ resolveNativeCommand: vi.fn() }));
+// The quota caller's own lookup is replaced, so the test never searches this machine's PATH for agy.
+vi.mock("./antigravityLaunch", async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), resolveAntigravityCommand: vi.fn() }));
 
 const reset = "2027-01-08T00:00:00Z";
 const envelope = (groups: unknown[]) => ({ status: "SUCCESS", command: { name: "usage", data: { groups } } });
@@ -29,6 +29,11 @@ describe("Antigravity quotas", () => {
 			{ id: "gemini-5h", name: "Gemini Models", primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: Date.parse(reset) / 1000 }, secondary: { usedPercent: 25, windowDurationMins: 10080, resetsAt: Date.parse(reset) / 1000 }, spendControlReached: null },
 			{ id: "3p-weekly", name: "Claude and GPT models", primary: { usedPercent: 0, windowDurationMins: 10080, resetsAt: null }, secondary: null, spendControlReached: null },
 		]);
+	});
+
+	it("names a window of unknown length after its group and its own name, without a separator dot", () => {
+		const quotas = parseAntigravityLimits(JSON.stringify(envelope([{ name: "Gemini Models", buckets: [{ id: "gemini-daily", window: "daily", name: "Daily requests", remaining_fraction: 0.5 }] }])));
+		expect(quotas.map(quota => quota.name)).toEqual(["Gemini Models (Daily requests)"]);
 	});
 
 	it("ignores failed, unrelated and malformed output", () => {
@@ -69,7 +74,7 @@ describe("Antigravity quotas", () => {
 				appendFileSync(${JSON.stringify(homes)}, process.env.HOME + "\\n");
 				console.log(JSON.stringify({ status: "SUCCESS", command: { name: "usage", data: { groups: [{ name: "Gemini Models", buckets: [{ id: "gemini-weekly", window: "weekly", remaining_fraction: fraction }] }] } } }));
 			`);
-			vi.mocked(resolveNativeCommand).mockResolvedValue({ executable: process.execPath, prefix: [script] });
+			vi.mocked(resolveAntigravityCommand).mockResolvedValue({ executable: process.execPath, prefix: [script] });
 			const [a, b] = await Promise.all([first, second].map(account => readAntigravityLimits(account, "1.5.22", AbortSignal.timeout(5000))));
 			expect(a.usage?.[0].primary?.usedPercent).toBe(75);
 			expect(b.usage?.[0].primary?.usedPercent).toBe(25);

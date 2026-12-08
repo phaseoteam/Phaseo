@@ -309,7 +309,8 @@
     "chunking_strategy",
     "known_speaker_names",
     "known_speaker_references",
-    "language"
+    "language",
+    "transcript_mode"
   ],
   "audio.translations": [
     "audio_b64",

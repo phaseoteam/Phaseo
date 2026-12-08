@@ -73,6 +73,20 @@ describe("Antigravity turn outcome", () => {
 		expect(antigravityFailure("refusal", undefined, false, now)).toEqual({ message: "Antigravity usage limit reached." });
 		expect(antigravityFailure("end_turn", "Error 429, Message: quota, Status: RESOURCE_EXHAUSTED [reason:QUOTA_EXHAUSTED quotaResetTimeStamp:2026-12-02T11:00:00Z]", true, now)?.resetsAt).toBe(Date.parse("2026-12-02T11:00:00Z"));
 	});
+	it("keeps the reset time of a quota error sent as the HTTP JSON body", () => {
+		const body = (metadata: Record<string, string>, compact: boolean) => {
+			const response = { error: { code: 429, details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", domain: "cloudcode-pa.googleapis.com", metadata, reason: "QUOTA_EXHAUSTED" }, { "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "42s" }], message: "Quota exhausted for test model.", status: "RESOURCE_EXHAUSTED" } };
+			return `RESOURCE_EXHAUSTED (code 429): Quota exhausted for test model.\u001aHTTP 429 Too Many Requests\n\n${compact ? JSON.stringify(response) : JSON.stringify(response, null, 2)}\n`;
+		};
+		for (const compact of [false, true]) {
+			expect(antigravityFailure("end_turn", body({ quotaResetDelay: "3600s", quotaResetTimeStamp: "2026-12-02T11:05:00Z" }, compact), true, now)?.resetsAt).toBe(Date.parse("2026-12-02T11:05:00Z"));
+			// The quota reset delay outranks the plain retry delay.
+			expect(antigravityFailure("end_turn", body({ quotaResetDelay: "3600s" }, compact), true, now)?.resetsAt).toBe(now + 3_600_000);
+			expect(antigravityFailure("end_turn", body({}, compact), true, now)?.resetsAt).toBe(now + 42_000);
+		}
+		// A JSON quota reason alone, without a 429 status, is still a usage limit.
+		expect(antigravityFailure("end_turn", `Error 400\n{"error":{"details":[{"reason":"QUOTA_EXHAUSTED","metadata":{"quotaResetDelay":"4m42s"}}]}}`, true, now)).toEqual({ message: "Antigravity usage limit reached. Try again in 4 minutes 42 seconds.", resetsAt: now + 282_000 });
+	});
 	it("links straight to Google account verification", () => {
 		const body = JSON.stringify({ error: { code: 403, status: "PERMISSION_DENIED", details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", domain: "cloudcode-pa.googleapis.com", reason: "VALIDATION_REQUIRED", metadata: { validation_url: "https://accounts.google.com/signin/continue?x=1" } }] } });
 		expect(antigravityFailure("end_turn", `Error 403\n${body}`, false, now)).toEqual({ message: "Verify your Google account, then retry this turn: https://accounts.google.com/signin/continue?x=1", verificationUrl: "https://accounts.google.com/signin/continue?x=1" });

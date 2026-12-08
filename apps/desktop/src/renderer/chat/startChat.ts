@@ -28,7 +28,7 @@ export const optionHarnesses: Harness[] = ["phaseo", "claude", "cursor", "pi", "
 /** Reasoning and speed settings are only accepted by harnesses that expose them. */
 export function selectionSettings(selection: ModelSelection) {
 	return {
-		...(["codex", "grok"].includes(selection.harness) && selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {}),
+		...(selection.harness === "codex" && selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {}),
 		...(selection.harness === "codex" && selection.serviceTier ? { serviceTier: selection.serviceTier } : {}),
 		...(optionHarnesses.includes(selection.harness) && selection.options && Object.keys(selection.options).length ? { modelOptions: selection.options } : {}),
 	};

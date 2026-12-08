@@ -140,6 +140,10 @@ describe("usage-limit recovery in the runtime", () => {
 			runtime = new WorkspaceRuntime(directory, adapter);
 			expect(runtime.quitInterrupted()).toEqual([id]);
 			expect(runtime.store.getTask(id).error).toBe("Phaseo quit during this turn. Resume to continue.");
+			// A retired agent's chat (Grok CLI) can't resume, so the offer leaves it out; it continues elsewhere instead.
+			const retired = runtime.store.getTask(id); retired.harness = "grok"; runtime.store.saveTask(retired);
+			expect(runtime.store.getTask(id).interruptedByQuit).toBe(true);
+			expect(runtime.quitInterrupted()).toEqual([]);
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
 	}, 30000);
 	it("counts an unnamed Codex model bucket for every model, a named one only for its model", () => {

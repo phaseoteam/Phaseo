@@ -2106,6 +2106,8 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
 		z.boolean().optional(),
 	),
 	output_content: z.string().optional(),
+	// Cohere Transcribe 2 only (https://docs.cohere.com/v2/docs/transcribe).
+	transcript_mode: z.enum(["verbatim", "clean"]).optional(),
 	session_id: z.string().trim().min(1).max(256).optional(),
     // Per-model rules live in the superRefine below (Voxtral 3 takes phrases).
     context_bias: z.array(z.string().min(1)).optional(),
@@ -2145,6 +2147,9 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
 	// AssemblyAI Sync STT (universal-3-6-pro and successors): file or a public audio URL, language
 	// codes and keyterms (at most 100 terms, 8000 characters in all).
 	const isAssemblyAITranscription = body.model.toLowerCase().startsWith("assemblyai/") || /^universal-\d/.test(model);
+	// Fish Audio /v1/asr (transcribe-2-pro and older): file or a public audio URL, one language hint,
+	// keyterms (at most 128, each at most 50 characters and 8 words), Pro audio up to 60 minutes.
+	const isFishTranscription = body.model.toLowerCase().startsWith("fish-audio/") || /^transcribe-(?:\d|stream-\d)/.test(model);
     const sources = [body.file, body.file_url, body.s3_presigned_url, body.file_id].filter(Boolean);
     if (isMistralTranscription && sources.length !== 1) {
         ctx.addIssue({ code: "custom", path: ["file"], message: "Mistral transcription requires exactly one of file, file_url, or file_id" });
@@ -2152,7 +2157,9 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
 		ctx.addIssue({ code: "custom", path: ["file"], message: "ElevenLabs transcription requires exactly one of file, file_url, or s3_presigned_url" });
 	} else if (isAssemblyAITranscription && sources.length !== 1) {
 		ctx.addIssue({ code: "custom", path: ["file"], message: "AssemblyAI transcription requires exactly one of file, file_url, or s3_presigned_url" });
-	} else if (!isMistralTranscription && !isMorpheusTranscription && !isElevenLabsTranscription && !isAssemblyAITranscription && !body.file) {
+	} else if (isFishTranscription && sources.length !== 1) {
+		ctx.addIssue({ code: "custom", path: ["file"], message: "Fish Audio transcription requires exactly one of file, file_url, or s3_presigned_url" });
+	} else if (!isMistralTranscription && !isMorpheusTranscription && !isElevenLabsTranscription && !isAssemblyAITranscription && !isFishTranscription && !body.file) {
         ctx.addIssue({ code: "custom", path: ["file"], message: "file is required" });
 	} else if (isMorpheusTranscription && sources.length !== 1) {
 		ctx.addIssue({ code: "custom", path: ["file"], message: "Morpheus transcription requires exactly one of file, file_url, or s3_presigned_url" });
@@ -2163,9 +2170,9 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
 	// limit comes from each route's stored max_file_size_bytes and the provider's
 	// adapter (see OPENAI_COMPAT_TRANSCRIPTION_MAX_BYTES).
 	const isOpenWhisperLargeV3 = model === "whisper-large-v3" || model === "whisper-large-v3-turbo";
-	const maxFileBytes = isElevenLabsTranscription ? 5 * 1024 * 1024 * 1024 : isXAiTranscription ? 500 * 1024 * 1024 : isMetaTranscription ? 32 * 1024 * 1024 : isOpenWhisperLargeV3 ? 2048 * 1024 * 1024 : 25 * 1024 * 1024;
+	const maxFileBytes = isElevenLabsTranscription ? 5 * 1024 * 1024 * 1024 : isXAiTranscription ? 500 * 1024 * 1024 : isMetaTranscription ? 32 * 1024 * 1024 : isOpenWhisperLargeV3 ? 2048 * 1024 * 1024 : isFishTranscription ? 100 * 1024 * 1024 : 25 * 1024 * 1024;
     if (!isMistralTranscription && body.file && body.file.size > maxFileBytes) {
-		ctx.addIssue({ code: "custom", path: ["file"], message: `Transcription files must be ${isElevenLabsTranscription ? "5 GB" : isXAiTranscription ? "500 MB" : isMetaTranscription ? "32 MB" : isOpenWhisperLargeV3 ? "2048 MB" : "25 MB"} or smaller` });
+		ctx.addIssue({ code: "custom", path: ["file"], message: `Transcription files must be ${isElevenLabsTranscription ? "5 GB" : isXAiTranscription ? "500 MB" : isMetaTranscription ? "32 MB" : isOpenWhisperLargeV3 ? "2048 MB" : isFishTranscription ? "100 MB" : "25 MB"} or smaller` });
     }
     const file = body.file;
     const filename = file && typeof File !== "undefined" && file instanceof File ? file.name.toLowerCase() : "";
@@ -2188,8 +2195,11 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
     if (body.languages && !isGptTranscribe && !isAssemblyAITranscription) {
         ctx.addIssue({ code: "custom", path: ["languages"], message: "languages is only supported by gpt-transcribe and AssemblyAI transcription" });
     }
-	if (body.keywords && !isGptTranscribe && !isXAiTranscription && !isElevenLabsTranscription && !isMetaTranscription && !isStepTranscription && !isAssemblyAITranscription) {
+	if (body.keywords && !isGptTranscribe && !isXAiTranscription && !isElevenLabsTranscription && !isMetaTranscription && !isStepTranscription && !isAssemblyAITranscription && !isFishTranscription) {
         ctx.addIssue({ code: "custom", path: ["keywords"], message: "keywords is not supported by this transcription model" });
+    }
+    if (body.transcript_mode && !(body.model.toLowerCase().startsWith("cohere/") || model.startsWith("cohere-transcribe"))) {
+        ctx.addIssue({ code: "custom", path: ["transcript_mode"], message: "transcript_mode is only supported by Cohere Transcribe models" });
     }
     if (body.language && body.languages) {
         ctx.addIssue({ code: "custom", path: ["languages"], message: "Send either language or languages, not both" });
@@ -2204,6 +2214,15 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
 	}
 	if (isAssemblyAITranscription && ((body.keywords?.length ?? 0) > 100 || (body.keywords ?? []).join("").length > 8000)) {
 		ctx.addIssue({ code: "custom", path: ["keywords"], message: "AssemblyAI supports at most 100 keyterms and 8000 characters in all" });
+	}
+	if (isFishTranscription && (body.keywords?.length ?? 0) > 128) {
+		ctx.addIssue({ code: "custom", path: ["keywords"], message: "Fish Audio supports at most 128 keyterms" });
+	}
+	for (const [index, keyword] of (isFishTranscription ? body.keywords ?? [] : []).entries()) {
+		// Fish Audio: at most 50 characters and 8 words; no ASCII comma, backslash, < > [ ] { }.
+		if (keyword.length > 50 || keyword.trim().split(/\s+/).length > 8 || /[,<>{}\[\]\\]/.test(keyword)) {
+			ctx.addIssue({ code: "custom", path: ["keywords", index], message: "Fish Audio keyterms must be at most 50 characters and 8 words, without commas, backslashes or < > [ ] { }" });
+		}
 	}
 	for (const [index, keyword] of (isElevenLabsTranscription ? body.keywords ?? [] : []).entries()) {
 		// ElevenLabs: "at most 50 characters", "at most 5 words".

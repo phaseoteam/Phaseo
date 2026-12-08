@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 import type { Account, AccountStatus, WorkspaceApi } from "../../shared/workspace";
-import type { ImportableHub, UsageHub, UsageHubSnapshot } from "../../shared/usageHubs";
+import type { ImportableHub, UsageHub, UsageHubRequest, UsageHubSnapshot } from "../../shared/usageHubs";
 import { errorText } from "../app/workspace";
+import { usageAllowed, type UsageAccess } from "../../shared/usageAccess";
 import { localUsageProviders, type UsageAccount, type UsageProvider } from "./usagePools";
 
 export type UsageLocal = { key: string; harness: UsageProvider; accountId?: string; title: string };
@@ -71,6 +72,8 @@ function update(change: (current: UsageLimitsState) => Partial<UsageLimitsState>
 	for (const listener of listeners) listener();
 }
 
+/** The current state, outside React (tests). */
+export const usageLimitsState = () => state;
 export function useUsageLimits() {
 	return useSyncExternalStore(listener => { listeners.add(listener); return () => listeners.delete(listener); }, () => state);
 }
@@ -88,13 +91,30 @@ export function usageLocals(accounts: Account[]): UsageLocal[] {
 	];
 }
 
-/** Every signed-in account with readings, from this computer first, then from usage hubs. */
-export function usageAccounts(locals: UsageLocal[], { hubs, kept: { statuses, snapshots } }: Pick<UsageLimitsState, "hubs" | "kept">): UsageAccount[] {
+/**
+ * Every signed-in account with readings, from this computer first, then from usage hubs. With `access`, a login whose
+ * agent has no usage access shows nothing, even a reading kept from before.
+ */
+export function usageAccounts(locals: UsageLocal[], { hubs, kept: { statuses, snapshots } }: Pick<UsageLimitsState, "hubs" | "kept">, access?: UsageAccess): UsageAccount[] {
 	return [
-		...locals.flatMap(local => { const status = statuses[local.key]; return status && !("error" in status) && status.authenticated ? [{ key: local.key, provider: local.harness, email: status.identity, label: local.title, plan: status.plan, source: local.accountId ? "Phaseo account" : "This computer", status }] : []; }),
+		...locals.flatMap(local => { const status = statuses[local.key]; return (!access || usageAllowed(access, local.harness)) && status && !("error" in status) && status.authenticated ? [{ key: local.key, provider: local.harness, email: status.identity, label: local.title, plan: status.plan, source: local.accountId ? "Phaseo account" : "This computer", status }] : []; }),
 		...hubs.flatMap(hub => { const snapshot = snapshots[hub.id]; return snapshot ? snapshot.accounts.map(account => ({ key: `${hub.id}:${account.id}`, provider: account.provider, email: account.email, label: account.id.replace(/\.json$/, ""), plan: account.status.plan, source: hub.label, status: account.status })) : []; }),
 	];
 }
+
+/**
+ * One login's line under Sources. An agent without usage access says so whatever its reading: turning access off
+ * forgets the reading, and a missing one would otherwise read as a check that never finishes.
+ */
+export function usageLocalLine(status: UsageResult | undefined, allowed: boolean) {
+	if (!allowed) return "Usage access not allowed";
+	if (!status || status === "checking") return "Checking…";
+	if ("error" in status) return "Couldn't check";
+	return status.needsUsageAccess && status.authenticated === null ? "Usage access not allowed" : !status.authenticated ? "Not signed in" : status.plan ?? "Signed in";
+}
+
+/** Whether a login Phaseo may read has never been checked. One without usage access isn't new: checking it reads nothing. */
+export const newUsageSource = (locals: readonly UsageLocal[], statuses: Record<string, UsageResult>, access?: UsageAccess) => locals.some(local => !statuses[local.key] && (!access || usageAllowed(access, local.harness)));
 
 export const usageChecking = (value: UsageLimitsState) => Object.values(value.statuses).includes("checking") || Object.values(value.snapshots).includes("checking");
 
@@ -107,9 +127,33 @@ export function clearUsageLocal(key: string) {
 	});
 }
 
+const revocations = new Map<string, number>();
+/** How many times this agent's usage access has been turned off while this window was open: a check started under an older count is stale. */
+export const usageAccessEpoch = (provider: string) => revocations.get(provider) ?? 0;
+
+/** Forgets these logins' readings, current and kept, as when their agent's usage access is turned off (`provider` counts the revocation). */
+export function forgetUsageReadings(keys: readonly string[], provider?: string) {
+	if (provider) revocations.set(provider, usageAccessEpoch(provider) + 1);
+	if (!keys.some(key => key in state.statuses || key in state.kept.statuses)) return;
+	update(current => {
+		const drop = <T,>(values: Record<string, T>) => Object.fromEntries(Object.entries(values).filter(([key]) => !keys.includes(key)));
+		return { statuses: drop(current.statuses), kept: { ...current.kept, statuses: drop(current.kept.statuses) } };
+	});
+}
+
+/** Reads again the readings these keys have, as when their agent's usage access is allowed; keys never read are left to the views. */
+export function refreshUsageReadings(api: Pick<WorkspaceApi, "accountStatus">, harness: UsageProvider, keys: readonly string[]) {
+	for (const key of keys) if (key in state.statuses || key in state.kept.statuses) void checkUsageLocal(api, { key, harness, title: key, ...key === harness ? {} : { accountId: key } });
+}
+
+/**
+ * Asks for the login's limits only: without usage access the app starts nothing and the reading says access is needed.
+ * A reading that lands after the agent's access was turned off is kept as "access needed", never as limits.
+ */
 export async function checkUsageLocal(api: Pick<WorkspaceApi, "accountStatus">, local: UsageLocal) {
 	update(current => ({ statuses: { ...current.statuses, [local.key]: "checking" } }));
-	try { const status = await api.accountStatus(local.harness, local.accountId); update(current => ({ statuses: { ...current.statuses, [local.key]: status } })); }
+	const epoch = usageAccessEpoch(local.harness);
+	try { const read = await api.accountStatus(local.harness, local.accountId, "limits"); const status: AccountStatus = epoch === usageAccessEpoch(local.harness) ? read : { checkedAt: read.checkedAt, authenticated: null, needsUsageAccess: true }; update(current => ({ statuses: { ...current.statuses, [local.key]: status } })); }
 	catch (reason) { update(current => ({ statuses: { ...current.statuses, [local.key]: { error: errorText(reason) } } })); }
 }
 
@@ -127,9 +171,9 @@ export async function checkAllUsage(api: WorkspaceApi, locals: UsageLocal[]) {
 	void api.usageHubs({ type: "importable-hubs" }).then(setImportableHubs, () => {});
 }
 
-/** Rechecks an idle store when a local source is new or the last full check is older than `maxAgeMs`. */
-export function refreshUsageIfStale(api: WorkspaceApi, locals: UsageLocal[], maxAgeMs: number, now = Date.now()) {
-	const newSource = locals.some(local => !state.statuses[local.key]);
+/** Rechecks an idle store when a local source is new (one `access` allows) or the last full check is older than `maxAgeMs`. */
+export function refreshUsageIfStale(api: WorkspaceApi, locals: UsageLocal[], maxAgeMs: number, access?: UsageAccess, now = Date.now()) {
+	const newSource = newUsageSource(locals, state.statuses, access);
 	if (usageChecking(state) || (!newSource && state.checkedAt !== undefined && now - state.checkedAt < maxAgeMs)) return false;
 	void checkAllUsage(api, locals);
 	return true;
@@ -139,4 +183,13 @@ export function setUsageHubs(hubs: UsageHub[]) {
 	update(current => ({ hubs, snapshots: Object.fromEntries(Object.entries(current.snapshots).filter(([id]) => hubs.some(hub => hub.id === id))) }));
 }
 export const setImportableHubs = (importableHubs: ImportableHub[]) => update(() => ({ importableHubs }));
+
+/**
+ * Adds, imports or removes a hub, then asks again which found hubs to offer, whether the change worked or not: an
+ * address added by hand stops being offered, and a found hub that was removed is offered again.
+ */
+export async function changeUsageHubs(api: Pick<WorkspaceApi, "usageHubs">, request: Extract<UsageHubRequest, { type: "add" | "import-hubs" | "remove" }>): Promise<UsageHub[]> {
+	try { return await api.usageHubs(request); }
+	finally { await api.usageHubs({ type: "importable-hubs" }).then(setImportableHubs, () => {}); }
+}
 export const setUsageError = (error: string) => update(() => ({ error }));

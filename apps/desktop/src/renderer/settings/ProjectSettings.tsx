@@ -105,7 +105,7 @@ export function ProjectSettingsPage() {
 			<SettingsRow title="Model" description={settings.defaultModel ? "New chats start with this model and its settings." : "New chats start with the model you chose last."}
 				control={<>
 					{settings.defaultModel && <><SettingsButton variant="ghost" disabled={busy} onClick={() => override("defaultModel", "inherit")}>Reset</SettingsButton><ModelSettings selection={settings.defaultModel} onChange={next => override("defaultModel", next)} disabled={busy} /></>}
-					<ModelPicker selections={settings.defaultModel ? [settings.defaultModel] : []} onChange={values => { if (values[0]) override("defaultModel", values[0]); }} agents disabled={busy} hidden={settings.disabledHarnesses} className="border border-border" />
+					<ModelPicker selections={settings.defaultModel ? [settings.defaultModel] : []} onChange={values => { if (values[0]) override("defaultModel", values[0]); }} disabled={busy} hidden={settings.disabledHarnesses} className="border border-border" />
 				</>} />
 			<SettingsRow title="Permissions" description="How much the agent may do without asking."
 				control={<Select label="Project default permissions" disabled={busy} value={settings.defaultPermissionMode ?? "inherit"} onValueChange={value => override("defaultPermissionMode", value === "supervised" || value === "accept-edits" || value === "full-access" ? value : "inherit")}

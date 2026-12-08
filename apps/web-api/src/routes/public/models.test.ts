@@ -2,6 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "@/index";
 import { CATALOGUE_CACHE_SCHEMA_VERSION, fetchGatewayMonitorRows, internalProviderFilters, isMissingTierHealthRpcError, publicProviderId } from "@/routes/public/models";
 
+// Every model these route tests ask about is public; models.visibility.test.ts covers the guard.
+vi.mock("@/models/public-visibility", () => ({
+	FREE_ROUTER_MODEL_ID: "phaseo/free",
+	resolvePublicModelId: async (_env: unknown, modelId: string) => modelId,
+}));
+
 const env = {
 	ENV: "development" as const,
 	SUPABASE_URL: "https://example.supabase.co",

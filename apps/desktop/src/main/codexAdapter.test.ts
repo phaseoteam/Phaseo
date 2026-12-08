@@ -232,6 +232,28 @@ describe("Codex native integration", () => {
 		expect(onActivity).toHaveBeenCalledWith(expect.objectContaining({ title: "git status", text: "clean", status: "completed" }));
 		expect(onActivity).toHaveBeenCalledWith(expect.objectContaining({ type: "reasoning", text: "Checking", append: true }));
 	});
+	it.each([["thread/start", {}], ["thread/resume", { nativeSessionId: "saved" }], ["thread/fork", { nativeForkFrom: "source" }]] as const)("loads the thread at the selected reasoning effort (%s), keeping MCP config", async (load, session) => {
+		const connection: McpConnection = { id: "12345678-1234-1234-1234-123456789abc", name: "Fixture", enabled: true, transport: "http", url: "https://example.com/mcp" };
+		const configs: Record<string, unknown>[] = [];
+		const models = { data: [{ model: "default-model", displayName: "Model", isDefault: true, defaultReasoningEffort: "medium", supportedReasoningEfforts: [{ reasoningEffort: "medium", description: "" }, { reasoningEffort: "high", description: "" }] }], nextCursor: null };
+		fixture((packet, send) => {
+			if (packet.method === "initialize") send({ id: packet.id, result: {} });
+			if (packet.method === "model/list") send({ id: packet.id, result: models });
+			if (packet.method.startsWith("thread/")) { expect(packet.method).toBe(load); configs.push(packet.params.config as Record<string, unknown>); send({ id: packet.id, result: { thread: { id: "native" } } }); }
+			if (packet.method === "mcpServerStatus/list") send({ id: packet.id, result: { data: [{ name: nativeMcpName(connection), runtimeStatus: "connected" }], nextCursor: null } });
+			if (packet.method === "turn/start") { expect(packet.params.effort).toBe("high"); send({ id: packet.id, result: { turn: { id: "turn" } } }); send({ method: "turn/completed", params: { threadId: "native", turn: { id: "turn", status: "completed" } } }); }
+		});
+		await new CodexAdapter([connection]).run({ ...task, ...session, reasoningEffort: "high" }, ".", "Start", { onDelta: vi.fn(), onSession: vi.fn(), onApproval: async () => "decline" });
+		expect(configs[0]).toMatchObject({ model_reasoning_effort: "high", [`mcp_servers.${nativeMcpName(connection)}`]: { enabled: true } });
+		// No effort selected leaves the thread's config alone.
+		fixture((packet, send) => {
+			if (packet.method === "initialize") send({ id: packet.id, result: {} });
+			if (packet.method.startsWith("thread/")) { configs.push(packet.params.config as Record<string, unknown>); send({ id: packet.id, result: { thread: { id: "native" } } }); }
+			if (packet.method === "turn/start") { send({ id: packet.id, result: { turn: { id: "turn" } } }); send({ method: "turn/completed", params: { threadId: "native", turn: { id: "turn", status: "completed" } } }); }
+		});
+		await new CodexAdapter().run({ ...task, ...session }, ".", "Start", { onDelta: vi.fn(), onSession: vi.fn(), onApproval: async () => "decline" });
+		expect(configs[1]).toBeUndefined();
+	});
 	it("uses native forks rather than presenting visible history as a resumed session", async () => {
 		const methods: string[] = [];
 		fixture((packet, send) => {
