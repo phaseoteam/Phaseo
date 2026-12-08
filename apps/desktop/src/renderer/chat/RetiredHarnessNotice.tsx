@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import type { Task } from "../../shared/workspace";
+import { settingsProject } from "../../shared/projectSettings";
 import { errorText, useWorkspace } from "../app/workspace";
 import { showToast } from "../components/ui/toast";
 import type { ModelSelection } from "../lib/modelPreferences";
@@ -18,7 +19,9 @@ export function RetiredHarnessNotice({ task, onContinue }: { task: Task; onConti
 	const { overview, openSettings } = useWorkspace();
 	const [busy, setBusy] = useState(false);
 	if (!isRetiredChat(task) || task.archived) return null;
-	const grokBuild = grokBuildContinuation(overview.accounts);
+	// A project that turns Grok Build off is offered only the other agents, as in the model picker.
+	const hidden = settingsProject(overview.projects, task.projectId)?.settings?.disabledHarnesses;
+	const grokBuild = grokBuildContinuation(overview.accounts, Date.now(), hidden);
 	const continueOn = async (selection: ModelSelection) => {
 		setBusy(true);
 		try { await onContinue(selection); } catch (reason) { showToast("error", "Could not continue the chat", errorText(reason)); } finally { setBusy(false); }
@@ -27,7 +30,7 @@ export function RetiredHarnessNotice({ task, onContinue }: { task: Task; onConti
 		actions={<>
 			{grokBuild
 				? <button type="button" disabled={busy} onClick={() => void continueOn(grokBuild)} className={action}>Continue on Grok Build</button>
-				: <button type="button" onClick={() => openSettings("accounts")} className={action}>Set up Grok Build</button>}
+				: !hidden?.includes("cursor") && <button type="button" onClick={() => openSettings("accounts")} className={action}>Set up Grok Build</button>}
 			<button type="button" disabled={busy} onClick={() => window.dispatchEvent(new Event(openModelPickerEvent))} className={action}>Choose another agent</button>
 		</>} />;
 }

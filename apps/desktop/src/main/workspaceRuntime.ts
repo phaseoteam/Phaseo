@@ -1274,6 +1274,8 @@ export class WorkspaceRuntime {
 		}
 		if (command.type === "clear-context" && (this.executions.has(command.id) || this.steeringExecutions.has(command.id))) throw new Error("Stop this chat before clearing its context.");
 		if (command.type === "rewind") {
+			// Checked before any file is restored: a retired chat's draft could never be sent.
+			if (retiredHarnesses.includes(this.store.getTask(command.id).harness)) throw new Error(retiredHarnessNotice);
 			if (this.executions.has(command.id) || this.steeringExecutions.has(command.id)) throw new Error("Stop this chat before rewinding it.");
 			if (command.restoreFiles) {
 				const { project, before } = this.turnSnapshot(command.id, command.messageId);

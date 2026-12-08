@@ -548,6 +548,8 @@ function usagePullRequests(since: string) {
 	return counts;
 }
 function discoverDesktopModels(harness: Harness, accountId?: string, projectId?: string, force = false) {
+	// A retired agent (Grok CLI) would otherwise fall through to the Codex catalogue below, e.g. from a phone's settings change.
+	if (retiredHarnesses.includes(harness)) return Promise.reject(new Error("Grok CLI is no longer supported. Choose Grok Build or another agent."));
 	return span("models.discover", { harness, force }, () => {
 		if (harness === "phaseo") return discoverModels(harness, accountId, projectId, force);
 		// Counted here rather than per request, so a background refresh also holds off a harness update.

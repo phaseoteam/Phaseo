@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { harnesses, retiredHarnesses, runnableHarnesses, validateCommand, type Account } from "../../shared/workspace";
 import { harnessNames } from "../../shared/harnessNames";
-import { isModelSelection } from "../../shared/rememberedModels";
-import { grokBuildContinuation, isRetiredChat } from "./retiredHarness";
+import { connectedHarnesses, isModelSelection } from "../../shared/rememberedModels";
+import { grokBuildAccountId, grokBuildContinuation, isRetiredChat } from "./retiredHarness";
 
 const account = (id: string, harness: Account["harness"], extra: Partial<Account> = {}): Account => ({ id, name: id, harness, kind: "api", configured: true, ...extra });
 
@@ -30,5 +30,19 @@ describe("Grok CLI retirement", () => {
 		expect(grokBuildContinuation([account("grok-profile", "grok", { kind: "native" }), account("phaseo", "phaseo")], now)).toBeUndefined();
 		expect(grokBuildContinuation([account("off", "cursor", { configured: false }), account("old", "cursor", { archived: true }), account("expired", "cursor", { oauthExpiresAt: "2026-12-01T00:00:00Z" }), account("work", "cursor")], now))
 			.toEqual({ harness: "cursor", accountId: "work", model: "default" });
+		// A project that turns Grok Build off is not offered it.
+		expect(grokBuildContinuation([account("work", "cursor")], now, ["cursor"])).toBeUndefined();
+	});
+	it("lists Grok Build models on the chosen account, else the first usable one", () => {
+		const now = Date.parse("2026-12-07T12:00:00Z");
+		const accounts = [account("old", "cursor", { archived: true }), account("work", "cursor"), account("personal", "cursor")];
+		expect(grokBuildAccountId(accounts, "personal", now)).toBe("personal");
+		expect(grokBuildAccountId(accounts, "old", now)).toBe("work");
+		expect(grokBuildAccountId(accounts, undefined, now)).toBe("work");
+		expect(grokBuildAccountId([account("p", "phaseo")], undefined, now)).toBeUndefined();
+	});
+	it("never counts a Grok CLI login or account as connected, while Grok Build counts", () => {
+		const connected = connectedHarnesses(["grok", "codex"], { accounts: [account("grok-profile", "grok", { kind: "native" }), account("work", "cursor")], agents: [] });
+		expect([...connected].toSorted()).toEqual(["codex", "cursor"]);
 	});
 });

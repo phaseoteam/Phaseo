@@ -306,7 +306,7 @@ app.whenReady().then(async () => {
 			const previousTask=JSON.parse(localStorage.getItem('phaseo.desktop.selectedTask'));
 			const created=await api.command({type:'add-account',name:'Cursor fixture account',harness:'cursor',kind:'api',apiKey:'cursor-initial-fixture-key'}); const account=created.accounts.find(value=>value.name==='Cursor fixture account');
 			await window.__auditNavigate('Accounts'); await new Promise(resolve=>setTimeout(resolve,100));
-			let row;for(let attempt=0;attempt<100;attempt++){row=Array.from(document.querySelectorAll('article')).find(article=>article.textContent.includes('Cursor fixture account'));if(row)break;await new Promise(resolve=>setTimeout(resolve,25));} if(!row?.textContent.includes('Cursor API key')) throw new Error('Cursor account label missing');
+			let row;for(let attempt=0;attempt<100;attempt++){row=Array.from(document.querySelectorAll('article')).find(article=>article.textContent.includes('Cursor fixture account'));if(row)break;await new Promise(resolve=>setTimeout(resolve,25));} if(!row?.textContent.includes('Grok Build API key')) throw new Error('Grok Build account label missing');
 			Array.from(row.querySelectorAll('button')).find(button=>button.textContent==='Edit').click(); await new Promise(resolve=>setTimeout(resolve,100));
 			const editor=row.querySelector('form'); const inputs=editor.querySelectorAll('input'); if(inputs.length!==2 || inputs[1].value!=='') throw new Error('Cursor account editor exposed a key or endpoint');
 			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(inputs[1],'cursor-rotated-fixture-key'); inputs[1].dispatchEvent(new Event('input',{bubbles:true})); await new Promise(resolve=>setTimeout(resolve,100)); editor.requestSubmit();

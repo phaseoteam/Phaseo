@@ -1030,6 +1030,7 @@ export class WorkspaceStore {
 				this.saveTask(fork); return fork;
 			}
 			case "rewind": {
+				if (retiredHarnesses.includes(task.harness)) throw new Error(retiredHarnessNotice);
 				const message = rewindConversation(task, command.messageId);
 				// The Phaseo harness keeps its runs (with their messages) beside the chat; the removed turns go with them.
 				this.agentRuns.deleteForTask(task.id);

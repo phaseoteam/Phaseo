@@ -157,6 +157,18 @@ describe("workspace orchestration", () => {
 			expect(runtime.store.get().mcpConnections).toEqual([connection]);
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
+	it("refuses Edit from here on a retired Grok CLI chat before restoring files or dropping turns", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-grok-rewind-"));
+		const run = vi.fn(async () => {}); const runtime = new WorkspaceRuntime(directory, () => ({ run, cancel: async () => {} }));
+		try {
+			const state = await runtime.command({ type: "create-task", harness: "codex", model: "default", mode: "code" }); const id = state.tasks[0].id;
+			const old = runtime.store.getTask(id); Object.assign(old, { harness: "grok", messages: [{ id: "m1", role: "user", text: "First", createdAt: "2026-11-01T00:00:00Z" }, { id: "m2", role: "assistant", text: "Reply", createdAt: "2026-11-01T00:01:00Z" }] }); runtime.store.saveTask(old);
+			const snapshot = vi.spyOn(runtime as unknown as { turnSnapshot: () => unknown }, "turnSnapshot");
+			for (const resend of [false, true]) await expect(runtime.command({ type: "rewind", id, messageId: "m1", restoreFiles: true, resend })).rejects.toThrow("Grok CLI is no longer supported");
+			expect(snapshot).not.toHaveBeenCalled(); expect(run).not.toHaveBeenCalled();
+			expect(runtime.store.getTask(id).messages.map(message => message.text)).toEqual(["First", "Reply"]);
+		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
 	it("retains discovered native models across workspace restart", async () => {
 		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-native-models-"));
 		const runtime = new WorkspaceRuntime(directory, () => ({ run: async (_task, _cwd, _text, callbacks) => { callbacks.onModels?.([{ id: "native-model", name: "Native model", default: true }]); callbacks.onModes?.([{ id: "analysis", name: "Analysis", default: true }]); }, cancel: async () => {} }));

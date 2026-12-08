@@ -58,7 +58,7 @@ describe("workspace durability", () => {
 			store.saveTask(old); store.close(); store = new WorkspaceStore(filename);
 			expect(store.getTask(old.id)).toMatchObject({ harness: "grok", title: "Fix the parser", messages: [{ text: "Fix the parser" }, { text: "Done." }] });
 			expect(store.getAccounts().find(account => account.id === "grok-profile")).toMatchObject({ harness: "grok", configured: true });
-			for (const command of [{ type: "send", id: old.id, text: "Again" }, { type: "resume", id: old.id }, { type: "fork", id: old.id }, { type: "update-task", id: old.id, model: "grok-5" }] as const) expect(() => store.apply(command)).toThrow("Continue this chat with Grok Build or another agent.");
+			for (const command of [{ type: "send", id: old.id, text: "Again" }, { type: "resume", id: old.id }, { type: "fork", id: old.id }, { type: "update-task", id: old.id, model: "grok-5" }, { type: "rewind", id: old.id, messageId: "m1" }] as const) expect(() => store.apply(command)).toThrow("Continue this chat with Grok Build or another agent.");
 			store.apply({ type: "update-task", id: old.id, title: "Parser fix" }); expect(store.getTask(old.id).title).toBe("Parser fix");
 			store.saveAccount({ id: "grok-build", name: "Grok Build", harness: "cursor", kind: "api", configured: true });
 			const next = store.apply({ type: "handoff", id: old.id, harness: "cursor", accountId: "grok-build", model: "default", mode: "code" });
