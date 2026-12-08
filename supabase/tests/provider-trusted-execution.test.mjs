@@ -9,7 +9,7 @@ const one = async (sql, params = []) => (await db.query(sql, params)).rows[0].va
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
 try {
-  const migration = await read('../migrations/20261208123700_provider_trusted_execution.sql');
+  const migration = await read('../migrations/20261208150000_provider_trusted_execution.sql');
   const tableSchema = await read('../schemas/public/tables/v2_providers.sql');
   const functionSchema = await read('../schemas/public/functions/gateway_fetch_public_catalog_at.sql');
   // The migration re-creates the function exactly as the declarative schema defines it.
