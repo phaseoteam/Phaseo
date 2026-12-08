@@ -93,7 +93,7 @@ function RequestCard({ orbit, request, act }: { orbit: PhoneOrbit; request: Phon
     actions: snoozeChoices(new Date()).map((choice) => ({ key: choice.label, label: choice.label, onPress: () => void run("Couldn't snooze", "snooze", { until: choice.until }) })),
   });
   return (
-    <View className="mx-4 mb-3 gap-2 border-b border-border pb-3">
+    <View className="mx-4 mb-3 mt-2 gap-2 border-b border-border pb-3">
       <View className="flex-row items-start gap-2">
         <Text variant="heading" className="flex-1">{request.title}</Text>
         {request.kind === "fyi" ? <Badge label="For you" /> : null}

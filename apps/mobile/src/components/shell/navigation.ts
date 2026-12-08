@@ -1,4 +1,4 @@
-import { Bot, ChartNoAxesColumn, Columns3, MessageCircle, Orbit, Server, SquareTerminal, type LucideIcon } from "lucide-react-native";
+import { Bot, ChartNoAxesColumn, Columns3, Server, type LucideIcon } from "lucide-react-native";
 
 /** Where the app opens, and where `/` redirects: a new chat when signed in, the public Models catalogue when not. */
 export const launchHref = (signedIn: boolean) => (signedIn ? "/chat" : "/models");
@@ -28,22 +28,21 @@ export const inApp = (path: string) => path === "/" || APP_SECTIONS.includes(sec
 /** The sidebar's destinations. Compare opens over a model on phones, so it keeps back. */
 const DESTINATIONS = ["/chat", "/models", "/providers", "/account", "/code", "/orbits"];
 
-export type TabItem = { href: "/chat" | "/code" | "/orbits" | "/models"; label: string; icon: LucideIcon };
-/** The phone's tab bar: chat with any model, threads on your computer, your Orbits, and the model catalogue. */
-export const TABS: readonly TabItem[] = [
-  { href: "/chat", label: "Chat", icon: MessageCircle },
-  { href: "/code", label: "Code", icon: SquareTerminal },
-  { href: "/orbits", label: "Orbits", icon: Orbit },
-  { href: "/models", label: "Models", icon: Bot },
-];
-/** The tab a screen is under; the launch screen is Chat's. Null for screens outside the tabs (Account, Providers). */
-export const tabOf = (pathname: string) => TABS.find((tab) => tab.href === (pathname === "/" ? "/chat" : sectionOf(pathname)))?.href ?? null;
 /**
- * Whether a phone shows the tab bar: signed in, on a tab's home screen (a new chat, the Code and Orbits homes, the
- * Models list). Inside a chat, thread, Orbit or model it's hidden, so the screen and its composer have the room, and
- * the sidebar still opens history from everywhere.
+ * The tab a screen is under, among the homes of the tabs shown (see tabs.ts); the launch screen is Chat's. Null for
+ * screens outside them (Account, or a tab the person hid).
  */
-export const showsTabBar = (pathname: string, signedIn: boolean) => signedIn && ["/", "/chat", "/chat/new", "/code", "/orbits", "/models"].includes(pathname);
+export function tabOf(pathname: string, homes: readonly string[]) {
+  const path = pathname === "/" ? "/chat" : pathname;
+  return homes.find((home) => (home === "/account/usage" ? path === home : sectionOf(path) === home)) ?? null;
+}
+/**
+ * Whether a phone shows the tab bar: signed in, on the launch screen (a new chat) or a shown tab's home. Inside a
+ * chat, thread, Orbit or model it's hidden, so the screen and its composer have the room; the sidebar still opens
+ * history from everywhere.
+ */
+export const showsTabBar = (pathname: string, signedIn: boolean, homes: readonly string[]) =>
+  signedIn && (["/", "/chat", "/chat/new"].includes(pathname) || homes.includes(pathname));
 
 /**
  * Whether a phone screen leads with the sidebar rather than back: a destination's root at the bottom of its own stack

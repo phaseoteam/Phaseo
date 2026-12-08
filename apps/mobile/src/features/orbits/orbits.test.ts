@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { showsTabBar, sidebarMove, tabOf, TABS } from "@/components/shell/navigation";
+import { showsTabBar, sidebarMove, tabOf } from "@/components/shell/navigation";
+import { cleanTabs, DEFAULT_TABS, moveTab, tabsOf, tabsStore, toggleTab } from "@/components/shell/tabs";
 import { DesktopClient, type ClientEvent } from "@/features/desktops/client";
 import { FakeDesktop } from "@/features/desktops/fakeDesktop";
 import { pairDesktop } from "@/features/desktops/pairing";
@@ -11,13 +12,44 @@ import { iconComponentName, needsYou, orbitHref, orbitStatusLine, quickAnswers, 
 const APP = path.resolve(__dirname, "../../../app");
 const orbit = (change: Partial<PhoneOrbit> = {}): PhoneOrbit => ({ id: "o1", name: "Postie", picture: { kind: "emoji", emoji: "📬", color: "#2f7cf6" }, status: "waiting", job: "Look after my inbox", chatId: "c1", plan: { done: 0, total: 0 }, requests: [], updatedAt: "2026-12-08T09:00:00.000Z", ...change });
 
+// Imports run before this file's own lines, so the stored values live inside the mock.
+jest.mock("@/lib/storage", () => {
+  const saved = new Map<string, string>();
+  return { saved, kv: { getItem: jest.fn(async (key: string) => saved.get(key) ?? null), setItem: jest.fn(async (key: string, value: string) => { saved.set(key, value); }) } };
+});
+const mockSaved = (jest.requireMock("@/lib/storage") as { saved: Map<string, string> }).saved;
+
 describe("the tab bar", () => {
-  it("shows on each tab's home screen when signed in, and steps aside inside a chat, thread or Orbit", () => {
-    expect(TABS.map((tab) => tab.label)).toEqual(["Chat", "Code", "Orbits", "Models"]);
-    for (const path of ["/", "/chat", "/chat/new", "/code", "/orbits", "/models"]) expect([path, showsTabBar(path, true)]).toEqual([path, true]);
-    for (const path of ["/chat/abc", "/code/desk/chat", "/orbits/desk/o1", "/models/openai/gpt-6", "/account"]) expect([path, showsTabBar(path, true)]).toEqual([path, false]);
-    expect(showsTabBar("/models", false)).toBe(false);
-    expect([tabOf("/"), tabOf("/orbits/desk/o1"), tabOf("/account")]).toEqual(["/chat", "/orbits", null]);
+  const homes = tabsOf(DEFAULT_TABS).map((tab) => tab.href);
+
+  it("shows on the launch screen and each shown tab's home when signed in, and steps aside inside a chat, thread or Orbit", () => {
+    expect(tabsOf(DEFAULT_TABS).map((tab) => tab.label)).toEqual(["Chat", "Code", "Orbits", "Models"]);
+    for (const path of ["/", "/chat", "/chat/new", "/code", "/orbits", "/models"]) expect([path, showsTabBar(path, true, homes)]).toEqual([path, true]);
+    for (const path of ["/chat/abc", "/code/desk/chat", "/orbits/desk/o1", "/models/openai/gpt-6", "/account", "/providers"]) expect([path, showsTabBar(path, true, homes)]).toEqual([path, false]);
+    expect(showsTabBar("/models", false, homes)).toBe(false);
+    expect([tabOf("/", homes), tabOf("/orbits/desk/o1", homes), tabOf("/account", homes)]).toEqual(["/chat", "/orbits", null]);
+    // Usage is a tab of its own when shown, though it lives in Account.
+    const withUsage = tabsOf(["chat", "usage"]).map((tab) => tab.href);
+    expect([showsTabBar("/account/usage", true, withUsage), tabOf("/account/usage", withUsage), tabOf("/account", withUsage)]).toEqual([true, "/account/usage", null]);
+  });
+
+  it("lets the person choose two to five tabs and their order, and keeps a stored choice safe", () => {
+    expect(toggleTab(DEFAULT_TABS, "providers")).toEqual(["chat", "code", "orbits", "models", "providers"]);
+    expect(toggleTab(["chat", "code", "orbits", "models", "providers"], "usage")).toEqual(["chat", "code", "orbits", "models", "providers"]);
+    expect(toggleTab(["chat", "models"], "chat")).toEqual(["chat", "models"]);
+    expect(toggleTab(DEFAULT_TABS, "code")).toEqual(["chat", "orbits", "models"]);
+    expect(moveTab(DEFAULT_TABS, "orbits", -1)).toEqual(["chat", "orbits", "code", "models"]);
+    expect(moveTab(DEFAULT_TABS, "chat", -1)).toEqual([...DEFAULT_TABS]);
+    expect(cleanTabs(["orbits", "orbits", "nope", "chat"])).toEqual(["orbits", "chat"]);
+    expect(cleanTabs(["chat"])).toEqual([...DEFAULT_TABS]);
+    expect(cleanTabs("chat")).toEqual([...DEFAULT_TABS]);
+  });
+
+  it("saves the choice on the phone", async () => {
+    tabsStore.set(["orbits", "chat"]);
+    await Promise.resolve();
+    expect(JSON.parse(mockSaved.get("phaseo.tabs")!)).toEqual(["orbits", "chat"]);
+    tabsStore.set([...DEFAULT_TABS]);
   });
 
   it("opens Orbits like any section, and has a screen for it and for an Orbit", () => {
