@@ -1241,6 +1241,7 @@ struct DynamicRouteAction {
 	std::vector<std::string> providerIgnore;
 	std::vector<std::string> providerOnly;
 	std::vector<std::string> providerOrder;
+	std::optional<bool> requireTrustedExecution;
 	std::any routingMode;
 };
 
@@ -2410,6 +2411,7 @@ struct ModelEndpointCapability {
 	std::map<std::string, std::any> routing;
 	std::any status;
 	std::any status_reason;
+	bool trusted_execution;
 };
 
 struct ModelEndpointsResponse {
@@ -3370,10 +3372,12 @@ struct ProviderRoutingOptions {
 	std::any preferred_min_throughput;
 	std::optional<std::vector<std::string>> quantizations;
 	std::optional<bool> require_parameters;
+	std::optional<bool> require_trusted_execution;
 	std::optional<bool> require_zero_data_retention;
 	std::optional<std::string> required_data_region;
 	std::optional<std::string> required_execution_region;
 	std::any sort;
+	std::optional<bool> tee;
 	std::optional<bool> zdr;
 };
 

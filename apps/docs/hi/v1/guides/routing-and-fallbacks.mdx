@@ -131,6 +131,15 @@ flowchart TD
 | डायनैमिक रूट | **सेटिंग्स -> रूटिंग** | प्रति-कुंजी नियम: नीचे देखें। |
 | BYOK फ़ॉलबैक | **सेटिंग्स -> BYOK** | क्या विफल BYOK अनुरोध Phaseo क्रेडिट पर दोबारा आज़माया जा सकता है। |
 
+<span id="require-trusted-execution"></span>
+### विश्वसनीय निष्पादन अनिवार्य करें
+
+`provider.require_trusted_execution` को `true` सेट करें, ताकि अनुरोध सिर्फ़ उन प्रदाता रूट पर चले जो हार्डवेयर-सत्यापित विश्वसनीय निष्पादन परिवेश (TEE) में चलते हैं, जैसे Venice के एंड-टू-एंड एन्क्रिप्टेड रूट। छोटे रूप में `tee: true` भी स्वीकार किया जाता है।
+
+`GET /v1/models/{author}/{slug}/endpoints` में सूचीबद्ध हर रूट में एक `trusted_execution` फ़ील्ड होता है, जो बताता है कि वह योग्य है या नहीं। अगर मॉडल का कोई भी रूट योग्य नहीं है, तो किसी प्रदाता को कॉल करने से पहले अनुरोध `403 trusted_execution_unavailable` के साथ विफल होता है, कारण `no_trusted_execution_provider` और `unmet_requirements.trusted_execution: true` के साथ। ऐसे अनुरोधों के जवाब कभी रिस्पॉन्स कैश में नहीं रखे जाते।
+
+किसी API कुंजी के हर अनुरोध के लिए इसे अनिवार्य करने के लिए, `/v1/routing/dynamic-routes` API से उस कुंजी से जुड़े डायनेमिक रूट के किसी ऐक्शन पर `requireTrustedExecution: true` सेट करें। अनुरोध इसे बंद नहीं कर सकता।
+
 <span id="attach-routing-rules-to-api-keys"></span>
 ### API कुंजियों से रूटिंग नियम जोड़ें
 

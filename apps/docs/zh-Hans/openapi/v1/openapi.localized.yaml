@@ -11251,6 +11251,10 @@ components:
           type: boolean
           nullable: true
           description: 将路由限制为支持零数据保留的提供商。
+        require_trusted_execution:
+          type: boolean
+          nullable: true
+          description: 将路由限制为在经硬件证明的可信执行环境中运行请求的提供商路由。如果模型没有此类路由，则返回 403 trusted_execution_unavailable。
         data_collection:
           type: string
           nullable: true
@@ -11259,6 +11263,9 @@ components:
             - allow
             - deny
         zdr:
+          type: boolean
+          nullable: true
+        tee:
           type: boolean
           nullable: true
         enforce_distillable_text:
@@ -20558,6 +20565,9 @@ components:
             maxLength: 128
         allowFallbacks:
           type: boolean
+        requireTrustedExecution:
+          type: boolean
+          description: 仅将匹配的请求路由到在经硬件证明的可信执行环境中运行的提供商路由。请求无法将其关闭。
       additionalProperties: false
     DynamicRouteCondition:
       type: object
@@ -21772,6 +21782,7 @@ components:
         - routable
         - status
         - status_reason
+        - trusted_execution
         - modalities
         - capabilities
         - routing
@@ -21831,6 +21842,9 @@ components:
             - inactive
         status_reason:
           $ref: '#/components/schemas/GatewayProviderAvailabilityReason'
+        trusted_execution:
+          type: boolean
+          description: 此路由是否在经硬件证明的可信执行环境中运行请求，从而可以处理设置了 provider.require_trusted_execution 的请求。
         modalities:
           $ref: '#/components/schemas/GatewayModalities'
         capabilities:

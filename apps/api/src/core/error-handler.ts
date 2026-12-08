@@ -566,6 +566,8 @@ export function classifyErrorType(args: {
         "unsupported_model_or_endpoint",
         // A 403 the request's location or residency requirements caused, not a key or gateway fault.
         "model_region_unavailable",
+        // Trusted execution was required and the model has no such route.
+        "trusted_execution_unavailable",
         // Staff restricted the workspace: expected refusals, not a gateway fault.
         "workspace_restricted",
         "unsupported_modalities",
@@ -978,7 +980,7 @@ export async function handleError({
         errorPayload.retired_at = typeof body?.retired_at === "string" ? body.retired_at : null;
         errorPayload.replacement_model = typeof body?.replacement_model === "string" ? body.replacement_model : null;
     }
-    if (errCode === "model_region_unavailable") {
+    if (errCode === "model_region_unavailable" || errCode === "trusted_execution_unavailable") {
         // Which residency requirements no provider met, so callers can act on them.
         for (const field of ["reason", "action"] as const) {
             if (typeof body?.[field] === "string") errorPayload[field] = body[field];
@@ -989,6 +991,7 @@ export async function handleError({
                 ...(typeof unmet.execution_region === "string" ? { execution_region: unmet.execution_region } : {}),
                 ...(typeof unmet.data_region === "string" ? { data_region: unmet.data_region } : {}),
                 ...(unmet.zero_data_retention === true ? { zero_data_retention: true } : {}),
+                ...(unmet.trusted_execution === true ? { trusted_execution: true } : {}),
             };
         }
     }

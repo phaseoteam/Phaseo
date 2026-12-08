@@ -11251,6 +11251,10 @@ components:
           type: boolean
           nullable: true
           description: Restringir o roteamento a provedores que oferecem retenção zero de dados.
+        require_trusted_execution:
+          type: boolean
+          nullable: true
+          description: Restringir o roteamento às rotas de provedor que executam as solicitações em um ambiente de execução confiável com atestação por hardware. Retorna 403 trusted_execution_unavailable quando o modelo não tem nenhuma.
         data_collection:
           type: string
           nullable: true
@@ -11259,6 +11263,9 @@ components:
             - allow
             - deny
         zdr:
+          type: boolean
+          nullable: true
+        tee:
           type: boolean
           nullable: true
         enforce_distillable_text:
@@ -20558,6 +20565,9 @@ components:
             maxLength: 128
         allowFallbacks:
           type: boolean
+        requireTrustedExecution:
+          type: boolean
+          description: Encaminhar as solicitações correspondentes apenas para rotas de provedor executadas em um ambiente de execução confiável com atestação por hardware. As solicitações não podem desativar isso.
       additionalProperties: false
     DynamicRouteCondition:
       type: object
@@ -21772,6 +21782,7 @@ components:
         - routable
         - status
         - status_reason
+        - trusted_execution
         - modalities
         - capabilities
         - routing
@@ -21831,6 +21842,9 @@ components:
             - inactive
         status_reason:
           $ref: '#/components/schemas/GatewayProviderAvailabilityReason'
+        trusted_execution:
+          type: boolean
+          description: Indica se esta rota executa as solicitações em um ambiente de execução confiável com atestação por hardware, podendo atender solicitações que definem provider.require_trusted_execution.
         modalities:
           $ref: '#/components/schemas/GatewayModalities'
         capabilities:

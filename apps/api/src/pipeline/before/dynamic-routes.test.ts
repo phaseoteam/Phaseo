@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	applyDynamicRouteToBody,
+	dynamicRouteMayRequireTrustedExecution,
 	evaluateDynamicRoute,
 	normalizeDynamicRouteConfig,
 	selectDynamicRouteContextModels,
@@ -81,6 +82,47 @@ describe("dynamic route evaluation", () => {
 			session_affinity: true,
 			model_fallbacks: ["openai/gpt-5-mini", "google/gemini-2.5-flash"],
 		});
+	});
+
+	it("requires trusted execution for the key's requests, whatever the request asks", async () => {
+		const { getEffectiveRoutingHints } = await import("../requestRouting");
+		const config = normalizeDynamicRouteConfig({ defaultAction: { require_trusted_execution: true }, rules: [] });
+		expect(config.defaultAction).toEqual({ requireTrustedExecution: true });
+		const route = { ...policy, config };
+		const body = applyDynamicRouteToBody(
+			{ provider: { require_trusted_execution: false }, routing: { tee: false } },
+			evaluateDynamicRoute({ policy: route, endpoint: "chat.completions", model: "venice/model", body: {} }),
+		);
+		expect(getEffectiveRoutingHints(body).requireTrustedExecution).toBe(true);
+
+		// A model node in a graph route carries the same setting.
+		const graph = { ...policy, config: normalizeDynamicRouteConfig({ schemaVersion: 2, entryNodeId: "m", nodes: [
+			{ id: "m", type: "model", data: { model: "venice/model", requireTrustedExecution: true } },
+		], edges: [] }) };
+		const graphBody = applyDynamicRouteToBody({}, evaluateDynamicRoute({ policy: graph, endpoint: "chat.completions", model: "venice/model", body: {} }));
+		expect(getEffectiveRoutingHints(graphBody).requireTrustedExecution).toBe(true);
+
+		// false is not a setting: it never relaxes a request's own requirement.
+		const off = { ...policy, config: normalizeDynamicRouteConfig({ defaultAction: { requireTrustedExecution: false }, rules: [] }) };
+		expect(off.config.defaultAction).toEqual({});
+		const offBody = applyDynamicRouteToBody({ provider: { tee: true } }, evaluateDynamicRoute({ policy: off, endpoint: "chat.completions", model: "venice/model", body: {} }));
+		expect(getEffectiveRoutingHints(offBody).requireTrustedExecution).toBe(true);
+	});
+
+	it("tells work done before evaluation whether any branch can require trusted execution", () => {
+		const teeRule = { id: "tee", name: "TEE for chat", enabled: true, condition: { field: "endpoint", operator: "equals", value: "chat.completions" }, action: { requireTrustedExecution: true } };
+		expect(dynamicRouteMayRequireTrustedExecution(policy)).toBe(false);
+		expect(dynamicRouteMayRequireTrustedExecution({ config: { defaultAction: { requireTrustedExecution: true }, rules: [] } })).toBe(true);
+		// A rule counts whatever it matches on, since its condition may target an endpoint other than the caller's.
+		expect(dynamicRouteMayRequireTrustedExecution({ config: { rules: [teeRule] } })).toBe(true);
+		expect(dynamicRouteMayRequireTrustedExecution({ config: { rules: [{ ...teeRule, enabled: false }] } })).toBe(false);
+		// Any model node in a graph, including one behind a rate or budget branch.
+		expect(dynamicRouteMayRequireTrustedExecution({ config: { schemaVersion: 2, entryNodeId: "limit", nodes: [
+			{ id: "limit", type: "rate_limit", data: {} },
+			{ id: "plain", type: "model", data: { model: "openai/gpt-5" } },
+			{ id: "tee", type: "model", data: { model: "venice/model", requireTrustedExecution: true } },
+		], edges: [] } })).toBe(true);
+		expect(dynamicRouteMayRequireTrustedExecution(headerRoute("x-region", "eu", "equals"))).toBe(false);
 	});
 
 	it("uses the default action when no rule matches", () => {

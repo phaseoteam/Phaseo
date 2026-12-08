@@ -2183,6 +2183,8 @@ class DynamicRouteAction
 	public $providerOnly;
 	/** @var array|null */
 	public $providerOrder;
+	/** @var bool|null */
+	public $requireTrustedExecution;
 	/** @var string|null */
 	public $routingMode;
 }
@@ -4235,6 +4237,8 @@ class ModelEndpointCapability
 	public $status;
 	/** @var string */
 	public $status_reason;
+	/** @var bool */
+	public $trusted_execution;
 }
 
 class ModelEndpointsResponse
@@ -5920,6 +5924,8 @@ class ProviderRoutingOptions
 	/** @var bool|null */
 	public $require_parameters;
 	/** @var bool|null */
+	public $require_trusted_execution;
+	/** @var bool|null */
 	public $require_zero_data_retention;
 	/** @var string|null */
 	public $required_data_region;
@@ -5927,6 +5933,8 @@ class ProviderRoutingOptions
 	public $required_execution_region;
 	/** @var string|array<string, mixed>|null */
 	public $sort;
+	/** @var bool|null */
+	public $tee;
 	/** @var bool|null */
 	public $zdr;
 }

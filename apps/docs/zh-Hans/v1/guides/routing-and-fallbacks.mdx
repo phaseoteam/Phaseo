@@ -131,6 +131,15 @@ Multipart 端点接受重复的 `models` 字段、`models[]` 字段，或一个 
 | 动态路由 | **设置 -> 路由** | 按密钥设置的规则：见下文。 |
 | BYOK 回退 | **设置 -> BYOK** | 失败的 BYOK 请求是否可以改用 Phaseo 额度重试。 |
 
+<span id="require-trusted-execution"></span>
+### 要求可信执行
+
+将 `provider.require_trusted_execution` 设为 `true`，请求就只会在经硬件证明的可信执行环境（TEE）中运行的提供商路由上执行，例如 Venice 的端到端加密路由。也接受简写 `tee: true`。
+
+`GET /v1/models/{author}/{slug}/endpoints` 列出的每条路由都有一个 `trusted_execution` 字段，表示它是否符合条件。如果模型没有任何符合条件的路由，请求会在调用任何提供商之前以 `403 trusted_execution_unavailable` 失败，原因为 `no_trusted_execution_provider`，并带有 `unmet_requirements.trusted_execution: true`。这类请求的响应永远不会存入响应缓存。
+
+要对某个 API 密钥的所有请求强制要求，请通过 `/v1/routing/dynamic-routes` API，在绑定到该密钥的动态路由的操作中设置 `requireTrustedExecution: true`。请求无法将其关闭。
+
 <span id="attach-routing-rules-to-api-keys"></span>
 ### 为 API 密钥关联路由规则
 

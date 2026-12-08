@@ -9,6 +9,7 @@ export type ExecuteErrorCode =
     | "pricing_not_configured"
     | "provider_payment_required"
     | "model_region_unavailable"
+    | "trusted_execution_unavailable"
 	| "provider_capacity_exhausted"
 	| "byok_credentials_required"
     | "upstream_error";
@@ -26,6 +27,7 @@ const STATUS: Record<ExecuteErrorCode, number> = {
     pricing_not_configured: 402,
     provider_payment_required: 502,
     model_region_unavailable: 403,
+    trusted_execution_unavailable: 403,
 	provider_capacity_exhausted: 429,
 	byok_credentials_required: 400,
     upstream_error: 502,

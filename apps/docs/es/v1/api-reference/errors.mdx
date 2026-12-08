@@ -127,6 +127,7 @@ Los errores en `/v1/messages` usan el mismo cuerpo, así que los SDK de Anthropi
 | `pricing_not_configured` | `402` | Ningún proveedor de este modelo tiene precios (motivo `no_provider_pricing`). | Elige otro modelo. |
 | `guardrail_blocked` | `403` | Un guardrail o una política de acceso bloqueó la solicitud. | Cambia la solicitud o el guardrail. |
 | `model_region_unavailable` | `403` | Ningún proveedor ofrece el modelo en la región requerida o desde la ubicación de quien llama. | Relaja el requisito de región o elige otro modelo. |
+| `trusted_execution_unavailable` | `403` | La solicitud exige ejecución de confianza y ninguna ruta del modelo se ejecuta en un entorno de ejecución de confianza (motivo `no_trusted_execution_provider`). | Elige un modelo con una ruta de ejecución de confianza o quita `provider.require_trusted_execution`. |
 | `not_found` | `404` | El endpoint o el recurso no existe. | Revisa la ruta y el ID. |
 | `not_ready` | `409` | Los resultados de un trabajo aún no están listos. | Consulta el estado del trabajo. |
 | `model_retired` | `410` | El modelo está retirado y ningún proveedor lo ofrece. | Cambia a `replacement_model`. Consulta [más abajo](#when-a-model-is-retired). |

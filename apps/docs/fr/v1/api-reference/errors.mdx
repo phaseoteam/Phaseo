@@ -127,6 +127,7 @@ Les erreurs sur `/v1/messages` utilisent le même corps : les SDK Anthropic y tr
 | `pricing_not_configured` | `402` | Aucun fournisseur de ce modèle n’a de tarification (motif `no_provider_pricing`). | Choisissez un autre modèle. |
 | `guardrail_blocked` | `403` | Un garde-fou ou une politique d’accès a bloqué la requête. | Modifiez la requête ou le garde-fou. |
 | `model_region_unavailable` | `403` | Aucun fournisseur ne sert le modèle dans la région requise, ou depuis l’emplacement de l’appelant. | Assouplissez l’exigence de région ou choisissez un autre modèle. |
+| `trusted_execution_unavailable` | `403` | La requête exige une exécution de confiance et aucune route du modèle ne s’exécute dans un environnement d’exécution de confiance (raison `no_trusted_execution_provider`). | Choisissez un modèle doté d’une route d’exécution de confiance, ou retirez `provider.require_trusted_execution`. |
 | `not_found` | `404` | L’endpoint ou la ressource n’existe pas. | Vérifiez le chemin et l’ID. |
 | `not_ready` | `409` | Les résultats d’une tâche ne sont pas encore prêts. | Interrogez l’état de la tâche. |
 | `model_retired` | `410` | Le modèle est retiré et aucun fournisseur ne le sert. | Passez à `replacement_model`. Consultez la [section ci-dessous](#when-a-model-is-retired). |

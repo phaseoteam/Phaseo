@@ -132,6 +132,7 @@ export type PresetConfig = {
         requiredExecutionRegion?: string | null;
         requiredDataRegion?: string | null;
         requireZeroDataRetention?: boolean | null;
+        requireTrustedExecution?: boolean | null;
         maxPrice?: {
             prompt?: number | string | null;
             completion?: number | string | null;
@@ -242,6 +243,8 @@ export type GatewayProviderSnapshot = {
     executionRegions?: string[] | null;
     dataRegions?: string[] | null;
     zeroDataRetention?: boolean | null;
+    /** Runs requests in a hardware-attested trusted execution environment (v2_providers.trusted_execution). */
+    trustedExecution?: boolean | null;
     promptTrainingPolicy?:
         | "unknown"
         | "no_train"
@@ -410,6 +413,8 @@ export type ProviderCandidate = {
     executionRegions?: string[] | null;
     dataRegions?: string[] | null;
     zeroDataRetention?: boolean | null;
+    /** Runs requests in a hardware-attested trusted execution environment (v2_providers.trusted_execution). */
+    trustedExecution?: boolean | null;
     promptTrainingPolicy?:
         | "unknown"
         | "no_train"

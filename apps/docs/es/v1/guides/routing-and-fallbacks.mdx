@@ -131,6 +131,15 @@ Esto desactiva la alternativa entre proveedores para la solicitud. Los sufijos s
 | Rutas dinámicas | **Ajustes -> Enrutamiento** | Reglas por clave: consulta más abajo. |
 | Alternativa de BYOK | **Ajustes -> Trae tu propia clave** | Si una solicitud BYOK fallida puede reintentarse con créditos de Phaseo. |
 
+<span id="require-trusted-execution"></span>
+### Exige ejecución de confianza
+
+Establece `provider.require_trusted_execution` en `true` para que una solicitud se ejecute solo en rutas de proveedor que funcionan dentro de un entorno de ejecución de confianza con atestación por hardware (TEE), como las rutas con cifrado de extremo a extremo de Venice. Se acepta `tee: true` como forma abreviada.
+
+Cada ruta que lista `GET /v1/models/{author}/{slug}/endpoints` tiene un campo `trusted_execution` que indica si cumple el requisito. Si ninguna ruta del modelo lo cumple, la solicitud falla con `403 trusted_execution_unavailable` antes de llamar a ningún proveedor, con el motivo `no_trusted_execution_provider` y `unmet_requirements.trusted_execution: true`. Las respuestas a estas solicitudes nunca se guardan en la caché de respuestas.
+
+Para exigirlo en todas las solicitudes de una clave de API, establece `requireTrustedExecution: true` en una acción de una ruta dinámica asociada a esa clave, con la API `/v1/routing/dynamic-routes`. Una solicitud no puede desactivarlo.
+
 <span id="attach-routing-rules-to-api-keys"></span>
 ### Vincula reglas de enrutamiento a claves de API
 

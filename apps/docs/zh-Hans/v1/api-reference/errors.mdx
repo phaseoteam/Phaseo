@@ -127,6 +127,7 @@ icon: "bug"
 | `pricing_not_configured` | `402` | 该模型没有任何提供商配置了定价（reason 为 `no_provider_pricing`）。 | 选择其他模型。 |
 | `guardrail_blocked` | `403` | 护栏或访问策略阻止了请求。 | 修改请求或护栏。 |
 | `model_region_unavailable` | `403` | 没有提供商在所需区域提供该模型，或无法从调用方所在位置提供。 | 放宽区域要求或选择其他模型。 |
+| `trusted_execution_unavailable` | `403` | 请求要求可信执行，但该模型没有任何路由在可信执行环境中运行（原因为 `no_trusted_execution_provider`）。 | 选择具有可信执行路由的模型，或移除 `provider.require_trusted_execution`。 |
 | `not_found` | `404` | 端点或资源不存在。 | 检查路径和 ID。 |
 | `not_ready` | `409` | 任务的结果尚未就绪。 | 轮询任务的状态。 |
 | `model_retired` | `410` | 模型已退役，且没有提供商提供它。 | 切换到 `replacement_model`。请参阅[下文](#when-a-model-is-retired)。 |

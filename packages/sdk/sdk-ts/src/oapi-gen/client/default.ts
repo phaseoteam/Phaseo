@@ -1129,6 +1129,7 @@ export type CreateAnthropicMessageParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -1137,6 +1138,7 @@ export type CreateAnthropicMessageParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -1647,6 +1649,7 @@ export type CreateBatchParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -1655,6 +1658,7 @@ export type CreateBatchParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -1977,6 +1981,7 @@ export type CreateBatchAliasParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -1985,6 +1990,7 @@ export type CreateBatchAliasParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -2508,6 +2514,7 @@ export type CreateChatCompletionParams = {
               };
           quantizations?: string[] | null;
           require_parameters?: boolean | null;
+          require_trusted_execution?: boolean | null;
           require_zero_data_retention?: boolean | null;
           required_data_region?: string | null;
           required_execution_region?: string | null;
@@ -2516,6 +2523,7 @@ export type CreateChatCompletionParams = {
             | {
                 [key: string]: unknown;
               };
+          tee?: boolean | null;
           zdr?: boolean | null;
         };
     provider_options?: {
@@ -3436,6 +3444,7 @@ export type CreateDynamicRouteParams = {
         providerIgnore?: string[];
         providerOnly?: string[];
         providerOrder?: string[];
+        requireTrustedExecution?: boolean;
         routingMode?: "balanced" | "price" | "latency" | "throughput";
       };
       edges?: {
@@ -3471,6 +3480,7 @@ export type CreateDynamicRouteParams = {
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         condition: {
@@ -3511,6 +3521,7 @@ export async function createDynamicRoute(
         providerIgnore?: string[];
         providerOnly?: string[];
         providerOrder?: string[];
+        requireTrustedExecution?: boolean;
         routingMode?: "balanced" | "price" | "latency" | "throughput";
       };
       edges?: {
@@ -3546,6 +3557,7 @@ export async function createDynamicRoute(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         condition: {
@@ -3594,6 +3606,7 @@ export async function createDynamicRoute(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         edges?: {
@@ -3629,6 +3642,7 @@ export async function createDynamicRoute(
             providerIgnore?: string[];
             providerOnly?: string[];
             providerOrder?: string[];
+            requireTrustedExecution?: boolean;
             routingMode?: "balanced" | "price" | "latency" | "throughput";
           };
           condition: {
@@ -3806,6 +3820,7 @@ export type CreateEmbeddingParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -3814,6 +3829,7 @@ export type CreateEmbeddingParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -4408,6 +4424,7 @@ export type CreateImageParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -4416,6 +4433,7 @@ export type CreateImageParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     quality?: string;
@@ -4528,6 +4546,7 @@ export type CreateImageEditParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -4536,6 +4555,7 @@ export type CreateImageEditParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     quality?: "standard" | "low" | "medium" | "high" | "xhigh" | "max" | "auto";
@@ -4849,6 +4869,7 @@ export type CreateModerationParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -4857,6 +4878,7 @@ export type CreateModerationParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
   };
@@ -5324,6 +5346,7 @@ export type CreateOcrParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -5332,6 +5355,7 @@ export type CreateOcrParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
   };
@@ -5406,6 +5430,7 @@ export type CreateParseParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -5414,6 +5439,7 @@ export type CreateParseParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     routing?: {
@@ -5443,6 +5469,7 @@ export type CreateParseParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -5451,6 +5478,7 @@ export type CreateParseParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
   };
@@ -6346,6 +6374,7 @@ export type CreateRerankParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -6354,6 +6383,7 @@ export type CreateRerankParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -6641,6 +6671,7 @@ export type CreateResponseParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -6649,6 +6680,7 @@ export type CreateResponseParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -7199,6 +7231,7 @@ export type CreateSpeechParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -7207,6 +7240,7 @@ export type CreateSpeechParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     speed?: number;
@@ -7407,6 +7441,7 @@ export type CreateTranscriptionParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -7415,6 +7450,7 @@ export type CreateTranscriptionParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     transcript_mode?: "verbatim" | "clean";
@@ -7481,6 +7517,7 @@ export type CreateTranslationParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -7489,6 +7526,7 @@ export type CreateTranslationParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     temperature?: number;
@@ -7589,6 +7627,7 @@ export type CreateVideoParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -7597,6 +7636,7 @@ export type CreateVideoParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -7928,6 +7968,7 @@ export type CreateVideoAliasParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -7936,6 +7977,7 @@ export type CreateVideoAliasParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -10217,6 +10259,7 @@ export type GenerateMusicParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -10225,6 +10268,7 @@ export type GenerateMusicParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     suno?: {
@@ -10353,6 +10397,7 @@ export type GenerateMusicAliasParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -10361,6 +10406,7 @@ export type GenerateMusicAliasParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     suno?: {
@@ -11359,6 +11405,7 @@ export async function getDynamicRoute(
         providerIgnore?: string[];
         providerOnly?: string[];
         providerOrder?: string[];
+        requireTrustedExecution?: boolean;
         routingMode?: "balanced" | "price" | "latency" | "throughput";
       };
       edges?: {
@@ -11394,6 +11441,7 @@ export async function getDynamicRoute(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         condition: {
@@ -11444,6 +11492,7 @@ export async function getDynamicRoute(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         edges?: {
@@ -11479,6 +11528,7 @@ export async function getDynamicRoute(
             providerIgnore?: string[];
             providerOnly?: string[];
             providerOrder?: string[];
+            requireTrustedExecution?: boolean;
             routingMode?: "balanced" | "price" | "latency" | "throughput";
           };
           condition: {
@@ -16972,6 +17022,7 @@ export async function listDynamicRoutes(
         providerIgnore?: string[];
         providerOnly?: string[];
         providerOrder?: string[];
+        requireTrustedExecution?: boolean;
         routingMode?: "balanced" | "price" | "latency" | "throughput";
       };
       edges?: {
@@ -17007,6 +17058,7 @@ export async function listDynamicRoutes(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         condition: {
@@ -17056,6 +17108,7 @@ export async function listDynamicRoutes(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         edges?: {
@@ -17091,6 +17144,7 @@ export async function listDynamicRoutes(
             providerIgnore?: string[];
             providerOnly?: string[];
             providerOrder?: string[];
+            requireTrustedExecution?: boolean;
             routingMode?: "balanced" | "price" | "latency" | "throughput";
           };
           condition: {
@@ -18984,6 +19038,7 @@ export async function listModelEndpoints(
       | "provider_inactive"
       | "inactive"
       | "retired";
+    trusted_execution: boolean;
   }[];
   id: string;
   modalities: {
@@ -19198,6 +19253,7 @@ export async function listModelEndpoints(
         | "provider_inactive"
         | "inactive"
         | "retired";
+      trusted_execution: boolean;
     }[];
     id: string;
     modalities: {
@@ -26682,6 +26738,7 @@ export type MakeDecisionParams = {
               };
           quantizations?: string[] | null;
           require_parameters?: boolean | null;
+          require_trusted_execution?: boolean | null;
           require_zero_data_retention?: boolean | null;
           required_data_region?: string | null;
           required_execution_region?: string | null;
@@ -26690,6 +26747,7 @@ export type MakeDecisionParams = {
             | {
                 [key: string]: unknown;
               };
+          tee?: boolean | null;
           zdr?: boolean | null;
         };
         provider_options?: {
@@ -26759,6 +26817,7 @@ export type MakeDecisionParams = {
               };
           quantizations?: string[] | null;
           require_parameters?: boolean | null;
+          require_trusted_execution?: boolean | null;
           require_zero_data_retention?: boolean | null;
           required_data_region?: string | null;
           required_execution_region?: string | null;
@@ -26767,6 +26826,7 @@ export type MakeDecisionParams = {
             | {
                 [key: string]: unknown;
               };
+          tee?: boolean | null;
           zdr?: boolean | null;
         };
         safety_identifier?: string | null;
@@ -26821,6 +26881,7 @@ export type MakeDecisionParams = {
               };
           quantizations?: string[] | null;
           require_parameters?: boolean | null;
+          require_trusted_execution?: boolean | null;
           require_zero_data_retention?: boolean | null;
           required_data_region?: string | null;
           required_execution_region?: string | null;
@@ -26829,6 +26890,7 @@ export type MakeDecisionParams = {
             | {
                 [key: string]: unknown;
               };
+          tee?: boolean | null;
           zdr?: boolean | null;
         };
         provider_options?: {
@@ -26978,6 +27040,7 @@ export type MakeDecisionParams = {
               };
           quantizations?: string[] | null;
           require_parameters?: boolean | null;
+          require_trusted_execution?: boolean | null;
           require_zero_data_retention?: boolean | null;
           required_data_region?: string | null;
           required_execution_region?: string | null;
@@ -26986,6 +27049,7 @@ export type MakeDecisionParams = {
             | {
                 [key: string]: unknown;
               };
+          tee?: boolean | null;
           zdr?: boolean | null;
         };
         state:
@@ -30468,6 +30532,7 @@ export type UpdateDynamicRouteParams = {
         providerIgnore?: string[];
         providerOnly?: string[];
         providerOrder?: string[];
+        requireTrustedExecution?: boolean;
         routingMode?: "balanced" | "price" | "latency" | "throughput";
       };
       edges?: {
@@ -30503,6 +30568,7 @@ export type UpdateDynamicRouteParams = {
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         condition: {
@@ -30542,6 +30608,7 @@ export async function updateDynamicRoute(
         providerIgnore?: string[];
         providerOnly?: string[];
         providerOrder?: string[];
+        requireTrustedExecution?: boolean;
         routingMode?: "balanced" | "price" | "latency" | "throughput";
       };
       edges?: {
@@ -30577,6 +30644,7 @@ export async function updateDynamicRoute(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         condition: {
@@ -30627,6 +30695,7 @@ export async function updateDynamicRoute(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         edges?: {
@@ -30662,6 +30731,7 @@ export async function updateDynamicRoute(
             providerIgnore?: string[];
             providerOnly?: string[];
             providerOrder?: string[];
+            requireTrustedExecution?: boolean;
             routingMode?: "balanced" | "price" | "latency" | "throughput";
           };
           condition: {

@@ -120,6 +120,22 @@ describe("auto router and zero data retention", () => {
 		}
 	});
 
+	it("shortlists only models with a trusted execution route when that is the only requirement", async () => {
+		mockCatalogue({
+			...TABLES,
+			v2_providers: [
+				{ provider_slug: "zdr-co", zero_data_retention: true, trusted_execution: true, data_policy_variant: "standard", default_execution_regions: ["eu"], default_data_regions: ["eu"] },
+				{ provider_slug: "plain-co", zero_data_retention: false, trusted_execution: false, data_policy_variant: "standard", default_execution_regions: null, default_data_regions: null },
+			],
+		});
+		const body = { model: "phaseo/auto", input: "hello", provider: { require_trusted_execution: true } };
+		const tee = await loadManagedAutoRouterCandidates(unrestricted, body, undefined, { endpoint: "responses", residency: { requireTrustedExecution: true } });
+		expect(tee.models).toEqual(["model/kept"]);
+		expect(tee.totalEligible).toBe(1);
+		expect(tee.droppedForResidency).toBe(2);
+		expect(tee.unmetByDropped).toEqual(["trusted_execution"]);
+	});
+
 	it("reads a route's zero data retention the way the gateway context does", () => {
 		const zdrProvider = { provider_slug: "zdr-co", zero_data_retention: true, data_policy_variant: "standard" as const, execution_regions: null, data_regions: null };
 		const plainProvider = { provider_slug: "plain-co", zero_data_retention: false, data_policy_variant: "standard" as const, execution_regions: null, data_regions: null };

@@ -11,6 +11,11 @@ export type ProviderResidencyMetadata = {
 	executionRegions: string[] | null;
 	dataRegions: string[] | null;
 	zeroDataRetention: ZeroDataRetentionMode | null;
+	/**
+	 * The offer runs requests in a hardware-attested trusted execution environment
+	 * (confidential computing). Comes from the catalogue only; absent means no.
+	 */
+	trustedExecution?: boolean | null;
 	residencyNotes: string | null;
 	residencySourceUrl: string | null;
 };
@@ -19,6 +24,7 @@ export type ResidencyRequirement = {
 	requiredExecutionRegion?: string | null;
 	requiredDataRegion?: string | null;
 	requireZeroDataRetention?: boolean | null;
+	requireTrustedExecution?: boolean | null;
 };
 
 export type ProviderResidencyOverride = Partial<ProviderResidencyMetadata>;
@@ -253,6 +259,9 @@ export function providerMeetsResidencyRequirement(
 		if (metadata.zeroDataRetention !== true) {
 			return { ok: false, reason: "zero_data_retention_unsupported" };
 		}
+	}
+	if (requirement.requireTrustedExecution && metadata.trustedExecution !== true) {
+		return { ok: false, reason: "trusted_execution_unsupported" };
 	}
 	return { ok: true, reason: null };
 }

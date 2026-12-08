@@ -1378,6 +1378,8 @@ export async function handleModelEndpoints(req: Request) {
                     routable: provider.is_active_gateway,
                     status: provider.availability_status,
                     status_reason: provider.availability_reason,
+                    // Eligible for provider.require_trusted_execution.
+                    trusted_execution: provider.trusted_execution === true,
                     modalities: {
                         input: provider.input_modalities.length
                             ? [...provider.input_modalities]

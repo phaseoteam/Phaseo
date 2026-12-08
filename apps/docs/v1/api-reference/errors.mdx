@@ -126,6 +126,7 @@ Errors on `/v1/messages` use the same body, so Anthropic SDKs also find `error.t
 | `pricing_not_configured` | `402` | No provider for this model has pricing (reason `no_provider_pricing`). | Choose another model. |
 | `guardrail_blocked` | `403` | A guardrail or access policy blocked the request. | Change the request or the guardrail. |
 | `model_region_unavailable` | `403` | No provider serves the model in the required region, or from the caller's location. | Relax the region requirement or choose another model. |
+| `trusted_execution_unavailable` | `403` | The request requires trusted execution and none of the model's routes runs in a trusted execution environment (reason `no_trusted_execution_provider`). | Choose a model with a trusted execution route, or remove `provider.require_trusted_execution`. |
 | `not_found` | `404` | The endpoint or resource doesn't exist. | Check the path and ID. |
 | `not_ready` | `409` | A job's results aren't ready yet. | Poll the job's status. |
 | `model_retired` | `410` | The model is retired and no provider serves it. | Switch to `replacement_model`. See [below](#when-a-model-is-retired). |

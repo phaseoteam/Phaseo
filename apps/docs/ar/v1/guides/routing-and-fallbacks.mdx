@@ -131,6 +131,15 @@ flowchart TD
 | المسارات الديناميكية | **الإعدادات ← التوجيه** | قواعد لكل مفتاح: انظر أدناه. |
 | بديل BYOK | **الإعدادات ← BYOK** | ما إذا كان يجوز لطلب BYOK فاشل إعادة المحاولة على أرصدة Phaseo. |
 
+<span id="require-trusted-execution"></span>
+### اشترط التنفيذ الموثوق
+
+اضبط `provider.require_trusted_execution` على `true` لتشغيل الطلب فقط على مسارات المزوّدين التي تعمل داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد (TEE)، مثل مسارات Venice المشفّرة من طرف إلى طرف. يُقبل `tee: true` كصيغة مختصرة.
+
+لكل مسار يعرضه `GET /v1/models/{author}/{slug}/endpoints` حقل `trusted_execution` يبيّن ما إذا كان مؤهلًا. إذا لم يكن أيّ من مسارات النموذج مؤهلًا، يفشل الطلب بالرمز `403 trusted_execution_unavailable` قبل استدعاء أي مزوّد، مع السبب `no_trusted_execution_provider` و`unmet_requirements.trusted_execution: true`. لا تُخزَّن الردود على هذه الطلبات في ذاكرة التخزين المؤقت للردود أبدًا.
+
+لاشتراطه على كل طلب بمفتاح API معيّن، اضبط `requireTrustedExecution: true` على إجراء في مسار ديناميكي مرتبط بذلك المفتاح، عبر واجهة `/v1/routing/dynamic-routes`. لا يمكن للطلب إيقافه.
+
 <span id="attach-routing-rules-to-api-keys"></span>
 ### أرفق قواعد التوجيه بمفاتيح API
 

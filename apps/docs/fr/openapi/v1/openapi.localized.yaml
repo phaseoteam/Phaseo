@@ -11251,6 +11251,10 @@ components:
           type: boolean
           nullable: true
           description: Limiter le routage aux fournisseurs qui prennent en charge la conservation nulle des données.
+        require_trusted_execution:
+          type: boolean
+          nullable: true
+          description: Limiter le routage aux routes de fournisseur qui exécutent les requêtes dans un environnement d'exécution de confiance attesté par le matériel. Renvoie 403 trusted_execution_unavailable lorsque le modèle n'en a aucune.
         data_collection:
           type: string
           nullable: true
@@ -11259,6 +11263,9 @@ components:
             - allow
             - deny
         zdr:
+          type: boolean
+          nullable: true
+        tee:
           type: boolean
           nullable: true
         enforce_distillable_text:
@@ -20558,6 +20565,9 @@ components:
             maxLength: 128
         allowFallbacks:
           type: boolean
+        requireTrustedExecution:
+          type: boolean
+          description: Acheminer les requêtes correspondantes uniquement vers des routes de fournisseur qui s'exécutent dans un environnement d'exécution de confiance attesté par le matériel. Les requêtes ne peuvent pas le désactiver.
       additionalProperties: false
     DynamicRouteCondition:
       type: object
@@ -21772,6 +21782,7 @@ components:
         - routable
         - status
         - status_reason
+        - trusted_execution
         - modalities
         - capabilities
         - routing
@@ -21831,6 +21842,9 @@ components:
             - inactive
         status_reason:
           $ref: '#/components/schemas/GatewayProviderAvailabilityReason'
+        trusted_execution:
+          type: boolean
+          description: Indique si cette route exécute les requêtes dans un environnement d'exécution de confiance attesté par le matériel, et peut donc servir les requêtes qui définissent provider.require_trusted_execution.
         modalities:
           $ref: '#/components/schemas/GatewayModalities'
         capabilities:

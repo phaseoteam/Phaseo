@@ -192,6 +192,7 @@ export interface ModelEndpointsResponse {
       | "provider_inactive"
       | "inactive"
       | "retired";
+    trusted_execution: boolean;
   }[];
   id: string;
   modalities: {

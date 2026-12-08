@@ -1932,6 +1932,7 @@ type DynamicRouteAction struct {
 	ProviderIgnore *[]string `json:"providerIgnore,omitempty"`
 	ProviderOnly *[]string `json:"providerOnly,omitempty"`
 	ProviderOrder *[]string `json:"providerOrder,omitempty"`
+	RequireTrustedExecution *bool `json:"requireTrustedExecution,omitempty"`
 	RoutingMode *string `json:"routingMode,omitempty"`
 }
 
@@ -3834,6 +3835,7 @@ type ModelEndpointCapability struct {
 	Routing map[string]interface{} `json:"routing"`
 	Status string `json:"status"`
 	StatusReason string `json:"status_reason"`
+	TrustedExecution bool `json:"trusted_execution"`
 }
 
 type ModelEndpointsResponse struct {
@@ -4978,10 +4980,12 @@ type ProviderRoutingOptions struct {
 	PreferredMinThroughput interface{} `json:"preferred_min_throughput,omitempty"`
 	Quantizations *[]string `json:"quantizations,omitempty"`
 	RequireParameters *bool `json:"require_parameters,omitempty"`
+	RequireTrustedExecution *bool `json:"require_trusted_execution,omitempty"`
 	RequireZeroDataRetention *bool `json:"require_zero_data_retention,omitempty"`
 	RequiredDataRegion *string `json:"required_data_region,omitempty"`
 	RequiredExecutionRegion *string `json:"required_execution_region,omitempty"`
 	Sort interface{} `json:"sort,omitempty"`
+	Tee *bool `json:"tee,omitempty"`
 	Zdr *bool `json:"zdr,omitempty"`
 }
 
