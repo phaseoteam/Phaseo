@@ -3,8 +3,9 @@ import { useState } from "react";
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Button } from "@/components/ui/button";
-import { activeChartAxis, formatBenchmarkValue, utcDateFormat, type BenchmarkScale, type LeaderboardEntry } from "@/lib/benchmarks/boardResults";
+import { activeChartAxis, formatBenchmarkValue, utcDateFormat, type BenchmarkScale, type ChartAxis, type LeaderboardEntry } from "@/lib/benchmarks/boardResults";
 import { cn } from "@/lib/utils";
+import { BenchmarkIntervalRanking } from "./BenchmarkIntervalRanking";
 
 type Point = { x: number; y: number; name: string; colour: string; top: boolean };
 
@@ -38,16 +39,17 @@ export function chartTicks(axis: "release" | "cost", values: number[]): number[]
 	return ticks;
 }
 
-/** Score against release date, or against cost when the board publishes cost. */
-export function BenchmarkBoardChart({ entries, scale, axes }: { entries: LeaderboardEntry[]; scale: BenchmarkScale; axes: Array<"release" | "cost"> }) {
+/** Ranked confidence intervals when the board publishes them; score against release date, or against cost when the board publishes cost. */
+export function BenchmarkBoardChart({ entries, scale, axes }: { entries: LeaderboardEntry[]; scale: BenchmarkScale; axes: ChartAxis[] }) {
 	const t = useTranslations("Catalogue.benchmarks.board");
 	const locale = useLocale();
 	// The page stays mounted across benchmarks, so the stored choice can name an axis the new board lacks.
-	const [selectedAxis, setAxis] = useState<"release" | "cost" | null>(null);
+	const [selectedAxis, setAxis] = useState<ChartAxis | null>(null);
 	const axis = activeChartAxis(axes, selectedAxis);
 	const ranked = entries.filter((entry) => entry.best.score != null);
 	const topIds = new Set(ranked.slice(0, 10).map((entry) => entry.best.modelId));
 	const points: Point[] = ranked.flatMap((entry) => {
+		if (axis === "ranking") return [];
 		const row = entry.best;
 		const x = axis === "cost" ? row.costUsd : row.releaseDate ? new Date(row.releaseDate).getTime() : null;
 		if (x == null || !Number.isFinite(x) || (axis === "cost" && x <= 0)) return [];
@@ -62,19 +64,20 @@ export function BenchmarkBoardChart({ entries, scale, axes }: { entries: Leaderb
 		<div className="space-y-4">
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 				<div>
-					<h2 className="text-xl font-semibold tracking-tight">{axis === "cost" ? t("chartCostTitle") : t("chartReleaseTitle")}</h2>
-					<p className="mt-1 text-sm text-muted-foreground">{scale.higherIsBetter ? t("chartHelpHigher") : t("chartHelpLower")}</p>
+					<h2 className="text-xl font-semibold tracking-tight">{axis === "ranking" ? t("chartRankingTitle") : axis === "cost" ? t("chartCostTitle") : t("chartReleaseTitle")}</h2>
+					<p className="mt-1 max-w-2xl text-sm text-muted-foreground">{axis === "ranking" ? t("chartRankingHelp") : scale.higherIsBetter ? t("chartHelpHigher") : t("chartHelpLower")}</p>
 				</div>
 				{axes.length > 1 ? (
 					<div role="group" aria-label={t("chartAxis")} className="inline-flex rounded-md border p-0.5">
 						{axes.map((value) => (
 							<Button key={value} type="button" size="sm" variant="ghost" aria-pressed={axis === value} onClick={() => setAxis(value)} className={cn("h-7 rounded-[4px] px-2.5 text-xs", axis === value && "bg-muted text-foreground")}>
-								{value === "cost" ? t("axisCost") : t("axisRelease")}
+								{value === "ranking" ? t("axisRanking") : value === "cost" ? t("axisCost") : t("axisRelease")}
 							</Button>
 						))}
 					</div>
 				) : null}
 			</div>
+			{axis === "ranking" ? <BenchmarkIntervalRanking entries={entries} scale={scale} /> : (
 			<div className="h-[340px] w-full rounded-md border p-3">
 				<ResponsiveContainer width="100%" height="100%">
 					<ScatterChart margin={{ top: 12, right: 16, bottom: 8, left: 8 }}>
@@ -84,7 +87,7 @@ export function BenchmarkBoardChart({ entries, scale, axes }: { entries: Leaderb
 							dataKey="x"
 							scale={axis === "cost" ? "log" : "time"}
 							domain={axis === "cost" ? ["auto", "auto"] : ["dataMin", "dataMax"]}
-							ticks={chartTicks(axis, points.map((point) => point.x))}
+							ticks={chartTicks(axis === "cost" ? "cost" : "release", points.map((point) => point.x))}
 							tickFormatter={formatX}
 							tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
 							stroke="var(--border)"
@@ -115,6 +118,7 @@ export function BenchmarkBoardChart({ entries, scale, axes }: { entries: Leaderb
 					</ScatterChart>
 				</ResponsiveContainer>
 			</div>
+			)}
 		</div>
 	);
 }

@@ -63,7 +63,8 @@ export function BenchmarkBoard({ benchmark }: { benchmark: BenchmarkPage }) {
 				<>
 					{axes.length ? (
 						<section id="progress" className="scroll-mt-36">
-							<BenchmarkBoardChart entries={entries} scale={scale} axes={axes} />
+							{/* Keyed so each benchmark opens on its own default view rather than the last board's choice. */}
+							<BenchmarkBoardChart key={benchmark.id} entries={entries} scale={scale} axes={axes} />
 						</section>
 					) : null}
 					<section id="model-results" className="scroll-mt-36">
