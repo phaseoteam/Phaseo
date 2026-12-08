@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
 	buildAuthErrorCodeRedirectUrl,
+	isBlockedEmailDomainError,
     buildAuthErrorRedirectUrl,
     normalizeAuthErrorMessage,
 	resolveCallbackErrorCode,
@@ -45,6 +46,19 @@ describe('auth error helpers', () => {
 		expect(resolveHashAuthErrorCode("#error_code=otp_expired")).toBe(
 			"expired-link",
 		);
+	});
+
+	it("maps a blocklisted-domain refusal from the sign-up hook to email-not-allowed", () => {
+		// What Supabase sends back when hook_before_user_created refuses a Google/GitHub/GitLab sign-up.
+		const url = new URL(
+			"https://example.com/auth/callback?error=server_error&error_code=unexpected_failure&error_description=Sign-ups+from+this+email+domain+are+not+allowed.",
+		);
+		expect(resolveCallbackErrorCode(url)).toBe("email-not-allowed");
+		expect(resolveCallbackErrorMessage(url)).toBe(
+			"We can't create an account with this email address. Please use a different one.",
+		);
+		expect(isBlockedEmailDomainError("Sign-ups from this email domain are not allowed.")).toBe(true);
+		expect(isBlockedEmailDomainError("Database error saving new user")).toBe(false);
 	});
 
 	it("builds a localized error redirect without English query copy", () => {
