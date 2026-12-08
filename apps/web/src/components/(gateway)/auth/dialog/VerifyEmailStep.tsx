@@ -110,6 +110,9 @@ export function VerifyEmailStep({
 					{inboxLinks.map((link) => (
 						<Button key={link.provider} variant="outline" size="sm" asChild>
 							<a href={link.href} target="_blank" rel="noopener noreferrer">
+								{link.logo ? (
+									<img src={link.logo} alt="" width={16} height={16} className="me-1.5 size-4 object-contain" />
+								) : null}
 								{t("openInbox", { provider: link.label })}
 								<ExternalLink className="ms-1.5 size-3.5" aria-hidden="true" />
 							</a>

@@ -7,7 +7,13 @@ export const AUTH_EMAIL_SENDER = "noreply@phaseo.app";
 
 export type InboxProvider = "gmail" | "outlook" | "yahoo" | "proton" | "icloud";
 
-export type InboxLink = { provider: InboxProvider; label: string; href: string };
+export type InboxLink = { provider: InboxProvider; label: string; href: string; logo?: string };
+
+/** Logos in public/logos (from Wikimedia Commons); the other providers show the label alone. */
+const LOGOS: Partial<Record<InboxProvider, string>> = {
+	gmail: "/logos/gmail.svg",
+	outlook: "/logos/outlook.svg",
+};
 
 const LABELS: Record<InboxProvider, string> = {
 	gmail: "Gmail",
@@ -65,5 +71,10 @@ export function inboxLinksFor(email: string, sender: string = AUTH_EMAIL_SENDER)
 	const domain = email.trim().toLowerCase().split("@")[1] ?? "";
 	const known = DOMAINS[domain];
 	const providers: InboxProvider[] = known ? [known] : ["gmail", "outlook"];
-	return providers.map((provider) => ({ provider, label: LABELS[provider], href: hrefFor(provider, email.trim(), sender) }));
+	return providers.map((provider) => ({
+		provider,
+		label: LABELS[provider],
+		href: hrefFor(provider, email.trim(), sender),
+		logo: LOGOS[provider],
+	}));
 }
