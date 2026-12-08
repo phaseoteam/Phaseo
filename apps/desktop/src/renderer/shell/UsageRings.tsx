@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pin, RotateCw } from "lucide-react";
 import { useWorkspace } from "../app/workspace";
 import { HarnessLogo } from "../components/HarnessLogo";
@@ -78,9 +78,9 @@ function PairLine({ pair, open, pinned, onToggle, onPin }: { pair: ProviderRings
 		<div className="group flex items-center gap-0.5 rounded-md hover:bg-muted/60">
 			<button type="button" aria-expanded={open} onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
 				<Logo provider={pair.provider} />
-				<span title={pair.accounts.length > 1 ? `${name} · ${pair.accounts.length} accounts` : name} className="min-w-0 flex-1 truncate"><span className="font-medium">{providerNames[pair.provider]}</span>{pair.tier && <span className="text-muted-foreground"> {planName(pair)}</span>}{pair.accounts.length > 1 && <span className="text-muted-foreground"> · {pair.accounts.length}</span>}</span>
+				<span title={pair.accounts.length > 1 ? `${name}, ${pair.accounts.length} accounts` : name} className="min-w-0 flex-1 truncate"><span className="font-medium">{providerNames[pair.provider]}</span>{pair.tier && <span className="text-muted-foreground"> {planName(pair)}</span>}{pair.accounts.length > 1 && <span className="text-muted-foreground">, {pair.accounts.length} accounts</span>}</span>
 				<RingPair rings={pair} size={18} />
-				<span className="shrink-0 text-right whitespace-nowrap tabular-nums">{rings.map((ring, index) => <Fragment key={ring.label}>{index > 0 && <span className="text-muted-foreground"> · </span>}<span className={ring.remaining <= 25 ? tone(ring.remaining) : "text-muted-foreground"}>{shortLabel(ring.label)} {ring.remaining}%</span></Fragment>)}</span>
+				<span className="flex shrink-0 gap-2 whitespace-nowrap tabular-nums">{rings.map(ring => <span key={ring.label} className={ring.remaining <= 25 ? tone(ring.remaining) : "text-muted-foreground"}>{shortLabel(ring.label)} {ring.remaining}%</span>)}</span>
 			</button>
 			<button type="button" aria-label={pinned ? `Unpin ${name} from the sidebar` : `Pin ${name} to the sidebar`} aria-pressed={pinned} title={pinned ? "Pinned to the sidebar" : "Pin to the sidebar"} onClick={onPin}
 				className={cn("grid size-6 shrink-0 place-items-center rounded-md hover:bg-muted hover:text-foreground focus-visible:opacity-100", pinned ? "text-foreground" : "text-muted-foreground opacity-0 group-hover:opacity-100")}><Pin className={cn("size-3", pinned && "fill-current")} /></button>

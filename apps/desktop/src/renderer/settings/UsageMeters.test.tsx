@@ -12,6 +12,13 @@ describe("usage meters", () => {
 		const markup = renderToStaticMarkup(<UsageMeters status={{ checkedAt: "2026-10-03T12:00:00Z", authenticated: null, usageError: "Codex did not provide usage limits." }} />);
 		expect(markup).toContain("Sign-in status unavailable"); expect(markup).toContain("Codex did not provide usage limits."); expect(markup).not.toContain("% left");
 	});
+	it("says who is signed in, on which plan and how, as a sentence", () => {
+		const text = (status: Parameters<typeof UsageMeters>[0]["status"]) => renderToStaticMarkup(<UsageMeters status={status} />).replace(/<[^>]+>/g, "");
+		const signedIn = text({ checkedAt: "2026-10-03T12:00:00Z", authenticated: true, identity: "person@example.invalid", plan: "Claude Max", method: "claude.ai" });
+		expect(signedIn).toContain("Signed in as person@example.invalid on Claude Max, using claude.ai"); expect(signedIn).not.toContain("·");
+		expect(text({ checkedAt: "2026-10-03T12:00:00Z", authenticated: true, plan: "Claude Max" })).toContain("Signed in on Claude Max");
+		expect(text({ checkedAt: "2026-10-03T12:00:00Z", authenticated: false, identity: "person@example.invalid" })).toContain("Sign-in required, person@example.invalid");
+	});
 	it("names windows by length and counts down to the reset", () => {
 		expect([windowName(300, "x"), windowName(10080, "x"), windowName(1440, "x"), windowName(2880, "x"), windowName(null, "Fallback")]).toEqual(["5-hour", "Weekly", "Daily", "2-day", "Fallback"]);
 		const now = Date.parse("2026-10-03T12:00:00Z");

@@ -23,7 +23,7 @@ function countdown(resetsAt: number | null) { return resetText(resetsAt).replace
 /** One account's share of a window; hovering or clicking shows its details, with the email still blurred. */
 function Segment({ column, provider, compact }: { column: PoolColumn; provider: ProviderPool["provider"]; compact: boolean }) {
 	const { account, remaining, resetsAt } = column;
-	const details: [string, string][] = [["Plan", account.status.plan ?? "Unknown"], ["Via", account.source], ["Left", `${remaining}%`], ...resetsAt !== null ? [["Resets", `${formatDateParts(resetsAt * 1000, { weekday: "short", hour: "2-digit", minute: "2-digit" })} · ${countdown(resetsAt)}`] as [string, string]] : []];
+	const details: [string, string][] = [["Plan", account.status.plan ?? "Unknown"], ["Via", account.source], ["Left", `${remaining}%`], ...resetsAt !== null ? [["Resets", `${formatDateParts(resetsAt * 1000, { weekday: "short", hour: "2-digit", minute: "2-digit" })} (${countdown(resetsAt)})`] as [string, string]] : []];
 	return <Popover>
 		<PopoverTrigger openOnHover delay={250} render={<button type="button" aria-label={`${initials(account.email ?? account.label)}: ${remaining}% left${resetsAt !== null ? `, resets ${countdown(resetsAt)}` : ""}`}
 			className="relative h-8 min-w-0 overflow-hidden rounded-md bg-muted text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:ring-2 data-popup-open:ring-ring/40" />}>
@@ -68,7 +68,7 @@ export function ProviderPoolSection({ pool }: { pool: ProviderPool }) {
 	return <section aria-label={`${providerNames[pool.provider]} limits`} className="flex flex-col gap-2.5">
 		<h2 className="flex items-center gap-2 px-0.5 text-[13.5px] font-bold">
 			<span className="flex size-5 items-center justify-center [&_img]:size-4 [&_.harness-logo]:size-4"><HarnessLogo harness={pool.provider} /></span>
-			{providerNames[pool.provider]}<span className="font-normal text-muted-foreground">· {accounts === 1 ? "1 account" : `${accounts} accounts`}</span>
+			{providerNames[pool.provider]}<span className="font-normal text-muted-foreground">{accounts === 1 ? "1 account" : `${accounts} accounts`}</span>
 		</h2>
 		<div className="flex flex-col pl-7">{pool.windows.map(window => <PoolCard key={window.id} pool={window} provider={pool.provider} />)}</div>
 	</section>;

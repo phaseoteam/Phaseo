@@ -101,7 +101,7 @@ export function Accounts() {
 		</SettingsSection>
 		<SettingsSection title="Connected accounts" action={<SettingsButton variant="ghost" onClick={() => { setShowArchived(value => !value); setEditing(undefined); }}>{showArchived ? "Active accounts" : "Archived accounts"}</SettingsButton>}>
 			{visible.map(account => <article key={account.id}>
-				<SettingsRow icon={<HarnessLogo harness={account.harness} />} title={account.name} description={<>{harnessLabel[account.harness] ?? account.harness} · <RedactedEmails text={state(account) ?? ""} /></>}
+				<SettingsRow icon={<HarnessLogo harness={account.harness} />} title={account.name} description={<>{harnessLabel[account.harness] ?? account.harness}: <RedactedEmails text={state(account) ?? ""} /></>}
 					control={<>
 						{account.oauthExpiresAt && !account.archived && phaseoAgain !== account.id && <SettingsButton onClick={() => { setEditing(undefined); setPhaseoAgain(account.id); }}>Sign in again</SettingsButton>}
 						{account.kind === "api" && account.harness === "cursor" && <SettingsButton disabled={!!checking} onClick={() => void check("cursor", account.id)}>Check status</SettingsButton>}

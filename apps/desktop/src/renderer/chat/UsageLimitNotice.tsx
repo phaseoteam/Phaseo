@@ -23,13 +23,12 @@ export function UsageLimitNotice({ task }: { task: Task }) {
 	const run = async (action: () => Promise<unknown>) => { setBusy(true); try { await action(); } catch (reason) { showToast("error", "Could not continue the chat", errorText(reason)); } finally { setBusy(false); } };
 	const moveTo = (offer: ContinueOffer) => run(async () => { const moved = await continueElsewhere(command, task, offer.selection, new Set(overview.tasks.map(value => value.id))); if (!moved) return; select(moved.id); if (moved.filesLeft) showToast("info", "Queued files stayed behind", "Files attached to queued messages belong to the original chat. Attach them again if the agent needs them."); });
 	const button = (label: string, onClick: () => void, disabled = false) => <button type="button" disabled={busy || disabled} onClick={onClick} className="font-medium text-foreground hover:underline disabled:text-muted-foreground disabled:no-underline">{label}</button>;
-	return <section aria-label="Usage limit" className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-muted-foreground">
-		<Gauge className="size-4 shrink-0 text-warning" />
-		<span className="text-foreground/85">{limit.resetsAt ? `Usage limit reached. It resets at ${resetLabel(limit.resetsAt)}.` : "Usage limit reached. The reset time is not known yet."}</span>
+	return <section aria-label="Usage limit" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
+		<span className="flex items-center gap-1.5 text-foreground/85"><Gauge className="size-4 shrink-0 text-warning" />{limit.resetsAt ? `Usage limit reached. It resets at ${resetLabel(limit.resetsAt)}.` : "Usage limit reached. The reset time is not known yet."}</span>
 		{limit.resumeAt
-			? <><span>{limit.autoResume ? "Resumes automatically at" : "Resumes at"} {resetLabel(limit.resumeAt)}.</span><span aria-hidden>·</span>{button("Cancel", () => void run(() => command({ type: "resume-at-reset", id: task.id, cancel: true })))}</>
+			? <><span>{limit.autoResume ? "Resumes automatically at" : "Resumes at"} {resetLabel(limit.resumeAt)}.</span>{button("Cancel", () => void run(() => command({ type: "resume-at-reset", id: task.id, cancel: true })))}</>
 			: <>{button("Resume when the limit resets", () => void run(() => command({ type: "resume-at-reset", id: task.id })))}</>}
-		<span aria-hidden>·</span>{button("Continue now", () => void run(() => command({ type: "resume", id: task.id })))}
+		{button("Continue now", () => void run(() => command({ type: "resume", id: task.id })))}
 		<ContinueOfferLinks offers={offers} verb="Continue on" busy={busy} onChoose={offer => void moveTo(offer)} />
 	</section>;
 }
