@@ -1,5 +1,7 @@
 import { closeSync, createReadStream, existsSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { open, realpath } from "node:fs/promises";
+import { Writable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { Worker, type MessagePort } from "node:worker_threads";
 import { createZstdDecompress, zstdDecompressSync } from "node:zlib";
@@ -204,16 +206,15 @@ async function readCompressed(file: string, harness: "claude" | "codex", size: n
 	const state: TranscriptState = {};
 	let found: TranscriptUsage[] = [];
 	const lines = new TranscriptLines(harness, line => { const usage = transcriptLine(harness, line, state, roots); if (usage) found.push(usage); });
-	const source = createReadStream(file, { highWaterMark: 1024 * 1024 }), output = source.pipe(createZstdDecompress({ chunkSize: 1024 * 1024 }));
-	// Stopping mid-file (or a failed read) closes the file as well as the decompressor.
-	try {
-		for await (const chunk of output) {
-			signal?.throwIfAborted();
-			lines.push(chunk as Buffer);
-			if (found.length) { onUsage(found); found = []; }
-			await new Promise(resolve => setImmediate(resolve));
-		}
-	} finally { output.destroy(); source.destroy(); }
+	const sink = new Writable({ write(chunk: Buffer, _encoding, done) {
+		lines.push(chunk);
+		if (found.length) { onUsage(found); found = []; }
+		setImmediate(done);
+	} });
+	// An abort (turning usage access off) or a failed open or read rejects at once, even while no data is arriving,
+	// and closes the file and the decompressor; an abort rejects with its own reason, as the other reads do.
+	try { await pipeline(createReadStream(file, { highWaterMark: 1024 * 1024 }), createZstdDecompress({ chunkSize: 1024 * 1024 }), sink, ...signal ? [{ signal }] : []); }
+	catch (error) { throw signal?.aborted ? signal.reason : error; }
 	lines.end();
 	if (found.length) onUsage(found);
 	return { size, mtimeMs, offset: size, state };

@@ -15,10 +15,13 @@ export const needsUsageAccessStatus = (): AccountStatus => ({ checkedAt: new Dat
  */
 export class UsageAccessGate {
 	private readonly reads = new Map<AbortController, UsageAccessProvider>();
+	private readonly refusals = new Map<string, number>();
 	constructor(private readonly deps: { load(): UsageAccess; save(access: UsageAccess): void; accounts(): Pick<Account, "id" | "harness">[]; broadcast(change: UsageAccessChange): void }) {}
 	access() { return this.deps.load(); }
 	/** Whether Phaseo may read this agent's usage now; agents it reads nothing for always may. */
 	allowed(provider: string) { return usageAllowed(this.deps.load(), provider); }
+	/** How many times this agent's access has been turned off: checks started under an earlier count may have been stopped. */
+	generation(provider: string) { return this.refusals.get(provider) ?? 0; }
 	/** Registers a running read of the agent's usage until the returned function is called. */
 	track(provider: string, controller: AbortController): () => void {
 		if (!readsUsage(provider)) return () => {};
@@ -28,6 +31,7 @@ export class UsageAccessGate {
 	set(provider: UsageAccessProvider, answer: UsageAccessAnswer): UsageAccess {
 		const access = { ...this.deps.load(), [provider]: answer };
 		this.deps.save(access);
+		if (answer === "denied") this.refusals.set(provider, this.generation(provider) + 1);
 		if (answer === "denied") for (const [controller, reading] of [...this.reads]) if (reading === provider) { this.reads.delete(controller); controller.abort(new Error(usageAccessRevoked)); }
 		this.deps.broadcast({ access, provider, answer, keys: [provider, ...this.deps.accounts().filter(account => account.harness === provider).map(account => account.id)] });
 		return access;
@@ -36,8 +40,11 @@ export class UsageAccessGate {
 
 /** Why an account is checked: Settings' status (sign-in, and limits with access), the limit views, or sign-in alone (pickers, phones). */
 export type StatusPurpose = "status" | "limits" | "sign-in";
-/** Which checks of a login may share one run: the same purpose under the same answer, so a check asked for after a grant never joins one that started without access. */
-export const statusLane = (purpose: StatusPurpose, allowed: boolean) => purpose === "sign-in" ? purpose : `${purpose}:${allowed ? "allowed" : "not allowed"}`;
+/**
+ * Which checks of a login may share one run: the same purpose under the same answer, and since the same refusal
+ * (`generation`), so a check asked for after a grant never joins one that started without access or was stopped by a refusal.
+ */
+export const statusLane = (purpose: StatusPurpose, allowed: boolean, generation = 0) => purpose === "sign-in" ? purpose : `${purpose}:${allowed ? "allowed" : "not allowed"}:${generation}`;
 /**
  * Account checks in flight per login, one at a time. A check in the same lane (statusLane) joins the running one;
  * another lane waits for it and then runs its own. A waiting check takes its lane again when it starts, since the answer

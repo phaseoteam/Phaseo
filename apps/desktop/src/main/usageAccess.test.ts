@@ -86,6 +86,20 @@ describe("account status runs", () => {
 		finishQueued("needs access");
 		expect(await Promise.all([queued, restored])).toEqual(["needs access", "limits read"]);
 	});
+	it("a check asked for after access is turned off and on again doesn't join one the refusal stopped", async () => {
+		const { value } = gate({ claude: "allowed" }), runs = new StatusRuns<string>(); let finishStopped!: (value: string) => void;
+		const lane = () => statusLane("limits", value.allowed("claude"), value.generation("claude"));
+		const stopped = runs.run("claude", lane, () => new Promise(resolve => { finishStopped = resolve; }));
+		value.set("claude", "denied"); value.set("claude", "allowed");
+		expect(value.generation("claude")).toBe(1); expect(value.generation("codex")).toBe(0);
+		const fresh = runs.run("claude", lane, async () => "limits read");
+		expect(fresh).not.toBe(stopped);
+		finishStopped("needs access");
+		expect(await Promise.all([stopped, fresh])).toEqual(["needs access", "limits read"]);
+		// Without a refusal in between, a check with the same answer still shares the one running.
+		const running = runs.run("claude", lane, () => new Promise(() => {}));
+		expect(runs.run("claude", lane, async () => "never")).toBe(running);
+	});
 	it("a failed check doesn't stop the one waiting behind it", async () => {
 		const runs = new StatusRuns<string>();
 		const failing = runs.run("codex", () => "status", async () => { throw new Error("CLI missing"); });
