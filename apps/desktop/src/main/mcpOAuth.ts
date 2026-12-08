@@ -85,17 +85,31 @@ async function getJson<T>(fetchImpl: Fetch, url: string, signal?: AbortSignal): 
 }
 const stringList = (value: unknown) => value === undefined || (Array.isArray(value) && value.every(item => typeof item === "string"));
 
+/** The MCP revision the probe asks for first; 2026-07-28 is stateless, so its first request opens no session. */
+export const modernMcpVersion = "2026-07-28";
+const clientInfo = { name: "Phaseo", version: "1" };
+
 /**
- * Asks the server to start an MCP session, for its answer alone: a 401 and its challenge, or that it lets this request
- * in. A session it opens is closed again.
+ * Asks the server about itself, for its answer alone: a 401 and its challenge, or that it lets this request in. First the
+ * 2026-07-28 way, a stateless `server/discover` with the per-request `_meta` envelope and the MCP-Method header. A server
+ * on the 2025 protocol refuses that (most answer 400 or 404 before a session exists), so it then gets the 2025 `initialize`,
+ * and a session that opens is closed again.
  */
 export async function probeMcp(fetchImpl: Fetch, url: string, headers: Record<string, string> = {}, signal?: AbortSignal) {
-	const response = await fetchImpl(url, { method: "POST", redirect: "error", signal: timed(signal), headers: { ...headers, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
-		body: JSON.stringify({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "Phaseo", version: "1" } } }) });
-	await response.body?.cancel().catch(() => {});
-	const session = response.headers.get("mcp-session-id");
-	if (response.ok && session) void fetchImpl(url, { method: "DELETE", redirect: "error", headers: { ...headers, "Mcp-Session-Id": session }, signal: timed() }).then(value => value.body?.cancel(), () => {});
-	return { status: response.status, challenge: response.status === 401 ? parseWwwAuthenticate(response.headers.get("www-authenticate")) : undefined };
+	const post = async (body: unknown, extra: Record<string, string>) => {
+		const response = await fetchImpl(url, { method: "POST", redirect: "error", signal: timed(signal), headers: { ...headers, ...extra, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify(body) });
+		await response.body?.cancel().catch(() => {});
+		return response;
+	};
+	const answer = (response: Response) => ({ status: response.status, challenge: response.status === 401 ? parseWwwAuthenticate(response.headers.get("www-authenticate")) : undefined });
+	const modern = await post({ jsonrpc: "2.0", id: 0, method: "server/discover", params: { _meta: { "io.modelcontextprotocol/protocolVersion": modernMcpVersion, "io.modelcontextprotocol/clientInfo": clientInfo, "io.modelcontextprotocol/clientCapabilities": {} } } },
+		{ "MCP-Protocol-Version": modernMcpVersion, "Mcp-Method": "server/discover" });
+	// Authorization comes before the protocol, so a 401 says the same in either era; any success means it lets Phaseo in.
+	if (modern.ok || modern.status === 401) return answer(modern);
+	const legacy = await post({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo } }, {});
+	const session = legacy.headers.get("mcp-session-id");
+	if (legacy.ok && session) void fetchImpl(url, { method: "DELETE", redirect: "error", headers: { ...headers, "Mcp-Session-Id": session }, signal: timed() }).then(value => value.body?.cancel(), () => {});
+	return answer(legacy);
 }
 
 /** Where an issuer's metadata may be, in RFC 8414's order, then OpenID Connect's. */
@@ -340,9 +354,10 @@ export class McpOAuth {
 		} finally { listener?.close(); this.signIns.delete(connection.id); this.abandoned.delete(sessionId); }
 	}
 
+	/** Registers Phaseo with the authorization server (RFC 7591). It is a desktop app returning to a loopback address, so "native" (SEP-837). */
 	private async register(endpoint: string, redirectUri: string, signal: AbortSignal): Promise<Client> {
 		const response = await this.fetchImpl(endpoint, { method: "POST", redirect: "error", signal: timed(signal), headers: { "Content-Type": "application/json", Accept: "application/json" },
-			body: JSON.stringify({ client_name: "Phaseo", redirect_uris: [redirectUri], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }) });
+			body: JSON.stringify({ client_name: "Phaseo", application_type: "native", redirect_uris: [redirectUri], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }) });
 		const value = await readJsonObject(response).catch(() => undefined);
 		if (!response.ok || typeof value?.client_id !== "string") throw new Error("The server didn't register Phaseo for sign-in. Add your own OAuth client instead.");
 		const secret = typeof value.client_secret === "string" ? value.client_secret : undefined, method = value.token_endpoint_auth_method;
