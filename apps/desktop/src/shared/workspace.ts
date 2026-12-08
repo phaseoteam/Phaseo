@@ -192,6 +192,10 @@ export type AgentSetupState = {
 	signedIn: boolean;
 	/** Antigravity only: a newer copy Phaseo can install; required when the one that runs is older than Phaseo needs. */
 	update?: { version?: string; required: boolean };
+	/** The CLI is there but its version check failed or timed out: Check again, not Install. */
+	checkFailed?: boolean;
+	/** Why Antigravity's version needs attention when no update can fix it, or why Phaseo's copy is offered. */
+	notice?: string;
 	error?: string;
 };
 /** One per-model setting a harness accepts, shown in the composer's settings menu. */

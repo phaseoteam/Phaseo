@@ -5,6 +5,7 @@ describe("Welcome page wording", () => {
 	it("says whether each agent is installed and signed in, and which Antigravity copy runs", () => {
 		expect(agentStateText(undefined)).toBe("Checking…");
 		expect(agentStateText({ harness: "codex", installed: false, signedIn: false })).toBe("Not installed");
+		expect(agentStateText({ harness: "codex", installed: false, checkFailed: true, signedIn: false })).toBe("Installed, couldn't check its version");
 		expect(agentStateText({ harness: "claude", installed: true, version: "2.1.0", signedIn: false })).toBe("Installed 2.1.0, not signed in");
 		expect(agentStateText({ harness: "antigravity", installed: true, version: "1.5.30", source: "managed", signedIn: true })).toBe("Signed in, version 1.5.30, Phaseo's copy");
 		expect(agentStateText({ harness: "claude", installed: true, signedIn: true })).toBe("Signed in, version unknown");

@@ -27,6 +27,7 @@ export function installText(progress: AgentInstallProgress | undefined, harness:
 /** The line under an agent's name: whether it is installed and signed in, its version, and which Antigravity copy runs. */
 export function agentStateText(state: AgentSetupState | undefined) {
 	if (!state) return "Checking…";
+	if (state.checkFailed) return "Installed, couldn't check its version";
 	if (!state.installed) return "Not installed";
 	const version = state.version ? ` ${state.version}` : "";
 	const copy = state.source === "managed" ? ", Phaseo's copy" : "";
@@ -139,10 +140,13 @@ export function Welcome({ onClose }: { onClose: () => void }) {
 		if (installing === harness) return <><span className="text-xs text-muted-foreground" role="status">{installText(progress, harness)}</span><button type="button" className={button("outline")} onClick={() => void api?.cancelAgentInstall()}>Cancel</button></>;
 		if (signingIn?.harness === harness) return <><span className="text-xs text-muted-foreground" role="status">Finish signing in in your browser…</span><button type="button" className={button("outline")} onClick={() => void api?.cancelSignIn(signingIn.id)}>Cancel</button></>;
 		if (!state) return undefined;
+		if (state.checkFailed) return <button type="button" className={button("outline")} disabled={checking || busy} onClick={() => void check()}>Check again</button>;
 		if (!state.installed) return <button type="button" className={button("primary")} disabled={busy} onClick={() => void install(harness, "install")}>Install</button>;
 		if (state.update?.required) return <button type="button" className={button("primary")} disabled={busy} onClick={() => void install(harness, "update")}>Update</button>;
-		if (!state.signedIn) return <>{state.update && <button type="button" className={button("outline")} disabled={busy} onClick={() => void install(harness, "update")}>Update</button>}<button type="button" className={button("primary")} disabled={busy} onClick={() => void signIn(harness)}>Sign in</button></>;
-		return <>{state.update && <button type="button" className={button("outline")} disabled={busy} onClick={() => void install(harness, "update")}>Update</button>}<span className="flex items-center gap-1 text-xs font-medium text-success"><Check className="size-3.5" />Ready</span></>;
+		// An agy on PATH that can't report its version keeps Sign in; Phaseo's copy is the way out if that fails.
+		const update = state.update && <button type="button" className={button("outline")} disabled={busy} onClick={() => void install(harness, "update")}>{state.source === "path" ? "Install Phaseo's copy" : "Update"}</button>;
+		if (!state.signedIn) return <>{update}<button type="button" className={button("primary")} disabled={busy} onClick={() => void signIn(harness)}>Sign in</button></>;
+		return <>{update}<span className="flex items-center gap-1 text-xs font-medium text-success"><Check className="size-3.5" />Ready</span></>;
 	}
 
 	return <ScrollArea className="h-full">
@@ -169,6 +173,8 @@ export function Welcome({ onClose }: { onClose: () => void }) {
 								<button type="submit" className={button("primary")} disabled={!code.trim()}>Continue</button>
 							</form>}
 							{state?.update?.required && !errors[harness] && <Notice tone="info">Antigravity {state.version} is older than Phaseo needs. Update installs {state.update.version ? `version ${state.update.version}` : "the latest version"} for Phaseo; it doesn't change other apps.</Notice>}
+							{state?.notice && !state.update?.required && !errors[harness] && <Notice tone="info">{state.notice}</Notice>}
+							{state?.checkFailed && state.error && !errors[harness] && <Notice tone="error">{state.error}</Notice>}
 							{errors[harness] && <Notice tone="error">{errors[harness]}</Notice>}
 						</Row>;
 					})}

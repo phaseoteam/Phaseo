@@ -67,10 +67,10 @@ import { warmMcpSdk } from "./mcpSdk";
 import { signInNative } from "./accountConnections";
 import { antigravitySignIn } from "./antigravitySignIn";
 import { antigravityAccountStatus, antigravityProbe } from "./antigravityProbe";
-import { antigravityVersion, managedAntigravityDirectory, resolveAntigravityInstallation, setManagedAntigravityDirectory } from "./antigravityLaunch";
+import { antigravityVersion, findExecutableOnPath, managedAntigravityDirectory, resolveAntigravityInstallation, setManagedAntigravityDirectory } from "./antigravityLaunch";
 import { installManagedAntigravity, latestAntigravityRelease, type AntigravityRelease } from "./antigravityInstallation";
-import { AgentInstaller, agentSetupStates, isSetupHarness, type AgentSetupDeps } from "./agentSetup";
-import { pathWithVendorDirectories, runVendorInstall, vendorInstallDirectories } from "./vendorCliInstall";
+import { AgentCheckFailedError, AgentInstaller, agentSetupStates, isSetupHarness, type AgentSetupDeps } from "./agentSetup";
+import { pathWithVendorDirectories, runVendorInstall, vendorCliNames, vendorInstallDirectories } from "./vendorCliInstall";
 import { gitReview, gitWorkingStatus, listProjectFiles, projectRelativePath, readFilePreview, readProjectFile } from "./projectFiles";
 import { gitCommits, gitRefs, gitScopedDiff, readScopedDiffContents } from "./gitDiffScopes";
 import { turnChanges } from "./gitCheckpoints";
@@ -1340,7 +1340,13 @@ process.env.PATH = pathWithVendorDirectories(process.env.PATH, vendorInstallDire
 setManagedAntigravityDirectory(path.join(app.getPath("userData"), "tools", "antigravity", `${process.platform}-${process.arch}`));
 let antigravityRelease: { at: number; release?: AntigravityRelease } | undefined;
 const agentSetupDeps: AgentSetupDeps = {
-	version: async harness => harnessVersion(await resolveNativeCommand(harness, harness === "codex" ? "@openai/codex/bin/codex.js" : undefined), app.getPath("userData")),
+	// Not found (no executable, or no file on a POSIX PATH) is a missing CLI; a version check that fails or times out is not.
+	version: async harness => {
+		const launch = await resolveNativeCommand(harness, harness === "codex" ? "@openai/codex/bin/codex.js" : undefined);
+		if (process.platform !== "win32" && !findExecutableOnPath(harness)) throw new Error(`${vendorCliNames[harness]} is not installed.`);
+		try { return await harnessVersion(launch, app.getPath("userData")); }
+		catch { throw new AgentCheckFailedError(`Phaseo found ${vendorCliNames[harness]} but couldn't check its version. Check again in a moment.`); }
+	},
 	antigravity: () => resolveAntigravityInstallation(),
 	signedIn: async harness => {
 		if (workspaceRuntime.store.getAccounts().some(account => account.harness === harness && account.kind === "native" && account.configured && !account.archived)) return true;

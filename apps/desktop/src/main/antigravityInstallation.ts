@@ -10,6 +10,8 @@ import path from "node:path";
  */
 export const antigravityManifestBase = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests";
 const maxDownloadBytes = 512 * 1024 * 1024;
+/** How long the download may go without receiving anything (headers or data) before it is stopped. */
+export const downloadIdleTimeoutMs = 60_000;
 const recordName = ".install-complete.json";
 const activeName = "active.json";
 
@@ -87,9 +89,9 @@ async function activate(directory: string, releaseId: string) {
 
 export type InstallProgress = { phase: "downloading" | "extracting" | "verifying"; downloadedBytes?: number; totalBytes?: number };
 
-/** `<executable> --version` with auto-update off: the version it reports, or undefined. */
-export function reportedAntigravityVersion(executablePath: string, signal?: AbortSignal) {
-	return new Promise<string | undefined>(resolve => execFile(executablePath, ["--version"], { windowsHide: true, shell: false, timeout: 30_000, maxBuffer: 16 * 1024, encoding: "utf8", signal, env: { ...process.env, AGY_CLI_DISABLE_AUTO_UPDATE: "true" } }, (error, stdout) => {
+/** `<executable> --version` with auto-update off: the version it reports, or undefined (also when it takes longer than `timeoutMs`). */
+export function reportedAntigravityVersion(executablePath: string, signal?: AbortSignal, timeoutMs = 30_000) {
+	return new Promise<string | undefined>(resolve => execFile(executablePath, ["--version"], { windowsHide: true, shell: false, timeout: timeoutMs, maxBuffer: 16 * 1024, encoding: "utf8", signal, env: { ...process.env, AGY_CLI_DISABLE_AUTO_UPDATE: "true" } }, (error, stdout) => {
 		resolve(error ? undefined : stdout.split(/\r?\n/).map(line => /(?:^|[_\sv])(\d{1,6}\.\d{1,6}\.\d{1,6})(?:$|[\s+-])/.exec(line.trim())?.[1]).find(Boolean));
 	}));
 }
@@ -113,7 +115,7 @@ async function extractExecutable(archive: string, name: string, destination: str
  * Downloads, checks and switches to a release, under `directory`. Each release lives in its own folder named by its
  * hash, so an older copy a chat is still running is never overwritten; the switch is one rename of active.json.
  */
-export async function installManagedAntigravity(input: { directory: string; release: AntigravityRelease; signal: AbortSignal; request?: typeof fetch; onProgress?: (progress: InstallProgress) => void; version?: (executablePath: string, signal: AbortSignal) => Promise<string | undefined>; extract?: typeof extractExecutable }): Promise<ManagedAntigravity> {
+export async function installManagedAntigravity(input: { directory: string; release: AntigravityRelease; signal: AbortSignal; request?: typeof fetch; onProgress?: (progress: InstallProgress) => void; version?: (executablePath: string, signal: AbortSignal) => Promise<string | undefined>; extract?: typeof extractExecutable; idleTimeoutMs?: number }): Promise<ManagedAntigravity> {
 	const { directory, release, signal } = input;
 	if (!release.url.startsWith("https://")) throw new Error("Antigravity downloads must use https.");
 	const releaseId = release.sha512.slice(0, 64), versions = path.join(directory, "versions"), destination = path.join(versions, releaseId);
@@ -126,25 +128,38 @@ export async function installManagedAntigravity(input: { directory: string; rele
 	try {
 		const download = path.join(staging, "download");
 		input.onProgress?.({ phase: "downloading", downloadedBytes: 0 });
-		let response: Response;
-		try { response = await (input.request ?? fetch)(release.url, { signal }); }
-		catch { throw new Error(signal.aborted ? "Installation cancelled." : "Could not download Antigravity from Google. Check the network connection and any proxy settings, then try again."); }
-		if (!response.ok || !response.body || (response.url && !response.url.startsWith("https://"))) throw new Error("Could not download Antigravity from Google. Check the network connection and any proxy settings, then try again.");
-		const length = Number(response.headers.get("content-length"));
-		const totalBytes = Number.isSafeInteger(length) && length > 0 && length <= maxDownloadBytes ? length : undefined;
-		const file = await open(download, "wx", 0o600);
-		let downloadedBytes = 0, reported = 0;
+		// The download stops when the user cancels, or when Google sends nothing (headers or body) for idleTimeoutMs.
+		const transfer = new AbortController();
+		let stalled = false, idle: ReturnType<typeof setTimeout> | undefined;
+		const waitForData = () => { clearTimeout(idle); idle = setTimeout(() => { stalled = true; transfer.abort(); }, input.idleTimeoutMs ?? downloadIdleTimeoutMs); };
+		const cancel = () => transfer.abort();
+		signal.addEventListener("abort", cancel, { once: true });
+		if (signal.aborted) cancel();
+		const failure = (fallback: Error) => signal.aborted ? new Error("Installation cancelled.") : stalled ? new Error("The Antigravity download stopped sending data and was stopped. Check the network connection, then try again.") : fallback;
 		try {
-			for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-				if (signal.aborted) throw new Error("Installation cancelled.");
-				downloadedBytes += chunk.byteLength;
-				if (downloadedBytes > maxDownloadBytes) throw new Error("The Antigravity download exceeded its allowed size.");
-				await file.write(chunk);
-				if (downloadedBytes - reported >= 256 * 1024) { reported = downloadedBytes; input.onProgress?.({ phase: "downloading", downloadedBytes, ...totalBytes ? { totalBytes } : {} }); }
-			}
-		} catch (error) {
-			throw signal.aborted ? new Error("Installation cancelled.") : error instanceof Error && /Antigravity/.test(error.message) ? error : new Error("Could not download Antigravity from Google. Check the network connection and any proxy settings, then try again.");
-		} finally { await file.close(); }
+			let response: Response;
+			waitForData();
+			try { response = await (input.request ?? fetch)(release.url, { signal: transfer.signal }); }
+			catch { throw failure(new Error("Could not download Antigravity from Google. Check the network connection and any proxy settings, then try again.")); }
+			if (!response.ok || !response.body || (response.url && !response.url.startsWith("https://"))) throw new Error("Could not download Antigravity from Google. Check the network connection and any proxy settings, then try again.");
+			const length = Number(response.headers.get("content-length"));
+			const totalBytes = Number.isSafeInteger(length) && length > 0 && length <= maxDownloadBytes ? length : undefined;
+			const file = await open(download, "wx", 0o600);
+			let downloadedBytes = 0, reported = 0;
+			try {
+				waitForData();
+				for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+					waitForData();
+					if (signal.aborted || stalled) throw failure(new Error("Installation cancelled."));
+					downloadedBytes += chunk.byteLength;
+					if (downloadedBytes > maxDownloadBytes) throw new Error("The Antigravity download exceeded its allowed size.");
+					await file.write(chunk);
+					if (downloadedBytes - reported >= 256 * 1024) { reported = downloadedBytes; input.onProgress?.({ phase: "downloading", downloadedBytes, ...totalBytes ? { totalBytes } : {} }); }
+				}
+			} catch (error) {
+				throw failure(error instanceof Error && /Antigravity/.test(error.message) ? error : new Error("Could not download Antigravity from Google. Check the network connection and any proxy settings, then try again."));
+			} finally { await file.close(); }
+		} finally { clearTimeout(idle); signal.removeEventListener("abort", cancel); }
 		// The file on disk is what runs, so that is what is hashed (a short write would otherwise go unnoticed).
 		if (await fileSha512(download) !== release.sha512) throw new Error("The Antigravity download failed its checksum check. Nothing was installed.");
 		input.onProgress?.({ phase: "extracting" });

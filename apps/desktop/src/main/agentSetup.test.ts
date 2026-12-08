@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AgentInstaller, agentSetupStates, isSetupHarness, type AgentSetupDeps } from "./agentSetup";
+import { AgentCheckFailedError, AgentInstaller, agentSetupStates, isSetupHarness, type AgentSetupDeps } from "./agentSetup";
 import { antigravityCliTarget, fileSha512, installManagedAntigravity, managedAntigravity, parseAntigravityRelease, type AntigravityRelease } from "./antigravityInstallation";
 import { findExecutableOnPath, resolveAntigravityInstallation } from "./antigravityLaunch";
 import { earlyAntigravityExit } from "./antigravityProbe";
@@ -125,6 +125,17 @@ describe("Phaseo's Antigravity copy", () => {
 		writeFileSync(file, bytes);
 		expect(await fileSha512(file)).toBe(sha(bytes));
 	});
+	it("stops a download when Google stops sending headers or data, and says so", async () => {
+		// Each fake ends only when the install aborts it: the idle timeout is the only way out.
+		const stallHeaders = (async (_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => init.signal!.addEventListener("abort", () => reject(new Error("aborted"))))) as unknown as typeof fetch;
+		const stallBody = (async (_url: string, init: RequestInit) => new Response(new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(bytes.slice(0, 4)); init.signal!.addEventListener("abort", () => controller.error(new Error("aborted"))); } }))) as unknown as typeof fetch;
+		for (const stalled of [stallHeaders, stallBody]) await expect(installManagedAntigravity({ directory, release: release(), signal: new AbortController().signal, request: stalled, version: async () => "1.5.30", idleTimeoutMs: 20 })).rejects.toThrow("stopped sending data");
+		const controller = new AbortController();
+		const cancelled = installManagedAntigravity({ directory, release: release(), signal: controller.signal, request: stallBody, version: async () => "1.5.30", idleTimeoutMs: 60_000 });
+		controller.abort();
+		await expect(cancelled).rejects.toThrow("Installation cancelled.");
+		expect(managedAntigravity(directory)).toBeUndefined();
+	});
 	it("refuses a download that isn't https", async () => {
 		await expect(installManagedAntigravity({ directory, release: { ...release(), url: "http://storage.googleapis.com/x" }, signal: new AbortController().signal, request: request(), version: async () => "1.5.30" })).rejects.toThrow("https");
 	});
@@ -227,6 +238,51 @@ describe("Welcome page agents", () => {
 	it("offers no update for a current agy on PATH", async () => {
 		const [, , antigravity] = await agentSetupStates(deps({ antigravity: async () => ({ executable: "agy", prefix: [], source: "path", version: "1.5.25" }) }));
 		expect(antigravity).toEqual({ harness: "antigravity", installed: true, source: "path", version: "1.5.25", signedIn: false });
+	});
+	it("offers Phaseo's copy, without blocking sign-in, when the agy on PATH can't report its version", async () => {
+		const [, , antigravity] = await agentSetupStates(deps({ antigravity: async () => ({ executable: "/usr/bin/agy", prefix: [], source: "path" }) }));
+		expect(antigravity).toMatchObject({ source: "path", signedIn: false, update: { version: "1.5.30", required: false } });
+		expect(antigravity.notice).toContain("didn't report its version");
+	});
+	it("keeps sign-in open, with a notice, when no release fixes the version", async () => {
+		const release = (version: string) => async (): Promise<AntigravityRelease> => ({ version, url: windowsUrl(version), sha512: "a".repeat(128), executable: "agy.exe", format: "executable" });
+		// Google still lists the installed release, or an older one: no update, never a downgrade.
+		for (const latest of ["1.5.20", "1.5.19"]) {
+			const [, , antigravity] = await agentSetupStates(deps({ latestAntigravity: release(latest) }));
+			expect(antigravity.update).toBeUndefined();
+			expect(antigravity.notice).toContain("can't show Usage & limits");
+		}
+		// A newer release that still can't show usage is offered, but doesn't hold sign-in back.
+		expect((await agentSetupStates(deps({ latestAntigravity: release("1.5.21") })))[2]).toMatchObject({ update: { version: "1.5.21", required: false } });
+		const [, , tooOld] = await agentSetupStates(deps({ antigravity: async () => ({ executable: "/usr/bin/agy", prefix: [], source: "path", version: "1.4.0" }), latestAntigravity: async () => undefined }));
+		expect(tooOld.update).toBeUndefined();
+		expect(tooOld.notice).toContain("older than Phaseo needs");
+	});
+	it("shows a CLI whose version check failed as unchecked, and doesn't install over it", async () => {
+		const version = async () => { throw new AgentCheckFailedError("Phaseo found Claude Code but couldn't check its version."); };
+		const [claude] = await agentSetupStates(deps({ version }));
+		expect(claude).toEqual({ harness: "claude", installed: false, checkFailed: true, signedIn: false, error: "Phaseo found Claude Code but couldn't check its version." });
+		const runScript = vi.fn(async () => {});
+		await expect(new AgentInstaller(deps({ version, runScript })).start("claude", "install")).rejects.toThrow("couldn't check its version");
+		expect(runScript).not.toHaveBeenCalled();
+	});
+	it("doesn't count an agy on PATH without a version as installed", async () => {
+		let managed = false;
+		const runScript = vi.fn(async () => {}), installManaged = vi.fn(async () => { managed = true; return {}; });
+		const antigravity = async () => managed ? { executable: "/data/agy", prefix: [], source: "managed" as const, version: "1.5.30" } : { executable: "/usr/bin/agy", prefix: [], source: "path" as const };
+		const installer = new AgentInstaller(deps({ antigravity, runScript, installManaged }));
+		await installer.start("antigravity", "install");
+		expect(runScript).toHaveBeenCalledOnce();
+		expect(installManaged).toHaveBeenCalledOnce();
+		expect(installer.status()).toEqual({ harness: "antigravity", phase: "done" });
+	});
+	it("refuses a release older than Phaseo needs, or one that isn't newer than Phaseo's copy", async () => {
+		const release = (version: string) => async (): Promise<AntigravityRelease> => ({ version, url: windowsUrl(version), sha512: "a".repeat(128), executable: "agy.exe", format: "executable" });
+		const installManaged = vi.fn(async () => ({}));
+		await expect(new AgentInstaller(deps({ installManaged, latestAntigravity: release("1.5.19") })).start("antigravity", "update")).rejects.toThrow("doesn't offer a newer release");
+		await expect(new AgentInstaller(deps({ installManaged, latestAntigravity: release("1.5.20") })).start("antigravity", "update")).rejects.toThrow("doesn't offer a newer release");
+		await expect(new AgentInstaller(deps({ installManaged, antigravity: async () => { throw new Error("none"); }, runScript: async () => { throw new Error("script failed"); }, latestAntigravity: release("1.4.0") })).start("antigravity", "install")).rejects.toThrow("older than Phaseo needs");
+		expect(installManaged).not.toHaveBeenCalled();
 	});
 	it("never reinstalls a CLI that is already there", async () => {
 		const runScript = vi.fn(async () => {});

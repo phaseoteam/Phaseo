@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import { accessSync, constants, mkdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Account } from "../shared/workspace";
@@ -35,6 +34,11 @@ export function managedAntigravityDirectory() { return managedDirectory; }
 export type AntigravityInstallation = { executable: string; prefix: string[]; source: "path" | "managed"; version?: string };
 type InstallationSources = { onPath: () => Promise<{ executable: string; prefix: string[] } | undefined>; pathVersion: (executable: string) => Promise<string | undefined>; managed: () => ManagedAntigravity | undefined };
 
+/**
+ * How long choosing between the PATH agy and Phaseo's copy may wait for `agy --version`: short, since every chat, account
+ * check and Settings read waits on it, and a PATH copy that can't answer in time loses to Phaseo's copy.
+ */
+export const pathVersionTimeoutMs = 5_000;
 // `agy --version` on PATH, by file and its size and time, so each chat doesn't start the CLI twice.
 const pathVersions = new Map<string, { stamp: string; version?: string }>();
 async function cachedPathVersion(executable: string) {
@@ -42,7 +46,7 @@ async function cachedPathVersion(executable: string) {
 	try { const info = statSync(executable); stamp = `${info.size}:${info.mtimeMs}`; } catch { /* Not a file Phaseo can stat (a POSIX name); checked each time. */ }
 	const cached = pathVersions.get(executable);
 	if (stamp && cached?.stamp === stamp) return cached.version;
-	const version = await reportedAntigravityVersion(executable);
+	const version = await reportedAntigravityVersion(executable, undefined, pathVersionTimeoutMs);
 	if (stamp) pathVersions.set(executable, { stamp, version });
 	return version;
 }
@@ -125,10 +129,7 @@ export function assertAntigravityVersion(version: string | undefined) {
 /** The installed agy's version, from `agy --version`, without a shell, login or model request. */
 export async function antigravityVersion(): Promise<string> {
 	const command = await resolveAntigravityInstallation();
+	// Choosing the installation already ran `agy --version` (within pathVersionTimeoutMs); it isn't run a second time.
 	if (command.version) return command.version;
-	const output = await new Promise<string>((resolve, reject) => execFile(command.executable, [...command.prefix, "--version"], { windowsHide: true, shell: false, timeout: 5000, maxBuffer: 16 * 1024, encoding: "utf8", env: { ...process.env, AGY_CLI_DISABLE_AUTO_UPDATE: "true" } }, (error, stdout) => error ? reject(new Error("The Antigravity version check failed. Check its installation and try again.")) : resolve(stdout)));
-	// Only the version is shown: never arbitrary CLI output.
-	const version = output.split(/\r?\n/).map(line => parseAntigravityVersion(line)).find(Boolean);
-	if (!version) throw new Error("Antigravity did not return a recognized version. Check its installation and try again.");
-	return version;
+	throw new Error("Antigravity did not return a recognized version. Check its installation and try again.");
 }
