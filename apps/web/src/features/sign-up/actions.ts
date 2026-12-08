@@ -15,6 +15,7 @@ import {
 	withAuthLocale,
 } from '@/lib/auth/localized-paths'
 import type { PublicLocale } from '@/i18n/routing'
+import { issueSignupIntent } from '@/lib/server/signupGate'
 
 const OAUTH_PROVIDERS = ['google', 'github', 'gitlab'] as const
 
@@ -74,6 +75,16 @@ export const handleEmailSignup = createServerFn({ method: "POST" })
 		const callbackUrl = await resolveAuthCallbackUrl(safeReturnUrl, locale)
 		// The sign-up dialog shows "check your email" in place instead of loading /sign-in.
 		const inDialog = formData.get('surface') === 'dialog'
+
+		// The pass Supabase Auth's before-user-created hook requires for email sign-ups.
+		try {
+			await issueSignupIntent(email)
+		} catch (intentError) {
+			// The hook refuses the sign-up without a pass; log here so the cause is visible.
+			console.error('Email signup: could not issue the sign-up pass', {
+				message: intentError instanceof Error ? intentError.message : String(intentError),
+			})
+		}
 
 		// Supabase signUp may return "User already registered" for duplicate emails.
 		const { data, error } = await supabase.auth.signUp({
