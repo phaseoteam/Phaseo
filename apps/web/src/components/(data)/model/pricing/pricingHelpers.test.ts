@@ -733,6 +733,48 @@ describe("buildProviderSections", () => {
 		]);
 	});
 
+	test("skips scheduled prices that repeat the current price", () => {
+		const provider = makeProviderPricing();
+		const search = {
+			...provider.pricing_rules[0]!,
+			id: "web-search-free-window",
+			meter: "native_web_search_requests",
+			unit: "request",
+			unit_size: 1_000,
+			price_per_unit: 2.5,
+			effective_from: "2026-12-08T00:00:00.000Z",
+			effective_to: "2026-12-16T08:00:00.000Z",
+			match: [],
+		};
+		provider.pricing_rules = [search, {
+			...search,
+			id: "web-search-v2",
+			effective_from: "2026-12-16T08:00:00.000Z",
+			effective_to: "2027-01-01T00:00:00.000Z",
+		}, {
+			...search,
+			id: "web-search-v3",
+			price_per_unit: 3,
+			effective_from: "2027-01-01T00:00:00.000Z",
+			effective_to: null,
+		}];
+
+		const sections = buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z"));
+		expect(sections.upcomingChanges).toEqual([
+			expect.objectContaining({
+				price: 3,
+				currentPrice: 2.5,
+				effectiveFrom: "2027-01-01T00:00:00.000Z",
+				trend: "up",
+			}),
+		]);
+
+		provider.pricing_rules = provider.pricing_rules.slice(0, 2);
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toBeUndefined();
+	});
+
 	test("keeps conditional character prices in the detailed rules", () => {
 		const provider = makeProviderPricing();
 		provider.provider_models[0] = { ...provider.provider_models[0]!, endpoint: "audio.speech" };

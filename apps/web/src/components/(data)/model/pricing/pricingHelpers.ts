@@ -1096,6 +1096,46 @@ export function buildProviderSections(
     }
     const entries: RuleEntry[] = [];
     const upcomingChanges: UpcomingPricingChange[] = [];
+    const buildUpcomingChange = (
+        upcomingRule: any,
+        currentRules: any[],
+    ): UpcomingPricingChange | null => {
+        if (!upcomingRule.effective_from) return null;
+        const endpoint = endpointForRule(upcomingRule);
+        const { sectionKey, title, subtitle } = buildUpcomingChangeLabels(upcomingRule, endpoint);
+        const nextPriceRaw = resolvePricingMeterPrice(upcomingRule, pricingTimeUtc, now).pricePerUnit;
+        if (!Number.isFinite(nextPriceRaw)) return null;
+        const exactCurrentCandidate = [...currentRules].sort(sortByPriorityAndFromDesc)[0];
+        const signatureCurrentPool = currentRulesBySignature.get(ruleSignature(upcomingRule)) ?? [];
+        const coverageCurrentCandidate = signatureCurrentPool
+            .filter((candidate) => ruleMatchCovers(candidate, upcomingRule))
+            .sort(sortByPriorityAndFromDesc)[0];
+        const currentCandidate = exactCurrentCandidate ?? coverageCurrentCandidate;
+        const currentPriceRaw = currentCandidate
+            ? resolvePricingMeterPrice(currentCandidate, pricingTimeUtc, now).pricePerUnit
+            : Number.NaN;
+        const currentPrice = Number.isFinite(currentPriceRaw) ? currentPriceRaw : null;
+        let trend: UpcomingPricingChange["trend"] = null;
+        if (currentPrice != null) {
+            if (nextPriceRaw > currentPrice) trend = "up";
+            else if (nextPriceRaw < currentPrice) trend = "down";
+            else trend = "flat";
+        }
+        return {
+            sectionKey,
+            title,
+            subtitle,
+            price: nextPriceRaw,
+            currentPrice,
+            unitLabel: unitLabel(
+                classifyMeterWithEndpoint(upcomingRule.meter || "", upcomingRule.unit || "", endpoint).unit,
+                upcomingRule.unit_size ?? 1,
+            ),
+            effectiveFrom: upcomingRule.effective_from,
+            endpoint,
+            trend,
+        };
+    };
     for (const [groupKey, group] of grouped) {
         const currentRules = group.filter(isCurrentRule);
         const upcomingRules = group
@@ -1112,54 +1152,14 @@ export function buildProviderSections(
             });
         const nextUpcoming = upcomingRules[0];
 
-        if (nextUpcoming?.effective_from) {
-            const { sectionKey, title, subtitle } = buildUpcomingChangeLabels(
-                nextUpcoming,
-                endpointForRule(nextUpcoming),
-            );
-            const nextPriceRaw = resolvePricingMeterPrice(
-                nextUpcoming,
-                pricingTimeUtc,
-                now,
-            ).pricePerUnit;
-            const nextPrice = Number.isFinite(nextPriceRaw) ? nextPriceRaw : null;
-            const exactCurrentCandidate = [...currentRules].sort(sortByPriorityAndFromDesc)[0];
-            const signatureCurrentPool =
-                currentRulesBySignature.get(ruleSignature(nextUpcoming)) ?? [];
-            const coverageCurrentCandidate = signatureCurrentPool
-                .filter((candidate) => ruleMatchCovers(candidate, nextUpcoming))
-                .sort(sortByPriorityAndFromDesc)[0];
-            const currentCandidate = exactCurrentCandidate ?? coverageCurrentCandidate;
-            const currentPriceRaw = currentCandidate
-                ? resolvePricingMeterPrice(currentCandidate, pricingTimeUtc, now).pricePerUnit
-                : Number.NaN;
-            const currentPrice = Number.isFinite(currentPriceRaw) ? currentPriceRaw : null;
-            let trend: UpcomingPricingChange["trend"] = null;
-            if (nextPrice != null && currentPrice != null) {
-                if (nextPrice > currentPrice) trend = "up";
-                else if (nextPrice < currentPrice) trend = "down";
-                else trend = "flat";
-            }
-            if (nextPrice != null) {
-                upcomingChanges.push({
-                    sectionKey,
-                    title,
-                    subtitle,
-                    price: nextPrice,
-                    currentPrice,
-                    unitLabel: unitLabel(
-                        classifyMeterWithEndpoint(
-                            nextUpcoming.meter || "",
-                            nextUpcoming.unit || "",
-                            endpointForRule(nextUpcoming),
-                        ).unit,
-                        nextUpcoming.unit_size ?? 1,
-                    ),
-                    effectiveFrom: nextUpcoming.effective_from,
-                    endpoint: endpointForRule(nextUpcoming),
-                    trend,
-                });
-            }
+        // Show the first scheduled rule that actually changes the price. A
+        // later version that repeats today's price is not an upcoming change.
+        for (const upcomingRule of upcomingRules) {
+            const change = buildUpcomingChange(upcomingRule, currentRules);
+            if (!change) continue;
+            if (change.trend === "flat") continue;
+            upcomingChanges.push(change);
+            break;
         }
 
         if (!currentRules.length) continue;
