@@ -55,9 +55,9 @@ try {
   assert.equal(await guard(email, 'fail'), 'ok');
   assert.deepEqual(await row('someone@example.com'), { code_failures: 1, day_failures: 1 });
 
-  // Confirming forgets the address.
+  // Confirming resets the address.
   assert.equal(await guard(email, 'success'), 'ok');
-  assert.equal(await row('someone@example.com'), undefined);
+  assert.deepEqual(await row('someone@example.com'), { code_failures: 0, day_failures: 0 });
 
   // Bad input is refused.
   await assert.rejects(guard('not-an-email', 'check'), /invalid_email/);
