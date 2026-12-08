@@ -13,9 +13,7 @@ export type InboxProvider =
 	| "outlook-work"
 	| "yahoo"
 	| "proton"
-	| "icloud"
-	| "zoho"
-	| "fastmail";
+	| "icloud";
 
 export type InboxLink = { provider: InboxProvider; label: string; href: string; logo: string };
 
@@ -26,13 +24,11 @@ const LABELS: Record<InboxProvider, string> = {
 	yahoo: "Yahoo Mail",
 	proton: "Proton Mail",
 	icloud: "iCloud Mail",
-	zoho: "Zoho Mail",
-	fastmail: "Fastmail",
 };
 
 /**
- * Logos in public/logos: Wikimedia Commons for Gmail, Outlook, Proton, iCloud and Fastmail;
- * Simple Icons (CC0) in brand colours for Yahoo and Zoho, whose Commons files are wordmarks.
+ * Logos in public/logos: Wikimedia Commons for Gmail, Outlook, Proton and iCloud; Simple
+ * Icons (CC0) in brand colour for Yahoo, whose Commons file is a wordmark.
  */
 const LOGOS: Record<InboxProvider, string> = {
 	gmail: "/logos/gmail.svg",
@@ -41,8 +37,6 @@ const LOGOS: Record<InboxProvider, string> = {
 	yahoo: "/logos/yahoo-mail.svg",
 	proton: "/logos/proton-mail.svg",
 	icloud: "/logos/icloud-mail.svg",
-	zoho: "/logos/zoho-mail.svg",
-	fastmail: "/logos/fastmail.svg",
 };
 
 const CONSUMER_DOMAINS: Record<string, InboxProvider> = {
@@ -63,8 +57,6 @@ const CONSUMER_DOMAINS: Record<string, InboxProvider> = {
 	"icloud.com": "icloud",
 	"me.com": "icloud",
 	"mac.com": "icloud",
-	"zoho.com": "zoho",
-	"fastmail.com": "fastmail",
 };
 
 /** Mail-server host suffixes (from MX records) and the webmail behind them. */
@@ -76,9 +68,6 @@ const MX_SUFFIXES: Array<[string, InboxProvider]> = [
 	["proton.me", "proton"],
 	["mail.icloud.com", "icloud"],
 	["yahoodns.net", "yahoo"],
-	["zoho.com", "zoho"],
-	["zoho.eu", "zoho"],
-	["messagingengine.com", "fastmail"],
 ];
 
 /**
@@ -128,10 +117,6 @@ function hrefFor(provider: InboxProvider, email: string, sender: string): string
 			return `https://mail.proton.me/u/0/all-mail#from=${encodeURIComponent(sender)}`;
 		case "icloud":
 			return "https://www.icloud.com/mail/";
-		case "zoho":
-			return "https://mail.zoho.com/zm/";
-		case "fastmail":
-			return "https://app.fastmail.com/mail/Inbox/";
 	}
 }
 

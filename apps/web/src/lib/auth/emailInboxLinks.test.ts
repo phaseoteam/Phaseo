@@ -23,11 +23,9 @@ describe("providersFromMxHosts", () => {
 		expect(providersFromMxHosts(["acme-io.mail.protection.outlook.com."])).toEqual(["outlook-work"]);
 	});
 
-	it("recognises Proton, iCloud, Zoho and Fastmail", () => {
+	it("recognises Proton and iCloud", () => {
 		expect(providersFromMxHosts(["mail.protonmail.ch."])).toEqual(["proton"]);
 		expect(providersFromMxHosts(["mx01.mail.icloud.com."])).toEqual(["icloud"]);
-		expect(providersFromMxHosts(["mx.zoho.eu."])).toEqual(["zoho"]);
-		expect(providersFromMxHosts(["in1-smtp.messagingengine.com."])).toEqual(["fastmail"]);
 	});
 
 	it("returns nothing for a mail server it doesn't know, and ignores look-alike hosts", () => {
@@ -54,7 +52,7 @@ describe("inboxLinks", () => {
 	it("has a logo file for every provider", async () => {
 		const { existsSync } = await import("node:fs");
 		const { resolve } = await import("node:path");
-		const all = ["gmail", "outlook", "outlook-work", "yahoo", "proton", "icloud", "zoho", "fastmail"] as const;
+		const all = ["gmail", "outlook", "outlook-work", "yahoo", "proton", "icloud"] as const;
 		for (const link of inboxLinks([...all], "a@example.com")) {
 			expect(existsSync(resolve(__dirname, "../../../public", `.${link.logo}`)), link.logo).toBe(true);
 		}
