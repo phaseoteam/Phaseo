@@ -54,16 +54,17 @@ describe("vendor install scripts", () => {
 		expect(killTree).toHaveBeenCalledOnce();
 		expect(calls[0][2]).toMatchObject({ detached: true });
 	});
+	// No wall-clock waits: the kill is held open by a promise the test resolves itself.
 	it("waits for the tree kill to finish before the install ends", async () => {
 		const controller = new AbortController();
 		let finishKill: () => void = () => {};
 		const killTree = vi.fn(() => new Promise<void>(resolve => { finishKill = resolve; }));
 		const stuck = (() => Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() })) as unknown as typeof spawn;
-		let ended = false;
-		const run = runVendorInstall("codex", { signal: controller.signal, cwd: "/", platform: "win32", env: {}, spawn: stuck, killTree }).catch(error => { ended = true; throw error; });
+		const run = runVendorInstall("codex", { signal: controller.signal, cwd: "/", platform: "win32", env: {}, spawn: stuck, killTree });
 		controller.abort();
-		await new Promise(resolve => setTimeout(resolve, 20));
-		expect(ended).toBe(false);
+		// The kill has started and not finished; every pending event and promise has run by the next check phase.
+		expect(killTree).toHaveBeenCalledOnce();
+		expect(await Promise.race([run.then(() => "ended", () => "ended"), new Promise(resolve => setImmediate(() => resolve("pending")))])).toBe("pending");
 		finishKill();
 		await expect(run).rejects.toThrow("Installation cancelled.");
 	});
@@ -72,12 +73,12 @@ describe("vendor install scripts", () => {
 		let finishKill: () => void = () => {};
 		const killTree = vi.fn(() => new Promise<void>(resolve => { finishKill = resolve; }));
 		const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() });
-		let ended = false;
-		const run = runVendorInstall("codex", { signal: controller.signal, cwd: "/", platform: "win32", env: {}, spawn: (() => child) as unknown as typeof spawn, killTree }).catch(error => { ended = true; throw error; });
+		const run = runVendorInstall("codex", { signal: controller.signal, cwd: "/", platform: "win32", env: {}, spawn: (() => child) as unknown as typeof spawn, killTree });
 		controller.abort();
 		child.emit("close", 1);
-		await new Promise(resolve => setTimeout(resolve, 20));
-		expect(ended).toBe(false);
+		// The kill has started and not finished; every pending event and promise has run by the next check phase.
+		expect(killTree).toHaveBeenCalledOnce();
+		expect(await Promise.race([run.then(() => "ended", () => "ended"), new Promise(resolve => setImmediate(() => resolve("pending")))])).toBe("pending");
 		finishKill();
 		await expect(run).rejects.toThrow("Installation cancelled.");
 	});

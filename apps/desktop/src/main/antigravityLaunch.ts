@@ -58,7 +58,7 @@ const defaultSources: InstallationSources = {
 };
 
 /**
- * Which agy runs, as T3 Code chooses (82a879acd9): the one on PATH when it reports a version new enough for Phaseo;
+ * Which agy runs: the one on PATH when it reports a version new enough for Phaseo;
  * otherwise Phaseo's managed copy; otherwise whatever is on PATH (too old, or no version), so the ACP handshake or the
  * "too old" message says what to update.
  */

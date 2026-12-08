@@ -7,7 +7,7 @@ export const vendorCliHarnesses: readonly VendorCliHarness[] = ["claude", "codex
 export const vendorCliNames: Record<VendorCliHarness, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
 
 /**
- * The vendors' own install scripts, as T3 Code runs them (packages/shared/src/vendorCliInstall.ts). Each installs for
+ * The vendors' own install scripts. Each installs for
  * the current user only, so none needs administrator rights, and none needs Node.js.
  */
 const scripts: Record<VendorCliHarness, { posix: string; windows: string }> = {

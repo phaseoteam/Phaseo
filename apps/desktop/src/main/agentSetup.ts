@@ -52,7 +52,7 @@ export async function agentSetupStates(deps: AgentSetupDeps): Promise<AgentSetup
 }
 
 /**
- * Runs one install or update at a time, as T3 Code's VendorCliInstallation does: an installed CLI is never reinstalled,
+ * Runs one install or update at a time. An installed CLI is never reinstalled,
  * the vendor's script runs next, and for Antigravity a failed script (or one that left no usable agy) falls back to
  * Phaseo's own copy. Update installs Phaseo's copy directly. The last result stays readable until the next run.
  */

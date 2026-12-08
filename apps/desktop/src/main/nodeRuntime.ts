@@ -6,7 +6,7 @@ export const antigravityNodeMessage = "Antigravity needs Node.js. Install it fro
 const isFile = (file: string) => { try { return statSync(file).isFile(); } catch { return false; } };
 
 /**
- * The first `node` on PATH, as T3 Code's resolveNodeExecutable finds it, skipping this app's own executable (Electron
+ * The first `node` on PATH, skipping this app's own executable (Electron
  * is not Node.js for a child that runs `node`). Undefined when there is none.
  */
 export function findNodeExecutable(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform, self: string = process.execPath, exists: (file: string) => boolean = isFile) {

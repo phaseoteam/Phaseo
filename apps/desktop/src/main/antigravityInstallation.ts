@@ -5,9 +5,8 @@ import { chmod, mkdir, open, readdir, rename, rm, writeFile } from "node:fs/prom
 import path from "node:path";
 
 /**
- * Phaseo's own copy of the Antigravity CLI, used when no new enough `agy` is on PATH. It is downloaded the way T3 Code
- * does it (apps/server/src/provider/AntigravityInstallation.ts): Google's update manifest names one https file on
- * storage.googleapis.com and its SHA-512, the download must match that hash, and nothing is kept unless it does.
+ * Phaseo's own copy of the Antigravity CLI, used when no new enough `agy` is on PATH. Google's update manifest names
+ * one https file on storage.googleapis.com and its SHA-512, the download must match that hash, and nothing is kept unless it does.
  */
 export const antigravityManifestBase = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests";
 const maxDownloadBytes = 512 * 1024 * 1024;
