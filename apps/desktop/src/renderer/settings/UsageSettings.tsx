@@ -3,7 +3,7 @@ import { Monitor, Plus, RotateCw, Server, ShieldOff } from "lucide-react";
 import type { ImportableHub, UsageHub, UsageHubSnapshot } from "../../shared/usageHubs";
 import type { UsageFolder } from "../../shared/usageLedger";
 import { harnessNames } from "../../shared/harnessNames";
-import { usageAccessReads, usageReaders, type UsageAccessProvider } from "../../shared/usageAccess";
+import { usageAccessReads, usageAllowed, usageReaders, type UsageAccessProvider } from "../../shared/usageAccess";
 import { Switch } from "../components/ui/switch";
 import { HarnessLogo } from "../components/HarnessLogo";
 import { errorText, useWorkspace } from "../app/workspace";
@@ -12,7 +12,7 @@ import { usagePools, type UsageProvider } from "./usagePools";
 import { ProviderPoolSection } from "./UsageLimits";
 import { UsageAccessPrompt } from "./UsageAccessPrompt";
 import { answerUsageAccess, useUsageAccess } from "./usageAccess";
-import { checkAllUsage, checkUsageHub, refreshUsageIfStale, setImportableHubs, setUsageError, setUsageHubs, usageAccounts, usageChecking, usageLocals, useUsageLimits, type UsageLocal as Local, type UsageResult as Result } from "./usageLimitsStore";
+import { checkAllUsage, checkUsageHub, refreshUsageIfStale, setImportableHubs, setUsageError, setUsageHubs, usageAccounts, usageChecking, usageLocalLine, usageLocals, useUsageLimits, type UsageLocal as Local, type UsageResult as Result } from "./usageLimitsStore";
 
 const names: Record<UsageProvider, string> = { codex: "Codex", claude: "Claude Code", cursor: "Grok Build", antigravity: "Antigravity" };
 
@@ -21,9 +21,10 @@ function useUsageChecks() {
 	const { api, overview } = useWorkspace();
 	const locals = useMemo(() => usageLocals(overview.accounts), [overview.accounts]);
 	const limits = useUsageLimits();
+	const access = useUsageAccess();
 	const checkAll = () => { if (api) void checkAllUsage(api, locals); };
 	const keys = locals.map(local => local.key).join("|");
-	useEffect(() => { if (api) refreshUsageIfStale(api, locals, 5 * 60_000); }, [keys, api]);
+	useEffect(() => { if (api) refreshUsageIfStale(api, locals, 5 * 60_000, access); }, [keys, api]);
 	return { api, locals, limits, checkAll, busy: usageChecking(limits) };
 }
 
@@ -67,6 +68,8 @@ export function UsageSettings() {
 	const { statuses, hubs, snapshots, importableHubs, error } = limits;
 	const { openUsage } = useWorkspace();
 	const checkHub = (hub: UsageHub) => { if (api) void checkUsageHub(api, hub); };
+	// Hubs set up in another app are only offered here, so they're looked for whenever the page opens.
+	useEffect(() => { if (api) void api.usageHubs({ type: "importable-hubs" }).then(setImportableHubs, () => {}); }, [api]);
 	return <SettingsPageLayout title="Usage sources" description="Where the Usage page reads your subscription limits and your Claude Code and Codex history from."
 		actions={<><SettingsButton variant="ghost" onClick={() => openUsage("limits")}>Show limits</SettingsButton><SettingsButton variant="ghost" disabled={busy || !api} onClick={checkAll}><RotateCw className={busy ? "animate-spin" : undefined} />{busy ? "Checking…" : "Check again"}</SettingsButton></>}>
 		<AccessSection locals={locals} />
@@ -112,7 +115,7 @@ function Transcripts() {
 	return <SettingsSection title="Transcripts" description="Claude Code and Codex history for the Usage page is read from these folders, wherever the sessions ran. Only files from the last 90 days are read."
 		action={<><SettingsButton onClick={() => ask({ type: "add", harness: "claude" })}><Plus />Claude Code folder</SettingsButton><SettingsButton onClick={() => ask({ type: "add", harness: "codex" })}><Plus />Codex folder</SettingsButton></>}>
 		{folders?.map(folder => <SettingsRow key={`${folder.harness}:${folder.directory}`} icon={<HarnessLogo harness={folder.harness} />} title={<span className="font-mono text-[12px]">{folder.directory}</span>}
-			description={`${names[folder.harness]} · ${folder.needsUsageAccess ? "Not read until you allow usage access" : folder.files ? `${folder.files === 1 ? "1 file" : `${folder.files.toLocaleString("en-US")} files`} from the last 90 days` : "No recent transcripts"}${folder.added ? " · added here" : ""}`}
+			description={`${names[folder.harness]}: ${folder.needsUsageAccess ? "Not read until you allow usage access" : folder.files ? `${folder.files === 1 ? "1 file" : `${folder.files.toLocaleString("en-US")} files`} from the last 90 days` : "No recent transcripts"}${folder.added ? " (added here)" : ""}`}
 			control={folder.added ? <SettingsButton variant="danger" onClick={() => ask({ type: "remove", directory: folder.directory })}>Remove</SettingsButton> : undefined} />)}
 		{!folders && !error && <SettingsRow title="Looking for transcripts…" />}
 		{error && <SettingsNote tone="error" role="alert">{error}</SettingsNote>}
@@ -125,18 +128,20 @@ function Sources({ locals, statuses, hubs, snapshots, importableHubs, error, onC
 	onCheckHub: (hub: UsageHub) => void; onHubs: (hubs: UsageHub[]) => void; onImportableHubs: (hubs: ImportableHub[]) => void; onError: (error: string) => void;
 }) {
 	const { api } = useWorkspace();
-	const [adding, setAdding] = useState(false), [saving, setSaving] = useState(false), [importing, setImporting] = useState(false);
+	const access = useUsageAccess();
+	const [adding, setAdding] = useState(false), [saving, setSaving] = useState(false), [importing, setImporting] = useState<string>();
 	const [url, setUrl] = useState("http://127.0.0.1:8317"), [key, setKey] = useState(""), [label, setLabel] = useState("");
-	const localLine = (local: Local) => { const status = statuses[local.key]; return !status || status === "checking" ? "Checking…" : "error" in status ? "Couldn't check" : status.needsUsageAccess && status.authenticated === null ? "Usage access not allowed" : !status.authenticated ? "Not signed in" : status.plan ?? "Signed in"; };
+	const localLine = (local: Local) => usageLocalLine(statuses[local.key], usageAllowed(access, local.harness));
 	async function add() {
 		if (!api) return; setSaving(true); onError("");
 		try { onHubs(await api.usageHubs({ type: "add", url, key, ...label.trim() ? { label: label.trim() } : {} })); setAdding(false); setKey(""); setLabel(""); }
 		catch (reason) { onError(errorText(reason)); } finally { setSaving(false); }
 	}
-	async function importHubs() {
-		if (!api) return; setImporting(true); onError("");
-		try { onHubs(await api.usageHubs({ type: "import-hubs" })); onImportableHubs([]); }
-		catch (reason) { onError(errorText(reason)); onImportableHubs(await api.usageHubs({ type: "importable-hubs" }).catch(() => [])); } finally { setImporting(false); }
+	/** Adds one hub found in another app's settings, with the key that app keeps for it: only when the person asks. */
+	async function importHub(hub: ImportableHub) {
+		if (!api) return; setImporting(hub.url); onError("");
+		try { onHubs(await api.usageHubs({ type: "import-hubs", url: hub.url })); onImportableHubs(importableHubs.filter(value => value.url !== hub.url)); }
+		catch (reason) { onError(errorText(reason)); onImportableHubs(await api.usageHubs({ type: "importable-hubs" }).catch(() => [])); } finally { setImporting(undefined); }
 	}
 	async function remove(hub: UsageHub) {
 		if (!api || !window.confirm(`Remove ${hub.label}? Its management key is deleted from this computer.`)) return;
@@ -144,15 +149,15 @@ function Sources({ locals, statuses, hubs, snapshots, importableHubs, error, onC
 	}
 	return <SettingsSection title="Sources" description="Where these limits come from. Usage hubs are CLIProxyAPI servers that hold many accounts."
 		action={!adding && <SettingsButton onClick={() => { setAdding(true); onError(""); }}><Plus />Add hub</SettingsButton>}>
-		<SettingsRow icon={<Monitor />} title="This computer" description={locals.map(local => `${names[local.harness]}${local.accountId ? ` (${local.title})` : ""}: ${localLine(local)}`).join(" · ")} />
+		<SettingsRow icon={<Monitor />} title="This computer" description={locals.map(local => <p key={local.key}>{`${names[local.harness]}${local.accountId ? ` (${local.title})` : ""}: ${localLine(local)}`}</p>)} />
 		{hubs.map(hub => {
 			const snapshot = snapshots[hub.id], checking = snapshot === "checking";
-			const summary = !snapshot || checking ? "Checking…" : snapshot.error ? snapshot.error : `${snapshot.accounts.length === 1 ? "1 account" : `${snapshot.accounts.length} accounts`}${snapshot.skipped ? ` · ${snapshot.skipped} for ${snapshot.unreadProviders?.length ? snapshot.unreadProviders.map(name => name.length > 40 ? `${name.slice(0, 39)}…` : name).join(", ") : "other providers"} not read` : ""}`;
-			return <SettingsRow key={hub.id} icon={<Server />} title={hub.label} description={<><span className="font-mono">{hub.url}</span> · <span className={snapshot && snapshot !== "checking" && snapshot.error ? "text-destructive" : undefined} title={snapshot && snapshot !== "checking" && snapshot.unreadProviders?.length ? `Not read: ${snapshot.unreadProviders.join(", ")}` : undefined}>{summary}</span></>}
+			const summary = !snapshot || checking ? "Checking…" : snapshot.error ? snapshot.error : `${snapshot.accounts.length === 1 ? "1 account" : `${snapshot.accounts.length} accounts`}${snapshot.skipped ? ` (${snapshot.skipped} for ${snapshot.unreadProviders?.length ? snapshot.unreadProviders.map(name => name.length > 40 ? `${name.slice(0, 39)}…` : name).join(", ") : "other providers"} not read)` : ""}`;
+			return <SettingsRow key={hub.id} icon={<Server />} title={hub.label} description={<><p className="font-mono">{hub.url}</p><p className={snapshot && snapshot !== "checking" && snapshot.error ? "text-destructive" : undefined} title={snapshot && snapshot !== "checking" && snapshot.unreadProviders?.length ? `Not read: ${snapshot.unreadProviders.join(", ")}` : undefined}>{summary}</p></>}
 				control={<><SettingsButton variant="ghost" disabled={checking} onClick={() => onCheckHub(hub)}>Check</SettingsButton><SettingsButton variant="danger" onClick={() => void remove(hub)}>Remove</SettingsButton></>} />;
 		})}
-		{importableHubs.length > 0 && <SettingsRow icon={<Server />} title={importableHubs.length === 1 ? `Another app on this computer has a hub: ${importableHubs[0].label}` : `Another app on this computer has ${importableHubs.length} hubs`} description={importableHubs.map(hub => hub.url).join(", ")}
-			control={<SettingsButton variant="primary" disabled={importing} onClick={() => void importHubs()}>{importing ? "Importing…" : "Import"}</SettingsButton>} />}
+		{importableHubs.map(hub => <SettingsRow key={hub.url} icon={<Server />} title={hub.label} description={<><p className="font-mono">{hub.url}</p><p>Set up in another app on this computer. Not read until you add it.</p></>}
+			control={<SettingsButton disabled={!!importing} onClick={() => void importHub(hub)}><Plus />{importing === hub.url ? "Adding…" : "Add"}</SettingsButton>} />)}
 		{adding && <form aria-label="Add usage hub" className="flex flex-col gap-3 p-4" onSubmit={event => { event.preventDefault(); void add(); }}>
 			<div className="grid grid-cols-3 gap-3">
 				<SettingsField label="Hub address"><input value={url} onChange={event => setUrl(event.target.value)} required placeholder="http://127.0.0.1:8317" className={settingsInput} /></SettingsField>

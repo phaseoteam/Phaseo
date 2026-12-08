@@ -79,46 +79,34 @@ export function importableHubs(userData = path.join(homedir(), ".t3", "userdata"
 
 export class UsageHubs {
 	private hubs: UsageHub[];
-	/** Imported hubs that were removed here, by address, so they aren't connected again on their own. */
-	private declined: string[];
-	private importedConnected?: Promise<void>;
 	/** Plans rarely change, so each account's profile is read once per launch. */
 	private readonly plans = new Map<string, string | null>();
 	constructor(private readonly file: string, private readonly secrets: HubSecrets, private readonly fetcher: Fetch = fetch, private readonly found: () => ReturnType<typeof importableHubs> = () => importableHubs()) {
-		// The file was a bare list of hubs before it remembered removed ones.
+		// The file was a bare list of hubs, then also listed removed ones while found hubs were connected on their own.
 		let stored: unknown;
 		try { stored = JSON.parse(readFileSync(file, "utf8")) as unknown; } catch { stored = []; }
-		const hubs = Array.isArray(stored) ? stored : object(stored).hubs, declined = object(stored).declined;
+		const hubs = Array.isArray(stored) ? stored : object(stored).hubs;
 		this.hubs = Array.isArray(hubs) ? hubs.filter((hub): hub is UsageHub => typeof hub?.id === "string" && typeof hub?.url === "string" && typeof hub?.label === "string") : [];
-		this.declined = Array.isArray(declined) ? declined.filter((url): url is string => typeof url === "string") : [];
 	}
-	private save() { writeFileSync(`${this.file}.tmp`, JSON.stringify({ hubs: this.hubs, declined: this.declined }, null, 2)); renameSync(`${this.file}.tmp`, this.file); }
+	private save() { writeFileSync(`${this.file}.tmp`, JSON.stringify({ hubs: this.hubs }, null, 2)); renameSync(`${this.file}.tmp`, this.file); }
 
 	/**
-	 * Importable hubs are connected on their own, once a launch: they're on this computer under keys the other app
-	 * already keeps, and when it runs Claude Code through one, that hub is the only place its subscriptions' limits are.
-	 * A hub removed here stays removed; one that refuses is left for Settings to offer, with the reason.
+	 * Hubs found in another app's settings are never connected on their own: Settings offers them, and each is added
+	 * only when the person adds it (`import-hubs`). A hub they add, typed or found, is their permission to read what it
+	 * reports. Hubs already saved stay connected.
 	 */
-	private connectImportable() {
-		return this.importedConnected ??= (async () => {
-			for (const hub of this.found().filter(hub => !this.hubs.some(existing => existing.url === hub.url) && !this.declined.includes(hub.url))) {
-				try { await this.request({ type: "add", url: hub.url, key: hub.key, label: hub.label }); } catch { /* Offered in Settings instead. */ }
-			}
-		})();
-	}
-
 	async request(request: UsageHubRequest): Promise<UsageHub[] | UsageHubSnapshot | ImportableHub[]> {
-		if (request.type === "list") { await this.connectImportable(); return this.hubs; }
+		if (request.type === "list") return this.hubs;
 		const missing = () => this.found().filter(hub => !this.hubs.some(existing => existing.url === hub.url));
 		if (request.type === "importable-hubs") return missing().map(({ label, url }) => ({ label, url }));
 		if (request.type === "import-hubs") {
-			for (const hub of missing()) await this.request({ type: "add", url: hub.url, key: hub.key, label: hub.label });
+			const chosen = missing().filter(hub => request.url === undefined || hub.url === request.url);
+			if (request.url !== undefined && !chosen.length) throw new Error("That hub is no longer set up in the other app, or is already added.");
+			for (const hub of chosen) await this.request({ type: "add", url: hub.url, key: hub.key, label: hub.label });
 			return this.hubs;
 		}
 		if (request.type === "remove") {
-			const removed = this.hubs.find(hub => hub.id === request.id);
 			this.secrets.remove(request.id); this.hubs = this.hubs.filter(hub => hub.id !== request.id);
-			if (removed && !this.declined.includes(removed.url)) this.declined = [...this.declined, removed.url];
 			this.save(); return this.hubs;
 		}
 		if (request.type === "check") {
@@ -133,7 +121,7 @@ export class UsageHubs {
 		// Listing accounts once proves the address and key before anything is saved.
 		await this.accounts(hub, request.key);
 		await this.secrets.set(hub.id, request.key);
-		this.hubs = [...this.hubs, hub]; this.declined = this.declined.filter(value => value !== hub.url); this.save();
+		this.hubs = [...this.hubs, hub]; this.save();
 		return this.hubs;
 	}
 

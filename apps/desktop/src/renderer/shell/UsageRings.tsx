@@ -9,7 +9,7 @@ import { cn } from "../lib/utils";
 import { RedactedText } from "../components/RedactedText";
 import { AccountChip, providerNames } from "../settings/UsageLimits";
 import { resetText } from "../settings/UsageMeters";
-import { checkAllUsage, refreshUsageIfStale, usageAccounts, usageChecking, usageLocals, useUsageLimits } from "../settings/usageLimitsStore";
+import { checkAllUsage, newUsageSource, refreshUsageIfStale, usageAccounts, usageChecking, usageLocals, useUsageLimits } from "../settings/usageLimitsStore";
 import { rankRings, usagePools, usageRings, sidebarRings, type ProviderRings, type RingAccount, type UsageProvider, type UsageRing } from "../settings/usagePools";
 import { formatRelativeTime } from "@phaseo/app-kit/format";
 import { useUsageAccess } from "../settings/usageAccess";
@@ -117,10 +117,11 @@ export function UsageRings() {
 	const { shown: row, hidden } = sidebarRings(ranked), shown = row.length;
 	// A check that failed (an agent timing out, a hub offline) is tried again; only finding no subscription stops checks.
 	const failed = Object.values(limits.statuses).some(status => typeof status === "object" && "error" in status) || Object.values(limits.snapshots).some(snapshot => typeof snapshot === "object" && Boolean(snapshot.error));
-	const newSource = locals.some(local => !limits.statuses[local.key]);
+	// A login without usage access has no reading once access is off; it isn't a new source to check.
+	const newSource = newUsageSource(locals, limits.statuses, access);
 	const busy = usageChecking(limits);
 	const tracked = rings.length > 0 || limits.checkedAt === undefined || failed || newSource;
-	const refresh = (maxAge: number) => { if (api && tracked) refreshUsageIfStale(api, locals, maxAge); };
+	const refresh = (maxAge: number) => { if (api && tracked) refreshUsageIfStale(api, locals, maxAge, access); };
 	useEffect(() => { if (!busy) refresh(5 * minute); }, [api, newSource, busy]);
 	// A turn that ends has used some of the window, so the rings are read again then.
 	const running = overview.tasks.filter(task => task.status === "running").length, previous = useRef(running);

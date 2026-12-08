@@ -100,6 +100,20 @@ export function usageAccounts(locals: UsageLocal[], { hubs, kept: { statuses, sn
 	];
 }
 
+/**
+ * One login's line under Sources. An agent without usage access says so whatever its reading: turning access off
+ * forgets the reading, and a missing one would otherwise read as a check that never finishes.
+ */
+export function usageLocalLine(status: UsageResult | undefined, allowed: boolean) {
+	if (!allowed) return "Usage access not allowed";
+	if (!status || status === "checking") return "Checking…";
+	if ("error" in status) return "Couldn't check";
+	return status.needsUsageAccess && status.authenticated === null ? "Usage access not allowed" : !status.authenticated ? "Not signed in" : status.plan ?? "Signed in";
+}
+
+/** Whether a login Phaseo may read has never been checked. One without usage access isn't new: checking it reads nothing. */
+export const newUsageSource = (locals: readonly UsageLocal[], statuses: Record<string, UsageResult>, access?: UsageAccess) => locals.some(local => !statuses[local.key] && (!access || usageAllowed(access, local.harness)));
+
 export const usageChecking = (value: UsageLimitsState) => Object.values(value.statuses).includes("checking") || Object.values(value.snapshots).includes("checking");
 
 /** A new sign-in under the same account ID can belong to a different subscription. */
@@ -155,9 +169,9 @@ export async function checkAllUsage(api: WorkspaceApi, locals: UsageLocal[]) {
 	void api.usageHubs({ type: "importable-hubs" }).then(setImportableHubs, () => {});
 }
 
-/** Rechecks an idle store when a local source is new or the last full check is older than `maxAgeMs`. */
-export function refreshUsageIfStale(api: WorkspaceApi, locals: UsageLocal[], maxAgeMs: number, now = Date.now()) {
-	const newSource = locals.some(local => !state.statuses[local.key]);
+/** Rechecks an idle store when a local source is new (one `access` allows) or the last full check is older than `maxAgeMs`. */
+export function refreshUsageIfStale(api: WorkspaceApi, locals: UsageLocal[], maxAgeMs: number, access?: UsageAccess, now = Date.now()) {
+	const newSource = newUsageSource(locals, state.statuses, access);
 	if (usageChecking(state) || (!newSource && state.checkedAt !== undefined && now - state.checkedAt < maxAgeMs)) return false;
 	void checkAllUsage(api, locals);
 	return true;
