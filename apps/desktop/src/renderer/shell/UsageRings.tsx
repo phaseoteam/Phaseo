@@ -12,6 +12,7 @@ import { resetText } from "../settings/UsageMeters";
 import { checkAllUsage, refreshUsageIfStale, usageAccounts, usageChecking, usageLocals, useUsageLimits } from "../settings/usageLimitsStore";
 import { rankRings, usagePools, usageRings, sidebarRings, type ProviderRings, type RingAccount, type UsageProvider, type UsageRing } from "../settings/usagePools";
 import { formatRelativeTime } from "@phaseo/app-kit/format";
+import { useUsageAccess } from "../settings/usageAccess";
 
 const minute = 60_000;
 /** Colour only says how much is left, never which provider: the logo beside each pair does that. */
@@ -102,12 +103,14 @@ const Heading = ({ children }: { children: string }) => <h3 className="flex item
 export function UsageRings() {
 	const { api, overview, openUsage, selectedId } = useWorkspace();
 	const limits = useUsageLimits();
+	// Also keeps every window's answers current; an agent without usage access has no rings, even from a kept reading.
+	const access = useUsageAccess();
 	const locals = useMemo(() => usageLocals(overview.accounts), [overview.accounts]);
 	const [now, setNow] = useState(() => Date.now());
 	useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), minute); return () => window.clearInterval(timer); }, []);
 	const [pins, setPins] = usePersistedState<string[]>("phaseo.desktop.usagePins", []);
 	const [opened, setOpened] = useState<string[]>([]);
-	const rings = useMemo(() => usageRings(usagePools(usageAccounts(locals, limits)), now), [locals, limits, now]);
+	const rings = useMemo(() => usageRings(usagePools(usageAccounts(locals, limits, access)), now), [locals, limits, access, now]);
 	// What is in use: the open chat's agent and anything running now.
 	const inUse = useMemo(() => new Set(overview.tasks.filter(task => task.id === selectedId || task.status === "running").map(task => task.harness as UsageProvider)), [overview.tasks, selectedId]);
 	const ranked = useMemo(() => rankRings(rings, { inUse, pinned: new Set(pins) }), [rings, inUse, pins]);

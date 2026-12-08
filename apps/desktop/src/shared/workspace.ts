@@ -1,4 +1,5 @@
 import type { RememberedModels } from "./rememberedModels";
+import type { UsageAccess, UsageAccessAnswer, UsageAccessChange, UsageAccessProvider } from "./usageAccess";
 import type { HtmlRenderActivity } from "./htmlRender";
 import type { Delegation, Launch } from "./orchestration";
 import type { CodeHostKind, CustomCodeHost } from "./codeHosts";
@@ -190,7 +191,7 @@ export type ModelAccess = { restricted: boolean; hiddenModelCount: number; hidde
 export type ModelOption = { id: string; name: string; description?: string; facts?: ModelFacts;/** An older model, listed only when searching. */ legacy?: boolean; options?: ModelOptionDescriptor[]; organisationId?: string; organisationName?: string; releaseDate?: string; default?: boolean; reasoningEfforts?: { id: string; description: string }[]; defaultReasoningEffort?: string; serviceTiers?: { id: string; name: string; description: string }[]; defaultServiceTier?: string };
 export type ModelsChange = { harness: Harness; accountId?: string };
 export type UsageWindow = { usedPercent: number; windowDurationMins: number | null; resetsAt: number | null };
-export type AccountStatus = { checkedAt: string; authenticated: boolean | null; method?: string; identity?: string; plan?: string; ordinaryUsageAllowed?: boolean | null; usage?: { id: string; name: string; primary: UsageWindow | null; secondary: UsageWindow | null; spendControlReached: boolean | null }[]; usageError?: string; /** The login works but its plan has no limit windows (an API key, a cloud provider or a long-lived token), so usageError is a note rather than a failure. */ noPlanLimits?: boolean; /** Paid usage beyond the plan, where the plan offers it (Claude). */ extraUsage?: { enabled: boolean; used: number | null; limit: number | null; currency?: string } };
+export type AccountStatus = { checkedAt: string; authenticated: boolean | null; method?: string; identity?: string; plan?: string; ordinaryUsageAllowed?: boolean | null; usage?: { id: string; name: string; primary: UsageWindow | null; secondary: UsageWindow | null; spendControlReached: boolean | null }[]; usageError?: string; /** The login works but its plan has no limit windows (an API key, a cloud provider or a long-lived token), so usageError is a note rather than a failure. */ noPlanLimits?: boolean; /** Paid usage beyond the plan, where the plan offers it (Claude). */ extraUsage?: { enabled: boolean; used: number | null; limit: number | null; currency?: string }; /** Limits weren't read because the person hasn't allowed usage access for this agent (shared/usageAccess.ts). */ needsUsageAccess?: true };
 export type ProjectFile = { name: string; path: string; directory: boolean };
 export type GitFile = { path: string; oldPath?: string; indexStatus: string; worktreeStatus: string };
 export type GitReview = { status: string; files: GitFile[]; diff: string; stagedDiff: string; diffHash: string; stagedDiffHash: string; branch: string; /** The tracked remote branch and how many local commits it lacks; absent when the branch has none. */ upstream?: { name: string; ahead: number; behind: number }; /** A remote exists to publish the branch to. */ hasRemote?: boolean };
@@ -293,6 +294,10 @@ export type WorkspaceApi = {
 	usageFolders: (request: { type: "list" } | { type: "add"; harness: "claude" | "codex" } | { type: "remove"; directory: string }) => Promise<UsageFolder[]>;
 	/** New usage arrived from transcripts. */
 	onUsageChange: (listener: () => void) => () => void;
+	/** Allows or refuses reading an agent's usage; refusing stops reads in progress and forgets its readings. Returns every answer. */
+	usageAccess: (provider: UsageAccessProvider, answer: UsageAccessAnswer) => Promise<UsageAccess>;
+	/** An answer changed, in any window. */
+	onUsageAccessChange: (listener: (change: UsageAccessChange) => void) => () => void;
 	preferences: () => Promise<{ preferences: WorkspacePreferences; notificationsSupported: boolean }>;
 	savePreferences: (preferences: WorkspacePreferences) => Promise<WorkspacePreferences>;
 	globalInstructions: () => Promise<InstructionDocument>;
@@ -382,7 +387,8 @@ export type WorkspaceApi = {
 	verifyPhaseoSignIn: (code: string) => Promise<PhaseoSignInResult>;
 	cancelPhaseoSignIn: () => Promise<void>;
 	signIn: (accountId: string) => Promise<WorkspaceOverview>;
-	accountStatus: (harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", accountId?: string) => Promise<AccountStatus>;
+	/** Sign-in and, with usage access, limits. `limits` asks only for limits: without usage access it starts nothing and says access is needed. */
+	accountStatus: (harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", accountId?: string, purpose?: "limits") => Promise<AccountStatus>;
 	/** Antigravity's Google sign-in: the code the sign-in page shows, for the account signing in now. */
 	submitSignInCode: (accountId: string, code: string) => Promise<void>;
 	/** CLIProxyAPI hubs: list, add (checks the key first), remove, or read every account's limits. */

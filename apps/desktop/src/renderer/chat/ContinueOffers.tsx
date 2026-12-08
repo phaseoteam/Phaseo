@@ -1,6 +1,8 @@
 import { useEffect, useMemo } from "react";
 import { formatUsdHeadlinePrice } from "@phaseo/app-kit/format";
 import type { Harness, ModelOption } from "../../shared/workspace";
+import { usageAllowed } from "../../shared/usageAccess";
+import { grantedReadings, usageAccessEpoch, useUsageAccess } from "../settings/usageAccess";
 import { limitResetAt, otherLogins, outOfUsage, perMillionPrice, phaseoContinuation } from "../../shared/usageLimitRecovery";
 import { usablePhaseoAccounts, useWorkspace } from "../app/workspace";
 import { useModelPreferences, type ModelSelection } from "../lib/modelPreferences";
@@ -26,18 +28,21 @@ export function useContinueOffers(current: ModelSelection | undefined, enabled =
 	const plan = enabled && !!current && planHarnesses.includes(current.harness);
 	const harness = plan ? current!.harness : undefined;
 	const logins = useMemo(() => harness ? usageLocals(overview.accounts).filter(login => login.harness === harness) : [], [harness, overview.accounts]);
+	const access = useUsageAccess(), allowed = !!harness && usageAllowed(access, harness);
+	const readings = grantedReadings(kept.statuses, harness, access);
 	useEffect(() => {
-		if (!api) return;
+		// Without usage access nothing is read. The throttle starts over each time access is turned off, so allowing it
+		// again asks at once.
+		if (!api || !allowed) return;
 		for (const login of logins) {
-			const reading = kept.statuses[login.key];
-			const fresh = reading && !("error" in reading) && Date.now() - Date.parse(reading.checkedAt) < STALE_MS;
+			const reading = readings[login.key], asking = `${login.key}:${usageAccessEpoch(login.harness)}`;
+			const fresh = reading && Date.now() - Date.parse(reading.checkedAt) < STALE_MS;
 			// Each check runs the agent's CLI, so a failing login is not asked again on every render.
-			if (fresh || statuses[login.key] === "checking" || Date.now() - (asked.get(login.key) ?? 0) < STALE_MS) continue;
-			asked.set(login.key, Date.now());
+			if (fresh || statuses[login.key] === "checking" || Date.now() - (asked.get(asking) ?? 0) < STALE_MS) continue;
+			asked.set(asking, Date.now());
 			void checkUsageLocal(api, login);
 		}
-	}, [api, logins, kept.statuses, statuses]);
-	const readings = Object.fromEntries(Object.entries(kept.statuses).flatMap(([key, value]) => "error" in value ? [] : [[key, value]]));
+	}, [api, logins, kept.statuses, statuses, allowed]);
 	const own = current ? readings[current.accountId ?? current.harness] : undefined;
 	const exhausted = plan && !!own && own.authenticated === true && outOfUsage(own, Date.now(), current?.model);
 	const phaseoAccount = usablePhaseoAccounts(overview)[0];
