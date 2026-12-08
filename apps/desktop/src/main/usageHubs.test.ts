@@ -183,6 +183,16 @@ describe("importable hubs", () => {
 		expect(await new UsageHubs(file, flaky, fetcher, none).request({ type: "list" })).toEqual([hub]);
 		failing = false;
 		expect(await hubs.request({ type: "remove", id: hub.id })).toEqual([]); expect(secrets.size).toBe(0);
+		// The key and then the file both fail: the hub stays listed this session, so Remove can be tried again.
+		const [second] = await hubs.request({ type: "add", url: "http://127.0.0.1:8318", key: "secret" }) as UsageHub[];
+		failing = true;
+		const realSave = (hubs as unknown as { save: (list: UsageHub[]) => void }).save.bind(hubs);
+		let saves = 0;
+		(hubs as unknown as { save: (list: UsageHub[]) => void }).save = list => { if (++saves > 1) throw new Error("disk full"); realSave(list); };
+		await expect(hubs.request({ type: "remove", id: second.id })).rejects.toThrow("locked");
+		expect(await hubs.request({ type: "list" })).toEqual([second]);
+		failing = false; (hubs as unknown as { save: (list: UsageHub[]) => void }).save = realSave;
+		expect(await hubs.request({ type: "remove", id: second.id })).toEqual([]); expect(secrets.size).toBe(0);
 	}));
 	it("removes only a hub it has: another credential's id leaves the vault alone", async () => withDirectory(async directory => {
 		const { vault, secrets } = store(), { fetcher } = hubFixture();

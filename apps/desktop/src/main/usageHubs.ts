@@ -129,10 +129,11 @@ export class UsageHubs {
 			// Only a hub's own key: the vault holds other credentials too, so an unknown id deletes nothing.
 			if (!this.hubs.some(hub => hub.id === request.id)) throw new Error("This hub is no longer set up.");
 			// The record goes first: if it can't be saved, the hub and its key both stay. If the key can't be deleted, the
-			// record comes back, so Remove can be tried again instead of leaving a key no hub points to.
+			// record comes back, so Remove can be tried again instead of leaving a key no hub points to. When the file can't
+			// be written either, the hub stays in this session's list, so Remove can still be retried before quitting.
 			const before = this.hubs;
 			this.save(before.filter(hub => hub.id !== request.id));
-			try { this.secrets.remove(request.id); } catch (error) { try { this.save(before); } catch { /* The first error explains it. */ } throw error; }
+			try { this.secrets.remove(request.id); } catch (error) { try { this.save(before); } catch { this.hubs = before; } throw error; }
 			return this.hubs;
 		});
 		if (request.type === "check") {
