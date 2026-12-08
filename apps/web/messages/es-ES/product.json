@@ -1371,7 +1371,13 @@
 			"delete": "Eliminar",
 			"deleteGenerationLabel": "Eliminar generación",
 			"download": "Descargar",
-			"notAvailable": "No disponible"
+			"notAvailable": "No disponible",
+			"background": "Fondo",
+			"backgroundAuto": "Automático",
+			"backgroundTransparent": "Transparente",
+			"backgroundOpaque": "Opaco",
+			"outputFormat": "Formato de salida",
+			"outputFormatDefault": "Predeterminado del proveedor"
 		},
 		"selectModelForRoom": "Seleccionar modelo",
 		"realtimeFlagTitle": "La voz en tiempo real está restringida",
@@ -1489,7 +1495,9 @@
 			"score": "Puntuación {score}",
 			"noRanked": "No se devolvieron documentos ordenados.",
 			"fullResponse": "Respuesta completa"
-		}
+		},
+		"selectBackground": "Selecciona un fondo",
+		"selectOutputFormat": "Selecciona un formato de salida"
 	},
 	"experimentsCouncil": {
 		"partial": "Parcial",

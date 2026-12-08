@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestRuntime, teardownTestRuntime } from "../../../../tests/helpers/runtime";
 import { installFetchMock, jsonResponse } from "../../../../tests/helpers/mock-fetch";
-import { exec as execImages, googleImageAspectRatios, toAspectRatio, toGeminiBackground, toGeminiImageSize } from "../endpoints/images";
+import {
+	exec as execImages,
+	googleImageAspectRatios,
+	mapGeminiGenerateContentToGatewayImages,
+	toAspectRatio,
+	toGeminiBackground,
+	toGeminiImageSize,
+	toGeminiOutputFormat,
+} from "../endpoints/images";
 
 const REQUEST_META = {
 	requestId: "req_test_google_images_1",
@@ -56,6 +64,70 @@ describe("google-ai-studio images endpoint", () => {
 		expect(toGeminiBackground("gemini-nano-banana-3", "auto")).toBe("AUTO");
 		expect(toGeminiBackground("gemini-nano-banana-3", undefined)).toBeUndefined();
 		expect(toGeminiBackground("gemini-nano-banana-2.1", "transparent")).toBeUndefined();
+	});
+
+	it("maps Nano Banana 3's output formats to Gemini's mime type or SVG layering task", () => {
+		expect(toGeminiOutputFormat("gemini-nano-banana-3", "png")).toEqual({ mimeType: "IMAGE_PNG" });
+		expect(toGeminiOutputFormat("gemini-nano-banana-3", "jpeg")).toEqual({ mimeType: "IMAGE_JPEG" });
+		expect(toGeminiOutputFormat("gemini-nano-banana-3", "svg")).toEqual({ task: "SVG_LAYERING" });
+		// Gemini rejects IMAGE_WEBP; other models don't take these fields.
+		expect(toGeminiOutputFormat("gemini-nano-banana-3", "webp")).toBeUndefined();
+		expect(toGeminiOutputFormat("gemini-nano-banana-2.1", "jpeg")).toBeUndefined();
+	});
+
+	it("returns the SVG (not the PNG preview) for an SVG request, and names the format", () => {
+		const response = {
+			candidates: [{
+				content: {
+					parts: [
+						{ inlineData: { mimeType: "image/svg+xml", data: "PHN2Zy8+" } },
+						{ inlineData: { mimeType: "image/png", data: "preview" } },
+					],
+				},
+			}],
+		};
+		const svg = mapGeminiGenerateContentToGatewayImages(response, "svg");
+		expect(svg.output_format).toBe("svg");
+		expect(svg.data).toEqual([{ b64_json: "PHN2Zy8+" }]);
+		// Without an SVG request both parts come back, so no single format is named.
+		const both = mapGeminiGenerateContentToGatewayImages(response);
+		expect(both.data).toHaveLength(2);
+		expect(both.output_format).toBeUndefined();
+		const jpeg = mapGeminiGenerateContentToGatewayImages({
+			candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/jpeg", data: "j" } }] } }],
+		});
+		expect(jpeg.output_format).toBe("jpeg");
+	});
+
+	it("sends SVG layering and the output mime type in the generateContent body", async () => {
+		const bodies: any[] = [];
+		const mock = installFetchMock([
+			{
+				match: (url) => url.includes(":generateContent?key="),
+				response: jsonResponse({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: "x" } }] } }] }),
+				onRequest: (call) => {
+					bodies.push(call.bodyJson);
+				},
+			},
+		]);
+		for (const output_format of ["svg", "jpeg"]) {
+			await execImages({
+				endpoint: "images.generations",
+				model: "google/gemini-nano-banana-3",
+				body: { model: "google/gemini-nano-banana-3", prompt: "A logo.", output_format },
+				meta: REQUEST_META,
+				workspaceId: "team_test",
+				providerId: "google-ai-studio",
+				byokMeta: [],
+				pricingCard: PRICING_CARD,
+				providerModelSlug: "gemini-nano-banana-3",
+				stream: false,
+			} as any);
+		}
+		mock.restore();
+		expect(bodies[0].generationConfig.imageConfig).toEqual({ task: "SVG_LAYERING" });
+		expect(bodies[0].generationConfig.responseFormat).toBeUndefined();
+		expect(bodies[1].generationConfig.responseFormat).toEqual({ image: { mimeType: "IMAGE_JPEG" } });
 	});
 
 	it("passes Nano Banana 3's background and 8K size, and skips interim thought images", async () => {

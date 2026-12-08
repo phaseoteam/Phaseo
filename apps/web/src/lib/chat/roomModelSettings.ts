@@ -20,6 +20,8 @@ export type ImageRoomParams = {
 	quality: string;
 	style: string;
 	background: string;
+	/** `output_format`; empty (or missing in older saved settings) leaves the provider default. */
+	outputFormat?: string;
 	n: number;
 };
 
@@ -56,11 +58,23 @@ type ImageModelSchema = {
 	 */
 	variant: "dalle2" | "dalle3" | "gpt-image" | "hy-image" | "google-image" | "generic";
 	sizeOptions: string[];
+	/** What `size` holds, which sets its label: pixel sizes, or aspect ratios (Gemini). */
+	sizeKind: "resolution" | "aspect_ratio";
+	defaultSize?: string;
 	qualityOptions: string[];
+	/** What `quality` holds: a quality level, or an image size tier such as 2K (Gemini). */
+	qualityKind: "quality" | "image_size";
 	/** Used when the stored quality isn't offered; the first quality option otherwise. */
 	defaultQuality?: string;
 	styleOptions: string[];
+	/** Sends `background` without a list of values (GPT Image's built-in schema). */
 	supportsBackground: boolean;
+	/** Background values the catalogue lists; when set, only these are sent. */
+	backgroundOptions: string[];
+	defaultBackground?: string;
+	/** Output formats the catalogue lists (`output_format`); empty leaves the provider's default. */
+	outputFormatOptions: string[];
+	defaultOutputFormat?: string;
 	maxCount: number;
 };
 
@@ -197,68 +211,143 @@ function getGoogleImageSchema(modelId: string): ImageModelSchema | null {
 			: /gemini-3[.-]1-flash-image/.test(id)
 				? ["512", "1K", "2K", "4K"]
 				: ["1K", "2K", "4K"];
-	return {
+	return imageSchema({
 		variant: "google-image",
 		sizeOptions: legacy ? GOOGLE_IMAGE_STANDARD_RATIOS : GOOGLE_IMAGE_EXTENDED_RATIOS,
+		sizeKind: "aspect_ratio",
 		qualityOptions,
+		qualityKind: "image_size",
 		defaultQuality: qualityOptions.includes("1K") ? "1K" : undefined,
+		maxCount: 4,
+	});
+}
+
+function imageSchema(
+	schema: Pick<ImageModelSchema, "variant" | "sizeOptions" | "qualityOptions" | "maxCount"> & Partial<ImageModelSchema>,
+): ImageModelSchema {
+	return {
+		sizeKind: "resolution",
+		qualityKind: "quality",
 		styleOptions: [],
 		supportsBackground: false,
-		maxCount: 4,
+		backgroundOptions: [],
+		outputFormatOptions: [],
+		...schema,
 	};
 }
 
-export function getImageModelSchema(modelId: string): ImageModelSchema {
+function getBuiltInImageModelSchema(modelId: string): ImageModelSchema {
 	const google = getGoogleImageSchema(modelId);
 	if (google) return google;
 	if (modelIdIncludes(modelId, ["hy-image-v3.5-preview"])) {
-		return {
+		return imageSchema({
 			variant: "hy-image",
 			sizeOptions: ["1024x1024", "1536x1536", "2048x2048"],
 			qualityOptions: [],
-			styleOptions: [],
-			supportsBackground: false,
 			maxCount: 1,
-		};
+		});
 	}
 	if (modelIdIncludes(modelId, ["dall-e-2"])) {
-		return {
+		return imageSchema({
 			variant: "dalle2",
 			sizeOptions: ["256x256", "512x512", "1024x1024"],
 			qualityOptions: ["standard"],
-			styleOptions: [],
-			supportsBackground: false,
 			maxCount: 10,
-		};
+		});
 	}
 	if (modelIdIncludes(modelId, ["dall-e-3"])) {
-		return {
+		return imageSchema({
 			variant: "dalle3",
 			sizeOptions: ["1024x1024", "1792x1024", "1024x1792"],
 			qualityOptions: ["standard", "hd"],
 			styleOptions: ["vivid", "natural"],
-			supportsBackground: false,
 			maxCount: 1,
-		};
+		});
 	}
 	if (modelIdIncludes(modelId, ["gpt-image"])) {
-		return {
+		return imageSchema({
 			variant: "gpt-image",
 			sizeOptions: ["1024x1024", "1536x1024", "1024x1536", "auto"],
 			qualityOptions: ["low", "medium", "high", "auto"],
-			styleOptions: [],
 			supportsBackground: true,
 			maxCount: 4,
-		};
+		});
 	}
-	return {
+	return imageSchema({
 		variant: "generic",
 		sizeOptions: ["1024x1024", "1280x720", "720x1280"],
 		qualityOptions: ["standard"],
-		styleOptions: [],
-		supportsBackground: false,
 		maxCount: 4,
-	};
+	});
+}
+
+const IMAGE_CAPABILITY_IDS = ["image.generate", "image.generation", "image.generations", "images.generations"];
+
+function stringOptions(spec: ParameterSpec | undefined): string[] {
+	return dedupeStrings(
+		parameterOptions(spec)
+			.map((option) => option.value)
+			.filter((value): value is string => typeof value === "string"),
+	);
+}
+
+function stringDefault(spec: ParameterSpec | undefined, options: string[]): string | undefined {
+	return typeof spec?.default === "string" && options.includes(spec.default) ? spec.default : undefined;
+}
+
+/**
+ * Image options stored for a route in `v2_route_capabilities.params` (sizes, qualities,
+ * styles, backgrounds, output formats, their defaults and the image count limit), laid
+ * over the built-in schema. Any part the catalogue leaves out keeps the built-in value,
+ * so a new value added to the catalogue shows up in the room without a code change.
+ */
+function applyStoredImageParams(schema: ImageModelSchema, paramsById: CapabilityParamsById): ImageModelSchema {
+	const params = getCapabilityParams(paramsById, IMAGE_CAPABILITY_IDS);
+	if (!params) return schema;
+	const specs = normalizeParameterSpecs(params);
+	const next: ImageModelSchema = { ...schema };
+
+	const sizeSpec = specs.size ?? specs.aspect_ratio;
+	const sizes = stringOptions(sizeSpec);
+	if (sizes.length > 0) {
+		next.sizeOptions = sizes;
+		next.defaultSize = stringDefault(sizeSpec, sizes);
+		if (/aspect/i.test(sizeSpec?.upstream_name ?? "") || sizes.every((size) => /^\d+:\d+$/.test(size))) {
+			next.sizeKind = "aspect_ratio";
+		}
+	}
+
+	const qualities = stringOptions(specs.quality);
+	if (qualities.length > 0) {
+		next.qualityOptions = qualities;
+		next.defaultQuality = stringDefault(specs.quality, qualities) ?? (qualities.includes(schema.defaultQuality ?? "") ? schema.defaultQuality : undefined);
+		if (/imagesize|image_size/i.test(specs.quality?.upstream_name ?? "")) next.qualityKind = "image_size";
+	}
+
+	const styles = stringOptions(specs.style);
+	if (styles.length > 0) next.styleOptions = styles;
+
+	const backgrounds = stringOptions(specs.background);
+	if (backgrounds.length > 0) {
+		next.backgroundOptions = backgrounds;
+		next.defaultBackground = stringDefault(specs.background, backgrounds);
+	}
+
+	const formats = stringOptions(specs.output_format);
+	if (formats.length > 0) {
+		next.outputFormatOptions = formats;
+		next.defaultOutputFormat = stringDefault(specs.output_format, formats);
+	}
+
+	const maxCount = specs.n?.max;
+	if (typeof maxCount === "number" && Number.isFinite(maxCount) && maxCount >= 1) {
+		next.maxCount = Math.floor(maxCount);
+	}
+	return next;
+}
+
+export function getImageModelSchema(modelId: string, capabilityParamsById?: CapabilityParamsById): ImageModelSchema {
+	return applyStoredImageParams(getBuiltInImageModelSchema(modelId), capabilityParamsById);
 }
 
 const VIDEO_CAPABILITY_IDS = ["video.generate", "video.generation", "video.generations"];
@@ -740,13 +829,17 @@ export function getEmbeddingsModelSchema(modelId: string): EmbeddingsModelSchema
 	};
 }
 
-export function getDefaultImageRoomParams(modelId: string): ImageRoomParams {
-	const schema = getImageModelSchema(modelId);
+export function getDefaultImageRoomParams(
+	modelId: string,
+	capabilityParamsById?: CapabilityParamsById,
+): ImageRoomParams {
+	const schema = getImageModelSchema(modelId, capabilityParamsById);
 	return {
-		size: schema.sizeOptions[0] ?? "1024x1024",
+		size: schema.defaultSize ?? schema.sizeOptions[0] ?? "1024x1024",
 		quality: schema.defaultQuality ?? schema.qualityOptions[0] ?? "",
 		style: schema.styleOptions[0] ?? "",
-		background: "auto",
+		background: schema.defaultBackground ?? "auto",
+		outputFormat: schema.defaultOutputFormat ?? "",
 		n: 1,
 	};
 }
@@ -804,8 +897,9 @@ export function getDefaultEmbeddingsRoomParams(): EmbeddingsRoomParams {
 export function buildImageRequestOptions(
 	modelId: string,
 	params: ImageRoomParams,
+	capabilityParamsById?: CapabilityParamsById,
 ): Record<string, unknown> {
-	const schema = getImageModelSchema(modelId);
+	const schema = getImageModelSchema(modelId, capabilityParamsById);
 	const next: Record<string, unknown> = {};
 	if (schema.sizeOptions.includes(params.size)) {
 		next.size = params.size;
@@ -816,8 +910,13 @@ export function buildImageRequestOptions(
 	if (schema.styleOptions.length > 0 && schema.styleOptions.includes(params.style)) {
 		next.style = params.style;
 	}
-	if (schema.supportsBackground && params.background) {
+	if (schema.backgroundOptions.length > 0) {
+		if (schema.backgroundOptions.includes(params.background)) next.background = params.background;
+	} else if (schema.supportsBackground && params.background) {
 		next.background = params.background;
+	}
+	if (params.outputFormat && schema.outputFormatOptions.includes(params.outputFormat)) {
+		next.output_format = params.outputFormat;
 	}
 	const count = Math.max(1, Math.min(schema.maxCount, Math.floor(params.n || 1)));
 	next.n = count;

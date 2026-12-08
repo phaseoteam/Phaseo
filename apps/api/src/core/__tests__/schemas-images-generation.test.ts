@@ -230,4 +230,13 @@ describe("GPT Image 2.6 generation options", () => {
 		expect(issues({ model: "black-forest-labs/flux-2-pro", output_format: "svg" })).toContain("output_format");
 		expect(issues({ model: "black-forest-labs/flux-2-pro", output_format: "gif" })).toContain("output_format");
 	});
+
+	it("lets Nano Banana 3 make SVG itself, without an author model", () => {
+		expect(issues({ model: "google/gemini-nano-banana-3", output_format: "svg" })).toEqual([]);
+		expect(issues({ model: "google/nano-banana-3", output_format: "svg" })).toEqual([]);
+		// The author model is a GPT Image option only.
+		expect(issues({ model: "google/gemini-nano-banana-3", output_format: "svg", svg: { model: "gpt-5-nano" } })).toContain("svg");
+		expect(issues({ model: "google/gemini-nano-banana-2.1", output_format: "svg" })).toContain("output_format");
+		expect(issues({ model: "google/gemini-nano-banana-3", output_format: "gif" })).toContain("output_format");
+	});
 });

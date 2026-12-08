@@ -1538,8 +1538,10 @@ export const ImagesGenerationSchema = lazySchema(() => z.object({
                 ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} is only supported by GPT Image 2.6 models` });
             }
         }
-        if (request.output_format === "gif" || request.output_format === "svg") {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["output_format"], message: `${request.output_format} output is only supported by GPT Image 2.6 models` });
+        // Nano Banana 3 writes layered SVG itself (Gemini's SVG_LAYERING task), so it needs no svg.model.
+        const nativeSvg = request.output_format === "svg" && /nano-banana-3/.test(model);
+        if (request.output_format === "gif" || (request.output_format === "svg" && !nativeSvg)) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["output_format"], message: `${request.output_format} output is only supported by GPT Image 2.6 and Nano Banana 3 models` });
         }
         return;
     }

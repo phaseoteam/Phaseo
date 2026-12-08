@@ -1371,7 +1371,13 @@
 			"delete": "删除",
 			"deleteGenerationLabel": "删除生成内容",
 			"download": "下载",
-			"notAvailable": "不可用"
+			"notAvailable": "不可用",
+			"background": "背景",
+			"backgroundAuto": "自动",
+			"backgroundTransparent": "透明",
+			"backgroundOpaque": "不透明",
+			"outputFormat": "输出格式",
+			"outputFormatDefault": "提供商默认"
 		},
 		"selectModelForRoom": "选择模型",
 		"realtimeFlagTitle": "实时语音功能受限",
@@ -1489,7 +1495,9 @@
 			"score": "分数 {score}",
 			"noRanked": "未返回排序后的文档。",
 			"fullResponse": "完整响应"
-		}
+		},
+		"selectBackground": "选择背景",
+		"selectOutputFormat": "选择输出格式"
 	},
 	"experimentsCouncil": {
 		"partial": "部分完成",

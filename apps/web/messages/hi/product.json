@@ -1371,7 +1371,13 @@
 			"delete": "हटाएँ",
 			"deleteGenerationLabel": "जनरेशन हटाएँ",
 			"download": "डाउनलोड करें",
-			"notAvailable": "उपलब्ध नहीं"
+			"notAvailable": "उपलब्ध नहीं",
+			"background": "पृष्ठभूमि",
+			"backgroundAuto": "स्वचालित",
+			"backgroundTransparent": "पारदर्शी",
+			"backgroundOpaque": "अपारदर्शी",
+			"outputFormat": "आउटपुट फ़ॉर्मैट",
+			"outputFormatDefault": "प्रदाता का डिफ़ॉल्ट"
 		},
 		"selectModelForRoom": "मॉडल चुनें",
 		"realtimeFlagTitle": "रीयल-टाइम आवाज़ सुविधा सीमित है",
@@ -1489,7 +1495,9 @@
 			"score": "स्कोर {score}",
 			"noRanked": "कोई क्रमबद्ध दस्तावेज़ नहीं लौटा।",
 			"fullResponse": "पूरा उत्तर"
-		}
+		},
+		"selectBackground": "पृष्ठभूमि चुनें",
+		"selectOutputFormat": "आउटपुट फ़ॉर्मैट चुनें"
 	},
 	"experimentsCouncil": {
 		"partial": "आंशिक",

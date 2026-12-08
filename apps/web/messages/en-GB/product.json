@@ -1371,7 +1371,13 @@
 			"delete": "Delete",
 			"deleteGenerationLabel": "Delete generation",
 			"download": "Download",
-			"notAvailable": "Not available"
+			"notAvailable": "Not available",
+			"background": "Background",
+			"backgroundAuto": "Auto",
+			"backgroundTransparent": "Transparent",
+			"backgroundOpaque": "Opaque",
+			"outputFormat": "Output format",
+			"outputFormatDefault": "Provider default"
 		},
 		"selectModelForRoom": "Select a model",
 		"realtimeFlagTitle": "Realtime voice is gated",
@@ -1489,7 +1495,9 @@
 			"score": "Score {score}",
 			"noRanked": "No ranked documents were returned.",
 			"fullResponse": "Full response"
-		}
+		},
+		"selectBackground": "Select a background",
+		"selectOutputFormat": "Select an output format"
 	},
 	"experimentsCouncil": {
 		"partial": "Partial",

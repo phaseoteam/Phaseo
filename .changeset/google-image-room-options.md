@@ -3,4 +3,6 @@
 "@phaseo/gateway-api": patch
 ---
 
-The Image room now offers Gemini and Nano Banana models their own settings: an aspect ratio list and an image size list (1K, 2K and 4K, plus 512 on Gemini 3.1 Flash Image and 8K on Nano Banana 3), where before it showed the generic pixel sizes and a "standard" quality that Google ignores. For Nano Banana 3 the image API now accepts `quality: "8K"` and `background` (`transparent`, `opaque` or `auto`), reasoning effort maps to its minimal, medium and high thinking levels, and interim images from thinking are no longer returned as results.
+The Image room now reads each model's image options from the catalogue (sizes, image sizes, styles, backgrounds, output formats, their defaults and the image count limit), so a value added to a model's stored parameters appears in the room without a code change. It adds Background and Output format settings when a model lists them, shows JPEG and SVG results correctly, and gives Gemini and Nano Banana models aspect ratios and image sizes instead of generic pixel sizes.
+
+For Nano Banana 3 the image API now accepts `quality: "8K"`, `background` (`transparent`, `opaque` or `auto`) and `output_format` (`png`, `jpeg`, or `svg` for layered SVG made by the model itself, with no `svg.model` needed). Reasoning effort maps to its minimal, medium and high thinking levels, and interim images from thinking are no longer returned as results.

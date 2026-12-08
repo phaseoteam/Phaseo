@@ -1371,7 +1371,13 @@
 			"delete": "حذف",
 			"deleteGenerationLabel": "حذف الإنشاء",
 			"download": "تنزيل",
-			"notAvailable": "غير متاح"
+			"notAvailable": "غير متاح",
+			"background": "الخلفية",
+			"backgroundAuto": "تلقائي",
+			"backgroundTransparent": "شفافة",
+			"backgroundOpaque": "معتمة",
+			"outputFormat": "تنسيق المخرجات",
+			"outputFormatDefault": "الافتراضي لدى المزوّد"
 		},
 		"selectModelForRoom": "اختيار نموذج",
 		"realtimeFlagTitle": "الصوت الفوري مقيّد",
@@ -1489,7 +1495,9 @@
 			"score": "النتيجة {score}",
 			"noRanked": "لم يتم إرجاع مستندات مرتبة.",
 			"fullResponse": "الاستجابة الكاملة"
-		}
+		},
+		"selectBackground": "اختر خلفية",
+		"selectOutputFormat": "اختر تنسيق المخرجات"
 	},
 	"experimentsCouncil": {
 		"partial": "جزئي",

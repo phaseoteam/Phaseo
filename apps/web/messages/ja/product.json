@@ -1371,7 +1371,13 @@
 			"delete": "削除",
 			"deleteGenerationLabel": "生成結果を削除",
 			"download": "ダウンロード",
-			"notAvailable": "利用不可"
+			"notAvailable": "利用不可",
+			"background": "背景",
+			"backgroundAuto": "自動",
+			"backgroundTransparent": "透明",
+			"backgroundOpaque": "不透明",
+			"outputFormat": "出力形式",
+			"outputFormatDefault": "プロバイダーの既定"
 		},
 		"selectModelForRoom": "モデルを選択",
 		"realtimeFlagTitle": "リアルタイム音声は制限されています",
@@ -1489,7 +1495,9 @@
 			"score": "スコア{score}",
 			"noRanked": "順位付けされた文書が返されませんでした。",
 			"fullResponse": "完全な応答"
-		}
+		},
+		"selectBackground": "背景を選択",
+		"selectOutputFormat": "出力形式を選択"
 	},
 	"experimentsCouncil": {
 		"partial": "一部完了",

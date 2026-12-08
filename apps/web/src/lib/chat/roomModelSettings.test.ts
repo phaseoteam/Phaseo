@@ -63,6 +63,52 @@ describe("roomModelSettings", () => {
 			expect(buildImageRequestOptions(modelId, { ...params, size: "1024x1024" })).toEqual({ quality: "1K", n: 1 });
 		});
 
+		it("reads sizes, image sizes, backgrounds and output formats from the catalogue", () => {
+			// As stored in v2_route_capabilities.params for google-ai-studio:google/gemini-nano-banana-3.
+			const params = {
+				"image.generate": {
+					prompt: { type: "string", required: true, supported: true },
+					size: { type: "string", values: ["1:1", "16:9"], supported: true, upstream_name: "generationConfig.imageConfig.aspectRatio" },
+					quality: { type: "string", values: ["1K", "2K", "4K", "8K", "16K"], default: "2K", supported: true, upstream_name: "generationConfig.imageConfig.imageSize" },
+					background: { type: "string", values: ["transparent", "opaque", "auto"], default: "auto", supported: true },
+					output_format: { type: "string", values: ["png", "jpeg", "svg"], supported: true },
+				},
+			};
+			const modelId = "google/gemini-nano-banana-3";
+			const schema = getImageModelSchema(modelId, params);
+			expect(schema.sizeOptions).toEqual(["1:1", "16:9"]);
+			expect(schema.sizeKind).toBe("aspect_ratio");
+			// A value added in the catalogue shows up without a code change.
+			expect(schema.qualityOptions).toContain("16K");
+			expect(schema.qualityKind).toBe("image_size");
+			expect(schema.backgroundOptions).toEqual(["transparent", "opaque", "auto"]);
+			expect(schema.outputFormatOptions).toEqual(["png", "jpeg", "svg"]);
+			const defaults = getDefaultImageRoomParams(modelId, params);
+			expect(defaults).toMatchObject({ size: "1:1", quality: "2K", background: "auto", outputFormat: "" });
+			expect(buildImageRequestOptions(modelId, { ...defaults, background: "transparent", outputFormat: "svg" }, params)).toEqual({
+				size: "1:1",
+				quality: "2K",
+				background: "transparent",
+				output_format: "svg",
+				n: 1,
+			});
+			// Values the catalogue doesn't list are not sent.
+			expect(buildImageRequestOptions(modelId, { ...defaults, background: "blurred", outputFormat: "webp" }, params)).toEqual({
+				size: "1:1",
+				quality: "2K",
+				n: 1,
+			});
+		});
+
+		it("labels a generic model's stored aspect ratios as aspect ratios", () => {
+			const schema = getImageModelSchema("acme/painter-1", {
+				"image.generate": { size: { type: "string", values: ["1:1", "3:2"], supported: true } },
+			});
+			expect(schema.variant).toBe("generic");
+			expect(schema.sizeKind).toBe("aspect_ratio");
+			expect(schema.qualityKind).toBe("quality");
+		});
+
 		it("leaves other image models unchanged", () => {
 			expect(getImageModelSchema("openai/gpt-image-2.6-flare").variant).toBe("gpt-image");
 			expect(getImageModelSchema("google/imagen-4").variant).toBe("generic");
