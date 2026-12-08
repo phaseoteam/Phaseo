@@ -172,6 +172,18 @@ describe("importable hubs", () => {
 		await expect(hubs.request({ type: "remove", id: hub.id })).rejects.toThrow();
 		expect(await hubs.request({ type: "list" })).toEqual([hub]); expect(secrets.get(hub.id)).toBe("secret");
 	}));
+	it("keeps a hub removable when its key can't be deleted", async () => withDirectory(async directory => {
+		const { vault, secrets } = store(), { fetcher } = hubFixture(), file = usageHubFile(directory);
+		let failing = true;
+		const flaky = { ...vault, remove: (id: string) => { if (failing) throw new Error("locked"); vault.remove(id); } };
+		const hubs = new UsageHubs(file, flaky, fetcher, none);
+		const [hub] = await hubs.request({ type: "add", url: "http://127.0.0.1:8317", key: "secret" }) as UsageHub[];
+		await expect(hubs.request({ type: "remove", id: hub.id })).rejects.toThrow("locked");
+		expect(await hubs.request({ type: "list" })).toEqual([hub]); expect(secrets.get(hub.id)).toBe("secret");
+		expect(await new UsageHubs(file, flaky, fetcher, none).request({ type: "list" })).toEqual([hub]);
+		failing = false;
+		expect(await hubs.request({ type: "remove", id: hub.id })).toEqual([]); expect(secrets.size).toBe(0);
+	}));
 	it("removes only a hub it has: another credential's id leaves the vault alone", async () => withDirectory(async directory => {
 		const { vault, secrets } = store(), { fetcher } = hubFixture();
 		secrets.set("issue-tracker-key", "keep me");

@@ -24,7 +24,9 @@ function useUsageChecks() {
 	const access = useUsageAccess();
 	const checkAll = () => { if (api) void checkAllUsage(api, locals); };
 	const keys = locals.map(local => local.key).join("|");
-	useEffect(() => { if (api) refreshUsageIfStale(api, locals, 5 * 60_000, access); }, [keys, api]);
+	// Access is a dependency: a login allowed from another window has no reading to show until it is checked.
+	const accessKey = JSON.stringify(access ?? {});
+	useEffect(() => { if (api) refreshUsageIfStale(api, locals, 5 * 60_000, access); }, [keys, api, accessKey]);
 	return { api, locals, limits, checkAll, busy: usageChecking(limits) };
 }
 
