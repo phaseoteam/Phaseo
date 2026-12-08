@@ -17,7 +17,7 @@ export type UsageAccess = Partial<Record<UsageAccessProvider, UsageAccessAnswer>
  */
 export type UsageAccessChange = { access: UsageAccess; provider: UsageAccessProvider; answer: UsageAccessAnswer; keys: string[] };
 
-/** The agents Phaseo reads usage for today. Cursor and Grok report sign-in only, so there is nothing to ask about yet. */
+/** The agents Phaseo reads usage for today. Grok Build reports sign-in only, so there is nothing to ask about yet (`grok` is the retired Grok CLI). */
 export const usageReaders: readonly UsageAccessProvider[] = ["codex", "claude", "antigravity"];
 export const readsUsage = (provider: string): provider is UsageAccessProvider => usageReaders.includes(provider as UsageAccessProvider);
 /** Whether Phaseo may read this agent's usage. An agent it reads nothing for needs no answer. */
@@ -27,8 +27,8 @@ export const usageAllowed = (access: UsageAccess | undefined, provider: string) 
 export const usageAccessReads: Record<UsageAccessProvider, string> = {
 	codex: "Asks Codex for your plan's 5-hour and weekly limits, and reads its session history for the Usage page.",
 	claude: "Asks Claude Code for your plan's limits, and reads its session history for the Usage page.",
-	cursor: "Phaseo doesn't read Cursor usage.",
-	grok: "Phaseo doesn't read Grok usage.",
+	cursor: "Phaseo doesn't read Grok Build usage.",
+	grok: "Grok CLI is no longer supported.",
 	antigravity: "Runs agy usage for each signed-in profile to read its model limits.",
 };
 

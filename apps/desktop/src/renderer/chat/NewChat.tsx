@@ -5,7 +5,7 @@ import { isFactoryWorktree } from "../../shared/factory/projects";
 import { settingsProject } from "../../shared/projectSettings";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { ScrollArea } from "../components/ui/scroll-area";
-import type { Task } from "../../shared/workspace";
+import { retiredHarnesses, type Task } from "../../shared/workspace";
 import { errorText, usablePhaseoAccounts, useWorkspace } from "../app/workspace";
 import { useModelPreferences, type ModelSelection } from "../lib/modelPreferences";
 import { useModels } from "../lib/useModels";
@@ -91,7 +91,8 @@ export function NewChat() {
 		if (!code || !project || defaultsFor.current === project.id) return;
 		defaultsFor.current = project.id;
 		const settings = settingsProject(overview.projects, project.id)?.settings;
-		if (settings?.defaultModel) setSelections([settings.defaultModel]);
+		// A project default on a retired agent (Grok CLI) is skipped; new chats start with the last model picked instead.
+		if (settings?.defaultModel && !retiredHarnesses.includes(settings.defaultModel.harness)) setSelections([settings.defaultModel]);
 		if (settings?.defaultPermissionMode) setPermissionMode(settings.defaultPermissionMode);
 		if (settings?.defaultWorkspace) worktree.setMode(settings.defaultWorkspace);
 	}, [code, project, overview.projects, setPermissionMode, worktree]);
@@ -265,7 +266,7 @@ export function NewChat() {
 					{!compare && !fanOut && !turnedOff && selections.length === 1 && <OutOfUsageOffer selection={selections[0]} hidden={hidden} onChoose={next => setSelections([next])} />}
 				</>}
 				controls={<>
-					<ModelControl selections={selections} onChange={setSelections} onSettings={next => setSelections([next])} multiple={!code || (!!worktree.createInWorktree && !triaging)} agents={code} disabled={busy} openEvent={openModelPickerEvent} hidden={hidden}
+					<ModelControl selections={selections} onChange={setSelections} onSettings={next => setSelections([next])} multiple={!code || (!!worktree.createInWorktree && !triaging)} disabled={busy} openEvent={openModelPickerEvent} hidden={hidden}
 						footer={code ? <PermissionsFooterMenu value={shownPermission} onChange={changePermission} /> : undefined} />
 					{code && <ModeBlock menu={<ComposerOverflowMenu plan={plan} onPlan={on => setPlanMode(on ? "plan" : "code")} permission={shownPermission} onPermission={changePermission} />}>
 						<PermissionMenu always={false} value={shownPermission} onChange={changePermission} />

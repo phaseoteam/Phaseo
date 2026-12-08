@@ -39,29 +39,33 @@ describe("workspace durability", () => {
 			expect(() => validateCommand({ type: "update-task", id: task.id, serviceTier: 42 })).toThrow("Invalid speed");
 		} finally { store.close(); }
 	});
-	it("persists only advertised Grok reasoning choices and clears them when the model changes", () => {
+	it("refuses new Grok CLI chats now that Grok Build replaces it", () => {
 		const store = new WorkspaceStore(":memory:");
 		try {
-			const task = store.apply({ type: "create-task", harness: "grok", model: "default", mode: "plan" });
-			task.nativeModels = [{ id: "native-a", name: "A", default: true, reasoningEfforts: [{ id: "low", description: "Low" }] }, { id: "native-b", name: "B" }]; store.saveTask(task);
-			store.apply({ type: "update-task", id: task.id, reasoningEffort: "low" }); expect(store.getTask(task.id).reasoningEffort).toBe("low");
-			expect(() => store.apply({ type: "update-task", id: task.id, reasoningEffort: "unavailable" })).toThrow("does not offer");
-			expect(store.getTask(task.id).reasoningEffort).toBe("low");
-			store.apply({ type: "update-task", id: task.id, model: "native-b" }); expect(store.getTask(task.id).reasoningEffort).toBeUndefined();
-			expect(() => store.apply({ type: "update-task", id: task.id, reasoningEffort: "low" })).toThrow("does not offer");
+			for (const mode of ["chat", "code", "plan"] as const) expect(() => store.apply({ type: "create-task", harness: "grok", model: "default", mode })).toThrow("Grok CLI is no longer supported");
+			const source = store.apply({ type: "create-task", harness: "codex", model: "default", mode: "code" });
+			expect(() => store.apply({ type: "handoff", id: source.id, harness: "grok", model: "default", mode: "code" })).toThrow("Grok CLI is no longer supported");
+			expect(store.getOverview().tasks).toHaveLength(1);
 		} finally { store.close(); }
 	});
-	it("creates Grok Code/Plan tasks while rejecting unsupported Chat creation and updates", () => {
-		const store = new WorkspaceStore(":memory:");
+	it("keeps an old Grok CLI chat readable after restart and continues it on Grok Build with its conversation", () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-grok-retired-")); const filename = path.join(directory, "workspace.sqlite"); let store = new WorkspaceStore(filename);
 		try {
-			for (const mode of ["code", "plan"] as const) {
-				const task = store.apply({ type: "create-task", harness: "grok", model: "default", mode });
-				expect(task).toMatchObject({ harness: "grok", mode });
-				expect(() => store.apply({ type: "update-task", id: task.id, mode: "chat" })).toThrow("Code and Plan");
-				expect(store.getTask(task.id).mode).toBe(mode);
-			}
-			expect(() => store.apply({ type: "create-task", harness: "grok", model: "default", mode: "chat" })).toThrow("Code and Plan");
-		} finally { store.close(); }
+			// A chat and profile saved before Grok CLI was retired.
+			store.saveAccount({ id: "grok-profile", name: "Personal Grok", harness: "grok", kind: "native", configured: true, configDirectory: directory });
+			const old = store.apply({ type: "create-task", harness: "codex", model: "default", mode: "code" });
+			Object.assign(old, { harness: "grok", accountId: "grok-profile", model: "grok-5-code", title: "Fix the parser", nativeSessionId: "grok-session", status: "completed", messages: [{ id: "m1", role: "user", text: "Fix the parser", createdAt: "2026-11-01T00:00:00Z" }, { id: "m2", role: "assistant", text: "Done.", createdAt: "2026-11-01T00:01:00Z" }] });
+			store.saveTask(old); store.close(); store = new WorkspaceStore(filename);
+			expect(store.getTask(old.id)).toMatchObject({ harness: "grok", title: "Fix the parser", messages: [{ text: "Fix the parser" }, { text: "Done." }] });
+			expect(store.getAccounts().find(account => account.id === "grok-profile")).toMatchObject({ harness: "grok", configured: true });
+			for (const command of [{ type: "send", id: old.id, text: "Again" }, { type: "resume", id: old.id }, { type: "fork", id: old.id }, { type: "update-task", id: old.id, model: "grok-5" }, { type: "rewind", id: old.id, messageId: "m1" }] as const) expect(() => store.apply(command)).toThrow("Continue this chat with Grok Build or another agent.");
+			store.apply({ type: "update-task", id: old.id, title: "Parser fix" }); expect(store.getTask(old.id).title).toBe("Parser fix");
+			store.saveAccount({ id: "grok-build", name: "Grok Build", harness: "cursor", kind: "api", configured: true });
+			const next = store.apply({ type: "handoff", id: old.id, harness: "cursor", accountId: "grok-build", model: "default", mode: "code" });
+			expect(next).toMatchObject({ harness: "cursor", accountId: "grok-build", handoffFrom: "grok", parentId: old.id, messages: [{ text: "Fix the parser" }, { text: "Done." }] });
+			expect(next.nativeSessionId).toBeUndefined();
+			expect(store.getTask(old.id).harness).toBe("grok");
+		} finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
 	it.each([false, true])("retains analytics preference %s after restart", analyticsEnabled => {
 		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-analytics-preferences-")); const filename = path.join(directory, "workspace.sqlite"); let store = new WorkspaceStore(filename);
@@ -156,9 +160,10 @@ describe("workspace durability", () => {
 });
 
 describe("IPC validation", () => {
-	it("accepts native Grok profiles and rejects Grok API account creation", () => {
-		expect(() => validateCommand({ type: "add-account", name: "Personal Grok", harness: "grok", kind: "native" })).not.toThrow();
-		expect(() => validateCommand({ type: "add-account", name: "Grok", harness: "grok", kind: "api", apiKey: "fixture" })).toThrow("account type");
+	it("rejects new Grok CLI accounts and accepts Grok Build ones", () => {
+		for (const kind of ["native", "api"]) expect(() => validateCommand({ type: "add-account", name: "Personal Grok", harness: "grok", kind, apiKey: "fixture" })).toThrow("Add a Grok Build account instead");
+		expect(() => validateCommand({ type: "add-account", name: "Grok Build", harness: "cursor", kind: "native" })).not.toThrow();
+		expect(() => validateCommand({ type: "add-account", name: "Grok Build", harness: "cursor", kind: "api", apiKey: "fixture" })).not.toThrow();
 	});
 	it("rejects API credentials embedded in endpoint query strings", () => {
 		expect(() => validateCommand({ type: "add-account", name: "API", harness: "phaseo", kind: "api", apiKey: "secret", endpoint: "https://api.example.test/v1?api_key=secret" })).toThrow("query parameters");

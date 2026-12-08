@@ -49,8 +49,12 @@ import type { ThreadServer } from "./threadServers";
 import type { NativeSession, NativeSessionImport } from "./sessionImport";
 export const harnesses = ["phaseo", "codex", "claude", "opencode", "pi", "cursor", "grok", "antigravity", "acp"] as const;
 export type Harness = typeof harnesses[number];
+/** Harnesses kept only so their old chats and accounts stay readable: Grok CLI (`grok`), retired for Grok Build (`cursor`). */
+export const retiredHarnesses: readonly Harness[] = ["grok"];
 /** Harnesses a chat can run on. */
-export const runnableHarnesses: readonly Harness[] = harnesses;
+export const runnableHarnesses: readonly Harness[] = harnesses.filter(harness => !retiredHarnesses.includes(harness));
+/** Why a retired harness's chat can't continue, and where it can go instead. */
+export const retiredHarnessNotice = "Grok CLI is no longer supported. Continue this chat with Grok Build or another agent.";
 export type TaskStatus = "idle" | "running" | "waiting" | "limited" | "failed" | "interrupted" | "completed";
 export type Project = { id: string; name: string; directory: string; createdAt: string; worktree?: { sourceProjectId: string; branch: string; baseCommit: string; removedAt?: string; /** The folder it was made in, so it can be removed after the worktree location changes; absent for older worktrees, made in the default folder. */ root?: string; /** Why Settings → Worktrees → Submodules could not check them out when the worktree was made; shown in the chat's Git section. */ submoduleError?: string }; /** Auto-settle overrides and scripts (Project settings). Worktrees use their source project's. */ settings?: ProjectSettings; /** A checkout of the app's own source made by Triage (shared/triage.ts). */ triage?: TriageProject; /** Pinned projects lead the project picker; archived ones, and their chats, leave the sidebar and pickers until unarchived. */ pinned?: boolean; archived?: boolean };
 export type PhaseoSignInMethod = { provider: "github" | "google" | "gitlab" } | { email: string; password: string };
@@ -259,7 +263,7 @@ export type WorkspaceCommand =
 	/** A Linear or Jira issue URL from a connected workspace or site; the main process reads the issue and fills in `resolved`. */
 	| { type: "link-tracker-issue"; id: string; url: string; /** Set only in the main process. */ source?: "agent"; resolved?: Omit<TrackerIssueLink, "linkedAt" | "source"> }
 	| { type: "unlink-tracker-issue"; id: string; accountId: string; key: string }
-	| { type: "add-account"; name: string; harness: "codex" | "claude" | "phaseo" | "cursor" | "grok" | "antigravity"; kind: "native" | "api"; endpoint?: string; apiKey?: string }
+	| { type: "add-account"; name: string; harness: "codex" | "claude" | "phaseo" | "cursor" | "antigravity"; kind: "native" | "api"; endpoint?: string; apiKey?: string }
 	| { type: "update-account"; id: string; name?: string; endpoint?: string; apiKey?: string; archived?: boolean }
 	| { type: "add-agent"; name: string; executable: string; arguments: string[] }
 	| { type: "update-agent"; id: string; name?: string; executable?: string; arguments?: string[]; archived?: boolean }
@@ -417,7 +421,7 @@ export type WorkspaceApi = {
 	cancelPhaseoSignIn: () => Promise<void>;
 	signIn: (accountId: string) => Promise<WorkspaceOverview>;
 	/** Sign-in and, with usage access, limits. `limits` asks only for limits: without usage access it starts nothing and says access is needed. */
-	accountStatus: (harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", accountId?: string, purpose?: "limits") => Promise<AccountStatus>;
+	accountStatus: (harness: "codex" | "claude" | "cursor" | "antigravity", accountId?: string, purpose?: "limits") => Promise<AccountStatus>;
 	/** Antigravity's Google sign-in: the code the sign-in page shows, for the account signing in now. */
 	submitSignInCode: (accountId: string, code: string) => Promise<void>;
 	/** CLIProxyAPI hubs: list, add (checks the key first), remove, or read every account's limits. */
@@ -564,11 +568,12 @@ export function validateCommand(value: unknown): WorkspaceCommand {
 		if (!Array.isArray(command.arguments) || command.arguments.length > 100 || command.arguments.some(value => typeof value !== "string" || value.includes("\0") || value.length > 10000)) throw new Error("Invalid agent arguments.");
 	} else if (command.type === "add-account") {
 		string("name", true, 100);
-		if (!["codex", "claude", "phaseo", "cursor", "grok", "antigravity"].includes(command.harness as string)) throw new Error("Invalid account harness.");
+		if (command.harness === "grok") throw new Error("Grok CLI is no longer supported. Add a Grok Build account instead.");
+		if (!["codex", "claude", "phaseo", "cursor", "antigravity"].includes(command.harness as string)) throw new Error("Invalid account harness.");
 		if (command.kind === "api" && command.harness === "phaseo") {
 			string("endpoint"); string("apiKey", true, 10000);
 			validateApiEndpoint(command.endpoint as string);
-		} else if (command.kind === "api" && command.harness === "cursor") { string("apiKey", true, 10000); if (command.endpoint !== undefined) throw new Error("Cursor accounts use the official SDK service."); }
+		} else if (command.kind === "api" && command.harness === "cursor") { string("apiKey", true, 10000); if (command.endpoint !== undefined) throw new Error("Grok Build accounts use the official SDK service."); }
 		else if (command.kind !== "native" || command.harness === "phaseo") throw new Error("Invalid account type.");
 	} else if (command.type === "reorder") {
 		if (!Array.isArray(command.ids) || !command.ids.length || command.ids.length > 500 || command.ids.some(id => typeof id !== "string" || !id || id.length > 100) || new Set(command.ids).size !== command.ids.length) throw new Error("Invalid chat order.");

@@ -51,7 +51,7 @@ What holds up the first window, and what the app does about it (compared with T3
   runs from a worker thread (`windowsCredentialEncryption.ts`); Factory's `gh` and agent checks start 4 s after launch
   unless the window asks for them first.
 - **Compiling the main bundle.** `boot.mjs` turns on Node's compile cache before loading `index.mjs`, so launches after
-  the first skip parsing and compiling it. `@cursor/sdk` loads when Cursor is first used.
+  the first skip parsing and compiling it. `@cursor/sdk` loads when Grok Build is first used.
 - **Packages loaded before the window.** Resolving a heavy package through pnpm's links cost ~350 ms on Windows (the
   MCP SDK with ajv and zod). It loads after the window (`src/main/mcpSdk.ts`), warmed 3 s in.
 - **A blank window.** `index.html` draws the Phaseo logo before any script runs, and the workspace removes it once the

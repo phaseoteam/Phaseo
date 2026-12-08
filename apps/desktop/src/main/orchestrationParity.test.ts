@@ -228,7 +228,7 @@ describe("orchestration parity", () => {
 			expect((await tools.agents!({ harness: "codex", query: "old" })).harnesses[0].accounts[0].models).toEqual([{ id: "old", name: "Old", legacy: true }]);
 			expect(discover).toHaveBeenCalledTimes(calls);
 			const chatCatalog = await runtime.threadTools(await parentOf(runtime, "chat")).agents!({ harness: "grok" });
-			expect(chatCatalog.unavailable[0].reason).toContain("Code and Plan");
+			expect(chatCatalog.unavailable[0].reason).toContain("Grok CLI is no longer supported");
 		});
 	});
 });

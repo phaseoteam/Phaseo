@@ -62,7 +62,7 @@ import { formAnswerError } from "../shared/agentForms";
 import { OpenCodeService } from "./openCodeService";
 import { CursorAdapter } from "./cursorAdapter";
 import type { ImportedConversation } from "./taskImport";
-import { finalResponse, type Attachment } from "../shared/workspace";
+import { finalResponse, retiredHarnesses, retiredHarnessNotice, type Attachment } from "../shared/workspace";
 import { feedFences, type FenceState } from "./markdownFences";
 import { chatMcpConnections, mcpInScope, supportsSavedMcp, type McpCommand, type McpConnection, type McpOAuthStatus } from "../shared/mcp";
 import type { TerminalAuthentication, TerminalAuthRequest } from "./terminalAuth";
@@ -76,8 +76,6 @@ import { limitRecoveryPlan, usageLimitError } from "../shared/usageLimitRecovery
 import { compactBeforeExpiryMs, idleCompactionDue, lastTurnEnded, promptCacheMs } from "../shared/idleCompaction";
 import { secretLifetimeMs, secretRef, secretRefPattern, type SecretRequest, type SecretRequestInput, type SecretRequestResult } from "../shared/secretRequests";
 import { branchNamePrompt, temporaryWorktreeBranch, type WorktreeChatRequest } from "../shared/worktreeChat";
-import { grokModelCatalog } from "./grokModelCatalog";
-import { GrokAdapter } from "./grokAdapter";
 import { AntigravityAdapter } from "./antigravityAdapter";
 import { codexModels } from "./modelCatalog";
 import type { Mission, MissionCommand } from "../shared/missions";
@@ -100,7 +98,8 @@ function createAdapter(harness: Harness, agent?: AgentConnection, openCode?: Ope
 	if (harness === "claude") return new ClaudeAdapter(active);
 	if (harness === "opencode") return new OpenCodeAdapter(openCode ? signal => openCode.connect(signal) : undefined, mcp, openCode?.mcp, openCode ? (signal, options) => openCode.isolated(signal, options) : undefined);
 	if (harness === "pi") return new PiAdapter(active);
-	if (harness === "grok") return new GrokAdapter(active);
+	// Grok CLI is retired; its old chats stay readable and continue on another agent through a handoff.
+	if (retiredHarnesses.includes(harness)) throw new Error(retiredHarnessNotice);
 	if (harness === "antigravity") return new AntigravityAdapter(active);
 	if (harness === "acp" && agent) return new AcpAdapter(agent, active);
 	throw new Error(`${harness} execution is not connected yet. Your message remains queued.`);
@@ -998,9 +997,9 @@ export class WorkspaceRuntime {
 		const directory = path.join(this.directory, "secrets");
 		try { for (const name of readdirSync(directory)) { const file = path.join(directory, name); if (Date.now() - statSync(file).mtimeMs > secretLifetimeMs) rmSync(file, { force: true }); } } catch { /* No secret files yet. */ }
 	}
-	/** Top-level chats the last quit interrupted that have not run since, for the offer to continue them. */
+	/** Top-level chats the last quit interrupted that have not run since, for the offer to continue them. Retired agents' chats can't resume, so they continue elsewhere instead. */
 	quitInterrupted() {
-		return this.store.getOverview().tasks.filter(task => task.status === "interrupted" && !task.archived && !task.delegation).flatMap(task => { try { return this.store.getTask(task.id).interruptedByQuit ? [task.id] : []; } catch { return []; } });
+		return this.store.getOverview().tasks.filter(task => task.status === "interrupted" && !task.archived && !task.delegation && !retiredHarnesses.includes(task.harness)).flatMap(task => { try { return this.store.getTask(task.id).interruptedByQuit ? [task.id] : []; } catch { return []; } });
 	}
 	/** The last worktree cleanup, for Settings; kept until the app quits. */
 	lastWorktreeCleanup?: WorktreeCleanupReport;
@@ -1166,7 +1165,7 @@ export class WorkspaceRuntime {
 		const connection = command.connection; const workspace = this.store.getOverview(); const previous = workspace.mcpConnections.find(value => value.id === connection.id);
 		if (connection.projectId && !workspace.projects.some(project => project.id === connection.projectId)) throw new Error("Project no longer exists.");
 		if (!previous && workspace.mcpConnections.length >= 100) throw new Error("The workspace supports up to 100 MCP connections.");
-		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "grok", "antigravity"].includes(task.harness) && ((!connection.projectId || task.projectId === connection.projectId) || (previous && (!previous.projectId || task.projectId === previous.projectId))))) throw new Error("Stop affected tasks before changing their MCP connections.");
+		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "antigravity"].includes(task.harness) && ((!connection.projectId || task.projectId === connection.projectId) || (previous && (!previous.projectId || task.projectId === previous.projectId))))) throw new Error("Stop affected tasks before changing their MCP connections.");
 		const saved = () => this.store.getMcpConnections().find(value => value.id === connection.id);
 		const withHeaders = await this.mcpHeaders.save(connection, command.headers, saved());
 		const stored = await this.mcpOAuth.save(withHeaders, command.clientSecret, saved());
@@ -1182,12 +1181,12 @@ export class WorkspaceRuntime {
 		try { return await execution; } finally { this.imports.delete(execution); }
 	}
 	private async initialModels(command: Extract<WorkspaceCommand, { type: "create-task" | "handoff" }>) {
-		if (!(command.harness === "grok" && command.reasoningEffort) && !(command.harness === "codex" && command.serviceTier)) return undefined;
+		if (!(command.harness === "codex" && command.serviceTier)) return undefined;
 		if (command.projectId) this.assertProjectAvailable(command.projectId);
 		const project = command.projectId ? this.store.getProjects().find(value => value.id === command.projectId) : undefined;
 		const account = command.accountId ? this.store.getAccounts().find(value => value.id === command.accountId && value.harness === command.harness && value.configured && !value.archived) : undefined;
 		if (command.accountId && !account) throw new Error("Account is unavailable for this harness. Restore it or sign in first.");
-		const discovery = command.harness === "codex" ? codexModels(project?.directory ?? this.directory, account) : grokModelCatalog(project?.directory ?? this.directory, account);
+		const discovery = codexModels(project?.directory ?? this.directory, account);
 		this.modelDiscoveries.add(discovery);
 		let models;
 		try { models = await discovery; } finally { this.modelDiscoveries.delete(discovery); }
@@ -1196,7 +1195,7 @@ export class WorkspaceRuntime {
 	}
 	private async performImport(command: Extract<WorkspaceCommand, { type: "create-task" }>, conversation: ImportedConversation): Promise<{ workspace: WorkspaceOverview; taskId: string }> {
 		if (this.closing) throw new Error("The workspace is shutting down.");
-		const initialModels = (command.harness === "grok" && command.reasoningEffort || command.harness === "codex" && command.serviceTier) ? await this.initialModels(command) : undefined;
+		const initialModels = command.harness === "codex" && command.serviceTier ? await this.initialModels(command) : undefined;
 		const prepared = new Map<string, Attachment>();
 		let committed = false;
 		try {
@@ -1275,6 +1274,8 @@ export class WorkspaceRuntime {
 		}
 		if (command.type === "clear-context" && (this.executions.has(command.id) || this.steeringExecutions.has(command.id))) throw new Error("Stop this chat before clearing its context.");
 		if (command.type === "rewind") {
+			// Checked before any file is restored: a retired chat's draft could never be sent.
+			if (retiredHarnesses.includes(this.store.getTask(command.id).harness)) throw new Error(retiredHarnessNotice);
 			if (this.executions.has(command.id) || this.steeringExecutions.has(command.id)) throw new Error("Stop this chat before rewinding it.");
 			if (command.restoreFiles) {
 				const { project, before } = this.turnSnapshot(command.id, command.messageId);
@@ -1314,7 +1315,7 @@ export class WorkspaceRuntime {
 			const account = this.store.getAccounts().find(value => value.id === command.id); if (!account) throw new Error("Account no longer exists.");
 			if (this.signingInAccounts.has(account.id)) throw new Error("Finish or cancel account sign-in before changing this account.");
 			if (this.credentialChanges.has(account.id)) throw new Error("Wait for this account's credential change to finish.");
-			if (account.harness === "cursor" && command.endpoint !== undefined) throw new Error("Cursor accounts use the official SDK service.");
+			if (account.harness === "cursor" && command.endpoint !== undefined) throw new Error("Grok Build accounts use the official SDK service.");
 			if (command.endpoint !== undefined || command.apiKey !== undefined) {
 				if (account.kind !== "api") throw new Error("Native credentials are managed through native sign-in.");
 				if (this.store.getOverview().tasks.some(task => task.accountId === account.id && this.executions.has(task.id))) throw new Error("Stop this account's running tasks before changing its connection.");
@@ -1376,7 +1377,7 @@ export class WorkspaceRuntime {
 			for (const [id, pending] of this.forms) if (pending.taskId === command.id) { pending.resolve(null); this.forms.delete(id); }
 			await this.running.get(command.id)?.cancel();
 		}
-		const initialModels = (command.type === "create-task" || command.type === "handoff") && (command.harness === "grok" && command.reasoningEffort || command.harness === "codex" && command.serviceTier) ? await this.initialModels(command) : undefined;
+		const initialModels = (command.type === "create-task" || command.type === "handoff") && command.harness === "codex" && command.serviceTier ? await this.initialModels(command) : undefined;
 		if (command.type === "update-task" && command.serviceTier) {
 			const current = this.store.getTask(command.id);
 			if (current.harness !== "codex") throw new Error("This runtime does not offer speed selection.");
@@ -1423,16 +1424,6 @@ export class WorkspaceRuntime {
 			command.repository = issue.repository; command.number = issue.number;
 			this.store.apply(command); this.store.syncIssueSnapshot(issue.repository, issue.number, issueLinkSnapshot(issue)); this.broadcast();
 			return this.store.getOverview();
-		}
-		// Grok checks a new effort against its model list; load it for chats created without one.
-		const grokTask = command.type === "update-task" && command.reasoningEffort ? this.store.getTask(command.id) : undefined;
-		const grokModel = grokTask?.harness === "grok" ? (command.type === "update-task" ? command.model : undefined) ?? grokTask.model : undefined;
-		if (command.type === "update-task" && grokTask && grokModel && !grokTask.nativeModels?.find(model => grokModel === "default" ? model.default : model.id === grokModel)?.reasoningEfforts?.some(effort => effort.id === command.reasoningEffort)) {
-			const current = grokTask;
-			const catalog = await this.initialModels({ type: "create-task", harness: "grok", projectId: current.projectId, accountId: current.accountId, model: command.model ?? current.model, mode: current.mode, reasoningEffort: command.reasoningEffort });
-			const latest = this.store.getTask(command.id);
-			if (this.executions.has(command.id) || latest.status === "running" || latest.status === "waiting" || latest.archived) throw new Error("Wait for this chat to stop before changing its settings.");
-			latest.nativeModels = catalog; this.store.saveTask(latest);
 		}
 		// Compact idle chats when you return: a large chat whose prompt cache has lapsed compacts before the new message.
 		if (command.type === "send" && !command.nativeAction && command.text.trim() !== "/compact" && !this.executions.has(command.id) && idleCompactionDue(this.idleView(command.id), this.store.getPreferences().threads.idleCompaction, "return")) this.store.apply({ type: "send", id: command.id, text: "/compact" });

@@ -18,7 +18,7 @@ Keep these separate from the broader desktop feature ledger; an exposed tool alo
 - [x] Durable background result delivery and parent wake-up
 - [x] Composer thread references and sidebar drag references
 - [x] Child status and result UI
-- [x] Phaseo direct tools, Codex/Claude/Cursor/ACP/Grok/OpenCode MCP configuration and Pi extension bridge (fixture validation)
+- [x] Phaseo direct tools, Codex/Claude/Grok Build/ACP/OpenCode MCP configuration and Pi extension bridge (fixture validation)
 - [x] Orchestration tools in Chat, Plan and Code for every MCP-capable harness, with shared orchestration instructions
 - [x] One-call agent catalog (`list_agents`), account auto-pick, workspace agent limit and privilege ceiling
 - [x] Batched result delivery, launch wake and upgrade-to-always-wake for abandoned waits (fixture validation)
@@ -38,7 +38,7 @@ Orchestration uses the existing model discovery functions. Catalogs are bounded 
 
 Owned child chats have a return-to-parent footer, remain visible through their parent and are excluded from ordinary chat history. Native-provider-owned subagents remain a separate missing capability.
 
-OpenCode keeps MCP servers added at runtime per folder, for every session on that service, so adding a chat's orchestration credential to the shared service (or to the person's own, which Phaseo reuses when it runs) would expose it to other sessions in the folder. In Plan and Code, an OpenCode turn with the orchestration server instead starts a service of its own (`OpenCodeService.isolated`: `serve --service` on a random localhost port, with its own state folder), adds the orchestration server and the workspace's MCP connections there, and stops it when the turn ends. Sessions live in OpenCode's shared data folder, so a chat resumes on any service. The shared service never receives an orchestration connection. OpenCode sessions take no system prompt, so a new session gets the orchestration guidance ahead of its first prompt, as Cursor does. Each such turn pays the service's startup (a few seconds). Chat mode denies every OpenCode tool, so it gets no orchestration server. OpenCode also asks its own permission for each tool call, so supervised chats see an OpenCode approval before the server's own for tools that need one.
+OpenCode keeps MCP servers added at runtime per folder, for every session on that service, so adding a chat's orchestration credential to the shared service (or to the person's own, which Phaseo reuses when it runs) would expose it to other sessions in the folder. In Plan and Code, an OpenCode turn with the orchestration server instead starts a service of its own (`OpenCodeService.isolated`: `serve --service` on a random localhost port, with its own state folder), adds the orchestration server and the workspace's MCP connections there, and stops it when the turn ends. Sessions live in OpenCode's shared data folder, so a chat resumes on any service. The shared service never receives an orchestration connection. OpenCode sessions take no system prompt, so a new session gets the orchestration guidance ahead of its first prompt, as Grok Build does. Each such turn pays the service's startup (a few seconds). Chat mode denies every OpenCode tool, so it gets no orchestration server. OpenCode also asks its own permission for each tool call, so supervised chats see an OpenCode approval before the server's own for tools that need one.
 
 ## Engine parity: delivery, limits and capabilities
 
@@ -56,13 +56,13 @@ Limits. There is no depth limit and no per-parent limit. One workspace-wide limi
 
 Privilege ceiling. A child, fork or handoff never gets a broader mode (chat < plan < code) or `permissionMode` (supervised < full-access) than its parent. `delegate_task` accepts optional narrower `mode` and `permissionMode` and rejects broader ones. Forks and handoffs always take the parent's mode and permissions, whatever the source had. Children of a Chat parent run in Chat.
 
-Accounts. When no `accountId` is given, `delegate_task`, `handoff_thread` and `list_models` use the parent's account on the same harness, then the single usable account (configured, not archived, OAuth not expired). For Phaseo and Cursor, which require an account, zero or several usable accounts give an error that names the choices.
+Accounts. When no `accountId` is given, `delegate_task`, `handoff_thread` and `list_models` use the parent's account on the same harness, then the single usable account (configured, not archived, OAuth not expired). For Phaseo and Grok Build (`cursor`), which require an account, zero or several usable accounts give an error that names the choices.
 
 Tools in every mode. The orchestration MCP server is created for every mode of every harness except Phaseo, which calls the tools in-process, and OpenCode in Chat (see above). In Chat the server is the only tool surface:
 - Claude: `tools: []`, `strictMcpConfig` and a `canUseTool` that allows only `mcp__<orchestration>__*`. Those calls are approved by the server, so Code no longer double-prompts for them.
 - Codex: a read-only sandbox, other servers disabled, and Codex's own orchestration-call elicitations are routed to the user.
-- Cursor: `tools: ["mcp"]` with only the orchestration server. Plan mode adds `mcp` to its read-only allowlist.
-- ACP and Grok: only the orchestration server, with file and terminal capabilities still off.
+- Grok Build (`cursor`): `tools: ["mcp"]` with only the orchestration server. Plan mode adds `mcp` to its read-only allowlist.
+- ACP: only the orchestration server, with file and terminal capabilities still off.
 - Pi: `--tools mcp__phaseo__*` in Chat, and the Plan allowlist adds that pattern. Pi's `--tools` filters extension tools and `--no-tools` disables them.
 
 Claude background work. Claude ends its background shells and monitors when its input closes, and Phaseo used to close the input as soon as the prompt was sent, so a turn could not outlive them. For Claude chats with the orchestration server, `background_wait({ taskIds, waiting? })` marks tasks the turn waits for (ids Claude reported with `task_started`; others come back unmatched). The adapter keeps the prompt stream open until a result arrives with no awaited task unfinished, so the chat stays Working. When the last awaited task finishes after a result, Claude is expected to wake and answer; if no result follows within a minute, the input closes and the turn ends. Not verified against a live Claude session: the fixture covers the stream order only. Other harnesses do not get the tool.
@@ -74,7 +74,7 @@ Instructions. `orchestrationInstructions` (`shared/orchestration.ts`) covers whe
 - Claude: `systemPrompt`. The SDK default is otherwise empty.
 - Codex: `developer_instructions`.
 - Pi: the `before_agent_start` prompt.
-- ACP and Cursor: a leading prompt block on new sessions only. ACP has no system prompt, and Cursor's `systemPrompt` would replace its harness prompt.
+- ACP and Grok Build: a leading prompt block on new sessions only. ACP has no system prompt, and the Cursor SDK's `systemPrompt` would replace Grok Build's harness prompt.
 
 Capabilities. `list_agents` returns `{ harnesses: [{ harness, accountRequired, accounts: [{ id?, name, total, models: [{ id, name, legacy?, default?, options? }], error? }] }], unavailable: [{ harness, reason }], limits: { activeAgents, maxActiveAgents }, truncated? }`. It uses the composer's `discoverDesktopModels` and installation check (cached 5 minutes) and the 10-minute model cache. Native discovery runs two at a time. Non-legacy models come first. Output is capped at 60,000 characters by trimming option lists, then options, then models per account. Optional `harness` and `query` narrow it. `delegate_task` accepts `modelOptions` and validates them against the chosen model's descriptors.
 
@@ -133,7 +133,7 @@ Scheduling guards:
 - A template must be an active chat whose mode and permissions are no broader than the caller's. Existing missions are checked against their template the same way; deletion tolerates a deleted template.
 - Scheduled runs copy the template's harness, model, settings, mode, project and permission mode, read when each run starts. A run from a full-access chat runs with full access; change the template chat's permissions to change later runs.
 
-Validation: deterministic fixtures in `orchestrationParity.test.ts`, the store, thread-tool and adapter suites. Unverified against live providers: Claude `tools: []` keeping MCP tools, Codex `developer_instructions` and elicitation for orchestration calls, Cursor `tools: ["mcp"]`, Pi's `mcp__phaseo__*` pattern on older Pi releases, and client-side MCP call timeouts other than Codex and Pi.
+Validation: deterministic fixtures in `orchestrationParity.test.ts`, the store, thread-tool and adapter suites. Unverified against live providers: Claude `tools: []` keeping MCP tools, Codex `developer_instructions` and elicitation for orchestration calls, Grok Build `tools: ["mcp"]`, Pi's `mcp__phaseo__*` pattern on older Pi releases, and client-side MCP call timeouts other than Codex and Pi.
 
 Validation uses temporary profiles, mock model clients and an authenticated local MCP server. No paid inference was performed. The Electron UI audit checks keyboard reference selection, drag references, delivery, child navigation and collapsed results. Real subscription/provider end-to-end orchestration remains unverified.
 

@@ -14,7 +14,7 @@ import { UsageAccessPrompt } from "./UsageAccessPrompt";
 import { answerUsageAccess, useUsageAccess } from "./usageAccess";
 import { checkAllUsage, checkUsageHub, refreshUsageIfStale, setImportableHubs, setUsageError, setUsageHubs, usageAccounts, usageChecking, usageLocals, useUsageLimits, type UsageLocal as Local, type UsageResult as Result } from "./usageLimitsStore";
 
-const names: Record<UsageProvider, string> = { codex: "Codex", claude: "Claude Code", cursor: "Cursor", grok: "Grok", antigravity: "Antigravity" };
+const names: Record<UsageProvider, string> = { codex: "Codex", claude: "Claude Code", cursor: "Grok Build", antigravity: "Antigravity" };
 
 /** Checks every login and hub on opening unless the rings checked them in the last five minutes; each check starts an agent or calls a hub. */
 function useUsageChecks() {

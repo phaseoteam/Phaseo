@@ -1,7 +1,7 @@
 import type { AccountStatus } from "../../shared/workspace";
 import { windowName } from "./UsageMeters";
 
-export const localUsageProviders = ["codex", "claude", "cursor", "grok", "antigravity"] as const;
+export const localUsageProviders = ["codex", "claude", "cursor", "antigravity"] as const;
 export type UsageProvider = typeof localUsageProviders[number];
 /** One account whose limits we know: a login on this computer, an account added in Phaseo, or one on a hub. */
 export type UsageAccount = { key: string; provider: UsageProvider; email?: string; label: string; plan?: string; source: string; status: AccountStatus };

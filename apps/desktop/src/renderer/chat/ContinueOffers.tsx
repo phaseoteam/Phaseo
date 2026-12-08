@@ -10,7 +10,7 @@ import { useModels } from "../lib/useModels";
 import { checkUsageLocal, usageLocals, useUsageLimits } from "../settings/usageLimitsStore";
 
 export type ContinueOffer = { key: string; label: string; selection: ModelSelection; /** " at $3/$15 per million tokens" for offers that cost money. */ price?: string };
-const planHarnesses: Harness[] = ["codex", "claude", "cursor", "grok"];
+const planHarnesses: Harness[] = ["codex", "claude", "cursor"];
 // A reading older than this is checked again before it decides what to offer.
 const STALE_MS = 10 * 60 * 1000;
 const asked = new Map<string, number>();

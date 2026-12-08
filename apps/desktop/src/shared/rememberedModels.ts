@@ -1,8 +1,9 @@
 import type { ProjectModelDefault } from "./projectSettings";
-import type { Harness } from "./workspace";
+import { retiredHarnesses, type Harness } from "./workspace";
 import type { WorkspaceOverview } from "./workspaceOverview";
 
-const selectionHarnesses = ["codex", "claude", "phaseo", "opencode", "pi", "cursor", "grok", "antigravity", "acp"];
+// Grok CLI is retired: a remembered Grok CLI model is dropped, so new chats don't start on it.
+const selectionHarnesses = ["codex", "claude", "phaseo", "opencode", "pi", "cursor", "antigravity", "acp"];
 
 /** A model and its settings as the picker chooses them ("default" and "auto" aren't real choices to remember). */
 export function isModelSelection(value: unknown): value is ProjectModelDefault {
@@ -30,10 +31,12 @@ export function validateRememberedModels(value: unknown): RememberedModels {
 /**
  * The agents the person can run now: local ones found installed and signed in (or listing models, for OpenCode and
  * Pi), every configured and unexpired account, and outside agents. The window's pickers and the phone both use this.
+ * Retired agents (Grok CLI) never count, though their accounts stay stored.
  */
 export function connectedHarnesses(local: readonly Harness[], overview: Pick<WorkspaceOverview, "accounts" | "agents">, now = Date.now()) {
 	const connected = new Set<Harness>(local);
 	for (const account of overview.accounts) if (account.configured && !account.archived && (!account.oauthExpiresAt || Date.parse(account.oauthExpiresAt) > now)) connected.add(account.harness);
 	if (overview.agents.some(agent => !agent.archived)) connected.add("acp");
+	for (const harness of retiredHarnesses) connected.delete(harness);
 	return connected;
 }

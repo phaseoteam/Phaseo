@@ -41,7 +41,7 @@ async function publishAccess(access: UsageAccess) {
  */
 export async function applyUsageAccessChange(change: UsageAccessChange, api?: Pick<WorkspaceApi, "accountStatus">) {
 	if (change.answer === "denied") forgetUsageReadings(change.keys, change.provider);
-	else if (api) refreshUsageReadings(api, change.provider, change.keys);
+	else if (api && change.provider !== "grok") refreshUsageReadings(api, change.provider, change.keys);
 	for (const listener of listeners) listener(change);
 	await publishAccess(change.access);
 }
