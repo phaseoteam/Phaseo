@@ -383,6 +383,8 @@ describe("videosRoutes collection endpoints", () => {
 					status: "active",
 					input_types: ["text"],
 					output_types: ["video"],
+					input_modalities: ["text"],
+					output_modalities: ["video"],
 					supported_params: ["duration", "resolution"],
 					supported_parameters: ["duration", "resolution"],
 					supported_params_detail: {
@@ -417,9 +419,15 @@ describe("videosRoutes collection endpoints", () => {
 							providers: ["openai", "byteplus"],
 						},
 					},
+					parameter_specs: {
+						duration: { supported: true, type: "integer", values: [4, 8, 12], aliases: ["duration_seconds"] },
+						resolution: { supported: true, type: "string", values: ["720p", "1080p"], default: "720p", aliases: ["size"] },
+					},
 					providers: [
 						{
 							id: "openai",
+							input_modalities: ["text"],
+							output_modalities: ["video"],
 							supported_params: ["duration", "resolution"],
 							supported_parameters: ["duration", "resolution"],
 							supported_params_detail: {
@@ -457,6 +465,8 @@ describe("videosRoutes collection endpoints", () => {
 						},
 						{
 							id: "byteplus",
+							input_modalities: ["text"],
+							output_modalities: ["video"],
 							supported_params: ["duration", "resolution"],
 							supported_parameters: ["duration", "resolution"],
 							supported_params_detail: {

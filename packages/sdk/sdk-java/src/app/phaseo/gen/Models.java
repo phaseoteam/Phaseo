@@ -1384,6 +1384,49 @@ public final class Models {
 		public java.util.List<String> sample_models;
 	}
 
+	public static class EndpointModel {
+		public java.util.List<String> endpoints;
+		public String id;
+		public java.util.List<String> input_modalities;
+		public java.util.List<String> input_types;
+		public Object limits;
+		public String model;
+		public String name;
+		public String object;
+		public Object organization;
+		public java.util.List<String> output_modalities;
+		public java.util.List<String> output_types;
+		public Object parameter_specs;
+		public Object pricing;
+		public java.util.List<Object> providers;
+		public String status;
+		public java.util.List<String> supported_parameters;
+		public Object supported_parameters_detail;
+		public java.util.List<String> supported_params;
+		public Object supported_params_detail;
+	}
+
+	public static class EndpointModelProvider {
+		public java.util.List<String> endpoints;
+		public String id;
+		public java.util.List<String> input_modalities;
+		public String name;
+		public java.util.List<String> output_modalities;
+		public Object parameter_specs;
+		public Object pricing;
+		public Boolean routable;
+		public Object status;
+		public java.util.List<String> supported_parameters;
+		public Object supported_parameters_detail;
+		public java.util.List<String> supported_params;
+		public Object supported_params_detail;
+	}
+
+	public static class EndpointModelsResponse {
+		public java.util.List<Object> data;
+		public String object;
+	}
+
 	public static class ErrorFailureSampleItem {
 		public String provider;
 		public Boolean retryable;
@@ -4130,10 +4173,13 @@ public final class Models {
 	}
 
 	public static class VideoModelCapability {
+		public java.util.List<String> input_modalities;
 		public java.util.List<String> input_types;
 		public String model;
 		public String name;
+		public java.util.List<String> output_modalities;
 		public java.util.List<String> output_types;
+		public Object parameter_specs;
 		public Object pricing;
 		public java.util.List<Object> providers;
 		public String status;
@@ -4145,6 +4191,8 @@ public final class Models {
 
 	public static class VideoModelProviderCapability {
 		public String id;
+		public java.util.List<String> input_modalities;
+		public java.util.List<String> output_modalities;
 		public Object parameter_specs;
 		public java.util.List<String> supported_parameters;
 		public Object supported_parameters_detail;

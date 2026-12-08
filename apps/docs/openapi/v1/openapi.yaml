@@ -989,6 +989,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmbeddingsResponse'
+  /embeddings/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listEmbeddingModels
+      summary: List embedding models
+      description: >-
+        Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: >-
+            Optional supported-parameter filter. Repeat the parameter or pass a comma-separated list. Only providers that support at least one of the listed parameters are returned.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Model list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /moderations:
     post:
       tags:
@@ -1077,6 +1104,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExtractionResponse'
+  /rerank/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listRerankModels
+      summary: List rerank models
+      description: >-
+        Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: >-
+            Optional supported-parameter filter. Repeat the parameter or pass a comma-separated list. Only providers that support at least one of the listed parameters are returned.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Model list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /audio/speech:
     post:
       tags:
@@ -1098,6 +1152,33 @@ paths:
               schema:
                 type: string
                 format: binary
+  /audio/speech/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listSpeechModels
+      summary: List speech models
+      description: >-
+        Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: >-
+            Optional supported-parameter filter. Repeat the parameter or pass a comma-separated list. Only providers that support at least one of the listed parameters are returned.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Model list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /audio/transcriptions:
     post:
       tags:
@@ -1118,6 +1199,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AudioTranscriptionResponse'
+  /audio/transcriptions/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listTranscriptionModels
+      summary: List transcription models
+      description: >-
+        Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: >-
+            Optional supported-parameter filter. Repeat the parameter or pass a comma-separated list. Only providers that support at least one of the listed parameters are returned.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Model list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
+  /audio/transcriptions/models/{author}/{slug}:
+    get:
+      tags:
+        - Gateway
+      operationId: getTranscriptionModel
+      summary: Get a transcription model
+      description: >-
+        Returns one model as this API serves it. An alias resolves to its Phaseo model id.
+      parameters:
+        - name: author
+          in: path
+          required: true
+          description: Model author or organisation segment.
+          schema:
+            type: string
+        - name: slug
+          in: path
+          required: true
+          description: Model slug segment.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Model
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModel'
+        '404':
+          description: The model does not exist or does not serve this API.
   /audio/translations:
     post:
       tags:
@@ -1914,6 +2052,33 @@ paths:
             text/event-stream:
               schema:
                 type: string
+  /images/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listImageModels
+      summary: List image models
+      description: >-
+        Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: >-
+            Optional supported-parameter filter. Repeat the parameter or pass a comma-separated list. Only providers that support at least one of the listed parameters are returned.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Model list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /videos:
     get:
       x-beta: true
@@ -17685,6 +17850,14 @@ components:
       properties:
         id:
           type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
         supported_params:
           type: array
           items:
@@ -17717,6 +17890,14 @@ components:
           type: array
           items:
             type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
         supported_params:
           type: array
           items:
@@ -17730,6 +17911,8 @@ components:
           $ref: '#/components/schemas/SupportedParameterDetails'
         supported_parameters_detail:
           $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
         providers:
           type: array
           items:
@@ -17747,6 +17930,139 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VideoModelCapability'
+    EndpointModelProvider:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [active, coming_soon, inactive]
+        routable:
+          type: boolean
+        endpoints:
+          type: array
+          description: Public paths this model serves on this API.
+          items:
+            type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
+        supported_params:
+          type: array
+          items:
+            type: string
+        supported_parameters:
+          type: array
+          description: Compatibility alias for supported_params.
+          items:
+            type: string
+        supported_params_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        supported_parameters_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
+        pricing:
+          type: object
+          description: This provider's price per meter on this API.
+          additionalProperties: true
+    EndpointModel:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Phaseo model id. Same as `model`.
+        model:
+          type: string
+        object:
+          type: string
+          example: model
+        name:
+          type: string
+        organization:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              nullable: true
+        status:
+          type: string
+          nullable: true
+        endpoints:
+          type: array
+          description: Public paths this model serves on this API.
+          items:
+            type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
+        input_types:
+          type: array
+          items:
+            type: string
+        output_types:
+          type: array
+          items:
+            type: string
+        limits:
+          type: object
+          properties:
+            input_tokens:
+              type: integer
+              nullable: true
+            output_tokens:
+              type: integer
+              nullable: true
+        supported_params:
+          type: array
+          items:
+            type: string
+        supported_parameters:
+          type: array
+          description: Compatibility alias for supported_params.
+          items:
+            type: string
+        supported_params_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        supported_parameters_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointModelProvider'
+        pricing:
+          type: object
+          description: The lowest price per meter across the listed providers.
+          additionalProperties: true
+    EndpointModelsResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          example: list
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointModel'
     BatchModelProviderCapability:
       type: object
       properties:

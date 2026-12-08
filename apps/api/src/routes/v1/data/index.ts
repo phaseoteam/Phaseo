@@ -44,6 +44,7 @@ mount("/realtime/sessions", () => import("./realtime-sessions").then(m => m.real
 mount("/live/sessions", () => import("./realtime-sessions").then(m => m.liveSessionsRoutes));
 mount("/images/generations", () => import("./images-generations").then(m => m.imagesGenerationsRoutes));
 mount("/images/edits", () => import("./images-edits").then(m => m.imagesEditsRoutes));
+mount("/images/models", () => import("./images-models").then(m => m.imagesModelsRoutes));
 mount("/videos", () => import("./videos").then(m => m.videosRoutes));
 mount("/video/generations", () => import("./videos").then(m => m.videosRoutes));
 mount("/ocr", () => import("./ocr").then(m => m.ocrRoutes));

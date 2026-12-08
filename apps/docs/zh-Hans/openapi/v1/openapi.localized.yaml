@@ -964,6 +964,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmbeddingsResponse'
+  /embeddings/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listEmbeddingModels
+      summary: 列出嵌入模型
+      description: 返回可用于此API的模型，包括每个提供商的价格、限制、支持的参数以及输入和输出模态。模型ID为Phaseo模型ID。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 可选的支持参数筛选。重复该参数或传入逗号分隔的列表。只返回至少支持其中一个参数的提供商。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: 模型列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /moderations:
     post:
       tags:
@@ -1045,6 +1070,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExtractionResponse'
+  /rerank/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listRerankModels
+      summary: 列出重排序模型
+      description: 返回可用于此API的模型，包括每个提供商的价格、限制、支持的参数以及输入和输出模态。模型ID为Phaseo模型ID。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 可选的支持参数筛选。重复该参数或传入逗号分隔的列表。只返回至少支持其中一个参数的提供商。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: 模型列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /audio/speech:
     post:
       tags:
@@ -1066,6 +1116,31 @@ paths:
               schema:
                 type: string
                 format: binary
+  /audio/speech/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listSpeechModels
+      summary: 列出语音合成模型
+      description: 返回可用于此API的模型，包括每个提供商的价格、限制、支持的参数以及输入和输出模态。模型ID为Phaseo模型ID。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 可选的支持参数筛选。重复该参数或传入逗号分隔的列表。只返回至少支持其中一个参数的提供商。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: 模型列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /audio/transcriptions:
     post:
       tags:
@@ -1086,6 +1161,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AudioTranscriptionResponse'
+  /audio/transcriptions/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listTranscriptionModels
+      summary: 列出转录模型
+      description: 返回可用于此API的模型，包括每个提供商的价格、限制、支持的参数以及输入和输出模态。模型ID为Phaseo模型ID。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 可选的支持参数筛选。重复该参数或传入逗号分隔的列表。只返回至少支持其中一个参数的提供商。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: 模型列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
+  /audio/transcriptions/models/{author}/{slug}:
+    get:
+      tags:
+        - Gateway
+      operationId: getTranscriptionModel
+      summary: 获取转录模型
+      description: 按此API提供的方式返回一个模型。别名会解析为其Phaseo模型ID。
+      parameters:
+        - name: author
+          in: path
+          required: true
+          description: 模型作者或组织段。
+          schema:
+            type: string
+        - name: slug
+          in: path
+          required: true
+          description: 模型 slug 段。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 模型
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModel'
+        '404':
+          description: 该模型不存在，或此API不提供该模型。
   /audio/translations:
     post:
       tags:
@@ -1828,6 +1957,31 @@ paths:
             text/event-stream:
               schema:
                 type: string
+  /images/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listImageModels
+      summary: 列出图像模型
+      description: 返回可用于此API的模型，包括每个提供商的价格、限制、支持的参数以及输入和输出模态。模型ID为Phaseo模型ID。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 可选的支持参数筛选。重复该参数或传入逗号分隔的列表。只返回至少支持其中一个参数的提供商。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: 模型列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /videos:
     get:
       x-beta: true
@@ -16605,6 +16759,14 @@ components:
       properties:
         id:
           type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
         supported_params:
           type: array
           items:
@@ -16637,6 +16799,14 @@ components:
           type: array
           items:
             type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
         supported_params:
           type: array
           items:
@@ -16650,6 +16820,8 @@ components:
           $ref: '#/components/schemas/SupportedParameterDetails'
         supported_parameters_detail:
           $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
         providers:
           type: array
           items:
@@ -16667,6 +16839,142 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VideoModelCapability'
+    EndpointModelProvider:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - active
+            - coming_soon
+            - inactive
+        routable:
+          type: boolean
+        endpoints:
+          type: array
+          description: 此API中提供该模型的公开路径。
+          items:
+            type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
+        supported_params:
+          type: array
+          items:
+            type: string
+        supported_parameters:
+          type: array
+          description: supported_params的兼容别名。
+          items:
+            type: string
+        supported_params_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        supported_parameters_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
+        pricing:
+          type: object
+          description: 此提供商在此API上每个计量项的价格。
+          additionalProperties: true
+    EndpointModel:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Phaseo 模型 ID。与 `model` 相同。
+        model:
+          type: string
+        object:
+          type: string
+          example: model
+        name:
+          type: string
+        organization:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              nullable: true
+        status:
+          type: string
+          nullable: true
+        endpoints:
+          type: array
+          description: 此API中提供该模型的公开路径。
+          items:
+            type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
+        input_types:
+          type: array
+          items:
+            type: string
+        output_types:
+          type: array
+          items:
+            type: string
+        limits:
+          type: object
+          properties:
+            input_tokens:
+              type: integer
+              nullable: true
+            output_tokens:
+              type: integer
+              nullable: true
+        supported_params:
+          type: array
+          items:
+            type: string
+        supported_parameters:
+          type: array
+          description: supported_params的兼容别名。
+          items:
+            type: string
+        supported_params_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        supported_parameters_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointModelProvider'
+        pricing:
+          type: object
+          description: 所列提供商中每个计量项的最低价格。
+          additionalProperties: true
+    EndpointModelsResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          example: list
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointModel'
     BatchModelProviderCapability:
       type: object
       properties:

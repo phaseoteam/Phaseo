@@ -975,6 +975,15 @@ function getSpendRule(Client $client, ?array $path = null, ?array $query = null,
 	return $client->request("GET", $resolvedPath, $query, $headers, $body);
 }
 
+function getTranscriptionModel(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	if (in_array((string)($path["author"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
+	if (in_array((string)($path["slug"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
+	$resolvedPath = "/audio/transcriptions/models/" . rawurlencode((string)($path["author"] ?? "")) . "/" . rawurlencode((string)($path["slug"] ?? ""));
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
 function getVideo(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
 {
 	$path = $path ?? [];
@@ -1204,6 +1213,13 @@ function listDynamicRoutes(Client $client, ?array $path = null, ?array $query = 
 	return $client->request("GET", $resolvedPath, $query, $headers, $body);
 }
 
+function listEmbeddingModels(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	$resolvedPath = "/embeddings/models";
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
 function listEndpoints(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
 {
 	$path = $path ?? [];
@@ -1259,6 +1275,13 @@ function listGuardrails(Client $client, ?array $path = null, ?array $query = nul
 {
 	$path = $path ?? [];
 	$resolvedPath = "/guardrails";
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
+function listImageModels(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	$resolvedPath = "/images/models";
 	return $client->request("GET", $resolvedPath, $query, $headers, $body);
 }
 
@@ -1385,6 +1408,20 @@ function listRateLimitPolicies(Client $client, ?array $path = null, ?array $quer
 	return $client->request("GET", $resolvedPath, $query, $headers, $body);
 }
 
+function listRerankModels(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	$resolvedPath = "/rerank/models";
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
+function listSpeechModels(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	$resolvedPath = "/audio/speech/models";
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
 function listSpendBlocks(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
 {
 	$path = $path ?? [];
@@ -1418,6 +1455,13 @@ function listTeamModels(Client $client, ?array $path = null, ?array $query = nul
 {
 	$path = $path ?? [];
 	$resolvedPath = "/models/me";
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
+function listTranscriptionModels(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	$resolvedPath = "/audio/transcriptions/models";
 	return $client->request("GET", $resolvedPath, $query, $headers, $body);
 }
 

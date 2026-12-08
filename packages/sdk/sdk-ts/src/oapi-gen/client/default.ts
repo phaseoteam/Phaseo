@@ -13247,6 +13247,514 @@ export async function getSpendRule(
   });
 }
 
+export type GetTranscriptionModelParams = {
+  path: {
+    author: string;
+    slug: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns one model as this API serves it. An alias resolves to its Phaseo model id.
+ */
+export async function getTranscriptionModel(
+  client: Client,
+  args: GetTranscriptionModelParams,
+): Promise<{
+  endpoints?: string[];
+  id?: string;
+  input_modalities?: string[];
+  input_types?: string[];
+  limits?: {
+    input_tokens?: number | null;
+    output_tokens?: number | null;
+  };
+  model?: string;
+  name?: string;
+  object?: string;
+  organization?: {
+    id?: string;
+    name?: string | null;
+  } | null;
+  output_modalities?: string[];
+  output_types?: string[];
+  parameter_specs?: {
+    [key: string]: {
+      alias_of?: string;
+      aliases?: string[];
+      always_on?: boolean;
+      default?: string | number | boolean;
+      dimensions?: {
+        aspect_ratios?: string[];
+        max?: number;
+        max_aspect_ratio?: string;
+        max_height?: number;
+        max_pixels?: number;
+        max_width?: number;
+        min?: number;
+        min_pixels?: number;
+        multiple_of?: number;
+      };
+      extra?: {
+        [key: string]: unknown;
+      };
+      format?: string;
+      formats?: string[];
+      item_types?: string[];
+      max?: number;
+      max_file_size_bytes?: number;
+      max_items?: number;
+      max_length?: number;
+      max_tokens?: number;
+      media?: "image" | "audio" | "video";
+      min?: number;
+      min_items?: number;
+      min_length?: number;
+      multiple_of?: number;
+      notes?: string;
+      open?: boolean;
+      options?: {
+        description?: string;
+        label?: string;
+        value: string | number | boolean;
+        [key: string]: unknown;
+      }[];
+      properties?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      provider_default?: string | number | boolean;
+      required?: boolean;
+      requires?: string[];
+      source?: {
+        url?: string;
+        verified_at?: string;
+      };
+      step?: number;
+      support_level?: string;
+      supported: boolean;
+      type?:
+        | "string"
+        | "integer"
+        | "number"
+        | "boolean"
+        | "array"
+        | "object"
+        | "file"
+        | (
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+          )[];
+      upstream_name?: string;
+      upstream_values?: (string | number | boolean)[];
+      values?: (string | number | boolean)[];
+      when?: {
+        default?: string | number | boolean;
+        if: {
+          [key: string]: (string | number | boolean)[];
+        };
+        max?: number;
+        message?: string;
+        min?: number;
+        step?: number;
+        supported?: boolean;
+        values?: (string | number | boolean)[];
+      }[];
+    };
+  };
+  pricing?: {
+    [key: string]: unknown;
+  };
+  providers?: {
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    name?: string | null;
+    output_modalities?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    routable?: boolean;
+    status?: "active" | "coming_soon" | "inactive";
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+  }[];
+  status?: string | null;
+  supported_parameters?: string[];
+  supported_parameters_detail?: {
+    [key: string]: {
+      [key: string]: unknown;
+    };
+  };
+  supported_params?: string[];
+  supported_params_detail?: {
+    [key: string]: {
+      [key: string]: unknown;
+    };
+  };
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["author"])))
+    throw new Error("Dot segments are not valid path parameters");
+  if ([".", ".."].includes(String(path?.["slug"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/audio/transcriptions/models/${encodeURIComponent(String(path["author"]))}/${encodeURIComponent(String(path["slug"]))}`;
+  return client.request<{
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    input_types?: string[];
+    limits?: {
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+    };
+    model?: string;
+    name?: string;
+    object?: string;
+    organization?: {
+      id?: string;
+      name?: string | null;
+    } | null;
+    output_modalities?: string[];
+    output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    providers?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      name?: string | null;
+      output_modalities?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      routable?: boolean;
+      status?: "active" | "coming_soon" | "inactive";
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    status?: string | null;
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type GetVideoParams = {
   path: {
     video_id: string;
@@ -16627,6 +17135,515 @@ export async function listDynamicRoutes(
   });
 }
 
+export type ListEmbeddingModelsParams = {
+  path?: Record<string, never>;
+  query?: {
+    params?: string[];
+  };
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+ */
+export async function listEmbeddingModels(
+  client: Client,
+  args: ListEmbeddingModelsParams = {},
+): Promise<{
+  data?: {
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    input_types?: string[];
+    limits?: {
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+    };
+    model?: string;
+    name?: string;
+    object?: string;
+    organization?: {
+      id?: string;
+      name?: string | null;
+    } | null;
+    output_modalities?: string[];
+    output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    providers?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      name?: string | null;
+      output_modalities?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      routable?: boolean;
+      status?: "active" | "coming_soon" | "inactive";
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    status?: string | null;
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+  }[];
+  object?: string;
+}> {
+  const { path, query, headers, body } = args;
+  const resolvedPath = "/embeddings/models";
+  return client.request<{
+    data?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      input_types?: string[];
+      limits?: {
+        input_tokens?: number | null;
+        output_tokens?: number | null;
+      };
+      model?: string;
+      name?: string;
+      object?: string;
+      organization?: {
+        id?: string;
+        name?: string | null;
+      } | null;
+      output_modalities?: string[];
+      output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      providers?: {
+        endpoints?: string[];
+        id?: string;
+        input_modalities?: string[];
+        name?: string | null;
+        output_modalities?: string[];
+        parameter_specs?: {
+          [key: string]: {
+            alias_of?: string;
+            aliases?: string[];
+            always_on?: boolean;
+            default?: string | number | boolean;
+            dimensions?: {
+              aspect_ratios?: string[];
+              max?: number;
+              max_aspect_ratio?: string;
+              max_height?: number;
+              max_pixels?: number;
+              max_width?: number;
+              min?: number;
+              min_pixels?: number;
+              multiple_of?: number;
+            };
+            extra?: {
+              [key: string]: unknown;
+            };
+            format?: string;
+            formats?: string[];
+            item_types?: string[];
+            max?: number;
+            max_file_size_bytes?: number;
+            max_items?: number;
+            max_length?: number;
+            max_tokens?: number;
+            media?: "image" | "audio" | "video";
+            min?: number;
+            min_items?: number;
+            min_length?: number;
+            multiple_of?: number;
+            notes?: string;
+            open?: boolean;
+            options?: {
+              description?: string;
+              label?: string;
+              value: string | number | boolean;
+              [key: string]: unknown;
+            }[];
+            properties?: {
+              [key: string]: {
+                [key: string]: unknown;
+              };
+            };
+            provider_default?: string | number | boolean;
+            required?: boolean;
+            requires?: string[];
+            source?: {
+              url?: string;
+              verified_at?: string;
+            };
+            step?: number;
+            support_level?: string;
+            supported: boolean;
+            type?:
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+              | (
+                  | "string"
+                  | "integer"
+                  | "number"
+                  | "boolean"
+                  | "array"
+                  | "object"
+                  | "file"
+                )[];
+            upstream_name?: string;
+            upstream_values?: (string | number | boolean)[];
+            values?: (string | number | boolean)[];
+            when?: {
+              default?: string | number | boolean;
+              if: {
+                [key: string]: (string | number | boolean)[];
+              };
+              max?: number;
+              message?: string;
+              min?: number;
+              step?: number;
+              supported?: boolean;
+              values?: (string | number | boolean)[];
+            }[];
+          };
+        };
+        pricing?: {
+          [key: string]: unknown;
+        };
+        routable?: boolean;
+        status?: "active" | "coming_soon" | "inactive";
+        supported_parameters?: string[];
+        supported_parameters_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        supported_params?: string[];
+        supported_params_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+      }[];
+      status?: string | null;
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    object?: string;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type ListEndpointsParams = {
   path?: Record<string, never>;
   query?: Record<string, never>;
@@ -17158,6 +18175,515 @@ export async function listGuardrails(
       workspace_id: string;
     }[];
     total_count: number;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
+export type ListImageModelsParams = {
+  path?: Record<string, never>;
+  query?: {
+    params?: string[];
+  };
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+ */
+export async function listImageModels(
+  client: Client,
+  args: ListImageModelsParams = {},
+): Promise<{
+  data?: {
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    input_types?: string[];
+    limits?: {
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+    };
+    model?: string;
+    name?: string;
+    object?: string;
+    organization?: {
+      id?: string;
+      name?: string | null;
+    } | null;
+    output_modalities?: string[];
+    output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    providers?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      name?: string | null;
+      output_modalities?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      routable?: boolean;
+      status?: "active" | "coming_soon" | "inactive";
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    status?: string | null;
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+  }[];
+  object?: string;
+}> {
+  const { path, query, headers, body } = args;
+  const resolvedPath = "/images/models";
+  return client.request<{
+    data?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      input_types?: string[];
+      limits?: {
+        input_tokens?: number | null;
+        output_tokens?: number | null;
+      };
+      model?: string;
+      name?: string;
+      object?: string;
+      organization?: {
+        id?: string;
+        name?: string | null;
+      } | null;
+      output_modalities?: string[];
+      output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      providers?: {
+        endpoints?: string[];
+        id?: string;
+        input_modalities?: string[];
+        name?: string | null;
+        output_modalities?: string[];
+        parameter_specs?: {
+          [key: string]: {
+            alias_of?: string;
+            aliases?: string[];
+            always_on?: boolean;
+            default?: string | number | boolean;
+            dimensions?: {
+              aspect_ratios?: string[];
+              max?: number;
+              max_aspect_ratio?: string;
+              max_height?: number;
+              max_pixels?: number;
+              max_width?: number;
+              min?: number;
+              min_pixels?: number;
+              multiple_of?: number;
+            };
+            extra?: {
+              [key: string]: unknown;
+            };
+            format?: string;
+            formats?: string[];
+            item_types?: string[];
+            max?: number;
+            max_file_size_bytes?: number;
+            max_items?: number;
+            max_length?: number;
+            max_tokens?: number;
+            media?: "image" | "audio" | "video";
+            min?: number;
+            min_items?: number;
+            min_length?: number;
+            multiple_of?: number;
+            notes?: string;
+            open?: boolean;
+            options?: {
+              description?: string;
+              label?: string;
+              value: string | number | boolean;
+              [key: string]: unknown;
+            }[];
+            properties?: {
+              [key: string]: {
+                [key: string]: unknown;
+              };
+            };
+            provider_default?: string | number | boolean;
+            required?: boolean;
+            requires?: string[];
+            source?: {
+              url?: string;
+              verified_at?: string;
+            };
+            step?: number;
+            support_level?: string;
+            supported: boolean;
+            type?:
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+              | (
+                  | "string"
+                  | "integer"
+                  | "number"
+                  | "boolean"
+                  | "array"
+                  | "object"
+                  | "file"
+                )[];
+            upstream_name?: string;
+            upstream_values?: (string | number | boolean)[];
+            values?: (string | number | boolean)[];
+            when?: {
+              default?: string | number | boolean;
+              if: {
+                [key: string]: (string | number | boolean)[];
+              };
+              max?: number;
+              message?: string;
+              min?: number;
+              step?: number;
+              supported?: boolean;
+              values?: (string | number | boolean)[];
+            }[];
+          };
+        };
+        pricing?: {
+          [key: string]: unknown;
+        };
+        routable?: boolean;
+        status?: "active" | "coming_soon" | "inactive";
+        supported_parameters?: string[];
+        supported_parameters_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        supported_params?: string[];
+        supported_params_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+      }[];
+      status?: string | null;
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    object?: string;
   }>({
     method: "GET",
     path: resolvedPath,
@@ -19840,6 +21366,1024 @@ export async function listRateLimitPolicies(
   });
 }
 
+export type ListRerankModelsParams = {
+  path?: Record<string, never>;
+  query?: {
+    params?: string[];
+  };
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+ */
+export async function listRerankModels(
+  client: Client,
+  args: ListRerankModelsParams = {},
+): Promise<{
+  data?: {
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    input_types?: string[];
+    limits?: {
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+    };
+    model?: string;
+    name?: string;
+    object?: string;
+    organization?: {
+      id?: string;
+      name?: string | null;
+    } | null;
+    output_modalities?: string[];
+    output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    providers?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      name?: string | null;
+      output_modalities?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      routable?: boolean;
+      status?: "active" | "coming_soon" | "inactive";
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    status?: string | null;
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+  }[];
+  object?: string;
+}> {
+  const { path, query, headers, body } = args;
+  const resolvedPath = "/rerank/models";
+  return client.request<{
+    data?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      input_types?: string[];
+      limits?: {
+        input_tokens?: number | null;
+        output_tokens?: number | null;
+      };
+      model?: string;
+      name?: string;
+      object?: string;
+      organization?: {
+        id?: string;
+        name?: string | null;
+      } | null;
+      output_modalities?: string[];
+      output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      providers?: {
+        endpoints?: string[];
+        id?: string;
+        input_modalities?: string[];
+        name?: string | null;
+        output_modalities?: string[];
+        parameter_specs?: {
+          [key: string]: {
+            alias_of?: string;
+            aliases?: string[];
+            always_on?: boolean;
+            default?: string | number | boolean;
+            dimensions?: {
+              aspect_ratios?: string[];
+              max?: number;
+              max_aspect_ratio?: string;
+              max_height?: number;
+              max_pixels?: number;
+              max_width?: number;
+              min?: number;
+              min_pixels?: number;
+              multiple_of?: number;
+            };
+            extra?: {
+              [key: string]: unknown;
+            };
+            format?: string;
+            formats?: string[];
+            item_types?: string[];
+            max?: number;
+            max_file_size_bytes?: number;
+            max_items?: number;
+            max_length?: number;
+            max_tokens?: number;
+            media?: "image" | "audio" | "video";
+            min?: number;
+            min_items?: number;
+            min_length?: number;
+            multiple_of?: number;
+            notes?: string;
+            open?: boolean;
+            options?: {
+              description?: string;
+              label?: string;
+              value: string | number | boolean;
+              [key: string]: unknown;
+            }[];
+            properties?: {
+              [key: string]: {
+                [key: string]: unknown;
+              };
+            };
+            provider_default?: string | number | boolean;
+            required?: boolean;
+            requires?: string[];
+            source?: {
+              url?: string;
+              verified_at?: string;
+            };
+            step?: number;
+            support_level?: string;
+            supported: boolean;
+            type?:
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+              | (
+                  | "string"
+                  | "integer"
+                  | "number"
+                  | "boolean"
+                  | "array"
+                  | "object"
+                  | "file"
+                )[];
+            upstream_name?: string;
+            upstream_values?: (string | number | boolean)[];
+            values?: (string | number | boolean)[];
+            when?: {
+              default?: string | number | boolean;
+              if: {
+                [key: string]: (string | number | boolean)[];
+              };
+              max?: number;
+              message?: string;
+              min?: number;
+              step?: number;
+              supported?: boolean;
+              values?: (string | number | boolean)[];
+            }[];
+          };
+        };
+        pricing?: {
+          [key: string]: unknown;
+        };
+        routable?: boolean;
+        status?: "active" | "coming_soon" | "inactive";
+        supported_parameters?: string[];
+        supported_parameters_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        supported_params?: string[];
+        supported_params_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+      }[];
+      status?: string | null;
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    object?: string;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
+export type ListSpeechModelsParams = {
+  path?: Record<string, never>;
+  query?: {
+    params?: string[];
+  };
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+ */
+export async function listSpeechModels(
+  client: Client,
+  args: ListSpeechModelsParams = {},
+): Promise<{
+  data?: {
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    input_types?: string[];
+    limits?: {
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+    };
+    model?: string;
+    name?: string;
+    object?: string;
+    organization?: {
+      id?: string;
+      name?: string | null;
+    } | null;
+    output_modalities?: string[];
+    output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    providers?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      name?: string | null;
+      output_modalities?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      routable?: boolean;
+      status?: "active" | "coming_soon" | "inactive";
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    status?: string | null;
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+  }[];
+  object?: string;
+}> {
+  const { path, query, headers, body } = args;
+  const resolvedPath = "/audio/speech/models";
+  return client.request<{
+    data?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      input_types?: string[];
+      limits?: {
+        input_tokens?: number | null;
+        output_tokens?: number | null;
+      };
+      model?: string;
+      name?: string;
+      object?: string;
+      organization?: {
+        id?: string;
+        name?: string | null;
+      } | null;
+      output_modalities?: string[];
+      output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      providers?: {
+        endpoints?: string[];
+        id?: string;
+        input_modalities?: string[];
+        name?: string | null;
+        output_modalities?: string[];
+        parameter_specs?: {
+          [key: string]: {
+            alias_of?: string;
+            aliases?: string[];
+            always_on?: boolean;
+            default?: string | number | boolean;
+            dimensions?: {
+              aspect_ratios?: string[];
+              max?: number;
+              max_aspect_ratio?: string;
+              max_height?: number;
+              max_pixels?: number;
+              max_width?: number;
+              min?: number;
+              min_pixels?: number;
+              multiple_of?: number;
+            };
+            extra?: {
+              [key: string]: unknown;
+            };
+            format?: string;
+            formats?: string[];
+            item_types?: string[];
+            max?: number;
+            max_file_size_bytes?: number;
+            max_items?: number;
+            max_length?: number;
+            max_tokens?: number;
+            media?: "image" | "audio" | "video";
+            min?: number;
+            min_items?: number;
+            min_length?: number;
+            multiple_of?: number;
+            notes?: string;
+            open?: boolean;
+            options?: {
+              description?: string;
+              label?: string;
+              value: string | number | boolean;
+              [key: string]: unknown;
+            }[];
+            properties?: {
+              [key: string]: {
+                [key: string]: unknown;
+              };
+            };
+            provider_default?: string | number | boolean;
+            required?: boolean;
+            requires?: string[];
+            source?: {
+              url?: string;
+              verified_at?: string;
+            };
+            step?: number;
+            support_level?: string;
+            supported: boolean;
+            type?:
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+              | (
+                  | "string"
+                  | "integer"
+                  | "number"
+                  | "boolean"
+                  | "array"
+                  | "object"
+                  | "file"
+                )[];
+            upstream_name?: string;
+            upstream_values?: (string | number | boolean)[];
+            values?: (string | number | boolean)[];
+            when?: {
+              default?: string | number | boolean;
+              if: {
+                [key: string]: (string | number | boolean)[];
+              };
+              max?: number;
+              message?: string;
+              min?: number;
+              step?: number;
+              supported?: boolean;
+              values?: (string | number | boolean)[];
+            }[];
+          };
+        };
+        pricing?: {
+          [key: string]: unknown;
+        };
+        routable?: boolean;
+        status?: "active" | "coming_soon" | "inactive";
+        supported_parameters?: string[];
+        supported_parameters_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        supported_params?: string[];
+        supported_params_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+      }[];
+      status?: string | null;
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    object?: string;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type ListSpendBlocksParams = {
   path?: Record<string, never>;
   query?: {
@@ -21160,6 +23704,515 @@ export async function listTeamModels(
   });
 }
 
+export type ListTranscriptionModelsParams = {
+  path?: Record<string, never>;
+  query?: {
+    params?: string[];
+  };
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+ */
+export async function listTranscriptionModels(
+  client: Client,
+  args: ListTranscriptionModelsParams = {},
+): Promise<{
+  data?: {
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    input_types?: string[];
+    limits?: {
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+    };
+    model?: string;
+    name?: string;
+    object?: string;
+    organization?: {
+      id?: string;
+      name?: string | null;
+    } | null;
+    output_modalities?: string[];
+    output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    providers?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      name?: string | null;
+      output_modalities?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      routable?: boolean;
+      status?: "active" | "coming_soon" | "inactive";
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    status?: string | null;
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+  }[];
+  object?: string;
+}> {
+  const { path, query, headers, body } = args;
+  const resolvedPath = "/audio/transcriptions/models";
+  return client.request<{
+    data?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      input_types?: string[];
+      limits?: {
+        input_tokens?: number | null;
+        output_tokens?: number | null;
+      };
+      model?: string;
+      name?: string;
+      object?: string;
+      organization?: {
+        id?: string;
+        name?: string | null;
+      } | null;
+      output_modalities?: string[];
+      output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      providers?: {
+        endpoints?: string[];
+        id?: string;
+        input_modalities?: string[];
+        name?: string | null;
+        output_modalities?: string[];
+        parameter_specs?: {
+          [key: string]: {
+            alias_of?: string;
+            aliases?: string[];
+            always_on?: boolean;
+            default?: string | number | boolean;
+            dimensions?: {
+              aspect_ratios?: string[];
+              max?: number;
+              max_aspect_ratio?: string;
+              max_height?: number;
+              max_pixels?: number;
+              max_width?: number;
+              min?: number;
+              min_pixels?: number;
+              multiple_of?: number;
+            };
+            extra?: {
+              [key: string]: unknown;
+            };
+            format?: string;
+            formats?: string[];
+            item_types?: string[];
+            max?: number;
+            max_file_size_bytes?: number;
+            max_items?: number;
+            max_length?: number;
+            max_tokens?: number;
+            media?: "image" | "audio" | "video";
+            min?: number;
+            min_items?: number;
+            min_length?: number;
+            multiple_of?: number;
+            notes?: string;
+            open?: boolean;
+            options?: {
+              description?: string;
+              label?: string;
+              value: string | number | boolean;
+              [key: string]: unknown;
+            }[];
+            properties?: {
+              [key: string]: {
+                [key: string]: unknown;
+              };
+            };
+            provider_default?: string | number | boolean;
+            required?: boolean;
+            requires?: string[];
+            source?: {
+              url?: string;
+              verified_at?: string;
+            };
+            step?: number;
+            support_level?: string;
+            supported: boolean;
+            type?:
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+              | (
+                  | "string"
+                  | "integer"
+                  | "number"
+                  | "boolean"
+                  | "array"
+                  | "object"
+                  | "file"
+                )[];
+            upstream_name?: string;
+            upstream_values?: (string | number | boolean)[];
+            values?: (string | number | boolean)[];
+            when?: {
+              default?: string | number | boolean;
+              if: {
+                [key: string]: (string | number | boolean)[];
+              };
+              max?: number;
+              message?: string;
+              min?: number;
+              step?: number;
+              supported?: boolean;
+              values?: (string | number | boolean)[];
+            }[];
+          };
+        };
+        pricing?: {
+          [key: string]: unknown;
+        };
+        routable?: boolean;
+        status?: "active" | "coming_soon" | "inactive";
+        supported_parameters?: string[];
+        supported_parameters_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        supported_params?: string[];
+        supported_params_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+      }[];
+      status?: string | null;
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    object?: string;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type ListVideoModelsParams = {
   path?: Record<string, never>;
   query?: {
@@ -21177,15 +24230,109 @@ export async function listVideoModels(
   args: ListVideoModelsParams = {},
 ): Promise<{
   data?: {
+    input_modalities?: string[];
     input_types?: string[];
     model?: string;
     name?: string;
+    output_modalities?: string[];
     output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
     pricing?: {
       [key: string]: unknown;
     };
     providers?: {
       id?: string;
+      input_modalities?: string[];
+      output_modalities?: string[];
       parameter_specs?: {
         [key: string]: {
           alias_of?: string;
@@ -21309,15 +24456,109 @@ export async function listVideoModels(
   const resolvedPath = "/videos/models";
   return client.request<{
     data?: {
+      input_modalities?: string[];
       input_types?: string[];
       model?: string;
       name?: string;
+      output_modalities?: string[];
       output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
       pricing?: {
         [key: string]: unknown;
       };
       providers?: {
         id?: string;
+        input_modalities?: string[];
+        output_modalities?: string[];
         parameter_specs?: {
           [key: string]: {
             alias_of?: string;
@@ -21460,15 +24701,109 @@ export async function listVideoModelsAlias(
   args: ListVideoModelsAliasParams = {},
 ): Promise<{
   data?: {
+    input_modalities?: string[];
     input_types?: string[];
     model?: string;
     name?: string;
+    output_modalities?: string[];
     output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
     pricing?: {
       [key: string]: unknown;
     };
     providers?: {
       id?: string;
+      input_modalities?: string[];
+      output_modalities?: string[];
       parameter_specs?: {
         [key: string]: {
           alias_of?: string;
@@ -21592,15 +24927,109 @@ export async function listVideoModelsAlias(
   const resolvedPath = "/video/generations/models";
   return client.request<{
     data?: {
+      input_modalities?: string[];
       input_types?: string[];
       model?: string;
       name?: string;
+      output_modalities?: string[];
       output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
       pricing?: {
         [key: string]: unknown;
       };
       providers?: {
         id?: string;
+        input_modalities?: string[];
+        output_modalities?: string[];
         parameter_specs?: {
           [key: string]: {
             alias_of?: string;

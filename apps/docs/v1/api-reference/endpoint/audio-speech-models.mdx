@@ -1,0 +1,9 @@
+---
+title: "List speech models"
+"og:image": "https://phaseo.app/og/dynamic?title=List%20speech%20models&pathname=/docs/v1/api-reference/endpoint/audio-speech-models"
+openapi: "/openapi/v1/openapi.yaml GET /audio/speech/models"
+---
+
+Returns the models you can call on `POST /v1/audio/speech`, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+
+Responses may be cached for five minutes. Send the last `ETag` in `If-None-Match` to get `304 Not Modified` when nothing has changed.

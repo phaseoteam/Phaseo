@@ -660,6 +660,11 @@ pub fn getSpendRule<T: Transport>(client: &Client<T>, path: &HashMap<String, Str
 	client.request("GET", &resolved_path, body)
 }
 
+pub fn getTranscriptionModel<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
+	let resolved_path = format!("/audio/transcriptions/models/{}/{}", path_segment(path.get("author").map(String::as_str).unwrap_or_default())?, path_segment(path.get("slug").map(String::as_str).unwrap_or_default())?);
+	client.request("GET", &resolved_path, body)
+}
+
 pub fn getVideo<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
 	let resolved_path = format!("/videos/{}", path_segment(path.get("video_id").map(String::as_str).unwrap_or_default())?);
 	client.request("GET", &resolved_path, body)
@@ -815,6 +820,11 @@ pub fn listDynamicRoutes<T: Transport>(client: &Client<T>, path: &HashMap<String
 	client.request("GET", &resolved_path, body)
 }
 
+pub fn listEmbeddingModels<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
+	let resolved_path = String::from("/embeddings/models");
+	client.request("GET", &resolved_path, body)
+}
+
 pub fn listEndpoints<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
 	let resolved_path = String::from("/endpoints");
 	client.request("GET", &resolved_path, body)
@@ -852,6 +862,11 @@ pub fn listGuardrailMembers<T: Transport>(client: &Client<T>, path: &HashMap<Str
 
 pub fn listGuardrails<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
 	let resolved_path = String::from("/guardrails");
+	client.request("GET", &resolved_path, body)
+}
+
+pub fn listImageModels<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
+	let resolved_path = String::from("/images/models");
 	client.request("GET", &resolved_path, body)
 }
 
@@ -940,6 +955,16 @@ pub fn listRateLimitPolicies<T: Transport>(client: &Client<T>, path: &HashMap<St
 	client.request("GET", &resolved_path, body)
 }
 
+pub fn listRerankModels<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
+	let resolved_path = String::from("/rerank/models");
+	client.request("GET", &resolved_path, body)
+}
+
+pub fn listSpeechModels<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
+	let resolved_path = String::from("/audio/speech/models");
+	client.request("GET", &resolved_path, body)
+}
+
 pub fn listSpendBlocks<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
 	let resolved_path = String::from("/spend-blocks");
 	client.request("GET", &resolved_path, body)
@@ -962,6 +987,11 @@ pub fn listSuccessorReplacements<T: Transport>(client: &Client<T>, path: &HashMa
 
 pub fn listTeamModels<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
 	let resolved_path = String::from("/models/me");
+	client.request("GET", &resolved_path, body)
+}
+
+pub fn listTranscriptionModels<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
+	let resolved_path = String::from("/audio/transcriptions/models");
 	client.request("GET", &resolved_path, body)
 }
 

@@ -1,0 +1,6 @@
+---
+title: "获取转录模型"
+openapi: "/zh-Hans/openapi/v1/openapi.localized.yaml GET /audio/transcriptions/models/{author}/{slug}"
+---
+
+按 `POST /v1/audio/transcriptions` 提供的方式返回一个模型。传入Phaseo模型ID或别名；响应始终包含Phaseo模型ID。此API不提供的模型会返回 `404`。

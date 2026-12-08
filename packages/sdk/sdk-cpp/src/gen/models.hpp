@@ -1376,6 +1376,49 @@ struct EndpointCatalogueResponse {
 	std::vector<std::string> sample_models;
 };
 
+struct EndpointModel {
+	std::vector<std::string> endpoints;
+	std::string id;
+	std::vector<std::string> input_modalities;
+	std::vector<std::string> input_types;
+	std::map<std::string, std::any> limits;
+	std::string model;
+	std::string name;
+	std::string object;
+	std::optional<std::map<std::string, std::any>> organization;
+	std::vector<std::string> output_modalities;
+	std::vector<std::string> output_types;
+	std::map<std::string, std::any> parameter_specs;
+	std::map<std::string, std::any> pricing;
+	std::vector<std::map<std::string, std::any>> providers;
+	std::optional<std::string> status;
+	std::vector<std::string> supported_parameters;
+	std::map<std::string, std::any> supported_parameters_detail;
+	std::vector<std::string> supported_params;
+	std::map<std::string, std::any> supported_params_detail;
+};
+
+struct EndpointModelProvider {
+	std::vector<std::string> endpoints;
+	std::string id;
+	std::vector<std::string> input_modalities;
+	std::optional<std::string> name;
+	std::vector<std::string> output_modalities;
+	std::map<std::string, std::any> parameter_specs;
+	std::map<std::string, std::any> pricing;
+	std::optional<bool> routable;
+	std::any status;
+	std::vector<std::string> supported_parameters;
+	std::map<std::string, std::any> supported_parameters_detail;
+	std::vector<std::string> supported_params;
+	std::map<std::string, std::any> supported_params_detail;
+};
+
+struct EndpointModelsResponse {
+	std::vector<std::map<std::string, std::any>> data;
+	std::string object;
+};
+
 struct ErrorFailureSampleItem {
 	std::optional<std::string> provider;
 	std::optional<bool> retryable;
@@ -4088,10 +4131,13 @@ struct VideoListResponse {
 };
 
 struct VideoModelCapability {
+	std::vector<std::string> input_modalities;
 	std::vector<std::string> input_types;
 	std::string model;
 	std::string name;
+	std::vector<std::string> output_modalities;
 	std::vector<std::string> output_types;
+	std::map<std::string, std::any> parameter_specs;
 	std::map<std::string, std::any> pricing;
 	std::vector<std::map<std::string, std::any>> providers;
 	std::string status;
@@ -4103,6 +4149,8 @@ struct VideoModelCapability {
 
 struct VideoModelProviderCapability {
 	std::string id;
+	std::vector<std::string> input_modalities;
+	std::vector<std::string> output_modalities;
 	std::map<std::string, std::any> parameter_specs;
 	std::vector<std::string> supported_parameters;
 	std::map<std::string, std::any> supported_parameters_detail;

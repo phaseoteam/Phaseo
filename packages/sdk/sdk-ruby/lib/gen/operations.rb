@@ -846,6 +846,14 @@ module Phaseo
         client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
       end
 
+      def self.getTranscriptionModel(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["author"].to_s)
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["slug"].to_s)
+        resolved_path = "/audio/transcriptions/models/#{URI.encode_uri_component(path["author"].to_s)}/#{URI.encode_uri_component(path["slug"].to_s)}"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
       def self.getVideo(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["video_id"].to_s)
@@ -1044,6 +1052,12 @@ module Phaseo
         client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
       end
 
+      def self.listEmbeddingModels(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        resolved_path = "/embeddings/models"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
       def self.listEndpoints(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         resolved_path = "/endpoints"
@@ -1091,6 +1105,12 @@ module Phaseo
       def self.listGuardrails(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         resolved_path = "/guardrails"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.listImageModels(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        resolved_path = "/images/models"
         client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
       end
 
@@ -1200,6 +1220,18 @@ module Phaseo
         client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
       end
 
+      def self.listRerankModels(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        resolved_path = "/rerank/models"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.listSpeechModels(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        resolved_path = "/audio/speech/models"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
       def self.listSpendBlocks(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         resolved_path = "/spend-blocks"
@@ -1228,6 +1260,12 @@ module Phaseo
       def self.listTeamModels(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         resolved_path = "/models/me"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.listTranscriptionModels(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        resolved_path = "/audio/transcriptions/models"
         client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
       end
 

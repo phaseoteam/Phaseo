@@ -964,6 +964,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmbeddingsResponse'
+  /embeddings/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listEmbeddingModels
+      summary: 埋め込みモデルを一覧表示
+      description: このAPIで使用できるモデルを、プロバイダーごとの料金、制限、対応パラメーター、入力・出力モダリティとともに返します。モデルIDはPhaseoのモデルIDです。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 対応パラメーターの任意フィルター。パラメーターを繰り返すか、カンマ区切りのリストを指定します。指定したパラメーターのうち少なくとも1つに対応するプロバイダーのみを返します。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: モデル一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /moderations:
     post:
       tags:
@@ -1045,6 +1070,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExtractionResponse'
+  /rerank/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listRerankModels
+      summary: リランクモデルを一覧表示
+      description: このAPIで使用できるモデルを、プロバイダーごとの料金、制限、対応パラメーター、入力・出力モダリティとともに返します。モデルIDはPhaseoのモデルIDです。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 対応パラメーターの任意フィルター。パラメーターを繰り返すか、カンマ区切りのリストを指定します。指定したパラメーターのうち少なくとも1つに対応するプロバイダーのみを返します。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: モデル一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /audio/speech:
     post:
       tags:
@@ -1066,6 +1116,31 @@ paths:
               schema:
                 type: string
                 format: binary
+  /audio/speech/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listSpeechModels
+      summary: 音声合成モデルを一覧表示
+      description: このAPIで使用できるモデルを、プロバイダーごとの料金、制限、対応パラメーター、入力・出力モダリティとともに返します。モデルIDはPhaseoのモデルIDです。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 対応パラメーターの任意フィルター。パラメーターを繰り返すか、カンマ区切りのリストを指定します。指定したパラメーターのうち少なくとも1つに対応するプロバイダーのみを返します。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: モデル一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /audio/transcriptions:
     post:
       tags:
@@ -1086,6 +1161,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AudioTranscriptionResponse'
+  /audio/transcriptions/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listTranscriptionModels
+      summary: 文字起こしモデルを一覧表示
+      description: このAPIで使用できるモデルを、プロバイダーごとの料金、制限、対応パラメーター、入力・出力モダリティとともに返します。モデルIDはPhaseoのモデルIDです。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 対応パラメーターの任意フィルター。パラメーターを繰り返すか、カンマ区切りのリストを指定します。指定したパラメーターのうち少なくとも1つに対応するプロバイダーのみを返します。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: モデル一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
+  /audio/transcriptions/models/{author}/{slug}:
+    get:
+      tags:
+        - Gateway
+      operationId: getTranscriptionModel
+      summary: 文字起こしモデルを取得
+      description: このAPIが提供する形で1つのモデルを返します。エイリアスはPhaseoのモデルIDに解決されます。
+      parameters:
+        - name: author
+          in: path
+          required: true
+          description: モデルの作者または組織のセグメントです。
+          schema:
+            type: string
+        - name: slug
+          in: path
+          required: true
+          description: モデル slug のセグメントです。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: モデル
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModel'
+        '404':
+          description: モデルが存在しないか、このAPIでは提供されていません。
   /audio/translations:
     post:
       tags:
@@ -1828,6 +1957,31 @@ paths:
             text/event-stream:
               schema:
                 type: string
+  /images/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listImageModels
+      summary: 画像モデルを一覧表示
+      description: このAPIで使用できるモデルを、プロバイダーごとの料金、制限、対応パラメーター、入力・出力モダリティとともに返します。モデルIDはPhaseoのモデルIDです。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 対応パラメーターの任意フィルター。パラメーターを繰り返すか、カンマ区切りのリストを指定します。指定したパラメーターのうち少なくとも1つに対応するプロバイダーのみを返します。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: モデル一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /videos:
     get:
       x-beta: true
@@ -16605,6 +16759,14 @@ components:
       properties:
         id:
           type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
         supported_params:
           type: array
           items:
@@ -16637,6 +16799,14 @@ components:
           type: array
           items:
             type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
         supported_params:
           type: array
           items:
@@ -16650,6 +16820,8 @@ components:
           $ref: '#/components/schemas/SupportedParameterDetails'
         supported_parameters_detail:
           $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
         providers:
           type: array
           items:
@@ -16667,6 +16839,142 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VideoModelCapability'
+    EndpointModelProvider:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - active
+            - coming_soon
+            - inactive
+        routable:
+          type: boolean
+        endpoints:
+          type: array
+          description: このAPIでこのモデルを提供する公開パス。
+          items:
+            type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
+        supported_params:
+          type: array
+          items:
+            type: string
+        supported_parameters:
+          type: array
+          description: supported_paramsの互換エイリアス。
+          items:
+            type: string
+        supported_params_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        supported_parameters_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
+        pricing:
+          type: object
+          description: このAPIにおけるこのプロバイダーのメーターごとの料金。
+          additionalProperties: true
+    EndpointModel:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Phaseo のモデル ID。`model` と同じです。
+        model:
+          type: string
+        object:
+          type: string
+          example: model
+        name:
+          type: string
+        organization:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              nullable: true
+        status:
+          type: string
+          nullable: true
+        endpoints:
+          type: array
+          description: このAPIでこのモデルを提供する公開パス。
+          items:
+            type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
+        input_types:
+          type: array
+          items:
+            type: string
+        output_types:
+          type: array
+          items:
+            type: string
+        limits:
+          type: object
+          properties:
+            input_tokens:
+              type: integer
+              nullable: true
+            output_tokens:
+              type: integer
+              nullable: true
+        supported_params:
+          type: array
+          items:
+            type: string
+        supported_parameters:
+          type: array
+          description: supported_paramsの互換エイリアス。
+          items:
+            type: string
+        supported_params_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        supported_parameters_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointModelProvider'
+        pricing:
+          type: object
+          description: 一覧のプロバイダーにおけるメーターごとの最低料金。
+          additionalProperties: true
+    EndpointModelsResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          example: list
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointModel'
     BatchModelProviderCapability:
       type: object
       properties:

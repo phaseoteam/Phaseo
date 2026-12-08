@@ -1,0 +1,8 @@
+---
+title: "Listar modelos de embeddings"
+openapi: "/es/openapi/v1/openapi.localized.yaml GET /embeddings/models"
+---
+
+Devuelve los modelos que puedes llamar en `POST /v1/embeddings`, con los precios, límites, parámetros admitidos y modalidades de entrada y salida de cada proveedor. Los ids de modelo son ids de modelo de Phaseo.
+
+Las respuestas pueden almacenarse en caché durante cinco minutos. Envía el último `ETag` en `If-None-Match` para recibir `304 Not Modified` cuando nada haya cambiado.

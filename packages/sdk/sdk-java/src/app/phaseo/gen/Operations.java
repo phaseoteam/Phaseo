@@ -655,6 +655,11 @@ public final class Operations {
 		return client.request("GET", resolvedPath, query, headers, body);
 	}
 
+	public static Object getTranscriptionModel(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+		String resolvedPath = "/audio/transcriptions/models/" + pathSegment(path != null && path.containsKey("author") ? path.get("author") : "") + "/" + pathSegment(path != null && path.containsKey("slug") ? path.get("slug") : "");
+		return client.request("GET", resolvedPath, query, headers, body);
+	}
+
 	public static Object getVideo(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/videos/" + pathSegment(path != null && path.containsKey("video_id") ? path.get("video_id") : "");
 		return client.request("GET", resolvedPath, query, headers, body);
@@ -810,6 +815,11 @@ public final class Operations {
 		return client.request("GET", resolvedPath, query, headers, body);
 	}
 
+	public static Object listEmbeddingModels(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+		String resolvedPath = "/embeddings/models";
+		return client.request("GET", resolvedPath, query, headers, body);
+	}
+
 	public static Object listEndpoints(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/endpoints";
 		return client.request("GET", resolvedPath, query, headers, body);
@@ -847,6 +857,11 @@ public final class Operations {
 
 	public static Object listGuardrails(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/guardrails";
+		return client.request("GET", resolvedPath, query, headers, body);
+	}
+
+	public static Object listImageModels(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+		String resolvedPath = "/images/models";
 		return client.request("GET", resolvedPath, query, headers, body);
 	}
 
@@ -935,6 +950,16 @@ public final class Operations {
 		return client.request("GET", resolvedPath, query, headers, body);
 	}
 
+	public static Object listRerankModels(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+		String resolvedPath = "/rerank/models";
+		return client.request("GET", resolvedPath, query, headers, body);
+	}
+
+	public static Object listSpeechModels(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+		String resolvedPath = "/audio/speech/models";
+		return client.request("GET", resolvedPath, query, headers, body);
+	}
+
 	public static Object listSpendBlocks(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/spend-blocks";
 		return client.request("GET", resolvedPath, query, headers, body);
@@ -957,6 +982,11 @@ public final class Operations {
 
 	public static Object listTeamModels(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/models/me";
+		return client.request("GET", resolvedPath, query, headers, body);
+	}
+
+	public static Object listTranscriptionModels(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+		String resolvedPath = "/audio/transcriptions/models";
 		return client.request("GET", resolvedPath, query, headers, body);
 	}
 

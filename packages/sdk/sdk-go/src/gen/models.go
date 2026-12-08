@@ -2067,6 +2067,49 @@ type EndpointCatalogueResponse struct {
 	SampleModels []string `json:"sample_models"`
 }
 
+type EndpointModel struct {
+	Endpoints *[]string `json:"endpoints,omitempty"`
+	Id *string `json:"id,omitempty"`
+	InputModalities *[]string `json:"input_modalities,omitempty"`
+	InputTypes *[]string `json:"input_types,omitempty"`
+	Limits *map[string]interface{} `json:"limits,omitempty"`
+	Model *string `json:"model,omitempty"`
+	Name *string `json:"name,omitempty"`
+	Object *string `json:"object,omitempty"`
+	Organization *map[string]interface{} `json:"organization,omitempty"`
+	OutputModalities *[]string `json:"output_modalities,omitempty"`
+	OutputTypes *[]string `json:"output_types,omitempty"`
+	ParameterSpecs *map[string]interface{} `json:"parameter_specs,omitempty"`
+	Pricing *map[string]interface{} `json:"pricing,omitempty"`
+	Providers *[]map[string]interface{} `json:"providers,omitempty"`
+	Status *string `json:"status,omitempty"`
+	SupportedParameters *[]string `json:"supported_parameters,omitempty"`
+	SupportedParametersDetail *map[string]interface{} `json:"supported_parameters_detail,omitempty"`
+	SupportedParams *[]string `json:"supported_params,omitempty"`
+	SupportedParamsDetail *map[string]interface{} `json:"supported_params_detail,omitempty"`
+}
+
+type EndpointModelProvider struct {
+	Endpoints *[]string `json:"endpoints,omitempty"`
+	Id *string `json:"id,omitempty"`
+	InputModalities *[]string `json:"input_modalities,omitempty"`
+	Name *string `json:"name,omitempty"`
+	OutputModalities *[]string `json:"output_modalities,omitempty"`
+	ParameterSpecs *map[string]interface{} `json:"parameter_specs,omitempty"`
+	Pricing *map[string]interface{} `json:"pricing,omitempty"`
+	Routable *bool `json:"routable,omitempty"`
+	Status *string `json:"status,omitempty"`
+	SupportedParameters *[]string `json:"supported_parameters,omitempty"`
+	SupportedParametersDetail *map[string]interface{} `json:"supported_parameters_detail,omitempty"`
+	SupportedParams *[]string `json:"supported_params,omitempty"`
+	SupportedParamsDetail *map[string]interface{} `json:"supported_params_detail,omitempty"`
+}
+
+type EndpointModelsResponse struct {
+	Data *[]map[string]interface{} `json:"data,omitempty"`
+	Object *string `json:"object,omitempty"`
+}
+
 type ErrorFailureSampleItem struct {
 	Provider *string `json:"provider,omitempty"`
 	Retryable *bool `json:"retryable,omitempty"`
@@ -5747,10 +5790,13 @@ type VideoListResponse struct {
 }
 
 type VideoModelCapability struct {
+	InputModalities *[]string `json:"input_modalities,omitempty"`
 	InputTypes *[]string `json:"input_types,omitempty"`
 	Model *string `json:"model,omitempty"`
 	Name *string `json:"name,omitempty"`
+	OutputModalities *[]string `json:"output_modalities,omitempty"`
 	OutputTypes *[]string `json:"output_types,omitempty"`
+	ParameterSpecs *map[string]interface{} `json:"parameter_specs,omitempty"`
 	Pricing *map[string]interface{} `json:"pricing,omitempty"`
 	Providers *[]map[string]interface{} `json:"providers,omitempty"`
 	Status *string `json:"status,omitempty"`
@@ -5762,6 +5808,8 @@ type VideoModelCapability struct {
 
 type VideoModelProviderCapability struct {
 	Id *string `json:"id,omitempty"`
+	InputModalities *[]string `json:"input_modalities,omitempty"`
+	OutputModalities *[]string `json:"output_modalities,omitempty"`
 	ParameterSpecs *map[string]interface{} `json:"parameter_specs,omitempty"`
 	SupportedParameters *[]string `json:"supported_parameters,omitempty"`
 	SupportedParametersDetail *map[string]interface{} `json:"supported_parameters_detail,omitempty"`

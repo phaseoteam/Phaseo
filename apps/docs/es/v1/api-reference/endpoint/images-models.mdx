@@ -1,0 +1,8 @@
+---
+title: "Listar modelos de imagen"
+openapi: "/es/openapi/v1/openapi.localized.yaml GET /images/models"
+---
+
+Devuelve los modelos que puedes llamar en `POST /v1/images/generations` y `POST /v1/images/edits`, con los precios, límites, parámetros admitidos y modalidades de entrada y salida de cada proveedor. Los ids de modelo son ids de modelo de Phaseo.
+
+Las respuestas pueden almacenarse en caché durante cinco minutos. Envía el último `ETag` en `If-None-Match` para recibir `304 Not Modified` cuando nada haya cambiado.
