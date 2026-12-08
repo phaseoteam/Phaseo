@@ -2,6 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "@/index";
 import { sharedCatalogueRevision, sharedModelPricingRows, sharedProviderAttemptHealthRows, sharedStealthProviderIds } from "@/models/shared-model-queries";
 
+// The model sections here are for a public model; models.visibility.test.ts covers the guard.
+vi.mock("@/models/public-visibility", () => ({
+	FREE_ROUTER_MODEL_ID: "phaseo/free",
+	resolvePublicModelId: async (_env: unknown, modelId: string) => modelId,
+}));
+
 const env = { ENV: "development" as const, SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "key" };
 afterEach(() => vi.unstubAllGlobals());
 
