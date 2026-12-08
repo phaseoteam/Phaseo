@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ModelOptionDescriptor } from "../../shared/workspace";
-import { settingsLabel, withSetting } from "./ModelSettings";
+import { orbitHiddenSettings, settingsLabel, withoutSettings, withSetting } from "./ModelSettings";
 
 const reasoning: ModelOptionDescriptor = { id: "reasoningEffort", label: "Reasoning", type: "select", options: [{ id: "low", label: "Low" }, { id: "medium", label: "Medium", isDefault: true }, { id: "high", label: "High" }] };
 const speed: ModelOptionDescriptor = { id: "serviceTier", label: "Speed", type: "select", options: [{ id: "default", label: "Standard", isDefault: true }, { id: "priority", label: "Fast" }] };
@@ -18,5 +18,11 @@ describe("model settings beside the model name", () => {
 	});
 	it("stores a default choice as unset, so the chat keeps following the model's default", () => {
 		expect(withSetting({ harness: "codex", model: "gpt", reasoningEffort: "high" }, reasoning, "medium").reasoningEffort).toBeUndefined();
+	});
+	it("puts the context window an Orbit doesn't ask about back at the model's default, keeping other settings", () => {
+		expect(withoutSettings({ harness: "claude", model: "opus-5-5", options: { contextWindow: "200k", effort: "high" } }, orbitHiddenSettings).options).toEqual({ effort: "high" });
+		expect(withoutSettings({ harness: "claude", model: "opus-5-5", options: { contextWindow: "200k" } }, orbitHiddenSettings).options).toBeUndefined();
+		const plain = { harness: "claude" as const, model: "opus-5-5", options: { effort: "high" } };
+		expect(withoutSettings(plain, orbitHiddenSettings)).toBe(plain);
 	});
 });

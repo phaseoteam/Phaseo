@@ -10,7 +10,7 @@ import { Input } from "../components/ui/input";
 import { Checkbox } from "../components/ui/checkbox";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
-import { ModelControl } from "../chat/ModelSettings";
+import { ModelControl, orbitHiddenSettings, withoutSettings } from "../chat/ModelSettings";
 import { selectionSettings } from "../chat/startChat";
 import { useModelPreferences, type ModelSelection } from "../lib/modelPreferences";
 import { useModels } from "../lib/useModels";
@@ -42,7 +42,7 @@ function NewOrbitForm({ asPrimary, onDone }: { asPrimary: boolean; onDone: () =>
 	const [name, setName] = useState("");
 	const [avatar, setAvatar] = useState<Avatar>(randomAvatar);
 	const [tone, setTone] = useState<OrbitTone>("friendly");
-	const [model, setModel] = useState<ModelSelection[]>(remembered ? [remembered] : []);
+	const [model, setModel] = useState<ModelSelection[]>(remembered ? [withoutSettings(remembered, orbitHiddenSettings)] : []);
 	const projects = pickerProjects(overview.projects.filter(project => !project.worktree && !isFactoryWorktree(project)), newChatProjectId);
 	const [projectId, setProjectId] = useState<string>();
 	const project = projects.find(value => value.id === projectId);
@@ -85,7 +85,7 @@ function NewOrbitForm({ asPrimary, onDone }: { asPrimary: boolean; onDone: () =>
 				<span className="text-xs text-muted-foreground">Change anything later by asking it, such as "be more playful" or "use a 📬 as your picture", or in its details.</span>
 			</div>
 			<div className="flex flex-col gap-1.5"><span className={label}>Model</span>
-				<div className="w-fit"><ModelControl selections={model} onChange={next => setModel(next.slice(0, 1))} onSettings={next => setModel([next])} disabled={busy} openEvent="phaseo:new-orbit-model" /></div>
+				<div className="w-fit"><ModelControl selections={model} onChange={next => setModel(next.slice(0, 1))} onSettings={next => setModel([next])} disabled={busy} openEvent="phaseo:new-orbit-model" hiddenSettings={orbitHiddenSettings} /></div>
 				<span className="text-xs text-muted-foreground">One of your subscriptions or your Phaseo API key. Its workers use the same model unless you pick another in its details.</span>
 			</div>
 			<div className="flex flex-col gap-1.5"><span className={label}>Project <span className="font-normal text-muted-foreground">(optional)</span></span>
