@@ -2,6 +2,7 @@ import { formatDateParts } from "@phaseo/app-kit/format";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, CircleCheck, Hourglass, LoaderCircle, Rocket, RotateCw, SearchIcon, ShieldCheck, Star, Zap } from "lucide-react";
+import { speedColour } from "./speedColour";
 import { runnableHarnesses, type Harness, type ModelOption } from "../../shared/workspace";
 import { usablePhaseoAccounts, useWorkspace } from "../app/workspace";
 import { favouriteModelsKey, mirrorModelPreferences, type ModelSelection } from "../lib/modelPreferences";
@@ -275,9 +276,9 @@ export function ModelPicker({ selections, onChange, multiple, disabled, classNam
 				? <><ModelStack models={selections} /><span className="truncate">{selections.length} models</span></>
 				: first ? <><span className="flex size-4 shrink-0 items-center justify-center [&_img]:size-4 [&_.harness-logo]:size-4"><ModelLogo model={knownModel(first.model) ?? { id: first.model, name: first.model }} harness={first.harness} /></span><span className="truncate">{label(first)}</span>
 					{settings?.label && <span data-model-settings className="-ml-0.5 shrink-0 text-muted-foreground group-hover:text-foreground group-data-popup-open:text-foreground">{settings.label}</span>}
-					{settings?.fast && settings.ultrafast && <Rocket aria-label="Ultrafast" className="size-3.5 shrink-0 text-amber-500" />}
-					{settings?.fast && !settings.ultrafast && <Zap aria-label="Fast" className={cn("size-3.5 shrink-0 fill-current", first.harness === "claude" ? "text-[#d97757]" : "text-amber-500")} />}
-					{settings?.flex && <Hourglass aria-label="Flex" className="size-3.5 shrink-0 text-sky-500" />}</>
+					{settings?.fast && settings.ultrafast && <Rocket aria-label="Ultrafast" className={cn("size-3.5 shrink-0", speedColour.ultrafast)} />}
+					{settings?.fast && !settings.ultrafast && <Zap aria-label="Fast" className={cn("size-3.5 shrink-0 fill-current", first.harness === "claude" ? speedColour.claude : speedColour.fast)} />}
+					{settings?.flex && <Hourglass aria-label="Flex" className={cn("size-3.5 shrink-0", speedColour.flex)} />}</>
 				: <span className="text-muted-foreground">Choose a model</span>}
 		</PopoverTrigger>
 		{/* Stays above or below the button and shrinks to fit below the title bar, rather than sliding sideways over the composer. */}

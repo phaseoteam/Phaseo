@@ -9,6 +9,7 @@ import { cn } from "../lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { optionHarnesses } from "./startChat";
 import { ModelPicker } from "./ModelPicker";
+import { speedColour } from "./speedColour";
 
 const effortLabels: Record<string, string> = { none: "None", minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra High", max: "Max", ultra: "Ultra" };
 export const effortLabel = (id: string) => effortLabels[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
@@ -139,7 +140,7 @@ export function SpeedControl({ selection, descriptors, onChange }: { selection: 
 			return <button key={option.id} type="button" role="radio" aria-checked={checked} title={"description" in option ? option.description : undefined}
 				onClick={() => change(descriptor.type === "boolean" ? option.id === "true" : option.id)}
 				className={cn("flex h-6 cursor-pointer items-center justify-center gap-1 rounded-md px-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", checked && "bg-background text-foreground shadow-xs")}>
-				{fast && (isUltrafast(descriptor, option.id) ? <Rocket aria-hidden className="size-3" /> : <Zap aria-hidden className="size-3 fill-current" />)}{isFlex(descriptor, option.id) && <Hourglass aria-hidden className="size-3" />}{option.label}
+				{fast && (isUltrafast(descriptor, option.id) ? <Rocket aria-hidden className={cn("size-3", speedColour.ultrafast)} /> : <Zap aria-hidden className={cn("size-3 fill-current", selection.harness === "claude" ? speedColour.claude : speedColour.fast)} />)}{isFlex(descriptor, option.id) && <Hourglass aria-hidden className={cn("size-3", speedColour.flex)} />}{option.label}
 			</button>;
 		})}
 	</div>;
@@ -173,8 +174,8 @@ export function ModelSettings({ selection, onChange, disabled }: { selection: Mo
 	return <DropdownMenu open={open} onOpenChange={setOpen}>
 		<DropdownMenuTrigger disabled={disabled} render={<button type="button" aria-label={`Model settings: ${label}${ultrafast ? ", ultrafast" : fast ? ", fast" : flex && named ? ", flex" : ""}`} title="Model settings"
 			className="flex h-8 max-w-56 shrink-0 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50 data-popup-open:bg-muted data-popup-open:text-foreground" />}>
-			{fast && (ultrafast ? <Rocket className="size-3.5 shrink-0 text-amber-500" /> : <Zap className={cn("size-3.5 shrink-0 fill-current", selection.harness === "claude" ? "text-[#d97757]" : "text-amber-500")} />)}
-			{flex && <Hourglass className="size-3.5 shrink-0 text-sky-500" />}
+			{fast && (ultrafast ? <Rocket className={cn("size-3.5 shrink-0", speedColour.ultrafast)} /> : <Zap className={cn("size-3.5 shrink-0 fill-current", selection.harness === "claude" ? speedColour.claude : speedColour.fast)} />)}
+			{flex && <Hourglass className={cn("size-3.5 shrink-0", speedColour.flex)} />}
 			<span className="truncate">{label}</span>
 			<ChevronDown className="size-3.5 shrink-0" />
 		</DropdownMenuTrigger>
