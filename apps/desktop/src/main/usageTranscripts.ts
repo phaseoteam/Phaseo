@@ -204,12 +204,16 @@ async function readCompressed(file: string, harness: "claude" | "codex", size: n
 	const state: TranscriptState = {};
 	let found: TranscriptUsage[] = [];
 	const lines = new TranscriptLines(harness, line => { const usage = transcriptLine(harness, line, state, roots); if (usage) found.push(usage); });
-	for await (const chunk of createReadStream(file, { highWaterMark: 1024 * 1024 }).pipe(createZstdDecompress({ chunkSize: 1024 * 1024 }))) {
-		signal?.throwIfAborted();
-		lines.push(chunk as Buffer);
-		if (found.length) { onUsage(found); found = []; }
-		await new Promise(resolve => setImmediate(resolve));
-	}
+	const source = createReadStream(file, { highWaterMark: 1024 * 1024 }), output = source.pipe(createZstdDecompress({ chunkSize: 1024 * 1024 }));
+	// Stopping mid-file (or a failed read) closes the file as well as the decompressor.
+	try {
+		for await (const chunk of output) {
+			signal?.throwIfAborted();
+			lines.push(chunk as Buffer);
+			if (found.length) { onUsage(found); found = []; }
+			await new Promise(resolve => setImmediate(resolve));
+		}
+	} finally { output.destroy(); source.destroy(); }
 	lines.end();
 	if (found.length) onUsage(found);
 	return { size, mtimeMs, offset: size, state };

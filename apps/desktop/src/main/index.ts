@@ -714,7 +714,7 @@ function accountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigr
 	workspaceRuntime.assertHarnessAvailable(harness);
 	if (purpose === "limits" && !usageAccess.allowed(harness)) return Promise.resolve(needsUsageAccessStatus());
 	const key = id ?? harness;
-	return accountStatusRuns.run(key, statusLane(purpose, usageAccess.allowed(harness)), () => startAccountStatus(harness, key, account, purpose));
+	return accountStatusRuns.run(key, () => statusLane(purpose, usageAccess.allowed(harness)), () => startAccountStatus(harness, key, account, purpose));
 }
 function startAccountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", key: string, account: Account | undefined, purpose: StatusPurpose) {
 	const id = account?.id;

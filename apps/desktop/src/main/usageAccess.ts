@@ -40,14 +40,16 @@ export type StatusPurpose = "status" | "limits" | "sign-in";
 export const statusLane = (purpose: StatusPurpose, allowed: boolean) => purpose === "sign-in" ? purpose : `${purpose}:${allowed ? "allowed" : "not allowed"}`;
 /**
  * Account checks in flight per login, one at a time. A check in the same lane (statusLane) joins the running one;
- * another lane waits for it and then runs its own.
+ * another lane waits for it and then runs its own. A waiting check takes its lane again when it starts, since the answer
+ * may have changed while it waited, so later checks join it only under the answer it actually ran with.
  */
 export class StatusRuns<T> {
 	private readonly runs = new Map<string, { lane: string; run: Promise<T> }[]>();
-	run(key: string, lane: string, start: () => Promise<T>): Promise<T> {
-		const list = this.runs.get(key) ?? [];
-		const same = list.find(entry => entry.lane === lane); if (same) return same.run;
-		const entry = { lane, run: list.length ? Promise.all(list.map(other => other.run.catch(() => undefined))).then(start) : start() };
+	run(key: string, lane: () => string, start: () => Promise<T>): Promise<T> {
+		const list = this.runs.get(key) ?? [], wanted = lane();
+		const same = list.find(entry => entry.lane === wanted); if (same) return same.run;
+		const entry = { lane: wanted } as { lane: string; run: Promise<T> };
+		entry.run = list.length ? Promise.all(list.map(other => other.run.catch(() => undefined))).then(() => { entry.lane = lane(); return start(); }) : start();
 		this.runs.set(key, [...list, entry]);
 		const remove = () => { const rest = (this.runs.get(key) ?? []).filter(value => value !== entry); if (rest.length) this.runs.set(key, rest); else this.runs.delete(key); };
 		void entry.run.then(remove, remove);

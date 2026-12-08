@@ -51,32 +51,45 @@ describe("usage access gate", () => {
 describe("account status runs", () => {
 	it("joins a check of the same purpose, and runs another purpose of its own after it", async () => {
 		const runs = new StatusRuns<string>(); const started: string[] = []; let finish!: (value: string) => void;
-		const signIn = runs.run("codex", "sign-in", () => { started.push("sign-in"); return new Promise(resolve => { finish = resolve; }); });
-		expect(runs.run("codex", "sign-in", async () => "never")).toBe(signIn);
-		const limits = runs.run("codex", "limits", async () => { started.push("limits"); return "limits read"; });
-		const other = runs.run("claude", "limits", async () => { started.push("claude"); return "claude read"; });
+		const signIn = runs.run("codex", () => "sign-in", () => { started.push("sign-in"); return new Promise(resolve => { finish = resolve; }); });
+		expect(runs.run("codex", () => "sign-in", async () => "never")).toBe(signIn);
+		const limits = runs.run("codex", () => "limits", async () => { started.push("limits"); return "limits read"; });
+		const other = runs.run("claude", () => "limits", async () => { started.push("claude"); return "claude read"; });
 		await other;
 		expect(started).toEqual(["sign-in", "claude"]);
 		finish("signed in");
 		expect(await Promise.all([signIn, limits])).toEqual(["signed in", "limits read"]);
 		expect(started).toEqual(["sign-in", "claude", "limits"]);
 		// Finished runs are forgotten, so the next check starts afresh.
-		expect(await runs.run("codex", "limits", async () => "again")).toBe("again");
+		expect(await runs.run("codex", () => "limits", async () => "again")).toBe("again");
 	});
 	it("a status check asked for after a grant doesn't join one that started without access", async () => {
 		const runs = new StatusRuns<string>(); let finish!: (value: string) => void;
-		const before = runs.run("claude", statusLane("status", false), () => new Promise(resolve => { finish = resolve; }));
-		const after = runs.run("claude", statusLane("status", true), async () => "limits read");
+		const before = runs.run("claude", () => statusLane("status", false), () => new Promise(resolve => { finish = resolve; }));
+		const after = runs.run("claude", () => statusLane("status", true), async () => "limits read");
 		expect(after).not.toBe(before);
-		expect(runs.run("claude", statusLane("status", false), async () => "never")).toBe(before);
+		expect(runs.run("claude", () => statusLane("status", false), async () => "never")).toBe(before);
 		expect(statusLane("sign-in", true)).toBe(statusLane("sign-in", false));
 		finish("needs access");
 		expect(await Promise.all([before, after])).toEqual(["needs access", "limits read"]);
 	});
+	it("a check queued while allowed but started after a refusal isn't joined once access is back", async () => {
+		const runs = new StatusRuns<string>(); let allowed = true, finishFirst!: (value: string) => void, finishQueued!: (value: string) => void;
+		const lane = () => statusLane("status", allowed);
+		const first = runs.run("claude", () => "sign-in", () => new Promise(resolve => { finishFirst = resolve; }));
+		const queued = runs.run("claude", lane, () => new Promise(resolve => { finishQueued = resolve; }));
+		allowed = false;
+		finishFirst("signed in"); await first; await new Promise(resolve => setImmediate(resolve));
+		allowed = true;
+		const restored = runs.run("claude", lane, async () => "limits read");
+		expect(restored).not.toBe(queued);
+		finishQueued("needs access");
+		expect(await Promise.all([queued, restored])).toEqual(["needs access", "limits read"]);
+	});
 	it("a failed check doesn't stop the one waiting behind it", async () => {
 		const runs = new StatusRuns<string>();
-		const failing = runs.run("codex", "status", async () => { throw new Error("CLI missing"); });
-		const waiting = runs.run("codex", "limits", async () => "read");
+		const failing = runs.run("codex", () => "status", async () => { throw new Error("CLI missing"); });
+		const waiting = runs.run("codex", () => "limits", async () => "read");
 		await expect(failing).rejects.toThrow("CLI missing");
 		expect(await waiting).toBe("read");
 	});
