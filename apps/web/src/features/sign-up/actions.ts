@@ -1,10 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
-import { serverAuthRedirectAction } from "@/lib/serverFn/actionMiddleware";
+import { serverAction, serverAuthRedirectAction } from "@/lib/serverFn/actionMiddleware";
 import { redirect } from '@/lib/navigation'
 import { createClient } from '@/utils/supabase/server'
 import { resolveAuthCallbackUrl } from '@/lib/auth/authOrigin'
 import { sanitizeReturnUrl } from '@/lib/auth/return-url'
-import { buildLocalizedAuthPath, readAuthLocale } from '@/lib/auth/localized-paths'
+import { finalizePostLogin } from '@/lib/auth/post-login'
+import { sendConfirmationEmail } from '@/lib/server/confirmationEmail'
+import {
+	buildLocalizedAuthPath,
+	readAuthLocale,
+	resolveAuthLocale,
+	withAuthLocale,
+} from '@/lib/auth/localized-paths'
 import type { PublicLocale } from '@/i18n/routing'
 
 const OAUTH_PROVIDERS = ['google', 'github', 'gitlab'] as const
@@ -82,7 +89,7 @@ export const handleEmailSignup = createServerFn({ method: "POST" })
 			const message = (error.message ?? '').toLowerCase()
 			if (message.includes('already registered') || message.includes('already exists')) {
 				// Keep outward response identical to avoid account enumeration.
-				if (inDialog) return { notice: 'check-email' as const }
+				if (inDialog) return { step: 'verify-email' as const }
 				redirect(
 					buildLocalizedAuthPath(locale, '/sign-in', {
 						signup: 'check-email',
@@ -96,11 +103,67 @@ export const handleEmailSignup = createServerFn({ method: "POST" })
 		if (data?.session) {
 			redirect(buildCallbackPath({ returnUrl: safeReturnUrl, type: 'email', locale }))
 		}
-		if (inDialog) return { notice: 'check-email' as const }
+		// The dialog asks for the 6-digit code from the confirmation email in place.
+		if (inDialog) return { step: 'verify-email' as const }
 		redirect(
 			buildLocalizedAuthPath(locale, '/sign-in', {
 				signup: 'check-email',
 				returnUrl: safeReturnUrl,
 			})
 		)
+	});
+
+const EMAIL_CODE_PATTERN = /^\d{6,10}$/
+
+/**
+ * Confirms a new account with the code from its confirmation email and signs it in.
+ * Works on any device: unlike the email link, it needs no cookie from the browser that signed up.
+ */
+export const verifyEmailCode = createServerFn({ method: "POST" })
+	.middleware([serverAction])
+	.validator((input: { email: string; code: string; returnUrl?: string; localeInput?: string }) => input)
+	.handler(async ({ data: input }) => {
+		const locale = resolveAuthLocale(input.localeInput)
+		const email = String(input.email ?? '').trim()
+		const code = String(input.code ?? '').replace(/\s+/g, '')
+		if (!email || !EMAIL_CODE_PATTERN.test(code)) return { error: 'invalid-code' as const }
+
+		const supabase = await createClient()
+		const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
+		if (error || !data.user) {
+			console.warn('Email code verification failed', {
+				message: error?.message ?? 'no user',
+				code: (error as { code?: string } | null)?.code ?? null,
+			})
+			return { error: 'invalid-code' as const }
+		}
+
+		try {
+			const result = await finalizePostLogin({
+				supabaseUser: supabase,
+				user: data.user,
+				session: data.session,
+				returnUrl: sanitizeReturnUrl(input.returnUrl, '/'),
+				source: 'server_action',
+			})
+			const redirectPath = result.redirectPath.startsWith('/auth/verify-mfa')
+				? withAuthLocale(result.redirectPath, locale)
+				: result.redirectPath
+			return { redirectPath }
+		} catch (postLoginError) {
+			console.error('Failed to finalize post-login state after email code', {
+				error: postLoginError instanceof Error ? postLoginError.message : String(postLoginError),
+			})
+			return { error: 'workspace-setup' as const }
+		}
+	});
+
+/** Sends a new confirmation email, with a fresh code (lib/server/confirmationEmail.ts). */
+export const resendEmailCode = createServerFn({ method: "POST" })
+	.middleware([serverAction])
+	.validator((input: { email: string; returnUrl?: string; localeInput?: string }) => input)
+	.handler(async ({ data: input }) => {
+		const email = String(input.email ?? '').trim()
+		if (!email) return { ok: true as const }
+		return sendConfirmationEmail(email, input.returnUrl, resolveAuthLocale(input.localeInput))
 	});
