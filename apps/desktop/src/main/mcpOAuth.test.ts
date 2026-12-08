@@ -112,6 +112,17 @@ describe("MCP OAuth sign-in", () => {
 		await expect(discoverOAuth(fetchImpl, resourceUrl)).rejects.toThrow("different issuer");
 	});
 
+	it("accepts an origin-only issuer that differs only by the root slash, as Google's does", async () => {
+		const google = "https://accounts.google.com", resource = "https://gmailmcp.googleapis.com/mcp/v1";
+		const fetchImpl = vi.fn(async (input: string | URL | Request) => {
+			const url = String(input);
+			if (url === "https://gmailmcp.googleapis.com/.well-known/oauth-protected-resource/mcp/v1") return json({ resource, authorization_servers: [`${google}/`], scopes_supported: ["https://www.googleapis.com/auth/gmail.readonly"] });
+			if (url.startsWith(`${google}/.well-known/`)) return json({ issuer: google, authorization_endpoint: `${google}/o/oauth2/v2/auth`, token_endpoint: "https://oauth2.googleapis.com/token", code_challenge_methods_supported: ["plain", "S256"], token_endpoint_auth_methods_supported: ["client_secret_post", "client_secret_basic"] });
+			return new Response("", { status: 404 });
+		}) as unknown as typeof fetch;
+		expect(await discoverOAuth(fetchImpl, resource)).toMatchObject({ resource, metadata: { issuer: google } });
+	});
+
 	it("discovers protected-resource then authorization-server metadata, and refuses metadata for another server", async () => {
 		const fake = fakeServers();
 		const found = await discoverOAuth(fake.fetchImpl, serverUrl, { resourceMetadata: "https://mcp.example.test/.well-known/oauth-protected-resource/mcp" });

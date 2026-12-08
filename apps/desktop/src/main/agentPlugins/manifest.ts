@@ -142,7 +142,7 @@ export function parseMcpServer(name: string, value: unknown, strict: boolean): M
 		if (typeof value.url !== "string") throw new Error("`url` is required.");
 		const url = new URL(value.url);
 		if (url.username || url.password || url.hash || !["https:", "http:"].includes(url.protocol) || (url.protocol === "http:" && !loopback(url.hostname))) throw new Error("Use an HTTPS URL, or HTTP on this computer, without credentials or a fragment.");
-		if (url.search) throw new Error("This app connects to MCP URLs without query parameters.");
+		// A query is allowed (Context7 tags its client with one): plugin configuration is visible package data, never a secret (§7.2.1).
 		const headers = stringRecord(value.headers, "headers"), names = Object.keys(headers);
 		if (names.some(header => !headerName.test(header) || /[\r\n\0]/.test(headers[header])) || new Set(names.map(header => header.toLowerCase())).size !== names.length) throw new Error("Headers must be valid and distinct.");
 		if (names.length > 20) throw new Error("Use up to 20 headers.");

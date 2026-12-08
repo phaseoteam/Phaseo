@@ -34,6 +34,9 @@ export type PluginConnection = { connection: McpConnection; headers?: Record<str
 export type PluginMcpSink = { syncPluginConnections(key: string, connections: PluginConnection[]): Promise<void> };
 /** OAuth clients Phaseo registered with services that don't let apps register themselves (Google), by name. */
 export type OAuthClients = Record<string, { clientId: string; clientSecret?: string }>;
+/** The credential vault (encrypted on this device), for the person's own OAuth client. */
+export type PluginSecrets = { get(id: string): Promise<string | undefined | null>; set(id: string, value: string): Promise<void> | void; remove(id: string): Promise<void> | void };
+const googleClientSecret = "agent-plugins:oauth-client:google";
 
 /** A stable connection ID for a plugin's server, so reinstalling keeps its sign-in and per-chat choices. */
 export function pluginConnectionId(key: string, server: string) {
@@ -57,7 +60,7 @@ export function serverOAuth(plugin: LoadedPlugin, server: string, clients: OAuth
 	const oauth = isObject(settings.oauth) ? settings.oauth : {}, client = typeof oauth.client === "string" ? clients[oauth.client] : undefined;
 	const declaredScope = typeof oauth.scope === "string" && oauth.scope.trim() && oauth.scope.length <= 1000 ? oauth.scope.trim() : undefined;
 	const scope = declaredScope ?? (spec?.transport === "http" ? spec.scope : undefined);
-	const value: McpOAuthSettings = { ...(client ? { clientId: client.clientId, ...(client.clientSecret ? { clientSecret: true } : {}) } : {}), ...(scope ? { scope } : {}), ...(settings.signIn === "required" ? { status: "needs-sign-in" as const } : {}) };
+	const value: McpOAuthSettings = { ...(client ? { clientId: client.clientId, ...(client.clientSecret ? { clientSecret: true } : {}) } : {}), ...(scope ? { scope } : {}), ...(settings.signIn === "required" ? { status: "needs-sign-in" as const, required: true } : {}) };
 	return Object.keys(value).length ? { oauth: value, ...(client?.clientSecret ? { clientSecret: client.clientSecret } : {}) } : {};
 }
 
@@ -79,7 +82,12 @@ export class AgentPluginService {
 	private readonly controller = new AbortController();
 	onChange?: () => void;
 
-	constructor(private readonly options: { root: string; bundledRoot?: string; mcp: PluginMcpSink; oauthClients?: OAuthClients; fetcher?: typeof fetch; git?: GitRunner; resolveCommand?: CommandResolver; now?: () => Date }) {}
+	/** The person's own Google client (Google Cloud Personal mode), from the vault; it wins over one built into the app. */
+	private googleClient?: { clientId: string; clientSecret?: string };
+
+	constructor(private readonly options: { root: string; bundledRoot?: string; mcp: PluginMcpSink; oauthClients?: OAuthClients; secrets?: PluginSecrets; fetcher?: typeof fetch; git?: GitRunner; resolveCommand?: CommandResolver; now?: () => Date }) {}
+
+	private clients(): OAuthClients { return { ...this.options.oauthClients, ...(this.googleClient ? { google: this.googleClient } : {}) }; }
 
 	private get root() { return this.options.root; }
 	private dataDirectory(key: string) { const { name, marketplace } = parsePluginKey(key); return path.join(this.root, "data", marketplace, name); }
@@ -94,6 +102,7 @@ export class AgentPluginService {
 				const value = JSON.parse(await readFile(path.join(this.root, "state.json"), "utf8")) as State;
 				if (value?.version === 1 && isObject(value.plugins)) this.state = { version: 1, plugins: value.plugins, marketplaces: Array.isArray(value.marketplaces) ? value.marketplaces.filter(item => isObject(item) && validMarketplaceId(item.id)) : [] };
 			} catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.warn("Plugin state could not be read; starting empty.", error); }
+			try { const saved = await this.options.secrets?.get(googleClientSecret); if (saved) this.googleClient = JSON.parse(saved) as { clientId: string; clientSecret?: string }; } catch { /* Set up again from Plugins. */ }
 			await this.registerBundled();
 			for (const source of this.marketplaceSources()) {
 				try { this.listings.set(source.id, JSON.parse(await readFile(path.join(this.root, "marketplaces", `${source.id}.json`), "utf8")) as Listing); } catch { /* Fetched on first refresh. */ }
@@ -130,7 +139,7 @@ export class AgentPluginService {
 			const plugin = await loadPlugin(record.directory, data, this.options.resolveCommand ?? defaultCommandResolver);
 			this.loaded.set(key, plugin);
 			// A plugin that is off has no live connections (they are archived, keeping sign-ins), so MCP servers stays uncluttered.
-			await this.options.mcp.syncPluginConnections(key, record.enabled ? pluginConnections(key, plugin, true, this.options.oauthClients) : []);
+			await this.options.mcp.syncPluginConnections(key, record.enabled ? pluginConnections(key, plugin, true, this.clients()) : []);
 		} catch (error) {
 			this.loaded.set(key, error instanceof Error ? error : new Error("The plugin could not be loaded."));
 			await this.options.mcp.syncPluginConnections(key, []);
@@ -158,7 +167,7 @@ export class AgentPluginService {
 			if (listing instanceof Error) return { id: source.id, name: source.name, url, plugins: [], error: listing.message };
 			return { id: source.id, name: source.name, url, fetchedAt: listing.fetchedAt, plugins: listing.entries.map(({ pluginSource: _source, ...entry }) => entry) };
 		});
-		return { plugins, marketplaces };
+		return { plugins, marketplaces, googleClient: this.googleClient ? "yours" : this.options.oauthClients?.google ? "built-in" : "none" };
 	}
 
 	/** Enabled plugins' skills, for the skill catalogues of every agent. */
@@ -185,6 +194,13 @@ export class AgentPluginService {
 					record.enabled = command.enabled; await this.save(); await this.reload(command.key); break;
 				}
 				case "uninstall": await this.uninstall(command.key); break;
+				case "set-google-client": case "clear-google-client": {
+					if (!this.options.secrets) throw new Error("Phaseo can't store the client secret on this device.");
+					if (command.type === "set-google-client") { this.googleClient = { clientId: command.clientId, ...(command.clientSecret ? { clientSecret: command.clientSecret } : {}) }; await this.options.secrets.set(googleClientSecret, JSON.stringify(this.googleClient)); }
+					else { this.googleClient = undefined; await this.options.secrets.remove(googleClientSecret); }
+					for (const key of Object.keys(this.state.plugins)) await this.reload(key);
+					break;
+				}
 				case "add-marketplace": await this.addMarketplace(command.url); break;
 				case "remove-marketplace": {
 					if (defaultMarketplaces.some(source => source.id === command.id)) throw new Error("Built-in marketplaces can't be removed.");

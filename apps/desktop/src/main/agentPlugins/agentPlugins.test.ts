@@ -209,6 +209,31 @@ describe("plugin service", () => {
 		write(root, "mcp.json", { $schema: mcpSchema, mcpServers: { gmail: { type: "streamable-http", url: "https://gmailmcp.googleapis.com/mcp/v1" } } });
 		const loaded = await loadPlugin(root, path.join(root, ".data"), resolver);
 		expect(pluginConnections("gmail@phaseo", loaded, true, { google: { clientId: "id.apps.googleusercontent.com", clientSecret: "s" } })[0]).toMatchObject({ connection: { oauth: { clientId: "id.apps.googleusercontent.com", clientSecret: true, scope: "https://www.googleapis.com/auth/gmail.readonly", status: "needs-sign-in" } }, clientSecret: "s" });
-		expect(pluginConnections("gmail@phaseo", loaded, true)[0].connection).toMatchObject({ oauth: { status: "needs-sign-in", scope: "https://www.googleapis.com/auth/gmail.readonly" } });
+		expect(pluginConnections("gmail@phaseo", loaded, true)[0].connection).toMatchObject({ oauth: { status: "needs-sign-in", required: true, scope: "https://www.googleapis.com/auth/gmail.readonly" } });
+	});
+	it("treats any plugin's Google Workspace server the same way, with Codex's scopes", async () => {
+		const root = temporary(); write(root, ".cursor-plugin/plugin.json", { name: "gmail", mcpServers: "./mcp.json" });
+		write(root, "mcp.json", { mcpServers: { gmail: { type: "http", url: "https://gmailmcp.googleapis.com/mcp/v1", scopes: ["https://www.googleapis.com/auth/gmail.readonly"] } } });
+		const loaded = await loadPlugin(root, path.join(root, ".data"), resolver);
+		expect(pluginConnections("gmail@cursor", loaded, true, { google: { clientId: "1234567-abc.apps.googleusercontent.com" } })[0].connection).toMatchObject({ oauth: { clientId: "1234567-abc.apps.googleusercontent.com", scope: "https://www.googleapis.com/auth/gmail.readonly", status: "needs-sign-in", required: true } });
+	});
+	it("keeps the person's own Google client in the vault and gives it to Google servers", async () => {
+		const root = temporary(), bundled = path.join(root, "bundled"), { saved, mcp } = sink(), vault = new Map<string, string>();
+		write(path.join(bundled, "gmail"), "plugin.json", { $schema: schema, name: "gmail", extensions: { "app.phaseo": { mcp: { gmail: { signIn: "required", oauth: { client: "google" } } } } } });
+		write(path.join(bundled, "gmail"), "mcp.json", { $schema: mcpSchema, mcpServers: { gmail: { type: "streamable-http", url: "https://gmailmcp.googleapis.com/mcp/v1" } } });
+		const secrets = { get: async (id: string) => vault.get(id), set: (id: string, value: string) => { vault.set(id, value); }, remove: (id: string) => { vault.delete(id); } };
+		const service = new AgentPluginService({ root: path.join(root, "data"), bundledRoot: bundled, mcp, secrets, resolveCommand: resolver });
+		await service.start(); await service.command({ type: "set-enabled", key: "gmail@phaseo", enabled: true });
+		expect(service.overview().googleClient).toBe("none");
+		expect(saved.get("gmail@phaseo")?.[0].connection).not.toHaveProperty("oauth.clientId");
+		await service.command({ type: "set-google-client", clientId: "1234567-abcdefghij.apps.googleusercontent.com", clientSecret: "GOCSPX-x" });
+		expect(service.overview().googleClient).toBe("yours");
+		expect(saved.get("gmail@phaseo")?.[0]).toMatchObject({ connection: { oauth: { clientId: "1234567-abcdefghij.apps.googleusercontent.com", clientSecret: true } }, clientSecret: "GOCSPX-x" });
+		// A restart reads it back from the vault.
+		const again = new AgentPluginService({ root: path.join(root, "data"), bundledRoot: bundled, mcp, secrets, resolveCommand: resolver });
+		await again.start();
+		expect(again.overview().googleClient).toBe("yours");
+		await again.command({ type: "clear-google-client" });
+		expect(vault.size).toBe(0);
 	});
 });

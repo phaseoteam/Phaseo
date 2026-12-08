@@ -112,6 +112,8 @@ export const ALLOWED_EXTERNAL_HOSTS = new Set([
 	"phaseo.app",
 	"docs.phaseo.app",
 	"github.com",
+	// Google Cloud's Personal mode page, where people make the OAuth client Google plugins sign in with.
+	"console.cloud.google.com",
 ]);
 
 export function isAllowedExternalUrl(value: string): boolean {

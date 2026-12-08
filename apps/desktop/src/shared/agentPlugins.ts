@@ -27,7 +27,12 @@ export type InstalledAgentPlugin = {
 export type MarketplacePlugin = { name: string; displayName: string; description?: string; category?: string; version?: string; author?: string; homepage?: string; source: string; unsupported?: string };
 export type MarketplaceListing = { id: string; name: string; url: string; plugins: MarketplacePlugin[]; error?: string; fetchedAt?: string };
 
-export type AgentPluginsOverview = { plugins: InstalledAgentPlugin[]; marketplaces: MarketplaceListing[] };
+/** Which Google OAuth client Google plugins sign in with: one built into this build, the person's own, or none yet. */
+export type GoogleClientState = "built-in" | "yours" | "none";
+export type AgentPluginsOverview = { plugins: InstalledAgentPlugin[]; marketplaces: MarketplaceListing[]; googleClient: GoogleClientState };
+/** Google Cloud's Personal mode: an OAuth client for just your own account, no app review, AI-agent setting on (desktop flow). */
+export const googlePersonalModeUrl = "https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=desktop&isAgent=true";
+export const validGoogleClientId = (value: string) => /^[0-9]{6,30}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com$/.test(value);
 
 export type AgentPluginCommand =
 	| { type: "list" }
@@ -38,7 +43,10 @@ export type AgentPluginCommand =
 	| { type: "set-enabled"; key: string; enabled: boolean }
 	| { type: "uninstall"; key: string }
 	| { type: "add-marketplace"; url: string }
-	| { type: "remove-marketplace"; id: string };
+	| { type: "remove-marketplace"; id: string }
+	/** The person's own Google OAuth client; the secret goes to the vault and is never sent back. */
+	| { type: "set-google-client"; clientId: string; clientSecret?: string }
+	| { type: "clear-google-client" };
 
 /** Plugin names: Agent Plugins 1.0 §5.5. Lowercase letters, digits, `-` and `.`, alphanumeric at both ends, no `--` or `..`. */
 export const validPluginName = (name: string) => name.length >= 1 && name.length <= 64 && /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(name) && !name.includes("--") && !name.includes("..");
@@ -70,6 +78,14 @@ export function validateAgentPluginCommand(value: unknown): AgentPluginCommand {
 			return { type: "add-marketplace", url: command.url.trim() };
 		}
 		case "remove-marketplace": if (!validMarketplaceId(command.id)) throw new Error("Invalid marketplace."); return { type: "remove-marketplace", id: command.id };
+		case "set-google-client": {
+			const clientId = typeof command.clientId === "string" ? command.clientId.trim() : "";
+			if (!validGoogleClientId(clientId)) throw new Error("Paste the client ID Google shows, ending in .apps.googleusercontent.com.");
+			const clientSecret = typeof command.clientSecret === "string" ? command.clientSecret.trim() : "";
+			if (clientSecret && !text(clientSecret, 500)) throw new Error("The client secret must be one line.");
+			return { type: "set-google-client", clientId, ...(clientSecret ? { clientSecret } : {}) };
+		}
+		case "clear-google-client": return { type: "clear-google-client" };
 		default: throw new Error("Invalid plugin command.");
 	}
 }

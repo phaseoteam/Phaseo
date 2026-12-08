@@ -1166,7 +1166,8 @@ export class WorkspaceRuntime {
 		const workspace = this.store.getOverview(); const previous = workspace.mcpConnections.find(value => value.id === command.connection.id);
 		// A plugin's server keeps what the plugin set (its command, env and folder); Settings changes its name, on/off and sign-in.
 		const owned = this.store.getMcpConnections().find(value => value.id === command.connection.id && value.plugin);
-		const connection: McpConnection = owned ? (owned.transport === "stdio" ? { ...owned, name: command.connection.name, enabled: command.connection.enabled, archived: command.connection.archived, projectId: command.connection.projectId } : command.connection.transport === "http" ? { ...command.connection, url: owned.url, plugin: owned.plugin } : owned) : command.connection;
+		if (command.connection.plugin && !owned) throw new Error("This server no longer belongs to a plugin.");
+		const connection: McpConnection = owned ? (owned.transport === "stdio" ? { ...owned, name: command.connection.name, enabled: command.connection.enabled, archived: command.connection.archived, projectId: command.connection.projectId } : command.connection.transport === "http" ? { ...command.connection, url: owned.url, plugin: owned.plugin, ...(owned.transport === "http" && owned.oauth?.required ? { oauth: { ...command.connection.oauth, required: true } } : {}) } : owned) : command.connection;
 		if (connection.projectId && !workspace.projects.some(project => project.id === connection.projectId)) throw new Error("Project no longer exists.");
 		if (!previous && workspace.mcpConnections.length >= 100) throw new Error("The workspace supports up to 100 MCP connections.");
 		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "antigravity"].includes(task.harness) && ((!connection.projectId || task.projectId === connection.projectId) || (previous && (!previous.projectId || task.projectId === previous.projectId))))) throw new Error("Stop affected tasks before changing their MCP connections.");
@@ -1191,7 +1192,8 @@ export class WorkspaceRuntime {
 			// A server someone turned off under MCP servers stays off while its plugin stays on.
 			const connection: McpConnection = previous && !previous.archived ? { ...declared, enabled: previous.enabled, ...(previous.projectId ? { projectId: previous.projectId } : {}) } : declared;
 			const withHeaders = await this.mcpHeaders.save(connection, headers, previous);
-			let stored = await this.mcpOAuth.save(withHeaders, clientSecret, previous);
+			const sameClient = previous?.transport === "http" && connection.transport === "http" && previous.oauth?.clientId === connection.oauth?.clientId && previous.oauth?.clientSecret;
+			let stored = await this.mcpOAuth.save(withHeaders, sameClient ? undefined : clientSecret, previous);
 			// Servers that need a sign-in but never answer 401 (Google's) say so up front, so Settings asks for one.
 			if (stored.transport === "http" && connection.transport === "http" && connection.oauth?.status === "needs-sign-in" && !stored.oauth?.status) stored = { ...stored, oauth: { ...stored.oauth, status: "needs-sign-in" } };
 			const changed = JSON.stringify(previous ? publicMcpConnection(previous) : undefined) !== JSON.stringify(publicMcpConnection(stored));

@@ -159,6 +159,12 @@ import { phaseoOAuthClients } from "./agentPlugins/oauthClients";
 import { validateAgentPluginCommand } from "../shared/agentPlugins";
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
+/**
+ * The plugins that ship with the app, next to dist/: found from this bundle, not app.getAppPath(), which is the scripts
+ * folder when a script launches the bundle. Packaged, they are unpacked from the archive (forge.config.cjs) so they can be
+ * listed and read like any folder.
+ */
+const bundledPluginsDirectory = () => path.join(currentDirectory, "..", "..", "plugins").replace(/([\\/])app\.asar([\\/])/, (_match, before: string, after: string) => `${before}app.asar.unpacked${after}`);
 const preloadPath = path.join(currentDirectory, "../preload/index.cjs");
 const rendererPath = path.join(currentDirectory, "../renderer/index.html");
 const developmentUrl = app.isPackaged ? undefined : process.env.PHASEO_DESKTOP_DEV_URL;
@@ -1665,7 +1671,7 @@ app.whenReady().then(() => {
 	// MCP sign-ins open in the person's browser, and only for addresses the sign-in found (https, see mcpOAuth.ts).
 	workspaceRuntime.mcpOAuth.open = url => { if (new URL(url).protocol !== "https:" && !/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error("The sign-in page must use HTTPS."); return shell.openExternal(url); };
 	// Plugins' MCP servers are saved as MCP connections; bundled plugins ship in the app's plugins folder.
-	const plugins = agentPlugins = new AgentPluginService({ root: path.join(app.getPath("userData"), "plugins"), bundledRoot: path.join(app.getAppPath(), "plugins"), mcp: { syncPluginConnections: (key, connections) => workspaceRuntime.syncPluginMcp(key, connections) }, oauthClients: phaseoOAuthClients });
+	const plugins = agentPlugins = new AgentPluginService({ root: path.join(app.getPath("userData"), "plugins"), bundledRoot: bundledPluginsDirectory(), mcp: { syncPluginConnections: (key, connections) => workspaceRuntime.syncPluginMcp(key, connections) }, oauthClients: phaseoOAuthClients, secrets: { get: id => vault.get(id), set: (id, value) => vault.set(id, value), remove: id => vault.remove(id) } });
 	plugins.onChange = () => { const overview = plugins.overview(); for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:plugins-changed", overview); };
 	setAgentPlugins(plugins);
 	void plugins.start().then(() => plugins.onChange?.(), error => { console.error("Plugins could not start.", error); });

@@ -19,7 +19,11 @@ export const stdioDirectory = (connection: Extract<McpConnection, { transport: "
  * entered their own OAuth client. Tokens, a registered client and `clientSecret`'s value stay in the vault (mcpOAuth.ts);
  * `status` is main's alone: a save never sets it.
  */
-export type McpOAuthSettings = { clientId?: string; clientSecret?: boolean; scope?: string; redirectPort?: number; status?: McpOAuthStatus };
+export type McpOAuthSettings = { clientId?: string; clientSecret?: boolean; scope?: string; redirectPort?: number; status?: McpOAuthStatus; required?: boolean };
+/*
+ * `required` (set by a plugin, agentPlugins/service.ts): the server needs a sign-in even though it never answers 401, as
+ * Google's Workspace servers answer 200 with an error, so a check that finds no 401 still says it needs one.
+ */
 /** needs-sign-in: the server answered 401 and nobody signed in; expired: a sign-in that no longer works (expired or revoked). */
 export type McpOAuthStatus = "needs-sign-in" | "signed-in" | "expired";
 /**
@@ -66,14 +70,16 @@ export function validateMcpCommand(value: unknown): McpCommand {
 	if (type !== "save") throw new Error("Invalid MCP command.");
 	const input = (value as Extract<McpCommand, { type: "save" }>).connection;
 	if (!input || !connectionId.test(input.id) || typeof input.name !== "string" || !input.name.trim() || input.name.length > 100 || typeof input.enabled !== "boolean" || (input.archived !== undefined && typeof input.archived !== "boolean") || (input.projectId !== undefined && (typeof input.projectId !== "string" || !input.projectId.trim() || input.projectId.length > 1000))) throw new Error("Invalid MCP connection.");
-	const common = { id: input.id, name: input.name.trim(), projectId: input.projectId, enabled: input.enabled, archived: input.archived };
+	// A plugin's server (main checks it really is one): its URL may carry a query, which is package data, not a secret.
+	const plugin = input.plugin && typeof input.plugin === "object" && line(input.plugin.key, 200) && line(input.plugin.server, 100) ? { key: input.plugin.key, server: input.plugin.server } : undefined;
+	const common = { id: input.id, name: input.name.trim(), projectId: input.projectId, enabled: input.enabled, archived: input.archived, ...(plugin ? { plugin } : {}) };
 	if (input.transport === "stdio") {
 		if (typeof input.executable !== "string" || !/^(?:[A-Za-z]:[\\/]|\/|\\\\)/.test(input.executable) || input.executable.length > 1000 || input.executable.includes("\0") || !Array.isArray(input.arguments) || input.arguments.length > 100 || input.arguments.some(value => typeof value !== "string" || value.length > 10000 || value.includes("\0"))) throw new Error("Use an absolute MCP executable path and valid arguments.");
 		return { type: "save", connection: { ...common, transport: "stdio", executable: input.executable, arguments: [...input.arguments] } };
 	}
 	if (input.transport !== "http" || typeof input.url !== "string" || input.url.length > 4000) throw new Error("Invalid MCP transport.");
 	const url = new URL(input.url);
-	if (url.username || url.password || url.search || url.hash || (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))) throw new Error("Use HTTPS or a local MCP URL without credentials or query parameters.");
+	if (url.username || url.password || (url.search && !plugin) || url.hash || (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))) throw new Error("Use HTTPS or a local MCP URL without credentials or query parameters.");
 	const names = input.secretHeaders ?? [], values = (value as Extract<McpCommand, { type: "save" }>).headers ?? {};
 	if (!Array.isArray(names) || names.length > maximumMcpHeaders || names.some(name => typeof name !== "string" || !headerName.test(name)) || new Set(names.map(name => name.toLowerCase())).size !== names.length) throw new Error(`Use up to ${maximumMcpHeaders} headers with distinct names made of letters, digits and - _ . characters.`);
 	if (!values || typeof values !== "object" || Array.isArray(values) || Object.entries(values).some(([name, header]) => !names.includes(name) || typeof header !== "string" || !header || header.length > 8000 || /[\r\n\0]/.test(header))) throw new Error("Header values must be single lines of up to 8,000 characters.");

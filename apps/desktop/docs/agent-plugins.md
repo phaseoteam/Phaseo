@@ -71,4 +71,15 @@ Installing clones with Git: a shallow, partial, sparse clone of just the plugin'
 
 ## Google sign-in
 
-Google's MCP servers have no dynamic client registration, so signing in needs an OAuth client registered in Google Cloud with the AI-agent setting on. Release builds set it with `PHASEO_GOOGLE_OAUTH_CLIENT_ID` (and `PHASEO_GOOGLE_OAUTH_CLIENT_SECRET` for a desktop client) at build time. Without one, enter your own client under the server's "Your own OAuth client" in MCP servers.
+Google's MCP servers have no dynamic client registration, so signing in needs an OAuth client of your own, with "Use this client for an AI-powered agent" on. Google's servers also answer 200 rather than 401 when you're signed out, so their connections carry `oauth.required` and stay marked "needs sign-in" until you sign in.
+
+There are two ways to get a client:
+
+- **Your own, through Google Cloud's Personal mode.** When a Google plugin is on and no client is set, its row on the Plugins page shows **Set up Google sign-in**.
+  1. **Open Google Cloud** opens Personal mode for a desktop client. It is a single page that makes a client for just your Google account, with no app review and the AI-agent setting on.
+  2. Paste the client ID and secret into the Plugins page.
+  3. They are stored encrypted in the credential vault and used for every Google plugin.
+  4. Plugins ▸ Google sign-in ▸ Forget removes them.
+- **Phaseo's, built into the app.** A release build can include one with `PHASEO_GOOGLE_OAUTH_CLIENT_ID` (and `PHASEO_GOOGLE_OAUTH_CLIENT_SECRET`). That needs Google's app verification before the Gmail scopes can go public. A personal client always wins over the built-in one.
+
+Sign-in to Google asks for `access_type=offline` with `prompt=consent`, so you get a refresh token instead of signing in again every hour. Google's resource metadata names the issuer `https://accounts.google.com/` while its own metadata says `https://accounts.google.com`. Origin-only issuers that differ only by that slash are treated as the same.
