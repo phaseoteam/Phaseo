@@ -15,7 +15,7 @@ const action = "h-6 rounded-md px-1.5 text-xs font-medium text-foreground hover:
  * Above the composer of a Grok CLI chat: Grok CLI is retired, so the chat continues with Grok Build (or any other agent
  * from the model picker) through the same handoff as switching a chat's agent. The new chat carries the conversation.
  */
-export function RetiredHarnessNotice({ task, onContinue }: { task: Task; onContinue: (selection: ModelSelection) => Promise<void> }) {
+export function RetiredHarnessNotice({ task, onContinue, onOpenChat }: { task: Task; onContinue: (selection: ModelSelection) => Promise<void>; /** Where there is no model picker (a side chat): opens the chat full size, where there is one. */ onOpenChat?: () => void }) {
 	const { overview, openSettings } = useWorkspace();
 	const [busy, setBusy] = useState(false);
 	if (!isRetiredChat(task) || task.archived) return null;
@@ -31,6 +31,6 @@ export function RetiredHarnessNotice({ task, onContinue }: { task: Task; onConti
 			{grokBuild
 				? <button type="button" disabled={busy} onClick={() => void continueOn(grokBuild)} className={action}>Continue on Grok Build</button>
 				: !hidden?.includes("cursor") && <button type="button" onClick={() => openSettings("accounts")} className={action}>Set up Grok Build</button>}
-			<button type="button" disabled={busy} onClick={() => window.dispatchEvent(new Event(openModelPickerEvent))} className={action}>Choose another agent</button>
+			<button type="button" disabled={busy} onClick={() => onOpenChat ? onOpenChat() : window.dispatchEvent(new Event(openModelPickerEvent))} className={action}>Choose another agent</button>
 		</>} />;
 }

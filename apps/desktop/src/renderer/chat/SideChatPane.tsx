@@ -16,6 +16,8 @@ import { Requests } from "./Requests";
 import { ComposerOverflowMenu, ModeBlock, PermissionMenu, type PermissionMode } from "./ComposerControls";
 import { useTaskDraft } from "./ChatView";
 import { isRetiredChat } from "./retiredHarness";
+import { RetiredHarnessNotice } from "./RetiredHarnessNotice";
+import type { ModelSelection } from "../lib/modelPreferences";
 
 /**
  * A side chat in the right pane: its conversation and its own message box, with Bring back, Delete and Close. It
@@ -33,7 +35,8 @@ export function SideChatPane({ id, onClose }: { id: string; onClose: () => void 
 	const editor = useComposerEditor({ value: draft.text, onChange: draft.setText, disabled: !snapshot, label: "Side chat message", placeholder: running ? "Queue a follow-up…" : "Ask a follow-up…" });
 	const menu = useComposerMenu({ editor, taskId: id, harness: snapshot?.harness, accountId: snapshot?.accountId, projectId: snapshot?.projectId });
 	const message = composeMessage(draft.text);
-	const canSend = !busy && Boolean(snapshot) && Boolean(message.text) && !message.attachments.length;
+	const retired = Boolean(snapshot && isRetiredChat(snapshot));
+	const canSend = !busy && Boolean(snapshot) && !retired && Boolean(message.text) && !message.attachments.length;
 	if (!snapshot) return <p className="p-4 text-xs text-muted-foreground">This side chat was deleted.</p>;
 	const blocker = task ? bringBackBlocker(task) : "Loading…";
 
@@ -57,6 +60,14 @@ export function SideChatPane({ id, onClose }: { id: string; onClose: () => void 
 		const next = state?.tasks.find(value => !known.has(value.id))?.id;
 		if (next) select(next);
 	}
+	/** A retired agent's side chat continues as a new chat on the chosen agent, carrying the conversation. */
+	async function continueOn(next: ModelSelection) {
+		if (!task) return;
+		const known = new Set(overview.tasks.map(value => value.id));
+		const state = await command({ type: "handoff", id, harness: next.harness, model: next.model, mode: task.mode, ...(task.projectId ? { projectId: task.projectId } : {}), ...(next.accountId ? { accountId: next.accountId } : {}), ...(task.permissionMode ? { permissionMode: task.permissionMode } : {}) });
+		const created = state?.tasks.find(value => !known.has(value.id))?.id;
+		if (created) { onClose(); select(created); }
+	}
 	const permission = task?.permissionMode ?? "supervised";
 	const setPermission = (permissionMode: PermissionMode) => void command({ type: "update-task", id, permissionMode });
 	const remove = () => { onClose(); deleteWithUndo(id, () => command({ type: "delete-task", id })); };
@@ -76,7 +87,8 @@ export function SideChatPane({ id, onClose }: { id: string; onClose: () => void 
 		</div>
 		{task ? <Conversation task={task} compact className="min-h-0 flex-1" onAttachment={setPreview} onBranch={isRetiredChat(task) ? undefined : messageId => void branch(messageId)}><Requests task={task} inlineQuestions /></Conversation> : <p className="min-h-0 flex-1 p-4 text-xs text-muted-foreground">Loading…</p>}
 		<div className="shrink-0 px-3 pt-2 pb-3">
-			<Composer editor={editor} menu={menu} shortcuts={false} onSubmit={() => void send()} canSend={canSend} running={running} onStop={() => void command({ type: "cancel", id })}
+			<Composer editor={editor} menu={retired ? undefined : menu} disabled={retired} shortcuts={false} onSubmit={() => void send()} canSend={canSend} running={running}
+				banners={task && retired ? <RetiredHarnessNotice task={task} onContinue={continueOn} onOpenChat={() => { onClose(); select(id); }} /> : undefined} onStop={() => void command({ type: "cancel", id })}
 				controls={snapshot.mode !== "chat" && <ModeBlock menu={<ComposerOverflowMenu permission={permission} onPermission={setPermission} />}><PermissionMenu value={permission} onChange={setPermission} /></ModeBlock>} />
 		</div>
 		{preview && <AttachmentPreview taskId={id} id={preview} onClose={() => setPreview(undefined)} />}

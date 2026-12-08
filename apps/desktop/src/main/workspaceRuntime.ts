@@ -997,9 +997,9 @@ export class WorkspaceRuntime {
 		const directory = path.join(this.directory, "secrets");
 		try { for (const name of readdirSync(directory)) { const file = path.join(directory, name); if (Date.now() - statSync(file).mtimeMs > secretLifetimeMs) rmSync(file, { force: true }); } } catch { /* No secret files yet. */ }
 	}
-	/** Top-level chats the last quit interrupted that have not run since, for the offer to continue them. */
+	/** Top-level chats the last quit interrupted that have not run since, for the offer to continue them. Retired agents' chats can't resume, so they continue elsewhere instead. */
 	quitInterrupted() {
-		return this.store.getOverview().tasks.filter(task => task.status === "interrupted" && !task.archived && !task.delegation).flatMap(task => { try { return this.store.getTask(task.id).interruptedByQuit ? [task.id] : []; } catch { return []; } });
+		return this.store.getOverview().tasks.filter(task => task.status === "interrupted" && !task.archived && !task.delegation && !retiredHarnesses.includes(task.harness)).flatMap(task => { try { return this.store.getTask(task.id).interruptedByQuit ? [task.id] : []; } catch { return []; } });
 	}
 	/** The last worktree cleanup, for Settings; kept until the app quits. */
 	lastWorktreeCleanup?: WorktreeCleanupReport;
