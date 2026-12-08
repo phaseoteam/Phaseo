@@ -76,7 +76,7 @@ export function ImageModelSettingsDialog({
 			: (schema.sizeOptions[0] ?? "1024x1024");
 		const quality = schema.qualityOptions.includes(settings.params.quality)
 			? settings.params.quality
-			: (schema.qualityOptions[0] ?? "");
+			: (schema.defaultQuality ?? schema.qualityOptions[0] ?? "");
 		const style =
 			schema.styleOptions.length === 0
 				? ""

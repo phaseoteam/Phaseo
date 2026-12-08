@@ -50,9 +50,15 @@ export type EmbeddingsRoomParams = {
 };
 
 type ImageModelSchema = {
-	variant: "dalle2" | "dalle3" | "gpt-image" | "hy-image" | "generic";
+	/**
+	 * `google-image`: `sizeOptions` are aspect ratios and `qualityOptions` are the
+	 * Gemini `imageSize` values (the room labels them as such).
+	 */
+	variant: "dalle2" | "dalle3" | "gpt-image" | "hy-image" | "google-image" | "generic";
 	sizeOptions: string[];
 	qualityOptions: string[];
+	/** Used when the stored quality isn't offered; the first quality option otherwise. */
+	defaultQuality?: string;
 	styleOptions: string[];
 	supportsBackground: boolean;
 	maxCount: number;
@@ -171,7 +177,38 @@ function applyVoiceParams(
 	};
 }
 
+// Gemini 3 Pro Image and 2.5 Flash Image take these 10 aspect ratios; the newer
+// Gemini image models (3.1 Flash Image, Nano Banana 2.1 and 3) add 1:4, 4:1, 1:8
+// and 8:1. Mirrors googleImageAspectRatios in the gateway's Google image endpoint.
+const GOOGLE_IMAGE_STANDARD_RATIOS = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"];
+const GOOGLE_IMAGE_EXTENDED_RATIOS = [...GOOGLE_IMAGE_STANDARD_RATIOS, "1:4", "4:1", "1:8", "8:1"];
+
+/** Gemini image models, which take an aspect ratio and an `imageSize` instead of pixel sizes. */
+function getGoogleImageSchema(modelId: string): ImageModelSchema | null {
+	const id = modelId.toLowerCase();
+	if (!/nano-banana|gemini[^/]*image/.test(id)) return null;
+	const legacy = /gemini-3-pro-image|gemini-2[.-]5-flash-image/.test(id);
+	const qualityOptions = /nano-banana-3/.test(id)
+		? ["1K", "2K", "4K", "8K"]
+		: /gemini-2[.-]5-flash-image/.test(id)
+			? []
+			: /gemini-3-pro-image/.test(id)
+				? ["1K", "2K", "4K"]
+				: ["512", "1K", "2K", "4K"];
+	return {
+		variant: "google-image",
+		sizeOptions: legacy ? GOOGLE_IMAGE_STANDARD_RATIOS : GOOGLE_IMAGE_EXTENDED_RATIOS,
+		qualityOptions,
+		defaultQuality: qualityOptions.includes("1K") ? "1K" : undefined,
+		styleOptions: [],
+		supportsBackground: false,
+		maxCount: 4,
+	};
+}
+
 export function getImageModelSchema(modelId: string): ImageModelSchema {
+	const google = getGoogleImageSchema(modelId);
+	if (google) return google;
 	if (modelIdIncludes(modelId, ["hy-image-v3.5-preview"])) {
 		return {
 			variant: "hy-image",
@@ -705,7 +742,7 @@ export function getDefaultImageRoomParams(modelId: string): ImageRoomParams {
 	const schema = getImageModelSchema(modelId);
 	return {
 		size: schema.sizeOptions[0] ?? "1024x1024",
-		quality: schema.qualityOptions[0] ?? "",
+		quality: schema.defaultQuality ?? schema.qualityOptions[0] ?? "",
 		style: schema.styleOptions[0] ?? "",
 		background: "auto",
 		n: 1,

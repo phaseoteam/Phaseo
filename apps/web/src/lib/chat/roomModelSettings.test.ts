@@ -24,6 +24,49 @@ describe("roomModelSettings", () => {
 		expect(schema.maxCount).toBe(1);
 	});
 
+	describe("Gemini image models", () => {
+		it("offers aspect ratios and image sizes, not pixel sizes", () => {
+			const schema = getImageModelSchema("google/gemini-nano-banana-3");
+			expect(schema.variant).toBe("google-image");
+			expect(schema.sizeOptions).toContain("16:9");
+			expect(schema.sizeOptions).toContain("8:1");
+			expect(schema.sizeOptions.some((size) => size.includes("x"))).toBe(false);
+			expect(schema.qualityOptions).toEqual(["1K", "2K", "4K", "8K"]);
+		});
+
+		it("lists each model's own image sizes and aspect ratios", () => {
+			expect(getImageModelSchema("google/nano-banana-3").qualityOptions).toEqual(["1K", "2K", "4K", "8K"]);
+			expect(getImageModelSchema("google/gemini-nano-banana-2.1").qualityOptions).toEqual(["512", "1K", "2K", "4K"]);
+			expect(getImageModelSchema("google/gemini-3.1-flash-image-preview").qualityOptions).toEqual(["512", "1K", "2K", "4K"]);
+			const pro = getImageModelSchema("google/gemini-3-pro-image-preview");
+			expect(pro.qualityOptions).toEqual(["1K", "2K", "4K"]);
+			expect(pro.sizeOptions).toHaveLength(10);
+			expect(pro.sizeOptions).not.toContain("1:8");
+			const flash25 = getImageModelSchema("google/gemini-2.5-flash-image");
+			expect(flash25.qualityOptions).toEqual([]);
+			expect(flash25.sizeOptions).toHaveLength(10);
+		});
+
+		it("defaults to a square 1K image and sends the ratio and size", () => {
+			const modelId = "google/gemini-nano-banana-2.1";
+			const params = getDefaultImageRoomParams(modelId);
+			expect(params.size).toBe("1:1");
+			expect(params.quality).toBe("1K");
+			expect(buildImageRequestOptions(modelId, { ...params, size: "16:9", quality: "4K", n: 2 })).toEqual({
+				size: "16:9",
+				quality: "4K",
+				n: 2,
+			});
+			// A pixel size left over from another model is dropped, not sent.
+			expect(buildImageRequestOptions(modelId, { ...params, size: "1024x1024" })).toEqual({ quality: "1K", n: 1 });
+		});
+
+		it("leaves other image models unchanged", () => {
+			expect(getImageModelSchema("openai/gpt-image-2.6-flare").variant).toBe("gpt-image");
+			expect(getImageModelSchema("google/imagen-4").variant).toBe("generic");
+		});
+	});
+
 	it("clamps image count to model max", () => {
 		const params = getDefaultImageRoomParams("openai/dall-e-3");
 		const request = buildImageRequestOptions("openai/dall-e-3", {

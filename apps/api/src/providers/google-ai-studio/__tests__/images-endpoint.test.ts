@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestRuntime, teardownTestRuntime } from "../../../../tests/helpers/runtime";
 import { installFetchMock, jsonResponse } from "../../../../tests/helpers/mock-fetch";
-import { exec as execImages, googleImageAspectRatios, toAspectRatio } from "../endpoints/images";
+import { exec as execImages, googleImageAspectRatios, toAspectRatio, toGeminiImageSize } from "../endpoints/images";
 
 const REQUEST_META = {
 	requestId: "req_test_google_images_1",
@@ -44,6 +44,12 @@ afterAll(() => {
 });
 
 describe("google-ai-studio images endpoint", () => {
+	it("maps the quality field to Gemini's imageSize, including Nano Banana 3's 8K", () => {
+		expect(["512", "1k", "2K", " 4k ", "8K", "8k"].map(toGeminiImageSize)).toEqual(["512", "1K", "2K", "4K", "8K", "8K"]);
+		expect(toGeminiImageSize("hd")).toBeUndefined();
+		expect(toGeminiImageSize(undefined)).toBeUndefined();
+	});
+
 	it("routes gemini image models through generateContent and forces image-only modality", async () => {
 		let capturedUrl = "";
 		let capturedBody: any = null;

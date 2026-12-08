@@ -130,13 +130,15 @@ export function toAspectRatio(size: string | undefined, allowed: readonly string
     return closestSupportedAspectRatio(width, height, allowed);
 }
 
-function toGeminiImageSize(quality: string | undefined): "512" | "1K" | "2K" | "4K" | undefined {
+// 8K is Nano Banana 3's top size (8192x8192, 11,340 output tokens), per Google's AI Studio card.
+export function toGeminiImageSize(quality: string | undefined): "512" | "1K" | "2K" | "4K" | "8K" | undefined {
     if (!quality) return undefined;
     const normalized = quality.trim().toUpperCase();
     if (normalized === "512") return "512";
     if (normalized === "1K") return "1K";
     if (normalized === "2K") return "2K";
     if (normalized === "4K") return "4K";
+    if (normalized === "8K") return "8K";
     return undefined;
 }
 
