@@ -796,6 +796,44 @@ describe("buildProviderSections", () => {
 			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
 		).toEqual([expect.objectContaining({ price: 2.5, currentPrice: 2.5, trend: "flat" })]);
 
+		// An app-only promotion at the new price does not hide a general change.
+		provider.pricing_rules = [
+			{ ...search, price_per_unit: 5 },
+			{ ...search, id: "web-search-app-promo", priority: 200, match: [{ op: "eq", path: "client_id", value: "claude-code" }] },
+			{ ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null },
+		];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toEqual([expect.objectContaining({ price: 2.5, effectiveFrom: "2026-12-16T08:00:00.000Z" })]);
+
+		// Window prices stored as strings still match.
+		provider.pricing_rules = [
+			{ ...search, time_windows: peak(3) },
+			{ ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null, time_windows: [{ ...peak(3)[0]!, price_per_unit: "3" }] },
+		];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toBeUndefined();
+
+		// A still-active higher-priority rule outranks a later lower-priority one.
+		provider.pricing_rules = [search, {
+			...search,
+			id: "web-search-v2-priority",
+			priority: 200,
+			effective_from: "2026-12-16T08:00:00.000Z",
+			effective_to: null,
+		}, {
+			...search,
+			id: "web-search-v3-fallback",
+			priority: 100,
+			price_per_unit: 3,
+			effective_from: "2027-01-01T00:00:00.000Z",
+			effective_to: null,
+		}];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toBeUndefined();
+
 		provider.pricing_rules = [search, { ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null }];
 		expect(
 			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,

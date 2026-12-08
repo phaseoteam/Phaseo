@@ -1123,11 +1123,19 @@ export function buildProviderSections(
         }
         // A flat price now can still hide a change in another time window, so
         // only treat the rule as unchanged when the whole schedule matches.
+        // Window prices may be stored as numbers or strings.
+        const scheduleKey = (rule: any) =>
+            JSON.stringify(
+                (Array.isArray(rule?.time_windows) ? rule.time_windows : []).map((window: any) => ({
+                    ...window,
+                    price_per_unit: Number(window?.price_per_unit),
+                })),
+            );
         const unchanged =
             trend === "flat" &&
             Number(upcomingRule.price_per_unit) === Number(currentCandidate?.price_per_unit) &&
-            JSON.stringify(upcomingRule.time_windows ?? []) ===
-                JSON.stringify(currentCandidate?.time_windows ?? []);
+            JSON.stringify(upcomingRule.match ?? []) === JSON.stringify(currentCandidate?.match ?? []) &&
+            scheduleKey(upcomingRule) === scheduleKey(currentCandidate);
         const change: UpcomingPricingChange = {
             sectionKey,
             title,
@@ -1162,13 +1170,22 @@ export function buildProviderSections(
 
         // Show the first scheduled rule that actually changes the price. A
         // later version that repeats today's price is not an upcoming change.
-        // Rules are sorted by start time, then priority, so only the first rule
-        // at each start time takes effect.
-        const seenStarts = new Set<number | null>();
+        // Rules are sorted by start time, then priority. Skip a rule that an
+        // earlier scheduled rule still outranks when it starts, because it
+        // never takes effect then.
+        const checked: any[] = [];
         for (const upcomingRule of upcomingRules) {
-            const startMs = toMs(upcomingRule.effective_from);
-            if (seenStarts.has(startMs)) continue;
-            seenStarts.add(startMs);
+            const startMs = toMs(upcomingRule.effective_from) ?? Infinity;
+            const outranked = checked.some((earlier) => {
+                const earlierStart = toMs(earlier.effective_from) ?? Infinity;
+                const earlierEnd = toMs(earlier.effective_to) ?? Infinity;
+                if (earlierEnd <= startMs) return false;
+                return earlierStart === startMs
+                    ? earlier.priority >= upcomingRule.priority
+                    : earlier.priority > upcomingRule.priority;
+            });
+            checked.push(upcomingRule);
+            if (outranked) continue;
             const result = buildUpcomingChange(upcomingRule, currentRules);
             if (!result || result.unchanged) continue;
             upcomingChanges.push(result.change);
