@@ -123,7 +123,7 @@ function PaceChart({ pace, now }: { pace: TodayPace; now: Date }) {
 	return <figure className="flex flex-col gap-2" aria-label="Cost today against your usual, by hour">
 		<figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-muted-foreground">
 			<span className="flex items-center gap-1.5"><span aria-hidden className="h-0.5 w-3 rounded-sm bg-foreground" />Today</span>
-			{pace.basedOn > 0 && <span className="flex items-center gap-1.5"><span aria-hidden className="h-0.5 w-3 rounded-sm bg-muted-foreground/50" />Usual, averaged over {pace.basedOn === 1 ? "1 day" : `${pace.basedOn} days`}<span className="tabular-nums">· {money(usual.at(-1)![1])} a day</span></span>}
+			{pace.basedOn > 0 && <span className="flex items-center gap-1.5"><span aria-hidden className="h-0.5 w-3 rounded-sm bg-muted-foreground/50" />Usual, averaged over {pace.basedOn === 1 ? "1 day" : `${pace.basedOn} days`}<span className="tabular-nums">({money(usual.at(-1)![1])} a day)</span></span>}
 		</figcaption>
 		<div className="relative mt-3 h-40" onMouseLeave={() => setHover(undefined)}
 			onMouseMove={event => { const box = event.currentTarget.getBoundingClientRect(); setHover(Math.min(24, Math.max(0, (event.clientX - box.left) / box.width * 24))); }}>
@@ -277,11 +277,11 @@ export function Usage() {
 							<div className="flex flex-col gap-1">
 								<span className="text-xs text-muted-foreground">{metric === "cost" ? "Cost" : "Tokens"} {periodLabel}</span>
 								<span className="text-4xl font-semibold tracking-tight tabular-nums">{metric === "cost" ? money(shown.total.costNanos) : tokens(shown.total.tokens)}</span>
-								{metric === "cost" ? <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">{money(shown.total.chargedNanos)} charged · {money(shown.total.estimateNanos)} API estimate
+								{metric === "cost" ? <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">{money(shown.total.chargedNanos)} charged and {money(shown.total.estimateNanos)} API estimate
 									<Tip label={`Phaseo's charges are what you paid. Claude Code and Codex aren't billed per request: their history is read from their transcripts on this computer and priced at Phaseo's catalogue rates, to show what it would cost through the API.${shown.total.unpricedTokens ? ` ${percent(shown.total.unpricedTokens, shown.total.tokens)} of tokens have no price and aren't counted.` : ""}`}><Info aria-label="About the estimate" className="size-3 shrink-0" /></Tip></span>
-									: <span className="text-xs text-muted-foreground tabular-nums">{shown.total.chats === 1 ? "1 chat" : `${shown.total.chats} chats`} · {money(shown.total.costNanos)}</span>}
+									: <span className="text-xs text-muted-foreground tabular-nums">{shown.total.chats === 1 ? "1 chat" : `${shown.total.chats} chats`}, {money(shown.total.costNanos)}</span>}
 								{metric === "cost" && pace && <p className="mt-1 text-sm">{paceText(pace.cumulative.at(-1) ?? 0, pace)}</p>}
-								{metric === "cost" && pace && pace.basedOn > 0 && <p className="text-xs text-muted-foreground tabular-nums">About {money(pace.forecast)} by midnight at your usual pace · usual by now {money(pace.usualByNow)}</p>}
+								{metric === "cost" && pace && pace.basedOn > 0 && <p className="text-xs text-muted-foreground tabular-nums">About {money(pace.forecast)} by midnight at your usual pace, usual by now {money(pace.usualByNow)}</p>}
 							</div>
 							<div className="flex flex-col gap-0.5">
 								{shown.harnesses.slice().sort((a, b) => sortKey(b) - sortKey(a)).map(harness => <div key={harness.harness} className="flex items-start gap-2.5 py-1.5">
@@ -289,7 +289,7 @@ export function Usage() {
 									<span aria-hidden className="mt-0.5 flex size-4 shrink-0 items-center justify-center [&_.harness-logo]:size-3.5 [&_img]:size-3.5"><HarnessLogo harness={harness.harness as Harness} /></span>
 									<span className="min-w-0 flex-1">
 										<span className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-sm">{harnessName(harness.harness)}</span><span className="text-sm font-medium tabular-nums">{amount(harness)}</span></span>
-										<span className="block truncate text-2xs text-muted-foreground tabular-nums">{metric === "cost" ? `${percent(harness.costNanos, shown.total.costNanos)} of cost · ${harness.harness === "phaseo" ? "charged" : "API estimate"}` : `${percent(harness.tokens, shown.total.tokens)} of tokens · ${money(harness.costNanos)}`} · {harness.chats === 1 ? "1 chat" : `${harness.chats} chats`}</span>
+										<span className="block truncate text-2xs text-muted-foreground tabular-nums">{metric === "cost" ? `${percent(harness.costNanos, shown.total.costNanos)} of cost (${harness.harness === "phaseo" ? "charged" : "API estimate"})` : `${percent(harness.tokens, shown.total.tokens)} of tokens, ${money(harness.costNanos)}`}, {harness.chats === 1 ? "1 chat" : `${harness.chats} chats`}</span>
 									</span>
 								</div>)}
 								{!shown.harnesses.length && <p className="py-1.5 text-xs text-muted-foreground">No usage {periodLabel}.</p>}

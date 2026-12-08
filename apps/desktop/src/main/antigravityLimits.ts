@@ -41,7 +41,7 @@ export function parseAntigravityLimits(stdout: string): Quota[] {
 		if (short && weekly) quotas.push({ id: short.id, name: groupName, primary: short.window, secondary: weekly.window, spendControlReached: null });
 		for (const bucket of windows) {
 			if (short && weekly && (bucket === short || bucket === weekly)) continue;
-			const label = bucket.window.windowDurationMins === null && bucket.label ? `${groupName} · ${bucket.label}` : groupName;
+			const label = bucket.window.windowDurationMins === null && bucket.label ? `${groupName} (${bucket.label})` : groupName;
 			quotas.push({ id: bucket.id, name: label, primary: bucket.window, secondary: null, spendControlReached: null });
 		}
 	}

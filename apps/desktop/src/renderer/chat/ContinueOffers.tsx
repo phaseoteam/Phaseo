@@ -59,12 +59,9 @@ export function useContinueOffers(current: ModelSelection | undefined, enabled =
 	return { exhausted, resetsAt, offers };
 }
 
-/** One link per offer, "Continue on Work login" or "Continue on Phaseo Claude Sonnet 4.5 at $3/$15 per million tokens". */
+/** One link per offer, "Continue on Work login" or "Continue on Phaseo Claude Sonnet 4.5 at $3/$15 per million tokens"; the row's gap spaces them. */
 export function ContinueOfferLinks({ offers, verb, busy, onChoose }: { offers: ContinueOffer[]; verb: string; busy?: boolean; onChoose: (offer: ContinueOffer) => void }) {
-	return <>{offers.map(offer => <span key={offer.key} className="contents">
-		<span aria-hidden>·</span>
-		<button type="button" disabled={busy} onClick={() => onChoose(offer)} className="font-medium text-foreground hover:underline disabled:text-muted-foreground disabled:no-underline">
-			{verb} {offer.label}{offer.price && <span className="font-normal text-muted-foreground">{offer.price}</span>}
-		</button>
-	</span>)}</>;
+	return <>{offers.map(offer => <button key={offer.key} type="button" disabled={busy} onClick={() => onChoose(offer)} className="font-medium text-foreground hover:underline disabled:text-muted-foreground disabled:no-underline">
+		{verb} {offer.label}{offer.price && <span className="font-normal text-muted-foreground">{offer.price}</span>}
+	</button>)}</>;
 }

@@ -77,63 +77,85 @@ export function importableHubs(userData = path.join(homedir(), ".t3", "userdata"
 	});
 }
 
+/** A hub's address as it is saved: the origin, so "http://host:8317/" and "http://host:8317" are one hub. */
+const hubOrigin = (address: string) => { try { return new URL(address.includes("://") ? address : `http://${address}`).origin; } catch { return undefined; } };
+
 export class UsageHubs {
 	private hubs: UsageHub[];
-	/** Imported hubs that were removed here, by address, so they aren't connected again on their own. */
-	private declined: string[];
-	private importedConnected?: Promise<void>;
+	/** Adds, imports and removals run one at a time, so a click racing another never saves an address twice. */
+	private changes: Promise<unknown> = Promise.resolve();
 	/** Plans rarely change, so each account's profile is read once per launch. */
 	private readonly plans = new Map<string, string | null>();
 	constructor(private readonly file: string, private readonly secrets: HubSecrets, private readonly fetcher: Fetch = fetch, private readonly found: () => ReturnType<typeof importableHubs> = () => importableHubs()) {
-		// The file was a bare list of hubs before it remembered removed ones.
+		// The file was a bare list of hubs, then also listed removed ones while found hubs were connected on their own.
 		let stored: unknown;
 		try { stored = JSON.parse(readFileSync(file, "utf8")) as unknown; } catch { stored = []; }
-		const hubs = Array.isArray(stored) ? stored : object(stored).hubs, declined = object(stored).declined;
+		const hubs = Array.isArray(stored) ? stored : object(stored).hubs;
 		this.hubs = Array.isArray(hubs) ? hubs.filter((hub): hub is UsageHub => typeof hub?.id === "string" && typeof hub?.url === "string" && typeof hub?.label === "string") : [];
-		this.declined = Array.isArray(declined) ? declined.filter((url): url is string => typeof url === "string") : [];
 	}
-	private save() { writeFileSync(`${this.file}.tmp`, JSON.stringify({ hubs: this.hubs, declined: this.declined }, null, 2)); renameSync(`${this.file}.tmp`, this.file); }
+	private serial<T>(change: () => Promise<T>): Promise<T> {
+		const next = this.changes.then(change, change);
+		this.changes = next.catch(() => undefined);
+		return next;
+	}
+	/** Found hubs not saved yet, one per address however many entries the other app has for it. */
+	private missing() {
+		const seen = new Set(this.hubs.map(hub => hub.url));
+		return this.found().flatMap(hub => { const url = hubOrigin(hub.url); if (!url || seen.has(url)) return []; seen.add(url); return [{ ...hub, url }]; });
+	}
+	/** Saves `hubs` and only then makes them the list, so a failed write leaves memory and the file in step. */
+	private save(hubs: UsageHub[]) { writeFileSync(`${this.file}.tmp`, JSON.stringify({ hubs }, null, 2)); renameSync(`${this.file}.tmp`, this.file); this.hubs = hubs; }
 
 	/**
-	 * Importable hubs are connected on their own, once a launch: they're on this computer under keys the other app
-	 * already keeps, and when it runs Claude Code through one, that hub is the only place its subscriptions' limits are.
-	 * A hub removed here stays removed; one that refuses is left for Settings to offer, with the reason.
+	 * Hubs found in another app's settings are never connected on their own: Settings offers them, and each is added
+	 * only when the person adds it (`import-hubs`). A hub they add, typed or found, is their permission to read what it
+	 * reports. Hubs already saved stay connected.
 	 */
-	private connectImportable() {
-		return this.importedConnected ??= (async () => {
-			for (const hub of this.found().filter(hub => !this.hubs.some(existing => existing.url === hub.url) && !this.declined.includes(hub.url))) {
-				try { await this.request({ type: "add", url: hub.url, key: hub.key, label: hub.label }); } catch { /* Offered in Settings instead. */ }
-			}
-		})();
-	}
-
 	async request(request: UsageHubRequest): Promise<UsageHub[] | UsageHubSnapshot | ImportableHub[]> {
-		if (request.type === "list") { await this.connectImportable(); return this.hubs; }
-		const missing = () => this.found().filter(hub => !this.hubs.some(existing => existing.url === hub.url));
-		if (request.type === "importable-hubs") return missing().map(({ label, url }) => ({ label, url }));
-		if (request.type === "import-hubs") {
-			for (const hub of missing()) await this.request({ type: "add", url: hub.url, key: hub.key, label: hub.label });
+		if (request.type === "list") return this.hubs;
+		if (request.type === "importable-hubs") return this.missing().map(({ label, url }) => ({ label, url }));
+		if (request.type === "import-hubs") return this.serial(async () => {
+			const wanted = request.url === undefined ? undefined : hubOrigin(request.url);
+			// A given address that can't be read names no hub; it must never fall through to adding them all.
+			if (request.url !== undefined && wanted === undefined) throw new Error("Enter the hub's address, such as http://127.0.0.1:8317.");
+			// Already added (by a click that won a race, or typed in): nothing to do.
+			if (wanted && this.hubs.some(hub => hub.url === wanted)) return this.hubs;
+			const chosen = this.missing().filter(hub => wanted === undefined || hub.url === wanted);
+			if (wanted !== undefined && !chosen.length) throw new Error("That hub is no longer set up in the other app.");
+			for (const hub of chosen) await this.add(hub.url, hub.key, hub.label);
 			return this.hubs;
-		}
-		if (request.type === "remove") {
-			const removed = this.hubs.find(hub => hub.id === request.id);
-			this.secrets.remove(request.id); this.hubs = this.hubs.filter(hub => hub.id !== request.id);
-			if (removed && !this.declined.includes(removed.url)) this.declined = [...this.declined, removed.url];
-			this.save(); return this.hubs;
-		}
+		});
+		if (request.type === "remove") return this.serial(async () => {
+			// Only a hub's own key: the vault holds other credentials too, so an unknown id deletes nothing.
+			if (!this.hubs.some(hub => hub.id === request.id)) throw new Error("This hub is no longer set up.");
+			// The record goes first: if it can't be saved, the hub and its key both stay. If the key can't be deleted, the
+			// record comes back, so Remove can be tried again instead of leaving a key no hub points to. When the file can't
+			// be written either, the hub stays in this session's list, so Remove can still be retried before quitting.
+			const before = this.hubs;
+			this.save(before.filter(hub => hub.id !== request.id));
+			try { this.secrets.remove(request.id); } catch (error) { try { this.save(before); } catch { this.hubs = before; } throw error; }
+			return this.hubs;
+		});
 		if (request.type === "check") {
 			const hub = this.hubs.find(value => value.id === request.id);
 			if (!hub) throw new Error("This hub is no longer set up.");
 			return this.check(hub, await this.secrets.get(hub.id));
 		}
+		return this.serial(() => this.add(request.url, request.key, request.label));
+	}
+
+	/** Saves a hub after checking its key, unless one at the same address is saved already. Callers hold `serial`. */
+	private async add(address: string, key: string, label?: string) {
 		let url: URL;
-		try { url = new URL(request.url.includes("://") ? request.url : `http://${request.url}`); } catch { throw new Error("Enter the hub's address, such as http://127.0.0.1:8317."); }
+		try { url = new URL(address.includes("://") ? address : `http://${address}`); } catch { throw new Error("Enter the hub's address, such as http://127.0.0.1:8317."); }
 		if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Use an http or https address without a username or password.");
-		const hub: UsageHub = { id: `hub-${randomUUID()}`, label: request.label ?? url.host, url: url.origin, createdAt: new Date().toISOString() };
+		if (this.hubs.some(hub => hub.url === url.origin)) return this.hubs;
+		const hub: UsageHub = { id: `hub-${randomUUID()}`, label: label ?? url.host, url: url.origin, createdAt: new Date().toISOString() };
 		// Listing accounts once proves the address and key before anything is saved.
-		await this.accounts(hub, request.key);
-		await this.secrets.set(hub.id, request.key);
-		this.hubs = [...this.hubs, hub]; this.declined = this.declined.filter(value => value !== hub.url); this.save();
+		await this.accounts(hub, key);
+		await this.secrets.set(hub.id, key);
+		// A hub that can't be saved isn't kept in memory either, so a retry saves it instead of finding it "already added".
+		try { this.save([...this.hubs, hub]); } catch (error) { this.secrets.remove(hub.id); throw error; }
 		return this.hubs;
 	}
 

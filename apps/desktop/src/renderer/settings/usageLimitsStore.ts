@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Account, AccountStatus, WorkspaceApi } from "../../shared/workspace";
-import type { ImportableHub, UsageHub, UsageHubSnapshot } from "../../shared/usageHubs";
+import type { ImportableHub, UsageHub, UsageHubRequest, UsageHubSnapshot } from "../../shared/usageHubs";
 import { errorText } from "../app/workspace";
 import { usageAllowed, type UsageAccess } from "../../shared/usageAccess";
 import { localUsageProviders, type UsageAccount, type UsageProvider } from "./usagePools";
@@ -72,6 +72,8 @@ function update(change: (current: UsageLimitsState) => Partial<UsageLimitsState>
 	for (const listener of listeners) listener();
 }
 
+/** The current state, outside React (tests). */
+export const usageLimitsState = () => state;
 export function useUsageLimits() {
 	return useSyncExternalStore(listener => { listeners.add(listener); return () => listeners.delete(listener); }, () => state);
 }
@@ -99,6 +101,20 @@ export function usageAccounts(locals: UsageLocal[], { hubs, kept: { statuses, sn
 		...hubs.flatMap(hub => { const snapshot = snapshots[hub.id]; return snapshot ? snapshot.accounts.map(account => ({ key: `${hub.id}:${account.id}`, provider: account.provider, email: account.email, label: account.id.replace(/\.json$/, ""), plan: account.status.plan, source: hub.label, status: account.status })) : []; }),
 	];
 }
+
+/**
+ * One login's line under Sources. An agent without usage access says so whatever its reading: turning access off
+ * forgets the reading, and a missing one would otherwise read as a check that never finishes.
+ */
+export function usageLocalLine(status: UsageResult | undefined, allowed: boolean) {
+	if (!allowed) return "Usage access not allowed";
+	if (!status || status === "checking") return "Checking…";
+	if ("error" in status) return "Couldn't check";
+	return status.needsUsageAccess && status.authenticated === null ? "Usage access not allowed" : !status.authenticated ? "Not signed in" : status.plan ?? "Signed in";
+}
+
+/** Whether a login Phaseo may read has never been checked. One without usage access isn't new: checking it reads nothing. */
+export const newUsageSource = (locals: readonly UsageLocal[], statuses: Record<string, UsageResult>, access?: UsageAccess) => locals.some(local => !statuses[local.key] && (!access || usageAllowed(access, local.harness)));
 
 export const usageChecking = (value: UsageLimitsState) => Object.values(value.statuses).includes("checking") || Object.values(value.snapshots).includes("checking");
 
@@ -155,9 +171,9 @@ export async function checkAllUsage(api: WorkspaceApi, locals: UsageLocal[]) {
 	void api.usageHubs({ type: "importable-hubs" }).then(setImportableHubs, () => {});
 }
 
-/** Rechecks an idle store when a local source is new or the last full check is older than `maxAgeMs`. */
-export function refreshUsageIfStale(api: WorkspaceApi, locals: UsageLocal[], maxAgeMs: number, now = Date.now()) {
-	const newSource = locals.some(local => !state.statuses[local.key]);
+/** Rechecks an idle store when a local source is new (one `access` allows) or the last full check is older than `maxAgeMs`. */
+export function refreshUsageIfStale(api: WorkspaceApi, locals: UsageLocal[], maxAgeMs: number, access?: UsageAccess, now = Date.now()) {
+	const newSource = newUsageSource(locals, state.statuses, access);
 	if (usageChecking(state) || (!newSource && state.checkedAt !== undefined && now - state.checkedAt < maxAgeMs)) return false;
 	void checkAllUsage(api, locals);
 	return true;
@@ -167,4 +183,13 @@ export function setUsageHubs(hubs: UsageHub[]) {
 	update(current => ({ hubs, snapshots: Object.fromEntries(Object.entries(current.snapshots).filter(([id]) => hubs.some(hub => hub.id === id))) }));
 }
 export const setImportableHubs = (importableHubs: ImportableHub[]) => update(() => ({ importableHubs }));
+
+/**
+ * Adds, imports or removes a hub, then asks again which found hubs to offer, whether the change worked or not: an
+ * address added by hand stops being offered, and a found hub that was removed is offered again.
+ */
+export async function changeUsageHubs(api: Pick<WorkspaceApi, "usageHubs">, request: Extract<UsageHubRequest, { type: "add" | "import-hubs" | "remove" }>): Promise<UsageHub[]> {
+	try { return await api.usageHubs(request); }
+	finally { await api.usageHubs({ type: "importable-hubs" }).then(setImportableHubs, () => {}); }
+}
 export const setUsageError = (error: string) => update(() => ({ error }));

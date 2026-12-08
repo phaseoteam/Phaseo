@@ -31,6 +31,11 @@ describe("Antigravity quotas", () => {
 		]);
 	});
 
+	it("names a window of unknown length after its group and its own name, without a separator dot", () => {
+		const quotas = parseAntigravityLimits(JSON.stringify(envelope([{ name: "Gemini Models", buckets: [{ id: "gemini-daily", window: "daily", name: "Daily requests", remaining_fraction: 0.5 }] }])));
+		expect(quotas.map(quota => quota.name)).toEqual(["Gemini Models (Daily requests)"]);
+	});
+
 	it("ignores failed, unrelated and malformed output", () => {
 		for (const output of ["{}", "invalid", JSON.stringify({ ...envelope(groups), status: "ERROR" }), JSON.stringify({ ...envelope(groups), command: { name: "models", data: { groups } } })]) {
 			expect(parseAntigravityLimits(output)).toEqual([]);
