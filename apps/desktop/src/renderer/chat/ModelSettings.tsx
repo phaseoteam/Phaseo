@@ -1,6 +1,6 @@
 import { Fragment, useState, type ComponentProps, type KeyboardEvent } from "react";
 import { useCommand } from "../lib/keybindings";
-import { Check, ChevronDown, Zap } from "lucide-react";
+import { Check, ChevronDown, Hourglass, Zap } from "lucide-react";
 import type { ModelOption, ModelOptionDescriptor } from "../../shared/workspace";
 import type { ModelSelection } from "../lib/modelPreferences";
 import { rememberSettings } from "../lib/modelSettings";
@@ -37,6 +37,8 @@ export const current = (selection: ModelSelection, descriptor: ModelOptionDescri
 	return typeof value === "string" && descriptor.options.some(option => option.id === value) ? value : descriptor.options.find(option => option.isDefault)?.id ?? descriptor.options[0]?.id;
 };
 export const speedIds = ["fastMode", "serviceTier", "speed"];
+/** Flex: the slower, cheaper speed. Shown as an hourglass, as Fast is a bolt, never as a word after the model's name. */
+export const isFlex = (descriptor: ModelOptionDescriptor, value: string | boolean | undefined) => descriptor.id === "speed" && value === "flex";
 export const isFast = (descriptor: ModelOptionDescriptor, value: string | boolean | undefined) => (descriptor.id === "fastMode" && value === true) || (descriptor.id === "serviceTier" && typeof value === "string" && value !== "default") || (descriptor.id === "speed" && typeof value === "string" && !["standard", "flex"].includes(value));
 
 /** Apply one setting to a selection; the default value is stored as unset so the harness keeps following it. */
@@ -51,7 +53,7 @@ export function withSetting(selection: ModelSelection, descriptor: ModelOptionDe
 
 /** The settings shown after the model's name: "High", "High · 1M context"; empty when they are all the model's usual. */
 export function settingsLabel(selection: ModelSelection, descriptors: ModelOptionDescriptor[]) {
-	return descriptors.filter(descriptor => !speedIds.includes(descriptor.id) || (descriptor.id === "speed" && current(selection, descriptor) === "flex")).map(descriptor => {
+	return descriptors.filter(descriptor => !speedIds.includes(descriptor.id)).map(descriptor => {
 		const value = current(selection, descriptor);
 		return descriptor.type === "boolean" ? `${descriptor.label} ${value ? "On" : "Off"}` : descriptor.options.find(option => option.id === value)?.label ?? "";
 	}).filter(Boolean).join(" · ");
@@ -61,10 +63,10 @@ export function settingsLabel(selection: ModelSelection, descriptors: ModelOptio
 export function useModelSettings(selection: ModelSelection | undefined) {
 	const usesCatalog = !!selection && selection.harness !== "acp";
 	const { models } = useModels(selection?.harness ?? "phaseo", selection?.accountId, undefined, undefined, usesCatalog);
-	if (!selection) return { descriptors: [], label: "", fast: false };
+	if (!selection) return { descriptors: [], label: "", fast: false, flex: false };
 	const model = models.find(value => selection.model === "default" ? value.default : value.id === selection.model);
 	const descriptors = settingDescriptors(selection.harness, model);
-	return { descriptors, label: settingsLabel(selection, descriptors), fast: descriptors.some(descriptor => isFast(descriptor, current(selection, descriptor))) };
+	return { descriptors, label: settingsLabel(selection, descriptors), fast: descriptors.some(descriptor => isFast(descriptor, current(selection, descriptor))), flex: descriptors.some(descriptor => isFlex(descriptor, current(selection, descriptor))) };
 }
 
 const choices = (descriptor: ModelOptionDescriptor): { id: string; label: string; description?: string; isDefault?: boolean }[] => descriptor.type === "boolean"
@@ -135,7 +137,7 @@ export function SpeedControl({ selection, descriptors, onChange }: { selection: 
 			return <button key={option.id} type="button" role="radio" aria-checked={checked} title={"description" in option ? option.description : undefined}
 				onClick={() => change(descriptor.type === "boolean" ? option.id === "true" : option.id)}
 				className={cn("flex h-6 cursor-pointer items-center justify-center gap-1 rounded-md px-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", checked && "bg-background text-foreground shadow-xs")}>
-				{fast && <Zap aria-hidden className="size-3 fill-current" />}{option.label}
+				{fast && <Zap aria-hidden className="size-3 fill-current" />}{isFlex(descriptor, option.id) && <Hourglass aria-hidden className="size-3" />}{option.label}
 			</button>;
 		})}
 	</div>;
@@ -147,12 +149,12 @@ export function SpeedControl({ selection, descriptors, onChange }: { selection: 
  */
 export function ModelControl({ selections, onChange, onSettings, openEvent, disabled, ...picker }: Omit<ComponentProps<typeof ModelPicker>, "settings"> & { onSettings: (selection: ModelSelection) => void; openEvent: string }) {
 	const single = selections.length === 1 ? selections[0] : undefined;
-	const { descriptors, label, fast } = useModelSettings(single);
+	const { descriptors, label, fast, flex } = useModelSettings(single);
 	useCommand("modelSettings.toggle", () => { window.dispatchEvent(new Event(openEvent)); }, descriptors.length > 0 && !disabled);
 	useCommand("modelPicker.toggle", () => { window.dispatchEvent(new Event(openEvent)); }, !disabled);
 	return <ModelPicker {...picker} selections={selections} onChange={onChange} openEvent={openEvent} disabled={disabled}
 		settings={single && descriptors.length ? {
-			label, fast,
+			label, fast, flex,
 			column: descriptors.some(descriptor => !speedIds.includes(descriptor.id)) ? (modelName: string) => <EffortColumn selection={single} descriptors={descriptors} modelName={modelName} onChange={onSettings} /> : undefined,
 			speed: <SpeedControl selection={single} descriptors={descriptors} onChange={onSettings} />,
 		} : undefined} />;
@@ -161,15 +163,16 @@ export function ModelControl({ selections, onChange, onSettings, openEvent, disa
 /** A model's settings on their own, for places that choose the model separately (Settings → General). */
 export function ModelSettings({ selection, onChange, disabled }: { selection: ModelSelection; onChange: (selection: ModelSelection) => void; disabled?: boolean }) {
 	const [open, setOpen] = useState(false);
-	const { descriptors, label: named, fast } = useModelSettings(selection);
+	const { descriptors, label: named, fast, flex } = useModelSettings(selection);
 	if (!descriptors.length) return null;
-	const label = named || (fast ? "Fast" : "Normal");
+	const label = named || (fast ? "Fast" : flex ? "Flex" : "Normal");
 	const change = (descriptor: ModelOptionDescriptor, value: string | boolean) => { const next = withSetting(selection, descriptor, value); rememberSettings(next); onChange(next); };
 
 	return <DropdownMenu open={open} onOpenChange={setOpen}>
-		<DropdownMenuTrigger disabled={disabled} render={<button type="button" aria-label={`Model settings: ${label}${fast ? ", fast" : ""}`} title="Model settings"
+		<DropdownMenuTrigger disabled={disabled} render={<button type="button" aria-label={`Model settings: ${label}${fast ? ", fast" : flex && named ? ", flex" : ""}`} title="Model settings"
 			className="flex h-8 max-w-56 shrink-0 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50 data-popup-open:bg-muted data-popup-open:text-foreground" />}>
 			{fast && <Zap className={cn("size-3.5 shrink-0 fill-current", selection.harness === "claude" ? "text-[#d97757]" : "text-amber-500")} />}
+			{flex && <Hourglass className="size-3.5 shrink-0 text-sky-500" />}
 			<span className="truncate">{label}</span>
 			<ChevronDown className="size-3.5 shrink-0" />
 		</DropdownMenuTrigger>
