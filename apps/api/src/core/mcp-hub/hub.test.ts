@@ -7,7 +7,8 @@ vi.mock("cloudflare:workers", () => ({
 }));
 
 import { connectionKeyringFromEnv, decryptConnectionSecret, encryptConnectionSecret } from "@core/mcp-connections-shared";
-import { HubError, INJECTION_NOTICE, callHubTool, listHubTools, refreshConnectionTokens, type HubDeps } from "./hub";
+import { HubError, INJECTION_NOTICE, callHubTool, listHubTools, refreshConnectionTokens, toolsCacheSeconds, type HubDeps } from "./hub";
+import { McpInputRequiredError } from "./upstream-client";
 import { McpConnectionLockDurableObject } from "./connection-lock-durable-object";
 
 const KEY = Buffer.alloc(32, 3).toString("base64");
@@ -203,6 +204,58 @@ describe("MCP hub tool calls", () => {
 		const { deps } = world([row]);
 		await expect(callHubTool(deps, OWNER, { connectionId: "conn-1", tool: "list_issues", arguments: {} })).rejects.toBeInstanceOf(HubError);
 		expect(row).toMatchObject({ status: "needs_reauth", last_error: "refresh_rejected" });
+	});
+});
+
+/** A 2026-07-28 server: no handshake; tools/list carries ttlMs. */
+function modernUpstream(options: { ttlMs?: number; callResult?: Record<string, unknown> } = {}) {
+	const methods: string[] = [];
+	const fetch = vi.fn(async (_input: string, init?: RequestInit) => {
+		const body = JSON.parse(String(init?.body));
+		methods.push(body.method);
+		if (new Headers(init?.headers).get("mcp-protocol-version") !== "2026-07-28") return Response.json({ jsonrpc: "2.0", id: body.id, error: { code: -32022, message: "Unsupported", data: { supported: ["2026-07-28"] } } }, { status: 400 });
+		const reply = (result: Record<string, unknown>) => Response.json({ jsonrpc: "2.0", id: body.id, result: { resultType: "complete", ...result } });
+		if (body.method === "server/discover") return reply({ supportedVersions: ["2026-07-28"], capabilities: { tools: {} }, ttlMs: 0, cacheScope: "public" });
+		if (body.method === "tools/list") return reply({ tools: [{ name: "list_issues", inputSchema: { type: "object" } }], ...(options.ttlMs !== undefined ? { ttlMs: options.ttlMs, cacheScope: "private" } : {}) });
+		if (body.method === "tools/call") return reply(options.callResult ?? { content: [{ type: "text", text: "modern" }] });
+		return Response.json({ jsonrpc: "2.0", id: body.id, error: { code: -32601, message: "nope" } }, { status: 404 });
+	});
+	return { fetch, calls: methods, refreshCount: () => 0 } as unknown as ReturnType<typeof fakeUpstream> & { calls: string[] };
+}
+
+describe("MCP hub with 2026-07-28 servers", () => {
+	it("caches the tool list for the server's ttlMs, capped at our limit", async () => {
+		const { deps, cache } = world([await connectionRow({ server_url: "https://modern-ttl.example.test/mcp" })], modernUpstream({ ttlMs: 120_000 }));
+		await listHubTools(deps, OWNER);
+		expect((cache.put as any).mock.calls[0][2]).toEqual({ expirationTtl: 120 });
+
+		const long = world([await connectionRow({ server_url: "https://modern-long.example.test/mcp" })], modernUpstream({ ttlMs: 86_400_000 }));
+		await listHubTools(long.deps, OWNER);
+		expect((long.cache.put as any).mock.calls[0][2]).toEqual({ expirationTtl: 600 });
+	});
+
+	it("does not cache a tool list whose ttlMs is under a minute", async () => {
+		const upstream = modernUpstream({ ttlMs: 0 });
+		const { deps, cache } = world([await connectionRow({ server_url: "https://modern-zero.example.test/mcp" })], upstream);
+		await listHubTools(deps, OWNER);
+		await listHubTools(deps, OWNER);
+		expect(cache.put).not.toHaveBeenCalled();
+		expect((upstream.calls as unknown as string[]).filter((method) => method === "tools/list")).toHaveLength(2);
+	});
+
+	it("keeps the default cache time when the server sends no ttlMs", () => {
+		expect(toolsCacheSeconds(null)).toBe(600);
+		expect(toolsCacheSeconds(59_999)).toBe(0);
+		expect(toolsCacheSeconds(60_000)).toBe(60);
+	});
+
+	it("turns an input_required result into a typed needs-input error", async () => {
+		const upstream = modernUpstream({ callResult: { resultType: "input_required", inputRequests: { pick: { method: "elicitation/create", params: { message: "Pick a team" } } } } });
+		const { deps } = world([await connectionRow({ server_url: "https://modern-input.example.test/mcp" })], upstream);
+		const error = await callHubTool(deps, OWNER, { connectionId: "conn-1", tool: "list_issues", arguments: {} }).catch((caught) => caught);
+		expect(error).toBeInstanceOf(McpInputRequiredError);
+		expect(error).toMatchObject({ code: "input_required" });
+		expect(error.message).toContain("Pick a team");
 	});
 });
 

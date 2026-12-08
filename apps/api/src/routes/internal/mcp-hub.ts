@@ -70,7 +70,8 @@ async function authorize(c: any): Promise<Authorized> {
 function failure(c: any, error: unknown) {
 	if (error instanceof HubError) return c.json({ error: error.code, message: error.message }, error.code === "not_found" ? 404 : 409, NO_STORE);
 	if (error instanceof SsrfError) return c.json({ error: error.code, message: "The connected server's address is not allowed." }, 502, NO_STORE);
-	if (error instanceof McpUpstreamError) return c.json({ error: `upstream_${error.code}`, message: error.message }, 502, NO_STORE);
+	// input_required: the server wants the person's input (a 2026-07-28 multi round-trip request); not a gateway failure.
+	if (error instanceof McpUpstreamError) return c.json({ error: `upstream_${error.code}`, message: error.message }, error.code === "input_required" ? 409 : 502, NO_STORE);
 	return c.json({ error: "hub_failed", message: "The connected server could not be reached." }, 502, NO_STORE);
 }
 
