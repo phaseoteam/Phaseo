@@ -1018,7 +1018,7 @@ jobs:
               if: always() && steps.web-changes.outputs.deploy == 'true'
               run: node --input-type=module -e "import { removeSourceMaps } from './observability/grafana/build-web.mjs'; await removeSourceMaps('apps/web/dist/client');"
 
-            # Infisical prod /common is the source of truth for the web Worker's Stripe secrets.
+            # Infisical prod /common is the source of truth for the web Worker's Stripe and Turnstile secrets.
             # Loaded after the build so nothing from /common is inlined into the bundle.
             - name: Load web Worker secrets from Infisical
               if: steps.web-changes.outputs.deploy == 'true'
@@ -1075,16 +1075,21 @@ jobs:
                     export STRIPE_SANDBOX_SECRET_KEY=disabled STRIPE_SANDBOX_WEBHOOK_SECRET=disabled
                     echo "::warning::Admin Stripe sandbox checkout is off: Infisical prod /common needs STRIPE_SANDBOX_SECRET_KEY (sk_test_) and STRIPE_SANDBOX_WEBHOOK_SECRET (whsec_). Stripe names loaded: $(env | cut -d= -f1 | grep -i stripe | sort | tr '\n' ' ')"
                   fi
+                  # Sign-up bot check. Without it the Worker refuses every email sign-up, so a missing value
+                  # in /common is left out and the Worker keeps the secret it already has.
+                  if [ -z "${TURNSTILE_SECRET_KEY:-}" ]; then
+                    echo "::warning::TURNSTILE_SECRET_KEY is missing from Infisical prod /common; the web Worker keeps its current value."
+                  fi
                   secrets_file=$(mktemp)
                   trap 'rm -f "$secrets_file"' EXIT
-                  node -e 'const e = process.env; require("node:fs").writeFileSync(process.argv[1], JSON.stringify({ STRIPE_SECRET_KEY: e.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: e.STRIPE_WEBHOOK_SECRET, STRIPE_SANDBOX_SECRET_KEY: e.STRIPE_SANDBOX_SECRET_KEY, STRIPE_SANDBOX_WEBHOOK_SECRET: e.STRIPE_SANDBOX_WEBHOOK_SECRET }))' "$secrets_file"
+                  node -e 'const e = process.env; const turnstile = e.TURNSTILE_SECRET_KEY ? { TURNSTILE_SECRET_KEY: e.TURNSTILE_SECRET_KEY } : {}; require("node:fs").writeFileSync(process.argv[1], JSON.stringify({ STRIPE_SECRET_KEY: e.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: e.STRIPE_WEBHOOK_SECRET, STRIPE_SANDBOX_SECRET_KEY: e.STRIPE_SANDBOX_SECRET_KEY, STRIPE_SANDBOX_WEBHOOK_SECRET: e.STRIPE_SANDBOX_WEBHOOK_SECRET, ...turnstile }))' "$secrets_file"
                   # The commit in the deployment message lets the next run skip unchanged deploys.
                   # Runtime vars for code that reads an env object (auth redirect origin,
                   # Stripe checkout URLs), which build-time inlining of process.env.X does
                   # not reach. Without them auth assumed development and sent OAuth and
                   # email links to localhost. Set here, not in wrangler.jsonc, so local
                   # `vite dev` keeps its localhost defaults.
-                  # --secrets-file sets the Stripe secrets on the new version; other secrets carry over.
+                  # --secrets-file sets the Stripe (and Turnstile) secrets on the new version; other secrets carry over.
                   pnpm --filter @phaseo/web run deploy --message "$GITHUB_SHA" \
                       --secrets-file "$secrets_file" \
                       --var NODE_ENV:production \
