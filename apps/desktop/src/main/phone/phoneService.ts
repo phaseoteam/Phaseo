@@ -71,6 +71,8 @@ export class PhoneService {
 		await this.apply();
 	}
 	overviewChanged(overview: WorkspaceOverview) { this.hub.overviewChanged(overview); }
+	/** The Orbits changed: phones hear the new list and any new request. */
+	orbitsChanged() { this.hub.orbitsChanged(); }
 	private emit() { this.ports.changed?.(this.state()); }
 	/** Runs settings changes one at a time, so a quick toggle can't leave two servers. */
 	private serial<T>(work: () => Promise<T>) { const next = this.applying.then(work); this.applying = next.then(() => undefined, () => undefined); return next; }

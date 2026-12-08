@@ -3,6 +3,20 @@ import { effortLabel, parseDesktopFrame, parsePhoneFrame, phoneLimits, PhoneProt
 
 const refused = (text: string) => { try { parsePhoneFrame(text); } catch (error) { return error as PhoneProtocolError; } throw new Error("accepted"); };
 
+describe("Orbit frames (protocol 9)", () => {
+	it("lists Orbits and checks each action's fields", () => {
+		expect(parsePhoneFrame(JSON.stringify({ id: "1", type: "list_orbits", extra: 1 }))).toEqual({ id: "1", type: "list_orbits" });
+		expect(parsePhoneFrame(JSON.stringify({ id: "2", type: "orbit_action", orbitId: "o", action: "answer", requestId: "r", answer: "Pay now", until: "ignored" }))).toEqual({ id: "2", type: "orbit_action", orbitId: "o", action: "answer", requestId: "r", answer: "Pay now" });
+		expect(parsePhoneFrame(JSON.stringify({ id: "3", type: "orbit_action", orbitId: "o", action: "snooze", requestId: "r", until: "2026-12-09T09:00:00.000Z" }))).toMatchObject({ until: "2026-12-09T09:00:00.000Z" });
+		expect(parsePhoneFrame(JSON.stringify({ id: "4", type: "orbit_action", orbitId: "o", action: "pause", requestId: "r" }))).toEqual({ id: "4", type: "orbit_action", orbitId: "o", action: "pause", requestId: "r" });
+		expect(refused(JSON.stringify({ id: "5", type: "orbit_action", orbitId: "o", action: "answer" })).message).toMatch("needs a requestId");
+		expect(refused(JSON.stringify({ id: "6", type: "orbit_action", orbitId: "o", action: "answer", requestId: "r", answer: " " })).message).toMatch("answer must be");
+		expect(refused(JSON.stringify({ id: "7", type: "orbit_action", orbitId: "o", action: "snooze", requestId: "r", until: "soon" })).message).toMatch("ISO time");
+		expect(refused(JSON.stringify({ id: "8", type: "orbit_action", orbitId: "o", action: "archive" })).message).toMatch("action must be");
+		expect(parseDesktopFrame(JSON.stringify({ type: "orbits_changed", orbits: [] }))).toEqual({ type: "orbits_changed", orbits: [] });
+	});
+});
+
 describe("phone frames", () => {
 	it("accepts each request with its fields and drops unknown ones", () => {
 		expect(parsePhoneFrame(JSON.stringify({ id: "1", type: "send", chatId: "c", text: "hi", steer: true, extra: 1 }))).toEqual({ id: "1", type: "send", chatId: "c", text: "hi", steer: true });

@@ -1690,6 +1690,8 @@ app.whenReady().then(() => {
 				writePlaybook: (directory, name, content) => writeTriagePlaybook(directory, name, content),
 			})),
 			issueDraft: (chatId, action, draftedAt) => span("triage.issue", { action, phone: true }, () => workspaceRuntime.issueDraftAction(chatId, action, undefined, draftedAt)),
+			// Orbits start after the phone link; a phone asking before then is told they aren't running.
+			orbits: () => orbitService,
 			models: input => phoneModels(workspaceRuntime.store.getOverview(), phoneSources, input),
 			// A worktree's .git is a file, which existsSync also finds.
 			isRepository: directory => existsSync(path.join(directory, ".git")),
@@ -1778,7 +1780,9 @@ app.whenReady().then(() => {
 	app.on("browser-window-focus", () => taskNotifications.dismiss());
 	missionService = new MissionService(workspaceRuntime);
 	orbitService = new OrbitService(workspaceRuntime);
-	orbitService.onChange = () => { const orbits = orbitService!.list(); for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:orbits-changed", orbits); };
+	orbitService.onChange = () => { const orbits = orbitService!.list(); for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:orbits-changed", orbits); phoneService?.orbitsChanged(); };
+	// Records the requests already open, so phones are told only about new ones.
+	phoneService?.orbitsChanged();
 	// An Orbit's request alerts from the background; while Phaseo has focus the window shows it (OrbitAlerts.tsx).
 	orbitService.onRequest = (orbit, request) => {
 		if (shutdownStarted || BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return;

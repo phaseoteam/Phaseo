@@ -17,6 +17,7 @@ import type { PullRequestActionRequest, PullRequestMergeMethod, PullRequestView 
 import type { ProjectScript } from "../../shared/projectSettings";
 import type { ThreadServer } from "../../shared/threadServers";
 import { chatTerminals, latestOutput, phoneScripts, phoneServers, phoneTerminal, terminalReplay } from "./phoneTerminals";
+import { newOrbitRequests, orbitCommand, phoneOrbits, type PhoneOrbitsHost } from "./phoneOrbits";
 
 /** What the phone server needs from the app: the same reads and commands the window uses. */
 export type PhoneHost = {
@@ -80,6 +81,8 @@ export type PhoneHost = {
 	triage: (input: PhoneTriage) => Promise<PhoneTriageStarted>;
 	/** The window's File issue and Discard for a triage chat's draft (workspaceRuntime's issueDraftAction). */
 	issueDraft: (chatId: string, action: "file" | "discard", draftedAt?: string) => Promise<unknown>;
+	/** The computer's Orbits (protocol 9); undefined until they start, or in tests without them. */
+	orbits?: () => PhoneOrbitsHost | undefined;
 };
 export type PhoneDevice = { id: string; name: string };
 const forbidden = () => new PhoneProtocolError("forbidden", "Allow this on the computer: Settings → Remote access.");
@@ -130,6 +133,8 @@ export class PhoneSession {
 	private readonly landed = new Map<string, Map<string, { entry: PhoneEntry; message: Message }>>();
 	/** The signature of the project list the phone last got; unset until it reads one. */
 	private sentProjects?: string;
+	/** Likewise for the Orbits (protocol 9). */
+	private sentOrbits?: string;
 	private readonly dirtyEntries = new Set<string>();
 	private timer?: ReturnType<typeof setTimeout>;
 	private lastFlush = 0;
@@ -439,6 +444,19 @@ export class PhoneSession {
 				this.allowed("code"); this.allowed("terminal");
 				return okResponse(request, { servers: phoneServers(servers) });
 			}
+			case "list_orbits": {
+				const orbits = phoneOrbits(this.orbitHost().list(), this.host.overview(), this.now());
+				this.sentOrbits = signature(orbits);
+				return okResponse(request, { orbits });
+			}
+			case "orbit_action": {
+				const host = this.orbitHost();
+				if (!host.list().some(orbit => orbit.id === request.orbitId && !orbit.archived)) throw new PhoneProtocolError("not_found", "This Orbit is no longer on this computer.");
+				await host.command(orbitCommand(request));
+				const orbit = phoneOrbits(host.list(), this.host.overview(), this.now()).find(value => value.id === request.orbitId);
+				if (!orbit) throw new PhoneProtocolError("not_found", "This Orbit is no longer on this computer.");
+				return okResponse(request, { orbit });
+			}
 			case "subscribe": {
 				const listed = new Set(phoneChats(this.host.overview()).map(task => task.id));
 				const chatIds = request.chatIds.filter(id => listed.has(id));
@@ -450,6 +468,7 @@ export class PhoneSession {
 	}
 
 	private allowed(capability: PhoneCapability) { if (!this.capabilities().includes(capability)) throw forbidden(); }
+	private orbitHost() { const host = this.host.orbits?.(); if (!host) throw new PhoneProtocolError("not_found", "Orbits aren't running on this computer."); return host; }
 	private get usesTerminals() { const allowed = this.capabilities(); return allowed.includes("code") && allowed.includes("terminal"); }
 	/** Terminals need Read code too, as Make changes does: a shell can read every file the project has. */
 	private terminalChat(chatId: string) { this.allowed("code"); this.allowed("terminal"); return this.chatOverview(chatId); }
@@ -578,6 +597,13 @@ export class PhoneSession {
 		this.send({ type: "projects_changed", projects });
 	}
 	get listensToProjects() { return this.sentProjects !== undefined; }
+	/** The Orbits as they are now; sent only to a phone that has listed them, and only when they differ. */
+	orbitsChanged(orbits: ReturnType<typeof phoneOrbits>, mark: string) {
+		if (this.closed || this.sentOrbits === undefined || this.sentOrbits === mark) return;
+		this.sentOrbits = mark;
+		this.send({ type: "orbits_changed", orbits });
+	}
+	get listensToOrbits() { return this.sentOrbits !== undefined; }
 
 	private schedule() {
 		if (this.timer) return;
@@ -674,11 +700,36 @@ export class PhoneHub {
 		for (const session of listening) session.projectsChanged(projects, mark);
 	}
 	connectedDevices() { return new Set([...this.sessions].map(session => session.device.id)); }
+	/** Orbit requests already raised to phones; the first read only records what's open, so a restart raises nothing old. */
+	private seenOrbitRequests?: Set<string>;
+	/**
+	 * The Orbits changed (OrbitService.onChange): phones that listed them get the new list, and each newly opened request
+	 * reaches every phone as a "needs you" question in the Orbit's chat, which phones of any version show.
+	 */
+	orbitsChanged() {
+		const host = this.host.orbits?.();
+		if (!host) return;
+		const orbits = host.list(), overview = this.host.overview(), now = this.now();
+		const listening = [...this.sessions].filter(session => session.listensToOrbits);
+		if (listening.length) { const rows = phoneOrbits(orbits, overview, now), mark = signature(rows); for (const session of listening) session.orbitsChanged(rows, mark); }
+		const first = !this.seenOrbitRequests, seen = this.seenOrbitRequests ?? new Set<string>();
+		this.seenOrbitRequests = seen;
+		for (const request of newOrbitRequests(orbits, seen, now)) {
+			seen.add(request.key);
+			if (first) continue;
+			const event: Attention = { chatId: request.chatId, kind: "question", summary: request.summary };
+			for (const session of this.sessions) session.attention(event);
+			this.onAttention?.(event, this.connectedDevices());
+		}
+	}
 	overviewChanged(overview: WorkspaceOverview) {
 		const before = this.last;
 		this.last = new Map(overview.tasks.map(task => [task.id, task]));
 		for (const session of this.sessions) session.changed(before, overview);
 		this.projectsChanged(overview);
+		// An Orbit's status follows its chat (working while it runs), so a chat starting or stopping updates the Orbits.
+		const orbitChats = this.host.orbits?.()?.list().map(orbit => orbit.homeTaskId) ?? [];
+		if (orbitChats.some(id => before.get(id)?.status !== this.last.get(id)?.status)) this.orbitsChanged();
 		for (const task of overview.tasks) {
 			const attention = attentionOf(before.get(task.id), task);
 			if (!attention) continue;

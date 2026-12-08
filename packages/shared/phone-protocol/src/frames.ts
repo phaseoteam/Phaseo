@@ -12,7 +12,7 @@ import { utf8Length } from "./base64url";
  * issue_draft and the chat's issueDraft. A phone gates each newer frame on hello.protocol, since an older computer
  * answers an unknown request with invalid_frame.
  */
-export const phoneProtocolVersion = 8;
+export const phoneProtocolVersion = 9;
 export const phoneLimits = {
 	/** Largest frame either side accepts, before or after decryption. */
 	frameBytes: 1024 * 1024,
@@ -36,6 +36,8 @@ export const phoneLimits = {
 	terminalReplayBytes: 64 * 1024,
 	/** Most output one terminal_output frame carries, measured as JSON; anything older in the same batch is skipped. */
 	terminalFrameBytes: 256 * 1024,
+	/** Longest answer a phone may give an Orbit's request. */
+	orbitAnswerChars: 8000,
 	/** Longest terminal_input; a longer paste goes in pieces. */
 	terminalInputChars: 16 * 1024,
 	/** Longest diagnostics a triage request carries. */
@@ -175,6 +177,26 @@ export type PhoneScript = { id: string; name: string; command: string };
 /** A local web server a chat's terminal or background command started, as the window's Running servers lists it. */
 export type PhoneServer = { port: number; url: string; process?: string; startedBy: string };
 export type AttentionKind = "approval" | "question" | "done" | "failed";
+/**
+ * From protocol 9: an Orbit, a long-running agent on the computer, as a phone lists it. Its chat (chatId) is a top-level
+ * chat like any other, so the phone opens it as a thread. `color` is the picture's tint as a hex colour.
+ */
+export type PhoneOrbitPicture = { kind: "icon"; icon: string; color: string } | { kind: "emoji"; emoji: string; color: string };
+/** Something an Orbit asked the person, open until answered, dismissed or snoozed. */
+export type PhoneOrbitRequest = { id: string; kind: "decision" | "review" | "permission" | "fyi"; title: string; detail?: string; options?: string[]; recommended?: string; url?: string; createdAt: string };
+/** needs-you: it has open requests; working: its chat is running; waiting: idle until something wakes it. */
+export type PhoneOrbitStatus = "needs-you" | "working" | "waiting" | "paused";
+export type PhoneOrbit = {
+	id: string; name: string; picture: PhoneOrbitPicture; primary?: true; status: PhoneOrbitStatus; job: string; chatId: string;
+	/** Plan items done of all (dropped ones left out), and the one in progress. */
+	plan: { done: number; total: number; current?: string };
+	/** Open requests, oldest first; snoozed ones are left out until they're due. */
+	requests: PhoneOrbitRequest[];
+	updatedAt: string;
+};
+/** What orbit_action does: answer, dismiss or snooze one request (requestId), or pause or resume the Orbit. */
+export const orbitActions = ["answer", "dismiss", "snooze", "pause", "resume"] as const;
+export type PhoneOrbitAction = typeof orbitActions[number];
 /** What update_chat does, as the window's sidebar menu does it; each has its reverse, so a phone can undo. */
 export const chatActions = ["settle", "unsettle", "wake", "mark-unread", "archive", "unarchive", "pin", "unpin", "rename", "snooze"] as const;
 export type PhoneChatAction = typeof chatActions[number];
@@ -257,6 +279,10 @@ export type PhoneRequest =
 	 */
 	| { id: string; type: "triage"; text: string; build: PhoneBuild; diagnostics?: string; model?: string; reasoningEffort?: string; harness?: string; accountId?: string; agentId?: string }
 	/** From protocol 8, with the changes capability: files the chat's issue draft on GitHub, or discards it. */
+	/** From protocol 9: the computer's Orbits (not archived), primary first. */
+	| { id: string; type: "list_orbits" }
+	/** From protocol 9: answer (with answer), dismiss or snooze (until, an ISO time) a request, or pause or resume an Orbit. */
+	| { id: string; type: "orbit_action"; orbitId: string; action: PhoneOrbitAction; requestId?: string; answer?: string; until?: string }
 	| { id: string; type: "issue_draft"; chatId: string; action: "file" | "discard"; /** The draft the person read; the computer refuses if the agent has replaced it since. */ draftedAt?: string };
 export type PhoneFrame = PhoneRequest | { id?: string; type: "ping" } | { id?: string; type: "pong" };
 
@@ -323,6 +349,9 @@ export type PhoneResults = {
 	triage: { chat: PhoneChat; commit: string; exact: boolean };
 	/** The chat after the draft was filed or discarded. */
 	issue_draft: { chat: PhoneChatDetail };
+	list_orbits: { orbits: PhoneOrbit[] };
+	/** The Orbit after the action. */
+	orbit_action: { orbit: PhoneOrbit };
 };
 /** forbidden (from protocol 4): the phone lacks the capability; the person allows it on the computer. */
 export type PhoneErrorCode = "invalid_frame" | "too_large" | "rate_limited" | "unauthorized" | "not_found" | "rejected" | "forbidden" | "internal";
@@ -344,6 +373,8 @@ export type DesktopEvent =
 	| { type: "terminal_output"; terminalId: string; data: string; skipped?: true }
 	/** An attached terminal exited or was renamed. */
 	| { type: "terminal_updated"; terminal: PhoneTerminal }
+	/** From protocol 9: the Orbits changed. Sent only to a phone that has asked list_orbits. */
+	| { type: "orbits_changed"; orbits: PhoneOrbit[] }
 	| { id?: string; type: "ping" } | { id?: string; type: "pong" };
 export type DesktopFrame = PhoneResponse | DesktopEvent;
 
@@ -351,7 +382,7 @@ export class PhoneProtocolError extends Error {
 	constructor(readonly code: PhoneErrorCode, message: string, readonly id?: string, readonly type?: string) { super(message); this.name = "PhoneProtocolError"; }
 }
 
-const requestTypes = new Set(["hello", "list_chats", "read_chat", "send", "answer_approval", "answer_question", "stop", "new_chat", "list_models", "subscribe", "list_projects", "update_chat", "set_chat", "queue", "git_status", "read_diff", "read_diff_file", "list_files", "read_file", "list_branches", "git_action", "commit_message", "create_pull_request", "list_pull_requests", "read_pull_request", "pull_request_files", "pr_action", "list_terminals", "open_terminal", "attach_terminal", "detach_terminal", "terminal_input", "close_terminal", "list_servers", "stop_server", "triage", "issue_draft"]);
+const requestTypes = new Set(["hello", "list_chats", "read_chat", "send", "answer_approval", "answer_question", "stop", "new_chat", "list_models", "subscribe", "list_projects", "update_chat", "set_chat", "queue", "git_status", "read_diff", "read_diff_file", "list_files", "read_file", "list_branches", "git_action", "commit_message", "create_pull_request", "list_pull_requests", "read_pull_request", "pull_request_files", "pr_action", "list_terminals", "open_terminal", "attach_terminal", "detach_terminal", "terminal_input", "close_terminal", "list_servers", "stop_server", "triage", "issue_draft", "list_orbits", "orbit_action"]);
 /** A branch name as git takes one on the command line: no leading dash, spaces, control characters or ref syntax. */
 const refName = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 250 && !value.startsWith("-") && !/[\u0000-\u0020\u007f~^:?*[\\]|\.\.|@\{/.test(value);
 const pullNumber = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) <= 2147483647;
@@ -644,6 +675,16 @@ export function parsePhoneFrame(text: string): PhoneFrame {
 			if (frame.draftedAt !== undefined && (typeof frame.draftedAt !== "string" || !frame.draftedAt || frame.draftedAt.length > 64)) fail("draftedAt must be a short string.");
 			return { id: request, type, chatId: chatId(), action: frame.action as "file" | "discard", ...frame.draftedAt !== undefined ? { draftedAt: frame.draftedAt as string } : {} };
 		}
+		case "list_orbits": return { id: request, type };
+		case "orbit_action": {
+			if (!validId(frame.orbitId)) fail("orbitId is required.");
+			if (!orbitActions.includes(frame.action as PhoneOrbitAction)) fail(`action must be one of ${orbitActions.join(", ")}.`);
+			const action = frame.action as PhoneOrbitAction, requestId = optional("requestId");
+			if (["answer", "dismiss", "snooze"].includes(action) && !requestId) fail(`${action} needs a requestId.`);
+			if (action === "answer" && (typeof frame.answer !== "string" || !frame.answer.trim() || frame.answer.length > phoneLimits.orbitAnswerChars)) fail(`answer must be 1 to ${phoneLimits.orbitAnswerChars} characters.`);
+			if (action === "snooze" && (typeof frame.until !== "string" || frame.until.length > 40 || Number.isNaN(Date.parse(frame.until)))) fail("until must be an ISO time.");
+			return { id: request, type, orbitId: frame.orbitId as string, action, ...requestId ? { requestId } : {}, ...action === "answer" ? { answer: frame.answer as string } : {}, ...action === "snooze" ? { until: frame.until as string } : {} };
+		}
 		case "subscribe": {
 			const ids = frame.chatIds;
 			if (!Array.isArray(ids) || ids.length > phoneLimits.subscriptions || ids.some(value => !validId(value))) fail(`chatIds must list up to ${phoneLimits.subscriptions} chat ids.`);
@@ -669,6 +710,7 @@ export function parseDesktopFrame(text: string): DesktopFrame {
 		case "access": if (Array.isArray(frame.capabilities)) return { type: "access", capabilities: frame.capabilities.filter((value): value is PhoneCapability => phoneCapabilities.includes(value as PhoneCapability)) }; break;
 		case "terminal_output": if (validId(frame.terminalId) && typeof frame.data === "string") return frame as unknown as DesktopEvent; break;
 		case "terminal_updated": if (plain(frame.terminal) && validId(frame.terminal.id)) return frame as unknown as DesktopEvent; break;
+		case "orbits_changed": if (Array.isArray(frame.orbits)) return frame as unknown as DesktopEvent; break;
 		case "ping": case "pong": return { type: frame.type, ...validId(frame.id, 64) ? { id: frame.id as string } : {} };
 	}
 	throw new PhoneProtocolError("invalid_frame", "Unknown or invalid desktop frame.");
