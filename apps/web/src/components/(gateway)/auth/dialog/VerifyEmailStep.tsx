@@ -50,7 +50,8 @@ export function VerifyEmailStep({
 		if (knownProvider || !domain) return;
 		let cancelled = false;
 		lookupInboxProviders({ data: { domain } })
-			.then((result) => result.providers ?? FALLBACK_PROVIDERS)
+			// No recognised provider (or no answer): offer the two most custom domains use.
+			.then((result) => (result.providers?.length ? result.providers : FALLBACK_PROVIDERS))
 			.catch(() => FALLBACK_PROVIDERS)
 			.then((providers) => {
 				if (!cancelled) setLookedUp({ domain, providers });
@@ -135,9 +136,7 @@ export function VerifyEmailStep({
 					{links.map((link) => (
 						<Button key={link.provider} variant="outline" size="sm" asChild>
 							<a href={link.href} target="_blank" rel="noopener noreferrer">
-								{link.logo ? (
-									<img src={link.logo} alt="" width={16} height={16} className="me-1.5 size-4 object-contain" />
-								) : null}
+								<img src={link.logo} alt="" width={16} height={16} className="me-1.5 size-4 object-contain" />
 								{t("openInbox", { provider: link.label })}
 								<ExternalLink className="ms-1.5 size-3.5" aria-hidden="true" />
 							</a>

@@ -51,6 +51,15 @@ describe("inboxLinks", () => {
 		expect(inboxLinks(["outlook-work"], "a@acme.io")[0].href).toBe("https://outlook.office.com/mail/");
 	});
 
+	it("has a logo file for every provider", async () => {
+		const { existsSync } = await import("node:fs");
+		const { resolve } = await import("node:path");
+		const all = ["gmail", "outlook", "outlook-work", "yahoo", "proton", "icloud", "zoho", "fastmail"] as const;
+		for (const link of inboxLinks([...all], "a@example.com")) {
+			expect(existsSync(resolve(__dirname, "../../../public", `.${link.logo}`)), link.logo).toBe(true);
+		}
+	});
+
 	it("encodes the Yahoo keyword twice and the Proton sender once", () => {
 		expect(inboxLinks(["yahoo"], "a@yahoo.com")[0].href).toBe(
 			"https://mail.yahoo.com/d/search/keyword=from%253Anoreply%2540phaseo.app",

@@ -17,7 +17,7 @@ export type InboxProvider =
 	| "zoho"
 	| "fastmail";
 
-export type InboxLink = { provider: InboxProvider; label: string; href: string; logo?: string };
+export type InboxLink = { provider: InboxProvider; label: string; href: string; logo: string };
 
 const LABELS: Record<InboxProvider, string> = {
 	gmail: "Gmail",
@@ -30,11 +30,19 @@ const LABELS: Record<InboxProvider, string> = {
 	fastmail: "Fastmail",
 };
 
-/** Logos in public/logos (from Wikimedia Commons); the other providers show the label alone. */
-const LOGOS: Partial<Record<InboxProvider, string>> = {
+/**
+ * Logos in public/logos: Wikimedia Commons for Gmail, Outlook, Proton, iCloud and Fastmail;
+ * Simple Icons (CC0) in brand colours for Yahoo and Zoho, whose Commons files are wordmarks.
+ */
+const LOGOS: Record<InboxProvider, string> = {
 	gmail: "/logos/gmail.svg",
 	outlook: "/logos/outlook.svg",
 	"outlook-work": "/logos/outlook.svg",
+	yahoo: "/logos/yahoo-mail.svg",
+	proton: "/logos/proton-mail.svg",
+	icloud: "/logos/icloud-mail.svg",
+	zoho: "/logos/zoho-mail.svg",
+	fastmail: "/logos/fastmail.svg",
 };
 
 const CONSUMER_DOMAINS: Record<string, InboxProvider> = {
@@ -73,7 +81,10 @@ const MX_SUFFIXES: Array<[string, InboxProvider]> = [
 	["messagingengine.com", "fastmail"],
 ];
 
-/** When a domain's mail provider can't be looked up, most custom domains are one of these. */
+/**
+ * When a domain's mail provider is unknown (self-hosted, a filtering service in front, or the
+ * lookup failed), most custom domains are one of these.
+ */
 export const FALLBACK_PROVIDERS: InboxProvider[] = ["gmail", "outlook-work"];
 
 export function emailDomain(email: string): string {
