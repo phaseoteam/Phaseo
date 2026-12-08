@@ -27,4 +27,9 @@ describe("cross-harness handoff", () => {
 		const fitted = handoffPrompt(task, "Now", { fit: true });
 		expect(fitted).toContain("Its 1 earlier message was left out"); expect(fitted).not.toContain("xxxx"); expect(fitted.endsWith("Current request:\nNow")).toBe(true);
 	});
+	it("hands over only what came after the latest /clear, also when fitting", () => {
+		const task = { id: "t", title: "T", harness: "claude", model: "default", mode: "chat", status: "idle", pinned: false, archived: false, queue: [], createdAt: "", updatedAt: "", handoffFrom: "claude", messages: [{ id: "a", role: "user", text: "Before the clear", createdAt: "" }, { id: "c", role: "user", text: "Context cleared", notice: { kind: "context-cleared", summary: "Context cleared", outcome: "updated" }, createdAt: "" }, { id: "d", role: "user", text: "After the clear", createdAt: "" }, { id: "b", role: "user", text: "Now", createdAt: "" }] } as const satisfies Task;
+		const fitted = handoffPrompt(task, "Now", { fit: true });
+		expect(fitted).toContain("user: After the clear"); expect(fitted).not.toContain("Before the clear");
+	});
 });

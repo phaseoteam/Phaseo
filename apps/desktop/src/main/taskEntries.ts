@@ -4,6 +4,7 @@ import { textPrefilter } from "./textPrefilter";
 import { activitiesForWindow, conversationPageBytes, type ConversationPage, type ConversationPageQuery } from "../shared/conversationPage";
 import { isPhaseoUsageId } from "../shared/usageAmounts";
 import type { AgentActivity, Message, Task } from "../shared/workspace";
+import { messagesSinceClear } from "../shared/contextClear";
 
 type Kind = 0 | 1;
 type Entry = Message | AgentActivity;
@@ -161,10 +162,13 @@ export class TaskEntries {
 		const latest = (kind: Kind) => (this.statement("SELECT max(timeline_order) AS maximum FROM (SELECT timeline_order FROM task_entries WHERE rowid >= ? AND rowid < ? ORDER BY rowid DESC LIMIT ?)").get(base(key, kind), base(key, kind) + kindSpan, rows) as { maximum: number | null }).maximum ?? 0;
 		return Math.max(latest(0), latest(1));
 	}
-	/** Messages that carry attachments; message data is never compressed, so the filter runs in SQL. */
+	/**
+	 * Messages after the latest /clear that carry attachments: the agent sees nothing before the marker. Message data is
+	 * never compressed, so the filter runs in SQL, reading the markers too.
+	 */
 	messagesWithAttachments(key: number): Message[] {
-		const rows = this.statement(`SELECT ${entryColumns} FROM task_entries WHERE rowid >= ? AND rowid < ? AND data LIKE '%"attachments":[{%' ORDER BY rowid`).all(base(key, 0), base(key, 0) + kindSpan) as Row[];
-		return rows.map(row => decode(row)) as Message[];
+		const rows = this.statement(`SELECT ${entryColumns} FROM task_entries WHERE rowid >= ? AND rowid < ? AND (data LIKE '%"attachments":[{%' OR data LIKE '%"kind":"context-cleared"%') ORDER BY rowid`).all(base(key, 0), base(key, 0) + kindSpan) as Row[];
+		return messagesSinceClear(rows.map(row => decode(row)) as Message[]).filter(message => message.attachments?.length);
 	}
 
 	/** Positions run from 0 without gaps, so the count is the last rowid's place plus one. */

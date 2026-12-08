@@ -5,8 +5,7 @@ import type * as SqliteModule from "node:sqlite";
 
 /**
  * How an Antigravity turn really ended. agy reports an upstream failure (quota, account verification, an API error) as a
- * chat message and `end_turn`; its session log ends the turn with an error step, which this reads, read-only. Ported
- * from T3 Code's AntigravityTurnOutcome.
+ * chat message and `end_turn`; its session log ends the turn with an error step, which this reads, read-only.
  */
 
 // CORTEX_STEP_TYPE_ERROR_MESSAGE and CORTEX_STEP_TYPE_PLANNER_RESPONSE in agy's trajectory.

@@ -91,4 +91,28 @@ describe("Claude chats whose saved conversation is gone", () => {
 			expect(seen).toEqual([[current.id, second.id, oldest.id]]);
 		} finally { await runtime.close(); rmSync(root, { recursive: true, force: true }); }
 	});
+	it("carry only the files after the latest /clear", async () => {
+		const root = mkdtempSync(path.join(tmpdir(), "phaseo-claude-clear-"));
+		const seen: { text: string; files: string[] }[] = [];
+		const adapter: AgentAdapter = { cancel: async () => {}, run: async (task, _cwd, text, callbacks) => {
+			if (task.nativeSessionId) seen.push({ text, files: (await callbacks.onSessionReset!()).map(value => value.id) });
+			callbacks.onSession("fresh"); callbacks.onDelta("reply", "Answer");
+		} };
+		const runtime = new WorkspaceRuntime(root, () => adapter);
+		try {
+			const id = (await runtime.command({ type: "create-task", harness: "claude", model: "default", mode: "chat" })).tasks[0].id;
+			const file = (name: string) => { const value = path.join(root, name); writeFileSync(value, name); return runtime.attachments.import(id, value); };
+			const [before, after] = [await file("before.txt"), await file("after.txt")];
+			const task = runtime.store.getTask(id); task.status = "completed";
+			task.messages = [{ id: "m1", role: "user", text: "Before the clear", attachments: [before], createdAt: "" }, { id: "m1:a", role: "assistant", text: "Ok", createdAt: "" }];
+			runtime.store.saveTask(task);
+			await runtime.command({ type: "clear-context", id });
+			const cleared = runtime.store.getTask(id); cleared.nativeSessionId = "dead";
+			cleared.messages.push({ id: "m2", role: "user", text: "After the clear", attachments: [after], createdAt: "" }, { id: "m2:a", role: "assistant", text: "Ok", createdAt: "" });
+			runtime.store.saveTask(cleared);
+			await runtime.command({ type: "send", id, text: "Now" });
+			await vi.waitFor(() => expect(runtime.store.getTask(id).messages.at(-1)?.text).toBe("Answer"));
+			expect(seen[0].files).toEqual([after.id]);
+		} finally { await runtime.close(); rmSync(root, { recursive: true, force: true }); }
+	});
 });
