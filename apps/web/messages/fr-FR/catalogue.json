@@ -2197,7 +2197,7 @@
 			"axisRelease": "Date de sortie",
 			"axisRanking": "Classement",
 			"chartRankingTitle": "Score avec intervalle de confiance",
-			"chartRankingHelp": "Chaque ligne est un modèle dans sa meilleure configuration. La barre couvre l'intervalle de confiance publié par l'éditeur et le point indique le score. Quand les barres se chevauchent, les modèles ne se distinguent pas nettement.",
+			"chartRankingHelp": "Chaque ligne est un modèle dans sa meilleure configuration. La barre couvre l'intervalle de confiance publié par l'éditeur et le point indique le score.",
 			"showFewer": "Afficher moins",
 			"moreFromPublisher": "Plus de {publisher}",
 			"allFromPublisher": "Les {count} classements",

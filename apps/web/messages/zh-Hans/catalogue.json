@@ -2197,7 +2197,7 @@
 			"axisRelease": "发布日期",
 			"axisRanking": "排名",
 			"chartRankingTitle": "带置信区间的分数",
-			"chartRankingHelp": "每一行代表一个模型的最佳配置。条形表示发布方报告的置信区间，圆点表示分数。条形重叠时，模型之间的差异并不明确。",
+			"chartRankingHelp": "每一行代表一个模型的最佳配置。条形表示发布方报告的置信区间，圆点表示分数。",
 			"showFewer": "收起",
 			"moreFromPublisher": "{publisher} 的更多榜单",
 			"allFromPublisher": "全部 {count} 个榜单",

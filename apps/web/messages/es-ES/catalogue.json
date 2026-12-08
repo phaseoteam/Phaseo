@@ -2197,7 +2197,7 @@
 			"axisRelease": "Fecha de lanzamiento",
 			"axisRanking": "Clasificación",
 			"chartRankingTitle": "Puntuación con intervalo de confianza",
-			"chartRankingHelp": "Cada fila es un modelo en su mejor configuración. La barra abarca el intervalo de confianza que publica el editor y el punto marca la puntuación. Si las barras se solapan, los modelos no se distinguen con claridad.",
+			"chartRankingHelp": "Cada fila es un modelo en su mejor configuración. La barra abarca el intervalo de confianza que publica el editor y el punto marca la puntuación.",
 			"showFewer": "Mostrar menos",
 			"moreFromPublisher": "Más de {publisher}",
 			"allFromPublisher": "Las {count} clasificaciones",

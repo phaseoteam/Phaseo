@@ -2197,7 +2197,7 @@
 			"axisRelease": "Veröffentlichungsdatum",
 			"axisRanking": "Rangfolge",
 			"chartRankingTitle": "Ergebnis mit Konfidenzintervall",
-			"chartRankingHelp": "Jede Zeile ist ein Modell in seiner besten Konfiguration. Der Balken zeigt das vom Herausgeber angegebene Konfidenzintervall, der Punkt das Ergebnis. Überlappen sich Balken, unterscheiden sich die Modelle nicht eindeutig.",
+			"chartRankingHelp": "Jede Zeile ist ein Modell in seiner besten Konfiguration. Der Balken zeigt das vom Herausgeber angegebene Konfidenzintervall, der Punkt das Ergebnis.",
 			"showFewer": "Weniger anzeigen",
 			"moreFromPublisher": "Mehr von {publisher}",
 			"allFromPublisher": "Alle {count} Ranglisten",

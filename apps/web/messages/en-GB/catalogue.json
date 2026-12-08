@@ -2197,7 +2197,7 @@
 			"axisRelease": "Release date",
 			"axisRanking": "Ranking",
 			"chartRankingTitle": "Score with confidence interval",
-			"chartRankingHelp": "Each row is a model at its best configuration. The bar spans the confidence interval the publisher reports and the dot marks the score. Where bars overlap, the models aren't clearly apart.",
+			"chartRankingHelp": "Each row is a model at its best configuration. The bar spans the confidence interval the publisher reports and the dot marks the score.",
 			"showFewer": "Show fewer",
 			"moreFromPublisher": "More from {publisher}",
 			"allFromPublisher": "All {count} boards",

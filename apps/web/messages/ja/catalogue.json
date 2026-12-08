@@ -2197,7 +2197,7 @@
 			"axisRelease": "リリース日",
 			"axisRanking": "ランキング",
 			"chartRankingTitle": "信頼区間付きスコア",
-			"chartRankingHelp": "各行は最良構成のモデルです。バーは公開元が報告する信頼区間、点はスコアを示します。バーが重なる場合、モデル間の差ははっきりしません。",
+			"chartRankingHelp": "各行は最良構成のモデルです。バーは公開元が報告する信頼区間、点はスコアを示します。",
 			"showFewer": "表示を減らす",
 			"moreFromPublisher": "{publisher} のその他のリーダーボード",
 			"allFromPublisher": "全 {count} 件",
