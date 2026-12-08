@@ -31,6 +31,15 @@ describe("resolveHostedTools", () => {
 		});
 	});
 
+	it("does not route an MCP tool that names a connection: the gateway runs it", () => {
+		const providers = [candidate("openai"), candidate("anthropic", "claude-sonnet-5-5")];
+		const body = { model: "m", input: "hi", tools: [{ type: "mcp", connection_id: "6f0c5f0e-8a7b-4c1d-9e2f-0a1b2c3d4e5f" }] };
+		expect(resolveHostedTools({ endpoint: "responses", body, providers })).toMatchObject({ ok: true, providers, droppedProviderIds: [] });
+		// A plain server_url still needs a provider that runs MCP itself.
+		const native = { ...body, tools: [{ type: "mcp", server_url: "https://mcp.example.test/mcp", server_label: "x" }] };
+		expect(resolveHostedTools({ endpoint: "responses", body: native, providers })).toMatchObject({ ok: true, droppedProviderIds: ["anthropic"] });
+	});
+
 	it("treats Azure Chat routes and Azure Claude deployments as non-native", () => {
 		const tools = [{ type: "web_search" }];
 		const chat = resolveHostedTools({

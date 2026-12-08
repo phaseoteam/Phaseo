@@ -467,6 +467,20 @@ export async function listHubTools(deps: HubDeps, owner: HubOwner): Promise<{ to
 }
 
 /**
+ * One of the person's connections and its enabled tools, for the gateway's own
+ * tool loop. Unlike listHubTools, a missing, signed-out or unreachable
+ * connection throws: the request named it, so it should fail clearly.
+ */
+export async function listConnectionTools(deps: HubDeps, owner: HubOwner, connectionId: string): Promise<{ handle: string; name: string; tools: UpstreamTool[] }> {
+	const row = await loadConnection(deps.client, connectionId, owner);
+	if (!row) throw new HubError("not_found", "That connection does not exist or belongs to someone else.");
+	if (row.status !== "active") throw reauthError(row);
+	const disabled = new Set(row.disabled_tools ?? []);
+	const tools = await withListDeadline(deps, LIST_TIMEOUT_MS, (limited) => upstreamTools(limited, row));
+	return { handle: row.handle, name: row.display_name, tools: tools.filter((tool) => !disabled.has(tool.name)) };
+}
+
+/**
  * All the text in a tool result that a model will read: text items, embedded
  * resources' text, resource links' names and descriptions, and structured
  * content.

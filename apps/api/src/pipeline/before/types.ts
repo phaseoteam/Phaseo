@@ -761,6 +761,12 @@ export type PipelineContext = {
 	} | null;
 	/** Authenticated key owner or OAuth user; never use caller attribution for quotas. */
 	quotaUserId?: string | null;
+	/** Who may use connected MCP servers on this request, and how their results are guarded (mcp-gateway-tools.ts). */
+	mcpAccess?: {
+		userId: string | null;
+		connectionsAllowed: boolean;
+		promptInjectionAction: GuardrailAction | null;
+	};
 	/** Guardrails active for this key or OAuth user; selects guardrail rate limit policies. */
 	activeGuardrailIds?: string[];
 	/**

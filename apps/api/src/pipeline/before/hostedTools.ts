@@ -218,7 +218,10 @@ export function resolveHostedTools(args: {
 	}
 	const hosted = (args.body.tools as any[])
 		.map((tool, index) => ({
-			type: isNativeEngineGatewaySearch(tool) ? "web_search" : isPlainObject(tool) ? tool.type : undefined,
+			type: isNativeEngineGatewaySearch(tool)
+				? "web_search"
+				// An MCP tool naming a connection runs in the gateway (mcp-gateway-tools.ts), not upstream.
+				: isPlainObject(tool) && !(tool.type === "mcp" && typeof tool.connection_id === "string") ? tool.type : undefined,
 			index,
 		}))
 		.filter((entry): entry is { type: string; index: number } => isOpenAIHostedToolType(entry.type));

@@ -320,6 +320,8 @@ const TEXT_ENDPOINT_REGISTRY: Record<TextEndpoint, EndpointParamRegistry> = {
 			// Documented Messages field; the decoder maps it to the IR geo. (Anthropic's
 			// `speed` stays rejected: service_tier "fast" is the public fast-mode control.)
 			"inference_geo",
+			// MCP servers the gateway runs as server tools (mcp-gateway-tools.ts).
+			"mcp_servers",
 			// Documented on AnthropicMessagesRequest and decoded like Chat and
 			// Responses; they used to fail as unknown_param.
 			"reasoning",
@@ -343,6 +345,8 @@ const TEXT_ENDPOINT_REGISTRY: Record<TextEndpoint, EndpointParamRegistry> = {
 		]),
 		keyToCanonicalParam: {
 			tools: "tools",
+			// Gateway-run MCP servers reach the model as function tools.
+			mcp_servers: "tools",
 			tool_choice: "tool_choice",
 			max_tokens: "max_tokens",
 			max_output_tokens: "max_tokens",

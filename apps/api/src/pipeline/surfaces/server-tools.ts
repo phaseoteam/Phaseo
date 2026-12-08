@@ -11,6 +11,12 @@ import { getBindings } from "@/runtime/env";
 import { validateWebhookEndpointUrlForDelivery } from "@core/webhook-endpoints";
 import { webSearchToolCapsResults } from "@core/nativeTools";
 import {
+	executeGatewayMcpToolCall,
+	gatewayMcpToolDefinitions,
+	isGatewayMcpToolCall,
+	type GatewayMcpToolset,
+} from "./mcp-gateway-tools";
+import {
 	DEFAULT_WEB_SEARCH_MODE,
 	deepSeekToolCharge,
 	EXA_RESEARCH_MODES,
@@ -481,6 +487,8 @@ export type ServerToolConfig = {
 	usageCounts?: Record<string, number>;
 	/** Search results already returned in earlier continuation rounds of this request. */
 	webSearchResultsUsed?: number;
+	/** MCP servers' tools the gateway runs itself (mcp-gateway-tools.ts). */
+	mcp?: GatewayMcpToolset;
 };
 
 type PrepareRequestResult =
@@ -492,6 +500,9 @@ type PrepareRequestResult =
 	| {
 		ok: false;
 		message: string;
+		/** Defaults to 400 invalid_request. */
+		status?: number;
+		code?: string;
 	};
 
 export type ServerToolExecutionMetrics = {
@@ -511,6 +522,8 @@ export type ServerToolExecutionMetrics = {
 	subagentRequests: number;
 	fusionRequests: number;
 	searchModelsRequests: number;
+	/** Calls that reached an MCP server run by the gateway. Free for now; counted for metering. */
+	mcpToolCalls?: number;
 };
 
 export type ServerToolContinuation = {
@@ -1743,6 +1756,44 @@ export function prepareServerToolsForTextRequest(
 			usageCounts: {},
 		},
 	};
+}
+
+/**
+ * Adds MCP servers' tools (already listed) to a prepared request as server
+ * tools: function tools the model can call, which the continuation runs.
+ */
+export function attachGatewayMcpTools(
+	prepared: Extract<PrepareRequestResult, { ok: true }>,
+	toolset: GatewayMcpToolset,
+	protocol: Protocol,
+): PrepareRequestResult {
+	if (toolset.tools.size === 0) return prepared;
+	const body = { ...prepared.body };
+	const existing: any[] = Array.isArray(body.tools) ? body.tools : [];
+	for (const name of toolset.tools.keys()) {
+		if (getToolNames(existing, protocol).has(name)) {
+			return { ok: false, message: `The MCP tool "${name}" has the same name as another tool in the request; rename the MCP server.` };
+		}
+	}
+	body.tools = [...existing, ...gatewayMcpToolDefinitions(toolset, protocol)];
+	const serverToolNames = new Set<string>(toolset.tools.keys());
+	const config: ServerToolConfig = { ...prepared.config, enabled: true, mcp: toolset };
+	// A request with no other server tools has no client tool list yet; without it the
+	// loop could not tell the client's own function calls from unknown ones.
+	const clientNames = new Set(prepared.config.clientToolFunctionNames ?? collectClientToolFunctionNames(existing, protocol, new Set()));
+	for (const name of serverToolNames) clientNames.delete(name);
+	config.clientToolFunctionNames = [...clientNames];
+	config.usageCounts ??= {};
+	return { ok: true, body, config };
+}
+
+function getToolNames(tools: any[], protocol: Protocol): Set<string> {
+	const names = new Set<string>();
+	for (const tool of tools) {
+		const name = getToolFunctionName(tool, protocol) ?? (typeof tool?.name === "string" ? tool.name : null);
+		if (name) names.add(name);
+	}
+	return names;
 }
 
 function parseJsonObject(value: string | undefined): Record<string, unknown> {
@@ -3994,7 +4045,8 @@ export async function buildServerToolContinuation(
 		call?.name === SUBAGENT_SERVER_TOOL_FUNCTION_NAME ||
 		call?.name === FUSION_SERVER_TOOL_FUNCTION_NAME ||
 		call?.name === SEARCH_MODELS_SERVER_TOOL_FUNCTION_NAME ||
-		Boolean(config.advisors?.[call?.name]);
+		Boolean(config.advisors?.[call?.name]) ||
+		isGatewayMcpToolCall(config.mcp, call?.name);
 	const serverToolCalls = toolCalls.filter(isServerToolCall);
 	if (serverToolCalls.length === 0) return null;
 
@@ -4062,6 +4114,13 @@ export async function buildServerToolContinuation(
 					message: `Tool "${call.name}" is not available to this request.`,
 				}),
 			});
+			continue;
+		}
+
+		if (config.mcp && isGatewayMcpToolCall(config.mcp, call.name)) {
+			const executed = await executeGatewayMcpToolCall(config.mcp, call);
+			toolResults.push(executed.result);
+			if (executed.counted) usage.mcpToolCalls = (usage.mcpToolCalls ?? 0) + 1;
 			continue;
 		}
 
@@ -4570,7 +4629,8 @@ export function attachServerToolUsage(
 		args.webFetchRequests <= 0 &&
 		args.advisorRequests <= 0 &&
 		args.imageGenerationRequests <= 0 &&
-		args.applyPatchRequests <= 0 && args.subagentRequests <= 0 && args.fusionRequests <= 0 && args.searchModelsRequests <= 0
+		args.applyPatchRequests <= 0 && args.subagentRequests <= 0 && args.fusionRequests <= 0 && args.searchModelsRequests <= 0 &&
+		(args.mcpToolCalls ?? 0) <= 0
 	) return usage;
 	const baseUsage: IRUsage = usage
 		? { ...usage, _ext: usage._ext ? { ...usage._ext } : undefined }
@@ -4598,6 +4658,9 @@ export function attachServerToolUsage(
 			subagent_requests: (existing?.subagent_requests ?? 0) + Math.max(0, args.subagentRequests),
 			fusion_requests: (existing?.fusion_requests ?? 0) + Math.max(0, args.fusionRequests),
 			search_models_requests: (existing?.search_models_requests ?? 0) + Math.max(0, args.searchModelsRequests),
+			...((args.mcpToolCalls ?? 0) > 0 || existing?.mcp_tool_calls !== undefined
+				? { mcp_tool_calls: (existing?.mcp_tool_calls ?? 0) + Math.max(0, args.mcpToolCalls ?? 0) }
+				: {}),
 		},
 	};
 	return baseUsage;
@@ -4616,7 +4679,8 @@ export function attachServerToolUsageToRawUsage(
 		args.webFetchRequests <= 0 &&
 		args.advisorRequests <= 0 &&
 		args.imageGenerationRequests <= 0 &&
-		args.applyPatchRequests <= 0 && args.subagentRequests <= 0 && args.fusionRequests <= 0 && args.searchModelsRequests <= 0
+		args.applyPatchRequests <= 0 && args.subagentRequests <= 0 && args.fusionRequests <= 0 && args.searchModelsRequests <= 0 &&
+		(args.mcpToolCalls ?? 0) <= 0
 	) return usage;
 	const base = { ...(usage ?? {}) };
 	const existing = base?.server_tool_use ?? {};
@@ -4641,6 +4705,10 @@ export function attachServerToolUsageToRawUsage(
 		subagent_requests: (Number(existing?.subagent_requests ?? 0) || 0) + Math.max(0, args.subagentRequests),
 		fusion_requests: (Number(existing?.fusion_requests ?? 0) || 0) + Math.max(0, args.fusionRequests),
 		search_models_requests: (Number(existing?.search_models_requests ?? 0) || 0) + Math.max(0, args.searchModelsRequests),
+		// Counted, not priced: MCP tool calls are free for now, so there is no flat meter.
+		...((args.mcpToolCalls ?? 0) > 0 || existing?.mcp_tool_calls !== undefined
+			? { mcp_tool_calls: (Number(existing?.mcp_tool_calls ?? 0) || 0) + Math.max(0, args.mcpToolCalls ?? 0) }
+			: {}),
 	};
 	base.server_tool_web_search_requests =
 		(Number(base.server_tool_web_search_requests ?? 0) || 0) + Math.max(0, args.billableWebSearchRequests ?? args.webSearchRequests);

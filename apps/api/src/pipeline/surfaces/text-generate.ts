@@ -17,6 +17,8 @@ import { createToolTraceRetention } from "./server-tool-trace";
 import { finishStreamingProvider, recordLifecycleEvent } from "../lifecycle";
 import type { PipelineRunnerArgs } from "./types";
 import { createManagedToolLiveResponse, type ManagedToolLiveSink } from "./server-tools.live";
+import { gatewayMcpDepsFor, prepareTextServerTools } from "./prepare-server-tools";
+import { isGatewayMcpToolCall, redactGatewayMcpSecrets } from "./mcp-gateway-tools";
 import {
 	buildPipelineExecutionErrorResponse,
 	logPipelineExecutionError,
@@ -1186,7 +1188,7 @@ export async function readAuthoritativeServerToolMeters(result: any): Promise<Re
 export async function runTextGeneratePipeline(args: PipelineRunnerArgs): Promise<Response> {
 	if (args.pre.ctx.stream) {
 		const protocol = detectTextProtocol(args.endpoint, new URL(args.req.url).pathname);
-		const prepared = prepareServerToolsForTextRequest(args.pre.ctx.body, protocol);
+		const prepared = await prepareTextServerTools(args.pre.ctx.body, protocol, () => gatewayMcpDepsFor(args.pre.ctx));
 		// The inner pipeline reuses this result rather than preparing (and, with
 		// server tools, deep-cloning the body) a second time.
 		const reuse = { body: args.pre.ctx.body, protocol, prepared };
@@ -1257,15 +1259,15 @@ async function runTextGeneratePipelineInner(
 		const preparedServerTools =
 			reusePrepared && reusePrepared.body === pre.ctx.body && reusePrepared.protocol === protocol
 				? reusePrepared.prepared
-				: prepareServerToolsForTextRequest(pre.ctx.body, protocol);
+				: await prepareTextServerTools(pre.ctx.body, protocol, () => gatewayMcpDepsFor(pre.ctx));
 		if (preparedServerTools.ok === false) {
 			const header = timing.timer.header();
 			pre.ctx.timing = timing.timer.snapshot();
 			return await handleError({
 				stage: "execute",
 				res: createJsonErrorResponse(
-					400,
-					"invalid_request",
+					preparedServerTools.status ?? 400,
+					preparedServerTools.code ?? "invalid_request",
 					preparedServerTools.message,
 				),
 				endpoint,
@@ -1276,6 +1278,8 @@ async function runTextGeneratePipelineInner(
 			});
 		}
 		pre.ctx.body = preparedServerTools.body;
+		// MCP server tokens are used above and never stored with the request (audit, I/O logs).
+		if (preparedServerTools.config.mcp) pre.ctx.rawBody = redactGatewayMcpSecrets(pre.ctx.rawBody, protocol);
 
 		// Decode protocol -> IR
 		timing.timer.mark("ir_decode");
@@ -1556,6 +1560,8 @@ async function runTextGeneratePipelineInner(
 				fusionRequests: 0,
 				searchModelsRequests: 0,
 			};
+			// Kept out of serverToolUsage so requests without MCP servers report exactly what they did before.
+			let mcpToolCalls = 0;
 			let aggregateUsage = (exec.result.ir as IRChatResponse).usage;
 			let latestIrResponse = exec.result.ir as IRChatResponse;
 			let nextIrRequest = irForExecution;
@@ -1572,6 +1578,7 @@ async function runTextGeneratePipelineInner(
 			const completedRounds = [roundSnapshot(exec.result)];
 			const serverToolUsageMetrics = () => ({
 				...serverToolUsage,
+				...(mcpToolCalls > 0 ? { mcpToolCalls } : {}),
 				...(billableWebSearchRequests === undefined ? {} : { billableWebSearchRequests }),
 				...(billableWebFetchRequests === undefined ? {} : { billableWebFetchRequests }),
 				...(billableWebSearchExtraResults === undefined ? {} : { billableWebSearchExtraResults }),
@@ -1620,10 +1627,14 @@ async function runTextGeneratePipelineInner(
 							pre.ctx.lifecycleParentSpanId = previousParentSpan;
 							recordLifecycleEvent(pre.ctx, { type: "tool.completed", span_id: activeToolSpan, tool_call_id: call.id, tool_name: call.name, outcome: !result || result.isError ? "error" : "success" });
 							if (call.name && call.name !== "tool_call") {
+								// MCP tool inputs and outputs are customer data from a third party: never kept
+								// in the retained trace of a ZDR or never-store request.
+								const withholdContent = isGatewayMcpToolCall(preparedServerTools.config.mcp, call.name) &&
+									(pre.ctx.zeroDataRetention === true || pre.ctx.neverStoreContent === true);
 								serverToolRound.calls.push({
 									id: call.id, name: call.name, spanId: activeToolSpan,
-									arguments: call.arguments?.slice(0, 4096),
-									...(result ? { output: retainToolOutput(result.content) } : {}),
+									...(withholdContent ? {} : { arguments: call.arguments?.slice(0, 4096) }),
+									...(result && !withholdContent ? { output: retainToolOutput(result.content) } : {}),
 									...(!result || result.isError ? { isError: true } : {}),
 								});
 								serverToolRound.durationMs = Math.max(0, Date.now() - roundStartedAt);
@@ -1755,6 +1766,7 @@ async function runTextGeneratePipelineInner(
 				serverToolUsage.subagentRequests += continuation.usage.subagentRequests ?? 0;
 				serverToolUsage.fusionRequests += continuation.usage.fusionRequests ?? 0;
 				serverToolUsage.searchModelsRequests += continuation.usage.searchModelsRequests ?? 0;
+				mcpToolCalls += continuation.usage.mcpToolCalls ?? 0;
 				const toolCallsById = new Map(
 					(continuation.assistantMessage.toolCalls ?? [])
 						.filter((call) => call.name && call.name !== "tool_call")
@@ -1987,7 +1999,8 @@ async function runTextGeneratePipelineInner(
 				serverToolUsage.applyPatchRequests > 0 ||
 				serverToolUsage.subagentRequests > 0 ||
 				serverToolUsage.fusionRequests > 0 ||
-				serverToolUsage.searchModelsRequests > 0
+				serverToolUsage.searchModelsRequests > 0 ||
+				mcpToolCalls > 0
 			) {
 				const usageMetrics = serverToolUsageMetrics();
 				const mergedUsage = attachServerToolUsage(aggregateUsage, usageMetrics);

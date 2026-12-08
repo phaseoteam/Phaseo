@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { getBindings } from "@/runtime/env";
+import { CONNECTIONS_USE_SCOPE } from "@/lib/authz/capabilities";
 import { getAutoRoutingFeatureGateName, isAutoRoutingAccessEnabled, isModelSuccessorRedirectAccessEnabled } from "@core/feature-flags";
 import { keyIdIsOAuthClientId } from "@core/request-key";
 import { schemaFor } from "@core/schemas";
@@ -1899,6 +1900,12 @@ async function runBeforeRequest(
 
     const ctx: PipelineContext = {
 		quotaUserId: userId ?? null,
+		mcpAccess: {
+			userId: userId ?? null,
+			// An API key acts for its creator; an OAuth token needs connections:use.
+			connectionsAllowed: a.value.authMethod !== "oauth" || (a.value.oauthScopes ?? []).includes(CONNECTIONS_USE_SCOPE),
+			promptInjectionAction: workspacePolicy.promptInjectionAction ?? null,
+		},
 		activeGuardrailIds: workspacePolicy.activeGuardrailIds ?? [],
 		neverStoreContent: workspacePolicy.neverStoreContent === true,
 		// The workspace setting or one of the key's guardrails, or the request's own (or its

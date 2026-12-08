@@ -1061,6 +1061,8 @@ export type IRUsage = {
 			search_models_requests?: number;
 			image_generation_requests?: number;
 			apply_patch_requests?: number;
+			/** Calls the gateway made to MCP servers (phaseo:mcp, mcp_servers). */
+			mcp_tool_calls?: number;
 		};
 	};
 };

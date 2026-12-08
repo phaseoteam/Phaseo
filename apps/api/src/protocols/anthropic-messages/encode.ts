@@ -199,7 +199,7 @@ function encodeUsage(
 			typeof anyUsage?._ext?.serverToolUse?.advisor_requests === "number" ||
 			typeof anyUsage?._ext?.serverToolUse?.image_generation_requests === "number" ||
 			typeof anyUsage?._ext?.serverToolUse?.apply_patch_requests === "number" ||
-			typeof anyUsage?._ext?.serverToolUse?.subagent_requests === "number" || typeof anyUsage?._ext?.serverToolUse?.fusion_requests === "number" || typeof anyUsage?._ext?.serverToolUse?.search_models_requests === "number"
+			typeof anyUsage?._ext?.serverToolUse?.subagent_requests === "number" || typeof anyUsage?._ext?.serverToolUse?.fusion_requests === "number" || typeof anyUsage?._ext?.serverToolUse?.search_models_requests === "number" || typeof anyUsage?._ext?.serverToolUse?.mcp_tool_calls === "number"
 				? {
 					...(typeof anyUsage?._ext?.serverToolUse?.datetime_requests === "number"
 						? { datetime_requests: anyUsage._ext.serverToolUse.datetime_requests }
@@ -228,6 +228,7 @@ function encodeUsage(
 					...(typeof anyUsage?._ext?.serverToolUse?.subagent_requests === "number" ? { subagent_requests: anyUsage._ext.serverToolUse.subagent_requests } : {}),
 					...(typeof anyUsage?._ext?.serverToolUse?.fusion_requests === "number" ? { fusion_requests: anyUsage._ext.serverToolUse.fusion_requests } : {}),
 					...(typeof anyUsage?._ext?.serverToolUse?.search_models_requests === "number" ? { search_models_requests: anyUsage._ext.serverToolUse.search_models_requests } : {}),
+					...(typeof anyUsage?._ext?.serverToolUse?.mcp_tool_calls === "number" ? { mcp_tool_calls: anyUsage._ext.serverToolUse.mcp_tool_calls } : {}),
 				}
 			: null,
 		service_tier: tier,

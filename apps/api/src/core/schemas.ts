@@ -783,6 +783,34 @@ const GatewayFusionToolSchema = lazySchema(() => z.object({
 	}).optional(),
 }));
 
+// An MCP server whose tools the gateway lists and runs itself (pipeline/surfaces/mcp-gateway-tools.ts).
+// Either a connection from Settings > Connections or a public https URL.
+const GatewayMcpServerFields = {
+	connection_id: z.string().uuid().optional(),
+	url: z.string().url().optional(),
+	server_url: z.string().url().optional(),
+	name: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).optional(),
+	server_label: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).optional(),
+	authorization_token: z.string().min(1).max(8192).optional(),
+	allowed_tools: z.array(z.string().min(1)).optional(),
+	require_approval: z.literal("never").optional(),
+};
+
+const GatewayMcpToolSchema = lazySchema(() => z.object({
+	type: z.literal("phaseo:mcp"),
+	...GatewayMcpServerFields,
+}));
+
+// Messages `mcp_servers` entry: the documented shape, or a connection.
+const MessagesMcpServerSchema = lazySchema(() => z.object({
+	type: z.literal("url").optional(),
+	...GatewayMcpServerFields,
+	tool_configuration: z.object({
+		enabled: z.boolean().optional(),
+		allowed_tools: z.array(z.string().min(1)).optional(),
+	}).optional(),
+}));
+
 const GatewaySearchModelsToolSchema = lazySchema(() => z.object({
 	type: z.literal("phaseo:search_models"),
 	parameters: z.object({
@@ -983,6 +1011,7 @@ export const ChatCompletionsSchema = lazySchema(() => z.object({
 			GatewayFusionToolSchema,
 			GatewaySearchModelsToolSchema,
 			GatewayImageGenerationToolSchema,
+			GatewayMcpToolSchema,
 			OpenAINativeWebSearchToolSchema,
 		]),
 	).optional(),
@@ -1191,12 +1220,15 @@ export const AnthropicMessagesSchema = lazySchema(() => z.object({
 		GatewayFusionToolSchema,
 		GatewaySearchModelsToolSchema,
 		GatewayImageGenerationToolSchema,
+		GatewayMcpToolSchema,
 		AnthropicNativeWebSearchToolSchema,
 		AnthropicNativeWebFetchToolSchema,
 		AnthropicNativeAdvisorToolSchema,
 		AnthropicNativeToolSchema,
 	])).optional(),
     tool_choice: AnthropicToolChoiceSchema.optional(),
+    // Run by the gateway, never forwarded: see pipeline/surfaces/mcp-gateway-tools.ts.
+    mcp_servers: z.array(MessagesMcpServerSchema).max(5).optional(),
     metadata: z.object({
         user_id: z.string().optional(),
     }).passthrough().optional(),

@@ -30,6 +30,7 @@ function buildServerToolUsePayload(
 			advisor_requests?: number;
 			image_generation_requests?: number;
 			apply_patch_requests?: number;
+			mcp_tool_calls?: number;
 		}
 		| undefined,
 ) {
@@ -58,6 +59,9 @@ function buildServerToolUsePayload(
 			: {}),
 		...(typeof serverToolUse.apply_patch_requests === "number"
 			? { apply_patch_requests: serverToolUse.apply_patch_requests }
+			: {}),
+		...(typeof serverToolUse.mcp_tool_calls === "number"
+			? { mcp_tool_calls: serverToolUse.mcp_tool_calls }
 			: {}),
 	};
 	return Object.keys(payload).length > 0 ? payload : undefined;

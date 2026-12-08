@@ -332,6 +332,7 @@ export type GatewayUsage = {
         search_models_requests?: number;
         image_generation_requests?: number;
         apply_patch_requests?: number;
+        mcp_tool_calls?: number;
     };
     server_tool_web_search_requests?: number;
     server_tool_web_search_extra_results?: number;
