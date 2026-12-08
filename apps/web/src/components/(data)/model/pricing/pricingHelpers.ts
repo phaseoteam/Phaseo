@@ -1099,7 +1099,7 @@ export function buildProviderSections(
     const buildUpcomingChange = (
         upcomingRule: any,
         currentRules: any[],
-    ): UpcomingPricingChange | null => {
+    ): { change: UpcomingPricingChange; unchanged: boolean } | null => {
         if (!upcomingRule.effective_from) return null;
         const endpoint = endpointForRule(upcomingRule);
         const { sectionKey, title, subtitle } = buildUpcomingChangeLabels(upcomingRule, endpoint);
@@ -1121,7 +1121,14 @@ export function buildProviderSections(
             else if (nextPriceRaw < currentPrice) trend = "down";
             else trend = "flat";
         }
-        return {
+        // A flat price now can still hide a change in another time window, so
+        // only treat the rule as unchanged when the whole schedule matches.
+        const unchanged =
+            trend === "flat" &&
+            Number(upcomingRule.price_per_unit) === Number(currentCandidate?.price_per_unit) &&
+            JSON.stringify(upcomingRule.time_windows ?? []) ===
+                JSON.stringify(currentCandidate?.time_windows ?? []);
+        const change: UpcomingPricingChange = {
             sectionKey,
             title,
             subtitle,
@@ -1135,6 +1142,7 @@ export function buildProviderSections(
             endpoint,
             trend,
         };
+        return { change, unchanged };
     };
     for (const [groupKey, group] of grouped) {
         const currentRules = group.filter(isCurrentRule);
@@ -1161,10 +1169,9 @@ export function buildProviderSections(
             const startMs = toMs(upcomingRule.effective_from);
             if (seenStarts.has(startMs)) continue;
             seenStarts.add(startMs);
-            const change = buildUpcomingChange(upcomingRule, currentRules);
-            if (!change) continue;
-            if (change.trend === "flat") continue;
-            upcomingChanges.push(change);
+            const result = buildUpcomingChange(upcomingRule, currentRules);
+            if (!result || result.unchanged) continue;
+            upcomingChanges.push(result.change);
             break;
         }
 

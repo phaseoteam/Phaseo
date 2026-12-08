@@ -787,6 +787,15 @@ describe("buildProviderSections", () => {
 			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
 		).toBeUndefined();
 
+		const peak = (price: number) => [{ timezone: "UTC", start_time: "12:00", end_time: "16:00", price_per_unit: price }];
+		provider.pricing_rules = [
+			{ ...search, time_windows: peak(3) },
+			{ ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null, time_windows: peak(4) },
+		];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toEqual([expect.objectContaining({ price: 2.5, currentPrice: 2.5, trend: "flat" })]);
+
 		provider.pricing_rules = [search, { ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null }];
 		expect(
 			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
