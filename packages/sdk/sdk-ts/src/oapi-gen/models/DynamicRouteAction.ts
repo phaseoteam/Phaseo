@@ -5,5 +5,6 @@ export interface DynamicRouteAction {
   providerIgnore?: string[];
   providerOnly?: string[];
   providerOrder?: string[];
+  requireTrustedExecution?: boolean;
   routingMode?: "balanced" | "price" | "latency" | "throughput";
 }

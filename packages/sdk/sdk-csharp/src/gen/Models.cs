@@ -2994,6 +2994,9 @@ public sealed class DynamicRouteAction
 	[JsonPropertyName("providerOrder")]
 	public List<string>? ProviderOrder { get; set; }
 
+	[JsonPropertyName("requireTrustedExecution")]
+	public bool? RequireTrustedExecution { get; set; }
+
 	[JsonPropertyName("routingMode")]
 	public string? RoutingMode { get; set; }
 
@@ -5796,6 +5799,9 @@ public sealed class ModelEndpointCapability
 	[JsonPropertyName("status_reason")]
 	public string StatusReason { get; set; }
 
+	[JsonPropertyName("trusted_execution")]
+	public bool TrustedExecution { get; set; }
+
 }
 
 public sealed class ModelEndpointsResponse
@@ -8098,6 +8104,9 @@ public sealed class ProviderRoutingOptions
 	[JsonPropertyName("require_parameters")]
 	public bool? RequireParameters { get; set; }
 
+	[JsonPropertyName("require_trusted_execution")]
+	public bool? RequireTrustedExecution { get; set; }
+
 	[JsonPropertyName("require_zero_data_retention")]
 	public bool? RequireZeroDataRetention { get; set; }
 
@@ -8109,6 +8118,9 @@ public sealed class ProviderRoutingOptions
 
 	[JsonPropertyName("sort")]
 	public object? Sort { get; set; }
+
+	[JsonPropertyName("tee")]
+	public bool? Tee { get; set; }
 
 	[JsonPropertyName("zdr")]
 	public bool? Zdr { get; set; }

@@ -131,6 +131,15 @@ Das schaltet den anbieterübergreifenden Fallback für die Anfrage ab. Suffixe b
 | Dynamische Routen | **Einstellungen -> Routing** | Regeln pro Schlüssel: siehe unten. |
 | BYOK-Fallback | **Einstellungen -> BYOK** | Ob eine fehlgeschlagene BYOK-Anfrage mit Phaseo-Guthaben wiederholt werden darf. |
 
+<span id="require-trusted-execution"></span>
+### Vertrauenswürdige Ausführung verlangen
+
+Setze `provider.require_trusted_execution` auf `true`, damit eine Anfrage nur auf Anbieterrouten läuft, die in einer hardwarebeglaubigten vertrauenswürdigen Ausführungsumgebung (TEE) arbeiten, etwa den Ende-zu-Ende-verschlüsselten Routen von Venice. `tee: true` wird als Kurzform akzeptiert.
+
+Jede Route, die `GET /v1/models/{author}/{slug}/endpoints` auflistet, hat ein Feld `trusted_execution`, das zeigt, ob sie infrage kommt. Erfüllt keine Route eines Modells die Anforderung, schlägt die Anfrage mit `403 model_region_unavailable` fehl, bevor ein Anbieter aufgerufen wird, mit dem Grund `no_trusted_execution_provider` und `unmet_requirements.trusted_execution: true`. Antworten auf solche Anfragen werden nie im Antwort-Cache gespeichert.
+
+Um es für jede Anfrage mit einem API-Schlüssel zu verlangen, setze `requireTrustedExecution: true` in einer Aktion einer dynamischen Route, die an diesen Schlüssel angehängt ist, über die API `/v1/routing/dynamic-routes`. Eine Anfrage kann das nicht abschalten.
+
 <span id="attach-routing-rules-to-api-keys"></span>
 ### Routing-Regeln an API-Schlüssel anhängen
 

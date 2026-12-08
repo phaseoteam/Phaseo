@@ -222,6 +222,7 @@ type ProviderDetails = {
     routable: boolean;
     execution_regions: string[];
     data_regions: string[];
+    trusted_execution: boolean;
 };
 
 type OrganisationDetails = {
@@ -238,6 +239,7 @@ type CatalogueProvider = {
     country_code: string | null;
     execution_regions: string[];
     data_regions: string[];
+    trusted_execution: boolean;
     endpoints: Endpoint[];
     provider_model_slug: string | null;
     is_active_gateway: boolean;
@@ -301,6 +303,8 @@ export type ProviderInfo = {
     api_provider_name: string | null;
     execution_regions: string[];
     data_regions: string[];
+    /** Runs requests in a hardware-attested trusted execution environment. Absent in catalogues cached before it existed. */
+    trusted_execution?: boolean;
     provider_model_slug: string | null;
     is_active_gateway: boolean;
     availability_status: "active" | "coming_soon" | "inactive";
@@ -1536,7 +1540,7 @@ async function loadCatalogue(filter: CatalogueFilters): Promise<CatalogueModel[]
         for (const providerIdChunk of chunkArray(Array.from(providerIdSet), 200)) {
             const { data, error: providerDetailsError } = await supabase
                 .from("v2_providers")
-                .select("provider_slug, name, metadata, country_code, status, routing_enabled, routable, default_execution_regions, default_data_regions")
+                .select("provider_slug, name, metadata, country_code, status, routing_enabled, routable, default_execution_regions, default_data_regions, trusted_execution")
                 .in("provider_slug", providerIdChunk);
             if (providerDetailsError) {
                 throw new Error(`Failed to load provider metadata: ${providerDetailsError.message || "unknown error"}`);
@@ -1551,6 +1555,7 @@ async function loadCatalogue(filter: CatalogueFilters): Promise<CatalogueModel[]
                 routable: row.routable === true,
                 execution_regions: toStringArray(row.default_execution_regions).map((region) => region.toLowerCase()),
                 data_regions: toStringArray(row.default_data_regions).map((region) => region.toLowerCase()),
+                trusted_execution: row.trusted_execution === true,
             })) as ProviderDetails[]);
         }
         for (const provider of providerDetails) {
@@ -1565,6 +1570,7 @@ async function loadCatalogue(filter: CatalogueFilters): Promise<CatalogueModel[]
                 routable: provider.routable,
                 execution_regions: [...provider.execution_regions],
                 data_regions: [...provider.data_regions],
+                trusted_execution: provider.trusted_execution === true,
             });
         }
     }
@@ -1775,6 +1781,7 @@ async function loadCatalogue(filter: CatalogueFilters): Promise<CatalogueModel[]
                     country_code: providerDetails?.country_code ?? null,
                     execution_regions: [...(providerDetails?.execution_regions ?? [])],
                     data_regions: [...(providerDetails?.data_regions ?? [])],
+                    trusted_execution: providerDetails?.trusted_execution === true,
                     endpoints: [String(cap.capability_id) as Endpoint],
                     provider_model_slug: row.provider_model_slug ?? null,
                     is_active_gateway: Boolean(row.is_active_gateway),
@@ -1947,6 +1954,7 @@ async function loadCatalogue(filter: CatalogueFilters): Promise<CatalogueModel[]
                     api_provider_name: entry.api_provider_name,
                     execution_regions: [...entry.execution_regions],
                     data_regions: [...entry.data_regions],
+                    trusted_execution: entry.trusted_execution,
                     provider_model_slug: entry.provider_model_slug,
                     is_active_gateway: entry.is_active_gateway,
                     availability_status: entry.availability_status,
@@ -1977,6 +1985,7 @@ async function loadCatalogue(filter: CatalogueFilters): Promise<CatalogueModel[]
                     api_provider_name: entry.api_provider_name,
                     execution_regions: [...entry.execution_regions],
                     data_regions: [...entry.data_regions],
+                    trusted_execution: entry.trusted_execution,
                     provider_model_slug: entry.provider_model_slug,
                     is_active_gateway: entry.is_active_gateway,
                     availability_status: entry.availability_status,

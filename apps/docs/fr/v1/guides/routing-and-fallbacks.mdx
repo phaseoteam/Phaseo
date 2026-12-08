@@ -131,6 +131,15 @@ Cela désactive le repli vers d’autres fournisseurs pour la requête. Les suff
 | Routes dynamiques | **Paramètres -> Routage** | Règles par clé : voir ci-dessous. |
 | Repli BYOK | **Paramètres -> BYOK** | Indique si une requête BYOK en échec peut être relancée avec des crédits Phaseo. |
 
+<span id="require-trusted-execution"></span>
+### Exiger une exécution de confiance
+
+Définissez `provider.require_trusted_execution` sur `true` pour qu’une requête ne s’exécute que sur des routes de fournisseur qui fonctionnent dans un environnement d’exécution de confiance attesté par le matériel (TEE), comme les routes chiffrées de bout en bout de Venice. `tee: true` est accepté comme forme courte.
+
+Chaque route listée par `GET /v1/models/{author}/{slug}/endpoints` possède un champ `trusted_execution` qui indique si elle est admissible. Si aucune route du modèle ne l’est, la requête échoue avec `403 model_region_unavailable` avant l’appel à un fournisseur, avec la raison `no_trusted_execution_provider` et `unmet_requirements.trusted_execution: true`. Les réponses à ces requêtes ne sont jamais stockées dans le cache de réponses.
+
+Pour l’exiger sur toutes les requêtes d’une clé d’API, définissez `requireTrustedExecution: true` sur une action d’une route dynamique associée à cette clé, avec l’API `/v1/routing/dynamic-routes`. Une requête ne peut pas le désactiver.
+
 <span id="attach-routing-rules-to-api-keys"></span>
 ### Associer des règles de routage à des clés API
 

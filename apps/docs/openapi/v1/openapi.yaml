@@ -11930,6 +11930,13 @@ components:
           type: boolean
           nullable: true
           description: Restrict routing to providers that support zero data retention.
+        require_trusted_execution:
+          type: boolean
+          nullable: true
+          description: >-
+            Restrict routing to provider routes that run requests in a
+            hardware-attested trusted execution environment. Returns 403
+            model_region_unavailable when the model has none.
         data_collection:
           type: string
           nullable: true
@@ -11940,6 +11947,9 @@ components:
             - allow
             - deny
         zdr:
+          type: boolean
+          nullable: true
+        tee:
           type: boolean
           nullable: true
         enforce_distillable_text:
@@ -21762,6 +21772,12 @@ components:
             maxLength: 128
         allowFallbacks:
           type: boolean
+        requireTrustedExecution:
+          type: boolean
+          description: >-
+            Route matching requests only to provider routes that run in a
+            hardware-attested trusted execution environment. Requests cannot
+            turn it off.
       additionalProperties: false
     DynamicRouteCondition:
       type: object
@@ -22991,6 +23007,7 @@ components:
         - routable
         - status
         - status_reason
+        - trusted_execution
         - modalities
         - capabilities
         - routing
@@ -23050,6 +23067,12 @@ components:
             - inactive
         status_reason:
           $ref: '#/components/schemas/GatewayProviderAvailabilityReason'
+        trusted_execution:
+          type: boolean
+          description: >-
+            Whether this route runs requests in a hardware-attested trusted
+            execution environment, so it can serve requests that set
+            provider.require_trusted_execution.
         modalities:
           $ref: '#/components/schemas/GatewayModalities'
         capabilities:

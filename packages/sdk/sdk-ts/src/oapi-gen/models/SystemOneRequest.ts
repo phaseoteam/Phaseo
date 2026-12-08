@@ -42,6 +42,7 @@ export interface SystemOneRequest {
         };
     quantizations?: string[] | null;
     require_parameters?: boolean | null;
+    require_trusted_execution?: boolean | null;
     require_zero_data_retention?: boolean | null;
     required_data_region?: string | null;
     required_execution_region?: string | null;
@@ -50,6 +51,7 @@ export interface SystemOneRequest {
       | {
           [key: string]: unknown;
         };
+    tee?: boolean | null;
     zdr?: boolean | null;
   };
   questions: {
@@ -118,6 +120,7 @@ export interface SystemOneRequest {
         };
     quantizations?: string[] | null;
     require_parameters?: boolean | null;
+    require_trusted_execution?: boolean | null;
     require_zero_data_retention?: boolean | null;
     required_data_region?: string | null;
     required_execution_region?: string | null;
@@ -126,6 +129,7 @@ export interface SystemOneRequest {
       | {
           [key: string]: unknown;
         };
+    tee?: boolean | null;
     zdr?: boolean | null;
   };
   state:

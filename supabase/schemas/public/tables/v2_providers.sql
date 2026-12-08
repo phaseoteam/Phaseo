@@ -32,6 +32,7 @@ CREATE TABLE "public"."v2_providers" (
   "byok_available"                             boolean                  NOT NULL DEFAULT false,
   "subdivision_code"                           text,
   "credential_mode"                            text                     NOT NULL DEFAULT 'managed_and_byok'::text,
+  "trusted_execution"                          boolean                  NOT NULL DEFAULT false,
   CONSTRAINT "v2_providers_credential_mode_check" CHECK ((credential_mode = ANY (ARRAY['managed_and_byok'::text, 'byok_only'::text]))),
   CONSTRAINT "v2_providers_data_policy_confidence_check" CHECK ((data_policy_confidence = ANY (ARRAY['unknown'::text, 'confirmed'::text, 'maybe'::text]))),
   CONSTRAINT "v2_providers_data_policy_contract_mode_check"
@@ -133,5 +134,7 @@ COMMENT ON COLUMN "public"."v2_providers"."stream_cancellation_support" IS 'Whet
 COMMENT ON COLUMN "public"."v2_providers"."stream_cancellation_usage_recovery" IS 'Whether Phaseo can recover authoritative usage after cancellation. Required before cancel_upstream is enabled.';
 
 COMMENT ON COLUMN "public"."v2_providers"."subdivision_code" IS 'Primary provider location as an ISO 3166-2 subdivision code, for example US-CA.';
+
+COMMENT ON COLUMN "public"."v2_providers"."trusted_execution" IS 'Whether this exact provider offer runs requests inside a hardware-attested trusted execution environment (confidential computing). Requests with provider.require_trusted_execution route only to these offers.';
 
 COMMENT ON COLUMN "public"."v2_providers"."zero_data_retention" IS 'Whether this exact provider offer guarantees zero request-content retention by default. False means ZDR is not guaranteed; it does not mean another offer cannot provide ZDR.';

@@ -1106,6 +1106,7 @@ class DynamicRouteAction(TypedDict):
 	providerIgnore: NotRequired[List[str]]
 	providerOnly: NotRequired[List[str]]
 	providerOrder: NotRequired[List[str]]
+	requireTrustedExecution: NotRequired[bool]
 	routingMode: NotRequired[Literal["balanced", "price", "latency", "throughput"]]
 
 class DynamicRouteCondition(TypedDict):
@@ -2143,6 +2144,7 @@ class ModelEndpointCapability(TypedDict):
 	routing: Dict[str, Any]
 	status: Literal["active", "coming_soon", "inactive"]
 	status_reason: Literal["active", "preview_only", "gated", "access_limited", "region_limited", "project_limited", "paused", "soft_blocked", "deranked", "deranked_lvl1", "deranked_lvl2", "deranked_lvl3", "internal_testing", "scheduled", "coming_soon", "provider_disabled", "model_disabled", "capability_disabled", "provider_not_ready", "provider_inactive", "inactive", "retired"]
+	trusted_execution: bool
 
 class ModelEndpointsResponse(TypedDict):
 	availability_mode: Literal["active", "all"]
@@ -3002,10 +3004,12 @@ class ProviderRoutingOptions(TypedDict):
 	preferred_min_throughput: NotRequired[Union[float, Dict[str, Any]]]
 	quantizations: NotRequired[Optional[List[str]]]
 	require_parameters: NotRequired[Optional[bool]]
+	require_trusted_execution: NotRequired[Optional[bool]]
 	require_zero_data_retention: NotRequired[Optional[bool]]
 	required_data_region: NotRequired[Optional[str]]
 	required_execution_region: NotRequired[Optional[str]]
 	sort: NotRequired[Union[str, OcrResponse]]
+	tee: NotRequired[Optional[bool]]
 	zdr: NotRequired[Optional[bool]]
 
 class ProvisioningKey(TypedDict):

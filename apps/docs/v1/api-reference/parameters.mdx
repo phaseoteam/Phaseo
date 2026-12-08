@@ -386,6 +386,7 @@ Restricts which providers can serve the request and how they are ranked. `routin
 | `required_execution_region` | `string` | Run only in this region. |
 | `required_data_region` | `string` | Handle data only in this region. |
 | `require_zero_data_retention` | `boolean` | Only providers that meet zero data retention. |
+| `require_trusted_execution` | `boolean` | Only provider routes that run in a trusted execution environment (TEE). |
 | `max_price` | `object` | Ceilings for `prompt`, `completion`, `image`, `audio` or `request` cost. |
 | `quantizations` | `string[]` | Only offers whose catalogue quantization matches one of these. |
 

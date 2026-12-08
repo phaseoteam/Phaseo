@@ -293,6 +293,8 @@ type AutoRouterCatalogue = {
 	providers: Array<{
 		provider_slug: string;
 		zero_data_retention: boolean;
+		/** Optional so catalogues cached before the column existed still parse. */
+		trusted_execution?: boolean;
 		data_policy_variant: "standard" | "zdr";
 		execution_regions: string[] | null;
 		data_regions: string[] | null;
@@ -337,7 +339,7 @@ async function fetchAutoRouterCatalogue(): Promise<AutoRouterCatalogue> {
 				.in("provider_model_id", ids)
 				.in("capability_id", [...AUTO_ROUTER_TEXT_CAPABILITIES]))),
 		Promise.all(chunks(providerSlugs).map((slugs) =>
-			client.from("v2_providers").select("provider_slug,zero_data_retention,data_policy_variant,default_execution_regions,default_data_regions").in("provider_slug", slugs))),
+			client.from("v2_providers").select("provider_slug,zero_data_retention,trusted_execution,data_policy_variant,default_execution_regions,default_data_regions").in("provider_slug", slugs))),
 	]);
 	for (const result of [...policyResults, ...providerResults]) if (result.error) throw new Error(result.error.message || "Failed to load auto-router data policies");
 	const dataPoliciesByRoute = new Map<string, AutoRouterRouteDataPolicy[]>();
@@ -378,6 +380,7 @@ async function fetchAutoRouterCatalogue(): Promise<AutoRouterCatalogue> {
 		providers: providerResults.flatMap((result) => result.data ?? []).map((row) => ({
 			provider_slug: String(row.provider_slug ?? ""),
 			zero_data_retention: row.zero_data_retention === true,
+			trusted_execution: row.trusted_execution === true,
 			data_policy_variant: row.data_policy_variant === "zdr" ? "zdr" as const : "standard" as const,
 			execution_regions: catalogueRegions(row.default_execution_regions),
 			data_regions: catalogueRegions(row.default_data_regions),
@@ -665,21 +668,22 @@ export type AutoRouterCandidateUniverse = {
 export const AUTO_ROUTER_RESIDENCY_REJECTION = "no_residency_compliant_providers";
 
 /** A residency requirement, by its `unmet_requirements` key. */
-export type AutoRouterResidencyKey = "execution_region" | "data_region" | "zero_data_retention";
+export type AutoRouterResidencyKey = "execution_region" | "data_region" | "zero_data_retention" | "trusted_execution";
 
-function residencyMetadata(provider: Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention">): ProviderResidencyMetadata {
+function residencyMetadata(provider: Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention" | "trustedExecution">): ProviderResidencyMetadata {
 	return {
 		residencyMode: provider.residencyMode ?? null,
 		executionRegions: provider.executionRegions ?? null,
 		dataRegions: provider.dataRegions ?? null,
 		zeroDataRetention: provider.zeroDataRetention ?? null,
+		trustedExecution: provider.trustedExecution ?? null,
 		residencyNotes: null,
 		residencySourceUrl: null,
 	};
 }
 
 /** The providers that meet the residency requirements, checked as the routing gate checks them. */
-export function providersMeetingResidency<T extends Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention">>(
+export function providersMeetingResidency<T extends Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention" | "trustedExecution">>(
 	providers: T[],
 	requirement: ResidencyRequirement,
 ): T[] {
@@ -692,7 +696,7 @@ export function providersMeetingResidency<T extends Pick<ProviderCandidate, "res
  * them together.
  */
 export function unmetResidencyKeys(
-	providers: Array<Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention">>,
+	providers: Array<Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention" | "trustedExecution">>,
 	requirement: ResidencyRequirement,
 ): AutoRouterResidencyKey[] {
 	const metadata = providers.map(residencyMetadata);
@@ -700,6 +704,7 @@ export function unmetResidencyKeys(
 		...(requirement.requiredExecutionRegion ? [["execution_region", { requiredExecutionRegion: requirement.requiredExecutionRegion }] as [AutoRouterResidencyKey, ResidencyRequirement]] : []),
 		...(requirement.requiredDataRegion ? [["data_region", { requiredDataRegion: requirement.requiredDataRegion }] as [AutoRouterResidencyKey, ResidencyRequirement]] : []),
 		...(requirement.requireZeroDataRetention ? [["zero_data_retention", { requireZeroDataRetention: true }] as [AutoRouterResidencyKey, ResidencyRequirement]] : []),
+		...(requirement.requireTrustedExecution ? [["trusted_execution", { requireTrustedExecution: true }] as [AutoRouterResidencyKey, ResidencyRequirement]] : []),
 	];
 	const unmet = requested.filter(([, single]) => !metadata.some((entry) => providerMeetsResidencyRequirement(entry, single).ok)).map(([key]) => key);
 	return unmet.length ? unmet : requested.map(([key]) => key);
@@ -712,6 +717,7 @@ export function autoRouterResidencyRequirement(body: any): ResidencyRequirement 
 		requiredExecutionRegion: hints.requiredExecutionRegion,
 		requiredDataRegion: hints.requiredDataRegion,
 		requireZeroDataRetention: hints.requireZeroDataRetention,
+		requireTrustedExecution: hints.requireTrustedExecution,
 	};
 }
 
@@ -742,15 +748,18 @@ export function autoRouterUnmetResidency(args: {
 		? args.requirement.requiredDataRegion
 		: null;
 	const zeroDataRetention = keys.has("zero_data_retention") && args.requirement.requireZeroDataRetention === true;
+	const trustedExecution = keys.has("trusted_execution") && args.requirement.requireTrustedExecution === true;
 	const unmet = {
 		...(executionRegion ? { execution_region: executionRegion } : {}),
 		...(dataRegion ? { data_region: dataRegion } : {}),
 		...(zeroDataRetention ? { zero_data_retention: true } : {}),
+		...(trustedExecution ? { trusted_execution: true } : {}),
 	};
 	const parts = [
 		executionRegion ? `processes requests in the ${executionRegion.toUpperCase()} region` : null,
 		dataRegion ? `stores data in the ${dataRegion.toUpperCase()} region` : null,
 		zeroDataRetention ? "offers zero data retention" : null,
+		trustedExecution ? "runs requests in a trusted execution environment" : null,
 	].filter((part): part is string => part !== null);
 	if (!parts.length) return null;
 	return {
@@ -794,13 +803,14 @@ function routeResidency(
 	provider: AutoRouterCatalogue["providers"][number] | undefined,
 	endpoint: Endpoint,
 	now: number,
-): Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention"> {
+): Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention" | "trustedExecution"> {
 	const defaults = getProviderResidencyMetadata({ providerId: route.provider_slug });
 	return {
 		residencyMode: null,
 		executionRegions: provider?.execution_regions ?? defaults.executionRegions,
 		dataRegions: provider?.data_regions ?? defaults.dataRegions,
 		zeroDataRetention: routeOffersZeroDataRetention(route, provider, endpoint, route.model_slug, now),
+		trustedExecution: provider?.trusted_execution === true,
 	};
 }
 

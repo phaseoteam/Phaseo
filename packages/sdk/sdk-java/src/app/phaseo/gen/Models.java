@@ -1249,6 +1249,7 @@ public final class Models {
 		public java.util.List<String> providerIgnore;
 		public java.util.List<String> providerOnly;
 		public java.util.List<String> providerOrder;
+		public Boolean requireTrustedExecution;
 		public Object routingMode;
 	}
 
@@ -2428,6 +2429,7 @@ public final class Models {
 		public Object routing;
 		public Object status;
 		public Object status_reason;
+		public Boolean trusted_execution;
 	}
 
 	public static class ModelEndpointsResponse {
@@ -3400,10 +3402,12 @@ public final class Models {
 		public Object preferred_min_throughput;
 		public java.util.List<String> quantizations;
 		public Boolean require_parameters;
+		public Boolean require_trusted_execution;
 		public Boolean require_zero_data_retention;
 		public String required_data_region;
 		public String required_execution_region;
 		public Object sort;
+		public Boolean tee;
 		public Boolean zdr;
 	}
 

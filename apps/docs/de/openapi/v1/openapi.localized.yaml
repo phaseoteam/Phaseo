@@ -11251,6 +11251,10 @@ components:
           type: boolean
           nullable: true
           description: Das Routing auf Anbieter beschränken, die keine Datenspeicherung unterstützen.
+        require_trusted_execution:
+          type: boolean
+          nullable: true
+          description: Das Routing auf Anbieterrouten beschränken, die Anfragen in einer hardwarebeglaubigten vertrauenswürdigen Ausführungsumgebung verarbeiten. Gibt 403 model_region_unavailable zurück, wenn das Modell keine solche Route hat.
         data_collection:
           type: string
           nullable: true
@@ -11259,6 +11263,9 @@ components:
             - allow
             - deny
         zdr:
+          type: boolean
+          nullable: true
+        tee:
           type: boolean
           nullable: true
         enforce_distillable_text:
@@ -20558,6 +20565,9 @@ components:
             maxLength: 128
         allowFallbacks:
           type: boolean
+        requireTrustedExecution:
+          type: boolean
+          description: Passende Anfragen nur an Anbieterrouten leiten, die in einer hardwarebeglaubigten vertrauenswürdigen Ausführungsumgebung laufen. Anfragen können das nicht abschalten.
       additionalProperties: false
     DynamicRouteCondition:
       type: object
@@ -21772,6 +21782,7 @@ components:
         - routable
         - status
         - status_reason
+        - trusted_execution
         - modalities
         - capabilities
         - routing
@@ -21831,6 +21842,9 @@ components:
             - inactive
         status_reason:
           $ref: '#/components/schemas/GatewayProviderAvailabilityReason'
+        trusted_execution:
+          type: boolean
+          description: Ob diese Route Anfragen in einer hardwarebeglaubigten vertrauenswürdigen Ausführungsumgebung verarbeitet und damit Anfragen mit provider.require_trusted_execution bedienen kann.
         modalities:
           $ref: '#/components/schemas/GatewayModalities'
         capabilities:

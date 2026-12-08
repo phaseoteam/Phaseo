@@ -1653,7 +1653,7 @@ export async function fetchGatewayContext(args: {
                 : providerIds.length
                 ? supabase
                     .from("v2_providers")
-                    .select("provider_slug,status,routing_enabled,routable,credential_mode,provider_family_slug,offer_scope,offer_label,residency_mode,default_execution_regions,default_data_regions,zero_data_retention,prompt_training_policy,data_policy_tier,data_policy_confidence,data_policy_contract_mode,data_policy_variant,stream_cancellation_support,stream_cancellation_stops_provider_billing,stream_cancellation_usage_recovery,stream_cancellation_evidence_kind,stream_cancellation_source_url,metadata")
+                    .select("provider_slug,status,routing_enabled,routable,credential_mode,provider_family_slug,offer_scope,offer_label,residency_mode,default_execution_regions,default_data_regions,zero_data_retention,trusted_execution,prompt_training_policy,data_policy_tier,data_policy_confidence,data_policy_contract_mode,data_policy_variant,stream_cancellation_support,stream_cancellation_stops_provider_billing,stream_cancellation_usage_recovery,stream_cancellation_evidence_kind,stream_cancellation_source_url,metadata")
                     .in("provider_slug", providerIds)
                 : Promise.resolve({ data: [], error: null } as any);
 			const routeCredentialModeQuery = contextBundle
@@ -1778,6 +1778,7 @@ export async function fetchGatewayContext(args: {
 			const executionRegionsByProvider = new Map<string, string[] | null>();
 			const dataRegionsByProvider = new Map<string, string[] | null>();
 			const zeroDataRetentionByProvider = new Map<string, GatewayProviderSnapshot["zeroDataRetention"]>();
+			const trustedExecutionByProvider = new Map<string, boolean>();
             const promptTrainingPolicyByProvider = new Map<string, GatewayProviderSnapshot["promptTrainingPolicy"]>();
             const dataPolicyTierByProvider = new Map<string, GatewayProviderSnapshot["dataPolicyTier"]>();
             const dataPolicyConfidenceByProvider = new Map<string, GatewayProviderSnapshot["dataPolicyConfidence"]>();
@@ -1849,6 +1850,8 @@ export async function fetchGatewayContext(args: {
 						providerId,
 						row.zero_data_retention === true,
 					);
+					// Snapshots cached before the column existed lack it: not trusted.
+					trustedExecutionByProvider.set(providerId, row.trusted_execution === true);
                     promptTrainingPolicyByProvider.set(
                         providerId,
                         normalizePromptTrainingPolicy(row.prompt_training_policy),
@@ -1975,6 +1978,10 @@ export async function fetchGatewayContext(args: {
 						zeroDataRetentionByProvider.get(provider.providerId) ??
 						provider.zeroDataRetention ??
 						residency.zeroDataRetention,
+					trustedExecution:
+						trustedExecutionByProvider.get(provider.providerId) ??
+						provider.trustedExecution ??
+						false,
                     promptTrainingPolicy:
                         promptTrainingPolicyByProvider.get(provider.providerId) ??
                         provider.promptTrainingPolicy ??

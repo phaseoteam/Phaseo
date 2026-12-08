@@ -127,6 +127,10 @@ export function mergePresetWithBody(body: any, preset: PresetData, endpoint?: En
 			presetProvider.require_zero_data_retention =
 				config.provider.requireZeroDataRetention;
 		}
+		if (typeof config.provider.requireTrustedExecution === "boolean") {
+			presetProvider.require_trusted_execution =
+				config.provider.requireTrustedExecution;
+		}
 		if (config.provider.maxPrice) {
 			presetProvider.max_price = config.provider.maxPrice;
 		}
@@ -160,6 +164,11 @@ export function mergePresetWithBody(body: any, preset: PresetData, endpoint?: En
 					requestProvider.require_zero_data_retention ??
 					requestProvider.requireZeroDataRetention ??
 					presetProvider.require_zero_data_retention,
+				require_trusted_execution:
+					requestProvider.require_trusted_execution ??
+					requestProvider.requireTrustedExecution ??
+					requestProvider.tee ??
+					presetProvider.require_trusted_execution,
 				preferred_min_throughput:
 					requestProvider.preferred_min_throughput ??
 					requestProvider.preferredMinThroughput ??

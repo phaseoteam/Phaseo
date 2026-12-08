@@ -11251,6 +11251,10 @@ components:
           type: boolean
           nullable: true
           description: Restringir el enrutamiento a proveedores que admiten la retención cero de datos.
+        require_trusted_execution:
+          type: boolean
+          nullable: true
+          description: Restringir el enrutamiento a las rutas de proveedor que ejecutan las solicitudes en un entorno de ejecución de confianza con atestación por hardware. Devuelve 403 model_region_unavailable cuando el modelo no tiene ninguna.
         data_collection:
           type: string
           nullable: true
@@ -11259,6 +11263,9 @@ components:
             - allow
             - deny
         zdr:
+          type: boolean
+          nullable: true
+        tee:
           type: boolean
           nullable: true
         enforce_distillable_text:
@@ -20558,6 +20565,9 @@ components:
             maxLength: 128
         allowFallbacks:
           type: boolean
+        requireTrustedExecution:
+          type: boolean
+          description: Enrutar las solicitudes coincidentes solo a rutas de proveedor que se ejecutan en un entorno de ejecución de confianza con atestación por hardware. Las solicitudes no pueden desactivarlo.
       additionalProperties: false
     DynamicRouteCondition:
       type: object
@@ -21772,6 +21782,7 @@ components:
         - routable
         - status
         - status_reason
+        - trusted_execution
         - modalities
         - capabilities
         - routing
@@ -21831,6 +21842,9 @@ components:
             - inactive
         status_reason:
           $ref: '#/components/schemas/GatewayProviderAvailabilityReason'
+        trusted_execution:
+          type: boolean
+          description: Indica si esta ruta ejecuta las solicitudes en un entorno de ejecución de confianza con atestación por hardware, de modo que puede atender solicitudes que establecen provider.require_trusted_execution.
         modalities:
           $ref: '#/components/schemas/GatewayModalities'
         capabilities:

@@ -74,6 +74,7 @@ export function buildProviderCandidatesWithDiagnostics(
                 effectiveDataPolicy.zdrEligibility === "eligible"
                     ? true
                     : false,
+            trustedExecution: provider.trustedExecution === true,
             promptTrainingPolicy: provider.promptTrainingPolicy ?? null,
             dataPolicyTier: effectiveDataPolicy.tier,
             dataPolicyConfidence: effectiveDataPolicy.confidence,

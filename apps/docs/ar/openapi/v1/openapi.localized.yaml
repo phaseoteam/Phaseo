@@ -11251,6 +11251,10 @@ components:
           type: boolean
           nullable: true
           description: قصر التوجيه على المزوّدين الذين يدعمون الاحتفاظ بالبيانات لمدة صفرية.
+        require_trusted_execution:
+          type: boolean
+          nullable: true
+          description: قصر التوجيه على مسارات المزوّدين التي تشغّل الطلبات داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد. يُرجع 403 model_region_unavailable عندما لا يملك النموذج أيًّا منها.
         data_collection:
           type: string
           nullable: true
@@ -11259,6 +11263,9 @@ components:
             - allow
             - deny
         zdr:
+          type: boolean
+          nullable: true
+        tee:
           type: boolean
           nullable: true
         enforce_distillable_text:
@@ -20558,6 +20565,9 @@ components:
             maxLength: 128
         allowFallbacks:
           type: boolean
+        requireTrustedExecution:
+          type: boolean
+          description: توجيه الطلبات المطابقة فقط إلى مسارات المزوّدين التي تعمل داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد. لا يمكن للطلبات إيقاف ذلك.
       additionalProperties: false
     DynamicRouteCondition:
       type: object
@@ -21772,6 +21782,7 @@ components:
         - routable
         - status
         - status_reason
+        - trusted_execution
         - modalities
         - capabilities
         - routing
@@ -21831,6 +21842,9 @@ components:
             - inactive
         status_reason:
           $ref: '#/components/schemas/GatewayProviderAvailabilityReason'
+        trusted_execution:
+          type: boolean
+          description: ما إذا كان هذا المسار يشغّل الطلبات داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد، بحيث يمكنه خدمة الطلبات التي تضبط provider.require_trusted_execution.
         modalities:
           $ref: '#/components/schemas/GatewayModalities'
         capabilities:

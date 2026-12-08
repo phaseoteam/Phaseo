@@ -11251,6 +11251,10 @@ components:
           type: boolean
           nullable: true
           description: ゼロデータ保持に対応するプロバイダーにルーティングを限定します。
+        require_trusted_execution:
+          type: boolean
+          nullable: true
+          description: ハードウェアで証明された信頼できる実行環境でリクエストを実行するプロバイダールートにルーティングを限定します。該当するルートがモデルにない場合は 403 model_region_unavailable を返します。
         data_collection:
           type: string
           nullable: true
@@ -11259,6 +11263,9 @@ components:
             - allow
             - deny
         zdr:
+          type: boolean
+          nullable: true
+        tee:
           type: boolean
           nullable: true
         enforce_distillable_text:
@@ -20558,6 +20565,9 @@ components:
             maxLength: 128
         allowFallbacks:
           type: boolean
+        requireTrustedExecution:
+          type: boolean
+          description: 一致したリクエストを、ハードウェアで証明された信頼できる実行環境で動作するプロバイダールートにのみルーティングします。リクエスト側でオフにすることはできません。
       additionalProperties: false
     DynamicRouteCondition:
       type: object
@@ -21772,6 +21782,7 @@ components:
         - routable
         - status
         - status_reason
+        - trusted_execution
         - modalities
         - capabilities
         - routing
@@ -21831,6 +21842,9 @@ components:
             - inactive
         status_reason:
           $ref: '#/components/schemas/GatewayProviderAvailabilityReason'
+        trusted_execution:
+          type: boolean
+          description: このルートがハードウェアで証明された信頼できる実行環境でリクエストを実行するかどうか。true の場合、provider.require_trusted_execution を指定したリクエストを処理できます。
         modalities:
           $ref: '#/components/schemas/GatewayModalities'
         capabilities:

@@ -38,6 +38,8 @@ function action(value: unknown) {
 		providerOnly: providers(raw.providerOnly),
 		providerIgnore: providers(raw.providerIgnore),
 		allowFallbacks: raw.allowFallbacks !== false,
+		// Set through the API; kept so saving the route in the dashboard does not drop it.
+		...(raw.requireTrustedExecution === true ? { requireTrustedExecution: true } : {}),
 	};
 }
 

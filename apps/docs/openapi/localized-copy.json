@@ -13061,6 +13061,36 @@
 			"zh-Hans": "所列提供商中每个计量项的最低价格。",
 			"hi": "सूचीबद्ध प्रदाताओं में प्रति मीटर सबसे कम कीमत।",
 			"ar": "أدنى سعر لكل عدّاد بين المزوّدين المدرجين."
+		},
+		"Restrict routing to provider routes that run requests in a hardware-attested trusted execution environment. Returns 403 model_region_unavailable when the model has none.": {
+			"es": "Restringir el enrutamiento a las rutas de proveedor que ejecutan las solicitudes en un entorno de ejecución de confianza con atestación por hardware. Devuelve 403 model_region_unavailable cuando el modelo no tiene ninguna.",
+			"fr": "Limiter le routage aux routes de fournisseur qui exécutent les requêtes dans un environnement d'exécution de confiance attesté par le matériel. Renvoie 403 model_region_unavailable lorsque le modèle n'en a aucune.",
+			"de": "Das Routing auf Anbieterrouten beschränken, die Anfragen in einer hardwarebeglaubigten vertrauenswürdigen Ausführungsumgebung verarbeiten. Gibt 403 model_region_unavailable zurück, wenn das Modell keine solche Route hat.",
+			"pt-BR": "Restringir o roteamento às rotas de provedor que executam as solicitações em um ambiente de execução confiável com atestação por hardware. Retorna 403 model_region_unavailable quando o modelo não tem nenhuma.",
+			"ja": "ハードウェアで証明された信頼できる実行環境でリクエストを実行するプロバイダールートにルーティングを限定します。該当するルートがモデルにない場合は 403 model_region_unavailable を返します。",
+			"zh-Hans": "将路由限制为在经硬件证明的可信执行环境中运行请求的提供商路由。如果模型没有此类路由，则返回 403 model_region_unavailable。",
+			"hi": "रूटिंग को उन प्रदाता रूट तक सीमित करें जो अनुरोधों को हार्डवेयर-सत्यापित विश्वसनीय निष्पादन परिवेश में चलाते हैं। मॉडल के पास ऐसा कोई रूट न होने पर 403 model_region_unavailable लौटाता है।",
+			"ar": "قصر التوجيه على مسارات المزوّدين التي تشغّل الطلبات داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد. يُرجع 403 model_region_unavailable عندما لا يملك النموذج أيًّا منها."
+		},
+		"Whether this route runs requests in a hardware-attested trusted execution environment, so it can serve requests that set provider.require_trusted_execution.": {
+			"es": "Indica si esta ruta ejecuta las solicitudes en un entorno de ejecución de confianza con atestación por hardware, de modo que puede atender solicitudes que establecen provider.require_trusted_execution.",
+			"fr": "Indique si cette route exécute les requêtes dans un environnement d'exécution de confiance attesté par le matériel, et peut donc servir les requêtes qui définissent provider.require_trusted_execution.",
+			"de": "Ob diese Route Anfragen in einer hardwarebeglaubigten vertrauenswürdigen Ausführungsumgebung verarbeitet und damit Anfragen mit provider.require_trusted_execution bedienen kann.",
+			"pt-BR": "Indica se esta rota executa as solicitações em um ambiente de execução confiável com atestação por hardware, podendo atender solicitações que definem provider.require_trusted_execution.",
+			"ja": "このルートがハードウェアで証明された信頼できる実行環境でリクエストを実行するかどうか。true の場合、provider.require_trusted_execution を指定したリクエストを処理できます。",
+			"zh-Hans": "此路由是否在经硬件证明的可信执行环境中运行请求，从而可以处理设置了 provider.require_trusted_execution 的请求。",
+			"hi": "क्या यह रूट अनुरोधों को हार्डवेयर-सत्यापित विश्वसनीय निष्पादन परिवेश में चलाता है, ताकि यह provider.require_trusted_execution सेट करने वाले अनुरोधों को संभाल सके।",
+			"ar": "ما إذا كان هذا المسار يشغّل الطلبات داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد، بحيث يمكنه خدمة الطلبات التي تضبط provider.require_trusted_execution."
+		},
+		"Route matching requests only to provider routes that run in a hardware-attested trusted execution environment. Requests cannot turn it off.": {
+			"es": "Enrutar las solicitudes coincidentes solo a rutas de proveedor que se ejecutan en un entorno de ejecución de confianza con atestación por hardware. Las solicitudes no pueden desactivarlo.",
+			"fr": "Acheminer les requêtes correspondantes uniquement vers des routes de fournisseur qui s'exécutent dans un environnement d'exécution de confiance attesté par le matériel. Les requêtes ne peuvent pas le désactiver.",
+			"de": "Passende Anfragen nur an Anbieterrouten leiten, die in einer hardwarebeglaubigten vertrauenswürdigen Ausführungsumgebung laufen. Anfragen können das nicht abschalten.",
+			"pt-BR": "Encaminhar as solicitações correspondentes apenas para rotas de provedor executadas em um ambiente de execução confiável com atestação por hardware. As solicitações não podem desativar isso.",
+			"ja": "一致したリクエストを、ハードウェアで証明された信頼できる実行環境で動作するプロバイダールートにのみルーティングします。リクエスト側でオフにすることはできません。",
+			"zh-Hans": "仅将匹配的请求路由到在经硬件证明的可信执行环境中运行的提供商路由。请求无法将其关闭。",
+			"hi": "मेल खाने वाले अनुरोधों को केवल उन प्रदाता रूट पर भेजें जो हार्डवेयर-सत्यापित विश्वसनीय निष्पादन परिवेश में चलते हैं। अनुरोध इसे बंद नहीं कर सकते।",
+			"ar": "توجيه الطلبات المطابقة فقط إلى مسارات المزوّدين التي تعمل داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد. لا يمكن للطلبات إيقاف ذلك."
 		}
 	},
 	"GET /apps": {

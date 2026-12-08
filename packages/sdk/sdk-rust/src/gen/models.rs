@@ -1242,6 +1242,7 @@ pub struct DynamicRouteAction {
 	pub providerIgnore: Option<Vec<String>>,
 	pub providerOnly: Option<Vec<String>>,
 	pub providerOrder: Option<Vec<String>>,
+	pub requireTrustedExecution: Option<bool>,
 	pub routingMode: Option<String>,
 }
 
@@ -2411,6 +2412,7 @@ pub struct ModelEndpointCapability {
 	pub routing: HashMap<String, String>,
 	pub status: String,
 	pub status_reason: String,
+	pub trusted_execution: bool,
 }
 
 pub struct ModelEndpointsResponse {
@@ -3371,10 +3373,12 @@ pub struct ProviderRoutingOptions {
 	pub preferred_min_throughput: Option<String>,
 	pub quantizations: Option<Option<Vec<String>>>,
 	pub require_parameters: Option<Option<bool>>,
+	pub require_trusted_execution: Option<Option<bool>>,
 	pub require_zero_data_retention: Option<Option<bool>>,
 	pub required_data_region: Option<Option<String>>,
 	pub required_execution_region: Option<Option<String>>,
 	pub sort: Option<String>,
+	pub tee: Option<Option<bool>>,
 	pub zdr: Option<Option<bool>>,
 }
 

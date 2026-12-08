@@ -189,4 +189,5 @@ export interface ModelEndpointCapability {
     | "provider_inactive"
     | "inactive"
     | "retired";
+  trusted_execution: boolean;
 }

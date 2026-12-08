@@ -1765,9 +1765,11 @@ module Phaseo
     #   @return [Array<String>, nil]
     # @!attribute [rw] providerOrder
     #   @return [Array<String>, nil]
+    # @!attribute [rw] requireTrustedExecution
+    #   @return [Boolean, nil]
     # @!attribute [rw] routingMode
     #   @return [String, nil]
-    DynamicRouteAction = Struct.new(:allowFallbacks, :model, :modelFallbacks, :providerIgnore, :providerOnly, :providerOrder, :routingMode, keyword_init: true)
+    DynamicRouteAction = Struct.new(:allowFallbacks, :model, :modelFallbacks, :providerIgnore, :providerOnly, :providerOrder, :requireTrustedExecution, :routingMode, keyword_init: true)
     # @!attribute [rw] field
     #   @return [String]
     # @!attribute [rw] metadataKey
@@ -3408,7 +3410,9 @@ module Phaseo
     #   @return [String]
     # @!attribute [rw] status_reason
     #   @return [String]
-    ModelEndpointCapability = Struct.new(:capabilities, :capability_id, :collection, :effective, :endpoint, :id, :modalities, :model, :pricing, :provider, :public_path, :routable, :routing, :status, :status_reason, keyword_init: true)
+    # @!attribute [rw] trusted_execution
+    #   @return [Boolean]
+    ModelEndpointCapability = Struct.new(:capabilities, :capability_id, :collection, :effective, :endpoint, :id, :modalities, :model, :pricing, :provider, :public_path, :routable, :routing, :status, :status_reason, :trusted_execution, keyword_init: true)
     # @!attribute [rw] availability_mode
     #   @return [String]
     # @!attribute [rw] description
@@ -4762,6 +4766,8 @@ module Phaseo
     #   @return [Array<String>, nil]
     # @!attribute [rw] require_parameters
     #   @return [Boolean, nil]
+    # @!attribute [rw] require_trusted_execution
+    #   @return [Boolean, nil]
     # @!attribute [rw] require_zero_data_retention
     #   @return [Boolean, nil]
     # @!attribute [rw] required_data_region
@@ -4770,9 +4776,11 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] sort
     #   @return [String, Hash{String => Object}, nil]
+    # @!attribute [rw] tee
+    #   @return [Boolean, nil]
     # @!attribute [rw] zdr
     #   @return [Boolean, nil]
-    ProviderRoutingOptions = Struct.new(:allow_fallbacks, :data_collection, :enforce_distillable_text, :ignore, :include_alpha, :max_price, :only, :order, :preferred_max_latency, :preferred_min_throughput, :quantizations, :require_parameters, :require_zero_data_retention, :required_data_region, :required_execution_region, :sort, :zdr, keyword_init: true)
+    ProviderRoutingOptions = Struct.new(:allow_fallbacks, :data_collection, :enforce_distillable_text, :ignore, :include_alpha, :max_price, :only, :order, :preferred_max_latency, :preferred_min_throughput, :quantizations, :require_parameters, :require_trusted_execution, :require_zero_data_retention, :required_data_region, :required_execution_region, :sort, :tee, :zdr, keyword_init: true)
     # @!attribute [rw] created_at
     #   @return [String, nil]
     # @!attribute [rw] id

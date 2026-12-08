@@ -578,12 +578,15 @@ export async function guardAllFailed(
         const dataRegion = dropReasons.has("data_region_mismatch") && typeof requested.requiredDataRegion === "string"
             ? requested.requiredDataRegion : null;
         const zeroDataRetention = dropReasons.has("zero_data_retention_unsupported");
+        const trustedExecution = dropReasons.has("trusted_execution_unsupported");
         const unmet = [
             executionRegion ? `processes requests in the ${executionRegion.toUpperCase()} region` : null,
             dataRegion ? `stores data in the ${dataRegion.toUpperCase()} region` : null,
             zeroDataRetention ? "offers zero data retention" : null,
+            trustedExecution ? "runs requests in a trusted execution environment" : null,
         ].filter((part): part is string => part !== null);
         const onlyExecutionRegion = executionRegion !== null && unmet.length === 1;
+        const onlyTrustedExecution = trustedExecution && unmet.length === 1;
         const description = unmet.length === 1
             ? `This model has no provider that ${unmet[0]}.`
             : unmet.length > 1
@@ -591,11 +594,14 @@ export async function guardAllFailed(
                 : "This model has no provider that meets the request's data residency requirements.";
         const action = onlyExecutionRegion
             ? "Choose a model available in this region, or use https://api.phaseo.app for global routing."
-            : "Relax the residency requirements or choose another model.";
+            : onlyTrustedExecution
+                ? "Choose a model with a trusted execution route (each route shows trusted_execution in /v1/models/{author}/{slug}/endpoints), or remove provider.require_trusted_execution."
+                : "Relax the residency requirements or choose another model.";
         const unmetRequirements = {
             ...(executionRegion ? { execution_region: executionRegion } : {}),
             ...(dataRegion ? { data_region: dataRegion } : {}),
             ...(zeroDataRetention ? { zero_data_retention: true } : {}),
+            ...(trustedExecution ? { trusted_execution: true } : {}),
         };
         if (isStealthRequest(ctx)) {
             return {
@@ -618,7 +624,11 @@ export async function guardAllFailed(
         return {
             ok: false,
             response: err("model_region_unavailable", {
-                reason: onlyExecutionRegion ? "no_provider_in_required_region" : "no_provider_meets_residency_requirements",
+                reason: onlyExecutionRegion
+                    ? "no_provider_in_required_region"
+                    : onlyTrustedExecution
+                        ? "no_trusted_execution_provider"
+                        : "no_provider_meets_residency_requirements",
                 description,
                 action,
                 model: ctx.model,

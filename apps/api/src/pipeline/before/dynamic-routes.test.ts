@@ -83,6 +83,31 @@ describe("dynamic route evaluation", () => {
 		});
 	});
 
+	it("requires trusted execution for the key's requests, whatever the request asks", async () => {
+		const { getEffectiveRoutingHints } = await import("../requestRouting");
+		const config = normalizeDynamicRouteConfig({ defaultAction: { require_trusted_execution: true }, rules: [] });
+		expect(config.defaultAction).toEqual({ requireTrustedExecution: true });
+		const route = { ...policy, config };
+		const body = applyDynamicRouteToBody(
+			{ provider: { require_trusted_execution: false }, routing: { tee: false } },
+			evaluateDynamicRoute({ policy: route, endpoint: "chat.completions", model: "venice/model", body: {} }),
+		);
+		expect(getEffectiveRoutingHints(body).requireTrustedExecution).toBe(true);
+
+		// A model node in a graph route carries the same setting.
+		const graph = { ...policy, config: normalizeDynamicRouteConfig({ schemaVersion: 2, entryNodeId: "m", nodes: [
+			{ id: "m", type: "model", data: { model: "venice/model", requireTrustedExecution: true } },
+		], edges: [] }) };
+		const graphBody = applyDynamicRouteToBody({}, evaluateDynamicRoute({ policy: graph, endpoint: "chat.completions", model: "venice/model", body: {} }));
+		expect(getEffectiveRoutingHints(graphBody).requireTrustedExecution).toBe(true);
+
+		// false is not a setting: it never relaxes a request's own requirement.
+		const off = { ...policy, config: normalizeDynamicRouteConfig({ defaultAction: { requireTrustedExecution: false }, rules: [] }) };
+		expect(off.config.defaultAction).toEqual({});
+		const offBody = applyDynamicRouteToBody({ provider: { tee: true } }, evaluateDynamicRoute({ policy: off, endpoint: "chat.completions", model: "venice/model", body: {} }));
+		expect(getEffectiveRoutingHints(offBody).requireTrustedExecution).toBe(true);
+	});
+
 	it("uses the default action when no rule matches", () => {
 		const evaluated = evaluateDynamicRoute({
 			policy,

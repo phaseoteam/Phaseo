@@ -66,7 +66,7 @@ import type { PipelineContext, ProviderCandidate, ServerToolSubCallCharge } from
 import { presentUsageForClient } from "../after/payload";
 import { responsesRequestBody } from "../after/responses-stream-normaliser";
 import { applyWorkspacePolicy, fetchWorkspacePolicy } from "../before/workspacePolicy";
-import { requestDataLimits } from "../requestRouting";
+import { getEffectiveRoutingHints, requestDataLimits } from "../requestRouting";
 import { decodeNonTextRequest, encodeNonTextResponse } from "./non-text";
 import { priceServerToolResult } from "./server-tool-pricing";
 import { gptImageSizeForAspectRatio, isGptImageModel } from "./image-tool-size";
@@ -1300,6 +1300,7 @@ async function runTextGeneratePipelineInner(
 			serverToolsEnabled: preparedServerTools.config.enabled,
 			neverStoreContent: pre.ctx.neverStoreContent === true,
 			zeroDataRetention: pre.ctx.zeroDataRetention === true,
+			trustedExecution: getEffectiveRoutingHints(pre.ctx.body).requireTrustedExecution === true,
 		});
 		pre.ctx.responseCache = {
 			enabled: false,

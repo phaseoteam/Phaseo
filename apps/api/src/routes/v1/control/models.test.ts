@@ -1041,6 +1041,52 @@ describe("handleModels", () => {
         ]));
     });
 
+    it("shows which endpoint routes run in a trusted execution environment", async () => {
+        const route = (id: string, extra: Record<string, unknown> = {}) => ({
+            api_provider_id: id,
+            api_provider_name: id,
+            provider_model_slug: `${id}-model`,
+            is_active_gateway: true,
+            availability_status: "active",
+            availability_reason: "active",
+            provider_status: "active",
+            provider_routing_status: "active",
+            model_routing_status: "active",
+            capability_status: "active",
+            effective_from: null,
+            effective_to: null,
+            endpoints: ["chat.completions"],
+            input_modalities: ["text"],
+            output_modalities: ["text"],
+            params: [],
+            params_detail: {},
+            ...extra,
+        });
+        const enclave = route("venice-e2ee", { trusted_execution: true });
+        // Catalogues cached before the flag existed lack it.
+        const plain = route("venice");
+        fetchCatalogueMock.mockResolvedValue([buildCatalogueModel({
+            model_id: "venice/e2ee-model",
+            endpoints: ["chat.completions"],
+            providers: [enclave, plain],
+            provider_endpoint_capabilities: {
+                "venice-e2ee": { "chat.completions": enclave },
+                venice: { "chat.completions": plain },
+            },
+        })]);
+
+        const response = await handleModelEndpoints(
+            new Request("https://api.example.com/v1/models/venice/e2ee-model/endpoints"),
+        );
+
+        expect(response.status).toBe(200);
+        const payload = await response.json() as { endpoints: Array<{ provider: { id: string }; trusted_execution: unknown }> };
+        expect(Object.fromEntries(payload.endpoints.map((entry) => [entry.provider.id, entry.trusted_execution]))).toEqual({
+            "venice-e2ee": true,
+            venice: false,
+        });
+    });
+
     it("includes non-routable endpoint states only when availability=all", async () => {
         const model = buildCatalogueModel({
             model_id: "phaseo/preview-model",

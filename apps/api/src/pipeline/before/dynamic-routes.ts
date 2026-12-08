@@ -14,6 +14,8 @@ export type DynamicRouteAction = {
 	providerOnly?: string[] | null;
 	providerIgnore?: string[] | null;
 	allowFallbacks?: boolean | null;
+	/** Route only to trusted execution offers; the request cannot turn it off. */
+	requireTrustedExecution?: boolean | null;
 };
 
 export type DynamicRouteNode = {
@@ -132,6 +134,7 @@ function normalizeAction(value: unknown): DynamicRouteAction {
 		...(cleanProviders(raw.providerOnly ?? raw.provider_only).length ? { providerOnly: cleanProviders(raw.providerOnly ?? raw.provider_only) } : {}),
 		...(cleanProviders(raw.providerIgnore ?? raw.provider_ignore).length ? { providerIgnore: cleanProviders(raw.providerIgnore ?? raw.provider_ignore) } : {}),
 		...(typeof (raw.allowFallbacks ?? raw.allow_fallbacks) === "boolean" ? { allowFallbacks: Boolean(raw.allowFallbacks ?? raw.allow_fallbacks) } : {}),
+		...((raw.requireTrustedExecution ?? raw.require_trusted_execution) === true ? { requireTrustedExecution: true } : {}),
 	};
 }
 
@@ -336,6 +339,12 @@ export function applyDynamicRouteToBody(body: any, evaluation: DynamicRouteEvalu
 	if (typeof action.allowFallbacks === "boolean") provider.allow_fallbacks = action.allowFallbacks;
 	if (action.routingMode) provider.sort = action.routingMode;
 	if (action.modelFallbacks?.length) routing.model_fallbacks = [...action.modelFallbacks];
+	// routing outranks provider when the gateway reads hints, so the key's requirement is set there too
+	// and a request cannot relax it with its own require_trusted_execution: false.
+	if (action.requireTrustedExecution === true) {
+		provider.require_trusted_execution = true;
+		routing.require_trusted_execution = true;
+	}
 	if (typeof routing.cache_aware !== "boolean" && typeof routing.cacheAware !== "boolean") routing.cache_aware = evaluation.cacheAwareRouting;
 	if (typeof routing.session_affinity !== "boolean" && typeof routing.sessionAffinity !== "boolean") routing.session_affinity = evaluation.sessionAffinity;
 	return { ...body, ...(action.model ? { model: action.model } : {}), provider, routing };

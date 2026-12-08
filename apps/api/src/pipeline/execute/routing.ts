@@ -726,6 +726,7 @@ export type RoutingDiagnostics = {
         requiredExecutionRegion: string | null;
         requiredDataRegion: string | null;
         requireZeroDataRetention: boolean | null;
+        requireTrustedExecution: boolean | null;
         quantizations: string[] | null;
         maxPrice: Record<string, any> | null;
         preferredMinThroughput: number | Record<string, any> | null;
@@ -998,6 +999,7 @@ export async function routeProviders(
     const requiredExecutionRegion = routingHints.requiredExecutionRegion;
     const requiredDataRegion = routingHints.requiredDataRegion;
     const requireZeroDataRetention = routingHints.requireZeroDataRetention;
+    const requireTrustedExecution = routingHints.requireTrustedExecution;
     const preferredMinThroughputValue = routingHints.preferredMinThroughput;
     const preferredMaxLatencyValue = routingHints.preferredMaxLatency;
     const preferredMinThroughput = extractRoutingPreferenceScalar(
@@ -1108,6 +1110,7 @@ export async function routeProviders(
             requiredExecutionRegion,
             requiredDataRegion,
             requireZeroDataRetention,
+            requireTrustedExecution,
 			quantizations: routingHints.quantizations,
             maxPrice,
             preferredMinThroughput: preferredMinThroughputValue,
@@ -1251,6 +1254,9 @@ export async function routeProviders(
         if (testingMode) return true;
         const offerScope = normalizeOfferScope(candidate.offerScope);
 		if (explicitlySelectedProviders.has(candidate.providerId)) return true;
+		// A trusted-execution offer is the point of a request that requires one, even when it is
+		// a specialized offer beside a global sibling; the residency gate drops the rest.
+		if (requireTrustedExecution === true && candidate.trustedExecution === true) return true;
 		if (isZdrSpecializedOffer(candidate)) return requireZeroDataRetention === true;
 		if (
 			requireZeroDataRetention === true &&
@@ -1326,6 +1332,7 @@ export async function routeProviders(
                 executionRegions: candidate.executionRegions ?? null,
                 dataRegions: candidate.dataRegions ?? null,
                 zeroDataRetention: candidate.zeroDataRetention ?? null,
+                trustedExecution: candidate.trustedExecution ?? null,
                 residencyNotes: null,
                 residencySourceUrl: null,
             },
@@ -1333,6 +1340,7 @@ export async function routeProviders(
                 requiredExecutionRegion,
                 requiredDataRegion,
                 requireZeroDataRetention,
+                requireTrustedExecution,
             },
         );
         return result.ok;
@@ -1344,6 +1352,7 @@ export async function routeProviders(
                 executionRegions: candidate.executionRegions ?? null,
                 dataRegions: candidate.dataRegions ?? null,
                 zeroDataRetention: candidate.zeroDataRetention ?? null,
+                trustedExecution: candidate.trustedExecution ?? null,
                 residencyNotes: null,
                 residencySourceUrl: null,
             },
@@ -1351,6 +1360,7 @@ export async function routeProviders(
                 requiredExecutionRegion,
                 requiredDataRegion,
                 requireZeroDataRetention,
+                requireTrustedExecution,
             },
         );
         return result.reason ?? "residency_requirement_failed";

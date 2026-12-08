@@ -989,6 +989,7 @@ export async function handleError({
                 ...(typeof unmet.execution_region === "string" ? { execution_region: unmet.execution_region } : {}),
                 ...(typeof unmet.data_region === "string" ? { data_region: unmet.data_region } : {}),
                 ...(unmet.zero_data_retention === true ? { zero_data_retention: true } : {}),
+                ...(unmet.trusted_execution === true ? { trusted_execution: true } : {}),
             };
         }
     }
