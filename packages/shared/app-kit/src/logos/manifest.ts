@@ -690,6 +690,11 @@ export const logoManifest = {
 		light: "/logos/quiver_light.svg",
 		dark: "/logos/quiver_dark.svg",
 	},
+	recursive: {
+		// Official mark from recursive.com (header SVG; light favicon is #111111, dark is #F9F4F1).
+		light: "/logos/recursive_light.svg",
+		dark: "/logos/recursive_dark.svg",
+	},
 	relace: {
 		light: "/logos/relace_light.svg",
 		dark: "/logos/relace_dark.svg",
@@ -744,6 +749,10 @@ export const logoManifest = {
 	},
 	streamlake: {
 		color: "/logos/streamlake.svg",
+	},
+	subquadratic: {
+		// Official mark from https://subq.ai/site/brand/subquadratic-lockup-color.svg, cropped to the squares.
+		color: "/logos/subquadratic.svg",
 	},
 	submodel: {
 		color: "/logos/submodel.svg",
