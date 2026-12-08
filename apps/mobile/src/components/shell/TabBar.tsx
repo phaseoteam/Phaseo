@@ -1,9 +1,9 @@
 import { usePathname, useRouter, type Href } from "expo-router";
 import { Columns3, MessageSquare, Pencil, SquarePen } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, Pressable, View } from "react-native";
+import { ActivityIndicator, Keyboard, Modal, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Icon, measureAnchor, showActions, Text, type MenuAction, type ViewRef } from "@/components/ui";
+import { Icon, measureAnchor, Text, type Anchor, type MenuAction, type ViewRef } from "@/components/ui";
 import { listChats } from "@/features/chat/db";
 import { clientFor } from "@/features/desktops/connections";
 import { workspaceDesktop, workspaceStore } from "@/features/desktops/picked";
@@ -25,9 +25,10 @@ const RECENTS = 5;
 
 /**
  * The phone's tab bar: it floats above each tab's home screen, inset from the edges and the gesture handle. A tab opens
- * the way the sidebar does (useOpenScreen), so back still unwinds to the launch screen. Long-pressing a tab lists what
- * it had recently (chats, the computer's threads, Orbits) above the bar, with its New action and Edit tabs, where the
- * person chooses and orders the tabs. It steps aside while the keyboard is up, so the composer keeps its place.
+ * the way the sidebar does (useOpenScreen), so back still unwinds to the launch screen. Long-pressing a tab opens a
+ * small list just above it, as Claude's app does: what that tab had recently (chats, the computer's threads, Orbits),
+ * then its New action and Edit tabs, where the person chooses and orders the tabs. It steps aside while the keyboard
+ * is up, so the composer keeps its place.
  */
 export function TabBar() {
   const pathname = usePathname();
@@ -38,8 +39,17 @@ export function TabBar() {
   const tabs = tabsOf(tabsStore.use());
   const recents = useRecents();
   const [editing, setEditing] = useState(false);
+  const [popover, setPopover] = useState<Popover | null>(null);
   const homes = tabs.map((tab) => tab.href);
+  // The list opens at once; items from the computer fill it when they arrive, unless it was closed or another opened.
+  const showRecents = (tab: TabItem, anchor: Anchor | null) => {
+    const opened: Popover = { tab, anchor, actions: null };
+    setPopover(opened);
+    void recents(tab, pathname).then((actions) => setPopover((current) => (current?.tab.id === tab.id && current.anchor === anchor ? { ...current, actions } : current)));
+    return opened;
+  };
   if (keyboard || !showsTabBar(pathname, signedIn, homes)) return <EditTabsSheet open={editing} onClose={() => setEditing(false)} />;
+  const close = () => setPopover(null);
   const current = tabOf(pathname, homes);
   return (
     <View className="bg-background px-3 pt-1" style={{ paddingBottom: Math.max(insets.bottom, MIN_BOTTOM) + 4 }}>
@@ -54,16 +64,74 @@ export function TabBar() {
             tab={tab}
             selected={current === tab.href}
             onPress={() => { haptic("selection"); open(tab.href); }}
-            onLongPress={async (anchor) => showActions({ title: tab.label, anchor, actions: [...await recents(tab, pathname), { key: "edit-tabs", label: "Edit tabs", icon: Pencil, onPress: () => setEditing(true) }] })}
+            onLongPress={(anchor) => { showRecents(tab, anchor); }}
           />
         ))}
       </View>
+      {popover ? <TabPopover popover={popover} onClose={close} onEdit={() => { close(); setEditing(true); }} /> : null}
       <EditTabsSheet open={editing} onClose={() => setEditing(false)} />
     </View>
   );
 }
 
-function TabButton({ tab, selected, onPress, onLongPress }: { tab: TabItem; selected: boolean; onPress(): void; onLongPress(anchor: Awaited<ReturnType<typeof measureAnchor>>): void }) {
+type Popover = { tab: TabItem; anchor: Anchor | null; actions: MenuAction[] | null };
+const POPOVER_WIDTH = 288;
+const popoverTitle: Partial<Record<TabItem["id"], string>> = { chat: "Recent chats", code: "Recent threads", orbits: "Your Orbits" };
+
+/**
+ * A tab's long-press list, as Claude's app has it: a small panel just above the tab (centred on it, kept on screen),
+ * recent items first, then the tab's New action and Edit tabs. A tap anywhere else, or back, closes it.
+ */
+function TabPopover({ popover, onClose, onEdit }: { popover: Popover; onClose(): void; onEdit(): void }) {
+  const { width, height } = useWindowDimensions();
+  const panel = Math.min(POPOVER_WIDTH, width - 24);
+  const anchor = popover.anchor;
+  const centre = anchor ? anchor.x + anchor.width / 2 : width / 2;
+  const left = Math.min(Math.max(centre - panel / 2, 12), width - panel - 12);
+  const bottom = anchor ? Math.max(height - anchor.y + 10, 80) : 120;
+  const items = popover.actions?.filter((action) => action.key !== "new") ?? [];
+  const create = popover.actions?.find((action) => action.key === "new");
+  const run = (action: MenuAction) => { onClose(); action.onPress(); };
+  const title = popoverTitle[popover.tab.id];
+  return (
+    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
+      <View
+        accessibilityRole="menu"
+        accessibilityLabel={`${popover.tab.label}: recent items`}
+        className="rounded-md border border-border bg-card py-1"
+        style={{ position: "absolute", left, bottom, width: panel, elevation: 10, shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } }}
+      >
+        {title ? <Text variant="caption" className="px-3 pb-1 pt-1.5">{title}</Text> : null}
+        {!popover.actions ? <View className="h-11 items-center justify-center"><ActivityIndicator size="small" /></View> : null}
+        {items.map((action) => <PopoverRow key={action.key} action={action} onPress={() => run(action)} />)}
+        {create || items.length ? <View className="mx-3 my-1 h-px bg-border" /> : null}
+        {create ? <PopoverRow action={create} onPress={() => run(create)} /> : null}
+        <PopoverRow action={{ key: "edit-tabs", label: "Edit tabs", icon: Pencil, onPress: onEdit }} onPress={onEdit} muted />
+      </View>
+    </Modal>
+  );
+}
+
+function PopoverRow({ action, onPress, muted }: { action: MenuAction; onPress(): void; muted?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="menuitem"
+      accessibilityState={{ disabled: action.disabled }}
+      disabled={action.disabled}
+      onPress={onPress}
+      className="mx-1 flex-row items-center gap-2.5 rounded-md px-2 py-2 active:bg-accent"
+    >
+      {action.leading ?? (action.icon ? <Icon icon={action.icon} tone={muted || action.disabled ? "muted" : "foreground"} size={17} /> : null)}
+      <View className="flex-1">
+        <Text variant="body" numberOfLines={1} className={cn((muted || action.disabled) && "text-muted-foreground")}>{action.label}</Text>
+        {action.description ? <Text variant="caption" numberOfLines={1}>{action.description}</Text> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+function TabButton({ tab, selected, onPress, onLongPress }: { tab: TabItem; selected: boolean; onPress(): void; onLongPress(anchor: Anchor | null): void }) {
   const ref = useRef<ViewRef>(null);
   return (
     <Pressable
