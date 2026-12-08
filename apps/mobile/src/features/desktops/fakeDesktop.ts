@@ -1,7 +1,7 @@
 import {
   checkDirectAuth, directChallenge, encodePairingLink, EnvelopeChannel, generateKeyPair, isEnvelope, okResponse, openPairRequest, errorResponse, parsePhoneFrame,
   randomToken, readRelayOutbound, relayDesktopAddress, relayPairing, sealPairResponse, sharedKey,
-  type DesktopFrame, type PhoneCapability, type PhoneChatDetail, type PhoneEntry, type PhoneFrame, type PhoneProject, type PhoneRequest, type PhoneResults, type PhoneResponse,
+  type DesktopFrame, type PhoneCapability, type PhoneChatDetail, type PhoneOrbit, type PhoneEntry, type PhoneFrame, type PhoneProject, type PhoneRequest, type PhoneResults, type PhoneResponse,
 } from "./protocol";
 import type { FetchLike } from "./reach";
 import type { OpenSocket, SocketLike } from "./transport";
@@ -61,6 +61,14 @@ export class FakeDesktop {
   protocol = 6;
   /** What it lets this phone do beyond threads (sent from protocol 4). */
   capabilities: PhoneCapability[] = ["code"];
+  /** Its Orbits (from protocol 9): Postie asks something, Builder is working. orbit_action changes them as the computer would. */
+  orbits: PhoneOrbit[] = [
+    { id: "o1", name: "Postie", picture: { kind: "emoji", emoji: "📬", color: "#2f7cf6" }, primary: true, status: "needs-you", job: "Look after my inbox", chatId: "c1", plan: { done: 1, total: 2, current: "Reply to Dana" }, updatedAt: "2026-12-08T09:00:00.000Z",
+      requests: [{ id: "r1", kind: "decision", title: "Pay invoice 4471 now or next week?", options: ["Pay now", "Next week"], recommended: "Pay now", createdAt: "2026-12-08T09:00:00.000Z" }] },
+    { id: "o2", name: "Builder", picture: { kind: "icon", icon: "wrench", color: "#f2762e" }, status: "working", job: "Look after the Shop project", chatId: "c2", plan: { done: 0, total: 1, current: "Fix formatPrice" }, updatedAt: "2026-12-08T08:00:00.000Z", requests: [] },
+  ];
+  /** Each orbit_action the phone sent. */
+  readonly orbitActions: { orbitId: string; action: string; requestId?: string; answer?: string; until?: string }[] = [];
   /** The project's files by path, for list_files and read_file; folders are what their paths imply. */
   files: Record<string, PhoneResults["read_file"]> = { "src/usage.ts": { kind: "text", text: "export const usage = 1;\n", size: 24, truncated: false }, "README.md": { kind: "text", text: "# Phaseo\n", size: 9, truncated: false } };
   /** Its one checkout's git status, which git_action changes as git would. */
@@ -240,6 +248,19 @@ export class FakeDesktop {
         return this.respondGit(request);
       case "list_terminals": case "open_terminal": case "attach_terminal": case "detach_terminal": case "terminal_input": case "close_terminal": case "list_servers": case "stop_server":
         return this.respondTerminal(request);
+      case "list_orbits": case "orbit_action": {
+        if (this.protocol < 9) return errorResponse(request.id, request.type, "invalid_frame", "Unknown frame type.") as PhoneResponse;
+        if (request.type === "list_orbits") return okResponse(request, { orbits: this.orbits });
+        const orbit = this.orbits.find((entry) => entry.id === request.orbitId);
+        if (!orbit) return errorResponse(request.id, request.type, "not_found", "This Orbit is no longer on this computer.") as PhoneResponse;
+        const { id: _id, type: _type, ...action } = request;
+        this.orbitActions.push(action);
+        const requests = request.requestId ? orbit.requests.filter((entry) => entry.id !== request.requestId) : orbit.requests;
+        const status = request.action === "pause" ? "paused" : request.action === "resume" || (orbit.status === "needs-you" && !requests.length) ? "waiting" : orbit.status;
+        const next = { ...orbit, requests, status } as PhoneOrbit;
+        this.orbits = this.orbits.map((entry) => (entry.id === next.id ? next : entry));
+        return okResponse(request, { orbit: next });
+      }
       // Triage is the computer's own work (a fetch and an agent); the desktop's tests cover it.
       case "triage": case "issue_draft":
         return errorResponse(request.id, request.type, "rejected", "This test computer can't triage.") as PhoneResponse;
