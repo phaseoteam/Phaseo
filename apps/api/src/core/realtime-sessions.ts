@@ -999,13 +999,26 @@ export function realtimeBilledMeters(provider: RealtimeProvider): string[] {
 	return ["input_text_tokens", "input_audio_tokens", "output_text_tokens", "output_audio_tokens"];
 }
 
+/**
+ * Meters a model's price card must have before a session can start. Google's Live Translate
+ * models take and return audio only, and Google prices only those two meters, so their cards
+ * have no text rows. Settlement still checks every billed meter (`priceRealtimeUsage`), so
+ * text usage on a translate call goes to billing review rather than being billed at $0.
+ */
+export function realtimeRequiredPriceMeters(provider: RealtimeProvider, modelId: string): string[] {
+	if (provider === "google-ai-studio" && isGoogleLiveTranslateModel(modelId)) {
+		return ["input_audio_tokens", "output_audio_tokens"];
+	}
+	return realtimeBilledMeters(provider);
+}
+
 async function requireRealtimePriceCard(provider: RealtimeProvider, modelId: string) {
 	const card = await loadPriceCard(realtimeCatalogueProvider(provider), modelId, "audio.realtime");
 	if (!card || !Array.isArray(card.rules) || card.rules.length === 0) {
 		throw new Error("realtime_price_card_missing");
 	}
 	// A call is refused up front rather than billed $0 for a meter with no price.
-	const missing = realtimeBilledMeters(provider).filter((meter) => !card.rules.some((rule) => rule.meter === meter));
+	const missing = realtimeRequiredPriceMeters(provider, modelId).filter((meter) => !card.rules.some((rule) => rule.meter === meter));
 	if (missing.length > 0) throw new Error("realtime_price_card_missing");
 	return card;
 }
