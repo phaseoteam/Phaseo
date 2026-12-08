@@ -13026,6 +13026,7 @@ components:
         - $ref: '#/components/schemas/FusionToolDefinition'
         - $ref: '#/components/schemas/SearchModelsToolDefinition'
         - $ref: '#/components/schemas/OpenAIWebSearchToolDefinition'
+        - $ref: '#/components/schemas/McpToolDefinition'
     SubagentToolDefinition:
       type: object
       required:
@@ -13061,6 +13062,85 @@ components:
             model:
               type: string
           additionalProperties: true
+    McpToolDefinition:
+      type: object
+      description: Ein MCP-Server, dessen Tools Phaseo selbst auflistet und ausführt, mit jedem Modell. Gib entweder connection_id an (ein unter Einstellungen > Verbindungen verbundener Server, der seine gespeicherte Anmeldung verwendet) oder url mit einem name. Seine Tools erreichen das Modell als <name>__<tool>; Phaseo ruft sie auf und gibt die endgültige Antwort zurück. In der Responses-API läuft ein Tool vom Typ mcp mit connection_id genauso; mit server_url geht es an Anbieter, die MCP selbst ausführen.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - phaseo:mcp
+        connection_id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+      additionalProperties: false
+    MessagesMcpServer:
+      type: object
+      description: 'Ein MCP-Server, den Phaseo als Server-Tools ausführt: die dokumentierte Form mit url oder connection_id für einen unter Einstellungen > Verbindungen verbundenen Server.'
+      properties:
+        type:
+          type: string
+          enum:
+            - url
+        connection_id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+        tool_configuration:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            allowed_tools:
+              type: array
+              items:
+                type: string
+      additionalProperties: false
     SearchModelsToolDefinition:
       type: object
       required:
@@ -13123,6 +13203,9 @@ components:
           type: integer
           minimum: 0
         apply_patch_requests:
+          type: integer
+          minimum: 0
+        mcp_tool_calls:
           type: integer
           minimum: 0
       additionalProperties: false
@@ -13402,6 +13485,13 @@ components:
               - $ref: '#/components/schemas/SubagentToolDefinition'
               - $ref: '#/components/schemas/FusionToolDefinition'
               - $ref: '#/components/schemas/SearchModelsToolDefinition'
+              - $ref: '#/components/schemas/McpToolDefinition'
+        mcp_servers:
+          type: array
+          maxItems: 5
+          description: MCP-Server, deren Tools Phaseo selbst auflistet und ausführt, mit jedem Modell. Tool-Aufrufe erscheinen in der Antwort wie andere Server-Tools und werden in usage.server_tool_use.mcp_tool_calls gezählt.
+          items:
+            $ref: '#/components/schemas/MessagesMcpServer'
         tool_choice:
           description: Anthropic-Toolauswahl als Objekt oder Zeichenfolge. Namen von Gateway-verwalteten Servertools werden ebenfalls akzeptiert und vom Gateway umgeschrieben.
           oneOf:

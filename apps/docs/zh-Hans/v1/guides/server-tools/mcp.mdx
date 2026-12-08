@@ -1,0 +1,104 @@
+---
+icon: "plug"
+title: "MCP 服务器工具"
+description: "为任何模型提供 MCP 服务器的工具；Phaseo 调用这些工具并返回最终答案。"
+tag: "Beta"
+---
+
+在请求中添加一个 MCP 服务器，Phaseo 会列出其工具、提供给模型、执行模型发起的调用，并返回最终答案。它适用于所有支持工具调用的模型，包括其提供商不支持 MCP 的模型。
+
+<CodeGroup>
+```json Messages（任意 URL）
+{
+  "model": "anthropic/claude-opus-5",
+  "max_tokens": 1024,
+  "messages": [{ "role": "user", "content": "What changed in the ENG team's open issues this week?" }],
+  "mcp_servers": [
+    {
+      "type": "url",
+      "url": "https://mcp.example.com/mcp",
+      "name": "tracker",
+      "authorization_token": "YOUR_SERVER_TOKEN"
+    }
+  ]
+}
+```
+
+```json Chat Completions（已连接的服务器）
+{
+  "model": "openai/gpt-6-astra",
+  "messages": [{ "role": "user", "content": "List my open Linear issues." }],
+  "tools": [
+    { "type": "phaseo:mcp", "connection_id": "6f0c5f0e-8a7b-4c1d-9e2f-0a1b2c3d4e5f" }
+  ]
+}
+```
+</CodeGroup>
+
+模型看到的每个工具名为 `<name>__<tool>`，例如 `tracker__list_issues`。工具调用及其结果会像其他[服务器工具](./index)一样出现在响应和流中。
+
+## 选择服务器
+
+| 字段 | 说明 |
+| --- | --- |
+| `connection_id` | 你在 **设置 > 连接** 中连接的服务器。Phaseo 使用其已保存的登录，并在过期时刷新。名称默认为连接的标签。 |
+| `url` | 任意公开的 `https` MCP 服务器（Streamable HTTP）。需要 `name`。也接受 `server_url`。 |
+| `name` | 1–32 个字母、数字、`_` 或 `-`。作为服务器工具名的前缀。也接受 `server_label`。 |
+| `authorization_token` | 以 `Authorization: Bearer …` 发送给 `url` 服务器。 |
+| `allowed_tools` | 只有服务器的这些工具会提供给模型。 |
+| `require_approval` | 仅限 `"never"`。Phaseo 调用工具时不请求批准。 |
+
+请提供 `connection_id` 或 `url` 之一，不要同时提供。在 Messages 中，将服务器放在 `mcp_servers` 中（`tool_configuration.enabled: false` 会跳过该服务器），或以 `phaseo:mcp` 放在 `tools` 中。在 Chat Completions 和 Responses 中，在 `tools` 中使用 `phaseo:mcp`。
+
+## Phaseo 运行哪些服务器
+
+| 请求 | 由谁运行 |
+| --- | --- |
+| `phaseo:mcp` 工具，任意 API | Phaseo |
+| Messages 的 `mcp_servers` | Phaseo |
+| Responses `{ "type": "mcp", "connection_id": … }` | Phaseo |
+| Responses `{ "type": "mcp", "server_url": … }` | 提供商，必须自行运行 MCP |
+| Messages 的 `mcp_toolset` 工具 | 提供商，必须自行运行 MCP |
+
+若要让 Phaseo 运行原本会交给提供商的服务器，请以 `phaseo:mcp` 发送。
+
+## 使用已连接的服务器
+
+连接属于创建它的人。API 密钥可以在该密钥所在的工作区中使用密钥创建者的连接。OAuth 令牌还需要 `connections:use` 作用域。使用其他任何人的 `connection_id` 会返回 `mcp_connection_not_found`。
+
+## 限制
+
+| 限制 | 值 |
+| --- | --- |
+| 每个请求的服务器数 | 5 |
+| 所有服务器的工具总数 | 128（使用 `allowed_tools` 缩小范围） |
+| 每个请求的 MCP 工具调用数 | 20，且 `max_tool_calls`（默认 30）仍然适用 |
+| 列出服务器的工具 | 10 秒 |
+| 一次工具调用 | 30 秒，回复最多 1 MiB |
+| 模型看到的结果 | 100,000 个字符，超出部分会被截断并附注说明 |
+
+服务器地址必须是公开的 `https` URL。私有地址、环回地址和链路本地地址都会被拒绝，每次重定向时也是如此。
+
+## 服务器出错时
+
+如果某个服务器的工具无法列出，请求会在模型运行之前失败：
+
+| 状态 | `error.code` | 原因 |
+| --- | --- | --- |
+| 400 | `mcp_server_url_not_allowed` | URL 不是公开的 `https`。 |
+| 400 | `mcp_connection_not_found` | 此人没有这个连接。 |
+| 403 | `insufficient_scope` | OAuth 令牌缺少 `connections:use`。 |
+| 424 | `mcp_server_auth_failed` | 服务器拒绝了令牌，或者需要你在 **设置 > 连接** 中重新登录该连接。 |
+| 424 | `mcp_server_unreachable`, `mcp_server_timeout` | 服务器没有响应，或未及时响应。 |
+
+回答过程中失败的工具调用会作为错误结果（`mcp_server_auth_failed`、`mcp_tool_error`、`mcp_max_calls_exceeded` 等）返回给模型，以便模型解释或尝试其他做法。
+
+## 看起来像指令的结果
+
+Phaseo 会检查每个结果中是否有看起来像是给模型的指令的文本。被标记的结果在交给模型时，前面会附上一条提示，要求将其视为数据。如果你的工作区的提示注入护栏设置为阻止，则会扣留该结果，模型改为收到 `mcp_result_blocked`。
+
+## 用量、隐私和价格
+
+每次到达服务器的调用都会使 `usage.server_tool_use.mcp_tool_calls` 加 1。MCP 工具调用免费；模型的令牌照常计费。
+
+Phaseo 记录每次调用的时间、大小和结果状态，从不记录其参数或结果内容。在零数据保留或使用从不存储内容的密钥时，参数和结果也不会写入请求的保留追踪记录。

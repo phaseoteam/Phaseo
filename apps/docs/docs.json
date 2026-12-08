@@ -119,6 +119,7 @@
                       "v1/guides/server-tools/subagent",
                       "v1/guides/server-tools/fusion",
                       "v1/guides/server-tools/search-models",
+                      "v1/guides/server-tools/mcp",
                       "v1/guides/server-tools/image-generation",
                       "v1/guides/server-tools/apply-patch"
                     ]
@@ -1195,6 +1196,7 @@
                       "es/v1/guides/server-tools/subagent",
                       "es/v1/guides/server-tools/fusion",
                       "es/v1/guides/server-tools/search-models",
+                      "es/v1/guides/server-tools/mcp",
                       "es/v1/guides/server-tools/image-generation",
                       "es/v1/guides/server-tools/apply-patch"
                     ]
@@ -2305,6 +2307,7 @@
                       "fr/v1/guides/server-tools/subagent",
                       "fr/v1/guides/server-tools/fusion",
                       "fr/v1/guides/server-tools/search-models",
+                      "fr/v1/guides/server-tools/mcp",
                       "fr/v1/guides/server-tools/image-generation",
                       "fr/v1/guides/server-tools/apply-patch"
                     ]
@@ -3415,6 +3418,7 @@
                       "de/v1/guides/server-tools/subagent",
                       "de/v1/guides/server-tools/fusion",
                       "de/v1/guides/server-tools/search-models",
+                      "de/v1/guides/server-tools/mcp",
                       "de/v1/guides/server-tools/image-generation",
                       "de/v1/guides/server-tools/apply-patch"
                     ]
@@ -4525,6 +4529,7 @@
                       "pt-BR/v1/guides/server-tools/subagent",
                       "pt-BR/v1/guides/server-tools/fusion",
                       "pt-BR/v1/guides/server-tools/search-models",
+                      "pt-BR/v1/guides/server-tools/mcp",
                       "pt-BR/v1/guides/server-tools/image-generation",
                       "pt-BR/v1/guides/server-tools/apply-patch"
                     ]
@@ -5635,6 +5640,7 @@
                       "ja/v1/guides/server-tools/subagent",
                       "ja/v1/guides/server-tools/fusion",
                       "ja/v1/guides/server-tools/search-models",
+                      "ja/v1/guides/server-tools/mcp",
                       "ja/v1/guides/server-tools/image-generation",
                       "ja/v1/guides/server-tools/apply-patch"
                     ]
@@ -6745,6 +6751,7 @@
                       "zh-Hans/v1/guides/server-tools/subagent",
                       "zh-Hans/v1/guides/server-tools/fusion",
                       "zh-Hans/v1/guides/server-tools/search-models",
+                      "zh-Hans/v1/guides/server-tools/mcp",
                       "zh-Hans/v1/guides/server-tools/image-generation",
                       "zh-Hans/v1/guides/server-tools/apply-patch"
                     ]
@@ -7855,6 +7862,7 @@
                       "hi/v1/guides/server-tools/subagent",
                       "hi/v1/guides/server-tools/fusion",
                       "hi/v1/guides/server-tools/search-models",
+                      "hi/v1/guides/server-tools/mcp",
                       "hi/v1/guides/server-tools/image-generation",
                       "hi/v1/guides/server-tools/apply-patch"
                     ]
@@ -8965,6 +8973,7 @@
                       "ar/v1/guides/server-tools/subagent",
                       "ar/v1/guides/server-tools/fusion",
                       "ar/v1/guides/server-tools/search-models",
+                      "ar/v1/guides/server-tools/mcp",
                       "ar/v1/guides/server-tools/image-generation",
                       "ar/v1/guides/server-tools/apply-patch"
                     ]

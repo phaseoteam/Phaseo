@@ -81,6 +81,8 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] max_tokens
     #   @return [Integer]
+    # @!attribute [rw] mcp_servers
+    #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] messages
     #   @return [Array<Hash{String => Object}>]
     # @!attribute [rw] meta
@@ -127,7 +129,7 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] user
     #   @return [String, nil]
-    AnthropicMessagesRequest = Struct.new(:cache_control, :context_management, :debug, :echo_upstream_request, :max_tokens, :messages, :meta, :metadata, :model, :models, :plugins, :prompt, :prompt_cache_key, :provider, :provider_options, :reasoning, :service_tier, :session_id, :stop_sequences, :stream, :system, :temperature, :tool_choice, :tools, :top_k, :top_p, :usage, :user, keyword_init: true)
+    AnthropicMessagesRequest = Struct.new(:cache_control, :context_management, :debug, :echo_upstream_request, :max_tokens, :mcp_servers, :messages, :meta, :metadata, :model, :models, :plugins, :prompt, :prompt_cache_key, :provider, :provider_options, :reasoning, :service_tier, :session_id, :stop_sequences, :stream, :system, :temperature, :tool_choice, :tools, :top_k, :top_p, :usage, :user, keyword_init: true)
     # @!attribute [rw] content
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] context_management
@@ -3334,10 +3336,50 @@ module Phaseo
     # @!attribute [rw] ok
     #   @return [String]
     ManagementKeyUpdateResponse = Struct.new(:message, :ok, keyword_init: true)
+    # @!attribute [rw] allowed_tools
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] authorization_token
+    #   @return [String, nil]
+    # @!attribute [rw] connection_id
+    #   @return [String, nil]
+    # @!attribute [rw] name
+    #   @return [String, nil]
+    # @!attribute [rw] require_approval
+    #   @return [String, nil]
+    # @!attribute [rw] server_label
+    #   @return [String, nil]
+    # @!attribute [rw] server_url
+    #   @return [String, nil]
+    # @!attribute [rw] type
+    #   @return [String]
+    # @!attribute [rw] url
+    #   @return [String, nil]
+    McpToolDefinition = Struct.new(:allowed_tools, :authorization_token, :connection_id, :name, :require_approval, :server_label, :server_url, :type, :url, keyword_init: true)
     # @!attribute [rw] data
     #   @return [Hash{String => Object}]
     MeResponse = Struct.new(:data, keyword_init: true)
     MessageContentPart = Object
+    # @!attribute [rw] allowed_tools
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] authorization_token
+    #   @return [String, nil]
+    # @!attribute [rw] connection_id
+    #   @return [String, nil]
+    # @!attribute [rw] name
+    #   @return [String, nil]
+    # @!attribute [rw] require_approval
+    #   @return [String, nil]
+    # @!attribute [rw] server_label
+    #   @return [String, nil]
+    # @!attribute [rw] server_url
+    #   @return [String, nil]
+    # @!attribute [rw] tool_configuration
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] type
+    #   @return [String, nil]
+    # @!attribute [rw] url
+    #   @return [String, nil]
+    MessagesMcpServer = Struct.new(:allowed_tools, :authorization_token, :connection_id, :name, :require_approval, :server_label, :server_url, :tool_configuration, :type, :url, keyword_init: true)
     # @!attribute [rw] aliases
     #   @return [Array<String>]
     # @!attribute [rw] availability
@@ -5206,6 +5248,8 @@ module Phaseo
     #   @return [Integer, nil]
     # @!attribute [rw] image_generation_requests
     #   @return [Integer, nil]
+    # @!attribute [rw] mcp_tool_calls
+    #   @return [Integer, nil]
     # @!attribute [rw] search_models_requests
     #   @return [Integer, nil]
     # @!attribute [rw] subagent_requests
@@ -5214,7 +5258,7 @@ module Phaseo
     #   @return [Integer, nil]
     # @!attribute [rw] web_search_requests
     #   @return [Integer, nil]
-    ServerToolUsage = Struct.new(:advisor_requests, :apply_patch_requests, :datetime_requests, :fusion_requests, :image_generation_requests, :search_models_requests, :subagent_requests, :web_fetch_requests, :web_search_requests, keyword_init: true)
+    ServerToolUsage = Struct.new(:advisor_requests, :apply_patch_requests, :datetime_requests, :fusion_requests, :image_generation_requests, :mcp_tool_calls, :search_models_requests, :subagent_requests, :web_fetch_requests, :web_search_requests, keyword_init: true)
     # @!attribute [rw] active
     #   @return [Boolean]
     # @!attribute [rw] block_free_models

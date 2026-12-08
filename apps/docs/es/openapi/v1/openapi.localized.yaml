@@ -13026,6 +13026,7 @@ components:
         - $ref: '#/components/schemas/FusionToolDefinition'
         - $ref: '#/components/schemas/SearchModelsToolDefinition'
         - $ref: '#/components/schemas/OpenAIWebSearchToolDefinition'
+        - $ref: '#/components/schemas/McpToolDefinition'
     SubagentToolDefinition:
       type: object
       required:
@@ -13061,6 +13062,85 @@ components:
             model:
               type: string
           additionalProperties: true
+    McpToolDefinition:
+      type: object
+      description: Un servidor MCP cuyas herramientas Phaseo enumera y ejecuta por sí mismo, con cualquier modelo. Indica connection_id (un servidor conectado en Ajustes > Conexiones, que usa su inicio de sesión guardado) o url con un name. Sus herramientas llegan al modelo como <name>__<tool>; Phaseo las llama y devuelve la respuesta final. En la API Responses, una herramienta de tipo mcp con connection_id funciona igual; con server_url se envía a los proveedores que ejecutan MCP por su cuenta.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - phaseo:mcp
+        connection_id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+      additionalProperties: false
+    MessagesMcpServer:
+      type: object
+      description: 'Un servidor MCP que Phaseo ejecuta como herramientas de servidor: la forma documentada con url, o connection_id para un servidor conectado en Ajustes > Conexiones.'
+      properties:
+        type:
+          type: string
+          enum:
+            - url
+        connection_id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+        tool_configuration:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            allowed_tools:
+              type: array
+              items:
+                type: string
+      additionalProperties: false
     SearchModelsToolDefinition:
       type: object
       required:
@@ -13123,6 +13203,9 @@ components:
           type: integer
           minimum: 0
         apply_patch_requests:
+          type: integer
+          minimum: 0
+        mcp_tool_calls:
           type: integer
           minimum: 0
       additionalProperties: false
@@ -13402,6 +13485,13 @@ components:
               - $ref: '#/components/schemas/SubagentToolDefinition'
               - $ref: '#/components/schemas/FusionToolDefinition'
               - $ref: '#/components/schemas/SearchModelsToolDefinition'
+              - $ref: '#/components/schemas/McpToolDefinition'
+        mcp_servers:
+          type: array
+          maxItems: 5
+          description: Servidores MCP cuyas herramientas Phaseo enumera y ejecuta por sí mismo, con cualquier modelo. Las llamadas a herramientas aparecen en la respuesta como las demás herramientas de servidor y se cuentan en usage.server_tool_use.mcp_tool_calls.
+          items:
+            $ref: '#/components/schemas/MessagesMcpServer'
         tool_choice:
           description: Objeto o cadena de selección de herramientas de Anthropic. También se aceptan los nombres de herramientas de servidor gestionadas por el gateway, que este transforma.
           oneOf:

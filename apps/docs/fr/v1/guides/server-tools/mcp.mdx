@@ -1,0 +1,104 @@
+---
+icon: "plug"
+title: "Outil serveur MCP"
+description: "Donnez à n'importe quel modèle les outils d'un serveur MCP ; Phaseo les appelle et renvoie la réponse finale."
+tag: "Beta"
+---
+
+Ajoutez un serveur MCP à une requête : Phaseo liste ses outils, les donne au modèle, exécute les appels du modèle et renvoie la réponse finale. Cela fonctionne avec tous les modèles qui prennent en charge l'appel d'outils, y compris ceux dont le fournisseur ne prend pas en charge MCP.
+
+<CodeGroup>
+```json Messages (n'importe quelle URL)
+{
+  "model": "anthropic/claude-opus-5",
+  "max_tokens": 1024,
+  "messages": [{ "role": "user", "content": "What changed in the ENG team's open issues this week?" }],
+  "mcp_servers": [
+    {
+      "type": "url",
+      "url": "https://mcp.example.com/mcp",
+      "name": "tracker",
+      "authorization_token": "YOUR_SERVER_TOKEN"
+    }
+  ]
+}
+```
+
+```json Chat Completions (serveur connecté)
+{
+  "model": "openai/gpt-6-astra",
+  "messages": [{ "role": "user", "content": "List my open Linear issues." }],
+  "tools": [
+    { "type": "phaseo:mcp", "connection_id": "6f0c5f0e-8a7b-4c1d-9e2f-0a1b2c3d4e5f" }
+  ]
+}
+```
+</CodeGroup>
+
+Le modèle voit chaque outil sous la forme `<name>__<tool>`, par exemple `tracker__list_issues`. Les appels d'outils et leurs résultats apparaissent dans la réponse et dans le stream comme ceux des autres [outils serveur](./index).
+
+## Choisir un serveur
+
+| Champ | Description |
+| --- | --- |
+| `connection_id` | Un serveur que vous avez connecté dans **Paramètres > Connexions**. Phaseo utilise sa connexion enregistrée et la renouvelle lorsqu'elle expire. Le nom par défaut est le libellé de la connexion. |
+| `url` | N'importe quel serveur MCP public `https` (Streamable HTTP). Nécessite `name`. `server_url` est aussi accepté. |
+| `name` | 1 à 32 lettres, chiffres, `_` ou `-`. Préfixe les noms des outils du serveur. `server_label` est aussi accepté. |
+| `authorization_token` | Envoyé sous la forme `Authorization: Bearer …` à un serveur `url`. |
+| `allowed_tools` | Seuls ces outils du serveur sont transmis au modèle. |
+| `require_approval` | Uniquement `"never"`. Phaseo appelle les outils sans demander d'approbation. |
+
+Indiquez `connection_id` ou `url`, pas les deux. Sur Messages, placez les serveurs dans `mcp_servers` (`tool_configuration.enabled: false` en ignore un) ou dans `tools` en tant que `phaseo:mcp`. Sur Chat Completions et Responses, utilisez `phaseo:mcp` dans `tools`.
+
+## Quels serveurs Phaseo exécute
+
+| Requête | Qui l'exécute |
+| --- | --- |
+| Outil `phaseo:mcp`, toute API | Phaseo |
+| `mcp_servers` de Messages | Phaseo |
+| Responses `{ "type": "mcp", "connection_id": … }` | Phaseo |
+| Responses `{ "type": "mcp", "server_url": … }` | Le fournisseur, qui doit exécuter MCP lui-même |
+| Outil `mcp_toolset` de Messages | Le fournisseur, qui doit exécuter MCP lui-même |
+
+Pour que Phaseo exécute un serveur que vous transmettriez sinon à un fournisseur, envoyez-le en tant que `phaseo:mcp`.
+
+## Utiliser des serveurs connectés
+
+Une connexion appartient à la personne qui l'a créée. Une clé d'API peut utiliser les connexions de la personne qui a créé la clé, dans l'espace de travail de la clé. Un jeton OAuth a aussi besoin du scope `connections:use`. Le `connection_id` de toute autre personne renvoie `mcp_connection_not_found`.
+
+## Limites
+
+| Limite | Valeur |
+| --- | --- |
+| Serveurs par requête | 5 |
+| Outils sur l'ensemble des serveurs | 128 (utilisez `allowed_tools` pour restreindre) |
+| Appels d'outils MCP par requête | 20, et `max_tool_calls` (30 par défaut) s'applique toujours |
+| Lister les outils d'un serveur | 10 secondes |
+| Un appel d'outil | 30 secondes, réponse jusqu'à 1 Mio |
+| Résultat vu par le modèle | 100 000 caractères, puis coupé avec une note |
+
+Les adresses des serveurs doivent être des URL publiques `https`. Les adresses privées, de loopback et link-local sont refusées, à chaque redirection aussi.
+
+## Quand un serveur échoue
+
+Un serveur dont les outils ne peuvent pas être listés fait échouer la requête avant l'exécution du modèle :
+
+| Statut | `error.code` | Cause |
+| --- | --- | --- |
+| 400 | `mcp_server_url_not_allowed` | L'URL n'est pas une adresse `https` publique. |
+| 400 | `mcp_connection_not_found` | Aucune connexion de ce type pour cette personne. |
+| 403 | `insufficient_scope` | Un jeton OAuth sans `connections:use`. |
+| 424 | `mcp_server_auth_failed` | Le serveur a refusé le jeton, ou la connexion vous demande de vous reconnecter dans **Paramètres > Connexions**. |
+| 424 | `mcp_server_unreachable`, `mcp_server_timeout` | Le serveur n'a pas répondu, ou pas à temps. |
+
+Un appel d'outil qui échoue pendant la réponse est renvoyé au modèle sous forme de résultat d'erreur (`mcp_server_auth_failed`, `mcp_tool_error`, `mcp_max_calls_exceeded` et d'autres), afin que le modèle puisse l'expliquer ou essayer autre chose.
+
+## Résultats qui ressemblent à des instructions
+
+Phaseo vérifie chaque résultat à la recherche de texte qui ressemble à des instructions adressées à un modèle. Un résultat signalé parvient au modèle précédé d'un avis indiquant de le traiter comme des données. Si le garde-fou contre l'injection de prompts de votre espace de travail est réglé sur le blocage, le résultat est retenu et le modèle reçoit `mcp_result_blocked` à la place.
+
+## Utilisation, confidentialité et tarifs
+
+Chaque appel qui atteint un serveur ajoute 1 à `usage.server_tool_use.mcp_tool_calls`. Les appels d'outils MCP sont gratuits ; vous payez les tokens du modèle comme d'habitude.
+
+Phaseo enregistre la durée, les tailles et le résultat de chaque appel, jamais ses arguments ni ses résultats. Avec la conservation zéro des données ou une clé qui ne stocke jamais de contenu, les arguments et les résultats sont aussi exclus de la trace conservée de la requête.

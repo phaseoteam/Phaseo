@@ -282,8 +282,10 @@ export type { ManagementKeyRuntimeResponse } from "./ManagementKeyRuntimeRespons
 export type { ManagementKeyRuntimeUpdateRequest } from "./ManagementKeyRuntimeUpdateRequest.js";
 export type { ManagementKeyUpdateRequest } from "./ManagementKeyUpdateRequest.js";
 export type { ManagementKeyUpdateResponse } from "./ManagementKeyUpdateResponse.js";
+export type { McpToolDefinition } from "./McpToolDefinition.js";
 export type { MeResponse } from "./MeResponse.js";
 export type { MessageContentPart } from "./MessageContentPart.js";
+export type { MessagesMcpServer } from "./MessagesMcpServer.js";
 export type { Model } from "./Model.js";
 export type { ModelAvailability } from "./ModelAvailability.js";
 export type { ModelEndpointCapability } from "./ModelEndpointCapability.js";

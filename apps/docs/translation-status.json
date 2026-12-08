@@ -500,7 +500,8 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
+      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
     },
     "de": {
       "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
@@ -1001,7 +1002,8 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
+      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
     },
     "es": {
       "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
@@ -1502,7 +1504,8 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
+      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
     },
     "fr": {
       "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
@@ -2003,7 +2006,8 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
+      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
     },
     "hi": {
       "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
@@ -2504,7 +2508,8 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
+      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
     },
     "ja": {
       "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
@@ -3005,7 +3010,8 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
+      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
     },
     "pt-BR": {
       "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
@@ -3506,7 +3512,8 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
+      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
     },
     "zh-Hans": {
       "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
@@ -4007,7 +4014,8 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
+      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
     }
   }
 }

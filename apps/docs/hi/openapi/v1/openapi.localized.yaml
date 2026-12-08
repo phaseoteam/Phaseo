@@ -13026,6 +13026,7 @@ components:
         - $ref: '#/components/schemas/FusionToolDefinition'
         - $ref: '#/components/schemas/SearchModelsToolDefinition'
         - $ref: '#/components/schemas/OpenAIWebSearchToolDefinition'
+        - $ref: '#/components/schemas/McpToolDefinition'
     SubagentToolDefinition:
       type: object
       required:
@@ -13061,6 +13062,85 @@ components:
             model:
               type: string
           additionalProperties: true
+    McpToolDefinition:
+      type: object
+      description: एक MCP सर्वर जिसके टूल Phaseo खुद सूचीबद्ध करता और चलाता है, किसी भी मॉडल के साथ। या तो connection_id दें (सेटिंग्स > कनेक्शन में जोड़ा गया सर्वर, जो अपने सहेजे गए साइन-इन से चलता है) या name के साथ url। इसके टूल मॉडल को <name>__<tool> के रूप में मिलते हैं; Phaseo उन्हें कॉल करता है और अंतिम उत्तर लौटाता है। Responses API पर connection_id वाला mcp प्रकार का टूल भी ऐसे ही चलता है; server_url के साथ वह उन प्रदाताओं को जाता है जो MCP खुद चलाते हैं।
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - phaseo:mcp
+        connection_id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+      additionalProperties: false
+    MessagesMcpServer:
+      type: object
+      description: 'एक MCP सर्वर जिसे Phaseo सर्वर टूल के रूप में चलाता है: url वाला दस्तावेज़ित रूप, या सेटिंग्स > कनेक्शन में जोड़े गए सर्वर के लिए connection_id।'
+      properties:
+        type:
+          type: string
+          enum:
+            - url
+        connection_id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+        tool_configuration:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            allowed_tools:
+              type: array
+              items:
+                type: string
+      additionalProperties: false
     SearchModelsToolDefinition:
       type: object
       required:
@@ -13123,6 +13203,9 @@ components:
           type: integer
           minimum: 0
         apply_patch_requests:
+          type: integer
+          minimum: 0
+        mcp_tool_calls:
           type: integer
           minimum: 0
       additionalProperties: false
@@ -13402,6 +13485,13 @@ components:
               - $ref: '#/components/schemas/SubagentToolDefinition'
               - $ref: '#/components/schemas/FusionToolDefinition'
               - $ref: '#/components/schemas/SearchModelsToolDefinition'
+              - $ref: '#/components/schemas/McpToolDefinition'
+        mcp_servers:
+          type: array
+          maxItems: 5
+          description: MCP सर्वर जिनके टूल Phaseo खुद सूचीबद्ध करता और चलाता है, किसी भी मॉडल के साथ। टूल कॉल उत्तर में दूसरे सर्वर टूल की तरह दिखते हैं और usage.server_tool_use.mcp_tool_calls में गिने जाते हैं।
+          items:
+            $ref: '#/components/schemas/MessagesMcpServer'
         tool_choice:
           description: Anthropic टूल चयन का object या string। गेटवे-प्रबंधित सर्वर टूल नाम भी स्वीकार किए जाते हैं और गेटवे द्वारा बदले जाते हैं।
           oneOf:

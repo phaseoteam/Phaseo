@@ -469,6 +469,17 @@ export interface ChatCompletionsRequest {
         };
         [key: string]: unknown;
       }
+    | {
+        allowed_tools?: string[];
+        authorization_token?: string;
+        connection_id?: string;
+        name?: string;
+        require_approval?: "never";
+        server_label?: string;
+        server_url?: string;
+        type: "phaseo:mcp";
+        url?: string;
+      }
   )[];
   top_logprobs?: number;
   top_p?: number;

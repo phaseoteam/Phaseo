@@ -62,6 +62,7 @@ public final class Models {
 		public Object debug;
 		public Boolean echo_upstream_request;
 		public Integer max_tokens;
+		public java.util.List<Object> mcp_servers;
 		public java.util.List<Object> messages;
 		public Boolean meta;
 		public Object metadata;
@@ -2380,11 +2381,36 @@ public final class Models {
 		public Object ok;
 	}
 
+	public static class McpToolDefinition {
+		public java.util.List<String> allowed_tools;
+		public String authorization_token;
+		public String connection_id;
+		public String name;
+		public Object require_approval;
+		public String server_label;
+		public String server_url;
+		public Object type;
+		public String url;
+	}
+
 	public static class MeResponse {
 		public Object data;
 	}
 
 	public static class MessageContentPart {
+	}
+
+	public static class MessagesMcpServer {
+		public java.util.List<String> allowed_tools;
+		public String authorization_token;
+		public String connection_id;
+		public String name;
+		public Object require_approval;
+		public String server_label;
+		public String server_url;
+		public Object tool_configuration;
+		public Object type;
+		public String url;
 	}
 
 	public static class Model {
@@ -3707,6 +3733,7 @@ public final class Models {
 		public Integer datetime_requests;
 		public Integer fusion_requests;
 		public Integer image_generation_requests;
+		public Integer mcp_tool_calls;
 		public Integer search_models_requests;
 		public Integer subagent_requests;
 		public Integer web_fetch_requests;

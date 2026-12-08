@@ -1,0 +1,104 @@
+---
+icon: "plug"
+title: "MCP サーバーツール"
+description: "どのモデルにも MCP サーバーのツールを渡せます。Phaseo がツールを呼び出して最終的な回答を返します。"
+tag: "Beta"
+---
+
+リクエストに MCP サーバーを追加すると、Phaseo がそのツールを一覧表示してモデルに渡し、モデルの呼び出しを実行して最終的な回答を返します。ツール呼び出しに対応するすべてのモデルで動作し、プロバイダーが MCP に対応していないモデルでも使えます。
+
+<CodeGroup>
+```json Messages（任意の URL）
+{
+  "model": "anthropic/claude-opus-5",
+  "max_tokens": 1024,
+  "messages": [{ "role": "user", "content": "What changed in the ENG team's open issues this week?" }],
+  "mcp_servers": [
+    {
+      "type": "url",
+      "url": "https://mcp.example.com/mcp",
+      "name": "tracker",
+      "authorization_token": "YOUR_SERVER_TOKEN"
+    }
+  ]
+}
+```
+
+```json Chat Completions（接続済みサーバー）
+{
+  "model": "openai/gpt-6-astra",
+  "messages": [{ "role": "user", "content": "List my open Linear issues." }],
+  "tools": [
+    { "type": "phaseo:mcp", "connection_id": "6f0c5f0e-8a7b-4c1d-9e2f-0a1b2c3d4e5f" }
+  ]
+}
+```
+</CodeGroup>
+
+モデルには各ツールが `<name>__<tool>`（例: `tracker__list_issues`）として見えます。ツール呼び出しとその結果は、他の[サーバーツール](./index)と同じようにレスポンスとストリームに表示されます。
+
+## サーバーを選ぶ
+
+| フィールド | 説明 |
+| --- | --- |
+| `connection_id` | **設定 > 接続** で接続したサーバーです。Phaseo は保存済みのサインインを使い、期限が切れると更新します。名前の既定値は接続のラベルです。 |
+| `url` | 任意の公開 `https` MCP サーバー（Streamable HTTP）。`name` が必要です。`server_url` も使えます。 |
+| `name` | 1〜32 文字の英字、数字、`_`、`-`。サーバーのツール名の先頭に付きます。`server_label` も使えます。 |
+| `authorization_token` | `url` サーバーに `Authorization: Bearer …` として送られます。 |
+| `allowed_tools` | サーバーのツールのうち、これらだけがモデルに渡されます。 |
+| `require_approval` | `"never"` のみ。Phaseo は承認を求めずにツールを呼び出します。 |
+
+`connection_id` と `url` のどちらか一方を指定します。Messages では、サーバーを `mcp_servers`（`tool_configuration.enabled: false` でスキップ）に入れるか、`tools` に `phaseo:mcp` として入れます。Chat Completions と Responses では、`tools` に `phaseo:mcp` を使います。
+
+## Phaseo が実行するサーバー
+
+| リクエスト | 実行するもの |
+| --- | --- |
+| `phaseo:mcp` ツール（すべての API） | Phaseo |
+| Messages の `mcp_servers` | Phaseo |
+| Responses `{ "type": "mcp", "connection_id": … }` | Phaseo |
+| Responses `{ "type": "mcp", "server_url": … }` | プロバイダー（MCP を自ら実行する必要があります） |
+| Messages の `mcp_toolset` ツール | プロバイダー（MCP を自ら実行する必要があります） |
+
+本来プロバイダーに渡すサーバーを Phaseo に実行させるには、`phaseo:mcp` として送ります。
+
+## 接続済みサーバーを使う
+
+接続は作成した人に属します。API キーは、そのキーのワークスペース内で、キーを作成した人の接続を使えます。OAuth トークンにはさらに `connections:use` スコープが必要です。他の人の `connection_id` を指定すると `mcp_connection_not_found` が返ります。
+
+## 上限
+
+| 上限 | 値 |
+| --- | --- |
+| リクエストあたりのサーバー数 | 5 |
+| 全サーバーのツール数 | 128（`allowed_tools` で絞り込みます） |
+| リクエストあたりの MCP ツール呼び出し | 20。`max_tool_calls`（既定値 30）も引き続き適用されます |
+| サーバーのツールの一覧取得 | 10 秒 |
+| 1 回のツール呼び出し | 30 秒、応答は最大 1 MiB |
+| モデルが受け取る結果 | 100,000 文字。それを超える部分は注記付きで切り詰められます |
+
+サーバーのアドレスは公開 `https` URL である必要があります。プライベート、ループバック、リンクローカルのアドレスは、リダイレクトのたびにも拒否されます。
+
+## サーバーが失敗したとき
+
+ツールを一覧取得できないサーバーがあると、モデルの実行前にリクエストが失敗します。
+
+| ステータス | `error.code` | 原因 |
+| --- | --- | --- |
+| 400 | `mcp_server_url_not_allowed` | URL が公開 `https` ではありません。 |
+| 400 | `mcp_connection_not_found` | この人にはその接続がありません。 |
+| 403 | `insufficient_scope` | `connections:use` のない OAuth トークンです。 |
+| 424 | `mcp_server_auth_failed` | サーバーがトークンを拒否したか、**設定 > 接続** で再度サインインする必要があります。 |
+| 424 | `mcp_server_unreachable`, `mcp_server_timeout` | サーバーが応答しなかったか、時間内に応答しませんでした。 |
+
+回答中に失敗したツール呼び出しは、エラー結果（`mcp_server_auth_failed`、`mcp_tool_error`、`mcp_max_calls_exceeded` など）としてモデルに返されるため、モデルは説明したり別の方法を試したりできます。
+
+## 指示のように見える結果
+
+Phaseo は各結果に、モデルへの指示のように読めるテキストがないか確認します。検出された結果には、データとして扱うよう伝える注記が先頭に付いてモデルに渡されます。ワークスペースのプロンプトインジェクションのガードレールがブロックに設定されている場合、結果は渡されず、モデルは代わりに `mcp_result_blocked` を受け取ります。
+
+## 使用量、プライバシー、料金
+
+サーバーに届いた呼び出しごとに `usage.server_tool_use.mcp_tool_calls` が 1 増えます。MCP ツール呼び出しは無料で、モデルのトークンは通常どおり課金されます。
+
+Phaseo は各呼び出しの時間、サイズ、結果を記録しますが、引数や結果の内容は記録しません。ゼロデータ保持の場合や、コンテンツを保存しないキーの場合は、引数と結果はリクエストの保持トレースにも含まれません。

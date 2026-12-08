@@ -145,6 +145,9 @@ public sealed class AnthropicMessagesRequest
 	[JsonPropertyName("max_tokens")]
 	public long MaxTokens { get; set; }
 
+	[JsonPropertyName("mcp_servers")]
+	public List<Dictionary<string, object>>? McpServers { get; set; }
+
 	[JsonPropertyName("messages")]
 	public List<object> Messages { get; set; }
 
@@ -5675,6 +5678,37 @@ public sealed class ManagementKeyUpdateResponse
 
 }
 
+public sealed class McpToolDefinition
+{
+	[JsonPropertyName("allowed_tools")]
+	public List<string>? AllowedTools { get; set; }
+
+	[JsonPropertyName("authorization_token")]
+	public string? AuthorizationToken { get; set; }
+
+	[JsonPropertyName("connection_id")]
+	public string? ConnectionId { get; set; }
+
+	[JsonPropertyName("name")]
+	public string? Name { get; set; }
+
+	[JsonPropertyName("require_approval")]
+	public string? RequireApproval { get; set; }
+
+	[JsonPropertyName("server_label")]
+	public string? ServerLabel { get; set; }
+
+	[JsonPropertyName("server_url")]
+	public string? ServerUrl { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+	[JsonPropertyName("url")]
+	public string? Url { get; set; }
+
+}
+
 public sealed class MeResponse
 {
 	[JsonPropertyName("data")]
@@ -5683,6 +5717,40 @@ public sealed class MeResponse
 }
 
 public sealed class MessageContentPart { }
+
+public sealed class MessagesMcpServer
+{
+	[JsonPropertyName("allowed_tools")]
+	public List<string>? AllowedTools { get; set; }
+
+	[JsonPropertyName("authorization_token")]
+	public string? AuthorizationToken { get; set; }
+
+	[JsonPropertyName("connection_id")]
+	public string? ConnectionId { get; set; }
+
+	[JsonPropertyName("name")]
+	public string? Name { get; set; }
+
+	[JsonPropertyName("require_approval")]
+	public string? RequireApproval { get; set; }
+
+	[JsonPropertyName("server_label")]
+	public string? ServerLabel { get; set; }
+
+	[JsonPropertyName("server_url")]
+	public string? ServerUrl { get; set; }
+
+	[JsonPropertyName("tool_configuration")]
+	public Dictionary<string, object>? ToolConfiguration { get; set; }
+
+	[JsonPropertyName("type")]
+	public string? Type { get; set; }
+
+	[JsonPropertyName("url")]
+	public string? Url { get; set; }
+
+}
 
 public sealed class Model
 {
@@ -8842,6 +8910,9 @@ public sealed class ServerToolUsage
 
 	[JsonPropertyName("image_generation_requests")]
 	public long? ImageGenerationRequests { get; set; }
+
+	[JsonPropertyName("mcp_tool_calls")]
+	public long? McpToolCalls { get; set; }
 
 	[JsonPropertyName("search_models_requests")]
 	public long? SearchModelsRequests { get; set; }

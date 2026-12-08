@@ -24,6 +24,21 @@ export interface AnthropicMessagesRequest {
   };
   echo_upstream_request?: boolean;
   max_tokens: number;
+  mcp_servers?: {
+    allowed_tools?: string[];
+    authorization_token?: string;
+    connection_id?: string;
+    name?: string;
+    require_approval?: "never";
+    server_label?: string;
+    server_url?: string;
+    tool_configuration?: {
+      allowed_tools?: string[];
+      enabled?: boolean;
+    };
+    type?: "url";
+    url?: string;
+  }[];
   messages: (
     | {
         content:
@@ -313,6 +328,17 @@ export interface AnthropicMessagesRequest {
           max_results?: number;
         };
         type: "phaseo:search_models";
+      }
+    | {
+        allowed_tools?: string[];
+        authorization_token?: string;
+        connection_id?: string;
+        name?: string;
+        require_approval?: "never";
+        server_label?: string;
+        server_url?: string;
+        type: "phaseo:mcp";
+        url?: string;
       }
   )[];
   top_k?: number;

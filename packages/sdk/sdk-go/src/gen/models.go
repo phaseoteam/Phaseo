@@ -59,6 +59,7 @@ type AnthropicMessagesRequest struct {
 	Debug *map[string]interface{} `json:"debug,omitempty"`
 	EchoUpstreamRequest *bool `json:"echo_upstream_request,omitempty"`
 	MaxTokens int `json:"max_tokens"`
+	McpServers *[]map[string]interface{} `json:"mcp_servers,omitempty"`
 	Messages []interface{} `json:"messages"`
 	Meta *bool `json:"meta,omitempty"`
 	Metadata *map[string]interface{} `json:"metadata,omitempty"`
@@ -3787,11 +3788,36 @@ type ManagementKeyUpdateResponse struct {
 	Ok bool `json:"ok"`
 }
 
+type McpToolDefinition struct {
+	AllowedTools *[]string `json:"allowed_tools,omitempty"`
+	AuthorizationToken *string `json:"authorization_token,omitempty"`
+	ConnectionId *string `json:"connection_id,omitempty"`
+	Name *string `json:"name,omitempty"`
+	RequireApproval *string `json:"require_approval,omitempty"`
+	ServerLabel *string `json:"server_label,omitempty"`
+	ServerUrl *string `json:"server_url,omitempty"`
+	Type string `json:"type"`
+	Url *string `json:"url,omitempty"`
+}
+
 type MeResponse struct {
 	Data map[string]interface{} `json:"data"`
 }
 
 type MessageContentPart = interface{}
+
+type MessagesMcpServer struct {
+	AllowedTools *[]string `json:"allowed_tools,omitempty"`
+	AuthorizationToken *string `json:"authorization_token,omitempty"`
+	ConnectionId *string `json:"connection_id,omitempty"`
+	Name *string `json:"name,omitempty"`
+	RequireApproval *string `json:"require_approval,omitempty"`
+	ServerLabel *string `json:"server_label,omitempty"`
+	ServerUrl *string `json:"server_url,omitempty"`
+	ToolConfiguration *map[string]interface{} `json:"tool_configuration,omitempty"`
+	Type *string `json:"type,omitempty"`
+	Url *string `json:"url,omitempty"`
+}
 
 type Model struct {
 	Aliases []string `json:"aliases"`
@@ -5290,6 +5316,7 @@ type ServerToolUsage struct {
 	DatetimeRequests *int `json:"datetime_requests,omitempty"`
 	FusionRequests *int `json:"fusion_requests,omitempty"`
 	ImageGenerationRequests *int `json:"image_generation_requests,omitempty"`
+	McpToolCalls *int `json:"mcp_tool_calls,omitempty"`
 	SearchModelsRequests *int `json:"search_models_requests,omitempty"`
 	SubagentRequests *int `json:"subagent_requests,omitempty"`
 	WebFetchRequests *int `json:"web_fetch_requests,omitempty"`

@@ -65,6 +65,7 @@ struct AnthropicMessagesRequest {
 	std::map<std::string, std::any> debug;
 	std::optional<bool> echo_upstream_request;
 	int max_tokens;
+	std::vector<std::map<std::string, std::any>> mcp_servers;
 	std::vector<std::any> messages;
 	std::optional<bool> meta;
 	std::map<std::string, std::any> metadata;
@@ -2363,11 +2364,36 @@ struct ManagementKeyUpdateResponse {
 	std::any ok;
 };
 
+struct McpToolDefinition {
+	std::vector<std::string> allowed_tools;
+	std::string authorization_token;
+	std::string connection_id;
+	std::string name;
+	std::any require_approval;
+	std::string server_label;
+	std::string server_url;
+	std::any type;
+	std::string url;
+};
+
 struct MeResponse {
 	std::map<std::string, std::any> data;
 };
 
 using MessageContentPart = std::any;
+
+struct MessagesMcpServer {
+	std::vector<std::string> allowed_tools;
+	std::string authorization_token;
+	std::string connection_id;
+	std::string name;
+	std::any require_approval;
+	std::string server_label;
+	std::string server_url;
+	std::map<std::string, std::any> tool_configuration;
+	std::any type;
+	std::string url;
+};
 
 struct Model {
 	std::vector<std::string> aliases;
@@ -3674,6 +3700,7 @@ struct ServerToolUsage {
 	std::optional<int> datetime_requests;
 	std::optional<int> fusion_requests;
 	std::optional<int> image_generation_requests;
+	std::optional<int> mcp_tool_calls;
 	std::optional<int> search_models_requests;
 	std::optional<int> subagent_requests;
 	std::optional<int> web_fetch_requests;

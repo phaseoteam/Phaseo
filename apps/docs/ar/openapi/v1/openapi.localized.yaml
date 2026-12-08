@@ -13026,6 +13026,7 @@ components:
         - $ref: '#/components/schemas/FusionToolDefinition'
         - $ref: '#/components/schemas/SearchModelsToolDefinition'
         - $ref: '#/components/schemas/OpenAIWebSearchToolDefinition'
+        - $ref: '#/components/schemas/McpToolDefinition'
     SubagentToolDefinition:
       type: object
       required:
@@ -13061,6 +13062,85 @@ components:
             model:
               type: string
           additionalProperties: true
+    McpToolDefinition:
+      type: object
+      description: خادم MCP يسرد Phaseo أدواته ويشغّلها بنفسه، مع أي نموذج. حدّد إما connection_id (خادم متصل في الإعدادات > الاتصالات، يُستخدم مع تسجيل الدخول المحفوظ له) أو url مع name. تصل أدواته إلى النموذج بالشكل <name>__<tool>؛ يستدعيها Phaseo ويعيد الإجابة النهائية. في واجهة Responses، تعمل أداة من نوع mcp تحمل connection_id بالطريقة نفسها؛ ومع server_url تُرسل إلى المزوّدين الذين يشغّلون MCP بأنفسهم.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - phaseo:mcp
+        connection_id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+      additionalProperties: false
+    MessagesMcpServer:
+      type: object
+      description: 'خادم MCP يشغّله Phaseo كأدوات خادم: الشكل الموثّق مع url، أو connection_id لخادم متصل في الإعدادات > الاتصالات.'
+      properties:
+        type:
+          type: string
+          enum:
+            - url
+        connection_id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+        tool_configuration:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            allowed_tools:
+              type: array
+              items:
+                type: string
+      additionalProperties: false
     SearchModelsToolDefinition:
       type: object
       required:
@@ -13123,6 +13203,9 @@ components:
           type: integer
           minimum: 0
         apply_patch_requests:
+          type: integer
+          minimum: 0
+        mcp_tool_calls:
           type: integer
           minimum: 0
       additionalProperties: false
@@ -13402,6 +13485,13 @@ components:
               - $ref: '#/components/schemas/SubagentToolDefinition'
               - $ref: '#/components/schemas/FusionToolDefinition'
               - $ref: '#/components/schemas/SearchModelsToolDefinition'
+              - $ref: '#/components/schemas/McpToolDefinition'
+        mcp_servers:
+          type: array
+          maxItems: 5
+          description: خوادم MCP يسرد Phaseo أدواتها ويشغّلها بنفسه، مع أي نموذج. تظهر استدعاءات الأدوات في الرد مثل أدوات الخادم الأخرى، وتُحتسب في usage.server_tool_use.mcp_tool_calls.
+          items:
+            $ref: '#/components/schemas/MessagesMcpServer'
         tool_choice:
           description: كائن أو نص لاختيار أداة Anthropic. تُقبل أيضاً أسماء أدوات الخادم التي تديرها البوابة، وتعيد البوابة كتابتها.
           oneOf:

@@ -107,6 +107,8 @@ class AnthropicMessagesRequest
 	public $echo_upstream_request;
 	/** @var int */
 	public $max_tokens;
+	/** @var array|null */
+	public $mcp_servers;
 	/** @var array */
 	public $messages;
 	/** @var bool|null */
@@ -4149,6 +4151,28 @@ class ManagementKeyUpdateResponse
 	public $ok;
 }
 
+class McpToolDefinition
+{
+	/** @var array|null */
+	public $allowed_tools;
+	/** @var string|null */
+	public $authorization_token;
+	/** @var string|null */
+	public $connection_id;
+	/** @var string|null */
+	public $name;
+	/** @var string|null */
+	public $require_approval;
+	/** @var string|null */
+	public $server_label;
+	/** @var string|null */
+	public $server_url;
+	/** @var string */
+	public $type;
+	/** @var string|null */
+	public $url;
+}
+
 class MeResponse
 {
 	/** @var array<string, mixed> */
@@ -4156,6 +4180,30 @@ class MeResponse
 }
 
 class MessageContentPart { }
+
+class MessagesMcpServer
+{
+	/** @var array|null */
+	public $allowed_tools;
+	/** @var string|null */
+	public $authorization_token;
+	/** @var string|null */
+	public $connection_id;
+	/** @var string|null */
+	public $name;
+	/** @var string|null */
+	public $require_approval;
+	/** @var string|null */
+	public $server_label;
+	/** @var string|null */
+	public $server_url;
+	/** @var array<string, mixed>|null */
+	public $tool_configuration;
+	/** @var string|null */
+	public $type;
+	/** @var string|null */
+	public $url;
+}
 
 class Model
 {
@@ -6459,6 +6507,8 @@ class ServerToolUsage
 	public $fusion_requests;
 	/** @var int|null */
 	public $image_generation_requests;
+	/** @var int|null */
+	public $mcp_tool_calls;
 	/** @var int|null */
 	public $search_models_requests;
 	/** @var int|null */

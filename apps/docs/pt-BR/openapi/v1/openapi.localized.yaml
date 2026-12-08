@@ -13026,6 +13026,7 @@ components:
         - $ref: '#/components/schemas/FusionToolDefinition'
         - $ref: '#/components/schemas/SearchModelsToolDefinition'
         - $ref: '#/components/schemas/OpenAIWebSearchToolDefinition'
+        - $ref: '#/components/schemas/McpToolDefinition'
     SubagentToolDefinition:
       type: object
       required:
@@ -13061,6 +13062,85 @@ components:
             model:
               type: string
           additionalProperties: true
+    McpToolDefinition:
+      type: object
+      description: Um servidor MCP cujas ferramentas a Phaseo lista e executa ela mesma, com qualquer modelo. Informe connection_id (um servidor conectado em Configurações > Conexões, usado com o login salvo) ou url com um name. As ferramentas chegam ao modelo como <name>__<tool>; a Phaseo as chama e retorna a resposta final. Na API Responses, uma ferramenta do tipo mcp com connection_id funciona da mesma forma; com server_url, ela vai para provedores que executam MCP por conta própria.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - phaseo:mcp
+        connection_id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+      additionalProperties: false
+    MessagesMcpServer:
+      type: object
+      description: 'Um servidor MCP que a Phaseo executa como ferramentas de servidor: o formato documentado com url, ou connection_id para um servidor conectado em Configurações > Conexões.'
+      properties:
+        type:
+          type: string
+          enum:
+            - url
+        connection_id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+        tool_configuration:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            allowed_tools:
+              type: array
+              items:
+                type: string
+      additionalProperties: false
     SearchModelsToolDefinition:
       type: object
       required:
@@ -13123,6 +13203,9 @@ components:
           type: integer
           minimum: 0
         apply_patch_requests:
+          type: integer
+          minimum: 0
+        mcp_tool_calls:
           type: integer
           minimum: 0
       additionalProperties: false
@@ -13402,6 +13485,13 @@ components:
               - $ref: '#/components/schemas/SubagentToolDefinition'
               - $ref: '#/components/schemas/FusionToolDefinition'
               - $ref: '#/components/schemas/SearchModelsToolDefinition'
+              - $ref: '#/components/schemas/McpToolDefinition'
+        mcp_servers:
+          type: array
+          maxItems: 5
+          description: Servidores MCP cujas ferramentas a Phaseo lista e executa ela mesma, com qualquer modelo. As chamadas de ferramentas aparecem na resposta como as outras ferramentas de servidor e são contadas em usage.server_tool_use.mcp_tool_calls.
+          items:
+            $ref: '#/components/schemas/MessagesMcpServer'
         tool_choice:
           description: Objeto ou string de escolha de ferramenta da Anthropic. Nomes de ferramentas de servidor gerenciadas pelo gateway também são aceitos e reescritos pelo gateway.
           oneOf:
