@@ -47,22 +47,28 @@ export class ClaudeAdapter implements AgentAdapter {
 	constructor(private readonly mcp: McpConnection[] = []) {}
 	/**
 	 * Runs a turn. When the saved conversation is gone, the chat drops it and sends the same message once to a fresh session,
-	 * with the conversation so far as handoff context. A native action or /compact goes back to the queue instead.
+	 * with the conversation so far (and its files) as handoff context. A native action goes back to the queue instead; a
+	 * /compact, often the automatic one queued before the person's message, has nothing to compact and ends quietly.
 	 */
 	async run(task: Task, cwd: string, text: string, callbacks: AgentCallbacks, account?: Account, attachments: AttachmentContent[] = [], nativeAction?: NativeAction): Promise<void> {
 		try { return await this.attempt(task, cwd, text, callbacks, account, attachments, nativeAction); }
 		catch (error) {
 			if (!(error instanceof ClaudeSessionMissingError) || this.controller.signal.aborted) throw error;
-			callbacks.onSessionReset?.();
+			let carried: AttachmentContent[] | undefined;
+			try { carried = await callbacks.onSessionReset?.(); }
+			// Only a retry needs the files; the session is cleared before they load.
+			catch (reset) { if (!nativeAction && (attachments.length || text.trim() !== "/compact")) throw new AgentInputRejectedError(reset instanceof Error ? reset.message : "This conversation cannot move to a new session.", { cause: reset }); }
 			if (nativeAction) throw new AgentInputRejectedError("The saved Claude conversation no longer exists. Send again to continue in a new session with this chat as context.", { cause: error });
-			if (!attachments.length && text.trim() === "/compact") throw new Error("The saved Claude conversation no longer exists, so there is nothing to compact. Your next message starts a new session with this chat as context.", { cause: error });
+			if (!attachments.length && text.trim() === "/compact") {
+				callbacks.onActivity?.({ id: "compaction:missing-session", type: "compaction", title: "Nothing to compact", text: "The saved Claude conversation no longer exists. The next message starts a new session with this chat as context.", status: "completed" });
+				return;
+			}
 			const fresh: Task = { ...task, nativeSessionId: undefined, nativeForkFrom: undefined, handoffFrom: task.handoffFrom ?? "claude" };
-			let prompt: string;
-			try { prompt = handoffPrompt(fresh, text); } catch (handoff) { throw new AgentInputRejectedError(handoff instanceof Error ? handoff.message : "This conversation cannot be handed to a new session.", { cause: handoff }); }
-			return await this.attempt(fresh, cwd, prompt, callbacks, account, attachments);
+			// Most recent messages that fit: the person cannot ask for a summary in a chat whose session is gone.
+			return await this.attempt(fresh, cwd, handoffPrompt(fresh, text, { fit: true }), callbacks, account, carried ?? attachments, undefined, true);
 		}
 	}
-	private async attempt(task: Task, cwd: string, text: string, callbacks: AgentCallbacks, account?: Account, attachments: AttachmentContent[] = [], nativeAction?: NativeAction): Promise<void> {
+	private async attempt(task: Task, cwd: string, text: string, callbacks: AgentCallbacks, account?: Account, attachments: AttachmentContent[] = [], nativeAction?: NativeAction, recovering = false): Promise<void> {
 		const command = await resolveNativeCommand("claude");
 		if (nativeAction) text = nativeActionText(nativeAction);
 		const manualCompact = !attachments.length && text.trim() === "/compact";
@@ -237,8 +243,8 @@ ${claudeBackgroundGuide}` } : {}),
 			if (!completed) throw new Error("Claude stopped before completing the turn.");
 		} catch (error) {
 			if (resuming && !received && !(error instanceof ClaudeSessionMissingError) && [error instanceof Error ? error.message : "", stderrTail].some(value => value.includes(conversationNotFound))) throw new ClaudeSessionMissingError(conversationNotFound, { cause: error });
-			// A new session is written only after init: a CLI that stopped before then left nothing to resume.
-			if (!resuming && !initialized && savedSession && !this.controller.signal.aborted) callbacks.onSessionReset?.();
+			// A new session is written only after init: a recovery whose CLI stopped before then left nothing to resume.
+			if (recovering && !initialized && savedSession && !this.controller.signal.aborted) await callbacks.onSessionReset?.().catch(() => undefined);
 			throw error;
 		} finally {
 			cleanup?.(); execution.close(); releasePrompt?.();

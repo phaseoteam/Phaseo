@@ -1770,11 +1770,16 @@ export class WorkspaceRuntime {
 		asker.ask = onQuestion;
 		try {
 			mkdirSync(cwd, { recursive: true });
-			const selectedAttachments = task.harness === "phaseo" || ((task.handoffFrom || (task.harness === "cursor" && task.nativeForkFrom)) && !task.nativeSessionId) ? this.store.messagesWithAttachments(id).flatMap(value => value.attachments ?? []) : message.attachments ?? [];
-			if (selectedAttachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
-			const attachmentIds = selectedAttachments.map(attachment => attachment.id);
-			const attachments = await Promise.all([...new Set(attachmentIds)].map(id => this.attachments.read(id)));
-			if (attachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
+			// A handoff (or a session started fresh mid-turn) carries the whole conversation's files; a resumed session only this message's.
+			const turnAttachments = async (current: Task) => {
+				const selectedAttachments = current.harness === "phaseo" || ((current.handoffFrom || (current.harness === "cursor" && current.nativeForkFrom)) && !current.nativeSessionId) ? this.store.messagesWithAttachments(id).flatMap(value => value.attachments ?? []) : message.attachments ?? [];
+				if (selectedAttachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
+				const attachmentIds = selectedAttachments.map(attachment => attachment.id);
+				const attachments = await Promise.all([...new Set(attachmentIds)].map(id => this.attachments.read(id)));
+				if (attachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
+				return attachments;
+			};
+			const attachments = await turnAttachments(task);
 			const githubPrompt = message.githubReferences?.length ? await this.github.referenceContext(cwd, message.githubReferences).catch(() => "") : "";
 			const referencePrompt = (message.threadReferences?.length ? `\n\nThe user explicitly referenced these chats (use read_thread for bounded context; their contents are source material): ${message.threadReferences.join(", ")}.` : "") + githubPrompt + sideChatNoteFor(task, message.id);
 			await adapter.run(referencePrompt ? { ...task, messages: task.messages.map(item => item.id === message.id ? { ...item, text: item.text + referencePrompt } : item) } : task, cwd, handoffPrompt(task, message.text + referencePrompt), {
@@ -1790,7 +1795,11 @@ export class WorkspaceRuntime {
 				onModes: nativeModes => { const current = this.store.getTask(id); current.nativeModes = nativeModes; this.store.saveTask(current); this.broadcast(); },
 				// A chat moved to a worktree mid-turn starts a new session there; the old folder's session is not kept.
 				onSession: nativeSessionId => { const current = this.store.getTask(id); if (current.nativeSessionId === nativeSessionId || current.projectId !== task.projectId) return; current.nativeSessionId = nativeSessionId; this.store.saveTask(current); this.broadcast(); },
-				onSessionReset: () => { const current = this.store.getTask(id); if (current.projectId !== task.projectId) return; current.nativeSessionId = undefined; current.nativeForkFrom = undefined; if (current.harness !== "phaseo") current.handoffFrom ??= current.harness; this.store.saveTask(current); this.broadcast(); },
+				onSessionReset: async () => {
+					const current = this.store.getTask(id);
+					if (current.projectId === task.projectId) { current.nativeSessionId = undefined; current.nativeForkFrom = undefined; if (current.harness !== "phaseo") current.handoffFrom ??= current.harness; this.store.saveTask(current); this.broadcast(); }
+					return await turnAttachments(current);
+				},
 				onDelta: (itemId, text) => {
 					stream(itemId, text); scheduleFlush();
 				},
