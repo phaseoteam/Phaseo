@@ -20,6 +20,8 @@ export type AgentSetupDeps = {
 	latestAntigravity: () => Promise<AntigravityRelease | undefined>;
 	runScript: (harness: SetupHarness, signal: AbortSignal) => Promise<void>;
 	installManaged: (release: AntigravityRelease, signal: AbortSignal, onProgress: (progress: InstallProgress) => void) => Promise<unknown>;
+	/** The version of Phaseo's own copy, read from its folder, whichever agy runs; undefined when there is none. */
+	managedVersion: () => string | undefined;
 	/** Forgets cached lookups (PATH, versions) after an install, so the new CLI is found. */
 	refresh?: () => void;
 };
@@ -112,8 +114,9 @@ export class AgentInstaller {
 		if (!release) throw new Error("Could not read Google's Antigravity release information. Check the network connection, then try again.");
 		if (signal.aborted) throw new Error("Installation cancelled.");
 		if (!atLeast(release.version, minimumAntigravityVersion)) throw new Error(`Google's latest Antigravity release (${release.version}) is older than Phaseo needs (${minimumAntigravityVersion.join(".")}). Nothing was installed.`);
-		const current = await this.deps.antigravity().catch(() => undefined);
-		if (current?.source === "managed" && current.version && !older(current.version, release.version)) throw new Error(`Phaseo's copy is Antigravity ${current.version}, and Google doesn't offer a newer release yet. Nothing was changed.`);
+		// Phaseo's copy itself, not the agy that runs: a supported agy on PATH is chosen first and says nothing about the copy this replaces.
+		const current = this.deps.managedVersion();
+		if (current && !older(current, release.version)) throw new Error(`Phaseo's copy is Antigravity ${current}, and Google doesn't offer a newer release yet. Nothing was changed.`);
 		await this.deps.installManaged(release, signal, progress => this.set("antigravity", progress.phase, { ...progress.downloadedBytes !== undefined ? { downloadedBytes: progress.downloadedBytes } : {}, ...progress.totalBytes ? { totalBytes: progress.totalBytes } : {} }));
 	}
 	private async run(harness: SetupHarness, action: "install" | "update", signal: AbortSignal) {

@@ -68,7 +68,7 @@ import { signInNative } from "./accountConnections";
 import { antigravitySignIn } from "./antigravitySignIn";
 import { antigravityAccountStatus, antigravityProbe } from "./antigravityProbe";
 import { antigravityVersion, findExecutableOnPath, managedAntigravityDirectory, resolveAntigravityInstallation, setManagedAntigravityDirectory } from "./antigravityLaunch";
-import { installManagedAntigravity, latestAntigravityRelease, type AntigravityRelease } from "./antigravityInstallation";
+import { installManagedAntigravity, latestAntigravityRelease, managedAntigravity, type AntigravityRelease } from "./antigravityInstallation";
 import { AgentCheckFailedError, AgentInstaller, agentSetupStates, isSetupHarness, type AgentSetupDeps } from "./agentSetup";
 import { pathWithVendorDirectories, runVendorInstall, vendorCliNames, vendorInstallDirectories } from "./vendorCliInstall";
 import { gitReview, gitWorkingStatus, listProjectFiles, projectRelativePath, readFilePreview, readProjectFile } from "./projectFiles";
@@ -1362,6 +1362,7 @@ const agentSetupDeps: AgentSetupDeps = {
 	},
 	runScript: (harness, signal) => runVendorInstall(harness, { signal, cwd: homedir() }),
 	installManaged: (release, signal, onProgress) => installManagedAntigravity({ directory: managedAntigravityDirectory()!, release, signal, onProgress }),
+	managedVersion: () => { const directory = managedAntigravityDirectory(); return directory ? managedAntigravity(directory)?.version : undefined; },
 };
 const agentInstaller = new AgentInstaller(agentSetupDeps);
 ipcMain.handle("workspace:agent-setup", async event => {

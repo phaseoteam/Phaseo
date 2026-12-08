@@ -221,6 +221,7 @@ describe("Welcome page agents", () => {
 		latestAntigravity: async () => ({ version: "1.5.30", url: windowsUrl("1.5.30"), sha512: "a".repeat(128), executable: "agy.exe", format: "executable" }),
 		runScript: async () => {},
 		installManaged: async () => ({}),
+		managedVersion: () => "1.5.20",
 		...overrides,
 	});
 	it("validates the agents it accepts", () => {
@@ -282,7 +283,12 @@ describe("Welcome page agents", () => {
 		await expect(new AgentInstaller(deps({ installManaged, latestAntigravity: release("1.5.19") })).start("antigravity", "update")).rejects.toThrow("doesn't offer a newer release");
 		await expect(new AgentInstaller(deps({ installManaged, latestAntigravity: release("1.5.20") })).start("antigravity", "update")).rejects.toThrow("doesn't offer a newer release");
 		await expect(new AgentInstaller(deps({ installManaged, antigravity: async () => { throw new Error("none"); }, runScript: async () => { throw new Error("script failed"); }, latestAntigravity: release("1.4.0") })).start("antigravity", "install")).rejects.toThrow("older than Phaseo needs");
+		// A supported agy on PATH runs, but the update replaces Phaseo's copy, so that copy's own version is what counts.
+		const pathRuns = async () => ({ executable: "/usr/bin/agy", prefix: [], source: "path" as const, version: "1.5.25" });
+		await expect(new AgentInstaller(deps({ installManaged, antigravity: pathRuns, managedVersion: () => "1.5.40", latestAntigravity: release("1.5.30") })).start("antigravity", "update")).rejects.toThrow("Phaseo's copy is Antigravity 1.5.40");
 		expect(installManaged).not.toHaveBeenCalled();
+		await new AgentInstaller(deps({ installManaged, antigravity: pathRuns, managedVersion: () => "1.5.22", latestAntigravity: release("1.5.30") })).start("antigravity", "update");
+		expect(installManaged).toHaveBeenCalledOnce();
 	});
 	it("never reinstalls a CLI that is already there", async () => {
 		const runScript = vi.fn(async () => {});
