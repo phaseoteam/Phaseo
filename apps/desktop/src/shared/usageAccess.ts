@@ -10,8 +10,12 @@ export type UsageAccessProvider = typeof usageAccessProviders[number];
 export type UsageAccessAnswer = "allowed" | "denied";
 /** A missing provider has not been asked yet. */
 export type UsageAccess = Partial<Record<UsageAccessProvider, UsageAccessAnswer>>;
-/** What `workspace:usage-access-changed` sends every window: the answers now, and the usage readings to forget. */
-export type UsageAccessChange = { access: UsageAccess; cleared: string[] };
+/**
+ * What `workspace:usage-access-changed` sends every window: the answers now, the answer that changed, and the keys of
+ * that agent's usage readings (its default login's, keyed by the agent, and each account's): forgotten when refused,
+ * read again when allowed.
+ */
+export type UsageAccessChange = { access: UsageAccess; provider: UsageAccessProvider; answer: UsageAccessAnswer; keys: string[] };
 
 /** The agents Phaseo reads usage for today. Cursor and Grok report sign-in only, so there is nothing to ask about yet. */
 export const usageReaders: readonly UsageAccessProvider[] = ["codex", "claude", "antigravity"];

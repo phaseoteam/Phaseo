@@ -84,7 +84,7 @@ import { readTraceDiagnostics } from "./diagnostics/traceDiagnostics";
 import { UsageHubs, usageHubFile } from "./usageHubs";
 import { validateUsageHubRequest } from "../shared/usageHubs";
 import { validateUsageAccessAnswer } from "../shared/usageAccess";
-import { UsageAccessGate, needsUsageAccessStatus, revokedRead } from "./usageAccess";
+import { StatusRuns, UsageAccessGate, needsUsageAccessStatus, revokedRead, type StatusPurpose } from "./usageAccess";
 import { editorInstallations, findEditor, launchEditor, openProjectTarget } from "./projectEditors";
 import { codexModels } from "./modelCatalog";
 import { apiModelCatalog, type CatalogPageValidator } from "./apiModelCatalog";
@@ -212,8 +212,8 @@ const nativeCatalogChecks = new Set<AbortController>();
 const mcpPromptChecks = new Map<string, { controller: AbortController; taskId: string; senderId: number }>();
 let harnessUpdate: { harness: "codex" | "claude" | "pi"; controller: AbortController; completed: Promise<void> } | undefined;
 const accountChecks = new Map<string, AbortController>();
-/** A status check already running answers anyone who asks again (the sidebar and Usage & limits both read limits). */
-const accountStatusRuns = new Map<string, Promise<AccountStatus>>();
+/** A status check already running answers anyone who asks again for the same purpose (the sidebar and Usage & limits both read limits). */
+const accountStatusRuns = new StatusRuns<AccountStatus>();
 /** Whether the person allowed reading each agent's usage; refusing stops the reads it tracks (main/usageAccess.ts). */
 const usageAccess = new UsageAccessGate({
 	load: () => workspaceRuntime.store.getPreferences().usageAccess,
@@ -693,7 +693,7 @@ ipcMain.handle("workspace:usage-hubs", async (event, request: unknown) => {
 });
 ipcMain.handle("workspace:account-status", async (event, harness: unknown, id: unknown, purpose: unknown) => {
 	if (!senderWindow(event) || (harness !== "codex" && harness !== "claude" && harness !== "cursor" && harness !== "grok" && harness !== "antigravity") || (id !== undefined && id !== null && typeof id !== "string") || (purpose !== undefined && purpose !== null && purpose !== "limits")) throw new Error("Invalid account status request.");
-	return accountStatus(harness, typeof id === "string" ? id : undefined, purpose === "limits");
+	return accountStatus(harness, typeof id === "string" ? id : undefined, purpose === "limits" ? "limits" : "status");
 });
 /** Allows or refuses reading an agent's usage. Refusing stops its reads in progress; allowing Claude Code or Codex reads their history. */
 ipcMain.handle("workspace:usage-access", (event, provider: unknown, answer: unknown) => {
@@ -704,19 +704,26 @@ ipcMain.handle("workspace:usage-access", (event, provider: unknown, answer: unkn
 });
 /**
  * Whether a CLI (or one of its accounts) is signed in, as Settings checks it, and its limits when usage access allows;
- * concurrent checks of one key share a run. `limitsOnly` (the limit views) starts nothing without usage access.
+ * concurrent checks of one key and purpose share a run. `limits` (the limit views) starts nothing without usage access;
+ * `sign-in` (pickers and phones) never reads limits, so turning access off never cancels it.
  */
-function accountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", id?: string, limitsOnly = false) {
+function accountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", id?: string, purpose: StatusPurpose = "status") {
 	if (harness === "antigravity" && !id) throw new Error("Choose an Antigravity account to check.");
 	const account = id ? workspaceRuntime.store.getAccounts().find(value => value.id === id && value.harness === harness && (value.kind === "native" || harness === "cursor")) : undefined;
 	if (id && !account) throw new Error("Account no longer exists.");
 	workspaceRuntime.assertHarnessAvailable(harness);
-	if (limitsOnly && !usageAccess.allowed(harness)) return Promise.resolve(needsUsageAccessStatus());
-	const key = id ?? harness; const running = accountStatusRuns.get(key); if (running) return running;
+	if (purpose === "limits" && !usageAccess.allowed(harness)) return Promise.resolve(needsUsageAccessStatus());
+	const key = id ?? harness;
+	return accountStatusRuns.run(key, purpose, () => startAccountStatus(harness, key, account, purpose));
+}
+function startAccountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", key: string, account: Account | undefined, purpose: StatusPurpose) {
+	const id = account?.id;
+	// A limits check that waited behind another one asks again, in case access was turned off meanwhile.
+	if (purpose === "limits" && !usageAccess.allowed(harness)) return Promise.resolve(needsUsageAccessStatus());
 	if (accountChecks.has(key) || (id && signIns.has(id))) throw new Error("An account check or sign-in is already in progress.");
 	const controller = new AbortController(); accountChecks.set(key, controller);
 	// Limits are read only with usage access, and turning it off mid-check stops the check.
-	const readLimits = usageAccess.allowed(harness), untrack = readLimits ? usageAccess.track(harness, controller) : () => {};
+	const readLimits = purpose !== "sign-in" && usageAccess.allowed(harness), untrack = readLimits ? usageAccess.track(harness, controller) : () => {};
 	const run = (async () => {
 		const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
 		const cwd = account?.configDirectory ?? app.getPath("userData");
@@ -727,8 +734,7 @@ function accountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigr
 		if (shutdownStarted) throw new Error("The workspace is shutting down.");
 		if (account && status.authenticated !== null) { const current = workspaceRuntime.store.getAccounts().find(value => value.id === account.id); if (current) { current.configured = status.authenticated; workspaceRuntime.store.saveAccount(current); workspaceRuntime.onChange(workspaceRuntime.store.getOverview()); } }
 		return status;
-	})().finally(() => { untrack(); accountChecks.delete(key); accountStatusRuns.delete(key); });
-	accountStatusRuns.set(key, run);
+	})().finally(() => { untrack(); accountChecks.delete(key); });
 	return run;
 }
 ipcMain.handle("workspace:check-agent", async (event, id: unknown) => {
@@ -1312,7 +1318,7 @@ ipcMain.handle("workspace:installations", async event => {
 // One check of the local agents for the window's pickers and for phones (see connectedHarnesses.ts).
 const connectedLocalHarnesses = cachedConnectedHarnesses({
 	installations: harnessInstallations,
-	authenticated: async harness => (await accountStatus(harness)).authenticated === true,
+	authenticated: async harness => (await accountStatus(harness, undefined, "sign-in")).authenticated === true,
 	signedInProfile: () => Boolean(antigravityProfile()),
 	models: async harness => { workspaceRuntime.assertHarnessAvailable(harness); return await discoverDesktopModels(harness); },
 });

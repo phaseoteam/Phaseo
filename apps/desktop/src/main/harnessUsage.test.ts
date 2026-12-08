@@ -143,6 +143,33 @@ describe("harness usage", () => {
 		} finally { rmSync(home, { recursive: true, force: true }); }
 	});
 
+	it("drops rows and roots read after access is turned off mid-scan, and leaves the file for a later scan", async () => {
+		const home = mkdtempSync(path.join(tmpdir(), "phaseo-codex-")), sessions = path.join(home, "sessions");
+		try {
+			mkdirSync(sessions); writeFileSync(path.join(sessions, "rollout.jsonl"), "{}\n");
+			const saved = new Map<string, TranscriptFile>(), keys: string[] = [], remembered: string[] = [];
+			const store = {
+				getAccounts: () => [], getProjects: () => [], addedTranscriptFolders: () => [], sessionOwners: () => new Map(),
+				transcriptFile: (file: string) => saved.get(file), saveTranscriptFile: (file: string, value: TranscriptFile) => { saved.set(file, value); },
+				recordTranscriptUsage: (rows: readonly TranscriptUsage[]) => { keys.push(...rows.map(row => row.key)); }, sumStaleQuarters: () => false,
+				threadRoots: { rootOf: () => undefined, remember: (id: string) => { remembered.push(id); } },
+			};
+			let allowed = true, revokeIn: "sessions" | "read" = "sessions";
+			const row = { key: "codex:s:100", harness: "codex", at: new Date().toISOString(), sessionId: "s" } as unknown as TranscriptUsage;
+			const readers = () => ({
+				size: 1, close() {},
+				sessions: async (files: readonly string[]) => { if (revokeIn === "sessions") allowed = false; return files.map(() => ({ id: "child", parent: "parent" })); },
+				read: async (_job: unknown, onUsage: (rows: TranscriptUsage[]) => void) => { if (revokeIn === "read") allowed = false; onUsage([row]); return { size: 3, mtimeMs: 1, offset: 3, state: {} } as TranscriptFile; },
+			});
+			const scanner = new TranscriptScanner(store, () => {}, { folders: () => [{ harness: "codex", directory: home }], allowed: () => allowed, readers });
+			expect(await scanner.scan(true)).toBe(0);
+			expect([keys, remembered, saved.size]).toEqual([[], [], 0]);
+			allowed = true; revokeIn = "read";
+			expect(await scanner.scan(true)).toBe(0);
+			expect([keys, saved.size]).toEqual([[], 0]);
+		} finally { rmSync(home, { recursive: true, force: true }); }
+	});
+
 	it("reads no history for an agent without usage access, and reads it once access is allowed", async () => {
 		const home = mkdtempSync(path.join(tmpdir(), "phaseo-codex-")), sessions = path.join(home, "sessions");
 		try {

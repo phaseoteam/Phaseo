@@ -348,7 +348,7 @@ ipcMain.handle("workspace:overview",async event=>{
 });
 const originalAccountStatus=ipcMain._invokeHandlers.get("workspace:account-status");
 ipcMain.removeHandler("workspace:account-status");
-ipcMain.handle("workspace:account-status",(event,harness,id)=>harness==="codex"&&!id?{checkedAt:now,authenticated:true,identity:"fixture@example.invalid",plan:"Fixture subscription",ordinaryUsageAllowed:false,usage:[{id:"fixture",name:"Included usage",spendControlReached:false,primary:{usedPercent:25,windowDurationMins:300,resetsAt:Math.floor(Date.now()/1000)+3600},secondary:{usedPercent:80,windowDurationMins:10080,resetsAt:null}},{id:"unavailable",name:"Other usage",spendControlReached:null,primary:null,secondary:null}]}:originalAccountStatus(event,harness,id));
+ipcMain.handle("workspace:account-status",(event,harness,id,purpose)=>harness==="codex"&&!id?{checkedAt:now,authenticated:true,identity:"fixture@example.invalid",plan:"Fixture subscription",ordinaryUsageAllowed:false,usage:[{id:"fixture",name:"Included usage",spendControlReached:false,primary:{usedPercent:25,windowDurationMins:300,resetsAt:Math.floor(Date.now()/1000)+3600},secondary:{usedPercent:80,windowDurationMins:10080,resetsAt:null}},{id:"unavailable",name:"Other usage",spendControlReached:null,primary:null,secondary:null}]}:originalAccountStatus(event,harness,id,purpose));
 const originalModels=ipcMain._invokeHandlers.get("workspace:models");
 ipcMain.removeHandler("workspace:models");
 let failModels=false,holdModels=false,releaseModels,modelCalls=0;

@@ -35,6 +35,7 @@ import { composeMessage, mentionPlainText, type Mention } from "../lib/mentions"
 import { isClearCommand, isContextCleared } from "../../shared/contextClear";
 import { UsageMeters } from "../settings/UsageMeters";
 import { UsageAccessPrompt } from "../settings/UsageAccessPrompt";
+import { onUsageAccessChange, usageAccessEpoch, withoutUsage } from "../settings/usageAccess";
 import { readsUsage } from "../../shared/usageAccess";
 import { localUsageProviders } from "../settings/usagePools";
 import { Conversation } from "./Conversation";
@@ -148,9 +149,13 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 	const showLimits = async () => {
 		if (!api || !limitHarness || (limitHarness === "antigravity" && !limitAccountId)) { openUsage("limits"); return; }
 		setLimits("loading");
-		// Limits only: without usage access nothing is started, and the notice asks for it instead.
-		try { setLimits(await api.accountStatus(limitHarness, limitAccountId, "limits")); } catch (reason) { setLimits({ error: errorText(reason) }); }
+		// Limits only: without usage access nothing is started, and the notice asks for it instead. A reading that lands
+		// after access was turned off, here or in another window, shows the ask rather than the limits.
+		const epoch = usageAccessEpoch(limitHarness);
+		try { const status = await api.accountStatus(limitHarness, limitAccountId, "limits"); setLimits(epoch === usageAccessEpoch(limitHarness) ? status : withoutUsage(status)); } catch (reason) { setLimits({ error: errorText(reason) }); }
 	};
+	// Turning this agent's access off anywhere drops the limits shown here.
+	useEffect(() => onUsageAccessChange(change => { if (change.answer === "denied" && change.provider === limitHarness) setLimits(current => current && current !== "loading" && !("error" in current) ? withoutUsage(current) : current); }), [limitHarness]);
 	const running = ["running", "waiting"].includes(task.status);
 	const code = task.mode !== "chat";
 	const preferences = useWorkspacePreferences();

@@ -368,7 +368,8 @@ export class TranscriptScanner {
 		writer.begin(owners, projects, cutoff);
 		let added = 0, unannounced = 0, announced = now, next = 0, pending: TranscriptUsage[] = [];
 		// Written two thousand rows to a transaction: one per worker message cost twice as long, and more holds up the app.
-		const write = () => { if (!pending.length) return; writer.record(pending); added += pending.length; unannounced += pending.length; pending = []; };
+		// Rows of an agent whose access was turned off while its file was read are dropped, never written.
+		const write = () => { pending = pending.filter(row => this.allowed(row.harness)); if (!pending.length) return; writer.record(pending); added += pending.length; unannounced += pending.length; pending = []; };
 		try {
 			await this.resolveRoots(jobs.filter(job => job.harness === "codex" && this.allowed("codex") && (job.path.endsWith(".zst") || !job.from || job.size < job.from.offset || replaced(job.from, job.identity))), readers);
 			await Promise.all(Array.from({ length: Math.min(readers.size, jobs.length) }, async () => {
@@ -377,9 +378,10 @@ export class TranscriptScanner {
 					if (!this.allowed(job.harness)) continue;
 					try {
 						const done = await readers.read(job, rows => { pending.push(...rows); if (pending.length >= 2000) write(); });
-						// The rows first, so a file is never marked read past rows that weren't kept.
+						// The rows first, so a file is never marked read past rows that weren't kept. A file whose rows were dropped
+						// isn't marked read, so a later scan with access reads it again.
 						write();
-						writer.saveFile(job.path, done);
+						if (this.allowed(job.harness)) writer.saveFile(job.path, done);
 					} catch { write(); continue; } // A file being replaced or locked is read next time.
 					if (unannounced && this.now() - announced > 3000) { await this.sum(writer); this.onChange(); unannounced = 0; announced = this.now(); }
 				}
@@ -398,9 +400,15 @@ export class TranscriptScanner {
 	 * Codex files read from the start get their fork chain's root before any is read, from every new file's first line
 	 * and the roots already known, so files can be read in any order and a fork's copied lines still count once.
 	 */
-	private async resolveRoots(jobs: TranscriptJob[], readers: Pick<TranscriptReaders, "sessions">) {
+	private async resolveRoots(jobs: TranscriptJob[], readers: Pick<TranscriptReaders, "size" | "sessions">) {
 		const parents = new Map<string, string | undefined>(), sessions = new Map<TranscriptJob, string | undefined>();
-		const found = await readers.sessions(jobs.map(job => job.path));
+		// A batch at a time, so turning Codex usage access off stops opening files; nothing found is remembered then.
+		const found: (CodexSession | undefined)[] = [], batch = Math.max(1, readers.size) * 32;
+		for (let start = 0; start < jobs.length; start += batch) {
+			if (!this.allowed("codex")) return;
+			found.push(...await readers.sessions(jobs.slice(start, start + batch).map(job => job.path)));
+		}
+		if (!this.allowed("codex")) return;
 		jobs.forEach((job, index) => { const session = found[index]; if (session) { parents.set(session.id, session.parent); sessions.set(job, session.parent); } });
 		const rootOf = (id: string, depth = 0): string => {
 			const known = this.store.threadRoots.rootOf(id), parent = parents.get(id);

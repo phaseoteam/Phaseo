@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UsageAccess, UsageAccessChange } from "../shared/usageAccess";
-import { UsageAccessGate, needsUsageAccessStatus, revokedRead, usageAccessRevoked } from "./usageAccess";
+import { StatusRuns, UsageAccessGate, needsUsageAccessStatus, revokedRead, usageAccessRevoked } from "./usageAccess";
 
 function gate(initial: UsageAccess = {}) {
 	let saved = initial; const changes: UsageAccessChange[] = [];
@@ -31,19 +31,43 @@ describe("usage access gate", () => {
 		expect((claudeRead.signal.reason as Error).message).toBe(usageAccessRevoked);
 		expect(codexRead.signal.aborted).toBe(false);
 		expect(finished.signal.aborted).toBe(false);
-		expect(changes).toEqual([{ access: { claude: "denied", codex: "allowed" }, cleared: ["claude", "claude-work"] }]);
+		expect(changes).toEqual([{ access: { claude: "denied", codex: "allowed" }, provider: "claude", answer: "denied", keys: ["claude", "claude-work"] }]);
 	});
-	it("allowing access stops nothing and forgets nothing", () => {
+	it("allowing access stops nothing and names the readings to read again", () => {
 		const { value, changes } = gate();
 		const read = new AbortController(); value.track("antigravity", read);
 		value.set("antigravity", "allowed");
 		expect(read.signal.aborted).toBe(false);
-		expect(changes).toEqual([{ access: { antigravity: "allowed" }, cleared: [] }]);
+		expect(changes).toEqual([{ access: { antigravity: "allowed" }, provider: "antigravity", answer: "allowed", keys: ["antigravity", "agy"] }]);
 	});
 	it("a read cancelled for another reason isn't taken for a revoked one", () => {
 		const read = new AbortController(); read.abort(new Error("Account status check cancelled."));
 		expect(revokedRead(read.signal)).toBe(false);
 		expect(needsUsageAccessStatus()).toMatchObject({ authenticated: null, needsUsageAccess: true });
 		expect(needsUsageAccessStatus().usage).toBeUndefined();
+	});
+});
+
+describe("account status runs", () => {
+	it("joins a check of the same purpose, and runs another purpose of its own after it", async () => {
+		const runs = new StatusRuns<string>(); const started: string[] = []; let finish!: (value: string) => void;
+		const signIn = runs.run("codex", "sign-in", () => { started.push("sign-in"); return new Promise(resolve => { finish = resolve; }); });
+		expect(runs.run("codex", "sign-in", async () => "never")).toBe(signIn);
+		const limits = runs.run("codex", "limits", async () => { started.push("limits"); return "limits read"; });
+		const other = runs.run("claude", "limits", async () => { started.push("claude"); return "claude read"; });
+		await other;
+		expect(started).toEqual(["sign-in", "claude"]);
+		finish("signed in");
+		expect(await Promise.all([signIn, limits])).toEqual(["signed in", "limits read"]);
+		expect(started).toEqual(["sign-in", "claude", "limits"]);
+		// Finished runs are forgotten, so the next check starts afresh.
+		expect(await runs.run("codex", "limits", async () => "again")).toBe("again");
+	});
+	it("a failed check doesn't stop the one waiting behind it", async () => {
+		const runs = new StatusRuns<string>();
+		const failing = runs.run("codex", "status", async () => { throw new Error("CLI missing"); });
+		const waiting = runs.run("codex", "limits", async () => "read");
+		await expect(failing).rejects.toThrow("CLI missing");
+		expect(await waiting).toBe("read");
 	});
 });

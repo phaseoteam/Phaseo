@@ -10,8 +10,8 @@ export const needsUsageAccessStatus = (): AccountStatus => ({ checkedAt: new Dat
 
 /**
  * Usage access in the main process. Answers live in the workspace preferences; each read of an agent's usage registers
- * its controller while it runs, so turning that agent's access off stops it, and every window is told which readings to
- * forget: the default login's (keyed by the agent) and each of its accounts'.
+ * its controller while it runs, so turning that agent's access off stops it. Every window is told the agent's reading
+ * keys, the default login's (keyed by the agent) and each of its accounts', to forget or read again.
  */
 export class UsageAccessGate {
 	private readonly reads = new Map<AbortController, UsageAccessProvider>();
@@ -28,12 +28,27 @@ export class UsageAccessGate {
 	set(provider: UsageAccessProvider, answer: UsageAccessAnswer): UsageAccess {
 		const access = { ...this.deps.load(), [provider]: answer };
 		this.deps.save(access);
-		let cleared: string[] = [];
-		if (answer === "denied") {
-			for (const [controller, reading] of [...this.reads]) if (reading === provider) { this.reads.delete(controller); controller.abort(new Error(usageAccessRevoked)); }
-			cleared = [provider, ...this.deps.accounts().filter(account => account.harness === provider).map(account => account.id)];
-		}
-		this.deps.broadcast({ access, cleared });
+		if (answer === "denied") for (const [controller, reading] of [...this.reads]) if (reading === provider) { this.reads.delete(controller); controller.abort(new Error(usageAccessRevoked)); }
+		this.deps.broadcast({ access, provider, answer, keys: [provider, ...this.deps.accounts().filter(account => account.harness === provider).map(account => account.id)] });
 		return access;
+	}
+}
+
+/** Why an account is checked: Settings' status (sign-in, and limits with access), the limit views, or sign-in alone (pickers, phones). */
+export type StatusPurpose = "status" | "limits" | "sign-in";
+/**
+ * Account checks in flight per login. A check for the same purpose joins the running one; another purpose waits for it
+ * and then runs its own, so a limits read asked for just after allowing access never gets a sign-in-only answer.
+ */
+export class StatusRuns<T> {
+	private readonly runs = new Map<string, { purpose: StatusPurpose; run: Promise<T> }[]>();
+	run(key: string, purpose: StatusPurpose, start: () => Promise<T>): Promise<T> {
+		const list = this.runs.get(key) ?? [];
+		const same = list.find(entry => entry.purpose === purpose); if (same) return same.run;
+		const entry = { purpose, run: list.length ? Promise.all(list.map(other => other.run.catch(() => undefined))).then(start) : start() };
+		this.runs.set(key, [...list, entry]);
+		const remove = () => { const rest = (this.runs.get(key) ?? []).filter(value => value !== entry); if (rest.length) this.runs.set(key, rest); else this.runs.delete(key); };
+		void entry.run.then(remove, remove);
+		return entry.run;
 	}
 }

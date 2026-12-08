@@ -111,8 +111,13 @@ export function clearUsageLocal(key: string) {
 	});
 }
 
-/** Forgets these logins' readings, current and kept, as when their agent's usage access is turned off. */
-export function forgetUsageReadings(keys: readonly string[]) {
+const revocations = new Map<string, number>();
+/** How many times this agent's usage access has been turned off while this window was open: a check started under an older count is stale. */
+export const usageAccessEpoch = (provider: string) => revocations.get(provider) ?? 0;
+
+/** Forgets these logins' readings, current and kept, as when their agent's usage access is turned off (`provider` counts the revocation). */
+export function forgetUsageReadings(keys: readonly string[], provider?: string) {
+	if (provider) revocations.set(provider, usageAccessEpoch(provider) + 1);
 	if (!keys.some(key => key in state.statuses || key in state.kept.statuses)) return;
 	update(current => {
 		const drop = <T,>(values: Record<string, T>) => Object.fromEntries(Object.entries(values).filter(([key]) => !keys.includes(key)));
@@ -120,10 +125,19 @@ export function forgetUsageReadings(keys: readonly string[]) {
 	});
 }
 
-/** Asks for the login's limits only: without usage access the app starts nothing and the reading says access is needed. */
+/** Reads again the readings these keys have, as when their agent's usage access is allowed; keys never read are left to the views. */
+export function refreshUsageReadings(api: Pick<WorkspaceApi, "accountStatus">, harness: UsageProvider, keys: readonly string[]) {
+	for (const key of keys) if (key in state.statuses || key in state.kept.statuses) void checkUsageLocal(api, { key, harness, title: key, ...key === harness ? {} : { accountId: key } });
+}
+
+/**
+ * Asks for the login's limits only: without usage access the app starts nothing and the reading says access is needed.
+ * A reading that lands after the agent's access was turned off is kept as "access needed", never as limits.
+ */
 export async function checkUsageLocal(api: Pick<WorkspaceApi, "accountStatus">, local: UsageLocal) {
 	update(current => ({ statuses: { ...current.statuses, [local.key]: "checking" } }));
-	try { const status = await api.accountStatus(local.harness, local.accountId, "limits"); update(current => ({ statuses: { ...current.statuses, [local.key]: status } })); }
+	const epoch = usageAccessEpoch(local.harness);
+	try { const read = await api.accountStatus(local.harness, local.accountId, "limits"); const status: AccountStatus = epoch === usageAccessEpoch(local.harness) ? read : { checkedAt: read.checkedAt, authenticated: null, needsUsageAccess: true }; update(current => ({ statuses: { ...current.statuses, [local.key]: status } })); }
 	catch (reason) { update(current => ({ statuses: { ...current.statuses, [local.key]: { error: errorText(reason) } } })); }
 }
 

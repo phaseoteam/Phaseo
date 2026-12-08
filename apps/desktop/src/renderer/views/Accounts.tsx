@@ -8,6 +8,7 @@ import type { AccountStatus as NativeAccountStatus, WorkspaceCommand } from "../
 import { emptyOverview, type WorkspaceOverview } from "../../shared/workspaceOverview";
 import { UsageMeters } from "../settings/UsageMeters";
 import { UsageAccessPrompt } from "../settings/UsageAccessPrompt";
+import { onUsageAccessChange, usageAccessEpoch, withoutUsage } from "../settings/usageAccess";
 import { readsUsage } from "../../shared/usageAccess";
 import { clearUsageLocal } from "../settings/usageLimitsStore";
 import { SettingsButton, SettingsField, SettingsNote, SettingsPageLayout, SettingsRow, SettingsSection, settingsInput } from "../settings/SettingsLayout";
@@ -31,6 +32,8 @@ export function Accounts() {
 	const [phaseoAgain, setPhaseoAgain] = useState<string>();
 	const [saving, setSaving] = useState(false);
 	const [statuses, setStatuses] = useState<Record<string, NativeAccountStatus>>({});
+	// Turning an agent's usage access off anywhere drops the limits shown for its logins; sign-in details stay.
+	useEffect(() => onUsageAccessChange(change => { if (change.answer === "denied") setStatuses(current => Object.fromEntries(Object.entries(current).map(([key, status]) => [key, change.keys.includes(key) ? withoutUsage(status) : status]))); }), []);
 	const [checking, setChecking] = useState<string>();
 	const [editing, setEditing] = useState<string>(); const [showArchived, setShowArchived] = useState(false);
 	useEffect(() => {
@@ -70,7 +73,9 @@ export function Accounts() {
 	}
 	async function check(harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", id?: string) {
 		if (!api || checking) return; const key = id ?? harness; setChecking(key); setError("");
-		try { const status = await api.accountStatus(harness, id); setStatuses(current => ({ ...current, [key]: status })); }
+		const epoch = usageAccessEpoch(harness);
+		// A check that finishes after access was turned off keeps its sign-in details only.
+		try { const status = await api.accountStatus(harness, id); setStatuses(current => ({ ...current, [key]: epoch === usageAccessEpoch(harness) ? status : withoutUsage(status) })); }
 		catch (reason) { setError(String(reason)); } finally { setChecking(undefined); }
 	}
 	async function update(command: Extract<WorkspaceCommand, { type: "update-account" }>) {
