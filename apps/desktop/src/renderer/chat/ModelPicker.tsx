@@ -231,15 +231,19 @@ export function ModelPicker({ selections, onChange, multiple, disabled, classNam
 		setFavourites(current => current.includes(entry.key) ? current.filter(value => value !== entry.key) : [...current, entry.key]);
 		mirrorModelPreferences();
 	};
-	const choose = (entry: Entry) => {
+	/**
+	 * A click keeps the picker open, so the model's reasoning and speed can be set next; Escape, clicking outside or the
+	 * button closes it. Enter from the search box (`close`) picks and closes, for a quick keyboard choice.
+	 */
+	const choose = (entry: Entry, close = false) => {
 		const selection = selectionOf(entry);
-		if (!multiple || !keepOpen.current) { onChange([selection]); setOpen(false); setQuery(""); return; }
+		if (!multiple || !keepOpen.current) { onChange([selection]); if (close) { setOpen(false); setQuery(""); } return; }
 		keepOpen.current = false;
 		if (isSelected(entry)) { if (selections.length > 1) onChange(selections.filter(value => !sameSelection(value, selection))); return; }
 		if (selections.length < MAX_COMPARE) onChange([...selections, selection]);
 	};
 	const activate = (row: Row | undefined, compare: boolean) => {
-		if (row?.type === "entry") { keepOpen.current = compare; choose(row.entry); }
+		if (row?.type === "entry") { keepOpen.current = compare; choose(row.entry, !compare); }
 		else if (row?.type === "older") setShowOlder(current => ({ ...current, [row.harness]: !current[row.harness] }));
 	};
 	const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
