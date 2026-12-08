@@ -1,7 +1,7 @@
 -- Email-and-password sign-ups only through the phaseo.app form.
 -- On 2026-12-05/06 a script signed up directly against the public Auth API (skipping the web app),
 -- including addresses on blocklisted and our own domains, then scanned PostgREST for secrets.
--- The sign-up form now checks Turnstile and issues a short-lived pass; the before-user-created
+-- The sign-up form now issues a short-lived pass; the before-user-created
 -- auth hook refuses email sign-ups without one, and refuses blocklisted domains on every provider.
 -- The hook takes effect once it is enabled under Authentication > Hooks (Postgres function
 -- public.hook_before_user_created); until then these objects are inert.
@@ -18,7 +18,7 @@ CREATE TABLE "private"."signup_intents" (
 ALTER TABLE "private"."signup_intents"
   ENABLE ROW LEVEL SECURITY;
 
-COMMENT ON TABLE "private"."signup_intents" IS 'Short-lived passes for email-and-password sign-ups. The phaseo.app sign-up form issues one after its Turnstile check (public.issue_signup_intent); the before-user-created auth hook uses it up. One row per address, overwritten by the next pass.';
+COMMENT ON TABLE "private"."signup_intents" IS 'Short-lived passes for email-and-password sign-ups. The phaseo.app sign-up form issues one (public.issue_signup_intent); the before-user-created auth hook uses it up. One row per address, overwritten by the next pass.';
 
 CREATE OR REPLACE FUNCTION public.issue_signup_intent (
   p_email text
@@ -32,7 +32,7 @@ declare
   v_email text := lower(trim(coalesce(p_email, '')));
   v_expires_at timestamp with time zone := now() + interval '15 minutes';
 begin
-  -- Called by the phaseo.app sign-up form (service role) once its Turnstile check passes, just
+  -- Called by the phaseo.app sign-up form's server action (service role), just
   -- before it asks Supabase Auth to create the account. public.hook_before_user_created refuses
   -- an email-and-password sign-up without an unused, unexpired pass for the address.
   if v_email = '' or position('@' in v_email) < 2 or char_length(v_email) > 320 then
@@ -83,7 +83,7 @@ begin
   end if;
 
   -- Email-and-password accounts are only created through the phaseo.app sign-up form, which
-  -- checks Turnstile and then issues a pass (public.issue_signup_intent). A direct call to the
+  -- issues a pass (public.issue_signup_intent) just before signing up. A direct call to the
   -- Auth API has none. Staff creating an email user by hand issue a pass for the address first.
   if v_provider = 'email' then
     update private.signup_intents si

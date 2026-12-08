@@ -23,7 +23,7 @@ begin
   end if;
 
   -- Email-and-password accounts are only created through the phaseo.app sign-up form, which
-  -- checks Turnstile and then issues a pass (public.issue_signup_intent). A direct call to the
+  -- issues a pass (public.issue_signup_intent) just before signing up. A direct call to the
   -- Auth API has none. Staff creating an email user by hand issue a pass for the address first.
   if v_provider = 'email' then
     update private.signup_intents si

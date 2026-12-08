@@ -6,8 +6,7 @@ import { resolveAuthCallbackUrl } from '@/lib/auth/authOrigin'
 import { sanitizeReturnUrl } from '@/lib/auth/return-url'
 import { buildLocalizedAuthPath, readAuthLocale } from '@/lib/auth/localized-paths'
 import type { PublicLocale } from '@/i18n/routing'
-import { currentRequestHeaders } from '@/lib/server/currentRequest'
-import { issueSignupIntent, verifyTurnstileToken } from '@/lib/server/signupGate'
+import { issueSignupIntent } from '@/lib/server/signupGate'
 
 const OAUTH_PROVIDERS = ['google', 'github', 'gitlab'] as const
 
@@ -68,16 +67,7 @@ export const handleEmailSignup = createServerFn({ method: "POST" })
 		// The sign-up dialog shows "check your email" in place instead of loading /sign-in.
 		const inDialog = formData.get('surface') === 'dialog'
 
-		// Bots: Turnstile first, then the pass Supabase Auth's before-user-created hook requires.
-		const headers = currentRequestHeaders()
-		const turnstile = await verifyTurnstileToken(
-			formData.get('cf-turnstile-response') as string | null,
-			headers.get('cf-connecting-ip'),
-		)
-		if (!turnstile.ok) {
-			console.warn('Email signup refused: Turnstile check failed', { reason: turnstile.reason })
-			return { error: 'captcha' as const }
-		}
+		// The pass Supabase Auth's before-user-created hook requires for email sign-ups.
 		try {
 			await issueSignupIntent(email)
 		} catch (intentError) {

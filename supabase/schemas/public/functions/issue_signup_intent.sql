@@ -10,7 +10,7 @@ declare
   v_email text := lower(trim(coalesce(p_email, '')));
   v_expires_at timestamp with time zone := now() + interval '15 minutes';
 begin
-  -- Called by the phaseo.app sign-up form (service role) once its Turnstile check passes, just
+  -- Called by the phaseo.app sign-up form's server action (service role), just
   -- before it asks Supabase Auth to create the account. public.hook_before_user_created refuses
   -- an email-and-password sign-up without an unused, unexpired pass for the address.
   if v_email = '' or position('@' in v_email) < 2 or char_length(v_email) > 320 then

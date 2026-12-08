@@ -10,4 +10,4 @@ CREATE TABLE "private"."signup_intents" (
 ALTER TABLE "private"."signup_intents"
   ENABLE ROW LEVEL SECURITY;
 
-COMMENT ON TABLE "private"."signup_intents" IS 'Short-lived passes for email-and-password sign-ups. The phaseo.app sign-up form issues one after its Turnstile check (public.issue_signup_intent); the before-user-created auth hook uses it up. One row per address, overwritten by the next pass.';
+COMMENT ON TABLE "private"."signup_intents" IS 'Short-lived passes for email-and-password sign-ups. The phaseo.app sign-up form issues one (public.issue_signup_intent); the before-user-created auth hook uses it up. One row per address, overwritten by the next pass.';
