@@ -119,6 +119,15 @@ describe("google thinking level support", () => {
 		}
 	});
 
+	it("gives Nano Banana 3 minimal, medium and high, with no low level", () => {
+		expect(getSupportedGoogleThinkingLevels("google/gemini-nano-banana-3")).toEqual(["MINIMAL", "MEDIUM", "HIGH"]);
+		expect(resolveGoogleThinkingLevelForEffort("gemini-nano-banana-3", "high")).toBe("HIGH");
+		expect(resolveGoogleThinkingLevelForEffort("gemini-nano-banana-3", "xhigh")).toBe("HIGH");
+		// LOW is equally far from MINIMAL and MEDIUM; the lower level wins.
+		expect(resolveGoogleThinkingLevelForEffort("gemini-nano-banana-3", "low")).toBe("MINIMAL");
+		expect(modelRejectsGoogleThinkingBudget("gemini-nano-banana-3")).toBe(false);
+	});
+
 	it("gives Gemini 3.7 Flash no minimal level", () => {
 		expect(getSupportedGoogleThinkingLevels("gemini-3.7-flash")).toEqual(["LOW", "MEDIUM", "HIGH"]);
 		expect(resolveGoogleThinkingLevelForEffort("gemini-3.7-flash", "minimal")).toBe("LOW");

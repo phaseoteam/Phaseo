@@ -151,12 +151,27 @@ function mapGatewayToGoogleImages(body: ImagesGenerationRequest) {
     };
 }
 
+/**
+ * `background` as Gemini's ImageConfig.background. Only Nano Banana 3 has native alpha
+ * transparency (https://aistudio.google.com/docs/image-generation); other Gemini image models
+ * don't take the field, so it is left out for them.
+ */
+export function toGeminiBackground(model: string, background: string | undefined): "AUTO" | "TRANSPARENT" | "OPAQUE" | undefined {
+    if (!background || !/nano-banana-3/i.test(model)) return undefined;
+    if (background === "transparent") return "TRANSPARENT";
+    if (background === "opaque") return "OPAQUE";
+    if (background === "auto") return "AUTO";
+    return undefined;
+}
+
 function mapGatewayToGeminiGenerateContent(body: ImagesGenerationRequest) {
     const imageConfig: Record<string, unknown> = {};
     const aspectRatio = toAspectRatio(body.size, googleImageAspectRatios(body.model));
     const imageSize = toGeminiImageSize(body.quality);
+    const background = toGeminiBackground(body.model, body.background);
     if (aspectRatio) imageConfig.aspectRatio = aspectRatio;
     if (imageSize) imageConfig.imageSize = imageSize;
+    if (background) imageConfig.background = background;
 
     const generationConfig: Record<string, unknown> = {
         responseModalities: ["IMAGE"],
@@ -215,6 +230,8 @@ function mapGeminiGenerateContentToGatewayImages(json: any): any {
     for (const candidate of json?.candidates ?? []) {
         const parts = candidate?.content?.parts ?? [];
         for (const part of parts) {
+            // Interim images from thinking are not outputs (Nano Banana 3 can return up to two).
+            if (part?.thought === true) continue;
             const inline = part?.inline_data ?? part?.inlineData;
             const imageBytes = inline?.data;
             if (typeof imageBytes === "string" && imageBytes.trim()) {

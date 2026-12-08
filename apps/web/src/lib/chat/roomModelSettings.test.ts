@@ -36,8 +36,10 @@ describe("roomModelSettings", () => {
 
 		it("lists each model's own image sizes and aspect ratios", () => {
 			expect(getImageModelSchema("google/nano-banana-3").qualityOptions).toEqual(["1K", "2K", "4K", "8K"]);
-			expect(getImageModelSchema("google/gemini-nano-banana-2.1").qualityOptions).toEqual(["512", "1K", "2K", "4K"]);
+			// 512 is Gemini 3.1 Flash Image only; Google rejects it on Nano Banana 2.1 and 3.
+			expect(getImageModelSchema("google/gemini-nano-banana-2.1").qualityOptions).toEqual(["1K", "2K", "4K"]);
 			expect(getImageModelSchema("google/gemini-3.1-flash-image-preview").qualityOptions).toEqual(["512", "1K", "2K", "4K"]);
+			expect(getImageModelSchema("google/gemini-3.1-flash-lite-image").qualityOptions).toEqual(["1K", "2K", "4K"]);
 			const pro = getImageModelSchema("google/gemini-3-pro-image-preview");
 			expect(pro.qualityOptions).toEqual(["1K", "2K", "4K"]);
 			expect(pro.sizeOptions).toHaveLength(10);

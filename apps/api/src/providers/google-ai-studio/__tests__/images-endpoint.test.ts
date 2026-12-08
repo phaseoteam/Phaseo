@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestRuntime, teardownTestRuntime } from "../../../../tests/helpers/runtime";
 import { installFetchMock, jsonResponse } from "../../../../tests/helpers/mock-fetch";
-import { exec as execImages, googleImageAspectRatios, toAspectRatio, toGeminiImageSize } from "../endpoints/images";
+import { exec as execImages, googleImageAspectRatios, toAspectRatio, toGeminiBackground, toGeminiImageSize } from "../endpoints/images";
 
 const REQUEST_META = {
 	requestId: "req_test_google_images_1",
@@ -48,6 +48,69 @@ describe("google-ai-studio images endpoint", () => {
 		expect(["512", "1k", "2K", " 4k ", "8K", "8k"].map(toGeminiImageSize)).toEqual(["512", "1K", "2K", "4K", "8K", "8K"]);
 		expect(toGeminiImageSize("hd")).toBeUndefined();
 		expect(toGeminiImageSize(undefined)).toBeUndefined();
+	});
+
+	it("sends background only to Nano Banana 3", () => {
+		expect(toGeminiBackground("gemini-nano-banana-3", "transparent")).toBe("TRANSPARENT");
+		expect(toGeminiBackground("google/gemini-nano-banana-3", "opaque")).toBe("OPAQUE");
+		expect(toGeminiBackground("gemini-nano-banana-3", "auto")).toBe("AUTO");
+		expect(toGeminiBackground("gemini-nano-banana-3", undefined)).toBeUndefined();
+		expect(toGeminiBackground("gemini-nano-banana-2.1", "transparent")).toBeUndefined();
+	});
+
+	it("passes Nano Banana 3's background and 8K size, and skips interim thought images", async () => {
+		let capturedBody: any = null;
+		const mock = installFetchMock([
+			{
+				match: (url) => url.includes(":generateContent?key="),
+				response: jsonResponse({
+					candidates: [
+						{
+							finishReason: "STOP",
+							content: {
+								parts: [
+									{ thought: true, inlineData: { mimeType: "image/png", data: "draft" } },
+									{ inlineData: { mimeType: "image/png", data: "layer0" } },
+									{ inlineData: { mimeType: "image/png", data: "layer1" } },
+								],
+							},
+						},
+					],
+					usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 20, totalTokenCount: 30 },
+				}),
+				onRequest: (call) => {
+					capturedBody = call.bodyJson;
+				},
+			},
+		]);
+
+		const result = await execImages({
+			endpoint: "images.generations",
+			model: "google/gemini-nano-banana-3",
+			body: {
+				model: "google/gemini-nano-banana-3",
+				prompt: "A brass compass icon.",
+				size: "1:1",
+				quality: "8K",
+				background: "transparent",
+			},
+			meta: REQUEST_META,
+			workspaceId: "team_test",
+			providerId: "google-ai-studio",
+			byokMeta: [],
+			pricingCard: PRICING_CARD,
+			providerModelSlug: "gemini-nano-banana-3",
+			stream: false,
+		} as any);
+
+		mock.restore();
+
+		expect(capturedBody?.generationConfig?.imageConfig).toEqual({
+			aspectRatio: "1:1",
+			imageSize: "8K",
+			background: "TRANSPARENT",
+		});
+		expect(result.normalized?.data?.map((item: any) => item.b64_json)).toEqual(["layer0", "layer1"]);
 	});
 
 	it("routes gemini image models through generateContent and forces image-only modality", async () => {

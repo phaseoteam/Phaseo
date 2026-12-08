@@ -188,13 +188,15 @@ function getGoogleImageSchema(modelId: string): ImageModelSchema | null {
 	const id = modelId.toLowerCase();
 	if (!/nano-banana|gemini[^/]*image/.test(id)) return null;
 	const legacy = /gemini-3-pro-image|gemini-2[.-]5-flash-image/.test(id);
+	// https://aistudio.google.com/docs/image-generation: 8K is Nano Banana 3 only, and 512 is
+	// Gemini 3.1 Flash Image only ("not supported on Gemini Nano Banana 3 or Gemini Nano Banana 2.1").
 	const qualityOptions = /nano-banana-3/.test(id)
 		? ["1K", "2K", "4K", "8K"]
 		: /gemini-2[.-]5-flash-image/.test(id)
 			? []
-			: /gemini-3-pro-image/.test(id)
-				? ["1K", "2K", "4K"]
-				: ["512", "1K", "2K", "4K"];
+			: /gemini-3[.-]1-flash-image/.test(id)
+				? ["512", "1K", "2K", "4K"]
+				: ["1K", "2K", "4K"];
 	return {
 		variant: "google-image",
 		sizeOptions: legacy ? GOOGLE_IMAGE_STANDARD_RATIOS : GOOGLE_IMAGE_EXTENDED_RATIOS,
