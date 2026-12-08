@@ -68,38 +68,51 @@ runbook.
 ## Bundled provider keys (`GATEWAY_PROVIDER_KEYS`)
 
 Cloudflare allows a Worker at most 200 text bindings (vars and secrets together),
-and `phaseo-gateway` is at that limit. Provider keys that have no secret of their
-own arrive in one secret, `GATEWAY_PROVIDER_KEYS`: a JSON object mapping each key
-name to its key. The deploy job builds it; nobody writes the JSON by hand.
+and `phaseo-gateway` is close to that limit. Provider keys therefore arrive in
+`GATEWAY_PROVIDER_KEYS` (and `GATEWAY_PROVIDER_KEYS_2`, `_3`): each a JSON object
+mapping key names to keys. Infisical prod `/provider-keys` is the source; the deploy
+job builds the parts. Nobody writes the JSON by hand.
 
 **To add or rotate a provider key:** put it in Infisical prod `/provider-keys` under
-the exact name listed in `src/runtime/provider-key-names.json`, then redeploy the
-API (`api`, `api-eu` and `api-us` deploy targets).
+the exact listed name, then redeploy the API (`api`, `api-eu` and `api-us` deploy targets).
 
 **To add a provider:** give its `config.ts` an `apiKeyEnv` name (or read the key
 however the executor already does) and add that name to
-`src/runtime/provider-key-names.json`. Do not add a binding for it to `wrangler.toml`
-or `env.binding-keys.ts`. A test fails if an OpenAI-compatible provider's key has
-neither a binding nor a list entry.
+`src/runtime/provider-key-names.json`. Do not add a binding for it to `wrangler.toml`,
+`env.binding-keys.ts` or the deploy scripts. A test fails if an OpenAI-compatible
+provider's key has neither a binding nor a list entry.
+
+Two lists:
+
+- `src/runtime/provider-key-names.json`: bundled for every gateway Worker (global, EU, US).
+- `src/runtime/provider-key-names.global.json`: bundled for `phaseo-gateway` only. These
+  keys used to be secrets of their own on the global Worker; the regional Workers never had
+  them and still get theirs from Infisical `/gateway`.
 
 How it works:
 
 - The deploy job loads the whole `/provider-keys` path into a temporary file (not the
-  environment), and `scripts/build-provider-key-bundle.mjs` keeps only the listed
-  names. Names not in Infisical are skipped, so a missing key never fails a deploy.
-  When none is set nothing is exported, and the Worker keeps its current secret.
-  The deploy scripts then upload `GATEWAY_PROVIDER_KEYS` with the other secrets.
+  environment), and `scripts/build-provider-key-bundle.mjs --target global|regional`
+  keeps only the listed names. Names not in Infisical are skipped, so a missing key
+  never fails a deploy. When none is set nothing is exported, and the Worker keeps its
+  current secrets. The deploy scripts then upload the parts with the other secrets.
+- A secret holds at most 5 KB, so the keys are packed into parts of up to 4,800 bytes.
+  Each part is one binding, so `MAX_PARTS` in the script caps how many a target uses.
+  If a key from the shared list does not fit, the build fails. A global-only key that
+  does not fit is skipped with a warning and keeps working through its own Worker secret.
 - At runtime the bindings snapshot (`runtime/env.ts`) fills every unset
   credential-shaped binding (`*_API_KEY`, `*_KEY`, `*_TOKEN`, `*_ACCESS_TOKEN`)
-  from the bundle, so every existing key lookup, executors and model watchers alike,
-  sees it. A binding that is set always wins; flags and URLs are never filled.
-  A provider with neither reports its usual `<provider>_key_missing` error.
-- The JSON is parsed once per isolate. A malformed value is ignored as a whole and
-  a non-string entry is skipped. Values are never logged.
+  from the parts, so every existing key lookup, executors and model watchers alike,
+  sees it. **A binding that is set always wins**, so a key only switches to the bundle
+  once its own Worker secret is deleted. Flags and URLs are never filled. A provider
+  with neither reports its usual `<provider>_key_missing` error.
+- Read keys through `getBindings()` or `readProviderSecret()`, never `process.env`
+  or a raw Worker `env`: those only see real bindings.
+- Each part is parsed once per isolate. A malformed part is ignored as a whole, a
+  non-string entry is skipped, and a name in an earlier part wins. Values are never logged.
 - Base URLs of the providers added this way are constants in their `config.ts`.
-- For a manual deploy, `pnpm exec wrangler secret put GATEWAY_PROVIDER_KEYS` with
-  `--config wrangler.toml`, `wrangler.us.toml` and `wrangler.eu.toml` replaces
-  the whole object, so always submit every key.
+- For a manual deploy, `pnpm exec wrangler secret put GATEWAY_PROVIDER_KEYS` replaces
+  the whole part, so always submit every key in it.
 
 ## Workspace invite secrets
 
