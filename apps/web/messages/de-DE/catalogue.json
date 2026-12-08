@@ -2193,10 +2193,14 @@
 			"chartHelpHigher": "Jeder Punkt ist ein Modell in seiner besten Konfiguration. Höher ist besser.",
 			"chartHelpLower": "Jeder Punkt ist ein Modell in seiner besten Konfiguration. Niedriger ist besser.",
 			"chartAxis": "Diagrammachse",
+			"chartFrontierRelease": "Die Top 10 sind in der Farbe ihres Labs; die Linie zeigt den bisher besten Wert.",
+			"chartFrontierCost": "Die Top 10 sind in der Farbe ihres Labs; die Linie zeigt den besten Wert bei gleichen oder geringeren Kosten.",
+			"chartIntervals": "Die Fehlerbalken zeigen das vom Herausgeber angegebene Konfidenzintervall.",
 			"axisCost": "Kosten",
 			"axisRelease": "Veröffentlichungsdatum",
 			"moreFromPublisher": "Mehr von {publisher}",
 			"allFromPublisher": "Alle {count} Ranglisten",
+			"moreInCategory": "Weitere Benchmarks: {category}",
 			"indexTag": "Index",
 			"modelCount": "{count, plural, one {{formatted} Modell} other {{formatted} Modelle}}"
 		},
@@ -2210,7 +2214,28 @@
 			"benchmark": "Benchmark",
 			"category": "Kategorie",
 			"updated": "Aktualisiert",
-			"curated": "Kuratiert von Phaseo"
+			"curated": "Kuratiert von Phaseo",
+			"publishersTitle": "Herausgeber",
+			"allPublishers": "Alle {count} Herausgeber",
+			"sections": {
+				"capabilities": "Fähigkeiten",
+				"modalities": "Modalitäten",
+				"domains": "Fachgebiete",
+				"operations": "Sicherheit und Leistung"
+			},
+			"variants": "{count, plural, one {+{formatted} Variante} other {+{formatted} Varianten}}",
+			"boards": "{count, plural, one {{formatted} Rangliste} other {{formatted} Ranglisten}}",
+			"hover": {
+				"by": "von {source}",
+				"leaders": "Führende Modelle",
+				"noScores": "Noch keine Ergebnisse",
+				"models": "Modelle",
+				"results": "Ergebnisse",
+				"independent": "{results} ({independent} unabhängig)",
+				"scoring": "Wertung",
+				"higherIsBetter": "Höher ist besser",
+				"lowerIsBetter": "Niedriger ist besser"
+			}
 		},
 		"categories": {
 			"general": "Allgemein",
@@ -2244,7 +2269,8 @@
 			"speed": "Geschwindigkeit",
 			"cost": "Kosten",
 			"usage": "Nutzung",
-			"other": "Sonstiges"
+			"other": "Sonstiges",
+			"embeddings": "Embeddings und Retrieval"
 		},
 		"profile": {
 			"rankOf": "#{rank} von {total}",
@@ -2284,8 +2310,7 @@
 				"evaluations": "Evaluierungen",
 				"performance": "Geschwindigkeit, Preis und Zuverlässigkeit",
 				"charts": "Diagramme",
-				"more": "Weitere Benchmarks",
-				"moreCount": "{publishers, plural, one {# Herausgeber} other {# Herausgeber}}, {results, plural, one {# Ergebnis} other {# Ergebnisse}}"
+				"more": "Weitere Benchmarks"
 			},
 			"context": {
 				"show": "Mit Modellen in der Nähe auf {benchmark} vergleichen",
@@ -2295,6 +2320,39 @@
 				"fullLeaderboard": "Vollständige Rangliste",
 				"unavailable": "Die Rangliste ist gerade nicht verfügbar."
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "Benchmark-Herausgeber",
+			"indexMetadataTitle": "Herausgeber von KI-Benchmarks und Bestenlisten",
+			"indexDescription": "Die Organisationen, die neben eigenen Benchmarks einen Gesamtwert für KI-Modelle veröffentlichen, mit allen ihren Bestenlisten.",
+			"fallbackTitle": "Herausgeber von KI-Benchmarks",
+			"metadataTitle": "{publisher}: Benchmarks und Bestenlisten",
+			"metadataDescription": "{count, plural, one {Der # Benchmark von {publisher}} other {Alle # Benchmarks von {publisher}}} auf Phaseo, darunter {lead}: führende Modelle, Ergebnisse und Konfigurationen, abgeglichen mit den veröffentlichten Bestenlisten von {publisher}.",
+			"subtitle": "Von {publisher} veröffentlichte Benchmarks und Bestenlisten",
+			"website": "{host} besuchen",
+			"breadcrumb": "Navigationspfad",
+			"publisher": "Herausgeber",
+			"benchmarks": "Benchmarks",
+			"largestBoard": "Meiste Modelle in einer Rangliste",
+			"updated": "Aktualisiert",
+			"leadersIndexes": "Spitzenreiter der Indizes",
+			"leadersBoards": "Führende Modelle",
+			"fullLeaderboard": "Vollständige Bestenliste",
+			"allBenchmarks": "{count, plural, one {# Benchmark} other {Alle # Benchmarks}}",
+			"aboutTitle": "Über diese Daten",
+			"aboutBody": "Phaseo übernimmt diese Ergebnisse aus den veröffentlichten Bestenlisten von {publisher} und speichert die Konfiguration jedes Modells, etwa den Reasoning-Aufwand, zusammen mit seinem Ergebnis. Vom Entwickler selbst gemeldete Ergebnisse werden in jeder Bestenliste getrennt geführt.",
+			"attribution": "Quelle: {attribution}",
+			"chartTitle": "Top {count} Modelle",
+			"chartBoard": "Im Diagramm gezeigter Benchmark",
+			"rankedHelp": "Jeder Punkt ist der beste Wert eines Modells.",
+			"rankedIntervals": "Die Linien zeigen das vom Herausgeber angegebene Konfidenzintervall; Modelle mit überlappenden Linien unterscheiden sich womöglich nicht wirklich."
+		},
+		"overall": {
+			"title": "Gesamtwertungen",
+			"description": "Herausgeber, die viele Evaluierungen zu einer Wertung bündeln, und die jeweils führenden Modelle.",
+			"allPublishers": "Alle Herausgeber",
+			"models": "{count, plural, one {{formatted} Modell} other {{formatted} Modelle}}",
+			"boards": "{count, plural, one {{formatted} Rangliste} other {{formatted} Ranglisten}}"
 		}
 	},
 	"rankings": {

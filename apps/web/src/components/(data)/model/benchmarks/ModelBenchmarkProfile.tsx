@@ -11,6 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { ResultNote, SelfReportedBadge } from "@/components/(data)/benchmark/board/BenchmarkLeaderboard";
 import { PublisherLogo } from "@/components/(data)/benchmark/PublisherLogo";
+import { publisherHref } from "@/lib/benchmarks/publishers";
 import { BenchmarkContext } from "./BenchmarkContext";
 import {
 	activeEffort,
@@ -80,7 +81,7 @@ export function ModelBenchmarkIndexes({ benchmarks }: { benchmarks: ProfileBench
 							<span className="truncate">{t(`indexes.${key}`)}</span>
 							<ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
 						</span>
-						<span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><PublisherLogo publisher={publisher} className="size-4 p-px" /><span className="truncate">{publisherShortName(publisher)}</span></span>
+						<span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><PublisherLogo publisher={publisher} /><span className="truncate">{publisherShortName(publisher)}</span></span>
 						<span className="mt-2 block text-2xl font-semibold tracking-tight tabular-nums">{formatBenchmarkValue(benchmark.primary.score!, benchmark.scale, locale)}</span>
 						<span className="mt-0.5 block text-xs"><RankText rank={benchmark.rank} total={benchmark.rankedModels} /></span>
 					</Link>
@@ -209,13 +210,14 @@ function usePublisherTitle(group: PublisherGroup) {
 	return group.publisher ?? (group.kind === "claims" ? t("publishers.claims") : t("publishers.other"));
 }
 
-function PublisherTitle({ group }: { group: PublisherGroup }) {
+/** A section's heading. `linked` makes the publisher's name lead to its page; inside an accordion trigger it can't. */
+function PublisherTitle({ group, linked = false }: { group: PublisherGroup; linked?: boolean }) {
 	const t = useTranslations("Catalogue.benchmarks.profile");
 	const title = usePublisherTitle(group);
 	return (
 		<span className="flex min-w-0 items-center gap-2 text-base font-semibold">
 			{group.publisher ? <PublisherLogo publisher={group.publisher} size="md" /> : null}
-			<span className="truncate">{title}</span>
+			{linked && group.publisher && publisherHref(group.publisher) ? <Link href={publisherHref(group.publisher)!} className="truncate hover:underline">{title}</Link> : <span className="truncate">{title}</span>}
 			<span className="shrink-0 text-xs font-normal text-muted-foreground">{t("resultsCount", { count: group.count })}</span>
 		</span>
 	);
@@ -227,7 +229,7 @@ function PublisherSection({ group, expandAll, charts }: { group: PublisherGroup;
 	return (
 		<section aria-label={title}>
 			<div className="flex items-baseline justify-between gap-4 border-b pb-2">
-				<h4 className="min-w-0"><PublisherTitle group={group} /></h4>
+				<h4 className="min-w-0"><PublisherTitle group={group} linked /></h4>
 				{host ? (
 					<a href={group.url} target="_blank" rel="noopener noreferrer" className="hidden shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline sm:inline-flex">
 						{host}
@@ -241,36 +243,21 @@ function PublisherSection({ group, expandAll, charts }: { group: PublisherGroup;
 }
 
 /**
- * Every publisher past the featured ones, each collapsed to its heading until opened. A search opens every
- * publisher with a match, so no result hides behind a closed row.
+ * Every result outside the main publishers' sections, grouped by category: those sources run or collect single
+ * benchmarks rather than a suite with an overall score, so each benchmark stands on its own and names its source.
  */
-function MorePublishers({ groups, expandAll, chartsFor }: { groups: PublisherGroup[]; expandAll: boolean; chartsFor: (publisher: string | null) => ReactNode }) {
+function MoreBenchmarks({ items, expandAll }: { items: ProfileBenchmark[]; expandAll: boolean }) {
 	const t = useTranslations("Catalogue.benchmarks.profile");
-	const [open, setOpen] = useState<string[]>([]);
-	const keyOf = (group: PublisherGroup) => group.publisher ?? group.kind;
-	const results = groups.reduce((total, group) => total + group.count, 0);
+	const categories = groupByCategory(items);
 	return (
-		<section aria-labelledby="more-publishers-heading">
-			<h4 id="more-publishers-heading" className="flex items-baseline gap-2 border-b pb-2 text-base font-semibold">
+		<section aria-labelledby="more-benchmarks-heading" className="space-y-6">
+			<h4 id="more-benchmarks-heading" className="flex items-baseline gap-2 border-b pb-2 text-base font-semibold">
 				{t("publishers.more")}
-				<span className="text-xs font-normal text-muted-foreground">{t("publishers.moreCount", { publishers: groups.length, results })}</span>
+				<span className="text-xs font-normal text-muted-foreground">{t("resultsCount", { count: items.length })}</span>
 			</h4>
-			<Accordion type="multiple" value={expandAll ? groups.map(keyOf) : open} onValueChange={(value: string[]) => { if (!expandAll) setOpen(value); }}>
-				{groups.map((group) => (
-					<AccordionItem key={keyOf(group)} value={keyOf(group)}>
-						<AccordionTrigger className="py-3 hover:no-underline"><PublisherTitle group={group} /></AccordionTrigger>
-						<AccordionContent disableAnimation className="pb-4">
-							{group.url ? (
-								<a href={group.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline">
-									{hostOf(group.url)}
-									<ArrowUpRight className="size-3" />
-								</a>
-							) : null}
-							<PublisherResults group={group} expandAll={expandAll} charts={chartsFor(group.publisher)} />
-						</AccordionContent>
-					</AccordionItem>
-				))}
-			</Accordion>
+			<div className="grid gap-x-10 gap-y-8 xl:grid-cols-2">
+				{categories.map((group) => <CategoryGroup key={group.category} category={group.category} items={group.items} expandAll={expandAll} />)}
+			</div>
 		</section>
 	);
 }
@@ -327,7 +314,7 @@ function PublisherResults({ group, expandAll, charts }: { group: PublisherGroup;
 
 type ProfileView = "publisher" | "category";
 
-/** The model's indexes, then every benchmark result grouped by publisher (or by category). */
+/** The model's indexes, then every result: the main publishers' sections and the rest by category (or all by category). */
 export function ModelBenchmarkProfile({ rows, charts = [], modelId }: { rows: ProfileRow[]; charts?: PublisherCharts[]; modelId?: string }) {
 	const t = useTranslations("Catalogue.benchmarks.profile");
 	const gridT = useTranslations("Catalogue.models.detail.benchmarkGrid");
@@ -347,9 +334,10 @@ export function ModelBenchmarkProfile({ rows, charts = [], modelId }: { rows: Pr
 	const groups = groupByCategory(filtered);
 	const publishers = groupByPublisher(filtered);
 	const { featured, rest } = splitFeaturedPublishers(publishers);
+	const restItems = rest.flatMap((group) => [...group.indexes, ...group.evaluations, ...group.performance]);
 	const hasClaims = benchmarks.some((item) => item.selfReported);
-	// Each publisher's charts go in its section; charts whose publisher has no section here go at the end.
-	const placedCharts = new Set(view === "publisher" ? publishers.flatMap((group) => (group.publisher ? [group.publisher] : [])) : []);
+	// Each main publisher's charts go in its section; charts whose publisher has no section here go at the end.
+	const placedCharts = new Set(view === "publisher" ? featured.flatMap((group) => (group.publisher ? [group.publisher] : [])) : []);
 	const chartsFor = (publisher: string | null) => {
 		const matching = charts.filter((chart) => chart.publisher === publisher);
 		return matching.length ? <>{matching.map((chart) => <div key={chart.publisher}>{chart.content}</div>)}</> : undefined;
@@ -392,7 +380,7 @@ export function ModelBenchmarkProfile({ rows, charts = [], modelId }: { rows: Pr
 				) : view === "publisher" ? (
 					<div className="space-y-10">
 						{featured.map((group) => <PublisherSection key={group.publisher ?? group.kind} group={group} expandAll={Boolean(normalizedQuery)} charts={chartsFor(group.publisher)} />)}
-						{rest.length ? <MorePublishers groups={rest} expandAll={Boolean(normalizedQuery)} chartsFor={chartsFor} /> : null}
+						{restItems.length ? <MoreBenchmarks items={restItems} expandAll={Boolean(normalizedQuery)} /> : null}
 					</div>
 				) : (
 					<div className="grid gap-x-10 gap-y-8 xl:grid-cols-2">

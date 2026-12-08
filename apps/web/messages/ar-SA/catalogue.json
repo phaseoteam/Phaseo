@@ -2193,10 +2193,14 @@
 			"chartHelpHigher": "كل نقطة نموذج بأفضل إعداد له. الأعلى أفضل.",
 			"chartHelpLower": "كل نقطة نموذج بأفضل إعداد له. الأقل أفضل.",
 			"chartAxis": "محور الرسم البياني",
+			"chartFrontierRelease": "تظهر أفضل 10 نماذج بلون مختبرها، ويتتبع الخط أفضل نتيجة حتى ذلك الحين.",
+			"chartFrontierCost": "تظهر أفضل 10 نماذج بلون مختبرها، ويتتبع الخط أفضل نتيجة بتكلفة مماثلة أو أقل.",
+			"chartIntervals": "تُظهر أشرطة الخطأ فترة الثقة التي يعلنها الناشر.",
 			"axisCost": "التكلفة",
 			"axisRelease": "تاريخ الإصدار",
 			"moreFromPublisher": "المزيد من {publisher}",
 			"allFromPublisher": "كل لوحات الصدارة ({count})",
+			"moreInCategory": "المزيد من معايير الأداء: {category}",
 			"indexTag": "مؤشر",
 			"modelCount": "{count, plural, zero {{formatted} نموذج} one {نموذج واحد} two {نموذجان} few {{formatted} نماذج} many {{formatted} نموذجًا} other {{formatted} نموذج}}"
 		},
@@ -2210,7 +2214,28 @@
 			"benchmark": "المعيار",
 			"category": "الفئة",
 			"updated": "التحديث",
-			"curated": "اختيار Phaseo"
+			"curated": "اختيار Phaseo",
+			"publishersTitle": "الناشرون",
+			"allPublishers": "كل الناشرين ({count})",
+			"sections": {
+				"capabilities": "القدرات",
+				"modalities": "الوسائط",
+				"domains": "المجالات",
+				"operations": "الأمان والأداء"
+			},
+			"variants": "{count, plural, one {+{formatted} نسخة} other {+{formatted} نسخ}}",
+			"boards": "{count, plural, one {{formatted} لوحة} other {{formatted} لوحة}}",
+			"hover": {
+				"by": "من {source}",
+				"leaders": "النماذج المتصدرة",
+				"noScores": "لا توجد نتائج بعد",
+				"models": "النماذج",
+				"results": "النتائج",
+				"independent": "{results} ({independent} مستقلة)",
+				"scoring": "التقييم",
+				"higherIsBetter": "الأعلى أفضل",
+				"lowerIsBetter": "الأقل أفضل"
+			}
 		},
 		"categories": {
 			"general": "عام",
@@ -2244,7 +2269,8 @@
 			"speed": "السرعة",
 			"cost": "التكلفة",
 			"usage": "الاستخدام",
-			"other": "أخرى"
+			"other": "أخرى",
+			"embeddings": "التضمينات والاسترجاع"
 		},
 		"profile": {
 			"rankOf": "#{rank} من {total}",
@@ -2284,8 +2310,7 @@
 				"evaluations": "التقييمات",
 				"performance": "السرعة والسعر والموثوقية",
 				"charts": "الرسوم البيانية",
-				"more": "المزيد من المعايير",
-				"moreCount": "{publishers, plural, zero {# ناشر} one {ناشر واحد} two {ناشران} few {# ناشرين} many {# ناشرًا} other {# ناشر}}، {results, plural, zero {# نتيجة} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}"
+				"more": "المزيد من المعايير"
 			},
 			"context": {
 				"show": "قارن بالنماذج القريبة في {benchmark}",
@@ -2295,6 +2320,39 @@
 				"fullLeaderboard": "لوحة الصدارة كاملة",
 				"unavailable": "لوحة الصدارة غير متاحة الآن."
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "ناشرو المعايير",
+			"indexMetadataTitle": "ناشرو معايير ولوحات صدارة الذكاء الاصطناعي",
+			"indexDescription": "الجهات التي تنشر نتيجة إجمالية لنماذج الذكاء الاصطناعي إلى جانب معايير الأداء الخاصة بها، مع جميع لوحات الصدارة التي تنشرها.",
+			"fallbackTitle": "ناشر معايير الذكاء الاصطناعي",
+			"metadataTitle": "معايير {publisher} ولوحات صدارتها",
+			"metadataDescription": "معايير {publisher} على Phaseo وعددها {count}، ومنها {lead}: أفضل النماذج والنتائج والإعدادات، متوافقة مع لوحات الصدارة التي ينشرها {publisher}.",
+			"subtitle": "معايير ولوحات صدارة ينشرها {publisher}",
+			"website": "زيارة {host}",
+			"breadcrumb": "مسار التنقل",
+			"publisher": "الناشر",
+			"benchmarks": "المعايير",
+			"largestBoard": "أكبر عدد من النماذج في لوحة واحدة",
+			"updated": "آخر تحديث",
+			"leadersIndexes": "متصدرو المؤشرات",
+			"leadersBoards": "أفضل النماذج",
+			"fullLeaderboard": "لوحة الصدارة كاملة",
+			"allBenchmarks": "كل المعايير ({count})",
+			"aboutTitle": "حول هذه البيانات",
+			"aboutBody": "يقرأ Phaseo هذه النتائج من لوحات الصدارة التي ينشرها {publisher}، ويحفظ إعدادات كل نموذج، مثل مستوى الاستدلال، مع نتيجته. وتُعرض النتائج التي يعلنها مطور النموذج بنفسه منفصلةً في كل لوحة صدارة.",
+			"attribution": "المصدر: {attribution}",
+			"chartTitle": "أفضل النماذج ({count})",
+			"chartBoard": "المعيار المعروض في المخطط",
+			"rankedHelp": "تمثل كل نقطة أفضل نتيجة لنموذج.",
+			"rankedIntervals": "تُظهر الخطوط فترة الثقة التي يعلنها الناشر؛ وقد لا يختلف النموذجان فعليًا إذا تداخلت خطوطهما."
+		},
+		"overall": {
+			"title": "النتائج الإجمالية",
+			"description": "الناشرون الذين يجمعون تقييمات كثيرة في نتيجة واحدة، والنماذج المتصدرة لكل منها.",
+			"allPublishers": "كل الناشرين",
+			"models": "{count, plural, one {{formatted} نموذج} other {{formatted} نموذج}}",
+			"boards": "{count, plural, one {{formatted} لوحة} other {{formatted} لوحة}}"
 		}
 	},
 	"rankings": {

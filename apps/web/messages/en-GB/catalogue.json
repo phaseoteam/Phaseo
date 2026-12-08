@@ -2193,10 +2193,14 @@
 			"chartHelpHigher": "Each point is a model at its best configuration. Higher is better.",
 			"chartHelpLower": "Each point is a model at its best configuration. Lower is better.",
 			"chartAxis": "Chart axis",
+			"chartFrontierRelease": "The top 10 are in their lab's colour, and the line follows the best score so far.",
+			"chartFrontierCost": "The top 10 are in their lab's colour, and the line follows the best score at each cost or less.",
+			"chartIntervals": "Whiskers show the confidence interval the publisher reports.",
 			"axisCost": "Cost",
 			"axisRelease": "Release date",
 			"moreFromPublisher": "More from {publisher}",
 			"allFromPublisher": "All {count} boards",
+			"moreInCategory": "More {category} benchmarks",
 			"indexTag": "Index",
 			"modelCount": "{count, plural, one {{formatted} model} other {{formatted} models}}"
 		},
@@ -2210,7 +2214,28 @@
 			"benchmark": "Benchmark",
 			"category": "Category",
 			"updated": "Updated",
-			"curated": "Curated by Phaseo"
+			"curated": "Curated by Phaseo",
+			"publishersTitle": "Publishers",
+			"allPublishers": "All {count} publishers",
+			"sections": {
+				"capabilities": "Capabilities",
+				"modalities": "Modalities",
+				"domains": "Fields",
+				"operations": "Safety and performance"
+			},
+			"variants": "{count, plural, one {+{formatted} variant} other {+{formatted} variants}}",
+			"boards": "{count, plural, one {{formatted} board} other {{formatted} boards}}",
+			"hover": {
+				"by": "by {source}",
+				"leaders": "Leading models",
+				"noScores": "No scores yet",
+				"models": "Models",
+				"results": "Results",
+				"independent": "{results} ({independent} independent)",
+				"scoring": "Scoring",
+				"higherIsBetter": "Higher is better",
+				"lowerIsBetter": "Lower is better"
+			}
 		},
 		"categories": {
 			"general": "General",
@@ -2244,7 +2269,8 @@
 			"speed": "Speed",
 			"cost": "Cost",
 			"usage": "Usage",
-			"other": "Other"
+			"other": "Other",
+			"embeddings": "Embeddings and retrieval"
 		},
 		"profile": {
 			"rankOf": "#{rank} of {total}",
@@ -2284,8 +2310,7 @@
 				"evaluations": "Evaluations",
 				"performance": "Speed, price and reliability",
 				"charts": "Charts",
-				"more": "More benchmarks",
-				"moreCount": "{publishers, plural, one {# publisher} other {# publishers}}, {results, plural, one {# result} other {# results}}"
+				"more": "More benchmarks"
 			},
 			"context": {
 				"show": "Compare with nearby models on {benchmark}",
@@ -2295,6 +2320,39 @@
 				"fullLeaderboard": "Full leaderboard",
 				"unavailable": "The leaderboard isn't available right now."
 			}
+		},
+		"publisherPage": {
+			"indexTitle": "Benchmark publishers",
+			"indexMetadataTitle": "AI benchmark publishers and leaderboards",
+			"indexDescription": "The organisations that publish an overall score for AI models as well as their own benchmarks, with every board each one publishes.",
+			"fallbackTitle": "AI benchmark publisher",
+			"metadataTitle": "{publisher} benchmarks and leaderboards",
+			"metadataDescription": "{count, plural, one {The # {publisher} benchmark} other {All # {publisher} benchmarks}} on Phaseo, including {lead}: top models, scores and configurations, kept in step with {publisher}'s published leaderboards.",
+			"subtitle": "Benchmarks and leaderboards published by {publisher}",
+			"website": "Visit {host}",
+			"breadcrumb": "Breadcrumb",
+			"publisher": "Publisher",
+			"benchmarks": "Benchmarks",
+			"largestBoard": "Most models",
+			"updated": "Updated",
+			"leadersIndexes": "Index leaders",
+			"leadersBoards": "Top models",
+			"fullLeaderboard": "Full leaderboard",
+			"allBenchmarks": "{count, plural, one {# benchmark} other {All # benchmarks}}",
+			"aboutTitle": "About this data",
+			"aboutBody": "Phaseo reads these results from {publisher}'s published leaderboards and keeps each model's configuration, such as its reasoning effort, with its score. Scores a model's developer reports themselves are kept separate on each leaderboard.",
+			"attribution": "Source: {attribution}",
+			"chartTitle": "Top {count} models",
+			"chartBoard": "Benchmark shown in the chart",
+			"rankedHelp": "Each dot is a model's best score.",
+			"rankedIntervals": "Lines show the confidence interval the publisher reports; models whose lines overlap may not truly differ."
+		},
+		"overall": {
+			"title": "Overall scores",
+			"description": "Publishers that combine many evaluations into one score, and the models leading each.",
+			"allPublishers": "All publishers",
+			"models": "{count, plural, one {{formatted} model} other {{formatted} models}}",
+			"boards": "{count, plural, one {{formatted} board} other {{formatted} boards}}"
 		}
 	},
 	"rankings": {

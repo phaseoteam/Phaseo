@@ -1,17 +1,33 @@
 import { publisherInitial, publisherLogo } from "@/lib/benchmarks/publisherLogos";
 import { cn } from "@/lib/utils";
 
-const SIZES = { sm: "size-5 p-0.5 text-[10px]", md: "size-7 p-1 text-xs" } as const;
+const SIZES = { sm: "size-4 text-[10px]", md: "size-6 text-xs", lg: "size-12 text-xl" } as const;
 
 /**
- * A benchmark publisher's logo on a small white tile, so dark marks stay visible in dark mode. Publishers without a
- * logo get their initial. Decorative: the publisher's name is always shown beside it.
+ * A benchmark publisher's logo, drawn on the page itself like lab logos. Dark marks invert or switch to their dark
+ * file in dark mode. Publishers without a logo get their initial on a muted square. Decorative: the publisher's name
+ * is always shown beside it.
  */
 export function PublisherLogo({ publisher, size = "sm", className }: { publisher: string; size?: keyof typeof SIZES; className?: string }) {
-	const src = publisherLogo(publisher);
+	const logo = publisherLogo(publisher);
+	if (!logo) {
+		return (
+			<span aria-hidden className={cn("inline-flex shrink-0 items-center justify-center rounded-md bg-muted font-semibold text-muted-foreground", SIZES[size], className)}>
+				{publisherInitial(publisher)}
+			</span>
+		);
+	}
+	const image = "size-full object-contain";
 	return (
-		<span aria-hidden className={cn("inline-flex shrink-0 items-center justify-center rounded-md bg-white ring-1 ring-border", SIZES[size], className)}>
-			{src ? <img src={src} alt="" loading="lazy" decoding="async" className="size-full object-contain" /> : <span className="font-semibold text-neutral-600">{publisherInitial(publisher)}</span>}
+		<span aria-hidden className={cn("inline-flex shrink-0 items-center justify-center", SIZES[size], className)}>
+			{logo.dark ? (
+				<>
+					<img src={logo.src} alt="" loading="lazy" decoding="async" className={cn(image, "dark:hidden")} />
+					<img src={logo.dark} alt="" loading="lazy" decoding="async" className={cn(image, "hidden dark:block")} />
+				</>
+			) : (
+				<img src={logo.src} alt="" loading="lazy" decoding="async" className={cn(image, logo.invert && "dark:invert")} />
+			)}
 		</span>
 	);
 }

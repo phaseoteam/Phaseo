@@ -16,9 +16,9 @@ import { Kbd } from "@/components/ui/kbd";
 import { KeyboardShortcut } from "@/components/ui/keyboard-shortcut";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Logo } from "@/components/Logo";
-import { EpochLogo } from "@/components/EpochLogo";
-import { isEpochSearchResult, benchmarkSearchAliases, isExactBenchmarkAlias } from "./Search.benchmarks";
-import { ArtificialAnalysisLogo } from "@/components/ArtificialAnalysisLogo";
+import { benchmarkRowPublisher, benchmarkSearchAliases, isExactBenchmarkAlias, PUBLISHER_ROW_PREFIX, rankBenchmarks, withPublisherRows } from "./Search.benchmarks";
+import { PublisherLogo } from "@/components/(data)/benchmark/PublisherLogo";
+import { publisherLogo } from "@/lib/benchmarks/publisherLogos";
 import { DisplayNumber } from "@/components/display/DisplayValue";
 import { cn } from "@/lib/utils";
 import {
@@ -271,12 +271,14 @@ function expandSearchData(value: SearchData | CompactSearchData): SearchData {
 			href,
 			logoId,
 		})),
-		benchmarks: value.b.map(([id, title, subtitle, href]) => ({
+		benchmarks: withPublisherRows(value.b.map(([id, title, subtitle, href, publisher, models]) => ({
 			id,
 			title,
 			subtitle,
 			href,
-		})),
+			publisher: publisher ?? null,
+			models: models ?? undefined,
+		})), value.bp ?? []),
 		apiProviders: value.p.map(([id, title, subtitle, href, logoId]) => ({
 			id,
 			title,
@@ -629,9 +631,11 @@ function SearchBrowseIcon({
 	}
 
 	if (effectiveType === "benchmark") {
-		if (isEpochSearchResult(item.href ?? "")) return <EpochLogo size={20} />;
-		if (/\/benchmarks\/(?:artificial-analysis|aa-[^/?#]+)(?:[/?#]|$)/.test(item.href ?? "")) {
-			return <ArtificialAnalysisLogo size={20} />;
+		// Every benchmark row draws its publisher's logo the same way: a publisher's own row always (its initial
+		// without a logo), a board when its publisher has a logo.
+		const publisher = benchmarkRowPublisher(item);
+		if (publisher && (item.id.startsWith(PUBLISHER_ROW_PREFIX) || publisherLogo(publisher))) {
+			return <span className="flex size-5 shrink-0 items-center justify-center"><PublisherLogo publisher={publisher} size="sm" /></span>;
 		}
 		return (
 			<div className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground">
@@ -1058,9 +1062,11 @@ export default function Search({
 			subscriptionPlans: createSearchIndex(searchData.subscriptionPlans),
 			apiProviders: createSearchIndex(searchData.apiProviders),
 			organisations: createSearchIndex(searchData.organisations),
-			benchmarks: createSearchIndex(searchData.benchmarks),
+			// The index payload has no words to translate, so publisher rows get their label here.
+			// Equally good matches keep index order, so ranking the list puts established benchmarks first.
+			benchmarks: createSearchIndex(rankBenchmarks(searchData.benchmarks).map((item) => (item.id.startsWith(PUBLISHER_ROW_PREFIX) ? { ...item, subtitle: t("benchmarkPublisher"), keywords: [t("benchmarkPublisher")] } : item))),
 		};
-	}, [searchData]);
+	}, [searchData, t]);
 	const contextSearchIndex = useMemo(() => createSearchIndex(contextItems), [contextItems]);
 	const workspaceSearchIndex = useMemo(
 		() => createSearchIndex(workspaceItems),
