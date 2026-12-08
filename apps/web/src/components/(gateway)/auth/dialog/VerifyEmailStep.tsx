@@ -1,8 +1,9 @@
 // "Check your email" in the auth dialog: after an email sign-up (or a sign-in on an account that
 // was never confirmed), the person types the 6-digit code from the confirmation email. Unlike
 // the email's link this works on any device, and it signs them in here.
-import { useEffect, useState, type ElementType } from "react";
-import { Loader2, MailCheck } from "lucide-react";
+import { useEffect, useMemo, useState, type ElementType } from "react";
+import { ExternalLink, Loader2, MailCheck } from "lucide-react";
+import { inboxLinksFor } from "@/lib/auth/emailInboxLinks";
 import { useTranslations } from "@/i18n/react";
 import type { PublicLocale } from "@/i18n/routing";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ export function VerifyEmailStep({
 	Heading: ElementType;
 }) {
 	const t = useTranslations("Auth.verifyEmail");
+	const inboxLinks = useMemo(() => inboxLinksFor(email), [email]);
 	const [code, setCode] = useState("");
 	const [verifying, setVerifying] = useState(false);
 	const [resending, setResending] = useState(false);
@@ -104,6 +106,16 @@ export function VerifyEmailStep({
 				<p className="break-all text-sm font-medium text-foreground" dir="ltr">
 					{email}
 				</p>
+				<div className="mt-2 flex flex-wrap justify-center gap-2">
+					{inboxLinks.map((link) => (
+						<Button key={link.provider} variant="outline" size="sm" asChild>
+							<a href={link.href} target="_blank" rel="noopener noreferrer">
+								{t("openInbox", { provider: link.label })}
+								<ExternalLink className="ms-1.5 size-3.5" aria-hidden="true" />
+							</a>
+						</Button>
+					))}
+				</div>
 			</div>
 
 			<div className="flex flex-col items-center gap-3">
@@ -126,7 +138,7 @@ export function VerifyEmailStep({
 				>
 					<InputOTPGroup>
 						{Array.from({ length: CODE_LENGTH }, (_, index) => (
-							<InputOTPSlot key={index} index={index} />
+							<InputOTPSlot key={index} index={index} className="size-11 text-lg" />
 						))}
 					</InputOTPGroup>
 				</InputOTP>
