@@ -47,6 +47,7 @@ import type { UsageLimitState } from "./usageLimitRecovery";
 import type { SecretRequest } from "./secretRequests";
 import type { ThreadServer } from "./threadServers";
 import type { NativeSession, NativeSessionImport } from "./sessionImport";
+import type { AgentPluginCommand, AgentPluginsOverview } from "./agentPlugins";
 export const harnesses = ["phaseo", "codex", "claude", "opencode", "pi", "cursor", "grok", "antigravity", "acp"] as const;
 export type Harness = typeof harnesses[number];
 /** Harnesses kept only so their old chats and accounts stay readable: Grok CLI (`grok`), retired for Grok Build (`cursor`). */
@@ -403,6 +404,9 @@ export type WorkspaceApi = {
 	cancelAgentInstall: () => Promise<void>;
 	checkAgent: (agentId: string) => Promise<AgentStatus>;
 	mcp: (command: McpCommand) => Promise<WorkspaceOverview>;
+	/** Agent Plugins: installed plugins and marketplaces (src/main/agentPlugins). */
+	plugins: (command: AgentPluginCommand) => Promise<AgentPluginsOverview>;
+	onPluginsChanged: (listener: (overview: AgentPluginsOverview) => void) => () => void;
 	models: (harness: Harness, accountId?: string, projectId?: string) => Promise<ModelOption[]>;
 	/** What workspace rules hide from a Phaseo account's model list, from its last download; undefined before one, or from a server that doesn't say. */
 	modelAccess: (accountId: string) => Promise<ModelAccess | undefined>;

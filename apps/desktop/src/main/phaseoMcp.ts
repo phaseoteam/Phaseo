@@ -8,7 +8,7 @@ import type { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/cl
 import { loadedMcpClientSdk, mcpClientSdk } from "./mcpSdk";
 import { createHash } from "node:crypto";
 import { defineTool, type AgentTool } from "@phaseo/agent-sdk";
-import { nativeMcpName, type McpConnection } from "../shared/mcp";
+import { nativeMcpName, type McpConnection, stdioDirectory, stdioEnvironment } from "../shared/mcp";
 import { AgentInputRejectedError } from "./agentAdapter";
 import { phaseoMcpResourceTools } from "./phaseoMcpResources";
 import { phaseoMcpPromptTools } from "./phaseoMcpPrompts";
@@ -70,7 +70,7 @@ async function startServer(connection: McpConnection, cwd: string, setupSignal: 
   });
  }
  const transport = connection.transport === "stdio"
-  ? new StdioClientTransport({ command: connection.executable, args: connection.arguments, cwd, env: { ...getDefaultEnvironment(), ELECTRON_RUN_AS_NODE: "1" }, stderr: "ignore", maxBufferSize: 2 * 1024 * 1024 })
+  ? new StdioClientTransport({ command: connection.executable, args: connection.arguments, cwd: stdioDirectory(connection, cwd), env: { ...getDefaultEnvironment(), ...stdioEnvironment(connection) }, stderr: "ignore", maxBufferSize: 2 * 1024 * 1024 })
   : new StreamableHTTPClientTransport(new URL(connection.url), { requestInit: { headers: connection.headers } });
  if (transport instanceof StreamableHTTPClientTransport) server.http = transport;
  await client.connect(transport, { signal: setupSignal, timeout: 30000 });
@@ -123,7 +123,7 @@ function serverTools(server: Server, signal: AbortSignal) {
  return { tools, labels, promptServer };
 }
 
-const poolKey = (owner: string, connection: McpConnection, cwd: string) => createHash("sha256").update(JSON.stringify([owner, cwd, connection.id, connection.transport, connection.transport === "stdio" ? [connection.executable, connection.arguments] : [connection.url, connection.headers]])).digest("hex");
+const poolKey = (owner: string, connection: McpConnection, cwd: string) => createHash("sha256").update(JSON.stringify([owner, cwd, connection.id, connection.transport, connection.transport === "stdio" ? [connection.executable, connection.arguments, connection.env, connection.cwd] : [connection.url, connection.headers]])).digest("hex");
 
 async function connectServers(connections: McpConnection[], cwd: string, signal: AbortSignal, callbacks: AgentCallbacks | undefined, owner: string | undefined): Promise<PhaseoMcpSession> {
  if (signal.aborted) throw new AgentInputRejectedError("MCP setup cancelled. Your instruction was not submitted.");

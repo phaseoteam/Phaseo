@@ -11,13 +11,14 @@ import { resolveNativeCommand } from "./nativeProcess";
 import type { AttachmentContent } from "./attachments";
 import { attachmentPrompt } from "./attachmentPrompt";
 import { claudeRunOptions } from "./claudeModels";
-import { nativeMcpName, type McpConnection } from "../shared/mcp";
+import { nativeMcpName, type McpConnection, stdioEnvironment } from "../shared/mcp";
 import { waitClaudeMcp } from "./claudeMcp";
 import { AgentInputRejectedError } from "./agentAdapter";
 import { respondMcpElicitation } from "./mcpElicitation";
 import { orchestrationInstructions } from "../shared/orchestration";
 import { claudeUsage } from "./harnessUsage";
 import { handoffPrompt } from "./handoffPrompt";
+import { claudePluginRoots } from "./agentPlugins/registry";
 
 /** AskUserQuestion's questions for the answer panel: header, options with descriptions and Markdown previews, and an own answer. */
 export function claudeQuestions(raw: unknown[]): AgentQuestion[] {
@@ -91,7 +92,7 @@ export class ClaudeAdapter implements AgentAdapter {
 		async function* prompt(): AsyncGenerator<SDKUserMessage> { await gate; if (promptAllowed && !signal.aborted) { yield { type: "user", message: { role: "user", content }, parent_tool_use_id: null, session_id: "" }; await Promise.race([held, new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }))]); } }
 		const execution = query({ prompt: images.length || gated ? prompt() : attachmentPrompt(text, attachments), options: {
 			cwd,
-			mcpServers: Object.fromEntries(managedMcp.map(server => [nativeMcpName(server), server.transport === "stdio" ? { command: server.executable, args: server.arguments, env: { ELECTRON_RUN_AS_NODE: "1" } } : { type: "http" as const, url: server.url, ...(server.headers ? { headers: server.headers } : {}) }])),
+			mcpServers: Object.fromEntries(managedMcp.map(server => [nativeMcpName(server), server.transport === "stdio" ? { command: server.executable, args: server.arguments, env: stdioEnvironment(server) } : { type: "http" as const, url: server.url, ...(server.headers ? { headers: server.headers } : {}) }])),
 			...(task.mode === "chat" ? { strictMcpConfig: true } : {}),
 			// The SDK otherwise sends an empty system prompt, so this adds only the shared orchestration guidance.
 			...(orchestration ? { systemPrompt: `${orchestrationInstructions}
@@ -116,6 +117,8 @@ ${claudeBackgroundGuide}` } : {}),
 			// Someone else's checkout (Factory's) loads only the person's own settings: a repository's .claude settings
 			// and hooks, and its .mcp.json servers, would otherwise run with the person's credentials before any tool is asked for.
 			settingSources: task.untrustedCheckout ? ["user"] : ["user", "project", "local"],
+			// Enabled Agent Plugins Claude Code can load itself; their MCP servers come through mcpServers above instead.
+			...(claudePluginRoots().length ? { plugins: claudePluginRoots().map(root => ({ type: "local" as const, path: root, skipMcpDiscovery: true })) } : {}),
 			canUseTool: async (toolName, input) => {
 				// The orchestration server asks for approval itself where a thread action needs it.
 				if (orchestrationTool && toolName.startsWith(orchestrationTool)) return { behavior: "allow", updatedInput: input };

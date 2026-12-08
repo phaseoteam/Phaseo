@@ -5,6 +5,7 @@ import type { Account, AccountStatus } from "../shared/workspace";
 import { claudeLimits } from "./claudeLimits";
 import type { ClaudeAlias } from "./claudeModels";
 import type { NativeAction, NativeActionCatalog, NativeActionEntry } from "../shared/nativeActions";
+import { claudePluginRoots } from "./agentPlugins/registry";
 function identity(value: unknown) { return typeof value === "string" && value.length > 0 && value.length <= 200 && !value.startsWith("/") && !/\s/.test(value) && !Array.from(value).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) ? value : undefined; }
 export function claudeNativeActionCatalog(value: unknown): NativeActionCatalog {
  if (!Array.isArray(value) || value.length > 1000) throw new Error("Claude returned an invalid or oversized command catalog.");
@@ -36,7 +37,7 @@ async function claudeDiscovery<T>(cwd: string, signal: AbortSignal, account: Acc
  async function* prompt(): AsyncGenerator<SDKUserMessage> { await gate; }
  let execution: Query | undefined;
  try {
-  execution = query({ prompt: prompt(), options: { cwd, pathToClaudeCodeExecutable: command.executable, abortController: controller, persistSession: false, tools: [], strictMcpConfig: true, mcpServers: {}, settingSources: ["user", "project", "local"], ...(account?.configDirectory ? { env: { ...process.env, ...nativeAccountEnvironment(account) } } : {}), canUseTool: async () => ({ behavior: "deny", message: "Command discovery does not execute tools." }) } });
+  execution = query({ prompt: prompt(), options: { cwd, pathToClaudeCodeExecutable: command.executable, abortController: controller, persistSession: false, tools: [], strictMcpConfig: true, mcpServers: {}, settingSources: ["user", "project", "local"], ...(claudePluginRoots().length ? { plugins: claudePluginRoots().map(root => ({ type: "local" as const, path: root, skipMcpDiscovery: true })) } : {}), ...(account?.configDirectory ? { env: { ...process.env, ...nativeAccountEnvironment(account) } } : {}), canUseTool: async () => ({ behavior: "deny", message: "Command discovery does not execute tools." }) } });
   if (signal.aborted) abort(); return await commandRequest(() => read(execution!), signal, () => { controller.abort(); execution!.close(); });
  } finally { signal.removeEventListener("abort", abort); controller.abort(); execution?.close(); release(); }
 }

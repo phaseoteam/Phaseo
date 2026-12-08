@@ -7,6 +7,7 @@ import type { NativeAction, NativeActionEntry } from "../shared/nativeActions";
 import type { AgentCallbacks } from "./agentAdapter";
 import { AgentInputRejectedError } from "./agentAdapter";
 import { validateNativeAction } from "../shared/nativeActions";
+import { pluginSkillSources, type PluginSkillSource } from "./agentPlugins/registry";
 
 export function restoredPhaseoSkill(context: unknown, argumentsValue: string): NativeAction | undefined {
  if (!context || typeof context !== "object" || !("phaseoSkill" in context)) return undefined;
@@ -26,8 +27,12 @@ function policyBoolean(value: unknown, fallback: boolean) {
  if (typeof value === "string") { if (["true", "yes", "on", "y", "1"].includes(value.toLowerCase())) return true; if (["false", "no", "off", "n", "0"].includes(value.toLowerCase())) return false; }
  throw new Error("Skill invocation policies must be boolean values.");
 }
+/** Plugin skills may be longer than the ones people write: Agent Skills allows full instructions with references. */
+const userSkillLimit = 16 * 1024, pluginSkillLimit = 128 * 1024;
+const pluginSkillId = /^plugin:([a-z0-9.@_-]{3,140})\/([a-z0-9-]+)$/;
 export class PhaseoSkills {
- constructor(private readonly workspaceRoot: string, private readonly projectRoot?: string) {}
+ /** `plugins` lists enabled Agent Plugins' skills (agentPlugins/registry.ts); they are offered in personal and project chats. */
+ constructor(private readonly workspaceRoot: string, private readonly projectRoot?: string, private readonly plugins: () => PluginSkillSource[] = pluginSkillSources) {}
  private location(scope: string) {
   if (scope === "global") return { root: this.workspaceRoot, directory: "skills" };
   if (scope === "project" && this.projectRoot) return { root: this.projectRoot, directory: ".phaseo/skills" };
@@ -54,16 +59,26 @@ export class PhaseoSkills {
   } catch (error) { throw new AgentInputRejectedError(error instanceof Error ? error.message : "Skill activation failed.", { cause: error }); }
  }
  async read(id: string): Promise<Skill> {
-  const match = /^(global|project|agents):([a-z0-9-]+)$/.exec(id);
-  if (!match || !validName(match[2])) throw new Error("Invalid skill identity.");
-  const { root, directory } = this.location(match[1]), name = match[2];
-  const filename = await resolveProjectPath(root, `${directory}/${name}/SKILL.md`);
+  const plugin = pluginSkillId.exec(id);
+  let filename: string, name: string, limit = userSkillLimit;
+  if (plugin) {
+   const skill = this.plugins().find(source => source.key === plugin[1])?.skills.find(value => value.name === plugin[2]);
+   if (!skill) throw new Error("This plugin skill is unavailable. Its plugin may be off or removed.");
+   name = skill.name; limit = pluginSkillLimit;
+   filename = await resolveProjectPath(skill.directory, "SKILL.md");
+  } else {
+   const match = /^(global|project|agents):([a-z0-9-]+)$/.exec(id);
+   if (!match || !validName(match[2])) throw new Error("Invalid skill identity.");
+   const { root, directory } = this.location(match[1]); name = match[2];
+   filename = await resolveProjectPath(root, `${directory}/${name}/SKILL.md`);
+  }
+  const tooLarge = `Skill files must be UTF-8 text up to ${limit / 1024} KiB.`;
   const file = await open(filename, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
-   const before = await file.stat(); if (!before.isFile() || before.size > 16 * 1024) throw new Error("Skill files must be UTF-8 text up to 16 KiB.");
-   const bytes = Buffer.alloc(16 * 1024 + 1); let length = 0;
+   const before = await file.stat(); if (!before.isFile() || before.size > limit) throw new Error(tooLarge);
+   const bytes = Buffer.alloc(limit + 1); let length = 0;
    while (length < bytes.length) { const value = await file.read(bytes, length, bytes.length - length, length); if (!value.bytesRead) break; length += value.bytesRead; }
-   const after = await file.stat(); if (length > 16 * 1024 || bytes.subarray(0, length).includes(0)) throw new Error("Skill files must be UTF-8 text up to 16 KiB.");
+   const after = await file.stat(); if (length > limit || bytes.subarray(0, length).includes(0)) throw new Error(tooLarge);
    if (before.size !== after.size || before.mtimeMs !== after.mtimeMs) throw new Error("Skill changed while loading.");
    const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, length));
    const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/.exec(source.replace(/^\uFEFF/, ""));
@@ -88,6 +103,13 @@ export class PhaseoSkills {
     try { const skill = await this.read(`${scope}:${name}`); if (skill.enabled && (invocation === "user" ? skill.userInvocable : skill.modelInvocable)) actions.push({ kind: skill.kind, id: skill.id, name: skill.name, description: skill.description, path: skill.path }); }
     catch (error) { errors.push(`${scope}/${name}: ${error instanceof Error ? error.message.slice(0, 500) : "Could not load skill."}`); }
    }
+  }
+  // Enabled plugins' skills, after the person's own so a same-named skill of theirs is listed first.
+  for (const source of this.plugins()) for (const entry of source.skills) {
+   signal?.throwIfAborted();
+   if (++definitions > 400) { errors.push("Skill catalog exceeds 400 definitions; some plugin skills are not listed."); return { actions, errors }; }
+   try { const skill = await this.read(`plugin:${source.key}/${entry.name}`); if (skill.enabled && (invocation === "user" ? skill.userInvocable : skill.modelInvocable)) actions.push({ kind: skill.kind, id: skill.id, name: skill.name, description: `${skill.description} (${source.displayName})`, path: skill.path }); }
+   catch (error) { errors.push(`${source.displayName}/${entry.name}: ${error instanceof Error ? error.message.slice(0, 500) : "Could not load skill."}`); }
   }
   return { actions, errors };
  }

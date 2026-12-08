@@ -1,0 +1,12 @@
+{
+	"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+	"name": "phaseo",
+	"version": "1.0.0",
+	"description": "Look up models, prices and providers, check usage and credits, and manage keys, presets and guardrails on your Phaseo account.",
+	"author": { "name": "Phaseo", "url": "https://phaseo.app" },
+	"homepage": "https://phaseo.app/docs/mcp",
+	"keywords": ["phaseo", "models", "pricing", "usage", "gateway"],
+	"extensions": {
+		"app.phaseo": { "displayName": "Phaseo" }
+	}
+}

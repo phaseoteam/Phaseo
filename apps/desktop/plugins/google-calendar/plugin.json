@@ -1,0 +1,20 @@
+{
+	"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+	"name": "google-calendar",
+	"version": "1.0.0",
+	"description": "Check your schedule, find free time and create or move events in Google Calendar through Google's own MCP server.",
+	"author": { "name": "Phaseo", "url": "https://phaseo.app" },
+	"homepage": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+	"keywords": ["calendar", "google", "schedule", "meetings", "workspace"],
+	"extensions": {
+		"app.phaseo": {
+			"displayName": "Google Calendar",
+			"mcp": {
+				"calendar": {
+					"signIn": "required",
+					"oauth": { "client": "google", "scope": "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.freebusy https://www.googleapis.com/auth/calendar.events" }
+				}
+			}
+		}
+	}
+}

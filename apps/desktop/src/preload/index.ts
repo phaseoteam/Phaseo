@@ -106,6 +106,8 @@ const desktopApi: PhaseoDesktopApi = {
 		cancelAgentInstall: () => ipcRenderer.invoke("workspace:cancel-agent-install"),
 		checkAgent: id => ipcRenderer.invoke("workspace:check-agent", id),
 		mcp: command => ipcRenderer.invoke("workspace:mcp", command),
+		plugins: command => ipcRenderer.invoke("workspace:plugins", command),
+		onPluginsChanged: listener => { const changed = (_event: Electron.IpcRendererEvent, value: Parameters<typeof listener>[0]) => listener(value); ipcRenderer.on("workspace:plugins-changed", changed); return () => { ipcRenderer.removeListener("workspace:plugins-changed", changed); }; },
 		models: (harness, accountId, projectId) => ipcRenderer.invoke("workspace:models", harness, accountId, projectId),
 		modelAccess: accountId => ipcRenderer.invoke("workspace:model-access", accountId),
 		refreshModels: (harness, accountId) => ipcRenderer.invoke("workspace:refresh-models", harness, accountId),

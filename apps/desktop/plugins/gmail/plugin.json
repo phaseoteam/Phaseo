@@ -1,0 +1,20 @@
+{
+	"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+	"name": "gmail",
+	"version": "1.0.0",
+	"description": "Search, read and draft email in Gmail through Google's own MCP server. Sending asks you first.",
+	"author": { "name": "Phaseo", "url": "https://phaseo.app" },
+	"homepage": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+	"keywords": ["gmail", "email", "google", "workspace"],
+	"extensions": {
+		"app.phaseo": {
+			"displayName": "Gmail",
+			"mcp": {
+				"gmail": {
+					"signIn": "required",
+					"oauth": { "client": "google", "scope": "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose" }
+				}
+			}
+		}
+	}
+}

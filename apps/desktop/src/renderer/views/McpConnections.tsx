@@ -94,7 +94,8 @@ export function McpConnections() {
 		setClient({ clientId: oauth?.clientId ?? "", clientSecret: "", savedSecret: Boolean(oauth?.clientSecret), scope: oauth?.scope ?? "", redirectPort: oauth?.redirectPort ? String(oauth.redirectPort) : "" });
 	}
 	const scope = (connection: McpConnection) => connection.projectId ? workspace.projects.find(project => project.id === connection.projectId)?.name ?? "Missing project" : "All projects";
-	const visibleConnections = workspace.mcpConnections.filter(connection => Boolean(connection.archived) === archived);
+	// A plugin's archived servers belong to a plugin that is off or removed; Plugins brings them back.
+	const visibleConnections = workspace.mcpConnections.filter(connection => Boolean(connection.archived) === archived && !(connection.archived && connection.plugin));
 	return <SettingsPageLayout title="MCP servers" description="Tools your Code and Plan chats can use, from Model Context Protocol servers. Servers that are on here are on for new chats; each chat can turn them on or off from its message box. Phaseo, Codex, Claude Code, OpenCode and compatible ACP agents pick up changes on their next turn.">
 		{error && <p className="text-[13px] text-destructive" role="alert">{error}</p>}
 		<SettingsSection title={archived ? "Archived servers" : "Servers"} label="MCP servers"
@@ -103,6 +104,7 @@ export function McpConnections() {
 				<SettingsRow icon={connection.transport === "stdio" ? <SquareTerminal /> : <Globe />} title={connection.name}
 					description={<span className="flex min-w-0 flex-col gap-0.5">
 						<span className="flex min-w-0 items-center gap-1.5"><span className="shrink-0">{connection.transport === "stdio" ? "Local process" : "HTTP"}, {scope(connection)}{headerCount(connection)}</span><code className="min-w-0 truncate font-mono text-[11.5px]">{connection.transport === "stdio" ? [connection.executable, ...connection.arguments].join(" ") : connection.url}</code></span>
+						{connection.plugin && <span>From a plugin. Manage it under Plugins.</span>}
 						{signIn && !connection.archived && <span data-mcp-sign-in={connection.transport === "http" ? connection.oauth?.status : undefined} className={cn("flex items-center gap-1.5", signIn.warning && "text-warning")}>{signIn.warning ? <TriangleAlert aria-hidden className="size-3.5 shrink-0" /> : <KeyRound aria-hidden className="size-3.5 shrink-0" />}{pending ? "Finish signing in in your browser." : signIn.text}</span>}
 					</span>}
 					control={<>
@@ -111,8 +113,8 @@ export function McpConnections() {
 							: signIn.warning ? <SettingsButton variant="primary" disabled={busy} onClick={() => void runSignIn(connection, "sign-in")}>Sign in</SettingsButton>
 							: <SettingsButton variant="ghost" disabled={busy} onClick={() => void runSignIn(connection, "sign-out")}>Sign out</SettingsButton>)}
 						{!connection.archived && <Switch aria-label={`${connection.name} enabled`} checked={connection.enabled} disabled={busy} onCheckedChange={value => void save({ ...connection, enabled: value })} />}
-						{!connection.archived && <SettingsButton variant="ghost" disabled={busy} onClick={() => edit(connection)}>Edit</SettingsButton>}
-						<SettingsButton variant="ghost" disabled={busy} onClick={() => { reset(); void save({ ...connection, archived: !connection.archived, enabled: false }); }}>{connection.archived ? "Restore" : "Archive"}</SettingsButton>
+						{!connection.archived && !connection.plugin && <SettingsButton variant="ghost" disabled={busy} onClick={() => edit(connection)}>Edit</SettingsButton>}
+						{!connection.plugin && <SettingsButton variant="ghost" disabled={busy} onClick={() => { reset(); void save({ ...connection, archived: !connection.archived, enabled: false }); }}>{connection.archived ? "Restore" : "Archive"}</SettingsButton>}
 					</>} />
 			</article>; })}
 			{!visibleConnections.length && <SettingsNote>{archived ? "No archived servers." : "No servers yet. Add a local MCP server or an HTTP endpoint below."}</SettingsNote>}

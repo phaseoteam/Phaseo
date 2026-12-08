@@ -5,7 +5,15 @@ import type { Task } from "./workspace";
  * `secretHeaders` names the HTTP headers whose values are in the credential vault; only main fills `headers` with them,
  * right before connecting, so settings and the renderer never hold the values.
  */
-export type McpConnection = { id: string; name: string; projectId?: string; enabled: boolean; archived?: boolean; orchestration?: boolean } & ({ transport: "stdio"; executable: string; arguments: string[] } | { transport: "http"; url: string; headers?: Record<string, string>; secretHeaders?: string[]; oauth?: McpOAuthSettings });
+export type McpConnection = { id: string; name: string; projectId?: string; enabled: boolean; archived?: boolean; orchestration?: boolean; plugin?: McpPluginOwner } & ({ transport: "stdio"; executable: string; arguments: string[]; env?: Record<string, string>; cwd?: string } | { transport: "http"; url: string; headers?: Record<string, string>; secretHeaders?: string[]; oauth?: McpOAuthSettings });
+/**
+ * A server an installed Agent Plugin brought (agentPlugins/service.ts). The plugin owns its command, `env` (with
+ * PLUGIN_ROOT and PLUGIN_DATA) and `cwd`; Settings can still turn it on or off and sign in.
+ */
+export type McpPluginOwner = { key: string; server: string };
+/** The environment and folder a stdio server starts with: a plugin's own, over what every server gets. */
+export const stdioEnvironment = (connection: Extract<McpConnection, { transport: "stdio" }>) => ({ ELECTRON_RUN_AS_NODE: "1", ...connection.env });
+export const stdioDirectory = (connection: Extract<McpConnection, { transport: "stdio" }>, fallback: string) => connection.cwd ?? fallback;
 /**
  * OAuth sign-in for an HTTP server (the MCP authorization spec). Present once the server asked for sign-in or the person
  * entered their own OAuth client. Tokens, a registered client and `clientSecret`'s value stay in the vault (mcpOAuth.ts);

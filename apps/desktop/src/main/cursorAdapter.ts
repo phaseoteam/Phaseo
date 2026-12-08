@@ -6,7 +6,7 @@ import { AgentInputRejectedError } from "./agentAdapter";
 import type { AttachmentContent } from "./attachments";
 import { attachmentPrompt } from "./attachmentPrompt";
 import { handoffPrompt } from "./handoffPrompt";
-import { nativeMcpName } from "../shared/mcp";
+import { nativeMcpName, stdioDirectory } from "../shared/mcp";
 import type { McpConnection } from "../shared/mcp";
 import { parsePlanSteps } from "../shared/planSteps";
 import { orchestrationInstructions } from "../shared/orchestration";
@@ -69,7 +69,7 @@ async function cursorCatalogModel(apiKey: string, model: string) {
 export function cursorOptions(task: Task, cwd: string, apiKey: string, store: JsonlLocalAgentStore, connections: McpConnection[], catalog?: ModelListItem): AgentOptions {
 	const mcpServers: Record<string, McpServerConfig> = {};
 	// Chat and Plan admit only the orchestration server; "mcp" in their tool allowlists covers just that server.
-	for (const connection of connections) if (connection.enabled && !connection.archived && (connection.orchestration || (task.mode === "code" && (!connection.projectId || connection.projectId === task.projectId)))) mcpServers[nativeMcpName(connection)] = connection.transport === "stdio" ? { command: connection.executable, args: connection.arguments, cwd } : { url: connection.url, ...(connection.headers ? { headers: connection.headers } : {}) };
+	for (const connection of connections) if (connection.enabled && !connection.archived && (connection.orchestration || (task.mode === "code" && (!connection.projectId || connection.projectId === task.projectId)))) mcpServers[nativeMcpName(connection)] = connection.transport === "stdio" ? { command: connection.executable, args: connection.arguments, cwd: stdioDirectory(connection, cwd), ...(connection.env ? { env: connection.env } : {}) } : { url: connection.url, ...(connection.headers ? { headers: connection.headers } : {}) };
 	const orchestration = Object.keys(mcpServers).length && task.mode !== "code" ? ["mcp"] : [];
 	return { apiKey, model: cursorModelSelection(task.model, task.modelOptions, catalog), name: `Phaseo ${task.id}`, mode: task.mode === "plan" ? "plan" : "agent", ...(task.mode === "chat" ? { tools: orchestration } : task.mode === "plan" ? { tools: ["read", "grep", "glob", "ls", "readLints", "semSearch", "webSearch", "webFetch", "readTodos", "updateTodos", ...orchestration] } : {}), mcpServers, local: { cwd, store, autoReview: true, enableAgentRetries: false, settingSources: task.mode !== "code" ? [] : task.untrustedCheckout ? ["user", "team", "mdm", "plugins"] : ["project", "user", "team", "mdm", "plugins"] } };
 }

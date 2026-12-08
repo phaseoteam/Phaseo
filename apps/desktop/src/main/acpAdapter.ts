@@ -13,7 +13,7 @@ import { contentHash, writeProjectFile } from "./projectEdits";
 import type { AttachmentContent } from "./attachments";
 import { attachmentPrompt } from "./attachmentPrompt";
 import { AcpTerminals } from "./acpTerminals";
-import { nativeMcpName, type McpConnection } from "../shared/mcp";
+import { nativeMcpName, type McpConnection, stdioEnvironment } from "../shared/mcp";
 import { acpModels, acpModes } from "./acpModels";
 import { AgentInputRejectedError } from "./agentAdapter";
 import { GrokCompletion, grokCompletionMethods } from "./grokCompletion";
@@ -149,7 +149,7 @@ export class AcpAdapter implements AgentAdapter {
 			const http = Boolean(initialized.agentCapabilities?.mcpCapabilities?.http);
 			const servers = (task.mode === "chat" ? this.mcp.filter(server => server.orchestration) : this.mcp).filter(server => http || !server.orchestration);
 			if (servers.some(server => server.transport === "http") && !http) throw new Error("This ACP agent does not support HTTP MCP connections.");
-			const mcpServers = servers.map(server => server.transport === "stdio" ? { name: nativeMcpName(server), command: server.executable, args: server.arguments, env: [{ name: "ELECTRON_RUN_AS_NODE", value: "1" }] } : { type: "http" as const, name: nativeMcpName(server), url: server.url, headers: Object.entries(server.headers ?? {}).map(([name, value]) => ({ name, value })) });
+			const mcpServers = servers.map(server => server.transport === "stdio" ? { name: nativeMcpName(server), command: server.executable, args: server.arguments, env: Object.entries(stdioEnvironment(server)).map(([name, value]) => ({ name, value })) } : { type: "http" as const, name: nativeMcpName(server), url: server.url, headers: Object.entries(server.headers ?? {}).map(([name, value]) => ({ name, value })) });
 			if (attachments.some(attachment => attachment.kind === "image") && !initialized.agentCapabilities?.promptCapabilities?.image) throw new Error("This ACP agent does not support image attachments.");
 			const openSession = async (): Promise<NewSessionResponse> => {
 				const timeout = setTimeout(() => connection.close(new Error("ACP session startup timed out.")), 30000);

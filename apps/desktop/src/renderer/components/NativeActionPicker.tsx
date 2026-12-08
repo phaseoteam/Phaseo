@@ -1,7 +1,7 @@
 import { useBackgroundRefresh } from "../lib/useBackgroundRefresh";
 import { useEffect, useId, useRef, useState } from "react";
 import { nativeActionText, type NativeAction, type NativeActionEntry } from "../../shared/nativeActions";
-function actionScope(action: NativeActionEntry) { const scope = /^(global|project|agents):/.exec(action.id)?.[1]; return scope ? ({ global: "Global", project: "Project", agents: "Agents" } as Record<string, string>)[scope] : undefined; }
+function actionScope(action: NativeActionEntry) { const scope = /^(global|project|agents|plugin):/.exec(action.id)?.[1]; return scope ? ({ global: "Global", project: "Project", agents: "Agents", plugin: "Plugin" } as Record<string, string>)[scope] : undefined; }
 export function NativeActionPicker({ taskId, onInsert }: { taskId: string; onInsert: (text: string, action?: NativeAction) => void }) {
 	const [warnings, setWarnings] = useState<string[]>([]);
  const search = useRef<HTMLInputElement>(null), argumentsInput = useRef<HTMLTextAreaElement>(null), list = useRef<HTMLDivElement>(null); const listId = useId(); const [index, setIndex] = useState(0);

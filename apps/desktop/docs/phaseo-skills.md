@@ -55,5 +55,6 @@ input. Completed runs do not automatically inherit previous active skills.
 Source and packaged Windows audits verify personal Chat image/history recovery
 and Code stale-write rejection across forced process termination. These use
 owned loopback model fixtures; signed-in provider behavior and other operating
-systems remain separate verification work. Rich plugin configuration, skill
-installation and full parity remain unfinished.
+systems remain separate verification work. Plugin skills come from
+Settings ▸ Plugins (see [agent-plugins.md](agent-plugins.md)) with identities
+`plugin:<name>@<marketplace>/<skill>`.

@@ -61,6 +61,8 @@ packages/sdk/sdk-ruby/*.gem
 .vercel
 /apps/desktop/out/
 /apps/desktop/release/
+# Generated from .agents/skills by apps/desktop/scripts/bundle-plugins.mjs
+/apps/desktop/plugins/phaseo/skills/
 /apps/desktop/output/
 
 # React Doctor local scan outputs
