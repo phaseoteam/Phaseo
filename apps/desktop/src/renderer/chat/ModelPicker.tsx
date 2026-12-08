@@ -243,7 +243,8 @@ export function ModelPicker({ selections, onChange, multiple, disabled, classNam
 		if (selections.length < MAX_COMPARE) onChange([...selections, selection]);
 	};
 	const activate = (row: Row | undefined, compare: boolean) => {
-		if (row?.type === "entry") { keepOpen.current = compare; choose(row.entry, !compare); }
+		// Ctrl/⌘ adds to a comparison; where there's none to add to (an existing chat), Enter still picks and closes.
+		if (row?.type === "entry") { keepOpen.current = compare; choose(row.entry, !compare || !multiple); }
 		else if (row?.type === "older") setShowOlder(current => ({ ...current, [row.harness]: !current[row.harness] }));
 	};
 	const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
