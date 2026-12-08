@@ -1932,6 +1932,77 @@ module Phaseo
     # @!attribute [rw] sample_models
     #   @return [Array<String>]
     EndpointCatalogueResponse = Struct.new(:data, :endpoints, :ok, :sample_models, keyword_init: true)
+    # @!attribute [rw] endpoints
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] id
+    #   @return [String, nil]
+    # @!attribute [rw] input_modalities
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] input_types
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] limits
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] model
+    #   @return [String, nil]
+    # @!attribute [rw] name
+    #   @return [String, nil]
+    # @!attribute [rw] object
+    #   @return [String, nil]
+    # @!attribute [rw] organization
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] output_modalities
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] output_types
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] parameter_specs
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] pricing
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] providers
+    #   @return [Array<Hash{String => Object}>, nil]
+    # @!attribute [rw] status
+    #   @return [String, nil]
+    # @!attribute [rw] supported_parameters
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] supported_parameters_detail
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] supported_params
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] supported_params_detail
+    #   @return [Hash{String => Object}, nil]
+    EndpointModel = Struct.new(:endpoints, :id, :input_modalities, :input_types, :limits, :model, :name, :object, :organization, :output_modalities, :output_types, :parameter_specs, :pricing, :providers, :status, :supported_parameters, :supported_parameters_detail, :supported_params, :supported_params_detail, keyword_init: true)
+    # @!attribute [rw] endpoints
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] id
+    #   @return [String, nil]
+    # @!attribute [rw] input_modalities
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] name
+    #   @return [String, nil]
+    # @!attribute [rw] output_modalities
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] parameter_specs
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] pricing
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] routable
+    #   @return [Boolean, nil]
+    # @!attribute [rw] status
+    #   @return [String, nil]
+    # @!attribute [rw] supported_parameters
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] supported_parameters_detail
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] supported_params
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] supported_params_detail
+    #   @return [Hash{String => Object}, nil]
+    EndpointModelProvider = Struct.new(:endpoints, :id, :input_modalities, :name, :output_modalities, :parameter_specs, :pricing, :routable, :status, :supported_parameters, :supported_parameters_detail, :supported_params, :supported_params_detail, keyword_init: true)
+    # @!attribute [rw] data
+    #   @return [Array<Hash{String => Object}>, nil]
+    # @!attribute [rw] object
+    #   @return [String, nil]
+    EndpointModelsResponse = Struct.new(:data, :object, keyword_init: true)
     # @!attribute [rw] provider
     #   @return [String, nil]
     # @!attribute [rw] retryable
@@ -5797,14 +5868,20 @@ module Phaseo
     # @!attribute [rw] object
     #   @return [String, nil]
     VideoListResponse = Struct.new(:data, :first_id, :has_more, :last_id, :object, keyword_init: true)
+    # @!attribute [rw] input_modalities
+    #   @return [Array<String>, nil]
     # @!attribute [rw] input_types
     #   @return [Array<String>, nil]
     # @!attribute [rw] model
     #   @return [String, nil]
     # @!attribute [rw] name
     #   @return [String, nil]
+    # @!attribute [rw] output_modalities
+    #   @return [Array<String>, nil]
     # @!attribute [rw] output_types
     #   @return [Array<String>, nil]
+    # @!attribute [rw] parameter_specs
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] pricing
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] providers
@@ -5819,9 +5896,13 @@ module Phaseo
     #   @return [Array<String>, nil]
     # @!attribute [rw] supported_params_detail
     #   @return [Hash{String => Object}, nil]
-    VideoModelCapability = Struct.new(:input_types, :model, :name, :output_types, :pricing, :providers, :status, :supported_parameters, :supported_parameters_detail, :supported_params, :supported_params_detail, keyword_init: true)
+    VideoModelCapability = Struct.new(:input_modalities, :input_types, :model, :name, :output_modalities, :output_types, :parameter_specs, :pricing, :providers, :status, :supported_parameters, :supported_parameters_detail, :supported_params, :supported_params_detail, keyword_init: true)
     # @!attribute [rw] id
     #   @return [String, nil]
+    # @!attribute [rw] input_modalities
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] output_modalities
+    #   @return [Array<String>, nil]
     # @!attribute [rw] parameter_specs
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] supported_parameters
@@ -5832,7 +5913,7 @@ module Phaseo
     #   @return [Array<String>, nil]
     # @!attribute [rw] supported_params_detail
     #   @return [Hash{String => Object}, nil]
-    VideoModelProviderCapability = Struct.new(:id, :parameter_specs, :supported_parameters, :supported_parameters_detail, :supported_params, :supported_params_detail, keyword_init: true)
+    VideoModelProviderCapability = Struct.new(:id, :input_modalities, :output_modalities, :parameter_specs, :supported_parameters, :supported_parameters_detail, :supported_params, :supported_params_detail, keyword_init: true)
     # @!attribute [rw] data
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] object

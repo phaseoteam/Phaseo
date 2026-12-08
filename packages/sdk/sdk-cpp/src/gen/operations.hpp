@@ -660,6 +660,11 @@ inline Response GetSpendRule(Client& client, const std::map<std::string, std::st
 	return client.request("GET", resolved_path, body);
 }
 
+inline Response GetTranscriptionModel(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
+	const std::string resolved_path = "/audio/transcriptions/models/" + path_segment(path.count("author") ? path.at("author") : std::string{}) + "/" + path_segment(path.count("slug") ? path.at("slug") : std::string{});
+	return client.request("GET", resolved_path, body);
+}
+
 inline Response GetVideo(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
 	const std::string resolved_path = "/videos/" + path_segment(path.count("video_id") ? path.at("video_id") : std::string{});
 	return client.request("GET", resolved_path, body);
@@ -815,6 +820,11 @@ inline Response ListDynamicRoutes(Client& client, const std::map<std::string, st
 	return client.request("GET", resolved_path, body);
 }
 
+inline Response ListEmbeddingModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
+	const std::string resolved_path = "/embeddings/models";
+	return client.request("GET", resolved_path, body);
+}
+
 inline Response ListEndpoints(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
 	const std::string resolved_path = "/endpoints";
 	return client.request("GET", resolved_path, body);
@@ -852,6 +862,11 @@ inline Response ListGuardrailMembers(Client& client, const std::map<std::string,
 
 inline Response ListGuardrails(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
 	const std::string resolved_path = "/guardrails";
+	return client.request("GET", resolved_path, body);
+}
+
+inline Response ListImageModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
+	const std::string resolved_path = "/images/models";
 	return client.request("GET", resolved_path, body);
 }
 
@@ -940,6 +955,16 @@ inline Response ListRateLimitPolicies(Client& client, const std::map<std::string
 	return client.request("GET", resolved_path, body);
 }
 
+inline Response ListRerankModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
+	const std::string resolved_path = "/rerank/models";
+	return client.request("GET", resolved_path, body);
+}
+
+inline Response ListSpeechModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
+	const std::string resolved_path = "/audio/speech/models";
+	return client.request("GET", resolved_path, body);
+}
+
 inline Response ListSpendBlocks(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
 	const std::string resolved_path = "/spend-blocks";
 	return client.request("GET", resolved_path, body);
@@ -962,6 +987,11 @@ inline Response ListSuccessorReplacements(Client& client, const std::map<std::st
 
 inline Response ListTeamModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
 	const std::string resolved_path = "/models/me";
+	return client.request("GET", resolved_path, body);
+}
+
+inline Response ListTranscriptionModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
+	const std::string resolved_path = "/audio/transcriptions/models";
 	return client.request("GET", resolved_path, body);
 }
 

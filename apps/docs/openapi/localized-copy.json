@@ -12911,6 +12911,156 @@
 			"ja": "すでに翻訳先の言語の入力も読み上げます。",
 			"zh-Hans": "同时播报已是目标语言的输入。",
 			"ar": "نطق المدخلات التي بلغة الهدف أصلًا أيضًا."
+		},
+		"List embedding models": {
+			"es": "Listar modelos de embeddings",
+			"fr": "Lister les modèles d’embeddings",
+			"de": "Embedding-Modelle auflisten",
+			"pt-BR": "Listar modelos de embeddings",
+			"ja": "埋め込みモデルを一覧表示",
+			"zh-Hans": "列出嵌入模型",
+			"hi": "एम्बेडिंग मॉडल सूचीबद्ध करें",
+			"ar": "عرض نماذج التضمين"
+		},
+		"List rerank models": {
+			"es": "Listar modelos de reordenación",
+			"fr": "Lister les modèles de reclassement",
+			"de": "Rerank-Modelle auflisten",
+			"pt-BR": "Listar modelos de reranqueamento",
+			"ja": "リランクモデルを一覧表示",
+			"zh-Hans": "列出重排序模型",
+			"hi": "रीरैंक मॉडल सूचीबद्ध करें",
+			"ar": "عرض نماذج إعادة الترتيب"
+		},
+		"List speech models": {
+			"es": "Listar modelos de voz",
+			"fr": "Lister les modèles de synthèse vocale",
+			"de": "Sprachausgabe-Modelle auflisten",
+			"pt-BR": "Listar modelos de fala",
+			"ja": "音声合成モデルを一覧表示",
+			"zh-Hans": "列出语音合成模型",
+			"hi": "स्पीच मॉडल सूचीबद्ध करें",
+			"ar": "عرض نماذج تحويل النص إلى كلام"
+		},
+		"List transcription models": {
+			"es": "Listar modelos de transcripción",
+			"fr": "Lister les modèles de transcription",
+			"de": "Transkriptionsmodelle auflisten",
+			"pt-BR": "Listar modelos de transcrição",
+			"ja": "文字起こしモデルを一覧表示",
+			"zh-Hans": "列出转录模型",
+			"hi": "ट्रांसक्रिप्शन मॉडल सूचीबद्ध करें",
+			"ar": "عرض نماذج النسخ"
+		},
+		"Get a transcription model": {
+			"es": "Obtener un modelo de transcripción",
+			"fr": "Obtenir un modèle de transcription",
+			"de": "Transkriptionsmodell abrufen",
+			"pt-BR": "Obter um modelo de transcrição",
+			"ja": "文字起こしモデルを取得",
+			"zh-Hans": "获取转录模型",
+			"hi": "एक ट्रांसक्रिप्शन मॉडल प्राप्त करें",
+			"ar": "جلب نموذج نسخ"
+		},
+		"List image models": {
+			"es": "Listar modelos de imagen",
+			"fr": "Lister les modèles d’image",
+			"de": "Bildmodelle auflisten",
+			"pt-BR": "Listar modelos de imagem",
+			"ja": "画像モデルを一覧表示",
+			"zh-Hans": "列出图像模型",
+			"hi": "इमेज मॉडल सूचीबद्ध करें",
+			"ar": "عرض نماذج الصور"
+		},
+		"Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.": {
+			"es": "Devuelve los modelos que se pueden usar en esta API, con los precios, límites, parámetros admitidos y modalidades de entrada y salida de cada proveedor. Los ids de modelo son ids de modelo de Phaseo.",
+			"fr": "Renvoie les modèles utilisables sur cette API, avec la tarification, les limites, les paramètres pris en charge et les modalités d’entrée et de sortie de chaque fournisseur. Les ids de modèle sont des ids de modèle Phaseo.",
+			"de": "Gibt die Modelle zurück, die mit dieser API nutzbar sind, mit Preisen, Limits, unterstützten Parametern sowie Ein- und Ausgabemodalitäten je Anbieter. Modell-IDs sind Phaseo-Modell-IDs.",
+			"pt-BR": "Retorna os modelos utilizáveis nesta API, com os preços, limites, parâmetros suportados e modalidades de entrada e saída de cada provedor. Os ids de modelo são ids de modelo da Phaseo.",
+			"ja": "このAPIで使用できるモデルを、プロバイダーごとの料金、制限、対応パラメーター、入力・出力モダリティとともに返します。モデルIDはPhaseoのモデルIDです。",
+			"zh-Hans": "返回可用于此API的模型，包括每个提供商的价格、限制、支持的参数以及输入和输出模态。模型ID为Phaseo模型ID。",
+			"hi": "इस API पर उपयोग किए जा सकने वाले मॉडल लौटाता है, हर प्रदाता की कीमत, सीमाओं, समर्थित पैरामीटर और इनपुट व आउटपुट मोडैलिटी के साथ। मॉडल id, Phaseo मॉडल id हैं।",
+			"ar": "يرجع النماذج القابلة للاستخدام على واجهة API هذه، مع أسعار كل مزوّد وحدوده والمعلمات المدعومة وأنماط الإدخال والإخراج. معرّفات النماذج هي معرّفات نماذج Phaseo."
+		},
+		"Optional supported-parameter filter. Repeat the parameter or pass a comma-separated list. Only providers that support at least one of the listed parameters are returned.": {
+			"es": "Filtro opcional de parámetros admitidos. Repita el parámetro o pase una lista separada por comas. Solo se devuelven los proveedores que admiten al menos uno de los parámetros indicados.",
+			"fr": "Filtre facultatif des paramètres pris en charge. Répétez le paramètre ou passez une liste séparée par des virgules. Seuls les fournisseurs qui prennent en charge au moins un des paramètres indiqués sont renvoyés.",
+			"de": "Optionaler Filter unterstützter Parameter. Parameter wiederholen oder kommagetrennte Liste übergeben. Es werden nur Anbieter zurückgegeben, die mindestens einen der angegebenen Parameter unterstützen.",
+			"pt-BR": "Filtro opcional de parâmetros suportados. Repita o parâmetro ou passe uma lista separada por vírgulas. Apenas os provedores que suportam pelo menos um dos parâmetros indicados são retornados.",
+			"ja": "対応パラメーターの任意フィルター。パラメーターを繰り返すか、カンマ区切りのリストを指定します。指定したパラメーターのうち少なくとも1つに対応するプロバイダーのみを返します。",
+			"zh-Hans": "可选的支持参数筛选。重复该参数或传入逗号分隔的列表。只返回至少支持其中一个参数的提供商。",
+			"hi": "वैकल्पिक समर्थित-पैरामीटर फ़िल्टर। पैरामीटर दोहराएँ या कॉमा से अलग की गई सूची दें। केवल वे प्रदाता लौटाए जाते हैं जो सूचीबद्ध पैरामीटर में से कम से कम एक का समर्थन करते हैं।",
+			"ar": "مرشح اختياري للمعلمات المدعومة. كرّر المعلمة أو مرّر قائمة مفصولة بفواصل. لا يُرجَع إلا المزوّدون الذين يدعمون معلمة واحدة على الأقل من المعلمات المذكورة."
+		},
+		"Model list": {
+			"es": "Lista de modelos",
+			"fr": "Liste des modèles",
+			"de": "Modellliste",
+			"pt-BR": "Lista de modelos",
+			"ja": "モデル一覧",
+			"zh-Hans": "模型列表",
+			"hi": "मॉडल सूची",
+			"ar": "قائمة النماذج"
+		},
+		"Model": {
+			"es": "Modelo",
+			"fr": "Modèle",
+			"de": "Modell",
+			"pt-BR": "Modelo",
+			"ja": "モデル",
+			"zh-Hans": "模型",
+			"hi": "मॉडल",
+			"ar": "النموذج"
+		},
+		"Returns one model as this API serves it. An alias resolves to its Phaseo model id.": {
+			"es": "Devuelve un modelo tal como lo sirve esta API. Un alias se resuelve en su id de modelo de Phaseo.",
+			"fr": "Renvoie un modèle tel que cette API le sert. Un alias est résolu vers son id de modèle Phaseo.",
+			"de": "Gibt ein Modell so zurück, wie diese API es bereitstellt. Ein Alias wird zu seiner Phaseo-Modell-ID aufgelöst.",
+			"pt-BR": "Retorna um modelo como esta API o serve. Um alias é resolvido para o seu id de modelo da Phaseo.",
+			"ja": "このAPIが提供する形で1つのモデルを返します。エイリアスはPhaseoのモデルIDに解決されます。",
+			"zh-Hans": "按此API提供的方式返回一个模型。别名会解析为其Phaseo模型ID。",
+			"hi": "एक मॉडल वैसे लौटाता है जैसे यह API उसे प्रदान करता है। उपनाम उसके Phaseo मॉडल id में बदल जाता है।",
+			"ar": "يرجع نموذجًا واحدًا كما تقدّمه واجهة API هذه. يُحَلّ الاسم البديل إلى معرّف نموذج Phaseo الخاص به."
+		},
+		"The model does not exist or does not serve this API.": {
+			"es": "El modelo no existe o no está disponible en esta API.",
+			"fr": "Le modèle n’existe pas ou n’est pas servi par cette API.",
+			"de": "Das Modell existiert nicht oder wird von dieser API nicht bereitgestellt.",
+			"pt-BR": "O modelo não existe ou não é servido por esta API.",
+			"ja": "モデルが存在しないか、このAPIでは提供されていません。",
+			"zh-Hans": "该模型不存在，或此API不提供该模型。",
+			"hi": "मॉडल मौजूद नहीं है या यह API उसे प्रदान नहीं करता।",
+			"ar": "النموذج غير موجود أو لا تقدّمه واجهة API هذه."
+		},
+		"Public paths this model serves on this API.": {
+			"es": "Rutas públicas en las que este modelo está disponible en esta API.",
+			"fr": "Chemins publics sur lesquels ce modèle est servi dans cette API.",
+			"de": "Öffentliche Pfade, unter denen dieses Modell in dieser API bereitsteht.",
+			"pt-BR": "Caminhos públicos em que este modelo é servido nesta API.",
+			"ja": "このAPIでこのモデルを提供する公開パス。",
+			"zh-Hans": "此API中提供该模型的公开路径。",
+			"hi": "इस API पर यह मॉडल जिन सार्वजनिक पाथ पर उपलब्ध है।",
+			"ar": "المسارات العامة التي يُقدَّم عليها هذا النموذج في واجهة API هذه."
+		},
+		"This provider's price per meter on this API.": {
+			"es": "Precio de este proveedor por medidor en esta API.",
+			"fr": "Prix de ce fournisseur par compteur sur cette API.",
+			"de": "Preis dieses Anbieters je Messgröße in dieser API.",
+			"pt-BR": "Preço deste provedor por medidor nesta API.",
+			"ja": "このAPIにおけるこのプロバイダーのメーターごとの料金。",
+			"zh-Hans": "此提供商在此API上每个计量项的价格。",
+			"hi": "इस API पर इस प्रदाता की प्रति मीटर कीमत।",
+			"ar": "سعر هذا المزوّد لكل عدّاد على واجهة API هذه."
+		},
+		"The lowest price per meter across the listed providers.": {
+			"es": "El precio más bajo por medidor entre los proveedores indicados.",
+			"fr": "Le prix le plus bas par compteur parmi les fournisseurs listés.",
+			"de": "Der niedrigste Preis je Messgröße unter den aufgeführten Anbietern.",
+			"pt-BR": "O menor preço por medidor entre os provedores listados.",
+			"ja": "一覧のプロバイダーにおけるメーターごとの最低料金。",
+			"zh-Hans": "所列提供商中每个计量项的最低价格。",
+			"hi": "सूचीबद्ध प्रदाताओं में प्रति मीटर सबसे कम कीमत।",
+			"ar": "أدنى سعر لكل عدّاد بين المزوّدين المدرجين."
 		}
 	},
 	"GET /apps": {

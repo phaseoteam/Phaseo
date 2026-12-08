@@ -964,6 +964,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmbeddingsResponse'
+  /embeddings/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listEmbeddingModels
+      summary: एम्बेडिंग मॉडल सूचीबद्ध करें
+      description: इस API पर उपयोग किए जा सकने वाले मॉडल लौटाता है, हर प्रदाता की कीमत, सीमाओं, समर्थित पैरामीटर और इनपुट व आउटपुट मोडैलिटी के साथ। मॉडल id, Phaseo मॉडल id हैं।
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: वैकल्पिक समर्थित-पैरामीटर फ़िल्टर। पैरामीटर दोहराएँ या कॉमा से अलग की गई सूची दें। केवल वे प्रदाता लौटाए जाते हैं जो सूचीबद्ध पैरामीटर में से कम से कम एक का समर्थन करते हैं।
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: मॉडल सूची
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /moderations:
     post:
       tags:
@@ -1045,6 +1070,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExtractionResponse'
+  /rerank/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listRerankModels
+      summary: रीरैंक मॉडल सूचीबद्ध करें
+      description: इस API पर उपयोग किए जा सकने वाले मॉडल लौटाता है, हर प्रदाता की कीमत, सीमाओं, समर्थित पैरामीटर और इनपुट व आउटपुट मोडैलिटी के साथ। मॉडल id, Phaseo मॉडल id हैं।
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: वैकल्पिक समर्थित-पैरामीटर फ़िल्टर। पैरामीटर दोहराएँ या कॉमा से अलग की गई सूची दें। केवल वे प्रदाता लौटाए जाते हैं जो सूचीबद्ध पैरामीटर में से कम से कम एक का समर्थन करते हैं।
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: मॉडल सूची
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /audio/speech:
     post:
       tags:
@@ -1066,6 +1116,31 @@ paths:
               schema:
                 type: string
                 format: binary
+  /audio/speech/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listSpeechModels
+      summary: स्पीच मॉडल सूचीबद्ध करें
+      description: इस API पर उपयोग किए जा सकने वाले मॉडल लौटाता है, हर प्रदाता की कीमत, सीमाओं, समर्थित पैरामीटर और इनपुट व आउटपुट मोडैलिटी के साथ। मॉडल id, Phaseo मॉडल id हैं।
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: वैकल्पिक समर्थित-पैरामीटर फ़िल्टर। पैरामीटर दोहराएँ या कॉमा से अलग की गई सूची दें। केवल वे प्रदाता लौटाए जाते हैं जो सूचीबद्ध पैरामीटर में से कम से कम एक का समर्थन करते हैं।
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: मॉडल सूची
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /audio/transcriptions:
     post:
       tags:
@@ -1086,6 +1161,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AudioTranscriptionResponse'
+  /audio/transcriptions/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listTranscriptionModels
+      summary: ट्रांसक्रिप्शन मॉडल सूचीबद्ध करें
+      description: इस API पर उपयोग किए जा सकने वाले मॉडल लौटाता है, हर प्रदाता की कीमत, सीमाओं, समर्थित पैरामीटर और इनपुट व आउटपुट मोडैलिटी के साथ। मॉडल id, Phaseo मॉडल id हैं।
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: वैकल्पिक समर्थित-पैरामीटर फ़िल्टर। पैरामीटर दोहराएँ या कॉमा से अलग की गई सूची दें। केवल वे प्रदाता लौटाए जाते हैं जो सूचीबद्ध पैरामीटर में से कम से कम एक का समर्थन करते हैं।
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: मॉडल सूची
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
+  /audio/transcriptions/models/{author}/{slug}:
+    get:
+      tags:
+        - Gateway
+      operationId: getTranscriptionModel
+      summary: एक ट्रांसक्रिप्शन मॉडल प्राप्त करें
+      description: एक मॉडल वैसे लौटाता है जैसे यह API उसे प्रदान करता है। उपनाम उसके Phaseo मॉडल id में बदल जाता है।
+      parameters:
+        - name: author
+          in: path
+          required: true
+          description: मॉडल लेखक या संगठन का सेगमेंट।
+          schema:
+            type: string
+        - name: slug
+          in: path
+          required: true
+          description: मॉडल slug सेगमेंट।
+          schema:
+            type: string
+      responses:
+        '200':
+          description: मॉडल
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModel'
+        '404':
+          description: मॉडल मौजूद नहीं है या यह API उसे प्रदान नहीं करता।
   /audio/translations:
     post:
       tags:
@@ -1828,6 +1957,31 @@ paths:
             text/event-stream:
               schema:
                 type: string
+  /images/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listImageModels
+      summary: इमेज मॉडल सूचीबद्ध करें
+      description: इस API पर उपयोग किए जा सकने वाले मॉडल लौटाता है, हर प्रदाता की कीमत, सीमाओं, समर्थित पैरामीटर और इनपुट व आउटपुट मोडैलिटी के साथ। मॉडल id, Phaseo मॉडल id हैं।
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: वैकल्पिक समर्थित-पैरामीटर फ़िल्टर। पैरामीटर दोहराएँ या कॉमा से अलग की गई सूची दें। केवल वे प्रदाता लौटाए जाते हैं जो सूचीबद्ध पैरामीटर में से कम से कम एक का समर्थन करते हैं।
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: मॉडल सूची
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /videos:
     get:
       x-beta: true
@@ -16605,6 +16759,14 @@ components:
       properties:
         id:
           type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
         supported_params:
           type: array
           items:
@@ -16637,6 +16799,14 @@ components:
           type: array
           items:
             type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
         supported_params:
           type: array
           items:
@@ -16650,6 +16820,8 @@ components:
           $ref: '#/components/schemas/SupportedParameterDetails'
         supported_parameters_detail:
           $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
         providers:
           type: array
           items:
@@ -16667,6 +16839,142 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VideoModelCapability'
+    EndpointModelProvider:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - active
+            - coming_soon
+            - inactive
+        routable:
+          type: boolean
+        endpoints:
+          type: array
+          description: इस API पर यह मॉडल जिन सार्वजनिक पाथ पर उपलब्ध है।
+          items:
+            type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
+        supported_params:
+          type: array
+          items:
+            type: string
+        supported_parameters:
+          type: array
+          description: supported_params का संगतता alias।
+          items:
+            type: string
+        supported_params_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        supported_parameters_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
+        pricing:
+          type: object
+          description: इस API पर इस प्रदाता की प्रति मीटर कीमत।
+          additionalProperties: true
+    EndpointModel:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Phaseo मॉडल ID। `model` के समान।
+        model:
+          type: string
+        object:
+          type: string
+          example: model
+        name:
+          type: string
+        organization:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              nullable: true
+        status:
+          type: string
+          nullable: true
+        endpoints:
+          type: array
+          description: इस API पर यह मॉडल जिन सार्वजनिक पाथ पर उपलब्ध है।
+          items:
+            type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
+        input_types:
+          type: array
+          items:
+            type: string
+        output_types:
+          type: array
+          items:
+            type: string
+        limits:
+          type: object
+          properties:
+            input_tokens:
+              type: integer
+              nullable: true
+            output_tokens:
+              type: integer
+              nullable: true
+        supported_params:
+          type: array
+          items:
+            type: string
+        supported_parameters:
+          type: array
+          description: supported_params का संगतता alias।
+          items:
+            type: string
+        supported_params_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        supported_parameters_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointModelProvider'
+        pricing:
+          type: object
+          description: सूचीबद्ध प्रदाताओं में प्रति मीटर सबसे कम कीमत।
+          additionalProperties: true
+    EndpointModelsResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          example: list
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointModel'
     BatchModelProviderCapability:
       type: object
       properties:

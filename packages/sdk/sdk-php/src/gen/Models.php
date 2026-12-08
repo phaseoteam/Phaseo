@@ -2411,6 +2411,86 @@ class EndpointCatalogueResponse
 	public $sample_models;
 }
 
+class EndpointModel
+{
+	/** @var array|null */
+	public $endpoints;
+	/** @var string|null */
+	public $id;
+	/** @var array|null */
+	public $input_modalities;
+	/** @var array|null */
+	public $input_types;
+	/** @var array<string, mixed>|null */
+	public $limits;
+	/** @var string|null */
+	public $model;
+	/** @var string|null */
+	public $name;
+	/** @var string|null */
+	public $object;
+	/** @var array<string, mixed>|null */
+	public $organization;
+	/** @var array|null */
+	public $output_modalities;
+	/** @var array|null */
+	public $output_types;
+	/** @var array<string, mixed>|null */
+	public $parameter_specs;
+	/** @var array<string, mixed>|null */
+	public $pricing;
+	/** @var array|null */
+	public $providers;
+	/** @var string|null */
+	public $status;
+	/** @var array|null */
+	public $supported_parameters;
+	/** @var array<string, mixed>|null */
+	public $supported_parameters_detail;
+	/** @var array|null */
+	public $supported_params;
+	/** @var array<string, mixed>|null */
+	public $supported_params_detail;
+}
+
+class EndpointModelProvider
+{
+	/** @var array|null */
+	public $endpoints;
+	/** @var string|null */
+	public $id;
+	/** @var array|null */
+	public $input_modalities;
+	/** @var string|null */
+	public $name;
+	/** @var array|null */
+	public $output_modalities;
+	/** @var array<string, mixed>|null */
+	public $parameter_specs;
+	/** @var array<string, mixed>|null */
+	public $pricing;
+	/** @var bool|null */
+	public $routable;
+	/** @var string|null */
+	public $status;
+	/** @var array|null */
+	public $supported_parameters;
+	/** @var array<string, mixed>|null */
+	public $supported_parameters_detail;
+	/** @var array|null */
+	public $supported_params;
+	/** @var array<string, mixed>|null */
+	public $supported_params_detail;
+}
+
+class EndpointModelsResponse
+{
+	/** @var array|null */
+	public $data;
+	/** @var string|null */
+	public $object;
+}
+
 class ErrorFailureSampleItem
 {
 	/** @var string|null */
@@ -7186,13 +7266,19 @@ class VideoListResponse
 class VideoModelCapability
 {
 	/** @var array|null */
+	public $input_modalities;
+	/** @var array|null */
 	public $input_types;
 	/** @var string|null */
 	public $model;
 	/** @var string|null */
 	public $name;
 	/** @var array|null */
+	public $output_modalities;
+	/** @var array|null */
 	public $output_types;
+	/** @var array<string, mixed>|null */
+	public $parameter_specs;
 	/** @var array<string, mixed>|null */
 	public $pricing;
 	/** @var array|null */
@@ -7213,6 +7299,10 @@ class VideoModelProviderCapability
 {
 	/** @var string|null */
 	public $id;
+	/** @var array|null */
+	public $input_modalities;
+	/** @var array|null */
+	public $output_modalities;
 	/** @var array<string, mixed>|null */
 	public $parameter_specs;
 	/** @var array|null */

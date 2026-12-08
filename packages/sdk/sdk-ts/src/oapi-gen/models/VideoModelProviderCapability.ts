@@ -1,5 +1,7 @@
 export interface VideoModelProviderCapability {
   id?: string;
+  input_modalities?: string[];
+  output_modalities?: string[];
   parameter_specs?: {
     [key: string]: {
       alias_of?: string;

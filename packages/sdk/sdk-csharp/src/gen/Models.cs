@@ -3295,6 +3295,120 @@ public sealed class EndpointCatalogueResponse
 
 }
 
+public sealed class EndpointModel
+{
+	[JsonPropertyName("endpoints")]
+	public List<string>? Endpoints { get; set; }
+
+	[JsonPropertyName("id")]
+	public string? Id { get; set; }
+
+	[JsonPropertyName("input_modalities")]
+	public List<string>? InputModalities { get; set; }
+
+	[JsonPropertyName("input_types")]
+	public List<string>? InputTypes { get; set; }
+
+	[JsonPropertyName("limits")]
+	public Dictionary<string, object>? Limits { get; set; }
+
+	[JsonPropertyName("model")]
+	public string? Model { get; set; }
+
+	[JsonPropertyName("name")]
+	public string? Name { get; set; }
+
+	[JsonPropertyName("object")]
+	public string? Object { get; set; }
+
+	[JsonPropertyName("organization")]
+	public Dictionary<string, object>? Organization { get; set; }
+
+	[JsonPropertyName("output_modalities")]
+	public List<string>? OutputModalities { get; set; }
+
+	[JsonPropertyName("output_types")]
+	public List<string>? OutputTypes { get; set; }
+
+	[JsonPropertyName("parameter_specs")]
+	public Dictionary<string, object>? ParameterSpecs { get; set; }
+
+	[JsonPropertyName("pricing")]
+	public Dictionary<string, object>? Pricing { get; set; }
+
+	[JsonPropertyName("providers")]
+	public List<Dictionary<string, object>>? Providers { get; set; }
+
+	[JsonPropertyName("status")]
+	public string? Status { get; set; }
+
+	[JsonPropertyName("supported_parameters")]
+	public List<string>? SupportedParameters { get; set; }
+
+	[JsonPropertyName("supported_parameters_detail")]
+	public Dictionary<string, object>? SupportedParametersDetail { get; set; }
+
+	[JsonPropertyName("supported_params")]
+	public List<string>? SupportedParams { get; set; }
+
+	[JsonPropertyName("supported_params_detail")]
+	public Dictionary<string, object>? SupportedParamsDetail { get; set; }
+
+}
+
+public sealed class EndpointModelProvider
+{
+	[JsonPropertyName("endpoints")]
+	public List<string>? Endpoints { get; set; }
+
+	[JsonPropertyName("id")]
+	public string? Id { get; set; }
+
+	[JsonPropertyName("input_modalities")]
+	public List<string>? InputModalities { get; set; }
+
+	[JsonPropertyName("name")]
+	public string? Name { get; set; }
+
+	[JsonPropertyName("output_modalities")]
+	public List<string>? OutputModalities { get; set; }
+
+	[JsonPropertyName("parameter_specs")]
+	public Dictionary<string, object>? ParameterSpecs { get; set; }
+
+	[JsonPropertyName("pricing")]
+	public Dictionary<string, object>? Pricing { get; set; }
+
+	[JsonPropertyName("routable")]
+	public bool? Routable { get; set; }
+
+	[JsonPropertyName("status")]
+	public string? Status { get; set; }
+
+	[JsonPropertyName("supported_parameters")]
+	public List<string>? SupportedParameters { get; set; }
+
+	[JsonPropertyName("supported_parameters_detail")]
+	public Dictionary<string, object>? SupportedParametersDetail { get; set; }
+
+	[JsonPropertyName("supported_params")]
+	public List<string>? SupportedParams { get; set; }
+
+	[JsonPropertyName("supported_params_detail")]
+	public Dictionary<string, object>? SupportedParamsDetail { get; set; }
+
+}
+
+public sealed class EndpointModelsResponse
+{
+	[JsonPropertyName("data")]
+	public List<Dictionary<string, object>>? Data { get; set; }
+
+	[JsonPropertyName("object")]
+	public string? Object { get; set; }
+
+}
+
 public sealed class ErrorFailureSampleItem
 {
 	[JsonPropertyName("provider")]
@@ -9839,6 +9953,9 @@ public sealed class VideoListResponse
 
 public sealed class VideoModelCapability
 {
+	[JsonPropertyName("input_modalities")]
+	public List<string>? InputModalities { get; set; }
+
 	[JsonPropertyName("input_types")]
 	public List<string>? InputTypes { get; set; }
 
@@ -9848,8 +9965,14 @@ public sealed class VideoModelCapability
 	[JsonPropertyName("name")]
 	public string? Name { get; set; }
 
+	[JsonPropertyName("output_modalities")]
+	public List<string>? OutputModalities { get; set; }
+
 	[JsonPropertyName("output_types")]
 	public List<string>? OutputTypes { get; set; }
+
+	[JsonPropertyName("parameter_specs")]
+	public Dictionary<string, object>? ParameterSpecs { get; set; }
 
 	[JsonPropertyName("pricing")]
 	public Dictionary<string, object>? Pricing { get; set; }
@@ -9878,6 +10001,12 @@ public sealed class VideoModelProviderCapability
 {
 	[JsonPropertyName("id")]
 	public string? Id { get; set; }
+
+	[JsonPropertyName("input_modalities")]
+	public List<string>? InputModalities { get; set; }
+
+	[JsonPropertyName("output_modalities")]
+	public List<string>? OutputModalities { get; set; }
 
 	[JsonPropertyName("parameter_specs")]
 	public Dictionary<string, object>? ParameterSpecs { get; set; }

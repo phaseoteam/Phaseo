@@ -1,0 +1,8 @@
+---
+title: "एम्बेडिंग मॉडल सूचीबद्ध करें"
+openapi: "/hi/openapi/v1/openapi.localized.yaml GET /embeddings/models"
+---
+
+`POST /v1/embeddings` पर कॉल किए जा सकने वाले मॉडल लौटाता है, हर प्रदाता की कीमत, सीमाओं, समर्थित पैरामीटर और इनपुट व आउटपुट मोडैलिटी के साथ। मॉडल id, Phaseo मॉडल id हैं।
+
+जवाब पाँच मिनट तक कैश किए जा सकते हैं। `If-None-Match` में पिछला `ETag` भेजें, ताकि कुछ न बदलने पर `304 Not Modified` मिले।

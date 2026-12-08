@@ -278,7 +278,7 @@ function toUnixSeconds(value: string | null): number | null {
     return Math.floor(parsed / 1000);
 }
 
-function detailNumber(model: CatalogueModel, names: string[]): number | null {
+export function detailNumber(model: CatalogueModel, names: string[]): number | null {
     for (const name of names) {
         const value = model.details?.[name];
         if (typeof value !== "number" && typeof value !== "string") continue;

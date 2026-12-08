@@ -381,7 +381,8 @@
                 "icon": "image",
                 "pages": [
                   "v1/api-reference/endpoint/images-generations",
-                  "v1/api-reference/endpoint/images-edits"
+                  "v1/api-reference/endpoint/images-edits",
+                  "v1/api-reference/endpoint/images-models"
                 ]
               },
               {
@@ -403,7 +404,8 @@
                 "group": "Embeddings",
                 "icon": "braces",
                 "pages": [
-                  "v1/api-reference/endpoint/embeddings"
+                  "v1/api-reference/endpoint/embeddings",
+                  "v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -425,7 +427,8 @@
                 "group": "Rerank",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "v1/api-reference/endpoint/rerank"
+                  "v1/api-reference/endpoint/rerank",
+                  "v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -440,14 +443,17 @@
                 "group": "Speech",
                 "icon": "audio-lines",
                 "pages": [
-                  "v1/api-reference/endpoint/audio-speech"
+                  "v1/api-reference/endpoint/audio-speech",
+                  "v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "Transcription",
                 "icon": "captions",
                 "pages": [
-                  "v1/api-reference/endpoint/audio-transcriptions"
+                  "v1/api-reference/endpoint/audio-transcriptions",
+                  "v1/api-reference/endpoint/audio-transcriptions-models",
+                  "v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -1451,7 +1457,8 @@
                 "icon": "image",
                 "pages": [
                   "es/v1/api-reference/endpoint/images-generations",
-                  "es/v1/api-reference/endpoint/images-edits"
+                  "es/v1/api-reference/endpoint/images-edits",
+                  "es/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
@@ -1473,7 +1480,8 @@
                 "group": "Embeddings",
                 "icon": "braces",
                 "pages": [
-                  "es/v1/api-reference/endpoint/embeddings"
+                  "es/v1/api-reference/endpoint/embeddings",
+                  "es/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -1495,7 +1503,8 @@
                 "group": "Reordenamiento",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "es/v1/api-reference/endpoint/rerank"
+                  "es/v1/api-reference/endpoint/rerank",
+                  "es/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -1510,14 +1519,17 @@
                 "group": "Voz",
                 "icon": "audio-lines",
                 "pages": [
-                  "es/v1/api-reference/endpoint/audio-speech"
+                  "es/v1/api-reference/endpoint/audio-speech",
+                  "es/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "Transcripción",
                 "icon": "captions",
                 "pages": [
-                  "es/v1/api-reference/endpoint/audio-transcriptions"
+                  "es/v1/api-reference/endpoint/audio-transcriptions",
+                  "es/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "es/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -2555,7 +2567,8 @@
                 "icon": "image",
                 "pages": [
                   "fr/v1/api-reference/endpoint/images-generations",
-                  "fr/v1/api-reference/endpoint/images-edits"
+                  "fr/v1/api-reference/endpoint/images-edits",
+                  "fr/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
@@ -2577,7 +2590,8 @@
                 "group": "Embeddings",
                 "icon": "braces",
                 "pages": [
-                  "fr/v1/api-reference/endpoint/embeddings"
+                  "fr/v1/api-reference/endpoint/embeddings",
+                  "fr/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -2599,7 +2613,8 @@
                 "group": "Réordonnancement",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "fr/v1/api-reference/endpoint/rerank"
+                  "fr/v1/api-reference/endpoint/rerank",
+                  "fr/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -2614,14 +2629,17 @@
                 "group": "Parole",
                 "icon": "audio-lines",
                 "pages": [
-                  "fr/v1/api-reference/endpoint/audio-speech"
+                  "fr/v1/api-reference/endpoint/audio-speech",
+                  "fr/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "Transcription",
                 "icon": "captions",
                 "pages": [
-                  "fr/v1/api-reference/endpoint/audio-transcriptions"
+                  "fr/v1/api-reference/endpoint/audio-transcriptions",
+                  "fr/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "fr/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -3659,7 +3677,8 @@
                 "icon": "image",
                 "pages": [
                   "de/v1/api-reference/endpoint/images-generations",
-                  "de/v1/api-reference/endpoint/images-edits"
+                  "de/v1/api-reference/endpoint/images-edits",
+                  "de/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
@@ -3681,7 +3700,8 @@
                 "group": "Embeddings",
                 "icon": "braces",
                 "pages": [
-                  "de/v1/api-reference/endpoint/embeddings"
+                  "de/v1/api-reference/endpoint/embeddings",
+                  "de/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -3703,7 +3723,8 @@
                 "group": "Neusortierung",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "de/v1/api-reference/endpoint/rerank"
+                  "de/v1/api-reference/endpoint/rerank",
+                  "de/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -3718,14 +3739,17 @@
                 "group": "Sprache",
                 "icon": "audio-lines",
                 "pages": [
-                  "de/v1/api-reference/endpoint/audio-speech"
+                  "de/v1/api-reference/endpoint/audio-speech",
+                  "de/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "Transkription",
                 "icon": "captions",
                 "pages": [
-                  "de/v1/api-reference/endpoint/audio-transcriptions"
+                  "de/v1/api-reference/endpoint/audio-transcriptions",
+                  "de/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "de/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -4763,7 +4787,8 @@
                 "icon": "image",
                 "pages": [
                   "pt-BR/v1/api-reference/endpoint/images-generations",
-                  "pt-BR/v1/api-reference/endpoint/images-edits"
+                  "pt-BR/v1/api-reference/endpoint/images-edits",
+                  "pt-BR/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
@@ -4785,7 +4810,8 @@
                 "group": "Embeddings",
                 "icon": "braces",
                 "pages": [
-                  "pt-BR/v1/api-reference/endpoint/embeddings"
+                  "pt-BR/v1/api-reference/endpoint/embeddings",
+                  "pt-BR/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -4807,7 +4833,8 @@
                 "group": "Reclassificação",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "pt-BR/v1/api-reference/endpoint/rerank"
+                  "pt-BR/v1/api-reference/endpoint/rerank",
+                  "pt-BR/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -4822,14 +4849,17 @@
                 "group": "Fala",
                 "icon": "audio-lines",
                 "pages": [
-                  "pt-BR/v1/api-reference/endpoint/audio-speech"
+                  "pt-BR/v1/api-reference/endpoint/audio-speech",
+                  "pt-BR/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "Transcrição",
                 "icon": "captions",
                 "pages": [
-                  "pt-BR/v1/api-reference/endpoint/audio-transcriptions"
+                  "pt-BR/v1/api-reference/endpoint/audio-transcriptions",
+                  "pt-BR/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "pt-BR/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -5867,7 +5897,8 @@
                 "icon": "image",
                 "pages": [
                   "ja/v1/api-reference/endpoint/images-generations",
-                  "ja/v1/api-reference/endpoint/images-edits"
+                  "ja/v1/api-reference/endpoint/images-edits",
+                  "ja/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
@@ -5889,7 +5920,8 @@
                 "group": "埋め込み",
                 "icon": "braces",
                 "pages": [
-                  "ja/v1/api-reference/endpoint/embeddings"
+                  "ja/v1/api-reference/endpoint/embeddings",
+                  "ja/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -5911,7 +5943,8 @@
                 "group": "再ランキング",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "ja/v1/api-reference/endpoint/rerank"
+                  "ja/v1/api-reference/endpoint/rerank",
+                  "ja/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -5926,14 +5959,17 @@
                 "group": "音声",
                 "icon": "audio-lines",
                 "pages": [
-                  "ja/v1/api-reference/endpoint/audio-speech"
+                  "ja/v1/api-reference/endpoint/audio-speech",
+                  "ja/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "文字起こし",
                 "icon": "captions",
                 "pages": [
-                  "ja/v1/api-reference/endpoint/audio-transcriptions"
+                  "ja/v1/api-reference/endpoint/audio-transcriptions",
+                  "ja/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "ja/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -6971,7 +7007,8 @@
                 "icon": "image",
                 "pages": [
                   "zh-Hans/v1/api-reference/endpoint/images-generations",
-                  "zh-Hans/v1/api-reference/endpoint/images-edits"
+                  "zh-Hans/v1/api-reference/endpoint/images-edits",
+                  "zh-Hans/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
@@ -6993,7 +7030,8 @@
                 "group": "嵌入",
                 "icon": "braces",
                 "pages": [
-                  "zh-Hans/v1/api-reference/endpoint/embeddings"
+                  "zh-Hans/v1/api-reference/endpoint/embeddings",
+                  "zh-Hans/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -7015,7 +7053,8 @@
                 "group": "重排序",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "zh-Hans/v1/api-reference/endpoint/rerank"
+                  "zh-Hans/v1/api-reference/endpoint/rerank",
+                  "zh-Hans/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -7030,14 +7069,17 @@
                 "group": "语音",
                 "icon": "audio-lines",
                 "pages": [
-                  "zh-Hans/v1/api-reference/endpoint/audio-speech"
+                  "zh-Hans/v1/api-reference/endpoint/audio-speech",
+                  "zh-Hans/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "转录",
                 "icon": "captions",
                 "pages": [
-                  "zh-Hans/v1/api-reference/endpoint/audio-transcriptions"
+                  "zh-Hans/v1/api-reference/endpoint/audio-transcriptions",
+                  "zh-Hans/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "zh-Hans/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -8075,7 +8117,8 @@
                 "icon": "image",
                 "pages": [
                   "hi/v1/api-reference/endpoint/images-generations",
-                  "hi/v1/api-reference/endpoint/images-edits"
+                  "hi/v1/api-reference/endpoint/images-edits",
+                  "hi/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
@@ -8097,7 +8140,8 @@
                 "group": "एम्बेडिंग",
                 "icon": "braces",
                 "pages": [
-                  "hi/v1/api-reference/endpoint/embeddings"
+                  "hi/v1/api-reference/endpoint/embeddings",
+                  "hi/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -8119,7 +8163,8 @@
                 "group": "पुनः क्रमित करना",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "hi/v1/api-reference/endpoint/rerank"
+                  "hi/v1/api-reference/endpoint/rerank",
+                  "hi/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -8134,14 +8179,17 @@
                 "group": "वाक्",
                 "icon": "audio-lines",
                 "pages": [
-                  "hi/v1/api-reference/endpoint/audio-speech"
+                  "hi/v1/api-reference/endpoint/audio-speech",
+                  "hi/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "लिप्यंतरण",
                 "icon": "captions",
                 "pages": [
-                  "hi/v1/api-reference/endpoint/audio-transcriptions"
+                  "hi/v1/api-reference/endpoint/audio-transcriptions",
+                  "hi/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "hi/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -9179,7 +9227,8 @@
                 "icon": "image",
                 "pages": [
                   "ar/v1/api-reference/endpoint/images-generations",
-                  "ar/v1/api-reference/endpoint/images-edits"
+                  "ar/v1/api-reference/endpoint/images-edits",
+                  "ar/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
@@ -9201,7 +9250,8 @@
                 "group": "التضمينات",
                 "icon": "braces",
                 "pages": [
-                  "ar/v1/api-reference/endpoint/embeddings"
+                  "ar/v1/api-reference/endpoint/embeddings",
+                  "ar/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -9223,7 +9273,8 @@
                 "group": "إعادة الترتيب",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "ar/v1/api-reference/endpoint/rerank"
+                  "ar/v1/api-reference/endpoint/rerank",
+                  "ar/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -9238,14 +9289,17 @@
                 "group": "الكلام",
                 "icon": "audio-lines",
                 "pages": [
-                  "ar/v1/api-reference/endpoint/audio-speech"
+                  "ar/v1/api-reference/endpoint/audio-speech",
+                  "ar/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "التفريغ النصي",
                 "icon": "captions",
                 "pages": [
-                  "ar/v1/api-reference/endpoint/audio-transcriptions"
+                  "ar/v1/api-reference/endpoint/audio-transcriptions",
+                  "ar/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "ar/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {

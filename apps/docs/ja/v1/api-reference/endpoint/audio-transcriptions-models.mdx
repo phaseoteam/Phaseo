@@ -1,0 +1,8 @@
+---
+title: "文字起こしモデルを一覧表示"
+openapi: "/ja/openapi/v1/openapi.localized.yaml GET /audio/transcriptions/models"
+---
+
+`POST /v1/audio/transcriptions`で呼び出せるモデルを、プロバイダーごとの料金、制限、対応パラメーター、入力・出力モダリティとともに返します。モデルIDはPhaseoのモデルIDです。
+
+レスポンスは5分間キャッシュされる場合があります。前回の`ETag`を`If-None-Match`で送ると、変更がない場合は`304 Not Modified`が返ります。

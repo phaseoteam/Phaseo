@@ -1,0 +1,8 @@
+---
+title: "列出转录模型"
+openapi: "/zh-Hans/openapi/v1/openapi.localized.yaml GET /audio/transcriptions/models"
+---
+
+返回你可以在 `POST /v1/audio/transcriptions` 上调用的模型，包括每个提供商的价格、限制、支持的参数以及输入和输出模态。模型ID为Phaseo模型ID。
+
+响应最多可缓存五分钟。在 `If-None-Match` 中发送上一次的 `ETag`，如果没有变化，会返回 `304 Not Modified`。

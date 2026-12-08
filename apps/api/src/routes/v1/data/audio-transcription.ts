@@ -8,17 +8,12 @@ import type { Env } from "@/runtime/types";
 import { makeEndpointHandler } from "@pipeline/index";
 import { AudioTranscriptionSchema } from "@core/schemas";
 import { withRuntime } from "../../utils";
+import { lazyEndpointModel, lazyEndpointModels } from "./endpoint-models";
 
 const audioTranscriptionHandler = makeEndpointHandler({ endpoint: "audio.transcription", schema: AudioTranscriptionSchema });
 
 export const audioTranscriptionRoutes = new Hono<Env>();
 
 audioTranscriptionRoutes.post("/", withRuntime(audioTranscriptionHandler));
-
-
-
-
-
-
-
-
+audioTranscriptionRoutes.get("/models", withRuntime(lazyEndpointModels("audio.transcriptions")));
+audioTranscriptionRoutes.get("/models/:author/:slug", withRuntime(lazyEndpointModel("audio.transcriptions")));

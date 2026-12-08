@@ -1,0 +1,8 @@
+---
+title: "Lister les modèles de transcription"
+openapi: "/fr/openapi/v1/openapi.localized.yaml GET /audio/transcriptions/models"
+---
+
+Renvoie les modèles que vous pouvez appeler sur `POST /v1/audio/transcriptions`, avec la tarification, les limites, les paramètres pris en charge et les modalités d’entrée et de sortie de chaque fournisseur. Les ids de modèle sont des ids de modèle Phaseo.
+
+Les réponses peuvent être mises en cache pendant cinq minutes. Envoyez le dernier `ETag` dans `If-None-Match` pour obtenir `304 Not Modified` lorsque rien n’a changé.

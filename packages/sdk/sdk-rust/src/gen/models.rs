@@ -1377,6 +1377,49 @@ pub struct EndpointCatalogueResponse {
 	pub sample_models: Vec<String>,
 }
 
+pub struct EndpointModel {
+	pub endpoints: Option<Vec<String>>,
+	pub id: Option<String>,
+	pub input_modalities: Option<Vec<String>>,
+	pub input_types: Option<Vec<String>>,
+	pub limits: Option<HashMap<String, String>>,
+	pub model: Option<String>,
+	pub name: Option<String>,
+	pub object: Option<String>,
+	pub organization: Option<Option<HashMap<String, String>>>,
+	pub output_modalities: Option<Vec<String>>,
+	pub output_types: Option<Vec<String>>,
+	pub parameter_specs: Option<HashMap<String, String>>,
+	pub pricing: Option<HashMap<String, String>>,
+	pub providers: Option<Vec<HashMap<String, String>>>,
+	pub status: Option<Option<String>>,
+	pub supported_parameters: Option<Vec<String>>,
+	pub supported_parameters_detail: Option<HashMap<String, String>>,
+	pub supported_params: Option<Vec<String>>,
+	pub supported_params_detail: Option<HashMap<String, String>>,
+}
+
+pub struct EndpointModelProvider {
+	pub endpoints: Option<Vec<String>>,
+	pub id: Option<String>,
+	pub input_modalities: Option<Vec<String>>,
+	pub name: Option<Option<String>>,
+	pub output_modalities: Option<Vec<String>>,
+	pub parameter_specs: Option<HashMap<String, String>>,
+	pub pricing: Option<HashMap<String, String>>,
+	pub routable: Option<bool>,
+	pub status: Option<String>,
+	pub supported_parameters: Option<Vec<String>>,
+	pub supported_parameters_detail: Option<HashMap<String, String>>,
+	pub supported_params: Option<Vec<String>>,
+	pub supported_params_detail: Option<HashMap<String, String>>,
+}
+
+pub struct EndpointModelsResponse {
+	pub data: Option<Vec<HashMap<String, String>>>,
+	pub object: Option<String>,
+}
+
 pub struct ErrorFailureSampleItem {
 	pub provider: Option<Option<String>>,
 	pub retryable: Option<Option<bool>>,
@@ -4089,10 +4132,13 @@ pub struct VideoListResponse {
 }
 
 pub struct VideoModelCapability {
+	pub input_modalities: Option<Vec<String>>,
 	pub input_types: Option<Vec<String>>,
 	pub model: Option<String>,
 	pub name: Option<String>,
+	pub output_modalities: Option<Vec<String>>,
 	pub output_types: Option<Vec<String>>,
+	pub parameter_specs: Option<HashMap<String, String>>,
 	pub pricing: Option<HashMap<String, String>>,
 	pub providers: Option<Vec<HashMap<String, String>>>,
 	pub status: Option<String>,
@@ -4104,6 +4150,8 @@ pub struct VideoModelCapability {
 
 pub struct VideoModelProviderCapability {
 	pub id: Option<String>,
+	pub input_modalities: Option<Vec<String>>,
+	pub output_modalities: Option<Vec<String>>,
 	pub parameter_specs: Option<HashMap<String, String>>,
 	pub supported_parameters: Option<Vec<String>>,
 	pub supported_parameters_detail: Option<HashMap<String, String>>,
