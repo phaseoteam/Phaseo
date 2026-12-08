@@ -77,8 +77,13 @@ export function importableHubs(userData = path.join(homedir(), ".t3", "userdata"
 	});
 }
 
+/** A hub's address as it is saved: the origin, so "http://host:8317/" and "http://host:8317" are one hub. */
+const hubOrigin = (address: string) => { try { return new URL(address.includes("://") ? address : `http://${address}`).origin; } catch { return undefined; } };
+
 export class UsageHubs {
 	private hubs: UsageHub[];
+	/** Adds, imports and removals run one at a time, so a click racing another never saves an address twice. */
+	private changes: Promise<unknown> = Promise.resolve();
 	/** Plans rarely change, so each account's profile is read once per launch. */
 	private readonly plans = new Map<string, string | null>();
 	constructor(private readonly file: string, private readonly secrets: HubSecrets, private readonly fetcher: Fetch = fetch, private readonly found: () => ReturnType<typeof importableHubs> = () => importableHubs()) {
@@ -87,6 +92,16 @@ export class UsageHubs {
 		try { stored = JSON.parse(readFileSync(file, "utf8")) as unknown; } catch { stored = []; }
 		const hubs = Array.isArray(stored) ? stored : object(stored).hubs;
 		this.hubs = Array.isArray(hubs) ? hubs.filter((hub): hub is UsageHub => typeof hub?.id === "string" && typeof hub?.url === "string" && typeof hub?.label === "string") : [];
+	}
+	private serial<T>(change: () => Promise<T>): Promise<T> {
+		const next = this.changes.then(change, change);
+		this.changes = next.catch(() => undefined);
+		return next;
+	}
+	/** Found hubs not saved yet, one per address however many entries the other app has for it. */
+	private missing() {
+		const seen = new Set(this.hubs.map(hub => hub.url));
+		return this.found().flatMap(hub => { const url = hubOrigin(hub.url); if (!url || seen.has(url)) return []; seen.add(url); return [{ ...hub, url }]; });
 	}
 	private save() { writeFileSync(`${this.file}.tmp`, JSON.stringify({ hubs: this.hubs }, null, 2)); renameSync(`${this.file}.tmp`, this.file); }
 
@@ -97,30 +112,40 @@ export class UsageHubs {
 	 */
 	async request(request: UsageHubRequest): Promise<UsageHub[] | UsageHubSnapshot | ImportableHub[]> {
 		if (request.type === "list") return this.hubs;
-		const missing = () => this.found().filter(hub => !this.hubs.some(existing => existing.url === hub.url));
-		if (request.type === "importable-hubs") return missing().map(({ label, url }) => ({ label, url }));
-		if (request.type === "import-hubs") {
-			const chosen = missing().filter(hub => request.url === undefined || hub.url === request.url);
-			if (request.url !== undefined && !chosen.length) throw new Error("That hub is no longer set up in the other app, or is already added.");
-			for (const hub of chosen) await this.request({ type: "add", url: hub.url, key: hub.key, label: hub.label });
+		if (request.type === "importable-hubs") return this.missing().map(({ label, url }) => ({ label, url }));
+		if (request.type === "import-hubs") return this.serial(async () => {
+			const wanted = request.url === undefined ? undefined : hubOrigin(request.url);
+			// Already added (by a click that won a race, or typed in): nothing to do.
+			if (wanted && this.hubs.some(hub => hub.url === wanted)) return this.hubs;
+			const chosen = this.missing().filter(hub => wanted === undefined || hub.url === wanted);
+			if (wanted !== undefined && !chosen.length) throw new Error("That hub is no longer set up in the other app.");
+			for (const hub of chosen) await this.add(hub.url, hub.key, hub.label);
 			return this.hubs;
-		}
-		if (request.type === "remove") {
+		});
+		if (request.type === "remove") return this.serial(async () => {
+			// Only a hub's own key: the vault holds other credentials too, so an unknown id deletes nothing.
+			if (!this.hubs.some(hub => hub.id === request.id)) throw new Error("This hub is no longer set up.");
 			this.secrets.remove(request.id); this.hubs = this.hubs.filter(hub => hub.id !== request.id);
 			this.save(); return this.hubs;
-		}
+		});
 		if (request.type === "check") {
 			const hub = this.hubs.find(value => value.id === request.id);
 			if (!hub) throw new Error("This hub is no longer set up.");
 			return this.check(hub, await this.secrets.get(hub.id));
 		}
+		return this.serial(() => this.add(request.url, request.key, request.label));
+	}
+
+	/** Saves a hub after checking its key, unless one at the same address is saved already. Callers hold `serial`. */
+	private async add(address: string, key: string, label?: string) {
 		let url: URL;
-		try { url = new URL(request.url.includes("://") ? request.url : `http://${request.url}`); } catch { throw new Error("Enter the hub's address, such as http://127.0.0.1:8317."); }
+		try { url = new URL(address.includes("://") ? address : `http://${address}`); } catch { throw new Error("Enter the hub's address, such as http://127.0.0.1:8317."); }
 		if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Use an http or https address without a username or password.");
-		const hub: UsageHub = { id: `hub-${randomUUID()}`, label: request.label ?? url.host, url: url.origin, createdAt: new Date().toISOString() };
+		if (this.hubs.some(hub => hub.url === url.origin)) return this.hubs;
+		const hub: UsageHub = { id: `hub-${randomUUID()}`, label: label ?? url.host, url: url.origin, createdAt: new Date().toISOString() };
 		// Listing accounts once proves the address and key before anything is saved.
-		await this.accounts(hub, request.key);
-		await this.secrets.set(hub.id, request.key);
+		await this.accounts(hub, key);
+		await this.secrets.set(hub.id, key);
 		this.hubs = [...this.hubs, hub]; this.save();
 		return this.hubs;
 	}

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Account, AccountStatus, WorkspaceApi } from "../../shared/workspace";
-import type { ImportableHub, UsageHub, UsageHubSnapshot } from "../../shared/usageHubs";
+import type { ImportableHub, UsageHub, UsageHubRequest, UsageHubSnapshot } from "../../shared/usageHubs";
 import { errorText } from "../app/workspace";
 import { usageAllowed, type UsageAccess } from "../../shared/usageAccess";
 import { localUsageProviders, type UsageAccount, type UsageProvider } from "./usagePools";
@@ -181,4 +181,13 @@ export function setUsageHubs(hubs: UsageHub[]) {
 	update(current => ({ hubs, snapshots: Object.fromEntries(Object.entries(current.snapshots).filter(([id]) => hubs.some(hub => hub.id === id))) }));
 }
 export const setImportableHubs = (importableHubs: ImportableHub[]) => update(() => ({ importableHubs }));
+
+/**
+ * Adds, imports or removes a hub, then asks again which found hubs to offer, whether the change worked or not: an
+ * address added by hand stops being offered, and a found hub that was removed is offered again.
+ */
+export async function changeUsageHubs(api: Pick<WorkspaceApi, "usageHubs">, request: Extract<UsageHubRequest, { type: "add" | "import-hubs" | "remove" }>): Promise<UsageHub[]> {
+	try { return await api.usageHubs(request); }
+	finally { void api.usageHubs({ type: "importable-hubs" }).then(setImportableHubs, () => {}); }
+}
 export const setUsageError = (error: string) => update(() => ({ error }));

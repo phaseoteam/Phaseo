@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Account, AccountStatus } from "../../shared/workspace";
 import type { UsageHubSnapshot } from "../../shared/usageHubs";
-import { checkUsageLocal, clearUsageLocal, forgetUsageReadings, keepReadings, newUsageSource, usageAccounts, usageLocalLine, usageLocals } from "./usageLimitsStore";
+import { changeUsageHubs, checkUsageLocal, clearUsageLocal, forgetUsageReadings, keepReadings, newUsageSource, usageAccounts, usageLocalLine, usageLocals } from "./usageLimitsStore";
 
 const good = (usedPercent: number, extra: Partial<AccountStatus> = {}): AccountStatus => ({ checkedAt: "2026-12-01T10:00:00Z", authenticated: true, identity: "me@x.io", usage: [{ id: "claude", name: "Claude", primary: { usedPercent, windowDurationMins: 300, resetsAt: 2_000_000_000 }, secondary: null, spendControlReached: null }], ...extra });
 const failed: AccountStatus = { checkedAt: "2026-12-01T11:00:00Z", authenticated: true, usageError: "Claude Code couldn't read limits." };
@@ -116,5 +116,21 @@ describe("usage access in the limit store", () => {
 		expect(newUsageSource(locals, statuses, { codex: "allowed" })).toBe(false);
 		expect(newUsageSource(locals, statuses, { codex: "allowed", claude: "allowed" })).toBe(true);
 		expect(newUsageSource(locals, statuses)).toBe(true);
+	});
+});
+
+describe("usage hub changes", () => {
+	it("asks for the hubs to offer again after every add, import and removal, even one that fails", async () => {
+		vi.stubGlobal("window", { localStorage: { setItem: () => {} } });
+		const hub = { id: "hub-1", label: "Home", url: "http://127.0.0.1:8317", createdAt: "2026-12-01T00:00:00Z" };
+		const requests: string[] = [];
+		const usageHubs = vi.fn(async (request: { type: string }) => { requests.push(request.type); if (request.type === "remove") throw new Error("This hub is no longer set up."); return request.type === "importable-hubs" ? [] : [hub]; });
+		const api = { usageHubs } as unknown as Parameters<typeof changeUsageHubs>[0];
+		try {
+			expect(await changeUsageHubs(api, { type: "add", url: hub.url, key: "secret" })).toEqual([hub]);
+			await changeUsageHubs(api, { type: "import-hubs", url: hub.url });
+			await expect(changeUsageHubs(api, { type: "remove", id: "hub-2" })).rejects.toThrow("no longer set up");
+			expect(requests).toEqual(["add", "importable-hubs", "import-hubs", "importable-hubs", "remove", "importable-hubs"]);
+		} finally { vi.unstubAllGlobals(); }
 	});
 });

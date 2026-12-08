@@ -12,7 +12,7 @@ import { usagePools, type UsageProvider } from "./usagePools";
 import { ProviderPoolSection } from "./UsageLimits";
 import { UsageAccessPrompt } from "./UsageAccessPrompt";
 import { answerUsageAccess, useUsageAccess } from "./usageAccess";
-import { checkAllUsage, checkUsageHub, refreshUsageIfStale, setImportableHubs, setUsageError, setUsageHubs, usageAccounts, usageChecking, usageLocalLine, usageLocals, useUsageLimits, type UsageLocal as Local, type UsageResult as Result } from "./usageLimitsStore";
+import { changeUsageHubs, checkAllUsage, checkUsageHub, refreshUsageIfStale, setImportableHubs, setUsageError, setUsageHubs, usageAccounts, usageChecking, usageLocalLine, usageLocals, useUsageLimits, type UsageLocal as Local, type UsageResult as Result } from "./usageLimitsStore";
 
 const names: Record<UsageProvider, string> = { codex: "Codex", claude: "Claude Code", cursor: "Grok Build", antigravity: "Antigravity" };
 
@@ -74,7 +74,7 @@ export function UsageSettings() {
 		actions={<><SettingsButton variant="ghost" onClick={() => openUsage("limits")}>Show limits</SettingsButton><SettingsButton variant="ghost" disabled={busy || !api} onClick={checkAll}><RotateCw className={busy ? "animate-spin" : undefined} />{busy ? "Checking…" : "Check again"}</SettingsButton></>}>
 		<AccessSection locals={locals} />
 		<Sources locals={locals} statuses={statuses} hubs={hubs} snapshots={snapshots} importableHubs={importableHubs} error={error}
-			onCheckHub={checkHub} onHubs={list => { const added = list.filter(hub => !hubs.some(existing => existing.id === hub.id)); setUsageHubs(list); for (const hub of added) checkHub(hub); }} onImportableHubs={setImportableHubs} onError={setUsageError} />
+			onCheckHub={checkHub} onHubs={list => { const added = list.filter(hub => !hubs.some(existing => existing.id === hub.id)); setUsageHubs(list); for (const hub of added) checkHub(hub); }} onError={setUsageError} />
 		<Transcripts />
 		<p className="px-0.5 text-xs text-muted-foreground">Phaseo API usage and credits are on your dashboard at phaseo.app.</p>
 	</SettingsPageLayout>;
@@ -123,9 +123,9 @@ function Transcripts() {
 }
 
 /** Where limits come from: logins on this computer and usage hubs, with hub setup. One line each. */
-function Sources({ locals, statuses, hubs, snapshots, importableHubs, error, onCheckHub, onHubs, onImportableHubs, onError }: {
+function Sources({ locals, statuses, hubs, snapshots, importableHubs, error, onCheckHub, onHubs, onError }: {
 	locals: Local[]; statuses: Record<string, Result>; hubs: UsageHub[]; snapshots: Record<string, UsageHubSnapshot | "checking">; importableHubs: ImportableHub[]; error: string;
-	onCheckHub: (hub: UsageHub) => void; onHubs: (hubs: UsageHub[]) => void; onImportableHubs: (hubs: ImportableHub[]) => void; onError: (error: string) => void;
+	onCheckHub: (hub: UsageHub) => void; onHubs: (hubs: UsageHub[]) => void; onError: (error: string) => void;
 }) {
 	const { api } = useWorkspace();
 	const access = useUsageAccess();
@@ -134,18 +134,18 @@ function Sources({ locals, statuses, hubs, snapshots, importableHubs, error, onC
 	const localLine = (local: Local) => usageLocalLine(statuses[local.key], usageAllowed(access, local.harness));
 	async function add() {
 		if (!api) return; setSaving(true); onError("");
-		try { onHubs(await api.usageHubs({ type: "add", url, key, ...label.trim() ? { label: label.trim() } : {} })); setAdding(false); setKey(""); setLabel(""); }
+		try { onHubs(await changeUsageHubs(api, { type: "add", url, key, ...label.trim() ? { label: label.trim() } : {} })); setAdding(false); setKey(""); setLabel(""); }
 		catch (reason) { onError(errorText(reason)); } finally { setSaving(false); }
 	}
 	/** Adds one hub found in another app's settings, with the key that app keeps for it: only when the person asks. */
 	async function importHub(hub: ImportableHub) {
 		if (!api) return; setImporting(hub.url); onError("");
-		try { onHubs(await api.usageHubs({ type: "import-hubs", url: hub.url })); onImportableHubs(importableHubs.filter(value => value.url !== hub.url)); }
-		catch (reason) { onError(errorText(reason)); onImportableHubs(await api.usageHubs({ type: "importable-hubs" }).catch(() => [])); } finally { setImporting(undefined); }
+		try { onHubs(await changeUsageHubs(api, { type: "import-hubs", url: hub.url })); }
+		catch (reason) { onError(errorText(reason)); } finally { setImporting(undefined); }
 	}
 	async function remove(hub: UsageHub) {
 		if (!api || !window.confirm(`Remove ${hub.label}? Its management key is deleted from this computer.`)) return;
-		try { onHubs(await api.usageHubs({ type: "remove", id: hub.id })); } catch (reason) { onError(errorText(reason)); }
+		try { onHubs(await changeUsageHubs(api, { type: "remove", id: hub.id })); } catch (reason) { onError(errorText(reason)); }
 	}
 	return <SettingsSection title="Sources" description="Where these limits come from. Usage hubs are CLIProxyAPI servers that hold many accounts."
 		action={!adding && <SettingsButton onClick={() => { setAdding(true); onError(""); }}><Plus />Add hub</SettingsButton>}>

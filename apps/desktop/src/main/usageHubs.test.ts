@@ -139,6 +139,25 @@ describe("importable hubs", () => {
 		expect(await relaunched.request({ type: "list" })).toEqual([]);
 		expect((await relaunched.request({ type: "importable-hubs" }) as { url: string }[]).map(hub => hub.url)).toEqual(["http://127.0.0.1:8317", "http://10.0.0.9:8317"]);
 	}));
+	it("saves a hub once however many entries or clicks name its address", async () => withDirectory(async directory => {
+		const { vault, secrets } = store(), { fetcher } = hubFixture();
+		const found = () => [{ label: "Claude", url: "http://127.0.0.1:8317/", key: "secret" }, { label: "Claude again", url: "http://127.0.0.1:8317", key: "secret" }];
+		const hubs = new UsageHubs(usageHubFile(directory), vault, fetcher, found);
+		expect(await hubs.request({ type: "importable-hubs" })).toEqual([{ label: "Claude", url: "http://127.0.0.1:8317" }]);
+		expect(await hubs.request({ type: "import-hubs", url: "http://127.0.0.1:8317" })).toHaveLength(1);
+		const racing = new UsageHubs(path.join(directory, "racing-hubs.json"), vault, fetcher, found);
+		const [typed, imported, again] = await Promise.all([racing.request({ type: "add", url: "http://127.0.0.1:8317/", key: "secret" }), racing.request({ type: "import-hubs", url: "http://127.0.0.1:8317" }).catch(() => "gone"), racing.request({ type: "add", url: "127.0.0.1:8317", key: "secret" })]);
+		expect(typed).toHaveLength(1); expect(again).toHaveLength(1); expect(imported === "gone" || (imported as UsageHub[]).length === 1).toBe(true);
+		expect(await racing.request({ type: "list" })).toHaveLength(1);
+		expect(secrets.size).toBe(2);
+	}));
+	it("removes only a hub it has: another credential's id leaves the vault alone", async () => withDirectory(async directory => {
+		const { vault, secrets } = store(), { fetcher } = hubFixture();
+		secrets.set("issue-tracker-key", "keep me");
+		const hubs = new UsageHubs(usageHubFile(directory), vault, fetcher, none);
+		await expect(hubs.request({ type: "remove", id: "issue-tracker-key" })).rejects.toThrow("no longer set up");
+		expect(secrets.get("issue-tracker-key")).toBe("keep me");
+	}));
 	it("takes one found hub's address from a window, or none for all of them", () => {
 		expect(validateUsageHubRequest({ type: "import-hubs", url: "http://127.0.0.1:8317" })).toEqual({ type: "import-hubs", url: "http://127.0.0.1:8317" });
 		expect(validateUsageHubRequest({ type: "import-hubs" })).toEqual({ type: "import-hubs" });
