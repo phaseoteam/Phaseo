@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { WorkspaceStore } from "./workspaceStore";
 import { handoffPrompt } from "./handoffPrompt";
-import { validateCommand } from "../shared/workspace";
+import { validateCommand, type Task } from "../shared/workspace";
 
 describe("cross-harness handoff", () => {
 	it("copies visible conversation without carrying account credentials or native session state", () => {
@@ -20,5 +20,11 @@ describe("cross-harness handoff", () => {
 			source.status = "running"; store.saveTask(source);
 			expect(() => store.apply({ type: "handoff", id: source.id, harness: "claude", mode: "chat", model: "default" })).toThrow("Stop");
 		} finally { store.close(); }
+	});
+	it("fits a long conversation only when asked, and says when every earlier message was left out", () => {
+		const task = { id: "t", title: "T", harness: "claude", model: "default", mode: "chat", status: "idle", pinned: false, archived: false, queue: [], createdAt: "", updatedAt: "", handoffFrom: "claude", messages: [{ id: "a", role: "user", text: "x".repeat(150_000), createdAt: "" }, { id: "b", role: "user", text: "Now", createdAt: "" }] } as const satisfies Task;
+		expect(() => handoffPrompt(task, "Now")).toThrow("too large");
+		const fitted = handoffPrompt(task, "Now", { fit: true });
+		expect(fitted).toContain("Its 1 earlier message was left out"); expect(fitted).not.toContain("xxxx"); expect(fitted.endsWith("Current request:\nNow")).toBe(true);
 	});
 });

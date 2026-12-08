@@ -56,14 +56,38 @@ describe("Claude chats whose saved conversation is gone", () => {
 		const runtime = new WorkspaceRuntime(root, () => adapter);
 		try {
 			const id = (await runtime.command({ type: "create-task", harness: "claude", model: "default", mode: "chat" })).tasks[0].id;
-			const task = runtime.store.getTask(id); task.nativeSessionId = "dead"; task.status = "completed"; task.messages = [{ id: "m1", role: "user", text: "Earlier", createdAt: "" }, { id: "m1:a", role: "assistant", text: "Earlier answer", createdAt: "" }]; task.queue = [{ id: "c", text: "/compact", createdAt: "" }, { id: "q", text: "Next", createdAt: "" }]; runtime.store.saveTask(task);
+			const task = runtime.store.getTask(id); task.nativeSessionId = "dead"; task.status = "completed"; task.messages = [{ id: "m0", role: "user", text: "x".repeat(150_000), createdAt: "" }, { id: "m1", role: "user", text: "Earlier", createdAt: "" }, { id: "m1:a", role: "assistant", text: "Earlier answer", createdAt: "" }]; task.queue = [{ id: "c", text: "/compact", createdAt: "" }, { id: "q", text: "Next", createdAt: "" }]; runtime.store.saveTask(task);
 			await runtime.command({ type: "send", id, text: "Later" });
 			await vi.waitFor(() => expect(seen).toHaveLength(3));
 			await vi.waitFor(() => expect(runtime.store.getTask(id).status).toBe("completed"));
 			expect(seen[0]).toEqual({ session: "dead", text: "/compact" });
-			// The next message starts fresh, with the conversation handed to it.
-			expect(seen[1].session).toBeUndefined(); expect(seen[1].text).toContain("assistant: Earlier answer"); expect(seen[1].text.endsWith("Current request:\nNext")).toBe(true);
-			expect(runtime.store.getTask(id).nativeSessionId).toBe("fresh");
+			// The next message starts fresh, with the most recent conversation that fits the handoff limit.
+			expect(seen[1].session).toBeUndefined(); expect(seen[1].text).toContain("assistant: Earlier answer"); expect(seen[1].text).toContain("the 1 earliest were left out to fit"); expect(seen[1].text).not.toContain("xxxx"); expect(seen[1].text.endsWith("Current request:\nNext")).toBe(true);
+			expect(runtime.store.getTask(id).nativeSessionId).toBe("fresh"); expect(runtime.store.getTask(id).sessionLost).toBeUndefined();
+			// Once a new session is saved, the next turn resumes it with no handoff.
+			expect(seen[2].text).toBe("Later");
+		} finally { await runtime.close(); rmSync(root, { recursive: true, force: true }); }
+	});
+	it("carry this request's files first and only the most recent older files that fit the cap", async () => {
+		const root = mkdtempSync(path.join(tmpdir(), "phaseo-claude-files-"));
+		const seen: string[][] = [];
+		const adapter: AgentAdapter = { cancel: async () => {}, run: async (task, _cwd, _text, callbacks) => {
+			if (task.nativeSessionId) seen.push((await callbacks.onSessionReset!()).map(value => value.id));
+			callbacks.onSession("fresh"); callbacks.onDelta("reply", "Answer");
+		} };
+		const runtime = new WorkspaceRuntime(root, () => adapter);
+		try {
+			const id = (await runtime.command({ type: "create-task", harness: "claude", model: "default", mode: "chat" })).tasks[0].id;
+			const file = (name: string) => { const value = path.join(root, name); writeFileSync(value, name); return runtime.attachments.import(id, value); };
+			const [first, second, current] = [await file("first.txt"), await file("second.txt"), await file("current.txt")];
+			// Two earlier files the chat records as 60 MB each: together over the 100 MB cap.
+			const large = (attachment: typeof first) => [{ ...attachment, size: 60 * 1024 * 1024 }];
+			const task = runtime.store.getTask(id); task.nativeSessionId = "dead"; task.status = "completed";
+			task.messages = [{ id: "m1", role: "user", text: "One", attachments: large(first), createdAt: "" }, { id: "m1:a", role: "assistant", text: "Ok", createdAt: "" }, { id: "m2", role: "user", text: "Two", attachments: large(second), createdAt: "" }, { id: "m2:a", role: "assistant", text: "Ok", createdAt: "" }];
+			runtime.store.saveTask(task);
+			await runtime.command({ type: "send", id, text: "Now", attachments: [current.id] });
+			await vi.waitFor(() => expect(runtime.store.getTask(id).messages.at(-1)?.text).toBe("Answer"));
+			expect(seen).toEqual([[current.id, second.id]]);
 		} finally { await runtime.close(); rmSync(root, { recursive: true, force: true }); }
 	});
 });
