@@ -289,7 +289,7 @@ internalProviderCatalogReviewRouter.patch("/provider-catalog/model-requests/:req
 	const user = await adminUser(c);
 	if (!user) return c.json({ error: "unauthorized" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const requestId = z.string().uuid().safeParse(c.req.param("requestId"));
-	const body=await c.req.json().catch(() => null);
+	const body=await c.req.json<{ expectedUpdatedAt?: unknown } | null>().catch(() => null);
 	const parsed = decisionSchema.safeParse(body);
 	const expected=z.string().datetime({offset:true}).safeParse(body?.expectedUpdatedAt);
 	if (!requestId.success || !parsed.success || !expected.success) return c.json({ error: "invalid_review" }, 400, PRIVATE_NO_STORE_HEADERS);

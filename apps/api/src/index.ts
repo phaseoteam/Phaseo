@@ -4,6 +4,7 @@
 // How: Exposes focused helpers for this module.
 
 import { Hono } from "hono";
+import { routePath } from "hono/route";
 import type { Env } from "@/runtime/types";
 
 import { v1Router } from "@/routes/v1";
@@ -59,7 +60,7 @@ app.onError((error, c) => {
 		c.executionCtx.waitUntil(emitLogs(telemetryConfig(c.env, "phaseo-gateway"), [{
 			event_name: "gateway.unhandled_error", outcome: "error", actionable: true,
 			request_id: requestId, trace_id: trace?.traceId,
-			method: c.req.method, route: c.req.routePath, ...safeError(error),
+			method: c.req.method, route: routePath(c), ...safeError(error),
 		}]).catch(() => {}));
 	} catch { /* Preserve the original failure response if monitoring is unavailable. */ }
 	const url = new URL(c.req.url);
@@ -79,7 +80,7 @@ app.onError((error, c) => {
 		request_id: requestId,
 		request_method: c.req.method,
 		request_path: url.pathname,
-		request_route: c.req.routePath,
+		request_route: routePath(c),
 		environment: c.env.ENV ?? null,
 		cf_ray: c.req.header("cf-ray") ?? null,
 		cf_colo: c.req.raw.cf?.colo ?? null,
