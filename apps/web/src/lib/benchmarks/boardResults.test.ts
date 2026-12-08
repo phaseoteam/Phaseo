@@ -139,6 +139,15 @@ describe("buildLeaderboard", () => {
 		expect(activeChartAxis(["release"], "cost")).toBe("release");
 	});
 
+	it("offers and prefers the ranked intervals once three rows publish one", () => {
+		const withIntervals = [1, 2, 3].map((n) => row({ score: n, ciLow: n - 1, ciHigh: n + 1, costUsd: n, releaseDate: "2026-01-01" }));
+		expect(chartAxes(withIntervals)).toEqual(["ranking", "release", "cost"]);
+		expect(chartAxes(withIntervals.slice(0, 2))).toEqual([]);
+		expect(activeChartAxis(["ranking", "release", "cost"], null)).toBe("ranking");
+		expect(activeChartAxis(["ranking", "release", "cost"], "cost")).toBe("cost");
+		expect(activeChartAxis(["release", "cost"], "ranking")).toBe("cost");
+	});
+
 	it("keeps the effort filter reachable", () => {
 		expect(showEffortFilter(["high"], true, "high")).toBe(true);
 		expect(showEffortFilter(["high"], true, null)).toBe(true);

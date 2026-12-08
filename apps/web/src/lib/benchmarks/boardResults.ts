@@ -327,17 +327,21 @@ export function boardColumns(rows: BoardRow[]): BoardColumns {
 	};
 }
 
-/** Score against release date by default; score against cost when enough rows carry a cost. */
-export function chartAxes(rows: BoardRow[]): Array<"release" | "cost"> {
-	const axes: Array<"release" | "cost"> = [];
+export type ChartAxis = "ranking" | "release" | "cost";
+
+/** Ranked intervals when enough rows carry a published interval; score against release date or cost when enough rows carry one. */
+export function chartAxes(rows: BoardRow[]): ChartAxis[] {
+	const axes: ChartAxis[] = [];
+	if (rows.filter((row) => row.score != null && row.ciLow != null && row.ciHigh != null).length >= 3) axes.push("ranking");
 	if (rows.filter((row) => row.score != null && row.releaseDate).length >= 3) axes.push("release");
 	if (rows.filter((row) => row.score != null && row.costUsd != null && row.costUsd > 0).length >= 3) axes.push("cost");
 	return axes;
 }
 
-/** The chart axis to show: the reader's choice while the board still offers it, else cost, else release date. */
-export function activeChartAxis(axes: Array<"release" | "cost">, selected: "release" | "cost" | null): "release" | "cost" {
+/** The chart to show: the reader's choice while the board still offers it, else ranked intervals, else cost, else release date. */
+export function activeChartAxis(axes: ChartAxis[], selected: ChartAxis | null): ChartAxis {
 	if (selected && axes.includes(selected)) return selected;
+	if (axes.includes("ranking")) return "ranking";
 	return axes.includes("cost") ? "cost" : axes[0] ?? "release";
 }
 
