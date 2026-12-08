@@ -392,6 +392,8 @@ function callErrorCode(error: unknown): { code: string; message: string } {
 	}
 	if (error instanceof McpUpstreamError) {
 		if (error.code === "unauthorized") return { code: "mcp_server_auth_failed", message: "The MCP server refused the authorization token." };
+		// The server wants the person's input (MCP 2026-07-28 input_required); the gateway can't answer for them, so stop here.
+		if (error.code === "input_required") return { code: "mcp_input_required", message: error.message };
 		if (error.code === "rpc") return { code: "mcp_tool_error", message: error.message };
 	}
 	if (error instanceof McpTimeoutError || (error instanceof SsrfError && error.code === "ssrf_timeout")) {
@@ -458,7 +460,7 @@ export async function executeGatewayMcpToolCall(
 		} else {
 			const source = tool.source;
 			upstream = await withTimeout(
-				withUpstreamSession(source.url, source.authorizationToken ?? null, deps.fetch, (session) => session.callTool(tool.upstreamName, args)),
+				withUpstreamSession(source.url, source.authorizationToken ?? null, deps.fetch, (session) => session.callTool(tool.upstreamName, args, tool.inputSchema)),
 				CALL_TIMEOUT_MS,
 				() => new McpTimeoutError("timeout"),
 			);

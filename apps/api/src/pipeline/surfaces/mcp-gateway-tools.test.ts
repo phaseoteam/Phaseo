@@ -308,6 +308,22 @@ describe("executeGatewayMcpToolCall", () => {
 		expect(JSON.parse(refused.result.content).error).toBe("mcp_server_auth_failed");
 	});
 
+	it("returns a server's request for the person's input as a clear error, without retrying", async () => {
+		const upstream = fakeMcpServer({ callResult: {
+			resultType: "input_required",
+			inputRequests: { team: { method: "elicitation/create", params: { mode: "form", message: "Which team?", requestedSchema: { type: "object" } } } },
+			requestState: "opaque",
+		} });
+		const { toolset, records } = await toolsetFor(upstream);
+		const executed = await executeGatewayMcpToolCall(toolset, { id: "c", name: "tracker__create_issue", arguments: "{}" });
+		expect(executed).toMatchObject({ counted: true, result: { isError: true } });
+		const content = JSON.parse(executed.result.content);
+		expect(content).toMatchObject({ status: "error", error: "mcp_input_required", server: "tracker", tool: "create_issue" });
+		expect(content.message).toContain("Which team?");
+		expect(upstream.calls.filter((call) => call.method === "tools/call")).toHaveLength(1);
+		expect(records[0]).toMatchObject({ status: "error", error_code: "mcp_input_required" });
+	});
+
 	it("marks a tool's own error result", async () => {
 		const upstream = fakeMcpServer({ callResult: { isError: true, content: [{ type: "text", text: "no such team" }] } });
 		const { toolset, records } = await toolsetFor(upstream);
