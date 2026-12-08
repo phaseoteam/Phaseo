@@ -9,7 +9,6 @@ const TRACK_ID = 1;
 type GoBenchResult = {
 	model?: string;
 	reasoning_setting?: string;
-	run_finished_at?: string;
 	elo?: number;
 	ci95_low?: number;
 	ci95_high?: number;
@@ -22,7 +21,8 @@ type GoBenchResult = {
 	seconds_per_move?: number;
 };
 
-type GoBenchFeed = { tracks?: Array<{ id?: number; results?: GoBenchResult[] }> };
+/** `ratings_as_of` dates the joint fit every Elo and interval comes from. */
+type GoBenchFeed = { ratings_as_of?: string; tracks?: Array<{ id?: number; results?: GoBenchResult[] }> };
 
 /** GoBench's reasoning settings ("Low", "High", "Extra high", "Max") as effort ids. */
 export function goBenchEffort(setting: string | undefined): string | undefined {
@@ -35,6 +35,7 @@ export function goBenchEffort(setting: string | undefined): string | undefined {
 export function parseGoBench(feed: GoBenchFeed): SourceObservation[] {
 	const track = feed.tracks?.find((candidate) => candidate.id === TRACK_ID);
 	if (!track || !Array.isArray(track.results)) throw new Error("GoBench format changed: expected tracks[id=1].results.");
+	const observedOn = feed.ratings_as_of?.slice(0, 10) || undefined;
 	return track.results.flatMap((row): SourceObservation[] => {
 		const value = parseNumber(row.elo);
 		const label = row.model?.trim();
@@ -50,7 +51,7 @@ export function parseGoBench(feed: GoBenchFeed): SourceObservation[] {
 			ciHigh: parseNumber(row.ci95_high) ?? undefined,
 			costUsd: parseNumber(row.cost_usd_per_move) ?? undefined,
 			durationSeconds: parseNumber(row.seconds_per_move) ?? undefined,
-			observedOn: row.run_finished_at?.slice(0, 10) || undefined,
+			observedOn,
 			note: games ? `${games} games${record}` : undefined,
 			url: row.run_url || undefined,
 		}];
