@@ -815,6 +815,15 @@ describe("buildProviderSections", () => {
 			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
 		).toBeUndefined();
 
+		// A window that becomes free is a change from a window with no price.
+		provider.pricing_rules = [
+			{ ...search, time_windows: [{ ...peak(3)[0]!, price_per_unit: null }] },
+			{ ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null, time_windows: peak(0) },
+		];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toEqual([expect.objectContaining({ effectiveFrom: "2026-12-16T08:00:00.000Z" })]);
+
 		// A still-active higher-priority rule outranks a later lower-priority one.
 		provider.pricing_rules = [search, {
 			...search,

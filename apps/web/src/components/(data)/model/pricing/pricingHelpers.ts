@@ -1123,12 +1123,13 @@ export function buildProviderSections(
         }
         // A flat price now can still hide a change in another time window, so
         // only treat the rule as unchanged when the whole schedule matches.
-        // Window prices may be stored as numbers or strings.
+        // Window prices may be stored as numbers or strings. A missing price
+        // (window ignored) must stay different from 0 (window free).
         const scheduleKey = (rule: any) =>
             JSON.stringify(
                 (Array.isArray(rule?.time_windows) ? rule.time_windows : []).map((window: any) => ({
                     ...window,
-                    price_per_unit: Number(window?.price_per_unit),
+                    price_per_unit: window?.price_per_unit == null ? null : Number(window.price_per_unit),
                 })),
             );
         const unchanged =
