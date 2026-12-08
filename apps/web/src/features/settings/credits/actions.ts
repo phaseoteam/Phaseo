@@ -309,12 +309,20 @@ export const testNotificationConfiguration = createServerFn({ method: "POST" })
 
 type ChargeSavedPaymentArgs = {
     amount_pence: number;
+    /** Ignored: a purchase from the dialog is always a manual top-up (the server sets the label). */
     event_type?: string;
     paymentMethodId?: string | null;
 	payment_method_id?: string | null;
 	workspace_id?: string | null;
 	country_code: string;
+	/**
+	 * One id per purchase attempt from the dialog. It becomes the Stripe idempotency key, so a
+	 * double click or a retried request returns the same payment instead of charging twice.
+	 */
+	purchase_attempt_id?: string | null;
 };
+
+const PURCHASE_ATTEMPT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function resolveInternalBaseUrl(): string {
 	const envUrl =
@@ -359,6 +367,22 @@ export const ChargeSavedPayment = createServerFn({ method: "POST" })
 				: paymentMethod.customer?.id;
 			if (boundCustomerId !== customerId) throw new Error("Payment method does not belong to this workspace");
 		}
+		const purchaseAttemptId = typeof args.purchase_attempt_id === "string" && PURCHASE_ATTEMPT_ID.test(args.purchase_attempt_id)
+			? args.purchase_attempt_id.toLowerCase()
+			: null;
+		if (!purchaseAttemptId) throw new Error("Missing purchase attempt id");
+		// Same limit as Checkout: 10 purchase attempts a minute per workspace and user.
+		const rateLimit = await createAdminClient().rpc("consume_checkout_rate_limit", {
+			p_workspace_id: workspaceId,
+			p_user_id: user.id,
+			p_limit: 10,
+		});
+		if (rateLimit.error) {
+			return { ok: false, status: 503, data: { error: "Purchases are temporarily unavailable" } };
+		}
+		if (rateLimit.data !== true) {
+			return { ok: false, status: 429, data: { error: "Too many purchase attempts. Please wait a minute." } };
+		}
 		const countryCode = normaliseCountryCode(args.country_code);
 		if (!countryCode) throw new Error("Country is required before purchasing credits");
 		const { error: countryError } = await createAdminClient()
@@ -379,7 +403,8 @@ export const ChargeSavedPayment = createServerFn({ method: "POST" })
 			body: JSON.stringify({
 				amount_pence: args.amount_pence,
 				currency: TOP_UP_CURRENCY,
-				event_type: args.event_type,
+				event_type: "top_up",
+				purchase_attempt_id: purchaseAttemptId,
 				payment_method_id: paymentMethodId,
 				customerId,
 				country_code: countryCode,
