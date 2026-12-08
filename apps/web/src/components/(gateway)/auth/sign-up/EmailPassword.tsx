@@ -32,13 +32,13 @@ type EmailPasswordProps = {
 	surface?: "page" | "dialog";
 };
 
-function SubmitButton({ disabled }: { disabled: boolean }) {
+function SubmitButton({ disabled, verifying }: { disabled: boolean; verifying: boolean }) {
 	const { pending } = useFormStatus();
 	const t = useTranslations("Auth.signUp");
 
 	return (
-		<Button type="submit" className="w-full" disabled={disabled || pending}>
-			{pending ? t("pending") : t("emailSubmit")}
+		<Button type="submit" className="w-full" disabled={disabled || verifying || pending} aria-busy={verifying || pending}>
+			{verifying ? t("captchaVerifying") : pending ? t("pending") : t("emailSubmit")}
 		</Button>
 	);
 }
@@ -67,9 +67,30 @@ export default function EmailPassword({
 	const armTurnstile = () => {
 		if (TURNSTILE_SITE_KEY && !turnstileArmed) setTurnstileArmed(true);
 	};
-	const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 	const turnstileRef = useRef<TurnstileWidgetHandle>(null);
-	const turnstileReady = !TURNSTILE_SITE_KEY || Boolean(turnstileToken);
+	// The button never waits silently on the check: pressing it before the token arrives shows
+	// "Checking your browser…" and submits as soon as the token lands.
+	const [awaitingTurnstile, setAwaitingTurnstile] = useState(false);
+	const [turnstileFailed, setTurnstileFailed] = useState(false);
+	// Bumped to remount the widget, retrying a script that was blocked or failed to load.
+	const [turnstileAttempt, setTurnstileAttempt] = useState(0);
+	const formRef = useRef<HTMLFormElement>(null);
+
+	// The widget reads these handlers through refs updated every render, so `awaitingTurnstile` is current.
+	const handleTurnstileToken = (token: string | null) => {
+		if (token && awaitingTurnstile) {
+			setAwaitingTurnstile(false);
+			formRef.current?.requestSubmit();
+		}
+	};
+
+	const handleTurnstileError = () => {
+		setTurnstileFailed(true);
+		if (awaitingTurnstile) {
+			setAwaitingTurnstile(false);
+			setFormError(t("captchaUnavailable"));
+		}
+	};
 
 	useEffect(() => {
 		try {
@@ -116,6 +137,20 @@ export default function EmailPassword({
 		if (!passwordValid) {
 			event.preventDefault();
 			setFormError(t("invalidPassword"));
+			return;
+		}
+		// Read the field Turnstile fills, not React state, so a submit right after the callback sees it.
+		const tokenField = event.currentTarget.elements.namedItem("cf-turnstile-response");
+		const hasToken = tokenField instanceof HTMLInputElement && tokenField.value.length > 0;
+		if (TURNSTILE_SITE_KEY && !hasToken) {
+			event.preventDefault();
+			setFormError(null);
+			armTurnstile();
+			if (turnstileFailed) {
+				setTurnstileFailed(false);
+				setTurnstileAttempt((attempt) => attempt + 1);
+			}
+			setAwaitingTurnstile(true);
 			return;
 		}
 		try {
@@ -177,6 +212,7 @@ export default function EmailPassword({
 					}
 				}}
 				onSubmit={handleSubmit}
+				ref={formRef}
 				className="grid gap-3.5"
 			>
 				<input type="hidden" name="locale" value={locale} />
@@ -299,7 +335,13 @@ export default function EmailPassword({
 				</div>
 
 				{TURNSTILE_SITE_KEY && turnstileArmed ? (
-					<TurnstileWidget ref={turnstileRef} siteKey={TURNSTILE_SITE_KEY} onToken={setTurnstileToken} />
+					<TurnstileWidget
+						key={turnstileAttempt}
+						ref={turnstileRef}
+						siteKey={TURNSTILE_SITE_KEY}
+						onToken={handleTurnstileToken}
+						onError={handleTurnstileError}
+					/>
 				) : null}
 
 				{formError ? (
@@ -308,7 +350,7 @@ export default function EmailPassword({
 					</p>
 				) : null}
 
-				<SubmitButton disabled={!email.trim() || !passwordValid || !turnstileReady} />
+				<SubmitButton disabled={!email.trim() || !passwordValid} verifying={awaitingTurnstile} />
 			</form>
 
 			<div className="text-center text-sm">

@@ -45,18 +45,22 @@ type TurnstileWidgetProps = {
 	siteKey: string;
 	/** A fresh token, or null when it expired, errored or was reset. */
 	onToken: (token: string | null) => void;
+	/** The script couldn't load (blocked or offline) or the challenge errored. */
+	onError?: () => void;
 	language?: string;
 	action?: string;
 };
 
 export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidgetProps>(function TurnstileWidget(
-	{ siteKey, onToken, language, action = "signup" },
+	{ siteKey, onToken, onError, language, action = "signup" },
 	ref,
 ) {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const widgetIdRef = useRef<string | null>(null);
 	const onTokenRef = useRef(onToken);
 	onTokenRef.current = onToken;
+	const onErrorRef = useRef(onError);
+	onErrorRef.current = onError;
 
 	useImperativeHandle(ref, () => ({
 		reset() {
@@ -67,6 +71,11 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidget
 
 	useEffect(() => {
 		let cancelled = false;
+		const fail = () => {
+			if (cancelled) return;
+			onTokenRef.current(null);
+			onErrorRef.current?.();
+		};
 		loadTurnstile()
 			.then((api) => {
 				if (cancelled || !containerRef.current) return;
@@ -79,10 +88,10 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidget
 					...(language ? { language } : {}),
 					callback: (token: string) => onTokenRef.current(token),
 					"expired-callback": () => onTokenRef.current(null),
-					"error-callback": () => onTokenRef.current(null),
+					"error-callback": fail,
 				});
 			})
-			.catch(() => onTokenRef.current(null));
+			.catch(fail);
 		return () => {
 			cancelled = true;
 			if (widgetIdRef.current && window.turnstile) window.turnstile.remove(widgetIdRef.current);
