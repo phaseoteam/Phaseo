@@ -43,11 +43,13 @@ export function transcriptFolders(accounts: readonly Account[], added: readonly 
 }
 
 /** The transcript files under a folder changed within `days`, newest last. Missing folders have none. */
-export async function transcriptFiles(folder: TranscriptFolder, days = 91, now = Date.now()): Promise<{ path: string; size: number; mtimeMs: number; identity: string }[]> {
+export async function transcriptFiles(folder: TranscriptFolder, days = 91, now = Date.now(), signal?: AbortSignal): Promise<{ path: string; size: number; mtimeMs: number; identity: string }[]> {
 	const roots = folder.harness === "claude" ? [path.join(folder.directory, "projects")] : [path.join(folder.directory, "sessions"), path.join(folder.directory, "archived_sessions")];
 	const found: { path: string; size: number; mtimeMs: number; identity: string }[] = [];
 	// A folder at a time, synchronously, yielding between: on Windows an awaited stat per file took twenty times as long.
+	// `signal` stops the walk before its next folder (the agent's usage access was turned off).
 	const walk = async (directory: string, depth: number): Promise<void> => {
+		if (signal?.aborted) return;
 		let entries;
 		try { entries = readdirSync(directory, { withFileTypes: true }); } catch { return; }
 		const folders: string[] = [];
@@ -167,8 +169,8 @@ class TranscriptLines {
  * Reads what a file gained since `from`: whole lines only, so a line being written is read next time. Reads in chunks
  * and yields between them, so a first read of gigabytes doesn't hold up the app.
  */
-export async function readTranscript(file: string, harness: "claude" | "codex", from: TranscriptFile | undefined, size: number, mtimeMs: number, onUsage: (usage: TranscriptUsage[]) => void, roots?: ThreadRoots, identity?: string): Promise<TranscriptFile> {
-	if (file.endsWith(".zst")) return { ...await readCompressed(file, harness, size, mtimeMs, onUsage, roots), ...identity ? { identity } : {} };
+export async function readTranscript(file: string, harness: "claude" | "codex", from: TranscriptFile | undefined, size: number, mtimeMs: number, onUsage: (usage: TranscriptUsage[]) => void, roots?: ThreadRoots, identity?: string, signal?: AbortSignal): Promise<TranscriptFile> {
+	if (file.endsWith(".zst")) return { ...await readCompressed(file, harness, size, mtimeMs, onUsage, roots, signal), ...identity ? { identity } : {} };
 	// A file that shrank, or another file renamed over this one, was replaced; read it again from the start. The ledger
 	// keeps the larger count per response, so lines read before count once.
 	const restart = !from || size < from.offset || replaced(from, identity);
@@ -180,6 +182,7 @@ export async function readTranscript(file: string, harness: "claude" | "codex", 
 	const handle = await open(file, "r");
 	try {
 		for (let position = start; position < size;) {
+			signal?.throwIfAborted();
 			const chunk = Buffer.allocUnsafe(Math.min(4 * 1024 * 1024, size - position));
 			const { bytesRead } = await handle.read(chunk, 0, chunk.length, position);
 			if (!bytesRead) break;
@@ -197,11 +200,12 @@ export const replaced = (from: TranscriptFile, identity?: string) => !!identity 
  * A compressed transcript, read whole as it streams out of zstd: Codex writes these once, when a session is done, so
  * there is nothing to resume. Lines are handled a chunk at a time, so a large session never sits in memory at once.
  */
-async function readCompressed(file: string, harness: "claude" | "codex", size: number, mtimeMs: number, onUsage: (usage: TranscriptUsage[]) => void, roots?: ThreadRoots): Promise<TranscriptFile> {
+async function readCompressed(file: string, harness: "claude" | "codex", size: number, mtimeMs: number, onUsage: (usage: TranscriptUsage[]) => void, roots?: ThreadRoots, signal?: AbortSignal): Promise<TranscriptFile> {
 	const state: TranscriptState = {};
 	let found: TranscriptUsage[] = [];
 	const lines = new TranscriptLines(harness, line => { const usage = transcriptLine(harness, line, state, roots); if (usage) found.push(usage); });
 	for await (const chunk of createReadStream(file, { highWaterMark: 1024 * 1024 }).pipe(createZstdDecompress({ chunkSize: 1024 * 1024 }))) {
+		signal?.throwIfAborted();
 		lines.push(chunk as Buffer);
 		if (found.length) { onUsage(found); found = []; }
 		await new Promise(resolve => setImmediate(resolve));
@@ -235,8 +239,9 @@ export function codexSession(file: string): { id: string; parent?: string } | un
 
 /** One file for a reader: where to start, and the root of the session it was forked from (see ThreadRoots). */
 export type TranscriptJob = { path: string; harness: "claude" | "codex"; from?: TranscriptFile; size: number; mtimeMs: number; identity?: string; roots: Record<string, string> };
-type ReadJob = (job: TranscriptJob, onUsage: (usage: TranscriptUsage[]) => void) => Promise<TranscriptFile>;
-const readHere: ReadJob = (job, onUsage) => readTranscript(job.path, job.harness, job.from, job.size, job.mtimeMs, onUsage, { rootOf: id => job.roots[id], remember() {} }, job.identity);
+/** `signal` stops a read at its next chunk: in a worker by ending the worker, here between chunks. */
+type ReadJob = (job: TranscriptJob, onUsage: (usage: TranscriptUsage[]) => void, signal?: AbortSignal) => Promise<TranscriptFile>;
+const readHere: ReadJob = (job, onUsage, signal) => readTranscript(job.path, job.harness, job.from, job.size, job.mtimeMs, onUsage, { rootOf: id => job.roots[id], remember() {} }, job.identity, signal);
 
 /**
  * Worker threads that read transcripts, a few files at once: decompressing and parsing Codex's history is most of a
@@ -252,22 +257,27 @@ export class TranscriptReaders {
 		this.here = !existsSync(script);
 		this.size = this.here ? 1 : Math.max(1, Math.min(4, os.availableParallelism() - 1));
 	}
-	read: ReadJob = (job, onUsage) => this.here ? readHere(job, onUsage) : this.ask<TranscriptFile>({ job }, onUsage);
+	read: ReadJob = (job, onUsage, signal) => this.here ? readHere(job, onUsage, signal) : this.ask<TranscriptFile>({ job }, onUsage, signal);
 	/**
 	 * Codex files' sessions, from their first lines, split across the workers: opening a file to read is what costs
 	 * (a virus scanner reads it first), so these go a few at a time too.
 	 */
-	async sessions(files: readonly string[]): Promise<(CodexSession | undefined)[]> {
-		if (this.here) return files.map(codexSession);
+	async sessions(files: readonly string[], signal?: AbortSignal): Promise<(CodexSession | undefined)[]> {
+		if (this.here) return files.map(file => signal?.aborted ? undefined : codexSession(file));
 		const share = Math.ceil(files.length / this.size), parts = Array.from({ length: Math.ceil(files.length / share) }, (_, index) => files.slice(index * share, (index + 1) * share));
-		return (await Promise.all(parts.map(part => this.ask<(CodexSession | null)[]>({ sessions: part }).catch(() => part.map(() => null))))).flat().map(session => session ?? undefined);
+		return (await Promise.all(parts.map(part => this.ask<(CodexSession | null)[]>({ sessions: part }, undefined, signal).catch(() => part.map(() => null))))).flat().map(session => session ?? undefined);
 	}
 	close() { for (const worker of this.all) void worker.terminate(); this.all.length = 0; this.idle.length = 0; }
-	private async ask<T>(request: ReaderRequest, onUsage?: (usage: TranscriptUsage[]) => void): Promise<T> {
+	private async ask<T>(request: ReaderRequest, onUsage?: (usage: TranscriptUsage[]) => void, signal?: AbortSignal): Promise<T> {
+		signal?.throwIfAborted();
 		const worker = this.idle.pop() ?? this.spawn();
 		try {
 			return await new Promise<T>((resolve, reject) => {
+				// Stopping ends the worker mid-file; it leaves the pool at once, and the next read starts a new one.
+				const stop = () => { const index = this.all.indexOf(worker); if (index >= 0) this.all.splice(index, 1); void worker.terminate(); settle(new Error("Usage access was turned off.")); };
+				signal?.addEventListener("abort", stop, { once: true });
 				const settle = (error?: Error, done?: T) => {
+					signal?.removeEventListener("abort", stop);
 					worker.off("message", message); worker.off("error", settle); worker.off("exit", exit);
 					if (done !== undefined) resolve(done); else reject(error);
 				};
@@ -333,12 +343,20 @@ export class TranscriptScanner {
 	private readonly folders: () => TranscriptFolder[];
 	private readonly writer: () => ScanWriter;
 	private readonly allowed: (harness: TranscriptFolder["harness"]) => boolean;
+	/** Bumped when an agent's access is turned off: a scan's work for it from before is discarded even if access returns. */
+	private readonly generations = { claude: 0, codex: 0 };
+	private stopping?: Record<TranscriptFolder["harness"], AbortController>;
 	constructor(private readonly store: ScanStore, private readonly onChange: () => void, options: { now?: () => number; readers?: () => Pick<TranscriptReaders, "size" | "read" | "sessions" | "close">; folders?: () => TranscriptFolder[]; writer?: () => ScanWriter; allowed?: (harness: TranscriptFolder["harness"]) => boolean } = {}) {
 		this.now = options.now ?? Date.now;
 		this.readers = options.readers ?? (() => new TranscriptReaders());
 		this.folders = options.folders ?? (() => transcriptFolders(store.getAccounts(), store.addedTranscriptFolders()));
 		this.writer = options.writer ?? (() => storeWriter(store));
 		this.allowed = options.allowed ?? (() => true);
+	}
+	/** Turning an agent's usage access off: stops its walk, metadata pass and reads now, and drops what they found. */
+	revoke(harness: TranscriptFolder["harness"]) {
+		this.generations[harness]++;
+		this.stopping?.[harness].abort(new Error("Usage access was turned off."));
 	}
 	scan(force = false): Promise<number> {
 		if (this.running) return this.running;
@@ -351,9 +369,17 @@ export class TranscriptScanner {
 		const now = this.now(), cutoff = new Date(now - 91 * 86_400_000).toISOString();
 		const owners = this.store.sessionOwners(), projects = this.store.getProjects();
 		const jobs: TranscriptJob[] = [], seen = new Set<string>();
+		// This scan's work for an agent counts only while its access holds and wasn't turned off since the scan began.
+		const stopping = this.stopping = { claude: new AbortController(), codex: new AbortController() }, generations = { ...this.generations };
+		const live = (harness: TranscriptFolder["harness"]) => this.allowed(harness) && this.generations[harness] === generations[harness] && !stopping[harness].signal.aborted;
+		try { return await this.readAll(now, cutoff, owners, projects, jobs, seen, stopping, live); }
+		finally { if (this.stopping === stopping) this.stopping = undefined; }
+	}
+	private async readAll(now: number, cutoff: string, owners: SessionOwners, projects: readonly Pick<Project, "id" | "directory">[], jobs: TranscriptJob[], seen: Set<string>, stopping: Record<TranscriptFolder["harness"], AbortController>, live: (harness: TranscriptFolder["harness"]) => boolean) {
 		for (const folder of this.folders()) {
-			if (!this.allowed(folder.harness)) continue;
-			for (const file of await transcriptFiles(folder, 91, now)) {
+			if (!live(folder.harness)) continue;
+			for (const file of await transcriptFiles(folder, 91, now, stopping[folder.harness].signal)) {
+				if (!live(folder.harness)) break;
 				if (seen.has(file.path.toLowerCase())) continue;
 				seen.add(file.path.toLowerCase());
 				const known = this.store.transcriptFile(file.path);
@@ -369,19 +395,19 @@ export class TranscriptScanner {
 		let added = 0, unannounced = 0, announced = now, next = 0, pending: TranscriptUsage[] = [];
 		// Written two thousand rows to a transaction: one per worker message cost twice as long, and more holds up the app.
 		// Rows of an agent whose access was turned off while its file was read are dropped, never written.
-		const write = () => { pending = pending.filter(row => this.allowed(row.harness)); if (!pending.length) return; writer.record(pending); added += pending.length; unannounced += pending.length; pending = []; };
+		const write = () => { pending = pending.filter(row => live(row.harness)); if (!pending.length) return; writer.record(pending); added += pending.length; unannounced += pending.length; pending = []; };
 		try {
-			await this.resolveRoots(jobs.filter(job => job.harness === "codex" && this.allowed("codex") && (job.path.endsWith(".zst") || !job.from || job.size < job.from.offset || replaced(job.from, job.identity))), readers);
+			if (live("codex")) await this.resolveRoots(jobs.filter(job => job.harness === "codex" && (job.path.endsWith(".zst") || !job.from || job.size < job.from.offset || replaced(job.from, job.identity))), readers, stopping.codex.signal, () => live("codex"));
 			await Promise.all(Array.from({ length: Math.min(readers.size, jobs.length) }, async () => {
 				while (next < jobs.length) {
 					const job = jobs[next++]!;
-					if (!this.allowed(job.harness)) continue;
+					if (!live(job.harness)) continue;
 					try {
-						const done = await readers.read(job, rows => { pending.push(...rows); if (pending.length >= 2000) write(); });
+						const done = await readers.read(job, rows => { if (!live(job.harness)) return; pending.push(...rows); if (pending.length >= 2000) write(); }, stopping[job.harness].signal);
 						// The rows first, so a file is never marked read past rows that weren't kept. A file whose rows were dropped
 						// isn't marked read, so a later scan with access reads it again.
 						write();
-						if (this.allowed(job.harness)) writer.saveFile(job.path, done);
+						if (live(job.harness)) writer.saveFile(job.path, done);
 					} catch { write(); continue; } // A file being replaced or locked is read next time.
 					if (unannounced && this.now() - announced > 3000) { await this.sum(writer); this.onChange(); unannounced = 0; announced = this.now(); }
 				}
@@ -400,15 +426,15 @@ export class TranscriptScanner {
 	 * Codex files read from the start get their fork chain's root before any is read, from every new file's first line
 	 * and the roots already known, so files can be read in any order and a fork's copied lines still count once.
 	 */
-	private async resolveRoots(jobs: TranscriptJob[], readers: Pick<TranscriptReaders, "size" | "sessions">) {
+	private async resolveRoots(jobs: TranscriptJob[], readers: Pick<TranscriptReaders, "size" | "sessions">, signal: AbortSignal, live: () => boolean) {
 		const parents = new Map<string, string | undefined>(), sessions = new Map<TranscriptJob, string | undefined>();
 		// A batch at a time, so turning Codex usage access off stops opening files; nothing found is remembered then.
 		const found: (CodexSession | undefined)[] = [], batch = Math.max(1, readers.size) * 32;
 		for (let start = 0; start < jobs.length; start += batch) {
-			if (!this.allowed("codex")) return;
-			found.push(...await readers.sessions(jobs.slice(start, start + batch).map(job => job.path)));
+			if (!live()) return;
+			found.push(...await readers.sessions(jobs.slice(start, start + batch).map(job => job.path), signal));
 		}
-		if (!this.allowed("codex")) return;
+		if (!live()) return;
 		jobs.forEach((job, index) => { const session = found[index]; if (session) { parents.set(session.id, session.parent); sessions.set(job, session.parent); } });
 		const rootOf = (id: string, depth = 0): string => {
 			const known = this.store.threadRoots.rootOf(id), parent = parents.get(id);

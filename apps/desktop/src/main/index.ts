@@ -84,7 +84,7 @@ import { readTraceDiagnostics } from "./diagnostics/traceDiagnostics";
 import { UsageHubs, usageHubFile } from "./usageHubs";
 import { validateUsageHubRequest } from "../shared/usageHubs";
 import { validateUsageAccessAnswer } from "../shared/usageAccess";
-import { StatusRuns, UsageAccessGate, needsUsageAccessStatus, revokedRead, type StatusPurpose } from "./usageAccess";
+import { StatusRuns, UsageAccessGate, needsUsageAccessStatus, revokedRead, statusLane, type StatusPurpose } from "./usageAccess";
 import { editorInstallations, findEditor, launchEditor, openProjectTarget } from "./projectEditors";
 import { codexModels } from "./modelCatalog";
 import { apiModelCatalog, type CatalogPageValidator } from "./apiModelCatalog";
@@ -699,7 +699,7 @@ ipcMain.handle("workspace:account-status", async (event, harness: unknown, id: u
 ipcMain.handle("workspace:usage-access", (event, provider: unknown, answer: unknown) => {
 	if (!senderWindow(event) || shutdownStarted) throw new Error("Invalid usage access request.");
 	const change = validateUsageAccessAnswer(provider, answer), access = usageAccess.set(change.provider, change.answer);
-	if (change.answer === "allowed" && (change.provider === "claude" || change.provider === "codex")) void transcriptScanner?.scan(true).catch(() => {});
+	if (change.provider === "claude" || change.provider === "codex") { if (change.answer === "denied") transcriptScanner?.revoke(change.provider); else void transcriptScanner?.scan(true).catch(() => {}); }
 	return access;
 });
 /**
@@ -714,7 +714,7 @@ function accountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigr
 	workspaceRuntime.assertHarnessAvailable(harness);
 	if (purpose === "limits" && !usageAccess.allowed(harness)) return Promise.resolve(needsUsageAccessStatus());
 	const key = id ?? harness;
-	return accountStatusRuns.run(key, purpose, () => startAccountStatus(harness, key, account, purpose));
+	return accountStatusRuns.run(key, statusLane(purpose, usageAccess.allowed(harness)), () => startAccountStatus(harness, key, account, purpose));
 }
 function startAccountStatus(harness: "codex" | "claude" | "cursor" | "grok" | "antigravity", key: string, account: Account | undefined, purpose: StatusPurpose) {
 	const id = account?.id;

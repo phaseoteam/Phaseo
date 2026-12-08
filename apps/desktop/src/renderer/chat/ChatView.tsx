@@ -36,6 +36,7 @@ import { isClearCommand, isContextCleared } from "../../shared/contextClear";
 import { UsageMeters } from "../settings/UsageMeters";
 import { UsageAccessPrompt } from "../settings/UsageAccessPrompt";
 import { onUsageAccessChange, usageAccessEpoch, withoutUsage } from "../settings/usageAccess";
+import { landReading, revokeShown, type ShownLimits } from "./usageNotice";
 import { readsUsage } from "../../shared/usageAccess";
 import { localUsageProviders } from "../settings/usagePools";
 import { Conversation } from "./Conversation";
@@ -142,20 +143,26 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 	const [busy, setBusy] = useState(false);
 	const [uploading, setUploading] = useState(false);
 	// /usage shows this agent's plan limits above the composer until dismissed.
-	const [limits, setLimits] = useState<AccountStatus | { error: string } | "loading">();
-	useEffect(() => { setLimits(undefined); }, [task.id]);
+	// Each reading belongs to the chat and login that asked for it: a check that finishes after switching chats lands nowhere.
+	const [shown, setShown] = useState<ShownLimits>();
+	const checks = useRef(0);
+	const limits = shown?.taskId === task.id ? shown.value : undefined;
+	const setLimits = (value: undefined) => setShown(value);
+	useEffect(() => { setShown(undefined); }, [task.id]);
 	const limitHarness = localUsageProviders.find(value => value === task.harness);
 	const limitAccountId = task.accountId ?? (limitHarness === "antigravity" ? overview.accounts.find(account => account.harness === "antigravity" && account.kind === "native" && account.configured && !account.archived)?.id : undefined);
 	const showLimits = async () => {
 		if (!api || !limitHarness || (limitHarness === "antigravity" && !limitAccountId)) { openUsage("limits"); return; }
-		setLimits("loading");
+		const check = ++checks.current;
+		const land = (value: AccountStatus | { error: string }) => setShown(current => landReading(current, check, value));
+		setShown({ check, taskId: task.id, harness: limitHarness, key: limitAccountId ?? limitHarness, value: "loading" });
 		// Limits only: without usage access nothing is started, and the notice asks for it instead. A reading that lands
 		// after access was turned off, here or in another window, shows the ask rather than the limits.
 		const epoch = usageAccessEpoch(limitHarness);
-		try { const status = await api.accountStatus(limitHarness, limitAccountId, "limits"); setLimits(epoch === usageAccessEpoch(limitHarness) ? status : withoutUsage(status)); } catch (reason) { setLimits({ error: errorText(reason) }); }
+		try { const status = await api.accountStatus(limitHarness, limitAccountId, "limits"); land(epoch === usageAccessEpoch(limitHarness) ? status : withoutUsage(status)); } catch (reason) { land({ error: errorText(reason) }); }
 	};
-	// Turning this agent's access off anywhere drops the limits shown here.
-	useEffect(() => onUsageAccessChange(change => { if (change.answer === "denied" && change.provider === limitHarness) setLimits(current => current && current !== "loading" && !("error" in current) ? withoutUsage(current) : current); }), [limitHarness]);
+	// Turning access off anywhere for the login whose limits are shown drops them, whichever chat is open now.
+	useEffect(() => onUsageAccessChange(change => setShown(current => revokeShown(current, change))), []);
 	const running = ["running", "waiting"].includes(task.status);
 	const code = task.mode !== "chat";
 	const preferences = useWorkspacePreferences();
@@ -390,7 +397,7 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 			banners={<>
 				<QueuePanel task={task} editingId={editing?.id} onEdit={editQueued} onSteer={steerQueued} />
 				{limits && <ComposerNotice icon={<Gauge />} title="Usage limits" description={limitsLabel} dismissLabel="Hide usage limits" onDismiss={() => setLimits(undefined)}>
-					{limits === "loading" ? <p className="text-xs text-muted-foreground">Checking…</p> : "error" in limits ? <p className="text-xs text-destructive">{limits.error}</p> : limits.needsUsageAccess && limitHarness && readsUsage(limitHarness) ? <UsageAccessPrompt provider={limitHarness} onAllowed={() => void showLimits()} /> : <UsageMeters status={limits} />}
+					{limits === "loading" ? <p className="text-xs text-muted-foreground">Checking…</p> : "error" in limits ? <p className="text-xs text-destructive">{limits.error}</p> : limits.needsUsageAccess && shown && readsUsage(shown.harness) ? <UsageAccessPrompt provider={shown.harness} onAllowed={() => void showLimits()} /> : <UsageMeters status={limits} />}
 				</ComposerNotice>}
 			</>}
 			drawer={<>

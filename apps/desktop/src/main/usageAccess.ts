@@ -36,16 +36,18 @@ export class UsageAccessGate {
 
 /** Why an account is checked: Settings' status (sign-in, and limits with access), the limit views, or sign-in alone (pickers, phones). */
 export type StatusPurpose = "status" | "limits" | "sign-in";
+/** Which checks of a login may share one run: the same purpose under the same answer, so a check asked for after a grant never joins one that started without access. */
+export const statusLane = (purpose: StatusPurpose, allowed: boolean) => purpose === "sign-in" ? purpose : `${purpose}:${allowed ? "allowed" : "not allowed"}`;
 /**
- * Account checks in flight per login. A check for the same purpose joins the running one; another purpose waits for it
- * and then runs its own, so a limits read asked for just after allowing access never gets a sign-in-only answer.
+ * Account checks in flight per login, one at a time. A check in the same lane (statusLane) joins the running one;
+ * another lane waits for it and then runs its own.
  */
 export class StatusRuns<T> {
-	private readonly runs = new Map<string, { purpose: StatusPurpose; run: Promise<T> }[]>();
-	run(key: string, purpose: StatusPurpose, start: () => Promise<T>): Promise<T> {
+	private readonly runs = new Map<string, { lane: string; run: Promise<T> }[]>();
+	run(key: string, lane: string, start: () => Promise<T>): Promise<T> {
 		const list = this.runs.get(key) ?? [];
-		const same = list.find(entry => entry.purpose === purpose); if (same) return same.run;
-		const entry = { purpose, run: list.length ? Promise.all(list.map(other => other.run.catch(() => undefined))).then(start) : start() };
+		const same = list.find(entry => entry.lane === lane); if (same) return same.run;
+		const entry = { lane, run: list.length ? Promise.all(list.map(other => other.run.catch(() => undefined))).then(start) : start() };
 		this.runs.set(key, [...list, entry]);
 		const remove = () => { const rest = (this.runs.get(key) ?? []).filter(value => value !== entry); if (rest.length) this.runs.set(key, rest); else this.runs.delete(key); };
 		void entry.run.then(remove, remove);

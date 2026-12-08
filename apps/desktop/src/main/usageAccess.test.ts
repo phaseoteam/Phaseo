@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UsageAccess, UsageAccessChange } from "../shared/usageAccess";
-import { StatusRuns, UsageAccessGate, needsUsageAccessStatus, revokedRead, usageAccessRevoked } from "./usageAccess";
+import { StatusRuns, statusLane, UsageAccessGate, needsUsageAccessStatus, revokedRead, usageAccessRevoked } from "./usageAccess";
 
 function gate(initial: UsageAccess = {}) {
 	let saved = initial; const changes: UsageAccessChange[] = [];
@@ -62,6 +62,16 @@ describe("account status runs", () => {
 		expect(started).toEqual(["sign-in", "claude", "limits"]);
 		// Finished runs are forgotten, so the next check starts afresh.
 		expect(await runs.run("codex", "limits", async () => "again")).toBe("again");
+	});
+	it("a status check asked for after a grant doesn't join one that started without access", async () => {
+		const runs = new StatusRuns<string>(); let finish!: (value: string) => void;
+		const before = runs.run("claude", statusLane("status", false), () => new Promise(resolve => { finish = resolve; }));
+		const after = runs.run("claude", statusLane("status", true), async () => "limits read");
+		expect(after).not.toBe(before);
+		expect(runs.run("claude", statusLane("status", false), async () => "never")).toBe(before);
+		expect(statusLane("sign-in", true)).toBe(statusLane("sign-in", false));
+		finish("needs access");
+		expect(await Promise.all([before, after])).toEqual(["needs access", "limits read"]);
 	});
 	it("a failed check doesn't stop the one waiting behind it", async () => {
 		const runs = new StatusRuns<string>();

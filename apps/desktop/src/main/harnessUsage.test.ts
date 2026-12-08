@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { zstdCompressSync } from "node:zlib";
 import path from "node:path";
 import { claudeUsage, codexResponseUsage } from "./harnessUsage";
-import { codexSession, readTranscript, replaced, TranscriptScanner, transcriptFolders, transcriptLine, type TranscriptFile, type TranscriptUsage } from "./usageTranscripts";
+import { codexSession, readTranscript, replaced, TranscriptScanner, transcriptFiles, transcriptFolders, transcriptLine, type TranscriptFile, type TranscriptUsage } from "./usageTranscripts";
 import { usageTokens } from "../shared/usageAmounts";
 import { estimateNanos, modelMatchKey } from "../shared/usageLedger";
 
@@ -140,6 +140,36 @@ describe("harness usage", () => {
 			expect(Object.fromEntries(roots)).toEqual({ grandchild: "parent", fork: "parent", parent: "parent" });
 			// Nothing changed, so another scan reads nothing.
 			expect(await scanner.scan(true)).toBe(0);
+		} finally { rmSync(home, { recursive: true, force: true }); }
+	});
+
+	it("a revoke stops the agent's read at its next chunk and discards it, even when access is allowed again", async () => {
+		const home = mkdtempSync(path.join(tmpdir(), "phaseo-codex-")), sessions = path.join(home, "sessions");
+		try {
+			mkdirSync(sessions); writeFileSync(path.join(sessions, "a.jsonl"), "{}\n"); writeFileSync(path.join(sessions, "b.jsonl"), "{}\n");
+			const saved = new Map<string, TranscriptFile>(), keys: string[] = [], signals: AbortSignal[] = [];
+			const store = {
+				getAccounts: () => [], getProjects: () => [], addedTranscriptFolders: () => [], sessionOwners: () => new Map(),
+				transcriptFile: (file: string) => saved.get(file), saveTranscriptFile: (file: string, value: TranscriptFile) => { saved.set(file, value); },
+				recordTranscriptUsage: (rows: readonly TranscriptUsage[]) => { keys.push(...rows.map(row => row.key)); }, sumStaleQuarters: () => false,
+				threadRoots: { rootOf: () => undefined, remember() {} },
+			};
+			const row = { key: "codex:s:100", harness: "codex", at: new Date().toISOString(), sessionId: "s" } as unknown as TranscriptUsage;
+			const ref: { scanner?: TranscriptScanner } = {};
+			const readers = () => ({
+				size: 1, close() {}, sessions: async (files: readonly string[]) => files.map(() => undefined),
+				read: async (_job: unknown, onUsage: (rows: TranscriptUsage[]) => void, signal?: AbortSignal) => {
+					signals.push(signal!); ref.scanner!.revoke("codex"); onUsage([row]); signal?.throwIfAborted();
+					return { size: 3, mtimeMs: 1, offset: 3, state: {} } as TranscriptFile;
+				},
+			});
+			// Access stays allowed throughout: only the revoke (as when it is turned off and on again) stops this scan's work.
+			const scanner = ref.scanner = new TranscriptScanner(store, () => {}, { folders: () => [{ harness: "codex", directory: home }], allowed: () => true, readers });
+			expect(await scanner.scan(true)).toBe(0);
+			expect([keys, saved.size, signals.length, signals[0]?.aborted]).toEqual([[], 0, 1, true]);
+			const walk = new AbortController(); walk.abort();
+			expect(await transcriptFiles({ harness: "codex", directory: home }, 91, Date.now(), walk.signal)).toEqual([]);
+			expect(await transcriptFiles({ harness: "codex", directory: home })).toHaveLength(2);
 		} finally { rmSync(home, { recursive: true, force: true }); }
 	});
 
