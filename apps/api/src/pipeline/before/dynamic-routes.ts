@@ -329,6 +329,21 @@ export function evaluateDynamicRoute(args: EvaluationArgs): DynamicRouteEvaluati
 	return { routeId: args.policy.id, routeName: args.policy.name, routeVersion: args.policy.version, matchedRuleId: matched?.id ?? null, matchedRuleName: matched?.name ?? null, visitedNodeIds: [], action: matched?.action ?? config.defaultAction ?? {}, cacheAwareRouting: config.cacheAwareRouting !== false, sessionAffinity: config.sessionAffinity !== false };
 }
 
+/**
+ * Whether any action this route can take requires trusted execution. Work that sees the
+ * request's text before the route is evaluated (the Auto Router classifier) cannot know which
+ * branch will match, since rate and budget branches need the key's usage, so it assumes the
+ * strictest one.
+ */
+export function dynamicRouteMayRequireTrustedExecution(policy: Pick<DynamicRoutePolicy, "config">): boolean {
+	const config = normalizeDynamicRouteConfig(policy.config);
+	if (config.defaultAction?.requireTrustedExecution === true) return true;
+	if (config.nodes?.length) {
+		return config.nodes.some((node) => node.type === "model" && normalizeAction(node.data).requireTrustedExecution === true);
+	}
+	return (config.rules ?? []).some((rule) => rule.enabled && rule.action?.requireTrustedExecution === true);
+}
+
 export function applyDynamicRouteToBody(body: any, evaluation: DynamicRouteEvaluation): any {
 	const provider = body?.provider && typeof body.provider === "object" ? { ...body.provider } : {};
 	const routing = body?.routing && typeof body.routing === "object" ? { ...body.routing } : {};

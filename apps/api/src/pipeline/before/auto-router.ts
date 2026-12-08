@@ -933,7 +933,7 @@ export async function loadManagedAutoRouterCandidates(
 	let droppedForResidency = 0;
 	const unmetByDropped = new Set<AutoRouterResidencyKey>();
 	const residency = requirements?.residency;
-	if (requirements && residency && (residency.requireZeroDataRetention || residency.requiredExecutionRegion || residency.requiredDataRegion)) {
+	if (requirements && residency && (residency.requireZeroDataRetention || residency.requireTrustedExecution || residency.requiredExecutionRegion || residency.requiredDataRegion)) {
 		// Only routes that meet the request's residency requirements count, for prices and coverage too.
 		const providersBySlug = new Map(catalogue.providers.map((provider) => [provider.provider_slug, provider]));
 		const metadataOf = (route: AutoRouterCatalogue["routes"][number]) =>

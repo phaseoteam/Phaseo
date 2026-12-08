@@ -52,6 +52,7 @@ import {
 	normalizeRequestRoutingBody,
 	requestDataLimits,
 	validateProviderQualifiedModelProvider,
+	withRequestDataLimits,
 } from "../requestRouting";
 import { fetchWorkspacePolicy, applyWorkspacePolicy, providerPermittedByPolicy } from "./workspacePolicy";
 import { normalizeSvgAuthorModel, resolveSvgAuthor } from "@providers/openai/endpoints/images-svg";
@@ -71,6 +72,7 @@ import { generatePublicId } from "./genId";
 import { applyDeploymentRegionPolicy, validateRegionalTextRequest } from "./deployment-region";
 import {
     applyDynamicRouteToBody,
+    dynamicRouteMayRequireTrustedExecution,
     evaluateDynamicRoute,
     selectDynamicRouteContextModels,
     suppressDynamicRouteModelOverrides,
@@ -709,7 +711,16 @@ async function runBeforeRequest(
 		const classifierPromise = options?.autoRouterClassificationOverride
 			? Promise.resolve(options.autoRouterClassificationOverride)
 			: options?.classifyAutoRouterRequest && !options?.autoRouterModelOverride && !collectUnsupportedRoutingFields(autoRouterBody).length
-				? timer.span("classifyAutoRouterRequest", () => options.classifyAutoRouterRequest!({ endpoint, body: autoRouterBody }))
+				? timer.span("classifyAutoRouterRequest", async () => {
+					// The classifier sees the request's text before the dynamic route runs, so a route that
+					// can require trusted execution limits the classifier request too (strictest branch).
+					const policyForClassifier = await loadWorkspacePolicy();
+					const dynamicRoute = "error" in policyForClassifier ? null : policyForClassifier.value.dynamicRoute;
+					const classifierBody = dynamicRoute && dynamicRouteMayRequireTrustedExecution(dynamicRoute)
+						? withRequestDataLimits(autoRouterBody, { require_trusted_execution: true })
+						: autoRouterBody;
+					return options.classifyAutoRouterRequest!({ endpoint, body: classifierBody });
+				})
 					.catch((error) => {
 						console.warn("[beforeRequest] auto_router_classifier_failed", {
 							workspaceId,
