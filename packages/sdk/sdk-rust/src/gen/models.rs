@@ -365,6 +365,7 @@ pub struct AudioTranscriptionRequest {
 	pub model: String,
 	pub models: Option<Vec<String>>,
 	pub provider: Option<HashMap<String, String>>,
+	pub transcript_mode: Option<String>,
 }
 
 pub struct AudioTranscriptionResponse {

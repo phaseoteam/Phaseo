@@ -641,6 +641,8 @@ class AudioTranscriptionRequest
 	public $models;
 	/** @var array<string, mixed>|null */
 	public $provider;
+	/** @var string|null */
+	public $transcript_mode;
 }
 
 class AudioTranscriptionResponse

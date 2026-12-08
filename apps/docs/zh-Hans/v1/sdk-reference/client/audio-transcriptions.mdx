@@ -242,6 +242,7 @@ println!("{}", response.body["text"]);
 | `response_format` | `json`、`text`、`srt`、`verbose_json`、`vtt` 或 `diarized_json`。 |
 | `timestamp_granularities` | `word` 和/或 `segment`。 |
 | `stream` | 在模型支持时，边生成边流式输出转写文本。 |
+| `transcript_mode` | 仅限 Cohere Transcribe 模型：`verbatim`（按原话）或 `clean`（去除填充词和说错重来的部分）。`clean` 需要 Cohere Transcribe 2。 |
 
 完整的 schema 见 [Transcriptions API 参考](/zh-Hans/v1/api-reference/endpoint/audio-transcriptions)。
 

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { IRChatRequest } from "@core/ir";
+import type { IRChatRequest, IRChatResponse } from "@core/ir";
+import { openReasoningState, sealReasoningState } from "@core/reasoning-state";
+import { encodeOpenAIChatResponse } from "@protocols/openai-chat/encode";
 import type { ExecutorExecuteArgs } from "@executors/types";
 import { setupRuntimeFromEnv, teardownTestRuntime } from "../../../../tests/helpers/runtime";
 import { executor } from "./index";
@@ -107,5 +109,144 @@ describe("SubQ Savant text executor", () => {
 		});
 		expect(result.upstream.status).toBe(200);
 		expect(JSON.stringify(body.messages)).toContain("data:image/png;base64,iVBORw0KGgo=");
+	});
+});
+
+// Live Savant replies carry `message.reasoning` as an opaque token ("rt1.0.…"), not
+// the readable text the docs describe (https://docs.subq.ai/endpoints/chat-completions-api/).
+const TOKEN = "rt1.0.71wJyCpuQk8sZ0aGVsbG8tb3BhcXVlLXJlYXNvbmluZw";
+
+function sse(frames: unknown[]): Response {
+	const body = frames.map((frame) => `data: ${typeof frame === "string" ? frame : JSON.stringify(frame)}\n\n`).join("");
+	return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+}
+
+function streamChunk(delta: Record<string, unknown>, finish: string | null = null) {
+	return { id: "chatcmpl-subq", object: "chat.completion.chunk", created: 1765000000, model: "subq-savant-1.4", choices: [{ index: 0, delta, finish_reason: finish }] };
+}
+
+async function readAll(stream: ReadableStream<Uint8Array>): Promise<string> {
+	return await new Response(stream).text();
+}
+
+function dataFrames(text: string): any[] {
+	return text.split(/\n\n/).map((frame) => frame.split("\n").find((line) => line.startsWith("data: "))?.slice(6))
+		.filter((data): data is string => Boolean(data) && data !== "[DONE]")
+		.map((data) => { try { return JSON.parse(data); } catch { return null; } })
+		.filter(Boolean);
+}
+
+describe("SubQ Savant encrypted reasoning", () => {
+	it("returns the opaque token as sealed encrypted reasoning, not as reasoning text", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({
+			id: "chatcmpl-subq", object: "chat.completion", created: 1765000000, model: "subq-savant-1.4",
+			choices: [{ index: 0, message: { role: "assistant", content: "Done.", reasoning: TOKEN }, finish_reason: "stop" }],
+			usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+		}));
+		const result = await executor(argsFor());
+		expect(result.kind).toBe("completed");
+		const ir = (result as any).ir as IRChatResponse;
+		const reasoning = ir.choices[0].message.content.find((part) => part.type === "reasoning_text") as any;
+		expect(reasoning).toMatchObject({ text: "", encryptedContent: TOKEN, reasoningFormat: "subquadratic-v1" });
+
+		const encoded = encodeOpenAIChatResponse(ir, "req_subq_savant") as any;
+		const message = encoded.choices[0].message;
+		expect(message.content).toBe("Done.");
+		expect(JSON.stringify([message.reasoning_content, message.reasoning])).not.toContain("rt1.0.");
+		expect(message.reasoning_details).toHaveLength(1);
+		expect(message.reasoning_details[0]).toMatchObject({ type: "reasoning.encrypted", format: "subquadratic-v1" });
+		expect(openReasoningState(message.reasoning_details[0].data)).toMatchObject({
+			format: "subquadratic-v1", kind: "encrypted", value: TOKEN, provider: "subquadratic",
+		});
+	});
+
+	it("leaves plain-text reasoning readable", async () => {
+		const { result } = await send();
+		const ir = (result as any).ir as IRChatResponse;
+		expect(ir.choices[0].message.content.find((part) => part.type === "reasoning_text")).toMatchObject({ text: "Read it." });
+	});
+
+	it("never sends the token back to SubQ on the next turn", async () => {
+		const sealed = sealReasoningState({ format: "subquadratic-v1", kind: "encrypted", value: TOKEN, provider: "subquadratic", model: "subquadratic/subq-savant-1.4" });
+		const opened = openReasoningState(sealed)!;
+		const { body } = await send({
+			messages: [
+				{ role: "user", content: [{ type: "text", text: "Hi" }] },
+				{ role: "assistant", content: [{ type: "reasoning_text", text: "", encryptedContent: opened.value, reasoningFormat: opened.format }, { type: "text", text: "Hello." }] },
+				{ role: "user", content: [{ type: "text", text: "Again" }] },
+			],
+		});
+		expect(JSON.stringify(body)).not.toContain("rt1.0.");
+		expect(body.messages[1]).toMatchObject({ role: "assistant", content: "Hello." });
+	});
+
+	it("streams the token, split across deltas, as one sealed encrypted entry to Chat clients", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => sse([
+			streamChunk({ role: "assistant", reasoning: TOKEN.slice(0, 20) }),
+			streamChunk({ reasoning: TOKEN.slice(20) }),
+			streamChunk({ content: "Done" }),
+			streamChunk({ content: "." }, "stop"),
+			{ id: "chatcmpl-subq", object: "chat.completion.chunk", created: 1765000000, model: "subq-savant-1.4", choices: [], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } },
+			"[DONE]",
+		]));
+		const result = await executor(argsFor({ stream: true }));
+		expect(result.kind).toBe("stream");
+		const text = await readAll((result as any).stream);
+		// The token appears only inside the sealed reasoning_details entry.
+		expect(text.replace(/"data":"phx1.[^"]+"/g, "")).not.toContain("rt1.0.");
+		const deltas = dataFrames(text).map((frame) => frame.choices?.[0]?.delta).filter(Boolean);
+		expect(deltas.map((delta) => delta.content ?? "").join("")).toBe("Done.");
+		expect(deltas.some((delta) => delta.reasoning || delta.reasoning_content)).toBe(false);
+		const details = deltas.flatMap((delta) => delta.reasoning_details ?? []);
+		expect(details).toHaveLength(1);
+		expect(details[0]).toMatchObject({ type: "reasoning.encrypted", format: "subquadratic-v1" });
+		expect(openReasoningState(details[0].data)).toMatchObject({ format: "subquadratic-v1", kind: "encrypted", value: TOKEN });
+	});
+
+	it("holds back a split token prefix until it completes", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => sse([
+			streamChunk({ role: "assistant", reasoning: "rt1" }),
+			streamChunk({ reasoning: ".0.payload" }),
+			streamChunk({ content: "Done." }, "stop"),
+			"[DONE]",
+		]));
+		const result = await executor(argsFor({ stream: true }));
+		const text = await readAll((result as any).stream);
+		const deltas = dataFrames(text).map((frame) => frame.choices?.[0]?.delta).filter(Boolean);
+		expect(deltas.some((delta) => delta.reasoning || delta.reasoning_content)).toBe(false);
+		const details = deltas.flatMap((delta) => delta.reasoning_details ?? []);
+		expect(details).toHaveLength(1);
+		expect(openReasoningState(details[0].data)).toMatchObject({ format: "subquadratic-v1", kind: "encrypted", value: "rt1.0.payload" });
+	});
+
+	it("releases held-back text as plain reasoning when it is not the token prefix", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => sse([
+			streamChunk({ role: "assistant", reasoning: "rt1" }),
+			streamChunk({ reasoning: " rows to check." }),
+			streamChunk({ reasoning: "r" }),
+			streamChunk({ content: "Done." }, "stop"),
+			"[DONE]",
+		]));
+		const result = await executor(argsFor({ stream: true }));
+		const text = await readAll((result as any).stream);
+		const deltas = dataFrames(text).map((frame) => frame.choices?.[0]?.delta).filter(Boolean);
+		expect(deltas.map((delta) => delta.reasoning ?? delta.reasoning_content ?? "").join("")).toBe("rt1 rows to check.r");
+		expect(deltas.flatMap((delta) => delta.reasoning_details ?? []).filter((detail: any) => detail.type === "reasoning.encrypted")).toHaveLength(0);
+	});
+
+	it("streams the token to Responses clients as the reasoning item's encrypted_content", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () => sse([
+			streamChunk({ role: "assistant", reasoning: TOKEN }),
+			streamChunk({ content: "Done." }, "stop"),
+			"[DONE]",
+		]));
+		const result = await executor({ ...argsFor({ stream: true }), endpoint: "responses", protocol: "openai.responses" } as ExecutorExecuteArgs);
+		const text = await readAll((result as any).stream);
+		expect(text).not.toContain("response.reasoning_text.delta");
+		const completed = dataFrames(text).find((frame) => frame?.response?.status === "completed")?.response;
+		const item = completed.output.find((entry: any) => entry.type === "reasoning");
+		expect(item.content ?? []).toEqual([]);
+		expect(openReasoningState(item.encrypted_content)).toMatchObject({ format: "subquadratic-v1", value: TOKEN });
+		expect(completed.output.find((entry: any) => entry.type === "message").content[0].text).toBe("Done.");
 	});
 });

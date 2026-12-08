@@ -241,6 +241,7 @@ Field names are the form fields (or JSON fields for a URL source) in every langu
 | `response_format` | `json`, `text`, `srt`, `verbose_json`, `vtt` or `diarized_json`. |
 | `timestamp_granularities` | `word` and/or `segment`. |
 | `stream` | Stream the transcript as it is produced, where the model supports it. |
+| `transcript_mode` | Cohere Transcribe models only: `verbatim` (as spoken) or `clean` (filler words and false starts removed). `clean` needs Cohere Transcribe 2. |
 
 The full schema is in the [Transcriptions API reference](/v1/api-reference/endpoint/audio-transcriptions).
 

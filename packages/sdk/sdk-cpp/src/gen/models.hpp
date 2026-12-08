@@ -364,6 +364,7 @@ struct AudioTranscriptionRequest {
 	std::string model;
 	std::vector<std::string> models;
 	std::map<std::string, std::any> provider;
+	std::any transcript_mode;
 };
 
 struct AudioTranscriptionResponse {
