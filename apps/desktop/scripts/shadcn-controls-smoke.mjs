@@ -195,7 +195,10 @@ app.whenReady().then(async () => {
     await run(`window.__auditType(${popup}.querySelector('[role=combobox]'),'owned model 999')`);
     await wait(`${items}[0]?.textContent.includes('Owned model 999')`);
     await run(`${items}[0].click()`);
-    await wait(`!${popup}&&document.querySelector('main form [aria-label="Choose model"]').textContent.includes('Owned model 999')`);
+    // A click keeps the picker open for the model's settings; Escape closes it.
+    await wait(`Boolean(${popup})&&document.querySelector('main form [aria-label="Choose model"]').textContent.includes('Owned model 999')`);
+    key("Escape");
+    await wait(`!${popup}`);
     await run("window.__auditModelSetting('Reasoning','High')");
     await run("window.__auditModelSetting('Fast mode','Fast')");
     await wait("window.__auditModelSettings()==='High'&&Boolean(document.querySelector('main form button[aria-label=\"Choose model\"] [aria-label=\"Fast\"]'))");
@@ -235,7 +238,9 @@ app.whenReady().then(async () => {
     await wait(`${items}[0]?.textContent.trim().startsWith('Anthropic: Owned model 0')`);
     await run(`${items}[0].click()`);
     // The button names the effort after the model, so compare the model name alone.
-    await wait(`!${popup}&&window.__auditModelName()==='Owned model 0'`);
+    await wait(`window.__auditModelName()==='Owned model 0'`);
+    key("Escape");
+    await wait(`!${popup}`);
     await run("window.__auditType(document.querySelector('main [aria-label=Message]'),'Keep my first message')");
     await wait("!document.querySelector('main form [aria-label=Send]').disabled");
     await run("document.querySelector('main form [aria-label=Send]').click()");
@@ -258,6 +263,8 @@ app.whenReady().then(async () => {
     await wait("Array.from(document.querySelectorAll('#model-picker-list [role=option]')).some(option=>option.textContent.includes('Owned model 999'))");
     await run("Array.from(document.querySelectorAll('#model-picker-list [role=option]')).find(option=>option.textContent.includes('Owned model 999')).click()");
     await wait("JSON.parse(localStorage.getItem('phaseo.desktop.modelPreferences')).defaultSelection?.model==='owned-model-999'");
+    key("Escape");
+    await wait(`!${popup}`);
     await run("window.__auditCloseSettings()");
     await run("window.dispatchEvent(new KeyboardEvent('keydown',{key:'n',ctrlKey:true,bubbles:true}))");
     await wait("window.__auditChatTitle()===undefined&&window.__auditModelName()==='Owned model 999'");
