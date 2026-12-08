@@ -25,7 +25,24 @@
 //   against the link's last box once the page has replaced the link, so it never
 //   jumps to the corner of the screen. A link the page replaced closes its card
 //   and never opens one.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+// - The cards never take the page down. They sit in the root document, so a
+//   thrown error would reach the root error page. A card chunk that fails to
+//   load (a tab opened before a deploy asks for a file the deploy removed) is
+//   retried once, then cards stay off until the next page load. A card that
+//   throws while rendering closes, and the next hover tries again.
+import {
+	Component,
+	lazy,
+	Suspense,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	type ComponentProps,
+	type ComponentType,
+	type ReactNode,
+} from "react";
 import { useLocation } from "@tanstack/react-router";
 import { entityLinkFromTarget, type EntityLink } from "@/lib/entityCards/entityLink";
 import { cachedEntityCard, loadEntityCard, type EntityCard } from "./entityCardData";
@@ -35,8 +52,38 @@ export const OPEN_DELAY_MS = 450;
 export const SWITCH_DELAY_MS = 120;
 export const CLOSE_DELAY_MS = 200;
 
+type PopupModule = typeof import("./EntityCardPopup");
+type Popup = ComponentType<ComponentProps<PopupModule["default"]>>;
+const NoPopup: Popup = () => null;
+
+/** Loads the card UI, retrying once; a chunk that still fails leaves cards off instead of throwing. */
+export function loadPopupSafely(load: () => Promise<PopupModule>): Promise<{ default: Popup }> {
+	return load()
+		.catch(() => load())
+		.then((module) => ({ default: module.default }))
+		.catch(() => ({ default: NoPopup }));
+}
+
 const loadPopup = () => import("./EntityCardPopup");
-const EntityCardPopup = lazy(loadPopup);
+const EntityCardPopup = lazy(() => loadPopupSafely(loadPopup));
+
+/** Catches anything a card throws, so a broken card closes instead of reaching the root error page. */
+class CardErrorBoundary extends Component<{ resetKey: unknown; children: ReactNode }, { failed: boolean; resetKey: unknown }> {
+	state = { failed: false, resetKey: this.props.resetKey };
+
+	static getDerivedStateFromError() {
+		return { failed: true };
+	}
+
+	static getDerivedStateFromProps(props: { resetKey: unknown }, state: { failed: boolean; resetKey: unknown }) {
+		// A new hover target gets a fresh try.
+		return props.resetKey === state.resetKey ? null : { failed: false, resetKey: props.resetKey };
+	}
+
+	render() {
+		return this.state.failed ? null : this.props.children;
+	}
+}
 
 const CARD = "[data-entity-card]";
 /** The second card, opened from a link inside the first. */
@@ -357,10 +404,12 @@ export function EntityCardsController({ pathname }: { pathname: string }) {
 
 	if (!popupLoaded) return null;
 	return (
-		<Suspense fallback={null}>
-			<CardLevel target={target} nested={false} onClose={hide} />
-			<CardLevel target={nested} nested onClose={closeNested} />
-		</Suspense>
+		<CardErrorBoundary resetKey={target?.element}>
+			<Suspense fallback={null}>
+				<CardLevel target={target} nested={false} onClose={hide} />
+				<CardLevel target={nested} nested onClose={closeNested} />
+			</Suspense>
+		</CardErrorBoundary>
 	);
 }
 
