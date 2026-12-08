@@ -13,7 +13,7 @@ describe("usage meters", () => {
 		expect(markup).toContain("Sign-in status unavailable"); expect(markup).toContain("Codex did not provide usage limits."); expect(markup).not.toContain("% left");
 	});
 	it("says who is signed in, on which plan and how, as a sentence", () => {
-		const text = (status: Parameters<typeof UsageMeters>[0]["status"]) => renderToStaticMarkup(<UsageMeters status={status} />).replace(/<[^>]+>/g, "");
+		const text = (status: Parameters<typeof UsageMeters>[0]["status"]) => renderToStaticMarkup(<UsageMeters status={status} />).split(/[<>]/).filter((_, index) => index % 2 === 0).join(""); // The text between tags, read from React's own markup.
 		const signedIn = text({ checkedAt: "2026-10-03T12:00:00Z", authenticated: true, identity: "person@example.invalid", plan: "Claude Max", method: "claude.ai" });
 		expect(signedIn).toContain("Signed in as person@example.invalid on Claude Max, using claude.ai"); expect(signedIn).not.toContain("·");
 		expect(text({ checkedAt: "2026-10-03T12:00:00Z", authenticated: true, plan: "Claude Max" })).toContain("Signed in on Claude Max");
