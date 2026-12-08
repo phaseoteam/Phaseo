@@ -224,6 +224,29 @@ describe("buildEndpointModels", () => {
 		expect(buildEndpointModels(catalogue, "embeddings", ["dimensions"])[0].providers.map((p) => p.id)).toEqual(["openai"]);
 		expect(buildEndpointModels(catalogue, "embeddings", ["voice"])).toEqual([]);
 	});
+
+	it("leaves pricing empty when the endpoint has no price, instead of showing another endpoint's", () => {
+		const chatPriceOnly = {
+			...chatAndTranscribeModel,
+			provider_pricing: { openai: pricing({ input_text_tokens: ["openai", "2.5", 1_000_000] }) },
+			provider_endpoint_pricing: {
+				openai: { "chat.completions": pricing({ input_text_tokens: ["openai", "2.5", 1_000_000] }) },
+			},
+		};
+		const [item] = buildEndpointModels([chatPriceOnly], "audio.transcriptions");
+		expect(item.providers[0].pricing).toEqual({ pricing_plan: "standard", meters: {} });
+		expect(item.pricing).toEqual({ pricing_plan: "standard", meters: {} });
+	});
+
+	it("falls back to provider-wide pricing for cached catalogues without the per-endpoint map", () => {
+		const legacy = {
+			...embedModel,
+			provider_pricing: { openai: pricing({ input_text_tokens: ["openai", "0.02", 1_000_000] }) },
+			provider_endpoint_pricing: undefined,
+		} as unknown as typeof embedModel;
+		const [item] = buildEndpointModels([legacy], "embeddings");
+		expect(item.providers.find((p) => p.id === "openai")?.pricing.meters.input_text_tokens?.price_per_unit).toBe("0.02");
+	});
 });
 
 describe("endpoint model routes", () => {

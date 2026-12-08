@@ -104,7 +104,10 @@ function providerView(model: CatalogueModel, provider: ProviderInfo, list: Endpo
     const pricingSummaries = endpoints
         .map((endpoint) => endpointPricing[endpoint])
         .filter((summary): summary is PricingSummary => Boolean(summary));
-    const fallbackPricing = model.provider_pricing?.[provider.api_provider_id];
+    // Provider-wide pricing spans every operation (e.g. chat token rates), so it is only a safe stand-in for
+    // older cached catalogue objects that predate the per-endpoint map. When the map exists but has no entry
+    // for these endpoints, the price is unknown and stays empty.
+    const fallbackPricing = model.provider_endpoint_pricing ? undefined : model.provider_pricing?.[provider.api_provider_id];
     return {
         info: provider,
         endpoints: unionSorted(endpoints.flatMap(publicPathsFor).filter((path) =>
