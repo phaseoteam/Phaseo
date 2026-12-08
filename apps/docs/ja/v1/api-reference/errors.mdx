@@ -127,6 +127,7 @@ icon: "bug"
 | `pricing_not_configured` | `402` | このモデルのどのプロバイダーにも料金が設定されていません（理由 `no_provider_pricing`）。 | 別のモデルを選びます。 |
 | `guardrail_blocked` | `403` | ガードレールまたはアクセスポリシーがリクエストをブロックしました。 | リクエストまたはガードレールを変更します。 |
 | `model_region_unavailable` | `403` | 必要なリージョン、または呼び出し元の場所からモデルを提供するプロバイダーがありません。 | リージョンの要件を緩めるか、別のモデルを選びます。 |
+| `trusted_execution_unavailable` | `403` | リクエストが信頼できる実行を要求していますが、モデルのどのルートも信頼できる実行環境で動作していません (理由 `no_trusted_execution_provider`)。 | 信頼できる実行ルートを持つモデルを選ぶか、`provider.require_trusted_execution` を外します。 |
 | `not_found` | `404` | エンドポイントまたはリソースが存在しません。 | パスと ID を確認します。 |
 | `not_ready` | `409` | ジョブの結果がまだ準備できていません。 | ジョブのステータスをポーリングします。 |
 | `model_retired` | `410` | モデルは提供終了となり、提供するプロバイダーがありません。 | `replacement_model` に切り替えます。[下記](#when-a-model-is-retired)を参照してください。 |

@@ -849,13 +849,16 @@ async function runBeforeRequest(
 			if (unmetRequirements) {
 				// The same error a chosen model gets from the routing gate, so callers
 				// can tell a residency requirement apart from no model at all.
+				const onlyTrustedExecution = Object.keys(unmetRequirements.unmet).join() === "trusted_execution";
 				return {
 					ok: false,
-					response: err("model_region_unavailable", {
+					response: err(onlyTrustedExecution ? "trusted_execution_unavailable" : "model_region_unavailable", {
 						model,
-						reason: "no_provider_meets_residency_requirements",
+						reason: onlyTrustedExecution ? "no_trusted_execution_provider" : "no_provider_meets_residency_requirements",
 						description: unmetRequirements.description,
-						action: "Relax the residency requirements, or choose a model that meets them.",
+						action: onlyTrustedExecution
+							? "Choose a model with a trusted execution route, or remove provider.require_trusted_execution."
+							: "Relax the residency requirements, or choose a model that meets them.",
 						unmet_requirements: unmetRequirements.unmet,
 						routing_diagnostics: { autoRouter: { candidates: selection.candidates } },
 						request_id: requestId,

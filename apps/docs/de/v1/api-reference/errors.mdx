@@ -127,6 +127,7 @@ Fehler auf `/v1/messages` verwenden denselben Body, sodass auch Anthropic-SDKs `
 | `pricing_not_configured` | `402` | Kein Anbieter für dieses Modell hat Preise hinterlegt (Grund `no_provider_pricing`). | Wähle ein anderes Modell. |
 | `guardrail_blocked` | `403` | Eine Guardrail oder Zugriffsrichtlinie hat die Anfrage blockiert. | Ändere die Anfrage oder die Guardrail. |
 | `model_region_unavailable` | `403` | Kein Anbieter stellt das Modell in der geforderten Region oder vom Standort des Aufrufers aus bereit. | Lockere die Regionsvorgabe oder wähle ein anderes Modell. |
+| `trusted_execution_unavailable` | `403` | Die Anfrage verlangt vertrauenswürdige Ausführung, und keine Route des Modells läuft in einer vertrauenswürdigen Ausführungsumgebung (Grund `no_trusted_execution_provider`). | Wähle ein Modell mit einer Route mit vertrauenswürdiger Ausführung oder entferne `provider.require_trusted_execution`. |
 | `not_found` | `404` | Der Endpunkt oder die Ressource existiert nicht. | Prüfe Pfad und ID. |
 | `not_ready` | `409` | Die Ergebnisse eines Jobs sind noch nicht fertig. | Frage den Status des Jobs ab. |
 | `model_retired` | `410` | Das Modell wurde eingestellt und kein Anbieter stellt es mehr bereit. | Wechsle zu `replacement_model`. Siehe [unten](#when-a-model-is-retired). |

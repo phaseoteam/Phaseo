@@ -13062,15 +13062,15 @@
 			"hi": "सूचीबद्ध प्रदाताओं में प्रति मीटर सबसे कम कीमत।",
 			"ar": "أدنى سعر لكل عدّاد بين المزوّدين المدرجين."
 		},
-		"Restrict routing to provider routes that run requests in a hardware-attested trusted execution environment. Returns 403 model_region_unavailable when the model has none.": {
-			"es": "Restringir el enrutamiento a las rutas de proveedor que ejecutan las solicitudes en un entorno de ejecución de confianza con atestación por hardware. Devuelve 403 model_region_unavailable cuando el modelo no tiene ninguna.",
-			"fr": "Limiter le routage aux routes de fournisseur qui exécutent les requêtes dans un environnement d'exécution de confiance attesté par le matériel. Renvoie 403 model_region_unavailable lorsque le modèle n'en a aucune.",
-			"de": "Das Routing auf Anbieterrouten beschränken, die Anfragen in einer hardwarebeglaubigten vertrauenswürdigen Ausführungsumgebung verarbeiten. Gibt 403 model_region_unavailable zurück, wenn das Modell keine solche Route hat.",
-			"pt-BR": "Restringir o roteamento às rotas de provedor que executam as solicitações em um ambiente de execução confiável com atestação por hardware. Retorna 403 model_region_unavailable quando o modelo não tem nenhuma.",
-			"ja": "ハードウェアで証明された信頼できる実行環境でリクエストを実行するプロバイダールートにルーティングを限定します。該当するルートがモデルにない場合は 403 model_region_unavailable を返します。",
-			"zh-Hans": "将路由限制为在经硬件证明的可信执行环境中运行请求的提供商路由。如果模型没有此类路由，则返回 403 model_region_unavailable。",
-			"hi": "रूटिंग को उन प्रदाता रूट तक सीमित करें जो अनुरोधों को हार्डवेयर-सत्यापित विश्वसनीय निष्पादन परिवेश में चलाते हैं। मॉडल के पास ऐसा कोई रूट न होने पर 403 model_region_unavailable लौटाता है।",
-			"ar": "قصر التوجيه على مسارات المزوّدين التي تشغّل الطلبات داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد. يُرجع 403 model_region_unavailable عندما لا يملك النموذج أيًّا منها."
+		"Restrict routing to provider routes that run requests in a hardware-attested trusted execution environment. Returns 403 trusted_execution_unavailable when the model has none.": {
+			"es": "Restringir el enrutamiento a las rutas de proveedor que ejecutan las solicitudes en un entorno de ejecución de confianza con atestación por hardware. Devuelve 403 trusted_execution_unavailable cuando el modelo no tiene ninguna.",
+			"fr": "Limiter le routage aux routes de fournisseur qui exécutent les requêtes dans un environnement d'exécution de confiance attesté par le matériel. Renvoie 403 trusted_execution_unavailable lorsque le modèle n'en a aucune.",
+			"de": "Das Routing auf Anbieterrouten beschränken, die Anfragen in einer hardwarebeglaubigten vertrauenswürdigen Ausführungsumgebung verarbeiten. Gibt 403 trusted_execution_unavailable zurück, wenn das Modell keine solche Route hat.",
+			"pt-BR": "Restringir o roteamento às rotas de provedor que executam as solicitações em um ambiente de execução confiável com atestação por hardware. Retorna 403 trusted_execution_unavailable quando o modelo não tem nenhuma.",
+			"ja": "ハードウェアで証明された信頼できる実行環境でリクエストを実行するプロバイダールートにルーティングを限定します。該当するルートがモデルにない場合は 403 trusted_execution_unavailable を返します。",
+			"zh-Hans": "将路由限制为在经硬件证明的可信执行环境中运行请求的提供商路由。如果模型没有此类路由，则返回 403 trusted_execution_unavailable。",
+			"hi": "रूटिंग को उन प्रदाता रूट तक सीमित करें जो अनुरोधों को हार्डवेयर-सत्यापित विश्वसनीय निष्पादन परिवेश में चलाते हैं। मॉडल के पास ऐसा कोई रूट न होने पर 403 trusted_execution_unavailable लौटाता है।",
+			"ar": "قصر التوجيه على مسارات المزوّدين التي تشغّل الطلبات داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد. يُرجع 403 trusted_execution_unavailable عندما لا يملك النموذج أيًّا منها."
 		},
 		"Whether this route runs requests in a hardware-attested trusted execution environment, so it can serve requests that set provider.require_trusted_execution.": {
 			"es": "Indica si esta ruta ejecuta las solicitudes en un entorno de ejecución de confianza con atestación por hardware, de modo que puede atender solicitudes que establecen provider.require_trusted_execution.",

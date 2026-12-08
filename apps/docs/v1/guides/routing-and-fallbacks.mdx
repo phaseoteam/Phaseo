@@ -133,7 +133,7 @@ This turns off cross-provider fallback for the request. Suffixes stay part of th
 
 Set `provider.require_trusted_execution` to `true` to run a request only on provider routes that execute inside a hardware-attested trusted execution environment (TEE), such as Venice's end-to-end encrypted routes. `tee: true` is accepted as a short form.
 
-Each route listed by `GET /v1/models/{author}/{slug}/endpoints` has a `trusted_execution` field that shows whether it qualifies. If none of a model's routes do, the request fails with `403 model_region_unavailable` before any provider is called, with reason `no_trusted_execution_provider` and `unmet_requirements.trusted_execution: true`. Responses to these requests are never stored in the response cache.
+Each route listed by `GET /v1/models/{author}/{slug}/endpoints` has a `trusted_execution` field that shows whether it qualifies. If none of a model's routes do, the request fails with `403 trusted_execution_unavailable` before any provider is called, with reason `no_trusted_execution_provider` and `unmet_requirements.trusted_execution: true`. Responses to these requests are never stored in the response cache.
 
 To require it for every request on an API key, set `requireTrustedExecution: true` on an action of a dynamic route attached to that key, with the `/v1/routing/dynamic-routes` API. A request can't turn it off.
 

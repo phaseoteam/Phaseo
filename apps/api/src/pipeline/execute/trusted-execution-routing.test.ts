@@ -157,7 +157,7 @@ describe("trusted execution routing preference", () => {
 		expect(result.ranked.map((entry) => entry.candidate.providerId)).toEqual(["venice-e2ee"]);
 	});
 
-	it("returns a 403 that names the trusted execution requirement when no offer qualifies", async () => {
+	it("returns 403 trusted_execution_unavailable when no offer qualifies", async () => {
 		const routed = await routeProviders(
 			[candidate("venice"), candidate("other")],
 			routeCtx({ provider: { require_trusted_execution: true } }),
@@ -177,7 +177,7 @@ describe("trusted execution routing preference", () => {
 		expect(result.response.status).toBe(403);
 		const payload = await result.response.json();
 		expect(payload).toMatchObject({
-			error: "model_region_unavailable",
+			error: "trusted_execution_unavailable",
 			reason: "no_trusted_execution_provider",
 			unmet_requirements: { trusted_execution: true },
 		});
@@ -203,6 +203,8 @@ describe("trusted execution routing preference", () => {
 		const result = await guardAllFailed(ctx, makeTiming());
 		if (result.ok) throw new Error("expected failure");
 		const payload = await result.response.json();
+		// With other unmet requirements it stays the residency error and lists them all.
+		expect(payload.error).toBe("model_region_unavailable");
 		expect(payload.reason).toBe("no_provider_meets_residency_requirements");
 		expect(payload.unmet_requirements).toEqual({ execution_region: "eu", trusted_execution: true });
 	});

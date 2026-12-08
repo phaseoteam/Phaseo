@@ -11254,7 +11254,7 @@ components:
         require_trusted_execution:
           type: boolean
           nullable: true
-          description: 将路由限制为在经硬件证明的可信执行环境中运行请求的提供商路由。如果模型没有此类路由，则返回 403 model_region_unavailable。
+          description: 将路由限制为在经硬件证明的可信执行环境中运行请求的提供商路由。如果模型没有此类路由，则返回 403 trusted_execution_unavailable。
         data_collection:
           type: string
           nullable: true

@@ -11254,7 +11254,7 @@ components:
         require_trusted_execution:
           type: boolean
           nullable: true
-          description: Limiter le routage aux routes de fournisseur qui exécutent les requêtes dans un environnement d'exécution de confiance attesté par le matériel. Renvoie 403 model_region_unavailable lorsque le modèle n'en a aucune.
+          description: Limiter le routage aux routes de fournisseur qui exécutent les requêtes dans un environnement d'exécution de confiance attesté par le matériel. Renvoie 403 trusted_execution_unavailable lorsque le modèle n'en a aucune.
         data_collection:
           type: string
           nullable: true

@@ -11254,7 +11254,7 @@ components:
         require_trusted_execution:
           type: boolean
           nullable: true
-          description: Restringir el enrutamiento a las rutas de proveedor que ejecutan las solicitudes en un entorno de ejecución de confianza con atestación por hardware. Devuelve 403 model_region_unavailable cuando el modelo no tiene ninguna.
+          description: Restringir el enrutamiento a las rutas de proveedor que ejecutan las solicitudes en un entorno de ejecución de confianza con atestación por hardware. Devuelve 403 trusted_execution_unavailable cuando el modelo no tiene ninguna.
         data_collection:
           type: string
           nullable: true

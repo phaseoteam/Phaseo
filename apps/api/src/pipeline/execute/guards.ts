@@ -603,11 +603,14 @@ export async function guardAllFailed(
             ...(zeroDataRetention ? { zero_data_retention: true } : {}),
             ...(trustedExecution ? { trusted_execution: true } : {}),
         };
+        // Trusted execution alone is not a residency problem, so it has its own code.
+        // With other unmet requirements the residency error lists it beside them.
+        const errorCode = onlyTrustedExecution ? "trusted_execution_unavailable" : "model_region_unavailable";
         if (isStealthRequest(ctx)) {
             return {
                 ok: false,
                 response: json({
-                    error: "model_region_unavailable",
+                    error: errorCode,
                     status_code: 403,
                     error_origin: "gateway",
                     responsibility: "user",
@@ -623,7 +626,7 @@ export async function guardAllFailed(
         }
         return {
             ok: false,
-            response: err("model_region_unavailable", {
+            response: err(errorCode, {
                 reason: onlyExecutionRegion
                     ? "no_provider_in_required_region"
                     : onlyTrustedExecution

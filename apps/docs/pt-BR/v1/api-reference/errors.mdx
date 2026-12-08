@@ -127,6 +127,7 @@ Os erros em `/v1/messages` usam o mesmo corpo, então os SDKs da Anthropic tamb�
 | `pricing_not_configured` | `402` | Nenhum provedor deste modelo tem preços (motivo `no_provider_pricing`). | Escolha outro modelo. |
 | `guardrail_blocked` | `403` | Uma proteção ou política de acesso bloqueou a solicitação. | Mude a solicitação ou a proteção. |
 | `model_region_unavailable` | `403` | Nenhum provedor atende o modelo na região exigida, ou a partir da localização do chamador. | Flexibilize o requisito de região ou escolha outro modelo. |
+| `trusted_execution_unavailable` | `403` | A solicitação exige execução confiável e nenhuma rota do modelo é executada em um ambiente de execução confiável (motivo `no_trusted_execution_provider`). | Escolha um modelo com uma rota de execução confiável ou remova `provider.require_trusted_execution`. |
 | `not_found` | `404` | O endpoint ou o recurso não existe. | Verifique o caminho e o ID. |
 | `not_ready` | `409` | Os resultados de uma tarefa ainda não estão prontos. | Consulte o status da tarefa. |
 | `model_retired` | `410` | O modelo foi aposentado e nenhum provedor o atende. | Mude para `replacement_model`. Veja [abaixo](#when-a-model-is-retired). |

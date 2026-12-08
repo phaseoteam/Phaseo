@@ -26,6 +26,7 @@ export type ErrorCode =
     | "guardrail_blocked"
     | "unsupported_model_or_endpoint"
     | "model_region_unavailable"
+    | "trusted_execution_unavailable"
     | "model_retired"
     | "workspace_restricted";
 
@@ -125,6 +126,7 @@ const STATUS: Record<ErrorCode, number> = {
     guardrail_blocked: 403,
     unsupported_model_or_endpoint: 400,
     model_region_unavailable: 403,
+    trusted_execution_unavailable: 403,
     model_retired: 410,
     workspace_restricted: 403,
 };

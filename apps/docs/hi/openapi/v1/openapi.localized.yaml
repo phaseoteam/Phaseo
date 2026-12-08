@@ -11254,7 +11254,7 @@ components:
         require_trusted_execution:
           type: boolean
           nullable: true
-          description: रूटिंग को उन प्रदाता रूट तक सीमित करें जो अनुरोधों को हार्डवेयर-सत्यापित विश्वसनीय निष्पादन परिवेश में चलाते हैं। मॉडल के पास ऐसा कोई रूट न होने पर 403 model_region_unavailable लौटाता है।
+          description: रूटिंग को उन प्रदाता रूट तक सीमित करें जो अनुरोधों को हार्डवेयर-सत्यापित विश्वसनीय निष्पादन परिवेश में चलाते हैं। मॉडल के पास ऐसा कोई रूट न होने पर 403 trusted_execution_unavailable लौटाता है।
         data_collection:
           type: string
           nullable: true

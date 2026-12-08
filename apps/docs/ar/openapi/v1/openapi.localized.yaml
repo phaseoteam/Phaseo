@@ -11254,7 +11254,7 @@ components:
         require_trusted_execution:
           type: boolean
           nullable: true
-          description: قصر التوجيه على مسارات المزوّدين التي تشغّل الطلبات داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد. يُرجع 403 model_region_unavailable عندما لا يملك النموذج أيًّا منها.
+          description: قصر التوجيه على مسارات المزوّدين التي تشغّل الطلبات داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد. يُرجع 403 trusted_execution_unavailable عندما لا يملك النموذج أيًّا منها.
         data_collection:
           type: string
           nullable: true

@@ -396,6 +396,30 @@ describe("handleError", () => {
 		expect(payload.unmet_requirements).toEqual({ zero_data_retention: true, data_region: "eu" });
 	});
 
+	it("treats trusted_execution_unavailable as a user error and keeps its unmet requirement", async () => {
+		const args = { stage: "execute" as const, status: 403, errorCode: "trusted_execution_unavailable", body: { reason: "no_trusted_execution_provider" } };
+		expect(classifyErrorType(args)).toBe("user");
+		expect(classifyErrorOrigin(args)).toBe("user");
+		const res = await handleError({
+			stage: "execute",
+			res: new Response(JSON.stringify({
+				error: "trusted_execution_unavailable",
+				reason: "no_trusted_execution_provider",
+				description: "This model has no provider that runs requests in a trusted execution environment.",
+				action: "Choose a model with a trusted execution route, or remove provider.require_trusted_execution.",
+				unmet_requirements: { trusted_execution: true },
+			}), { status: 403, headers: { "content-type": "application/json" } }),
+			endpoint: "chat.completions",
+			ctx: { requestId: "G-TEST-TEE", meta: {}, model: "acme/model", rawBody: { model: "acme/model" } } as any,
+			auditFailure: async () => {},
+		});
+		const payload = await res.json();
+		expect(res.status).toBe(403);
+		expect(payload.error).toMatchObject({ code: "trusted_execution_unavailable", type: "permission_error" });
+		expect(payload.reason).toBe("no_trusted_execution_provider");
+		expect(payload.unmet_requirements).toEqual({ trusted_execution: true });
+	});
+
 	it("preserves before-stage system labels from provider candidate gaps", async () => {
 		expect(classifyErrorType({
 			stage: "before",

@@ -136,7 +136,7 @@ flowchart TD
 
 `provider.require_trusted_execution` を `true` に設定すると、リクエストはハードウェアで証明された信頼できる実行環境（TEE）内で動作するプロバイダールート（Venice のエンドツーエンド暗号化ルートなど）でのみ実行されます。短縮形として `tee: true` も使えます。
 
-`GET /v1/models/{author}/{slug}/endpoints` が返す各ルートには、条件を満たすかどうかを示す `trusted_execution` フィールドがあります。モデルのどのルートも満たさない場合、プロバイダーを呼び出す前にリクエストは `403 model_region_unavailable` で失敗し、理由は `no_trusted_execution_provider`、`unmet_requirements.trusted_execution: true` になります。これらのリクエストへのレスポンスはレスポンスキャッシュに保存されません。
+`GET /v1/models/{author}/{slug}/endpoints` が返す各ルートには、条件を満たすかどうかを示す `trusted_execution` フィールドがあります。モデルのどのルートも満たさない場合、プロバイダーを呼び出す前にリクエストは `403 trusted_execution_unavailable` で失敗し、理由は `no_trusted_execution_provider`、`unmet_requirements.trusted_execution: true` になります。これらのリクエストへのレスポンスはレスポンスキャッシュに保存されません。
 
 API キーのすべてのリクエストで必須にするには、`/v1/routing/dynamic-routes` API で、そのキーに割り当てた動的ルートのアクションに `requireTrustedExecution: true` を設定します。リクエスト側でオフにすることはできません。
 

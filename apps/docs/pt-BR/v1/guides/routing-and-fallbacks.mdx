@@ -136,7 +136,7 @@ Isso desativa a alternativa entre provedores para a solicitação. Os sufixos co
 
 Defina `provider.require_trusted_execution` como `true` para que uma solicitação rode apenas em rotas de provedor executadas dentro de um ambiente de execução confiável com atestação por hardware (TEE), como as rotas com criptografia de ponta a ponta da Venice. `tee: true` é aceito como forma curta.
 
-Cada rota listada por `GET /v1/models/{author}/{slug}/endpoints` tem um campo `trusted_execution` que mostra se ela se qualifica. Se nenhuma rota do modelo se qualificar, a solicitação falha com `403 model_region_unavailable` antes de qualquer provedor ser chamado, com o motivo `no_trusted_execution_provider` e `unmet_requirements.trusted_execution: true`. As respostas a essas solicitações nunca são armazenadas no cache de respostas.
+Cada rota listada por `GET /v1/models/{author}/{slug}/endpoints` tem um campo `trusted_execution` que mostra se ela se qualifica. Se nenhuma rota do modelo se qualificar, a solicitação falha com `403 trusted_execution_unavailable` antes de qualquer provedor ser chamado, com o motivo `no_trusted_execution_provider` e `unmet_requirements.trusted_execution: true`. As respostas a essas solicitações nunca são armazenadas no cache de respostas.
 
 Para exigir isso em todas as solicitações de uma chave de API, defina `requireTrustedExecution: true` em uma ação de uma rota dinâmica associada a essa chave, com a API `/v1/routing/dynamic-routes`. Uma solicitação não pode desativar isso.
 

@@ -11936,7 +11936,7 @@ components:
           description: >-
             Restrict routing to provider routes that run requests in a
             hardware-attested trusted execution environment. Returns 403
-            model_region_unavailable when the model has none.
+            trusted_execution_unavailable when the model has none.
         data_collection:
           type: string
           nullable: true

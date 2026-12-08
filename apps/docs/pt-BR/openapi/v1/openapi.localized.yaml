@@ -11254,7 +11254,7 @@ components:
         require_trusted_execution:
           type: boolean
           nullable: true
-          description: Restringir o roteamento às rotas de provedor que executam as solicitações em um ambiente de execução confiável com atestação por hardware. Retorna 403 model_region_unavailable quando o modelo não tem nenhuma.
+          description: Restringir o roteamento às rotas de provedor que executam as solicitações em um ambiente de execução confiável com atestação por hardware. Retorna 403 trusted_execution_unavailable quando o modelo não tem nenhuma.
         data_collection:
           type: string
           nullable: true
