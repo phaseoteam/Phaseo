@@ -10,7 +10,7 @@ import { useSyncExternalStore } from "react";
 import { publicLocales } from "@/i18n/routing";
 import { sanitizeReturnUrl } from "@/lib/auth/return-url";
 
-export const AUTH_DIALOG_STEPS = ["sign-in", "sign-up", "sso", "mfa", "reset"] as const;
+export const AUTH_DIALOG_STEPS = ["sign-in", "sign-up", "verify-email", "sso", "mfa", "reset"] as const;
 export type AuthDialogStep = (typeof AUTH_DIALOG_STEPS)[number];
 
 /** Shown at the top of the sign-in view, as on /sign-in?signup=check-email or ?error=auth-failed. */
@@ -29,8 +29,9 @@ export type AuthDialogState = {
 	/** Opened by the page URL (?auth=); removing the parameter (Back/Forward) closes it. */
 	fromUrl?: boolean;
 	/**
-	 * An email address typed on the sign-up step, carried to the sign-in step. Kept in memory
-	 * only: never in the URL or in storage.
+	 * An email address typed on the sign-up step, carried to the sign-in step, or the address
+	 * the "Check your email" (verify-email) step sent a code to. Kept in memory only: never in
+	 * the URL or in storage.
 	 */
 	email?: string;
 };

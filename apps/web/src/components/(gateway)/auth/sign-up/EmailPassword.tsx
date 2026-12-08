@@ -155,8 +155,12 @@ export default function EmailPassword({
 			<form
 				action={async (formData) => {
 					const result = await handleEmailSignup({ data: formData });
-					if (result?.notice) {
-						openAuthDialog({ step: "sign-in", returnUrl: returnUrl ?? "/", notice: result.notice });
+					if (result?.step === "verify-email") {
+						openAuthDialog({
+							step: "verify-email",
+							returnUrl: returnUrl ?? "/",
+							email: String(formData.get("email") ?? "").trim(),
+						});
 					}
 				}}
 				onSubmit={handleSubmit}
