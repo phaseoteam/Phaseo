@@ -1,4 +1,4 @@
-import { spawn as spawnProcess } from "node:child_process";
+import { execFile, spawn as spawnProcess, type ChildProcess } from "node:child_process";
 import path from "node:path";
 
 /** The agents the Welcome page can install with their vendor's own script. */
@@ -50,24 +50,42 @@ export function pathWithVendorDirectories(current: string | undefined, directori
 type Spawn = typeof spawnProcess;
 
 /**
+ * Stops the script and everything it started, as runHarnessUpdate does: taskkill /T on Windows, the process group
+ * elsewhere (the script runs detached in its own group). Killing only the shell would leave a download running.
+ */
+export function killProcessTree(child: ChildProcess, platform: NodeJS.Platform = process.platform) {
+	if (child.pid && platform === "win32" && child.exitCode === null) execFile("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, timeout: 5_000 }, error => { if (error) child.kill(); });
+	else if (child.pid && platform !== "win32") { try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } }
+	else child.kill();
+}
+
+/**
  * Runs a vendor's install script to the end, with no input (a script that asks a question reads end of file and stops)
  * and no window. Its output is read and dropped: errors are Phaseo's own plain messages, never script text.
  */
-export async function runVendorInstall(harness: VendorCliHarness, options: { signal: AbortSignal; cwd: string; platform?: NodeJS.Platform; env?: NodeJS.ProcessEnv; spawn?: Spawn; timeoutMs?: number }) {
+export async function runVendorInstall(harness: VendorCliHarness, options: { signal: AbortSignal; cwd: string; platform?: NodeJS.Platform; env?: NodeJS.ProcessEnv; spawn?: Spawn; timeoutMs?: number; killTree?: (child: ChildProcess) => void }) {
 	const name = vendorCliNames[harness];
 	const platform = options.platform ?? process.platform, env = options.env ?? process.env;
 	const { command, args } = vendorInstallCommand(harness, platform, env);
 	if (options.signal.aborted) throw new Error("Installation cancelled.");
-	const child = (options.spawn ?? spawnProcess)(command, args, { cwd: options.cwd, env, windowsHide: true, shell: false, stdio: ["ignore", "pipe", "pipe"] });
+	const child = (options.spawn ?? spawnProcess)(command, args, { cwd: options.cwd, env, windowsHide: true, shell: false, detached: platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
 	child.stdout?.resume(); child.stderr?.resume();
 	let stopped: string | undefined;
-	const stop = (reason: string) => { stopped ??= reason; child.kill(); };
+	let settle: (() => void) | undefined;
+	const stop = (reason: string) => {
+		if (stopped) return; stopped = reason;
+		(options.killTree ?? (value => killProcessTree(value, platform)))(child);
+		// A grandchild that outlives the kill could hold the pipes open, so the wait ends here rather than on "close".
+		child.stdout?.destroy(); child.stderr?.destroy();
+		settle?.();
+	};
 	const cancel = () => stop("Installation cancelled.");
 	options.signal.addEventListener("abort", cancel, { once: true });
 	const timer = setTimeout(() => stop(`The ${name} installer took too long and was stopped.`), options.timeoutMs ?? 15 * 60_000);
 	try {
 		const code = await new Promise<number | null>((resolve, reject) => {
 			child.once("error", () => reject(new Error(`Could not run the ${name} installer.`)));
+			settle = () => resolve(null);
 			child.once("close", value => resolve(value));
 		});
 		if (stopped) throw new Error(stopped);

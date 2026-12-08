@@ -63,7 +63,7 @@ function Notice({ tone, children, inset = true }: { tone: "error" | "info"; chil
  * and Settings → Accounts. Sign-in reuses the Accounts flows; every check and install runs in the main process.
  */
 export function Welcome({ onClose }: { onClose: () => void }) {
-	const { api, overview, setOverview, openSettings, openWelcome, closeWelcome } = useWorkspace();
+	const { api, overview, setOverview, openSettings, openWelcome } = useWorkspace();
 	const [states, setStates] = useState<AgentSetupState[]>();
 	const [checking, setChecking] = useState(false);
 	const [installing, setInstalling] = useState<SetupHarness>();
@@ -72,10 +72,10 @@ export function Welcome({ onClose }: { onClose: () => void }) {
 	const [code, setCode] = useState("");
 	const [errors, setErrors] = useState<Partial<Record<SetupHarness | "page", string>>>({});
 	const [phaseoOpen, setPhaseoOpen] = useState(false);
-	const mounted = useRef(true), close = useRef(closeWelcome);
-	close.current = closeWelcome;
-	// Leaving the page (opening a chat or Settings) ends a request to see it, without counting as a skip.
-	useEffect(() => () => { mounted.current = false; close.current(false); }, []);
+	// Set on every mount, so React's development double mount leaves it true. Navigating away clears a request to see
+	// this page in workspace.tsx (setSettings), not here.
+	const mounted = useRef(false);
+	useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 	const fail = (key: SetupHarness | "page", reason?: unknown) => setErrors(current => ({ ...current, [key]: reason === undefined ? undefined : errorText(reason) }));
 
 	const check = useCallback(async () => {
@@ -86,9 +86,11 @@ export function Welcome({ onClose }: { onClose: () => void }) {
 		finally { if (mounted.current) setChecking(false); }
 	}, [api]);
 	useEffect(() => {
+		let active = true;
 		void check();
 		// An install started before this page opened (it was closed and opened again) keeps showing its progress.
-		void api?.agentInstallStatus().then(status => { if (mounted.current && status && status.phase !== "done" && status.phase !== "failed") { setInstalling(status.harness); setProgress(status); } }, () => {});
+		void api?.agentInstallStatus().then(status => { if (active && status && status.phase !== "done" && status.phase !== "failed") { setInstalling(status.harness); setProgress(status); } }, () => {});
+		return () => { active = false; };
 	}, [api, check]);
 	useEffect(() => {
 		if (!api || !installing) return;

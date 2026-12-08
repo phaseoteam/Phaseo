@@ -1,9 +1,15 @@
 import { execFile } from "node:child_process";
-import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, mkdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Account } from "../shared/workspace";
 import { managedAntigravity, reportedAntigravityVersion, type ManagedAntigravity } from "./antigravityInstallation";
 import { resolveNativeCommand } from "./nativeProcess";
+
+/** The first executable file named `name` in PATH (POSIX), or undefined. */
+export function findExecutableOnPath(name: string, value = process.env.PATH ?? "", executable = (file: string) => { try { accessSync(file, constants.X_OK); return statSync(file).isFile(); } catch { return false; } }) {
+	for (const directory of value.split(":")) if (directory && executable(path.posix.join(directory, name))) return path.posix.join(directory, name);
+	return undefined;
+}
 
 /** Antigravity 1.5.0 serves only allowlisted editors; earlier releases have no usable ACP server. */
 export const minimumAntigravityVersion = [1, 5, 1] as const;
@@ -34,20 +40,25 @@ async function cachedPathVersion(executable: string) {
 	return version;
 }
 const defaultSources: InstallationSources = {
-	onPath: () => resolveNativeCommand("agy").catch(() => undefined),
+	onPath: async () => {
+		if (process.platform === "win32") return resolveNativeCommand("agy").catch(() => undefined);
+		// resolveNativeCommand returns the bare name elsewhere, even when nothing is installed; only a real file counts.
+		const executable = findExecutableOnPath("agy");
+		return executable ? { executable, prefix: [] } : undefined;
+	},
 	pathVersion: cachedPathVersion,
 	managed: () => managedDirectory ? managedAntigravity(managedDirectory) : undefined,
 };
 
 /**
- * Which agy runs, as T3 Code chooses (82a879acd9): the one on PATH when it is new enough for Phaseo, or reports no
- * version (a failed check never hides it; the ACP handshake still checks); otherwise Phaseo's managed copy; otherwise
- * the old one on PATH, so the "too old" message says what to update.
+ * Which agy runs, as T3 Code chooses (82a879acd9): the one on PATH when it reports a version new enough for Phaseo;
+ * otherwise Phaseo's managed copy; otherwise whatever is on PATH (too old, or no version), so the ACP handshake or the
+ * "too old" message says what to update.
  */
 export async function resolveAntigravityInstallation(sources: InstallationSources = defaultSources): Promise<AntigravityInstallation> {
 	const onPath = await sources.onPath();
 	const pathVersion = onPath ? await sources.pathVersion(onPath.executable) : undefined;
-	if (onPath && (!pathVersion || antigravityVersionAtLeast(pathVersion, minimumAntigravityVersion))) return { ...onPath, source: "path", ...pathVersion ? { version: pathVersion } : {} };
+	if (onPath && pathVersion && antigravityVersionAtLeast(pathVersion, minimumAntigravityVersion)) return { ...onPath, source: "path", version: pathVersion };
 	const managed = sources.managed();
 	if (managed) return { executable: managed.executablePath, prefix: [], source: "managed", version: managed.version };
 	if (onPath) return { ...onPath, source: "path", ...pathVersion ? { version: pathVersion } : {} };

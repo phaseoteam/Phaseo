@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable, Writable } from "node:stream";
-import { client, ndJsonStream, PROTOCOL_VERSION } from "@agentclientprotocol/sdk";
+import { client, ndJsonStream, PROTOCOL_VERSION, RequestError } from "@agentclientprotocol/sdk";
 import type { Account, AccountStatus, ModelOption } from "../shared/workspace";
 import { acpModels } from "./acpModels";
 import { antigravityArgs, antigravityEnvironment, parseAntigravityVersion, prepareAntigravityProfile, resolveAntigravityCommand } from "./antigravityLaunch";
@@ -28,25 +28,36 @@ export async function antigravityProbe(account: Account, signal: AbortSignal = A
 	child.stderr.resume();
 	const connection = client({ name: "phaseo-account-check" }).connect(ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>));
 	child.on("error", () => connection.close(new Error("Antigravity could not start. Install the Antigravity CLI (agy).")));
-	// Stopping before it answered means agy itself could not run, which a missing Node.js would explain.
-	let started = false;
-	child.on("exit", () => connection.close(started ? new Error("Antigravity stopped during the account check.") : explainAntigravityFailure(new Error("Antigravity stopped before it answered. Check its installation and try again.")) as Error));
+	let closed = false, answered = false;
+	child.stdout.once("end", () => { closed = true; });
+	child.on("exit", () => { closed = true; connection.close(new Error("Antigravity stopped during the account check.")); });
 	const abort = () => connection.close(new Error("Account status check cancelled."));
 	signal.addEventListener("abort", abort, { once: true });
 	try {
 		const initialized = await connection.agent.request("initialize", { protocolVersion: PROTOCOL_VERSION, clientInfo: { name: "phaseo-desktop", version: "0.1.0" }, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } });
-		started = true;
 		if (!(antigravityProtocolVersions as readonly number[]).includes(initialized.protocolVersion)) throw new Error("Antigravity uses an unsupported ACP protocol version.");
 		const version = parseAntigravityVersion(initialized.agentInfo?.version);
 		const checkedAt = new Date().toISOString();
-		try { await antigravityStart(connection, initialized); }
+		try { await antigravityStart(connection, initialized); answered = true; }
 		catch (error) {
 			if (error instanceof AgentInputRejectedError && antigravitySignInRequired(error.cause)) return { status: { checkedAt, authenticated: false }, models: [], ...version ? { version } : {} };
 			throw error;
 		}
 		const session = await connection.agent.request("session/new", { cwd, mcpServers: [] });
 		return { status: { checkedAt, authenticated: true, method: "Google account" }, models: acpModels(session.configOptions), ...version ? { version } : {} };
-	} finally { signal.removeEventListener("abort", abort); connection.close(); child.kill(); await rm(cwd, { recursive: true, force: true }).catch(() => {}); }
+	} catch (error) { throw earlyAntigravityExit(error, { closed, answered, aborted: signal.aborted }); }
+	finally { signal.removeEventListener("abort", abort); connection.close(); child.kill(); await rm(cwd, { recursive: true, force: true }).catch(() => {}); }
+}
+
+/**
+ * agy closing its side before it answered initialize and authenticate means it could not run, which a missing Node.js
+ * would explain; the "ACP connection closed" rejection can arrive before the exit event. Cancellation and errors agy
+ * answered with (sign-in, protocol, version) are kept as they are.
+ */
+export function earlyAntigravityExit(error: unknown, state: { closed: boolean; answered: boolean; aborted: boolean }, explain: (error: unknown) => unknown = explainAntigravityFailure) {
+	if (state.aborted || state.answered || error instanceof RequestError || error instanceof AgentInputRejectedError) return error;
+	if (!state.closed && !(error instanceof Error && /connection closed|stopped during the account check/i.test(error.message))) return error;
+	return explain(new Error("Antigravity stopped before it answered. Check its installation and try again.", { cause: error }));
 }
 
 export async function antigravityAccountStatus(account: Account, signal: AbortSignal): Promise<AccountStatus> {

@@ -90,8 +90,8 @@ type WorkspaceState = {
 	/** Skipped this session: a new chat with no agent signed in shows the short sign-in card instead, until Phaseo restarts. */
 	welcomeSkipped: boolean;
 	openWelcome: () => void;
-	/** Closes the Welcome page; skipped (the default) keeps it from coming back by itself until Phaseo restarts. */
-	closeWelcome: (skipped?: boolean) => void;
+	/** Closes the Welcome page, and keeps it from coming back by itself until Phaseo restarts. */
+	closeWelcome: () => void;
 };
 
 /** Fades out and removes index.html's loading screen. */
@@ -136,10 +136,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const [usagePage, setUsagePage] = useState(false);
 	const [usageView, setUsageView] = usePersistedState<UsageView>("phaseo.desktop.usageView", "cost");
 	const [settingsProjectId, setSettingsProjectId] = useState<string>();
-	const setSettings = useCallback((page?: SettingsPage) => { setSettingsState(page); if (page) { setScheduled(false); setPullRequestsPage(false); setIssuesPage(false); setInboxPage(false); setUsagePage(false); } }, []);
-	const [commandsOpen, setCommandsOpen] = useState(false);
 	const [welcome, setWelcome] = useState(false);
 	const [welcomeSkipped, setWelcomeSkipped] = useState(false);
+	// Every navigation passes through here, so it also ends a request to see the Welcome page (openWelcome sets it after).
+	const setSettings = useCallback((page?: SettingsPage) => { setSettingsState(page); setWelcome(false); if (page) { setScheduled(false); setPullRequestsPage(false); setIssuesPage(false); setInboxPage(false); setUsagePage(false); } }, []);
+	const [commandsOpen, setCommandsOpen] = useState(false);
 	const [navigation, setNavigation] = useState<{ entries: Location[]; index: number }>({ entries: [], index: -1 });
 
 	useEffect(() => {
@@ -244,7 +245,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 		taskById,
 		welcome, welcomeSkipped,
 		openWelcome: () => { select(undefined); setWelcome(true); },
-		closeWelcome: (skipped = true) => { setWelcome(false); if (skipped) setWelcomeSkipped(true); },
+		closeWelcome: () => { setWelcome(false); setWelcomeSkipped(true); },
 	};
 	return <WorkspaceContext value={value}>{children}</WorkspaceContext>;
 }

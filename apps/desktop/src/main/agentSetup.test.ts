@@ -7,8 +7,10 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentInstaller, agentSetupStates, isSetupHarness, type AgentSetupDeps } from "./agentSetup";
-import { antigravityCliTarget, installManagedAntigravity, managedAntigravity, parseAntigravityRelease, type AntigravityRelease } from "./antigravityInstallation";
-import { resolveAntigravityInstallation } from "./antigravityLaunch";
+import { antigravityCliTarget, fileSha512, installManagedAntigravity, managedAntigravity, parseAntigravityRelease, type AntigravityRelease } from "./antigravityInstallation";
+import { findExecutableOnPath, resolveAntigravityInstallation } from "./antigravityLaunch";
+import { earlyAntigravityExit } from "./antigravityProbe";
+import { RequestError } from "@agentclientprotocol/sdk";
 import { antigravityNodeMessage, explainAntigravityFailure, findNodeExecutable } from "./nodeRuntime";
 import { pathWithVendorDirectories, runVendorInstall, vendorInstallCommand, vendorInstallDirectories } from "./vendorCliInstall";
 
@@ -41,11 +43,22 @@ describe("vendor install scripts", () => {
 		expect(calls[0][2]).toMatchObject({ windowsHide: true, shell: false, stdio: ["ignore", "pipe", "pipe"] });
 		await expect(runVendorInstall("codex", { signal: new AbortController().signal, cwd: "/", platform: "linux", spawn: fakeSpawn(3) })).rejects.toThrow("The Codex installer failed (exit code 3).");
 	});
-	it("stops the script when cancelled", async () => {
-		const controller = new AbortController();
-		const run = runVendorInstall("antigravity", { signal: controller.signal, cwd: "/", platform: "linux", spawn: fakeSpawn(null) });
+	it("stops the script's whole process tree when cancelled, even if a child keeps the pipes open", async () => {
+		const controller = new AbortController(), calls: unknown[][] = [];
+		// A child that never closes: only the tree kill and the end of the wait can unstick the install.
+		const stuck = ((...args: unknown[]) => { calls.push(args); return Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() }); }) as unknown as typeof spawn;
+		const killTree = vi.fn();
+		const run = runVendorInstall("antigravity", { signal: controller.signal, cwd: "/", platform: "linux", spawn: stuck, killTree });
 		controller.abort();
 		await expect(run).rejects.toThrow("Installation cancelled.");
+		expect(killTree).toHaveBeenCalledOnce();
+		expect(calls[0][2]).toMatchObject({ detached: true });
+	});
+	it("stops the process tree when the script takes too long", async () => {
+		const killTree = vi.fn();
+		const stuck = (() => Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() })) as unknown as typeof spawn;
+		await expect(runVendorInstall("codex", { signal: new AbortController().signal, cwd: "/", platform: "win32", env: {}, spawn: stuck, killTree, timeoutMs: 10 })).rejects.toThrow("took too long");
+		expect(killTree).toHaveBeenCalledOnce();
 	});
 });
 
@@ -79,6 +92,11 @@ describe("Phaseo's Antigravity copy", () => {
 		await expect(installManagedAntigravity({ directory, release: release(), signal: new AbortController().signal, request: request(), version: async () => "1.5.29" })).rejects.toThrow("did not identify");
 		expect(managedAntigravity(directory)).toBeUndefined();
 	});
+	it("hashes the file as written to disk", async () => {
+		const file = path.join(directory, "written");
+		writeFileSync(file, bytes);
+		expect(await fileSha512(file)).toBe(sha(bytes));
+	});
 	it("refuses a download that isn't https", async () => {
 		await expect(installManagedAntigravity({ directory, release: { ...release(), url: "http://storage.googleapis.com/x" }, signal: new AbortController().signal, request: request(), version: async () => "1.5.30" })).rejects.toThrow("https");
 	});
@@ -94,9 +112,14 @@ describe("Phaseo's Antigravity copy", () => {
 
 describe("choosing which agy runs", () => {
 	const managed = () => ({ executablePath: "/data/agy", version: "1.5.30" });
-	it("prefers a new enough agy on PATH, or one whose version check failed", async () => {
+	it("prefers a new enough agy on PATH, and Phaseo's copy over one that reports no version", async () => {
 		expect(await resolveAntigravityInstallation({ onPath: async () => ({ executable: "/usr/bin/agy", prefix: [] }), pathVersion: async () => "1.5.40", managed })).toMatchObject({ executable: "/usr/bin/agy", source: "path", version: "1.5.40" });
-		expect(await resolveAntigravityInstallation({ onPath: async () => ({ executable: "/usr/bin/agy", prefix: [] }), pathVersion: async () => undefined, managed })).toMatchObject({ source: "path" });
+		expect(await resolveAntigravityInstallation({ onPath: async () => ({ executable: "/usr/bin/agy", prefix: [] }), pathVersion: async () => undefined, managed })).toMatchObject({ source: "managed" });
+		expect(await resolveAntigravityInstallation({ onPath: async () => ({ executable: "/usr/bin/agy", prefix: [] }), pathVersion: async () => undefined, managed: () => undefined })).toMatchObject({ source: "path" });
+	});
+	it("finds agy on a POSIX PATH only as a real executable file", () => {
+		expect(findExecutableOnPath("agy", "/usr/bin:/home/a/.local/bin", file => file === "/home/a/.local/bin/agy")).toBe("/home/a/.local/bin/agy");
+		expect(findExecutableOnPath("agy", "/usr/bin:/bin", () => false)).toBeUndefined();
 	});
 	it("uses Phaseo's copy when PATH has none or one too old, and the old one only as a last resort", async () => {
 		expect(await resolveAntigravityInstallation({ onPath: async () => undefined, pathVersion: async () => undefined, managed })).toEqual({ executable: "/data/agy", prefix: [], source: "managed", version: "1.5.30" });
@@ -118,6 +141,23 @@ describe("Node.js for Antigravity", () => {
 		expect(explainAntigravityFailure(error, () => "/usr/bin/node")).toBe(error);
 		const cancelled = new Error("Sign-in cancelled.");
 		expect(explainAntigravityFailure(cancelled, () => undefined)).toBe(cancelled);
+	});
+});
+
+describe("Antigravity account check closing early", () => {
+	const explain = (error: unknown) => new Error("node missing", { cause: error });
+	it("explains a closed connection before initialize and authenticate answered, even before the exit event", () => {
+		expect((earlyAntigravityExit(new Error("ACP connection closed"), { closed: false, answered: false, aborted: false }, explain) as Error).message).toBe("node missing");
+		expect((earlyAntigravityExit(new Error("anything"), { closed: true, answered: false, aborted: false }, explain) as Error).message).toBe("node missing");
+	});
+	it("keeps cancellation, answered errors and errors after authenticate as they are", () => {
+		const closed = new Error("ACP connection closed");
+		expect(earlyAntigravityExit(closed, { closed: true, answered: false, aborted: true }, explain)).toBe(closed);
+		expect(earlyAntigravityExit(closed, { closed: true, answered: true, aborted: false }, explain)).toBe(closed);
+		const protocol = new RequestError(-32603, "Internal error");
+		expect(earlyAntigravityExit(protocol, { closed: true, answered: false, aborted: false }, explain)).toBe(protocol);
+		const other = new Error("Antigravity uses an unsupported ACP protocol version.");
+		expect(earlyAntigravityExit(other, { closed: false, answered: false, aborted: false }, explain)).toBe(other);
 	});
 });
 

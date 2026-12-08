@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { chmod, mkdir, open, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -95,6 +95,13 @@ export function reportedAntigravityVersion(executablePath: string, signal?: Abor
 	}));
 }
 
+/** The SHA-512 of a file as stored, read back from disk. */
+export async function fileSha512(file: string) {
+	const hash = createHash("sha512");
+	for await (const chunk of createReadStream(file)) hash.update(chunk as Buffer);
+	return hash.digest("hex");
+}
+
 /** Pulls the archive's one executable out with the system tar, refusing anything else in it. */
 async function extractExecutable(archive: string, name: string, destination: string, signal: AbortSignal) {
 	const tar = (args: string[]) => new Promise<string>((resolve, reject) => execFile("tar", args, { windowsHide: true, shell: false, signal, maxBuffer: 64 * 1024, encoding: "utf8" }, (error, stdout) => error ? reject(new Error("Could not extract the Antigravity executable.")) : resolve(stdout)));
@@ -126,20 +133,21 @@ export async function installManagedAntigravity(input: { directory: string; rele
 		if (!response.ok || !response.body || (response.url && !response.url.startsWith("https://"))) throw new Error("Could not download Antigravity from Google. Check the network connection and any proxy settings, then try again.");
 		const length = Number(response.headers.get("content-length"));
 		const totalBytes = Number.isSafeInteger(length) && length > 0 && length <= maxDownloadBytes ? length : undefined;
-		const hash = createHash("sha512"), file = await open(download, "wx", 0o600);
+		const file = await open(download, "wx", 0o600);
 		let downloadedBytes = 0, reported = 0;
 		try {
 			for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
 				if (signal.aborted) throw new Error("Installation cancelled.");
 				downloadedBytes += chunk.byteLength;
 				if (downloadedBytes > maxDownloadBytes) throw new Error("The Antigravity download exceeded its allowed size.");
-				hash.update(chunk); await file.write(chunk);
+				await file.write(chunk);
 				if (downloadedBytes - reported >= 256 * 1024) { reported = downloadedBytes; input.onProgress?.({ phase: "downloading", downloadedBytes, ...totalBytes ? { totalBytes } : {} }); }
 			}
 		} catch (error) {
 			throw signal.aborted ? new Error("Installation cancelled.") : error instanceof Error && /Antigravity/.test(error.message) ? error : new Error("Could not download Antigravity from Google. Check the network connection and any proxy settings, then try again.");
 		} finally { await file.close(); }
-		if (hash.digest("hex") !== release.sha512) throw new Error("The Antigravity download failed its checksum check. Nothing was installed.");
+		// The file on disk is what runs, so that is what is hashed (a short write would otherwise go unnoticed).
+		if (await fileSha512(download) !== release.sha512) throw new Error("The Antigravity download failed its checksum check. Nothing was installed.");
 		input.onProgress?.({ phase: "extracting" });
 		const executablePath = path.join(staging, release.executable);
 		if (release.format === "executable") await rename(download, executablePath);
