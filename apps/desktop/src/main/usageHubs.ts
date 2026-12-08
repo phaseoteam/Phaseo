@@ -103,7 +103,8 @@ export class UsageHubs {
 		const seen = new Set(this.hubs.map(hub => hub.url));
 		return this.found().flatMap(hub => { const url = hubOrigin(hub.url); if (!url || seen.has(url)) return []; seen.add(url); return [{ ...hub, url }]; });
 	}
-	private save() { writeFileSync(`${this.file}.tmp`, JSON.stringify({ hubs: this.hubs }, null, 2)); renameSync(`${this.file}.tmp`, this.file); }
+	/** Saves `hubs` and only then makes them the list, so a failed write leaves memory and the file in step. */
+	private save(hubs: UsageHub[]) { writeFileSync(`${this.file}.tmp`, JSON.stringify({ hubs }, null, 2)); renameSync(`${this.file}.tmp`, this.file); this.hubs = hubs; }
 
 	/**
 	 * Hubs found in another app's settings are never connected on their own: Settings offers them, and each is added
@@ -115,6 +116,8 @@ export class UsageHubs {
 		if (request.type === "importable-hubs") return this.missing().map(({ label, url }) => ({ label, url }));
 		if (request.type === "import-hubs") return this.serial(async () => {
 			const wanted = request.url === undefined ? undefined : hubOrigin(request.url);
+			// A given address that can't be read names no hub; it must never fall through to adding them all.
+			if (request.url !== undefined && wanted === undefined) throw new Error("Enter the hub's address, such as http://127.0.0.1:8317.");
 			// Already added (by a click that won a race, or typed in): nothing to do.
 			if (wanted && this.hubs.some(hub => hub.url === wanted)) return this.hubs;
 			const chosen = this.missing().filter(hub => wanted === undefined || hub.url === wanted);
@@ -125,8 +128,8 @@ export class UsageHubs {
 		if (request.type === "remove") return this.serial(async () => {
 			// Only a hub's own key: the vault holds other credentials too, so an unknown id deletes nothing.
 			if (!this.hubs.some(hub => hub.id === request.id)) throw new Error("This hub is no longer set up.");
-			this.secrets.remove(request.id); this.hubs = this.hubs.filter(hub => hub.id !== request.id);
-			this.save(); return this.hubs;
+			// The record goes first: if it can't be saved, the hub and its key both stay.
+			this.save(this.hubs.filter(hub => hub.id !== request.id)); this.secrets.remove(request.id); return this.hubs;
 		});
 		if (request.type === "check") {
 			const hub = this.hubs.find(value => value.id === request.id);
@@ -146,7 +149,8 @@ export class UsageHubs {
 		// Listing accounts once proves the address and key before anything is saved.
 		await this.accounts(hub, key);
 		await this.secrets.set(hub.id, key);
-		this.hubs = [...this.hubs, hub]; this.save();
+		// A hub that can't be saved isn't kept in memory either, so a retry saves it instead of finding it "already added".
+		try { this.save([...this.hubs, hub]); } catch (error) { this.secrets.remove(hub.id); throw error; }
 		return this.hubs;
 	}
 

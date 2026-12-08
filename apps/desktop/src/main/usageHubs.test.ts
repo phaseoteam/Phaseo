@@ -151,6 +151,27 @@ describe("importable hubs", () => {
 		expect(await racing.request({ type: "list" })).toHaveLength(1);
 		expect(secrets.size).toBe(2);
 	}));
+	it("refuses an unreadable address instead of adding every found hub", async () => withDirectory(async directory => {
+		const { vault, secrets } = store(), { fetcher, calls } = hubFixture();
+		const hubs = new UsageHubs(usageHubFile(directory), vault, fetcher, () => [{ label: "Claude", url: "http://127.0.0.1:8317", key: "secret" }, { label: "Other", url: "http://10.0.0.9:8317", key: "secret" }]);
+		await expect(hubs.request({ type: "import-hubs", url: "http://[bad" })).rejects.toThrow("Enter the hub's address");
+		expect(await hubs.request({ type: "list" })).toEqual([]); expect(calls).toHaveLength(0); expect(secrets.size).toBe(0);
+	}));
+	it("keeps memory, file and vault in step when saving fails", async () => withDirectory(async directory => {
+		const { vault, secrets } = store(), { fetcher } = hubFixture(), file = usageHubFile(directory);
+		const hubs = new UsageHubs(file, vault, fetcher, none);
+		// A directory where the temporary file goes makes every save fail.
+		mkdirSync(`${file}.tmp`);
+		await expect(hubs.request({ type: "add", url: "http://127.0.0.1:8317", key: "secret" })).rejects.toThrow();
+		expect(await hubs.request({ type: "list" })).toEqual([]); expect(secrets.size).toBe(0);
+		rmSync(`${file}.tmp`, { recursive: true });
+		// The retry saves it rather than finding it already added.
+		const [hub] = await hubs.request({ type: "add", url: "http://127.0.0.1:8317", key: "secret" }) as UsageHub[];
+		expect((await new UsageHubs(file, vault, fetcher, none).request({ type: "list" }) as UsageHub[]).map(value => value.id)).toEqual([hub.id]);
+		mkdirSync(`${file}.tmp`);
+		await expect(hubs.request({ type: "remove", id: hub.id })).rejects.toThrow();
+		expect(await hubs.request({ type: "list" })).toEqual([hub]); expect(secrets.get(hub.id)).toBe("secret");
+	}));
 	it("removes only a hub it has: another credential's id leaves the vault alone", async () => withDirectory(async directory => {
 		const { vault, secrets } = store(), { fetcher } = hubFixture();
 		secrets.set("issue-tracker-key", "keep me");

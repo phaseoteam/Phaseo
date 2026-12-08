@@ -72,6 +72,8 @@ function update(change: (current: UsageLimitsState) => Partial<UsageLimitsState>
 	for (const listener of listeners) listener();
 }
 
+/** The current state, outside React (tests). */
+export const usageLimitsState = () => state;
 export function useUsageLimits() {
 	return useSyncExternalStore(listener => { listeners.add(listener); return () => listeners.delete(listener); }, () => state);
 }
@@ -188,6 +190,6 @@ export const setImportableHubs = (importableHubs: ImportableHub[]) => update(() 
  */
 export async function changeUsageHubs(api: Pick<WorkspaceApi, "usageHubs">, request: Extract<UsageHubRequest, { type: "add" | "import-hubs" | "remove" }>): Promise<UsageHub[]> {
 	try { return await api.usageHubs(request); }
-	finally { void api.usageHubs({ type: "importable-hubs" }).then(setImportableHubs, () => {}); }
+	finally { await api.usageHubs({ type: "importable-hubs" }).then(setImportableHubs, () => {}); }
 }
 export const setUsageError = (error: string) => update(() => ({ error }));
