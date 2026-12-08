@@ -37,6 +37,8 @@ export type AcpOptions = {
 	afterInitialize?: (connection: ClientConnection, initialized: InitializeResponse) => Promise<void>;
 	/** Called before the prompt is sent; the returned check sees the prompt's result first and may throw the turn's real failure. */
 	promptOutcome?: (sessionId: string, promptId: string, callbacks: AgentCallbacks) => Promise<(result: PromptResponse) => void>;
+	/** The status a tool call shows, from everything the agent has sent for it (default: the agent's own status). */
+	toolStatus?: (tool: ToolCallUpdate) => ToolCallUpdate["status"];
 };
 
 export class AcpAdapter implements AgentAdapter {
@@ -106,7 +108,8 @@ export class AcpAdapter implements AgentAdapter {
 				if (update.sessionUpdate === "agent_thought_chunk" && update.content.type === "text") callbacks.onActivity?.({ id: "reasoning", type: "reasoning", title: "Reasoning", text: update.content.text, append: true });
 				if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
 					const tool = { ...tools.get(update.toolCallId), ...update }; tools.set(update.toolCallId, tool);
-					callbacks.onActivity?.({ id: tool.toolCallId, type: "tool", title: tool.title ?? "Tool", text: JSON.stringify(tool.rawOutput ?? tool.content ?? tool.rawInput ?? {}, null, 2), status: tool.status === "completed" ? "completed" : tool.status === "failed" ? "failed" : "running" });
+					const status = this.options.toolStatus ? this.options.toolStatus(tool) : tool.status;
+					callbacks.onActivity?.({ id: tool.toolCallId, type: "tool", title: tool.title ?? "Tool", text: JSON.stringify(tool.rawOutput ?? tool.content ?? tool.rawInput ?? {}, null, 2), status: status === "completed" ? "completed" : status === "failed" ? "failed" : "running" });
 				}
 				if (update.sessionUpdate === "plan") callbacks.onActivity?.({ id: "plan", type: "plan", title: "Plan", text: JSON.stringify(update.entries, null, 2), steps: parsePlanSteps(update.entries, "acp") });
 				if (update.sessionUpdate === "usage_update") callbacks.onActivity?.({ id: "usage", type: "usage", title: "Context usage", text: JSON.stringify(update, null, 2) });

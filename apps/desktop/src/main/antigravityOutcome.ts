@@ -5,8 +5,7 @@ import type * as SqliteModule from "node:sqlite";
 
 /**
  * How an Antigravity turn really ended. agy reports an upstream failure (quota, account verification, an API error) as a
- * chat message and `end_turn`; its session log ends the turn with an error step, which this reads, read-only. Ported
- * from T3 Code's AntigravityTurnOutcome.
+ * chat message and `end_turn`; its session log ends the turn with an error step, which this reads, read-only.
  */
 
 // CORTEX_STEP_TYPE_ERROR_MESSAGE and CORTEX_STEP_TYPE_PLANNER_RESPONSE in agy's trajectory.
@@ -16,10 +15,12 @@ const maxPayloadBytes = 16_384;
 const apiErrorPattern = /Error (\d{3}), Message: ((?:(?!, Status: |Error \d{3}, Message: ).)+), Status: ([A-Z_]+|\d{3}[^,\n]*)/s;
 // agy 1.5 with a Google account writes "STATUS (code NNN): message".
 const statusErrorPattern = /(?<![A-Z_])([A-Z_]+) \(code (\d{3})\): (\P{Cc}+)/u;
-const quotaPattern = /\breason:QUOTA_EXHAUSTED\b/;
+// Details arrive as a Go map (`reason:QUOTA_EXHAUSTED`) or as the HTTP JSON body (`"reason": "QUOTA_EXHAUSTED"`).
+const quotaPattern = /\breason"?\s*:\s*"?QUOTA_EXHAUSTED\b/;
 const goDuration = "((?:\\d+(?:\\.\\d+)?(?:ns|us|µs|μs|ms|h|m|s))+)";
-const resetTimestamp = /\bquotaResetTimeStamp:([^\s\]]+)/;
-const resetDelays = [new RegExp(`\\bquotaResetDelay:${goDuration}(?=[\\s\\]]|$)`), new RegExp(`\\bretryDelay:${goDuration}(?=[\\s\\]]|$)`), new RegExp(`\\bResets in ${goDuration}(?!\\w|\\.\\d)`)];
+const field = (name: string) => `\\b${name}"?\\s*:\\s*"?`;
+const resetTimestamp = new RegExp(`${field("quotaResetTimeStamp")}([^\\s\\]",}]+)`);
+const resetDelays = [new RegExp(`${field("quotaResetDelay")}${goDuration}(?=[\\s\\]",}]|$)`), new RegExp(`${field("retryDelay")}${goDuration}(?=[\\s\\]",}]|$)`), new RegExp(`\\bResets in ${goDuration}(?!\\w|\\.\\d)`)];
 const unitMs: Record<string, number> = { ns: 1e-6, us: 1e-3, µs: 1e-3, μs: 1e-3, ms: 1, s: 1000, m: 60_000, h: 3_600_000 };
 const sessionIdPattern = /^[\w-]+$/;
 

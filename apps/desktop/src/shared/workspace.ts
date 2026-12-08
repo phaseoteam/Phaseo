@@ -148,6 +148,8 @@ export type Task = {
 	archived: boolean; messages: Message[]; queue: QueuedMessage[]; nativeSessionId?: string;
 	parentId?: string; nativeForkFrom?: string; createdAt: string; updatedAt: string; error?: string;
 	handoffFrom?: Harness;
+	/** The agent's saved session was found gone; until a new one is saved, handoffs trim history and files to fit rather than fail. */
+	sessionLost?: true;
 	approvals?: ApprovalRequest[];
 	questions?: QuestionRequest[];
 	forms?: { id: string; form: AgentForm }[];

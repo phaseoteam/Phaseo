@@ -1,4 +1,4 @@
-import { RequestError, type ClientConnection, type PromptResponse } from "@agentclientprotocol/sdk";
+import { RequestError, type ClientConnection, type PromptResponse, type ToolCallUpdate } from "@agentclientprotocol/sdk";
 import type { Account, Task } from "../shared/workspace";
 import type { McpConnection } from "../shared/mcp";
 import type { HarnessUsage } from "../shared/usageLedger";
@@ -42,6 +42,15 @@ export function antigravityUsage(result: PromptResponse, key: string, model?: st
 	return { key, ...tokens, ...model ? { model: antigravityRateModel(model) } : {} };
 }
 
+const field = (value: unknown, ...names: string[]) => { const record = value && typeof value === "object" ? value as Record<string, unknown> : {}; return names.map(name => record[name]).find(entry => entry !== undefined && entry !== null); };
+/** agy reports run_command as completed even when the shell exits non-zero; the exit code in its output decides. */
+export function antigravityToolStatus(tool: ToolCallUpdate): ToolCallUpdate["status"] {
+	const command = field(tool.rawInput, "CommandLine", "command_line", "commandLine", "command") ?? field(tool.rawOutput, "commandLine", "command_line");
+	const exitCode = field(tool.rawOutput, "exitCode", "exit_code");
+	const execute = tool.kind === "execute" || (!tool.kind && typeof command === "string" && command.trim() !== "");
+	return execute && tool.status === "completed" && typeof exitCode === "number" && exitCode !== 0 ? "failed" : tool.status;
+}
+
 /** Google Antigravity's `agy` CLI over ACP, in the account's own profile. */
 export class AntigravityAdapter implements AgentAdapter {
 	private adapter?: AcpAdapter;
@@ -61,6 +70,7 @@ export class AntigravityAdapter implements AgentAdapter {
 				clientTools: false,
 				resume: "resume",
 				afterInitialize: antigravityStart,
+				toolStatus: antigravityToolStatus,
 				promptOutcome: async (sessionId, promptId, turn) => {
 					const check = await watchAntigravityTurn(profile, sessionId);
 					return result => {

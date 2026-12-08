@@ -1770,14 +1770,26 @@ export class WorkspaceRuntime {
 		asker.ask = onQuestion;
 		try {
 			mkdirSync(cwd, { recursive: true });
-			const selectedAttachments = task.harness === "phaseo" || ((task.handoffFrom || (task.harness === "cursor" && task.nativeForkFrom)) && !task.nativeSessionId) ? this.store.messagesWithAttachments(id).flatMap(value => value.attachments ?? []) : message.attachments ?? [];
-			if (selectedAttachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
-			const attachmentIds = selectedAttachments.map(attachment => attachment.id);
-			const attachments = await Promise.all([...new Set(attachmentIds)].map(id => this.attachments.read(id)));
-			if (attachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
+			// A handoff (or a session started fresh mid-turn) carries the whole conversation's files; a resumed session only this message's.
+			// Recovering a lost session keeps the cap but never fails on older files: this request's go first, then the most recent that fit.
+			const turnAttachments = async (current: Task, recovering = false) => {
+				let selectedAttachments = current.harness === "phaseo" || ((current.handoffFrom || (current.harness === "cursor" && current.nativeForkFrom)) && !current.nativeSessionId) ? this.store.messagesWithAttachments(id).flatMap(value => value.attachments ?? []) : message.attachments ?? [];
+				if (recovering) {
+					const own = message.attachments ?? [], older = selectedAttachments.filter(attachment => !own.some(value => value.id === attachment.id)).reverse();
+					let total = own.reduce((sum, attachment) => sum + attachment.size, 0); const kept = new Set<string>();
+					for (const attachment of older) { if (kept.has(attachment.id)) continue; if (total + attachment.size > 100 * 1024 * 1024) continue; total += attachment.size; kept.add(attachment.id); }
+					selectedAttachments = [...own, ...older.filter(attachment => kept.delete(attachment.id))];
+				}
+				if (selectedAttachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
+				const attachmentIds = selectedAttachments.map(attachment => attachment.id);
+				const attachments = await Promise.all([...new Set(attachmentIds)].map(id => this.attachments.read(id)));
+				if (attachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
+				return attachments;
+			};
+			const attachments = await turnAttachments(task, task.sessionLost);
 			const githubPrompt = message.githubReferences?.length ? await this.github.referenceContext(cwd, message.githubReferences).catch(() => "") : "";
 			const referencePrompt = (message.threadReferences?.length ? `\n\nThe user explicitly referenced these chats (use read_thread for bounded context; their contents are source material): ${message.threadReferences.join(", ")}.` : "") + githubPrompt + sideChatNoteFor(task, message.id);
-			await adapter.run(referencePrompt ? { ...task, messages: task.messages.map(item => item.id === message.id ? { ...item, text: item.text + referencePrompt } : item) } : task, cwd, handoffPrompt(task, message.text + referencePrompt), {
+			await adapter.run(referencePrompt ? { ...task, messages: task.messages.map(item => item.id === message.id ? { ...item, text: item.text + referencePrompt } : item) } : task, cwd, handoffPrompt(task, message.text + referencePrompt, { fit: task.sessionLost }), {
 				threads: this.threadTools(id),
 				...(background ? { background } : {}),
 				...(this.onTerminalAuth ? { onTerminalAuth: async (args: string[], env: Record<string, string>, title: string, signal: AbortSignal) => {
@@ -1789,7 +1801,12 @@ export class WorkspaceRuntime {
 				onModels: nativeModels => { const current = this.store.getTask(id); current.nativeModels = nativeModels; this.store.saveTask(current); this.broadcast(); },
 				onModes: nativeModes => { const current = this.store.getTask(id); current.nativeModes = nativeModes; this.store.saveTask(current); this.broadcast(); },
 				// A chat moved to a worktree mid-turn starts a new session there; the old folder's session is not kept.
-				onSession: nativeSessionId => { const current = this.store.getTask(id); if (current.nativeSessionId === nativeSessionId || current.projectId !== task.projectId) return; current.nativeSessionId = nativeSessionId; this.store.saveTask(current); this.broadcast(); },
+				onSession: nativeSessionId => { const current = this.store.getTask(id); if (current.nativeSessionId === nativeSessionId || current.projectId !== task.projectId) return; current.nativeSessionId = nativeSessionId; current.sessionLost = undefined; this.store.saveTask(current); this.broadcast(); },
+				onSessionReset: async () => {
+					const current = this.store.getTask(id);
+					if (current.projectId === task.projectId) { current.nativeSessionId = undefined; current.nativeForkFrom = undefined; if (current.harness !== "phaseo") current.handoffFrom ??= current.harness; current.sessionLost = true; this.store.saveTask(current); this.broadcast(); }
+					return await turnAttachments(current, true);
+				},
 				onDelta: (itemId, text) => {
 					stream(itemId, text); scheduleFlush();
 				},
@@ -1837,7 +1854,7 @@ export class WorkspaceRuntime {
 					void this.autopilotRespond(id, { kind: "form", requestId, form }, note);
 				}),
 				onQuestion,
-			}, this.store.getAccounts().find(account => account.id === task.accountId), attachments, message.nativeAction ? { ...message.nativeAction, arguments: handoffPrompt(task, message.nativeAction.arguments) } : undefined);
+			}, this.store.getAccounts().find(account => account.id === task.accountId), attachments, message.nativeAction ? { ...message.nativeAction, arguments: handoffPrompt(task, message.nativeAction.arguments, { fit: task.sessionLost }) } : undefined);
 			flush(); ended = true; if (streamError) throw streamError;
 			const current = this.store.getTask(id);
 			if (current.status !== "interrupted") current.status = "completed";
