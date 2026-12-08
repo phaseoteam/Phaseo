@@ -1,6 +1,6 @@
 import { activitySummary } from "../../shared/activitySummary";
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, Plane, Bot, Brain, Check, ChevronRight, Circle, CircleDot, CornerDownRight, CircleSlash, Copy, FilePen, FileText, FolderSearch, GitBranch, GitPullRequestArrow, Layers, ListChecks, LoaderCircle, MessagesSquare, PenLine, RotateCcw, Search, BookOpen, SquareTerminal, Wrench, X } from "lucide-react";
+import { ArrowDown, Plane, Bot, Brain, Check, ChevronRight, Circle, CircleDot, CornerDownRight, CircleSlash, Copy, Eraser, FilePen, FileText, FolderInput, FolderSearch, GitBranch, GitPullRequestArrow, Layers, ListChecks, LoaderCircle, MessagesSquare, PenLine, RotateCcw, Search, BookOpen, SquareTerminal, Wrench, X } from "lucide-react";
 import { ScrollArea } from "../components/ui/scroll-area";
 import { MessageNavigationRail, type RailTurn } from "./MessageNavigationRail";
 import type { AgentActivity, Message, Task } from "../../shared/workspace";
@@ -61,7 +61,7 @@ function CopyButton({ text }: { text: string }) {
 	return <ActionButton label={status === "copied" ? "Copied" : "Copy"} disabled={copying || !text} onClick={() => void copy()}>{status === "copied" ? <Check /> : <Copy />}</ActionButton>;
 }
 
-function UserMessage({ message, taskId, projectId, onAttachment, onBranch, onRewind, canBranch, burst, compact }: { message: Message; taskId: string; projectId?: string; onAttachment: (id: string) => void; onBranch: (id: string) => void; onRewind?: (message: Message) => void; canBranch: boolean; burst?: Burst; compact?: boolean }) {
+function UserMessage({ message, taskId, projectId, onAttachment, onBranch, onRewind, canBranch, burst, compact }: { message: Message; taskId: string; projectId?: string; onAttachment: (id: string) => void; onBranch?: (id: string) => void; onRewind?: (message: Message) => void; canBranch: boolean; burst?: Burst; compact?: boolean }) {
 	const attachments = message.attachments ?? [];
 	// Attachments sent without words stand on their own, without the text the app sent the agent in their place.
 	const bubble = !attachments.length || message.text.trim() !== attachmentsOnlyText;
@@ -71,7 +71,7 @@ function UserMessage({ message, taskId, projectId, onAttachment, onBranch, onRew
 		<time dateTime={message.createdAt} title={fullMessageTime(message.createdAt)} className="mr-1 text-[11px] text-muted-foreground">{messageTime(message.createdAt)}</time>
 		<CopyButton text={mentionPlainText(message.text)} />
 		{onRewind && <ActionButton label="Edit from here" disabled={!canBranch} onClick={() => onRewind(message)}><PenLine /></ActionButton>}
-		<ActionButton label="Branch from here" disabled={!canBranch} onClick={() => onBranch(message.id)}><GitBranch /></ActionButton>
+		{onBranch && <ActionButton label="Branch from here" disabled={!canBranch} onClick={() => onBranch(message.id)}><GitBranch /></ActionButton>}
 	</div>;
 	return <div data-conversation-id={`message:${message.id}`} className="group/message flex flex-col items-end gap-1">
 		<h3 className="sr-only">You said</h3>
@@ -89,7 +89,7 @@ function WatchNotice({ message }: { message: Message }) {
 	const [open, setOpen] = useState(false), notice = message.notice!;
 	return <div data-conversation-id={`message:${message.id}`} data-notice={notice.kind} className="text-[12.5px]">
 		<button type="button" onClick={() => setOpen(value => !value)} aria-expanded={open} className="group/notice flex w-full min-w-0 items-center gap-2 rounded-md py-1 text-left text-muted-foreground hover:text-foreground">
-			{notice.kind === "issue" ? <CircleDot aria-hidden className={cn("size-3.5 shrink-0", noticeTones[notice.outcome])} /> : notice.kind === "outside-agent" ? <Bot aria-hidden className="size-3.5 shrink-0" /> : notice.kind === "side-chat" ? <MessagesSquare aria-hidden className="size-3.5 shrink-0" /> : <GitPullRequestArrow aria-hidden className={cn("size-3.5 shrink-0", noticeTones[notice.outcome])} />}
+			{notice.kind === "issue" ? <CircleDot aria-hidden className={cn("size-3.5 shrink-0", noticeTones[notice.outcome])} /> : notice.kind === "outside-agent" ? <Bot aria-hidden className="size-3.5 shrink-0" /> : notice.kind === "side-chat" ? <MessagesSquare aria-hidden className="size-3.5 shrink-0" /> : notice.kind === "moved" ? <FolderInput aria-hidden className="size-3.5 shrink-0" /> : <GitPullRequestArrow aria-hidden className={cn("size-3.5 shrink-0", noticeTones[notice.outcome])} />}
 			<span className="min-w-0 truncate font-medium text-foreground/85">{notice.kind === "pull-request" ? `Pull request ${notice.summary}` : notice.summary}</span>
 			<time dateTime={message.createdAt} title={fullMessageTime(message.createdAt)} className="shrink-0 text-[11px]">{messageTime(message.createdAt)}</time>
 			<ChevronRight aria-hidden className={cn("size-3.5 shrink-0 opacity-0 transition group-hover/notice:opacity-100", open && "rotate-90 opacity-100")} />
@@ -221,10 +221,18 @@ function CompactReplyHeading({ task }: { task: Task }) {
 }
 
 const noActivities: AgentActivity[] = [];
+/** Where /clear started a fresh agent session: a divider, since the turns above are no longer the agent's context. */
+function ContextClearedDivider({ message }: { message: Message }) {
+	return <div role="separator" aria-label={message.notice!.summary} data-conversation-id={`message:${message.id}`} data-notice="context-cleared" title={message.text} className="flex items-center gap-3 text-[11px] font-medium text-muted-foreground">
+		<span aria-hidden className="h-px flex-1 bg-border" />
+		<span className="flex items-center gap-1.5"><Eraser aria-hidden className="size-3.5" />{message.notice!.summary}<time dateTime={message.createdAt} title={fullMessageTime(message.createdAt)} className="font-normal">{messageTime(message.createdAt)}</time></span>
+		<span aria-hidden className="h-px flex-1 bg-border" />
+	</div>;
+}
 function UnreadDivider() {
 	return <div role="separator" aria-label="New since your last visit" className="flex items-center gap-3 text-[11px] font-medium text-primary"><span aria-hidden className="h-px flex-1 bg-primary/40" />New since your last visit<span aria-hidden className="h-px flex-1 bg-primary/40" /></div>;
 }
-type TurnProps = { user?: Message; span: TurnSpan; entries: TurnEntry[]; usageActivities: AgentActivity[]; live: boolean; complete: boolean; task: Task; onAttachment: (id: string) => void; onBranch: (id: string) => void; onRewind?: (message: Message) => void; /** Offers Regenerate on this turn's answer (the last turn of a Chat-mode chat). */ onRegenerate?: (message: Message) => void; compact?: boolean; burst?: Burst; /** Where this turn's "New since your last visit" line goes, if it has it. */ unread?: "start" | "answer"; /** Drawn at once, not when it nears the view (see NearView). */ eager?: boolean };
+type TurnProps = { user?: Message; span: TurnSpan; entries: TurnEntry[]; usageActivities: AgentActivity[]; live: boolean; complete: boolean; task: Task; onAttachment: (id: string) => void; onBranch?: (id: string) => void; onRewind?: (message: Message) => void; /** Offers Regenerate on this turn's answer (the last turn of a Chat-mode chat). */ onRegenerate?: (message: Message) => void; compact?: boolean; burst?: Burst; /** Where this turn's "New since your last visit" line goes, if it has it. */ unread?: "start" | "answer"; /** Drawn at once, not when it nears the view (see NearView). */ eager?: boolean };
 const sameItems = <T,>(a: readonly T[], b: readonly T[], value: (item: T) => unknown = item => item) => a.length === b.length && a.every((item, index) => value(item) === value(b[index]));
 /**
  * A turn re-renders only when its own entries or the chat fields it shows change, so loading a page of older turns
@@ -312,7 +320,7 @@ const Turn = memo(function Turn({ user, span, entries, usageActivities, live, co
 	return <div data-turn-id={user && user.delivery !== "subagent" && !user.notice ? user.id : undefined} className={cn("flex flex-col gap-4", burst?.next && "-mb-6")}>
 		<NearView id={turnId} eager={eager || live} estimate={() => turnEstimate(user, entries)} markers={() => [`turn:${turnId}`, ...user ? [`message:${user.id}`] : [], ...final?.kind === "message" ? [`message:${final.value.id}`] : []]}>
 		{unread === "start" && <UnreadDivider />}
-		{user && (user.notice ? <WatchNotice message={user} /> : user.delivery === "subagent" ? <AgentResult message={user} projectId={task.projectId} /> : <UserMessage message={user} taskId={task.id} projectId={task.projectId} onAttachment={onAttachment} onBranch={onBranch} onRewind={onRewind} canBranch={canBranch} burst={burst} compact={compact} />)}
+		{user && (user.notice?.kind === "context-cleared" ? <ContextClearedDivider message={user} /> : user.notice ? <WatchNotice message={user} /> : user.delivery === "subagent" ? <AgentResult message={user} projectId={task.projectId} /> : <UserMessage message={user} taskId={task.id} projectId={task.projectId} onAttachment={onAttachment} onBranch={onBranch} onRewind={onRewind} canBranch={canBranch} burst={burst} compact={compact} />)}
 		{unread === "answer" && hasAssistant && <UnreadDivider />}
 		{hasAssistant && <div data-conversation-id={`turn:${user?.id ?? entries[0]?.value.id}`} className="group/turn flex flex-col gap-3">
 			{/* Messages are headings, so a screen reader's heading keys move between them. */}
@@ -328,7 +336,7 @@ const Turn = memo(function Turn({ user, span, entries, usageActivities, live, co
 			{final?.kind === "message" && !live && <div className="-ml-1.5 flex items-center gap-0.5 opacity-60 transition-opacity group-hover/turn:opacity-100">
 				<CopyButton text={final.value.text} />
 				{onRegenerate && user && <ActionButton label="Regenerate" disabled={!canBranch} onClick={() => onRegenerate(user)}><RotateCcw /></ActionButton>}
-				<ActionButton label="Branch from this answer" disabled={!canBranch} onClick={() => onBranch(final.value.id)}><GitBranch /></ActionButton>
+				{onBranch && <ActionButton label="Branch from this answer" disabled={!canBranch} onClick={() => onBranch(final.value.id)}><GitBranch /></ActionButton>}
 				<time dateTime={user?.completedAt ?? final.value.createdAt} title={fullMessageTime(user?.completedAt ?? final.value.createdAt)} className="ml-1 text-[11px] text-muted-foreground">{messageTime(user?.completedAt ?? final.value.createdAt)}</time>
 				{usage.Total !== undefined && <span className="ml-2 font-mono text-[11px] text-muted-foreground">{formatRoundedCount(usage.Total, "en-US")} tokens</span>}
 				{usage.Cost !== undefined && usage.Cost > 0 && <span title="What this answer cost, as the Phaseo gateway priced it." className="font-mono text-[11px] text-muted-foreground">· {formatCost(usage.Cost)}</span>}
@@ -348,7 +356,7 @@ const Turn = memo(function Turn({ user, span, entries, usageActivities, live, co
 const scrollPositions = new Map<string, { id: string; offset: number }>();
 
 /** `unreadSince` is when you last looked at the chat before opening it, for the "New since your last visit" line. */
-export function Conversation({ task, onAttachment, onBranch, onRewind, onRegenerate, children, compact, className, unreadSince }: { task: Task; onAttachment: (id: string) => void; onBranch: (id: string) => void; onRewind?: (message: Message) => void; onRegenerate?: (message: Message) => void; children?: ReactNode; compact?: boolean; className?: string; unreadSince?: string }) {
+export function Conversation({ task, onAttachment, onBranch, onRewind, onRegenerate, children, compact, className, unreadSince }: { task: Task; onAttachment: (id: string) => void; onBranch?: (id: string) => void; onRewind?: (message: Message) => void; onRegenerate?: (message: Message) => void; children?: ReactNode; compact?: boolean; className?: string; unreadSince?: string }) {
 	const host = useRef<HTMLDivElement>(null);
 	const content = useRef<HTMLDivElement>(null);
 	const following = useRef(true);
@@ -372,7 +380,7 @@ export function Conversation({ task, onAttachment, onBranch, onRewind, onRegener
 	const earlierRow = useRef<HTMLButtonElement>(null), newerRow = useRef<HTMLButtonElement>(null), lastScroll = useRef(0);
 	// Turns are memoised, so they get stable callbacks that always call the latest ones.
 	const handlers = useRef({ onAttachment, onBranch, onRewind, onRegenerate }); handlers.current = { onAttachment, onBranch, onRewind, onRegenerate };
-	const attach = useCallback((id: string) => handlers.current.onAttachment(id), []), branchFrom = useCallback((id: string) => handlers.current.onBranch(id), []);
+	const attach = useCallback((id: string) => handlers.current.onAttachment(id), []), branchFrom = useCallback((id: string) => handlers.current.onBranch?.(id), []);
 	const rewindTo = useCallback((message: Message) => handlers.current.onRewind?.(message), []), regenerate = useCallback((message: Message) => handlers.current.onRegenerate?.(message), []);
 	const usageByTurn = useMemo(() => {
 		const byTurn = new Map<string, AgentActivity[]>();
@@ -487,7 +495,7 @@ export function Conversation({ task, onAttachment, onBranch, onRewind, onRegener
 				{messages.page.earlier > 0 && <button ref={earlierRow} type="button" disabled={messages.loading} onClick={messages.older} className="flex items-center gap-1.5 self-center px-3 py-1 text-xs text-muted-foreground hover:text-foreground">{messages.loading ? <><LoaderCircle className="size-3.5 animate-spin" />Loading earlier messages…</> : `Load ${messages.page.earlier} earlier messages`}</button>}
 				{messages.error && <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">{messages.error}<button type="button" className="ml-auto font-semibold underline" onClick={() => messages.retry()}>Retry</button></div>}
 				{messages.loading && !messages.page.entries.length && <p className="text-center text-xs text-muted-foreground">Loading messages…</p>}
-				{turns.map((turn, index) => <Turn key={turn.id} user={turn.user} span={turn.span} entries={turn.entries} usageActivities={(turn.user && usageByTurn.get(turn.user.id)) || noActivities} task={view} onAttachment={attach} onBranch={branchFrom} compact={compact} burst={bursts[index]} unread={unread?.turnId === turn.id ? unread.at : undefined}
+				{turns.map((turn, index) => <Turn key={turn.id} user={turn.user} span={turn.span} entries={turn.entries} usageActivities={(turn.user && usageByTurn.get(turn.user.id)) || noActivities} task={view} onAttachment={attach} onBranch={onBranch ? branchFrom : undefined} compact={compact} burst={bursts[index]} unread={unread?.turnId === turn.id ? unread.at : undefined}
 					onRewind={onRewind ? rewindTo : undefined} onRegenerate={onRegenerate && index === turns.length - 1 && !messages.page.later ? regenerate : undefined}
 					live={running && (turn.user?.id === activeTurn || (!turn.user && index === turns.length - 1 && !messages.page.later))}
 					complete={Boolean(turn.user?.completedAt) || index < turns.length - 1 || (!messages.page.later && !running)}

@@ -55,6 +55,18 @@ const historicalRequestWithoutCollections = {
 } as RequestRow;
 
 describe("RequestDetailDialog", () => {
+	it("shows the provider receipt row only when the gateway checked a receipt", () => {
+		const withReceipt = (provider_receipt: Record<string, unknown>) => renderToStaticMarkup(
+			<RequestDetailDialog open onOpenChange={() => {}} providerName="EmpirioLabs AI" request={{ ...historicalRequestWithoutCollections, provider: "empiriolabs", detail_metadata: { provider_receipt } }} />,
+		);
+		const verified = withReceipt({ provider: "empiriolabs", status: "verified", reason: null, transport: "json", signing_key_id: "35e175bcb43aadf4", model: "qwen3-5-9b", issued_at: 1796122976 });
+		expect(verified).toContain("Inference receipt");
+		expect(verified).toContain("Verified");
+		expect(withReceipt({ status: "invalid", reason: "response_hash_mismatch" })).toContain("Failed: response changed");
+		expect(withReceipt({ status: "missing", reason: "no_receipt" })).toContain("Not signed by provider");
+		expect(renderToStaticMarkup(<RequestDetailDialog open onOpenChange={() => {}} request={historicalRequestWithoutCollections} />)).not.toContain("Inference receipt");
+	});
+
 	it("shows a server tool between model calls without payload logging", () => {
 		const events = [
 			{ type: "provider.started", span_id: "first", provider: "openai", call_kind: "initial", elapsed_ms: 10 },

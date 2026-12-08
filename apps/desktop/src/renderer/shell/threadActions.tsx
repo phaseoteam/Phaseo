@@ -1,6 +1,6 @@
 import { formatDateParts } from "@phaseo/app-kit/format";
 import { useState } from "react";
-import { AlarmClock, AlarmClockOff, Archive, CircleCheck, Clock, Copy, Filter, Mail, Pencil, Pin, PinOff, Settings, SquarePen, Trash2, Undo2, RefreshCw } from "lucide-react";
+import { AlarmClock, AlarmClockOff, Archive, CircleCheck, Clock, Copy, Filter, Mail, Pencil, Pin, PinOff, Settings, SquarePen, Trash2, Undo2, RefreshCw, FolderInput } from "lucide-react";
 import { hasWoken, isSettled, isSnoozed, settleBlocker, snoozeBlocker, snoozePresets } from "../../shared/threadLifecycle";
 import type { TaskOverview } from "../../shared/workspaceOverview";
 import { useWorkspace } from "../app/workspace";
@@ -12,6 +12,7 @@ import { SettingsButton, settingsInput } from "../settings/SettingsLayout";
 import { cn } from "../lib/utils";
 import { codeSections, nextAfterParking } from "./codeThreads";
 import { offerUndo } from "./threadUndo";
+import { openMoveChat } from "./MoveChat";
 import { useWorkspacePreferences } from "../lib/workspacePreferences";
 
 export const snoozeTime = (date: Date) => formatDateParts(date, { weekday: date.getDate() === new Date().getDate() ? undefined : "short", hour: "2-digit", minute: "2-digit" });
@@ -96,7 +97,7 @@ export function CustomSnoozeDialog({ open, onOpenChange, onSnooze }: { open: boo
 	</Dialog>;
 }
 
-/** The chat menu, in order: pin, settle, snooze; rename, tags, unread, project filter, auto-settle; copy; archive. */
+/** The chat menu, in order: pin, settle, snooze; rename, tags, unread, project filter, project settings, move to project, auto-settle; copy; archive. */
 export function ThreadMenuItems({ task, scope, onScope, onRename, onDelete, onCustomSnooze }: { task: TaskOverview; scope?: Scope; onScope?: (id: string) => void; onRename?: () => void; onDelete?: () => void; onCustomSnooze: () => void }) {
 	const actions = useThreadActions();
 	const { overview, select, setNewChatProjectId, openProjectSettings } = useWorkspace();
@@ -122,6 +123,7 @@ export function ThreadMenuItems({ task, scope, onScope, onRename, onDelete, onCu
 		<DropdownMenuItem disabled={!task.lastCompletedAt} onClick={() => void actions.markUnread(task)}><Mail />Mark unread</DropdownMenuItem>
 		{onScope && project && <DropdownMenuItem onClick={() => onScope(scope?.length ? "" : project.id)}><Filter />{scope?.length ? "Show all projects" : `Filter by ${project.name}`}</DropdownMenuItem>}
 		{project && <DropdownMenuItem onClick={() => openProjectSettings(project.id)}><Settings />Project settings</DropdownMenuItem>}
+		{!task.delegation?.parentTaskId && <DropdownMenuItem disabled={task.archived || ["running", "waiting"].includes(task.status)} onClick={() => openMoveChat(task.id)}><FolderInput />Move to project…</DropdownMenuItem>}
 		<DropdownMenuSub>
 			<DropdownMenuSubTrigger><Archive />Auto-settle behaviour</DropdownMenuSubTrigger>
 			<DropdownMenuSubContent className="w-40">

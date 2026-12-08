@@ -23,7 +23,7 @@ export async function installControlActions(owner) {
     for(let i=0;!document.querySelector('.session-picker-popup')&&i<200;i++)await pause();
     const popup=document.querySelector('.session-picker-popup');if(!popup)throw Error('Session picker unavailable');
     if(kind==='harness') {
-      const names={phaseo:'Phaseo',codex:'Codex',claude:'Claude Code',opencode:'OpenCode 2',pi:'Pi',cursor:'Cursor',grok:'Grok',acp:'ACP agent'};
+      const names={phaseo:'Phaseo',codex:'Codex',claude:'Claude Code',opencode:'OpenCode 2',pi:'Pi',cursor:'Grok Build',grok:'Grok CLI',acp:'ACP agent'};
       Array.from(popup.querySelectorAll('[aria-label=Runtimes] button')).find(el=>el.textContent===names[value]).click();
       for(let i=0;i<200;i++){if(!popup.querySelector('[aria-busy=true]'))break;await pause();}
     } else {

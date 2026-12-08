@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Env } from "@/runtime/types";
 import { getSupabaseAdmin } from "@/runtime/env";
-import { guardManagementAuth, type GuardErr } from "@/pipeline/before/guards";
+import { guardManagementAuth, refuseRestrictedWorkspaces, type GuardErr } from "@/pipeline/before/guards";
 import { CAPABILITIES } from "@/lib/authz/capabilities";
 import { recordWorkspaceAuditEvent } from "@/lib/audit/workspaceAudit";
 import { deliverNotificationTest, type NotificationTestKind } from "@/pipeline/notifications/notification-delivery";
@@ -86,6 +86,8 @@ async function updateSettings(req: Request) {
 		}
 		// Enabling it without two-factor authentication is a risk the person accepts themselves in Settings.
 		if (value.mfa_bypass_acknowledged === true || (typeof value.mfa_bypass_phrase === "string" && value.mfa_bypass_phrase.trim())) return json({ error: "bad_request", message: "The two-factor bypass can only be accepted in Settings, Credits. Enable two-factor authentication to turn on auto top-up from the API." }, 400, NO_STORE);
+		// Restricted mode: turning auto top-up on is a payment, so a workspace under review can't; turning it off can.
+		if (value.enabled) { const refused = await refuseRestrictedWorkspaces({ workspaceIds: [access.auth.workspaceId], requestId: access.auth.requestId }); if (refused) return refused; }
 		if (value.enabled) { const mfa = await getMfaStatusForAutoTopUp(access.auth); if (isResponse(mfa)) return mfa; mfaEnabled = mfa; }
 		const amount = Number(value.amount_nanos ?? 0); const threshold = Number(value.balance_threshold_nanos ?? 0);
 		if (value.enabled && (!Number.isSafeInteger(amount) || amount < 5_000_000_000 || amount > 1_000_000_000_000_000 || !Number.isSafeInteger(threshold) || threshold < 0 || !String(value.payment_method_id ?? "").trim())) return json({ error: "bad_request", message: "Enabled auto top-up requires a payment method, non-negative threshold, and an amount from 5 to 1,000,000 credits" }, 400, NO_STORE);

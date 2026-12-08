@@ -3,7 +3,30 @@ import { gunzipSync } from "node:zlib";
 
 type JsonObject = Record<string, unknown>;
 const object = (value: unknown): value is JsonObject => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-const methodologyVersions = (html: string) => [...new Set([...html.matchAll(/(?:Intelligence Index|Current version:)[\s\S]{0,30}?v(\d+\.\d+(?:\.\d+)?)/g)].map((match) => match[1]))];
+// Pages also embed news/article lists ("title":"Announcing ... Intelligence Index v4.3"); those name past versions, not the current methodology.
+// Title values are found by scanning to the closing quote, so long titles and escaped quotes inside them are handled.
+// In raw JSON the value ends at a quote after an even backslash run; in JSON escaped inside a JS string (\"title\":\"…\") the
+// delimiter is \" and the value ends at a quote whose backslash run is 1 mod 4 (an inner \\\" has 3).
+function titleRanges(html: string) {
+	const ranges: Array<[number, number]> = [];
+	for (const key of html.matchAll(/(\\?)"title\1"\s*:\s*\1"/g)) {
+		const delimiter = key[1].length;
+		let end = key.index + key[0].length;
+		for (; end < html.length; end++) {
+			if (html[end] !== '"') continue;
+			let run = 0;
+			while (html[end - 1 - run] === "\\") run++;
+			if (run % (2 * (delimiter + 1)) === delimiter) break;
+		}
+		ranges.push([key.index + key[0].length, end]);
+	}
+	return ranges;
+}
+// A match may not cross a quote, so it cannot start in one field and take its version from the next.
+const methodologyVersions = (html: string) => {
+	const titles = titleRanges(html);
+	return [...new Set([...html.matchAll(/(?:Intelligence Index|Current version:)[^"]{0,30}?v(\d+\.\d+(?:\.\d+)?)/g)].filter((match) => !titles.some(([start, end]) => match.index >= start && match.index < end)).map((match) => match[1]))];
+};
 
 /** The data file of the component that owns `ownerKey`: `initialModels` on model and evaluation pages, `initialRows` on the providers board. */
 export function publicDataManifest(html: string, ownerKey = "initialModels") {

@@ -13,6 +13,8 @@ const access = async (name = 'private.gateway_context_access') => (await db.quer
 )).rows[0].payload;
 try {
   await db.exec(await read('./fixtures/context-bundle-before.sql'));
+  // Read by the request context since workspace restricted mode (20261201115800).
+  await db.exec('alter table public.workspaces add column restricted_at timestamptz');
   await installCatalogPolicyContext(db);
   await db.exec('alter table public.byok_keys add column name text');
   await db.exec(await read('../migrations/20260916121303_gateway_context_bundle.sql'));

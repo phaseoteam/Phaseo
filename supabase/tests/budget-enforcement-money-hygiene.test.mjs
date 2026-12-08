@@ -140,7 +140,7 @@ try {
       // Generated replacements retain privileges and normalize signature formatting.
       const expected = path === 'private/functions/unbilled_spend.sql' ? definition.split('$function$')[1] : definition.trim();
       assert.ok(carrier.includes(expected), `${path} is in ${followUp ?? 'the migration'}`);
-      if (followUp) assert.ok(migration.includes(`CREATE OR REPLACE FUNCTION private.${path.split('/').at(-1).replace('.sql', '')} (`), `${path} is first created by the migration`);
+      if (followUp) assert.ok(migration.includes(`CREATE OR REPLACE FUNCTION ${path.split('/')[0]}.${path.split('/').at(-1).replace('.sql', '')} (`), `${path} is first created by the migration`);
     }
     const manifest = JSON.parse(await readSchema('.pgdelta-export.json'));
     for (const list of ['loadOrder', 'files']) {

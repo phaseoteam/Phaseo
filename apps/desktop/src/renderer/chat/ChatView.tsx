@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 // The terminal (xterm, about 400 KB) loads when a chat first opens its drawer, not with the window.
 const TerminalDrawer = lazy(() => import("../views/Terminals").then(module => ({ default: module.TerminalDrawer })));
-import { AlarmClockOff, Archive, Box, CircleCheck, Clock, Undo2, CornerLeftUp, Download, Ellipsis, Gauge, GitBranch, Layers, ListChecks, MessagesSquare, Paperclip, Pencil, PenLine, Pin, PinOff, Plug, RotateCcw, Settings, ShieldCheck, SquarePen, UserRound } from "lucide-react";
+import { AlarmClockOff, Archive, Box, CircleCheck, Clock, Undo2, CornerLeftUp, Download, Ellipsis, Eraser, Gauge, GitBranch, Layers, ListChecks, MessagesSquare, Paperclip, Pencil, PenLine, Pin, PinOff, Plug, RotateCcw, Settings, ShieldCheck, SquarePen, UserRound, FolderInput } from "lucide-react";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { QuestionPanel } from "./QuestionPanel";
 import { IssueDraftPanel } from "./IssueDraftPanel";
@@ -23,14 +23,22 @@ import { AttachmentPreview } from "../components/AttachmentPreview";
 import { StatusDot } from "../shell/Sidebar";
 import { Composer } from "./Composer";
 import { ComposerNotice } from "./ComposerBanner";
+import { ChatMcpServers } from "./ChatMcpServers";
+import { supportsSavedMcp } from "../../shared/mcp";
 import { ComposerOverflowMenu, ModeBlock, PermissionMenu, PermissionsFooterMenu, PlanIndicator, type PermissionMode } from "./ComposerControls";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { StashBadge, StashDrawer } from "./ComposerStash";
 import { useTypingGuard } from "./composerTypingGuard";
 import { useComposerMenu } from "./ComposerMenu";
 import { ComposerTaskContext, useComposerEditor } from "./composerEditor";
-import { composeMessage, mentionPlainText } from "../lib/mentions";
+import { composeMessage, mentionPlainText, type Mention } from "../lib/mentions";
+import { isClearCommand, isContextCleared } from "../../shared/contextClear";
 import { UsageMeters } from "../settings/UsageMeters";
+import { UsageAccessPrompt } from "../settings/UsageAccessPrompt";
+import { onUsageAccessChange, usageAccessEpoch, withoutUsage } from "../settings/usageAccess";
+import { landReading, restartReading, revokeShown, type ShownLimits } from "./usageNotice";
+import { readsUsage } from "../../shared/usageAccess";
+import { localUsageProviders, type UsageProvider } from "../settings/usagePools";
 import { Conversation } from "./Conversation";
 import { harnessNames } from "./ModelPicker";
 import { ModelControl } from "./ModelSettings";
@@ -55,6 +63,8 @@ import { usePromptHistory, usePromptStash } from "./composerHistory";
 import { recordPrompt } from "./promptHistory";
 import { showToast } from "../components/ui/toast";
 import { ChatNotices } from "./ChatNotices";
+import { RetiredHarnessNotice } from "./RetiredHarnessNotice";
+import { isRetiredChat } from "./retiredHarness";
 import { BackgroundWork } from "./BackgroundWork";
 import { useSendKey } from "./sendKey";
 import { addPendingSend, dropDeliveredSends, PendingSends } from "./pendingSends";
@@ -64,6 +74,7 @@ import { isSideChat, parseSideChatCommand } from "../../shared/sideChats";
 import { OrbitDetails } from "../orbits/OrbitDetails";
 import { OrbitChatHeader, OrbitRequests } from "../orbits/OrbitChat";
 import { openSideChat } from "../panels/events";
+import { openMoveChat } from "../shell/MoveChat";
 
 function ChatHeader({ task, onOpenTerminal }: { task: Task; onOpenTerminal: () => void }) {
 	const { overview, command, select, api, setError, openProjectSettings } = useWorkspace();
@@ -104,10 +115,11 @@ function ChatHeader({ task, onOpenTerminal }: { task: Task; onOpenTerminal: () =
 					{snapshot?.projectId && !isSettled(snapshot) && (isSnoozed(snapshot)
 						? <DropdownMenuItem onClick={() => void threadActions.wake(snapshot)}><AlarmClockOff />Wake chat</DropdownMenuItem>
 						: <DropdownMenuSub><DropdownMenuSubTrigger><Clock />Snooze</DropdownMenuSubTrigger><DropdownMenuSubContent className="w-56"><SnoozeItems onSnooze={until => void threadActions.snooze(snapshot, until)} onCustom={() => setCustomSnooze(true)} /></DropdownMenuSubContent></DropdownMenuSub>)}
-					<DropdownMenuItem disabled={["running", "waiting"].includes(task.status)} onClick={() => void fork()}><GitBranch />Branch chat</DropdownMenuItem>
+					{!isRetiredChat(task) && <DropdownMenuItem disabled={["running", "waiting"].includes(task.status)} onClick={() => void fork()}><GitBranch />Branch chat</DropdownMenuItem>}
 					{canCompact && <DropdownMenuItem onClick={() => void command({ type: "send", id: task.id, text: "/compact" })}><Layers />Compact context</DropdownMenuItem>}
 					<DropdownMenuSeparator />
 					{project && <DropdownMenuItem onClick={() => openProjectSettings(project.id)}><Settings />Project settings</DropdownMenuItem>}
+					{!task.delegation?.parentTaskId && <DropdownMenuItem disabled={task.archived || ["running", "waiting"].includes(task.status)} onClick={() => openMoveChat(task.id)}><FolderInput />Move to project…</DropdownMenuItem>}
 					<DropdownMenuItem onClick={() => void api?.exportTask(task.id, "markdown").catch(reason => setError(errorText(reason)))}><Download />Export as Markdown</DropdownMenuItem>
 					<DropdownMenuItem onClick={() => void api?.exportTask(task.id, "json").catch(reason => setError(errorText(reason)))}><Download />Export as JSON</DropdownMenuItem>
 					<DropdownMenuSeparator />
@@ -129,20 +141,50 @@ export function useTaskDraft(id: string) {
 	};
 }
 
-function ChatComposer({ task }: { task: Task }) {
+type OrbitLink = Pick<Task, "id" | "orbitId" | "delegation">;
+/** The Orbit a chat works for (main's orbitScope): its own home chat, or the Orbit whose chats delegated it. */
+function chatOrbit(task: OrbitLink, tasks: OrbitLink[]) {
+	let current: OrbitLink | undefined = task;
+	for (let depth = 0; current && depth < 10; depth++) {
+		if (current.orbitId) return current.orbitId;
+		const parentId: string | undefined = current.delegation?.parentTaskId;
+		current = parentId ? tasks.find(value => value.id === parentId) : undefined;
+	}
+	return undefined;
+}
+
+function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "projectId" | "mcpServers" | "revision"> }) {
 	const { api, command, overview, select, setError, openSettings, openUsage } = useWorkspace();
 	const draft = useTaskDraft(task.id);
 	const [busy, setBusy] = useState(false);
 	const [uploading, setUploading] = useState(false);
 	// /usage shows this agent's plan limits above the composer until dismissed.
-	const [limits, setLimits] = useState<AccountStatus | { error: string } | "loading">();
-	useEffect(() => { setLimits(undefined); }, [task.id]);
-	const limitHarness = (["codex", "claude", "cursor", "grok"] as const).find(value => value === task.harness);
-	const showLimits = async () => {
-		if (!api || !limitHarness) { openUsage("limits"); return; }
-		setLimits("loading");
-		try { setLimits(await api.accountStatus(limitHarness, task.accountId)); } catch (reason) { setLimits({ error: errorText(reason) }); }
+	// Each reading belongs to the chat and login that asked for it: a check that finishes after switching chats lands nowhere.
+	const [shown, setShown] = useState<ShownLimits>();
+	const checks = useRef(0);
+	const limits = shown?.taskId === task.id ? shown.value : undefined;
+	const setLimits = (value: undefined) => setShown(value);
+	useEffect(() => { setShown(undefined); }, [task.id]);
+	const limitHarness = localUsageProviders.find(value => value === task.harness);
+	const limitAccountId = task.accountId ?? (limitHarness === "antigravity" ? overview.accounts.find(account => account.harness === "antigravity" && account.kind === "native" && account.configured && !account.archived)?.id : undefined);
+	const readLimits = async (check: number, harness: UsageProvider, accountId: string | undefined) => {
+		if (!api) return;
+		const land = (value: AccountStatus | { error: string }) => setShown(current => landReading(current, check, value));
+		// Limits only: without usage access nothing is started, and the notice asks for it instead. A reading that lands
+		// after access was turned off, here or in another window, shows the ask rather than the limits.
+		const epoch = usageAccessEpoch(harness);
+		try { const status = await api.accountStatus(harness, accountId, "limits"); land(epoch === usageAccessEpoch(harness) ? status : withoutUsage(status)); } catch (reason) { land({ error: errorText(reason) }); }
 	};
+	const showLimits = async () => {
+		if (!api || !limitHarness || (limitHarness === "antigravity" && !limitAccountId)) { openUsage("limits"); return; }
+		const check = ++checks.current;
+		setShown({ check, taskId: task.id, harness: limitHarness, key: limitAccountId ?? limitHarness, accountId: limitAccountId, value: "loading" });
+		await readLimits(check, limitHarness, limitAccountId);
+	};
+	// Allow on a notice re-checks that notice's chat and login; if another notice is shown by the time the grant lands, it's left alone.
+	const recheck = (origin: ShownLimits) => { const check = ++checks.current; setShown(current => restartReading(current, origin, check)); void readLimits(check, origin.harness, origin.accountId); };
+	// Turning access off anywhere for the login whose limits are shown drops them, whichever chat is open now.
+	useEffect(() => onUsageAccessChange(change => setShown(current => revokeShown(current, change))), []);
 	const running = ["running", "waiting"].includes(task.status);
 	const code = task.mode !== "chat";
 	const preferences = useWorkspacePreferences();
@@ -169,6 +211,9 @@ function ChatComposer({ task }: { task: Task }) {
 	const fork = async () => { const known = new Set(overview.tasks.map(value => value.id)); const state = await command({ type: "fork", id: task.id }); const id = state?.tasks.find(value => !known.has(value.id))?.id; if (id) select(id); };
 	const planMode = task.mode === "plan", full = task.permissionMode === "full-access", edits = task.permissionMode === "accept-edits";
 	const sideChats = !isSideChat(task) && !task.archived;
+	// /clear: the next message starts a fresh agent session; the chat keeps its messages, with a marker where it was cleared.
+	const lastMessage = task.messages.at(-1), canClear = !task.archived && !running && !!lastMessage && !isContextCleared(lastMessage);
+	const clearContext = async () => Boolean(await command({ type: "clear-context", id: task.id }));
 	const setPermission = (permissionMode: PermissionMode) => void command({ type: "update-task", id: task.id, permissionMode });
 	const setPlanMode = (on: boolean) => void command({ type: "update-task", id: task.id, mode: on ? "plan" : "code" });
 	/** /side and /btw: a side chat beside this one, shown in the right pane, that leaves this chat's turn alone. */
@@ -181,8 +226,10 @@ function ChatComposer({ task }: { task: Task }) {
 	}
 	const actions: ComposerAction[] = [
 		{ id: "archive", label: "Archive", description: "Archive this chat", icon: <Archive />, run: () => void command({ type: "update-task", id: task.id, archived: true }) },
+		...canClear ? [{ id: "clear", label: "Clear context", hint: "/clear", description: "Start a fresh session in this chat; the agent won't see earlier messages", icon: <Eraser />, run: () => void clearContext() }] : [],
 		...canCompact ? [{ id: "compact", label: "Compact", description: "Summarise earlier messages to free up context", icon: <Layers />, run: () => void command({ type: "send", id: task.id, text: "/compact" }) }] : [],
-		...running ? [] : [{ id: "fork", label: "Fork chat", description: "Continue in a copy of this chat", icon: <GitBranch />, run: () => void fork() }],
+		// A Grok CLI chat can't be forked (the store refuses it); it continues on another agent instead.
+		...running || isRetiredChat(task) ? [] : [{ id: "fork", label: "Fork chat", description: "Continue in a copy of this chat", icon: <GitBranch />, run: () => void fork() }],
 		...sideChats ? [
 			{ id: "side", label: "Side chat", hint: "/side", description: "Ask something beside this chat without interrupting it", icon: <MessagesSquare />, insert: "/side " },
 			{ id: "btw", label: "Btw", hint: "/btw", description: "Same as Side chat", icon: <MessagesSquare />, insert: "/btw " },
@@ -216,7 +263,7 @@ function ChatComposer({ task }: { task: Task }) {
 	});
 	const message = composeMessage(draft.text);
 	const hasContent = !!message.text || message.attachments.length > 0;
-	const canSend = !busy && !uploading && !task.archived && (!!answerer || !!plan || hasContent);
+	const canSend = !busy && !uploading && !task.archived && !isRetiredChat(task) && (!!answerer || !!plan || hasContent);
 	usePromptHistory(task, draft, editor);
 	const stash = usePromptStash(task.id, draft);
 	const stashKeys = useRef<(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "preventDefault">) => boolean>(undefined);
@@ -266,6 +313,14 @@ function ChatComposer({ task }: { task: Task }) {
 		if (!canSend) return false;
 		// /side comes before an open question, which would otherwise take the text as its answer.
 		const side = sideChats ? parseSideChatCommand(message.text) : undefined;
+		// /clear typed on its own runs Clear context rather than reaching the agent.
+		// When clearing isn't possible it says why rather than sending `/clear` to the agent.
+		if (!answerer && !plan && !message.attachments.length && isClearCommand(mentionPlainText(message.text))) {
+			if (!canClear) { setError(running ? "Stop this chat before clearing its context." : task.archived ? "Restore this chat before clearing its context." : "This chat's context is already clear."); return false; }
+			setBusy(true);
+			try { if (await clearContext()) { draft.clear(); guard.sent(); } } finally { setBusy(false); }
+			return false;
+		}
 		if (side) {
 			if (message.attachments.length) { setError("Side chats take text only. Remove the attachments, then send it again."); return false; }
 			setBusy(true);
@@ -325,10 +380,20 @@ function ChatComposer({ task }: { task: Task }) {
 		} finally { setUploading(false); }
 		if (errors.length) setError(errors.join("\n"));
 	}
+	/** A drawn-on image uploads as a new attachment and its chips point at it; the original is left out of the message. */
+	async function attachAnnotated(image: Mention, file: File) {
+		if (!api || task.archived) return false;
+		if (file.size > 10 * 1024 * 1024) { setError(`The drawn-on ${file.name} is larger than 10 MB.`); return false; }
+		try {
+			const attachment = await api.pasteFile(task.id, file.name, new Uint8Array(await file.arrayBuffer()));
+			editor.replace(image.ref, { kind: "attachment", ref: attachment.id, label: attachment.name });
+			return true;
+		} catch (reason) { setError(`${file.name}: ${errorText(reason)}`); return false; }
+	}
 	/** Settings changes send explicit values; an empty effort or speed returns to the model's default. */
 	async function changeSettings(next: ModelSelection) {
 		await command({ type: "update-task", id: task.id,
-			...(task.harness === "codex" || task.harness === "grok" ? { reasoningEffort: next.reasoningEffort ?? "" } : {}),
+			...(task.harness === "codex" ? { reasoningEffort: next.reasoningEffort ?? "" } : {}),
 			...(task.harness === "codex" ? { serviceTier: next.serviceTier ?? "" } : {}),
 			...(optionHarnesses.includes(task.harness) ? { modelOptions: next.options ?? {} } : {}),
 		});
@@ -351,11 +416,12 @@ function ChatComposer({ task }: { task: Task }) {
 			collapsible={!task.questions?.length && !plan && !editing}
 			menu={task.archived ? undefined : menu}
 			keys={event => stash.open && !menu.expanded ? stashKeys.current?.(event) ?? false : false}
-			attach={{ onClick: () => void attach(), disabled: uploading || task.archived }}
+			attach={{ onClick: () => void attach(), disabled: uploading || task.archived }} onAnnotate={attachAnnotated}
 			banners={<>
+				<RetiredHarnessNotice task={task} onContinue={changeModel} />
 				<QueuePanel task={task} editingId={editing?.id} onEdit={editQueued} onSteer={steerQueued} />
 				{limits && <ComposerNotice icon={<Gauge />} title="Usage limits" description={limitsLabel} dismissLabel="Hide usage limits" onDismiss={() => setLimits(undefined)}>
-					{limits === "loading" ? <p className="text-xs text-muted-foreground">Checking…</p> : "error" in limits ? <p className="text-xs text-destructive">{limits.error}</p> : <UsageMeters status={limits} />}
+					{limits === "loading" ? <p className="text-xs text-muted-foreground">Checking…</p> : "error" in limits ? <p className="text-xs text-destructive">{limits.error}</p> : limits.needsUsageAccess && shown && readsUsage(shown.harness) ? <UsageAccessPrompt provider={shown.harness} onAllowed={() => recheck(shown)} /> : <UsageMeters status={limits} />}
 				</ComposerNotice>}
 			</>}
 			drawer={<>
@@ -366,13 +432,14 @@ function ChatComposer({ task }: { task: Task }) {
 			aside={!task.archived && <StashBadge count={stash.items.length} open={stash.open} pulse={stash.pulse} onToggle={() => stash.setOpen(!stash.open)} />}
 			overlay={stash.open && !task.archived ? <StashDrawer items={stash.items} shortcut={stash.shortcut} keys={stashKeys} onRestore={id => { stash.restore(id); editor.focus("end"); }} onDelete={stash.remove} onClose={() => stash.setOpen(false)} /> : undefined}
 			controls={<>
-				<ModelControl selections={[selection]} onChange={values => void changeModel(values[0])} onSettings={next => void changeSettings(next)} agents={code} disabled={running || task.archived} openEvent={openModelPickerEvent} hidden={settingsProject(overview.projects, task.projectId)?.settings?.disabledHarnesses}
+				<ModelControl selections={[selection]} onChange={values => void changeModel(values[0])} onSettings={next => void changeSettings(next)} disabled={running || task.archived} openEvent={openModelPickerEvent} hidden={settingsProject(overview.projects, task.projectId)?.settings?.disabledHarnesses}
 					footer={code && !task.archived ? <PermissionsFooterMenu value={task.permissionMode} onChange={setPermission} /> : undefined} />
 				{code && <ModeBlock menu={!task.archived && <ComposerOverflowMenu plan={planMode} onPlan={running ? undefined : setPlanMode} permission={task.permissionMode} onPermission={setPermission} />}>
 					<PermissionMenu always={false} value={task.permissionMode} onChange={setPermission} />
 					{planMode && <PlanIndicator onClear={running ? undefined : () => setPlanMode(false)} />}
 					{(preferences.autopilot || task.autopilot) && <AutopilotControl value={task.autopilot ? { capNanos: task.autopilot.capNanos } : undefined} disabled={running || task.archived || !preferences.autopilot} disabledReason={preferences.autopilot ? "Stop the chat to turn on Autopilot." : "Allow Autopilot in Settings → Experimental."} onChange={autopilot => void command({ type: "update-task", id: task.id, autopilot })} />}
 				</ModeBlock>}
+				{supportsSavedMcp(task) && !task.archived && <ChatMcpServers key={task.id} task={mcpTask} connections={overview.mcpConnections.filter(connection => !connection.orbitId || connection.orbitId === chatOrbit(task, overview.tasks))} onChange={async mcpServers => (await command({ type: "update-task", id: task.id, mcpServers }))?.tasks.find(value => value.id === task.id)} onManage={() => openSettings("mcp")} />}
 			</>}
 			/* Only Phaseo's harness reports its window, and /compact is its own. */
 			meter={<ContextMeter task={task} onCompact={canCompact && task.harness === "phaseo" ? () => void command({ type: "send", id: task.id, text: "/compact" }) : undefined} />}
@@ -440,7 +507,6 @@ export function ChatView({ id }: { id: string }) {
 		{detail.error && <div className="flex gap-2"><Button variant="outline" size="sm" onClick={detail.retry}>Retry</Button><Button variant="ghost" size="sm" onClick={() => select(undefined)}>New chat</Button></div>}
 	</div>;
 	const branch = async (messageId: string) => { const known = new Set(overview.tasks.map(value => value.id)); const state = await command({ type: "fork", id: task.id, messageId }); const next = state?.tasks.find(value => !known.has(value.id))?.id; if (next) select(next); };
-	const removed = overview.projects.find(project => project.id === task.projectId)?.worktree?.removedAt;
 	// An Orbit's home chat: its own header, its requests at the end and its details beside it.
 	const orbit = Boolean(snapshot?.orbitId ?? task.orbitId);
 	const rewind = async (message: Message, restoreFiles: boolean) => {
@@ -449,8 +515,8 @@ export function ChatView({ id }: { id: string }) {
 	};
 	return <div className="flex h-full min-w-0"><div className="flex h-full min-w-0 flex-1 flex-col">
 		{orbit ? <OrbitChatHeader task={task} /> : <ChatHeader task={task} onOpenTerminal={() => setDrawers(current => ({ ...current, [task.id]: true }))} />}
-		{!loaded ? <DelayedStatus>Loading chat…</DelayedStatus> : <Conversation key={`${task.id}:${epoch}`} task={task} unreadSince={arrival?.id === task.id ? arrival.since : undefined} onAttachment={setPreview} onBranch={messageId => void branch(messageId)} onRewind={setRewinding}
-				onRegenerate={task.mode === "chat" ? message => void command({ type: "rewind", id: task.id, messageId: message.id, resend: true }).then(state => { if (state) setEpoch(value => value + 1); }) : undefined}>
+		{!loaded ? <DelayedStatus>Loading chat…</DelayedStatus> : <Conversation key={`${task.id}:${epoch}`} task={task} unreadSince={arrival?.id === task.id ? arrival.since : undefined} onAttachment={setPreview} onBranch={isRetiredChat(task) ? undefined : messageId => void branch(messageId)} onRewind={isRetiredChat(task) ? undefined : setRewinding}
+				onRegenerate={task.mode === "chat" && !isRetiredChat(task) ? message => void command({ type: "rewind", id: task.id, messageId: message.id, resend: true }).then(state => { if (state) setEpoch(value => value + 1); }) : undefined}>
 			<PendingSends taskId={task.id} projectId={task.projectId} />
 			{snapshot && <ThreadStatusLine task={snapshot} />}
 			<ChatNotices task={task} />
@@ -462,10 +528,9 @@ export function ChatView({ id }: { id: string }) {
 			<BackgroundWork taskId={task.id} />
 			<Requests task={task} />
 			{orbit && <OrbitRequests taskId={task.id} />}
-			{removed && <p className="text-xs text-muted-foreground">This checkout has been removed. Switch model to continue in another project.</p>}
 		</Conversation>}
 		<IssueDraftPanel task={task} />
-		<ChatComposer task={task} />
+		<ChatComposer task={task} mcpTask={snapshot ?? task} />
 		{drawers[task.id] && <Suspense fallback={null}><TerminalDrawer projectId={task.projectId} taskId={task.id} /></Suspense>}
 		{preview && <AttachmentPreview taskId={task.id} id={preview} onClose={() => setPreview(undefined)} />}
 		<RewindDialog task={task} message={rewinding} onClose={() => setRewinding(undefined)} onConfirm={restoreFiles => rewind(rewinding!, restoreFiles)} />

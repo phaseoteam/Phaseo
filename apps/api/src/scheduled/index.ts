@@ -15,6 +15,7 @@ import {
 	runModelDiscoveryJob,
 } from "@/pipeline/model-discovery";
 import { runPublicModelAnnouncementCheck } from "@/pipeline/model-discovery/public-model-catalog-announcements";
+import { readPublicAnnouncementGate, recordPublicAnnouncementCheck } from "@/pipeline/model-discovery/public-model-announcement-gate";
 import { runExternalCatalogueSync } from "@/pipeline/external-catalogue-sync";
 import { runAsyncWebhookRetriesJob } from "@/core/async-notifications";
 import { runBatchReconciliationJob } from "@/pipeline/batch-reconciliation";
@@ -210,6 +211,8 @@ async function handleModelDiscoveryScheduledEvent(event: ScheduledController, en
 async function handlePublicModelAnnouncementsScheduledEvent(env: GatewayBindings): Promise<void> {
 	configureRuntime(env);
 	try {
+		const gate = await readPublicAnnouncementGate();
+		if (gate.skip) return;
 		const runId = crypto.randomUUID();
 		let runCreated = false;
 		let runStart: Promise<void> | null = null;
@@ -245,6 +248,8 @@ async function handlePublicModelAnnouncementsScheduledEvent(env: GatewayBindings
 				.eq("id", runId);
 			if (error) throw new Error(error.message || "Failed to finish public model announcement run");
 		}
+		// Pending announcements are retried every tick; without a webhook they cannot go out, so wait for the hourly check.
+		await recordPublicAnnouncementCheck(gate.revision, !summary.error && (summary.pending === 0 || !summary.enabled));
 		if (summary.error) {
 			console.error("public_model_announcement_check_failed", summary.error);
 		} else if (summary.detected > 0 || summary.notified > 0 || summary.pending > 0) {
@@ -617,9 +622,9 @@ async function handleLowBalanceEmailScheduledEvent(env: GatewayBindings): Promis
 }
 
 // Copies Anthropic's restrictions and bans of workspace user profiles onto the stored rows every
-// 15 minutes; Anthropic sends no webhooks for them. Off unless ANTHROPIC_USER_PROFILES_ENABLED.
+// 15 minutes; Anthropic sends no webhooks for them. Needs the gateway's Anthropic key.
 async function handleAnthropicUserProfileEnforcementScheduledEvent(env: GatewayBindings): Promise<void> {
-	if (env.ANTHROPIC_USER_PROFILES_ENABLED !== "true") return;
+	if (!env.ANTHROPIC_API_KEY?.trim()) return;
 	configureRuntime(env);
 	try {
 		const { syncAnthropicUserProfileEnforcement } = await import("@core/anthropic-user-profiles");
@@ -940,7 +945,7 @@ export async function handleScheduledEvent(event: ScheduledController, env: Gate
 					console.error("spend_block_reconcile_scheduled_failed", serializeError(error));
 				}
 				try {
-					await jobs.run("anthropic_user_profile_enforcement", () => handleAnthropicUserProfileEnforcementScheduledEvent(env), env.ANTHROPIC_USER_PROFILES_ENABLED === "true");
+					await jobs.run("anthropic_user_profile_enforcement", () => handleAnthropicUserProfileEnforcementScheduledEvent(env), Boolean(env.ANTHROPIC_API_KEY?.trim()));
 				} catch (error) {
 					console.error("anthropic_user_profile_enforcement_scheduled_failed", serializeError(error));
 				}

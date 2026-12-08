@@ -33,6 +33,17 @@ CREATE INDEX workspace_join_requests_requester_idx ON public.workspace_join_requ
 
 CREATE INDEX workspace_join_requests_workspace_idx ON public.workspace_join_requests USING btree (workspace_id);
 
+CREATE TRIGGER refuse_restricted_workspace_insert
+  BEFORE INSERT ON public.workspace_join_requests
+  FOR EACH ROW
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
+CREATE TRIGGER refuse_restricted_workspace_move
+  BEFORE UPDATE OF workspace_id ON public.workspace_join_requests
+  FOR EACH ROW
+  WHEN ((old.workspace_id IS DISTINCT FROM new.workspace_id))
+  EXECUTE FUNCTION private.refuse_restricted_workspace_write();
+
 CREATE TRIGGER workspace_join_requests_write_rules_guard
   BEFORE INSERT OR UPDATE ON public.workspace_join_requests
   FOR EACH ROW

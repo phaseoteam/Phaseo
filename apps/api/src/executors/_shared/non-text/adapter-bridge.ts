@@ -43,6 +43,7 @@ import * as openaiAudioTranslation from "@providers/openai/endpoints/audio-trans
 import * as openaiVideo from "@providers/openai/endpoints/video";
 import * as mistralOcr from "@providers/mistral/endpoints/ocr";
 import * as cohereParse from "@providers/cohere/endpoints/parse";
+import * as cohereAudioTranscription from "@providers/cohere/endpoints/audio-transcription";
 import * as mistralAudioSpeech from "@providers/mistral/endpoints/audio-speech";
 import * as mistralAudioTranscription from "@providers/mistral/endpoints/audio-transcription";
 import * as elevenLabsAudioSpeech from "@providers/elevenlabs/endpoints/audio-speech";
@@ -311,6 +312,7 @@ function irToAdapterBody(endpoint: NonTextEndpoint, ir: ExecutorExecuteArgs["ir"
 				diarize: request.diarize,
 				enable_diarization: request.enableDiarization ?? request.diarize,
 				output_content: request.outputContent,
+				transcript_mode: request.transcriptMode,
 				session_id: request.sessionId,
 				context_bias: request.contextBias,
 				include: request.include,
@@ -712,6 +714,7 @@ async function executeProviderEndpoint(
 		case "audio.transcription":
 			if (providerId === "friendli") return friendliAudioTranscription.exec(providerArgs);
 			if (providerId === "stepfun") return stepfunAudioTranscription.exec(providerArgs);
+			if (providerId === "cohere") return cohereAudioTranscription.exec(providerArgs);
 			if (providerId === "meta") {
 				return metaAudioTranscription.exec(providerArgs);
 			}

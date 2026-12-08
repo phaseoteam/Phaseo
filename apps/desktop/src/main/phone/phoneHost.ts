@@ -31,8 +31,7 @@ type Agent = { harness: Harness; accountId?: string };
 
 /**
  * The agents a new chat could run on, as the window's model picker lists them: Phaseo when a Phaseo account can call
- * the gateway, then each connected local agent. Grok runs only as a coding agent, so not in a plain chat. In a project
- * (Code or Plan), the agents the project turns off are left out.
+ * the gateway, then each connected local agent. In a project (Code or Plan), the agents the project turns off are left out.
  */
 export function phoneAgentList(overview: WorkspaceOverview, local: readonly Harness[], input: PhoneModelsInput, now = Date.now()): Agent[] {
 	const connected = connectedHarnesses(local, overview, now);
@@ -40,7 +39,7 @@ export function phoneAgentList(overview: WorkspaceOverview, local: readonly Harn
 	const hidden = input.mode !== "chat" ? settingsProject(overview.projects, input.projectId)?.settings?.disabledHarnesses ?? [] : [];
 	const agents: Agent[] = [
 		...phaseo ? [{ harness: "phaseo" as const, accountId: phaseo.id }] : [],
-		...[...connected].filter(harness => harness !== "phaseo" && harness !== "acp" && runnableHarnesses.includes(harness) && (input.mode !== "chat" || harness !== "grok")).map(harness => ({ harness })),
+		...[...connected].filter(harness => harness !== "phaseo" && harness !== "acp" && runnableHarnesses.includes(harness)).map(harness => ({ harness })),
 	];
 	return agents.filter(agent => !hidden.includes(agent.harness));
 }
@@ -59,10 +58,10 @@ export function phonePermission(overview: WorkspaceOverview, permissionOf: Phone
 	return undefined;
 }
 
-/** A model's effort levels as the window's settings menu shows them: Codex and Grok list them on the model, and the
+/** A model's effort levels as the window's settings menu shows them: Codex lists them on the model, and the
  * others describe a Reasoning (or Thinking) select among the model's options. Null when the model has no levels. */
 export function modelEfforts(harness: Harness, model: ModelOption) {
-	if (harness === "codex" || harness === "grok") {
+	if (harness === "codex") {
 		const efforts = model.reasoningEfforts?.map(effort => ({ id: effort.id, label: effortLabel(effort.id) })) ?? [];
 		return efforts.length ? { setting: "reasoningEffort", efforts, defaultEffort: model.defaultReasoningEffort } : null;
 	}
@@ -107,7 +106,7 @@ function createTask(selection: ProjectModelDefault & { agentId?: string }, input
 		type: "create-task", harness: selection.harness, model: selection.model, mode: input.mode ?? "code",
 		...input.projectId ? { projectId: input.projectId } : {}, ...permissionMode ? { permissionMode } : {},
 		...selection.accountId ? { accountId: selection.accountId } : {}, ...selection.agentId ? { agentId: selection.agentId } : {},
-		...["codex", "grok"].includes(selection.harness) && selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {},
+		...selection.harness === "codex" && selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {},
 		...selection.harness === "codex" && selection.serviceTier ? { serviceTier: selection.serviceTier } : {},
 		...optionHarnesses.includes(selection.harness) && selection.options && Object.keys(selection.options).length ? { modelOptions: selection.options } : {},
 	};
@@ -254,7 +253,7 @@ export async function phoneSetChat(task: Task, discover: DiscoverModels, input: 
 	if (!model) throw new Error("That model isn't available on this computer any more.");
 	if (modelId !== task.model) command.model = modelId;
 	const efforts = modelEfforts(task.harness, model);
-	// Back to the model's own effort, as the window stores it: an empty effort for Codex and Grok, no option for the rest.
+	// Back to the model's own effort, as the window stores it: an empty effort for Codex, no option for the rest.
 	// A new model already starts on its own.
 	if (input.defaultEffort) {
 		if (command.model || !efforts) return command;

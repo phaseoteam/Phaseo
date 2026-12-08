@@ -4,6 +4,7 @@
 
 import type { IRChatRequest } from "@core/ir";
 import { normalizeProviderId } from "@/lib/config/providerAliases";
+import { isMandatoryThinkingGlm, mandatoryThinkingGlmEffort } from "./providers/z-ai/glm-reasoning";
 
 /**
  * Configuration for provider-specific reasoning parameter mapping
@@ -64,6 +65,16 @@ function resolveReasoningConfig(providerId?: string): ReasoningConfig | null {
 	}
 
 	return null;
+}
+
+/** SubQ Savant's effort for a request that keeps reasoning on: low, high or max. */
+export function subquadraticReasoningEffort(reasoning: IRChatRequest["reasoning"]): "low" | "high" | "max" | undefined {
+	switch (reasoning?.effort) {
+		case "instant": case "minimal": case "low": return "low";
+		case "medium": case "high": return "high";
+		case "xhigh": case "max": return "max";
+		default: return undefined;
+	}
 }
 
 export function applyReasoningParams(args: {
@@ -181,6 +192,14 @@ export function applyReasoningParams(args: {
 		if (effort !== undefined) args.request.reasoning_effort = effort;
 		return;
 	}
+	if (args.providerId === "subquadratic") {
+		// SubQ Savant always reasons and takes reasoning_effort low, high (the default) or max;
+		// none is a 400 upstream (https://docs.subq.ai/endpoints/chat-completions-api/).
+		// The executor rejects a request that turns reasoning off before it gets here.
+		const effort = subquadraticReasoningEffort(reasoning);
+		if (effort !== undefined) args.request.reasoning_effort = effort;
+		return;
+	}
 	if (args.providerId === "upstage") {
 		const effort = typeof reasoning.effort === "string" ? reasoning.effort : undefined;
 		if (effort && effort !== "none") args.request.reasoning_effort = effort;
@@ -272,18 +291,10 @@ export function applyReasoningParams(args: {
 		}
 		const rawEffort = typeof reasoning.effort === "string" ? reasoning.effort : undefined;
 		const upstreamModel = String(args.providerModelSlug ?? args.ir.model ?? "").toLowerCase();
-		// glm-5.3 always thinks: it takes reasoning_effort low, high or max only,
-		// and enable_thinking false fails the request. Requests to turn thinking
-		// off run at low.
+		// GLM-5.3 and later always think here too: enable_thinking false fails the request.
 		// https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-chat-completions
-		if (/(^|\/)glm-5\.3\b/.test(upstreamModel)) {
-			const glmEffort = reasoning.enabled === false || rawEffort === "none" || rawEffort === "minimal" || rawEffort === "low"
-				? "low"
-				: rawEffort === "medium" || rawEffort === "high"
-					? "high"
-					: rawEffort === "xhigh" || rawEffort === "max"
-						? "max"
-						: undefined;
+		if (isMandatoryThinkingGlm(upstreamModel)) {
+			const glmEffort = mandatoryThinkingGlmEffort(reasoning);
 			if ("input" in args.request) {
 				if (glmEffort !== undefined) args.request.reasoning = { effort: glmEffort };
 				return;

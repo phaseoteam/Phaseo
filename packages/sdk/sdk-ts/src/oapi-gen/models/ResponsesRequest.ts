@@ -42,7 +42,8 @@ export interface ResponsesRequest {
           | "openai-responses-v1"
           | "azure-openai-responses-v1"
           | "xai-responses-v1"
-          | "google-gemini-v1";
+          | "google-gemini-v1"
+          | "subquadratic-v1";
         id?: string;
         role?: "user" | "assistant" | "system" | "developer";
         signature?: string;
@@ -187,6 +188,9 @@ export interface ResponsesRequest {
         [key: string]: unknown;
       };
       prompt_cache_retention?: string;
+    };
+    scaledown?: {
+      rate?: "auto" | number;
     };
     xai?: {
       conversation_id?: string;

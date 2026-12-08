@@ -1,4 +1,4 @@
-import type { ProviderInfo } from "@/lib/fetchers/models/getModelPricing";
+import type { ProviderInfo, ProviderPricing } from "@/lib/fetchers/models/getModelPricing";
 import { formatProviderOfferDisplayName } from "@/lib/providers/providerOffers";
 import { getProviderServiceTierLabel } from "./providerServiceTierLabel";
 import { normalizeGatewayStatusValue, type CanonicalGatewayStatus } from "./providerGatewayStatus";
@@ -9,6 +9,13 @@ export function getProviderListingCategory(provider: ProviderInfo, status: Canon
     if (["active", "deranked"].includes(status)) return "routable";
     if (["coming_soon", "internal_testing"].includes(status)) return "preview";
     return "inactive";
+}
+
+// An external provider that Phaseo cannot route to is shown only as "available there":
+// its data policy and regions describe a platform Phaseo never sends requests to.
+export function isExternalListing(provider: ProviderPricing): boolean {
+    return normalizeGatewayStatusValue(provider.provider.status) === "external" &&
+        !provider.provider_models.some((providerModel) => providerModel.is_active_gateway);
 }
 
 export function getProviderRoutePresentation(provider: ProviderInfo, plan = "standard", nameOverride?: string) {

@@ -38,6 +38,24 @@ describe("normalizeProviderModelPricing", () => {
 		).toMatchObject({ input_text_tokens: 1, output_text_tokens: 3.2 });
 	});
 
+	it("reads Meganova prices as USD per 1M tokens", () => {
+		// Shape from https://api.meganova.ai/v1/models on 2026-12-01.
+		expect(
+			normalizeProviderModelPricing("meganova", {
+				id: "gemini/gemini-4-carbon",
+				pricing: {
+					image: "0.00",
+					prompt: "4.0000",
+					request: "0.00",
+					completion: "20.0000",
+					web_search: "0.00",
+					input_cache_read: "0.2000",
+					internal_reasoning: "0.00",
+				},
+			})?.meters,
+		).toMatchObject({ cached_read_text_tokens: 0.2, input_text_tokens: 4, output_text_tokens: 20 });
+	});
+
 	it("normalizes nested USD prices from Venice", () => {
 		expect(
 			normalizeProviderModelPricing("venice", {

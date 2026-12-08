@@ -1,6 +1,7 @@
 import { requireUser, type AuthenticatedUser } from "@/auth/requireUser";
 import { getAuthenticatedDataClient, getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
+import { isRestrictedSettingsRequest, WorkspaceRestrictedError } from "@/auth/restrictedWorkspace";
 
 export type AccountWorkspaceContext = {
 	user: AuthenticatedUser;
@@ -48,13 +49,18 @@ export async function requireAccountWorkspace(args: {
 			.maybeSingle(),
 		client
 			.from("workspaces")
-			.select("owner_user_id,slug,name,logo_url")
+			.select("owner_user_id,slug,name,logo_url,restricted_at")
 			.eq("id", workspaceId)
 			.maybeSingle(),
 	]);
 	if (membershipResult.error || workspaceResult.error) return null;
 	const isOwner = workspaceResult.data?.owner_user_id === user.id;
 	if (!membershipResult.data && !isOwner) return null;
+	// Restricted mode: only the settings writes that make Phaseo send invites, requests or email somewhere the
+	// account chooses are refused (RESTRICTED_SETTINGS_ROUTES); everything else goes ahead.
+	if (workspaceResult.data?.restricted_at && isRestrictedSettingsRequest(args.request)) {
+		throw new WorkspaceRestrictedError(workspaceId);
+	}
 	return {
 		user,
 		client,

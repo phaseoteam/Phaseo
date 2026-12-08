@@ -61,5 +61,8 @@
     "lint": "ray lint",
     "publish": "ray publish",
     "fix-lint": "ray lint --fix"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2"
   }
 }

@@ -47,7 +47,8 @@ export function UsageMeters({ status }: { status: AccountStatus }) {
 	return <div className="account-status flex flex-col gap-3">
 		<p className="text-xs text-muted-foreground">
 			{status.authenticated === true ? "Signed in" : status.authenticated === false ? "Sign-in required" : "Sign-in status unavailable"}
-			{status.plan ? ` · ${status.plan}` : ""}{status.identity && <> · <RedactedText text={status.identity} /></>}{status.method ? ` · ${status.method}` : ""}
+			{/* "Signed in as someone@example.com on Claude Max, using claude.ai"; without a sign-in, the details follow a comma. */}
+			{status.identity && <>{status.authenticated === true ? " as " : ", "}<RedactedText text={status.identity} /></>}{status.plan ? `${status.authenticated === true ? " on " : ", "}${status.plan}` : ""}{status.method ? `, using ${status.method}` : ""}
 		</p>
 		{status.ordinaryUsageAllowed === false && <p className="text-xs text-destructive">Included usage is used up; further use is billed separately.</p>}
 		{status.usage?.map(bucket => <div key={bucket.id} className="flex flex-col gap-2">

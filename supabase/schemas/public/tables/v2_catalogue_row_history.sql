@@ -17,6 +17,8 @@ ALTER TABLE "public"."v2_catalogue_row_history"
 
 CREATE INDEX v2_catalogue_row_history_model_idx ON public.v2_catalogue_row_history USING btree (model_slug, event_id DESC);
 
+CREATE INDEX v2_catalogue_row_history_model_changes_idx ON public.v2_catalogue_row_history USING btree (model_slug, event_id DESC) WHERE (operation <> 'BASELINE'::text);
+
 CREATE INDEX v2_catalogue_row_history_table_time_idx ON public.v2_catalogue_row_history USING btree (table_name, recorded_at DESC);
 
 CREATE TRIGGER catalogue_history_immutable

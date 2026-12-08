@@ -17,6 +17,8 @@ type RequireActiveTeamStripeCustomerOptions = {
     repairInvalidCustomer?: boolean;
     roles?: Array<"owner" | "admin" | "member">;
     workspaceId?: string;
+    /** Refuse (Error "workspace_restricted") before any Stripe call when the workspace is restricted. */
+    refuseRestricted?: boolean;
 };
 
 export type ActiveWorkspaceBillingAdmin = {
@@ -265,6 +267,17 @@ export async function requireActiveTeamStripeCustomer(
     );
     const supabase = await createClient();
     const { workspaceId, userId, userEmail, userDisplayName } = admin;
+
+    if (options.refuseRestricted) {
+        // Workspace restricted mode: no purchases, and no Stripe customer, while staff review it.
+        const { data: workspace, error: workspaceErr } = await supabase
+            .from("workspaces")
+            .select("restricted_at")
+            .eq("id", workspaceId)
+            .maybeSingle();
+        if (workspaceErr) throw workspaceErr;
+        if (workspace?.restricted_at) throw new Error("workspace_restricted");
+    }
 
     const { data: wallet, error: walletErr } = await supabase
         .from("wallets")

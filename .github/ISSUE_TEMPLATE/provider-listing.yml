@@ -1,0 +1,55 @@
+name: "🏷️ Provider listing"
+description: For providers and labs, to report a wrong logo, name, link or other detail on your listing, or ask us to remove your logo
+title: "[Provider listing] "
+assignees:
+    - DanielButler1
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Thanks for getting in touch. If you'd rather not post publicly, email **support@phaseo.app** instead. We read both.
+    - type: input
+      id: provider
+      attributes:
+          label: Provider or lab
+          placeholder: e.g. Acme AI
+      validations:
+          required: true
+    - type: input
+      id: page
+      attributes:
+          label: Phaseo page
+          description: Link to the page where the problem shows, if you have one.
+          placeholder: https://phaseo.app/api-providers/...
+    - type: dropdown
+      id: kind
+      attributes:
+          label: What needs changing?
+          multiple: true
+          options:
+              - Logo is wrong or outdated
+              - Please remove our logo
+              - Name or description
+              - Website, docs or other links
+              - Models, prices or availability
+              - Something else
+      validations:
+          required: true
+    - type: textarea
+      id: details
+      attributes:
+          label: Details
+          placeholder: What is wrong, and what should it be?
+      validations:
+          required: true
+    - type: input
+      id: assets
+      attributes:
+          label: Official brand assets or source (optional)
+          description: A link to your brand page, press kit or an official logo file helps us get it right.
+    - type: checkboxes
+      id: affiliation
+      attributes:
+          label: Affiliation
+          options:
+              - label: I work for or represent this provider or lab

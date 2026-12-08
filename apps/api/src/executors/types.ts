@@ -30,6 +30,7 @@ import type {
 	IRExtractionResponse,
 } from "@core/ir";
 import type { ByokKeyMeta } from "@pipeline/before/types";
+import type { ProviderReceiptCheck } from "./empiriolabs/receipts";
 import type { Endpoint } from "@core/types";
 import type { DebugOptions, RequestBetaOptions } from "@core/types";
 import type { Protocol } from "@protocols/detect";
@@ -145,6 +146,8 @@ export type ExecutorCompletedResult = {
 	keySource?: "gateway" | "byok";
 	byokKeyId?: string | null;
 	mappedRequest?: string;
+	/** Provider-signed receipt check for this response; settles once the body has been read. */
+	providerReceipt?: Promise<ProviderReceiptCheck>;
 	rawResponse?: any;
 	timing?: {
 		latencyMs?: number;
@@ -182,6 +185,8 @@ export type ExecutorStreamingResult = {
 	keySource?: "gateway" | "byok";
 	byokKeyId?: string | null;
 	mappedRequest?: string;
+	/** Provider-signed receipt check for this response; settles once the body has been read. */
+	providerReceipt?: Promise<ProviderReceiptCheck>;
 	rawResponse?: any;
 	timing?: {
 		latencyMs?: number;
@@ -203,5 +208,7 @@ export type ExecutorStreamingResult = {
 };
 
 export type ExecutorResult = ExecutorCompletedResult | ExecutorStreamingResult;
+
+export type { ProviderReceiptCheck };
 
 export type ProviderExecutor = (args: ExecutorExecuteArgs) => Promise<ExecutorResult>;

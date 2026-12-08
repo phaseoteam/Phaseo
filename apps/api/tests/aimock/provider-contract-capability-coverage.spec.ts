@@ -9,6 +9,7 @@ const inheritedContractByProvider: Record<string, string> = {
     ambient: "openai",
     empiriolabs: "openai", // OpenAI text wire; provider-specific Decisions tests cover its native contract.
     scaledown: "openai", // OpenAI chat wire for Summarize/Extract; executor tests cover Decisions.
+    subquadratic: "openai", // OpenAI chat wire for Savant; executor tests cover Snap's System One Decisions.
     baidu: "openai",
     doubleword: "openai",
     primalabs: "openai",
@@ -43,11 +44,14 @@ const inheritedContractByProvider: Record<string, string> = {
 };
 
 const providersWithDedicatedNativeContractTests = new Set([
+    "assemblyai", // audio only; executors/assemblyai tests cover the speech and Sync STT wire contracts.
     "elevenlabs",
     "fal",
+    "fish-audio", // audio only; executors/fish-audio tests cover the TTS and /v1/asr wire contracts.
     "parallel",
     "private-model",
     "respan",
+    "speechify", // audio only; executors/speechify tests cover its native speech contract.
     "typesafe",
 ]);
 

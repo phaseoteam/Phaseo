@@ -2435,6 +2435,8 @@
 		"realtimeBillingDescription": "गायब उपयोग, रोकी गई राशि और ऑडिट किए गए बिलिंग निर्णयों की समीक्षा करें।",
 		"keyIncidentsTitle": "कुंजी संग्रहण से जुड़ी घटनाएँ",
 		"keyIncidentsDescription": "डेटा उल्लंघन वाले प्लैटफ़ॉर्म पर संग्रहीत हर API कुंजी को रद्द करें या रोकें।",
+		"workspaceRestrictionsTitle": "वर्कस्पेस प्रतिबंध",
+		"workspaceRestrictionsDescription": "किसी वर्कस्पेस को प्रतिबंधित करें या प्रतिबंध हटाएँ, और ब्लॉक किए गए साइन-अप ईमेल डोमेन प्रबंधित करें।",
 		"slackAgentTitle": "Slack एजेंट",
 		"slackAgentDescription": "हर Slack एजेंट इंस्टॉलेशन, इस महीने के लोगों, जवाबों, शुल्कों और मॉडल खर्च के साथ।"
 	},

@@ -6,12 +6,13 @@
 import * as z from "zod";
 import type { Endpoint, RequestBetaOptions, RequestLabel, RequestMeta } from "@core/types";
 import { getEdgeMeta } from "@core/edge";
-import { getBindings } from "@/runtime/env";
+import { getBindings, getSupabaseAdmin } from "@/runtime/env";
 import {
     isBodyOnlyTextSessionEndpoint,
     normalizeTextBodySessionId,
 } from "@core/session-id";
 import { err } from "./http";
+import { withErrorObject } from "@core/error-object";
 import { extractModel, formatZodErrors, buildProviderCandidatesWithDiagnostics } from "./utils";
 import { fetchGatewayContext } from "./context";
 import { describeRetiredModel, findRetiredModelNotice } from "./retiredModels";
@@ -240,6 +241,156 @@ function keyLimitExceededResponse(gate: GateCheck, args: { workspaceId: string; 
 	const retryAfter = keyLimitRetryAfterSeconds(gate.resetAt, gate.now);
 	if (retryAfter != null) response.headers.set("Retry-After", String(retryAfter));
 	return response;
+}
+
+export const WORKSPACE_RESTRICTED_REASON = "workspace_restricted";
+
+const CONTEXT_UNAVAILABLE_RETRY_AFTER_SECONDS = 2;
+
+// Postgres and PostgREST messages for a database that is busy rather than broken:
+// statement or lock timeouts (57014, 55P03) and exhausted connections (53300).
+const TRANSIENT_DATABASE_ERROR = /statement timeout|lock timeout|\b(?:57014|55P03|53300)\b|too many (?:connections|clients)|remaining connection slots/i;
+
+/** True when a context-loading failure is a busy database, which a retry can fix. */
+export function isTransientDatabaseError(error: unknown): boolean {
+    for (let current = error, depth = 0; current != null && depth < 4; depth += 1) {
+        if (typeof current === "string") return TRANSIENT_DATABASE_ERROR.test(current);
+        if (typeof current !== "object") return false;
+        const { message, code, cause } = current as { message?: unknown; code?: unknown; cause?: unknown };
+        if (typeof message === "string" && TRANSIENT_DATABASE_ERROR.test(message)) return true;
+        if (typeof code === "string" && TRANSIENT_DATABASE_ERROR.test(code)) return true;
+        current = cause;
+    }
+    return false;
+}
+
+/** The 403 every request from a restricted workspace gets, whichever endpoint or model it asks for. */
+export function workspaceRestrictedResponse(args: { workspaceId: string; requestId: string }): Response {
+	return err("workspace_restricted", {
+		reason: WORKSPACE_RESTRICTED_REASON,
+		request_id: args.requestId,
+		workspace_id: args.workspaceId,
+	});
+}
+
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+export function isMutatingMethod(method: string): boolean {
+	return MUTATING_METHODS.has(method.toUpperCase());
+}
+
+/**
+ * Restricted mode is a denylist: a restricted workspace keeps every control-plane read and write
+ * (keys, management keys, BYOK, settings, presets, deletions, ...) except the ones below, which
+ * either bring money in or make Phaseo send requests or email somewhere the account chooses.
+ * Inference is refused separately, by the gateway context (guardContext). Matched on method plus
+ * the path under /v1 (the control routes mount at the root of /v1). A named `workspace` group
+ * names a workspace in the path, which is checked as well as the caller's own.
+ */
+const RESTRICTED_BLOCKED_ROUTES: ReadonlyArray<{ method: string; path: RegExp }> = [
+	// Money in: agent and CLI top-ups.
+	{ method: "POST", path: /^\/credits\/topups$/ },
+	// Growing the team: invites email whoever the account picks, approving a join request adds them.
+	{ method: "POST", path: /^\/workspaces\/(?<workspace>[^/]+)\/invites$/ },
+	{ method: "POST", path: /^\/workspaces\/(?<workspace>[^/]+)\/join-requests\/[^/]+\/approve$/ },
+	// Bulk member add approves pending join requests too (management_decide_workspace_join_request).
+	{ method: "POST", path: /^\/workspaces\/(?<workspace>[^/]+)\/members\/add$/ },
+	// OAuth clients put the account's name and redirect URLs on Phaseo's consent screen.
+	{ method: "POST", path: /^\/oauth-clients$/ },
+	{ method: "PATCH", path: /^\/oauth-clients\/[^/]+$/ },
+	// Webhook endpoints, observability (broadcast) destinations and notification destinations send
+	// requests or email to a target the account chooses; so do their test and sample sends.
+	{ method: "POST", path: /^\/webhook-endpoints$/ },
+	{ method: "PATCH", path: /^\/webhook-endpoints\/[^/]+$/ },
+	{ method: "POST", path: /^\/webhook-endpoints\/[^/]+\/test$/ },
+	{ method: "POST", path: /^\/observability\/destinations(?:\/test|\/[^/]+\/(?:test|sample))?$/ },
+	{ method: "PATCH", path: /^\/observability\/destinations\/[^/]+$/ },
+	{ method: "POST", path: /^\/notifications\/destinations(?:\/test|\/[^/]+\/test)?$/ },
+	{ method: "POST", path: /^\/spend-rules\/[^/]+\/test$/ },
+];
+
+/**
+ * The workspaces to check when a request is one restricted mode refuses (the caller's own plus any
+ * named in the path); null for everything a restricted workspace may still do.
+ */
+export function restrictedBlockedRequestWorkspaces(method: string, url: string): { pathWorkspaceId: string | null } | null {
+	if (!isMutatingMethod(method)) return null;
+	let pathname: string;
+	try {
+		pathname = new URL(url).pathname;
+	} catch {
+		return null;
+	}
+	const path = pathname.replace(/\/+$/, "").replace(/^\/v1(?=\/)/, "").replace(/^\/control(?=\/)/, "");
+	const upper = method.toUpperCase();
+	for (const route of RESTRICTED_BLOCKED_ROUTES) {
+		if (route.method !== upper) continue;
+		const match = route.path.exec(path);
+		if (match) return { pathWorkspaceId: match.groups?.workspace ? decodeURIComponent(match.groups.workspace) : null };
+	}
+	return null;
+}
+
+/** A failed restriction lookup on a refused action: temporary, so the caller retries rather than giving up. */
+export function workspaceRestrictionUnavailableResponse(args: { workspaceId: string; requestId: string }): Response {
+	const status = 503;
+	const body = withErrorObject({
+		error: "workspace_status_unavailable",
+		message: "Could not confirm this workspace's status, so the change was not made. Retry shortly.",
+		retryable: true,
+		request_id: args.requestId,
+		workspace_id: args.workspaceId,
+	}, status, { retryAfter: "1" });
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Retry-After": "1" },
+	});
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * 403 workspace_restricted when any of the workspaces is restricted, a retryable 503 when the lookup
+ * fails (fail closed: only actions restricted mode refuses call this), else null.
+ */
+export async function refuseRestrictedWorkspaces(args: { workspaceIds: string[]; requestId: string }): Promise<Response | null> {
+	const workspaceIds = [...new Set(args.workspaceIds.filter(Boolean))];
+	if (!workspaceIds.length) return null;
+	const primary = workspaceIds[0]!;
+	// Path identifiers may be slugs (the workspace routes accept either); workspaces.id is a uuid column,
+	// so slugs are looked up by slug rather than breaking the id filter.
+	const ids = workspaceIds.filter((value) => UUID_PATTERN.test(value));
+	const slugs = workspaceIds.filter((value) => !UUID_PATTERN.test(value)).map((value) => value.trim().toLowerCase());
+	try {
+		const admin = getSupabaseAdmin();
+		const lookups = await Promise.all([
+			ids.length ? admin.from("workspaces").select("id,restricted_at").in("id", ids) : Promise.resolve({ data: [], error: null }),
+			slugs.length ? admin.from("workspaces").select("id,restricted_at").in("slug", slugs) : Promise.resolve({ data: [], error: null }),
+		]);
+		const failed = lookups.find((lookup) => lookup.error);
+		if (failed?.error) {
+			console.warn("workspace_restriction_lookup_failed", { workspaceIds, error: failed.error.message });
+			return workspaceRestrictionUnavailableResponse({ workspaceId: primary, requestId: args.requestId });
+		}
+		const data = lookups.flatMap((lookup) => (lookup.data ?? []) as Array<{ id?: string; restricted_at?: string | null }>);
+		const restricted = data.find((row) => row.restricted_at);
+		return restricted ? workspaceRestrictedResponse({ workspaceId: String(restricted.id ?? primary), requestId: args.requestId }) : null;
+	} catch (error) {
+		console.warn("workspace_restriction_lookup_failed", { workspaceIds, error: String(error) });
+		return workspaceRestrictionUnavailableResponse({ workspaceId: primary, requestId: args.requestId });
+	}
+}
+
+/**
+ * Control-plane requests restricted mode refuses (RESTRICTED_BLOCKED_ROUTES) get the same 403
+ * workspace_restricted as the workspace's gateway requests. Everything else returns null without
+ * a lookup, so allowed actions never depend on it.
+ */
+export async function guardWorkspaceNotRestricted(args: { method: string; url?: string; workspaceId: string; requestId: string }): Promise<Response | null> {
+	if (!args.url) return null;
+	const blocked = restrictedBlockedRequestWorkspaces(args.method, args.url);
+	if (!blocked) return null;
+	return refuseRestrictedWorkspaces({ workspaceIds: [args.workspaceId, blocked.pathWorkspaceId ?? ""], requestId: args.requestId });
 }
 
 /** Seconds until a key cap or workspace budget window resets, for Retry-After; null when it never resets. */
@@ -472,6 +623,12 @@ export async function guardManagementAuth(req: Request, options: GuardAuthOption
         const { reason, message } = auth as AuthFailure;
         return { ok: false, response: err("unauthorised", { reason, ...(message ? { message } : {}), request_id: requestId }) };
     }
+    // Restricted mode: the control routes that bring money in or send requests or email somewhere
+    // the account chooses refuse a restricted workspace; everything else goes ahead.
+    if (!auth.internal) {
+        const restricted = await guardWorkspaceNotRestricted({ method: req.method, url: req.url, workspaceId: auth.workspaceId, requestId });
+        if (restricted) return { ok: false, response: restricted };
+    }
     return {
         ok: true,
         value: {
@@ -598,6 +755,11 @@ export async function guardContext(args: {
             onCreditCacheWrite: args.onCreditCacheWrite,
         });
 
+        // A restricted workspace (public.workspaces.restricted_at) is refused before any limit,
+        // credit or routing check, free models included.
+        if (!context.key.ok && context.key.reason === WORKSPACE_RESTRICTED_REASON) {
+            return { ok: false, response: workspaceRestrictedResponse(args) };
+        }
         if (!context.key.ok) {
             return {
                 ok: false,
@@ -742,6 +904,19 @@ export async function guardContext(args: {
                     workspace_id: args.workspaceId,
                 }),
             };
+        }
+        if (isTransientDatabaseError(e)) {
+            // A database timeout under load is temporary and nothing has run yet, so tell the
+            // client to retry rather than report a gateway fault.
+            console.warn("[guardContext] gateway_context_unavailable", message);
+            const response = err("service_unavailable", {
+                reason: "gateway_context_unavailable",
+                retryable: true,
+                request_id: args.requestId,
+                workspace_id: args.workspaceId,
+            });
+            response.headers.set("Retry-After", String(CONTEXT_UNAVAILABLE_RETRY_AFTER_SECONDS));
+            return { ok: false, response };
         }
         console.error("[guardContext] gateway_context_failed", e);
         return {

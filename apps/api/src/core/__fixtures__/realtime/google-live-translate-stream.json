@@ -1,0 +1,584 @@
+{
+ "recorded_at": "2026-12-02",
+ "model": "gemini-4-live-translate",
+ "note": "Direct Gemini 4 Live Translate stream (en to es). Audio payloads replaced with short silence. No turnComplete; each usageMetadata covers about one second.",
+ "events": [
+  {
+   "setupComplete": {}
+  },
+  {
+   "serverContent": {
+    "inputTranscription": {
+     "text": "with a",
+     "languageCode": "en"
+    }
+   }
+  },
+  {
+   "serverContent": {},
+   "usageMetadata": {
+    "promptTokenCount": 25,
+    "responseTokenCount": 25,
+    "totalTokenCount": 50,
+    "promptTokensDetails": [
+     {
+      "modality": "AUDIO",
+      "tokenCount": 25
+     }
+    ],
+    "responseTokensDetails": [
+     {
+      "modality": "AUDIO",
+      "tokenCount": 25
+     }
+    ]
+   }
+  },
+  {
+   "serverContent": {
+    "outputTranscription": {
+     "text": "con una",
+     "languageCode": "es"
+    }
+   }
+  },
+  {
+   "serverContent": {}
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "sessionResumptionUpdate": {
+    "newHandle": "8f7179ba-3091-4cfc-873a-7f6835ca9bf9",
+    "resumable": true
+   }
+  },
+  {
+   "serverContent": {
+    "inputTranscription": {
+     "text": " soft and",
+     "languageCode": "en"
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {},
+   "usageMetadata": {
+    "promptTokenCount": 25,
+    "responseTokenCount": 25,
+    "totalTokenCount": 50,
+    "promptTokensDetails": [
+     {
+      "modality": "AUDIO",
+      "tokenCount": 25
+     }
+    ],
+    "responseTokensDetails": [
+     {
+      "modality": "AUDIO",
+      "tokenCount": 25
+     }
+    ]
+   }
+  },
+  {
+   "serverContent": {
+    "outputTranscription": {
+     "languageCode": "es"
+    }
+   }
+  },
+  {
+   "serverContent": {}
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "sessionResumptionUpdate": {
+    "newHandle": "8e02c60d-884b-4aa7-ac97-dc58b8bb5ed8",
+    "resumable": true
+   }
+  },
+  {
+   "serverContent": {
+    "inputTranscription": {
+     "text": " whispery American",
+     "languageCode": "en"
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {},
+   "usageMetadata": {
+    "promptTokenCount": 25,
+    "responseTokenCount": 25,
+    "totalTokenCount": 50,
+    "promptTokensDetails": [
+     {
+      "modality": "AUDIO",
+      "tokenCount": 25
+     }
+    ],
+    "responseTokensDetails": [
+     {
+      "modality": "AUDIO",
+      "tokenCount": 25
+     }
+    ]
+   }
+  },
+  {
+   "serverContent": {
+    "outputTranscription": {
+     "text": " suave",
+     "languageCode": "es"
+    }
+   }
+  },
+  {
+   "serverContent": {}
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "sessionResumptionUpdate": {
+    "newHandle": "6ee29500-5b6c-4dae-be42-50d632daa7ba",
+    "resumable": true
+   }
+  },
+  {
+   "serverContent": {
+    "inputTranscription": {
+     "text": " accent,",
+     "languageCode": "en"
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "outputTranscription": {
+     "text": " y susurrante",
+     "languageCode": "es"
+    }
+   }
+  },
+  {
+   "serverContent": {}
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {},
+   "usageMetadata": {
+    "promptTokenCount": 25,
+    "responseTokenCount": 25,
+    "totalTokenCount": 50,
+    "promptTokensDetails": [
+     {
+      "modality": "AUDIO",
+      "tokenCount": 25
+     }
+    ],
+    "responseTokensDetails": [
+     {
+      "modality": "AUDIO",
+      "tokenCount": 25
+     }
+    ]
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "inputTranscription": {
+     "text": " I'm the",
+     "languageCode": "en"
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {},
+   "usageMetadata": {
+    "promptTokenCount": 25,
+    "responseTokenCount": 25,
+    "totalTokenCount": 50,
+    "promptTokensDetails": [
+     {
+      "modality": "AUDIO",
+      "tokenCount": 25
+     }
+    ],
+    "responseTokensDetails": [
+     {
+      "modality": "AUDIO",
+      "tokenCount": 25
+     }
+    ]
+   }
+  },
+  {
+   "sessionResumptionUpdate": {
+    "newHandle": "1397afc5-038b-4295-9ef3-f960b788a070",
+    "resumable": true
+   }
+  },
+  {
+   "serverContent": {
+    "outputTranscription": {
+     "text": " acento estadounidense,",
+     "languageCode": "es"
+    }
+   }
+  },
+  {
+   "serverContent": {}
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "serverContent": {
+    "modelTurn": {
+     "parts": [
+      {
+       "inlineData": {
+        "mimeType": "audio/pcm;rate=24000",
+        "data": "AAAAAAAAAAAAAAAAAAAAAA=="
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "sessionResumptionUpdate": {
+    "newHandle": "97201970-c281-434b-a8cb-596f94934fd9",
+    "resumable": true
+   }
+  },
+  {
+   "serverContent": {
+    "inputTranscription": {
+     "text": " ideal choice.",
+     "languageCode": "en"
+    }
+   }
+  },
+  {
+   "serverContent": {},
+   "usageMetadata": {
+    "promptTokenCount": 25,
+    "responseTokenCount": 25,
+    "totalTokenCount": 50,
+    "promptTokensDetails": [
+     {
+      "modality": "AUDIO",
+      "tokenCount": 25
+     }
+    ],
+    "responseTokensDetails": [
+     {
+      "modality": "AUDIO",
+      "tokenCount": 25
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -206,7 +206,7 @@ describe("pull requests from forks", () => {
 	it("won't run an agent that loads a fork's own config on a fork's pull request, and runs any agent on the repository's own", async () => {
 		const { store, item } = await demoStore();
 		patchItem(store, item(3107).id, (current) => ({ ...current, fork }));
-		await expect(store.act(item(3107).id, { id: "run", stage: "review", label: "Run Review", agentId: "codex-gpt" })).rejects.toThrow("Factory can't run Codex on a pull request from a fork: it loads the repository's own Codex settings, which can run code on this computer. Choose Claude, Cursor, Pi, OpenCode or Phaseo for Factory, or review this pull request yourself.");
+		await expect(store.act(item(3107).id, { id: "run", stage: "review", label: "Run Review", agentId: "codex-gpt" })).rejects.toThrow("Factory can't run Codex on a pull request from a fork: it loads the repository's own Codex settings, which can run code on this computer. Choose Claude, Grok Build, Pi, OpenCode or Phaseo for Factory, or review this pull request yourself.");
 		expect(store.get().runs.filter((run) => run.itemId === item(3107).id && run.status === "running")).toEqual([]);
 		await store.act(item(3107).id, { id: "run", stage: "review", label: "Run Review", agentId: "claude-opus" });
 		expect(store.get().runs.find((run) => run.itemId === item(3107).id && run.status === "running")).toMatchObject({ agentId: "claude-opus" });

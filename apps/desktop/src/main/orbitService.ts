@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { WorkspaceRuntime } from "./workspaceRuntime";
 import type { OrbitAgentTools, OrbitAsk, OrbitPlanUpdate, OrbitServer, OrbitWatchRequest } from "../shared/orchestration";
 import { checkInLabel, defaultOrbitAvatar, orbitAvatarOf, validateOrbitCommand, orbitAnswerMessage, orbitLimits, orbitPrompt, orbitTeammateMessage, watchLabel, type Orbit, type OrbitCommand, type OrbitCreate, type OrbitRequest, type OrbitWatchInput } from "../shared/orbits";
-import { mcpInScope, type McpConnection } from "../shared/mcp";
+import { mcpInOrbitScope, type McpConnection } from "../shared/mcp";
 import type { Task } from "../shared/workspace";
 import { OrbitWatcher, type OrbitTransportFactory, type OrbitWatcherTiming } from "./orbitWatcher";
 
@@ -30,7 +30,7 @@ export class OrbitService {
 		runtime.onMcpChange = () => { void this.watcher.reconcile(); };
 		this.watcher = new OrbitWatcher({
 			orbits: () => this.store.list(),
-			connections: async orbit => (await this.runtime.resolvedMcpConnections(orbit.projectId, orbit.id)).filter(connection => this.usable(connection, orbit)),
+			connections: async orbit => (await this.runtime.resolvedMcpConnections(orbit.projectId, undefined, undefined, orbit.id)).filter(connection => this.usable(connection, orbit)),
 			directory: orbit => this.runtime.chatDirectory(this.runtime.store.getTask(orbit.homeTaskId)),
 			deliver: async (orbit, text) => {
 				const current = this.store.get(orbit.id);
@@ -49,7 +49,7 @@ export class OrbitService {
 	close() { this.runtime.orbitTools = undefined; this.runtime.orbitPrompt = undefined; this.runtime.orbitHeld = undefined; this.runtime.onMcpChange = undefined; return this.watcher.close(); }
 
 	/** An MCP server this Orbit can use: on, not the per-turn orchestration server, and for every chat, its project or itself. */
-	private usable(connection: McpConnection, orbit: Pick<Orbit, "id" | "projectId">) { return connection.enabled && !connection.archived && !connection.orchestration && mcpInScope(connection, orbit.projectId, orbit.id); }
+	private usable(connection: McpConnection, orbit: Pick<Orbit, "id" | "projectId">) { return connection.enabled && !connection.archived && !connection.orchestration && mcpInOrbitScope(connection, orbit.projectId, orbit.id); }
 	private servers(orbit: Pick<Orbit, "id" | "projectId">) { return this.runtime.store.getMcpConnections().filter(connection => this.usable(connection, orbit)); }
 
 	/** Adds a watch after checking the server is one this Orbit can use; the same watch twice is one watch. */

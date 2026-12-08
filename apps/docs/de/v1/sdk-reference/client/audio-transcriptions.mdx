@@ -242,6 +242,7 @@ Die Feldnamen sind in jeder Sprache die Formularfelder (bzw. bei einer URL-Quell
 | `response_format` | `json`, `text`, `srt`, `verbose_json`, `vtt` oder `diarized_json`. |
 | `timestamp_granularities` | `word` und/oder `segment`. |
 | `stream` | Streamt das Transkript, während es entsteht, sofern das Modell das unterstützt. |
+| `transcript_mode` | Nur Cohere-Transcribe-Modelle: `verbatim` (wie gesprochen) oder `clean` (ohne Füllwörter und Fehlstarts). `clean` erfordert Cohere Transcribe 2. |
 
 Das vollständige Schema steht in der [Transcriptions-API-Referenz](/de/v1/api-reference/endpoint/audio-transcriptions).
 

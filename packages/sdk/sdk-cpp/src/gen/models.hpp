@@ -364,6 +364,7 @@ struct AudioTranscriptionRequest {
 	std::string model;
 	std::vector<std::string> models;
 	std::map<std::string, std::any> provider;
+	std::any transcript_mode;
 };
 
 struct AudioTranscriptionResponse {
@@ -3309,6 +3310,7 @@ struct ProviderOptions {
 	std::map<std::string, std::any> anthropic;
 	std::map<std::string, std::any> google;
 	std::map<std::string, std::any> openai;
+	std::map<std::string, std::any> scaledown;
 	std::map<std::string, std::any> xai;
 };
 

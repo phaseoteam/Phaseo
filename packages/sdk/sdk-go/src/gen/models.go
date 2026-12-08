@@ -358,6 +358,7 @@ type AudioTranscriptionRequest struct {
 	Model string `json:"model"`
 	Models *[]string `json:"models,omitempty"`
 	Provider *map[string]interface{} `json:"provider,omitempty"`
+	TranscriptMode *string `json:"transcript_mode,omitempty"`
 }
 
 type AudioTranscriptionResponse struct {
@@ -4917,6 +4918,7 @@ type ProviderOptions struct {
 	Anthropic *map[string]interface{} `json:"anthropic,omitempty"`
 	Google *map[string]interface{} `json:"google,omitempty"`
 	Openai *map[string]interface{} `json:"openai,omitempty"`
+	Scaledown *map[string]interface{} `json:"scaledown,omitempty"`
 	Xai *map[string]interface{} `json:"xai,omitempty"`
 }
 

@@ -1,6 +1,8 @@
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { platformObservability } from "@/observability";
 import { refuseOAuthClientWrites } from "@/auth/oauthClientWrites";
+import { WorkspaceRestrictedError, workspaceRestrictedResponse, WorkspaceStatusUnavailableError, workspaceStatusUnavailableResponse } from "@/auth/restrictedWorkspace";
 import type { Env } from "@/env";
 import { accountRouter } from "@/routes/account";
 import { internalRouter } from "@/routes/internal";
@@ -30,6 +32,15 @@ app.route("/api/_web", frontendProfileAvatarsRouter);
 app.route("/scim/v2", scimRouter);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
+// Restricted mode: the actions it refuses throw these, wherever the route calls the check.
+app.onError((error, c) => {
+	if (error instanceof WorkspaceRestrictedError) return workspaceRestrictedResponse(c);
+	if (error instanceof WorkspaceStatusUnavailableError) return workspaceStatusUnavailableResponse(c);
+	// Otherwise as Hono's default handler.
+	if (error instanceof HTTPException) return error.getResponse();
+	console.error(error);
+	return c.text("Internal Server Error", 500);
+});
 
 export default Object.assign(app, {
 	async scheduled(event: ScheduledController, env: Env, executionCtx: ExecutionContext): Promise<void> {

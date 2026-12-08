@@ -284,6 +284,7 @@ export function decodeNonTextRequest(endpoint: NonTextEndpoint, body: any): NonT
 				diarize: body?.diarize,
 				enableDiarization: body?.enable_diarization,
 				outputContent: body?.output_content,
+				transcriptMode: body?.transcript_mode,
 				sessionId: body?.session_id,
 				contextBias: Array.isArray(body?.context_bias) ? body.context_bias : undefined,
 				include: Array.isArray(body?.include) ? body.include : undefined,

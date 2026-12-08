@@ -13,11 +13,11 @@ import { ModelPicker } from "./ModelPicker";
 const effortLabels: Record<string, string> = { none: "None", minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra High", max: "Max", ultra: "Ultra" };
 export const effortLabel = (id: string) => effortLabels[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
 
-/** The settings a harness accepts for one model, in the shape the menu renders. Codex and Grok expose effort and speed as model fields; the rest describe their own options. */
+/** The settings a harness accepts for one model, in the shape the menu renders. Codex exposes effort and speed as model fields; the rest describe their own options. */
 export function settingDescriptors(harness: ModelSelection["harness"], model?: ModelOption): ModelOptionDescriptor[] {
 	if (!model) return [];
 	if (optionHarnesses.includes(harness)) return model.options ?? [];
-	if (harness !== "codex" && harness !== "grok") return [];
+	if (harness !== "codex") return [];
 	const result: ModelOptionDescriptor[] = [];
 	if (model.reasoningEfforts?.length) result.push({ id: "reasoningEffort", label: "Reasoning", type: "select", options: model.reasoningEfforts.map(effort => ({ id: effort.id, label: effortLabel(effort.id), description: effort.description || undefined, ...(effort.id === model.defaultReasoningEffort ? { isDefault: true } : {}) })) });
 	if (harness === "codex" && model.serviceTiers?.length) {

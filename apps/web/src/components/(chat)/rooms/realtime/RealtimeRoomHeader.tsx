@@ -9,6 +9,7 @@ import { RoomSdkExport } from "@/components/(chat)/RoomSdkExport";
 import type { RealtimeVoiceOption, RealtimeModel, SetState } from "./realtimeTypes";
 import { RealtimeModelSelector } from "./RealtimeModelSelector";
 import { RealtimeVoiceSelector } from "./RealtimeVoiceSelector";
+import { RealtimeTranslateLanguageSelector } from "./RealtimeTranslateLanguageSelector";
 
 type RealtimeRoomHeaderProps = {
 	realtimeModels: RealtimeModel[];
@@ -20,6 +21,11 @@ type RealtimeRoomHeaderProps = {
 	selectedVoiceId: string;
 	setSelectedVoiceId: SetState<string>;
 	setSettingsOpen: SetState<boolean>;
+	/** Offer Google's full preset voice library (Gemini 4 Live models). */
+	voiceLibrary: boolean;
+	/** Live Translate models: the language being spoken. */
+	translation: { targetLanguage: string } | null;
+	onTargetLanguageChange: (targetLanguage: string) => void;
 };
 
 export function RealtimeRoomHeader({
@@ -32,6 +38,9 @@ export function RealtimeRoomHeader({
 	selectedVoiceId,
 	setSelectedVoiceId,
 	setSettingsOpen,
+	voiceLibrary,
+	translation,
+	onTargetLanguageChange,
 }: RealtimeRoomHeaderProps) {
 	const t = useTranslations("Product.chatRooms");
 	const { toggleSidebar, state: sidebarState } = useSidebar();
@@ -69,11 +78,20 @@ export function RealtimeRoomHeader({
 						onSelectModel={setSelectedModelId}
 						disabled={sessionActive}
 					/>
+					{translation ? (
+						<RealtimeTranslateLanguageSelector
+							value={translation.targetLanguage}
+							onChange={onTargetLanguageChange}
+							disabled={sessionActive}
+						/>
+					) : null}
 					<RealtimeVoiceSelector
 						voices={selectedVoiceOptions}
 						selectedVoiceId={selectedVoice?.id ?? selectedVoiceId}
 						onSelectVoice={setSelectedVoiceId}
 						disabled={sessionActive || !selectedModel}
+						library={voiceLibrary}
+						allowSpeakerVoice={translation != null}
 					/>
 					<Badge variant="outline" className="hidden text-[10px] uppercase sm:inline-flex">
 						{t("voiceBeta")}

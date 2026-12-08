@@ -129,8 +129,6 @@ export type GatewayBindings = {
 	ANTHROPIC_AWS_BASE_URL?: string;
 	ANTHROPIC_AWS_WORKSPACE_ID?: string;
     ANTHROPIC_BASE_URL?: string;
-    /** "true" sends a per-workspace anthropic-user-profile-id on gateway-key Claude API requests. */
-    ANTHROPIC_USER_PROFILES_ENABLED?: string;
     X_AI_API_KEY?: string;
     XAI_BASE_URL?: string;
     XAI_DEBUG_USAGE?: string;
@@ -387,6 +385,7 @@ export type GatewayBindings = {
     DISCORD_PRIVATE_MODEL_DISCOVERY_ROLE_ID?: string;
     DISCORD_USER_ID?: string;
     MODEL_DISCOVERY_SLACK_WEBHOOK_URL?: string;
+    MODEL_DISCOVERY_T3_WEBHOOK_URL?: string;
     MODEL_DISCOVERY_REVIEW_URL?: string;
     ENV?: string;
 	ACCOUNT_DELETION_PURGE_ENABLED?: string;

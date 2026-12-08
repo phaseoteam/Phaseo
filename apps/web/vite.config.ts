@@ -32,7 +32,7 @@ export default defineConfig(({ mode }) => {
 			latin1ServerChunks(),
 			announcementMdx(path.join(src, "content/announcements"), (toc) => createBlogHeadingsPlugin(toc as never)),
 			cloudflare({ viteEnvironment: { name: "ssr" } }),
-			tanstackStart({ srcDirectory: "src", router: { routesDirectory: "routes" } }),
+			tanstackStart({ srcDirectory: "src", router: { routesDirectory: "routes", codeSplittingOptions: { defaultBehavior: [["loader"], ["component"], ["pendingComponent"], ["errorComponent"], ["notFoundComponent"]] } } }),
 			viteReact(),
 			tailwindcss(),
 		],

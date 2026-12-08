@@ -30,7 +30,7 @@ afterEach(teardownTestRuntime);
 
 describe("ScaleDown Classify-1", () => {
 	it("sends Jev-shaped questions with the x-api-key header and bills input tokens", async () => {
-		const mock = installFetchMock([{ match: url => url === "https://api.scaledown.xyz/v1/scaledown",
+		const mock = installFetchMock([{ match: url => url === "https://api.scaledown.ai/v1/scaledown",
 			response: jsonResponse({ model: "classify-1",
 				answers: { category: { type: "choice", choice: "billing", probabilities: { billing: 0.94, technical: 0.06 }, confidence: 0.94 } },
 				usage: { input_tokens: 62, output_tokens: 1, cost: 0.0000026 } }),
@@ -54,6 +54,15 @@ describe("ScaleDown Classify-1", () => {
 		try {
 			await executor(argsFor({ questions: { urgent: { type: "noul", instructions: { ask: "Is it urgent?" }, criteria: { true: "Yes" } } } }));
 			expect(mock.calls[0].bodyJson.questions).toEqual({ urgent: { type: "noul", instructions: "{\"ask\":\"Is it urgent?\"}" } });
+		} finally { mock.restore(); }
+	});
+	it("sends structured state as JSON text, which ScaleDown requires", async () => {
+		const mock = installFetchMock([{ match: () => true,
+			response: jsonResponse({ answers: { category: { type: "choice", choice: "billing", probabilities: { billing: 0.9, technical: 0.1 }, confidence: 0.9 } }, usage: { input_tokens: 30, output_tokens: 1 } }) }]);
+		try {
+			const result = await executor(argsFor({ state: { customer_message: "Charged twice", days_waiting: 3 } } as Partial<IRDecisionsRequest>));
+			expect(result.upstream.status).toBe(200);
+			expect(mock.calls[0].bodyJson.state).toBe("{\"customer_message\":\"Charged twice\",\"days_waiting\":3}");
 		} finally { mock.restore(); }
 	});
 	it.each([

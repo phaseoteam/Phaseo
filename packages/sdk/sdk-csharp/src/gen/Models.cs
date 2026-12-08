@@ -885,6 +885,9 @@ public sealed class AudioTranscriptionRequest
 	[JsonPropertyName("provider")]
 	public Dictionary<string, object>? Provider { get; set; }
 
+	[JsonPropertyName("transcript_mode")]
+	public string? TranscriptMode { get; set; }
+
 }
 
 public sealed class AudioTranscriptionResponse
@@ -7934,6 +7937,9 @@ public sealed class ProviderOptions
 
 	[JsonPropertyName("openai")]
 	public Dictionary<string, object>? Openai { get; set; }
+
+	[JsonPropertyName("scaledown")]
+	public Dictionary<string, object>? Scaledown { get; set; }
 
 	[JsonPropertyName("xai")]
 	public Dictionary<string, object>? Xai { get; set; }

@@ -6,7 +6,6 @@ import { useTranslations } from "@/i18n/react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useThemeChoice, type ThemeChoice } from "@/components/theme/useThemeChoice";
-import { ViceThemeIcon } from "@/components/theme/ViceThemeIcon";
 
 export function ThemeToggle() {
 	const { resolvedTheme } = useTheme();
@@ -56,7 +55,7 @@ export function ThemeSelector({
 	labelSize: _labelSize = "xs",
 	showSelectedLabel = true,
 }: ThemeSelectorProps = {}) {
-	const { current, modes, choose } = useThemeChoice();
+	const { current, choose } = useThemeChoice();
 	const t = useTranslations("Common.theme");
 	const reduceMotion = useReducedMotion();
 	const [mounted, setMounted] = React.useState(false);
@@ -72,20 +71,16 @@ export function ThemeSelector({
 	}, []);
 
 	const normalizedTheme: ThemeChoice = mounted ? current : "system";
-	const order: ThemeChoice[] = mounted
-		? (["system", "light", "dark", ...modes.filter((mode) => mode === "vice")] as ThemeChoice[])
-		: ["system", "light", "dark"];
+	const order: ThemeChoice[] = ["system", "light", "dark"];
 	const labels: Record<ThemeChoice, string> = {
 		system: t("system"),
 		light: t("light"),
 		dark: t("dark"),
-		vice: t("vice"),
 	};
 	const iconByTheme: Record<ThemeChoice, React.ComponentType<{ className?: string }>> = {
 		light: Sun,
 		dark: Moon,
 		system: Monitor,
-		vice: ViceThemeIcon,
 	};
 	const springTransition = reduceMotion
 		? { duration: 0 }

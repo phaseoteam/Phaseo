@@ -364,6 +364,7 @@ public final class Models {
 		public String model;
 		public java.util.List<String> models;
 		public Object provider;
+		public Object transcript_mode;
 	}
 
 	public static class AudioTranscriptionResponse {
@@ -3339,6 +3340,7 @@ public final class Models {
 		public Object anthropic;
 		public Object google;
 		public Object openai;
+		public Object scaledown;
 		public Object xai;
 	}
 

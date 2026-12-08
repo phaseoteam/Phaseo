@@ -168,6 +168,8 @@ describe("MODEL_DISCOVERY_PROVIDERS", () => {
 		]) {
 			expect(providers.get(providerId), providerId).toMatchObject({ baseUrl, pathPrefix: "/v1", apiKeyEnv: [apiKeyEnv], authStyle: "optional_bearer" });
 		}
+		expect(providers.get("assemblyai")).toMatchObject({ modelsEndpoint: "https://tts.us.assemblyai.com/v1/openai/models", authStyle: "none" });
+		expect(providers.get("speechify")).toMatchObject({ modelsEndpoint: "https://api.speechify.ai/v1/audio/models", apiKeyEnv: ["SPEECHIFY_API_KEY"], authStyle: "bearer" });
 		// DigitalOcean keeps its native public catalogue watcher rather than the keyed /v1/models.
 		expect(providers.get("digitalocean")).toMatchObject({ authStyle: "none" });
 		for (const [providerId, apiKeyEnv] of [
@@ -177,9 +179,11 @@ describe("MODEL_DISCOVERY_PROVIDERS", () => {
 			["pearl-research", "PEARL_RESEARCH_API_KEY"],
 			["ant-digital", "ANT_DIGITAL_API_KEY"],
 			["modal", "MODAL_API_KEY"],
+			["subquadratic", "SUBQ_API_KEY"],
 		]) {
 			expect(providers.get(providerId), providerId).toMatchObject({ apiKeyEnv: [apiKeyEnv], authStyle: "bearer" });
 		}
+		expect(providers.get("subquadratic")).toMatchObject({ providerName: "Subquadratic", baseUrl: "https://api.subq.ai", pathPrefix: "/v1" });
 		expect(providers.get("typesafe")).toMatchObject({
 			providerName: "TypeSafe",
 			modelsEndpoint: "https://api.typesafe.ai/v1/models",

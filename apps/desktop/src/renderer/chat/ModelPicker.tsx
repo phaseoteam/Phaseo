@@ -16,6 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/toolti
 import { ScrollArea } from "../components/ui/scroll-area";
 
 import { harnessNames } from "../../shared/harnessNames";
+import { grokBuildAccountId } from "./retiredHarness";
 export { harnessNames };
 export const MAX_COMPARE = 4;
 
@@ -120,13 +121,11 @@ type Section = { heading: string; entries: Entry[]; harness?: Harness; older?: n
 type Row = { type: "heading"; key: string; heading: string } | { type: "entry"; key: string; entry: Entry } | { type: "older"; key: string; harness: Harness; older: number };
 const rowHeight = (row: Row) => row.type === "heading" ? 30 : 32;
 
-export function ModelPicker({ selections, onChange, multiple, agents, disabled, className, openEvent, settings, footer, hidden }: {
+export function ModelPicker({ selections, onChange, multiple, disabled, className, openEvent, settings, footer, hidden }: {
 	selections: ModelSelection[];
 	onChange: (selections: ModelSelection[]) => void;
 	/** Ctrl/⌘-click adds models alongside the first, to compare their answers. */
 	multiple?: boolean;
-	/** Code mode: also offer agents that only run as coding agents (Grok). Local subscriptions such as Codex and Claude Code show in both modes. */
-	agents?: boolean;
 	disabled?: boolean;
 	className?: string;
 	/** A window event that opens this picker, sent by the composer's / menu. */
@@ -149,8 +148,11 @@ export function ModelPicker({ selections, onChange, multiple, agents, disabled, 
 	const keepOpen = useRef(false);
 	const connected = useConnectedHarnesses();
 	const phaseoAccount = usablePhaseoAccounts(overview)[0];
+	// Phaseo and Grok Build list models per account: Phaseo's first usable one, and the chosen Grok Build account or the first usable one.
+	const grokBuildAccount = grokBuildAccountId(overview.accounts, selections.find(value => value.harness === "cursor")?.accountId);
+	const catalogAccount = (harness: Harness) => harness === "phaseo" ? phaseoAccount?.id : harness === "cursor" ? grokBuildAccount : undefined;
 	const hiddenKey = hidden?.join() ?? "";
-	const harnesses = useMemo(() => [...(phaseoAccount ? ["phaseo" as const] : []), ...[...connected].filter(harness => harness !== "phaseo" && harness !== "acp" && runnableHarnesses.includes(harness) && (agents || harness !== "grok"))].filter(harness => !hiddenKey.split(",").includes(harness)), [connected, agents, phaseoAccount, hiddenKey]);
+	const harnesses = useMemo(() => [...(phaseoAccount ? ["phaseo" as const] : []), ...[...connected].filter(harness => harness !== "phaseo" && harness !== "acp" && runnableHarnesses.includes(harness))].filter(harness => !hiddenKey.split(",").includes(harness)), [connected, phaseoAccount, hiddenKey]);
 	const sources = (["phaseo", "local"] as const).filter(value => harnesses.some(harness => sourceOf(harness) === value));
 	const active: Source = sources.includes(source) ? source : sources[0] ?? "phaseo";
 	const onLoad = useCallback((harness: Harness, state: { entries: Entry[]; loading: boolean; error: string }) => setCatalogs(current => ({ ...current, [harness]: state })), []);
@@ -252,7 +254,7 @@ export function ModelPicker({ selections, onChange, multiple, agents, disabled, 
 	};
 	const shown = harnesses.filter(harness => sourceOf(harness) === active);
 	const [refreshing, setRefreshing] = useState(false);
-	const refresh = async () => { setRefreshing(true); try { await Promise.all(shown.map(harness => refreshModels(harness, harness === "phaseo" ? phaseoAccount?.id : undefined))); } catch { /* Errors surface through each catalog. */ } finally { setRefreshing(false); } };
+	const refresh = async () => { setRefreshing(true); try { await Promise.all(shown.map(harness => refreshModels(harness, catalogAccount(harness)))); } catch { /* Errors surface through each catalog. */ } finally { setRefreshing(false); } };
 	const loading = shown.filter(harness => !catalogs[harness] || (catalogs[harness]!.loading && !catalogs[harness]!.entries.length));
 	const errors = shown.map(harness => catalogs[harness]?.error ? `${harnessNames[harness]}: ${catalogs[harness]!.error}` : "").filter(Boolean);
 
@@ -267,7 +269,7 @@ export function ModelPicker({ selections, onChange, multiple, agents, disabled, 
 		return () => window.removeEventListener(openEvent, show);
 	}, [openEvent, disabled]);
 	return <Popover open={open} onOpenChange={openChange}>
-		{harnesses.filter(harness => open || harness === "phaseo").map(harness => <Catalog key={harness} harness={harness} accountId={harness === "phaseo" ? phaseoAccount?.id : undefined} onLoad={onLoad} />)}
+		{harnesses.filter(harness => open || harness === "phaseo").map(harness => <Catalog key={harness} harness={harness} accountId={catalogAccount(harness)} onLoad={onLoad} />)}
 		<PopoverTrigger disabled={disabled} render={<button type="button" aria-label="Choose model" data-composer-model-trigger className={cn("group flex h-7 max-w-64 min-w-0 shrink items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-foreground/80 transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50 data-popup-open:bg-muted data-popup-open:text-foreground", className)} />}>
 			{selections.length > 1
 				? <><ModelStack models={selections} /><span className="truncate">{selections.length} models</span></>

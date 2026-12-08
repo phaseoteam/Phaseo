@@ -19,7 +19,8 @@ export type ReasoningFormat =
 	| "azure-openai-responses-v1"
 	| "xai-responses-v1"
 	| "google-gemini-v1"
-	| "mistral-v1";
+	| "mistral-v1"
+	| "subquadratic-v1";
 
 export const ANTHROPIC_REASONING_FORMAT: ReasoningFormat = "anthropic-claude-v1";
 export const OPENAI_REASONING_FORMAT: ReasoningFormat = "openai-responses-v1";
@@ -28,6 +29,13 @@ export const XAI_REASONING_FORMAT: ReasoningFormat = "xai-responses-v1";
 export const GOOGLE_REASONING_FORMAT: ReasoningFormat = "google-gemini-v1";
 /** Mistral ThinkChunk `signature` (https://docs.mistral.ai/capabilities/reasoning). */
 export const MISTRAL_REASONING_FORMAT: ReasoningFormat = "mistral-v1";
+/**
+ * SubQ Savant's opaque reasoning token (an `rt1.0.…` string in `message.reasoning`).
+ * SubQ documents no way to send reasoning back on a later turn
+ * (https://docs.subq.ai/endpoints/chat-completions-api/), so the gateway never
+ * replays it upstream; clients still receive it sealed, as encrypted reasoning.
+ */
+export const SUBQUADRATIC_REASONING_FORMAT: ReasoningFormat = "subquadratic-v1";
 
 const KNOWN_FORMATS = new Set<string>([
 	ANTHROPIC_REASONING_FORMAT,
@@ -36,6 +44,7 @@ const KNOWN_FORMATS = new Set<string>([
 	XAI_REASONING_FORMAT,
 	GOOGLE_REASONING_FORMAT,
 	MISTRAL_REASONING_FORMAT,
+	SUBQUADRATIC_REASONING_FORMAT,
 ]);
 
 export function isReasoningFormat(value: unknown): value is ReasoningFormat {
@@ -47,7 +56,7 @@ export function isReasoningFormat(value: unknown): value is ReasoningFormat {
  * - `signature`: an Anthropic thinking signature, a Gemini thought signature or a
  *   Mistral ThinkChunk signature;
  * - `redacted`: the `data` of an Anthropic `redacted_thinking` block;
- * - `encrypted`: OpenAI, Azure or xAI `encrypted_content`;
+ * - `encrypted`: OpenAI, Azure or xAI `encrypted_content`, or SubQ's opaque reasoning token;
  * - `effort`: the gateway's own record of the effort a Claude turn ran at (see
  *   sealEffortRecord). It is never sent to a provider.
  */
@@ -214,6 +223,8 @@ export function reasoningFormatForRoute(
 		case "mistral":
 		case "mistral-eu":
 			return MISTRAL_REASONING_FORMAT;
+		case "subquadratic":
+			return SUBQUADRATIC_REASONING_FORMAT;
 		default:
 			return null;
 	}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Bell, Globe, Plus, SquareTerminal, X } from "lucide-react";
-import { mcpInScope, type McpConnection } from "../../shared/mcp";
+import { mcpInOrbitScope, type McpConnection } from "../../shared/mcp";
 import { watchLabel, type Orbit } from "../../shared/orbits";
 import { errorText, useWorkspace } from "../app/workspace";
 import { Button } from "../components/ui/button";
@@ -22,7 +22,7 @@ type Run = ReturnType<typeof useOrbits>["run"];
 export function OrbitConnections({ orbit, run }: { orbit: Orbit; run: Run }) {
 	const { overview } = useWorkspace();
 	const [adding, setAdding] = useState(false);
-	const servers = overview.mcpConnections.filter(connection => !connection.archived && !connection.orchestration && (connection.enabled || connection.orbitId === orbit.id) && mcpInScope(connection, orbit.projectId, orbit.id));
+	const servers = overview.mcpConnections.filter(connection => !connection.archived && !connection.orchestration && (connection.enabled || connection.orbitId === orbit.id) && mcpInOrbitScope(connection, orbit.projectId, orbit.id));
 	const scope = (connection: McpConnection) => connection.orbitId ? "Only this Orbit" : connection.projectId ? overview.projects.find(project => project.id === connection.projectId)?.name ?? "Its project" : "Every chat and Orbit";
 	return <div className="flex flex-col gap-2 px-2 pb-1">
 		{servers.length ? servers.map(server => {

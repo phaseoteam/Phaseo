@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// tests/setup.ts stubs this module for every other suite.
+vi.unmock("@core/anthropic-user-profiles");
+
 type Op = [string, ...unknown[]];
 type Query = { table: string; ops: Op[] };
 type Result = { data: unknown; error: { message: string } | null };
@@ -68,7 +71,7 @@ const WORKSPACE = "11111111-1111-4111-8111-111111111111";
 const PROFILE = "uprof_011CZkZCu8hGbp5mYRQgUmz9";
 
 const enabled = () => {
-	state.bindings = { ANTHROPIC_USER_PROFILES_ENABLED: "true", ANTHROPIC_API_KEY: "sk-ant-test" };
+	state.bindings = { ANTHROPIC_API_KEY: "sk-ant-test" };
 };
 
 const hasOp = (query: Query, ...op: Op) => query.ops.some((entry) => JSON.stringify(entry) === JSON.stringify(op));
@@ -90,8 +93,8 @@ afterEach(() => {
 });
 
 describe("anthropicUserProfileHeaders", () => {
-	it("does nothing while the flag is off", async () => {
-		state.bindings = { ANTHROPIC_API_KEY: "sk-ant-test" };
+	it("does nothing without the gateway's Anthropic key", async () => {
+		state.bindings = {};
 		expect(await anthropicUserProfileHeaders({ providerId: "anthropic", keySource: "gateway", workspaceId: WORKSPACE })).toEqual({});
 		expect(state.queries).toHaveLength(0);
 	});
@@ -157,7 +160,7 @@ describe("prefetchAnthropicUserProfile", () => {
 		["a non-Claude model", { workspaceId: WORKSPACE, model: "openai/gpt-6.2" }, true],
 		["another publisher's model named after Claude", { workspaceId: WORKSPACE, model: "someorg/claude-distill-8b" }, true],
 		["no workspace", { workspaceId: null, model: "anthropic/claude-opus-5.5" }, true],
-		["the flag off", { workspaceId: WORKSPACE, model: "anthropic/claude-opus-5.5" }, false],
+		["no Anthropic key", { workspaceId: WORKSPACE, model: "anthropic/claude-opus-5.5" }, false],
 	])("does nothing for %s", async (_label, input, on) => {
 		if (on) enabled();
 		prefetchAnthropicUserProfile(input);
@@ -280,7 +283,8 @@ describe("syncAnthropicUserProfileEnforcement", () => {
 		expect(state.cache.get(anthropicUserProfileCacheKey(otherWorkspace))).toEqual({ profileId: otherProfile, enforcementStatus: "unrestricted" });
 	});
 
-	it("does nothing while the flag is off", async () => {
+	it("does nothing without the gateway's Anthropic key", async () => {
+		state.bindings = {};
 		const fetchMock = vi.fn();
 		vi.stubGlobal("fetch", fetchMock);
 		expect(await syncAnthropicUserProfileEnforcement()).toEqual({ enforced: 0, updated: 0, cleared: 0, unknownProfiles: 0 });

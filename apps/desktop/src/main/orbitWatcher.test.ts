@@ -51,7 +51,7 @@ describe("Orbit watches on MCP servers", () => {
 		const value = fixture(); try {
 			const mine = await value.create("Inbox"), other = await value.create("Research");
 			const id = await value.addServer(mine.id);
-			const forMine = await value.runtime.resolvedMcpConnections(undefined, mine.id), forOther = await value.runtime.resolvedMcpConnections(undefined, other.id), forChats = await value.runtime.resolvedMcpConnections(undefined, undefined);
+			const forMine = await value.runtime.resolvedMcpConnections(undefined, undefined, undefined, mine.id), forOther = await value.runtime.resolvedMcpConnections(undefined, undefined, undefined, other.id), forChats = await value.runtime.resolvedMcpConnections();
 			expect(forMine.find(connection => connection.id === id)?.enabled).toBe(true);
 			expect(forOther.find(connection => connection.id === id)?.enabled).toBe(false);
 			expect(forChats.find(connection => connection.id === id)?.enabled).toBe(false);

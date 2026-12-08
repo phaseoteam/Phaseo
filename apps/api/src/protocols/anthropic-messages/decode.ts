@@ -399,7 +399,7 @@ function isAutoServiceTier(value: unknown): boolean {
 function decodeVendorProviderOptions(providerOptions: Record<string, any> | undefined): IRChatRequest["vendor"] {
 	if (!providerOptions || typeof providerOptions !== "object") return undefined;
 	const vendor: Record<string, Record<string, any>> = {};
-	for (const [key, target] of [["deepinfra", "deepinfra"], ["fireworks", "fireworks"], ["gmicloud", "gmicloud"], ["venice", "venice"], ["zai", "zai"], ["z-ai", "zai"]] as const) {
+	for (const [key, target] of [["deepinfra", "deepinfra"], ["fireworks", "fireworks"], ["gmicloud", "gmicloud"], ["scaledown", "scaledown"], ["venice", "venice"], ["zai", "zai"], ["z-ai", "zai"]] as const) {
 		const value = providerOptions[key];
 		if (value && typeof value === "object" && !Array.isArray(value) && !vendor[target]) vendor[target] = { ...value };
 	}

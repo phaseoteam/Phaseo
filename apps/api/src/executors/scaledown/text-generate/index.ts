@@ -1,9 +1,12 @@
-// Purpose: ScaleDown Summarize and Extract over OpenAI-compatible Chat Completions.
-// Why: Both are task models with fixed sampling and no tools; the result is a JSON
-// string in choices[0].message.content. ScaleDown does not stream ("Streaming is not
-// supported; the full result is returned in one response",
-// https://docs.scaledown.ai/api-reference/summarize), but the text pipeline always asks
-// executors for a stream, so the one complete result is replayed as a stream.
+// Purpose: ScaleDown Summarize, Extract and Toolcall over OpenAI-compatible Chat Completions,
+// and Compress over its own API (see ./compress.ts).
+// Why: Summarize and Extract are task models with fixed sampling and no tools; the result
+// is a JSON string in choices[0].message.content. Toolcall needs tools and returns exactly
+// one tool call with null content (https://docs.scaledown.ai/api-reference/toolcall).
+// ScaleDown does not stream ("Streaming is not supported; the full result is returned in
+// one response", https://docs.scaledown.ai/api-reference/summarize), but the text
+// pipeline always asks executors for a stream, so the one complete result is replayed as
+// a stream.
 
 import type { IRChatRequest, IRChatResponse } from "@core/ir";
 import type { ExecutorExecuteArgs, ExecutorResult } from "@executors/types";
@@ -13,6 +16,7 @@ import { buildTextExecutor, cherryPickIRParams } from "@executors/_shared/text-g
 import { encodeOpenAIChatResponse } from "@protocols/openai-chat/encode";
 import { buildSyntheticServerToolStream } from "@pipeline/surfaces/server-tools.stream";
 import type { ProviderExecutor } from "../../types";
+import { compressInput, executeCompress } from "./compress";
 
 const SUPPORTED_PARAMS = ["max_tokens", "response_format"];
 
@@ -22,15 +26,41 @@ function invalid(args: ExecutorExecuteArgs, message: string): ExecutorResult {
 		bill: { cost_cents: 0, currency: "USD" } };
 }
 
-function scaledownTask(model: string): "summarize" | "extract" | null {
+function scaledownTask(model: string): "summarize" | "extract" | "toolcall" | "compress" | null {
 	const name = model.trim().toLowerCase().split("/").pop() ?? "";
 	if (/^summarize(?:-\d+)?$/.test(name)) return "summarize";
 	if (/^extract(?:-\d+)?$/.test(name)) return "extract";
+	if (/^toolcall(?:-\d+)?$/.test(name)) return "toolcall";
+	if (/^compress(?:-\d+)?$/.test(name)) return "compress";
 	return null;
 }
 
-export function preprocess(ir: IRChatRequest): IRChatRequest {
+const SAMPLING_PARAMS = [
+	"temperature", "topP", "topK", "minP", "seed", "stop",
+	"frequencyPenalty", "presencePenalty", "repetitionPenalty", "logitBias",
+] as const;
+
+// Toolcall accepts sampling params but ignores them, so they pass through unchanged.
+function toolcallRejection(args: ExecutorExecuteArgs, ir: IRChatRequest): ExecutorResult | null {
+	if (!ir.tools?.length) return invalid(args, "ScaleDown Toolcall requires a non-empty tools array; it only returns a tool call.");
+	if (ir.tools.length > 64) return invalid(args, "ScaleDown Toolcall accepts at most 64 tools.");
+	if (ir.tools.some(tool => tool.type && tool.type !== "function")) return invalid(args, "ScaleDown Toolcall supports only function tools.");
+	if (new Set(ir.tools.map(tool => tool.name)).size !== ir.tools.length) return invalid(args, "ScaleDown Toolcall needs a unique name for each tool.");
+	if (ir.toolChoice === "none") return invalid(args, "ScaleDown Toolcall does not support tool_choice none; it always returns a tool call.");
+	if (ir.parallelToolCalls === true) return invalid(args, "ScaleDown Toolcall returns exactly one tool call; parallel tool calls are not supported.");
+	if (ir.responseFormat && ir.responseFormat.type !== "text") return invalid(args, "ScaleDown Toolcall only returns tool calls; response_format is not supported.");
+	const unsupported = (["logprobs", "topLogprobs", "maxToolCalls"] as const).filter(key => ir[key] !== undefined);
+	if (unsupported.length) return invalid(args, `ScaleDown Toolcall does not support: ${unsupported.join(", ")}.`);
+	return null;
+}
+
+export function preprocess(ir: IRChatRequest, args?: ExecutorExecuteArgs): IRChatRequest {
 	const next = cherryPickIRParams(ir, { params: SUPPORTED_PARAMS });
+	if (scaledownTask(args?.providerModelSlug?.trim() || ir.model) === "toolcall") {
+		// One call per response is the only mode, so an explicit false adds nothing upstream.
+		const { parallelToolCalls: _parallel, responseFormat: _format, ...rest } = next;
+		return rest;
+	}
 	if (next.responseFormat?.type === "json_schema") {
 		next.responseFormat = { ...next.responseFormat, strict: false };
 	}
@@ -41,18 +71,24 @@ export function preprocess(ir: IRChatRequest): IRChatRequest {
 function rejection(args: ExecutorExecuteArgs): ExecutorResult | null {
 	const ir = args.ir as IRChatRequest;
 	const task = scaledownTask(args.providerModelSlug?.trim() || ir.model);
-	if (!task) return invalid(args, "ScaleDown Chat Completions supports summarize and extract.");
-	if (ir.tools?.length) return invalid(args, "ScaleDown models do not support tools.");
+	if (!task) return invalid(args, "ScaleDown Chat Completions supports summarize, extract, toolcall and compress.");
+	if (task === "toolcall") return toolcallRejection(args, ir);
+	if (task === "compress") {
+		const input = compressInput(ir);
+		return typeof input === "string" ? invalid(args, input) : null;
+	}
+	if (ir.tools?.length) return invalid(args, "ScaleDown Summarize and Extract do not support tools.");
 	const unsupported = ([
-		"temperature", "topP", "topK", "minP", "seed", "stop",
-		"frequencyPenalty", "presencePenalty", "repetitionPenalty", "logitBias",
+		...SAMPLING_PARAMS,
 		"logprobs", "topLogprobs", "toolChoice", "parallelToolCalls", "maxToolCalls",
 	] as const).filter(key => ir[key] !== undefined);
 	if (unsupported.length) return invalid(args, `ScaleDown models do not support: ${unsupported.join(", ")}.`);
 	if (task === "extract" && ir.responseFormat?.type !== "json_schema") {
 		return invalid(args, "ScaleDown Extract requires response_format with type json_schema describing the fields to extract.");
 	}
-	if (ir.responseFormat?.type === "json_schema" && ir.responseFormat.strict === true) {
+	// Messages' output_config schema is always strict and has no non-strict form, so only
+	// an explicit strict request on the OpenAI surfaces is refused.
+	if (ir.responseFormat?.type === "json_schema" && ir.responseFormat.strict === true && args.protocol !== "anthropic.messages") {
 		return invalid(args, "ScaleDown models do not support strict JSON schemas.");
 	}
 	return null;
@@ -102,4 +138,15 @@ const textExecutor = buildTextExecutor({
 	transformStream: (stream) => stream,
 });
 
-export const executor: ProviderExecutor = async args => rejection(args) ?? textExecutor(args);
+export const executor: ProviderExecutor = async args => {
+	const rejected = rejection(args);
+	if (rejected) return rejected;
+	const ir = args.ir as IRChatRequest;
+	if (scaledownTask(args.providerModelSlug?.trim() || ir.model) === "compress") {
+		const input = compressInput(ir);
+		if (typeof input === "string") return invalid(args, input);
+		const result = await executeCompress(args, input);
+		return ir.stream ? replayAsStream(args, result) : result;
+	}
+	return textExecutor(args);
+};

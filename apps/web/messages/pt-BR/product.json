@@ -2435,6 +2435,8 @@
 		"realtimeBillingDescription": "Revise o uso ausente, os fundos retidos e as decisões de faturamento auditadas.",
 		"keyIncidentsTitle": "Incidentes de armazenamento de chaves",
 		"keyIncidentsDescription": "Revogar ou pausar todas as chaves de API armazenadas em uma plataforma que sofreu vazamento.",
+		"workspaceRestrictionsTitle": "Restrições de espaços de trabalho",
+		"workspaceRestrictionsDescription": "Restrinja ou remova a restrição de um espaço de trabalho e gerencie os domínios de e-mail bloqueados no cadastro.",
 		"slackAgentTitle": "Agente do Slack",
 		"slackAgentDescription": "Todas as instalações do agente do Slack, com as pessoas, respostas, cobranças e gastos com modelos deste mês."
 	},

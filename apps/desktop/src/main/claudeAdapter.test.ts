@@ -175,4 +175,81 @@ describe("Claude SDK integration", () => {
 		expect(events).toEqual(["after first result", "input closed"]);
 		expect(onDelta).toHaveBeenCalledWith("late", "The build passed.");
 	});
+
+	describe("when the saved conversation no longer exists", () => {
+		const history: Task["messages"] = [{ id: "m1", role: "user", text: "Earlier question", createdAt: "" }, { id: "m1:a", role: "assistant", text: "Earlier answer", createdAt: "" }, { id: "m2", role: "user", text: "Next step", createdAt: "" }];
+		const resumed: Task = { ...task, nativeSessionId: "dead", messages: history };
+		const missingResult = { type: "result", subtype: "error_during_execution", is_error: true, num_turns: 0, session_id: "replacement", errors: ["No conversation found with session ID: dead"] };
+		const answered = (id: string) => Object.assign((async function* () {
+			yield { type: "system", subtype: "init", session_id: id };
+			yield { type: "assistant", session_id: id, parent_tool_use_id: null, message: { id: "reply", content: [{ type: "text", text: "Carrying on" }] } };
+			yield { type: "result", subtype: "success", is_error: false, result: "Carrying on", session_id: id };
+		})(), { close: vi.fn() });
+		it.each(["result", "stderr"])("sends the same message once to a fresh session with the conversation so far (%s)", async via => {
+			sdk.query.mockReset();
+			sdk.query.mockImplementationOnce(({ options }) => Object.assign((async function* () {
+				if (via === "result") { yield missingResult; return; }
+				options.stderr("No conversation found with session ID: dead\n"); throw new Error("Claude Code process exited with code 1");
+			})(), { close: vi.fn() }));
+			sdk.query.mockImplementationOnce(() => answered("fresh"));
+			const onDelta = vi.fn(), onSession = vi.fn(), onSessionReset = vi.fn();
+			await new ClaudeAdapter().run(resumed, ".", "Next step", { onDelta, onSession, onSessionReset, onApproval: async () => "decline" });
+			expect(sdk.query).toHaveBeenCalledTimes(2);
+			expect(sdk.query.mock.calls[0][0].options.resume).toBe("dead");
+			const retry = sdk.query.mock.calls[1][0];
+			expect(retry.options.resume).toBeUndefined();
+			expect(retry.prompt).toContain("<prior-conversation>\nuser: Earlier question\n\nassistant: Earlier answer\n</prior-conversation>");
+			expect(retry.prompt.split("Next step")).toHaveLength(2);
+			expect(retry.prompt.endsWith("Current request:\nNext step")).toBe(true);
+			// The dead session id is dropped, never replaced by the failed resume's, and the fresh one is kept.
+			expect(onSessionReset).toHaveBeenCalledOnce();
+			expect(onSession.mock.calls.flat()).toEqual(["fresh", "fresh", "fresh"]);
+			expect(onDelta).toHaveBeenCalledExactlyOnceWith("reply", "Carrying on");
+		});
+		it("returns a native action to the queue instead of running it again", async () => {
+			sdk.query.mockReset();
+			sdk.query.mockReturnValue(Object.assign((async function* () { yield missingResult; })(), { supportedCommands: async () => [{ name: "review" }], reinitialize: async () => ({ commands: [{ name: "review" }] }), close: vi.fn() }));
+			const onSessionReset = vi.fn();
+			await expect(new ClaudeAdapter().run(resumed, ".", "/review target", { onDelta: vi.fn(), onSession: vi.fn(), onSessionReset, onApproval: async () => "accept" }, undefined, [], { kind: "command", id: "review", name: "review", arguments: "target" })).rejects.toBeInstanceOf(AgentInputRejectedError);
+			expect(sdk.query).toHaveBeenCalledOnce(); expect(onSessionReset).toHaveBeenCalledOnce();
+		});
+		it("drops a fresh session whose CLI stopped before init during recovery, but leaves ordinary first-turn failures alone", async () => {
+			const unwritten = () => Object.assign((async function* () { yield { type: "result", subtype: "error_during_execution", is_error: true, num_turns: 0, session_id: "unwritten", errors: ["Startup failed"] }; })(), { close: vi.fn() });
+			sdk.query.mockReset();
+			sdk.query.mockReturnValueOnce(unwritten());
+			const onSessionReset = vi.fn(async () => []);
+			await expect(new ClaudeAdapter().run(task, ".", "Hi", { onDelta: vi.fn(), onSession: vi.fn(), onSessionReset, onApproval: async () => "decline" })).rejects.toThrow("Startup failed");
+			expect(onSessionReset).not.toHaveBeenCalled();
+			sdk.query.mockReturnValueOnce(Object.assign((async function* () { yield missingResult; })(), { close: vi.fn() })).mockReturnValueOnce(unwritten());
+			await expect(new ClaudeAdapter().run(resumed, ".", "Next step", { onDelta: vi.fn(), onSession: vi.fn(), onSessionReset, onApproval: async () => "decline" })).rejects.toThrow("Startup failed");
+			// Once for the missing conversation, once for the fresh session that was never written.
+			expect(onSessionReset).toHaveBeenCalledTimes(2);
+		});
+		it("ends a /compact quietly, with nothing to compact, so the queued message starts the fresh session", async () => {
+			sdk.query.mockReset();
+			sdk.query.mockReturnValue(Object.assign((async function* () { yield missingResult; })(), { close: vi.fn() }));
+			const onSessionReset = vi.fn(async () => []), onActivity = vi.fn();
+			await new ClaudeAdapter().run(resumed, ".", "/compact", { onDelta: vi.fn(), onSession: vi.fn(), onSessionReset, onActivity, onApproval: async () => "decline" });
+			expect(sdk.query).toHaveBeenCalledOnce(); expect(onSessionReset).toHaveBeenCalledOnce();
+			expect(onActivity).toHaveBeenCalledWith(expect.objectContaining({ type: "compaction", title: "Nothing to compact", status: "completed" }));
+		});
+		it("hands over the most recent messages that fit when the conversation is over the handoff limit", async () => {
+			sdk.query.mockReset();
+			sdk.query.mockReturnValueOnce(Object.assign((async function* () { yield missingResult; })(), { close: vi.fn() })).mockReturnValueOnce(answered("fresh"));
+			const long: Task = { ...resumed, messages: [{ id: "old", role: "user", text: "x".repeat(150_000), createdAt: "" }, ...history] };
+			await new ClaudeAdapter().run(long, ".", "Next step", { onDelta: vi.fn(), onSession: vi.fn(), onSessionReset: async () => [], onApproval: async () => "decline" });
+			const prompt = sdk.query.mock.calls[1][0].prompt as string;
+			expect(prompt).not.toContain("xxxx"); expect(prompt).toContain("the 1 earliest were left out to fit");
+			expect(prompt).toContain("assistant: Earlier answer"); expect(prompt.endsWith("Current request:\nNext step")).toBe(true);
+		});
+		it("sends the conversation's files to the fresh session", async () => {
+			sdk.query.mockReset();
+			const inputs: unknown[] = [];
+			sdk.query.mockReturnValueOnce(Object.assign((async function* () { yield missingResult; })(), { close: vi.fn() }));
+			sdk.query.mockImplementationOnce(({ prompt }) => Object.assign((async function* () { for await (const value of prompt) { inputs.push(value); break; } yield* answered("fresh"); })(), { close: vi.fn() }));
+			const earlier = { id: "image", taskId: "task", name: "image.png", kind: "image" as const, mimeType: "image/png", size: 3, filePath: "/image", dataUrl: "data:image/png;base64,YWJj" };
+			await new ClaudeAdapter().run(resumed, ".", "Next step", { onDelta: vi.fn(), onSession: vi.fn(), onSessionReset: async () => [earlier], onApproval: async () => "decline" });
+			expect(inputs[0]).toMatchObject({ message: { content: [{ type: "text" }, { type: "image", source: { data: "YWJj" } }] } });
+		});
+	});
 });

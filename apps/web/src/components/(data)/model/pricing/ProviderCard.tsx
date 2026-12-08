@@ -69,6 +69,7 @@ import type { ProviderRoutingStatus } from "@/lib/fetchers/models/getModelProvid
 import { ProviderLiveRoutingIndicator, useLiveRouting } from "./ProviderLiveRouting";
 import { Logo } from "@/components/Logo";
 import ProviderInfoHoverIcons from "@/components/(data)/model/ProviderInfoHoverIcons";
+import { isExternalListing } from "./providerRoutePresentation";
 import PricingPlanSelect from "@/components/(data)/model/pricing/PricingPlanSelect";
 import { getProviderServiceTierLabel } from "@/components/(data)/model/pricing/providerServiceTierLabel";
 import {
@@ -2017,7 +2018,7 @@ export default function ProviderCard({
 										]}
 									/>
 								) : null}
-								<ProviderInfoHoverIcons {...providerInfoProps} className="max-sm:gap-3" />
+								{isExternalListing(provider) ? null : <ProviderInfoHoverIcons {...providerInfoProps} className="max-sm:gap-3" />}
 							</div>
 							{inlineProviderLabels.length > 0 || tableDiscountBadge ? (
 								<div className="flex shrink-0 items-center gap-x-1.5 text-[11px] text-muted-foreground max-sm:basis-full">
@@ -2510,7 +2511,7 @@ export default function ProviderCard({
 								</div>
 							</section>
 
-							<section
+							{isExternalListing(provider) ? null : <section
 								id={dataPolicySectionId}
 								className="scroll-mt-5 space-y-1 border-t border-zinc-200/80 py-2 dark:border-zinc-800"
 							>
@@ -2541,7 +2542,7 @@ export default function ProviderCard({
 										</ul>
 									</Callout>
 								) : null}
-							</section>
+							</section>}
 
 							<section className="scroll-mt-5 space-y-1 border-t border-zinc-200/80 py-2 dark:border-zinc-800">
 								<div>

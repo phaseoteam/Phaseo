@@ -1170,6 +1170,9 @@ export type CreateAnthropicMessageParams = {
         };
         prompt_cache_retention?: string;
       };
+      scaledown?: {
+        rate?: "auto" | number;
+      };
       xai?: {
         conversation_id?: string;
       };
@@ -2545,6 +2548,9 @@ export type CreateChatCompletionParams = {
           [key: string]: unknown;
         };
         prompt_cache_retention?: string;
+      };
+      scaledown?: {
+        rate?: "auto" | number;
       };
       xai?: {
         conversation_id?: string;
@@ -6218,6 +6224,11 @@ export type CreateRealtimeSessionParams = {
     model: string;
     provider?: string;
     source?: "api" | "chat";
+    thinking_level?: "minimal" | "low" | "medium" | "high";
+    translation?: {
+      echo_target_language?: boolean;
+      target_language_code: string;
+    };
     type?: "realtime";
     voice?: string;
   };
@@ -6524,7 +6535,8 @@ export type CreateResponseParams = {
             | "openai-responses-v1"
             | "azure-openai-responses-v1"
             | "xai-responses-v1"
-            | "google-gemini-v1";
+            | "google-gemini-v1"
+            | "subquadratic-v1";
           id?: string;
           role?: "user" | "assistant" | "system" | "developer";
           signature?: string;
@@ -6669,6 +6681,9 @@ export type CreateResponseParams = {
           [key: string]: unknown;
         };
         prompt_cache_retention?: string;
+      };
+      scaledown?: {
+        rate?: "auto" | number;
       };
       xai?: {
         conversation_id?: string;
@@ -7402,6 +7417,7 @@ export type CreateTranscriptionParams = {
           };
       zdr?: boolean | null;
     };
+    transcript_mode?: "verbatim" | "clean";
   };
 };
 

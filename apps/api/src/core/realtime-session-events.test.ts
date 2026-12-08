@@ -4,7 +4,7 @@ import { LIVE_SEARCH_PRICE_CARD, priceLiveUsage, type LiveConfig } from "./live-
 import { LEGACY_LIVE_VOICE_CARD, LIVE_VOICE_CARD } from "./__fixtures__/live-price-cards";
 import { liveBackendSettingsSchema } from "./live-settings";
 import { buildSessionEndedEvent } from "./realtime-session-events";
-import { normalizeRealtimeUsage, priceRealtimeUsage, realtimeBilledMeters, type RealtimeProvider } from "./realtime-sessions";
+import { normalizeRealtimeUsage, priceRealtimeUsage, realtimeBilledMeters, realtimeRequiredPriceMeters, type RealtimeProvider } from "./realtime-sessions";
 
 vi.mock("@pipeline/pricing/loader", () => ({ loadPriceCard: vi.fn() }));
 
@@ -89,5 +89,25 @@ describe("session.ended usage", () => {
 		expect(normalized).toMatchObject({ live_active_seconds: 11, live_paused_seconds: 11 });
 		// Re-normalizing stored usage with the session's card drops a stale standby meter.
 		expect(normalizeRealtimeUsage({ ...split, standby_audio_minutes: 11 / 60 }, { live: config })).toEqual(normalized);
+	});
+});
+
+describe("Live Translate price cards", () => {
+	const translateCard = card(["input_audio_tokens", "output_audio_tokens"], "google/gemini-4-live-translate");
+
+	it("needs only the audio meters Google prices", () => {
+		expect(realtimeRequiredPriceMeters("google-ai-studio", "google/gemini-4-live-translate")).toEqual(["input_audio_tokens", "output_audio_tokens"]);
+		expect(realtimeRequiredPriceMeters("google-ai-studio", "google/gemini-4-live")).toEqual(realtimeBilledMeters("google-ai-studio"));
+	});
+
+	it("bills a translate call's audio on an audio-only card", () => {
+		// About 6 s of streamed audio: 25 tokens per second each way.
+		const priced = priceRealtimeUsage(normalizeRealtimeUsage({ input_audio_tokens: 150, output_audio_tokens: 150 }), translateCard, "google-ai-studio");
+		expect(billedQuantities(priced)).toEqual({ input_audio_tokens: 150, output_audio_tokens: 150 });
+	});
+
+	it("still refuses to bill unpriced text tokens at $0", () => {
+		expect(() => priceRealtimeUsage(normalizeRealtimeUsage({ input_audio_tokens: 150, output_audio_tokens: 150, input_text_tokens: 12 }), translateCard, "google-ai-studio"))
+			.toThrow("realtime_price_rule_missing:input_text_tokens");
 	});
 });

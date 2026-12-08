@@ -157,7 +157,7 @@ export default function ModelPricing({
 		modelPricingWorkspacePrivacySettingsQuery(queryClient),
 		modelPricingRenderTimeQuery(modelId),
 	];
-	if (!providersOverride) firstStageQueries.push(modelPricingQuery(modelId, includeHidden));
+	if (!providersOverride) firstStageQueries.push(modelPricingQuery(modelId, includeHidden, true));
 	if (modelStatus === undefined) firstStageQueries.push(modelHeaderQuery(modelId, includeHidden));
 	const firstStage = useSuspenseQueries({ queries: firstStageQueries });
 	const showAdminPricingControls = firstStage[0].data as boolean;

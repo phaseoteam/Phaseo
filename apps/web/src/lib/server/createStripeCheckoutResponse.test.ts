@@ -31,8 +31,14 @@ vi.mock("@/lib/stripe", () => ({
 		},
 	}),
 }));
+const stripeCustomerOptions: Array<Record<string, unknown>> = [];
+let workspaceRestricted = false;
 vi.mock("@/lib/server/activeTeamStripe", () => ({
-	requireActiveWorkspaceStripeCustomer: async () => ({ workspaceId: WORKSPACE, customerId: "cus_1", userId: "user_1", userEmail: null, userDisplayName: null }),
+	requireActiveWorkspaceStripeCustomer: async (options: Record<string, unknown>) => {
+		stripeCustomerOptions.push(options);
+		if (options.refuseRestricted && workspaceRestricted) throw new Error("workspace_restricted");
+		return { workspaceId: WORKSPACE, customerId: "cus_1", userId: "user_1", userEmail: null, userDisplayName: null };
+	},
 }));
 vi.mock("@/utils/supabase/admin", () => ({
 	createAdminClient: () => ({
@@ -127,5 +133,19 @@ describe("resolveCheckoutLanguage", () => {
 		const language = resolveCheckoutLanguage(header);
 		expect(language.stripeLocale).toBe(stripeLocale);
 		expect(language.copy.oneOffDescription).toBe(description);
+	});
+
+	it("refuses checkout for a restricted workspace before any Stripe call", async () => {
+		const before = sessions.created;
+		workspaceRestricted = true;
+		try {
+			const response = await createStripeCheckoutResponse({ kind: "oneoff", amountPence: 2000, countryCode: "GB", originHeader: "https://phaseo.app", refererHeader: null });
+			expect(response.status).toBe(403);
+			expect((await response.json()).error).toBe("workspace_restricted");
+			expect(sessions.created).toBe(before);
+			expect(stripeCustomerOptions.at(-1)).toMatchObject({ refuseRestricted: true });
+		} finally {
+			workspaceRestricted = false;
+		}
 	});
 });

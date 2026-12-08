@@ -3,6 +3,7 @@
 // Why: Keeps post-execution side-effects consistent.
 // How: Emits audit events for success/failure requests.
 
+import { settleProviderReceipt } from "@executors/empiriolabs/receipts";
 import {
 	isErrorFinishReason,
 	markServedAttemptHealth,
@@ -690,6 +691,8 @@ export async function handleSuccessAudit(
 	}
 	// Runs before anything is written so classifier labels land in the first insert.
 	await applyRequestClassifiers(ctx, gatewayResponse ?? null);
+	// Provider-signed receipt (EmpirioLabs), checked against the exact bytes on the wire.
+	const providerReceipt = await settleProviderReceipt(result.providerReceipt);
 	// The response was delivered but its charge did not go through: the row stays a success with its
 	// real status, pending reconciliation (expected_cost_nanos), and the error is reported apart.
 	const pendingCharge = uncollectedCharge(ctx);
@@ -887,6 +890,7 @@ export async function handleSuccessAudit(
                 response_timeline: buildResponseTimeline(ctx),
                 labels: ctx.meta.labels ?? [],
                 classifications: ctx.requestClassifications ?? null,
+                ...(providerReceipt ? { provider_receipt: providerReceipt } : {}),
                 client_source: ctx.meta.clientSource ?? null,
                 preset: presetMetadata(ctx),
                 prompt_template: promptTemplateMetadata(ctx),

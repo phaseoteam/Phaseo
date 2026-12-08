@@ -1137,6 +1137,27 @@ paths:
                 instructions:
                   type: string
                   maxLength: 4000
+                thinking_level:
+                  type: string
+                  description: 仅限 Google 思考模型。`google/gemini-4-live` 接受 `minimal`（其快速默认值）、`low`、`medium` 和 `high`；`google/gemini-3.8-live-extended-thinking` 接受 `low`、`medium` 和 `high`。
+                  enum:
+                    - minimal
+                    - low
+                    - medium
+                    - high
+                translation:
+                  type: object
+                  additionalProperties: false
+                  description: '`google/gemini-4-live-translate` 等 Live Translate 模型必填，其他模型会拒绝。'
+                  required:
+                    - target_language_code
+                  properties:
+                    target_language_code:
+                      type: string
+                      description: 要说的语言的 BCP-47 代码，例如 `es` 或 `pt-BR`。
+                    echo_target_language:
+                      type: boolean
+                      description: 同时播报已是目标语言的输入。
                 source:
                   type: string
                   enum:
@@ -11232,6 +11253,21 @@ components:
               type: string
             cache_ttl:
               type: string
+        scaledown:
+          type: object
+          description: ScaleDown Compress 选项。最后一条用户消息是问题，之前的消息是上下文。不支持输出 token 限制；请使用不设限制的 Chat Completions 或 Responses。
+          properties:
+            rate:
+              description: 压缩率：auto（默认），或要移除的 token 比例，严格介于 0 和 1 之间。
+              oneOf:
+                - type: string
+                  enum:
+                    - auto
+                - type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 1
+                  exclusiveMaximum: true
     Provider:
       type: object
       properties:
@@ -13676,6 +13712,7 @@ components:
             - azure-openai-responses-v1
             - xai-responses-v1
             - google-gemini-v1
+            - subquadratic-v1
     ResponsesOutputItem:
       type: object
       description: Responses API 输出项。
@@ -15758,6 +15795,12 @@ components:
           maxItems: 4
           items:
             type: string
+        transcript_mode:
+          type: string
+          description: 仅适用于 Cohere Transcribe 模型。verbatim 按原样保留语音内容；clean 会去除填充词和说错重来的部分，且需要 Cohere Transcribe 2。
+          enum:
+            - verbatim
+            - clean
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
     AudioTranscriptionResponse:

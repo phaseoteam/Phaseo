@@ -6,7 +6,7 @@ import {
 	normalizePromoCodeInput,
 	resolveRedeemMessage,
 } from "@/lib/credits/promoCodes";
-import { fetchAccountWebApi, fetchPublicWebApi } from "@/lib/web-api/client";
+import { fetchAccountWebApi, fetchPublicWebApi, WebApiError } from "@/lib/web-api/client";
 import { getServerAccountContext } from "@/lib/fetchers/internal/serverAccountContext";
 import {
 	requireAuthenticatedUser,
@@ -16,6 +16,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { normaliseCountryCode } from "@/lib/countryCodes";
 import { getStripe } from "@/lib/stripe";
 import { requireActiveTeamStripeCustomer } from "@/lib/server/activeTeamStripe";
+import { WORKSPACE_RESTRICTED_PURCHASE_MESSAGE, WORKSPACE_RESTRICTED_REDEEM_MESSAGE } from "@/lib/server/workspaceRestriction";
 import { isValidTopUpAmountPence, TOP_UP_CURRENCY } from "@/lib/server/topUpValidation";
 
 type PurchaseLocationPreview = {
@@ -336,10 +337,20 @@ export const ChargeSavedPayment = createServerFn({ method: "POST" })
 		const workspaceId = args.workspace_id ?? (await resolveWorkspaceIdFromActiveCookie());
 		await requireWorkspaceMembership(supabase, user.id, workspaceId, ["owner", "admin"]);
 		if (!isValidTopUpAmountPence(args.amount_pence)) throw new Error("Invalid top-up amount");
-		const { customerId } = await requireActiveTeamStripeCustomer({
-			workspaceId,
-			roles: ["owner", "admin"],
-		});
+		let customerId: string;
+		try {
+			({ customerId } = await requireActiveTeamStripeCustomer({
+				workspaceId,
+				roles: ["owner", "admin"],
+				// Restricted mode: refused before the wallet read and any Stripe call.
+				refuseRestricted: true,
+			}));
+		} catch (error) {
+			if (error instanceof Error && error.message === "workspace_restricted") {
+				return { ok: false, status: 403, data: { error: "workspace_restricted", message: WORKSPACE_RESTRICTED_PURCHASE_MESSAGE } };
+			}
+			throw error;
+		}
 		const paymentMethodId = args.paymentMethodId ?? args.payment_method_id ?? null;
 		if (paymentMethodId) {
 			const paymentMethod = await getStripe().paymentMethods.retrieve(paymentMethodId);
@@ -438,7 +449,11 @@ export const redeemCreditCodeAction = createServerFn({ method: "POST" })
 		let row: RedeemCreditCodeRow | null = null;
 		try {
 			row = (await fetchAccountWebApi<{ result: RedeemCreditCodeRow | null }>("/api/account/credits/redeem", context.accessToken, { method: "POST", body: JSON.stringify({ code: normalizedCode, workspaceId }) })).result;
-		} catch {
+		} catch (error) {
+			// Restricted mode: say why, rather than the generic failure (the card shows its translated copy).
+			if (error instanceof WebApiError && error.status === 403 && (error.code === "workspace_restricted" || error.detail === "workspace_restricted")) {
+				return { ok: false as const, status: "workspace_restricted", message: WORKSPACE_RESTRICTED_REDEEM_MESSAGE };
+			}
 			return { ok: false as const, status: "error", message: "We could not redeem that credit code right now." };
 		}
 		const status = String(row?.status ?? "error").toLowerCase();

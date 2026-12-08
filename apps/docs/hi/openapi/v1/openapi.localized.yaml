@@ -1137,6 +1137,27 @@ paths:
                 instructions:
                   type: string
                   maxLength: 4000
+                thinking_level:
+                  type: string
+                  description: केवल Google के थिंकिंग मॉडल। `google/gemini-4-live` `minimal` (इसका तेज़ डिफ़ॉल्ट), `low`, `medium` और `high` स्वीकार करता है; `google/gemini-3.8-live-extended-thinking` `low`, `medium` और `high` स्वीकार करता है।
+                  enum:
+                    - minimal
+                    - low
+                    - medium
+                    - high
+                translation:
+                  type: object
+                  additionalProperties: false
+                  description: '`google/gemini-4-live-translate` जैसे Live Translate मॉडल के लिए ज़रूरी, और अन्य मॉडल के लिए अस्वीकार किया जाता है।'
+                  required:
+                    - target_language_code
+                  properties:
+                    target_language_code:
+                      type: string
+                      description: बोली जाने वाली भाषा का BCP-47 कोड, जैसे `es` या `pt-BR`।
+                    echo_target_language:
+                      type: boolean
+                      description: जो इनपुट पहले से लक्ष्य भाषा में है, उसे भी बोलें।
                 source:
                   type: string
                   enum:
@@ -11232,6 +11253,21 @@ components:
               type: string
             cache_ttl:
               type: string
+        scaledown:
+          type: object
+          description: ScaleDown Compress के विकल्प। अंतिम उपयोगकर्ता संदेश प्रश्न है और पिछले संदेश संदर्भ हैं। आउटपुट टोकन सीमा समर्थित नहीं है; बिना सीमा के Chat Completions या Responses का उपयोग करें।
+          properties:
+            rate:
+              description: 'संपीड़न दर: auto (डिफ़ॉल्ट), या हटाए जाने वाले टोकन का 0 और 1 के बीच का अनुपात, दोनों सीमाओं को छोड़कर।'
+              oneOf:
+                - type: string
+                  enum:
+                    - auto
+                - type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 1
+                  exclusiveMaximum: true
     Provider:
       type: object
       properties:
@@ -13676,6 +13712,7 @@ components:
             - azure-openai-responses-v1
             - xai-responses-v1
             - google-gemini-v1
+            - subquadratic-v1
     ResponsesOutputItem:
       type: object
       description: Responses API का आउटपुट आइटम।
@@ -15758,6 +15795,12 @@ components:
           maxItems: 4
           items:
             type: string
+        transcript_mode:
+          type: string
+          description: सिर्फ़ Cohere Transcribe मॉडल के लिए। verbatim बोली को जैसा बोला गया वैसा ही रखता है; clean भराव वाले शब्द और अधूरी शुरुआतें हटाता है, और इसके लिए Cohere Transcribe 2 चाहिए।
+          enum:
+            - verbatim
+            - clean
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
     AudioTranscriptionResponse:

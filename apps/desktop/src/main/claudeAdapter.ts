@@ -17,6 +17,7 @@ import { AgentInputRejectedError } from "./agentAdapter";
 import { respondMcpElicitation } from "./mcpElicitation";
 import { orchestrationInstructions } from "../shared/orchestration";
 import { claudeUsage } from "./harnessUsage";
+import { handoffPrompt } from "./handoffPrompt";
 
 /** AskUserQuestion's questions for the answer panel: header, options with descriptions and Markdown previews, and an own answer. */
 export function claudeQuestions(raw: unknown[]): AgentQuestion[] {
@@ -34,12 +35,40 @@ export function claudeQuestions(raw: unknown[]): AgentQuestion[] {
 	});
 }
 
+/** Claude Code's --resume failure when the saved conversation is gone (deleted, or never written). */
+const conversationNotFound = "No conversation found with session ID";
+/** The session this turn resumed no longer exists; the turn has not started. */
+export class ClaudeSessionMissingError extends Error {}
+
 const claudeBackgroundGuide = "- To wait for a background command or Monitor you started (a build, a test run), call background_wait with its task id before you end your turn; you are woken when it finishes.";
 
 export class ClaudeAdapter implements AgentAdapter {
 	private controller = new AbortController();
 	constructor(private readonly mcp: McpConnection[] = []) {}
+	/**
+	 * Runs a turn. When the saved conversation is gone, the chat drops it and sends the same message once to a fresh session,
+	 * with the conversation so far (and its files) as handoff context. A native action goes back to the queue instead; a
+	 * /compact, often the automatic one queued before the person's message, has nothing to compact and ends quietly.
+	 */
 	async run(task: Task, cwd: string, text: string, callbacks: AgentCallbacks, account?: Account, attachments: AttachmentContent[] = [], nativeAction?: NativeAction): Promise<void> {
+		try { return await this.attempt(task, cwd, text, callbacks, account, attachments, nativeAction); }
+		catch (error) {
+			if (!(error instanceof ClaudeSessionMissingError) || this.controller.signal.aborted) throw error;
+			let carried: AttachmentContent[] | undefined;
+			try { carried = await callbacks.onSessionReset?.(); }
+			// Only a retry needs the files; the session is cleared before they load.
+			catch (reset) { if (!nativeAction && (attachments.length || text.trim() !== "/compact")) throw new AgentInputRejectedError(reset instanceof Error ? reset.message : "This conversation cannot move to a new session.", { cause: reset }); }
+			if (nativeAction) throw new AgentInputRejectedError("The saved Claude conversation no longer exists. Send again to continue in a new session with this chat as context.", { cause: error });
+			if (!attachments.length && text.trim() === "/compact") {
+				callbacks.onActivity?.({ id: "compaction:missing-session", type: "compaction", title: "Nothing to compact", text: "The saved Claude conversation no longer exists. The next message starts a new session with this chat as context.", status: "completed" });
+				return;
+			}
+			const fresh: Task = { ...task, nativeSessionId: undefined, nativeForkFrom: undefined, handoffFrom: task.handoffFrom ?? "claude" };
+			// Most recent messages that fit: the person cannot ask for a summary in a chat whose session is gone.
+			return await this.attempt(fresh, cwd, handoffPrompt(fresh, text, { fit: true }), callbacks, account, carried ?? attachments, undefined, true);
+		}
+	}
+	private async attempt(task: Task, cwd: string, text: string, callbacks: AgentCallbacks, account?: Account, attachments: AttachmentContent[] = [], nativeAction?: NativeAction, recovering = false): Promise<void> {
 		const command = await resolveNativeCommand("claude");
 		if (nativeAction) text = nativeActionText(nativeAction);
 		const manualCompact = !attachments.length && text.trim() === "/compact";
@@ -57,6 +86,8 @@ export class ClaudeAdapter implements AgentAdapter {
 		let release!: () => void; const held = background ? new Promise<void>(resolve => { release = resolve; }) : Promise.resolve();
 		if (!background) release = () => undefined;
 		let cleanup: (() => void) | undefined;
+		const resuming = Boolean(task.nativeSessionId || task.nativeForkFrom);
+		let stderrTail = "", received = false, initialized = false, savedSession = false;
 		async function* prompt(): AsyncGenerator<SDKUserMessage> { await gate; if (promptAllowed && !signal.aborted) { yield { type: "user", message: { role: "user", content }, parent_tool_use_id: null, session_id: "" }; await Promise.race([held, new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }))]); } }
 		const execution = query({ prompt: images.length || gated ? prompt() : attachmentPrompt(text, attachments), options: {
 			cwd,
@@ -68,6 +99,8 @@ ${claudeBackgroundGuide}` } : {}),
 			...(account?.configDirectory ? { env: { ...process.env, ...nativeAccountEnvironment(account) } } : {}),
 			pathToClaudeCodeExecutable: command.executable,
 			abortController: this.controller,
+			// Kept only to recognise a resume of a conversation that no longer exists.
+			stderr: data => { stderrTail = (stderrTail + data).slice(-4096); },
 			...(task.model === "default" ? {} : { model: tuning.model }),
 			...(tuning.effort ? { effort: tuning.effort } : {}),
 			...(tuning.settings ? { settings: tuning.settings } : {}),
@@ -131,6 +164,9 @@ ${claudeBackgroundGuide}` } : {}),
 			const unsubscribe = background?.onChange(() => { if (answered && !background.pending && !grace) grace = setTimeout(release, 60_000); });
 			cleanup = () => { unsubscribe?.(); clearTimeout(grace); release(); };
 			for await (const message of execution) {
+				received = true;
+				if (resuming && message.type === "result" && message.subtype !== "success" && message.errors.some(error => error.includes(conversationNotFound))) throw new ClaudeSessionMissingError(message.errors.join("\n"));
+				if (message.type === "system" && message.subtype === "init") initialized = true;
 				if (background && message.type === "system" && (message.subtype === "task_started" || message.subtype === "task_notification")) { if (message.subtype === "task_started") background.start(message.task_id); else background.finish(message.task_id); }
 				const nativeAgent = claudeSubagent(message);
 				if (nativeAgent && message.type === "system" && message.subtype === "task_started" && message.task_type === "local_agent") nativeAgents.add(nativeAgent.nativeAgent!.id);
@@ -139,7 +175,7 @@ ${claudeBackgroundGuide}` } : {}),
 				if ((compactEvent || manualCompact || !!nativeAction) && "session_id" in message && sessionId && message.session_id !== sessionId) continue;
 				if ("session_id" in message && message.session_id) {
 					if (!sessionId || (message.type === "system" && message.subtype === "init")) sessionId = message.session_id;
-					callbacks.onSession(message.session_id);
+					callbacks.onSession(message.session_id); savedSession = true;
 				}
 				if (manualCompact && message.type === "system" && message.subtype === "local_command_output") compactCommandOutput = message.content;
 				if (nativeAction && !manualCompact && message.type === "system" && message.subtype === "local_command_output") { nativeOutput ||= !!message.content; callbacks.onActivity?.({ id: `command:${message.uuid}`, type: "tool", title: "Native command result", text: message.content, status: "completed" }); }
@@ -205,6 +241,11 @@ ${claudeBackgroundGuide}` } : {}),
 				}
 			}
 			if (!completed) throw new Error("Claude stopped before completing the turn.");
+		} catch (error) {
+			if (resuming && !received && !(error instanceof ClaudeSessionMissingError) && [error instanceof Error ? error.message : "", stderrTail].some(value => value.includes(conversationNotFound))) throw new ClaudeSessionMissingError(conversationNotFound, { cause: error });
+			// A new session is written only after init: a recovery whose CLI stopped before then left nothing to resume.
+			if (recovering && !initialized && savedSession && !this.controller.signal.aborted) await callbacks.onSessionReset?.().catch(() => undefined);
+			throw error;
 		} finally {
 			cleanup?.(); execution.close(); releasePrompt?.();
 			if (compaction) callbacks.onActivity?.({ ...compaction, type: "compaction", title: "Compaction completion unconfirmed", text: "The native stream ended without confirming compaction completion.", status: "failed" });

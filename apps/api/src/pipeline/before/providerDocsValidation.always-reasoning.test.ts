@@ -50,3 +50,18 @@ describe("always-reasoning providers (LG K-EXAONE)", () => {
 		expect(result.ok).toBe(false);
 	});
 });
+
+describe("always-reasoning providers (SubQ Savant)", () => {
+	it("rejects reasoning_effort none when only SubQ can serve the model", async () => {
+		const result = run({ messages, reasoning_effort: "none" }, ["subquadratic"]);
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.response.status).toBe(400);
+		expect(JSON.stringify(await result.response.json())).toContain("SubQ Savant always reasons");
+	});
+
+	it.each(["low", "high", "max"])("keeps SubQ for reasoning_effort %s", (effort) => {
+		const result = run({ messages, reasoning_effort: effort }, ["subquadratic"]);
+		expect(result.ok).toBe(true);
+	});
+});

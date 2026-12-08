@@ -20,7 +20,7 @@ const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 // Paths only the previous site serves.
 const PREVIOUS_ONLY = /^\/_next\//;
 // Paths only this site serves (its own assets and internals).
-const THIS_ONLY = /^\/(?:assets\/|_serverFn\/|api\/i18n-full\/|_messages\/|_content\/)/;
+const THIS_ONLY = /^\/(?:assets\/|_serverFn\/|api\/i18n(?:-full)?\/|_messages\/|_content\/)/;
 
 export type CanaryEnv = { CANARY_HOSTS?: string; CANARY_PERCENT?: string };
 

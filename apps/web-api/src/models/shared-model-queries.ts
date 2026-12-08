@@ -5,29 +5,68 @@ import type { Env } from "@/env";
 /**
  * Database reads that several model page sections repeat for the same model. One page view loads
  * about 20 section endpoints: pricing ran 3–4 times (pricing, pricing source, gateway metadata),
- * stealth providers 4 times and provider attempt health twice. Each is shared per colo for a
- * minute, well inside the sections' own edge TTLs, so it adds at most a minute of staleness.
- * Errors are thrown, never cached.
+ * stealth providers 4 times and provider attempt health twice. Each is shared per colo through the
+ * Cache API. Errors are thrown, never cached.
  */
 const SHARED_MODEL_QUERY_TTL_SECONDS = 60;
 
-function sharedModelQuery<T>(kind: string, parts: Array<string | number | null>, load: () => Promise<T>): Promise<T> {
-	const key = parts.map((part) => encodeURIComponent(String(part ?? ""))).join("/");
-	return sharedPayload(`model-query/v1/${kind}/${key}`, SHARED_MODEL_QUERY_TTL_SECONDS, load);
+/**
+ * Catalogue reads (pricing, stealth routes) only change when the catalogue revision moves: every
+ * table they read bumps it. Keyed by revision they can live for an hour, which bounds only
+ * time-based changes (a price window opening without a row edit). A pricing read is 40–260 kB, and
+ * with a one-minute lifetime it ran ~47k times a day (~5–10 GB of billed Supabase egress).
+ */
+const CATALOGUE_QUERY_TTL_SECONDS = 60 * 60;
+const CATALOGUE_REVISION_TTL_SECONDS = 60;
+
+function queryKey(parts: Array<string | number | null>): string {
+	return parts.map((part) => encodeURIComponent(String(part ?? ""))).join("/");
 }
 
-/** get_v2_model_pricing rows for one model, region and service tier. */
+function sharedModelQuery<T>(kind: string, parts: Array<string | number | null>, load: () => Promise<T>): Promise<T> {
+	return sharedPayload(`model-query/v1/${kind}/${queryKey(parts)}`, SHARED_MODEL_QUERY_TTL_SECONDS, load);
+}
+
+/** The catalogue revision, shared per colo for a minute. Null when it cannot be read. */
+export async function sharedCatalogueRevision(env: Env): Promise<string | null> {
+	try {
+		return await sharedPayload("catalogue-revision/v1", CATALOGUE_REVISION_TTL_SECONDS, async () => {
+			const { data, error } = await getDataClient(env).rpc("gateway_catalogue_revision");
+			if (error) throw error;
+			const revision = String(data ?? "").trim();
+			if (!/^\d+$/.test(revision)) throw new Error("Invalid catalogue revision");
+			return revision;
+		});
+	} catch {
+		return null;
+	}
+}
+
+/** A catalogue read keyed by revision; without a revision it falls back to the one-minute share. */
+async function sharedCatalogueQuery<T>(env: Env, kind: string, parts: Array<string | number | null>, load: () => Promise<T>): Promise<T> {
+	const revision = await sharedCatalogueRevision(env);
+	if (!revision) return sharedModelQuery(kind, parts, load);
+	return sharedPayload(`model-query/v2/${revision}/${kind}/${queryKey(parts)}`, CATALOGUE_QUERY_TTL_SECONDS, load);
+}
+
+/**
+ * get_v2_model_pricing rows for one model, region and service tier. External providers are
+ * catalogue listings that Phaseo cannot route to, so only the model page's provider table asks
+ * for them.
+ */
 export function sharedModelPricingRows(
 	env: Env,
 	modelId: string,
 	region: string | null,
 	serviceTier: string | null,
+	includeExternal = false,
 ): Promise<Array<Record<string, unknown>>> {
-	return sharedModelQuery("pricing", [modelId, region, serviceTier], async () => {
+	return sharedCatalogueQuery(env, "pricing", includeExternal ? [modelId, region, serviceTier, "external"] : [modelId, region, serviceTier], async () => {
 		const { data, error } = await getDataClient(env).rpc("get_v2_model_pricing", {
 			p_model_slug: modelId,
 			p_region: region,
 			p_service_tier: serviceTier,
+			...(includeExternal ? { p_include_external: true } : {}),
 		});
 		if (error) throw error;
 		if (!Array.isArray(data)) throw new Error("V2 pricing query returned an invalid payload");
@@ -37,7 +76,7 @@ export function sharedModelPricingRows(
 
 /** Providers that serve the model through a stealth route, whose names must stay hidden. */
 export async function sharedStealthProviderIds(env: Env, modelId: string): Promise<Set<string>> {
-	const ids = await sharedModelQuery("stealth-providers", [modelId], async () => {
+	const ids = await sharedCatalogueQuery(env, "stealth-providers", [modelId], async () => {
 		const { data, error } = await getDataClient(env)
 			.from("v2_model_provider_routes")
 			.select("provider_slug")

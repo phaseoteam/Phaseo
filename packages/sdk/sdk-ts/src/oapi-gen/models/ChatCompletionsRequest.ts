@@ -295,6 +295,9 @@ export interface ChatCompletionsRequest {
       };
       prompt_cache_retention?: string;
     };
+    scaledown?: {
+      rate?: "auto" | number;
+    };
     xai?: {
       conversation_id?: string;
     };

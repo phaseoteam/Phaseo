@@ -24,7 +24,6 @@ export type FakePty = { pid: number; writes: string[]; killed: boolean; data: (t
 /** What each harness offers in the tests: Codex lists efforts on the model, Claude as a Reasoning option. */
 export const fakeModels: Partial<Record<Harness, ModelOption[]>> = {
 	phaseo: [{ id: "phaseo/test", name: "Phaseo test" }, { id: "anthropic/claude-sonnet-5", name: "Claude Sonnet 5", releaseDate: "2026-09-01", organisationId: "anthropic", serviceTiers: [{ id: "fast", name: "Fast", description: "" }] }],
-	grok: [{ id: "grok-5-code", name: "Grok 5 Code" }],
 	codex: [
 		{ id: "gpt-6.1", name: "GPT-6.1", reasoningEfforts: [{ id: "low", description: "" }, { id: "medium", description: "" }, { id: "xhigh", description: "" }], defaultReasoningEffort: "medium" },
 		{ id: "gpt-6.1-mini", name: "GPT-6.1 mini" },

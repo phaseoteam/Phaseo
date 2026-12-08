@@ -85,7 +85,7 @@ function NewOrbitForm({ asPrimary, onDone }: { asPrimary: boolean; onDone: () =>
 				<span className="text-xs text-muted-foreground">Change anything later by asking it, such as "be more playful" or "use a 📬 as your picture", or in its details.</span>
 			</div>
 			<div className="flex flex-col gap-1.5"><span className={label}>Model</span>
-				<div className="w-fit"><ModelControl selections={model} onChange={next => setModel(next.slice(0, 1))} onSettings={next => setModel([next])} agents disabled={busy} openEvent="phaseo:new-orbit-model" /></div>
+				<div className="w-fit"><ModelControl selections={model} onChange={next => setModel(next.slice(0, 1))} onSettings={next => setModel([next])} disabled={busy} openEvent="phaseo:new-orbit-model" /></div>
 				<span className="text-xs text-muted-foreground">One of your subscriptions or your Phaseo API key. Its workers use the same model unless you pick another in its details.</span>
 			</div>
 			<div className="flex flex-col gap-1.5"><span className={label}>Project <span className="font-normal text-muted-foreground">(optional)</span></span>

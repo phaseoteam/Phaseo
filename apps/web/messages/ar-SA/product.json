@@ -2435,6 +2435,8 @@
 		"realtimeBillingDescription": "راجع الاستخدام المفقود والأموال المحجوزة وقرارات الفوترة المدققة.",
 		"keyIncidentsTitle": "حوادث أماكن تخزين المفاتيح",
 		"keyIncidentsDescription": "أبطل أو أوقف مؤقتًا كل مفاتيح API المخزنة على منصة تعرضت للاختراق.",
+		"workspaceRestrictionsTitle": "تقييد مساحات العمل",
+		"workspaceRestrictionsDescription": "قيّد مساحة عمل أو ارفع تقييدها، وأدِر نطاقات البريد المحظورة عند التسجيل.",
 		"slackAgentTitle": "وكيل Slack",
 		"slackAgentDescription": "كل عمليات تثبيت وكيل Slack، مع أشخاص هذا الشهر وإجاباته ورسومه وإنفاق النماذج."
 	},

@@ -326,6 +326,7 @@ class AudioTranscriptionRequest(TypedDict):
 	model: str
 	models: NotRequired[List[str]]
 	provider: NotRequired[ProviderRoutingOptions]
+	transcript_mode: NotRequired[Literal["verbatim", "clean"]]
 
 class AudioTranscriptionResponse(TypedDict):
 	text: NotRequired[str]
@@ -2945,6 +2946,7 @@ class ProviderOptions(TypedDict):
 	anthropic: NotRequired[Dict[str, Any]]
 	google: NotRequired[Dict[str, Any]]
 	openai: NotRequired[Dict[str, Any]]
+	scaledown: NotRequired[Dict[str, Any]]
 	xai: NotRequired[Dict[str, Any]]
 
 class ProviderRoutingOptions(TypedDict):
@@ -3111,7 +3113,7 @@ class ResponseHealingPlugin(TypedDict):
 class ResponsesInputItem(TypedDict):
 	content: NotRequired[Union[str, List[Dict[str, Any]], Dict[str, Any]]]
 	encrypted_content: NotRequired[str]
-	format: NotRequired[Literal["anthropic-claude-v1", "openai-responses-v1", "azure-openai-responses-v1", "xai-responses-v1", "google-gemini-v1"]]
+	format: NotRequired[Literal["anthropic-claude-v1", "openai-responses-v1", "azure-openai-responses-v1", "xai-responses-v1", "google-gemini-v1", "subquadratic-v1"]]
 	id: NotRequired[str]
 	role: NotRequired[Literal["user", "assistant", "system", "developer"]]
 	signature: NotRequired[str]

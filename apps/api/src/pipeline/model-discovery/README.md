@@ -20,6 +20,10 @@ The boundaries are intentional:
 
 The private and public Discord webhooks are separate bindings: `DISCORD_WEBHOOK_URL` is for operator alerts and `DISCORD_WEBHOOK_NEW_MODELS_PUBLIC` is for public catalog announcements.
 
+An optional T3 Code webhook URL (https) also receives each private model-change and provider-health alert as JSON (`t3-webhook.ts`): `event` is `model_discovery.changes` or `model_discovery.provider_health`, with the full untruncated `text`, a fingerprint as `id` (for health alerts, built from which providers failed, recovered or stopped being checked), the run id and source, and the structured change data as `data` (null above 200 KB). It is sent only after Discord or Slack delivered the alert, so a re-sent alert reaches it once, and it is best effort: a T3 failure is logged and never defers saving watcher state. Redirects are not followed. The public-announcement over-cap notice is not forwarded: it says announcements were held back, and the models themselves are in the catalogue already. The URL comes from the `MODEL_DISCOVERY_T3_WEBHOOK_URL` binding or, because `phaseo-gateway` is at Cloudflare's 200 text-binding limit, from the `GATEWAY_CACHE` KV key `model-discovery/t3-webhook-url/v1`. It feeds a T3 Code webhook task whose thread checks each change and updates the catalogue.
+
+Each run that delivers an alert stores what it sent in `model_discovery_runs.summary.alert` (`changes` and/or `providerHealth`, each capped at 20,000 characters). Runs with an alert are kept for 60 days instead of the usual 5, so false positives can be counted over weeks; the T3 thread records its verdict for that alert under `summary.alert.review`. The worker sends the alert before it writes the run's final summary, which replaces `summary`, so the verdict must be written only once the run row is no longer `running`.
+
 ## Age and volume limits
 
 Both workflows only announce news. A model that has been around for a while is recorded as seen but not posted:

@@ -641,6 +641,8 @@ class AudioTranscriptionRequest
 	public $models;
 	/** @var array<string, mixed>|null */
 	public $provider;
+	/** @var string|null */
+	public $transcript_mode;
 }
 
 class AudioTranscriptionResponse
@@ -5805,6 +5807,8 @@ class ProviderOptions
 	public $google;
 	/** @var array<string, mixed>|null */
 	public $openai;
+	/** @var array<string, mixed>|null */
+	public $scaledown;
 	/** @var array<string, mixed>|null */
 	public $xai;
 }

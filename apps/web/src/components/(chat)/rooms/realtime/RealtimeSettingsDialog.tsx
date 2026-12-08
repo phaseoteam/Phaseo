@@ -1,9 +1,10 @@
-// Realtime room settings dialog: orb style, system prompt, thinking level and GPT Live options.
+// Realtime room settings dialog: orb style, system prompt, thinking level, translation and GPT Live options.
 import { useTranslations } from "@/i18n/react";
 import { Check, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -20,9 +21,11 @@ export function RealtimeSettingsDialog({
 	systemPrompt,
 	defaultSystemPrompt,
 	onSystemPromptChange,
-	showThinkingLevel,
+	thinkingLevels,
 	thinkingLevel,
 	onThinkingLevelChange,
+	translation,
+	onTranslationChange,
 }: {
 	liveSettings?: LiveSettingsValue;
 	onLiveSettingsChange: (settings: LiveSettingsValue) => void;
@@ -33,9 +36,13 @@ export function RealtimeSettingsDialog({
 	systemPrompt: string;
 	defaultSystemPrompt: string;
 	onSystemPromptChange: (prompt: string) => void;
-	showThinkingLevel: boolean;
-	thinkingLevel: GoogleThinkingLevel;
+	/** The levels the selected model accepts; null hides the control. */
+	thinkingLevels: readonly GoogleThinkingLevel[] | null;
+	thinkingLevel: GoogleThinkingLevel | null;
 	onThinkingLevelChange: (level: GoogleThinkingLevel) => void;
+	/** Live Translate models only. */
+	translation: { targetLanguage: string; echoTargetLanguage: boolean } | null;
+	onTranslationChange: (translation: { echoTargetLanguage: boolean }) => void;
 }) {
 	const tCopy = useTranslations("SettingsUI.chatGaps");
 	const t = useTranslations("Product.chatRooms");
@@ -60,11 +67,13 @@ export function RealtimeSettingsDialog({
 			description: t("noCentralVisual"),
 		},
 	];
-	const thinkingOptions: Array<{ value: GoogleThinkingLevel; label: string }> = [
-		{ value: "low", label: tCopy("copyLow") },
-		{ value: "medium", label: tCopy("copyMedium") },
-		{ value: "high", label: tCopy("copyHigh") },
-	];
+	const thinkingLabels: Record<GoogleThinkingLevel, string> = {
+		minimal: tCopy("copyMinimal"),
+		low: tCopy("copyLow"),
+		medium: tCopy("copyMedium"),
+		high: tCopy("copyHigh"),
+	};
+	const thinkingOptions = (thinkingLevels ?? []).map((value) => ({ value, label: thinkingLabels[value] }));
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -130,10 +139,10 @@ export function RealtimeSettingsDialog({
 									</p>
 								</div>
 								{liveSettings ? <LiveSettings value={liveSettings} onChange={onLiveSettingsChange} /> : null}
-								{showThinkingLevel ? (
+								{thinkingOptions.length > 0 ? (
 									<div className="grid gap-2 rounded-lg border border-border bg-background p-3">
 										<Label>{tCopy("reasoningLevel")}</Label>
-										<div className="grid grid-cols-3 gap-2">
+										<div className={cn("grid gap-2", thinkingOptions.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
 											{thinkingOptions.map((option) => (
 												<Button
 													key={option.value}
@@ -144,6 +153,27 @@ export function RealtimeSettingsDialog({
 													{option.label}
 												</Button>
 											))}
+										</div>
+										{thinkingLevels?.includes("minimal") ? (
+											<p className="text-xs text-muted-foreground">{tCopy("thinkingLevelHint")}</p>
+										) : null}
+									</div>
+								) : null}
+								{translation ? (
+									<div className="grid gap-2 rounded-lg border border-border bg-background p-3">
+										<Label>{tCopy("translation")}</Label>
+										<div className="flex items-start justify-between gap-3">
+											<div className="grid gap-1">
+												<Label htmlFor="realtime-echo-target" className="text-sm font-normal">
+													{tCopy("echoTargetLanguage")}
+												</Label>
+												<p className="text-xs text-muted-foreground">{tCopy("echoTargetLanguageDescription")}</p>
+											</div>
+											<Switch
+												id="realtime-echo-target"
+												checked={translation.echoTargetLanguage}
+												onCheckedChange={(checked) => onTranslationChange({ echoTargetLanguage: checked })}
+											/>
 										</div>
 									</div>
 								) : null}

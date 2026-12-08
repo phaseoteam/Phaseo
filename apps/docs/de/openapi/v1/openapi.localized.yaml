@@ -1137,6 +1137,27 @@ paths:
                 instructions:
                   type: string
                   maxLength: 4000
+                thinking_level:
+                  type: string
+                  description: Nur Google-Modelle mit Denkstufen. `google/gemini-4-live` akzeptiert `minimal` (der schnelle Standard), `low`, `medium` und `high`; `google/gemini-3.8-live-extended-thinking` akzeptiert `low`, `medium` und `high`.
+                  enum:
+                    - minimal
+                    - low
+                    - medium
+                    - high
+                translation:
+                  type: object
+                  additionalProperties: false
+                  description: Erforderlich für Live-Translate-Modelle wie `google/gemini-4-live-translate` und für andere Modelle abgelehnt.
+                  required:
+                    - target_language_code
+                  properties:
+                    target_language_code:
+                      type: string
+                      description: BCP-47-Code der zu sprechenden Sprache, zum Beispiel `es` oder `pt-BR`.
+                    echo_target_language:
+                      type: boolean
+                      description: Auch Eingaben sprechen, die bereits in der Zielsprache sind.
                 source:
                   type: string
                   enum:
@@ -11232,6 +11253,21 @@ components:
               type: string
             cache_ttl:
               type: string
+        scaledown:
+          type: object
+          description: Optionen für ScaleDown Compress. Die letzte Nutzernachricht ist die Frage, frühere Nachrichten bilden den Kontext. Ausgabetokenlimits werden nicht unterstützt; verwenden Sie Chat Completions oder Responses ohne Limit.
+          properties:
+            rate:
+              description: 'Kompressionsrate: auto (Standard) oder der Anteil der zu entfernenden Tokens, strikt zwischen 0 und 1.'
+              oneOf:
+                - type: string
+                  enum:
+                    - auto
+                - type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 1
+                  exclusiveMaximum: true
     Provider:
       type: object
       properties:
@@ -13676,6 +13712,7 @@ components:
             - azure-openai-responses-v1
             - xai-responses-v1
             - google-gemini-v1
+            - subquadratic-v1
     ResponsesOutputItem:
       type: object
       description: Ausgabeelement der Responses API.
@@ -15758,6 +15795,12 @@ components:
           maxItems: 4
           items:
             type: string
+        transcript_mode:
+          type: string
+          description: Nur für Cohere-Transcribe-Modelle. verbatim behält die Sprache wie gesprochen bei; clean entfernt Füllwörter und Fehlstarts und erfordert Cohere Transcribe 2.
+          enum:
+            - verbatim
+            - clean
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
     AudioTranscriptionResponse:

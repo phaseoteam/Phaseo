@@ -15,7 +15,7 @@ import type { Harness } from "../workspace";
 
 export type { Harness };
 
-/** How an agent is paid for: a subscription signed in on this computer, or an API key (Phaseo, Cursor). */
+/** How an agent is paid for: a subscription signed in on this computer, or an API key (Phaseo, Grok Build). */
 export type Billing = "subscription" | "api";
 
 /**

@@ -13,11 +13,11 @@ import { orchestrationInstructions } from "../shared/orchestration";
 
 export function assertCursorBackend() {
 	const backend = process.env.CURSOR_BACKEND_URL;
-	if (backend && backend !== "https://api2.cursor.sh" && backend !== "https://api2.cursor.sh/") throw new AgentInputRejectedError("Remove the custom CURSOR_BACKEND_URL before using a managed Cursor account.");
+	if (backend && backend !== "https://api2.cursor.sh" && backend !== "https://api2.cursor.sh/") throw new AgentInputRejectedError("Remove the custom CURSOR_BACKEND_URL before using a Grok Build account.");
 }
 export async function bounded<T>(operation: Promise<T>): Promise<T> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	try { return await Promise.race([operation, new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error("Cursor did not respond within 30 seconds.")), 30_000); })]); }
+	try { return await Promise.race([operation, new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error("Grok Build did not respond within 30 seconds.")), 30_000); })]); }
 	finally { clearTimeout(timer); }
 }
 
@@ -85,19 +85,19 @@ export class CursorAdapter implements AgentAdapter {
 	async run(task: Task, cwd: string, text: string, callbacks: AgentCallbacks, account?: Account, attachments: AttachmentContent[] = []) {
 		let submitted = false; let hadText = false; let failed = false;
 		try {
-			assertCursorBackend(); if (!account || account.harness !== "cursor" || !account.configured || account.archived) throw new Error("Choose a connected Cursor account.");
+			assertCursorBackend(); if (!account || account.harness !== "cursor" || !account.configured || account.archived) throw new Error("Choose a connected Grok Build account.");
 			const apiKey = await this.credential(account.id);
-			if (task.mode === "code" && await callbacks.onApproval("Cursor native tools", "Allow Cursor to read and change files, run commands, use configured MCP servers and access the network for this turn? Cursor's SDK has no per-tool prompts; native policies and Auto-review apply.") !== "accept") throw new Error("Cursor native execution was declined. Choose Chat or Plan, or retry with approval.");
-			if (this.stopped) throw new Error("Cursor task stopped.");
+			if (task.mode === "code" && await callbacks.onApproval("Grok Build native tools", "Allow Grok Build to read and change files, run commands, use configured MCP servers and access the network for this turn? Its SDK has no per-tool prompts; native policies and Auto-review apply.") !== "accept") throw new Error("Grok Build native execution was declined. Choose Chat or Plan, or retry with approval.");
+			if (this.stopped) throw new Error("Grok Build task stopped.");
 			const prompt = attachmentPrompt(task.nativeForkFrom && !task.nativeSessionId ? handoffPrompt({ ...task, handoffFrom: "cursor", nativeForkFrom: undefined }, text) : text, attachments);
 			// Cursor's systemPrompt replaces its whole harness prompt, so a new session carries the guidance in its first message instead.
 			const guided = !task.nativeSessionId && this.connections.some(connection => connection.orchestration) ? `${orchestrationInstructions}\n\n---\n\n${prompt}` : prompt;
 			const catalog = task.modelOptions && Object.keys(task.modelOptions).length ? await cursorCatalogModel(apiKey, task.model) : undefined;
-			if (this.stopped) throw new Error("Cursor task stopped.");
+			if (this.stopped) throw new Error("Grok Build task stopped.");
 			const { Agent, JsonlLocalAgentStore } = await cursorSdk();
 			const options = cursorOptions(task, cwd, apiKey, new JsonlLocalAgentStore(path.join(this.directory, "native", "cursor", account.id)), this.connections, catalog);
 			this.agent = task.nativeSessionId ? await Agent.resume(task.nativeSessionId, options) : await Agent.create(options);
-			callbacks.onSession(this.agent.agentId); if (this.stopped) throw new Error("Cursor task stopped.");
+			callbacks.onSession(this.agent.agentId); if (this.stopped) throw new Error("Grok Build task stopped.");
 			submitted = true;
 			this.activeRun = await this.agent.send({ text: guided, images: attachments.filter(value => value.kind === "image").map(value => ({ data: value.dataUrl!.split(",", 2)[1], mimeType: value.mimeType })) }, { model: options.model, mode: options.mode, mcpServers: options.mcpServers, onDelta: ({ update }) => { if (update.type === "text-delta") { hadText = true; callbacks.onDelta("cursor-response", update.text); } } });
 			if (this.stopped) await this.activeRun.cancel();
@@ -114,17 +114,17 @@ export class CursorAdapter implements AgentAdapter {
 			}
 			while (this.steering.size) await Promise.allSettled([...this.steering]);
 			const result = await this.activeRun.wait(); if (!hadText && result.result) callbacks.onDelta("cursor-response", result.result);
-			if (result.status !== "finished") throw new Error(result.error?.message ?? (result.status === "cancelled" ? "Cursor task cancelled." : "Cursor task failed."));
-		} catch (error) { failed = true; if (!submitted) throw new AgentInputRejectedError(error instanceof Error ? error.message : "Cursor setup failed."); throw error; }
+			if (result.status !== "finished") throw new Error(result.error?.message ?? (result.status === "cancelled" ? "Grok Build task cancelled." : "Grok Build task failed."));
+		} catch (error) { failed = true; if (!submitted) throw new AgentInputRejectedError(error instanceof Error ? error.message : "Grok Build setup failed."); throw error; }
 		finally {
 			this.activeRun = undefined; const agent = this.agent; this.agent = undefined;
 			await this.dispose(agent, failed);
 		}
 	}
 	async steer(message: QueuedMessage, attachments: AttachmentContent[]) {
-		if (this.stopped || !this.activeRun?.steer || this.activeRun.status !== "running") throw new AgentInputRejectedError("Cursor is not ready for steering. Queue this instruction instead.");
-		if (attachments.some(value => value.kind === "image")) throw new AgentInputRejectedError("Cursor live steering accepts text documents. Queue images for the next turn.");
-		const run = this.activeRun; const delivery = (async () => { if (await run.steer!(attachmentPrompt(message.text, attachments)) !== "complete_delivered") throw new AgentInputRejectedError("Cursor did not append this instruction. Queue it for the next turn."); })(); this.steering.add(delivery);
+		if (this.stopped || !this.activeRun?.steer || this.activeRun.status !== "running") throw new AgentInputRejectedError("Grok Build is not ready for steering. Queue this instruction instead.");
+		if (attachments.some(value => value.kind === "image")) throw new AgentInputRejectedError("Grok Build live steering accepts text documents. Queue images for the next turn.");
+		const run = this.activeRun; const delivery = (async () => { if (await run.steer!(attachmentPrompt(message.text, attachments)) !== "complete_delivered") throw new AgentInputRejectedError("Grok Build did not append this instruction. Queue it for the next turn."); })(); this.steering.add(delivery);
 		try { await delivery; } finally { this.steering.delete(delivery); }
 	}
 	async cancel() { this.stopped = true; this.agent?.close(); await this.activeRun?.cancel(); }

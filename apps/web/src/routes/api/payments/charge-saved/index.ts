@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { isValidTopUpAmountPence, TOP_UP_CURRENCY } from "@/lib/server/topUpValidation";
+import { purchaseRefusalFor, readWorkspaceRestriction } from "@/lib/server/workspaceRestriction";
 
 const INTERNAL_PAYMENTS_TOKEN = process.env.INTERNAL_PAYMENTS_TOKEN ?? process.env.INTERNAL_API_TOKEN;
 const INTERNAL_HEADER = "x-internal-payments-token";
@@ -48,6 +49,9 @@ async function handlePost(req: Request) {
         const workspaceId = (body.workspace_id ?? body.workspaceId) as string | undefined;
         if (!customerId || !workspaceId) return Response.json({ error: "Missing workspace billing identity" }, { status: 400 });
         if (!isValidTopUpAmountPence(amount_pence)) return Response.json({ error: "Invalid amount" }, { status: 400 });
+		// Restricted mode: whichever caller reached this route, a restricted workspace is never charged.
+		const refusal = purchaseRefusalFor(await readWorkspaceRestriction(createAdminClient(), workspaceId));
+		if (refusal) return refusal;
 		const { data: wallet, error: walletError } = await createAdminClient()
 			.from("wallets")
 			.select("stripe_customer_id")

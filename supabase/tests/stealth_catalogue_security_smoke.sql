@@ -63,7 +63,7 @@ begin
   -- The database functions themselves must remain inaccessible to browser roles.
   foreach rpc_signature in array array[
     'public.get_v2_public_models_page_rows(text,text)',
-    'public.get_v2_model_pricing(text,text,text)',
+    'public.get_v2_model_pricing(text,text,text,boolean)',
     'public.get_v2_model_overview(text,text,text)'
   ] loop
     if has_function_privilege('anon', rpc_signature, 'execute')
@@ -77,7 +77,7 @@ begin
 
   if has_function_privilege(
     'anon',
-    'public.get_v2_model_pricing_without_stealth_redaction(text,text,text)',
+    'public.get_v2_model_pricing_without_stealth_redaction(text,text,text,boolean)',
     'execute'
   ) then
     raise exception 'raw_model_pricing_rpc_executable_by_anon';
@@ -114,7 +114,7 @@ begin
   ), false) or not coalesce((
     select procedure.prosecdef
     from pg_proc procedure
-    where procedure.oid = 'public.get_v2_model_pricing(text,text,text)'::regprocedure
+    where procedure.oid = 'public.get_v2_model_pricing(text,text,text,boolean)'::regprocedure
   ), false) or not coalesce((
     select procedure.prosecdef
     from pg_proc procedure
@@ -129,7 +129,7 @@ begin
     raise exception 'models_page_region_aggregate_not_recomputed_after_redaction';
   end if;
 
-  select pg_get_functiondef('public.get_v2_model_pricing(text,text,text)'::regprocedure)
+  select pg_get_functiondef('public.get_v2_model_pricing(text,text,text,boolean)'::regprocedure)
     into pricing_definition;
   if position('''execution_region'', null' in lower(pricing_definition)) = 0
     or position('''data_region'', null' in lower(pricing_definition)) = 0 then
@@ -137,7 +137,7 @@ begin
   end if;
 
   select pg_get_functiondef(
-    'public.get_v2_model_pricing_without_stealth_redaction(text,text,text)'::regprocedure
+    'public.get_v2_model_pricing_without_stealth_redaction(text,text,text,boolean)'::regprocedure
   ) into raw_pricing_definition;
   if position('where variant.status <> ''disabled''' in raw_pricing_definition) > 0
     or position('and route.status <> ''disabled''' in raw_pricing_definition) > 0

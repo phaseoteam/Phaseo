@@ -151,10 +151,11 @@ export default function RedeemCreditCodeCard(props: Props) {
 			}
 
 			if (!result.ok) {
+				const message = result.status === "workspace_restricted" ? t("creditCodesWorkspaceRestricted") : result.message;
 				setButtonState("error");
-				setResultMessage(result.message);
+				setResultMessage(message);
 				setResultTone("error");
-				toast.error(result.message);
+				toast.error(message);
 				return;
 			}
 

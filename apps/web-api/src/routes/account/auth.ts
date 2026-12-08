@@ -134,6 +134,32 @@ accountAuthRouter.get("/workspace", async (c) => {
 	return c.json({ signedIn: true, userId: user.id, workspaceId }, 200, PRIVATE_NO_STORE_HEADERS);
 });
 
+// Restricted mode: whether the workspace the dashboard would open (the requested one when accessible, else the
+// default, else the first) is restricted, so the web app can show the review page instead of the dashboard.
+accountAuthRouter.get("/restriction", async (c) => {
+	const user = await requireUser(c.req.raw, c.env);
+	if (!user) return c.json({ signedIn: false, workspaceId: null, restricted: false }, 200, PRIVATE_NO_STORE_HEADERS);
+	const client = getDataClient(c.env);
+	const requested = String(c.req.query("requested") ?? "").trim();
+	const [userResult, membershipsResult, ownedResult] = await Promise.all([
+		client.from("users").select("default_workspace_id").eq("user_id", user.id).maybeSingle(),
+		client.from("workspace_members").select("workspace_id,workspaces:workspaces!inner(restricted_at)").eq("user_id", user.id),
+		client.from("workspaces").select("id,restricted_at").eq("owner_user_id", user.id),
+	]);
+	if (userResult.error || membershipsResult.error || ownedResult.error) return c.json({ error: "workspace_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
+	const restrictedById = new Map<string, boolean>();
+	for (const row of (membershipsResult.data ?? []) as Array<{ workspace_id: string; workspaces: { restricted_at: string | null } | Array<{ restricted_at: string | null }> | null }>) {
+		const workspace = Array.isArray(row.workspaces) ? row.workspaces[0] : row.workspaces;
+		restrictedById.set(String(row.workspace_id), Boolean(workspace?.restricted_at));
+	}
+	for (const row of ownedResult.data ?? []) restrictedById.set(String(row.id), Boolean(row.restricted_at));
+	const defaultWorkspaceId = String(userResult.data?.default_workspace_id ?? "").trim();
+	const workspaceId = (requested && restrictedById.has(requested) ? requested : null)
+		?? (defaultWorkspaceId && restrictedById.has(defaultWorkspaceId) ? defaultWorkspaceId : null)
+		?? [...restrictedById.keys()].sort()[0] ?? null;
+	return c.json({ signedIn: true, workspaceId, restricted: workspaceId ? restrictedById.get(workspaceId) === true : false }, 200, PRIVATE_NO_STORE_HEADERS);
+});
+
 accountAuthRouter.get("/workspace-access", async (c) => {
 	const user = await requireUser(c.req.raw, c.env);
 	if (!user) return c.json({ allowed: false, role: null, userId: null }, 401, PRIVATE_NO_STORE_HEADERS);

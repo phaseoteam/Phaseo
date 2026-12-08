@@ -9,7 +9,8 @@ export interface ResponsesInputItem {
     | "openai-responses-v1"
     | "azure-openai-responses-v1"
     | "xai-responses-v1"
-    | "google-gemini-v1";
+    | "google-gemini-v1"
+    | "subquadratic-v1";
   id?: string;
   role?: "user" | "assistant" | "system" | "developer";
   signature?: string;

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { accountHue, initials, rankRings, tierTag, uniqueAccounts, usagePools, usageRings, sidebarRings, type ProviderRings, type UsageAccount } from "./usagePools";
+import { accountHue, initials, rankRings, tierTag, uniqueAccounts, usagePools as poolsAt, usageRings, sidebarRings, type ProviderRings, type UsageAccount } from "./usagePools";
+
+// The fixtures reset near the epoch, so pool them as read then.
+const usagePools = (accounts: UsageAccount[]) => poolsAt(accounts, 0);
 
 const account = (key: string, provider: UsageAccount["provider"], email: string | undefined, usage: NonNullable<UsageAccount["status"]["usage"]>, source = "Hub"): UsageAccount =>
 	({ key, provider, email, label: email ?? key, source, status: { checkedAt: "2026-10-15T12:00:00Z", authenticated: true, usage } });
@@ -18,6 +21,40 @@ describe("usage pools", () => {
 		expect(claude[0].nextRefill).toEqual({ at: 1000, restores: 30 });
 		expect(claude[2].nextRefill).toBeUndefined();
 		expect(pools[0].windows).toMatchObject([{ label: "Weekly", remaining: 97 }]);
+	});
+	it("keeps Codex model buckets out of the plan's own pools, naming each window", () => {
+		const pools = usagePools([account("a", "codex", "a@x.io", [
+			{ id: "codex", name: "Codex", primary: window(10, 300, 9000), secondary: window(40, 10080, 9500), spendControlReached: null },
+			{ id: "codex_bengalfox", name: "GPT-5.3-Codex-Spark", primary: window(100, 300, 9100), secondary: window(70, 10080, 9600), spendControlReached: null },
+		])]);
+		expect(pools[0].windows.map(pool => [pool.label, pool.remaining, pool.columns.length, pool.perModel ?? false])).toEqual([["5-hour", 90, 1, false], ["Weekly", 60, 1, false], ["GPT-5.3-Codex-Spark weekly", 30, 1, true], ["GPT-5.3-Codex-Spark 5-hour", 0, 1, true]]);
+		const [rings] = usageRings(pools, 0);
+		expect([rings.inner?.remaining, rings.outer?.remaining]).toEqual([90, 60]);
+	});
+	it("counts a kept reading whose window has reset as full, with no refill to come", () => {
+		const [claude] = poolsAt([account("a", "claude", "a@x.io", [{ id: "claude", name: "Claude", primary: window(100, 300, 2000), secondary: window(40, 10080, 9000), spendControlReached: null }])], 3_000_000);
+		expect(claude.windows.map(pool => [pool.label, pool.remaining, pool.nextRefill])).toEqual([["5-hour", 100, undefined], ["Weekly", 60, { at: 9000, restores: 40 }]]);
+	});
+	it("keeps Antigravity model groups separate and picks the tightest limit for each sidebar ring", () => {
+		const pools = usagePools([account("a", "antigravity", undefined, [
+			{ id: "gemini-5h", name: "Gemini Models", primary: window(80, 300, 4000), secondary: window(20, 10080, 9000), spendControlReached: null },
+			{ id: "third-party-weekly", name: "Claude and GPT models", primary: window(60, 10080, 8000), secondary: null, spendControlReached: null },
+		])]);
+		expect(pools[0].windows.map(({ label, remaining }) => [label, remaining])).toEqual([
+			["Claude and GPT models weekly", 40], ["Gemini Models weekly", 80], ["Gemini Models 5-hour", 20],
+		]);
+		const [rings] = usageRings(pools, 0);
+		expect(rings.inner).toEqual({ label: "Gemini Models 5-hour", remaining: 20, resetsAt: 4000 });
+		expect(rings.outer).toEqual({ label: "Claude and GPT models weekly", remaining: 40, resetsAt: 8000 });
+	});
+	it("shows the tightest Antigravity 5-hour window alone when there is no weekly window", () => {
+		const pools = usagePools([account("a", "antigravity", undefined, [
+			{ id: "gemini-5h", name: "Gemini Models", primary: window(80, 300, 4000), secondary: null, spendControlReached: null },
+			{ id: "third-party-5h", name: "Claude and GPT models", primary: window(40, 300, 5000), secondary: null, spendControlReached: null },
+		])]);
+		const [rings] = usageRings(pools, 0);
+		expect(rings.inner).toBeNull();
+		expect(rings.outer).toEqual({ label: "Gemini Models 5-hour", remaining: 20, resetsAt: 4000 });
 	});
 	it("counts an account seen locally and through a hub once", () => {
 		const local = account("local", "codex", "Me@x.io", [], "This computer"), hub = account("hub", "codex", "me@x.io", []), other = account("other", "codex", undefined, []);
@@ -77,16 +114,16 @@ describe("usage pools", () => {
 	});
 	it("ranks pairs running low, then in use, then pinned, then tightest, and fits the row with a count for the rest", () => {
 		const pair = (key: string, provider: ProviderRings["provider"], inner: number | null, outer: number, tier?: string): ProviderRings => ({ key, provider, ...tier ? { tier } : {}, inner: inner === null ? null : { label: "5-hour", remaining: inner, resetsAt: null }, outer: { label: "Weekly", remaining: outer, resetsAt: null }, accounts: [] });
-		const rings = [pair("codex", "codex", 64, 94), pair("claude:5x", "claude", 81, 100, "Team premium 5x"), pair("claude:std", "claude", null, 20, "Team standard"), pair("grok", "grok", null, 70), pair("cursor", "cursor", null, 50)];
-		const ranked = rankRings(rings, { inUse: new Set(["codex"]), pinned: new Set(["grok"]) });
-		// Standard is low (20%), Codex is in use, Grok is pinned, then the tightest: Cursor (50) before Claude 5x (81).
-		expect(ranked.map(value => value.key)).toEqual(["claude:std", "codex", "grok", "cursor", "claude:5x"]);
+		const rings = [pair("codex", "codex", 64, 94), pair("claude:5x", "claude", 81, 100, "Team premium 5x"), pair("claude:std", "claude", null, 20, "Team standard"), pair("antigravity", "antigravity", null, 70), pair("cursor", "cursor", null, 50)];
+		const ranked = rankRings(rings, { inUse: new Set(["codex"]), pinned: new Set(["antigravity"]) });
+		// Standard is low (20%), Codex is in use, Antigravity is pinned, then the tightest: Grok Build (50) before Claude 5x (81).
+		expect(ranked.map(value => value.key)).toEqual(["claude:std", "codex", "antigravity", "cursor", "claude:5x"]);
 		// Three fit beside "+2"; Standard needs no tag, as the other Claude pair is hidden.
 		const row = sidebarRings(ranked);
-		expect([row.shown.map(({ pair, tag }) => [pair.key, tag]), row.hidden]).toEqual([[["claude:std", undefined], ["codex", undefined], ["grok", undefined]], 2]);
+		expect([row.shown.map(({ pair, tag }) => [pair.key, tag]), row.hidden]).toEqual([[["claude:std", undefined], ["codex", undefined], ["antigravity", undefined]], 2]);
 		// Both Claude plans shown: each gets its tag.
 		expect(sidebarRings([rings[1], rings[2]]).shown.map(({ tag }) => tag)).toEqual(["5x", "Std"]);
 		// Four untagged pairs fit without a count.
-		expect(sidebarRings([pair("a", "codex", 1, 1), pair("b", "claude", 1, 1), pair("c", "grok", 1, 1), pair("d", "cursor", 1, 1)])).toMatchObject({ hidden: 0 });
+		expect(sidebarRings([pair("a", "codex", 1, 1), pair("b", "claude", 1, 1), pair("c", "antigravity", 1, 1), pair("d", "cursor", 1, 1)])).toMatchObject({ hidden: 0 });
 	});
 });

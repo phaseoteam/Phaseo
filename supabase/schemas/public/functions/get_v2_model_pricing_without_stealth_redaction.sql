@@ -1,7 +1,8 @@
 CREATE OR REPLACE FUNCTION public.get_v2_model_pricing_without_stealth_redaction (
   p_model_slug   text,
   p_region       text DEFAULT NULL::text,
-  p_service_tier text DEFAULT NULL::text
+  p_service_tier text DEFAULT NULL::text,
+  p_include_external boolean DEFAULT false
 )
   RETURNS SETOF jsonb
   LANGUAGE sql
@@ -23,6 +24,13 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing_without_stealth_redaction
       provider.name as provider_name,
       provider.status as provider_status,
       provider.routing_enabled as provider_routing_enabled,
+      (
+        provider.status <> 'external'
+        or (
+          route.routing_enabled = true
+          and coalesce(route.metadata->>'external_routing_override', 'false') = 'true'
+        )
+      ) as routable_provider,
       route.provider_model_id,
       route.model_slug,
       route.provider_model_slug,
@@ -55,8 +63,11 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing_without_stealth_redaction
     left join public.v2_route_capabilities capability on capability.provider_model_id = route.provider_model_id
     where route.model_slug = lower(trim(p_model_slug))
       and provider.status <> 'disabled'
+      -- External providers are catalogue listings: returned only when the caller
+      -- asks for them, and never routable without the route-level override.
       and (
-        provider.status <> 'external'
+        p_include_external
+        or provider.status <> 'external'
         or (
           route.routing_enabled = true
           and coalesce(route.metadata->>'external_routing_override', 'false') = 'true'
@@ -79,7 +90,8 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing_without_stealth_redaction
         'endpoint', coalesce(model.capability_id, 'unmapped'),
         'capability_status', model.capability_status,
         'routing_status', model.route_status,
-        'is_active_gateway', model.route_status in ('active', 'degraded')
+        'is_active_gateway', model.routable_provider
+          and model.route_status in ('active', 'degraded')
           and model.route_routing_enabled
           and model.variant_status in ('active', 'degraded')
           and model.variant_routing_enabled
@@ -213,12 +225,12 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing_without_stealth_redaction
   order by grouped.provider_name;
 $function$;
 
-GRANT EXECUTE ON FUNCTION "public"."get_v2_model_pricing_without_stealth_redaction"(text, text, text) TO "service_role";
+GRANT EXECUTE ON FUNCTION "public"."get_v2_model_pricing_without_stealth_redaction"(text, text, text, boolean) TO "service_role";
 
-COMMENT ON FUNCTION "public"."get_v2_model_pricing_without_stealth_redaction"(text, text, text) IS 'Returns public model pricing/provider rows while excluding external providers unless the provider-level routing override is enabled.';
+COMMENT ON FUNCTION "public"."get_v2_model_pricing_without_stealth_redaction"(text, text, text, boolean) IS 'Returns public model pricing/provider rows. External providers are left out unless p_include_external is true or the route carries the external routing override, and are never active gateway routes without that override.';
 
-REVOKE ALL ON FUNCTION "public"."get_v2_model_pricing_without_stealth_redaction"(text, text, text) FROM "postgres";
+REVOKE ALL ON FUNCTION "public"."get_v2_model_pricing_without_stealth_redaction"(text, text, text, boolean) FROM "postgres";
 
-GRANT EXECUTE ON FUNCTION "public"."get_v2_model_pricing_without_stealth_redaction"(text, text, text) TO "postgres";
+GRANT EXECUTE ON FUNCTION "public"."get_v2_model_pricing_without_stealth_redaction"(text, text, text, boolean) TO "postgres";
 
-REVOKE ALL ON FUNCTION "public"."get_v2_model_pricing_without_stealth_redaction"(text, text, text) FROM PUBLIC, "anon", "authenticated";
+REVOKE ALL ON FUNCTION "public"."get_v2_model_pricing_without_stealth_redaction"(text, text, text, boolean) FROM PUBLIC, "anon", "authenticated";

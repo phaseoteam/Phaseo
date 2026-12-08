@@ -6,7 +6,7 @@ Orbits is the third mode in the title bar, next to Chat and Code (Ctrl+Alt+3).
 
 ## Subscriptions or API
 
-An Orbit's home chat is an ordinary Code chat on any harness and account, so it can run on the person's own subscription (Claude, Codex, Cursor, Grok, OpenCode, Pi) or on their Phaseo API key. Workers start on the Orbit's own harness, account and model, or on separate worker defaults (`Orbit.workers`): for example, the Orbit on a Claude subscription and its workers on a cheaper model through the Phaseo API. The Orbit can still pick another model for one piece of work through `list_agents` and `delegate_task`. Each turn is billed to the account it runs on.
+An Orbit's home chat is an ordinary Code chat on any harness and account, so it can run on the person's own subscription (Claude, Codex, Grok Build, OpenCode, Pi, Antigravity) or on their Phaseo API key. Workers start on the Orbit's own harness, account and model, or on separate worker defaults (`Orbit.workers`): for example, the Orbit on a Claude subscription and its workers on a cheaper model through the Phaseo API. The Orbit can still pick another model for one piece of work through `list_agents` and `delegate_task`. Each turn is billed to the account it runs on.
 
 ## Creating one
 

@@ -69,6 +69,7 @@ const EXPECTED_PLATFORM_NAMES = [
     "SiliconFlow",
     "Sourceful",
     "StepFun",
+    "Subquadratic",
     "Suno",
     "Tenstorrent",
     "Together",

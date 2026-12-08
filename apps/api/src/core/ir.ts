@@ -714,6 +714,8 @@ export type IRAudioTranscriptionRequest = {
 	diarize?: boolean;
 	enableDiarization?: boolean;
 	outputContent?: string;
+	/** Cohere Transcribe 2: `verbatim` (default) or `clean` (https://docs.cohere.com/v2/docs/transcribe). */
+	transcriptMode?: "verbatim" | "clean";
 	sessionId?: string;
 	contextBias?: string[];
 	include?: string[];

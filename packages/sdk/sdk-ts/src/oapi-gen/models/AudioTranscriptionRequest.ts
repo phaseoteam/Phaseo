@@ -51,4 +51,5 @@ export interface AudioTranscriptionRequest {
         };
     zdr?: boolean | null;
   };
+  transcript_mode?: "verbatim" | "clean";
 }

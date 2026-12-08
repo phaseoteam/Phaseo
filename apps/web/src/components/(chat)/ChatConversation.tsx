@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "@/lib/navigation";
 import { useTranslations } from "@/i18n/react";
 import { MessageScroller } from "@shadcn/react/message-scroller";
 import { ChatConversationComposer } from "@/components/(chat)/ChatConversationComposer";
+import { ReviewGate } from "@/features/account-review/AccountUnderReview";
 import { ChatConversationMessages } from "@/components/(chat)/ChatConversationMessages";
 import {
 	ChatMessageNavigationRail,
@@ -1013,6 +1014,8 @@ export function ChatConversation({
 					</MessageScroller.Button>
 				</MessageScroller.Root>
 			</MessageScroller.Provider>
+			{/* A restricted workspace can read its conversations but not send. */}
+			<ReviewGate className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-3xl">
 			<ChatConversationComposer
 				sendGateType={effectiveSendGateType}
 				isSending={isSending}
@@ -1074,6 +1077,7 @@ export function ChatConversation({
 				}
 				onFileSelect={handleFileSelect}
 			/>
+			</ReviewGate>
 
 			{/* Metadata now handled via per-message popovers */}
 		</div>

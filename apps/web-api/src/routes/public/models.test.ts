@@ -1729,6 +1729,60 @@ describe("public model routes", () => {
 			.toEqual([null]);
 	});
 
+	it("lists external providers only for the provider table, never for headline prices", async () => {
+		const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (!String(input).includes("/rpc/get_v2_model_pricing")) return Response.json([]);
+			const includeExternal = JSON.parse(String(init?.body)).p_include_external === true;
+			return Response.json([
+				{ provider: { api_provider_id: "z-ai", status: "active" }, provider_models: [{ is_active_gateway: true }], pricing_rules: [{ id: "z-ai-input" }] },
+				...(includeExternal
+					? [{ provider: { api_provider_id: "zenmux", status: "external" }, provider_models: [{ is_active_gateway: false }], pricing_rules: [{ id: "zenmux-input" }] }]
+					: []),
+			]);
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		const load = async (query: string) => {
+			const response = await app.request(`https://phaseo.app/api/_web/models/z-ai%2Fglm-5.4-ext/pricing${query}`, {}, env);
+			expect(response.status).toBe(200);
+			return response.json() as Promise<{ providers?: Array<{ provider: { api_provider_id: string; status: string } }>; pricing_rules?: Array<{ id: string }> }>;
+		};
+
+		const table = await load("?include_external=true");
+		expect(table.providers?.map((row) => [row.provider.api_provider_id, row.provider.status])).toEqual([
+			["z-ai", "active"],
+			["zenmux", "external"],
+		]);
+		expect((await load("")).providers?.map((row) => row.provider.api_provider_id)).toEqual(["z-ai"]);
+		expect((await load("?shape=source&include_external=true")).pricing_rules?.map((rule) => rule.id)).toEqual(["z-ai-input"]);
+	});
+
+	it("shows an external listing as available there, without its data policy or regions", async () => {
+		const policy = {
+			data_policy_tier: "trains", prompt_training_policy: "may_train", zero_data_retention: false,
+			residency_mode: "global", default_execution_regions: ["us"], privacy_policy_url: "https://example.com/privacy",
+		};
+		const route = { is_active_gateway: false, data_policy: { training: "may_train" }, execution_region: "us", data_region: "us", provider_model_slug: "m" };
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).includes("/rpc/get_v2_model_pricing")
+			? Response.json([
+				{ provider: { api_provider_id: "z-ai", status: "active", ...policy }, provider_models: [{ ...route, is_active_gateway: true }], pricing_rules: [] },
+				{ provider: { api_provider_id: "zenmux", api_provider_name: "ZenMux", link: "https://zenmux.ai", status: "external", ...policy }, provider_models: [route], pricing_rules: [{ id: "zenmux-input" }] },
+				{ provider: { api_provider_id: "routed", status: "external", ...policy }, provider_models: [{ ...route, is_active_gateway: true }], pricing_rules: [] },
+			])
+			: Response.json([])));
+
+		const response = await app.request("https://phaseo.app/api/_web/models/z-ai%2Fglm-5.4-policy/pricing?include_external=true", {}, env);
+		const { providers } = await response.json() as { providers: Array<{ provider: Record<string, unknown>; provider_models: Array<Record<string, unknown>>; pricing_rules: unknown[] }> };
+		const [firstParty, listing, routed] = providers;
+
+		expect(listing.provider).toEqual({ api_provider_id: "zenmux", api_provider_name: "ZenMux", link: "https://zenmux.ai", status: "external" });
+		expect(listing.provider_models).toEqual([{ is_active_gateway: false, provider_model_slug: "m" }]);
+		expect(listing.pricing_rules).toEqual([{ id: "zenmux-input" }]);
+		// Phaseo routes to these, so their policy still describes where requests go.
+		expect(firstParty.provider).toMatchObject(policy);
+		expect(routed.provider).toMatchObject(policy);
+		expect(routed.provider_models[0]).toMatchObject({ data_policy: { training: "may_train" }, execution_region: "us" });
+	});
+
 	it("includes stored parameters and training tokens for a limited-access model", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);

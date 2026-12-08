@@ -7,6 +7,8 @@ const supabase = vi.hoisted(() => ({
 	tables: {} as Record<string, unknown[]>,
 	calls: [] as Array<{ table: string; op: string; args: unknown[] }>,
 	failingReads: new Set<string>(),
+	/** Return true to make this write resolve with an error. */
+	failWrite: null as null | ((table: string, op: string, args: unknown[]) => boolean),
 	bindings: {} as Record<string, string>,
 }));
 
@@ -15,11 +17,15 @@ vi.mock("@/runtime/env", () => {
 	// Chainable PostgREST stand-in: records every write and answers reads from `supabase.tables`.
 	const from = (table: string) => {
 		let op = "select";
+		let writeArgs: unknown[] = [];
 		const builder: Record<string, unknown> = new Proxy({}, {
 			get(_target, prop: string) {
 				if (prop === "then") {
 					if (op === "select" && supabase.failingReads.has(table)) {
 						return (resolve: (value: unknown) => void) => resolve({ data: null, error: { message: "statement timeout" } });
+					}
+					if (op !== "select" && supabase.failWrite?.(table, op, writeArgs)) {
+						return (resolve: (value: unknown) => void) => resolve({ data: null, error: { message: "write failed" } });
 					}
 					const data = op === "select" ? supabase.tables[table] ?? [] : [];
 					return (resolve: (value: unknown) => void) => resolve({ data, error: null });
@@ -27,6 +33,7 @@ vi.mock("@/runtime/env", () => {
 				return (...args: unknown[]) => {
 					if (WRITE_OPS.has(prop)) {
 						op = prop;
+						writeArgs = args;
 						supabase.calls.push({ table, op: prop, args });
 					}
 					return builder;
@@ -48,7 +55,37 @@ vi.mock("@/runtime/env", () => {
 	};
 });
 
-import { runModelDiscoveryJob } from "./index";
+import { MAX_STORED_ALERT_CHARS, buildStoredAlert, runModelDiscoveryJob } from "./index";
+
+describe("buildStoredAlert", () => {
+	const health = (alertText?: string | null) => ({ checked: 1, failing: 0, alertsSent: alertText ? 1 : 0, alertText });
+
+	it("is absent when no alert was sent", () => {
+		expect(buildStoredAlert({ alertText: null, providerHealth: health() })).toBeUndefined();
+		expect(buildStoredAlert({ alertText: "  ", providerHealth: health("") })).toBeUndefined();
+	});
+
+	it("keeps change and provider-health alerts apart", () => {
+		expect(buildStoredAlert({ alertText: "z-ai: added glm-5.4", providerHealth: health("stepfun failing") }))
+			.toEqual({ changes: "z-ai: added glm-5.4", providerHealth: "stepfun failing" });
+	});
+
+	it("caps very long text", () => {
+		const stored = buildStoredAlert({ alertText: "x".repeat(MAX_STORED_ALERT_CHARS + 500), providerHealth: health() });
+		expect(stored?.changes).toHaveLength(MAX_STORED_ALERT_CHARS);
+		expect(stored?.changes?.endsWith("…")).toBe(true);
+	});
+
+	it("never ends the capped text on half of a surrogate pair", () => {
+		// The emoji's high surrogate sits exactly at the last kept position.
+		const text = `${"x".repeat(MAX_STORED_ALERT_CHARS - 2)}😀${"y".repeat(10)}`;
+		const stored = buildStoredAlert({ alertText: text, providerHealth: health() });
+		const kept = stored?.changes ?? "";
+		const beforeEllipsis = kept.charCodeAt(kept.length - 2);
+		expect(beforeEllipsis >= 0xd800 && beforeEllipsis <= 0xdbff).toBe(false);
+		expect(kept.endsWith("…")).toBe(true);
+	});
+});
 
 const writes = (table: string, op: string): Call[] => supabase.calls.filter((call) => call.table === table && call.op === op);
 const upsertedSeenRows = () => writes("model_discovery_seen_models", "upsert")
@@ -62,6 +99,7 @@ describe("runModelDiscoveryJob", () => {
 		supabase.tables = {};
 		supabase.calls = [];
 		supabase.failingReads = new Set();
+		supabase.failWrite = null;
 		supabase.bindings = { PRICING_PAGE_MONITOR_ENABLED: "false" };
 		vi.spyOn(console, "log").mockImplementation(() => {});
 		vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -178,6 +216,36 @@ describe("runModelDiscoveryJob", () => {
 		expect(statusRows.find((row) => row.provider_id === "vercel")).toMatchObject({ status: "ok", model_count: 2 });
 		expect(statusRows.find((row) => row.provider_id === "openai")).toMatchObject({ status: "skipped", model_count: null });
 		expect(summary.providerHealth).toMatchObject({ checked: summary.providersTotal, alertsSent: 0 });
+	});
+
+	it("keeps delivered provider-health text when the run's finish write fails", async () => {
+		// Vercel was alerted as failing; this sweep lists its models, so a recovery alert goes out.
+		supabase.tables.model_discovery_provider_status = [{
+			provider_id: "vercel",
+			provider_name: "Vercel AI Gateway",
+			status: "error",
+			model_count: null,
+			consecutive_failures: 8,
+			failing_since: hoursAgo(2),
+			alerted_at: hoursAgo(1),
+			last_success_at: hoursAgo(2),
+		}];
+		supabase.bindings = { PRICING_PAGE_MONITOR_ENABLED: "false", DISCORD_WEBHOOK_URL: "https://discord.example/webhook" };
+		let finishAttempts = 0;
+		supabase.failWrite = (table, op, args) => {
+			const row = args[0] as { status?: string } | undefined;
+			if (table !== "model_discovery_runs" || op !== "update" || !row?.status?.startsWith("completed")) return false;
+			finishAttempts += 1;
+			return true;
+		};
+
+		await expect(runModelDiscoveryJob({ trigger: "manual", source: "test", notify: true, prune: false })).rejects.toThrow();
+
+		expect(finishAttempts).toBe(1);
+		const failedRow = writes("model_discovery_runs", "update")
+			.map((call) => call.args[0] as { status?: string; summary?: { alert?: { providerHealth?: string } } })
+			.find((row) => row.status === "failed" && row.summary);
+		expect(failedRow?.summary?.alert?.providerHealth).toContain("Vercel AI Gateway");
 	});
 
 	it("defers writing first-check providers when their status cannot be read", async () => {
@@ -520,5 +588,59 @@ describe("runModelDiscoveryJob", () => {
 			expect(cohereRow()).toMatchObject({ fingerprint: second.fingerprint, recent_fingerprints: [first.fingerprint] });
 			expect(second.fingerprint).not.toBe(first.fingerprint);
 		});
+
+		it("stores the delivered alert's text on the run row", async () => {
+			await sweep(versionA);
+			supabase.bindings = { DISCORD_WEBHOOK_URL: discordWebhook };
+			await sweep(versionB, true);
+
+			const finished = writes("model_discovery_runs", "update")
+				.map((call) => call.args[0] as { status?: string; summary?: { alert?: { changes?: string } } })
+				.find((row) => row.status && row.summary);
+			expect(finished?.summary?.alert?.changes).toContain("$5.75");
+		});
+
+		it("stores no alert when nothing was sent", async () => {
+			await sweep(versionA);
+			const finished = writes("model_discovery_runs", "update")
+				.map((call) => call.args[0] as { status?: string; summary?: Record<string, unknown> })
+				.find((row) => row.status && row.summary);
+			expect(finished?.summary).toBeDefined();
+			expect(finished?.summary?.alert).toBeUndefined();
+		});
+	});
+
+	it("prunes quiet runs after the normal window and alerted runs after the longer one", async () => {
+		const calls: Array<{ method: string; args: unknown[] }> = [];
+		const { getSupabaseAdmin } = await import("@/runtime/env");
+		const client = getSupabaseAdmin() as unknown as { from: (table: string) => unknown };
+		const originalFrom = client.from;
+		client.from = (table: string) => {
+			const builder = originalFrom(table) as Record<string, (...args: unknown[]) => unknown>;
+			if (table !== "model_discovery_runs") return builder;
+			const recorded: Record<string, unknown> = new Proxy({}, {
+				get(_target, prop: string) {
+					const value = builder[prop];
+					if (prop === "then" || typeof value !== "function") return value;
+					return (...args: unknown[]) => {
+						calls.push({ method: prop, args });
+						value(...args);
+						return recorded;
+					};
+				},
+			});
+			return recorded;
+		};
+		try {
+			await runModelDiscoveryJob({ trigger: "scheduled", source: "test", scheduledAtIso: "2026-11-17T00:00:00.000Z", notify: false, prune: true });
+		} finally {
+			client.from = originalFrom;
+		}
+
+		const ltCutoffs = calls.filter((call) => call.method === "lt").map((call) => call.args[1] as string);
+		expect(calls.some((call) => call.method === "is" && call.args[0] === "summary->alert" && call.args[1] === null)).toBe(true);
+		expect(ltCutoffs.length).toBeGreaterThanOrEqual(2);
+		const days = ltCutoffs.map((iso) => Math.round((Date.now() - Date.parse(iso)) / 86_400_000)).sort((a, b) => a - b);
+		expect(days.slice(-2)).toEqual([5, 60]);
 	});
 });

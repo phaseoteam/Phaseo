@@ -2435,6 +2435,8 @@
 		"realtimeBillingDescription": "Examinez l’utilisation manquante, les fonds retenus et les décisions de facturation auditées.",
 		"keyIncidentsTitle": "Incidents de stockage des clés",
 		"keyIncidentsDescription": "Révoquer ou suspendre toutes les clés API stockées sur une plateforme victime d’une fuite.",
+		"workspaceRestrictionsTitle": "Restrictions des espaces de travail",
+		"workspaceRestrictionsDescription": "Restreindre ou lever la restriction d'un espace de travail, et gérer les domaines e-mail bloqués à l'inscription.",
 		"slackAgentTitle": "Agent Slack",
 		"slackAgentDescription": "Toutes les installations de l’agent Slack, avec les personnes, réponses, frais et dépenses de modèles de ce mois-ci."
 	},

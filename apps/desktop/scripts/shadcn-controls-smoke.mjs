@@ -33,9 +33,13 @@ app.whenReady().then(async () => {
     let modelRefreshDelay = 0;
     // Phaseo catalogs carry per-model settings as option descriptors.
     const options = [{ id: "reasoning", label: "Reasoning", type: "select", options: [{ id: "low", label: "Low", description: "Quick", isDefault: true }, { id: "high", label: "High", description: "Thorough" }] }, { id: "fastMode", label: "Fast mode", type: "boolean", default: false }];
-    // Local Codex, Claude and Grok logins on the test machine stay out of this audit: no runtime is connected until Phaseo is.
+    // Local Codex and Claude logins on the test machine stay out of this audit: no runtime is connected until Phaseo is.
     ipcMain.removeHandler("workspace:account-status");
     ipcMain.handle("workspace:account-status", () => ({ checkedAt: new Date().toISOString(), authenticated: false, ordinaryUsageAllowed: false, usage: [] }));
+    ipcMain.removeHandler("workspace:connected-harnesses");
+    ipcMain.handle("workspace:connected-harnesses", () => []);
+    ipcMain.removeHandler("workspace:agent-setup");
+    ipcMain.handle("workspace:agent-setup", () => ["claude", "codex", "antigravity"].map(harness => ({ harness, installed: false, signedIn: false })));
     ipcMain.removeHandler("workspace:models");
     ipcMain.handle("workspace:models", async () => { modelReads++; if (modelRefreshDelay) await new Promise(resolve => setTimeout(resolve, modelRefreshDelay)); if (modelRefreshFailure) throw Error('Owned model refresh failure'); return Array.from({ length: 1000 }, (_, index) => ({ id: `owned-model-${index}`, name: `Owned model ${index}`, organisationId: index === 999 ? "openai" : "anthropic", organisationName: index === 999 ? "OpenAI" : "Anthropic", releaseDate: index === 999 ? now : "2020-01-01", default: index === 0, options })); });
     owner.webContents.on("console-message", event => { if (event.level === "error") console.error("RENDERER_ERROR", event.message); });
@@ -147,8 +151,11 @@ app.whenReady().then(async () => {
       await wait("!document.querySelector('[data-slot=popover-content]')&&document.activeElement?.getAttribute('aria-label')==='Choose model'");
     }
     owner.setSize(1440, 920);
-    // Without a connected runtime a new chat asks to sign in; an API connection from Settings unlocks Phaseo's catalog.
+    // Without a connected runtime a new chat opens the Welcome page; skipping it leaves the sign-in card, and an API connection from Settings unlocks Phaseo's catalog.
     await run("window.dispatchEvent(new KeyboardEvent('keydown',{key:'n',ctrlKey:true,bubbles:true}))");
+    const skipWelcome = "window.__auditButton('Skip for now',document.querySelector('.welcome-page'))";
+    await wait(`Boolean(document.querySelector('.welcome-page'))&&Boolean(${skipWelcome})&&!document.querySelector('main [aria-label=Message]')`);
+    await run(`${skipWelcome}.click()`);
     await wait("Boolean(window.__auditButton('Continue with GitHub'))&&!document.querySelector('main [aria-label=Message]')");
     await run("window.__auditButton('Connect in Settings').click()");
     await wait("Boolean(document.querySelector('form[aria-label=\"Add account\"]'))&&document.querySelector('nav[aria-label=\"Settings sections\"] [aria-current=page]')?.textContent==='Accounts'");

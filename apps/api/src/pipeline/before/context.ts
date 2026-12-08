@@ -4,7 +4,7 @@
 // How: Calls RPC/SQL to fetch provider, pricing, and gating context.
 
 import { dispatchBackground, getSupabaseAdmin, getCache } from "@/runtime/env";
-import { getProviderResidencyMetadata } from "@/lib/config/providerResidency";
+import { getProviderResidencyMetadata, getRouteResidencyOverride } from "@/lib/config/providerResidency";
 import { parseRouteAvailabilityPolicy } from "@/lib/config/routeAvailability";
 import { getTextMany, keyVersionToken } from "@/core/kv";
 import { tieredRead } from "@/core/tiered-cache";
@@ -1910,6 +1910,12 @@ export async function fetchGatewayContext(args: {
                     providerId: provider.providerId,
                     providerModelSlug: provider.providerModelSlug,
                 });
+                // A Bedrock inference profile fixes where this route runs, so it
+                // outranks the provider-wide regions stored in the catalogue.
+                const routeResidency = getRouteResidencyOverride({
+                    providerId: provider.providerId,
+                    providerModelSlug: provider.providerModelSlug,
+                });
                 return {
                     ...provider,
 					credentialMode: credentialModeByProvider.get(provider.providerId) ?? provider.credentialMode ?? "managed_and_byok",
@@ -1951,14 +1957,17 @@ export async function fetchGatewayContext(args: {
                             ? "disabled"
                             : normalizeCapabilityStatus(provider.capabilityStatus),
                     residencyMode:
+						routeResidency?.residencyMode ??
 						residencyModeByProvider.get(provider.providerId) ??
 						provider.residencyMode ??
 						residency.residencyMode,
                     executionRegions:
+						routeResidency?.executionRegions ??
 						executionRegionsByProvider.get(provider.providerId) ??
 						provider.executionRegions ??
 						residency.executionRegions,
 					dataRegions:
+						routeResidency?.dataRegions ??
 						dataRegionsByProvider.get(provider.providerId) ??
 						provider.dataRegions ??
 						residency.dataRegions,

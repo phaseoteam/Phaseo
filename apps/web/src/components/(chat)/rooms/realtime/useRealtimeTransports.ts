@@ -37,8 +37,10 @@ type UseRealtimeTransportsOptions = Pick<RealtimeRoomSetters, "setStatus" | "set
 	liveBackendModel: string;
 	liveSettings: LiveSettingsValue;
 	realtimeSystemPrompt: string;
-	googleThinkingLevel: GoogleThinkingLevel;
-	usesGoogleExtendedThinking: boolean;
+	/** Google models with thinking levels only; null for the rest. */
+	googleThinkingLevel: GoogleThinkingLevel | null;
+	/** Google Live Translate only: the language to speak. */
+	googleTranslation: { targetLanguage: string; echoTargetLanguage: boolean } | null;
 	addDiagnosticLog: RealtimeDiagnostics["addDiagnosticLog"];
 	scheduleGoogleResponseTimeout: RealtimeDiagnostics["scheduleGoogleResponseTimeout"];
 	markSessionConnected: RealtimeSessionLifecycle["markSessionConnected"];
@@ -66,7 +68,7 @@ export function useRealtimeTransports({
 	liveSettings,
 	realtimeSystemPrompt,
 	googleThinkingLevel,
-	usesGoogleExtendedThinking,
+	googleTranslation,
 	addDiagnosticLog,
 	scheduleGoogleResponseTimeout,
 	markSessionConnected,
@@ -106,12 +108,14 @@ export function useRealtimeTransports({
 			body: JSON.stringify({
 				provider: selectedModel.provider,
 				model: selectedModel.model,
-				voice: selectedVoice?.id ?? selectedModel.defaultVoice,
+				// Live Translate keeps the speaker's own voice unless a preset is picked.
+				voice: googleTranslation ? selectedVoice?.id || undefined : selectedVoice?.id ?? selectedModel.defaultVoice,
 				instructions: realtimeSystemPrompt,
 				...(live ? { backend_model: liveBackendModel, backend_settings: liveSettings } : {}),
 				...(live && webrtcOffer ? { transport: "webrtc", sdp: webrtcOffer } : {}),
-				...(usesGoogleExtendedThinking
-					? { thinkingLevel: googleThinkingLevel }
+				...(googleThinkingLevel ? { thinkingLevel: googleThinkingLevel } : {}),
+				...(googleTranslation
+					? { targetLanguage: googleTranslation.targetLanguage, echoTargetLanguage: googleTranslation.echoTargetLanguage }
 					: {}),
 			}),
 		});
@@ -122,12 +126,12 @@ export function useRealtimeTransports({
 		return payload as RealtimeSessionResponse;
 	}, [
 		googleThinkingLevel,
+		googleTranslation,
 		liveBackendModel,
 		liveSettings,
 		realtimeSystemPrompt,
 		selectedModel,
 		selectedVoice,
-		usesGoogleExtendedThinking,
 		t,
 	 tCopy]);
 
@@ -466,7 +470,7 @@ export function useRealtimeTransports({
 						generationConfig: {
 							responseModalities: ["AUDIO"],
 							temperature: 0.7,
-							...(googleModel === "gemini-3.8-live-extended-thinking"
+							...(googleThinkingLevel
 								? { thinkingConfig: { thinkingLevel: googleThinkingLevel.toUpperCase() } }
 								: {}),
 							speechConfig: {

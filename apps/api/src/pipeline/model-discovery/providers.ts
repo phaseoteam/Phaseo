@@ -131,6 +131,8 @@ const PROVIDER_OVERRIDES: Record<string, ProviderOverride> = {
 	// Public list; gateway-served rows are filtered out in shouldIncludeDiscoveredModel.
 	"prime-intellect": { providerName: "Prime Intellect", authStyle: "optional_bearer" },
 	river: { providerName: "River" },
+	// Key-scoped: /v1/models lists the model ids the key can use (Savant and Snap).
+	subquadratic: { providerName: "Subquadratic" },
 	tenstorrent: {
 		providerName: "Tenstorrent",
 		// /v1/models needs a key; this public feed lists the same models with prices.
@@ -239,6 +241,20 @@ function buildProviderFromOpenAICompatConfig(config: OpenAICompatConfig): Provid
 }
 
 const NATIVE_DISCOVERY_PROVIDERS: ProviderConfig[] = [
+	{
+		// Lists the TTS models of the OpenAI-shaped speech route; public. Sync STT models are not listed.
+		providerId: "assemblyai",
+		providerName: "AssemblyAI",
+		modelsEndpoint: "https://tts.us.assemblyai.com/v1/openai/models",
+		authStyle: "none",
+	},
+	{
+		providerId: "speechify",
+		providerName: "Speechify",
+		modelsEndpoint: "https://api.speechify.ai/v1/audio/models",
+		apiKeyEnv: ["SPEECHIFY_API_KEY"],
+		authStyle: "bearer",
+	},
 	{
 		providerId: "digitalocean",
 		providerName: "DigitalOcean",

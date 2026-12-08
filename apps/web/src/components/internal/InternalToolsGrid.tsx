@@ -42,6 +42,10 @@ const internalTools = [
 		icon: ShieldAlert, href: "/internal/key-incidents", comingSoon: false,
 	},
 	{
+		id: "workspace-restrictions", titleKey: "workspaceRestrictionsTitle", descriptionKey: "workspaceRestrictionsDescription",
+		icon: Shield, href: "/internal/workspace-restrictions", comingSoon: false,
+	},
+	{
 		id: "slack-agent", titleKey: "slackAgentTitle", descriptionKey: "slackAgentDescription",
 		icon: MessagesSquare, href: "/internal/slack-agent", comingSoon: false,
 	},

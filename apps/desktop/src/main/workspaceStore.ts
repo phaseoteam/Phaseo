@@ -9,7 +9,7 @@ import { mentionPlainText } from "../shared/mentions";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import type { AgentRunResult } from "@phaseo/agent-sdk";
-import { finalResponse, type Account, type AgentConnection, type Attachment, type MessageNotice, type Project, type Task, type TerminalSession, type UsageTotals, type Workspace, type WorkspaceCommand } from "../shared/workspace";
+import { finalResponse, retiredHarnesses, retiredHarnessNotice, type Account, type AgentConnection, type Attachment, type MessageNotice, type Project, type Task, type TerminalSession, type UsageTotals, type Workspace, type WorkspaceCommand } from "../shared/workspace";
 import { usageAmounts, usageTokens, usageTotalsOf } from "../shared/usageAmounts";
 import type { ThreadRoots, TranscriptFile, TranscriptFolder, TranscriptUsage } from "./usageTranscripts";
 import { harnessMerge, staleHour, TranscriptLedger } from "./usageLedgerWrites";
@@ -32,10 +32,11 @@ import type { PullRequestStack } from "../shared/pullRequestStacks";
 import { newPullRequestWatch, type PullRequestWatchMessage, type PullRequestWatchState } from "../shared/pullRequestWatch";
 import { issueUrl, maximumIssueLinks, sameIssue, sameIssueSnapshot, unwatchedIssue, validateIssueLinks, type IssueLinkSnapshot } from "../shared/issueView";
 import { newIssueWatch, type IssueWatchMessage, type IssueWatchState } from "../shared/issueWatch";
+import { maximumTrackerIssueLinks, sameTrackerIssue, validateTrackerIssueLinks } from "../shared/issueTrackers";
 import { recordIfSlow } from "./diagnostics/tracer";
 import { untrustedBlock, untrustedLabel } from "../shared/untrustedContent";
 import { AgentRuns, agentRunsSchema } from "./agentRuns";
-import { requeued, rewindConversation } from "./taskRewind";
+import { clearConversationContext, requeued, rewindConversation } from "./taskRewind";
 
 /** Store transactions this slow are traced; faster ones are not, so streaming writes cost nothing on disk. */
 const SLOW_STORE_MS = 50;
@@ -330,7 +331,7 @@ export class WorkspaceStore {
 			side.delegation = { parentTaskId: parentId, requestId: randomUUID(), kind: "side", sourceTaskId: parentId, sourceMessageId: side.messages.at(-1)?.id };
 			side.title = sideChatTitle(text);
 			side.mode = parent.mode === "chat" ? "chat" : "code"; side.permissionMode = "supervised";
-			side.autopilot = side.pullRequests = side.issues = side.tags = side.settledOverride = side.settledAt = side.snoozedUntil = side.snoozedAt = side.orderKey = undefined;
+			side.autopilot = side.pullRequests = side.issues = side.trackerIssues = side.tags = side.settledOverride = side.settledAt = side.snoozedUntil = side.snoozedAt = side.orderKey = undefined;
 			if (text.trim()) side.queue.push({ id: randomUUID(), text: text.trim(), createdAt: new Date().toISOString() });
 			this.saveTask(side); this.db.exec("COMMIT"); return side;
 		} catch (error) { this.db.exec("ROLLBACK"); throw error; }
@@ -929,17 +930,17 @@ export class WorkspaceStore {
 			destination.title = `${source.title} (handoff)`; destination.parentId = source.id; destination.handoffFrom = source.harness;
 			if (source.untrustedCheckout) destination.untrustedCheckout = true;
 			if (source.forkCheckout) destination.forkCheckout = true;
+			if (source.mcpServers) destination.mcpServers = { ...source.mcpServers };
 			destination.messages = source.messages; this.saveTask(destination); return destination;
 		}
 		if (command.type === "create-task") {
-			if (command.reasoningEffort !== undefined && !["codex", "grok"].includes(command.harness)) throw new Error("This harness does not offer initial reasoning effort.");
-			if (command.harness === "grok" && command.reasoningEffort && !initialModels?.find(model => command.model === "default" ? model.default : model.id === command.model)?.reasoningEfforts?.some(effort => effort.id === command.reasoningEffort)) throw new Error("Grok no longer offers the selected reasoning effort.");
+			if (retiredHarnesses.includes(command.harness)) throw new Error("Grok CLI is no longer supported. Choose Grok Build or another agent.");
+			if (command.reasoningEffort !== undefined && command.harness !== "codex") throw new Error("This harness does not offer initial reasoning effort.");
 			if (command.serviceTier && (command.harness !== "codex" || !initialModels?.find(model => command.model === "default" ? model.default : model.id === command.model)?.serviceTiers?.some(tier => tier.id === command.serviceTier))) throw new Error("The selected model does not offer this speed.");
-			if (command.harness === "grok" && command.mode === "chat") throw new Error("Grok currently supports Code and Plan tasks.");
 			if (command.projectId && !this.getProjects().some(project => project.id === command.projectId && !project.worktree?.removedAt)) throw new Error("Project no longer exists or its worktree has been removed.");
 			if (harnessDisabled(this.getProjects(), command.projectId, command.harness)) throw new Error("This agent is turned off for this project. Choose another, or turn it back on in Project settings.");
 			if (command.accountId && !this.getAccounts().some(account => account.id === command.accountId && account.harness === command.harness && account.configured && !account.archived)) throw new Error("Account is unavailable for this harness. Restore it or sign in first.");
-			if ((command.harness === "phaseo" || command.harness === "cursor") && !command.accountId) throw new Error(`Choose an account for the ${command.harness === "cursor" ? "Cursor" : "Phaseo"} harness.`);
+			if ((command.harness === "phaseo" || command.harness === "cursor") && !command.accountId) throw new Error(`Choose an account for the ${command.harness === "cursor" ? "Grok Build" : "Phaseo"} harness.`);
 			if (command.harness === "acp" && !this.getAgents().some(agent => agent.id === command.agentId && !agent.archived)) throw new Error("Choose an active connected ACP agent.");
 			const now = new Date().toISOString();
 			const task: Task = { id: randomUUID(), title: "New task", projectId: command.projectId, harness: command.harness, accountId: command.accountId, agentId: command.agentId, model: command.model, mode: command.mode, permissionMode: command.permissionMode, reasoningEffort: command.reasoningEffort, serviceTier: command.serviceTier, modelOptions: command.modelOptions, nativeModels: initialModels, status: "idle", messages: [], queue: [], pinned: false, archived: false, createdAt: now, updatedAt: now };
@@ -969,12 +970,12 @@ export class WorkspaceStore {
 				if (command.model !== undefined || command.mode !== undefined || command.reasoningEffort !== undefined || command.nativeMode !== undefined || command.serviceTier !== undefined || command.modelOptions !== undefined) {
 					if (task.status === "running" || task.status === "waiting") throw new Error("Stop this task before changing its model or mode.");
 					if (task.archived) throw new Error("Restore this task before changing its settings.");
-					if (task.harness === "grok" && command.mode === "chat") throw new Error("Grok currently supports Code and Plan tasks.");
+					if (retiredHarnesses.includes(task.harness)) throw new Error(retiredHarnessNotice);
 					if (task.harness === "phaseo" && command.model === "default") throw new Error("Choose a model for the Phaseo harness.");
 					if (command.reasoningEffort && task.harness !== "codex") {
 						const modelId = command.model ?? task.model;
 						const model = task.nativeModels?.find(value => modelId === "default" ? value.default : value.id === modelId);
-						if (!["acp", "grok"].includes(task.harness) || !model?.reasoningEfforts?.some(value => value.id === command.reasoningEffort)) throw new Error("This harness does not offer the selected reasoning effort.");
+						if (task.harness !== "acp" || !model?.reasoningEfforts?.some(value => value.id === command.reasoningEffort)) throw new Error("This harness does not offer the selected reasoning effort.");
 					}
 					if (command.serviceTier && (task.harness !== "codex" || !task.nativeModels?.find(model => (command.model ?? task.model) === "default" ? model.default : model.id === (command.model ?? task.model))?.serviceTiers?.some(tier => tier.id === command.serviceTier))) throw new Error("The selected model does not offer this speed.");
 					if (command.nativeMode !== undefined && task.harness !== "acp") throw new Error("Native mode selection requires an ACP agent.");
@@ -993,12 +994,19 @@ export class WorkspaceStore {
 				// Pinning promotes: a settled chat comes back, and a snoozed one wakes.
 				if (command.pinned) { if (task.settledOverride === "settled") { task.settledOverride = "active"; task.settledAt = undefined; task.unsettledAt = new Date().toISOString(); } if (task.snoozedUntil) { task.snoozedUntil = task.snoozedAt = undefined; task.lastSnoozeWakeAt = new Date().toISOString(); } }
 				if (command.tags !== undefined) task.tags = command.tags.length ? command.tags : undefined;
+				// Saved servers only: an ID that is gone, archived or the orchestration server's is dropped. A running turn keeps what it started with.
+				if (command.mcpServers !== undefined) {
+					const known = new Set(this.getMcpConnections().filter(connection => !connection.archived && !connection.orchestration).map(connection => connection.id));
+					const choices = Object.entries(command.mcpServers).filter(([id]) => known.has(id));
+					task.mcpServers = choices.length ? Object.fromEntries(choices) : undefined;
+				}
 				if (command.archived !== undefined) {
 					if (task.status === "running" || task.status === "waiting") throw new Error("Stop this task before archiving it.");
 					task.archived = command.archived;
 				} break;
 			case "send":
 				if (task.archived) throw new Error("Restore this task before sending a message.");
+				if (retiredHarnesses.includes(task.harness)) throw new Error(retiredHarnessNotice);
 				{
 					const attachments = command.attachments?.map(id => { const attachment = this.getAttachment(id); if (!attachment || attachment.taskId !== task.id) throw new Error("This attachment belongs to another task or is unavailable."); return attachment; });
 					task.queue.push({ id: randomUUID(), text: command.text, ...(command.threadReferences?.length ? { threadReferences: [...new Set(command.threadReferences)] } : {}), ...(command.githubReferences?.length ? { githubReferences: [...new Set(command.githubReferences)] } : {}),...(command.nativeAction ? { nativeAction: command.nativeAction } : {}), ...(attachments?.length ? { attachments } : {}), createdAt: new Date().toISOString() });
@@ -1012,6 +1020,7 @@ export class WorkspaceStore {
 				if (task.autopilot) { task.autopilot.handback = undefined; task.autopilot.stalls = undefined; }
 				break;
 			case "fork": {
+				if (retiredHarnesses.includes(task.harness)) throw new Error(retiredHarnessNotice);
 				if ((task.status === "running" || task.status === "waiting") && !command.messageId) throw new Error("Choose a message boundary or stop this task before forking it.");
 				const branchIndex = command.messageId ? task.messages.findIndex(message => message.id === command.messageId) : task.messages.length - 1;
 				if (command.messageId && branchIndex < 0) throw new Error("This message is no longer available.");
@@ -1024,17 +1033,21 @@ export class WorkspaceStore {
 				this.saveTask(fork); return fork;
 			}
 			case "rewind": {
+				if (retiredHarnesses.includes(task.harness)) throw new Error(retiredHarnessNotice);
 				const message = rewindConversation(task, command.messageId);
 				// The Phaseo harness keeps its runs (with their messages) beside the chat; the removed turns go with them.
 				this.agentRuns.deleteForTask(task.id);
 				if (command.resend) task.queue.unshift(requeued(message));
 				break;
 			}
+			case "clear-context": clearConversationContext(task); break;
 			case "queue-remove": task.queue = task.queue.filter(message => message.id !== command.messageId); break;
 			case "link-pull-request": case "unlink-pull-request": case "watch-pull-request":
 				applyPullRequestLink(task, command); this.saveTask(task, true); return task;
 			case "link-issue": case "unlink-issue": case "watch-issue":
 				applyIssueLink(task, command); this.saveTask(task, true); return task;
+			case "link-tracker-issue": case "unlink-tracker-issue":
+				applyTrackerIssueLink(task, command); this.saveTask(task, true); return task;
 			case "settle": case "unsettle": case "wake": case "mark-unread": case "snooze": case "visit": case "auto-settle":
 				applyLifecycle(task, command); this.saveTask(task, true); return task;
 			case "inbox-read":
@@ -1061,6 +1074,7 @@ export class WorkspaceStore {
 			}
 			case "cancel": task.status = "interrupted"; task.usageLimit = undefined; task.interruptedAt = new Date().toISOString(); break;
 			case "resume":
+				if (retiredHarnesses.includes(task.harness)) throw new Error(retiredHarnessNotice);
 				if (task.status === "running" || task.status === "waiting") throw new Error("This task is already running.");
 				if (!task.queue.length && task.nativeSessionId) task.queue.push({ id: randomUUID(), text: "Continue from where you stopped.", createdAt: new Date().toISOString() });
 				task.error = task.usageLimit = task.interruptedByQuit = undefined; break;
@@ -1096,6 +1110,24 @@ function applyIssueLink(task: Task, command: IssueLinkCommand) {
 		}
 	}
 	task.issues = links.length ? links : undefined;
+}
+
+/** Chat to Linear or Jira issue links: the main process has read the issue before linking it. */
+function applyTrackerIssueLink(task: Task, command: Extract<WorkspaceCommand, { type: "link-tracker-issue" | "unlink-tracker-issue" }>) {
+	const links = validateTrackerIssueLinks(task.trackerIssues) ?? [];
+	if (command.type === "link-tracker-issue") {
+		const resolved = command.resolved;
+		if (!resolved) throw new Error("Choose a Linear or Jira issue to link.");
+		if (!links.some(link => sameTrackerIssue(link, resolved))) {
+			if (links.length >= maximumTrackerIssueLinks) throw new Error(`A chat can link up to ${maximumTrackerIssueLinks} Linear and Jira issues.`);
+			links.push({ ...resolved, linkedAt: new Date().toISOString(), source: command.source ?? "user" });
+		}
+	} else {
+		const index = links.findIndex(link => sameTrackerIssue(link, command));
+		if (index < 0) throw new Error("This issue is not linked to this chat.");
+		links.splice(index, 1);
+	}
+	task.trackerIssues = links.length ? validateTrackerIssueLinks(links) : undefined;
 }
 
 type PullRequestLinkCommand = Extract<WorkspaceCommand, { type: "link-pull-request" | "unlink-pull-request" | "watch-pull-request" }>;

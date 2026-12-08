@@ -1,6 +1,22 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { sharedPayload } from "@/cache/sharedPayload";
+import { getDataClient } from "@/data/supabase";
+import type { Env } from "@/env";
 
 type Row = Record<string, any>;
+
+/**
+ * Public plan catalogue reads, shared per colo for the public edge TTL (15 minutes). A model's plans
+ * carry every model each plan covers, so popular models read up to ~400 kB, and each visitor colo's
+ * edge miss used to repeat that read (~23k reads a day of billed Supabase egress).
+ */
+const SHARED_SUBSCRIPTION_CATALOGUE_TTL_SECONDS = 15 * 60;
+
+export function sharedSubscriptionCatalogue(env: Env, planId?: string, modelSlug?: string): Promise<Row[]> {
+	const key = [planId, modelSlug].map((part) => encodeURIComponent(part ?? "")).join("/");
+	return sharedPayload(`subscription-catalogue/v1/${key}`, SHARED_SUBSCRIPTION_CATALOGUE_TTL_SECONDS,
+		() => fetchSubscriptionCatalogue(getDataClient(env), planId, modelSlug));
+}
 
 /** Keep the existing price envelope while sourcing every value from offers. */
 export function subscriptionPayload(row: Row, modelSlug?: string): Row {

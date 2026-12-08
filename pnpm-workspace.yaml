@@ -55,6 +55,9 @@ minimumReleaseAgeExclude:
   # Security patches for static-path middleware bypasses must not wait a week.
   - "hono"
   - "@hono/node-server"
+  # Critical Windows command injection in cross-spawn (fixed in 6.0.7 and
+  # 7.1.0, released 2026-11-28). Remove after 2026-12-06.
+  - "cross-spawn"
   - "@shadcn/react"
   - "cn"
   # Expo SDK releases are coordinated and must resolve as a compatible set.

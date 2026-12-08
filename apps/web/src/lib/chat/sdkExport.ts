@@ -41,7 +41,13 @@ export function sdkRequestFromChat(path: string, init: RequestInit): SdkRequest 
         model, ...(provider ? { provider } : {}),
         ...(typeof wrapper.voice === "string" && wrapper.voice.trim() ? { voice: wrapper.voice.trim() } : {}),
         ...(typeof wrapper.instructions === "string" && wrapper.instructions.trim() ? { instructions: wrapper.instructions.trim() } : {}),
-        ...(["low", "medium", "high"].includes(wrapper.thinkingLevel) ? { thinking_level: wrapper.thinkingLevel } : {}),
+        ...(["minimal", "low", "medium", "high"].includes(wrapper.thinkingLevel) ? { thinking_level: wrapper.thinkingLevel } : {}),
+        ...(typeof wrapper.targetLanguage === "string" && wrapper.targetLanguage.trim()
+          ? { translation: {
+              target_language_code: wrapper.targetLanguage.trim(),
+              ...(typeof wrapper.echoTargetLanguage === "boolean" ? { echo_target_language: wrapper.echoTargetLanguage } : {}),
+            } }
+          : {}),
       }) as Record<string, unknown> };
     }
     const endpoint = room === "audio" ? audio[wrapper.action] : endpoints[room];

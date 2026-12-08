@@ -242,6 +242,7 @@ println!("{}", response.body["text"]);
 | `response_format` | `json` أو `text` أو `srt` أو `verbose_json` أو `vtt` أو `diarized_json`. |
 | `timestamp_granularities` | `word` و/أو `segment`. |
 | `stream` | بثّ النص أثناء إنتاجه، حيث يدعم النموذج ذلك. |
+| `transcript_mode` | لنماذج Cohere Transcribe فقط: `verbatim` (كما قيل) أو `clean` (بعد إزالة كلمات الحشو والبدايات الخاطئة). يتطلب `clean` نموذج Cohere Transcribe 2. |
 
 المخطط الكامل موجود في [مرجع Transcriptions API](/ar/v1/api-reference/endpoint/audio-transcriptions).
 

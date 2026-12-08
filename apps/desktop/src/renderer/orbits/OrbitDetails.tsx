@@ -139,7 +139,7 @@ function WorkerSettings({ orbit, run }: { orbit: Orbit; run: Run }) {
 	const save = (next?: ModelSelection) => void run({ type: "update", id: orbit.id, workers: next ? { harness: next.harness, model: next.model, ...next.accountId ? { accountId: next.accountId } : {}, ...next.options && Object.keys(next.options).length ? { modelOptions: next.options } : {} } : null });
 	return <div className="flex flex-col gap-1.5 px-2 pb-1">
 		<label className="flex items-center gap-2 text-xs"><Switch checked={!orbit.workers} onCheckedChange={same => { if (same) save(undefined); }} disabled={!orbit.workers} aria-label="Workers use the Orbit's model" />Use the Orbit's model</label>
-		<div className="w-fit"><ModelControl selections={workers} onChange={next => { if (next[0]) save(next[0]); }} onSettings={next => save(next)} agents openEvent={`phaseo:orbit-workers-${orbit.id}`} /></div>
+		<div className="w-fit"><ModelControl selections={workers} onChange={next => { if (next[0]) save(next[0]); }} onSettings={next => save(next)} openEvent={`phaseo:orbit-workers-${orbit.id}`} /></div>
 		<span className="text-2xs text-muted-foreground">{orbit.workers ? "New workers start on this model unless the work needs another." : "The Orbit's own model is in its message box. Pick a model here to start workers on another, such as your Phaseo API key for routine work."}</span>
 	</div>;
 }

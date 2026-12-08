@@ -202,11 +202,13 @@ export function decodeOpenAIChatRequest(req: ChatCompletionsRequest): IRChatRequ
 	const hasFireworksOptions = fireworksOptions && typeof fireworksOptions === "object";
 	const gmiCloudOptions = reqAny.provider_options?.gmicloud;
 	const hasGMICloudOptions = gmiCloudOptions && typeof gmiCloudOptions === "object";
+	const scaledownOptions = reqAny.provider_options?.scaledown;
+	const hasScaleDownOptions = scaledownOptions && typeof scaledownOptions === "object" && !Array.isArray(scaledownOptions);
 	const veniceOptions = reqAny.venice_parameters ?? reqAny.provider_options?.venice;
 	const hasVeniceOptions = veniceOptions && typeof veniceOptions === "object" && !Array.isArray(veniceOptions);
 	const zaiOptions = reqAny.provider_options?.zai ?? reqAny.provider_options?.["z-ai"];
 	const hasZaiOptions = (zaiOptions && typeof zaiOptions === "object" && !Array.isArray(zaiOptions)) || typeof reqAny.tool_stream === "boolean";
-	const vendor = hasInceptionVendorOptions || rawOpenAIToolChoice || hasOpenAIRequestFields || hasAI21RequestFields || hasAkashMLRequestFields || hasArceeRequestFields || hasBasetenRequestFields || hasFriendliRequestFields || hasMorpheusRequestFields || hasFeatherlessOptions || hasClarifaiRequestFields || hasMinimaxRequestFields || hasSiliconFlowRequestFields || hasStepFunRequestFields || hasMistralRequestFields || hasMoonshotRequestFields || hasDeepInfraOptions || hasFireworksOptions || hasGMICloudOptions || hasVeniceOptions || hasZaiOptions
+	const vendor = hasInceptionVendorOptions || rawOpenAIToolChoice || hasOpenAIRequestFields || hasAI21RequestFields || hasAkashMLRequestFields || hasArceeRequestFields || hasBasetenRequestFields || hasFriendliRequestFields || hasMorpheusRequestFields || hasFeatherlessOptions || hasClarifaiRequestFields || hasMinimaxRequestFields || hasSiliconFlowRequestFields || hasStepFunRequestFields || hasMistralRequestFields || hasMoonshotRequestFields || hasDeepInfraOptions || hasFireworksOptions || hasGMICloudOptions || hasScaleDownOptions || hasVeniceOptions || hasZaiOptions
 		? {
 			...(rawOpenAIToolChoice || hasOpenAIRequestFields
 				? {
@@ -256,6 +258,7 @@ export function decodeOpenAIChatRequest(req: ChatCompletionsRequest): IRChatRequ
 			...(hasDeepInfraOptions ? { deepinfra: { ...deepInfraOptions } } : {}),
 			...(hasFireworksOptions ? { fireworks: { ...fireworksOptions } } : {}),
 			...(hasGMICloudOptions ? { gmicloud: { ...gmiCloudOptions } } : {}),
+			...(hasScaleDownOptions ? { scaledown: { ...scaledownOptions } } : {}),
 			...(hasVeniceOptions ? { venice: { ...veniceOptions } } : {}),
 			...(hasZaiOptions ? { zai: {
 				...(zaiOptions && typeof zaiOptions === "object" ? { ...zaiOptions } : {}),

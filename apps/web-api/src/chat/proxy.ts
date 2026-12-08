@@ -1,5 +1,6 @@
 import { requireUser } from "@/auth/requireUser";
 import { getDataClient } from "@/data/supabase";
+import { WORKSPACE_RESTRICTED_MESSAGE, WORKSPACE_RESTRICTED_REASON } from "@/auth/restrictedWorkspace";
 import type { Env } from "@/env";
 import { traceContext } from "../../../../packages/shared/observability/index.mjs";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -111,7 +112,14 @@ export async function ensureChatGatewayKey(
 	const { kid, secret } = await deriveChatGatewayKey(seed, workspaceId, user.id);
 	const apiKey = `phaseo_v1_sk_${kid}_${secret}`;
 	const expectedHash = await keyHash(pepper, secret);
-	const existing = await client.from("keys").select("id,workspace_id,status,hash").eq("kid", kid).maybeSingle();
+	// Restricted mode: a workspace under review can't generate. The gateway refuses its keys too; checking here
+	// as well means chat (and the dashboard's classifier test) never sends the request or creates the key.
+	const [existing, workspace] = await Promise.all([
+		client.from("keys").select("id,workspace_id,status,hash").eq("kid", kid).maybeSingle(),
+		client.from("workspaces").select("restricted_at").eq("id", workspaceId).maybeSingle(),
+	]);
+	if (workspace.error) return { status: 503, code: "workspace_status_unavailable", message: "Could not confirm this workspace's status. Retry shortly." };
+	if (workspace.data?.restricted_at) return { status: 403, code: WORKSPACE_RESTRICTED_REASON, message: WORKSPACE_RESTRICTED_MESSAGE };
 	if (existing.error) return { status: 503, code: "chat_key_lookup_failed", message: "Unable to prepare chat authentication" };
 	if (!existing.data) {
 		const inserted = await client.from("keys").insert({ workspace_id: workspaceId, name: "__chat_route_managed_key__", kid, hash: expectedHash, prefix: kid.slice(0, 6), status: "active", scopes: "[]", created_by: user.id, daily_limit_requests: 0, weekly_limit_requests: 0, monthly_limit_requests: 0, daily_limit_cost_nanos: 0, weekly_limit_cost_nanos: 0, monthly_limit_cost_nanos: 0 });

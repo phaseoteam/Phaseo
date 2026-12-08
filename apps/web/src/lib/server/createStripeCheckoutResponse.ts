@@ -14,6 +14,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { normaliseCountryCode } from "@/lib/countryCodes";
 import { isValidTopUpAmountPence, TOP_UP_CURRENCY } from "@/lib/server/topUpValidation";
 import { CREDIT_TOPUP_METADATA } from "@/lib/server/creditTopups";
+import { WORKSPACE_RESTRICTED_PURCHASE_MESSAGE } from "@/lib/server/workspaceRestriction";
 import { englishCheckoutLanguage, resolveCheckoutLanguage } from "@/lib/server/checkoutLanguage";
 
 type CheckoutKind = "oneoff" | "pay_and_save" | "save_only";
@@ -114,16 +115,20 @@ export async function createStripeCheckoutResponse(
 		return Response.json({ error: "Checkout redirect base URL is not configured" }, { status: 503 });
 	}
 	const allowRequestHeaderFallback = process.env.NODE_ENV !== "production";
-	const {
-		workspaceId,
-		customerId,
-		userId,
-		userEmail,
-		userDisplayName,
-	} = await requireActiveWorkspaceStripeCustomer({
-		createIfMissing: true,
-		...(topUpRequest ? { workspaceId: topUpRequest.workspaceId } : {}),
-	});
+	let stripeCustomer: Awaited<ReturnType<typeof requireActiveWorkspaceStripeCustomer>>;
+	try {
+		stripeCustomer = await requireActiveWorkspaceStripeCustomer({
+			createIfMissing: true,
+			refuseRestricted: true,
+			...(topUpRequest ? { workspaceId: topUpRequest.workspaceId } : {}),
+		});
+	} catch (error) {
+		if (error instanceof Error && error.message === "workspace_restricted") {
+			return Response.json({ error: "workspace_restricted", message: WORKSPACE_RESTRICTED_PURCHASE_MESSAGE }, { status: 403 });
+		}
+		throw error;
+	}
+	const { workspaceId, customerId, userId, userEmail, userDisplayName } = stripeCustomer;
 	const firstName = deriveFirstName(userDisplayName);
 	const rateLimit = await createAdminClient().rpc("consume_checkout_rate_limit", {
 		p_workspace_id: workspaceId,

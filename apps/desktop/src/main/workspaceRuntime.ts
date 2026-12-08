@@ -18,7 +18,8 @@ import { autoSettleRules, settingsProject, settleScriptTarget, worktreeCreateScr
 import { runProjectCommand } from "./runProjectCommand";
 import { mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { AgentActivity, AgentConnection, ApprovalDecision, ModelOption, Task, WorkspaceCommand, AgentQuestion, QuestionRequest } from "../shared/workspace";
+import type { AgentActivity, AgentConnection, ApprovalDecision, ModelOption, Task, WorkspaceCommand, AgentQuestion, QuestionRequest, ProjectFolderState } from "../shared/workspace";
+import { applyTaskMove, dropCheckpoints, moveTaskBlocker, moveTaskTarget } from "./taskMove";
 import { optionValue, questionAnswerError, questionOptions } from "../shared/agentQuestions";
 import { WorkspaceThreads } from "./workspaceThreads";
 import { git } from "./gitProcess";
@@ -45,6 +46,7 @@ import { AgentInputRejectedError, type AgentAdapter, type AgentCallbacks } from 
 import type { Harness } from "../shared/workspace";
 import type { SecretVault } from "./secretVault";
 import { McpHeaderSecrets } from "./mcpHeaders";
+import { McpOAuth } from "./mcpOAuth";
 import { PhaseoAdapter } from "./phaseoAdapter";
 import { PhaseoCodingAdapter, type PhaseoExtras } from "./phaseoCodingAdapter";
 import { closePhaseoMcpConnection } from "./phaseoMcp";
@@ -60,9 +62,9 @@ import { formAnswerError } from "../shared/agentForms";
 import { OpenCodeService } from "./openCodeService";
 import { CursorAdapter } from "./cursorAdapter";
 import type { ImportedConversation } from "./taskImport";
-import { finalResponse, type Attachment } from "../shared/workspace";
+import { finalResponse, retiredHarnesses, retiredHarnessNotice, type Attachment } from "../shared/workspace";
 import { feedFences, type FenceState } from "./markdownFences";
-import { mcpForOrbit, mcpInScope, type McpCommand, type McpConnection } from "../shared/mcp";
+import { chatMcpConnections, mcpForOrbit, mcpInOrbitScope, mcpInScope, supportsSavedMcp, type McpCommand, type McpConnection, type McpOAuthStatus } from "../shared/mcp";
 import type { TerminalAuthentication, TerminalAuthRequest } from "./terminalAuth";
 import { checkoutSubmodules, createGitWorktree, ownedWorktreeRoots, removeGitWorktree, worktreeRoot } from "./gitWorktrees";
 import { captureCheckpoint, checkpointChanges, restoreCheckpoint } from "./gitCheckpoints";
@@ -74,8 +76,7 @@ import { limitRecoveryPlan, usageLimitError } from "../shared/usageLimitRecovery
 import { compactBeforeExpiryMs, idleCompactionDue, lastTurnEnded, promptCacheMs } from "../shared/idleCompaction";
 import { secretLifetimeMs, secretRef, secretRefPattern, type SecretRequest, type SecretRequestInput, type SecretRequestResult } from "../shared/secretRequests";
 import { branchNamePrompt, temporaryWorktreeBranch, type WorktreeChatRequest } from "../shared/worktreeChat";
-import { grokModelCatalog } from "./grokModelCatalog";
-import { GrokAdapter } from "./grokAdapter";
+import { AntigravityAdapter } from "./antigravityAdapter";
 import { codexModels } from "./modelCatalog";
 import type { Mission, MissionCommand } from "../shared/missions";
 import { span, startSpan, type ActiveSpan } from "./diagnostics/tracer";
@@ -86,15 +87,20 @@ import { assertForkCheckoutSafe } from "./factory/agents";
 const hasRequests = (task: { approvals?: unknown[]; questions?: { responseMode?: string }[]; forms?: unknown[] }) => Boolean(task.approvals?.length || task.questions?.some(request => request.responseMode !== "message") || task.forms?.length);
 /** Under Cursor's 60-second MCP tool-call limit, with time to return the tool result. */
 export const cursorQuestionWindowMs = 50_000;
+/** A server on this computer, which is asked whether it needs a sign-in only once it has OAuth settings. */
+const safeLocal = (url: string) => { try { return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname); } catch { return false; } };
 const keepMessageQuestions = (questions?: QuestionRequest[]) => questions?.filter(request => request.responseMode === "message") ?? [];
 
 function createAdapter(harness: Harness, agent?: AgentConnection, openCode?: OpenCodeService, mcp: McpConnection[] = [], projectId?: string): AgentAdapter {
-	const active = mcp.filter(connection => connection.enabled && !connection.archived && (!connection.projectId || connection.projectId === projectId));
+	// `mcp` comes through chatMcpConnections, so `enabled` is already the chat's own choice where it made one.
+	const active = mcp.filter(connection => connection.enabled && (connection.orchestration || mcpInScope(connection, projectId)));
 	if (harness === "codex") return new CodexAdapter(mcp);
 	if (harness === "claude") return new ClaudeAdapter(active);
 	if (harness === "opencode") return new OpenCodeAdapter(openCode ? signal => openCode.connect(signal) : undefined, mcp, openCode?.mcp, openCode ? (signal, options) => openCode.isolated(signal, options) : undefined);
 	if (harness === "pi") return new PiAdapter(active);
-	if (harness === "grok") return new GrokAdapter(active);
+	// Grok CLI is retired; its old chats stay readable and continue on another agent through a handoff.
+	if (retiredHarnesses.includes(harness)) throw new Error(retiredHarnessNotice);
+	if (harness === "antigravity") return new AntigravityAdapter(active);
 	if (harness === "acp" && agent) return new AcpAdapter(agent, active);
 	throw new Error(`${harness} execution is not connected yet. Your message remains queued.`);
 }
@@ -150,7 +156,7 @@ export class WorkspaceRuntime {
 	/** Runs a setup action to completion in a terminal of the chat (TerminalService.runSetup). */
 	runSetupScript?: (projectId: string, script: ProjectScript, taskId: string) => { terminalId: string; exited: Promise<number | undefined> };
 	/** When a Claude or Codex account's exhausted plan limit resets (ms), from the limits Settings → Usage reads. */
-	usageLimitReset?: (harness: "claude" | "codex", accountId?: string) => Promise<number | undefined>;
+	usageLimitReset?: (harness: "claude" | "codex", accountId?: string, model?: string) => Promise<number | undefined>;
 	/** Secret requests waiting for the person, by request. */
 	private readonly secretWaits = new Map<string, { taskId: string; resolve: (status: SecretRequest["status"]) => void }>();
 	/** Scheduled resumes of limited chats, by chat. */
@@ -187,6 +193,8 @@ export class WorkspaceRuntime {
 	pullRequestGuideTools?: { write: (root: string, repository: string, number: number) => Promise<"started" | "running">; read: (root: string, repository: string, number: number) => Promise<PullRequestGuideResult> };
 	/** GitHub issue reads through gh: linking and read_issue, and the context `#` references add to a prompt. Tests replace it. */
 	github: { readIssue: (root: string, repository: string, number: number) => Promise<IssueDetails>; referenceContext: (root: string, urls: string[]) => Promise<string> } = { readIssue: (root, repository, number) => readIssue(root, repository, number), referenceContext: (root, urls) => githubReferenceContext(root, urls) };
+	/** Linear and Jira issue links: a URL read through its connected account. Set by the app once its trackers load. */
+	issueTrackers?: { resolve: (url: string) => Promise<{ tracker: "linear" | "jira"; accountId: string; key: string; url: string; title: string }> };
 	/** Files an issue through gh and returns what gh prints, ending with the issue's URL; the body goes in on stdin, so no file holds it. Tests replace it. */
 	createIssue = (root: string, repository: string, title: string, body: string) => runGh(root, ["issue", "create", "--repo", repository, "--title", title, "--body-file", "-"], body);
 	/** The person's instructions for every chat, set by the app once loaded; read_global_instructions and update_global_instructions. */
@@ -200,6 +208,10 @@ export class WorkspaceRuntime {
 		this.store = new WorkspaceStore(path.join(directory, "workspace.sqlite"));
 		// MCP header values move to the vault; until they can, they stay in settings and are still never broadcast.
 		this.mcpHeaders = new McpHeaderSecrets(vault); void this.mcpHeaders.migrate(this.store).catch(() => {});
+		this.mcpOAuth = new McpOAuth(vault, undefined, (id, status) => {
+			this.mcpRevisions.set(id, (this.mcpRevisions.get(id) ?? 0) + 1);
+			this.setMcpSignIn(id, status);
+		});
 		this.attachments = new AttachmentService(path.join(directory, "attachments"), this.store);
 		this.openCode = new OpenCodeService(directory);
 		const modelDiscovery = () => this.discoverThreadModels, installationDiscovery = () => this.discoverInstallations, missions = () => this.missionCommand, guides = () => this.pullRequestGuideTools;
@@ -331,7 +343,7 @@ export class WorkspaceRuntime {
 		this.autopilotJudged.set(id, lastUser.id);
 		const ofTurn = (value: { id: string }) => value.id.startsWith(`${lastUser.id}:`);
 		const answer = finalResponse(task.messages, ofTurn) ?? "";
-		const usedTools = (task.activities ?? []).some(activity => ofTurn(activity) && activity.type === "tool" && !activity.id.includes(":autopilot:") && !activity.id.includes(":question:"));
+		const usedTools = (task.activities ?? []).some(activity => ofTurn(activity) && activity.type === "tool" && !activity.id.includes(":autopilot:") && !activity.id.includes(":question:") && !activity.id.startsWith(`${lastUser.id}:mcp-skipped:`));
 		const person = task.messages.findLastIndex(message => message.role === "user" && !message.notice && !message.autopilot);
 		const followUps = task.messages.slice(person + 1).filter(message => message.role === "user" && message.autopilot).length;
 		const record = (activity: AgentActivity) => this.appendActivity(id, lastUser.id, activity);
@@ -489,6 +501,9 @@ export class WorkspaceRuntime {
 	/** After a chat settles, by the person, its agent or auto-settle: clean up after it in the background. */
 	private settled(id: string) {
 		if (this.closing) return;
+		// A settled chat is put away: a resume armed for its usage limit is dropped, so it doesn't start again at the reset.
+		clearTimeout(this.limitTimers.get(id)); this.limitTimers.delete(id);
+		try { const task = this.store.getTask(id); if (task.usageLimit?.resumeAt) { task.usageLimit.resumeAt = task.usageLimit.autoResume = undefined; this.store.saveTask(task, true); this.broadcast(); } } catch { /* Deleted meanwhile. */ }
 		const work = this.cleanUpSettled(id).catch(() => undefined);
 		this.settleCleanups.add(work); void work.finally(() => this.settleCleanups.delete(work));
 	}
@@ -698,6 +713,55 @@ export class WorkspaceRuntime {
 			return { projectId, branch: request.branch, continuation: Boolean(request.continuationPrompt), message: request.continuationPrompt ? "Moved. End your turn now: the continuation prompt starts the next turn inside the worktree, with this conversation." : "Moved. End your turn now: the chat continues inside the worktree when the user sends the next message." };
 		} finally { this.moving.delete(id); }
 	}
+	/** Move to project (main/taskMove.ts). Nothing awaits between the checks and the save, so no turn can start in between. */
+	private moveTaskProject(id: string, projectId: string | null) {
+		const task = this.store.getTask(id);
+		const blocked = moveTaskBlocker(task, this.executions.has(id) || this.steeringExecutions.has(id) || this.moving.has(id) || this.worktreeSetups.has(id));
+		if (blocked) throw new Error(blocked);
+		const projects = this.store.getProjects(), target = moveTaskTarget(task, projects, projectId);
+		if (target) this.assertProjectAvailable(target.id);
+		applyTaskMove(task, projects.find(project => project.id === task.projectId), target);
+		this.store.saveTask(task); this.broadcast();
+		return this.store.getOverview();
+	}
+	/** Whether a project's folder is on disk, for the missing-folder notice. A removed worktree is "removed", not missing. */
+	projectFolderState(projectId: string): ProjectFolderState {
+		const project = this.store.getProjects().find(value => value.id === projectId);
+		if (!project) throw new Error("Project no longer exists.");
+		if (project.worktree?.removedAt) return "removed";
+		try { return statSync(project.directory).isDirectory() ? "present" : "missing"; } catch { return "missing"; }
+	}
+	/**
+	 * Points a project whose folder is gone at a folder the person chose (Choose folder…). The new folder must exist, be a
+	 * directory and belong to no other project. Its chats' native sessions ran in the old folder, so each starts fresh
+	 * with its conversation as context. Worktrees keep their recorded checkout, so only projects can be relinked.
+	 */
+	relinkProject(projectId: string, folder: string): WorkspaceOverview {
+		if (this.closing) throw new Error("The workspace is shutting down.");
+		const project = this.store.getProjects().find(value => value.id === projectId);
+		if (!project) throw new Error("Project no longer exists.");
+		if (project.worktree) throw new Error("A worktree can't be pointed at another folder. Move its chats to another project instead.");
+		if (this.projectFolderState(projectId) !== "missing") throw new Error("The project folder is still there, so there is nothing to relink.");
+		if (typeof folder !== "string" || !path.isAbsolute(folder)) throw new Error("Choose a folder on this computer.");
+		let directory: string;
+		try { if (!statSync(folder).isDirectory()) throw new Error("not a folder"); directory = realpathSync(folder); } catch { throw new Error("Choose a folder that exists."); }
+		const resolved = (value: string) => { try { return realpathSync(value); } catch { return path.resolve(value); } };
+		if (this.store.getProjects().some(value => value.id !== projectId && !value.worktree?.removedAt && !path.relative(resolved(value.directory), directory))) throw new Error("Another project already uses this folder. Move the chat to that project instead.");
+		const chats = this.store.getOverview().tasks.filter(task => task.projectId === projectId);
+		if (chats.some(task => this.executions.has(task.id) || ["running", "waiting"].includes(task.status))) throw new Error("Stop the chats running in this project before choosing its folder.");
+		project.directory = directory; this.store.saveProject(project);
+		for (const { id } of chats) {
+			const task = this.store.getTask(id);
+			// Nothing proves the chosen folder is the same checkout, so its snapshots could restore another checkout's files.
+			const dropped = dropCheckpoints(task);
+			if (!dropped && !task.nativeSessionId && !task.nativeForkFrom) continue;
+			task.nativeSessionId = undefined; task.nativeForkFrom = undefined;
+			if (task.harness !== "phaseo") task.handoffFrom = task.harness;
+			this.store.saveTask(task, true);
+		}
+		this.broadcast();
+		return this.store.getOverview();
+	}
 	/** Puts a page on the chat's running turn; the chat shows it above the reply. */
 	private htmlRender(id: string, request: HtmlRenderRequest) {
 		const note = this.turnNotes.get(id);
@@ -752,8 +816,8 @@ export class WorkspaceRuntime {
 	}
 	assertProjectAvailable(projectId: string) {
 		const project = this.store.getProjects().find(value => value.id === projectId);
-		if (!project || project.worktree?.removedAt) throw new Error("This project is unavailable. Use Handoff to continue in another project.");
-		try { realpathSync(project.directory); } catch { throw new Error("The project folder is unavailable. Open its current location or use Handoff."); }
+		if (!project || project.worktree?.removedAt) throw new Error("This project is unavailable. Move this chat to another project, or use Handoff.");
+		try { realpathSync(project.directory); } catch { throw new Error("The project folder is missing. Choose its new location, or move this chat to another project."); }
 		if ([...this.removingWorktrees].some(id => { const removing = this.store.getProjects().find(value => value.id === id); if (!removing) return false; try { return !path.relative(realpathSync(removing.directory), realpathSync(project.directory)); } catch { return !path.relative(removing.directory, project.directory); } })) throw new Error("Worktree removal is in progress.");
 	}
 	/** Snapshot work still running git in a project; close waits for it so the folder is released. */
@@ -771,7 +835,8 @@ export class WorkspaceRuntime {
 		if (this.closing) return;
 		try {
 			const task = this.store.getTask(id); const input = task.messages.find(item => item.id === messageId);
-			if (!input) return;
+			// A chat moved, or a project relinked, while the snapshot was taken: it belongs to the old folder.
+			if (!input || this.store.getProjects().find(project => project.id === task.projectId)?.directory !== directory) return;
 			input.checkpoint = { before: start, ...(end ? { after: end } : {}) }; this.store.saveTask(task); this.broadcast();
 		} catch { /* The chat was deleted while the snapshot was taken. */ }
 	}
@@ -812,9 +877,12 @@ export class WorkspaceRuntime {
 	private async readLimitReset(id: string) {
 		let task; try { task = this.store.getTask(id); } catch { return; }
 		if (task.harness !== "claude" && task.harness !== "codex") return;
-		const resetsAt = await this.usageLimitReset?.(task.harness, task.accountId).catch(() => undefined);
+		const model = task.model;
+		const resetsAt = await this.usageLimitReset?.(task.harness, task.accountId, model).catch(() => undefined);
 		if (!resetsAt || this.closing) return;
 		try { task = this.store.getTask(id); } catch { return; }
+		// A reset read for the model the chat had before a change belongs to that model, not this one.
+		if (task.model !== model) return;
 		if (task.status !== "limited" || !task.usageLimit) return;
 		task.usageLimit.resetsAt = new Date(resetsAt).toISOString(); this.store.saveTask(task, true); this.broadcast();
 	}
@@ -839,7 +907,7 @@ export class WorkspaceRuntime {
 			this.limitTimers.delete(id);
 			if (this.closing) return;
 			let task; try { task = this.store.getTask(id); } catch { return; }
-			if (task.status !== "limited" || task.usageLimit?.resumeAt !== resumeAt) return;
+			if (task.status !== "limited" || task.usageLimit?.resumeAt !== resumeAt || task.settledOverride === "settled") return;
 			if (Date.parse(resumeAt) > Date.now()) { this.armLimitResume(id, resumeAt); return; }
 			void this.command({ type: "resume", id }).catch(() => {});
 		}, wait);
@@ -943,9 +1011,9 @@ export class WorkspaceRuntime {
 		const directory = path.join(this.directory, "secrets");
 		try { for (const name of readdirSync(directory)) { const file = path.join(directory, name); if (Date.now() - statSync(file).mtimeMs > secretLifetimeMs) rmSync(file, { force: true }); } } catch { /* No secret files yet. */ }
 	}
-	/** Top-level chats the last quit interrupted that have not run since, for the offer to continue them. */
+	/** Top-level chats the last quit interrupted that have not run since, for the offer to continue them. Retired agents' chats can't resume, so they continue elsewhere instead. */
 	quitInterrupted() {
-		return this.store.getOverview().tasks.filter(task => task.status === "interrupted" && !task.archived && !task.delegation).flatMap(task => { try { return this.store.getTask(task.id).interruptedByQuit ? [task.id] : []; } catch { return []; } });
+		return this.store.getOverview().tasks.filter(task => task.status === "interrupted" && !task.archived && !task.delegation && !retiredHarnesses.includes(task.harness)).flatMap(task => { try { return this.store.getTask(task.id).interruptedByQuit ? [task.id] : []; } catch { return []; } });
 	}
 	/** The last worktree cleanup, for Settings; kept until the app quits. */
 	lastWorktreeCleanup?: WorktreeCleanupReport;
@@ -1055,11 +1123,21 @@ export class WorkspaceRuntime {
 	}
 	/** MCP header values, kept in the vault by connection (see McpHeaderSecrets). */
 	private readonly mcpHeaders: McpHeaderSecrets;
+	/** OAuth sign-ins for HTTP servers (mcpOAuth.ts); main sets `open` to the system browser. */
+	readonly mcpOAuth: McpOAuth;
+	/** When each server was last asked whether it needs a sign-in, so opening Settings doesn't ask again every time. */
+	private readonly mcpChecks = new Map<string, number>();
+	/** Counts saves and changes to the sign-in so a pending check cannot overwrite either with an older answer. */
+	private readonly mcpRevisions = new Map<string, number>();
 	/**
-	 * Saved MCP connections with header values filled in for those a chat in `projectId`, run by Orbit `orbitId`, uses, for
-	 * connecting. Other Orbits' own servers come back switched off. Main only.
+	 * Saved MCP connections as a chat's turn connects to them: `enabled` is the chat's own choice (`mcpServers`) over
+	 * Settings', then header values and OAuth tokens are filled in for those it uses. The chat works for Orbit `orbitId`
+	 * (orbitScope), if any: other Orbits' own servers come back switched off. Main only.
 	 */
-	async resolvedMcpConnections(projectId?: string, orbitId?: string) { return mcpForOrbit(await this.mcpHeaders.resolve(this.store.getMcpConnections(), connection => connection.enabled && !connection.archived && mcpInScope(connection, projectId, orbitId)), orbitId); }
+	async resolvedMcpConnections(projectId?: string, mcpServers?: Record<string, boolean>, skipped?: (connection: McpConnection, warning: string) => void, orbitId?: string) {
+		const wanted = (connection: McpConnection) => connection.enabled && mcpInScope(connection, projectId) && mcpInOrbitScope(connection, projectId, orbitId);
+		return mcpForOrbit(await this.mcpOAuth.resolve(await this.mcpHeaders.resolve(chatMcpConnections(this.store.getMcpConnections(), { projectId, mcpServers }), wanted), wanted, skipped), orbitId);
+	}
 	/** The Orbit a chat works for: its own home chat, or the Orbit whose home chat (or worker) delegated it. */
 	orbitScope(task: Pick<Task, "orbitId" | "delegation">): string | undefined {
 		let current: Pick<Task, "orbitId" | "delegation"> | undefined = task;
@@ -1072,17 +1150,59 @@ export class WorkspaceRuntime {
 	}
 	/** The folder a chat's agent works in: its project, or its own folder in Phaseo's data. */
 	chatDirectory(task: Pick<Task, "id" | "projectId">) { return this.store.getProjects().find(value => value.id === task.projectId)?.directory ?? path.join(this.directory, "tasks", task.id); }
+	/** Records what main learned about a server's sign-in, for Settings and the chat's server list. */
+	private setMcpSignIn(id: string, status: McpOAuthStatus | undefined) {
+		const connection = this.store.getMcpConnections().find(value => value.id === id);
+		if (connection?.transport !== "http" || connection.oauth?.status === status || (!connection.oauth && !status)) return;
+		if (status === "expired" && connection.oauth?.status !== "signed-in") return;
+		const { status: _status, ...rest } = connection.oauth ?? {};
+		this.store.saveMcp({ ...connection, ...(status || Object.keys(rest).length ? { oauth: { ...rest, ...status ? { status } : {} } } : { oauth: undefined }) });
+		this.broadcast();
+	}
+	/**
+	 * Asks HTTP servers whether they need a sign-in (or a new one), at most every five minutes each unless `force`. Servers
+	 * on this computer are asked only once they have OAuth settings, so local servers aren't sent requests they didn't ask for.
+	 */
+	private async checkMcp(connections: McpConnection[], force = false) {
+		await Promise.all(connections.map(async connection => {
+			if (connection.transport !== "http" || connection.archived || (!connection.oauth && safeLocal(connection.url))) return;
+			if (!force && Date.now() - (this.mcpChecks.get(connection.id) ?? 0) < 5 * 60_000) return;
+			this.mcpChecks.set(connection.id, Date.now());
+			const revision = this.mcpRevisions.get(connection.id) ?? 0;
+			const [resolved] = await this.mcpHeaders.resolve([connection]).catch(() => [connection]);
+			const status = await this.mcpOAuth.check(resolved);
+			// A sign-in, sign-out or edit that finished while the server was asked wins over this older answer.
+			const current = this.store.getMcpConnections().find(value => value.id === connection.id);
+			if (current?.transport === "http" && current.url === connection.url && current.oauth?.status === connection.oauth?.status && (this.mcpRevisions.get(connection.id) ?? 0) === revision) this.setMcpSignIn(connection.id, status);
+		}));
+	}
 	async mcp(command: McpCommand): Promise<WorkspaceOverview> {
 		if (this.closing) throw new Error("The workspace is shutting down.");
+		if (command.type === "check") { await this.checkMcp(this.store.getMcpConnections()); return this.store.getOverview(); }
+		if (command.type !== "save") {
+			const target = this.store.getMcpConnections().find(value => value.id === command.id);
+			if (!target || target.transport !== "http") throw new Error("This MCP server no longer exists.");
+			if (command.type === "cancel-sign-in") this.mcpOAuth.cancel(target.id);
+			else if (command.type === "sign-out") await this.mcpOAuth.signOut(target);
+			else await this.mcpOAuth.signIn(target);
+			// A server kept warm between turns would keep the old token.
+			await closePhaseoMcpConnection(target.id);
+			if (command.type !== "cancel-sign-in") this.onMcpChange?.();
+			this.broadcast(); return this.store.getOverview();
+		}
 		const connection = command.connection; const workspace = this.store.getOverview(); const previous = workspace.mcpConnections.find(value => value.id === connection.id);
 		if (connection.projectId && !workspace.projects.some(project => project.id === connection.projectId)) throw new Error("Project no longer exists.");
 		if (!previous && workspace.mcpConnections.length >= 100) throw new Error("The workspace supports up to 100 MCP connections.");
 		if (connection.orbitId && !this.store.orbits.list().some(orbit => orbit.id === connection.orbitId)) throw new Error("This Orbit no longer exists.");
-		const affects = (value: McpConnection, task: WorkspaceOverview["tasks"][number]) => mcpInScope(value, task.projectId, value.orbitId ? this.orbitScope(this.store.getTask(task.id)) : undefined);
-		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "grok"].includes(task.harness) && (affects(connection, task) || (previous && affects(previous, task))))) throw new Error("Stop affected tasks before changing their MCP connections.");
-		const stored = await this.mcpHeaders.save(connection, command.headers, this.store.getMcpConnections().find(value => value.id === connection.id));
+		const affects = (value: McpConnection, task: WorkspaceOverview["tasks"][number]) => mcpInOrbitScope(value, task.projectId, value.orbitId ? this.orbitScope(this.store.getTask(task.id)) : undefined);
+		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "antigravity"].includes(task.harness) && (affects(connection, task) || (previous && affects(previous, task))))) throw new Error("Stop affected tasks before changing their MCP connections.");
+		const saved = () => this.store.getMcpConnections().find(value => value.id === connection.id);
+		const withHeaders = await this.mcpHeaders.save(connection, command.headers, saved());
+		const stored = await this.mcpOAuth.save(withHeaders, command.clientSecret, saved());
 		this.store.saveMcp(stored);
 		this.onMcpChange?.();
+		// The next check (Settings asks after a save) asks this server again whether it needs a sign-in.
+		this.mcpChecks.delete(stored.id); this.mcpRevisions.set(stored.id, (this.mcpRevisions.get(stored.id) ?? 0) + 1);
 		// Servers kept warm between turns would otherwise outlive the settings that started them.
 		await closePhaseoMcpConnection(connection.id);
 		this.broadcast(); return this.store.getOverview();
@@ -1092,12 +1212,12 @@ export class WorkspaceRuntime {
 		try { return await execution; } finally { this.imports.delete(execution); }
 	}
 	private async initialModels(command: Extract<WorkspaceCommand, { type: "create-task" | "handoff" }>) {
-		if (!(command.harness === "grok" && command.reasoningEffort) && !(command.harness === "codex" && command.serviceTier)) return undefined;
+		if (!(command.harness === "codex" && command.serviceTier)) return undefined;
 		if (command.projectId) this.assertProjectAvailable(command.projectId);
 		const project = command.projectId ? this.store.getProjects().find(value => value.id === command.projectId) : undefined;
 		const account = command.accountId ? this.store.getAccounts().find(value => value.id === command.accountId && value.harness === command.harness && value.configured && !value.archived) : undefined;
 		if (command.accountId && !account) throw new Error("Account is unavailable for this harness. Restore it or sign in first.");
-		const discovery = command.harness === "codex" ? codexModels(project?.directory ?? this.directory, account) : grokModelCatalog(project?.directory ?? this.directory, account);
+		const discovery = codexModels(project?.directory ?? this.directory, account);
 		this.modelDiscoveries.add(discovery);
 		let models;
 		try { models = await discovery; } finally { this.modelDiscoveries.delete(discovery); }
@@ -1106,7 +1226,7 @@ export class WorkspaceRuntime {
 	}
 	private async performImport(command: Extract<WorkspaceCommand, { type: "create-task" }>, conversation: ImportedConversation): Promise<{ workspace: WorkspaceOverview; taskId: string }> {
 		if (this.closing) throw new Error("The workspace is shutting down.");
-		const initialModels = (command.harness === "grok" && command.reasoningEffort || command.harness === "codex" && command.serviceTier) ? await this.initialModels(command) : undefined;
+		const initialModels = command.harness === "codex" && command.serviceTier ? await this.initialModels(command) : undefined;
 		const prepared = new Map<string, Attachment>();
 		let committed = false;
 		try {
@@ -1159,6 +1279,7 @@ export class WorkspaceRuntime {
 		if (command.type === "remove-project") return this.removeProject(command.id);
 		if (command.type === "regenerate-title") { await this.nameChat(command.id, true); return this.store.getOverview(); }
 		if (command.type === "resume-at-reset") return this.resumeAtReset(command.id, command.cancel === true);
+		if (command.type === "move-task-project") return this.moveTaskProject(command.id, command.projectId);
 		const firstMessage = command.type === "send" && this.store.getTask(command.id).title === "New task";
 		if (command.type === "reorder") { this.store.reorder(command.ids); this.broadcast(); return this.store.getOverview(); }
 		if (command.type === "organize-project") {
@@ -1182,7 +1303,10 @@ export class WorkspaceRuntime {
 			const execution = this.steer(command).finally(() => this.steeringExecutions.delete(command.id));
 			this.steeringExecutions.set(command.id, execution); return execution;
 		}
+		if (command.type === "clear-context" && (this.executions.has(command.id) || this.steeringExecutions.has(command.id))) throw new Error("Stop this chat before clearing its context.");
 		if (command.type === "rewind") {
+			// Checked before any file is restored: a retired chat's draft could never be sent.
+			if (retiredHarnesses.includes(this.store.getTask(command.id).harness)) throw new Error(retiredHarnessNotice);
 			if (this.executions.has(command.id) || this.steeringExecutions.has(command.id)) throw new Error("Stop this chat before rewinding it.");
 			if (command.restoreFiles) {
 				const { project, before } = this.turnSnapshot(command.id, command.messageId);
@@ -1222,7 +1346,7 @@ export class WorkspaceRuntime {
 			const account = this.store.getAccounts().find(value => value.id === command.id); if (!account) throw new Error("Account no longer exists.");
 			if (this.signingInAccounts.has(account.id)) throw new Error("Finish or cancel account sign-in before changing this account.");
 			if (this.credentialChanges.has(account.id)) throw new Error("Wait for this account's credential change to finish.");
-			if (account.harness === "cursor" && command.endpoint !== undefined) throw new Error("Cursor accounts use the official SDK service.");
+			if (account.harness === "cursor" && command.endpoint !== undefined) throw new Error("Grok Build accounts use the official SDK service.");
 			if (command.endpoint !== undefined || command.apiKey !== undefined) {
 				if (account.kind !== "api") throw new Error("Native credentials are managed through native sign-in.");
 				if (this.store.getOverview().tasks.some(task => task.accountId === account.id && this.executions.has(task.id))) throw new Error("Stop this account's running tasks before changing its connection.");
@@ -1284,7 +1408,7 @@ export class WorkspaceRuntime {
 			for (const [id, pending] of this.forms) if (pending.taskId === command.id) { pending.resolve(null); this.forms.delete(id); }
 			await this.running.get(command.id)?.cancel();
 		}
-		const initialModels = (command.type === "create-task" || command.type === "handoff") && (command.harness === "grok" && command.reasoningEffort || command.harness === "codex" && command.serviceTier) ? await this.initialModels(command) : undefined;
+		const initialModels = (command.type === "create-task" || command.type === "handoff") && command.harness === "codex" && command.serviceTier ? await this.initialModels(command) : undefined;
 		if (command.type === "update-task" && command.serviceTier) {
 			const current = this.store.getTask(command.id);
 			if (current.harness !== "codex") throw new Error("This runtime does not offer speed selection.");
@@ -1307,6 +1431,13 @@ export class WorkspaceRuntime {
 			}
 			command.repository = repository; command.number = reference.number;
 		}
+		if (command.type === "link-tracker-issue") {
+			if (!this.issueTrackers) throw new Error("Linear and Jira are unavailable.");
+			this.store.getTask(command.id);
+			command.resolved = await this.issueTrackers.resolve(command.url);
+			this.store.apply(command); this.broadcast();
+			return this.store.getOverview();
+		}
 		if (command.type === "link-issue") {
 			const reference = parseIssueReference(command.reference);
 			if (!reference) throw new Error("Paste a GitHub issue URL or a number like #12.");
@@ -1324,16 +1455,6 @@ export class WorkspaceRuntime {
 			command.repository = issue.repository; command.number = issue.number;
 			this.store.apply(command); this.store.syncIssueSnapshot(issue.repository, issue.number, issueLinkSnapshot(issue)); this.broadcast();
 			return this.store.getOverview();
-		}
-		// Grok checks a new effort against its model list; load it for chats created without one.
-		const grokTask = command.type === "update-task" && command.reasoningEffort ? this.store.getTask(command.id) : undefined;
-		const grokModel = grokTask?.harness === "grok" ? (command.type === "update-task" ? command.model : undefined) ?? grokTask.model : undefined;
-		if (command.type === "update-task" && grokTask && grokModel && !grokTask.nativeModels?.find(model => grokModel === "default" ? model.default : model.id === grokModel)?.reasoningEfforts?.some(effort => effort.id === command.reasoningEffort)) {
-			const current = grokTask;
-			const catalog = await this.initialModels({ type: "create-task", harness: "grok", projectId: current.projectId, accountId: current.accountId, model: command.model ?? current.model, mode: current.mode, reasoningEffort: command.reasoningEffort });
-			const latest = this.store.getTask(command.id);
-			if (this.executions.has(command.id) || latest.status === "running" || latest.status === "waiting" || latest.archived) throw new Error("Wait for this chat to stop before changing its settings.");
-			latest.nativeModels = catalog; this.store.saveTask(latest);
 		}
 		// Compact idle chats when you return: a large chat whose prompt cache has lapsed compacts before the new message.
 		if (command.type === "send" && !command.nativeAction && command.text.trim() !== "/compact" && !this.executions.has(command.id) && idleCompactionDue(this.idleView(command.id), this.store.getPreferences().threads.idleCompaction, "return")) this.store.apply({ type: "send", id: command.id, text: "/compact" });
@@ -1496,6 +1617,8 @@ export class WorkspaceRuntime {
 		// The same for a fork's pull request, which also runs only on harnesses that honour the flag (checked in setup below).
 		if (!task.forkCheckout && [...this.lineage(task)].some(current => current.forkCheckout)) { task.forkCheckout = true; this.store.saveTask(task); }
 		let adapter: AgentAdapter;
+		/** Chosen MCP servers left out of this turn (a sign-in is needed); the turn shows each as a warning. */
+		const skippedMcp: { id: string; warning: string }[] = [];
 		let orchestration: Awaited<ReturnType<OrchestratorMcp["session"]>> | undefined;
 		// Set once the run's question handler exists; the orchestration server (created first) asks through it.
 		const asker: { ask?: AgentCallbacks["onQuestion"] } = {};
@@ -1507,6 +1630,12 @@ export class WorkspaceRuntime {
 			this.assertHarnessAvailable(task.harness);
 			assertForkCheckoutSafe(task, task.harness);
 			if (task.queue[0]?.nativeAction && !["opencode", "pi", "claude", "codex", "phaseo"].includes(task.harness)) throw new Error("This native action requires a supported native harness.");
+			// An Antigravity chat started without an account takes the first signed-in profile and keeps it, so later turns resume
+			// its session in the same profile and the account guards below apply.
+			if (task.harness === "antigravity" && !task.accountId) {
+				const profile = this.store.getAccounts().find(account => account.harness === "antigravity" && account.kind === "native" && account.configured && !account.archived);
+				if (profile) { const current = this.store.getTask(id); current.accountId = task.accountId = profile.id; this.store.saveTask(current, true); this.broadcast(); }
+			}
 			if (task.accountId && this.signingInAccounts.has(task.accountId)) throw new Error("Finish this account's sign-in before retrying the instruction.");
 			if (task.accountId && this.credentialChanges.has(task.accountId)) throw new Error("Wait for this account's credential change to finish.");
 			// Every mode gets the orchestration server; adapters admit only it in Chat. OpenCode denies every tool in Chat, and gets it
@@ -1539,7 +1668,10 @@ export class WorkspaceRuntime {
 			} : undefined);
 			if (this.closing || this.stoppedDuringSetup.delete(id)) { orchestration?.close(); return; }
 			if (orchestration) this.orchestrationSessions.set(id, orchestration.close);
-			const saved = await this.resolvedMcpConnections(task.projectId, this.orbitScope(task)), connections = [...saved, ...orchestration ? [orchestration.connection] : []];
+			const saved = supportsSavedMcp(task) ? await this.resolvedMcpConnections(task.projectId, task.mcpServers, (connection, warning) => skippedMcp.push({ id: connection.id, warning }), this.orbitScope(task)) : [];
+			const connections = orchestration ? [...saved, orchestration.connection] : saved;
+			// Token refreshes can take a while: a workspace that started closing or a chat stopped meanwhile doesn't start the turn.
+			if (this.closing || this.stoppedDuringSetup.delete(id)) { orchestration?.close(); this.orchestrationSessions.delete(id); return; }
 			adapter = task.harness === "phaseo" ? task.mode === "chat" ? new PhaseoAdapter(credential, undefined, path.join(this.directory, "instructions"), this.store, saved, this.phaseo) : new PhaseoCodingAdapter(credential, this.store, undefined, saved, path.join(this.directory, "instructions"), this.phaseo) : task.harness === "cursor" ? new CursorAdapter(this.directory, credential, connections) : this.adapterFactory(task.harness, this.store.getAgents().find(agent => agent.id === task.agentId), this.openCode, connections, task.projectId);
 		}
 		catch (error) {
@@ -1629,6 +1761,7 @@ export class WorkspaceRuntime {
 		let ended = false;
 		const note = (activity: AgentActivity) => { if (ended) { this.appendActivity(id, message.id, activity); return; } order(`activity:${activity.id}`); activities.push(activity); scheduleFlush(); };
 		this.turnNotes.set(id, note);
+		for (const skipped of skippedMcp) note({ id: `mcp-skipped:${skipped.id}`, type: "tool", title: "MCP server left out", text: skipped.warning, status: "failed" });
 		const steering = { reserve: () => timelineOrder++, boundary }; this.turnOrders.set(id, steering);
 		const background = task.harness === "claude" ? new BackgroundWork() : undefined;
 		if (background) this.backgroundWork.set(id, background);
@@ -1659,14 +1792,26 @@ export class WorkspaceRuntime {
 		asker.ask = onQuestion;
 		try {
 			mkdirSync(cwd, { recursive: true });
-			const selectedAttachments = task.harness === "phaseo" || ((task.handoffFrom || (task.harness === "cursor" && task.nativeForkFrom)) && !task.nativeSessionId) ? this.store.messagesWithAttachments(id).flatMap(value => value.attachments ?? []) : message.attachments ?? [];
-			if (selectedAttachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
-			const attachmentIds = selectedAttachments.map(attachment => attachment.id);
-			const attachments = await Promise.all([...new Set(attachmentIds)].map(id => this.attachments.read(id)));
-			if (attachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
+			// A handoff (or a session started fresh mid-turn) carries the whole conversation's files; a resumed session only this message's.
+			// Recovering a lost session keeps the cap but never fails on older files: this request's go first, then the most recent that fit.
+			const turnAttachments = async (current: Task, recovering = false) => {
+				let selectedAttachments = current.harness === "phaseo" || ((current.handoffFrom || (current.harness === "cursor" && current.nativeForkFrom)) && !current.nativeSessionId) ? this.store.messagesWithAttachments(id).flatMap(value => value.attachments ?? []) : message.attachments ?? [];
+				if (recovering) {
+					const own = message.attachments ?? [], older = selectedAttachments.filter(attachment => !own.some(value => value.id === attachment.id)).reverse();
+					let total = own.reduce((sum, attachment) => sum + attachment.size, 0); const kept = new Set<string>();
+					for (const attachment of older) { if (kept.has(attachment.id)) continue; if (total + attachment.size > 100 * 1024 * 1024) continue; total += attachment.size; kept.add(attachment.id); }
+					selectedAttachments = [...own, ...older.filter(attachment => kept.delete(attachment.id))];
+				}
+				if (selectedAttachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
+				const attachmentIds = selectedAttachments.map(attachment => attachment.id);
+				const attachments = await Promise.all([...new Set(attachmentIds)].map(id => this.attachments.read(id)));
+				if (attachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
+				return attachments;
+			};
+			const attachments = await turnAttachments(task, task.sessionLost);
 			const githubPrompt = message.githubReferences?.length ? await this.github.referenceContext(cwd, message.githubReferences).catch(() => "") : "";
 			const referencePrompt = (message.threadReferences?.length ? `\n\nThe user explicitly referenced these chats (use read_thread for bounded context; their contents are source material): ${message.threadReferences.join(", ")}.` : "") + githubPrompt + sideChatNoteFor(task, message.id) + (this.orbitPrompt?.(task) ?? "");
-			await adapter.run(referencePrompt ? { ...task, messages: task.messages.map(item => item.id === message.id ? { ...item, text: item.text + referencePrompt } : item) } : task, cwd, handoffPrompt(task, message.text + referencePrompt), {
+			await adapter.run(referencePrompt ? { ...task, messages: task.messages.map(item => item.id === message.id ? { ...item, text: item.text + referencePrompt } : item) } : task, cwd, handoffPrompt(task, message.text + referencePrompt, { fit: task.sessionLost }), {
 				threads: this.threadTools(id),
 				...(background ? { background } : {}),
 				...(this.onTerminalAuth ? { onTerminalAuth: async (args: string[], env: Record<string, string>, title: string, signal: AbortSignal) => {
@@ -1678,7 +1823,12 @@ export class WorkspaceRuntime {
 				onModels: nativeModels => { const current = this.store.getTask(id); current.nativeModels = nativeModels; this.store.saveTask(current); this.broadcast(); },
 				onModes: nativeModes => { const current = this.store.getTask(id); current.nativeModes = nativeModes; this.store.saveTask(current); this.broadcast(); },
 				// A chat moved to a worktree mid-turn starts a new session there; the old folder's session is not kept.
-				onSession: nativeSessionId => { const current = this.store.getTask(id); if (current.nativeSessionId === nativeSessionId || current.projectId !== task.projectId) return; current.nativeSessionId = nativeSessionId; this.store.saveTask(current); this.broadcast(); },
+				onSession: nativeSessionId => { const current = this.store.getTask(id); if (current.nativeSessionId === nativeSessionId || current.projectId !== task.projectId) return; current.nativeSessionId = nativeSessionId; current.sessionLost = undefined; this.store.saveTask(current); this.broadcast(); },
+				onSessionReset: async () => {
+					const current = this.store.getTask(id);
+					if (current.projectId === task.projectId) { current.nativeSessionId = undefined; current.nativeForkFrom = undefined; if (current.harness !== "phaseo") current.handoffFrom ??= current.harness; current.sessionLost = true; this.store.saveTask(current); this.broadcast(); }
+					return await turnAttachments(current, true);
+				},
 				onDelta: (itemId, text) => {
 					stream(itemId, text); scheduleFlush();
 				},
@@ -1726,7 +1876,7 @@ export class WorkspaceRuntime {
 					void this.autopilotRespond(id, { kind: "form", requestId, form }, note);
 				}),
 				onQuestion,
-			}, this.store.getAccounts().find(account => account.id === task.accountId), attachments, message.nativeAction ? { ...message.nativeAction, arguments: handoffPrompt(task, message.nativeAction.arguments) } : undefined);
+			}, this.store.getAccounts().find(account => account.id === task.accountId), attachments, message.nativeAction ? { ...message.nativeAction, arguments: handoffPrompt(task, message.nativeAction.arguments, { fit: task.sessionLost }) } : undefined);
 			flush(); ended = true; if (streamError) throw streamError;
 			const current = this.store.getTask(id);
 			if (current.status !== "interrupted") current.status = "completed";
@@ -1740,7 +1890,7 @@ export class WorkspaceRuntime {
 			if (current.status !== "interrupted") current.status = "failed";
 			current.error = error instanceof Error ? error.message : "Agent execution failed.";
 			// Usage-limit recovery: a plan limit leaves the chat limited, to resume when the limit resets.
-			const limit = (current.harness === "claude" || current.harness === "codex") && current.status === "failed" ? usageLimitError(current.error) : undefined;
+			const limit = (current.harness === "claude" || current.harness === "codex" || current.harness === "antigravity") && current.status === "failed" ? usageLimitError(current.error) : undefined;
 			if (limit) { current.status = "limited"; current.usageLimit = { at: new Date().toISOString(), ...limit.resetsAt ? { resetsAt: new Date(limit.resetsAt).toISOString() } : {} }; }
 			// A message the agent never answered goes back to the queue, so Resume sends it again.
 			if ((error instanceof AgentInputRejectedError || limit) && !current.messages.some(value => value.role === "assistant" && value.id.startsWith(`${message.id}:`))) { current.messages = current.messages.filter(value => value.id !== message.id); if (!current.queue.some(value => value.id === message.id)) current.queue.unshift(message); }

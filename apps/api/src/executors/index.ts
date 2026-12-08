@@ -80,6 +80,11 @@ import { executor as nearaiText } from "./nearai/text-generate";
 import { executor as digitaloceanText } from "./digitalocean/text-generate";
 import { executor as inceptronText } from "./inceptron/text-generate";
 import { executor as modalText } from "./modal/text-generate";
+import { executor as assemblyaiSpeech } from "./assemblyai/audio-speech";
+import { executor as assemblyaiTranscription } from "./assemblyai/audio-transcription";
+import { executor as speechifySpeech } from "./speechify/audio-speech";
+import { executor as fishAudioSpeech } from "./fish-audio/audio-speech";
+import { executor as fishAudioTranscription } from "./fish-audio/audio-transcription";
 import { executor as lgText } from "./lg/text-generate";
 import { executor as arceeText } from "./arcee/text-generate";
 import { executor as alibabaCloudText } from "./alibaba-cloud/text-generate";
@@ -122,6 +127,8 @@ import { executor as empirioLabsText } from "./empiriolabs/text-generate";
 import { executor as empirioLabsDecisions } from "./empiriolabs/decisions";
 import { executor as scaledownText } from "./scaledown/text-generate";
 import { executor as scaledownDecisions } from "./scaledown/decisions";
+import { executor as subquadraticText } from "./subquadratic/text-generate";
+import { executor as subquadraticDecisions } from "./subquadratic/decisions";
 import { executor as avianText } from "./avian/text-generate";
 import { executor as morphText } from "./morph/text-generate";
 import { executor as morphDecisions } from "./morph/decisions";
@@ -323,6 +330,17 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	modal: {
 		"text.generate": modalText,
 	},
+	assemblyai: {
+		"audio.speech": assemblyaiSpeech,
+		"audio.transcription": assemblyaiTranscription,
+	},
+	speechify: {
+		"audio.speech": speechifySpeech,
+	},
+	"fish-audio": {
+		"audio.speech": fishAudioSpeech,
+		"audio.transcription": fishAudioTranscription,
+	},
 	akashml: {
 		"text.generate": akashmlText,
 	},
@@ -492,6 +510,7 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	ambient: { "text.generate": ambientText },
 	empiriolabs: { "text.generate": empirioLabsText, "decisions.make": empirioLabsDecisions },
 	scaledown: { "text.generate": scaledownText, "decisions.make": scaledownDecisions },
+	subquadratic: { "text.generate": subquadraticText, "decisions.make": subquadraticDecisions },
 	avian: { "text.generate": avianText },
 	minimax: { "text.generate": minimaxText, "video.generate": minimaxVideo, "music.generate": minimaxMusic, "image.generate": nonTextAdapterExecutor, "image.edit": nonTextAdapterExecutor, "audio.speech": nonTextAdapterExecutor },
 	"minimax-lightning": { "text.generate": minimaxText },

@@ -310,6 +310,10 @@ function inferPriceUnitFromModality(modalityKey: string): string | null {
 	return null;
 }
 
+// A row that scrolls sideways when its chips do not fit, fading out on the
+// right while there is more. A plain scrolling element rather than ScrollArea:
+// the scrollbar is hidden anyway, and three ScrollAreas per card made the
+// models list noticeably slower to render.
 function ModelCardScrollRail({
 	ariaLabel,
 	children,
@@ -320,42 +324,45 @@ function ModelCardScrollRail({
 	className?: string;
 }) {
 	const viewportRef = useRef<HTMLDivElement>(null);
-	const [canScrollRight, setCanScrollRight] = useState(false);
+	const [overflow, setOverflow] = useState({ scrollable: false, more: false });
 
 	useEffect(() => {
 		const viewport = viewportRef.current;
 		if (!viewport) return;
 
-		const updateScrollAffordance = () => {
-			setCanScrollRight(
-				viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 1,
-			);
+		const update = () => {
+			const scrollable = viewport.scrollWidth > viewport.clientWidth + 1;
+			const more = viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 1;
+			setOverflow((current) => (current.scrollable === scrollable && current.more === more ? current : { scrollable, more }));
 		};
 
-		updateScrollAffordance();
-		viewport.addEventListener("scroll", updateScrollAffordance, { passive: true });
-		const resizeObserver = new ResizeObserver(updateScrollAffordance);
+		viewport.addEventListener("scroll", update, { passive: true });
+		// The first callback reports the initial size, so no measuring on mount.
+		const resizeObserver = new ResizeObserver(update);
 		resizeObserver.observe(viewport);
 		if (viewport.firstElementChild) {
 			resizeObserver.observe(viewport.firstElementChild);
 		}
 
 		return () => {
-			viewport.removeEventListener("scroll", updateScrollAffordance);
+			viewport.removeEventListener("scroll", update);
 			resizeObserver.disconnect();
 		};
 	}, []);
 
 	return (
-		<ScrollArea
+		<div
+			ref={viewportRef}
+			role="region"
+			aria-label={ariaLabel}
+			// Focusable only when it scrolls, so keyboard users can reach the rest.
+			tabIndex={overflow.scrollable ? 0 : undefined}
 			className={cn(
-				"min-w-0 max-w-full transition-[mask-image] duration-200",
+				"min-w-0 max-w-full overflow-x-auto overflow-y-hidden rounded-[inherit] outline-none transition-[mask-image] duration-200 [scrollbar-width:none] focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-scrollbar]:hidden",
 				className,
 			)}
-			scrollBarClassName="hidden"
-			scrollBarOrientation="horizontal"
 			style={
-				canScrollRight
+				overflow.more
 					? {
 							WebkitMaskImage:
 								"linear-gradient(to right, black calc(100% - 2rem), transparent)",
@@ -364,12 +371,9 @@ function ModelCardScrollRail({
 						}
 					: undefined
 			}
-			viewportRef={viewportRef}
-			viewportProps={{ "aria-label": ariaLabel, role: "region" }}
-			viewportClassName="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 		>
 			{children}
-		</ScrollArea>
+		</div>
 	);
 }
 

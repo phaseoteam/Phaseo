@@ -74,7 +74,6 @@ export default async function upsertLinearCustomer(input: UpsertInput) {
         console.debug("[LINEAR] upsertLinearCustomer request", {
             externalId: input.externalId,
             name: input.name,
-            ownerId,
             tierId: input.tierId,
         });
 
@@ -101,7 +100,6 @@ export default async function upsertLinearCustomer(input: UpsertInput) {
         if (payload?.success && payload.customer?.id) {
             console.info("[LINEAR] upsert successful", {
                 id: payload.customer.id,
-                ownerId,
             });
             return { id: payload.customer.id, customer: payload.customer };
         }
@@ -112,7 +110,6 @@ export default async function upsertLinearCustomer(input: UpsertInput) {
         console.error("[LINEAR] upsertLinearCustomer unexpected error", err, {
             externalId: input.externalId,
             name: input.name,
-            ownerId,
         });
         return null;
     }

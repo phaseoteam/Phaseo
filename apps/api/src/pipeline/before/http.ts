@@ -14,6 +14,7 @@ export type ErrorCode =
     | "not_implemented_yet"
     | "model_required"
     | "gateway_error"
+    | "service_unavailable"
     | "upstream_error"
     | "not_supported"
     | "not_ready"
@@ -25,7 +26,8 @@ export type ErrorCode =
     | "guardrail_blocked"
     | "unsupported_model_or_endpoint"
     | "model_region_unavailable"
-    | "model_retired";
+    | "model_retired"
+    | "workspace_restricted";
 
 export function json(data: unknown, status = 200) {
     return new Response(JSON.stringify(data), {
@@ -37,7 +39,8 @@ export function json(data: unknown, status = 200) {
 function defaultErrorType(code: ErrorCode): "user" | "system" {
     if (
         code === "upstream_error" ||
-        code === "gateway_error"
+        code === "gateway_error" ||
+        code === "service_unavailable"
     ) {
         return "system";
     }
@@ -46,7 +49,7 @@ function defaultErrorType(code: ErrorCode): "user" | "system" {
 
 function defaultErrorOrigin(code: ErrorCode): "user" | "gateway" | "upstream" {
     if (code === "upstream_error") return "upstream";
-    if (code === "gateway_error") return "gateway";
+    if (code === "gateway_error" || code === "service_unavailable") return "gateway";
     return "user";
 }
 
@@ -110,6 +113,7 @@ const STATUS: Record<ErrorCode, number> = {
     not_implemented_yet: 501,
     model_required: 400,
     gateway_error: 500,
+    service_unavailable: 503,
     upstream_error: 502,
     not_supported: 400,
     not_ready: 409,
@@ -122,9 +126,14 @@ const STATUS: Record<ErrorCode, number> = {
     unsupported_model_or_endpoint: 400,
     model_region_unavailable: 403,
     model_retired: 410,
+    workspace_restricted: 403,
 };
 
 const FRIENDLY_DESCRIPTIONS: Partial<Record<ErrorCode, string>> = {
+    service_unavailable:
+        "Phaseo is briefly overloaded and could not start this request. Nothing was charged. Retry after the number of seconds in the Retry-After header.",
+    workspace_restricted:
+        "This workspace is under review, so its API keys cannot send requests. Contact support@phaseo.app if you think this is a mistake.",
     unsupported_model_or_endpoint:
         "Unsupported model or endpoint. Please check https://phaseo.app/models for your model id, or the API Reference at https://phaseo.app/docs/v1/api-reference for valid endpoints.",
 };
