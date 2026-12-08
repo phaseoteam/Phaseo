@@ -6,6 +6,7 @@ import { resolveAuthCallbackUrl } from '@/lib/auth/authOrigin'
 import { sanitizeReturnUrl } from '@/lib/auth/return-url'
 import { finalizePostLogin } from '@/lib/auth/post-login'
 import { sendConfirmationEmail } from '@/lib/server/confirmationEmail'
+import { emailCodeGuard, type EmailCodeGuardResult } from '@/lib/server/emailCodeGuard'
 import { lookupMailProviders } from '@/lib/server/mailProviderLookup'
 import {
 	buildLocalizedAuthPath,
@@ -104,6 +105,8 @@ export const handleEmailSignup = createServerFn({ method: "POST" })
 		if (data?.session) {
 			redirect(buildCallbackPath({ returnUrl: safeReturnUrl, type: 'email', locale }))
 		}
+		// Supabase just sent a code: it gets its own 5 tries (a re-sign-up of an unconfirmed address).
+		await emailCodeGuard(email, 'reset')
 		// The dialog asks for the 6-digit code from the confirmation email in place.
 		if (inDialog) return { step: 'verify-email' as const }
 		redirect(
@@ -115,6 +118,12 @@ export const handleEmailSignup = createServerFn({ method: "POST" })
 	});
 
 const EMAIL_CODE_PATTERN = /^\d{6,10}$/
+
+function guardError(result: Exclude<EmailCodeGuardResult, 'ok'>) {
+	if (result === 'too_many') return 'too-many-attempts' as const
+	if (result === 'daily_limit') return 'daily-limit' as const
+	return 'unavailable' as const
+}
 
 /**
  * Confirms a new account with the code from its confirmation email and signs it in.
@@ -129,15 +138,23 @@ export const verifyEmailCode = createServerFn({ method: "POST" })
 		const code = String(input.code ?? '').replace(/\s+/g, '')
 		if (!email || !EMAIL_CODE_PATTERN.test(code)) return { error: 'invalid-code' as const }
 
+		// Guess limit per address (lib/server/emailCodeGuard.ts); refuses when it can't be checked.
+		const allowed = await emailCodeGuard(email, 'check')
+		if (allowed !== 'ok') return { error: guardError(allowed) }
+
 		const supabase = await createClient()
-		const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
+		// 'signup' accepts only sign-up confirmation codes, never magic-link sign-in codes, so a
+		// guessed code can confirm a new account but never sign in to an existing one.
+		const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: 'signup' })
 		if (error || !data.user) {
 			console.warn('Email code verification failed', {
 				message: error?.message ?? 'no user',
 				code: (error as { code?: string } | null)?.code ?? null,
 			})
-			return { error: 'invalid-code' as const }
+			const after = await emailCodeGuard(email, 'fail')
+			return { error: after === 'ok' || after === 'unavailable' ? ('invalid-code' as const) : guardError(after) }
 		}
+		await emailCodeGuard(email, 'success')
 
 		try {
 			const result = await finalizePostLogin({

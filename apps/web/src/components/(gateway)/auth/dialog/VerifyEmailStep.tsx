@@ -22,12 +22,35 @@ const CODE_LENGTH = 6;
 /** Supabase sends at most one confirmation email a minute to an address. */
 const RESEND_COOLDOWN_SECONDS = 60;
 
-type Status =
-	| { kind: "idle" }
-	| { kind: "invalid-code" }
-	| { kind: "workspace-setup" }
-	| { kind: "resent" }
-	| { kind: "rate-limited" };
+type StatusKind =
+	| "idle"
+	| "invalid-code"
+	| "too-many-attempts"
+	| "daily-limit"
+	| "unavailable"
+	| "workspace-setup"
+	| "resent"
+	| "rate-limited";
+type Status = { kind: StatusKind };
+
+/** Message key and whether it is an error, per status. */
+type MessageKey =
+	| "invalidCode"
+	| "tooManyAttempts"
+	| "dailyLimit"
+	| "unavailable"
+	| "setupFailed"
+	| "rateLimited"
+	| "resent";
+const MESSAGES: Partial<Record<StatusKind, { key: MessageKey; alert: boolean }>> = {
+	"invalid-code": { key: "invalidCode", alert: true },
+	"too-many-attempts": { key: "tooManyAttempts", alert: true },
+	"daily-limit": { key: "dailyLimit", alert: true },
+	unavailable: { key: "unavailable", alert: true },
+	"workspace-setup": { key: "setupFailed", alert: true },
+	"rate-limited": { key: "rateLimited", alert: true },
+	resent: { key: "resent", alert: false },
+};
 
 export function VerifyEmailStep({
 	email,
@@ -101,7 +124,7 @@ export function VerifyEmailStep({
 		setResending(true);
 		try {
 			const result = await resendEmailCode({ data: { email, returnUrl: returnUrl ?? "/", localeInput: locale } });
-			setStatus({ kind: "error" in result ? "rate-limited" : "resent" });
+			setStatus({ kind: "error" in result ? result.error : "resent" });
 		} catch {
 			setStatus({ kind: "rate-limited" });
 		}
@@ -110,16 +133,11 @@ export function VerifyEmailStep({
 		setResending(false);
 	};
 
-	const message =
-		status.kind === "invalid-code"
-			? { text: t("invalidCode"), alert: true }
-			: status.kind === "workspace-setup"
-				? { text: t("setupFailed"), alert: true }
-				: status.kind === "rate-limited"
-					? { text: t("rateLimited"), alert: true }
-					: status.kind === "resent"
-						? { text: t("resent"), alert: false }
-						: null;
+	const shown = MESSAGES[status.kind];
+	const message = shown ? { text: t(shown.key), alert: shown.alert } : null;
+	// Out of tries: no more checks on this code (a new one lifts it), or none at all today.
+	const codeLocked = status.kind === "too-many-attempts" || status.kind === "daily-limit";
+	const resendLocked = status.kind === "daily-limit";
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -155,10 +173,10 @@ export function VerifyEmailStep({
 					value={code}
 					onChange={(value) => {
 						setCode(value);
-						if (status.kind !== "idle") setStatus({ kind: "idle" });
+						if (status.kind !== "idle" && !codeLocked) setStatus({ kind: "idle" });
 					}}
 					onComplete={verify}
-					disabled={verifying}
+					disabled={verifying || codeLocked}
 					aria-label={t("codeLabel")}
 					// oxlint-disable-next-line jsx-a11y/no-autofocus -- steps swap in place inside the open sign-in dialog, so its initialFocus cannot reach this field
 					autoFocus
@@ -183,7 +201,7 @@ export function VerifyEmailStep({
 			</div>
 
 			<div className="grid gap-2">
-				<Button className="w-full" onClick={() => verify()} disabled={code.length !== CODE_LENGTH || verifying}>
+				<Button className="w-full" onClick={() => verify()} disabled={code.length !== CODE_LENGTH || verifying || codeLocked}>
 					{verifying ? (
 						<>
 							<Loader2 className="me-2 size-4 animate-spin" aria-hidden="true" />
@@ -193,7 +211,7 @@ export function VerifyEmailStep({
 						t("verify")
 					)}
 				</Button>
-				<Button variant="ghost" className="w-full" onClick={resend} disabled={resending || cooldown > 0 || verifying}>
+				<Button variant="ghost" className="w-full" onClick={resend} disabled={resending || cooldown > 0 || verifying || resendLocked}>
 					{cooldown > 0 ? t("resendIn", { seconds: cooldown }) : t("resend")}
 				</Button>
 			</div>
