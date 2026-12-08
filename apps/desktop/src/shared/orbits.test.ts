@@ -21,7 +21,7 @@ describe("Orbit commands", () => {
 			.toEqual({ type: "create", name: "Checkout", goal: "Own checkout", lead: { harness: "claude", model: "claude-opus-5-5", accountId: "sub-1" }, workers: { harness: "phaseo", model: "openai/gpt-6.2", accountId: "api-1" } });
 	});
 	it("refuses unknown harnesses, empty goals and bad snooze times", () => {
-		expect(() => validateOrbitCommand({ type: "create", name: "A", goal: "B", lead: { harness: "antigravity", model: "x" } })).toThrow("Unknown harness");
+		expect(() => validateOrbitCommand({ type: "create", name: "A", goal: "B", lead: { harness: "grok", model: "x" } })).toThrow("Unknown harness");
 		expect(() => validateOrbitCommand({ type: "create", name: "A", goal: " ", lead: { harness: "codex", model: "x" } })).toThrow("Invalid goal");
 		expect(() => validateOrbitCommand({ type: "snooze", id: "o1", requestId: "r1", until: "tomorrow" })).toThrow("Invalid until");
 	});
