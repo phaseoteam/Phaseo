@@ -769,7 +769,25 @@ describe("buildProviderSections", () => {
 			}),
 		]);
 
-		provider.pricing_rules = provider.pricing_rules.slice(0, 2);
+		provider.pricing_rules = [search, {
+			...search,
+			id: "web-search-v2-priority",
+			priority: 200,
+			effective_from: "2026-12-16T08:00:00.000Z",
+			effective_to: null,
+		}, {
+			...search,
+			id: "web-search-v2-fallback",
+			priority: 100,
+			price_per_unit: 4,
+			effective_from: "2026-12-16T08:00:00.000Z",
+			effective_to: null,
+		}];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toBeUndefined();
+
+		provider.pricing_rules = [search, { ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null }];
 		expect(
 			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
 		).toBeUndefined();

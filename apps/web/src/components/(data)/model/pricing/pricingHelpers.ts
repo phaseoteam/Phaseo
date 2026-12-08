@@ -1154,7 +1154,13 @@ export function buildProviderSections(
 
         // Show the first scheduled rule that actually changes the price. A
         // later version that repeats today's price is not an upcoming change.
+        // Rules are sorted by start time, then priority, so only the first rule
+        // at each start time takes effect.
+        const seenStarts = new Set<number | null>();
         for (const upcomingRule of upcomingRules) {
+            const startMs = toMs(upcomingRule.effective_from);
+            if (seenStarts.has(startMs)) continue;
+            seenStarts.add(startMs);
             const change = buildUpcomingChange(upcomingRule, currentRules);
             if (!change) continue;
             if (change.trend === "flat") continue;
