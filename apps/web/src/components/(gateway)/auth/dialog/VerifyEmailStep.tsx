@@ -1,14 +1,20 @@
 // "Check your email" in the auth dialog: after an email sign-up (or a sign-in on an account that
 // was never confirmed), the person types the 6-digit code from the confirmation email. Unlike
 // the email's link this works on any device, and it signs them in here.
-import { useEffect, useMemo, useState, type ElementType } from "react";
+import { useEffect, useState, type ElementType } from "react";
 import { ExternalLink, Loader2, MailCheck } from "lucide-react";
-import { inboxLinksFor } from "@/lib/auth/emailInboxLinks";
+import {
+	FALLBACK_PROVIDERS,
+	consumerProvider,
+	emailDomain,
+	inboxLinks,
+	type InboxProvider,
+} from "@/lib/auth/emailInboxLinks";
 import { useTranslations } from "@/i18n/react";
 import type { PublicLocale } from "@/i18n/routing";
 import { Button } from "@/components/ui/button";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { resendEmailCode, verifyEmailCode } from "@/features/sign-up/actions";
+import { lookupInboxProviders, resendEmailCode, verifyEmailCode } from "@/features/sign-up/actions";
 import { openAuthDialog } from "./authDialogStore";
 
 /** Supabase Auth's email OTP length (Authentication > Sign In / Providers > Email). */
@@ -35,7 +41,26 @@ export function VerifyEmailStep({
 	Heading: ElementType;
 }) {
 	const t = useTranslations("Auth.verifyEmail");
-	const inboxLinks = useMemo(() => inboxLinksFor(email), [email]);
+	// Known consumer domains name their webmail; other domains are looked up from their MX
+	// records (no buttons until that answers, so they never flash in and change).
+	const knownProvider = consumerProvider(email);
+	const [lookedUp, setLookedUp] = useState<{ domain: string; providers: InboxProvider[] } | null>(null);
+	const domain = emailDomain(email);
+	useEffect(() => {
+		if (knownProvider || !domain) return;
+		let cancelled = false;
+		lookupInboxProviders({ data: { domain } })
+			.then((result) => result.providers ?? FALLBACK_PROVIDERS)
+			.catch(() => FALLBACK_PROVIDERS)
+			.then((providers) => {
+				if (!cancelled) setLookedUp({ domain, providers });
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [knownProvider, domain]);
+	const providers = knownProvider ? [knownProvider] : lookedUp?.domain === domain ? lookedUp.providers : [];
+	const links = inboxLinks(providers, email);
 	const [code, setCode] = useState("");
 	const [verifying, setVerifying] = useState(false);
 	const [resending, setResending] = useState(false);
@@ -106,8 +131,8 @@ export function VerifyEmailStep({
 				<p className="break-all text-sm font-medium text-foreground" dir="ltr">
 					{email}
 				</p>
-				<div className="mt-2 flex flex-wrap justify-center gap-2">
-					{inboxLinks.map((link) => (
+				<div className="mt-2 flex min-h-7 flex-wrap justify-center gap-2">
+					{links.map((link) => (
 						<Button key={link.provider} variant="outline" size="sm" asChild>
 							<a href={link.href} target="_blank" rel="noopener noreferrer">
 								{link.logo ? (

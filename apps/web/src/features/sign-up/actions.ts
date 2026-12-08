@@ -6,6 +6,7 @@ import { resolveAuthCallbackUrl } from '@/lib/auth/authOrigin'
 import { sanitizeReturnUrl } from '@/lib/auth/return-url'
 import { finalizePostLogin } from '@/lib/auth/post-login'
 import { sendConfirmationEmail } from '@/lib/server/confirmationEmail'
+import { lookupMailProviders } from '@/lib/server/mailProviderLookup'
 import {
 	buildLocalizedAuthPath,
 	readAuthLocale,
@@ -157,6 +158,12 @@ export const verifyEmailCode = createServerFn({ method: "POST" })
 			return { error: 'workspace-setup' as const }
 		}
 	});
+
+/** The webmail a custom email domain uses, from its MX records, for the inbox buttons. */
+export const lookupInboxProviders = createServerFn({ method: "POST" })
+	.middleware([serverAction])
+	.validator((input: { domain: string }) => input)
+	.handler(async ({ data: input }) => ({ providers: await lookupMailProviders(String(input.domain ?? '')) }));
 
 /** Sends a new confirmation email, with a fresh code (lib/server/confirmationEmail.ts). */
 export const resendEmailCode = createServerFn({ method: "POST" })
