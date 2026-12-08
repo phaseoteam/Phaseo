@@ -64,7 +64,8 @@ import { CursorAdapter } from "./cursorAdapter";
 import type { ImportedConversation } from "./taskImport";
 import { finalResponse, retiredHarnesses, retiredHarnessNotice, type Attachment } from "../shared/workspace";
 import { feedFences, type FenceState } from "./markdownFences";
-import { chatMcpConnections, mcpInScope, supportsSavedMcp, type McpCommand, type McpConnection, type McpOAuthStatus } from "../shared/mcp";
+import { chatMcpConnections, mcpInScope, publicMcpConnection, supportsSavedMcp, type McpCommand, type McpConnection, type McpOAuthStatus } from "../shared/mcp";
+import type { PluginConnection } from "./agentPlugins/service";
 import type { TerminalAuthentication, TerminalAuthRequest } from "./terminalAuth";
 import { checkoutSubmodules, createGitWorktree, ownedWorktreeRoots, removeGitWorktree, worktreeRoot } from "./gitWorktrees";
 import { captureCheckpoint, checkpointChanges, restoreCheckpoint } from "./gitCheckpoints";
@@ -1162,7 +1163,11 @@ export class WorkspaceRuntime {
 			await closePhaseoMcpConnection(target.id);
 			this.broadcast(); return this.store.getOverview();
 		}
-		const connection = command.connection; const workspace = this.store.getOverview(); const previous = workspace.mcpConnections.find(value => value.id === connection.id);
+		const workspace = this.store.getOverview(); const previous = workspace.mcpConnections.find(value => value.id === command.connection.id);
+		// A plugin's server keeps what the plugin set (its command, env and folder); Settings changes its name, on/off and sign-in.
+		const owned = this.store.getMcpConnections().find(value => value.id === command.connection.id && value.plugin);
+		if (command.connection.plugin && !owned) throw new Error("This server no longer belongs to a plugin.");
+		const connection: McpConnection = owned ? (owned.transport === "stdio" ? { ...owned, name: command.connection.name, enabled: command.connection.enabled, archived: command.connection.archived, projectId: command.connection.projectId } : command.connection.transport === "http" ? { ...command.connection, url: owned.url, plugin: owned.plugin, ...(owned.transport === "http" && owned.oauth?.required ? { oauth: { ...command.connection.oauth, required: true } } : {}) } : owned) : command.connection;
 		if (connection.projectId && !workspace.projects.some(project => project.id === connection.projectId)) throw new Error("Project no longer exists.");
 		if (!previous && workspace.mcpConnections.length >= 100) throw new Error("The workspace supports up to 100 MCP connections.");
 		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "antigravity"].includes(task.harness) && ((!connection.projectId || task.projectId === connection.projectId) || (previous && (!previous.projectId || task.projectId === previous.projectId))))) throw new Error("Stop affected tasks before changing their MCP connections.");
@@ -1175,6 +1180,29 @@ export class WorkspaceRuntime {
 		// Servers kept warm between turns would otherwise outlive the settings that started them.
 		await closePhaseoMcpConnection(connection.id);
 		this.broadcast(); return this.store.getOverview();
+	}
+	/**
+	 * Saves the MCP connections an Agent Plugin brings (agentPlugins/service.ts) and archives ones it no longer has. They
+	 * keep their sign-in across reinstalls (stable IDs). Turns already running keep the servers they started with.
+	 */
+	async syncPluginMcp(key: string, wanted: PluginConnection[]) {
+		const existing = this.store.getMcpConnections().filter(connection => connection.plugin?.key === key);
+		for (const { connection: declared, headers, clientSecret } of wanted) {
+			const previous = existing.find(value => value.id === declared.id);
+			// A server someone turned off under MCP servers stays off while its plugin stays on.
+			const connection: McpConnection = previous && !previous.archived ? { ...declared, enabled: previous.enabled, ...(previous.projectId ? { projectId: previous.projectId } : {}) } : declared;
+			const withHeaders = await this.mcpHeaders.save(connection, headers, previous);
+			const sameClient = previous?.transport === "http" && connection.transport === "http" && previous.oauth?.clientId === connection.oauth?.clientId && previous.oauth?.clientSecret;
+			let stored = await this.mcpOAuth.save(withHeaders, sameClient ? undefined : clientSecret, previous);
+			// Servers that need a sign-in but never answer 401 (Google's) say so up front, so Settings asks for one.
+			if (stored.transport === "http" && connection.transport === "http" && connection.oauth?.status === "needs-sign-in" && !stored.oauth?.status) stored = { ...stored, oauth: { ...stored.oauth, status: "needs-sign-in" } };
+			const changed = JSON.stringify(previous ? publicMcpConnection(previous) : undefined) !== JSON.stringify(publicMcpConnection(stored));
+			if (!changed) continue;
+			this.store.saveMcp(stored); this.mcpChecks.delete(stored.id); this.mcpRevisions.set(stored.id, (this.mcpRevisions.get(stored.id) ?? 0) + 1);
+			await closePhaseoMcpConnection(stored.id);
+		}
+		for (const old of existing) if (!wanted.some(value => value.connection.id === old.id) && !old.archived) { this.store.saveMcp({ ...old, enabled: false, archived: true }); await closePhaseoMcpConnection(old.id); }
+		this.broadcast();
 	}
 	async importTask(command: Extract<WorkspaceCommand, { type: "create-task" }>, conversation: ImportedConversation): Promise<{ workspace: WorkspaceOverview; taskId: string }> {
 		const execution = this.performImport(command, conversation); this.imports.add(execution);

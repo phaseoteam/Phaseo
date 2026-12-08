@@ -4,6 +4,7 @@ import { spawnNative } from "./nativeProcess";
 import { nativeAccountEnvironment } from "./nativeAccountEnvironment";
 import type { Account } from "../shared/workspace";
 import type { NativeAction, NativeActionCatalog } from "../shared/nativeActions";
+import { pluginSkillRoots } from "./agentPlugins/registry";
 
 export function codexNativeActionCatalog(value: unknown, cwd: string): NativeActionCatalog {
  if (!value || typeof value !== "object" || !Array.isArray((value as { data?: unknown }).data)) throw new Error("OpenAI returned an invalid skill catalog.");
@@ -35,6 +36,7 @@ export async function codexNativeActions(cwd: string, signal: AbortSignal, accou
  try {
   if (signal.aborted) { abort(); signal.throwIfAborted(); }
   await rpc.request("initialize", { clientInfo: { name: "phaseo_desktop", title: "Phaseo", version: "0.1.0" }, capabilities: { experimentalApi: true } }, 15000); rpc.notify("initialized");
+  const pluginRoots = pluginSkillRoots(); if (pluginRoots.length) await rpc.request("skills/extraRoots/set", { extraRoots: pluginRoots }, 15000).catch(() => undefined);
   return codexNativeActionCatalog(await rpc.request("skills/list", { cwds: [cwd], forceReload: true }, 15000), cwd);
  } finally { signal.removeEventListener("abort", abort); rpc.close(); child.stdin.end(); child.kill(); }
 }

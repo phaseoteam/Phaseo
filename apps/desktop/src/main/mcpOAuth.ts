@@ -141,7 +141,10 @@ export async function discoverOAuth(fetchImpl: Fetch, serverUrl: string, challen
 	let metadata: AuthorizationServer | undefined;
 	for (const candidate of authorizationServerCandidates(issuer)) if ((metadata = await getJson<AuthorizationServer>(fetchImpl, candidate, signal))) break;
 	if (!metadata) throw new Error("The server doesn't publish its sign-in details.");
-	if (metadata.issuer !== issuerId) throw new Error("The server's sign-in details name a different issuer.");
+	// Google's resource metadata names "https://accounts.google.com/" and its own metadata "https://accounts.google.com":
+	// the same origin-only issuer, differing by the root path's slash. Anything else must match exactly.
+	const originIssuer = (value: string) => { const url = safeUrl(value); return url && url.pathname === "/" && !url.search && !url.hash ? url.origin : value; };
+	if (metadata.issuer !== issuerId && originIssuer(metadata.issuer) !== originIssuer(issuerId)) throw new Error("The server's sign-in details name a different issuer.");
 	if (!stringList(metadata.code_challenge_methods_supported) || !stringList(metadata.token_endpoint_auth_methods_supported) || !stringList(metadata.scopes_supported)) throw new Error("The server's sign-in details are malformed.");
 	for (const key of ["authorization_endpoint", "token_endpoint", "registration_endpoint", "revocation_endpoint"] as const) if (metadata[key] !== undefined && !safeUrl(metadata[key])) throw new Error("The server's sign-in uses an address that isn't HTTPS.");
 	if (!safeUrl(metadata.authorization_endpoint) || !safeUrl(metadata.token_endpoint)) throw new Error("The server doesn't publish its sign-in details.");
@@ -312,7 +315,9 @@ export class McpOAuth {
 			}
 			const pkce = pkcePair(), state = randomBytes(24).toString("base64url"), scope = connection.oauth?.scope ?? challenge?.scope ?? scopes?.join(" ");
 			const authorization = new URL(metadata.authorization_endpoint);
-			for (const [key, value] of Object.entries({ response_type: "code", client_id: client.clientId, redirect_uri: listener.redirectUri, code_challenge: pkce.challenge, code_challenge_method: "S256", state, resource, ...scope ? { scope } : {} })) authorization.searchParams.set(key, value);
+			// Google gives a refresh token only for offline access, and again only on a fresh consent; without one the sign-in lasts an hour.
+			const google = new URL(metadata.authorization_endpoint).hostname === "accounts.google.com" ? { access_type: "offline", prompt: "consent" } : {};
+			for (const [key, value] of Object.entries({ response_type: "code", client_id: client.clientId, redirect_uri: listener.redirectUri, code_challenge: pkce.challenge, code_challenge_method: "S256", state, resource, ...scope ? { scope } : {}, ...google })) authorization.searchParams.set(key, value);
 			await this.open(authorization.href);
 			const params = await new Promise<URLSearchParams>((resolve, reject) => { const stop = () => reject(abortError()); if (aborted.aborted) stop(); aborted.addEventListener("abort", stop, { once: true }); listener!.result.then(resolve, reject); });
 			// Anything that reaches the listener without this sign-in's state (another page, a forged link) ends it.
@@ -457,7 +462,9 @@ export class McpOAuth {
 			const result = await probeMcp(this.fetchImpl, connection.url, headers);
 			// A 401 without a Bearer challenge counts only if the server publishes protected-resource metadata.
 			if (result.status === 401 && (result.challenge || await findProtectedResource(this.fetchImpl, connection.url).then(Boolean, () => false))) return status === "expired" ? "expired" : "needs-sign-in";
-			return result.status < 400 ? undefined : status;
+			// A server known to need a sign-in (a plugin said so) may answer without 401, as Google's do.
+			if (result.status < 400) return connection.oauth?.required ? status === "expired" ? "expired" : "needs-sign-in" : undefined;
+			return status;
 		} catch (error) { return error instanceof McpSignInExpiredError ? "expired" : status; }
 	}
 

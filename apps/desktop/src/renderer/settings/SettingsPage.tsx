@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Activity, ArrowLeft, FileDiff, FolderTree, GitBranch, Globe, ListTodo, MessageSquare, Wrench, Bell, Bot, Cable, CircleDot, FlaskConical, FolderGit2, GitMerge, GitPullRequest, Keyboard, Gauge, NotebookPen, Palette, Plug, MonitorSmartphone, RefreshCw, Search, SlidersHorizontal, UserRound } from "lucide-react";
+import { Activity, ArrowLeft, FileDiff, FolderTree, GitBranch, Globe, ListTodo, MessageSquare, Wrench, Bell, Bot, Cable, CircleDot, FlaskConical, FolderGit2, GitMerge, GitPullRequest, Keyboard, Gauge, NotebookPen, Palette, Plug, Puzzle, MonitorSmartphone, RefreshCw, Search, SlidersHorizontal, UserRound } from "lucide-react";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { ScrollArea } from "../components/ui/scroll-area";
@@ -16,6 +16,7 @@ import { AppearanceSettings } from "./AppearanceSettings";
 import { Accounts } from "../views/Accounts";
 import { Agents } from "../views/Agents";
 import { McpConnections } from "../views/McpConnections";
+import { Plugins } from "../views/Plugins";
 import { ProjectSettingsPage } from "./ProjectSettings";
 import { settingsProject } from "../../shared/projectSettings";
 import { FactorySettingsPage } from "../factory/settings/FactorySettingsPage";
@@ -46,6 +47,7 @@ const groups: { label: string; pages: Entry[] }[] = [
 	] },
 	{ label: "Integrations", pages: [
 		{ id: "agents", label: "Agents", icon: <Bot />, keywords: "codex claude code opencode pi grok build cursor acp install update version health check check interval sign-in status models refresh how often" },
+		{ id: "plugins", label: "Plugins", icon: <Puzzle />, keywords: "plugins agent plugins marketplace install skills extensions gmail google calendar phaseo cursor codex claude" },
 		{ id: "mcp", label: "MCP servers", icon: <Plug />, keywords: "tools model context protocol connections" },
 		{ id: "phone", label: "Remote access", icon: <MonitorSmartphone />, keywords: "phone mobile app pair qr code tailscale wi-fi lan remote access phaseo connect relay devices" },
 		{ id: "outside-agents", label: "Outside agents", icon: <Cable />, keywords: "mcp server claude code codex terminal token local loopback external agents drive chats" },
@@ -123,6 +125,7 @@ export function SettingsPage() {
 		{settings === "appearance" && <AppearanceSettings />}
 		{settings === "agents" && <Agents />}
 		{settings === "project" && <ProjectSettingsPage />}
+		{settings === "plugins" && <Plugins />}
 		{settings === "mcp" && <McpConnections />}
 		{settings === "code-hosts" && <CodeHostSettings />}
 		{settings === "issue-trackers" && <IssueTrackerSettings />}

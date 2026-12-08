@@ -153,14 +153,26 @@ import type { ProcessOwner } from "./diagnostics/processTable";
 import { span } from "./diagnostics/tracer";
 import { resolveUpdateFeedUrl } from "./updateFeed";
 import { createDesktopAnalytics } from "./appAnalytics";
+import { AgentPluginService } from "./agentPlugins/service";
+import { setAgentPlugins } from "./agentPlugins/registry";
+import { phaseoOAuthClients } from "./agentPlugins/oauthClients";
+import { validateAgentPluginCommand } from "../shared/agentPlugins";
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
+/**
+ * The plugins that ship with the app, next to dist/: found from this bundle, not app.getAppPath(), which is the scripts
+ * folder when a script launches the bundle. Packaged, they are unpacked from the archive (forge.config.cjs) so they can be
+ * listed and read like any folder.
+ */
+const bundledPluginsDirectory = () => path.join(currentDirectory, "..", "..", "plugins").replace(/([\\/])app\.asar([\\/])/, (_match, before: string, after: string) => `${before}app.asar.unpacked${after}`);
 const preloadPath = path.join(currentDirectory, "../preload/index.cjs");
 const rendererPath = path.join(currentDirectory, "../renderer/index.html");
 const developmentUrl = app.isPackaged ? undefined : process.env.PHASEO_DESKTOP_DEV_URL;
 const applicationIcon = path.join(app.getAppPath(), "assets", `icon-${developmentUrl ? "development" : "production"}.png`);
 const updateFeedUrl = resolveUpdateFeedUrl(app.isPackaged, process.env);
 let workspaceRuntime: WorkspaceRuntime;
+/** Installed Agent Plugins and marketplaces (agentPlugins/service.ts); started once the workspace runtime exists. */
+let agentPlugins: AgentPluginService | undefined;
 let appAnalytics: ReturnType<typeof createDesktopAnalytics> | undefined;
 process.on("uncaughtExceptionMonitor", error => appAnalytics?.error(error, "main"));
 ipcMain.handle("desktop:analytics", (event, message: unknown) => {
@@ -329,6 +341,17 @@ ipcMain.handle("workspace:save-preferences", (event, value: unknown) => { if (!s
 ipcMain.handle("workspace:mcp", (event, value: unknown) => {
 	if (!senderWindow(event)) throw new Error("Invalid MCP request.");
 	return workspaceRuntime.mcp(validateMcpCommand(value));
+});
+ipcMain.handle("workspace:plugins", async (event, value: unknown) => {
+	const window = senderWindow(event);
+	if (!window || shutdownStarted || !agentPlugins) throw new Error("Plugins are unavailable.");
+	const command = validateAgentPluginCommand(value);
+	if (command.type === "install-local") {
+		const result = await dialog.showOpenDialog(window, { properties: ["openDirectory"], title: "Choose a plugin folder", buttonLabel: "Install plugin" });
+		if (result.canceled || !result.filePaths[0]) return agentPlugins.overview();
+		return agentPlugins.command({ type: "install-local", path: result.filePaths[0] });
+	}
+	return agentPlugins.command(command);
 });
 ipcMain.handle("workspace:terminals", event => {
 	if (!senderWindow(event)) throw new Error("Invalid terminal request.");
@@ -634,7 +657,7 @@ app.on("before-quit", event => {
 	const deadline = setTimeout(() => { console.error("Shutdown timed out; quitting anyway."); stopTracing(); shutdownComplete = true; app.exit(0); }, 10_000);
 	// Factory saves its running stages as interrupted before the runtime stops their threads.
 	const factoryClosed = (factoryService?.shutdown() ?? Promise.resolve()).catch(() => { console.error("Factory shutdown failed."); });
-	void Promise.allSettled([factoryClosed.then(() => Promise.allSettled([outsideAgents?.stop(), phoneService?.stop()])).then(() => workspaceRuntime.close()).catch(() => { console.error("Workspace shutdown failed."); }), harnessUpdate?.completed, agentInstaller.settle(), closeBackgroundCommands(), closePhaseoMcpPool(), appAnalytics?.close()]).finally(() => { clearTimeout(deadline); stopTracing(); shutdownComplete = true; app.quit(); });
+	void Promise.allSettled([factoryClosed.then(() => Promise.allSettled([outsideAgents?.stop(), phoneService?.stop()])).then(() => workspaceRuntime.close()).catch(() => { console.error("Workspace shutdown failed."); }), harnessUpdate?.completed, agentInstaller.settle(), closeBackgroundCommands(), closePhaseoMcpPool(), appAnalytics?.close(), agentPlugins?.close()]).finally(() => { clearTimeout(deadline); stopTracing(); shutdownComplete = true; app.quit(); });
 });
 
 ipcMain.handle("workspace:sign-in", async (event, id: unknown) => {
@@ -1647,6 +1670,11 @@ app.whenReady().then(() => {
 	workspaceRuntime = new WorkspaceRuntime(workspaceDirectory, undefined, vault);
 	// MCP sign-ins open in the person's browser, and only for addresses the sign-in found (https, see mcpOAuth.ts).
 	workspaceRuntime.mcpOAuth.open = url => { if (new URL(url).protocol !== "https:" && !/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error("The sign-in page must use HTTPS."); return shell.openExternal(url); };
+	// Plugins' MCP servers are saved as MCP connections; bundled plugins ship in the app's plugins folder.
+	const plugins = agentPlugins = new AgentPluginService({ root: path.join(app.getPath("userData"), "plugins"), bundledRoot: bundledPluginsDirectory(), mcp: { syncPluginConnections: (key, connections) => workspaceRuntime.syncPluginMcp(key, connections) }, oauthClients: phaseoOAuthClients, secrets: { get: id => vault.get(id), set: (id, value) => vault.set(id, value), remove: id => vault.remove(id) } });
+	plugins.onChange = () => { const overview = plugins.overview(); for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:plugins-changed", overview); };
+	setAgentPlugins(plugins);
+	void plugins.start().then(() => plugins.onChange?.(), error => { console.error("Plugins could not start.", error); });
 	const trackerService = new IssueTrackers(workspaceDirectory, { vault: { set: (id, value) => vault.set(id, value), get: id => vault.get(id), remove: id => vault.remove(id) } });
 	issueTrackers = trackerService; workspaceRuntime.issueTrackers = { resolve: url => trackerService.resolve(url) };
 	appAnalytics = createDesktopAnalytics(workspaceDirectory, app.isPackaged);

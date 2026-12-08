@@ -40,7 +40,8 @@ module.exports = {
 	packagerConfig: {
 		icon: path.join(__dirname, "assets", "icon-production"),
 		prune: false,
-		asar: { unpack: "**/node_modules/{node-pty,@cursor/sdk-*}/**" },
+		// Bundled Agent Plugins are unpacked so the plugin service can list and read them like any folder.
+		asar: { unpack: "{**/node_modules/{node-pty,@cursor/sdk-*}/**,plugins/**}" },
 		appBundleId: "app.phaseo.desktop",
 		appCategoryType: "public.app-category.developer-tools",
 		name: "Phaseo",

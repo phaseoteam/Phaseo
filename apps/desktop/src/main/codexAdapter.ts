@@ -17,6 +17,7 @@ import { orchestrationInstructions } from "../shared/orchestration";
 import { mcpApprovalRequest, respondMcpElicitation } from "./mcpElicitation";
 import { confirmCodexNativeAction } from "./codexNativeActions";
 import type { NativeAction } from "../shared/nativeActions";
+import { pluginSkillRoots } from "./agentPlugins/registry";
 
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 /** request_user_input questions, field by field: Codex's isOther (an own answer) and isSecret (a masked one) included. */
@@ -100,6 +101,8 @@ export class CodexAdapter implements AgentAdapter {
 		try {
 			await rpc.request("initialize", { clientInfo: { name: "phaseo_desktop", title: "Phaseo", version: "0.1.0" }, capabilities: { experimentalApi: true } });
 			rpc.notify("initialized");
+			// Enabled Agent Plugins' skills. Runtime-only in Codex (never written to its config); older Codex versions lack it.
+			const pluginRoots = pluginSkillRoots(); if (pluginRoots.length) await rpc.request("skills/extraRoots/set", { extraRoots: pluginRoots }, 15000).catch(() => undefined);
 			if (task.serviceTier) {
 				const catalog = await readCodexModels(rpc);
 				if (!catalog.find(value => task.model === "default" ? value.default : value.id === task.model)?.serviceTiers?.some(value => value.id === task.serviceTier)) throw new Error("Codex no longer offers the selected speed.");

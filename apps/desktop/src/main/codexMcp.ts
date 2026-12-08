@@ -1,13 +1,13 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { Task } from "../shared/workspace";
-import { nativeMcpName, type McpConnection } from "../shared/mcp";
+import { nativeMcpName, type McpConnection, stdioEnvironment } from "../shared/mcp";
 import type { JsonRpc } from "./jsonRpc";
 
 /** Servers Codex should start for this task: everything enabled in scope, or only the orchestration server in Chat. */
 export const codexMcpEnabled = (connection: McpConnection, task: Pick<Task, "projectId" | "mode">) => connection.enabled && !connection.archived && (connection.orchestration || (task.mode !== "chat" && (!connection.projectId || connection.projectId === task.projectId)));
 export function codexMcpConfig(connections: McpConnection[], task: Pick<Task, "projectId" | "mode">) {
 	return Object.fromEntries(connections.map(connection => [`mcp_servers.${nativeMcpName(connection)}`, {
-		...(connection.transport === "stdio" ? { command: connection.executable, args: connection.arguments, env: { ELECTRON_RUN_AS_NODE: "1" } } : { url: connection.url, ...(connection.headers ? { http_headers: connection.headers } : {}) }),
+		...(connection.transport === "stdio" ? { command: connection.executable, args: connection.arguments, env: stdioEnvironment(connection), ...(connection.cwd ? { cwd: connection.cwd } : {}) } : { url: connection.url, ...(connection.headers ? { http_headers: connection.headers } : {}) }),
 		// Codex's default 60 s tool timeout would cut wait_thread short; it waits up to an hour.
 		// Phaseo asks the person itself before any orchestration tool that needs it (orchestratorMcp.ts), so Codex asking again
 		// ("Allow phaseo_…?") on every call would only double the prompts.
