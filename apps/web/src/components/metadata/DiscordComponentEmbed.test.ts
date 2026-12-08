@@ -298,10 +298,10 @@ describe("Discord component embed", () => {
 			"mancer", "medaibase", "meituan", "meta", "microsoft", "mindai", "minimax",
 			"mistral", "moonshotai", "morph", "naver-hyperclova", "nex-agi", "nous",
 			"nousresearch", "nvidia", "openai", "opencompass", "orcarouter", "ornith",
-			"perplexity", "phala", "poolside", "prime-intellect", "qwen", "reka", "relace",
+			"perplexity", "phala", "poolside", "prime-intellect", "qwen", "recursive", "reka", "relace",
 			"runway", "sakana", "sapiens-ai", "sentence-transformers", "snowflake",
 			"sourceful", "spacex-ai", "speakleash", "stability-ai", "stealth", "stepfun",
-			"suno", "tencent", "thedrummer", "thinking-machines", "undi95", "upstage",
+			"subquadratic", "suno", "tencent", "thedrummer", "thinking-machines", "undi95", "upstage",
 			"venice", "vercel", "voyage", "windsurf", "writer", "xiaomi", "z-ai", "zyphra",
 		];
 		const knownLogos = organisationIds
