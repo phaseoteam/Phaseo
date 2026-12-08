@@ -7,19 +7,17 @@ param(
 $ErrorActionPreference = "Stop"
 $config = "wrangler.toml"
 $worker = "phaseo-gateway"
+# Provider keys are not listed here: they reach the Worker in GATEWAY_PROVIDER_KEYS (and _2, _3),
+# built from Infisical /provider-keys by scripts/build-provider-key-bundle.mjs. Listing a key here
+# would upload it as a secret of its own, which costs one of the Worker's 200 bindings.
 $globalSecretNames = @(
-    "DOUBLEWORD_API_KEY",
-    "TYPESAFE_API_KEY",
-    "LIQUID_AI_API_KEY",
-    "SILICONFLOW_API_KEY",
-    "OPENROUTER_API_KEY",
     "DISCORD_WEBHOOK_NEW_MODELS_PUBLIC",
     "DISCORD_ROLE_ID",
     "CLOUDFLARE_API_TOKEN",
     "CLOUDFLARE_ACCOUNT_ID"
 )
+$optionalGlobalSecretNames = @("PHALA_BASE_URL", "PRIMALABS_BASE_URL", "GATEWAY_PROVIDER_KEYS", "GATEWAY_PROVIDER_KEYS_2", "GATEWAY_PROVIDER_KEYS_3", "LG_EXAONE_PLATFORM", "LG_EXAONE_BASE_URL")
 $temporarySecretsFile = $null
-$optionalGlobalSecretNames = @("PERPLEXITY_API_KEY", "EMPIRIOLABS_API_KEY", "SCALEDOWN_API_KEY", "REFLECTION_API_KEY", "PARTICLE_AI_API_KEY", "TENCENT_CLOUD_TOKENHUB_API_KEY", "PHALA_API_KEY", "PHALA_BASE_URL", "PRIMALABS_API_KEY", "PRIMALABS_BASE_URL", "GATEWAY_PROVIDER_KEYS", "LG_EXAONE_PLATFORM", "LG_EXAONE_BASE_URL")
 $deployApiToken = [Environment]::GetEnvironmentVariable("CLOUDFLARE_DEPLOY_API_TOKEN")
 $deployAccountId = [Environment]::GetEnvironmentVariable("CLOUDFLARE_DEPLOY_ACCOUNT_ID")
 $previousApiToken = $env:CLOUDFLARE_API_TOKEN

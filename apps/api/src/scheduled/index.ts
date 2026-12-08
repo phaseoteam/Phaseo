@@ -6,6 +6,7 @@ import { createJobObserver } from "@/observability/jobs";
 
 import type { GatewayBindings } from "@/runtime/env";
 import { clearRuntime, configureRuntime, getSupabaseAdmin } from "@/runtime/env";
+import { readProviderSecret } from "@/runtime/provider-key-bundle";
 import {
 	DEFAULT_MODEL_DISCOVERY_SHARD_SIZE,
 	DEFAULT_MODEL_DISCOVERY_CONCURRENCY,
@@ -621,10 +622,15 @@ async function handleLowBalanceEmailScheduledEvent(env: GatewayBindings): Promis
 	}
 }
 
+// The raw Worker env holds only real bindings; the key may instead arrive in GATEWAY_PROVIDER_KEYS.
+function hasAnthropicKey(env: GatewayBindings): boolean {
+	return Boolean(readProviderSecret("ANTHROPIC_API_KEY", env as unknown as Record<string, unknown>)?.trim());
+}
+
 // Copies Anthropic's restrictions and bans of workspace user profiles onto the stored rows every
 // 15 minutes; Anthropic sends no webhooks for them. Needs the gateway's Anthropic key.
 async function handleAnthropicUserProfileEnforcementScheduledEvent(env: GatewayBindings): Promise<void> {
-	if (!env.ANTHROPIC_API_KEY?.trim()) return;
+	if (!hasAnthropicKey(env)) return;
 	configureRuntime(env);
 	try {
 		const { syncAnthropicUserProfileEnforcement } = await import("@core/anthropic-user-profiles");
@@ -945,7 +951,7 @@ export async function handleScheduledEvent(event: ScheduledController, env: Gate
 					console.error("spend_block_reconcile_scheduled_failed", serializeError(error));
 				}
 				try {
-					await jobs.run("anthropic_user_profile_enforcement", () => handleAnthropicUserProfileEnforcementScheduledEvent(env), Boolean(env.ANTHROPIC_API_KEY?.trim()));
+					await jobs.run("anthropic_user_profile_enforcement", () => handleAnthropicUserProfileEnforcementScheduledEvent(env), hasAnthropicKey(env));
 				} catch (error) {
 					console.error("anthropic_user_profile_enforcement_scheduled_failed", serializeError(error));
 				}

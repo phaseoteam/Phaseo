@@ -5,7 +5,15 @@ import { MODEL_DISCOVERY_PROVIDERS } from "@pipeline/model-discovery/providers";
 import { BINDING_KEYS } from "./env.binding-keys";
 import { getBindings } from "./env";
 import { OPENAI_COMPAT_CONFIG } from "@providers/openai-compatible/config";
-import { isBundleFillableName, parseProviderKeyBundle, PROVIDER_KEY_NAMES, readBundledProviderKey, readProviderSecret } from "./provider-key-bundle";
+import {
+	GATEWAY_PROVIDER_KEYS_PART_BINDINGS,
+	GLOBAL_PROVIDER_KEY_NAMES,
+	isBundleFillableName,
+	parseProviderKeyBundle,
+	PROVIDER_KEY_NAMES,
+	readBundledProviderKey,
+	readProviderSecret,
+} from "./provider-key-bundle";
 import { setupRuntimeFromEnv, teardownTestRuntime } from "../../tests/helpers/runtime";
 
 afterEach(teardownTestRuntime);
@@ -140,5 +148,88 @@ describe("PROVIDER_KEY_NAMES (what the deploy job loads)", () => {
 			.map((config) => config.apiKeyEnv)
 			.filter((name): name is string => Boolean(name) && !bindingKeys.has(name!) && !listed.has(name!));
 		expect(missing).toEqual([]);
+	});
+});
+
+describe("GATEWAY_PROVIDER_KEYS parts (_2, _3)", () => {
+	it("reads keys from every part, and an earlier part wins a name clash", () => {
+		const bindings = {
+			GATEWAY_PROVIDER_KEYS: JSON.stringify({ A_API_KEY: "a1", SHARED_API_KEY: "first" }),
+			GATEWAY_PROVIDER_KEYS_2: JSON.stringify({ B_API_KEY: "b2", SHARED_API_KEY: "second" }),
+			GATEWAY_PROVIDER_KEYS_3: JSON.stringify({ C_API_KEY: "c3" }),
+		};
+		expect(readBundledProviderKey("A_API_KEY", bindings)).toBe("a1");
+		expect(readBundledProviderKey("B_API_KEY", bindings)).toBe("b2");
+		expect(readBundledProviderKey("C_API_KEY", bindings)).toBe("c3");
+		expect(readBundledProviderKey("SHARED_API_KEY", bindings)).toBe("first");
+	});
+
+	it("works with only a later part set, and a malformed part drops only its own keys", () => {
+		expect(readBundledProviderKey("B_API_KEY", { GATEWAY_PROVIDER_KEYS_2: JSON.stringify({ B_API_KEY: "b2" }) })).toBe("b2");
+		const bindings = { GATEWAY_PROVIDER_KEYS: "{oops", GATEWAY_PROVIDER_KEYS_2: JSON.stringify({ B_API_KEY: "b2" }) };
+		expect(readBundledProviderKey("B_API_KEY", bindings)).toBe("b2");
+	});
+
+	it("fills unset bindings from a later part in the gateway runtime, and a binding still wins", () => {
+		setupRuntimeFromEnv({
+			OPENAI_API_KEY: "from-binding",
+			GATEWAY_PROVIDER_KEYS: JSON.stringify({ SAIL_API_KEY: "sail-1" }),
+			GATEWAY_PROVIDER_KEYS_2: JSON.stringify({ X_AI_API_KEY: "xai-2", OPENAI_API_KEY: "from-bundle" }),
+		});
+		const bindings = getBindings() as unknown as Record<string, unknown>;
+		expect(bindings.SAIL_API_KEY).toBe("sail-1");
+		expect(bindings.X_AI_API_KEY).toBe("xai-2");
+		expect(bindings.OPENAI_API_KEY).toBe("from-binding");
+	});
+
+	it("never treats a part binding as a key to fill", () => {
+		for (const name of GATEWAY_PROVIDER_KEYS_PART_BINDINGS) {
+			expect(BINDING_KEYS).toContain(name);
+			expect(isBundleFillableName(name)).toBe(false);
+		}
+	});
+});
+
+describe("GLOBAL_PROVIDER_KEY_NAMES (bundled for the global Worker only)", () => {
+	it("lists only credential-shaped names, once each, none already in the shared list", () => {
+		expect(new Set(GLOBAL_PROVIDER_KEY_NAMES).size).toBe(GLOBAL_PROVIDER_KEY_NAMES.length);
+		const shared = new Set(PROVIDER_KEY_NAMES);
+		for (const name of GLOBAL_PROVIDER_KEY_NAMES) {
+			expect(isBundleFillableName(name), name).toBe(true);
+			expect(shared.has(name), name).toBe(false);
+		}
+	});
+});
+
+describe("build-provider-key-bundle.mjs", () => {
+	// A variable path keeps tsc from resolving the untyped .mjs module.
+	const scriptPath: string = "../../scripts/build-provider-key-bundle.mjs";
+	const load = () => import(/* @vite-ignore */ scriptPath);
+
+	it("packs keys into parts under the byte limit, first fit, and reports what did not fit", async () => {
+		const { packParts } = await load();
+		const bundle = { A_API_KEY: "a".repeat(40), B_API_KEY: "b".repeat(40), C_API_KEY: "c".repeat(10) };
+		const { parts, skipped } = packParts(bundle, { maxParts: 2, maxBytes: 90 });
+		expect(parts.map((part: Record<string, string>) => Object.keys(part))).toEqual([["A_API_KEY", "C_API_KEY"], ["B_API_KEY"]]);
+		expect(skipped).toEqual([]);
+		for (const part of parts) expect(JSON.stringify(part).length).toBeLessThanOrEqual(90);
+
+		const capped = packParts(bundle, { maxParts: 1, maxBytes: 90 });
+		expect(capped.parts).toHaveLength(1);
+		expect(capped.skipped).toEqual(["B_API_KEY"]);
+	});
+
+	it("bundles the global-only names for the global Worker and never for the regional ones", async () => {
+		const { namesForTarget } = await load();
+		expect(namesForTarget("regional")).toEqual([...PROVIDER_KEY_NAMES]);
+		expect(namesForTarget("global")).toEqual([...PROVIDER_KEY_NAMES, ...GLOBAL_PROVIDER_KEY_NAMES]);
+		expect(() => namesForTarget("eu")).toThrow();
+	});
+
+	it("keeps each part under Cloudflare's 5 KB secret limit and uses no more parts than there are bindings", async () => {
+		const { MAX_PART_BYTES, MAX_PARTS, PART_BINDINGS } = await load();
+		expect(MAX_PART_BYTES).toBeLessThan(5000);
+		expect(PART_BINDINGS).toEqual([...GATEWAY_PROVIDER_KEYS_PART_BINDINGS]);
+		for (const max of Object.values(MAX_PARTS) as number[]) expect(max).toBeLessThanOrEqual(PART_BINDINGS.length);
 	});
 });
