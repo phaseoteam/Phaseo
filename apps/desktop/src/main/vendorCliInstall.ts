@@ -88,7 +88,8 @@ export async function runVendorInstall(harness: VendorCliHarness, options: { sig
 		const code = await new Promise<number | null>((resolve, reject) => {
 			child.once("error", () => reject(new Error(`Could not run the ${name} installer.`)));
 			settle = () => resolve(null);
-			child.once("close", value => resolve(value));
+			// Once a cancel or timeout has started, only the finished tree kill settles the install.
+			child.once("close", value => { if (!stopped) resolve(value); });
 		});
 		if (stopped) throw new Error(stopped);
 		if (code !== 0) throw new Error(`The ${name} installer failed (exit code ${code ?? "unknown"}).`);

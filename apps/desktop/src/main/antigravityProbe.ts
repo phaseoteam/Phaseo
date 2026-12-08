@@ -55,10 +55,12 @@ export async function antigravityProbe(account: Account, signal: AbortSignal = A
  * answered with (sign-in, protocol, version) are kept as they are.
  */
 export function earlyAntigravityExit(error: unknown, state: { closed: boolean; answered: boolean; aborted: boolean }, explain: (error: unknown) => unknown = explainAntigravityFailure) {
-	if (state.aborted || state.answered) return error;
-	// Writing to a closed pipe (EPIPE, ECONNRESET) can reject before stdout ends or the exit event arrives.
-	const pipeClosed = error instanceof Error && (["EPIPE", "ECONNRESET"].includes(String((error as NodeJS.ErrnoException).code)) || /EPIPE|ECONNRESET|connection closed|stopped during the account check/i.test(error.message));
-	if (!pipeClosed && (error instanceof RequestError || error instanceof AgentInputRejectedError || !state.closed)) return error;
+	// Errors agy answered with (protocol, sign-in, version) are never read as a closed pipe, whatever their wording.
+	if (state.aborted || state.answered || error instanceof RequestError || error instanceof AgentInputRejectedError) return error;
+	// Writing to a closed pipe (EPIPE, ECONNRESET) can reject before stdout ends or the exit event arrives; the SDK's own
+	// close is exactly "ACP connection closed", and the exit handler's is this file's own message.
+	const pipeClosed = error instanceof Error && (["EPIPE", "ECONNRESET"].includes(String((error as NodeJS.ErrnoException).code)) || error.message === "ACP connection closed" || error.message === "Antigravity stopped during the account check.");
+	if (!pipeClosed && !state.closed) return error;
 	return explain(new Error("Antigravity stopped before it answered. Check its installation and try again.", { cause: error }));
 }
 

@@ -67,6 +67,20 @@ describe("vendor install scripts", () => {
 		finishKill();
 		await expect(run).rejects.toThrow("Installation cancelled.");
 	});
+	it("doesn't end when the shell closes after a cancel, until the tree kill has finished", async () => {
+		const controller = new AbortController();
+		let finishKill: () => void = () => {};
+		const killTree = vi.fn(() => new Promise<void>(resolve => { finishKill = resolve; }));
+		const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() });
+		let ended = false;
+		const run = runVendorInstall("codex", { signal: controller.signal, cwd: "/", platform: "win32", env: {}, spawn: (() => child) as unknown as typeof spawn, killTree }).catch(error => { ended = true; throw error; });
+		controller.abort();
+		child.emit("close", 1);
+		await new Promise(resolve => setTimeout(resolve, 20));
+		expect(ended).toBe(false);
+		finishKill();
+		await expect(run).rejects.toThrow("Installation cancelled.");
+	});
 	it("stops the process tree when the script takes too long", async () => {
 		const killTree = vi.fn(async () => {});
 		const stuck = (() => Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() })) as unknown as typeof spawn;
@@ -178,6 +192,10 @@ describe("Antigravity account check closing early", () => {
 		expect(earlyAntigravityExit(closed, { closed: true, answered: true, aborted: false }, explain)).toBe(closed);
 		const protocol = new RequestError(-32603, "Internal error");
 		expect(earlyAntigravityExit(protocol, { closed: true, answered: false, aborted: false }, explain)).toBe(protocol);
+		// A protocol error that happens to mention a closed connection is still agy's own answer.
+		const oauth = new RequestError(-32603, "OAuth connection closed");
+		expect(earlyAntigravityExit(oauth, { closed: false, answered: false, aborted: false }, explain)).toBe(oauth);
+		expect(earlyAntigravityExit(new Error("Upstream connection closed"), { closed: false, answered: false, aborted: false }, explain)).toHaveProperty("message", "Upstream connection closed");
 		const other = new Error("Antigravity uses an unsupported ACP protocol version.");
 		expect(earlyAntigravityExit(other, { closed: false, answered: false, aborted: false }, explain)).toBe(other);
 	});
