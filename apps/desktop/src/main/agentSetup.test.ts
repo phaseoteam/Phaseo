@@ -47,15 +47,28 @@ describe("vendor install scripts", () => {
 		const controller = new AbortController(), calls: unknown[][] = [];
 		// A child that never closes: only the tree kill and the end of the wait can unstick the install.
 		const stuck = ((...args: unknown[]) => { calls.push(args); return Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() }); }) as unknown as typeof spawn;
-		const killTree = vi.fn();
+		const killTree = vi.fn(async () => {});
 		const run = runVendorInstall("antigravity", { signal: controller.signal, cwd: "/", platform: "linux", spawn: stuck, killTree });
 		controller.abort();
 		await expect(run).rejects.toThrow("Installation cancelled.");
 		expect(killTree).toHaveBeenCalledOnce();
 		expect(calls[0][2]).toMatchObject({ detached: true });
 	});
+	it("waits for the tree kill to finish before the install ends", async () => {
+		const controller = new AbortController();
+		let finishKill: () => void = () => {};
+		const killTree = vi.fn(() => new Promise<void>(resolve => { finishKill = resolve; }));
+		const stuck = (() => Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() })) as unknown as typeof spawn;
+		let ended = false;
+		const run = runVendorInstall("codex", { signal: controller.signal, cwd: "/", platform: "win32", env: {}, spawn: stuck, killTree }).catch(error => { ended = true; throw error; });
+		controller.abort();
+		await new Promise(resolve => setTimeout(resolve, 20));
+		expect(ended).toBe(false);
+		finishKill();
+		await expect(run).rejects.toThrow("Installation cancelled.");
+	});
 	it("stops the process tree when the script takes too long", async () => {
-		const killTree = vi.fn();
+		const killTree = vi.fn(async () => {});
 		const stuck = (() => Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() })) as unknown as typeof spawn;
 		await expect(runVendorInstall("codex", { signal: new AbortController().signal, cwd: "/", platform: "win32", env: {}, spawn: stuck, killTree, timeoutMs: 10 })).rejects.toThrow("took too long");
 		expect(killTree).toHaveBeenCalledOnce();
@@ -120,6 +133,8 @@ describe("choosing which agy runs", () => {
 	it("finds agy on a POSIX PATH only as a real executable file", () => {
 		expect(findExecutableOnPath("agy", "/usr/bin:/home/a/.local/bin", file => file === "/home/a/.local/bin/agy")).toBe("/home/a/.local/bin/agy");
 		expect(findExecutableOnPath("agy", "/usr/bin:/bin", () => false)).toBeUndefined();
+		// A relative PATH entry comes back absolute, so a chat started in another folder runs the same file.
+		expect(findExecutableOnPath("agy", "bin:/usr/bin", file => file === "/opt/phaseo/bin/agy", "/opt/phaseo")).toBe("/opt/phaseo/bin/agy");
 	});
 	it("uses Phaseo's copy when PATH has none or one too old, and the old one only as a last resort", async () => {
 		expect(await resolveAntigravityInstallation({ onPath: async () => undefined, pathVersion: async () => undefined, managed })).toEqual({ executable: "/data/agy", prefix: [], source: "managed", version: "1.5.30" });
@@ -149,6 +164,13 @@ describe("Antigravity account check closing early", () => {
 	it("explains a closed connection before initialize and authenticate answered, even before the exit event", () => {
 		expect((earlyAntigravityExit(new Error("ACP connection closed"), { closed: false, answered: false, aborted: false }, explain) as Error).message).toBe("node missing");
 		expect((earlyAntigravityExit(new Error("anything"), { closed: true, answered: false, aborted: false }, explain) as Error).message).toBe("node missing");
+	});
+	it("explains an EPIPE from authenticate that arrives before stdout ends or the child exits", () => {
+		const epipe = Object.assign(new Error("write EPIPE"), { code: "EPIPE" });
+		expect((earlyAntigravityExit(epipe, { closed: false, answered: false, aborted: false }, explain) as Error).message).toBe("node missing");
+		const reset = Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+		expect((earlyAntigravityExit(reset, { closed: false, answered: false, aborted: false }, explain) as Error).message).toBe("node missing");
+		expect(earlyAntigravityExit(epipe, { closed: false, answered: true, aborted: false }, explain)).toBe(epipe);
 	});
 	it("keeps cancellation, answered errors and errors after authenticate as they are", () => {
 		const closed = new Error("ACP connection closed");

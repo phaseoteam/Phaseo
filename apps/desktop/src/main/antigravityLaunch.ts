@@ -5,9 +5,16 @@ import type { Account } from "../shared/workspace";
 import { managedAntigravity, reportedAntigravityVersion, type ManagedAntigravity } from "./antigravityInstallation";
 import { resolveNativeCommand } from "./nativeProcess";
 
-/** The first executable file named `name` in PATH (POSIX), or undefined. */
-export function findExecutableOnPath(name: string, value = process.env.PATH ?? "", executable = (file: string) => { try { accessSync(file, constants.X_OK); return statSync(file).isFile(); } catch { return false; } }) {
-	for (const directory of value.split(":")) if (directory && executable(path.posix.join(directory, name))) return path.posix.join(directory, name);
+/**
+ * The first executable file named `name` in PATH (POSIX), as an absolute path, or undefined. A relative PATH entry is
+ * resolved against this app's folder now, since agy is later started from a temporary or project folder.
+ */
+export function findExecutableOnPath(name: string, value = process.env.PATH ?? "", executable = (file: string) => { try { accessSync(file, constants.X_OK); return statSync(file).isFile(); } catch { return false; } }, cwd = process.cwd()) {
+	for (const directory of value.split(":")) {
+		if (!directory) continue;
+		const candidate = path.posix.resolve(cwd, directory, name);
+		if (executable(candidate)) return candidate;
+	}
 	return undefined;
 }
 

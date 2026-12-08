@@ -53,17 +53,20 @@ type Spawn = typeof spawnProcess;
  * Stops the script and everything it started, as runHarnessUpdate does: taskkill /T on Windows, the process group
  * elsewhere (the script runs detached in its own group). Killing only the shell would leave a download running.
  */
-export function killProcessTree(child: ChildProcess, platform: NodeJS.Platform = process.platform) {
-	if (child.pid && platform === "win32" && child.exitCode === null) execFile("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, timeout: 5_000 }, error => { if (error) child.kill(); });
-	else if (child.pid && platform !== "win32") { try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } }
-	else child.kill();
+export function killProcessTree(child: ChildProcess, platform: NodeJS.Platform = process.platform): Promise<void> {
+	return new Promise(resolve => {
+		// Resolves once taskkill has finished, so nothing new starts while the old installer is still being stopped.
+		if (child.pid && platform === "win32" && child.exitCode === null) execFile("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, timeout: 5_000 }, error => { if (error) child.kill(); resolve(); });
+		else if (child.pid && platform !== "win32") { try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } resolve(); }
+		else { child.kill(); resolve(); }
+	});
 }
 
 /**
  * Runs a vendor's install script to the end, with no input (a script that asks a question reads end of file and stops)
  * and no window. Its output is read and dropped: errors are Phaseo's own plain messages, never script text.
  */
-export async function runVendorInstall(harness: VendorCliHarness, options: { signal: AbortSignal; cwd: string; platform?: NodeJS.Platform; env?: NodeJS.ProcessEnv; spawn?: Spawn; timeoutMs?: number; killTree?: (child: ChildProcess) => void }) {
+export async function runVendorInstall(harness: VendorCliHarness, options: { signal: AbortSignal; cwd: string; platform?: NodeJS.Platform; env?: NodeJS.ProcessEnv; spawn?: Spawn; timeoutMs?: number; killTree?: (child: ChildProcess) => Promise<void> }) {
 	const name = vendorCliNames[harness];
 	const platform = options.platform ?? process.platform, env = options.env ?? process.env;
 	const { command, args } = vendorInstallCommand(harness, platform, env);
@@ -74,10 +77,9 @@ export async function runVendorInstall(harness: VendorCliHarness, options: { sig
 	let settle: (() => void) | undefined;
 	const stop = (reason: string) => {
 		if (stopped) return; stopped = reason;
-		(options.killTree ?? (value => killProcessTree(value, platform)))(child);
-		// A grandchild that outlives the kill could hold the pipes open, so the wait ends here rather than on "close".
-		child.stdout?.destroy(); child.stderr?.destroy();
-		settle?.();
+		// A grandchild that outlives the kill could hold the pipes open, so the wait ends when the kill has finished
+		// rather than on "close".
+		void (options.killTree ?? (value => killProcessTree(value, platform)))(child).catch(() => {}).then(() => { child.stdout?.destroy(); child.stderr?.destroy(); settle?.(); });
 	};
 	const cancel = () => stop("Installation cancelled.");
 	options.signal.addEventListener("abort", cancel, { once: true });
