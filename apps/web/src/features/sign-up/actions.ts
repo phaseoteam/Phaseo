@@ -138,8 +138,10 @@ export const verifyEmailCode = createServerFn({ method: "POST" })
 		const code = String(input.code ?? '').replace(/\s+/g, '')
 		if (!email || !EMAIL_CODE_PATTERN.test(code)) return { error: 'invalid-code' as const }
 
-		// Guess limit per address (lib/server/emailCodeGuard.ts); refuses when it can't be checked.
-		const allowed = await emailCodeGuard(email, 'check')
+		// Guess limit per address (lib/server/emailCodeGuard.ts): reserve this try before asking
+		// Supabase, so simultaneous requests can't all slip under the limit. Refuses when the
+		// guard can't be reached.
+		const allowed = await emailCodeGuard(email, 'attempt')
 		if (allowed !== 'ok') return { error: guardError(allowed) }
 
 		const supabase = await createClient()
@@ -151,7 +153,8 @@ export const verifyEmailCode = createServerFn({ method: "POST" })
 				message: error?.message ?? 'no user',
 				code: (error as { code?: string } | null)?.code ?? null,
 			})
-			const after = await emailCodeGuard(email, 'fail')
+			// The try is already counted; say so now if it was the last one.
+			const after = await emailCodeGuard(email, 'check')
 			return { error: after === 'ok' || after === 'unavailable' ? ('invalid-code' as const) : guardError(after) }
 		}
 		await emailCodeGuard(email, 'success')

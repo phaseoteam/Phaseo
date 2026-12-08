@@ -3,7 +3,8 @@
 // apply per visitor: this caps wrong codes per address instead (5 per code sent, 20 a day).
 import { createAdminClient } from "@/utils/supabase/admin";
 
-export type EmailCodeGuardEvent = "check" | "fail" | "reset" | "success";
+/** attempt: reserve a try before checking a code (atomic); check: read only. */
+export type EmailCodeGuardEvent = "attempt" | "check" | "reset" | "success";
 /** "unavailable" when the guard could not be reached; callers refuse the check (fail closed). */
 export type EmailCodeGuardResult = "ok" | "too_many" | "daily_limit" | "unavailable";
 

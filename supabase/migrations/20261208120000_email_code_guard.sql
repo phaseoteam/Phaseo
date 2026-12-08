@@ -1,7 +1,7 @@
 -- Guess limits for sign-up confirmation codes.
 -- The phaseo.app "Check your email" step checks 6-digit codes with Supabase Auth from the web
 -- app's servers, so Auth's per-IP limit on code checks does not apply per visitor. This adds
--- our own: 5 wrong codes per code sent and 20 per address per UTC day.
+-- our own: 5 tries per code sent and 20 per address per UTC day, each reserved before the check.
 
 CREATE TABLE "private"."email_code_attempts" (
   "email"         text                     NOT NULL,
@@ -16,7 +16,7 @@ CREATE TABLE "private"."email_code_attempts" (
 ALTER TABLE "private"."email_code_attempts"
   ENABLE ROW LEVEL SECURITY;
 
-COMMENT ON TABLE "private"."email_code_attempts" IS 'Wrong sign-up confirmation codes per address (public.email_code_guard): at most 5 per code sent and 20 per UTC day. Supabase Auth only limits code checks per IP, and the web app checks codes from its own servers. Counts go back to zero once the address is confirmed.';
+COMMENT ON TABLE "private"."email_code_attempts" IS 'Tries at sign-up confirmation codes per address (public.email_code_guard), counted before each check: at most 5 per code sent and 20 per UTC day. Supabase Auth only limits code checks per IP, and the web app checks codes from its own servers. Counts go back to zero once the address is confirmed.';
 
 CREATE OR REPLACE FUNCTION public.email_code_guard (
   p_email text,
@@ -38,8 +38,10 @@ begin
   -- Called by the phaseo.app "Check your email" step (service role) around each check of a
   -- sign-up confirmation code. Returns 'ok', 'too_many' (this code: send a new one) or
   -- 'daily_limit' (this address: try again tomorrow).
-  --   check   - may the next code be checked?
-  --   fail    - a wrong code was entered
+  --   attempt - reserve one try before checking a code: counted up front in a single
+  --             statement, so concurrent checks queue on the row and can't pass the limits
+  --             together. 'ok' means this try may go ahead; otherwise nothing is counted.
+  --   check   - is a try left? (read only; used before sending a new code)
   --   reset   - a new code was sent (the per-code count restarts; the daily count stays)
   --   success - the address is confirmed (its counts go back to zero)
   if v_email = '' or position('@' in v_email) < 2 or char_length(v_email) > 320 then
@@ -51,7 +53,7 @@ begin
       set code_failures = 0, day_failures = 0, updated_at = now()
       where email = v_email;
     return 'ok';
-  elsif p_event = 'fail' then
+  elsif p_event = 'attempt' then
     insert into private.email_code_attempts as a (email, code_failures, day_start, day_failures, updated_at)
     values (v_email, 1, v_today, 1, now())
     on conflict (email) do update
@@ -59,7 +61,17 @@ begin
           day_failures = case when a.day_start = v_today then a.day_failures + 1 else 1 end,
           day_start = v_today,
           updated_at = now()
-    returning a.code_failures, a.day_failures into v_code_failures, v_day_failures;
+      where a.code_failures < v_per_code
+        and (case when a.day_start = v_today then a.day_failures else 0 end) < v_per_day
+    returning a.code_failures into v_code_failures;
+    if found then
+      return 'ok';
+    end if;
+    -- Out of tries: report which limit, without counting anything.
+    select a.code_failures, case when a.day_start = v_today then a.day_failures else 0 end
+      into v_code_failures, v_day_failures
+      from private.email_code_attempts a
+      where a.email = v_email;
   elsif p_event = 'reset' then
     update private.email_code_attempts a
       set code_failures = 0,

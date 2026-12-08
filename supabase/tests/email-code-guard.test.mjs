@@ -30,29 +30,37 @@ try {
   const email = 'Someone@Example.com';
   assert.equal(await guard(email, 'check'), 'ok', 'a new address may try');
 
-  // Five wrong codes use up this code; the fifth reports it.
-  for (let i = 1; i <= 4; i++) assert.equal(await guard(email, 'fail'), 'ok', `wrong code ${i}`);
-  assert.equal(await guard(email, 'fail'), 'too_many');
+  // Five tries per code, each reserved before the check; the sixth is refused and not counted.
+  for (let i = 1; i <= 5; i++) assert.equal(await guard(email, 'attempt'), 'ok', `try ${i}`);
+  assert.equal(await guard(email, 'attempt'), 'too_many');
   assert.equal(await guard(email, 'check'), 'too_many', 'no more checks on this code');
-  assert.deepEqual(await row('someone@example.com'), { code_failures: 5, day_failures: 5 }, 'stored lower-cased');
+  assert.deepEqual(await row('someone@example.com'), { code_failures: 5, day_failures: 5 }, 'stored lower-cased, refused tries not counted');
+
+  // A burst of simultaneous tries can't get past the limit: each is reserved in one statement.
+  const burst = 'burst@example.com';
+  const results = await Promise.all(Array.from({ length: 100 }, () => guard(burst, 'attempt')));
+  assert.equal(results.filter((r) => r === 'ok').length, 5, 'only 5 of 100 simultaneous tries go ahead');
+  assert.deepEqual(await row(burst), { code_failures: 5, day_failures: 5 });
 
   // A new code restarts the per-code count but not the daily one.
   assert.equal(await guard(email, 'reset'), 'ok');
   assert.equal(await guard(email, 'check'), 'ok');
   assert.deepEqual(await row('someone@example.com'), { code_failures: 0, day_failures: 5 });
 
-  // Twenty wrong codes in a day stop the address until tomorrow, even after new codes.
+  // Twenty tries in a day stop the address until tomorrow, even after new codes.
   for (let sent = 0; sent < 3; sent++) {
-    for (let i = 0; i < 5; i++) await guard(email, 'fail');
+    for (let i = 0; i < 5; i++) await guard(email, 'attempt');
     await guard(email, 'reset');
   }
   assert.equal(await guard(email, 'check'), 'daily_limit');
+  assert.equal(await guard(email, 'attempt'), 'daily_limit');
   assert.equal(await guard(email, 'reset'), 'daily_limit', 'a new code does not lift the daily limit');
+  assert.deepEqual(await row('someone@example.com'), { code_failures: 0, day_failures: 20 }, 'refused tries not counted');
 
   // A new UTC day starts the daily count again.
   await db.exec(`update private.email_code_attempts set day_start = day_start - 1`);
   assert.equal(await guard(email, 'check'), 'ok', 'yesterday does not count');
-  assert.equal(await guard(email, 'fail'), 'ok');
+  assert.equal(await guard(email, 'attempt'), 'ok');
   assert.deepEqual(await row('someone@example.com'), { code_failures: 1, day_failures: 1 });
 
   // Confirming resets the address.
