@@ -1,10 +1,8 @@
 import { closeMcpClient } from "./closeMcpClient";
 import { McpCallBudget } from "./mcpCallBudget";
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { Client, PriorDiscovery, StreamableHTTPClientTransport, Tool } from "@modelcontextprotocol/client";
 import { respondMcpElicitation } from "./mcpElicitation";
 import type { AgentCallbacks } from "./agentAdapter";
-import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import type { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { loadedMcpClientSdk, mcpClientSdk } from "./mcpSdk";
 import { createHash } from "node:crypto";
 import { defineTool, type AgentTool } from "@phaseo/agent-sdk";
@@ -21,6 +19,7 @@ type Server = { connection: McpConnection; client: Client; http?: StreamableHTTP
 /** Servers kept between a chat's turns, so each message does not start them again. */
 type Pooled = { connectionId: string; server: Promise<Server>; leases: number; idle?: ReturnType<typeof setTimeout>; broken: boolean };
 const pool = new Map<string, Pooled>();
+const legacyPrior: PriorDiscovery = { kind: "legacy" }, legacyServers = new Set<string>();
 /** How long an unused server stays up; 0 closes it as soon as its last turn ends. */
 export const phaseoMcpPool = { idleMs: 5 * 60_000 };
 
@@ -49,8 +48,10 @@ function disconnect(server: Server, callbacks?: AgentCallbacks) {
 async function startServer(connection: McpConnection, cwd: string, setupSignal: AbortSignal, turn: Server["turn"], track: (client: Client) => void): Promise<Server> {
  const elicit = Boolean(turn.callbacks?.onForm);
  // Already loaded (the usual case): no await, so the client exists as soon as the connection starts.
- const { Client, StdioClientTransport, getDefaultEnvironment, StreamableHTTPClientTransport, ElicitRequestSchema } = loadedMcpClientSdk() ?? await mcpClientSdk();
- const client = new Client({ name: "phaseo-desktop", version: "0.1.0" }, { capabilities: elicit ? { elicitation: { form: {}, url: {} } } : {} }); track(client);
+ const { Client, StdioClientTransport, getDefaultEnvironment, StreamableHTTPClientTransport, SdkError, SdkErrorCode } = loadedMcpClientSdk() ?? await mcpClientSdk();
+ // 'auto' probes with server/discover (MCP 2026-07-28) and falls back to the 2025 initialize handshake for older servers.
+ // On stdio the probe runs in a short-lived second copy of the server; a silent one there is a legacy server.
+ const client = new Client({ name: "phaseo-desktop", version: "0.1.0" }, { capabilities: elicit ? { elicitation: { form: {}, url: {} } } : {}, versionNegotiation: { mode: "auto", probe: connection.transport === "stdio" ? { timeoutMs: 10_000 } : {} } }); track(client);
  const server: Server = { connection, client, tools: [], prompts: false, resources: false, budgets: new Set(), waitingForms: 0, turn };
  if (elicit) {
   // A tool's deadline stops while a person answers its form or question, however long they take.
@@ -59,21 +60,36 @@ async function startServer(connection: McpConnection, cwd: string, setupSignal: 
    try { return await answer(); }
    finally { if (--server.waitingForms === 0) for (const budget of server.budgets) budget.resume(); }
   };
-  client.setRequestHandler(ElicitRequestSchema, (request, extra) => {
+  // One handler serves both eras: a 2025 server sends elicitation/create to the client; a 2026-07-28 server answers the
+  // call with input_required, and the client fulfils it through this handler, then retries the call with the answers.
+  client.setRequestHandler("elicitation/create", (request, ctx) => {
    const callbacks = server.turn.callbacks;
    if (!callbacks?.onForm) throw Error("No chat is using this server right now.");
    const formCallbacks = { ...callbacks,
     onForm: (...args: Parameters<NonNullable<AgentCallbacks["onForm"]>>) => waitingFor(() => callbacks.onForm!(...args)),
     ...(callbacks.onQuestion ? { onQuestion: (...args: Parameters<NonNullable<AgentCallbacks["onQuestion"]>>) => waitingFor(() => callbacks.onQuestion!(...args)) } : {}),
    };
-   return respondMcpElicitation({ ...request.params, serverName: connection.name }, formCallbacks, AbortSignal.any([server.turn.signal, extra.signal]));
+   return respondMcpElicitation({ ...request.params, serverName: connection.name }, formCallbacks, AbortSignal.any([server.turn.signal, ctx.mcpReq.signal]));
   });
  }
- const transport = connection.transport === "stdio"
+ const open = () => connection.transport === "stdio"
   ? new StdioClientTransport({ command: connection.executable, args: connection.arguments, cwd, env: { ...getDefaultEnvironment(), ELECTRON_RUN_AS_NODE: "1" }, stderr: "ignore", maxBufferSize: 2 * 1024 * 1024 })
   : new StreamableHTTPClientTransport(new URL(connection.url), { requestInit: { headers: connection.headers } });
+ // A server found to speak only the 2025 protocol isn't probed again (on stdio the probe starts it twice) until it fails.
+ const eraKey = createHash("sha256").update(JSON.stringify(connection.transport === "stdio" ? [connection.executable, connection.arguments, cwd] : [connection.url, connection.headers])).digest("hex");
+ let transport = open();
+ try { await client.connect(transport, { signal: setupSignal, timeout: 30000, ...(legacyServers.has(eraKey) ? { prior: legacyPrior } : {}) }); }
+ catch (error) {
+  legacyServers.delete(eraKey);
+  // The SDK falls back when the probe is refused (a 4xx or a JSON-RPC error), but not when a 2025 server fails it outright
+  // (HTTP 5xx, or a reply it can't read). Such a server still gets the 2025 handshake, once.
+  if (setupSignal.aborted || !(error instanceof SdkError && error.code === SdkErrorCode.EraNegotiationFailed)) throw error;
+  await client.close().catch(() => {});
+  transport = open();
+  await client.connect(transport, { signal: setupSignal, timeout: 30000, prior: legacyPrior });
+ }
  if (transport instanceof StreamableHTTPClientTransport) server.http = transport;
- await client.connect(transport, { signal: setupSignal, timeout: 30000 });
+ if (client.getProtocolEra() === "legacy") legacyServers.add(eraKey);
  const capabilities = client.getServerCapabilities();
  server.prompts = Boolean(capabilities?.prompts); server.resources = Boolean(capabilities?.resources);
  if (capabilities?.tools) {
@@ -112,7 +128,7 @@ function serverTools(server: Server, signal: AbortSignal) {
     if (!input || typeof input !== "object" || Array.isArray(input) || JSON.stringify(input).length > 1000000) throw Error("Invalid MCP tool arguments.");
     const budget = new McpCallBudget(); server.budgets.add(budget); if (server.waitingForms) budget.pause();
     try {
-     const result = await client.callTool({ name: tool.name, arguments: input as Record<string,unknown> }, undefined, { signal: AbortSignal.any([signal, ...(context.signal ? [context.signal] : []), budget.signal]), timeout: 2147483647 });
+     const result = await client.callTool({ name: tool.name, arguments: input as Record<string,unknown> }, { signal: AbortSignal.any([signal, ...(context.signal ? [context.signal] : []), budget.signal]), timeout: 2147483647 });
      if (JSON.stringify(result).length > 1000000) throw Error("MCP tool result exceeds the 1 MB limit.");
      if (result.isError) throw Error(`MCP tool returned an error: ${JSON.stringify(result.content).slice(0,5000)}`);
      return result;
