@@ -1777,7 +1777,7 @@ export class WorkspaceRuntime {
 				if (recovering) {
 					const own = message.attachments ?? [], older = selectedAttachments.filter(attachment => !own.some(value => value.id === attachment.id)).reverse();
 					let total = own.reduce((sum, attachment) => sum + attachment.size, 0); const kept = new Set<string>();
-					for (const attachment of older) { if (kept.has(attachment.id)) continue; if (total + attachment.size > 100 * 1024 * 1024) break; total += attachment.size; kept.add(attachment.id); }
+					for (const attachment of older) { if (kept.has(attachment.id)) continue; if (total + attachment.size > 100 * 1024 * 1024) continue; total += attachment.size; kept.add(attachment.id); }
 					selectedAttachments = [...own, ...older.filter(attachment => kept.delete(attachment.id))];
 				}
 				if (selectedAttachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");

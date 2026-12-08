@@ -68,7 +68,7 @@ describe("Claude chats whose saved conversation is gone", () => {
 			expect(seen[2].text).toBe("Later");
 		} finally { await runtime.close(); rmSync(root, { recursive: true, force: true }); }
 	});
-	it("carry this request's files first and only the most recent older files that fit the cap", async () => {
+	it("carry this request's files first, then the most recent older files that fit the cap, skipping ones that don't", async () => {
 		const root = mkdtempSync(path.join(tmpdir(), "phaseo-claude-files-"));
 		const seen: string[][] = [];
 		const adapter: AgentAdapter = { cancel: async () => {}, run: async (task, _cwd, _text, callbacks) => {
@@ -79,15 +79,16 @@ describe("Claude chats whose saved conversation is gone", () => {
 		try {
 			const id = (await runtime.command({ type: "create-task", harness: "claude", model: "default", mode: "chat" })).tasks[0].id;
 			const file = (name: string) => { const value = path.join(root, name); writeFileSync(value, name); return runtime.attachments.import(id, value); };
-			const [first, second, current] = [await file("first.txt"), await file("second.txt"), await file("current.txt")];
+			const [oldest, first, second, current] = [await file("oldest.txt"), await file("first.txt"), await file("second.txt"), await file("current.txt")];
 			// Two earlier files the chat records as 60 MB each: together over the 100 MB cap.
 			const large = (attachment: typeof first) => [{ ...attachment, size: 60 * 1024 * 1024 }];
 			const task = runtime.store.getTask(id); task.nativeSessionId = "dead"; task.status = "completed";
-			task.messages = [{ id: "m1", role: "user", text: "One", attachments: large(first), createdAt: "" }, { id: "m1:a", role: "assistant", text: "Ok", createdAt: "" }, { id: "m2", role: "user", text: "Two", attachments: large(second), createdAt: "" }, { id: "m2:a", role: "assistant", text: "Ok", createdAt: "" }];
+			task.messages = [{ id: "m0", role: "user", text: "Zero", attachments: [oldest], createdAt: "" }, { id: "m0:a", role: "assistant", text: "Ok", createdAt: "" }, { id: "m1", role: "user", text: "One", attachments: large(first), createdAt: "" }, { id: "m1:a", role: "assistant", text: "Ok", createdAt: "" }, { id: "m2", role: "user", text: "Two", attachments: large(second), createdAt: "" }, { id: "m2:a", role: "assistant", text: "Ok", createdAt: "" }];
 			runtime.store.saveTask(task);
 			await runtime.command({ type: "send", id, text: "Now", attachments: [current.id] });
 			await vi.waitFor(() => expect(runtime.store.getTask(id).messages.at(-1)?.text).toBe("Answer"));
-			expect(seen).toEqual([[current.id, second.id]]);
+			// The 60 MB first file no longer fits after second, but the small oldest one still does.
+			expect(seen).toEqual([[current.id, second.id, oldest.id]]);
 		} finally { await runtime.close(); rmSync(root, { recursive: true, force: true }); }
 	});
 });
