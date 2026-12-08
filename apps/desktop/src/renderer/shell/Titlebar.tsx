@@ -49,7 +49,7 @@ function UpdateReady() {
 }
 
 function AppMenu() {
-	const { select, openSettings, theme, setTheme } = useWorkspace();
+	const { select, openSettings, openWelcome, theme, setTheme } = useWorkspace();
 	const desktop = window.phaseoDesktop;
 	const update = useUpdateState();
 	const app = (action: DesktopAppAction) => void desktop?.performAppAction(action);
@@ -58,6 +58,7 @@ function AppMenu() {
 		<DropdownMenuContent align="end" className="w-60">
 			<DropdownMenuItem onClick={() => select(undefined)}>New chat<DropdownMenuShortcut>{shortcut("chat.new")}</DropdownMenuShortcut></DropdownMenuItem>
 			<DropdownMenuItem onClick={() => openSettings()}>Settings<DropdownMenuShortcut>{shortcut("settings.open")}</DropdownMenuShortcut></DropdownMenuItem>
+			<DropdownMenuItem onClick={openWelcome}>Set up agents</DropdownMenuItem>
 			<DropdownMenuSeparator />
 			<DropdownMenuSub>
 				<DropdownMenuSubTrigger>Theme</DropdownMenuSubTrigger>

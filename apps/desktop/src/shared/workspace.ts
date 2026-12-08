@@ -181,6 +181,26 @@ export type Task = {
 export type ProjectFolderState = "present" | "missing" | "removed";
 export type Workspace = { version: 1; projects: Project[]; accounts: Account[]; agents: AgentConnection[]; tasks: Task[]; mcpConnections: McpConnection[] };
 export type HarnessInstallation = { harness: Harness; installed: boolean; version?: string; error?: string; /** A newer published version, when Provider update checks is on. */ latestVersion?: string; maintenance?: { method: "npm" | "native" | "manual"; canUpdate: boolean } };
+/** The agents the Welcome page sets up. */
+export type SetupHarness = "claude" | "codex" | "antigravity";
+/** An install or update the Welcome page started, while it runs or after it ended. */
+export type AgentInstallProgress = { harness: SetupHarness; phase: "installing" | "downloading" | "extracting" | "verifying" | "done" | "failed"; downloadedBytes?: number; totalBytes?: number; error?: string };
+/** One agent on the Welcome page: whether its CLI is installed and signed in, and for Antigravity which copy runs. */
+export type AgentSetupState = {
+	harness: SetupHarness;
+	installed: boolean;
+	version?: string;
+	/** Antigravity only: the agy on PATH, or Phaseo's own copy. */
+	source?: "path" | "managed";
+	signedIn: boolean;
+	/** Antigravity only: a newer copy Phaseo can install; required when the one that runs is older than Phaseo needs. */
+	update?: { version?: string; required: boolean };
+	/** The CLI is there but its version check failed or timed out: Check again, not Install. */
+	checkFailed?: boolean;
+	/** Why Antigravity's version needs attention when no update can fix it, or why Phaseo's copy is offered. */
+	notice?: string;
+	error?: string;
+};
 /** One per-model setting a harness accepts, shown in the composer's settings menu. */
 export type ModelOptionDescriptor =
 	| { id: string; label: string; type: "select"; options: { id: string; label: string; description?: string; isDefault?: boolean }[] }
@@ -370,6 +390,13 @@ export type WorkspaceApi = {
 	updateHarness: (harness: "codex" | "claude" | "pi") => Promise<void>;
 	cancelHarnessUpdate: () => Promise<void>;
 	harnessUpdateStatus: () => Promise<"codex" | "claude" | "pi" | undefined>;
+	/** Claude Code, Codex and Antigravity for the Welcome page: installed, signed in, and any update for Phaseo's Antigravity copy. */
+	agentSetup: () => Promise<AgentSetupState[]>;
+	/** Installs an agent with its vendor's script (Antigravity falls back to Phaseo's own copy), or updates that copy. Resolves when it ends. */
+	installAgent: (harness: SetupHarness, action: "install" | "update") => Promise<void>;
+	/** The install running now, or the last one's result until another starts. */
+	agentInstallStatus: () => Promise<AgentInstallProgress | undefined>;
+	cancelAgentInstall: () => Promise<void>;
 	checkAgent: (agentId: string) => Promise<AgentStatus>;
 	mcp: (command: McpCommand) => Promise<WorkspaceOverview>;
 	models: (harness: Harness, accountId?: string, projectId?: string) => Promise<ModelOption[]>;

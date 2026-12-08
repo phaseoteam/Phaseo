@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { pickerProjects } from "../../shared/projectShelf";
 import { BookOpen, Box, Bug, Check, ChevronDown, CircleDot, Code2, Columns3, LoaderCircle, FolderOpen, FolderPlus, Gauge, GitFork, Lightbulb, ListChecks, PenLine, Plug, PowerOff, Search, ShieldCheck, UserRound } from "lucide-react";
 import { isFactoryWorktree } from "../../shared/factory/projects";
@@ -35,6 +35,9 @@ import { newChatDraftEvent, newChatDraftKey, newChatIssueKey, type NewChatIssueL
 import { useWorktreeTarget, WorktreeTargetControls } from "./WorktreeTarget";
 import { OutOfUsageOffer } from "./OutOfUsageOffer";
 
+// Loaded when first shown: most windows never need it.
+const Welcome = lazy(() => import("../views/Welcome").then(module => ({ default: module.Welcome })));
+
 const suggestions = [
 	{ icon: PenLine, label: "Write", prompt: "Help me write " },
 	{ icon: Search, label: "Research a topic", prompt: "Research and summarise what's known about " },
@@ -49,7 +52,7 @@ function greeting() {
 }
 
 export function NewChat() {
-	const { api, overview, ready, command, setOverview, setError, mode, select, openCompare, saveCompareGroup, newChatProjectId, setNewChatProjectId, openSettings, openUsage } = useWorkspace();
+	const { api, overview, ready, command, setOverview, setError, mode, select, openCompare, saveCompareGroup, newChatProjectId, setNewChatProjectId, openSettings, openUsage, welcome, welcomeSkipped, closeWelcome } = useWorkspace();
 	const [draft, setDraft] = usePersistedState(newChatDraftKey, "");
 	// "Start a chat" on the Issues page: the issue the new chat links once it exists.
 	const [issueLink, setIssueLink] = usePersistedState<NewChatIssueLink | undefined>(newChatIssueKey, undefined);
@@ -161,6 +164,7 @@ export function NewChat() {
 	// agent last time, and otherwise nothing, rather than a sign-in card that may vanish a moment later.
 	const signInUnknown = !known && !hasAgent && !hadAgent;
 	const needsSignIn = known && !hasAgent;
+	const showWelcome = needsSignIn && !welcomeSkipped;
 	const canSend = !busy && (!!message.text || attached.length > 0) && selections.length > 0 && !turnedOff && (!code || !!project) && (!fanOut || (!!worktree.createInWorktree && !triaging)) && (!triaging || (!!preparation && project?.id === preparation.projectId));
 
 	async function submit() {
@@ -223,7 +227,9 @@ export function NewChat() {
 
 	const addProject = () => { if (api) void api.chooseProject().then(state => { setOverview(state); const added = state.projects.find(value => !overview.projects.some(existing => existing.id === value.id)); if (added) setNewChatProjectId(added.id); }, reason => setError(errorText(reason))); };
 
-	if (signInUnknown) return <div className="h-full" />;
+	if (signInUnknown && !welcome) return <div className="h-full" />;
+	// The Welcome page sets up agents and Phaseo while none is signed in (a first launch), or when asked for.
+	if (welcome || showWelcome) return <Suspense fallback={<div className="h-full" />}><Welcome onClose={() => closeWelcome()} /></Suspense>;
 	if (needsSignIn) return <div className="flex h-full items-center justify-center p-8"><SignInCard onOpenSettings={() => openSettings("accounts")} /></div>;
 
 	const projectMenu = <DropdownMenu>

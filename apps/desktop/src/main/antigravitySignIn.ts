@@ -5,6 +5,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import type { Account } from "../shared/workspace";
 import { antigravityArgs, antigravityEnvironment, prepareAntigravityProfile, resolveAntigravityCommand } from "./antigravityLaunch";
+import { explainAntigravityFailure } from "./nodeRuntime";
 
 /** Where `agy acp --login` sends Google; that page shows a code the person pastes back. */
 const codeRedirect = "https://antigravity.google/oauth-callback";
@@ -68,7 +69,8 @@ export async function antigravitySignIn(account: Account, openUrl: (url: string)
 				}), error => { reject(error instanceof Error ? error : new Error("The sign-in page could not open.")); child.kill(); });
 			});
 			child.once("error", () => reject(new Error("Antigravity sign-in could not start. Install the Antigravity CLI (agy).")));
-			child.once("exit", code => code === 0 && pending && !signal.aborted ? resolve() : reject(new Error("Antigravity could not finish Google sign-in. Start sign-in again.")));
+			// Stopping before it printed a link means agy itself could not run, which a missing Node.js would explain.
+			child.once("exit", code => code === 0 && pending && !signal.aborted ? resolve() : reject(pending || signal.aborted ? new Error("Antigravity could not finish Google sign-in. Start sign-in again.") : explainAntigravityFailure(new Error("Antigravity stopped before showing a Google sign-in link. Check its installation and start sign-in again."))));
 			if (signal.aborted) cancel();
 		});
 	} finally { clearTimeout(deadline); signal.removeEventListener("abort", cancel); child.kill(); await rm(cwd, { recursive: true, force: true }).catch(() => {}); }
