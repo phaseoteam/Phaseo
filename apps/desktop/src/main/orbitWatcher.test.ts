@@ -60,8 +60,9 @@ describe("Orbit watches on MCP servers", () => {
 			expect(value.runtime.orbitScope(worker)).toBe(mine.id);
 			// The server shows in the Orbit's state block and orbit_read, and another Orbit doesn't see it.
 			const tools = value.runtime.threadTools(mine.homeTaskId).orbit!;
-			expect(tools.read().servers).toEqual([{ name: "Inbox", scope: "this Orbit", status: "not watched" }]);
-			expect(value.runtime.threadTools(other.homeTaskId).orbit!.read().servers).toEqual([]);
+			// It lists what the server offers to watch before watching anything, so the Orbit picks a real resource.
+			expect((await tools.read()).servers).toEqual([{ name: "Inbox", scope: "this Orbit", status: "not watched", offers: { resources: [{ uri: "inbox://unread", name: "unread" }], subscriptions: true, logAlerts: true } }]);
+			expect((await value.runtime.threadTools(other.homeTaskId).orbit!.read()).servers).toEqual([]);
 			expect(value.service.prompt(value.runtime.store.getTask(mine.homeTaskId))).toContain("MCP servers connected to you (their tools");
 			await expect(value.runtime.mcp({ type: "save", connection: { id: randomUUID(), name: "X", orbitId: "missing", enabled: true, transport: "http", url: "https://x.example/mcp" } })).rejects.toThrow("This Orbit no longer exists.");
 		} finally { await value.close(); }
@@ -79,8 +80,8 @@ describe("Orbit watches on MCP servers", () => {
 			const resource = await tools.watch({ server: "inbox", uri: "inbox://unread", note: "New mail to triage" });
 			expect(resource.watching).toBe("Inbox: when inbox://unread changes");
 			const alerts = await tools.watch({ server: "Inbox", level: "error" });
-			expect(tools.read().watches.map(watch => watch.kind)).toEqual(["resource", "messages"]);
-			expect(value.service.list()[0].watchStatus).toMatchObject({ [tools.read().watches[0].connectionId]: { state: "connected" } });
+			expect((await tools.read()).watches.map(watch => watch.kind)).toEqual(["resource", "messages"]);
+			expect(value.service.list()[0].watchStatus).toMatchObject({ [(await tools.read()).watches[0].connectionId]: { state: "connected" } });
 			const inbox = value.servers.at(-1)!;
 			expect([...inbox.subscribed]).toEqual(["inbox://unread"]);
 
@@ -104,9 +105,9 @@ describe("Orbit watches on MCP servers", () => {
 			await vi.waitFor(() => expect(value.texts.slice(paused).some(entry => entry.text.includes("Mailbox nearly full"))).toBe(true));
 
 			tools.unwatch(alerts.id);
-			expect(tools.read().watches).toHaveLength(1);
+			expect((await tools.read()).watches).toHaveLength(1);
 			// The person can add and remove the alerts watch from the details panel too.
-			await value.service.command({ type: "watch", id: orbit.id, watch: { connectionId: tools.read().watches[0].connectionId, kind: "messages", level: "warning" } });
+			await value.service.command({ type: "watch", id: orbit.id, watch: { connectionId: (await tools.read()).watches[0].connectionId, kind: "messages", level: "warning" } });
 			expect(value.runtime.store.orbits.get(orbit.id).watches).toHaveLength(2);
 		} finally { await value.close(); }
 	});

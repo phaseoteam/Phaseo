@@ -152,7 +152,7 @@ export type ThreadTools = {
 export type OrbitPlanUpdate = { id?: string; title?: string; status?: OrbitPlanStatus; note?: string; threadId?: string; pullRequest?: string; remove?: boolean };
 export type OrbitAsk = { kind: OrbitRequestKind; title: string; detail?: string; options?: string[]; recommended?: string; url?: string };
 export type OrbitAgentTools = {
-	read: () => { name: string; primary: boolean; job: string; profile: Record<string, unknown>; instructions: string; plan: OrbitPlanItem[]; memory: OrbitMemory[]; requests: OrbitRequest[]; teammates: { name: string; job: string; primary: boolean; paused: boolean; homeThreadId: string }[]; servers: OrbitServer[]; watches: (OrbitWatch & { server: string })[] };
+	read: () => Promise<{ name: string; primary: boolean; job: string; profile: Record<string, unknown>; instructions: string; plan: OrbitPlanItem[]; memory: OrbitMemory[]; requests: OrbitRequest[]; teammates: { name: string; job: string; primary: boolean; paused: boolean; homeThreadId: string }[]; servers: OrbitServer[]; watches: (OrbitWatch & { server: string })[] }>;
 	setJob: (job: string) => { job: string; saved: true };
 	/** Changes the Orbit's own name, picture, personality, autonomy, rules, check-in or alerts, when the person asks. */
 	customise: (change: Record<string, unknown>) => Promise<{ changed: string[]; profile: Record<string, unknown>; next?: string }>;
@@ -168,7 +168,8 @@ export type OrbitAgentTools = {
 	unwatch: (id: string) => { id: string; removed: true };
 };
 /** An MCP server an Orbit can use, as orbit_read shows it. */
-export type OrbitServer = { name: string; scope: "all" | "project" | "this Orbit"; status: string; error?: string };
+/** offers: what the server has to watch (its resources, and whether it supports subscriptions and log alerts). */
+export type OrbitServer = { name: string; scope: "all" | "project" | "this Orbit"; status: string; error?: string; offers?: { resources: { uri: string; name?: string; description?: string }[]; subscriptions: boolean; logAlerts: boolean; error?: string } };
 export type OrbitWatchRequest = { server: string; note?: string } & ({ uri: string; level?: undefined } | { uri?: undefined; level?: OrbitAlertLevel });
 
 export const waitDefaultMs = 10 * 60 * 1000, waitMaximumMs = 60 * 60 * 1000;

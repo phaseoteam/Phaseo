@@ -149,7 +149,7 @@ describe("Orbits", () => {
 			expect(value.runtime.store.orbits.get(second.id).primary).toBe(true);
 
 			const tools = value.runtime.threadTools(firstHome).orbit!;
-			expect(tools.read().teammates).toMatchObject([{ name: "Releases", primary: true, homeThreadId: secondHome }]);
+			expect((await tools.read()).teammates).toMatchObject([{ name: "Releases", primary: true, homeThreadId: secondHome }]);
 			await expect(tools.message("Nobody", "Hi")).rejects.toThrow("No Orbit named");
 			await tools.message("releases", "Hold the release until checkout is fixed.");
 			await vi.waitFor(() => expect(value.calls).toHaveLength(3));
@@ -175,7 +175,7 @@ describe("Orbits", () => {
 			expect(value.runtime.store.orbits.get(orbit.id).avatar).toEqual({ kind: "emoji", emoji: "🏁", color: "amber" });
 			await expect(tool.execute({ picture: { kind: "icon", icon: "Not An Icon", color: "blue" } })).rejects.toThrow("Invalid icon");
 			await expect(tool.execute({})).rejects.toThrow("at least one");
-			expect((value.runtime.threadTools(homeTaskId).orbit!.read().profile as { name: string }).name).toBe("Pit Wall");
+			expect(((await value.runtime.threadTools(homeTaskId).orbit!.read()).profile as { name: string }).name).toBe("Pit Wall");
 		} finally { await value.close(); }
 	});
 });

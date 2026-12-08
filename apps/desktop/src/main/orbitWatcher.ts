@@ -45,6 +45,8 @@ type Session = {
 	attempt: number; retry?: ReturnType<typeof setTimeout>; closed: boolean;
 	ready?: Promise<void>;
 };
+/** What orbit_read shows of a server, so the Orbit can watch the right thing. */
+export type OrbitServerOffers = { resources: { uri: string; name?: string; description?: string }[]; subscriptions: boolean; logAlerts: boolean; error?: string };
 type Pending = { alerts: OrbitAlert[]; dropped: number; timer?: ReturnType<typeof setTimeout>; lastSent: number };
 
 /**
@@ -56,6 +58,7 @@ type Pending = { alerts: OrbitAlert[]; dropped: number; timer?: ReturnType<typeo
 export class OrbitWatcher {
 	private readonly sessions = new Map<string, Session>();
 	private readonly pending = new Map<string, Pending>();
+	private readonly offered = new Map<string, { at: number; value: OrbitServerOffers }>();
 	private reconciling: Promise<void> = Promise.resolve();
 	private closed = false;
 	constructor(private readonly host: OrbitWatcherHost, private readonly transport: OrbitTransportFactory = defaultTransport, private readonly timing: OrbitWatcherTiming = defaultTiming) {}
@@ -69,6 +72,41 @@ export class OrbitWatcher {
 		for (const session of this.sessions.values()) if (session.orbitId === orbitId && session.problems.has(watchId)) return session.problems.get(watchId);
 		return undefined;
 	}
+	/**
+	 * What a server offers to watch: its resources (up to 50) and whether it supports subscriptions and log alerts. Uses the
+	 * open connection when there is one, or connects briefly. Kept for a minute so orbit_read doesn't restart a local server.
+	 */
+	async offers(orbit: Orbit, connection: McpConnection): Promise<OrbitServerOffers> {
+		const key = `${orbit.id}:${connection.id}:${signature(connection)}`, cached = this.offered.get(key);
+		if (cached && Date.now() - cached.at < 60_000) return cached.value;
+		const list = async (client: Client): Promise<OrbitServerOffers> => {
+			const capabilities = client.getServerCapabilities() ?? {};
+			const listed = capabilities.resources ? await client.listResources({}, { timeout: this.timing.readMs }).catch(() => undefined) : undefined;
+			return { resources: (listed?.resources ?? []).slice(0, 50).map(resource => ({ uri: resource.uri, ...resource.name && resource.name !== resource.uri ? { name: resource.name } : {}, ...resource.description ? { description: resource.description.slice(0, 200) } : {} })), subscriptions: Boolean(capabilities.resources?.subscribe), logAlerts: Boolean(capabilities.logging) };
+		};
+		let value: OrbitServerOffers;
+		const open = this.sessions.get(`${orbit.id}:${connection.id}`)?.client;
+		if (open) value = await list(open);
+		else {
+			const { Client } = await mcpClientSdk();
+			const client = new Client({ name: "phaseo-desktop-orbits", version: "0.1.0" }, { capabilities: {} });
+			let terminate: (() => Promise<void>) | undefined;
+			try {
+				const made = await this.transport(connection, this.host.directory(orbit));
+				terminate = made.terminate;
+				await client.connect(made.transport, { timeout: this.timing.readMs });
+				value = await list(client);
+			} catch (error) {
+				value = { resources: [], subscriptions: false, logAlerts: false, error: `Could not connect: ${error instanceof Error ? error.message : String(error)}`.slice(0, 300) };
+			} finally {
+				await terminate?.().catch(() => undefined);
+				await client.close().catch(() => undefined);
+			}
+		}
+		this.offered.set(key, { at: Date.now(), value });
+		return value;
+	}
+
 	/** Resource URIs the server lists (up to 50), to help an Orbit that named a wrong one. */
 	async resources(orbitId: string, connectionId: string): Promise<string[]> {
 		const client = this.sessions.get(`${orbitId}:${connectionId}`)?.client;

@@ -221,12 +221,15 @@ export class OrbitService {
 		if (!orbit || orbit.archived) return undefined;
 		const update = <T>(change: (value: Orbit) => T) => { const { result } = this.store.update(orbit.id, change); this.onChange(); return result; };
 		return {
-			read: () => {
+			read: async () => {
 				const value = this.store.get(orbit.id), servers = this.servers(value), status = this.watcher.status(value.id);
+				// What each server offers to watch, so the Orbit can pick a resource instead of guessing one.
+				const resolved = await this.runtime.resolvedMcpConnections(value.projectId, undefined, undefined, value.id).catch(() => []);
+				const offers = new Map(await Promise.all(servers.map(async server => { const connection = resolved.find(item => item.id === server.id && item.enabled); return [server.id, connection ? await this.watcher.offers(value, connection) : undefined] as const; })));
 				const serverName = (id: string) => servers.find(server => server.id === id)?.name ?? "(removed or turned off)";
 				return { name: value.name, primary: Boolean(value.primary), job: value.goal, profile: this.profile(value), instructions: value.instructions, plan: value.plan, memory: value.memory, requests: value.requests,
 					teammates: this.teammates(value).map(other => ({ name: other.name, job: other.goal, primary: Boolean(other.primary), paused: Boolean(other.paused), homeThreadId: other.homeTaskId })),
-					servers: servers.map((server): OrbitServer => ({ name: server.name, scope: server.orbitId ? "this Orbit" : server.projectId ? "project" : "all", status: status[server.id]?.state ?? "not watched", ...status[server.id]?.error ? { error: status[server.id].error } : {} })),
+					servers: servers.map((server): OrbitServer => ({ name: server.name, scope: server.orbitId ? "this Orbit" : server.projectId ? "project" : "all", status: status[server.id]?.state ?? "not watched", ...status[server.id]?.error ? { error: status[server.id].error } : {}, ...offers.get(server.id) ? { offers: offers.get(server.id) } : {} })),
 					watches: (value.watches ?? []).map(watch => ({ ...watch, server: serverName(watch.connectionId), ...this.watcher.problem(value.id, watch.id) ? { problem: this.watcher.problem(value.id, watch.id) } : {} })) };
 			},
 			watch: async (request: OrbitWatchRequest) => {
@@ -242,6 +245,12 @@ export class OrbitService {
 					const known = input.kind === "resource" ? await this.watcher.resources(current.id, server.id) : [];
 					this.removeWatch(current, watch.id); this.onChange();
 					throw new Error(`${problem}${known.length ? ` Resources it lists: ${known.join(", ")}.` : ""}`);
+				}
+				// Log alerts only cover warnings and errors: point at the resources that change when something new arrives.
+				if (input.kind === "messages") {
+					const connection = (await this.runtime.resolvedMcpConnections(current.projectId, undefined, undefined, current.id).catch(() => [])).find(item => item.id === server.id && item.enabled);
+					const offers = connection ? await this.watcher.offers(current, connection).catch(() => undefined) : undefined;
+					if (offers?.subscriptions && offers.resources.length) return { id: watch.id, watching: watchLabel(watch, server.name), note: `This only wakes you for the server's ${input.level} messages. To be woken when something changes (new mail, a new item), also watch one of its resources with uri: ${offers.resources.slice(0, 10).map(resource => resource.name ? `${resource.uri} (${resource.name})` : resource.uri).join(", ")}.` };
 				}
 				return { id: watch.id, watching: watchLabel(watch, server.name) };
 			},
