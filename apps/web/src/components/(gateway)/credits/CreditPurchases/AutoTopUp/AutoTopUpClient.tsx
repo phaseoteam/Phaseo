@@ -183,7 +183,7 @@ export default function AutoTopUpClient({
 				loading: text("disabling"),
 				success: text("disabledToast"),
 				error: text("disableFailed"),
-			});
+			}).unwrap();
 			setEnabled(false);
 			setOpen(false);
 			setHasChanges(false);
@@ -232,6 +232,7 @@ export default function AutoTopUpClient({
 					selectedPm && selectedPm !== "new" ? selectedPm : null,
 			};
 
+			// Sonner's toast.promise returns at once; unwrap() waits for the save (and any "Confirm it's you").
 			await toast.promise(
 				runWithStepUp(() => SetUpAutoTopUp({ data: {
 					balanceThreshold: payload.min_balance_nanos ?? 0,
@@ -243,7 +244,7 @@ export default function AutoTopUpClient({
 					success: text("enabledToast"),
 					error: text("saveFailed"),
 				}
-			);
+			).unwrap();
 
 			setEnabled(true);
 			setOpen(false);
