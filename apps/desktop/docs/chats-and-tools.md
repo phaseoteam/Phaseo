@@ -223,6 +223,15 @@ The separate **Grok CLI** agent (`grok`, the Grok command-line tool over ACP) is
 
 **Missing folders.** A chat whose project folder is gone from disk, or whose worktree was removed, shows a notice at its end. **Choose folder…** points the project at the folder you pick (it must exist, be a folder and belong to no other project; only projects, not worktrees, can be relinked), and the project's chats start fresh native sessions there. **Move to another project** opens the move dialog. Sending in such a chat is refused, as before.
 
+## Pop out
+
+**Pop out** (the chat's menu in the sidebar, in Code's thread list and in the chat's header) opens a chat in a window of its own: a slim title bar and the chat, with no sidebar or right pane. Choosing it again for a chat that is already out brings that window to the front.
+
+- The main window shows **Open in its own window** in the chat's place, with **Bring back here** (closes the other window) and **Show window**. Closing the other window brings the chat back too, and its title bar has **Bring back to the main window**, which also opens the chat there.
+- Each window loads the app and listens for the same workspace updates, so messages, status and settings stay in step. Where a window is (mode, open chat, panes) is its own: a popped-out window never moves the main window's place. Remembered values such as drafts and the theme follow the other window as they change.
+- Settings, Usage and other chats open in the main window. Archiving or deleting the chat closes its window.
+- A popped-out window remembers its size and place per chat (`thread-windows.json` in the app's data folder, the last 40 chats); a new chat opens at the last size. A place that is no longer on any screen is dropped. Closing the last main window closes the popped-out ones (`main/threadWindows.ts`).
+
 ## Mentions
 
 Type `@` anywhere in a message to mention a chat or a file. You can also drag a chat from the sidebar onto the composer: its chip goes in where you drop it, or at the caret if you drop it outside the text. Chats appear first, most recent first; in a project, files and folders follow, matched by name first and then by path, from the files Git tracks or would track (ignored files are skipped; outside Git, everything except `.git` and `node_modules`). A choice becomes a chip in the text where you typed it, and Backspace removes it whole. Attached and pasted files land as chips at the caret too. When you send, a file chip reaches the agent as `@path`, a chat chip as a reference it can read with `read_thread` (up to 10 per message), and attachments as attachments.
@@ -384,6 +393,14 @@ Your own messages render Markdown, keeping each line you typed as its own line. 
 - **Tables** with **Copy table** (as Markdown or CSV) under them, and **code blocks** with a wrap button for long lines.
 
 A long message of yours (over 600 characters or 8 lines) folds to its first lines; **Show full message** opens it.
+
+### Read aloud
+
+**Read aloud** in a reply's actions row reads the reply with a voice installed on the computer (the Web Speech API; nothing goes over the network). The reply is read as plain prose (`lib/readAloudText.ts`): Markdown marks are dropped, a code block is read as "Code block", links by their words and bare addresses as "a link", and table rows cell by cell. It is read a sentence at a time, and a long sentence in parts, as voices can stall on long text.
+
+- A small player above the message box shows while the reply is read: **Pause** and **Resume** (which starts the sentence again), **Stop reading**, and the speed from 0.75× to 2× (a new speed starts the sentence again). Switching chats or leaving the chat stops it, as does starting another reply.
+- The sentence being read is marked in the reply, and the word too when the voice reports words (Windows' built-in voices do), with the CSS Custom Highlight API. A sentence that is not on the page as written, such as a code block's mention, is not marked, and words inside numbers sometimes aren't.
+- **Settings → Chat → Read aloud** picks the voice from those installed (or the system default), with **Preview**, and the speed replies start at. Both are kept on this computer.
 
 Screen readers hear one short announcement when a turn starts, needs you or ends (Working, Needs approval, Needs your input, Done, Failed, Stopped), not every streamed word. Each message starts with a heading, so heading navigation moves between them.
 

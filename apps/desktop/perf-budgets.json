@@ -6,7 +6,7 @@
 	],
 	"bytes": {
 		"mainEagerBytes": 4382720,
-		"preloadBytes": 20480,
+		"preloadBytes": 22528,
 		"rendererInitialBytes": 2949120,
 		"rendererInitialGzipBytes": 880640
 	}

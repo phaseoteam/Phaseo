@@ -36,6 +36,7 @@ import { openTurnDiff } from "../panels/events";
 import { toolCallEdits } from "./toolCallDiff";
 import { useWorkspacePreferences } from "../lib/workspacePreferences";
 import { revealStreamingText } from "../lib/responseStreaming";
+import { ReadAloudButton } from "./ReadAloud";
 
 const planOutcomes = { implemented: "Implemented", revised: "Revision requested", declined: "Not implemented" } as const;
 
@@ -323,6 +324,7 @@ const Turn = memo(function Turn({ user, span, entries, usageActivities, live, co
 			{final?.kind === "message" && finalText && <div data-selectable data-quote data-conversation-id={`message:${final.value.id}`} className="text-[14px] leading-relaxed"><MessageContent text={finalText} projectId={task.projectId} repairLocalLinks /></div>}
 			{final?.kind === "message" && !live && <div className="-ml-1.5 flex items-center gap-0.5 opacity-60 transition-opacity group-hover/turn:opacity-100">
 				<CopyButton text={final.value.text} />
+				<ReadAloudButton taskId={task.id} messageId={final.value.id} text={final.value.text} />
 				{onRegenerate && user && <ActionButton label="Regenerate" disabled={!canBranch} onClick={() => onRegenerate(user)}><RotateCcw /></ActionButton>}
 				{onBranch && <ActionButton label="Branch from this answer" disabled={!canBranch} onClick={() => onBranch(final.value.id)}><GitBranch /></ActionButton>}
 				<time dateTime={user?.completedAt ?? final.value.createdAt} title={fullMessageTime(user?.completedAt ?? final.value.createdAt)} className="ml-1 text-[11px] text-muted-foreground">{messageTime(user?.completedAt ?? final.value.createdAt)}</time>

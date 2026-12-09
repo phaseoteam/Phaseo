@@ -239,6 +239,16 @@ const desktopApi: PhaseoDesktopApi = {
 	getRuntimeInfo: () => ipcRenderer.invoke("desktop:get-runtime-info"),
 	getWindowState: () => ipcRenderer.invoke("desktop:get-window-state"),
 	performWindowAction: (action) => ipcRenderer.invoke("desktop:window-action", action),
+	threadWindows: {
+		list: () => ipcRenderer.invoke("desktop:thread-window", "list"),
+		open: taskId => ipcRenderer.invoke("desktop:thread-window", "open", taskId),
+		close: taskId => ipcRenderer.invoke("desktop:thread-window", "close", taskId),
+		bringBack: taskId => ipcRenderer.invoke("desktop:thread-window", "bring-back", taskId),
+		reveal: taskId => ipcRenderer.invoke("desktop:thread-window", "reveal", taskId),
+		onChange: listener => { const subscription = (_event: Electron.IpcRendererEvent, ids: string[]) => listener(ids); ipcRenderer.on("desktop:thread-windows-changed", subscription); return () => ipcRenderer.removeListener("desktop:thread-windows-changed", subscription); },
+		openPage: page => ipcRenderer.invoke("desktop:thread-window", "open-page", page),
+		onOpenPage: listener => { const subscription = (_event: Electron.IpcRendererEvent, page: Parameters<typeof listener>[0]) => listener(page); ipcRenderer.on("desktop:open-page", subscription); return () => ipcRenderer.removeListener("desktop:open-page", subscription); },
+	},
 	performAppAction: (action) => ipcRenderer.invoke("desktop:app-action", action),
 	keybindings: {
 		get: () => ipcRenderer.invoke("desktop:keybindings"),
