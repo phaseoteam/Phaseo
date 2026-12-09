@@ -95,7 +95,7 @@ describe("servers found in agents' configs", () => {
 	it("never expands a variable in an argument, and won't add a server whose argument holds one", async () => {
 		write(path.join(home, ".cursor", "mcp.json"), JSON.stringify({ mcpServers: { keyed: { command: "fixture-server", args: ["--api-key", "${FIXTURE_TOKEN}"] } } }));
 		const found = (await findAgentMcpServers(lookup())).find(server => server.name === "keyed")!;
-		expect(found).toMatchObject({ args: ["--api-key", "${FIXTURE_TOKEN}"], problem: "An argument holds a secret; add this server by hand." });
+		expect(found).toMatchObject({ args: ["--api-key", "${FIXTURE_TOKEN}"], problem: "An argument holds a key. Add this server by hand and pass the key as an environment variable." });
 		const server = (await prepareAgentMcpServers(lookup(), [])).find(entry => entry.server.name === "keyed")!.server;
 		expect(server.target).toBe("fixture-server --api-key ${FIXTURE_TOKEN}");
 		expect(JSON.stringify(server)).not.toContain("from-environment");
@@ -143,7 +143,7 @@ describe("adding a found server", () => {
 			write(path.join(home, ".cursor", "mcp.json"), JSON.stringify({ mcpServers: { keyed: { command: "fixture-server", args: ["--api-key", "${FIXTURE_TOKEN}"] } } }));
 			const keyed = (await runtime.agentMcpServers()).find(server => server.name === "keyed")!;
 			expect(JSON.stringify(keyed)).not.toContain("from-environment");
-			await expect(runtime.mcp({ type: "import", key: keyed.key })).rejects.toThrow("An argument holds a secret");
+			await expect(runtime.mcp({ type: "import", key: keyed.key })).rejects.toThrow("An argument holds a key. Add this server by hand and pass the key as an environment variable.");
 			expect(runtime.store.getMcpConnections().map(connection => connection.name)).not.toContain("keyed");
 			expect(readFileSync(path.join(directory, "workspace.sqlite")).toString("latin1")).not.toContain("from-environment");
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }

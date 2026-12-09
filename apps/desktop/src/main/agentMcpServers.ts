@@ -237,7 +237,7 @@ export async function findAgentMcpServers(lookup: AgentMcpLookup): Promise<Found
 			if (entry.transport === "stdio") {
 				// Arguments are never expanded: a value filled in there would be saved in plain text and shown in Settings, and a
 				// local server's arguments have no place in the vault.
-				if (entry.args.some(hasReference)) problem ??= "An argument holds a secret; add this server by hand.";
+				if (entry.args.some(hasReference)) problem ??= "An argument holds a key. Add this server by hand and pass the key as an environment variable.";
 				const command = expandReferences(entry.command, env, targetMissing);
 				const passed = Object.fromEntries((entry.passThrough ?? []).flatMap(name => env[name] ? [[name, env[name]!]] : []));
 				const executable = targetMissing.length ? undefined : resolveExecutable(command, env, platform);
