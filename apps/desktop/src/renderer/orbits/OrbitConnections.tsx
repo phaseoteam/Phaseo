@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bell, Globe, Plus, SquareTerminal, X } from "lucide-react";
+import { Bell, Check, Copy, Globe, Plus, SquareTerminal, Webhook, X } from "lucide-react";
 import { mcpInOrbitScope, type McpConnection } from "../../shared/mcp";
 import { watchLabel, type Orbit } from "../../shared/orbits";
 import { errorText, useWorkspace } from "../app/workspace";
@@ -10,6 +10,7 @@ import { Select } from "../components/Select";
 import { ArgumentFields } from "../components/ArgumentFields";
 import { HeaderFields, type HeaderRow } from "../views/McpConnections";
 import { cn } from "../lib/utils";
+import { useDesktopFlags } from "../lib/DesktopFlags";
 import type { useOrbits } from "./orbitsData";
 
 type Run = ReturnType<typeof useOrbits>["run"];
@@ -22,9 +23,11 @@ type Run = ReturnType<typeof useOrbits>["run"];
 export function OrbitConnections({ orbit, run }: { orbit: Orbit; run: Run }) {
 	const { overview } = useWorkspace();
 	const [adding, setAdding] = useState(false);
+	const { orbitWebhooks } = useDesktopFlags();
 	const servers = overview.mcpConnections.filter(connection => !connection.archived && !connection.orchestration && (connection.enabled || connection.orbitId === orbit.id) && mcpInOrbitScope(connection, orbit.projectId, orbit.id));
 	const scope = (connection: McpConnection) => connection.orbitId ? "Only this Orbit" : connection.projectId ? overview.projects.find(project => project.id === connection.projectId)?.name ?? "Its project" : "Every chat and Orbit";
 	return <div className="flex flex-col gap-2 px-2 pb-1">
+		{orbitWebhooks && <OrbitWebhook orbit={orbit} run={run} />}
 		{servers.length ? servers.map(server => {
 			const watches = (orbit.watches ?? []).filter(watch => watch.connectionId === server.id), alerts = watches.find(watch => watch.kind === "messages");
 			const status = orbit.watchStatus?.[server.id];
@@ -49,6 +52,34 @@ export function OrbitConnections({ orbit, run }: { orbit: Orbit; run: Run }) {
 		}) : <p className="text-xs text-muted-foreground">No MCP servers yet. Connect email, a calendar, a tracker or anything else with an MCP server, and the Orbit can use it and be woken by it.</p>}
 		{adding ? <AddServer orbit={orbit} onDone={() => setAdding(false)} /> : <Button size="xs" variant="ghost" className="w-fit" onClick={() => setAdding(true)}><Plus />Add a server</Button>}
 		<p className="text-2xs text-muted-foreground">Ask it to watch something, such as "tell me when a new invoice arrives". Servers for every chat are in Settings, under MCP servers.</p>
+	</div>;
+}
+
+/**
+ * The Orbit's webhook address on Phaseo Connect: what services POST there wakes it, and waits on the relay (up to 3 days)
+ * while this computer is off. Behind the desktop_orbit_webhooks flag.
+ */
+function OrbitWebhook({ orbit, run }: { orbit: Orbit; run: Run }) {
+	const [copied, setCopied] = useState(false);
+	const url = orbit.inbox && orbit.inboxUrl;
+	const copy = () => { if (!url) return; void navigator.clipboard.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); };
+	return <div className="flex flex-col gap-1 border-l-2 border-border py-0.5 pl-2.5">
+		<div className="flex items-center gap-2">
+			<Webhook aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+			<p className="min-w-0 flex-1 truncate text-[13px] font-medium">Webhook address</p>
+			{orbit.inbox && <button type="button" aria-label="Remove the webhook address" title="Remove the webhook address" onClick={() => void run({ type: "inbox-remove", id: orbit.id })} className="grid size-5 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-3" /></button>}
+		</div>
+		{url ? <>
+			<div className="flex items-center gap-1">
+				<code title={url} className="min-w-0 flex-1 truncate rounded-md bg-muted px-1.5 py-0.5 text-2xs">{url}</code>
+				<Button size="xs" variant="ghost" onClick={copy}>{copied ? <Check /> : <Copy />}{copied ? "Copied" : "Copy"}</Button>
+			</div>
+			<p className="text-2xs text-muted-foreground">{orbit.inbox!.lastAt ? `Last webhook ${new Date(orbit.inbox!.lastAt).toLocaleString()}.` : "Nothing received yet."} Anyone with this address can wake the Orbit, so share it only with the service that sends to it.</p>
+			<Button size="xs" variant="ghost" className="w-fit" onClick={() => void run({ type: "inbox-create", id: orbit.id })}>New address</Button>
+		</> : <>
+			<p className="text-2xs text-muted-foreground">Paste it into GitHub, Stripe, Linear or anything else that sends webhooks, and what they send wakes this Orbit. Webhooks wait up to 3 days while this computer is off. Uses Phaseo Connect.</p>
+			<Button size="xs" variant="ghost" className="w-fit" onClick={() => void run({ type: "inbox-create", id: orbit.id })}><Plus />Create a webhook address</Button>
+		</>}
 	</div>;
 }
 

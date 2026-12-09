@@ -1667,6 +1667,8 @@ app.whenReady().then(() => {
 	const phoneSources: PhoneModelSources = { discover: phoneDiscover, localHarnesses: () => connectedLocalHarnesses(), remembered: () => rememberedModels, permissionOf: id => workspaceRuntime.store.getTask(id).permissionMode };
 	phoneService = new PhoneService({
 		directory: workspaceDirectory, vault: { get: id => vault.get(id), set: (id, value) => vault.set(id, value) }, phaseo: phoneSignIn,
+		// Orbits' webhook inboxes. Unknown (not an empty list) until Orbits start, so the relay keeps them meanwhile.
+		inboxes: { list: () => orbitService?.inboxes(), deliver: delivery => orbitService?.deliverInbox(delivery) ?? false },
 		changed: state => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:phone-changed", state); },
 		host: {
 			desktopName: () => hostname(), appVersion: app.getVersion(),
@@ -1783,6 +1785,12 @@ app.whenReady().then(() => {
 	orbitService.onChange = () => { const orbits = orbitService!.list(); for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:orbits-changed", orbits); phoneService?.orbitsChanged(); };
 	// Records the requests already open, so phones are told only about new ones.
 	phoneService?.orbitsChanged();
+	orbitService.inboxHost = {
+		url: token => phoneService?.inboxUrl(token) ?? "",
+		unavailable: () => phoneService ? phoneService.inboxUnavailable() : "Remote access isn't running.",
+		changed: () => phoneService?.syncInboxes(),
+	};
+	phoneService?.syncInboxes();
 	// An Orbit's request alerts from the background; while Phaseo has focus the window shows it (OrbitAlerts.tsx).
 	orbitService.onRequest = (orbit, request) => {
 		if (shutdownStarted || BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return;

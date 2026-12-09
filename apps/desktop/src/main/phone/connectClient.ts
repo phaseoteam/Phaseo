@@ -1,5 +1,5 @@
 import WebSocket from "ws";
-import { EnvelopeChannel, parseRelayFrame, readFrameObject, relayCloseCodes, relayDesktopAddress, relayDesktopUrl, relayHolds, relayPairingPrefix, sharedKey, type DesktopFrame, type Envelope, type RelayDesktopFrame, type RelayOutbound, type RelayRefusal } from "@phaseo/phone-protocol";
+import { EnvelopeChannel, parseRelayFrame, readFrameObject, relayCloseCodes, relayDesktopAddress, relayDesktopUrl, relayHolds, relayPairingPrefix, sharedKey, type DesktopFrame, type Envelope, type RelayDesktopFrame, type RelayInboxDelivery, type RelayOutbound, type RelayRefusal } from "@phaseo/phone-protocol";
 import type { PhoneDeviceRecord, PhonePairing } from "./phoneDevices";
 import type { PhoneHub, PhoneSession } from "./phoneSession";
 
@@ -23,6 +23,12 @@ export type ConnectClientPorts = {
 	onState?: (state: ConnectClientState) => void;
 	/** Backoff before reconnect attempt n (from 0); jitter keeps many desktops from returning at once. */
 	backoff?: (attempt: number) => number;
+	/**
+	 * Webhook inboxes (Orbits'): the whole set, sent on every connect and by syncInboxes, and where their deliveries go. A
+	 * delivery is acked once `deliver` resolves true; anything else and the relay sends it again next time. `list` gives
+	 * undefined until the inboxes are known, so the relay isn't told there are none and drops them.
+	 */
+	inboxes?: { list: () => { inboxId: string; tokenHash: string }[] | undefined; deliver: (delivery: RelayInboxDelivery) => Promise<boolean> | boolean };
 };
 
 /** A remove_device request's id, so the relay's reply says which removal it confirms. */
@@ -81,6 +87,8 @@ export class ConnectClient {
 		this.write({ id: `${removalPrefix}${deviceId}`, type: "remove_device", deviceId });
 		this.channels.delete(deviceId); this.sessions.get(deviceId)?.close();
 	}
+	/** Tells the relay the current webhook inboxes; one it no longer lists stops taking webhooks and drops what it held. */
+	syncInboxes() { const inboxes = this.ports.inboxes?.list(); if (inboxes) this.write({ type: "set_inboxes", inboxes }); }
 	/** Attention for paired phones without a live connection; the relay holds it for them. */
 	notifyOffline(event: { chatId: string; kind: string; summary: string }, connected: ReadonlySet<string>) {
 		for (const device of this.ports.devices()) if (!connected.has(device.id)) this.sendTo(device, { type: "attention", ...event } as DesktopFrame);
@@ -105,6 +113,7 @@ export class ConnectClient {
 			for (const deviceId of this.ports.pendingRemovals?.() ?? []) this.write({ id: `${removalPrefix}${deviceId}`, type: "remove_device", deviceId });
 			for (const device of this.ports.devices()) this.registerDevice(device.id, device.relayTokenHash);
 			for (const code of this.ports.pairing.relayCodes()) this.registerDevice(code.deviceId, code.relayTokenHash);
+			this.syncInboxes();
 			this.setState({ status: "connected" });
 		});
 		socket.on("message", (data, binary) => {
@@ -112,6 +121,7 @@ export class ConnectClient {
 			const frame = parseRelayFrame(data.toString());
 			if (!frame) return;
 			if ("ciphertext" in frame) { this.receive(frame); return; }
+			if ("type" in frame && frame.type === "inbox_delivery") { void this.inbox(frame); return; }
 			if ("type" in frame && frame.type === "device_offline") this.sessions.get(frame.deviceId)?.close();
 			if ("ok" in frame && frame.ok && typeof frame.id === "string" && frame.id.startsWith(removalPrefix)) this.ports.onRemovalConfirmed?.(frame.id.slice(removalPrefix.length));
 		});
@@ -140,6 +150,10 @@ export class ConnectClient {
 			this.setState({ status: "connecting" });
 			this.retry = setTimeout(() => void this.open(), wait); this.retry.unref?.();
 		});
+	}
+	private async inbox(delivery: RelayInboxDelivery) {
+		const kept = await Promise.resolve(this.ports.inboxes?.deliver(delivery)).catch(() => false);
+		if (kept) this.write({ type: "inbox_ack", ids: [delivery.id] });
 	}
 	private closeSessions() { for (const session of [...this.sessions.values()]) session.close(); this.sessions.clear(); this.channels.clear(); }
 

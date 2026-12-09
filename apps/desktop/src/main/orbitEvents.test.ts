@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -163,5 +163,39 @@ describe("Orbit watches on MCP events", () => {
 	it("says what an event watch is in words", () => {
 		expect(watchLabel({ connectionId: "c", kind: "event", name: "incident.created" }, "Pager")).toBe("Pager: on incident.created");
 		expect(watchLabel({ connectionId: "c", kind: "event", name: "email.received", arguments: { from: "*@acme.com", unread: true } }, "Mail")).toBe("Mail: on email.received (from *@acme.com, unread true)");
+	});
+});
+
+describe("An Orbit's webhook address", () => {
+	it("needs Connect, wakes the Orbit with what was sent, and stops taking webhooks once removed or archived", async () => {
+		const value = fixture(); try {
+			const { orbit } = await value.setUp();
+			await expect(value.orbits.command({ type: "inbox-create", id: orbit.id })).rejects.toThrow("Phaseo Connect");
+			let unavailable: string | undefined = "Turn on Phaseo Connect in Settings → Remote access.";
+			const changed = vi.fn();
+			value.orbits.inboxHost = { url: token => `https://connect.example/v1/inbox/desk/${token}`, unavailable: () => unavailable, changed };
+			await expect(value.orbits.command({ type: "inbox-create", id: orbit.id })).rejects.toThrow("Turn on Phaseo Connect");
+			unavailable = undefined;
+			await value.orbits.command({ type: "inbox-create", id: orbit.id });
+			const inbox = value.runtime.store.orbits.get(orbit.id).inbox!;
+			expect(inbox.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+			expect(value.orbits.list()[0].inboxUrl).toBe(`https://connect.example/v1/inbox/desk/${inbox.token}`);
+			expect(value.orbits.inboxes()).toEqual([{ inboxId: inbox.id, tokenHash: createHash("sha256").update(inbox.token).digest("hex") }]);
+			expect(changed).toHaveBeenCalledTimes(1);
+
+			const before = value.texts.length;
+			expect(value.orbits.deliverInbox({ inboxId: inbox.id, receivedAt: Date.parse("2026-12-09T12:00:00Z"), headers: { "x-github-event": "issues" }, body: '{"action":"opened","title":"Checkout broken"}' })).toBe(true);
+			await vi.waitFor(() => expect(value.texts.slice(before).some(text => text.includes("from your webhook address") && text.includes("A webhook (GitHub issues) at 2026-12-09T12:00:00.000Z") && text.includes("Checkout broken"))).toBe(true));
+			expect(value.runtime.store.orbits.get(orbit.id).inbox?.lastAt).toBe("2026-12-09T12:00:00.000Z");
+
+			await value.orbits.command({ type: "archive", id: orbit.id });
+			expect(value.orbits.inboxes()).toEqual([]);
+			await value.orbits.command({ type: "unarchive", id: orbit.id });
+			await value.orbits.command({ type: "inbox-remove", id: orbit.id });
+			expect(value.orbits.inboxes()).toEqual([]);
+			expect(changed).toHaveBeenCalledTimes(4);
+			// A delivery for an address that's gone is taken and dropped, so the relay stops sending it.
+			expect(value.orbits.deliverInbox({ inboxId: inbox.id, receivedAt: 0, headers: {}, body: "{}" })).toBe(true);
+		} finally { await value.close(); }
 	});
 });

@@ -495,8 +495,11 @@ export class OrbitWatcher {
 		this.queue(orbit, { kind: "messages", server: session.connection.name, level, ...logger ? { logger } : {}, data: text.slice(0, 4000), at: new Date().toISOString(), watchIds: matched.map(watch => watch.id) }, session);
 	}
 
-	private queue(orbit: Orbit, alert: OrbitAlert, session: Session) {
-		session.status = { ...session.status, lastAlertAt: alert.at }; this.host.changed();
+	/** An alert from outside the MCP servers (a webhook), batched and held like theirs. */
+	alert(orbit: Orbit, alert: OrbitAlert) { this.queue(orbit, alert); }
+
+	private queue(orbit: Orbit, alert: OrbitAlert, session?: Session) {
+		if (session) { session.status = { ...session.status, lastAlertAt: alert.at }; this.host.changed(); }
 		const pending = this.pending.get(orbit.id) ?? { alerts: [], dropped: 0, lastSent: 0 };
 		this.pending.set(orbit.id, pending);
 		pending.alerts.push(alert);

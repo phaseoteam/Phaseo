@@ -331,3 +331,75 @@ describe("ConnectRoom", () => {
 		for (const spy of logs) expect(spy).not.toHaveBeenCalled();
 	});
 });
+
+describe("ConnectRoom inboxes (webhooks for Orbits)", () => {
+	const TOKEN = "t".repeat(43);
+	const post = async (h: ReturnType<typeof harness>, body: string, token = TOKEN, headers: Record<string, string> = { "content-type": "application/json" }) =>
+		h.room.fetch(new Request("https://connect.internal/inbox", { method: "POST", body, headers: { "x-connect-role": "inbox", "x-connect-inbox-token-hash": await sha256Hex(token), "x-connect-inbox-headers": JSON.stringify(headers) } }));
+	const withInbox = async () => {
+		const h = await paired();
+		await h.message(h.desktop, { id: 7, type: "set_inboxes", inboxes: [{ inboxId: "orbit-inbox-1", tokenHash: await sha256Hex(TOKEN) }] });
+		expect(h.frames(h.desktop).at(-1)).toEqual({ id: 7, ok: true });
+		return h;
+	};
+
+	it("passes a webhook straight to a connected desktop, and keeps it until the desktop acks it", async () => {
+		const h = await withInbox();
+		const response = await post(h, '{"action":"opened"}', TOKEN, { "content-type": "application/json", "x-github-event": "issues" });
+		expect([response.status, await response.json()]).toEqual([202, { ok: true }]);
+		const delivery = h.frames(h.desktop).at(-1)!;
+		expect(delivery).toMatchObject({ type: "inbox_delivery", inboxId: "orbit-inbox-1", headers: { "x-github-event": "issues" }, body: '{"action":"opened"}' });
+		// Not acked: a reconnect sends it again.
+		const again = (await h.connect("desktop")).socket!;
+		expect(h.frames(again).filter((frame) => frame.type === "inbox_delivery").map((frame) => frame.id)).toEqual([delivery.id]);
+		await h.message(again, { type: "inbox_ack", ids: [delivery.id] });
+		const third = (await h.connect("desktop")).socket!;
+		expect(h.frames(third).some((frame) => frame.type === "inbox_delivery")).toBe(false);
+	});
+
+	it("holds webhooks while the desktop is away and sends them, oldest first, when it returns", async () => {
+		const h = await withInbox();
+		h.desktop.close(1000, "bye");
+		for (const n of [1, 2, 3]) expect((await post(h, `{"n":${n}}`)).status).toBe(202);
+		expect(h.alarm()).not.toBeNull();
+		const back = (await h.connect("desktop")).socket!;
+		expect(h.frames(back).filter((frame) => frame.type === "inbox_delivery").map((frame) => frame.body)).toEqual(['{"n":1}', '{"n":2}', '{"n":3}']);
+	});
+
+	it("refuses an unknown token, a workspace without Connect, too much at once and too large a body", async () => {
+		const h = await withInbox();
+		expect((await post(h, "{}", "u".repeat(43))).status).toBe(404);
+		entitlement = { enabled: true, paid_up: false };
+		vi.useFakeTimers({ now: Date.now() + ENTITLEMENT_TTL_MS + 1 });
+		expect((await post(h, "{}")).status).toBe(402);
+		entitlement = { enabled: true, paid_up: true };
+		vi.setSystemTime(Date.now() + ENTITLEMENT_TTL_MS + 1);
+		for (let n = 0; n < 60; n++) expect((await post(h, "{}")).status).toBe(202);
+		expect((await post(h, "{}")).status).toBe(429);
+		vi.setSystemTime(Date.now() + 60_000);
+		expect((await post(h, "x".repeat(256 * 1024 + 1))).status).toBe(413);
+	});
+
+	it("keeps only the inboxes the desktop lists, dropping what a removed one held", async () => {
+		const h = await withInbox();
+		h.desktop.close(1000, "bye");
+		await post(h, '{"held":true}');
+		const back = (await h.connect("desktop")).socket!;
+		await h.message(back, { id: 8, type: "set_inboxes", inboxes: [] });
+		expect(h.frames(back).at(-1)).toEqual({ id: 8, ok: true });
+		expect((await post(h, "{}")).status).toBe(404);
+		expect(h.sql.exec("SELECT COUNT(*) AS n FROM inbox_held").one()).toEqual({ n: 0 });
+		await h.message(back, { id: 9, type: "set_inboxes", inboxes: [{ inboxId: "bad id", tokenHash: "x" }] });
+		expect(h.frames(back).at(-1)).toEqual({ id: 9, ok: false, error: "invalid_inboxes" });
+	});
+
+	it("drops a delivery after three days", async () => {
+		const h = await withInbox();
+		h.desktop.close(1000, "bye");
+		vi.useFakeTimers({ now: Date.now() });
+		await post(h, "{}");
+		vi.setSystemTime(Date.now() + 3 * 24 * 60 * 60 * 1000 + 1);
+		await h.room.alarm();
+		expect(h.sql.exec("SELECT COUNT(*) AS n FROM inbox_held").one()).toEqual({ n: 0 });
+	});
+});

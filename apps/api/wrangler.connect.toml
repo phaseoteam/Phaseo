@@ -36,6 +36,8 @@ STATSIG_ENVIRONMENT_TIER = "production"
 AXIOM_SUCCESS_SAMPLE_RATE = "0.1"
 AXIOM_DETAIL_SAMPLE_RATE = "0.01"
 AXIOM_SLOW_REQUEST_MS = "8000"
+# Relay only: webhooks for Orbits (POST /v1/inbox/...). "true" turns them on; see docs/operations/phaseo-connect.md.
+CONNECT_INBOX_ENABLED = "false"
 
 [observability]
 [observability.logs]

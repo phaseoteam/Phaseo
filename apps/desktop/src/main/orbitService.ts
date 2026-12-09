@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { WorkspaceRuntime } from "./workspaceRuntime";
 import type { OrbitAgentTools, OrbitAsk, OrbitPlanUpdate, OrbitServer, OrbitWatchRequest } from "../shared/orchestration";
 import { checkInLabel, defaultOrbitAvatar, eventArguments, orbitAvatarOf, validateOrbitCommand, orbitAnswerMessage, orbitLimits, orbitPrompt, orbitTeammateMessage, watchLabel, type Orbit, type OrbitCommand, type OrbitCreate, type OrbitRequest, type OrbitWatchInput } from "../shared/orbits";
@@ -8,6 +8,17 @@ import { OrbitWatcher, type OrbitTransportFactory, type OrbitWatcherTiming } fro
 
 const now = () => new Date().toISOString();
 const busy = (task: Task) => task.status === "running" || task.status === "waiting";
+/** What sent a webhook, from the headers services set, for the Orbit to read first. */
+function webhookSource(headers: Record<string, string>) {
+	if (headers["x-github-event"]) return `GitHub ${headers["x-github-event"]}`;
+	if (headers["x-gitlab-event"]) return `GitLab ${headers["x-gitlab-event"]}`;
+	if (headers["linear-event"]) return `Linear ${headers["linear-event"]}`;
+	if (headers["stripe-signature"]) return "Stripe";
+	if (headers["x-slack-signature"]) return "Slack";
+	if (headers["x-mcp-subscription-id"]) return "MCP event";
+	if (headers["x-event-type"]) return headers["x-event-type"].slice(0, 80);
+	return undefined;
+}
 /** How many messages one Orbit may send other Orbits in an hour, so two Orbits can't keep each other awake. */
 const teammateMessagesPerHour = 30;
 
@@ -23,6 +34,11 @@ export class OrbitService {
 	private readonly sent = new Map<string, number[]>();
 	/** Connections to the MCP servers Orbits watch, and the alerts they raise. */
 	readonly watcher: OrbitWatcher;
+	/**
+	 * Phaseo Connect, for webhook addresses: the address for a token, why one can't be made now (Connect off), and a way
+	 * to tell the relay the Orbits' inboxes changed. Unset where there is no Connect (tests, or before it starts).
+	 */
+	inboxHost?: { url: (token: string) => string; unavailable: () => string | undefined; changed: () => void };
 	constructor(private readonly runtime: WorkspaceRuntime, options: { mcpTransport?: OrbitTransportFactory; watchTiming?: OrbitWatcherTiming } = {}) {
 		runtime.orbitTools = taskId => this.agentTools(taskId);
 		runtime.orbitPrompt = task => this.prompt(task);
@@ -50,7 +66,27 @@ export class OrbitService {
 	}
 	private get store() { return this.runtime.store.orbits; }
 	/** The Orbits, with the state of the servers they watch. */
-	list() { return this.store.list().map(orbit => { const status = this.watcher.status(orbit.id); return Object.keys(status).length ? { ...orbit, watchStatus: status } : orbit; }); }
+	list() {
+		return this.store.list().map(orbit => {
+			const status = this.watcher.status(orbit.id), url = orbit.inbox && this.inboxHost?.url(orbit.inbox.token);
+			return { ...orbit, ...Object.keys(status).length ? { watchStatus: status } : {}, ...url ? { inboxUrl: url } : {} };
+		});
+	}
+
+	/** The webhook inboxes the relay should take, by id and the SHA-256 of their token. Archived Orbits' are left out. */
+	inboxes() {
+		return this.store.list().flatMap(orbit => orbit.inbox && !orbit.archived ? [{ inboxId: orbit.inbox.id, tokenHash: createHash("sha256").update(orbit.inbox.token).digest("hex") }] : []);
+	}
+	/** A webhook from the relay: an alert for its Orbit, held while paused like a server's. True once it's taken (or its Orbit is gone). */
+	deliverInbox(delivery: { inboxId: string; receivedAt: number; headers: Record<string, string>; body: string }) {
+		const orbit = this.store.list().find(value => value.inbox?.id === delivery.inboxId);
+		if (!orbit || orbit.archived) return true;
+		const at = new Date(delivery.receivedAt).toISOString();
+		this.store.update(orbit.id, value => { if (value.inbox) value.inbox.lastAt = at; });
+		this.watcher.alert(orbit, { kind: "webhook", server: "Webhook", at, watchIds: [], data: delivery.body.slice(0, 4000), ...webhookSource(delivery.headers) ? { source: webhookSource(delivery.headers) } : {} });
+		this.onChange();
+		return true;
+	}
 	close() { this.runtime.orbitTools = undefined; this.runtime.orbitPrompt = undefined; this.runtime.orbitHeld = undefined; this.runtime.onMcpChange = undefined; return this.watcher.close(); }
 
 	/** An MCP server this Orbit can use: on, not the per-turn orchestration server, and for every chat, its project or itself. */
@@ -108,6 +144,14 @@ export class OrbitService {
 			case "remember": this.store.update(orbit.id, value => this.addMemory(value, command.text)); break;
 			case "watch": await this.addWatch(orbit, command.watch); break;
 			case "unwatch": this.removeWatch(orbit, command.watchId); break;
+			case "inbox-create": {
+				const reason = this.inboxHost ? this.inboxHost.unavailable() : "Webhook addresses need Phaseo Connect, which isn't running.";
+				if (reason) throw new Error(reason);
+				this.store.update(orbit.id, value => { value.inbox = { id: randomUUID().replace(/-/g, "").slice(0, 16), token: randomBytes(32).toString("base64url"), createdAt: now() }; });
+				this.inboxHost?.changed();
+				break;
+			}
+			case "inbox-remove": this.store.update(orbit.id, value => { delete value.inbox; }); this.inboxHost?.changed(); break;
 			case "forget": this.store.update(orbit.id, value => { value.memory = value.memory.filter(item => item.id !== command.memoryId); }); break;
 			case "pause": {
 				this.store.update(orbit.id, value => { value.paused = true; });
@@ -136,8 +180,9 @@ export class OrbitService {
 			case "archive": case "unarchive": {
 				this.store.update(orbit.id, value => { if (command.type === "archive") { value.archived = true; delete value.primary; } else delete value.archived; });
 				await this.runtime.command({ type: "update-task", id: orbit.homeTaskId, archived: command.type === "archive" });
-				// An archived Orbit keeps its watches but no connections.
+				// An archived Orbit keeps its watches and webhook address, but no connections, and the address stops taking webhooks.
 				await this.watcher.reconcile();
+				if (this.store.get(orbit.id).inbox) this.inboxHost?.changed();
 				break;
 			}
 		}
