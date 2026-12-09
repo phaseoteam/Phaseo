@@ -31,6 +31,8 @@ jobs:
             - name: Open, update or close the issue
               env:
                   GH_TOKEN: ${{ github.token }}
+                  # No checkout on this runner, so gh needs the repository named.
+                  GH_REPO: ${{ github.repository }}
                   WORKFLOW: ${{ inputs.workflow }}
                   RESULT: ${{ inputs.result }}
                   RUN_ID: ${{ github.run_id }}
@@ -76,7 +78,7 @@ jobs:
                   } > "$body_file"
 
                   if [ -z "$existing" ]; then
-                      gh issue create --title "$title" --label benchmark-sync --body-file "$body_file"
+                      gh issue create --title "$TITLE" --label benchmark-sync --body-file "$body_file"
                       exit 0
                   fi
 

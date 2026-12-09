@@ -19,15 +19,29 @@ export function progressIndexRows(models: TrendsModel[], owners: Map<string, str
 		if (typeof score !== "number" || Math.abs(score - expected) > 0.01) throw new Error(`Progress Index anchor ${id} is ${String(score)}, expected ${expected}; the trends payload may have changed`);
 	}
 	const rows: ProgressIndexRow[] = [];
-	let scored = 0;
+	const scoredIds = new Set<string>();
 	for (const model of byId.values()) {
 		const score = progressScore(model);
 		if (typeof score !== "number" || !Number.isFinite(score)) continue;
-		scored++;
+		scoredIds.add(model.id as string);
 		const modelSlug = owners.get(model.id as string);
 		if (modelSlug) rows.push({ sourceId: model.id as string, name: typeof model.name === "string" ? model.name : String(model.id), score, modelSlug, variant: variants.get(model.id as string) ?? null });
 	}
-	return { rows: rows.sort((a, b) => b.score - a.score), scored };
+	return { rows: rows.sort((a, b) => b.score - a.score), scored: scoredIds.size, scoredIds };
+}
+
+/**
+ * Active rows whose configuration AA still scores but that no catalogue model owns right now, because of a mapping
+ * conflict or an opt-out. They keep their earlier score rather than being retired with the rows AA dropped.
+ */
+export function unownedProgressResultIds(active: Array<{ result_id: string; result_key: string | null }>, scoredIds: ReadonlySet<string>, owners: ReadonlyMap<string, string>) {
+	const marker = `:${PROGRESS_INDEX_ID}:`;
+	return active.filter(({ result_key }) => {
+		const at = result_key?.lastIndexOf(marker) ?? -1;
+		if (!result_key || at < 0) return false;
+		const sourceId = result_key.slice(at + marker.length);
+		return scoredIds.has(sourceId) && !owners.has(sourceId);
+	}).map(({ result_id }) => result_id);
 }
 
 /**
