@@ -9,7 +9,7 @@ const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pgli
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8').then((text) => text.replace(/\r\n/g, '\n'));
 const previous = await read('../migrations/20261209121000_purchase_step_up.sql');
-const migration = await read('../migrations/20261209160000_step_up_actions.sql');
+const migration = await read('../migrations/20261209214849_step_up_actions.sql');
 const schema = (path) => read(`../schemas/${path}`).then((text) => text.trimEnd());
 
 // The migration carries every declarative definition it adds or replaces, verbatim, and the manifest lists them.

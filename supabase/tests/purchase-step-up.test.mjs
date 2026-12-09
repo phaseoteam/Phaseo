@@ -10,7 +10,7 @@ const migration = (await readFile(new URL('../migrations/20261209213143_purchase
 const schema = (path) => readFile(new URL(`../schemas/${path}`, import.meta.url), 'utf8').then((text) => text.replace(/\r\n/g, '\n').trimEnd());
 
 // The migration carries every declarative definition it adds, verbatim, and the manifest lists them.
-// (step_up_challenges and step_up_grants are checked by step-up-actions.test.mjs: 20261209160000
+// (step_up_challenges and step_up_grants are checked by step-up-actions.test.mjs: 20261209214849
 // widened their purpose check.)
 const paths = [
   'private/tables/purchase_risk_assessments.sql',

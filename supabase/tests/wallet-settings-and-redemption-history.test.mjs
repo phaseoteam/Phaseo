@@ -128,7 +128,7 @@ try {
 	assert.equal((await one('select auto_top_up_enabled from public.wallets where workspace_id = $1', [workspace(1)])).auto_top_up_enabled, false);
 
 	await assert.rejects(autoTopUp(1, {}, 'req-1'), /mfa_required/);
-	// Since 20261209160000 there is no "I accept the risk" way round two-factor sign-in.
+	// Since 20261209214849 there is no "I accept the risk" way round two-factor sign-in.
 	await assert.rejects(autoTopUp(1, { phrase: 'I ACCEPT THE RISK' }, 'req-2'), /mfa_required/);
 	const enabled = await autoTopUp(1, { mfa: true }, 'req-2');
 	assert.equal(enabled.auto_top_up_enabled, true);
