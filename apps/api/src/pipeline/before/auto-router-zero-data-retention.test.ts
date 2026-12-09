@@ -10,6 +10,7 @@ import {
 	buildAutoRouterClassifierRequestBody,
 	loadManagedAutoRouterCandidates,
 	providersMeetingResidency,
+	autoRouterZdrAllowsSafetyRetention,
 	routeOffersZeroDataRetention,
 	unmetResidencyKeys,
 	workspaceAutoRouterConfigFromRow,
@@ -176,6 +177,12 @@ describe("auto router and zero data retention", () => {
 		expect(routeOffersZeroDataRetention({ data_policies: [] }, safetyProvider, "responses", "model/a", undefined, true)).toBe(true);
 		expect(routeOffersZeroDataRetention({ data_policies: [] }, { ...safetyProvider, data_policy_confidence: "maybe" }, "responses", "model/a", undefined, true)).toBe(false);
 		expect(routeOffersZeroDataRetention({ data_policies: [] }, { ...plainProvider, data_policy_tier: "logs", data_policy_confidence: "confirmed" }, "responses", "model/a", undefined, true)).toBe(false);
+		// The exception applies only to workspace ZDR, with the allowance on and safety retention itself allowed.
+		const zdrPolicy = { privacyZdrOnly: true, privacyZdrAllowSafetyRetention: true, privacyEnableSafetyRetention: true };
+		expect(autoRouterZdrAllowsSafetyRetention({}, zdrPolicy)).toBe(true);
+		expect(autoRouterZdrAllowsSafetyRetention({}, { ...zdrPolicy, privacyEnableSafetyRetention: false })).toBe(false);
+		expect(autoRouterZdrAllowsSafetyRetention({}, { ...zdrPolicy, privacyZdrAllowSafetyRetention: false })).toBe(false);
+		expect(autoRouterZdrAllowsSafetyRetention({ provider: { require_zero_data_retention: true } }, zdrPolicy)).toBe(false);
 		// Only text.generate and the request's own surface are read, as the context loads them.
 		expect(routeOffersZeroDataRetention({
 			data_policies: [policy("text.generate", null), policy("chat.completions", { zeroDataRetention: true })],

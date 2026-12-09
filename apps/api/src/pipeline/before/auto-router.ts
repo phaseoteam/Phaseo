@@ -785,10 +785,11 @@ export function autoRouterNeedsZeroDataRetention(body: any, workspacePolicy: { p
  * only when ZDR comes from the workspace, which allows safety retention under ZDR, and not from the
  * request itself (a request asking for ZDR gets ZDR routes only).
  */
-export function autoRouterZdrAllowsSafetyRetention(body: any, workspacePolicy: { privacyZdrOnly?: boolean | null; privacyZdrAllowSafetyRetention?: boolean | null } | null | undefined): boolean {
+export function autoRouterZdrAllowsSafetyRetention(body: any, workspacePolicy: { privacyZdrOnly?: boolean | null; privacyZdrAllowSafetyRetention?: boolean | null; privacyEnableSafetyRetention?: boolean | null } | null | undefined): boolean {
 	return getEffectiveRoutingHints(body).requireZeroDataRetention !== true
 		&& workspacePolicy?.privacyZdrOnly === true
-		&& workspacePolicy.privacyZdrAllowSafetyRetention === true;
+		&& workspacePolicy.privacyZdrAllowSafetyRetention === true
+		&& workspacePolicy.privacyEnableSafetyRetention !== false;
 }
 
 /**
