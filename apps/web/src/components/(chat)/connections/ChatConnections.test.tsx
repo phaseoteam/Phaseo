@@ -7,7 +7,7 @@ import product from "../../../../messages/en-GB/product.json";
 import { answerMcpApproval, requestMcpApproval } from "@/lib/chat/mcpApprovalStore";
 import type { ChatConnection } from "@/lib/chat/mcpConnections";
 import { ChatToolCallMarkers } from "@/components/(chat)/ChatMessageMarkers";
-import { ChatConnectionsPanel, ChatConnectionsProvider, McpApprovalCard, type ChatConnectionsValue } from "./ChatConnections";
+import { ChatConnectionsPanel, ChatConnectionsProvider, McpApprovalCard, connectionLogoId, type ChatConnectionsValue } from "./ChatConnections";
 
 vi.mock("@/i18n/navigation", () => ({
 	Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
@@ -115,5 +115,18 @@ describe("tool rows", () => {
 		);
 		expect(html).toContain("Waiting for approval");
 		expect(html.match(/data-testid="mcp-tool-row"/g)?.length).toBe(1);
+	});
+});
+
+describe("connectionLogoId", () => {
+	it("uses the catalogue entry for a known server", () => {
+		expect(connectionLogoId("https://mcp.linear.app/mcp", "Work tracker")).toBe("linear");
+	});
+	it("falls back to a known logo matching the service name for servers outside the catalogue", () => {
+		expect(connectionLogoId("https://api.githubcopilot.com/mcp/", "GitHub")).toBe("github");
+	});
+	it("returns null when neither the server nor the name has a logo", () => {
+		expect(connectionLogoId("https://mcp.example.com/mcp", "Internal tools")).toBeNull();
+		expect(connectionLogoId(null, null)).toBeNull();
 	});
 });

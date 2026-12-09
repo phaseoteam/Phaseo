@@ -7,6 +7,7 @@ import { ArrowLeft, Plug, ShieldQuestion, TriangleAlert } from "lucide-react";
 import { useTranslations } from "@/i18n/react";
 import { Link } from "@/i18n/navigation";
 import { Logo } from "@/components/Logo";
+import { getKnownLogoIds } from "@/lib/logos";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -118,21 +119,31 @@ export function useChatConnectionsState({
 	};
 }
 
-/** The catalogue entry for a connection's server, for its icon. */
-function connectorIdFor(serverUrl: string | null | undefined): string | null {
-	if (!serverUrl) return null;
-	try {
-		const host = new URL(serverUrl).host;
-		return CONNECTORS.find((connector) => new URL(connector.serverUrl).host === host)?.id ?? null;
-	} catch {
-		return null;
+const knownLogoIds = new Set<string>(getKnownLogoIds());
+
+/**
+ * The logo id for a connection: the catalogue entry for its server, else a
+ * known logo matching the service's name ("GitHub" -> github), so servers
+ * outside the catalogue still get their logo.
+ */
+export function connectionLogoId(serverUrl: string | null | undefined, name?: string | null): string | null {
+	if (serverUrl) {
+		try {
+			const host = new URL(serverUrl).host;
+			const id = CONNECTORS.find((connector) => new URL(connector.serverUrl).host === host)?.id;
+			if (id) return id;
+		} catch {
+			// Not a URL: fall through to the name.
+		}
 	}
+	const slug = name?.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+	return slug && knownLogoIds.has(slug) ? slug : null;
 }
 
 /** A connection's service icon, shown apart from its name. A plug when the service has no logo. */
-export function ConnectionIcon({ serverUrl, className }: { serverUrl: string | null | undefined; className?: string }) {
+export function ConnectionIcon({ serverUrl, name, className }: { serverUrl: string | null | undefined; name?: string | null; className?: string }) {
 	const fallback = <Plug aria-hidden className={cn("size-3.5 text-muted-foreground", className)} />;
-	const id = connectorIdFor(serverUrl);
+	const id = connectionLogoId(serverUrl, name);
 	if (!id) return fallback;
 	return <Logo id={id} alt="" width={14} height={14} className={cn("size-3.5 shrink-0", className)} fallback={fallback} />;
 }
@@ -181,7 +192,7 @@ export function ChatConnectionsPanel({ onBack }: { onBack: () => void }) {
 										usable ? "cursor-pointer hover:bg-muted" : "cursor-not-allowed opacity-60",
 									)}
 								>
-									<ConnectionIcon serverUrl={connection.server_url} />
+									<ConnectionIcon serverUrl={connection.server_url} name={connection.display_name} />
 									<span className="min-w-0 flex-1 truncate text-foreground">{connection.display_name}</span>
 									<span className="shrink-0 font-mono text-xs text-muted-foreground">{connection.handle}</span>
 									<Checkbox
@@ -266,7 +277,7 @@ export function McpApprovalCard({ messageId }: { messageId: string }) {
 					<Alert key={call.id} className="rounded-md">
 						<ShieldQuestion />
 						<AlertTitle className="flex items-center gap-1.5">
-							<ConnectionIcon serverUrl={connection?.server_url} />
+							<ConnectionIcon serverUrl={connection?.server_url} name={connection?.display_name ?? parsed?.handle} />
 							<span>{t("approvalTitle", { service, tool })}</span>
 						</AlertTitle>
 						<AlertDescription className="grid gap-2">

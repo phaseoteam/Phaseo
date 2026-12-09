@@ -376,7 +376,7 @@ function McpToolCallMarker({
 				}
 			>
 				<MarkerIcon>
-					<ConnectionIcon serverUrl={description.serverUrl} />
+					<ConnectionIcon serverUrl={description.serverUrl} name={description.serviceName} />
 				</MarkerIcon>
 				<MarkerContent className="inline-flex min-w-0 items-center gap-1.5">
 					{description.state === "running" ? (
