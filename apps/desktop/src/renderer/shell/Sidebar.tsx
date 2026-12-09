@@ -28,6 +28,7 @@ import { deleteWithUndo, dismissUndo, offerUndo, runUndo, undoLabel, usePendingD
 import { isUnread } from "../../shared/threadLifecycle";
 import { ArchivedChatsDialog, archivedChats, openArchivedChats } from "./ArchivedChats";
 import { TagChip, TagDots, TagMenu } from "../components/Tags";
+import { PopOutItem } from "./threadActions";
 import { tagsInUse } from "../../shared/tags";
 import { collapsedGroupsKey, groupRows, groupTraits, toggleCollapsed, type GroupedRow } from "../../shared/threadGroups";
 import { GroupConnector, GroupDialog, GroupHeading, GroupSnoozeDialog, ThreadGroupItems, useThreadGroups } from "./ThreadGroups";
@@ -70,6 +71,7 @@ function RowMenu({ task, onRename }: { task: TaskOverview; onRename: () => void 
 	return <DropdownMenu>
 		<DropdownMenuTrigger render={<button type="button" aria-label={`Actions for ${task.title}`} onClick={event => event.stopPropagation()} className="hidden size-5 shrink-0 place-items-center rounded text-muted-foreground group-hover/row:grid group-has-[:focus-visible]/row:grid hover:bg-background/70 hover:text-foreground data-popup-open:grid [&_svg]:size-3.5" />}><Ellipsis /></DropdownMenuTrigger>
 		<DropdownMenuContent align="start" className="w-44">
+			<PopOutItem taskId={task.id} />
 			<DropdownMenuItem onClick={onRename}><Pencil />Rename</DropdownMenuItem>
 			<DropdownMenuItem onClick={() => void command({ type: "regenerate-title", id: task.id })}><RefreshCw />Regenerate title</DropdownMenuItem>
 			<DropdownMenuItem onClick={() => void pin()}>{task.pinned ? <PinOff /> : <Pin />}{task.pinned ? "Unpin" : "Pin"}</DropdownMenuItem>

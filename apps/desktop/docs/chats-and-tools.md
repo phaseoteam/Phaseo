@@ -223,6 +223,15 @@ The separate **Grok CLI** agent (`grok`, the Grok command-line tool over ACP) is
 
 **Missing folders.** A chat whose project folder is gone from disk, or whose worktree was removed, shows a notice at its end. **Choose folder…** points the project at the folder you pick (it must exist, be a folder and belong to no other project; only projects, not worktrees, can be relinked), and the project's chats start fresh native sessions there. **Move to another project** opens the move dialog. Sending in such a chat is refused, as before.
 
+## Pop out
+
+**Pop out** (the chat's menu in the sidebar, in Code's thread list and in the chat's header) opens a chat in a window of its own: a slim title bar and the chat, with no sidebar or right pane. Choosing it again for a chat that is already out brings that window to the front.
+
+- The main window shows **Open in its own window** in the chat's place, with **Bring back here** (closes the other window) and **Show window**. Closing the other window brings the chat back too, and its title bar has **Bring back to the main window**, which also opens the chat there.
+- Each window loads the app and listens for the same workspace updates, so messages, status and settings stay in step. Where a window is (mode, open chat, panes) is its own: a popped-out window never moves the main window's place. Remembered values such as drafts and the theme follow the other window as they change.
+- Settings, Usage and other chats open in the main window. Archiving or deleting the chat closes its window.
+- A popped-out window remembers its size and place per chat (`thread-windows.json` in the app's data folder, the last 40 chats); a new chat opens at the last size. A place that is no longer on any screen is dropped. Closing the last main window closes the popped-out ones (`main/threadWindows.ts`).
+
 ## Mentions
 
 Type `@` anywhere in a message to mention a chat or a file. You can also drag a chat from the sidebar onto the composer: its chip goes in where you drop it, or at the caret if you drop it outside the text. Chats appear first, most recent first; in a project, files and folders follow, matched by name first and then by path, from the files Git tracks or would track (ignored files are skipped; outside Git, everything except `.git` and `node_modules`). A choice becomes a chip in the text where you typed it, and Backspace removes it whole. Attached and pasted files land as chips at the caret too. When you send, a file chip reaches the agent as `@path`, a chat chip as a reference it can read with `read_thread` (up to 10 per message), and attachments as attachments.

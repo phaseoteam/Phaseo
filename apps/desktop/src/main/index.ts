@@ -11,7 +11,8 @@ import { codexNativeActions } from "./codexNativeActions";
 import { claudeNativeActions, claudeNativeModels } from "./claudeNativeActions";
 import { piNativeActions } from "./piNativeActions";
 import { copyFile, mkdir } from "node:fs/promises";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { ThreadWindows } from "./threadWindows";
 import { openCodeNativeActions } from "./openCodeNativeActions";
 import { OpenCode } from "@opencode/client";
 import { Service } from "@opencode/client/service";
@@ -41,7 +42,7 @@ import { knownBrowserProfile, validBrowserProfileId } from "../shared/browserPre
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import type { DesktopAppAction, DesktopUpdateState, DesktopWindowAction } from "../shared/desktop";
-import { isAllowedExternalUrl } from "../shared/desktop";
+import { isAllowedExternalUrl, validThreadWindowPage } from "../shared/desktop";
 import { retiredHarnesses, validateCommand } from "../shared/workspace";
 import { validateWorktreeChatRequest } from "../shared/worktreeChat";
 import { validatePublishRepository } from "../shared/gitWorkflow";
@@ -1427,14 +1428,38 @@ function broadcastUpdateState(state: DesktopUpdateState) {
 	for (const window of BrowserWindow.getAllWindows()) window.webContents.send("desktop:update-state", state);
 }
 
-/** The app's own windows, not the separate windows browser tabs pop out into. */
+/** The app's own windows, not the separate windows browser tabs or threads pop out into. */
 const appWindows = new Set<BrowserWindow>();
-function createWindow(): BrowserWindow {
+/** Threads popped out into their own windows (threadWindows.ts). Each loads the app showing just that thread. */
+const threadWindowsFile = () => path.join(app.getPath("userData"), "thread-windows.json");
+const threadWindows = new ThreadWindows({
+	create: (taskId, bounds) => createWindow({ thread: taskId, bounds }),
+	displays: () => screen.getAllDisplays().map(display => display.workArea),
+	load: () => { try { return JSON.parse(readFileSync(threadWindowsFile(), "utf8")) as unknown; } catch { return undefined; } },
+	save: saved => writeFileSync(threadWindowsFile(), JSON.stringify(saved)),
+	changed: ids => { for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send("desktop:thread-windows-changed", ids); },
+});
+/** The first app window, shown and in front. */
+function revealAppWindow(): BrowserWindow {
+	const window = [...appWindows].find(value => !value.isDestroyed()) ?? createWindow();
+	if (window.isMinimized()) window.restore();
+	window.show(); window.focus();
+	return window;
+}
+/** Opens a chat in the first app window, or brings its own window forward when it is popped out. */
+function revealTask(taskId: string | undefined) {
+	if (taskId && threadWindows.has(taskId)) { threadWindows.open(taskId); return; }
+	const window = revealAppWindow();
+	const navigate = () => { if (!window.isDestroyed()) window.webContents.send("workspace:open-task", taskId); };
+	if (window.webContents.isLoading()) window.webContents.once("did-finish-load", navigate); else navigate();
+}
+function createWindow(popout?: { thread: string; bounds?: Partial<Electron.Rectangle> }): BrowserWindow {
 	const window = new BrowserWindow({
-		width: 1440,
-		height: 920,
-		minWidth: 1040,
-		minHeight: 680,
+		width: popout ? 820 : 1440,
+		height: popout ? 760 : 920,
+		...popout?.bounds,
+		minWidth: popout ? 480 : 1040,
+		minHeight: popout ? 400 : 680,
 		show: false,
 		backgroundColor: "#101112",
 		icon: applicationIcon,
@@ -1455,7 +1480,8 @@ function createWindow(): BrowserWindow {
 		window.setBackgroundMaterial("mica");
 	}
 
-	appWindows.add(window); window.once("closed", () => appWindows.delete(window));
+	// A popped-out thread needs the app window: closing the last one closes them too.
+	if (!popout) { appWindows.add(window); window.once("closed", () => { appWindows.delete(window); if (![...appWindows].some(value => !value.isDestroyed())) threadWindows.closeAll(); }); }
 	window.webContents.on("render-process-gone", (_event, details) => {
 		if (!shutdownStarted && details.reason !== "clean-exit") appAnalytics?.error(new Error(), "renderer-crash");
 	});
@@ -1463,7 +1489,7 @@ function createWindow(): BrowserWindow {
 	window.on("blur", () => { quitHold.cancel(); broadcastWindowState(window); });
 	window.webContents.on("before-input-event", (event, input) => { if (quitHoldInput(input, window)) event.preventDefault(); });
 	// Closing the last window quits on Windows and Linux, so it asks first like Quit does (Settings → Chat → Quitting).
-	window.on("close", event => { if (process.platform !== "darwin" && !shutdownStarted && BrowserWindow.getAllWindows().filter(value => !value.isDestroyed()).length === 1 && quitGuard.intercept()) event.preventDefault(); });
+	window.on("close", event => { if (!popout && process.platform !== "darwin" && !shutdownStarted && [...appWindows].filter(value => !value.isDestroyed()).length === 1 && quitGuard.intercept()) event.preventDefault(); });
 	window.on("focus", () => broadcastWindowState(window));
 	window.on("maximize", () => broadcastWindowState(window));
 	window.on("unmaximize", () => broadcastWindowState(window));
@@ -1488,10 +1514,13 @@ function createWindow(): BrowserWindow {
 	});
 
 	if (developmentUrl) {
-		void window.loadURL(developmentUrl);
+		const url = new URL(developmentUrl);
+		if (popout) url.searchParams.set("thread", popout.thread);
+		void window.loadURL(url.toString());
 	} else {
-		void window.loadFile(rendererPath);
+		void window.loadFile(rendererPath, popout ? { query: { thread: popout.thread } } : undefined);
 	}
+	if (popout) window.once("ready-to-show", () => window.focus());
 
 	return window;
 }
@@ -1545,6 +1574,27 @@ ipcMain.handle("desktop:get-runtime-info", (event) => senderWindow(event) ? ({
 ipcMain.handle("desktop:get-window-state", (event) => {
 	const window = senderWindow(event);
 	return window ? getWindowState(window) : { isFocused: true, isFullScreen: false, isMaximized: false };
+});
+
+// Pop out: a thread in its own window. Bring back closes that window and opens the thread in the app window.
+ipcMain.handle("desktop:thread-window", (event, action: unknown, taskId: unknown) => {
+	if (!senderWindow(event)) throw new Error("Untrusted window request.");
+	if (action === "list") return threadWindows.ids();
+	if (action === "open-page") {
+		const page = validThreadWindowPage(taskId);
+		if (!page) throw new Error("Unknown page.");
+		const window = revealAppWindow();
+		const open = () => { if (!window.isDestroyed()) window.webContents.send("desktop:open-page", page); };
+		if (window.webContents.isLoading()) window.webContents.once("did-finish-load", open); else open();
+		return;
+	}
+	if (typeof taskId !== "string" || !workspaceRuntime?.store.getOverview().tasks.some(task => task.id === taskId)) throw new Error("This chat could not be found.");
+	if (action === "open") { if (shutdownStarted) return threadWindows.ids(); threadWindows.open(taskId); }
+	else if (action === "close") threadWindows.close(taskId);
+	else if (action === "bring-back") { threadWindows.close(taskId); revealTask(taskId); }
+	else if (action === "reveal") revealTask(taskId);
+	else throw new Error("Unknown window request.");
+	return threadWindows.ids();
 });
 
 ipcMain.handle("desktop:window-action", (event, action: DesktopWindowAction) => {
@@ -1764,7 +1814,7 @@ app.whenReady().then(() => {
 	taskNotifications = new TaskNotifications({
 		focused: () => Boolean(BrowserWindow.getFocusedWindow()), supported: () => Notification.isSupported(),
 		show: (title, body, click) => { const notification = new Notification({ title, body, silent: true }); notification.on("click", click); notification.on("failed", () => {}); notification.show(); return () => { notification.removeAllListeners(); notification.close(); }; },
-		open: taskId => { if (shutdownStarted) return; const window = BrowserWindow.getAllWindows().find(value => !value.isDestroyed()) ?? createWindow(); if (window.isMinimized()) window.restore(); window.show(); window.focus(); const id = taskId && workspaceRuntime.store.getOverview().tasks.some(value => value.id === taskId) ? taskId : undefined; const navigate = () => { if (!window.isDestroyed()) window.webContents.send("workspace:open-task", id); }; if (window.webContents.isLoading()) window.webContents.once("did-finish-load", navigate); else navigate(); },
+		open: taskId => { if (shutdownStarted) return; revealTask(taskId && workspaceRuntime.store.getOverview().tasks.some(value => value.id === taskId) ? taskId : undefined); },
 	}, workspaceRuntime.store.getPreferences());
 	taskNotifications.update(workspaceRuntime.store.getOverview());
 	app.on("browser-window-focus", () => taskNotifications.dismiss());

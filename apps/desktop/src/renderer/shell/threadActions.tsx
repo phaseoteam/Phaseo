@@ -1,6 +1,6 @@
 import { formatDateParts } from "@phaseo/app-kit/format";
 import { useState } from "react";
-import { AlarmClock, AlarmClockOff, Archive, CircleCheck, Clock, Copy, Filter, Mail, Pencil, Pin, PinOff, Settings, SquarePen, Trash2, Undo2, RefreshCw, FolderInput } from "lucide-react";
+import { AppWindow, PictureInPicture2, AlarmClock, AlarmClockOff, Archive, CircleCheck, Clock, Copy, Filter, Mail, Pencil, Pin, PinOff, Settings, SquarePen, Trash2, Undo2, RefreshCw, FolderInput } from "lucide-react";
 import { hasWoken, isSettled, isSnoozed, settleBlocker, snoozeBlocker, snoozeForever, snoozePresets } from "../../shared/threadLifecycle";
 import type { TaskOverview } from "../../shared/workspaceOverview";
 import { useWorkspace } from "../app/workspace";
@@ -15,6 +15,7 @@ import { offerUndo } from "./threadUndo";
 import { openMoveChat } from "./MoveChat";
 import { useWorkspacePreferences } from "../lib/workspacePreferences";
 import { ThreadGroupItems } from "./ThreadGroups";
+import { popoutThreadId, threadWindows, usePoppedOutThreads } from "../lib/threadWindows";
 
 export const snoozeTime = (date: Date) => formatDateParts(date, { weekday: date.getDate() === new Date().getDate() ? undefined : "short", hour: "2-digit", minute: "2-digit" });
 
@@ -26,7 +27,8 @@ export function useThreadActions() {
 	const run = (value: Parameters<typeof command>[0]) => command(value);
 	// Parking the open chat opens the next one in the list, or a new chat in the same project.
 	const moveOn = (task: TaskOverview, scope: Scope) => {
-		if (task.id !== selectedId) return;
+		// A popped-out thread's window closes once its thread is parked.
+		if (task.id !== selectedId || popoutThreadId) return;
 		const next = nextAfterParking(codeSections(overview.tasks, overview.projects, scope), task.id);
 		if (next) select(next.id); else { setNewChatProjectId(task.projectId ?? ""); select(undefined); }
 	};
@@ -111,6 +113,7 @@ export function ThreadMenuItems({ task, scope, onScope, onRename, onDelete, onCu
 	const settled = isSettled(task), snoozed = isSnoozed(task), woke = hasWoken(task);
 	const copy = (text: string) => void navigator.clipboard.writeText(text);
 	return <>
+		<PopOutItem taskId={task.id} />
 		{project && <DropdownMenuItem onClick={() => { setNewChatProjectId(project.id); select(undefined); }}><SquarePen />{project.worktree ? `New chat on ${project.worktree.branch}` : `New chat in ${project.name}`}</DropdownMenuItem>}
 		<DropdownMenuItem onClick={() => void actions.pin(task)}>{task.pinned ? <PinOff /> : <Pin />}{task.pinned ? "Unpin chat" : "Pin chat"}</DropdownMenuItem>
 		{settled
@@ -150,6 +153,18 @@ export function ThreadMenuItems({ task, scope, onScope, onRename, onDelete, onCu
 		<DropdownMenuSeparator />
 		<DropdownMenuItem disabled={["running", "waiting"].includes(task.status)} onClick={() => void actions.archive(task, scope)}><Archive />Archive chat</DropdownMenuItem>
 		{onDelete && <DropdownMenuItem variant="destructive" disabled={["running", "waiting"].includes(task.status)} onClick={onDelete}><Trash2 />Delete chat</DropdownMenuItem>}
+	</>;
+}
+
+/** Pop out, or Bring back once the chat is in its own window. Hidden inside that window, which has its own way back. */
+export function PopOutItem({ taskId }: { taskId: string }) {
+	const poppedOut = usePoppedOutThreads().has(taskId);
+	if (popoutThreadId || !window.phaseoDesktop?.threadWindows) return null;
+	return <>
+		{poppedOut
+			? <DropdownMenuItem onClick={() => threadWindows.close(taskId)}><AppWindow />Bring back here</DropdownMenuItem>
+			: <DropdownMenuItem onClick={() => threadWindows.popOut(taskId)}><PictureInPicture2 />Pop out</DropdownMenuItem>}
+		<DropdownMenuSeparator />
 	</>;
 }
 

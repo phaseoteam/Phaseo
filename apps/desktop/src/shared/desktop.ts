@@ -84,6 +84,22 @@ export type PhaseoDesktopApi = {
 	getRuntimeInfo: () => Promise<DesktopRuntimeInfo>;
 	getWindowState: () => Promise<DesktopWindowState>;
 	performWindowAction: (action: DesktopWindowAction) => Promise<void>;
+	/** Threads popped out into their own windows. Each call answers with the popped-out threads' ids. */
+	threadWindows: {
+		list: () => Promise<string[]>;
+		/** Opens the thread in its own window, or brings that window forward. */
+		open: (taskId: string) => Promise<string[]>;
+		/** Closes the thread's window; the app window shows the thread again. */
+		close: (taskId: string) => Promise<string[]>;
+		/** Closes the thread's window and opens the thread in the app window, in front. */
+		bringBack: (taskId: string) => Promise<string[]>;
+		/** Shows a chat: its own window when popped out, else the app window, in front. */
+		reveal: (taskId: string) => Promise<string[]>;
+		onChange: (listener: (taskIds: string[]) => void) => () => void;
+		/** From a popped-out thread: opens a page of Settings or Usage in the app window. */
+		openPage: (page: ThreadWindowPage) => Promise<void>;
+		onOpenPage: (listener: (page: ThreadWindowPage) => void) => () => void;
+	};
 	performAppAction: (action: DesktopAppAction) => Promise<void>;
 	/** keybindings.json: the person's own shortcuts. */
 	keybindings: {
@@ -104,6 +120,19 @@ export type PhaseoDesktopApi = {
 	/** The unread count on the dock or launcher icon; Windows shows `overlay`, a PNG data URL the renderer draws, on the taskbar button. */
 	setBadge: (count: number, overlay?: string) => Promise<void>;
 };
+
+/** A page a popped-out thread opens in the app window. */
+export type ThreadWindowPage = { settings: string; projectId?: string } | { usage: string };
+
+/** Checks a page request from a window: page names are short lowercase words. */
+export function validThreadWindowPage(value: unknown): ThreadWindowPage | undefined {
+	if (!value || typeof value !== "object") return undefined;
+	const { settings, usage, projectId } = value as Record<string, unknown>;
+	const name = (part: unknown) => typeof part === "string" && /^[a-z-]{1,40}$/.test(part);
+	if (name(settings)) return { settings: settings as string, ...typeof projectId === "string" && projectId.length > 0 && projectId.length <= 200 ? { projectId } : {} };
+	if (name(usage)) return { usage: usage as string };
+	return undefined;
+}
 
 /** A hold of the quit shortcut: started (quits after ms), let go early, or done. */
 export type QuitHoldState = { state: "holding"; ms: number } | { state: "cancelled" } | { state: "quitting" };

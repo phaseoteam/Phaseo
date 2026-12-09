@@ -93,7 +93,7 @@ function AppMenu() {
 	</DropdownMenu>;
 }
 
-function WindowControls() {
+export function WindowControls() {
 	const desktop = window.phaseoDesktop;
 	const [state, setState] = useState<DesktopWindowState>({ isFocused: true, isFullScreen: false, isMaximized: false });
 	useEffect(() => {
