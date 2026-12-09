@@ -36,7 +36,10 @@ export default function AccountSessions({ initial }: { initial?: Sessions }) {
 	const [data, setData] = useState<Sessions | null>(initial ?? null);
 	const [failed, setFailed] = useState(false);
 	const [busy, setBusy] = useState<string | null>(null);
-	const [confirmAll, setConfirmAll] = useState(false);
+	// How many other devices the open confirmation is about; null when it is closed. Kept while it
+	// closes, so the text doesn't change as the list empties.
+	const [confirmCount, setConfirmCount] = useState<number | null>(null);
+	const [confirmOpen, setConfirmOpen] = useState(false);
 
 	useEffect(() => {
 		if (initial) return;
@@ -74,7 +77,7 @@ export default function AccountSessions({ initial }: { initial?: Sessions }) {
 			toast.error(text("failed"));
 		} finally {
 			setBusy(null);
-			setConfirmAll(false);
+			setConfirmOpen(false);
 		}
 	};
 
@@ -85,7 +88,7 @@ export default function AccountSessions({ initial }: { initial?: Sessions }) {
 					<h2 id="sessions-title" className="font-heading text-base font-medium">{text("title")}</h2>
 					<p className="text-sm text-muted-foreground">{text("description")}</p>
 				</div>
-				<Button variant="outline" size="sm" disabled={!others.length || busy !== null} onClick={() => setConfirmAll(true)}>
+				<Button variant="outline" size="sm" disabled={!others.length || busy !== null} onClick={() => { setConfirmCount(others.length); setConfirmOpen(true); }}>
 					{text("signOutOthers")}
 				</Button>
 			</div>
@@ -128,11 +131,11 @@ export default function AccountSessions({ initial }: { initial?: Sessions }) {
 				</div>
 			) : null}
 
-			<AlertDialog open={confirmAll} onOpenChange={(open) => { if (busy !== "all") setConfirmAll(open); }}>
+			<AlertDialog open={confirmOpen} onOpenChange={(open) => { if (busy !== "all") setConfirmOpen(open); }}>
 				<AlertDialogContent>
 					<AlertDialogHeader>
 						<AlertDialogTitle>{text("signOutOthersConfirmTitle")}</AlertDialogTitle>
-						<AlertDialogDescription>{text("signOutOthersConfirmBody", { count: others.length })}</AlertDialogDescription>
+						<AlertDialogDescription>{text("signOutOthersConfirmBody", { count: confirmCount ?? others.length })}</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
 						<AlertDialogCancel disabled={busy === "all"}>{text("cancel")}</AlertDialogCancel>

@@ -8450,7 +8450,7 @@
 		"signingOut": "Saindo…",
 		"signOutOthers": "Sair de todos os outros dispositivos",
 		"signOutOthersConfirmTitle": "Sair de todos os outros dispositivos?",
-		"signOutOthersConfirmBody": "{count, plural, one {# outro navegador sai} other {# outros navegadores saem}} da sua conta. A CLI e os apps conectados continuam conectados; gerencie-os em Apps conectados.",
+		"signOutOthersConfirmBody": "{count, plural, one {# outro navegador vai sair} other {# outros navegadores vão sair}} da sua conta. A CLI e os apps conectados continuam conectados; gerencie-os em Apps conectados.",
 		"cancel": "Cancelar",
 		"signedOut": "Você saiu desse dispositivo.",
 		"signedOutOthers": "{count, plural, =0 {Nenhum outro dispositivo estava conectado.} one {Você saiu de # outro dispositivo.} other {Você saiu de # outros dispositivos.}}",

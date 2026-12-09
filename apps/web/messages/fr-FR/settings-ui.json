@@ -8450,7 +8450,7 @@
 		"signingOut": "Déconnexion…",
 		"signOutOthers": "Déconnecter tous les autres appareils",
 		"signOutOthersConfirmTitle": "Déconnecter tous les autres appareils ?",
-		"signOutOthersConfirmBody": "{count, plural, one {# autre navigateur est déconnecté} other {# autres navigateurs sont déconnectés}} de votre compte. La CLI et les applications connectées restent connectées ; gérez-les dans Applications connectées.",
+		"signOutOthersConfirmBody": "{count, plural, one {# autre navigateur sera déconnecté} other {# autres navigateurs seront déconnectés}} de votre compte. La CLI et les applications connectées restent connectées ; gérez-les dans Applications connectées.",
 		"cancel": "Annuler",
 		"signedOut": "Cet appareil a été déconnecté.",
 		"signedOutOthers": "{count, plural, =0 {Aucun autre appareil n'était connecté.} one {# autre appareil déconnecté.} other {# autres appareils déconnectés.}}",

@@ -37,7 +37,7 @@ export function renderNewSignInEmail(payload: Record<string, unknown> | null) {
 		: null;
 
 	const subject = "New sign-in to your Phaseo account";
-	const lead = `Your Phaseo account was just signed in to from ${device}${place ? ` near ${place}` : ""}, a browser you haven't used before.`;
+	const lead = `There was a new sign-in to your Phaseo account from ${device}${place ? ` near ${place}` : ""}. You haven't used this browser before.`;
 	const fine = "If this was you, there's nothing to do.";
 	const notYou = "If this wasn't you, sign that device out under Settings > Account > Sessions, then change your password and turn on two-factor sign-in.";
 	const link = "https://phaseo.app/settings/account/sessions";

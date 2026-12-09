@@ -12,7 +12,7 @@ describe("renderNewSignInEmail", () => {
 
 	it("reads fine with nothing known about the browser", () => {
 		const email = renderNewSignInEmail({ device: "Other/Other" });
-		expect(email.text).toContain("signed in to from a new browser, a browser");
+		expect(email.text).toContain("new sign-in to your Phaseo account from a new browser.");
 		expect(email.text).not.toContain("near");
 	});
 
