@@ -26,6 +26,7 @@ export default function ChatLayout() {
 	const { data: shellData } = useSuspenseQuery(shellDataQuery(locale));
 	const realtimeEnabled = shellData.capabilities.realtime;
 	const videoEnabled = shellData.capabilities.video;
+	const connectionsEnabled = shellData.capabilities.connections;
 	const initialAuth = shellData.account;
 
 	return (
@@ -33,6 +34,7 @@ export default function ChatLayout() {
 			<ChatFeatureFlagsProvider
 				realtimeEnabled={realtimeEnabled}
 				videoEnabled={videoEnabled}
+				connectionsEnabled={connectionsEnabled}
 			>
 				<ChatViewportLock />
 				{/* Prompts, replies, titles and media stay out of session replay. */}

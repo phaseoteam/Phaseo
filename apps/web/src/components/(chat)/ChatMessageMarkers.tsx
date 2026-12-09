@@ -13,6 +13,9 @@ import {
 	MarkerIcon,
 } from "@/components/ui/marker";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ConnectionIcon, useChatConnections } from "@/components/(chat)/connections/ChatConnections";
+import { usePendingMcpApproval } from "@/lib/chat/mcpApprovalStore";
+import { describeMcpToolCall, type McpToolCallDescription } from "@/lib/chat/mcpConnections";
 
 export type RequestContextMarker = {
 	modelId: string | null;
@@ -331,7 +334,90 @@ function ToolDetailBlock({
 	);
 }
 
-function ToolCallMarker({
+/**
+ * A connection's tool call: "Linear: Create issue" with the service icon and a
+ * short detail from the result, expanding to the arguments and the result.
+ */
+function McpToolCallMarker({
+	toolCall,
+	description,
+	messageId,
+	index,
+}: {
+	toolCall: ChatToolCall;
+	description: McpToolCallDescription;
+	messageId: string;
+	index: number;
+}) {
+	const t = useTranslations("Product.chatRooms.connections");
+	const tSelect = useTranslations("Common.ui.select");
+	const [open, setOpen] = useState(false);
+	const inputDetail = parseToolDetailValue(toolCall.input ?? toolCall.inputText);
+	const resultDetail = description.state === "completed" || description.state === "failed" ? description.result : null;
+	const errorDetail = parseToolDetailValue(toolCall.errorText);
+	const hasDetails = Boolean(inputDetail || resultDetail || errorDetail);
+	const detailsId = `${messageId}-${toolCall.id || index}-tool-details`;
+	const label = t("rowLabel", { service: description.serviceName, tool: description.toolLabel });
+	const stateLabel = description.state === "completed" ? null : t(`state.${description.state}`);
+	const failed = description.state === "failed";
+	return (
+		<div className="max-w-full" data-testid="mcp-tool-row">
+			<Marker
+				render={
+					<button
+						type="button"
+						className={`group/tool-marker w-fit transition-colors ${failed ? "text-destructive" : "text-muted-foreground hover:text-foreground"}`}
+						aria-expanded={hasDetails ? open : undefined}
+						aria-controls={hasDetails ? detailsId : undefined}
+						onClick={() => {
+							if (hasDetails) setOpen((value) => !value);
+						}}
+					/>
+				}
+			>
+				<MarkerIcon>
+					<ConnectionIcon serverUrl={description.serverUrl} />
+				</MarkerIcon>
+				<MarkerContent className="inline-flex min-w-0 items-center gap-1.5">
+					{description.state === "running" ? (
+						<Shimmer as="span" className="truncate text-sm" duration={1.4}>{label}</Shimmer>
+					) : (
+						<span className="truncate">{label}</span>
+					)}
+					{description.headline ? <span className="truncate font-mono text-xs text-muted-foreground">{description.headline}</span> : null}
+					{stateLabel ? <span className="shrink-0 text-xs text-muted-foreground">{stateLabel}</span> : null}
+					{hasDetails ? (
+						<ChevronDown className={`size-3.5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+					) : null}
+				</MarkerContent>
+			</Marker>
+			{open && hasDetails ? (
+				<div
+					id={detailsId}
+					className="mt-1.5 ml-6 grid w-[min(34rem,calc(100vw-4rem))] gap-2 rounded-md border border-border/70 bg-muted/20 px-3 py-2"
+				>
+					<ToolDetailBlock label={tSelect("input")} value={inputDetail} />
+					<ToolDetailBlock label={t("result")} value={resultDetail} />
+					<ToolDetailBlock label={t("error")} value={errorDetail} />
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+function ToolCallMarker(props: {
+	toolCall: ChatToolCall;
+	messageId: string;
+	index: number;
+}) {
+	const connections = useChatConnections();
+	const waiting = usePendingMcpApproval(props.messageId)?.some((call) => call.id === props.toolCall.id) === true;
+	const description = describeMcpToolCall(props.toolCall, connections?.connections ?? [], { waiting });
+	if (description) return <McpToolCallMarker {...props} description={description} />;
+	return <GenericToolCallMarker {...props} />;
+}
+
+function GenericToolCallMarker({
 	toolCall,
 	messageId,
 	index,

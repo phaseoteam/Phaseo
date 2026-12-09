@@ -973,6 +973,41 @@
 		"leaderboardDescription": "Classé selon l'utilisation de tokens sur les 4 dernières semaines."
 	},
 	"chatRooms": {
+		"connections": {
+			"menuLabel": "Connexions",
+			"menuNone": "Aucune active",
+			"connectService": "Connecter un service",
+			"back": "Retour aux actions",
+			"title": "Connexions",
+			"description": "Choisissez les services que ce chat peut utiliser.",
+			"loading": "Chargement de vos connexions…",
+			"loadFailed": "Impossible de charger vos connexions.",
+			"empty": "Vous n'avez encore connecté aucun service.",
+			"needsReauth": "Reconnectez-vous dans les paramètres pour l'utiliser.",
+			"toolsChangedTitle": "Ses outils ont changé",
+			"toolsChanged": "Modifiés : {tools}.",
+			"review": "Vérifier dans les paramètres",
+			"limit": "Un chat peut utiliser jusqu'à {count} connexions.",
+			"manage": "Gérer les connexions",
+			"approvalTitle": "Exécuter {tool} dans {service} ?",
+			"approvalDescription": "Cet outil peut modifier des données dans {service}. Vérifiez d'abord les détails.",
+			"arguments": "Détails",
+			"approve": "Approuver",
+			"deny": "Refuser",
+			"alwaysAllow": "Toujours autoriser cet outil dans ce chat",
+			"approved": "Approuvé",
+			"declined": "Refusé",
+			"rowLabel": "{service} : {tool}",
+			"result": "Résultat",
+			"error": "Erreur",
+			"state": {
+				"running": "En cours",
+				"waiting": "En attente d'approbation",
+				"failed": "Échec",
+				"declined": "Refusé",
+				"not_run": "Non exécuté"
+			}
+		},
 		"aiElements": {
 			"modelContextUsage": "Utilisation du contexte du modèle",
 			"totalCost": "Coût total",

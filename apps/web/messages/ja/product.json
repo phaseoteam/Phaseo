@@ -973,6 +973,41 @@
 		"leaderboardDescription": "過去 4 週間のトークン利用量で順位付け。"
 	},
 	"chatRooms": {
+		"connections": {
+			"menuLabel": "接続",
+			"menuNone": "オンの接続なし",
+			"connectService": "サービスを接続",
+			"back": "操作一覧に戻る",
+			"title": "接続",
+			"description": "このチャットで使えるサービスを選びます。",
+			"loading": "接続を読み込んでいます…",
+			"loadFailed": "接続を読み込めませんでした。",
+			"empty": "まだサービスを接続していません。",
+			"needsReauth": "使うには設定でもう一度サインインしてください。",
+			"toolsChangedTitle": "ツールが変更されました",
+			"toolsChanged": "変更: {tools}。",
+			"review": "設定で確認",
+			"limit": "1つのチャットで使える接続は最大 {count} 件です。",
+			"manage": "接続を管理",
+			"approvalTitle": "{service} で {tool} を実行しますか？",
+			"approvalDescription": "このツールは {service} のデータを変更できます。先に内容を確認してください。",
+			"arguments": "詳細",
+			"approve": "承認",
+			"deny": "拒否",
+			"alwaysAllow": "このチャットではこのツールを常に許可",
+			"approved": "承認済み",
+			"declined": "拒否済み",
+			"rowLabel": "{service}: {tool}",
+			"result": "結果",
+			"error": "エラー",
+			"state": {
+				"running": "実行中",
+				"waiting": "承認待ち",
+				"failed": "失敗",
+				"declined": "拒否済み",
+				"not_run": "未実行"
+			}
+		},
 		"aiElements": {
 			"modelContextUsage": "モデルコンテキストの使用状況",
 			"totalCost": "合計コスト",

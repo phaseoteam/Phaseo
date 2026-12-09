@@ -973,6 +973,41 @@
 		"leaderboardDescription": "Sortiert nach Tokennutzung der letzten vier Wochen."
 	},
 	"chatRooms": {
+		"connections": {
+			"menuLabel": "Verbindungen",
+			"menuNone": "Keine aktiv",
+			"connectService": "Dienst verbinden",
+			"back": "Zurück zu den Aktionen",
+			"title": "Verbindungen",
+			"description": "Wähle die Dienste, die dieser Chat nutzen darf.",
+			"loading": "Deine Verbindungen werden geladen…",
+			"loadFailed": "Deine Verbindungen konnten nicht geladen werden.",
+			"empty": "Du hast noch keinen Dienst verbunden.",
+			"needsReauth": "Melde dich in den Einstellungen erneut an, um ihn zu nutzen.",
+			"toolsChangedTitle": "Seine Tools haben sich geändert",
+			"toolsChanged": "Geändert: {tools}.",
+			"review": "In den Einstellungen prüfen",
+			"limit": "Ein Chat kann bis zu {count} Verbindungen nutzen.",
+			"manage": "Verbindungen verwalten",
+			"approvalTitle": "{tool} in {service} ausführen?",
+			"approvalDescription": "Dieses Tool kann Daten in {service} ändern. Prüfe zuerst die Details.",
+			"arguments": "Details",
+			"approve": "Erlauben",
+			"deny": "Ablehnen",
+			"alwaysAllow": "Dieses Tool in diesem Chat immer erlauben",
+			"approved": "Erlaubt",
+			"declined": "Abgelehnt",
+			"rowLabel": "{service}: {tool}",
+			"result": "Ergebnis",
+			"error": "Fehler",
+			"state": {
+				"running": "Läuft",
+				"waiting": "Wartet auf Freigabe",
+				"failed": "Fehlgeschlagen",
+				"declined": "Abgelehnt",
+				"not_run": "Nicht ausgeführt"
+			}
+		},
 		"aiElements": {
 			"modelContextUsage": "Modellkontextnutzung",
 			"totalCost": "Gesamtkosten",

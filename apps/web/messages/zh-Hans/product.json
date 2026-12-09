@@ -973,6 +973,41 @@
 		"leaderboardDescription": "按过去 4 周的 token 用量排名。"
 	},
 	"chatRooms": {
+		"connections": {
+			"menuLabel": "连接",
+			"menuNone": "未开启",
+			"connectService": "连接服务",
+			"back": "返回操作",
+			"title": "连接",
+			"description": "选择此对话可以使用的服务。",
+			"loading": "正在加载你的连接…",
+			"loadFailed": "无法加载你的连接。",
+			"empty": "你还没有连接任何服务。",
+			"needsReauth": "请在设置中重新登录后使用。",
+			"toolsChangedTitle": "其工具已更改",
+			"toolsChanged": "已更改：{tools}。",
+			"review": "在设置中查看",
+			"limit": "一个对话最多可使用 {count} 个连接。",
+			"manage": "管理连接",
+			"approvalTitle": "在 {service} 中运行 {tool}？",
+			"approvalDescription": "此工具可以更改 {service} 中的数据。请先检查详细信息。",
+			"arguments": "详细信息",
+			"approve": "批准",
+			"deny": "拒绝",
+			"alwaysAllow": "在此对话中始终允许此工具",
+			"approved": "已批准",
+			"declined": "已拒绝",
+			"rowLabel": "{service}：{tool}",
+			"result": "结果",
+			"error": "错误",
+			"state": {
+				"running": "运行中",
+				"waiting": "等待批准",
+				"failed": "失败",
+				"declined": "已拒绝",
+				"not_run": "未运行"
+			}
+		},
 		"aiElements": {
 			"modelContextUsage": "模型上下文使用情况",
 			"totalCost": "总费用",

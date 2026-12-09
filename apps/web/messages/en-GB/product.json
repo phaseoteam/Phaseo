@@ -973,6 +973,41 @@
 		"leaderboardDescription": "Ranked by token usage over the last 4 weeks."
 	},
 	"chatRooms": {
+		"connections": {
+			"menuLabel": "Connections",
+			"menuNone": "None on",
+			"connectService": "Connect a service",
+			"back": "Back to actions",
+			"title": "Connections",
+			"description": "Pick the services this chat may use.",
+			"loading": "Loading your connections…",
+			"loadFailed": "Couldn't load your connections.",
+			"empty": "You haven't connected a service yet.",
+			"needsReauth": "Sign in again in Settings to use it.",
+			"toolsChangedTitle": "Its tools changed",
+			"toolsChanged": "Changed: {tools}.",
+			"review": "Review in Settings",
+			"limit": "A chat can use up to {count} connections.",
+			"manage": "Manage connections",
+			"approvalTitle": "Run {tool} in {service}?",
+			"approvalDescription": "This tool can change data in {service}. Check the details first.",
+			"arguments": "Details",
+			"approve": "Approve",
+			"deny": "Deny",
+			"alwaysAllow": "Always allow this tool in this chat",
+			"approved": "Approved",
+			"declined": "Denied",
+			"rowLabel": "{service}: {tool}",
+			"result": "Result",
+			"error": "Error",
+			"state": {
+				"running": "Running",
+				"waiting": "Waiting for approval",
+				"failed": "Failed",
+				"declined": "Denied",
+				"not_run": "Not run"
+			}
+		},
 		"aiElements": {
 			"modelContextUsage": "Model context usage",
 			"totalCost": "Total cost",

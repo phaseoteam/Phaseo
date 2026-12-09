@@ -1,5 +1,8 @@
 import { chatLocalStorage } from "@/lib/chat/userStorage";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useChatFeatureFlags } from "@/components/(chat)/ChatFeatureFlags";
+import { ChatConnectionsProvider, useChatConnectionsState } from "@/components/(chat)/connections/ChatConnections";
+import type { ChatMcpSettings } from "@/lib/chat/mcpConnections";
 import { useTranslations } from "@/i18n/react";
 import {
 	Sidebar,
@@ -505,7 +508,22 @@ function ChatPlaygroundContent({
 		setSettingsOpen(false);
 	}, [apiTarget, baseUrl]);
 
+	const { connectionsEnabled } = useChatFeatureFlags();
+	// Set once updateActiveSettings exists below; the Connections panel saves through it.
+	const saveMcpSettingsRef = useRef<((settings: ChatMcpSettings) => void) | null>(null);
+	const handleMcpSettingsChange = useCallback((settings: ChatMcpSettings) => {
+		saveMcpSettingsRef.current?.(settings);
+	}, []);
+	const chatConnections = useChatConnectionsState({
+		gateEnabled: connectionsEnabled === true,
+		isAuthenticated,
+		workspaceId: activeWorkspaceId,
+		activeThread,
+		onSettingsChange: handleMcpSettingsChange,
+	});
+
 	const executeCompletion = useChatCompletion({
+		resolveMcp: chatConnections.resolveMcp,
 		apiTarget,
 		baseUrl,
 		isUnified,
@@ -638,6 +656,10 @@ function ChatPlaygroundContent({
 		setModelPickerOpen,
 	});
 
+	useEffect(() => {
+		saveMcpSettingsRef.current = (settings) => updateActiveSettings({ mcpConnections: settings });
+	}, [updateActiveSettings]);
+
 	const modelSettingsState = useChatModelSettingsState({
 		activeThread,
 		activeModelCapability,
@@ -661,6 +683,7 @@ function ChatPlaygroundContent({
 		updateModelSettingsForModel,
 	} = modelSettingsState;
 	return (
+		<ChatConnectionsProvider value={chatConnections}>
 		<div className="flex h-full min-h-0 min-w-0 w-full overflow-hidden bg-background text-foreground">
 			<Sidebar collapsible="icon" className="border-r border-border bg-background">
 				<ChatSidebar
@@ -842,6 +865,7 @@ function ChatPlaygroundContent({
 				}}
 			/>
 		</div>
+		</ChatConnectionsProvider>
 	);
 }
 

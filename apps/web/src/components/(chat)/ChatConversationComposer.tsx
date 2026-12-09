@@ -35,6 +35,7 @@ import {
 	Mic,
 	Paperclip,
 	Pencil,
+	Plug,
 	Plus,
 	SendHorizontal,
 	Star,
@@ -107,6 +108,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/i18n/react";
+import { ChatConnectionsPanel, useChatConnections } from "@/components/(chat)/connections/ChatConnections";
 
 type SendGateType = "auth" | null;
 
@@ -128,7 +130,7 @@ type SlashCommand = {
 	selected?: boolean;
 };
 
-type SlashMenu = "main" | "reasoning" | "model" | "tools" | "tool-settings";
+type SlashMenu = "main" | "reasoning" | "model" | "tools" | "tool-settings" | "connections";
 
 type ComposerModelOption = Pick<
 	ModelOption,
@@ -858,6 +860,8 @@ export function ChatConversationComposer(props: ChatConversationComposerProps) {
 	const t = useTranslations("Product.chat");
 	const tModelPicker = useTranslations("Product.chat.modelPicker");
 	const tUi = useTranslations("Common.ui");
+	const tConnections = useTranslations("Product.chatRooms.connections");
+	const chatConnections = useChatConnections();
 	const evaluationPromptLabels: Record<
 		string,
 		{ title: string; description: string; prompt: string }
@@ -1034,7 +1038,7 @@ export function ChatConversationComposer(props: ChatConversationComposerProps) {
 	const activeSlashSearchValue =
 		slashMenu === "main" ? (slashQuery ?? "") : commandSearch;
 	const showSlashSearch =
-		slashMenuOpen && slashMenu !== "main" && slashMenu !== "tool-settings";
+		slashMenuOpen && slashMenu !== "main" && slashMenu !== "tool-settings" && slashMenu !== "connections";
 
 	useEffect(() => {
 		if (isRecording) {
@@ -1715,9 +1719,25 @@ export function ChatConversationComposer(props: ChatConversationComposerProps) {
 				disabled: !isUnified || !onServerToolsChange,
 			},
 		];
+		// Hidden unless the mcp_connections gate is on and this deployment runs Connections.
+		if (chatConnections?.available && isUnified) {
+			commands.push({
+				id: "connections",
+				label: tConnections("menuLabel"),
+				description: chatConnections.selectedHandles.length > 0
+					? chatConnections.selectedHandles.join(", ")
+					: chatConnections.connections.length > 0
+						? tConnections("menuNone")
+						: tConnections("connectService"),
+				keywords: ["connections", "mcp", "connect", "linear", "notion", "service"],
+				icon: Plug,
+			});
+		}
 
 		return commands;
 	}, [
+		chatConnections,
+		tConnections,
 		activeCustomServerTools.length,
 		defaultServerToolsDisabled,
 		isUnified,
@@ -1849,6 +1869,7 @@ export function ChatConversationComposer(props: ChatConversationComposerProps) {
 			case "tools":
 				return toolsSlashCommands;
 			case "tool-settings":
+			case "connections":
 				return [];
 			default:
 				return slashCommands;
@@ -2607,6 +2628,13 @@ export function ChatConversationComposer(props: ChatConversationComposerProps) {
 			openSlashSubmenu("tools");
 			return;
 		}
+		if (command.id === "connections") {
+			setCommandMenuOpen(true);
+			setSlashMenu("connections");
+			setSlashSelectedIndex(0);
+			setCommandSearch("");
+			return;
+		}
 		if (command.serverToolType) {
 			if (!isUnified) {
 				return;
@@ -3291,6 +3319,8 @@ export function ChatConversationComposer(props: ChatConversationComposerProps) {
 								<div className="p-1" role="listbox" aria-label={tUi("accessibility.chatCommands")}>
 									{slashMenu === "tool-settings" ? (
 										renderServerToolSettings()
+									) : slashMenu === "connections" ? (
+										<ChatConnectionsPanel onBack={returnToMainSlashMenu} />
 									) : slashMenu === "model" ? (
 										visibleModelSlashGroups.length ? (
 											visibleModelSlashGroups.map((group) => (

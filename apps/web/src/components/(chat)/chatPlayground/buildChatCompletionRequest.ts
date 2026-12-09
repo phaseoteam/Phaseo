@@ -53,6 +53,8 @@ type BuildChatCompletionRequestOptions = {
 	isUnified: boolean;
 	isProviderSupportedForModel: ChatModelCatalog["isProviderSupportedForModel"];
 	resolveRequestModelIdForProvider: ChatModelCatalog["resolveRequestModelIdForProvider"];
+	/** The conversation's connections as `phaseo:mcp` tools (lib/chat/mcpConnections). */
+	mcpTools?: Array<Record<string, unknown>>;
 };
 
 export function buildChatCompletionRequest({
@@ -69,6 +71,7 @@ export function buildChatCompletionRequest({
 	isUnified,
 	isProviderSupportedForModel,
 	resolveRequestModelIdForProvider,
+	mcpTools = [],
 }: BuildChatCompletionRequestOptions) {
 	const payloadMessages = [] as Array<{
 		role: string;
@@ -279,7 +282,7 @@ export function buildChatCompletionRequest({
 			effectiveModelSettings.apiServerToolsEnabled ??
 			DEFAULT_SETTINGS.apiServerToolsEnabled;
 		const datetimeTimezones = getDefaultDatetimeTimezones();
-		const tools = isUnified && apiServerToolsEnabled
+		const serverTools = isUnified && apiServerToolsEnabled
 			? buildServerToolDefinitions(
 					sendPayload?.serverTools ??
 						effectiveModelSettings.serverTools ??
@@ -289,6 +292,8 @@ export function buildChatCompletionRequest({
 					{ datetimeTimezones },
 				)
 			: [];
+		// Connections are the person's own choice for this chat, so they go out with or without the other server tools.
+		const tools = isUnified && mcpTools.length > 0 ? [...serverTools, ...mcpTools] : serverTools;
 		if (tools.length > 0) {
 			requestBody.tools = tools;
 			requestServerToolInputs =

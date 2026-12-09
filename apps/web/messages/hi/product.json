@@ -973,6 +973,41 @@
 		"noUsageDescription": "इस ऐप पर हाल के सफल अनुरोध होने पर उपयोग का डेटा दिखाई देगा।"
 	},
 	"chatRooms": {
+		"connections": {
+			"menuLabel": "कनेक्शन",
+			"menuNone": "कोई चालू नहीं",
+			"connectService": "सेवा कनेक्ट करें",
+			"back": "कार्रवाइयों पर वापस जाएं",
+			"title": "कनेक्शन",
+			"description": "चुनें कि यह चैट किन सेवाओं का उपयोग कर सकती है।",
+			"loading": "आपके कनेक्शन लोड हो रहे हैं…",
+			"loadFailed": "आपके कनेक्शन लोड नहीं हो सके।",
+			"empty": "आपने अभी तक कोई सेवा कनेक्ट नहीं की है।",
+			"needsReauth": "इसका उपयोग करने के लिए सेटिंग्स में फिर से साइन इन करें।",
+			"toolsChangedTitle": "इसके टूल बदल गए हैं",
+			"toolsChanged": "बदले गए: {tools}।",
+			"review": "सेटिंग्स में देखें",
+			"limit": "एक चैट अधिकतम {count} कनेक्शन का उपयोग कर सकती है।",
+			"manage": "कनेक्शन प्रबंधित करें",
+			"approvalTitle": "{service} में {tool} चलाएं?",
+			"approvalDescription": "यह टूल {service} में डेटा बदल सकता है। पहले विवरण जांचें।",
+			"arguments": "विवरण",
+			"approve": "स्वीकृत करें",
+			"deny": "अस्वीकार करें",
+			"alwaysAllow": "इस चैट में इस टूल को हमेशा अनुमति दें",
+			"approved": "स्वीकृत",
+			"declined": "अस्वीकृत",
+			"rowLabel": "{service}: {tool}",
+			"result": "परिणाम",
+			"error": "त्रुटि",
+			"state": {
+				"running": "चल रहा है",
+				"waiting": "स्वीकृति की प्रतीक्षा में",
+				"failed": "विफल",
+				"declined": "अस्वीकृत",
+				"not_run": "नहीं चला"
+			}
+		},
 		"aiElements": {
 			"modelContextUsage": "मॉडल संदर्भ का उपयोग",
 			"totalCost": "कुल लागत",
