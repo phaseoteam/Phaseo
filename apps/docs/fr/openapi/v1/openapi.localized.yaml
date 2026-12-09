@@ -20434,7 +20434,7 @@ components:
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
-          description: 'Lorsque la conservation zéro est exigée, indique si les routes ayant une politique de données `safety` confirmée peuvent aussi être utilisées. Valeur par défaut : false. Sans effet tant que la conservation de sécurité n’est pas autorisée.'
+          description: 'Lorsque l’espace de travail ou un garde-fou exige la conservation zéro, indique si les routes ayant une politique de données `safety` confirmée peuvent aussi être utilisées. Valeur par défaut : false. Sans effet tant que la conservation de sécurité n’est pas autorisée. Une requête qui définit elle-même `provider.require_zero_data_retention` ne reçoit toujours que des routes à conservation zéro.'
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20510,10 +20510,10 @@ components:
           type: boolean
         privacy_enable_safety_retention:
           type: boolean
-          description: 'Indique si les routes dont le fournisseur conserve les prompts uniquement pour des contrôles d’abus et de sécurité, pendant une durée indiquée, sans jamais s’en servir pour l’entraînement (niveau de politique de données `safety`) peuvent être utilisées. Valeur par défaut : true. Désactiver la journalisation des prompts n’exclut pas ces routes ; ce paramètre, si.'
+          description: 'Indique si les routes dont le fournisseur conserve les prompts uniquement pour des contrôles d’abus et de sécurité, pendant une durée indiquée, sans jamais s’en servir pour l’entraînement (niveau de politique de données `safety`) peuvent être utilisées. Valeur par défaut : true. Désactiver la journalisation des prompts n’exclut pas ces routes ; ce paramètre, si. Les applications qui se connectent avec Phaseo ne peuvent le définir que sur false.'
         privacy_zdr_allow_safety_retention:
           type: boolean
-          description: 'Lorsque la conservation zéro est exigée, indique si les routes ayant une politique de données `safety` confirmée peuvent aussi être utilisées. Valeur par défaut : false. Sans effet tant que la conservation de sécurité n’est pas autorisée.'
+          description: 'Lorsque l’espace de travail ou un garde-fou exige la conservation zéro, indique si les routes ayant une politique de données `safety` confirmée peuvent aussi être utilisées. Valeur par défaut : false. Sans effet tant que la conservation de sécurité n’est pas autorisée. Une requête qui définit elle-même `provider.require_zero_data_retention` ne reçoit toujours que des routes à conservation zéro. Les applications qui se connectent avec Phaseo ne peuvent le définir que sur false.'
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -27451,7 +27451,7 @@ components:
           description: 'Indique si les routes dont le fournisseur conserve les prompts uniquement pour des contrôles d’abus et de sécurité, pendant une durée indiquée, sans jamais s’en servir pour l’entraînement (niveau de politique de données `safety`) peuvent être utilisées. Valeur par défaut : true. Désactiver la journalisation des prompts n’exclut pas ces routes ; ce paramètre, si.'
         privacyZdrAllowSafetyRetention:
           type: boolean
-          description: 'Lorsque la conservation zéro est exigée, indique si les routes ayant une politique de données `safety` confirmée peuvent aussi être utilisées. Valeur par défaut : false. Sans effet tant que la conservation de sécurité n’est pas autorisée.'
+          description: 'Lorsque l’espace de travail ou un garde-fou exige la conservation zéro, indique si les routes ayant une politique de données `safety` confirmée peuvent aussi être utilisées. Valeur par défaut : false. Sans effet tant que la conservation de sécurité n’est pas autorisée. Une requête qui définit elle-même `provider.require_zero_data_retention` ne reçoit toujours que des routes à conservation zéro.'
         providerRestrictionMode:
           type: string
           enum:
@@ -27546,7 +27546,7 @@ components:
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
-          description: 'Lorsque la conservation zéro est exigée, indique si les routes ayant une politique de données `safety` confirmée peuvent aussi être utilisées. Valeur par défaut : false. Sans effet tant que la conservation de sécurité n’est pas autorisée.'
+          description: 'Lorsque l’espace de travail ou un garde-fou exige la conservation zéro, indique si les routes ayant une politique de données `safety` confirmée peuvent aussi être utilisées. Valeur par défaut : false. Sans effet tant que la conservation de sécurité n’est pas autorisée. Une requête qui définit elle-même `provider.require_zero_data_retention` ne reçoit toujours que des routes à conservation zéro.'
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27665,7 +27665,7 @@ components:
             privacy_zdr_allow_safety_retention:
               type: boolean
               nullable: true
-              description: 'Lorsque la conservation zéro est exigée, indique si les routes ayant une politique de données `safety` confirmée peuvent aussi être utilisées. Valeur par défaut : false. Sans effet tant que la conservation de sécurité n’est pas autorisée.'
+              description: 'Lorsque l’espace de travail ou un garde-fou exige la conservation zéro, indique si les routes ayant une politique de données `safety` confirmée peuvent aussi être utilisées. Valeur par défaut : false. Sans effet tant que la conservation de sécurité n’est pas autorisée. Une requête qui définit elle-même `provider.require_zero_data_retention` ne reçoit toujours que des routes à conservation zéro.'
             provider_restriction_mode:
               type: string
               nullable: true

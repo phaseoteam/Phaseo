@@ -26,7 +26,7 @@ Uma solicitação pode passar por mais de um guardrail: o do espaço de trabalho
 - Um modelo ou provedor precisa ser permitido por todos os guardrails que têm uma lista de permissão.
 - As listas de bloqueio se somam.
 - A zero retenção de dados é exigida se qualquer guardrail a exigir, e o treinamento, o registro ou a retenção só para segurança só são permitidos se todos os guardrails permitirem.
-- A retenção só para segurança abrange provedores que guardam prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treinam com eles. Ela é permitida por padrão e tem configuração própria, então desativar o registro de prompts não exclui esses provedores. Com a zero retenção de dados exigida, eles ficam de fora, a menos que todo guardrail que a exige também permita a retenção só para segurança.
+- A retenção só para segurança abrange provedores que guardam prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treinam com eles. **Permitir retenção só para segurança** fica ativado por padrão e é separado do registro de prompts, então desativar o registro não exclui esses provedores depois que o Phaseo verificou a política deles. Com a zero retenção de dados exigida, eles ficam de fora, a menos que **Permitir também retenção só para segurança** (desativado por padrão) esteja ativado em todo guardrail que a exige. Uma solicitação que exige por si só zero retenção de dados sempre recebe apenas rotas com retenção zero.
 - As verificações de injeção de prompt e de informações sensíveis usam a ação mais forte: **Bloquear**, depois **Ocultar**, depois **Sinalizar**.
 
 ## Implante

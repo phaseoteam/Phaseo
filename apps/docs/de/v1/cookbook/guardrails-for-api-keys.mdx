@@ -26,7 +26,7 @@ Für eine Anfrage können mehrere Guardrails gelten: die des Workspace, eine am 
 - Ein Modell oder Anbieter muss von jeder Guardrail mit einer Zulassungsliste erlaubt sein.
 - Sperrlisten werden addiert.
 - Zero Data Retention ist Pflicht, sobald eine Guardrail sie verlangt. Training, Protokollierung oder reine Sicherheitsaufbewahrung ist nur erlaubt, wenn jede Guardrail es erlaubt.
-- Reine Sicherheitsaufbewahrung betrifft Anbieter, die Prompts nur für Missbrauchs- und Sicherheitsprüfungen für eine angegebene Zeit speichern und nie damit trainieren. Sie ist standardmäßig erlaubt und hat eine eigene Einstellung, daher schließt das Abschalten der Prompt-Protokollierung diese Anbieter nicht aus. Wenn Zero Data Retention verlangt wird, sind sie ausgeschlossen, außer jede Guardrail, die Zero Data Retention verlangt, erlaubt auch reine Sicherheitsaufbewahrung.
+- Reine Sicherheitsaufbewahrung betrifft Anbieter, die Prompts nur für Missbrauchs- und Sicherheitsprüfungen für eine angegebene Zeit speichern und nie damit trainieren. **Aufbewahrung nur für Sicherheit erlauben** ist standardmäßig an und unabhängig von der Prompt-Protokollierung, daher schließt das Abschalten der Protokollierung diese Anbieter nicht aus, sobald Phaseo ihre Richtlinie geprüft hat. Wenn Zero Data Retention verlangt wird, sind sie ausgeschlossen, außer **Auch Aufbewahrung nur für Sicherheit erlauben** (standardmäßig aus) ist in jeder Guardrail an, die Zero Data Retention verlangt. Eine Anfrage, die selbst Zero Data Retention verlangt, erhält immer nur Routen mit Zero Data Retention.
 - Prüfungen auf Prompt-Injection und sensible Daten nehmen die stärkste Aktion: **Blockieren**, dann **Schwärzen**, dann **Markieren**.
 
 ## Einführen

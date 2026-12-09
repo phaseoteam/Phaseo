@@ -20434,7 +20434,7 @@ components:
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
-          description: Con la retención cero exigida, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad.
+          description: Cuando el espacio de trabajo o un guardrail exigen retención de datos cero, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad. Una solicitud que establece `provider.require_zero_data_retention` sigue recibiendo solo rutas con retención de datos cero.
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20510,10 +20510,10 @@ components:
           type: boolean
         privacy_enable_safety_retention:
           type: boolean
-          description: Indica si se pueden usar rutas cuyo proveedor conserva los prompts solo para controles de abuso y seguridad, durante un plazo indicado, y nunca entrena con ellos (nivel de política de datos `safety`). El valor predeterminado es true. Desactivar el registro de prompts no excluye estas rutas; este ajuste sí.
+          description: Indica si se pueden usar rutas cuyo proveedor conserva los prompts solo para controles de abuso y seguridad, durante un plazo indicado, y nunca entrena con ellos (nivel de política de datos `safety`). El valor predeterminado es true. Desactivar el registro de prompts no excluye estas rutas; este ajuste sí. Las apps que inician sesión con Phaseo solo pueden establecerlo en false.
         privacy_zdr_allow_safety_retention:
           type: boolean
-          description: Con la retención cero exigida, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad.
+          description: Cuando el espacio de trabajo o un guardrail exigen retención de datos cero, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad. Una solicitud que establece `provider.require_zero_data_retention` sigue recibiendo solo rutas con retención de datos cero. Las apps que inician sesión con Phaseo solo pueden establecerlo en false.
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -27451,7 +27451,7 @@ components:
           description: Indica si se pueden usar rutas cuyo proveedor conserva los prompts solo para controles de abuso y seguridad, durante un plazo indicado, y nunca entrena con ellos (nivel de política de datos `safety`). El valor predeterminado es true. Desactivar el registro de prompts no excluye estas rutas; este ajuste sí.
         privacyZdrAllowSafetyRetention:
           type: boolean
-          description: Con la retención cero exigida, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad.
+          description: Cuando el espacio de trabajo o un guardrail exigen retención de datos cero, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad. Una solicitud que establece `provider.require_zero_data_retention` sigue recibiendo solo rutas con retención de datos cero.
         providerRestrictionMode:
           type: string
           enum:
@@ -27546,7 +27546,7 @@ components:
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
-          description: Con la retención cero exigida, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad.
+          description: Cuando el espacio de trabajo o un guardrail exigen retención de datos cero, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad. Una solicitud que establece `provider.require_zero_data_retention` sigue recibiendo solo rutas con retención de datos cero.
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27665,7 +27665,7 @@ components:
             privacy_zdr_allow_safety_retention:
               type: boolean
               nullable: true
-              description: Con la retención cero exigida, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad.
+              description: Cuando el espacio de trabajo o un guardrail exigen retención de datos cero, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad. Una solicitud que establece `provider.require_zero_data_retention` sigue recibiendo solo rutas con retención de datos cero.
             provider_restriction_mode:
               type: string
               nullable: true

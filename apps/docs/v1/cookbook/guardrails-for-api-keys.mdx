@@ -27,7 +27,7 @@ A request can meet more than one guardrail: the workspace's, one on the key, and
 - A model or provider must be allowed by every guardrail that has an allow list.
 - Block lists add up.
 - Zero data retention is required if any guardrail requires it, and training, logging or safety-only retention is allowed only if every guardrail allows it.
-- Safety-only retention covers providers that keep prompts only for abuse and safety checks, for a stated time, and never train on them. It's allowed by default and has its own setting, so turning off prompt logging doesn't exclude these providers. With zero data retention required, they're excluded unless every guardrail that requires zero data retention also allows safety-only retention.
+- Safety-only retention covers providers that keep prompts only for abuse and safety checks, for a stated time, and never train on them. **Allow safety-only retention** is on by default and separate from prompt logging, so turning off prompt logging doesn't exclude these providers once Phaseo has checked their policy. When zero data retention is required, they're excluded unless **Also allow safety-only retention** (off by default) is on in every guardrail that requires zero data retention. A request that itself requires zero data retention always gets zero data retention routes only.
 - Prompt injection and sensitive info checks take the strongest action: **Block**, then **Redact**, then **Flag**.
 
 ## Roll it out

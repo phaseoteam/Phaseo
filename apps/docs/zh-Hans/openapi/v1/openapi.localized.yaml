@@ -20434,7 +20434,7 @@ components:
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
-          description: 在要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。
+          description: 当工作区或护栏要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。请求本身设置了 `provider.require_zero_data_retention` 时，仍只会使用零数据留存路由。
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20510,10 +20510,10 @@ components:
           type: boolean
         privacy_enable_safety_retention:
           type: boolean
-          description: 是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。
+          description: 是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。 通过 Phaseo 登录的应用只能将其设为 false。
         privacy_zdr_allow_safety_retention:
           type: boolean
-          description: 在要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。
+          description: 当工作区或护栏要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。请求本身设置了 `provider.require_zero_data_retention` 时，仍只会使用零数据留存路由。 通过 Phaseo 登录的应用只能将其设为 false。
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -27451,7 +27451,7 @@ components:
           description: 是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。
         privacyZdrAllowSafetyRetention:
           type: boolean
-          description: 在要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。
+          description: 当工作区或护栏要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。请求本身设置了 `provider.require_zero_data_retention` 时，仍只会使用零数据留存路由。
         providerRestrictionMode:
           type: string
           enum:
@@ -27546,7 +27546,7 @@ components:
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
-          description: 在要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。
+          description: 当工作区或护栏要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。请求本身设置了 `provider.require_zero_data_retention` 时，仍只会使用零数据留存路由。
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27665,7 +27665,7 @@ components:
             privacy_zdr_allow_safety_retention:
               type: boolean
               nullable: true
-              description: 在要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。
+              description: 当工作区或护栏要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。请求本身设置了 `provider.require_zero_data_retention` 时，仍只会使用零数据留存路由。
             provider_restriction_mode:
               type: string
               nullable: true
