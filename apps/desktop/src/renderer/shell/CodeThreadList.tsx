@@ -4,7 +4,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { isFactoryWorktree } from "../../shared/factory/projects";
 import { JumpHint, publishSidebarOrder, useJumpHints } from "../lib/sidebarOrder";
 import { ContextMenu } from "@base-ui/react/context-menu";
-import { AlarmClock, AlarmClockOff, Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleDotDashed, Clock, FolderPlus, GitBranch, MessageCircleQuestion, Pin, PinOff, Plus, Settings, ShieldQuestion, Trash2, Undo2 } from "lucide-react";
+import { AlarmClock, AlarmClockOff, Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleDotDashed, Clock, FolderPlus, GitBranch, InfinityIcon, MessageCircleQuestion, Pin, PinOff, Plus, Settings, ShieldQuestion, Trash2, Undo2 } from "lucide-react";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { useRemoveProject } from "../settings/removeProject";
 import { hasWoken, isSnoozedForever, isUnread, settleBlocker, shortDuration } from "../../shared/threadLifecycle";
@@ -130,7 +130,7 @@ function SlimRow({ task, now, kind, scope, onScope, member }: { task: TaskOvervi
 	const [deleting, setDeleting] = useState(false);
 	const selected = task.id === selectedId;
 	const project = overview.projects.find(value => value.id === task.projectId);
-	const when = kind === "snoozed" ? isSnoozedForever(task.snoozedUntil) ? "No end" : shortDuration(Date.parse(task.snoozedUntil!) - now) : shortDuration(now - Date.parse(task.settledAt ?? task.updatedAt));
+	const when = kind === "snoozed" ? isSnoozedForever(task.snoozedUntil) ? <Tip label="Snoozed until you wake it"><InfinityIcon aria-label="No end" className="size-3.5" /></Tip> : shortDuration(Date.parse(task.snoozedUntil!) - now) : shortDuration(now - Date.parse(task.settledAt ?? task.updatedAt));
 	const action = kind === "snoozed" ? "Wake chat now" : "Un-settle chat";
 	return <ContextMenu.Root>
 		<ContextMenu.Trigger render={<div role="button" tabIndex={0} aria-current={selected ? "page" : undefined} onPointerEnter={() => prefetchTask(task.id)} onClick={() => select(task.id)} onKeyDown={event => { if (event.key === "Enter") select(task.id); }} />}
@@ -138,7 +138,7 @@ function SlimRow({ task, now, kind, scope, onScope, member }: { task: TaskOvervi
 			{member && <GroupConnector last={member.last} />}
 			<span className="flex shrink-0 opacity-40 grayscale group-hover/row:opacity-100 group-hover/row:grayscale-0"><ProjectIcon project={project} className="size-3.5" /></span>
 			{renaming ? <RenameInput task={task} onDone={() => setRenaming(false)} /> : <span className="min-w-0 flex-1 truncate text-sidebar-foreground/70">{task.title}</span>}
-			<span className={cn("shrink-0 text-[11px] group-hover/row:hidden", kind === "snoozed" ? "text-info" : "text-muted-foreground")}>{when}</span>
+			<span className={cn("flex shrink-0 items-center text-[11px] group-hover/row:hidden", kind === "snoozed" ? "text-info" : "text-muted-foreground")}>{when}</span>
 			<Tip label={action}><button type="button" onClick={event => { event.stopPropagation(); void (kind === "snoozed" ? actions.wake(task) : actions.unsettle(task)); }} aria-label={action}
 				className="hidden size-5 shrink-0 place-items-center rounded text-muted-foreground group-hover/row:grid hover:bg-background/70 hover:text-foreground">{kind === "snoozed" ? <AlarmClockOff className="size-3.5" /> : <Undo2 className="size-3.5" />}</button></Tip>
 		</ContextMenu.Trigger>
