@@ -2,6 +2,7 @@ import { sdkExportStore, sdkRequestFromChat } from "@/lib/chat/sdkExport";
 import { isPublicLocale } from "@/i18n/locales";
 import { anySignal, timeoutSignal } from "@/lib/abortSignals";
 import { takeStreamPrefetch } from "./streamPrefetch";
+import { parseStepUpRequired, type StepUpRequired } from "@/lib/stepUp/stepUpActions";
 
 const DEFAULT_WEB_API_ORIGIN = "https://phaseo.app";
 const PUBLIC_WEB_API_TIMEOUT_MS = 15_000;
@@ -12,6 +13,8 @@ export class WebApiError extends Error {
 	readonly issues?: Array<{ path: string; message: string }>;
 	/** The response's machine-readable `error`, kept even when `detail` is its message. */
 	readonly code?: string;
+	/** Set when the account API asked for "Confirm it's you" first. */
+	stepUp?: StepUpRequired;
 
 	constructor(path: string, status: number, detail?: string, issues?: Array<{ path: string; message: string }>, code?: string) {
 		super(detail || `Cloudflare web API request failed (${status}): ${path}`);
@@ -223,7 +226,7 @@ export async function fetchAccountWebApi<T>(
 	});
 	const payload = await readJsonPayload<T>(response, path);
 	if (!response.ok) {
-		throw new WebApiError(
+		const error = new WebApiError(
 			path,
 			response.status,
 			typeof payload?.message === "string"
@@ -234,6 +237,8 @@ export async function fetchAccountWebApi<T>(
 			Array.isArray(payload?.issues) ? payload.issues.slice(0, 10) : undefined,
 			typeof payload?.error === "string" ? payload.error : undefined,
 		);
+		error.stepUp = parseStepUpRequired(payload) ?? undefined;
+		throw error;
 	}
 	return payload as T;
 }

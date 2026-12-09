@@ -4153,7 +4153,7 @@ paths:
         - Gateway
       operationId: updateWorkspaceNotificationSettings
       summary: Benachrichtigungseinstellungen des Arbeitsbereichs aktualisieren
-      description: Aktualisiert einen oder mehrere dauerhafte Abschnitte der Benachrichtigungsrichtlinie. Die automatische Aufladung einzuschalten oder ihren Betrag, Schwellenwert oder ihre Zahlungsmethode zu ändern, erfordert `billing:write`, die Kennung einer gespeicherten Zahlungsmethode und bestätigte Zwei-Faktor-Authentifizierung; Apps, die Mit Phaseo anmelden verwenden, können das nicht. Zum Ausschalten genügt `settings:write`. Eine bestehende Konfiguration kann ohne erneute MFA-Bestätigung aktualisiert werden. Die Umgehung der Zwei-Faktor-Authentifizierung (`mfa_bypass_acknowledged` und `mfa_bypass_phrase`) kann nur in den Einstellungen akzeptiert werden; die API lehnt sie ab. Die Zahlungserfassung bleibt ein interaktiver Kontovorgang.
+      description: 'Aktualisiert einen oder mehrere dauerhafte Abschnitte der Benachrichtigungsrichtlinie. Die automatische Aufladung kann hier nur ausgeschaltet werden; dafür genügt `settings:write`. Sie einzuschalten oder ihren Betrag, Schwellenwert oder ihre Zahlungsmethode zu ändern, erfordert einen Code aus der Authenticator-App der Person und geschieht deshalb in den Einstellungen unter Guthaben: Die API antwortet mit `403` und `confirmation_required`. Die Felder zur Umgehung der Zwei-Faktor-Authentifizierung (`mfa_bypass_acknowledged` und `mfa_bypass_phrase`) werden abgelehnt. Die Zahlungserfassung bleibt ein interaktiver Kontovorgang.'
       requestBody:
         required: true
         content:

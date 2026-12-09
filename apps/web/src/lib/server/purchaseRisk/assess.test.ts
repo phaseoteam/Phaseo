@@ -96,6 +96,16 @@ describe("assessPurchase", () => {
 		expect(called("purchase_risk_record")[0].args).toMatchObject({ p_outcome: "step_up_required", p_band: "confirm" });
 	});
 
+	it("asks before a usual purchase when settings say every purchase", async () => {
+		db.handlers.step_up_required = (args) => ({ data: args.p_action === "purchases", error: null });
+		const result = await run();
+		expect(result).toMatchObject({ ok: false, body: { error: "step_up_required", scope: "session" } });
+		const record = called("purchase_risk_record")[0].args;
+		expect(record).toMatchObject({ p_band: "confirm", p_outcome: "step_up_required" });
+		expect(record.p_signals).toContainEqual({ code: "confirm_every_purchase", points: 0 });
+		expect(called("step_up_required")[0].args).toEqual({ p_user_id: USER, p_workspace_id: WORKSPACE, p_action: "purchases" });
+	});
+
 	it("uses a confirmation from the last 10 minutes for a confirm-level purchase", async () => {
 		db.handlers.step_up_grant_active = () => ({ data: true, error: null });
 		expect(await run({ amountCents: 30_000 })).toEqual({ ok: true, assessmentId: ASSESSMENT });

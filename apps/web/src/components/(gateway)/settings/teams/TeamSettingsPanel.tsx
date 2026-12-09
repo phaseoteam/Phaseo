@@ -32,6 +32,7 @@ import WorkspaceIdentitySettings from "./WorkspaceIdentitySettings";
 import { WorkspacePolicyForm } from "../WorkspacePolicyForm";
 import type { TeamSsoSettingsRow } from "@/lib/auth/teamSsoSettings";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 type Team = { id: string; name: string; publisherHandle?: string | null; logoUrl?: string | null };
 type MembersByTeam = Record<
@@ -216,7 +217,7 @@ export default function TeamSettingsPanel({
 		}
 		setDeleting(true);
 		try {
-			await toast.promise(deleteTeamAction({ data: workspaceId }).then((result) => { void invalidateSettings(); return result; }), {
+			await toast.promise(runWithStepUp(() => deleteTeamAction({ data: workspaceId })).then((result) => { void invalidateSettings(); return result; }), {
 				loading: t("workspace.deletingWorkspace"),
 				success: t("workspace.workspaceDeleted"),
 				error: () => t("workspace.deleteError"),

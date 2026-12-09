@@ -50,11 +50,17 @@ export function totpConfirms(claims: Claims, requirement: StepUpRequirement, now
 	return requirement.since === null || latest >= Math.floor(requirement.since.getTime() / 1000) - 1;
 }
 
-export async function emailConfirms(args: { userId: string; sessionId: string; assessmentId: string | null }): Promise<boolean> {
+export async function emailConfirms(args: {
+	userId: string;
+	sessionId: string;
+	assessmentId: string | null;
+	/** "purchase" (default) or "action": the sensitive actions chosen in Security settings. */
+	purpose?: "purchase" | "action";
+}): Promise<boolean> {
 	const { data, error } = await createAdminClient().rpc("step_up_grant_active", {
 		p_user_id: args.userId,
 		p_session_id: args.sessionId,
-		p_purpose: "purchase",
+		p_purpose: args.purpose ?? "purchase",
 		p_assessment_id: args.assessmentId,
 	});
 	if (error) {

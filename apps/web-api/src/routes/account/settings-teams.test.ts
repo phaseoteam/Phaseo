@@ -104,7 +104,7 @@ describe("account teams settings route", () => {
 			return new Response("[]", { status: 200 });
 		}));
 		const response = await app.request("https://phaseo.app/api/account/settings/teams/workspace-2", { method: "DELETE", headers: { authorization: "Bearer token" } }, env);
-		return { response, writes: calls.filter((call) => call.method !== "GET" && call.path.startsWith("/rest/v1/")) };
+		return { response, writes: calls.filter((call) => call.method !== "GET" && call.path.startsWith("/rest/v1/") && !call.path.endsWith("/rpc/step_up_required")) };
 	}
 
 	it("deletes through one database call with the signed-in user", async () => {

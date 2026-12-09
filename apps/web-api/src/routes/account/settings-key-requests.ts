@@ -6,6 +6,7 @@ import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
 import { recordWorkspaceAuditEvent } from "@/lib/audit/workspaceAudit";
 import { encryptKeyRequestSecret } from "@/lib/keyRequestSecret";
+import { requireStepUp } from "@/auth/stepUp";
 import { requireAccountWorkspace } from "./context";
 import { createWorkspaceApiKey } from "./settings-keys";
 
@@ -175,6 +176,8 @@ accountSettingsKeyRequestsRouter.post("/keys/requests/:requestId/approve", bodyL
 	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId: row.workspace_id });
 	if (!context || !isManager(context.role)) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	if (!matchesShown(row, body.shown)) return c.json({ error: "request_changed", message: "Reload the page: this request isn't what was shown." }, 409, PRIVATE_NO_STORE_HEADERS);
+	// Approving makes an API key, so it asks the same as Create key (before the request is claimed).
+	const stepUp = await requireStepUp({ client, user: auth.user, workspaceId: context.workspaceId, action: "api_keys" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS);
 
 	const claimResult = await client.rpc("begin_api_key_request_approval", { p_request_id: id, p_user_id: auth.user.id });
 	if (claimResult.error) {

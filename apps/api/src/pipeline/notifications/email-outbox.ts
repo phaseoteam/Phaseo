@@ -8,6 +8,7 @@ import { renderSlackAgentRefusedEmail } from "@/pipeline/notifications/slack-age
 import { renderFeedbackRequestEmail } from "@/pipeline/notifications/feedback-request";
 import { renderStorageIncidentEmail } from "@/pipeline/notifications/storage-incident";
 import { renderCreditTopupConfirmationEmail } from "@/pipeline/notifications/credit-topup-confirmation";
+import { renderAuthenticatorAddedEmail } from "@/pipeline/notifications/authenticator-added";
 import { renderSpendReportEmail } from "@/pipeline/notifications/spend-report-email";
 
 type OutboxRow = {
@@ -288,6 +289,10 @@ function renderEmailForRow(row: OutboxRow): {
 			html: rendered.html,
 			text: rendered.text,
 		};
+	}
+	if (row.template === "security_authenticator_added" || row.kind === "security_authenticator_added") {
+		const rendered = renderAuthenticatorAddedEmail(row.payload ?? {});
+		return { subject: row.subject ?? rendered.subject, html: rendered.html, text: rendered.text };
 	}
 	if (row.template === "security_storage_incident" || row.kind === "security_storage_incident") {
 		const rendered = renderStorageIncidentEmail(row.payload ?? {});

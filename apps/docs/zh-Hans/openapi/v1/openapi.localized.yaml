@@ -4153,7 +4153,7 @@ paths:
         - Gateway
       operationId: updateWorkspaceNotificationSettings
       summary: 更新工作区通知设置
-      description: 更新一个或多个持久化的通知策略部分。开启自动充值，或更改其金额、阈值或付款方式，需要 `billing:write`、已保存付款方式的标识符以及已验证的双重身份验证，且使用 Phaseo 登录的应用无法执行此操作。关闭自动充值只需 `settings:write`。现有的自动充值配置可在不重复 MFA 确认的情况下更新。跳过双重身份验证（`mfa_bypass_acknowledged` 和 `mfa_bypass_phrase`）只能在设置中接受；API 会拒绝。付款收取仍是交互式账户流程。
+      description: 更新一个或多个持久化的通知策略部分。此处只能关闭自动充值，这需要 `settings:write`。开启自动充值，或更改其金额、阈值或付款方式，需要本人身份验证器应用中的验证码，因此须在“设置 - 额度”中完成：API 会返回 `403` 和 `confirmation_required`。跳过双重身份验证的字段（`mfa_bypass_acknowledged` 和 `mfa_bypass_phrase`）会被拒绝。付款收取仍是交互式账户流程。
       requestBody:
         required: true
         content:

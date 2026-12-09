@@ -4153,7 +4153,7 @@ paths:
         - Gateway
       operationId: updateWorkspaceNotificationSettings
       summary: ワークスペースの通知設定を更新
-      description: 通知ポリシーの永続的なセクションを1つ以上更新します。自動チャージを有効にする、または金額・しきい値・支払い方法を変更するには、`billing:write`、保存済みの支払い方法の識別子、確認済みの二要素認証が必要で、Phaseo でサインインを使うアプリからは変更できません。無効にするだけなら `settings:write` で足ります。既存の自動チャージ設定は、MFA の確認を繰り返さずに更新できます。二要素認証の回避（`mfa_bypass_acknowledged` と `mfa_bypass_phrase`）は設定画面でのみ受け付け、API では拒否されます。支払いの回収は引き続き対話型のアカウント操作です。
+      description: 通知ポリシーの永続的なセクションを1つ以上更新します。ここでは自動チャージを無効にすることしかできず、それには `settings:write` が必要です。有効にする、または金額・しきい値・支払い方法を変更するには本人の認証アプリのコードが必要なため、設定の「クレジット」で行います。API は `403` と `confirmation_required` を返します。二要素認証を回避するフィールド（`mfa_bypass_acknowledged` と `mfa_bypass_phrase`）は拒否されます。支払いの回収は引き続き対話型のアカウント操作です。
       requestBody:
         required: true
         content:

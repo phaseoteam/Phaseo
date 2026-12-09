@@ -35,6 +35,7 @@ import { reorderByokKeyAction, updateByokKeyAction } from "@/features/settings/b
 import { MAX_BYOK_KEYS_PER_MODE } from "@/lib/byok/constants";
 import { useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 export type ByokKeyEntry = {
 	id: string;
@@ -210,7 +211,7 @@ export default function ByokProviderKeys({ provider, entries, modelOptions, apiK
 		setSaving(true);
 		try {
 			await write((async () => {
-				if (previous.routingMode !== next.routingMode) await updateByokKeyAction({ data: { id, updates: { always_use: next.routingMode === "priority" } } });
+				if (previous.routingMode !== next.routingMode) await runWithStepUp(() => updateByokKeyAction({ data: { id, updates: { always_use: next.routingMode === "priority" } } }));
 				const targetModeEntries = after.filter((entry) => entry.routingMode === next.routingMode).sort((a, b) => a.sortOrder - b.sortOrder);
 				const targetIndex = targetModeEntries.findIndex((entry) => entry.id === id);
 				const startingIndex = previous.routingMode === next.routingMode

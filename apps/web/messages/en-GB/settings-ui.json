@@ -4475,15 +4475,10 @@
 			"enabledToast": "Auto top-up enabled.",
 			"saveFailed": "Could not save auto top-up settings. Try again.",
 			"activeWithoutMfa": "Auto top-up is active without 2FA",
-			"mfaRecommended": "Two-factor authentication is recommended",
 			"activeMfaDescription": "2FA is not enabled on this account. We recommend <mfa>setting up MFA</mfa> to protect automatic charges.",
-			"mfaDescription": "Protect automatic charges with two-factor authentication. You can continue without it only after acknowledging the risk. <mfa>Set up MFA</mfa>.",
-			"continueWithoutMfa": "Continue without 2FA",
-			"mfaRisk": "Without 2FA, anyone who gains access to your account may be able to trigger automatic charges. Continue only if you accept that security risk.",
-			"acceptRisk": "I understand that securing my account is my responsibility, that bypassing 2FA increases the risk of unauthorized charges, and I accept this risk under the <terms>Terms of Service</terms> and applicable law.",
-			"riskConfirmationPhrase": "I ACCEPT THE RISK",
-			"typeConfirmation": "Type <phrase>{confirmation}</phrase> to confirm.",
-			"reviewTerms": "Review the <terms>Terms of Service</terms> before continuing."
+			"mfaRequired": "Two-factor sign-in is required",
+			"mfaRequiredDescription": "Auto Top-Up charges your card with no one there to confirm, so it needs two-factor authentication. <mfa>Set up MFA</mfa>, then come back to turn it on.",
+			"activeMfaRequiredDescription": "To change Auto Top-Up, <mfa>set up MFA</mfa> first. You can still turn it off."
 		},
 		"purchaseFlow": {
 			"confirmLocation": "Confirm your location",
@@ -8383,5 +8378,65 @@
 		"failedRequest": "Failed: request changed",
 		"failedSignature": "Failed: signature invalid",
 		"failedKey": "Failed: unknown key"
+	},
+	"stepUp": {
+		"dialog": {
+			"descriptionTotp": "Your settings ask for a code before {reason}. Enter the 6-digit code from your authenticator app.",
+			"descriptionEmail": "Your settings ask for a code before {reason}. We sent a 6-digit code to your account's email address.",
+			"autoTopUp": "Auto Top-Up charges your card with no one there to confirm. Enter the 6-digit code from your authenticator app to save it.",
+			"confirm": "Confirm",
+			"whyAsked": "This keeps your account safe if someone else gets into it. A confirmation lasts 10 minutes.",
+			"reasons": {
+				"purchases": "buying credits",
+				"api_keys": "creating or changing API keys",
+				"provider_keys": "adding or changing provider keys",
+				"payment_methods": "changing payment methods",
+				"deletions": "deleting keys or workspaces",
+				"members": "changing workspace members",
+				"auto_top_up": "changing Auto Top-Up",
+				"settings": "turning off a confirmation"
+			}
+		},
+		"settings": {
+			"title": "Confirm it's you",
+			"description": "Ask for a code before actions that would be hard to undo. A confirmation lasts 10 minutes.",
+			"methodTotp": "Codes come from your authenticator app.",
+			"methodEmail": "We email you a code. <mfa>Set up two-factor sign-in</mfa> to use your authenticator app instead.",
+			"personalTitle": "Ask me to confirm before",
+			"purchasesLabel": "Buying credits",
+			"purchasesUnusual": "When a purchase looks unusual",
+			"purchasesUnusualHint": "We compare each purchase with how you usually buy credits. This is always on.",
+			"purchasesEvery": "Every purchase",
+			"actions": {
+				"api_keys": {
+					"label": "Creating or rotating API keys",
+					"description": "Includes management keys and approving key requests from the CLI."
+				},
+				"provider_keys": {
+					"label": "Adding or changing provider keys",
+					"description": "Your own keys for AI providers (BYOK)."
+				},
+				"payment_methods": {
+					"label": "Changing payment methods",
+					"description": "Adding, removing or choosing the default card."
+				},
+				"deletions": {
+					"label": "Deleting keys and workspaces",
+					"description": "API keys, management keys, provider keys and workspaces."
+				},
+				"members": {
+					"label": "Changing workspace members",
+					"description": "Inviting people, changing roles and removing members."
+				}
+			},
+			"autoTopUpNote": "Auto Top-Up always needs two-factor sign-in and a fresh authenticator code to turn on or change.",
+			"requiredByWorkspace": "Required by your workspace",
+			"workspaceTitle": "Workspace policy",
+			"workspaceDescription": "Require every member of this workspace to confirm before these actions, whatever their own settings.",
+			"workspaceOwnerOnly": "Only the workspace owner can change this.",
+			"saved": "Saved",
+			"saveFailed": "Couldn't save. Try again.",
+			"loadFailed": "Couldn't load these settings. Refresh the page to try again."
+		}
 	}
 }

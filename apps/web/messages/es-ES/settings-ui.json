@@ -4475,15 +4475,10 @@
 			"enabledToast": "Recarga automática activada.",
 			"saveFailed": "No se pudieron guardar los ajustes de recarga automática. Inténtalo de nuevo.",
 			"activeWithoutMfa": "La recarga automática está activa sin 2FA",
-			"mfaRecommended": "Se recomienda la autenticación de dos factores",
 			"activeMfaDescription": "Esta cuenta no tiene 2FA. Recomendamos <mfa>configurar MFA</mfa> para proteger los cargos automáticos.",
-			"mfaDescription": "Protege los cargos automáticos con autenticación de dos factores. Solo puedes continuar sin ella tras aceptar el riesgo. <mfa>Configurar MFA</mfa>.",
-			"continueWithoutMfa": "Continuar sin 2FA",
-			"mfaRisk": "Sin 2FA, quien acceda a tu cuenta podría activar cargos automáticos. Continúa solo si aceptas ese riesgo de seguridad.",
-			"acceptRisk": "Entiendo que proteger mi cuenta es mi responsabilidad, que omitir 2FA aumenta el riesgo de cargos no autorizados y acepto ese riesgo conforme a los <terms>Términos de Servicio</terms> y la legislación aplicable.",
-			"riskConfirmationPhrase": "ACEPTO EL RIESGO",
-			"typeConfirmation": "Escribe <phrase>{confirmation}</phrase> para confirmar.",
-			"reviewTerms": "Revisa los <terms>Términos de Servicio</terms> antes de continuar."
+			"mfaRequired": "Se requiere el inicio de sesión en dos pasos",
+			"mfaRequiredDescription": "La recarga automática cobra tu tarjeta sin que nadie lo confirme, así que necesita la autenticación en dos pasos. <mfa>Configura MFA</mfa> y vuelve para activarla.",
+			"activeMfaRequiredDescription": "Para cambiar la recarga automática, <mfa>configura MFA</mfa> primero. Puedes seguir desactivándola."
 		},
 		"purchaseFlow": {
 			"confirmLocation": "Confirma tu ubicación",
@@ -8383,5 +8378,65 @@
 		"failedRequest": "Error: solicitud modificada",
 		"failedSignature": "Error: firma no válida",
 		"failedKey": "Error: clave desconocida"
+	},
+	"stepUp": {
+		"dialog": {
+			"descriptionTotp": "Tu configuración pide un código antes de {reason}. Introduce el código de 6 dígitos de tu aplicación de autenticación.",
+			"descriptionEmail": "Tu configuración pide un código antes de {reason}. Hemos enviado un código de 6 dígitos al correo electrónico de tu cuenta.",
+			"autoTopUp": "La recarga automática cobra tu tarjeta sin que nadie lo confirme. Introduce el código de 6 dígitos de tu aplicación de autenticación para guardarla.",
+			"confirm": "Confirmar",
+			"whyAsked": "Así tu cuenta sigue protegida si otra persona accede a ella. Una confirmación dura 10 minutos.",
+			"reasons": {
+				"purchases": "comprar créditos",
+				"api_keys": "crear o cambiar claves de API",
+				"provider_keys": "añadir o cambiar claves de proveedores",
+				"payment_methods": "cambiar los métodos de pago",
+				"deletions": "eliminar claves o espacios de trabajo",
+				"members": "cambiar los miembros del espacio de trabajo",
+				"auto_top_up": "cambiar la recarga automática",
+				"settings": "desactivar una confirmación"
+			}
+		},
+		"settings": {
+			"title": "Confirma que eres tú",
+			"description": "Pide un código antes de acciones difíciles de deshacer. Una confirmación dura 10 minutos.",
+			"methodTotp": "Los códigos vienen de tu aplicación de autenticación.",
+			"methodEmail": "Te enviamos un código por correo electrónico. <mfa>Configura el inicio de sesión en dos pasos</mfa> para usar tu aplicación de autenticación.",
+			"personalTitle": "Pedirme confirmación antes de",
+			"purchasesLabel": "Comprar créditos",
+			"purchasesUnusual": "Cuando una compra parezca inusual",
+			"purchasesUnusualHint": "Comparamos cada compra con tu forma habitual de comprar créditos. Siempre está activado.",
+			"purchasesEvery": "Cada compra",
+			"actions": {
+				"api_keys": {
+					"label": "Crear o rotar claves de API",
+					"description": "Incluye las claves de gestión y la aprobación de solicitudes de claves desde la CLI."
+				},
+				"provider_keys": {
+					"label": "Añadir o cambiar claves de proveedores",
+					"description": "Tus propias claves de proveedores de IA (BYOK)."
+				},
+				"payment_methods": {
+					"label": "Cambiar los métodos de pago",
+					"description": "Añadir, eliminar o elegir la tarjeta predeterminada."
+				},
+				"deletions": {
+					"label": "Eliminar claves y espacios de trabajo",
+					"description": "Claves de API, claves de gestión, claves de proveedores y espacios de trabajo."
+				},
+				"members": {
+					"label": "Cambiar los miembros del espacio de trabajo",
+					"description": "Invitar a personas, cambiar roles y quitar miembros."
+				}
+			},
+			"autoTopUpNote": "La recarga automática siempre necesita el inicio de sesión en dos pasos y un código reciente de la aplicación de autenticación para activarla o cambiarla.",
+			"requiredByWorkspace": "Obligatorio en tu espacio de trabajo",
+			"workspaceTitle": "Política del espacio de trabajo",
+			"workspaceDescription": "Exige a todos los miembros de este espacio de trabajo que confirmen antes de estas acciones, sea cual sea su propia configuración.",
+			"workspaceOwnerOnly": "Solo la persona propietaria del espacio de trabajo puede cambiar esto.",
+			"saved": "Guardado",
+			"saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
+			"loadFailed": "No se pudo cargar esta configuración. Actualiza la página para volver a intentarlo."
+		}
 	}
 }

@@ -34,9 +34,17 @@ const migrationName = migrationNames[0];
 const migrationFiles = await Promise.all(migrationNames.map(async (name) => normalize(await read(`../migrations/${name}`))));
 const migration = migrationFiles.join('\n');
 // Nothing applied after this migration may change what it sets up; unrelated later migrations are fine.
-const coveredObjects = /(workspace_members|workspace_settings|enforce_workspace_join_request_write_rules|protect_data_contribution_settings|approve_workspace_join_request|management_decide_workspace_join_request)/;
-for (const name of migrations.filter((name) => name > migrationNames.at(-1)).sort()) {
-  assert(!coveredObjects.test(await read(`../migrations/${name}`)), `${name} runs later and must not change the role rules`);
+// approve_workspace_join_request may be redefined later ("Confirm it's you" adds a members check), as long as
+// the newest migration that defines it ships the declarative definition (checked below).
+const coveredObjects = /(workspace_members|workspace_settings|enforce_workspace_join_request_write_rules|protect_data_contribution_settings|management_decide_workspace_join_request)/;
+const laterMigrations = migrations.filter((name) => name > migrationNames.at(-1)).sort();
+let newestApprove = migration;
+for (const name of laterMigrations) {
+  const sql = normalize(await read(`../migrations/${name}`));
+  // Mentions of covered tables inside a later approve_workspace_join_request definition are the function's own.
+  const outsideApprove = sql.replace(/CREATE OR REPLACE FUNCTION public\.approve_workspace_join_request[\s\S]*?\$function\$;/g, '');
+  assert(!coveredObjects.test(outsideApprove), `${name} runs later and must not change the role rules`);
+  if (/FUNCTION public\.approve_workspace_join_request/.test(sql)) newestApprove = sql;
 }
 
 // Lock plan: each file starts with a lock timeout and locks at most one table strongly. Functions take
@@ -66,7 +74,8 @@ for (const fn of ['enforce_workspace_join_request_write_rules', 'protect_data_co
   'approve_workspace_join_request', 'management_decide_workspace_join_request']) {
   const sql = normalize(await read(`../schemas/public/functions/${fn}.sql`));
   const body = sql.slice(sql.indexOf('$function$'), sql.lastIndexOf('$function$') + 10);
-  assert(body.length > 20 && migration.includes(body), `the migration ships the schema body of ${fn}`);
+  const shipping = fn === 'approve_workspace_join_request' ? newestApprove : migration;
+  assert(body.length > 20 && shipping.includes(body), `the migration ships the schema body of ${fn}`);
   assert(!body.includes('team_invites'), `${fn} uses the current tables`);
 }
 const membersSql = normalize(await read('../schemas/public/tables/workspace_members.sql'));

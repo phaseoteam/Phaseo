@@ -4475,15 +4475,10 @@
 			"enabledToast": "Automatische Aufladung aktiviert.",
 			"saveFailed": "Einstellungen für automatische Aufladung konnten nicht gespeichert werden. Bitte erneut versuchen.",
 			"activeWithoutMfa": "Automatische Aufladung ist ohne 2FA aktiv",
-			"mfaRecommended": "Zwei-Faktor-Authentifizierung empfohlen",
 			"activeMfaDescription": "Für dieses Konto ist 2FA nicht aktiviert. Wir empfehlen, <mfa>MFA einzurichten</mfa>, um automatische Abbuchungen zu schützen.",
-			"mfaDescription": "Schütze automatische Abbuchungen mit Zwei-Faktor-Authentifizierung. Ohne sie kannst du erst nach Zustimmung zum Risiko fortfahren. <mfa>MFA einrichten</mfa>.",
-			"continueWithoutMfa": "Ohne 2FA fortfahren",
-			"mfaRisk": "Ohne 2FA kann jede Person mit Zugriff auf dein Konto automatische Abbuchungen auslösen. Fahre nur fort, wenn du dieses Sicherheitsrisiko akzeptierst.",
-			"acceptRisk": "Ich verstehe, dass ich für die Sicherheit meines Kontos verantwortlich bin, dass der Verzicht auf 2FA das Risiko unbefugter Abbuchungen erhöht, und akzeptiere dieses Risiko gemäß den <terms>Nutzungsbedingungen</terms> und geltendem Recht.",
-			"riskConfirmationPhrase": "ICH AKZEPTIERE DAS RISIKO",
-			"typeConfirmation": "Gib zur Bestätigung <phrase>{confirmation}</phrase> ein.",
-			"reviewTerms": "Lies vor dem Fortfahren die <terms>Nutzungsbedingungen</terms>."
+			"mfaRequired": "Zwei-Faktor-Anmeldung erforderlich",
+			"mfaRequiredDescription": "Die automatische Aufladung belastet deine Karte, ohne dass jemand bestätigt. Deshalb braucht sie die Zwei-Faktor-Authentifizierung. <mfa>Richte MFA ein</mfa> und aktiviere sie dann.",
+			"activeMfaRequiredDescription": "Um die automatische Aufladung zu ändern, <mfa>richte zuerst MFA ein</mfa>. Deaktivieren kannst du sie weiterhin."
 		},
 		"purchaseFlow": {
 			"confirmLocation": "Standort bestätigen",
@@ -8383,5 +8378,65 @@
 		"failedRequest": "Fehlgeschlagen: Anfrage verändert",
 		"failedSignature": "Fehlgeschlagen: Signatur ungültig",
 		"failedKey": "Fehlgeschlagen: Schlüssel unbekannt"
+	},
+	"stepUp": {
+		"dialog": {
+			"descriptionTotp": "Deine Einstellungen verlangen einen Code vor folgender Aktion: {reason}. Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
+			"descriptionEmail": "Deine Einstellungen verlangen einen Code vor folgender Aktion: {reason}. Wir haben einen 6-stelligen Code an die E-Mail-Adresse deines Kontos gesendet.",
+			"autoTopUp": "Die automatische Aufladung belastet deine Karte, ohne dass jemand bestätigt. Gib den 6-stelligen Code aus deiner Authenticator-App ein, um sie zu speichern.",
+			"confirm": "Bestätigen",
+			"whyAsked": "So bleibt dein Konto geschützt, falls sich jemand anderes Zugang verschafft. Eine Bestätigung gilt 10 Minuten.",
+			"reasons": {
+				"purchases": "Guthaben kaufen",
+				"api_keys": "API-Schlüssel erstellen oder ändern",
+				"provider_keys": "Anbieter-Schlüssel hinzufügen oder ändern",
+				"payment_methods": "Zahlungsmethoden ändern",
+				"deletions": "Schlüssel oder Workspaces löschen",
+				"members": "Workspace-Mitglieder ändern",
+				"auto_top_up": "Automatische Aufladung ändern",
+				"settings": "Eine Bestätigung ausschalten"
+			}
+		},
+		"settings": {
+			"title": "Bestätige, dass du es bist",
+			"description": "Frag nach einem Code vor Aktionen, die sich schwer rückgängig machen lassen. Eine Bestätigung gilt 10 Minuten.",
+			"methodTotp": "Die Codes kommen aus deiner Authenticator-App.",
+			"methodEmail": "Wir senden dir einen Code per E-Mail. <mfa>Richte die Zwei-Faktor-Anmeldung ein</mfa>, um stattdessen deine Authenticator-App zu verwenden.",
+			"personalTitle": "Frag mich nach einer Bestätigung vor",
+			"purchasesLabel": "Guthaben kaufen",
+			"purchasesUnusual": "Wenn ein Kauf ungewöhnlich aussieht",
+			"purchasesUnusualHint": "Wir vergleichen jeden Kauf damit, wie du normalerweise Guthaben kaufst. Das ist immer aktiv.",
+			"purchasesEvery": "Jedem Kauf",
+			"actions": {
+				"api_keys": {
+					"label": "API-Schlüssel erstellen oder rotieren",
+					"description": "Einschließlich Management-Schlüsseln und der Freigabe von Schlüsselanfragen aus der CLI."
+				},
+				"provider_keys": {
+					"label": "Anbieter-Schlüssel hinzufügen oder ändern",
+					"description": "Deine eigenen Schlüssel für KI-Anbieter (BYOK)."
+				},
+				"payment_methods": {
+					"label": "Zahlungsmethoden ändern",
+					"description": "Karten hinzufügen, entfernen oder als Standard festlegen."
+				},
+				"deletions": {
+					"label": "Schlüssel und Workspaces löschen",
+					"description": "API-Schlüssel, Management-Schlüssel, Anbieter-Schlüssel und Workspaces."
+				},
+				"members": {
+					"label": "Workspace-Mitglieder ändern",
+					"description": "Personen einladen, Rollen ändern und Mitglieder entfernen."
+				}
+			},
+			"autoTopUpNote": "Die automatische Aufladung braucht immer die Zwei-Faktor-Anmeldung und einen aktuellen Code aus der Authenticator-App, um sie zu aktivieren oder zu ändern.",
+			"requiredByWorkspace": "Von deinem Workspace vorgeschrieben",
+			"workspaceTitle": "Workspace-Richtlinie",
+			"workspaceDescription": "Verlange von jedem Mitglied dieses Workspaces eine Bestätigung vor diesen Aktionen, unabhängig von dessen eigenen Einstellungen.",
+			"workspaceOwnerOnly": "Nur der Workspace-Inhaber kann das ändern.",
+			"saved": "Gespeichert",
+			"saveFailed": "Speichern fehlgeschlagen. Versuche es erneut.",
+			"loadFailed": "Diese Einstellungen konnten nicht geladen werden. Lade die Seite neu, um es erneut zu versuchen."
+		}
 	}
 }

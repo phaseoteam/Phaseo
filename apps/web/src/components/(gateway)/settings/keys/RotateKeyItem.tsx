@@ -29,6 +29,7 @@ import { useLocale } from "@/i18n/react";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { rotateApiKeyAction, type KeyRotationCarried } from "@/features/settings/keys/actions";
 import { SecretRevealActions } from "./SecretRevealActions";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 type ExpiryMode = "immediate" | "1h" | "24h" | "7d" | "custom" | "never";
 
@@ -125,11 +126,11 @@ export default function RotateKeyItem({
 		setLoading(true);
 		const toastId = toast.loading(t("keys.rotating"));
 		try {
-			const result = await rotateApiKeyAction({ data: {
+			const result = await runWithStepUp(() => rotateApiKeyAction({ data: {
 				id: String(k.id),
 				newName: newName.trim(),
 				previousKeyExpiresAt: expiresAtIso,
-			} });
+			} }));
 			if ("error" in result) {
 				toast.error(t("keys.rotateSpendRuleLimit"), { id: toastId });
 				return;

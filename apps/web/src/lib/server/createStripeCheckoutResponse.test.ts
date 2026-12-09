@@ -55,6 +55,14 @@ vi.mock("@/lib/server/purchaseRisk/assess", () => ({
 	},
 }));
 vi.mock("@/utils/supabase/server", () => ({ createClient: async () => ({}) }));
+// "Confirm it's you" before card changes: off unless a test says otherwise.
+const cardStepUp = { required: null as unknown, calls: [] as Array<Record<string, unknown>> };
+vi.mock("@/lib/server/stepUp/actionStepUp", () => ({
+	checkActionStepUp: async (args: Record<string, unknown>) => {
+		cardStepUp.calls.push(args);
+		return cardStepUp.required;
+	},
+}));
 vi.mock("@/lib/automations/resend-events", () => ({ deriveFirstName: () => "", sendCheckoutStartedEvent: async () => undefined }));
 vi.mock("@/lib/automations/billingDiscord", () => ({ sendBillingDiscordWebhook: async () => undefined }));
 
@@ -176,6 +184,20 @@ describe("resolveCheckoutLanguage", () => {
 			topUpRequest: { id: "00000000-0000-4000-8000-0000000000dd", workspaceId: WORKSPACE, createdAt: "2026-10-28T15:00:00.000Z", expiresAt: "2026-10-28T15:30:00.000Z", onSessionCreated: async () => undefined },
 		});
 		expect(risk.calls).toHaveLength(0);
+	});
+
+	it("asks to confirm before saving a card when settings say so, before any Stripe call", async () => {
+		const before = sessions.created;
+		cardStepUp.required = { error: "step_up_required", action: "payment_methods", methods: ["email"], message: "Confirm" };
+		try {
+			const response = await createStripeCheckoutResponse({ kind: "save_only", originHeader: "https://phaseo.app", refererHeader: null });
+			expect(response.status).toBe(403);
+			expect(await response.json()).toMatchObject({ error: "step_up_required", action: "payment_methods" });
+			expect(sessions.created).toBe(before);
+			expect(cardStepUp.calls.at(-1)).toMatchObject({ userId: "user_1", workspaceId: WORKSPACE, action: "payment_methods" });
+		} finally {
+			cardStepUp.required = null;
+		}
 	});
 
 	it("refuses checkout for a restricted workspace before any Stripe call", async () => {

@@ -40,7 +40,9 @@ export type RiskSignalCode =
 	| "missing_browser_signals"
 	| "location_cap"
 	| "instant_purchase"
-	| "familiar_pattern";
+	| "familiar_pattern"
+	/** Not scored: the person's settings or the workspace's policy ask before every purchase. */
+	| "confirm_every_purchase";
 
 export type RiskSignal = { code: RiskSignalCode; points: number };
 

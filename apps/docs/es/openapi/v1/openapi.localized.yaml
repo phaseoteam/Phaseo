@@ -4153,7 +4153,7 @@ paths:
         - Gateway
       operationId: updateWorkspaceNotificationSettings
       summary: Actualizar la configuración de notificaciones del espacio de trabajo
-      description: Actualiza una o más secciones persistentes de la política de notificaciones. Activar la recarga automática, o cambiar su importe, umbral o método de pago, requiere `billing:write`, el identificador de un método de pago guardado y la autenticación en dos pasos verificada, y las aplicaciones que usan Iniciar sesión con Phaseo no pueden hacerlo. Desactivarla solo requiere `settings:write`. Una configuración de recarga automática existente puede actualizarse sin repetir la confirmación de MFA. La omisión de la autenticación en dos pasos (`mfa_bypass_acknowledged` y `mfa_bypass_phrase`) solo puede aceptarse en Configuración; la API la rechaza. El cobro sigue siendo un flujo interactivo de la cuenta.
+      description: 'Actualiza una o más secciones persistentes de la política de notificaciones. Aquí la recarga automática solo puede desactivarse, lo que requiere `settings:write`. Activarla, o cambiar su importe, umbral o método de pago, requiere un código de la app de autenticación de la persona, por lo que se hace en Configuración, Créditos: la API devuelve `403` con `confirmation_required`. Los campos para omitir la autenticación en dos pasos (`mfa_bypass_acknowledged` y `mfa_bypass_phrase`) se rechazan. El cobro sigue siendo un flujo interactivo de la cuenta.'
       requestBody:
         required: true
         content:
