@@ -5,6 +5,7 @@ import { finalResponse, retiredHarnesses, type Account, type Attachment, type Ha
 import { agentLimitMessage, type AgentCatalog, type AgentCatalogAccount, type AgentCatalogModel, type ChildWorktree, type DelegateRequest, type PendingQuestion, type LaunchRequest, type LaunchResult, type LaunchWorkspace, type ScheduledTask, type ThreadTools, waitDefaultMs, waitMaximumMs } from "../shared/orchestration";
 import { requireNextRun, validateMissionCommand, type Mission, type MissionCommand } from "../shared/missions";
 import { tagsInUse } from "../shared/tags";
+import { isSnoozedForever } from "../shared/threadLifecycle";
 import type { WorkspaceOverview } from "../shared/workspaceOverview";
 import type { WorkspaceStore } from "./workspaceStore";
 import type { AttachmentService } from "./attachments";
@@ -650,7 +651,7 @@ export class WorkspaceThreads {
 					if (task.status === "running" || task.status === "waiting" || (task.status === "idle" && task.queue.length)) await this.host.command({ type: "cancel", id });
 					await this.host.command({ type: "update-task", id, archived: true });
 				}
-				const current = this.host.store.getTask(id); return { ...summary(current), pinned: current.pinned, archived: current.archived, tags: current.tags ?? [], settled: current.settledOverride === "settled", ...(current.settleWhenTurnEnds ? { settlesWhenTurnEnds: true } : {}), ...(current.snoozedUntil ? { snoozedUntil: current.snoozedUntil } : {}), ...(action === "tag" ? { tagsInUse: tagsInUse(this.host.store.getOverview().tasks).slice(0, 50) } : {}) };
+				const current = this.host.store.getTask(id); return { ...summary(current), pinned: current.pinned, archived: current.archived, tags: current.tags ?? [], settled: current.settledOverride === "settled", ...(current.settleWhenTurnEnds ? { settlesWhenTurnEnds: true } : {}), ...(current.snoozedUntil ? { snoozedUntil: isSnoozedForever(current.snoozedUntil) ? "until woken" : current.snoozedUntil } : {}), ...(action === "tag" ? { tagsInUse: tagsInUse(this.host.store.getOverview().tasks).slice(0, 50) } : {}) };
 			},
 			...groups ? { group: async (ids: string[], name?: string) => {
 				// This chat and the chats it launched; agents it delegated and side chats never join groups.

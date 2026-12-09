@@ -8,6 +8,7 @@ import { snoozeForever } from "./threadLifecycle";
 import { autoSettleAt, hasWoken, isSnoozed, isSnoozedForever, isUnread, settleBlocker, shortDuration, sidebarSection, snoozePresets, type ThreadLifecycle } from "./threadLifecycle";
 import { codeSections, nextAfterParking } from "../renderer/shell/codeThreads";
 import type { TaskOverview } from "./workspaceOverview";
+import { snoozeForever as phoneSnoozeForever } from "@phaseo/phone-protocol";
 
 const day = 86_400_000, now = Date.parse("2026-10-15T12:00:00Z");
 const iso = (offset: number) => new Date(now + offset).toISOString();
@@ -159,5 +160,11 @@ describe("lifecycle commands", () => {
 			expect(store.getAttachment(attachment.id)).toBeUndefined();
 			expect(store.getTask(kept.id).id).toBe(kept.id);
 		} finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
+});
+
+describe("the no-end snooze on the phone", () => {
+	it("is the same value the phone protocol recognises, so the phone says until you wake it", () => {
+		expect(phoneSnoozeForever).toBe(snoozeForever);
 	});
 });

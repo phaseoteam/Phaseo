@@ -112,7 +112,7 @@ export type ThreadTools = {
 	cloneProject?: (url: string, parent?: string) => Promise<AddedProject>;
 	/** group_thread: present only while Thread groups is on. A name puts the chats in that group (made if none has it); none takes them out. */
 	group?: (ids: string[], name?: string) => Promise<{ threads: ThreadSummary[]; group?: { id: string; name: string; members: number } }>;
-	organize?: (id: string, action: OrganizeAction, title?: string, tags?: string[], until?: string) => Promise<ThreadSummary & { pinned: boolean; archived: boolean; tags: string[]; tagsInUse?: string[]; settled?: boolean; settlesWhenTurnEnds?: boolean; snoozedUntil?: string }>;
+	organize?: (id: string, action: OrganizeAction, title?: string, tags?: string[], until?: string) => Promise<ThreadSummary & { pinned: boolean; archived: boolean; tags: string[]; tagsInUse?: string[]; settled?: boolean; settlesWhenTurnEnds?: boolean; /** An ISO date-time, or "until woken" for a snooze with no end. */ snoozedUntil?: string }>;
 	/** link_pull_request, unlink_pull_request, watch_pull_request and unwatch_pull_request, on this chat or one it delegated or launched. */
 	pullRequest?: (id: string | undefined, action: PullRequestToolAction, target: PullRequestToolTarget) => Promise<PullRequestToolResult>;
 	/** list_thread_pull_requests: the chat's links with their last known state and how they chain into stacks. */
