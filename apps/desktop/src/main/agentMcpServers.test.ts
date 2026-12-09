@@ -64,6 +64,12 @@ describe("agent config parsing", () => {
 	it("reads JSON with comments and trailing commas", () => {
 		expect(parseJsonc("{ // c\n \"a\": \"http://x/*y*/\", /* b */ \"b\": [1,],\n}")).toEqual({ a: "http://x/*y*/", b: [1] });
 	});
+	it("leaves commas and brackets inside strings alone while dropping real trailing commas", () => {
+		expect(parseJsonc("{\"token\":\"abc,}def\"}")).toEqual({ token: "abc,}def" });
+		expect(parseJsonc(String.raw`{"a": "x, ]", "b": "q\",}\\", "c": ["1,]", /* , */ ], }`)).toEqual({ a: "x, ]", b: "q\",}\\", c: ["1,]"] });
+		expect(parseJsonc("[1, 2 // last\n, ]")).toEqual([1, 2]);
+		expect(parseJsonc("{\"a\": [1, {\"b\": 2,},],\n}")).toEqual({ a: [1, { b: 2 }] });
+	});
 });
 
 describe("servers found in agents' configs", () => {

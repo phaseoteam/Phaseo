@@ -35,9 +35,13 @@ export function parseJsonc(source: string): unknown {
 			output += source.slice(start, ++index);
 		} else if (character === "/" && source[index + 1] === "/") { while (index < source.length && source[index] !== "\n") index++; }
 		else if (character === "/" && source[index + 1] === "*") { const end = source.indexOf("*/", index + 2); index = end < 0 ? source.length : end + 2; }
-		else { output += character; index++; }
+		else {
+			// Strings join the output whole, so a comma last before a closing bracket here is always a trailing one.
+			if (character === "}" || character === "]") { const kept = output.trimEnd(); if (kept.endsWith(",")) output = kept.slice(0, -1) + output.slice(kept.length); }
+			output += character; index++;
+		}
 	}
-	return JSON.parse(output.replace(/,(\s*[}\]])/g, "$1"));
+	return JSON.parse(output);
 }
 
 /** The TOML Codex's config.toml uses: tables, arrays of tables, dotted keys, strings, numbers, booleans, arrays and inline tables. */
