@@ -60,6 +60,17 @@ describe("speechChunks", () => {
 	it("gives nothing for empty text", () => {
 		expect(speechChunks("  \n ")).toEqual([]);
 	});
+
+	it("ends Chinese and Japanese sentences at full-width marks with no space after them", () => {
+		const text = "今天天气很好。我们去公园吧！你来吗？好的．";
+		expect(speechChunks(text)).toEqual([
+			{ text: "今天天气很好。", start: 0 },
+			{ text: "我们去公园吧！", start: 7 },
+			{ text: "你来吗？", start: 14 },
+			{ text: "好的．", start: 18 },
+		]);
+		expect(speechChunks("「はい。」と言った。次です。").map(chunk => chunk.text)).toEqual(["「はい。」", "と言った。", "次です。"]);
+	});
 });
 
 describe("findSpoken", () => {

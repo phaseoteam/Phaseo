@@ -66,10 +66,12 @@ export function speechChunks(text: string): SpeechChunk[] {
 	for (let index = 0; index < text.length; index++) {
 		const char = text[index];
 		if (char === "\n") { push(start, index); start = index + 1; continue; }
-		if (!".!?…".includes(char)) continue;
+		// Full-width marks (Chinese, Japanese) end a sentence without a space after them.
+		const fullWidth = "。！？．".includes(char);
+		if (!fullWidth && !".!?…".includes(char)) continue;
 		let end = index + 1;
-		while (end < text.length && "\"')”’]".includes(text[end])) end++;
-		if (end < text.length && !/\s/.test(text[end])) continue;
+		while (end < text.length && "\"')”’]」』）】".includes(text[end])) end++;
+		if (!fullWidth && end < text.length && !/\s/.test(text[end])) continue;
 		const word = /(\S+)$/.exec(text.slice(start, index + 1))?.[1].toLowerCase() ?? "";
 		if (abbreviations.has(word)) continue;
 		push(start, end);
