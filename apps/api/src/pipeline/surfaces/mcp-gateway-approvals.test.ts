@@ -189,6 +189,17 @@ describe("runApprovedGatewayMcpCalls", () => {
 		expect(upstream.calls).toEqual([]);
 	});
 
+	it("never runs an unanswered call from an earlier turn", async () => {
+		const { toolset, upstream } = await toolsetWith({ mode: "unless_read_only", never: [], always: [] });
+		const input = [
+			...turn([["old", "tracker__list_issues", "{}"]]),
+			{ role: "user", content: "and now?" },
+		];
+		const resolved = await runApprovedGatewayMcpCalls({ input }, toolset);
+		expect(resolved).toEqual({ ok: true, body: { input }, calls: [] });
+		expect(upstream.calls).toEqual([]);
+	});
+
 	it("rejects an approval without a boolean", async () => {
 		const { toolset } = await toolsetWith({ mode: "always", never: [], always: [] });
 		const resolved = await runApprovedGatewayMcpCalls({ input: [...turn([["b", "tracker__create_issue", "{}"]]), { type: "mcp_approval_response", approval_request_id: "b", approve: "yes" }] }, toolset);

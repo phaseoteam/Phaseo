@@ -612,9 +612,16 @@ export async function runApprovedGatewayMcpCalls(
 		const record = asRecord(item);
 		if (record?.type === "function_call_output" && typeof record.call_id === "string") answered.add(record.call_id);
 	}
+	// Only the latest turn's calls: those after the last message. Older unanswered calls are history, never run here.
+	let lastMessage = -1;
+	input.forEach((item, index) => {
+		const record = asRecord(item);
+		if (record && typeof record.role === "string" && (record.type === undefined || record.type === "message")) lastMessage = index;
+	});
 	const pending: Array<{ index: number; call: IRToolCall }> = [];
 	input.forEach((item, index) => {
 		const record = asRecord(item);
+		if (index < lastMessage) return;
 		if (record?.type !== "function_call" || typeof record.call_id !== "string" || typeof record.name !== "string") return;
 		if (!toolset.tools.has(record.name) || answered.has(record.call_id)) return;
 		pending.push({ index, call: { id: record.call_id, name: record.name, arguments: typeof record.arguments === "string" ? record.arguments : "" } });
