@@ -45,7 +45,8 @@ CREATE TABLE "public"."keys" (
   CONSTRAINT "keys_department_fkey" FOREIGN KEY (department_id, workspace_id) REFERENCES public.workspace_departments(id, workspace_id) ON DELETE SET NULL (department_id),
   "never_store_content"      boolean                  NOT NULL DEFAULT false,
   "storage_locations"        text[]                   NOT NULL DEFAULT '{}'::text[],
-  CONSTRAINT "keys_storage_locations_valid" CHECK (public.valid_key_storage_locations(storage_locations))
+  CONSTRAINT "keys_storage_locations_valid" CHECK (public.valid_key_storage_locations(storage_locations)),
+  "connections_enabled"      boolean                  NOT NULL DEFAULT false
 );
 
 ALTER TABLE "public"."keys"
@@ -141,6 +142,8 @@ COMMENT ON COLUMN "public"."keys"."department_id" IS 'Department whose limits an
 COMMENT ON COLUMN "public"."keys"."ip_allowlist" IS 'Labeled IPv4/IPv6 addresses or CIDRs allowed to use this key. Empty permits any IP.';
 
 COMMENT ON COLUMN "public"."keys"."never_store_content" IS 'When true, Phaseo never keeps or forwards this key''s request and response content: no I/O log, cached response, detailed telemetry or observability destination content, whatever the workspace settings. Cannot be turned off once on.';
+
+COMMENT ON COLUMN "public"."keys"."connections_enabled" IS 'Lets requests made with this API key use its creator''s connected MCP servers. Off by default; OAuth tokens need the connections:use scope instead.';
 
 COMMENT ON COLUMN "public"."keys"."storage_locations" IS 'Location ids (packages/shared/key-storage-locations) where the workspace says this key is stored, such as railway or github. Empty when not given. Used to find every key kept in a platform that reports a breach.';
 
