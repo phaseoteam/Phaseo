@@ -960,6 +960,30 @@ export const logoManifest = {
 		dark: "/observability/whylabs_dark.svg",
 	},
 
+	// MCP connectors (cloudflare, github and supabase reuse existing logos)
+	airtable: {
+		light: "/logos/airtable_light.svg",
+		dark: "/logos/airtable_dark.svg",
+	},
+	atlassian: {
+		color: "/logos/atlassian.svg",
+	},
+	linear: {
+		light: "/logos/linear_light.svg",
+		dark: "/logos/linear_dark.svg",
+	},
+	notion: {
+		light: "/logos/notion_light.svg",
+		dark: "/logos/notion_dark.svg",
+	},
+	sentry: {
+		light: "/logos/sentry_light.svg",
+		dark: "/logos/sentry_dark.svg",
+	},
+	stripe: {
+		color: "/logos/stripe.svg",
+	},
+
 	// Languages
 	typescript: {
 		color: "/languages/typescript.svg",
