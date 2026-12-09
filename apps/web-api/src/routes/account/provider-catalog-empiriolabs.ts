@@ -25,6 +25,54 @@ export function applyEmpirioLabsCatalogOverrides(feed: ProviderCatalogModelPrevi
 	return applyCatalogOverrides(normalizeEmpirioLabsCatalog(applyCatalogOverrides(feed, modelOverrides)), tierOverrides);
 }
 
+/**
+ * EmpirioLabs' plain model list. Its per-model `native_inference` flag says whether
+ * EmpirioLabs hosts the model itself. The v1.2 feed does not carry it.
+ */
+export const EMPIRIOLABS_MODEL_LIST_URL = "https://api.empiriolabs.ai/v1/models";
+
+/** Upstream model ID (the route's provider_model_slug) to EmpirioLabs' `native_inference` flag. */
+export type EmpirioLabsNativeInference = Map<string, boolean>;
+
+/**
+ * Reads `native_inference` from the plain model list. Returns null when the list cannot be
+ * loaded or read, so callers send no signal and existing routing ranks stay as they are.
+ */
+export async function fetchEmpirioLabsNativeInference(fetcher: typeof fetch = fetch): Promise<EmpirioLabsNativeInference | null> {
+	try {
+		const response = await fetcher(EMPIRIOLABS_MODEL_LIST_URL, { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+		if (!response.ok) return null;
+		const body = await response.json() as { data?: unknown };
+		if (!Array.isArray(body?.data)) return null;
+		const flags: EmpirioLabsNativeInference = new Map();
+		for (const entry of body.data) {
+			if (!entry || typeof entry !== "object") continue;
+			const { id, native_inference: native } = entry as { id?: unknown; native_inference?: unknown };
+			if (typeof id === "string" && id && typeof native === "boolean") flags.set(id, native);
+		}
+		return flags.size ? flags : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Adds a routing-rank signal for each offer the plain list covers. Promotion ranks an
+ * offer with `false` as last resort. This is routing only; it never sets a data policy.
+ * Offers the list omits carry no signal and keep their current rank.
+ */
+export function withEmpirioLabsRoutingSignals<T extends ProviderCatalogModelPreview>(models: T[], flags: EmpirioLabsNativeInference | null): Array<T & { routingSignals?: { source: string; nativeInference: Record<string, boolean> } }> {
+	if (!flags) return models;
+	return models.map((model) => {
+		const nativeInference: Record<string, boolean> = {};
+		for (const slug of [model.providerModelSlug, ...(model.serviceTiers ?? []).map((tier) => tier.providerModelSlug)]) {
+			const native = slug ? flags.get(slug) : undefined;
+			if (native !== undefined) nativeInference[slug] = native;
+		}
+		return Object.keys(nativeInference).length ? { ...model, routingSignals: { source: EMPIRIOLABS_MODEL_LIST_URL, nativeInference } } : model;
+	});
+}
+
 export function normalizeEmpirioLabsCatalog(models: ProviderCatalogModelPreview[]): ProviderCatalogModelPreview[] {
 	const result = new Map(models.map((model) => [model.id, structuredClone(model)]));
 	for (const [speedId, baseId] of speedOffers) {

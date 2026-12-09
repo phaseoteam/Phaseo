@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pglite');
+
+// Last-resort routing ranks survive provider catalog syncs. Runs the migration's real
+// apply_provider_catalog_snapshot and promote_provider_catalog_candidate over minimal tables.
+const db = new PGlite();
+const read = async (path) => (await readFile(new URL(path, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+const functionBody = (sql) => sql.slice(sql.indexOf('AS $function$'), sql.indexOf('$function$;') + '$function$;'.length);
+
+try {
+  const migration = await read('../migrations/20261209123823_sticky_provider_catalog_routing_derank.sql');
+  for (const name of ['apply_provider_catalog_snapshot', 'promote_provider_catalog_candidate']) {
+    assert.ok(migration.includes(functionBody(await read(`../schemas/public/functions/${name}.sql`))), `migration carries the declarative ${name}`);
+  }
+  assert.match(await read('../schemas/public/tables/provider_catalog_route_candidates.sql'), /"routing_signals"\s+jsonb\s+NOT NULL DEFAULT '\{\}'::jsonb/);
+
+  await db.exec(`
+    create table public.v2_providers (provider_slug text primary key, name text, status text, base_url text,
+      metadata jsonb not null default '{}', routable boolean default false, routing_enabled boolean default false,
+      lab_slug text, updated_at timestamptz);
+    create table public.provider_onboarding_submissions (provider_slug text, submitted_by uuid,
+      provider_review_status text, created_at timestamptz default now());
+    create table public.provider_catalog_sources (provider_slug text primary key, status text default 'active',
+      created_by uuid, management_mode text default 'remote', catalog_url text, refresh_requested boolean default false,
+      next_poll_at timestamptz, poll_interval_seconds integer default 3600);
+    create table public.provider_catalog_sync_runs (id uuid primary key, provider_slug text, status text default 'processing',
+      created_at timestamptz default now(), review_status text, review_summary jsonb);
+    create table public.v2_labs (lab_slug text primary key, status text, metadata jsonb default '{}', updated_at timestamptz);
+    create table public.v2_models (model_slug text primary key, lab_slug text, name text, description text,
+      hidden boolean default false, metadata jsonb default '{}', released_at timestamptz,
+      input_modalities text[], output_modalities text[], updated_at timestamptz);
+    create table public.v2_model_aliases (alias_slug text, model_slug text, enabled boolean,
+      effective_from timestamptz, effective_to timestamptz);
+    create table public.v2_model_provider_routes (provider_model_id text primary key, model_slug text, provider_slug text,
+      provider_model_slug text, status text, routing_enabled boolean, provider_availability_status text, phaseo_status text,
+      access_scope text, input_modalities text[], output_modalities text[], context_length integer, max_output_tokens integer,
+      effective_from timestamptz, effective_to timestamptz, metadata jsonb not null default '{}', updated_at timestamptz,
+      created_at timestamptz default clock_timestamp(), is_stealth boolean default false);
+    create table public.v2_route_capabilities (provider_model_id text, capability_id text, status text, max_output_tokens integer,
+      params jsonb default '{}', effective_from timestamptz, effective_to timestamptz, metadata jsonb not null default '{}',
+      updated_at timestamptz, primary key (provider_model_id, capability_id));
+    create table public.v2_route_variants (variant_id uuid primary key default gen_random_uuid(), provider_model_id text,
+      variant_key text, service_tier_slug text, status text, routing_enabled boolean, endpoint_label text,
+      metadata jsonb not null default '{}', updated_at timestamptz, unique (provider_model_id, variant_key));
+    create table public.v2_pricing_skus (sku_id uuid primary key default gen_random_uuid(), provider_model_id text,
+      route_variant_id uuid, service_tier_slug text, sku_code text, version integer, operation text, status text,
+      display_name text, currency text, region text, effective_from timestamptz, effective_to timestamptz,
+      metadata jsonb default '{}', updated_at timestamptz);
+    create table public.v2_pricing_sku_meters (sku_id uuid, meter_key text, modality text, direction text, unit text,
+      unit_quantity numeric, price_nanos numeric, display_label text, display_unit text, metadata jsonb);
+    create table public.provider_catalog_models (provider_slug text, model_slug text, provider_model_slug text, name text,
+      description text, input_modalities text[], output_modalities text[], context_length integer, max_output_tokens integer,
+      availability text, available_from timestamptz, deprecated_at timestamptz, shutdown_at timestamptz, status text,
+      last_seen_at timestamptz, source_run_id uuid, metadata jsonb, updated_at timestamptz, canonical_model_slug text,
+      unique (provider_slug, model_slug));
+    create table public.provider_catalog_model_capabilities (provider_slug text, model_slug text, capability_id text,
+      parameters text[], status text, source_run_id uuid, observed_at timestamptz, unique (provider_slug, model_slug, capability_id));
+    create table public.provider_catalog_sync_models (run_id uuid, provider_slug text, model_slug text, provider_model_slug text,
+      name text, description text, input_modalities text[], output_modalities text[], context_length integer,
+      max_output_tokens integer, availability text, available_from timestamptz, deprecated_at timestamptz,
+      shutdown_at timestamptz, metadata jsonb, decision text, match_type text, decision_reason text,
+      route_projection_status text, route_projection_error text, reviewed_at timestamptz, canonical_model_slug text,
+      unique (run_id, model_slug));
+    create table public.provider_catalog_sync_model_capabilities (run_id uuid, model_slug text, capability_id text,
+      parameters text[], unique (run_id, model_slug, capability_id));
+    create table public.provider_catalog_model_requests (provider_slug text, model_slug text, source_run_id uuid, model jsonb,
+      status text default 'pending', reason text, updated_at timestamptz, notification_sent_at timestamptz,
+      unique (provider_slug, model_slug));
+    create table public.provider_catalog_route_candidates (run_id uuid, provider_slug text, submitted_model_slug text,
+      canonical_model_slug text, provider_model_slug text, availability text, input_modalities text[] default '{}',
+      output_modalities text[] default '{}', context_length integer, max_output_tokens integer, available_from timestamptz,
+      deprecated_at timestamptz, shutdown_at timestamptz, capabilities jsonb default '[]', pricing jsonb default '[]',
+      service_tiers jsonb default '[]', status text default 'pending_probe', probe_summary jsonb default '{}',
+      probed_by uuid, probed_at timestamptz, promoted_at timestamptz, created_at timestamptz default now(),
+      updated_at timestamptz default now(), primary key (run_id, submitted_model_slug));
+    create function public.canonical_routing_capability_id(value text) returns text language sql immutable as
+      $$ select case when value in ('responses', 'chat.completions') then 'text.generate' else value end $$;
+
+    insert into public.v2_providers (provider_slug, name, status, base_url, metadata, routable, routing_enabled)
+    values ('empiriolabs', 'EmpirioLabs', 'active', 'https://api.example.invalid',
+      '{"adapter_ready":true,"credentials_ready":true}', true, true);
+    insert into public.provider_catalog_sources (provider_slug) values ('empiriolabs');
+    insert into public.v2_models (model_slug, name) select 'lab/' || slug, slug from unnest(array['resold','native','unlisted','admin','offline']) slug;
+  `);
+  await db.exec(migration);
+
+  const model = (slug, availability = 'ready') => ({
+    id: `lab/${slug}`, name: slug, providerModelSlug: slug, inputModalities: ['text'], outputModalities: ['text'],
+    availability, capabilities: [{ id: 'chat.completions', parameters: ['temperature'] }],
+    pricing: [{ meterKey: 'input_tokens', modality: 'text', direction: 'input', unit: 'token', unitQuantity: 1000000,
+      priceNanos: 100000000, displayLabel: 'Input', displayUnit: '1M tokens', conditions: [] }],
+  });
+  const signals = (flags) => ({ source: 'https://api.empiriolabs.ai/v1/models', nativeInference: flags });
+  let runNumber = 0;
+  const sync = async (models) => {
+    const run = `00000000-0000-4000-8000-${String(++runNumber).padStart(12, '0')}`;
+    await db.query(`insert into public.provider_catalog_sync_runs (id, provider_slug) values ($1, 'empiriolabs')`, [run]);
+    await db.query(`select public.apply_provider_catalog_snapshot('empiriolabs', $1, $2)`, [run, JSON.stringify(models)]);
+    return run;
+  };
+  const state = async (slug) => (await db.query(`
+    select route.status as route, route.routing_enabled as enabled, route.metadata -> 'routing_override' as override,
+      (select string_agg(cap.status, ',') from public.v2_route_capabilities cap where cap.provider_model_id = route.provider_model_id) as capability,
+      (select variant.status from public.v2_route_variants variant where variant.provider_model_id = route.provider_model_id) as variant
+    from public.v2_model_provider_routes route where route.provider_model_slug = $1`, [slug])).rows[0];
+  const deranked = (row, message) => assert.deepEqual([row.route, row.capability, row.variant, row.enabled], ['degraded', 'degraded', 'degraded', true], message);
+  const active = (row, message) => assert.deepEqual([row.route, row.capability, row.variant, row.enabled], ['active', 'active', 'active', true], message);
+  const withSignal = (slug, flag, availability) => ({ ...model(slug, availability), routingSignals: signals({ [slug]: flag }) });
+
+  // 1. native_inference=false ranks the route, capability and variant last resort.
+  const firstRun = await sync([withSignal('resold', false), withSignal('native', true), model('unlisted'), model('admin'), model('offline')]);
+  const resold = await state('resold');
+  deranked(resold, 'native_inference=false is last resort');
+  assert.equal(resold.override.reason, 'native_inference=false');
+  assert.equal(resold.override.set_by, 'provider_catalog_sync');
+  assert.equal(resold.override.source, 'https://api.empiriolabs.ai/v1/models');
+  active(await state('native'), 'native_inference=true stays active');
+  active(await state('unlisted'), 'a missing signal stays active');
+  assert.equal((await state('native')).override, null);
+  assert.equal((await state('unlisted')).override, null);
+  // The signal reaches only the candidate, never stored model snapshots or data policy.
+  assert.deepEqual((await db.query(`select routing_signals from public.provider_catalog_route_candidates
+    where run_id = $1 and submitted_model_slug = 'lab/resold'`, [firstRun])).rows[0].routing_signals, signals({ resold: false }));
+  assert.equal((await db.query(`select count(*)::int as n from public.provider_catalog_sync_models where metadata::text like '%routingSignals%'`)).rows[0].n, 0);
+  assert.equal((await db.query(`select count(*)::int as n from public.v2_route_capabilities where metadata ? 'data_policy' or metadata ? 'catalog_data_policy'`)).rows[0].n, 0);
+
+  // 2. An operator derank survives a re-promote, including the disabled route below.
+  const operatorOverride = { status: 'degraded', reason: 'EmpirioLabs native_inference=false (resold, not self-hosted)',
+    source: 'https://api.empiriolabs.ai/v1/models', set_at: '2026-12-09', set_by: 'admin' };
+  await db.query(`update public.v2_model_provider_routes set status = 'degraded',
+    metadata = metadata || jsonb_build_object('routing_override', $1::jsonb) where provider_model_slug in ('admin', 'offline')`, [JSON.stringify(operatorOverride)]);
+  // The plain list failed to load: no signals. Existing overrides stay and none are added.
+  await sync([model('resold'), model('native'), model('unlisted'), model('admin'), model('offline')]);
+  deranked(await state('resold'), 'a sync-owned override stays without a fresh signal');
+  const admin = await state('admin');
+  deranked(admin, 'operator override survives a re-promote');
+  assert.deepEqual(admin.override, operatorOverride, 'routing_override metadata is kept');
+  active(await state('native'), 'no override is added without a signal');
+
+  // 3. native_inference=true clears only a sync-owned override; the operator's wins.
+  await sync([withSignal('resold', true), model('native'), model('unlisted'), withSignal('admin', true), withSignal('offline', false, 'not_ready')]);
+  const relisted = await state('resold');
+  active(relisted, 'native_inference=true restores a sync-deranked route');
+  assert.equal(relisted.override, null);
+  deranked(await state('admin'), 'native_inference=true does not clear an operator override');
+
+  // 4. A disabled route is never upgraded to last resort.
+  const offline = await state('offline');
+  assert.deepEqual([offline.route, offline.capability, offline.variant, offline.enabled], ['disabled', 'internal_testing', 'disabled', false]);
+  assert.deepEqual(offline.override, operatorOverride);
+
+  console.log('Provider catalog routing override passed: native=false derank, native=true and missing stay active, operator override survives, list failure keeps ranks, disabled not upgraded');
+} finally { await db.close(); }

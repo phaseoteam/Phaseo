@@ -12,7 +12,7 @@ import {
 } from "./provider-catalog";
 import type { ProviderCatalogRateLimit } from "./provider-catalog-rate-limits";
 import { isProviderCatalogBlockedByReview } from "./provider-review-access";
-import { applyEmpirioLabsCatalogOverrides } from "./provider-catalog-empiriolabs";
+import { applyEmpirioLabsCatalogOverrides, fetchEmpirioLabsNativeInference, withEmpirioLabsRoutingSignals } from "./provider-catalog-empiriolabs";
 
 export type ProviderCatalogSyncTrigger = "webhook" | "poll" | "manual";
 
@@ -238,6 +238,13 @@ export async function syncProviderCatalog(env: Env, providerSlug: string, trigge
 			return { status: "rejected", runId, modelCount: preview.modelCount };
 		}
 
+		// EmpirioLabs resells many models it does not host. Its plain model list says which, and
+		// promotion ranks those offers last resort. A failed list read sends no signal, so
+		// existing ranks stay. Fetch before the heartbeat below, which fixes the expected version.
+		const remoteModels = source.management_mode === "remote" && providerSlug === "empiriolabs"
+			? withEmpirioLabsRoutingSignals(preview.allModels, await fetchEmpirioLabsNativeInference())
+			: preview.allModels;
+
 		// Lease renewals also advance updated_at. Re-read after the heartbeat, but
 		// never accept a document/configuration edit made while this feed was fetched.
 		await renewLease(true);
@@ -249,7 +256,7 @@ export async function syncProviderCatalog(env: Env, providerSlug: string, trigge
 		const applied = !unchanged
 			? { data: null, error: { message: "provider_catalog_version_conflict", code: "40001", details: "", hint: "" } }
 			: source.management_mode === "remote"
-			? await client.rpc("apply_provider_catalog_feed_snapshot", { p_provider_slug: providerSlug, p_run_id: runId, p_feed_models: feedModels, p_models: preview.allModels, p_expected_version: currentSource.updated_at })
+			? await client.rpc("apply_provider_catalog_feed_snapshot", { p_provider_slug: providerSlug, p_run_id: runId, p_feed_models: feedModels, p_models: remoteModels, p_expected_version: currentSource.updated_at })
 			: await client.rpc("apply_provider_catalog_snapshot", { p_provider_slug: providerSlug, p_run_id: runId, p_models: preview.allModels });
 		if (applied.error) {
 			if (applied.error.message.includes("provider_catalog_version_conflict")) {

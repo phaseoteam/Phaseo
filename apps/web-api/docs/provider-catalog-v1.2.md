@@ -68,3 +68,9 @@ Declarations remain in the existing tier JSON in snapshots/candidates. Promotion
 ## EmpirioLabs adoption
 
 EmpirioLabs should map its native text-model information to explicit declarations in its catalog feed generator. Phaseo does not derive privacy policy from the separate discovery watcher's `native_inference` flag. Confirm the actual feed mode and IDs, preview the current six guarantees and third-party controls, then approve the source and transfer the six manual pins only after verification. No production adoption is included in this change.
+
+### Routing rank
+
+The sync also reads EmpirioLabs' plain model list (`https://api.empiriolabs.ai/v1/models`). Offers whose upstream model has `native_inference: false` are ranked last resort (`degraded`), with `metadata.routing_override` on the route stating the reason. This affects routing rank only, never data policy. If the list cannot be loaded, ranks stay as they are. `native_inference: true` clears only an override the sync set itself.
+
+An operator can rank any catalog-managed route last resort by setting route `metadata.routing_override.status` to `degraded`. Promotion then lowers an active result to `degraded` on the route, its capabilities and its variant. It never raises a disabled, testing or internal state.

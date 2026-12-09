@@ -76,4 +76,22 @@ describe("catalog refresh execution",()=>{
   expect(fetchMock).not.toHaveBeenCalled();expect(rpc).not.toHaveBeenCalledWith("apply_provider_catalog_feed_snapshot",expect.anything());
   expect(writes.some(write=>write.table==="provider_catalog_sync_runs")).toBe(false);
  });
+ it.each([[true,{"upstream-a":false}],[false,undefined]])("passes EmpirioLabs native_inference as a routing signal; list loads=%s",async(loads,expected)=>{
+  const {rpc}=client(true);
+  const fetchMock=vi.spyOn(globalThis,"fetch").mockImplementation(async(input)=>{const url=String(input);
+   if(url.startsWith("https://cloudflare-dns.com/"))return Response.json({Answer:[{type:1,data:"93.184.216.34"}]});
+   if(url==="https://api.empiriolabs.ai/v1/models")return loads?Response.json({data:[{id:"upstream-a",native_inference:false},{id:"other",native_inference:true}]}):new Response("unavailable",{status:503});
+   return Response.json({data:[{id:"sample/model",provider_model_slug:"upstream-a",capabilities:["responses"],availability:"not_ready"}]});});
+  expect((await syncProviderCatalog({} as never,"empiriolabs","poll")).status).toBe("applied");
+  expect(fetchMock.mock.calls.some(([input])=>String(input)==="https://api.empiriolabs.ai/v1/models")).toBe(true);
+  const applied=rpc.mock.calls.find(([name])=>name==="apply_provider_catalog_feed_snapshot")?.[1] as {p_models:Array<{routingSignals?:{nativeInference:Record<string,boolean>}}>;p_feed_models:unknown[]};
+  expect(applied.p_models[0].routingSignals?.nativeInference).toEqual(expected);
+  expect(JSON.stringify(applied.p_feed_models)).not.toContain("routingSignals");
+ });
+ it("does not fetch the EmpirioLabs model list for other providers",async()=>{
+  client(true);
+  const fetchMock=vi.spyOn(globalThis,"fetch").mockImplementation(async(input)=>String(input).startsWith("https://cloudflare-dns.com/")?Response.json({Answer:[{type:1,data:"93.184.216.34"}]}):Response.json({data:[{id:"sample/model",capabilities:["responses"],availability:"not_ready"}]}));
+  expect((await syncProviderCatalog({} as never,"sample","poll")).status).toBe("applied");
+  expect(fetchMock.mock.calls.some(([input])=>String(input).includes("empiriolabs"))).toBe(false);
+ });
 });
