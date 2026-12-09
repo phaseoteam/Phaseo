@@ -36,6 +36,7 @@ export type RiskSignalCode =
 	| "unusual_hour"
 	| "night_hour"
 	| "automation_detected"
+	| "access_added_recently"
 	| "missing_browser_signals"
 	| "location_cap"
 	| "instant_purchase"
@@ -65,6 +66,8 @@ export type PurchaseRiskFeatures = {
 	hasTotp: boolean;
 	totpCreatedAt: string | null;
 	sessionCreatedAt: string | null;
+	/** The latest API key, management key or member added to the workspace in the last hour. */
+	accessAddedAt?: string | null;
 	/** Latest sign-in, session refresh or day of API use before this session started (or before a day ago, in a longer session). */
 	lastActivityBeforeSession: string | null;
 	paidCount: number;
@@ -189,6 +192,9 @@ export function scorePurchaseRisk(features: PurchaseRiskFeatures, context: Purch
 	if (emailChange !== null && emailChange < 7 * DAY) add("email_change_recent", 25);
 	const recovery = ageMs(features.recoveryCompletedAt, now);
 	if (recovery !== null && recovery < DAY) add("password_reset_recent", 20);
+	// A new key or member just before buying: what someone who took over an account does first.
+	const accessAge = ageMs(features.accessAddedAt, now);
+	if (established && accessAge !== null && accessAge < HOUR) add("access_added_recently", 15);
 	const totpAge = ageMs(features.totpCreatedAt, now);
 	if (established && totpAge !== null && totpAge < DAY) add("new_authenticator", 15);
 
