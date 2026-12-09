@@ -1,4 +1,4 @@
-import type { PhoneChat, PhoneChatAction } from "./protocol";
+import { isSnoozedForever, type PhoneChat, type PhoneChatAction } from "./protocol";
 
 /** Organising threads, changing their settings and editing their queue came in protocol 3. */
 export const organises = (protocol: number) => protocol >= 3;
@@ -85,8 +85,9 @@ export function snoozeChoices(now = new Date()): { label: string; detail: string
   return choices.map((choice) => ({ label: choice.label, detail: `${day(choice.until)} ${time(choice.until)}`, until: choice.until.toISOString() }));
 }
 
-/** When a snoozed thread comes back: the time today, else the day and time. */
+/** When a snoozed thread comes back: the time today, else the day and time; never for a snooze with no end. */
 export function snoozedLabel(until: string, now = new Date()) {
+  if (isSnoozedForever(until)) return "Until you wake it";
   const date = new Date(until);
   return date.toDateString() === now.toDateString() ? `Until ${time(date)}` : `Until ${day(date)} ${time(date)}`;
 }

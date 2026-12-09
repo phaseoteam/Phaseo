@@ -54,6 +54,22 @@ export function groupSince(task: { createdAt: string; unsettledAt?: string }) {
 	return new Date(at || Date.now()).toISOString();
 }
 
+/**
+ * Where a group sits in a list sorted by time: its `since`, or its earliest chat's start. Never its chats' latest
+ * activity, so a chat in it running doesn't move the heading.
+ */
+export function groupPlace(group: TaskGroup, members: readonly Pick<GroupMember, "createdAt">[]) {
+	return group.since ?? members.map(task => task.createdAt).sort()[0];
+}
+
+/**
+ * The pin a chat needs on joining a group from its heading (undefined: leave it). Any pinned chat pulls its whole group
+ * into Pinned, so a pinned chat joining a group with no other pinned chat is unpinned; a pinned group brings it along.
+ */
+export function pinOnJoin(task: { id: string; pinned?: boolean }, members: readonly { id: string; pinned?: boolean }[]) {
+	return task.pinned && !members.some(member => member.id !== task.id && member.pinned) ? false : undefined;
+}
+
 /** The fields groups are derived from. */
 export type GroupMember = { id: string; createdAt: string; group?: TaskGroup; projectId?: string; model: string; harness: string; pullRequests?: { repository: string; number: number }[]; delegation?: { parentTaskId?: string } };
 

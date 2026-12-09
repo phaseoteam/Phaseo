@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskOverview } from "../../shared/workspaceOverview";
-import { codeFolders, codeSections, createReturnTracker, isWorking, scopeLabel, withBackgroundWork } from "./codeThreads";
+import { codeFolders, codeSections, createReturnTracker, nextAfterParking, isWorking, scopeLabel, withBackgroundWork } from "./codeThreads";
 
 const now = Date.parse("2026-10-16T12:00:00Z");
 const iso = (offset: number) => new Date(now + offset).toISOString();
@@ -120,5 +120,16 @@ describe("thread groups in Code", () => {
 		// Snoozed and settled chats keep their own sections.
 		const settled = codeSections([task("parked", { group, settledOverride: "settled", settledAt: iso(-1) }), ...tasks], projects, "", now, { groups: true });
 		expect(ids(settled.settled)).toEqual(["parked"]);
+	});
+});
+
+describe("moving on after parking several chats at once", () => {
+	it("opens the next chat that isn't being parked, once", () => {
+		const list = ["a", "b", "c", "d", "e"].map(id => task(id));
+		const sections = { pinned: [], active: list };
+		expect(nextAfterParking(sections, "b", ["b", "c", "d"])?.id).toBe("e");
+		expect(nextAfterParking(sections, "d", ["c", "d", "e"])?.id).toBe("b");
+		expect(nextAfterParking(sections, "a", ["a", "b", "c", "d", "e"])).toBeUndefined();
+		expect(nextAfterParking(sections, "b")?.id).toBe("c");
 	});
 });

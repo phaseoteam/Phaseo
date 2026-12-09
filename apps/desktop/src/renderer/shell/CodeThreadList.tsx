@@ -22,7 +22,7 @@ import type { Project } from "../../shared/workspace";
 import { BulkMenuItems, CustomSnoozeDialog, DeleteChatDialog, RenameInput, SnoozeItems, ThreadMenuItems, useThreadActions } from "./threadActions";
 import { chatDragType } from "../../shared/mentions";
 import { PullRequestBadge } from "../views/pullRequests/PullRequestBadge";
-import { collapsedGroupsKey, groupRows, groupTraits, toggleCollapsed, type GroupTraits, type TaskGroup } from "../../shared/threadGroups";
+import { collapsedGroupsKey, groupRows, groupTraits, pinOnJoin, toggleCollapsed, type GroupTraits, type TaskGroup } from "../../shared/threadGroups";
 import { GroupConnector, GroupHeading, useGroupActions, useThreadGroups, type GroupDrop } from "./ThreadGroups";
 import { IssueBadge } from "../views/issues/IssueBadge";
 
@@ -240,11 +240,17 @@ export function CodeThreadList({ viewport }: { viewport?: HTMLDivElement | null 
 		if (pin !== undefined && Boolean(moved.pinned) !== pin && !await command({ type: "update-task", id, pinned: pin })) return;
 		if (pinnedList || !workingEnabled) await command({ type: "reorder", ids: list });
 	};
+	// Dropped on a heading, a chat joins the group, unpinned unless the group is pinned (as dropOn does).
+	const joinFromHeading = async (task: TaskOverview, group: TaskGroup) => {
+		const pin = pinOnJoin(task, membersOf(group.id));
+		if (task.group?.id === group.id || !await groupActions.join([task], group)) return;
+		if (pin !== undefined) await command({ type: "update-task", id: task.id, pinned: pin });
+	};
 	const groupDrop = (group: TaskGroup): GroupDrop => ({
 		active: dropAt === `group:${group.id}`,
 		onDragOver: event => { if (!draggedId(event)) return; event.preventDefault(); event.stopPropagation(); if (dropAt !== `group:${group.id}`) setDropAt(`group:${group.id}`); },
 		onDragLeave: () => setDropAt(undefined),
-		onDrop: event => { const id = draggedId(event); setDropAt(undefined); const task = overview.tasks.find(value => value.id === id); if (!task) return; event.preventDefault(); void groupActions.join([task], group); },
+		onDrop: event => { const id = draggedId(event); setDropAt(undefined); const task = overview.tasks.find(value => value.id === id); if (!task) return; event.preventDefault(); void joinFromHeading(task, group); },
 	});
 	const controls = (task: TaskOverview, fixed = false): RowControls => {
 		const isPicked = picked.includes(task.id);
