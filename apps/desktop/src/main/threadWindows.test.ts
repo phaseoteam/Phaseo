@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
-import { fitThreadWindowBounds, ThreadWindows, type ThreadWindow, type ThreadWindowBounds } from "./threadWindows";
+import { fitThreadWindowBounds, threadWindowRequest, ThreadWindows, type ThreadWindow, type ThreadWindowBounds } from "./threadWindows";
 import { validThreadWindowPage } from "../shared/desktop";
 
 class FakeWindow extends EventEmitter implements ThreadWindow {
@@ -129,5 +129,55 @@ describe("validThreadWindowPage", () => {
 	it("refuses anything else", () => {
 		for (const value of [undefined, "mcp", {}, { settings: "../x" }, { settings: "A" }, { usage: 3 }, { settings: "x".repeat(41) }]) expect(validThreadWindowPage(value)).toBeUndefined();
 		expect(validThreadWindowPage({ settings: "project", projectId: 5 })).toEqual({ settings: "project" });
+	});
+});
+
+describe("threadWindowRequest", () => {
+	function request(tasks: string[] = ["a"]) {
+		const { windows, created } = setup();
+		const reveal = vi.fn(), openPage = vi.fn();
+		const deps = { windows, taskExists: (id: string) => tasks.includes(id), shuttingDown: () => false, reveal, openPage };
+		return { windows, created, reveal, openPage, deps, tasks };
+	}
+	it("opens and reveals only chats that exist", () => {
+		const { deps, windows, reveal } = request();
+		expect(threadWindowRequest("open", "a", deps)).toEqual(["a"]);
+		expect(() => threadWindowRequest("open", "gone", deps)).toThrow("This chat could not be found.");
+		expect(() => threadWindowRequest("reveal", "gone", deps)).toThrow("This chat could not be found.");
+		expect(windows.ids()).toEqual(["a"]);
+		threadWindowRequest("reveal", "a", deps);
+		expect(reveal).toHaveBeenCalledWith("a");
+	});
+	it("closes a window after its chat was deleted", () => {
+		const { deps, windows, created, tasks } = request();
+		threadWindowRequest("open", "a", deps);
+		tasks.length = 0;
+		expect(threadWindowRequest("close", "a", deps)).toEqual([]);
+		expect(created[0].destroyed).toBe(true);
+		expect(windows.ids()).toEqual([]);
+	});
+	it("brings back a window after its chat was deleted, showing the app window without it", () => {
+		const { deps, created, reveal, tasks } = request();
+		threadWindowRequest("open", "a", deps);
+		tasks.length = 0;
+		expect(threadWindowRequest("bring-back", "a", deps)).toEqual([]);
+		expect(created[0].destroyed).toBe(true);
+		expect(reveal).toHaveBeenCalledWith(undefined);
+	});
+	it("brings back a live chat into the app window", () => {
+		const { deps, reveal } = request();
+		threadWindowRequest("open", "a", deps);
+		expect(threadWindowRequest("bring-back", "a", deps)).toEqual([]);
+		expect(reveal).toHaveBeenCalledWith("a");
+	});
+	it("does not open windows while shutting down, and refuses bad requests", () => {
+		const { deps, windows, openPage } = request();
+		expect(threadWindowRequest("open", "a", { ...deps, shuttingDown: () => true })).toEqual([]);
+		expect(windows.ids()).toEqual([]);
+		expect(() => threadWindowRequest("close", 5, deps)).toThrow("This chat could not be found.");
+		expect(() => threadWindowRequest("explode", "a", deps)).toThrow("Unknown window request.");
+		expect(() => threadWindowRequest("open-page", { settings: "../x" }, deps)).toThrow("Unknown page.");
+		threadWindowRequest("open-page", { usage: "cost" }, deps);
+		expect(openPage).toHaveBeenCalledWith({ usage: "cost" });
 	});
 });

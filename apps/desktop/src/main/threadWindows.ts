@@ -1,3 +1,5 @@
+import { validThreadWindowPage, type ThreadWindowPage } from "../shared/desktop";
+
 /** A thread popped out into its own window: one window per thread, its place remembered for next time. */
 export type ThreadWindowBounds = { x: number; y: number; width: number; height: number };
 type Size = { width: number; height: number };
@@ -110,4 +112,39 @@ export class ThreadWindows {
 		this.saved = { threads, last: bounds };
 		try { this.deps.save(this.saved); } catch { /* A place that isn't saved is only forgotten. */ }
 	}
+}
+
+export type ThreadWindowRequestDeps = {
+	windows: ThreadWindows;
+	taskExists: (taskId: string) => boolean;
+	shuttingDown: () => boolean;
+	/** Shows a chat in the app window (or its own window when popped out); no chat just shows the app window. */
+	reveal: (taskId: string | undefined) => void;
+	openPage: (page: ThreadWindowPage) => void;
+};
+
+/**
+ * A window's pop-out request (desktop:thread-window). Close and Bring back work on a chat that has gone, so a
+ * popped-out chat deleted from the app window can still close; opening or showing one needs the chat.
+ */
+export function threadWindowRequest(action: unknown, taskId: unknown, deps: ThreadWindowRequestDeps): string[] | undefined {
+	const { windows } = deps;
+	if (action === "list") return windows.ids();
+	if (action === "open-page") {
+		const page = validThreadWindowPage(taskId);
+		if (!page) throw new Error("Unknown page.");
+		deps.openPage(page);
+		return undefined;
+	}
+	if (typeof taskId !== "string") throw new Error("This chat could not be found.");
+	const exists = deps.taskExists(taskId);
+	if (action === "close") windows.close(taskId);
+	else if (action === "bring-back") { windows.close(taskId); deps.reveal(exists ? taskId : undefined); }
+	else if (action === "open" || action === "reveal") {
+		if (!exists) throw new Error("This chat could not be found.");
+		if (action === "reveal") deps.reveal(taskId);
+		else if (!deps.shuttingDown()) windows.open(taskId);
+	}
+	else throw new Error("Unknown window request.");
+	return windows.ids();
 }

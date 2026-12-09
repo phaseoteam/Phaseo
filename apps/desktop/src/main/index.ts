@@ -12,7 +12,7 @@ import { claudeNativeActions, claudeNativeModels } from "./claudeNativeActions";
 import { piNativeActions } from "./piNativeActions";
 import { copyFile, mkdir } from "node:fs/promises";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { ThreadWindows } from "./threadWindows";
+import { threadWindowRequest, ThreadWindows } from "./threadWindows";
 import { openCodeNativeActions } from "./openCodeNativeActions";
 import { OpenCode } from "@opencode/client";
 import { Service } from "@opencode/client/service";
@@ -42,7 +42,7 @@ import { knownBrowserProfile, validBrowserProfileId } from "../shared/browserPre
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import type { DesktopAppAction, DesktopUpdateState, DesktopWindowAction } from "../shared/desktop";
-import { isAllowedExternalUrl, validThreadWindowPage } from "../shared/desktop";
+import { isAllowedExternalUrl } from "../shared/desktop";
 import { retiredHarnesses, validateCommand } from "../shared/workspace";
 import { validateWorktreeChatRequest } from "../shared/worktreeChat";
 import { validatePublishRepository } from "../shared/gitWorkflow";
@@ -1579,22 +1579,17 @@ ipcMain.handle("desktop:get-window-state", (event) => {
 // Pop out: a thread in its own window. Bring back closes that window and opens the thread in the app window.
 ipcMain.handle("desktop:thread-window", (event, action: unknown, taskId: unknown) => {
 	if (!senderWindow(event)) throw new Error("Untrusted window request.");
-	if (action === "list") return threadWindows.ids();
-	if (action === "open-page") {
-		const page = validThreadWindowPage(taskId);
-		if (!page) throw new Error("Unknown page.");
-		const window = revealAppWindow();
-		const open = () => { if (!window.isDestroyed()) window.webContents.send("desktop:open-page", page); };
-		if (window.webContents.isLoading()) window.webContents.once("did-finish-load", open); else open();
-		return;
-	}
-	if (typeof taskId !== "string" || !workspaceRuntime?.store.getOverview().tasks.some(task => task.id === taskId)) throw new Error("This chat could not be found.");
-	if (action === "open") { if (shutdownStarted) return threadWindows.ids(); threadWindows.open(taskId); }
-	else if (action === "close") threadWindows.close(taskId);
-	else if (action === "bring-back") { threadWindows.close(taskId); revealTask(taskId); }
-	else if (action === "reveal") revealTask(taskId);
-	else throw new Error("Unknown window request.");
-	return threadWindows.ids();
+	return threadWindowRequest(action, taskId, {
+		windows: threadWindows,
+		taskExists: id => Boolean(workspaceRuntime?.store.getOverview().tasks.some(task => task.id === id)),
+		shuttingDown: () => shutdownStarted,
+		reveal: revealTask,
+		openPage: page => {
+			const window = revealAppWindow();
+			const open = () => { if (!window.isDestroyed()) window.webContents.send("desktop:open-page", page); };
+			if (window.webContents.isLoading()) window.webContents.once("did-finish-load", open); else open();
+		},
+	});
 });
 
 ipcMain.handle("desktop:window-action", (event, action: DesktopWindowAction) => {
