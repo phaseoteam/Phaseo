@@ -233,7 +233,7 @@ describe("observability destination management", () => {
 		expect(response.status).toBe(400);
 	});
 
-	it("updates the I/O logging policy and its privacy gate together", async () => {
+	it("updates the I/O logging policy without changing which providers may keep logs", async () => {
 		const { observabilityRoutes } = await import("./observability");
 		const response = await observabilityRoutes.request("https://example.com/logging-policy", {
 			method: "PATCH",
@@ -244,10 +244,10 @@ describe("observability destination management", () => {
 		expect(state.loggingUpdate).toMatchObject({
 			workspace_id: "workspace_1",
 			io_logging_enabled: true,
-			privacy_enable_input_output_logging: true,
 			io_logging_retention_days: 90,
 			io_logging_include_provider_payloads: false,
 		});
+		expect(state.loggingUpdate).not.toHaveProperty("privacy_enable_input_output_logging");
 		expect(state.auditEvents[0]).toMatchObject({ action: "observability.logging_policy.updated" });
 	});
 

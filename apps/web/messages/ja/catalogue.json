@@ -3700,6 +3700,7 @@
 			"maybe": "推定",
 			"unknown": "未確認"
 		},
+		"uncheckedPolicyNote": "Phaseo はまだこのポリシーを確認していないため、プライバシー設定が1つでも有効な場合、このルートはスキップされます。",
 		"contract": {
 			"none": "記載なし",
 			"customer": "顧客契約",

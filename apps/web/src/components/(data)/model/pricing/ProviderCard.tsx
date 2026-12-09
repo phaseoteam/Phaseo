@@ -1,6 +1,6 @@
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { formatUsdExact } from "@phaseo/app-kit/format";
-import { currentCatalogDataPolicy } from "@/lib/providers/catalogDataPolicy";
+import { currentCatalogDataPolicy, resolveRouteContract } from "@/lib/providers/catalogDataPolicy";
 import { localizedWorkspacePolicyReason } from "@/i18n/workspace-policy-messages";
 import { localizedPricingDisplayLabel } from "@/i18n/pricing-display";
 
@@ -1490,8 +1490,10 @@ export default function ProviderCard({
 			return policies.map((policy) => ({
 				tier: policy.tier ?? null,
 				confidence: policy.confidence ?? null,
-				contractMode: provider.provider.data_policy_contract_mode ?? null,
-				contractNotes: provider.provider.data_policy_contract_notes ?? null,
+				...resolveRouteContract(policy, {
+					contractMode: provider.provider.data_policy_contract_mode,
+					contractNotes: provider.provider.data_policy_contract_notes,
+				}),
 				notes: policy.reason ?? provider.provider.prompt_training_notes ?? null,
 				sourceUrl: policy.evidenceUrl ?? provider.provider.prompt_training_source_url ?? null,
 				promptTrainingPolicy: policy.trainingPolicy ?? provider.provider.prompt_training_policy ?? null,

@@ -1525,11 +1525,11 @@
 				"unknown": "Unknown"
 			},
 			"policySummaries": {
-				"private": "No provider training or non-transient prompt storage is documented for this route.",
-				"logs": "The provider may retain prompts or request logs, but is not known to train on them.",
-				"trains": "The provider may use prompts or outputs for training or model improvement.",
-				"mixed": "Data policy varies across provider/model mappings.",
-				"unknown": "No clear provider-level policy is listed. Treat this as unknown for sensitive data."
+				"private": "The provider doesn't keep your prompts after the request or train on them.",
+				"logs": "The provider may keep prompts for a while, for example for abuse checks, but doesn't train on them.",
+				"trains": "The provider may use your prompts or outputs to train or improve its models.",
+				"mixed": "The policy differs between this provider's routes.",
+				"unknown": "We don't know how this provider handles prompts. Avoid sending sensitive data."
 			},
 			"zdrDetails": {
 				"true": "Documented as true for this provider mapping.",
@@ -3696,10 +3696,11 @@
 			"unknown": "Unknown"
 		},
 		"confidence": {
-			"confirmed": "Verified",
-			"maybe": "Likely",
-			"unknown": "Unverified"
+			"confirmed": "Checked by Phaseo",
+			"maybe": "Not yet checked",
+			"unknown": "No policy on file"
 		},
+		"uncheckedPolicyNote": "Phaseo hasn't checked this policy yet, so this route is skipped when any privacy setting is on.",
 		"contract": {
 			"none": "None noted",
 			"customer": "Customer agreement",
