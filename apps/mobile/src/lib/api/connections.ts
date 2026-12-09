@@ -3,9 +3,9 @@ import { request } from "./http";
 
 /** The person's connections (Settings > Connections on phaseo.app), as Chat reads them. */
 export type ChatConnectionsList = {
-  /** This deployment runs Connections (MCP_HUB_ENABLED and its keyring). */
+  /** Connections are on for this person: the mcp_connections gate, decided by web-api (and false without the encryption key). */
   enabled: boolean;
-  /** The mcp_connections gate passes for this person, so Chat offers Connections. */
+  /** The same answer, reported with `?for=chat`. Chat needs both. */
   chatEnabled: boolean;
   connections: ChatConnection[];
 };
