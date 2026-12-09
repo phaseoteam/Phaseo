@@ -29,5 +29,12 @@
     "categories": {
       "math": "Math"
     }
+  },
+  "models": {
+    "detail": {
+      "statusBanner": {
+        "byokOnlyDescription": "The developer limits this model to approved organizations. If your organization is approved, you can use it on Phaseo with your own provider key. <link>Add a provider key</link>"
+      }
+    }
   }
 }
