@@ -34,6 +34,9 @@ ask the user to connect it; never use the old JSON path as a fallback.
 - New protocol or capability: inspect the public API contract and gateway
   execution path, then ship any required code in a PR. A catalogue row alone
   must not imply executable support.
+- Restricted-access model: the lab approves organisations one by one, such
+  as Anthropic Mythos, OpenAI Daybreak cyber and Rosalind models, and Google
+  Fairwind cyber models. Serve it BYOK-only; see "Restricted-access models".
 
 Never mark a route public or callable merely because an upstream models feed
 lists it.
@@ -70,7 +73,9 @@ Check these surfaces as applicable:
 1. Establish evidence from official model, availability, and pricing pages or
    endpoints. Record source URLs and access dates. Confirm upstream IDs,
    modalities, limits, regions, cache rates, batch rates, and provider-specific
-   billing. Leave unconfirmed facts unset or marked unverified.
+   billing. Leave unconfirmed facts unset or marked unverified. Long pricing
+   pages such as Vertex AI's come back truncated through WebFetch; fetch them
+   with `curl` and search the raw HTML for the model's row.
 2. Read live Supabase rows for the preceding model and target providers.
    Separate canonical model slug, provider route ID, upstream model ID,
    variants, aliases, and display labels. Inspect existing constraints and
@@ -120,7 +125,9 @@ gap, not a choice, unless you can say why.
    still appears on /models but is missing from the Chat picker and the
    gateway's capability list. Set the capability's params (reasoning values,
    endpoints, tool notes) and token limits from the new model's docs; do not
-   copy the sibling's values blindly.
+   copy the sibling's values blindly. Routes imported from upstream catalogues
+   often already carry a capability row that is `degraded` with empty
+   `params`; read it back and confirm `status = 'active'` with params set.
 5. Pricing: save each SKU through `mutate_v2_admin_pricing_sku` (versioned
    and audited), then link SKUs to their variants with a targeted `UPDATE`
    scoped to the new route. `refresh_v2_pricing_variant_links()` relinks every
@@ -228,12 +235,42 @@ gap, not a choice, unless you can say why.
 10. Visibility check: confirm the model in the gateway model list (for
    example `phaseo api get models --json` shows the expected capabilities and
    endpoints) and that it is selectable in Chat, not only listed on /models.
+   The default `/v1/models` listing is served from caches that can lag up to
+   an hour after a write; query with `availability=all` before treating a
+   missing model as a bug.
 11. Changelog: once the model has a live route, add it to the Models section
     of the docs changelog, in all 9 languages, following `phaseo-changelog`.
     Date it by the release date, or for a catalogue-only model, by the date
     its route went live. The entry is the model link only, with no price,
     limits or lineage.
     Deprecations and retirements never get a changelog entry.
+
+## Restricted-access models
+
+Phaseo holds no approved managed key for these models, so the customer's own
+approved key is the gate: serve them BYOK-only. The provider rejects a key
+from an unapproved organisation.
+
+1. Work through the full new model checklist. Prices are still required:
+   the BYOK fee is a percentage of the listed price, so a route without
+   active SKUs bills a $0 fee.
+2. Set `credential_mode = 'byok_only'` on each route, or on the provider when
+   every route it serves is BYOK-only. Then set `status = 'active'`,
+   `phaseo_status = 'enabled'` and `routing_enabled = true`. The gateway
+   never makes a managed attempt on these routes, and answers a request
+   without the customer's key with `byok_credentials_required`.
+3. Set `v2_models.catalogue_status = 'limited_access'`, and end the
+   description with one sentence naming the key the customer needs, for
+   example: "On Phaseo it is available BYOK-only: add your own Anthropic API
+   key from an approved organization."
+4. The web derives the rest. A model whose every live route is BYOK-only
+   shows a "BYOK only" chip on its card and a banner linking to BYOK
+   settings; a limited-access model with no live route keeps the plain
+   Limited Access banner. A new restricted model needs no UI change.
+5. A 401, 402, 403 or 404 from an unapproved key counts as a customer
+   failure, so it leaves route health untouched. Live inference needs an
+   approved key, which Phaseo does not hold; report the route as configured,
+   not tested.
 
 ## Deprecating or retiring a model
 
