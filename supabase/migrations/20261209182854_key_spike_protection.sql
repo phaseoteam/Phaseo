@@ -39,6 +39,46 @@ ALTER TABLE "private"."key_spike_events"
 
 COMMENT ON TABLE "private"."key_spike_events" IS 'Each time spike protection alerted about or paused an API key: spend in the last hour against its usual hourly spend over the week before.';
 
+CREATE TABLE "private"."key_resumes" (
+  "key_id"     uuid                     NOT NULL,
+  "resumed_at" timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT "key_resumes_pkey" PRIMARY KEY (key_id),
+  CONSTRAINT "key_resumes_key_id_fkey" FOREIGN KEY (key_id) REFERENCES public.keys(id) ON DELETE CASCADE
+);
+
+ALTER TABLE "private"."key_resumes"
+  ENABLE ROW LEVEL SECURITY;
+
+COMMENT ON TABLE "private"."key_resumes" IS 'When each API key was last turned back on (paused to active), written by a trigger on public.keys in the same statement. Spike protection gives a key turned back on in the last 24 hours alerts only (public.sweep_key_spikes).';
+
+CREATE OR REPLACE FUNCTION private.record_key_resumed ()
+  RETURNS trigger
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path TO ''
+  AS $function$
+begin
+  -- A paused key turned back on: note when, for spike protection's 24-hour grace. Runs in the
+  -- same statement as the change, however the key was turned back on.
+  insert into private.key_resumes as r (key_id, resumed_at)
+  values (new.id, now())
+  on conflict (key_id) do update set resumed_at = excluded.resumed_at;
+  return null;
+end;
+$function$;
+
+REVOKE ALL ON FUNCTION "private"."record_key_resumed"() FROM PUBLIC, "anon", "authenticated", "service_role";
+
+REVOKE ALL ON FUNCTION "private"."record_key_resumed"() FROM "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."record_key_resumed"() TO "postgres";
+
+CREATE TRIGGER keys_record_resumed
+  AFTER UPDATE OF status ON public.keys
+  FOR EACH ROW
+  WHEN (((old.status = 'paused'::text) AND (new.status = 'active'::text)))
+  EXECUTE FUNCTION private.record_key_resumed();
+
 CREATE OR REPLACE FUNCTION public.sweep_key_spikes (
   p_now timestamp with time zone DEFAULT now()
 )
@@ -53,13 +93,12 @@ declare
   v_alerts integer := 0;
   v_paused jsonb := '[]'::jsonb;
   v_action text;
-  -- The hour is the current 15-minute bucket and the four before it, so the whole of the bucket
-  -- the hour starts in counts (usage is rolled up in 15-minute buckets).
-  v_window_start timestamp with time zone := date_bin('15 minutes', p_now, timestamptz '2000-01-01 00:00:00+00') - interval '1 hour';
+  v_window_start timestamp with time zone := p_now - interval '1 hour';
 begin
   -- Spike protection for API keys (service role; the gateway's scheduled job, every 5 minutes).
-  -- A key's spend over the last hour (60 to 75 minutes, whole usage buckets) is compared with its
-  -- usual hourly spend: the average over the 7 days before. Spend is the usage rollup plus
+  -- A key's spend over the last hour is compared with its usual hourly spend: the average over the
+  -- 7 days before. Usage is rolled up in 15-minute buckets; the bucket the hour starts in counts
+  -- in proportion to the part of it inside the hour, the rest towards the usual spend. Spend is the usage rollup plus
   -- successful video, batch, music and realtime jobs, which the rollup leaves out (as the spend
   -- rules count them, private.spend_rule_values).
   --   * Alert: at least 5x usual and at least $20 in the hour. Owners and admins are emailed;
@@ -77,13 +116,16 @@ begin
 
   for v_candidate in
     with spend as (
-      select u.key_id, u.workspace_id, u.bucket_start as at, u.cost_nanos::numeric as cost
+      select u.key_id, u.workspace_id, u.cost_nanos::numeric as cost,
+        -- The share of the bucket inside the hour: 1 after the start, 0 before, part at the edge.
+        least(1, greatest(0, extract(epoch from (u.bucket_start + interval '15 minutes' - v_window_start)) / 900))::numeric as share
       from public.v2_private_usage_15m u
       where u.key_id is not null
-        and u.bucket_start >= v_window_start - interval '168 hours'
+        and u.bucket_start >= v_window_start - interval '168 hours 15 minutes'
         and u.bucket_start < p_now
       union all
-      select g.key_id, g.workspace_id, g.created_at, coalesce(g.cost_nanos, 0)::numeric
+      select g.key_id, g.workspace_id, coalesce(g.cost_nanos, 0)::numeric,
+        case when g.created_at >= v_window_start then 1 else 0 end::numeric
       from public.gateway_requests g
       where g.success is true
         and g.endpoint = any (array['video.generation', 'batch', 'music.generate', 'audio.realtime'])
@@ -93,8 +135,8 @@ begin
     ),
     per_key as (
       select sp.key_id, sp.workspace_id,
-        coalesce(sum(sp.cost) filter (where sp.at >= v_window_start), 0)::bigint as recent_nanos,
-        (coalesce(sum(sp.cost) filter (where sp.at < v_window_start), 0) / 168)::bigint as baseline_nanos
+        coalesce(sum(sp.cost * sp.share), 0)::bigint as recent_nanos,
+        (coalesce(sum(sp.cost * (1 - sp.share)), 0) / 168)::bigint as baseline_nanos
       from spend sp
       group by sp.key_id, sp.workspace_id
     )
@@ -129,14 +171,11 @@ begin
         select 1 from private.key_spike_events e
         where e.key_id = v_candidate.key_id and e.action = 'paused' and e.fired_at > p_now - interval '24 hours'
       )
-      -- Someone turned it back on recently: they have seen the spend, so don't pause it again.
+      -- Someone turned it back on recently (private.key_resumes, written with the change): they
+      -- have seen the spend, so don't pause it again.
       and not exists (
-        select 1 from public.workspace_audit_events a
-        where a.workspace_id = v_candidate.workspace_id
-          and a.target_type = 'api_key'
-          and a.target_id = v_candidate.key_id::text
-          and a.action = 'api_key.resumed'
-          and a.created_at > p_now - interval '24 hours'
+        select 1 from private.key_resumes r
+        where r.key_id = v_candidate.key_id and r.resumed_at > p_now - interval '24 hours'
       ) then
       v_action := 'paused';
     elsif not exists (

@@ -14,6 +14,8 @@ const schema = (path) => read(`../schemas/${path}`).then((text) => text.trimEnd(
 const paths = [
   'private/tables/key_spike_settings.sql',
   'private/tables/key_spike_events.sql',
+  'private/tables/key_resumes.sql',
+  'private/functions/record_key_resumed.sql',
   'public/functions/sweep_key_spikes.sql',
   'public/functions/key_spike_protection_get.sql',
   'public/functions/key_spike_protection_set.sql',
@@ -38,6 +40,7 @@ const K_ALERTWS = 'a0000000-0000-0000-0000-000000000005';
 const K_EDGE = 'a0000000-0000-0000-0000-000000000006';
 const K_VIDEO = 'a0000000-0000-0000-0000-000000000007';
 const K_RESUMED = 'a0000000-0000-0000-0000-000000000008';
+const K_LATE = 'a0000000-0000-0000-0000-000000000009';
 const NOW = '2026-12-09 18:00:00+00';
 const usd = (n) => BigInt(Math.round(n * 1e9)).toString();
 
@@ -144,28 +147,40 @@ try {
   await db.exec(`insert into public.keys (id, workspace_id, name, prefix, created_at) values
     ('${K_EDGE}', '${WS}', 'Edge', 'aistats_v1_sk_edg', timestamptz '${NOW}' - interval '90 days'),
     ('${K_VIDEO}', '${WS}', 'Video', 'aistats_v1_sk_vid', timestamptz '${NOW}' - interval '90 days'),
-    ('${K_RESUMED}', '${WS}', 'Resumed', 'aistats_v1_sk_res', timestamptz '${NOW}' - interval '90 days')`);
-  // Spend early in the bucket the hour starts in counts: $60 at 17:10 (bucket 17:00) + $50 at 18:04, swept at 18:05.
+    ('${K_RESUMED}', '${WS}', 'Resumed', 'aistats_v1_sk_res', timestamptz '${NOW}' - interval '90 days'),
+    ('${K_LATE}', '${WS}', 'Late', 'aistats_v1_sk_lat', timestamptz '${NOW}' - interval '90 days')`);
+  // The bucket the hour starts in counts in proportion: swept at 18:05, two thirds of the 17:00
+  // bucket is inside the hour. $90 x 2/3 + $50 = $110: paused.
   const edgeAt = '2026-12-12 18:05:00+00';
   await db.exec(`insert into public.v2_private_usage_15m values
-    ('${WS}', '2026-12-12 17:00:00+00', '${K_EDGE}', ${usd(60)}),
+    ('${WS}', '2026-12-12 17:00:00+00', '${K_EDGE}', ${usd(90)}),
     ('${WS}', '2026-12-12 18:00:00+00', '${K_EDGE}', ${usd(50)})`);
-  assert.deepEqual(await sweep(edgeAt), { alerts: 0, paused: [K_EDGE] }, 'the whole first bucket counts');
+  assert.deepEqual(await sweep(edgeAt), { alerts: 0, paused: [K_EDGE] }, 'the part of the first bucket inside the hour counts');
+  // ...and only that part: $100 in the 17:00 bucket swept at 18:10 is a third inside, $33: an alert, not a pause.
+  const lateAt = '2026-12-12 20:10:00+00';
+  await db.exec(`insert into public.v2_private_usage_15m values ('${WS}', '2026-12-12 19:00:00+00', '${K_LATE}', ${usd(100)})`);
+  assert.deepEqual(await sweep(lateAt), { alerts: 1, paused: [] }, 'spend mostly before the hour does not pause');
   // Video, batch, music and realtime jobs count too (they aren't in the usage rollup).
   const videoAt = '2026-12-13 12:00:00+00';
   await db.exec(`insert into public.gateway_requests values
     ('${WS}', '${K_VIDEO}', timestamptz '${videoAt}' - interval '20 minutes', true, 'video.generation', ${usd(150)}),
     ('${WS}', '${K_VIDEO}', timestamptz '${videoAt}' - interval '15 minutes', false, 'video.generation', ${usd(500)})`);
   assert.deepEqual(await sweep(videoAt), { alerts: 0, paused: [K_VIDEO] }, 'successful video spend pauses');
-  // Turned back on in the last 24 hours (audit api_key.resumed): only alerted about, even when the
+  // Turned back on in the last 24 hours (private.key_resumes): only alerted about, even when the
   // pause itself is older than a day.
   const resumedAt = '2026-12-14 12:00:00+00';
   await db.exec(`insert into private.key_spike_events (workspace_id, key_id, action, recent_nanos, baseline_nanos, fired_at)
     values ('${WS}', '${K_RESUMED}', 'paused', ${usd(200)}, 0, timestamptz '${resumedAt}' - interval '25 hours')`);
-  await db.exec(`insert into public.workspace_audit_events (workspace_id, actor_user_id, action, target_type, target_id, created_at)
-    values ('${WS}', '${OWNER}', 'api_key.resumed', 'api_key', '${K_RESUMED}', timestamptz '${resumedAt}' - interval '10 minutes')`);
+  await db.exec(`insert into private.key_resumes (key_id, resumed_at) values ('${K_RESUMED}', timestamptz '${resumedAt}' - interval '10 minutes')`);
   await db.exec(`insert into public.v2_private_usage_15m values ('${WS}', timestamptz '${resumedAt}' - interval '30 minutes', '${K_RESUMED}', ${usd(300)})`);
   assert.deepEqual(await sweep(resumedAt), { alerts: 1, paused: [] }, 'grace after someone turns it back on');
+
+  // The trigger records a paused key turned back on, in the same statement; other changes don't.
+  await db.exec(`delete from private.key_resumes where key_id = '${K_EDGE}'`);
+  await db.exec(`update public.keys set name = 'Edge 2' where id = '${K_EDGE}'`);
+  assert.equal((await one(`select count(*)::int as n from private.key_resumes where key_id = '${K_EDGE}'`)).n, 0, 'a rename is not a resume');
+  await db.exec(`update public.keys set status = 'active' where id = '${K_EDGE}'`);
+  assert.equal((await one(`select count(*)::int as n from private.key_resumes where key_id = '${K_EDGE}'`)).n, 1, 'paused to active is recorded');
 
   // Service role only.
   for (const fn of ['sweep_key_spikes(timestamp with time zone)', 'key_spike_protection_get(uuid)', 'key_spike_protection_set(uuid, text, uuid)']) {

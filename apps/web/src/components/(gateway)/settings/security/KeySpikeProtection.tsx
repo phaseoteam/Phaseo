@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useFormatter, useTranslations } from "@/i18n/react";
-import Link from "@/components/link";
+import { Link } from "@/i18n/navigation";
 import { keyDetailHref } from "@/components/(gateway)/settings/keys/keyDetailHref";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
