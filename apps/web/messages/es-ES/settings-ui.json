@@ -8353,5 +8353,32 @@
 		"failedRequest": "Error: solicitud modificada",
 		"failedSignature": "Error: firma no válida",
 		"failedKey": "Error: clave desconocida"
+	},
+	"keySpikeProtection": {
+		"title": "Protección ante picos",
+		"description": "Phaseo vigila lo que gasta cada clave de API. Cuando una clave gasta de repente mucho más de lo habitual, por ejemplo porque se ha filtrado, los propietarios y administradores reciben un correo.",
+		"modes": {
+			"pause": {
+				"label": "Avisar y pausar la clave ante un pico grande (recomendado)",
+				"description": "Correo al llegar a 5 veces el gasto por hora habitual de la clave y al menos 20 $ en una hora. A 10 veces y al menos 100 $, la clave además se pausa hasta que alguien la vuelva a activar. Las claves con menos de un día nunca se pausan."
+			},
+			"alert": {
+				"label": "Solo avisar",
+				"description": "Enviar un correo a propietarios y administradores, pero nunca pausar una clave."
+			},
+			"off": {
+				"label": "Desactivada",
+				"description": "Sin avisos ni pausas por gasto inusual. Los límites de gasto de las claves siguen aplicándose."
+			}
+		},
+		"managersOnly": "Solo los propietarios y administradores del espacio de trabajo pueden cambiar esto.",
+		"recentTitle": "Últimos 30 días",
+		"recentEmpty": "Sin gasto inusual en los últimos 30 días.",
+		"eventPaused": "Pausada tras gastar {recent} en una hora (normalmente {usual} por hora).",
+		"eventAlert": "Gastó {recent} en una hora (normalmente {usual} por hora). Se avisó por correo a propietarios y administradores.",
+		"review": "Revisar y volver a activar",
+		"saved": "Protección ante picos guardada.",
+		"saveFailed": "No se pudo guardar la protección ante picos. Vuelve a intentarlo.",
+		"loadFailed": "No se pudo cargar la protección ante picos. Actualiza la página para volver a intentarlo."
 	}
 }

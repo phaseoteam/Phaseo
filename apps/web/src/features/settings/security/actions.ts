@@ -35,3 +35,50 @@ export const bulkUpdateKeysAction = createServerFn({ method: "POST" })
 				: { ok: false, status: null, message: null };
 		}
 	});
+
+export type KeySpikeMode = "pause" | "alert" | "off";
+
+export type KeySpikeEvent = {
+	id: string;
+	key_id: string;
+	key_name: string | null;
+	key_prefix: string | null;
+	key_status: string | null;
+	action: "alert" | "paused";
+	recent_nanos: number;
+	baseline_nanos: number;
+	fired_at: string;
+};
+
+export type KeySpikeProtection = { workspaceId: string; canManage: boolean; mode: KeySpikeMode; events: KeySpikeEvent[] };
+
+export const getKeySpikeProtectionAction = createServerFn({ method: "POST" })
+	.middleware([serverMutation])
+	.validator((input: { workspaceId: string }) => input)
+	.handler(async ({ data: { workspaceId } }): Promise<{ ok: true; data: KeySpikeProtection } | { ok: false }> => {
+		try {
+			const { accessToken } = await getServerAccountContext();
+			if (!accessToken) return { ok: false };
+			const data = await fetchAccountWebApi<KeySpikeProtection>(`/api/account/settings/key-security/spike-protection?workspaceId=${encodeURIComponent(workspaceId)}`, accessToken);
+			return { ok: true, data };
+		} catch {
+			return { ok: false };
+		}
+	});
+
+export const setKeySpikeProtectionAction = createServerFn({ method: "POST" })
+	.middleware([serverMutation])
+	.validator((input: { workspaceId: string; mode: KeySpikeMode }) => input)
+	.handler(async ({ data: { workspaceId, mode } }): Promise<{ ok: boolean }> => {
+		try {
+			const { accessToken } = await getServerAccountContext();
+			if (!accessToken) return { ok: false };
+			await fetchAccountWebApi("/api/account/settings/key-security/spike-protection", accessToken, {
+				method: "PUT",
+				body: JSON.stringify({ workspaceId, mode }),
+			});
+			return { ok: true };
+		} catch {
+			return { ok: false };
+		}
+	});

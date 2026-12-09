@@ -24,6 +24,10 @@ RATE_LIMIT_POLICIES_ENABLED = "true"
 SPEND_RULES_ENABLED = "false"
 SPEND_RULE_BLOCKS_ENABLED = "false"
 SPEND_REPORTS_ENABLED = "false"
+# API key spike protection (sweep_key_spikes every 5 minutes): emails owners and admins when a key
+# spends far more than usual in an hour, and pauses it at a much bigger spike. Workspaces choose
+# pause (default), alert only or off under Settings > Key Security.
+KEY_SPIKE_PROTECTION_ENABLED = "true"
 # When a charge would have invalidated the credit cache, store its exact
 # post-charge balance instead if it is at least $1, no higher than the cached
 # balance, and not throttled; otherwise the cache is still invalidated.

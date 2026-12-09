@@ -8353,5 +8353,32 @@
 		"failedRequest": "Failed: request changed",
 		"failedSignature": "Failed: signature invalid",
 		"failedKey": "Failed: unknown key"
+	},
+	"keySpikeProtection": {
+		"title": "Spike protection",
+		"description": "Phaseo watches what every API key spends. When a key suddenly spends far more than usual, for example because it leaked, owners and admins get an email.",
+		"modes": {
+			"pause": {
+				"label": "Alert, and pause the key at a big spike (recommended)",
+				"description": "Email at 5 times the key's usual hourly spend and at least $20 in an hour. At 10 times and at least $100, the key is also paused until someone turns it back on. Keys less than a day old are never paused."
+			},
+			"alert": {
+				"label": "Alert only",
+				"description": "Email owners and admins, but never pause a key."
+			},
+			"off": {
+				"label": "Off",
+				"description": "No alerts or pauses for unusual spend. Key spend limits still apply."
+			}
+		},
+		"managersOnly": "Only workspace owners and admins can change this.",
+		"recentTitle": "Last 30 days",
+		"recentEmpty": "No unusual spend in the last 30 days.",
+		"eventPaused": "Paused after spending {recent} in an hour (usually {usual} an hour).",
+		"eventAlert": "Spent {recent} in an hour (usually {usual} an hour). Owners and admins were emailed.",
+		"review": "Review and turn back on",
+		"saved": "Spike protection saved.",
+		"saveFailed": "Couldn't save spike protection. Try again.",
+		"loadFailed": "Couldn't load spike protection. Refresh the page to try again."
 	}
 }

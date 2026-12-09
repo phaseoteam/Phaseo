@@ -8353,5 +8353,32 @@
 		"failedRequest": "Échec : requête modifiée",
 		"failedSignature": "Échec : signature invalide",
 		"failedKey": "Échec : clé inconnue"
+	},
+	"keySpikeProtection": {
+		"title": "Protection contre les pics",
+		"description": "Phaseo surveille les dépenses de chaque clé API. Quand une clé dépense soudain bien plus que d'habitude, par exemple parce qu'elle a fuité, les propriétaires et administrateurs reçoivent un e-mail.",
+		"modes": {
+			"pause": {
+				"label": "Alerter, et mettre la clé en pause en cas de gros pic (recommandé)",
+				"description": "E-mail à 5 fois la dépense horaire habituelle de la clé et au moins 20 $ en une heure. À 10 fois et au moins 100 $, la clé est aussi mise en pause jusqu'à ce que quelqu'un la réactive. Les clés de moins d'un jour ne sont jamais mises en pause."
+			},
+			"alert": {
+				"label": "Alerter uniquement",
+				"description": "Envoyer un e-mail aux propriétaires et administrateurs, sans jamais mettre une clé en pause."
+			},
+			"off": {
+				"label": "Désactivée",
+				"description": "Aucune alerte ni pause en cas de dépense inhabituelle. Les limites de dépense des clés s'appliquent toujours."
+			}
+		},
+		"managersOnly": "Seuls les propriétaires et administrateurs de l'espace de travail peuvent modifier ce paramètre.",
+		"recentTitle": "30 derniers jours",
+		"recentEmpty": "Aucune dépense inhabituelle ces 30 derniers jours.",
+		"eventPaused": "Mise en pause après {recent} dépensés en une heure (d'habitude {usual} par heure).",
+		"eventAlert": "{recent} dépensés en une heure (d'habitude {usual} par heure). Les propriétaires et administrateurs ont reçu un e-mail.",
+		"review": "Vérifier et réactiver",
+		"saved": "Protection contre les pics enregistrée.",
+		"saveFailed": "Impossible d'enregistrer la protection contre les pics. Réessayez.",
+		"loadFailed": "Impossible de charger la protection contre les pics. Actualisez la page pour réessayer."
 	}
 }

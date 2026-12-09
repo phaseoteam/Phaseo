@@ -137,6 +137,15 @@ Eine `spike`-Regel vergleicht die Ausgaben der letzten `window_hours` (1 bis 56)
 
 Der Vergleich nutzt exakte Schritte von 24 Stunden, nach einer Zeitumstellung vergleicht er also mit einer Stunde früher oder später auf der lokalen Uhr. Spitzenregeln werden geprüft, wenn neue Nutzung eintrifft.
 
+## Schutz vor Ausgabenspitzen für jeden Schlüssel
+
+Unabhängig von den Ausgabenregeln, und auch während diese noch ausgerollt werden, beobachtet Phaseo jeden API-Schlüssel aus dem Dashboard. Alle 5 Minuten vergleicht es die Ausgaben eines Schlüssels in der letzten Stunde mit seinen üblichen stündlichen Ausgaben, dem Durchschnitt der Woche davor:
+
+- **Benachrichtigung:** beim 5-Fachen des Üblichen und mindestens 20 $ in der Stunde bekommen Inhaber und Admins eine E-Mail. Sie wiederholt sich höchstens alle 6 Stunden pro Schlüssel.
+- **Pause:** beim 10-Fachen des Üblichen und mindestens 100 $ wird der Schlüssel außerdem pausiert, und die Änderung wird im [Audit-Log des Workspace](./workspace-audit-log.mdx) festgehalten. Anfragen mit ihm werden abgelehnt, bis ihn jemand wieder einschaltet. In den 24 Stunden danach gibt es für diesen Schlüssel nur Benachrichtigungen. Schlüssel, die jünger als einen Tag sind, werden nie pausiert.
+
+Wähle unter **Einstellungen → Schlüsselsicherheit** zwischen **Benachrichtigen und den Schlüssel bei einer großen Spitze pausieren** (Standard), **Nur benachrichtigen** und **Aus**. App-, CLI- und Workload-Identity-Schlüssel werden nicht beobachtet.
+
 ## Ausgabenberichte
 
 Inhaber erhalten standardmäßig einen wöchentlichen Ausgabenbericht, Administratoren können ihn hinzuschalten. Tägliche und monatliche Berichte sind ebenfalls verfügbar. Der [Leitfaden zu Workspace-Benachrichtigungen](./workspace-notifications.mdx#spend-reports) beschreibt die Einstellungen und Inhalte. Außerdem:
