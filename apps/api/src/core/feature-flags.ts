@@ -17,6 +17,7 @@ const DEFAULT_AUTO_ROUTING_GATE = "gateway_auto_routing";
 const DEFAULT_REQUEST_CLASSIFIERS_GATE = "gateway_request_classifiers";
 const DEFAULT_MODEL_SUCCESSOR_REDIRECT_GATE = "gateway_model_successor_redirect";
 const DEFAULT_WORKLOAD_IDENTITY_GATE = "gateway_workload_identity";
+const DEFAULT_MCP_CONNECTIONS_GATE = "mcp_connections";
 const WORKSPACE_OWNER_CACHE_TTL_MS = 5 * 60 * 1000;
 
 type StatsigGateSubject = {
@@ -124,6 +125,11 @@ export function getModelSuccessorRedirectFeatureGateName(bindings: Partial<Gatew
 
 export function getWorkloadIdentityFeatureGateName(bindings: Partial<GatewayBindings> = getBindings()): string {
 	return normalizeText(bindings.STATSIG_WORKLOAD_IDENTITY_GATE) ?? DEFAULT_WORKLOAD_IDENTITY_GATE;
+}
+
+/** Connections (connected MCP servers): the feature's only switch, shared with web-api and the website. */
+export function getMcpConnectionsFeatureGateName(bindings: Partial<GatewayBindings> = getBindings()): string {
+	return normalizeText(bindings.STATSIG_MCP_CONNECTIONS_GATE) ?? DEFAULT_MCP_CONNECTIONS_GATE;
 }
 
 async function resolveWorkspaceOwnerUserId(workspaceId: string): Promise<string | null> {
@@ -382,5 +388,21 @@ export async function isWorkloadIdentityAccessEnabled(
 	return isStatsigGateEnabled(getWorkloadIdentityFeatureGateName(bindings), {
 		...subject,
 		surface: "gateway_workload_identity",
+	}, bindings);
+}
+
+/**
+ * Whether Connections are on for this person: the MCP hub (/internal/mcp-hub) and connected
+ * servers in the gateway's tool loop. Decided for the connection owner (the OAuth user or the
+ * API key's creator). Fails closed: without a Statsig key (outside tests and local testing
+ * mode), on a Statsig error or on a timeout it is off.
+ */
+export async function isMcpConnectionsAccessEnabled(
+	subject: Omit<StatsigGateSubject, "surface">,
+	bindings: Partial<GatewayBindings> = getBindings(),
+): Promise<boolean> {
+	return isStatsigGateEnabled(getMcpConnectionsFeatureGateName(bindings), {
+		...subject,
+		surface: "mcp_connections",
 	}, bindings);
 }

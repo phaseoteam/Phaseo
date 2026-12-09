@@ -12,7 +12,6 @@ const env = {
 	PHASEO_API_BASE_URL: "https://api.phaseo.app",
 	PHASEO_WEB_BASE_URL: "https://phaseo.app",
 	PHASEO_MCP_RESOURCE_SERVER_SECRET: "s".repeat(64),
-	MCP_HUB_ENABLED: "true",
 };
 const user = {
 	accessToken: "upstream-token",
@@ -86,10 +85,9 @@ describe("connected servers on Phaseo's MCP server", () => {
 		expect(result).toMatchObject({ isError: true, content: [{ type: "text", text: "Linear needs you to sign in again in Settings > Connections." }] });
 	});
 
-	it("is off without the flag or the connections:use scope, and survives a failing hub", async () => {
-		expect(hubAvailable(env as never, user as never)).toBe(true);
-		expect(hubAvailable({ ...env, MCP_HUB_ENABLED: undefined } as never, user as never)).toBe(false);
-		expect(hubAvailable(env as never, { ...user, scopes: ["models:read"] } as never)).toBe(false);
+	it("is off without the connections:use scope, and survives a failing hub", async () => {
+		expect(hubAvailable(user as never)).toBe(true);
+		expect(hubAvailable({ ...user, scopes: ["models:read"] } as never)).toBe(false);
 
 		const client = await connect(createServer(env as never, { ...user, scopes: ["models:read"] } as never));
 		const listed = await client.listTools().then((result) => result.tools, () => []);
@@ -97,5 +95,14 @@ describe("connected servers on Phaseo's MCP server", () => {
 
 		vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); }));
 		await expect(fetchHubListing(env as never, user as never)).resolves.toMatchObject({ tools: [], connections: [], error: expect.any(String) });
+	});
+
+	it("registers no connection tools when the gateway says Connections are off for the person", async () => {
+		vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "connections_unavailable" }, { status: 404 })));
+		const hubListing = await fetchHubListing(env as never, user as never);
+		expect(hubListing).toBeNull();
+		const client = await connect(createServer(env as never, user as never, { hubListing }));
+		const listed = await client.listTools().then((result) => result.tools, () => []);
+		expect(listed.some((tool) => tool.name.startsWith("linear__") || tool.name === "connections_list")).toBe(false);
 	});
 });

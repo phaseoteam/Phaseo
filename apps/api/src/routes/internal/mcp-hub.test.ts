@@ -19,6 +19,7 @@ vi.mock("@/runtime/env", async (importOriginal) => ({
 import { Hono } from "hono";
 import { internalMcpHubRoutes } from "./mcp-hub";
 import { HubError } from "@core/mcp-hub/hub";
+import { __resetFeatureGateCacheForTests } from "@core/feature-flags";
 
 const SECRET = "s".repeat(64);
 const RESOURCE = "https://mcp.phaseo.app/mcp";
@@ -27,7 +28,6 @@ const env = {
 	SUPABASE_SERVICE_ROLE_KEY: "service-role",
 	GATEWAY_CACHE: {} as KVNamespace,
 	PHASEO_MCP_RESOURCE_SERVER_SECRET: SECRET,
-	MCP_HUB_ENABLED: "true",
 	MCP_CONNECTIONS_KEY_V1: Buffer.alloc(32, 1).toString("base64"),
 };
 const app = new Hono().route("/internal/mcp-hub", internalMcpHubRoutes as never);
@@ -43,6 +43,9 @@ function post(path: string, body: Record<string, unknown>, options: { secret?: s
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+	__resetFeatureGateCacheForTests();
 	inserted.length = 0;
 	authenticateManagement.mockResolvedValue({ ok: true, authMethod: "oauth", userId: "user-a", workspaceId: "ws-1", oauthResource: RESOURCE, oauthScopes: ["models:read", "connections:use"] });
 	listHubTools.mockResolvedValue({ tools: [], connections: [] });
@@ -52,7 +55,6 @@ beforeEach(() => {
 describe("internal MCP hub routes", () => {
 	it("needs the resource server secret and a token for this resource with connections:use", async () => {
 		expect((await post("/tools", {}, { secret: "wrong".repeat(13) })).status).toBe(401);
-		expect((await post("/tools", {}, { env: { MCP_HUB_ENABLED: undefined } })).status).toBe(404);
 
 		authenticateManagement.mockResolvedValueOnce({ ok: true, authMethod: "oauth", userId: "user-a", workspaceId: "ws-1", oauthResource: "https://elsewhere.test/mcp", oauthScopes: ["connections:use"] });
 		expect((await post("/tools", {})).status).toBe(401);
@@ -85,5 +87,59 @@ describe("internal MCP hub routes", () => {
 		const before = inserted.length;
 		expect((await post("/call", { connection_id: "someone-elses", tool: "x" })).status).toBe(404);
 		expect(inserted.length).toBe(before);
+	});
+});
+
+describe("the mcp_connections gate", () => {
+	const STATSIG = { STATSIG_SERVER_KEY: "statsig-server-key" };
+	/** Statsig with the gate on for these user IDs; anything else is off. */
+	function statsig(on: string[]) {
+		const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+			const body = JSON.parse(String(init?.body)) as { gateName: string; user: { userID: string } };
+			return Response.json({ value: body.gateName === "mcp_connections" && on.includes(body.user.userID) });
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		return fetchMock;
+	}
+	const as = (userId: string) => authenticateManagement.mockResolvedValue({ ok: true, authMethod: "oauth", userId, workspaceId: "ws-1", oauthResource: RESOURCE, oauthScopes: ["connections:use"] });
+
+	it("answers connections_unavailable when it is off, without touching the hub", async () => {
+		statsig([]);
+		for (const path of ["/tools", "/call"]) {
+			const response = await post(path, { connection_id: "conn-1", tool: "list_issues" }, { env: STATSIG });
+			expect(response.status).toBe(404);
+			expect(await response.json()).toEqual({ error: "connections_unavailable" });
+		}
+		expect(listHubTools).not.toHaveBeenCalled();
+		expect(callHubTool).not.toHaveBeenCalled();
+	});
+
+	it("turns on for one user only", async () => {
+		const fetchMock = statsig(["user-a"]);
+		as("user-a");
+		expect((await post("/tools", {}, { env: STATSIG })).status).toBe(200);
+		as("user-b");
+		expect((await post("/tools", {}, { env: STATSIG })).status).toBe(404);
+		expect(listHubTools).toHaveBeenCalledTimes(1);
+		expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).user.customIDs.workspaceID)).toEqual(["ws-1", "ws-1"]);
+	});
+
+	it("fails closed when Statsig can't be reached", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("statsig down"); }));
+		expect((await post("/tools", {}, { env: STATSIG })).status).toBe(404);
+		__resetFeatureGateCacheForTests();
+		vi.stubGlobal("fetch", vi.fn(async () => new Response("unavailable", { status: 503 })));
+		expect((await post("/tools", {}, { env: STATSIG })).status).toBe(404);
+		expect(listHubTools).not.toHaveBeenCalled();
+	});
+
+	it("stays off and logs when the gate is on but the encryption key is missing", async () => {
+		statsig(["user-a"]);
+		const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const response = await post("/tools", {}, { env: { ...STATSIG, MCP_CONNECTIONS_KEY_V1: undefined } });
+		expect(response.status).toBe(503);
+		expect(await response.json()).toEqual({ error: "connections_unavailable" });
+		expect(logged).toHaveBeenCalledWith("mcp_connections_key_missing", expect.anything());
 	});
 });

@@ -1141,8 +1141,10 @@ function resourceMetadata(request: Request, env: PhaseoEnv): Response {
 	return Response.json({
 		resource: `${origin}/mcp`,
 		authorization_servers: [`${removeTrailingSlashes(env.PHASEO_API_BASE_URL)}/oauth`],
-		// connections:use is only worth asking for where Connections are on.
-		scopes_supported: [...challengeScopes(url), "gateway:access", ...(env.MCP_HUB_ENABLED === "true" ? ["connections:use"] : [])],
+		// Always listed, like gateway:access: Connections are switched on per person by the gateway
+		// (the Statsig gate mcp_connections), which this public, cached document can't know. Holding
+		// connections:use grants nothing while the gate is off, and the sign-in challenge never asks for it.
+		scopes_supported: [...challengeScopes(url), "gateway:access", "connections:use"],
 		bearer_methods_supported: ["header"],
 	}, { headers: { "Cache-Control": "public, max-age=300" } });
 }
@@ -1289,7 +1291,7 @@ export default {
 		if (managementAccess && !hasManagementConsent(authenticatedUser)) {
 			return secureResponse(insufficientManagementScope(request));
 		}
-		const hubListing = hubAvailable(env, authenticatedUser) && await listsOrCallsTools(boundedRequest)
+		const hubListing = hubAvailable(authenticatedUser) && await listsOrCallsTools(boundedRequest)
 			? await fetchHubListing(env, authenticatedUser)
 			: null;
 		const response = await createMcpHandler(() => createServer(env, authenticatedUser, { managementAccess, hubListing }), {

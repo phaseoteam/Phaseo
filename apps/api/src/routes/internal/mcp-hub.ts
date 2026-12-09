@@ -3,7 +3,9 @@
 // MCP resource server's secret (HTTP Basic, as for /oauth/mcp/token-exchange)
 // and the person's own MCP access token (subject_token), which is re-checked
 // here so the MCP worker cannot act for anyone but the signed-in person. The
-// token must carry the connections:use scope.
+// token must carry the connections:use scope. Connections must be on for that person
+// (the Statsig gate mcp_connections); otherwise both routes answer 404
+// connections_unavailable, which the MCP worker treats as off.
 
 import { Hono } from "hono";
 import type { Env } from "@/runtime/types";
@@ -11,7 +13,8 @@ import { clearRuntime, configureRuntime, getSupabaseAdmin } from "@/runtime/env"
 import { CONNECTIONS_USE_SCOPE } from "@/lib/authz/capabilities";
 import { authenticateManagement } from "@/pipeline/before/auth";
 import { HubError, callHubTool, listHubTools, type HubOwner } from "@core/mcp-hub/hub";
-import { hubDeps, hubEnabled, hubKeyring } from "@core/mcp-hub/deps";
+import { hubDeps, hubKeyring } from "@core/mcp-hub/deps";
+import { isMcpConnectionsAccessEnabled } from "@core/feature-flags";
 import { McpUpstreamError } from "@core/mcp-hub/upstream-client";
 import { SsrfError } from "@core/ssrf";
 
@@ -45,7 +48,6 @@ type Authorized = { owner: HubOwner; body: Record<string, unknown> } | { respons
 
 async function authorize(c: any): Promise<Authorized> {
 	const env = c.env;
-	if (!hubEnabled(env)) return { response: c.json({ error: "connections_unavailable" }, 404, NO_STORE) };
 	if (!resourceServerAuthorized(c.req.raw, String(env.PHASEO_MCP_RESOURCE_SERVER_SECRET ?? "").trim())) {
 		return { response: c.json({ error: "invalid_client" }, 401, NO_STORE) };
 	}
@@ -64,6 +66,15 @@ async function authorize(c: any): Promise<Authorized> {
 	}
 	const scopes = auth.oauthScopes ?? auth.scopes ?? [];
 	if (!scopes.includes(CONNECTIONS_USE_SCOPE)) return { response: c.json({ error: "insufficient_scope", scope: CONNECTIONS_USE_SCOPE }, 403, NO_STORE) };
+	const on = await isMcpConnectionsAccessEnabled({
+		workspaceId: auth.workspaceId,
+		userId: auth.userId,
+		apiKeyId: auth.apiKeyId,
+		apiKeyRef: auth.apiKeyRef,
+		apiKeyKid: auth.apiKeyKid,
+		internal: auth.internal,
+	}, env);
+	if (!on) return { response: c.json({ error: "connections_unavailable" }, 404, NO_STORE) };
 	return { owner: { workspaceId: auth.workspaceId, userId: auth.userId }, body };
 }
 

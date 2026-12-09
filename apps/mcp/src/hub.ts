@@ -3,6 +3,10 @@
 // Connections is registered here as "<handle>__<tool>", and calls are passed to
 // the gateway's MCP hub, which holds the upstream tokens. This worker never
 // sees those tokens.
+//
+// Whether Connections are on for the person is the gateway's call (the Statsig
+// gate mcp_connections): its hub answers 404 connections_unavailable when they
+// are off, and this worker then registers no connection tools at all.
 
 import type { McpServer, StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import type { AuthenticatedPhaseoUser, PhaseoEnv } from "./phaseo-api";
@@ -38,8 +42,9 @@ export type HubListing = { tools: HubTool[]; connections: HubConnection[]; error
 
 type CallResult = { content: Array<Record<string, unknown>>; structuredContent?: Record<string, unknown>; isError?: boolean };
 
-export function hubAvailable(env: PhaseoEnv, user: AuthenticatedPhaseoUser): boolean {
-	return env.MCP_HUB_ENABLED === "true" && user.scopes.includes(CONNECTIONS_USE_SCOPE) && Boolean(user.resourceToken && user.resource);
+/** Whether to ask the gateway for the person's connections: only with connections:use and a token for this resource. */
+export function hubAvailable(user: AuthenticatedPhaseoUser): boolean {
+	return user.scopes.includes(CONNECTIONS_USE_SCOPE) && Boolean(user.resourceToken && user.resource);
 }
 
 async function hubRequest(env: PhaseoEnv, user: AuthenticatedPhaseoUser, path: "/tools" | "/call", body: Record<string, unknown>, timeoutMs: number): Promise<Response> {
@@ -56,11 +61,15 @@ async function hubRequest(env: PhaseoEnv, user: AuthenticatedPhaseoUser, path: "
 	return env.PHASEO_API ? env.PHASEO_API.fetch(request) : fetch(request);
 }
 
-/** The person's connected tools. Failures leave Phaseo's own tools working. */
-export async function fetchHubListing(env: PhaseoEnv, user: AuthenticatedPhaseoUser): Promise<HubListing> {
+/**
+ * The person's connected tools, or null when Connections are off for them (the gateway's
+ * 404 connections_unavailable). Other failures leave Phaseo's own tools working.
+ */
+export async function fetchHubListing(env: PhaseoEnv, user: AuthenticatedPhaseoUser): Promise<HubListing | null> {
 	try {
 		const response = await hubRequest(env, user, "/tools", {}, LIST_TIMEOUT_MS);
-		const payload = await response.json().catch(() => null) as Partial<HubListing> & { message?: string } | null;
+		const payload = await response.json().catch(() => null) as Partial<HubListing> & { message?: string; error?: string } | null;
+		if (response.status === 404 && payload?.error === "connections_unavailable") return null;
 		if (!response.ok || !payload) return { tools: [], connections: [], error: payload?.message ?? "Connected servers are unavailable right now." };
 		return { tools: Array.isArray(payload.tools) ? payload.tools : [], connections: Array.isArray(payload.connections) ? payload.connections : [] };
 	} catch {

@@ -7,13 +7,15 @@ import { refreshConnectionTokens, type HubDeps, type RefreshOutcome } from "./hu
 /** Limits for every request to a connected server: 30 s, 1 MiB. */
 export const HUB_UPSTREAM_FETCH_OPTIONS: SafeFetchOptions = { timeoutMs: 30_000, maxBytes: 1024 * 1024 };
 
-export function hubEnabled(env: GatewayBindings): boolean {
-	return env.MCP_HUB_ENABLED === "true";
-}
-
+/**
+ * The keyring for connection secrets, or null. Only called once the mcp_connections gate is on
+ * for the caller, so a missing key is a deployment mistake: log it, and Connections stay off.
+ */
 export function hubKeyring(env: GatewayBindings): ConnectionKeyring | null {
 	const ring = connectionKeyringFromEnv(env as unknown as Record<string, unknown>);
-	return ring.keys[ring.activeVersion] ? ring : null;
+	if (ring.keys[ring.activeVersion]) return ring;
+	console.error("mcp_connections_key_missing", { message: "The mcp_connections gate is on, but MCP_CONNECTIONS_KEY_V1 (or the active key version) is not set; treating Connections as off" });
+	return null;
 }
 
 /** Production dependencies. Call after configureRuntime. */
