@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareMigration, groupDestinations, groupName, groupRows, groupTraits, groupsIn, sortUnits, toggleCollapsed, validateGroup, type GroupMember, type TaskGroup } from "./threadGroups";
+import { compareMigration, groupPlace, groupDestinations, groupName, groupRows, groupTraits, groupsIn, sortUnits, toggleCollapsed, validateGroup, type GroupMember, type TaskGroup } from "./threadGroups";
 
 const member = (id: string, createdAt: string, patch: Partial<GroupMember> = {}): GroupMember => ({ id, createdAt, model: "m", harness: "codex", ...patch });
 const g = (id: string, name = id): TaskGroup => ({ id, name });
@@ -69,5 +69,15 @@ describe("moving comparisons into chat groups", () => {
 		// Run again after it worked: nothing is left to move.
 		expect(compareMigration(stored, [{ id: "a", group: g("cmp-1") }, { id: "b", group: g("other") }, { id: "c", group: g("cmp-2") }])).toEqual([]);
 		expect(compareMigration("not a list", tasks)).toEqual([]);
+	});
+});
+
+describe("a group's place in Chat mode", () => {
+	it("is the group's own since, not its members' latest activity, so a chat running doesn't move it", () => {
+		const members = [member("a", "2026-12-01T00:00:00Z"), member("b", "2026-12-03T00:00:00Z")];
+		expect(groupPlace({ id: "x", name: "X", since: "2026-12-02T00:00:00Z" }, members)).toBe("2026-12-02T00:00:00Z");
+	});
+	it("falls back to its earliest chat's createdAt", () => {
+		expect(groupPlace(g("x"), [member("b", "2026-12-03T00:00:00Z"), member("a", "2026-12-01T00:00:00Z")])).toBe("2026-12-01T00:00:00Z");
 	});
 });

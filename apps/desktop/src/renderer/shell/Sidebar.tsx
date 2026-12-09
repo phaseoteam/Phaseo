@@ -29,7 +29,7 @@ import { isUnread } from "../../shared/threadLifecycle";
 import { ArchivedChatsDialog, archivedChats, openArchivedChats } from "./ArchivedChats";
 import { TagChip, TagDots, TagMenu } from "../components/Tags";
 import { tagsInUse } from "../../shared/tags";
-import { collapsedGroupsKey, groupRows, groupTraits, toggleCollapsed, type GroupedRow } from "../../shared/threadGroups";
+import { collapsedGroupsKey, groupPlace, groupRows, groupTraits, toggleCollapsed, type GroupedRow } from "../../shared/threadGroups";
 import { GroupConnector, GroupDialog, GroupHeading, GroupSnoozeDialog, ThreadGroupItems, useThreadGroups } from "./ThreadGroups";
 
 const dayMs = 86_400_000;
@@ -141,15 +141,15 @@ function ChatList({ viewport }: { viewport: HTMLDivElement | null }) {
 	const active = tags.find(tag => tag.toLowerCase() === filter.toLowerCase());
 	const chats = active ? all.filter(task => task.tags?.some(tag => tag.toLowerCase() === active.toLowerCase())) : all;
 	const groups = active ? [] : compareGroups;
-	// With Thread groups on (and no tag filter), a group's chats list together under its heading, at its most recent chat's
-	// place; a group with a pinned chat lists under Pinned.
+	// With Thread groups on (and no tag filter), a group's chats list together under its heading, at the group's own place
+	// (its `since`), so it stays put while its chats run; a group with a pinned chat lists under Pinned.
 	const groupOf = (task: TaskOverview) => groupsOn && !active && task.group?.kind !== "compare" ? task.group : undefined;
 	const pinnedGroups = new Set(chats.flatMap(task => { const group = groupOf(task); return task.pinned && group ? [group.id] : []; }));
 	const inPinned = (task: TaskOverview) => task.pinned || pinnedGroups.has(groupOf(task)?.id ?? "");
 	const pinned = groupRows(chats.filter(inPinned), groupOf);
 	type Item = { kind: "row"; row: GroupedRow<TaskOverview>; at: string } | { kind: "compare"; group: CompareGroup; at: string };
 	const items: Item[] = [
-		...groupRows(chats.filter(task => !inPinned(task)), groupOf).map(row => ({ kind: "row" as const, row, at: row.kind === "task" ? row.task.updatedAt : row.members.map(task => task.updatedAt).sort().at(-1)! })),
+		...groupRows(chats.filter(task => !inPinned(task)), groupOf).map(row => ({ kind: "row" as const, row, at: row.kind === "task" ? row.task.updatedAt : groupPlace(row.group, row.members) })),
 		...groups.map(group => ({ kind: "compare" as const, group, at: group.taskIds.map(id => overview.tasks.find(task => task.id === id)?.updatedAt ?? group.createdAt).sort().at(-1)! })),
 	].sort((a, b) => b.at.localeCompare(a.at));
 	const buckets = new Map<string, Item[]>();

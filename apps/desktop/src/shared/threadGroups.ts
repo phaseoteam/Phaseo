@@ -54,6 +54,14 @@ export function groupSince(task: { createdAt: string; unsettledAt?: string }) {
 	return new Date(at || Date.now()).toISOString();
 }
 
+/**
+ * Where a group sits in a list sorted by time: its `since`, or its earliest chat's start. Never its chats' latest
+ * activity, so a chat in it running doesn't move the heading.
+ */
+export function groupPlace(group: TaskGroup, members: readonly Pick<GroupMember, "createdAt">[]) {
+	return group.since ?? members.map(task => task.createdAt).sort()[0];
+}
+
 /** The fields groups are derived from. */
 export type GroupMember = { id: string; createdAt: string; group?: TaskGroup; projectId?: string; model: string; harness: string; pullRequests?: { repository: string; number: number }[]; delegation?: { parentTaskId?: string } };
 
