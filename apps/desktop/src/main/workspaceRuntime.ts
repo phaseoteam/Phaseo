@@ -1187,10 +1187,12 @@ export class WorkspaceRuntime {
 		if (connection.projectId && !workspace.projects.some(project => project.id === connection.projectId)) throw new Error("Project no longer exists.");
 		if (!previous && workspace.mcpConnections.length >= 100) throw new Error("The workspace supports up to 100 MCP connections.");
 		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "antigravity"].includes(task.harness) && ((!connection.projectId || task.projectId === connection.projectId) || (previous && (!previous.projectId || task.projectId === previous.projectId))))) throw new Error("Stop affected tasks before changing their MCP connections.");
-		const saved = () => this.store.getMcpConnections().find(value => value.id === connection.id);
-		const withHeaders = await this.mcpHeaders.save(connection, connection.transport === "http" ? command.headers : command.environment, saved());
+		const saved = () => this.store.getMcpConnections().find(value => value.id === connection.id), before = saved();
+		const withHeaders = await this.mcpHeaders.save(connection, connection.transport === "http" ? command.headers : command.environment, before);
 		const stored = await this.mcpOAuth.save(withHeaders, command.clientSecret, saved());
 		this.store.saveMcp(stored);
+		// Only now that the new row is stored do the values it replaced go.
+		this.mcpHeaders.forget(before, stored);
 		// The next check (Settings asks after a save) asks this server again whether it needs a sign-in.
 		this.mcpChecks.delete(stored.id); this.mcpRevisions.set(stored.id, (this.mcpRevisions.get(stored.id) ?? 0) + 1);
 		// Servers kept warm between turns would otherwise outlive the settings that started them.
