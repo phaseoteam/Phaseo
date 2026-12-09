@@ -218,8 +218,9 @@ export async function syncProviderCatalog(env: Env, providerSlug: string, trigge
 			: await fetchAndValidateProviderCatalog(source.catalog_url ?? "", fetch, trigger === "poll" && started.data !== true ? { etag: source.etag, lastModified: source.last_modified } : undefined);
 		const finishNotModified = async (reason?: string) => {
 			// The feed is unchanged, but EmpirioLabs' native_inference list may not be. Apply it to the
-			// existing routes; the RPC writes only routes whose rank changes. A failed list read sends
-			// nothing, so ranks stay and the next poll retries.
+			// existing routes; the RPC writes only routes whose rank or override changes. A failed list read
+			// sends nothing, so ranks stay and the next poll retries. An edit queued meanwhile wins: the RPC
+			// skips while refresh_requested is set, and the queued full sync applies fresh signals.
 			if (source.management_mode === "remote" && providerSlug === "empiriolabs") {
 				const flags = await fetchEmpirioLabsNativeInference();
 				if (flags) {

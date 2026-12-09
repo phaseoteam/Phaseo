@@ -80,7 +80,12 @@ begin
   activated_count := cardinality(activated_route_ids);
 
   update public.v2_route_variants variant
-  set status = route.status, routing_enabled = true, updated_at = now()
+  set status = route.status, routing_enabled = true,
+    metadata = case when route.status = 'degraded' and route.provider_availability_status = 'available'
+        and route.metadata -> 'routing_override' ->> 'set_by' = 'provider_catalog_sync'
+      then variant.metadata || jsonb_build_object('routing_derank_set_by', 'provider_catalog_sync')
+      else variant.metadata - 'routing_derank_set_by' end,
+    updated_at = now()
   from public.v2_model_provider_routes route
   where route.provider_model_id = variant.provider_model_id
     and route.provider_model_id = any(activated_route_ids)
@@ -91,7 +96,12 @@ begin
     and variant.metadata ->> 'source_run_id' = route.metadata ->> 'source_run_id';
 
   update public.v2_route_capabilities capability
-  set status = case when route.status = 'active' then 'active' else 'degraded' end, updated_at = now()
+  set status = case when route.status = 'active' then 'active' else 'degraded' end,
+    metadata = case when route.status = 'degraded' and route.provider_availability_status = 'available'
+        and route.metadata -> 'routing_override' ->> 'set_by' = 'provider_catalog_sync'
+      then capability.metadata || jsonb_build_object('routing_derank_set_by', 'provider_catalog_sync')
+      else capability.metadata - 'routing_derank_set_by' end,
+    updated_at = now()
   from public.v2_model_provider_routes route
   where route.provider_model_id = capability.provider_model_id
     and capability.capability_id = public.canonical_routing_capability_id(capability.capability_id)

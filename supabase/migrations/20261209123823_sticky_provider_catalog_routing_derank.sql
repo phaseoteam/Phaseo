@@ -395,6 +395,7 @@ declare
   native_inference_signal text;
   routing_deranked boolean;
   routing_override_cleared boolean;
+  routing_derank_marker jsonb;
 begin
   select * into candidate from public.provider_catalog_route_candidates
   where run_id = p_run_id and submitted_model_slug = p_submitted_model_slug for update;
@@ -537,6 +538,10 @@ begin
       'set_by', 'provider_catalog_sync');
   end if;
   if routing_deranked and route_status = 'active' then route_status := 'degraded'; end if;
+  -- Children lowered by a sync-owned override carry a marker; only marked children are restored.
+  routing_derank_marker := case when routing_deranked and route_enabled and candidate.availability = 'ready'
+      and coalesce(routing_override_value, existing_routing_override) ->> 'set_by' = 'provider_catalog_sync'
+    then jsonb_build_object('routing_derank_set_by', 'provider_catalog_sync') else '{}'::jsonb end;
 
   insert into public.v2_model_provider_routes (
     provider_model_id, model_slug, provider_slug, provider_model_slug, status,
@@ -609,7 +614,7 @@ begin
             'provider_catalog',jsonb_build_object('name',tier_name,'upstream',tier_offer->>'upstreamServiceTier')))
           else '{}'::jsonb end,
       candidate.available_from, candidate.shutdown_at,
-      jsonb_build_object('managed_by', 'provider_catalog', 'source_run_id', candidate.run_id), now()
+      jsonb_build_object('managed_by', 'provider_catalog', 'source_run_id', candidate.run_id) || routing_derank_marker, now()
     )
     on conflict (provider_model_id, capability_id) do update set
       status = excluded.status, max_output_tokens = excluded.max_output_tokens,
@@ -618,7 +623,7 @@ begin
           then jsonb_build_object('data_policy', public.v2_route_capabilities.metadata->'data_policy')
         else '{}'::jsonb end, effective_from = excluded.effective_from,
       effective_to = excluded.effective_to,
-      metadata = public.v2_route_capabilities.metadata || excluded.metadata, updated_at = now();
+      metadata = (public.v2_route_capabilities.metadata - 'routing_derank_set_by') || excluded.metadata, updated_at = now();
   end loop;
 
   -- Rich provider claims are retained separately; never enable execution or billing from them.
@@ -648,14 +653,14 @@ begin
     provider_model_id_value, 'global:' || tier_name, tier_name,
     case when route_enabled then route_status else 'disabled' end,
     route_enabled, initcap(tier_name),
-    jsonb_build_object('managed_by', 'provider_catalog', 'source_run_id', candidate.run_id), now()
+    jsonb_build_object('managed_by', 'provider_catalog', 'source_run_id', candidate.run_id) || routing_derank_marker, now()
   )
   on conflict (provider_model_id, variant_key) do update set
     service_tier_slug = excluded.service_tier_slug,
     status = excluded.status,
     routing_enabled = excluded.routing_enabled,
     endpoint_label = excluded.endpoint_label,
-    metadata = public.v2_route_variants.metadata || excluded.metadata,
+    metadata = (public.v2_route_variants.metadata - 'routing_derank_set_by') || excluded.metadata,
     updated_at = now()
   returning variant_id into variant_id_value;
 
@@ -828,7 +833,12 @@ begin
   activated_count := cardinality(activated_route_ids);
 
   update public.v2_route_variants variant
-  set status = route.status, routing_enabled = true, updated_at = now()
+  set status = route.status, routing_enabled = true,
+    metadata = case when route.status = 'degraded' and route.provider_availability_status = 'available'
+        and route.metadata -> 'routing_override' ->> 'set_by' = 'provider_catalog_sync'
+      then variant.metadata || jsonb_build_object('routing_derank_set_by', 'provider_catalog_sync')
+      else variant.metadata - 'routing_derank_set_by' end,
+    updated_at = now()
   from public.v2_model_provider_routes route
   where route.provider_model_id = variant.provider_model_id
     and route.provider_model_id = any(activated_route_ids)
@@ -839,7 +849,12 @@ begin
     and variant.metadata ->> 'source_run_id' = route.metadata ->> 'source_run_id';
 
   update public.v2_route_capabilities capability
-  set status = case when route.status = 'active' then 'active' else 'degraded' end, updated_at = now()
+  set status = case when route.status = 'active' then 'active' else 'degraded' end,
+    metadata = case when route.status = 'degraded' and route.provider_availability_status = 'available'
+        and route.metadata -> 'routing_override' ->> 'set_by' = 'provider_catalog_sync'
+      then capability.metadata || jsonb_build_object('routing_derank_set_by', 'provider_catalog_sync')
+      else capability.metadata - 'routing_derank_set_by' end,
+    updated_at = now()
   from public.v2_model_provider_routes route
   where route.provider_model_id = capability.provider_model_id
     and capability.capability_id = public.canonical_routing_capability_id(capability.capability_id)
@@ -908,29 +923,61 @@ CREATE OR REPLACE FUNCTION public.apply_provider_catalog_routing_signals (
 declare
   native_inference jsonb := p_routing_signals -> 'nativeInference';
   derank_ids text[];
+  lower_ids text[];
   restore_ids text[];
   override_value jsonb;
 begin
   -- Applies fresh routing-rank signals to the provider's existing catalog routes when the
   -- feed itself is unchanged, under the same rules as promote_provider_catalog_candidate:
   -- native_inference=false adds a sync-owned derank unless a degraded override exists;
-  -- native_inference=true clears only a sync-owned override. Only active is lowered and
-  -- only a ready route lowered by that override is restored. A missing signal changes nothing.
+  -- native_inference=true clears only a sync-owned override. Only active is lowered, and
+  -- only rows the sync lowered are restored. A missing signal changes nothing.
   if jsonb_typeof(native_inference) is distinct from 'object' then return 0; end if;
+
+  -- A catalog edit or review queued after this poll started will re-run the full sync with
+  -- fresh signals. Skip, so this poll cannot replay a stale rank over that edit. The source
+  -- lock serialises with save_provider_catalog_overrides.
+  perform 1 from public.provider_catalog_sources source
+  where source.provider_slug = p_provider_slug and source.status = 'active'
+    and source.management_mode = 'remote' and not source.refresh_requested
+  for update;
+  if not found then return 0; end if;
+
+  -- Lock the routes before reading their overrides, so a concurrent operator override is
+  -- either seen here or waits for this transaction. The selection then reads the newest rows.
+  perform 1 from public.v2_model_provider_routes route
+  where route.provider_slug = p_provider_slug
+    and route.metadata ->> 'managed_by' = 'provider_catalog'
+    and native_inference ? route.provider_model_slug
+  order by route.provider_model_id
+  for update;
 
   -- Catalogue tables bump the routing revision per statement, so only update changed rows.
   select coalesce(array_agg(route.provider_model_id) filter (
            where native_inference ->> route.provider_model_slug = 'false'
              and route.metadata -> 'routing_override' ->> 'status' is distinct from 'degraded'), '{}'),
+         -- An existing degraded override the signal keeps, on a route or child still ranked active.
+         coalesce(array_agg(route.provider_model_id) filter (
+           where route.metadata -> 'routing_override' ->> 'status' = 'degraded'
+             and not (native_inference ->> route.provider_model_slug = 'true'
+               and route.metadata -> 'routing_override' ->> 'set_by' = 'provider_catalog_sync')
+             and (route.status = 'active'
+               or exists (select 1 from public.v2_route_capabilities capability
+                 where capability.provider_model_id = route.provider_model_id and capability.status = 'active'
+                   and capability.capability_id = public.canonical_routing_capability_id(capability.capability_id)
+                   and capability.metadata ->> 'managed_by' = 'provider_catalog')
+               or exists (select 1 from public.v2_route_variants variant
+                 where variant.provider_model_id = route.provider_model_id and variant.status = 'active'
+                   and variant.metadata ->> 'managed_by' = 'provider_catalog'))), '{}'),
          coalesce(array_agg(route.provider_model_id) filter (
            where native_inference ->> route.provider_model_slug = 'true'
              and route.metadata -> 'routing_override' ->> 'set_by' = 'provider_catalog_sync'), '{}')
-    into derank_ids, restore_ids
+    into derank_ids, lower_ids, restore_ids
   from public.v2_model_provider_routes route
   where route.provider_slug = p_provider_slug
     and route.metadata ->> 'managed_by' = 'provider_catalog'
     and native_inference ? route.provider_model_slug;
-  if cardinality(derank_ids) + cardinality(restore_ids) = 0 then return 0; end if;
+  if cardinality(derank_ids) + cardinality(lower_ids) + cardinality(restore_ids) = 0 then return 0; end if;
 
   if cardinality(derank_ids) > 0 then
     override_value := jsonb_build_object('status', 'degraded', 'reason', 'native_inference=false',
@@ -939,39 +986,62 @@ begin
     update public.v2_model_provider_routes route
     set status = case when route.status = 'active' then 'degraded' else route.status end,
         metadata = route.metadata || jsonb_build_object('routing_override', override_value), updated_at = now()
-    where route.provider_model_id = any(derank_ids);
-    update public.v2_route_capabilities capability set status = 'degraded', updated_at = now()
-    where capability.provider_model_id = any(derank_ids) and capability.status = 'active'
+    where route.provider_model_id = any(derank_ids)
+      and route.metadata -> 'routing_override' ->> 'status' is distinct from 'degraded';
+  end if;
+
+  if cardinality(lower_ids) > 0 then
+    -- Keep the override's metadata as it is; only the rank changes.
+    update public.v2_model_provider_routes route set status = 'degraded', updated_at = now()
+    where route.provider_model_id = any(lower_ids) and route.status = 'active'
+      and route.metadata -> 'routing_override' ->> 'status' = 'degraded';
+  end if;
+
+  if cardinality(derank_ids) + cardinality(lower_ids) > 0 then
+    -- Children lowered here are marked, so a later restore never undoes an operator's own derank.
+    update public.v2_route_capabilities capability set status = 'degraded',
+      metadata = capability.metadata || jsonb_build_object('routing_derank_set_by', 'provider_catalog_sync'), updated_at = now()
+    where capability.provider_model_id = any(derank_ids || lower_ids) and capability.status = 'active'
       and capability.capability_id = public.canonical_routing_capability_id(capability.capability_id)
       and capability.metadata ->> 'managed_by' = 'provider_catalog';
-    update public.v2_route_variants variant set status = 'degraded', updated_at = now()
-    where variant.provider_model_id = any(derank_ids) and variant.status = 'active'
+    update public.v2_route_variants variant set status = 'degraded',
+      metadata = variant.metadata || jsonb_build_object('routing_derank_set_by', 'provider_catalog_sync'), updated_at = now()
+    where variant.provider_model_id = any(derank_ids || lower_ids) and variant.status = 'active'
       and variant.metadata ->> 'managed_by' = 'provider_catalog';
   end if;
 
   if cardinality(restore_ids) > 0 then
     -- Promote reports a ready, released offer as 'available'; only those return to active.
+    -- A staged route keeps routing off and its internal scope: only its rank returns.
     update public.v2_model_provider_routes route
-    set status = case when route.status = 'degraded' and route.routing_enabled
+    set status = case when route.status = 'degraded'
           and route.provider_availability_status = 'available' then 'active' else route.status end,
         metadata = route.metadata - 'routing_override', updated_at = now()
-    where route.provider_model_id = any(restore_ids);
-    update public.v2_route_capabilities capability set status = 'active', updated_at = now()
+    where route.provider_model_id = any(restore_ids)
+      and route.metadata -> 'routing_override' ->> 'set_by' = 'provider_catalog_sync';
+    update public.v2_route_capabilities capability
+    set status = case when route.routing_enabled then 'active' else 'internal_testing' end,
+      metadata = capability.metadata - 'routing_derank_set_by', updated_at = now()
     from public.v2_model_provider_routes route
     where route.provider_model_id = capability.provider_model_id
       and route.provider_model_id = any(restore_ids) and route.status = 'active'
+      and not route.metadata ? 'routing_override'
       and capability.status = 'degraded'
+      and capability.metadata ->> 'routing_derank_set_by' = 'provider_catalog_sync'
       and capability.capability_id = public.canonical_routing_capability_id(capability.capability_id)
       and capability.metadata ->> 'managed_by' = 'provider_catalog';
-    update public.v2_route_variants variant set status = 'active', updated_at = now()
+    update public.v2_route_variants variant set status = 'active',
+      metadata = variant.metadata - 'routing_derank_set_by', updated_at = now()
     from public.v2_model_provider_routes route
     where route.provider_model_id = variant.provider_model_id
       and route.provider_model_id = any(restore_ids) and route.status = 'active'
+      and not route.metadata ? 'routing_override'
       and variant.status = 'degraded' and variant.routing_enabled
+      and variant.metadata ->> 'routing_derank_set_by' = 'provider_catalog_sync'
       and variant.metadata ->> 'managed_by' = 'provider_catalog';
   end if;
 
-  return cardinality(derank_ids) + cardinality(restore_ids);
+  return cardinality(derank_ids) + cardinality(lower_ids) + cardinality(restore_ids);
 end;
 $function$;
 
@@ -982,3 +1052,88 @@ REVOKE ALL ON FUNCTION "public"."apply_provider_catalog_routing_signals"(text, j
 GRANT EXECUTE ON FUNCTION "public"."apply_provider_catalog_routing_signals"(text, jsonb) TO "postgres";
 
 REVOKE ALL ON FUNCTION "public"."apply_provider_catalog_routing_signals"(text, jsonb) FROM PUBLIC, "anon", "authenticated";
+
+-- 5. Publishing accepts a last-resort (degraded) capability, so a staged deranked offer can be released.
+-- One admin action publishes the prepared routes and model atomically.
+-- Staging preserves internal testing access; it never enables a disabled route.
+-- A last-resort (degraded) route and capability keep their rank through staging and publish.
+CREATE OR REPLACE FUNCTION public.set_v2_admin_model_availability (
+  p_actor_user_id uuid,
+  p_model_slug    text,
+  p_available     boolean
+)
+  RETURNS jsonb
+  LANGUAGE plpgsql
+  SET search_path TO ''
+  AS $function$
+declare
+  model_row public.v2_models%rowtype;
+  route_ids text[];
+  before_state jsonb;
+  after_state jsonb;
+begin
+  if p_available is null then raise exception 'availability is required'; end if;
+  if not exists (select 1 from public.users where user_id = p_actor_user_id and role::text = 'admin') then
+    raise exception 'actor must have the admin role';
+  end if;
+  select * into model_row from public.v2_models where model_slug = p_model_slug for update;
+  if not found then raise exception 'model not found'; end if;
+  perform 1 from public.v2_model_provider_routes where model_slug = p_model_slug for update;
+  before_state := to_jsonb(model_row);
+
+  if p_available then
+    if model_row.hidden = false and model_row.status = 'active' then
+      return jsonb_build_object('model_slug', p_model_slug, 'available', true);
+    end if;
+    if model_row.retired_at <= now() then raise exception 'retired models cannot be released'; end if;
+    select array_agg(route.provider_model_id) into route_ids
+    from public.v2_model_provider_routes route
+    join public.v2_providers provider on provider.provider_slug = route.provider_slug
+    where route.model_slug = p_model_slug and route.access_scope = 'internal'
+      and route.phaseo_status = 'testing' and route.status in ('active', 'degraded')
+      and route.is_stealth = false
+      and route.provider_availability_status in ('available', 'preview', 'limited_access')
+      and (route.effective_from is null or route.effective_from <= now())
+      and (route.effective_to is null or route.effective_to > now())
+      and provider.routing_enabled = true and provider.routable = true
+      and exists (select 1 from public.v2_pricing_skus sku
+        join public.v2_pricing_sku_meters meter on meter.sku_id = sku.sku_id
+        where sku.provider_model_id = route.provider_model_id and sku.status = 'active'
+          and sku.effective_from <= now() and (sku.effective_to is null or sku.effective_to > now()))
+      and exists (select 1 from public.v2_route_capabilities capability
+        where capability.provider_model_id = route.provider_model_id
+          and capability.status in ('active', 'internal_testing', 'degraded')
+          and (capability.effective_from is null or capability.effective_from <= now())
+          and (capability.effective_to is null or capability.effective_to > now()));
+    if coalesce(cardinality(route_ids), 0) = 0 then
+      raise exception 'no prepared internal testing routes are ready for release';
+    end if;
+    update public.v2_model_provider_routes set access_scope = 'public', phaseo_status = 'enabled',
+      routing_enabled = true, updated_at = now() where provider_model_id = any(route_ids);
+    update public.v2_route_capabilities set status = 'active', updated_at = now()
+      where provider_model_id = any(route_ids) and status = 'internal_testing';
+    update public.v2_models set hidden = false, status = 'active', catalogue_status = 'available',
+      released_at = case when released_at is null or released_at > now() then now() else released_at end,
+      updated_at = now() where model_slug = p_model_slug;
+  else
+    select array_agg(provider_model_id) into route_ids from public.v2_model_provider_routes
+      where model_slug = p_model_slug and access_scope = 'public' and phaseo_status = 'enabled';
+    update public.v2_models set hidden = true, status = 'draft', updated_at = now()
+      where model_slug = p_model_slug;
+    update public.v2_model_provider_routes set access_scope = 'internal', phaseo_status = 'testing',
+      routing_enabled = false, updated_at = now() where provider_model_id = any(route_ids);
+    update public.v2_route_capabilities set status = 'internal_testing', updated_at = now()
+      where provider_model_id = any(route_ids) and status = 'active';
+  end if;
+  select to_jsonb(model) into after_state from public.v2_models model where model_slug = p_model_slug;
+  insert into public.v2_catalogue_admin_changes(actor_user_id, resource_type, resource_id, action, before_state, after_state)
+    values(p_actor_user_id, 'models', p_model_slug, 'update', before_state, after_state);
+  insert into public.v2_catalogue_source_overrides(source_type, source_key, disposition, actor_user_id, resource_id, updated_at)
+    values('models', p_model_slug, 'database_managed', p_actor_user_id, p_model_slug, now())
+    on conflict(source_type, source_key) do update set disposition = 'database_managed',
+      actor_user_id = excluded.actor_user_id, updated_at = now();
+  return jsonb_build_object('model_slug', p_model_slug, 'available', p_available, 'routes', to_jsonb(route_ids));
+end;
+$function$;
+revoke all on function public.set_v2_admin_model_availability(uuid,text,boolean) from public, anon, authenticated;
+grant execute on function public.set_v2_admin_model_availability(uuid,text,boolean) to service_role;

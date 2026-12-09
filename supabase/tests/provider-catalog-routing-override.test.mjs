@@ -10,7 +10,7 @@ const functionBody = (sql) => sql.slice(sql.indexOf('AS $function$'), sql.indexO
 
 try {
   const migration = await read('../migrations/20261209123823_sticky_provider_catalog_routing_derank.sql');
-  for (const name of ['apply_provider_catalog_snapshot', 'promote_provider_catalog_candidate', 'activate_due_provider_catalog_releases', 'apply_provider_catalog_routing_signals']) {
+  for (const name of ['apply_provider_catalog_snapshot', 'promote_provider_catalog_candidate', 'activate_due_provider_catalog_releases', 'apply_provider_catalog_routing_signals', 'set_v2_admin_model_availability']) {
     assert.ok(migration.includes(functionBody(await read(`../schemas/public/functions/${name}.sql`))), `migration carries the declarative ${name}`);
   }
   assert.match(await read('../schemas/public/tables/provider_catalog_route_candidates.sql'), /"routing_signals"\s+jsonb\s+NOT NULL DEFAULT '\{\}'::jsonb/);
@@ -83,6 +83,16 @@ try {
       '{"adapter_ready":true,"credentials_ready":true}', true, true);
     insert into public.provider_catalog_sources (provider_slug) values ('empiriolabs');
     insert into public.v2_models (model_slug, name) select 'lab/' || slug, slug from unnest(array['resold','native','unlisted','admin','offline','scheduled','scheduled-native']) slug;
+  `);
+  await db.exec(`
+    alter table public.v2_models add column status text default 'active', add column catalogue_status text,
+      add column retired_at timestamptz;
+    create table public.users (user_id uuid primary key, role text, display_name text);
+    insert into public.users (user_id, role) values ('00000000-0000-4000-8000-00000000a0a0', 'admin');
+    create table public.v2_catalogue_admin_changes (actor_user_id uuid, resource_type text, resource_id text, action text,
+      before_state jsonb, after_state jsonb);
+    create table public.v2_catalogue_source_overrides (source_type text, source_key text, disposition text, actor_user_id uuid,
+      resource_id text, updated_at timestamptz, primary key (source_type, source_key));
   `);
   await db.exec(migration);
 
@@ -181,6 +191,19 @@ try {
   const offlineNow = await state('offline');
   assert.deepEqual([offlineNow.route, offlineNow.capability, offlineNow.variant, offlineNow.enabled, offlineNow.override],
     ['disabled', 'internal_testing', 'disabled', false, null], 'a disabled route is never raised');
+  // An operator's own capability derank survives the sync's derank and restore.
+  await db.query(`update public.v2_route_capabilities cap set status = 'degraded' from public.v2_model_provider_routes route
+    where route.provider_model_id = cap.provider_model_id and route.provider_model_slug = 'native'`);
+  assert.equal(await applySignals({ native: false }), 1);
+  assert.equal(await applySignals({ native: true }), 1);
+  const operatorCapability = await state('native');
+  assert.deepEqual([operatorCapability.route, operatorCapability.capability, operatorCapability.variant, operatorCapability.override],
+    ['active', 'degraded', 'active', null], 'only children the sync lowered are restored');
+  // A catalog edit queued during the poll wins: the stale poll writes nothing.
+  await db.query(`update public.provider_catalog_sources set refresh_requested = true where provider_slug = 'empiriolabs'`);
+  assert.equal(await applySignals({ native: false }), 0, 'a pending refresh skips the unchanged-feed signals');
+  assert.equal((await state('native')).route, 'active');
+  await db.query(`update public.provider_catalog_sources set refresh_requested = false where provider_slug = 'empiriolabs'`);
 
   // 6. A scheduled release keeps a derank when it activates.
   const later = new Date(Date.now() + 86_400_000).toISOString();
@@ -200,5 +223,33 @@ try {
   assert.equal((await db.query(`select provider_availability_status as s from public.v2_model_provider_routes
     where provider_model_slug = 'scheduled'`)).rows[0].s, 'available', 'a ready release is still available');
 
-  console.log('Provider catalog routing override passed: native=false derank, native=true and missing stay active, operator override survives, list failure keeps ranks, disabled not upgraded, 304 signals applied, scheduled release keeps derank');
+  // 7. An existing degraded override on a route still ranked active is applied; its metadata is kept.
+  await db.query(`update public.v2_model_provider_routes set metadata = metadata || jsonb_build_object('routing_override', $1::jsonb)
+    where provider_model_slug = 'scheduled-native'`, [JSON.stringify(operatorOverride)]);
+  assert.equal(await applySignals({ 'scheduled-native': false }), 1);
+  const pinned = await state('scheduled-native');
+  deranked(pinned, 'an operator override on an active route lowers it on the next signal');
+  assert.deepEqual(pinned.override, operatorOverride, 'the operator override is not replaced');
+  assert.equal(await applySignals({ 'scheduled-native': false }), 0, 'an applied override needs no further write');
+  assert.equal(await applySignals({ 'scheduled-native': true }), 0, 'native_inference=true never clears an operator override');
+
+  // 8. A staged sync-deranked offer can be published, before and after native_inference=true clears its override.
+  const setAvailable = async (slug, available) => (await db.query(
+    `select public.set_v2_admin_model_availability('00000000-0000-4000-8000-00000000a0a0', $1, $2) as r`, [`lab/${slug}`, available])).rows[0].r;
+  assert.equal(await applySignals({ unlisted: false }), 1);
+  deranked(await state('unlisted'), 'native_inference=false on a 304 lowers the route');
+  await setAvailable('unlisted', false);
+  const staged = await state('unlisted');
+  assert.deepEqual([staged.route, staged.enabled], ['degraded', false], 'staging keeps the rank and turns routing off');
+  await setAvailable('unlisted', true);
+  deranked(await state('unlisted'), 'a staged sync-deranked offer publishes and keeps its last-resort rank');
+  await setAvailable('unlisted', false);
+  assert.equal(await applySignals({ unlisted: true }), 1, 'native_inference=true clears the override on a staged route');
+  const stagedRestored = await state('unlisted');
+  assert.deepEqual([stagedRestored.route, stagedRestored.capability, stagedRestored.enabled, stagedRestored.override],
+    ['active', 'internal_testing', false, null], 'the staged route regains its rank but stays staged');
+  await setAvailable('unlisted', true);
+  active(await state('unlisted'), 'the staged offer publishes as active once the override is cleared');
+
+  console.log('Provider catalog routing override passed: native=false derank, native=true and missing stay active, operator override survives, list failure keeps ranks, disabled not upgraded, 304 signals applied, scheduled release keeps derank, staged derank publishes');
 } finally { await db.close(); }
