@@ -66,10 +66,23 @@ async function keyHash(pepper: string, secret: string): Promise<string> {
 
 function truthy(value: unknown): boolean { return ["1", "true", "yes", "on"].includes(String(value ?? "").trim().toLowerCase()); }
 
-async function invalidateGatewayKey(env: Env, keyId: string) {
+async function invalidateGatewayKey(env: Env, keyId: string): Promise<boolean> {
 	const key = env.PHASEO_MANAGEMENT_KEY ?? env.PHASEO_CONTROL_KEY;
-	if (!key || !env.PHASEO_CONTROL_SECRET) return;
-	await fetch(`${(env.GATEWAY_API_ORIGIN ?? "http://localhost:8787").replace(/\/+$/, "")}/v1/keys/${encodeURIComponent(keyId)}/invalidate`, { method: "POST", headers: { Authorization: `Bearer ${key}`, "x-control-secret": env.PHASEO_CONTROL_SECRET } });
+	if (!key || !env.PHASEO_CONTROL_SECRET) return false;
+	const response = await fetch(`${(env.GATEWAY_API_ORIGIN ?? "http://localhost:8787").replace(/\/+$/, "")}/v1/keys/${encodeURIComponent(keyId)}/invalidate`, { method: "POST", headers: { Authorization: `Bearer ${key}`, "x-control-secret": env.PHASEO_CONTROL_SECRET } }).catch(() => null);
+	return response?.ok === true;
+}
+
+/**
+ * Whether a chat request names the person's connections (`phaseo:mcp` tools). Chat is the person's own
+ * session, and picking connections in the composer is their choice for that chat, so the managed chat key
+ * gets "Use my connections" (keys.connections_enabled) the first time they do. The gateway still checks that
+ * each connection belongs to them, in this workspace.
+ */
+export function chatRequestUsesConnections(env: Env, requestBody: Record<string, unknown> | undefined): boolean {
+	if (env.MCP_HUB_ENABLED !== "true") return false;
+	const tools = requestBody?.tools;
+	return Array.isArray(tools) && tools.some((tool) => Boolean(tool) && typeof tool === "object" && (tool as Record<string, unknown>).type === "phaseo:mcp");
 }
 
 export async function resolveChatWorkspace(request: Request, env: Env) {
@@ -94,10 +107,10 @@ export async function resolveChatWorkspace(request: Request, env: Env) {
 	return { user, client, workspaceId };
 }
 
-export async function resolveGatewayKeys(request: Request, env: Env, waitUntil: (promise: Promise<unknown>) => void): Promise<GatewayKeys | GatewayKeyError> {
+export async function resolveGatewayKeys(request: Request, env: Env, waitUntil: (promise: Promise<unknown>) => void, options: { connections?: boolean } = {}): Promise<GatewayKeys | GatewayKeyError> {
 	const workspace = await resolveChatWorkspace(request, env);
 	if ("status" in workspace) return workspace as GatewayKeyError;
-	return ensureChatGatewayKey(env, workspace, waitUntil);
+	return ensureChatGatewayKey(env, workspace, waitUntil, options);
 }
 
 /** The signed-in member's managed gateway key for a workspace they belong to, created on first use. */
@@ -105,6 +118,7 @@ export async function ensureChatGatewayKey(
 	env: Env,
 	{ user, client, workspaceId }: { user: { id: string; appMetadata: Record<string, unknown> }; client: ReturnType<typeof getDataClient>; workspaceId: string },
 	waitUntil: (promise: Promise<unknown>) => void,
+	options: { connections?: boolean } = {},
 ): Promise<GatewayKeys | GatewayKeyError> {
 	const seed = String(env.CHAT_ROUTE_KEY_SEED ?? env.KEY_PEPPER_ACTIVE ?? "").trim();
 	const pepper = String(env.KEY_PEPPER_ACTIVE ?? "").trim();
@@ -115,24 +129,28 @@ export async function ensureChatGatewayKey(
 	// Restricted mode: a workspace under review can't generate. The gateway refuses its keys too; checking here
 	// as well means chat (and the dashboard's classifier test) never sends the request or creates the key.
 	const [existing, workspace] = await Promise.all([
-		client.from("keys").select("id,workspace_id,status,hash").eq("kid", kid).maybeSingle(),
+		client.from("keys").select("id,workspace_id,status,hash,connections_enabled").eq("kid", kid).maybeSingle(),
 		client.from("workspaces").select("restricted_at").eq("id", workspaceId).maybeSingle(),
 	]);
 	if (workspace.error) return { status: 503, code: "workspace_status_unavailable", message: "Could not confirm this workspace's status. Retry shortly." };
 	if (workspace.data?.restricted_at) return { status: 403, code: WORKSPACE_RESTRICTED_REASON, message: WORKSPACE_RESTRICTED_MESSAGE };
 	if (existing.error) return { status: 503, code: "chat_key_lookup_failed", message: "Unable to prepare chat authentication" };
 	if (!existing.data) {
-		const inserted = await client.from("keys").insert({ workspace_id: workspaceId, name: "__chat_route_managed_key__", kid, hash: expectedHash, prefix: kid.slice(0, 6), status: "active", scopes: "[]", created_by: user.id, daily_limit_requests: 0, weekly_limit_requests: 0, monthly_limit_requests: 0, daily_limit_cost_nanos: 0, weekly_limit_cost_nanos: 0, monthly_limit_cost_nanos: 0 });
+		const inserted = await client.from("keys").insert({ workspace_id: workspaceId, name: "__chat_route_managed_key__", kid, hash: expectedHash, prefix: kid.slice(0, 6), status: "active", scopes: "[]", created_by: user.id, ...(options.connections ? { connections_enabled: true } : {}), daily_limit_requests: 0, weekly_limit_requests: 0, monthly_limit_requests: 0, daily_limit_cost_nanos: 0, weekly_limit_cost_nanos: 0, monthly_limit_cost_nanos: 0 });
 		if (inserted.error && String(inserted.error.code ?? "") !== "23505") return { status: 503, code: "chat_key_create_failed", message: "Unable to prepare chat authentication" };
 	} else {
 		if (String(existing.data.workspace_id) !== workspaceId) return { status: 500, code: "chat_key_collision", message: "Unable to prepare chat authentication" };
 		if (String(existing.data.status) !== "active") return { status: 403, code: "chat_key_inactive", message: "Chat authentication has been disabled" };
 		const update: Record<string, unknown> = {};
 		if (truthy(env.CHAT_ROUTE_FORCE_HASH_SYNC) && String(existing.data.hash ?? "").toLowerCase().trim() !== expectedHash) update.hash = expectedHash;
+		if (options.connections && existing.data.connections_enabled !== true) update.connections_enabled = true;
 		if (Object.keys(update).length) {
 			const updated = await client.from("keys").update(update).eq("id", existing.data.id).eq("workspace_id", workspaceId);
 			if (updated.error) return { status: 503, code: "chat_key_update_failed", message: "Unable to prepare chat authentication" };
-			waitUntil(invalidateGatewayKey(env, String(existing.data.id)));
+			// The gateway caches the key's policy: refresh it before this request needs the new setting.
+			if ("connections_enabled" in update) {
+				if (!await invalidateGatewayKey(env, String(existing.data.id))) return { status: 503, code: "chat_key_sync_failed", message: "Chat couldn't turn on your connections. Try again." };
+			} else waitUntil(invalidateGatewayKey(env, String(existing.data.id)));
 		}
 	}
 	return { apiKey, userId: user.id, workspaceId };
@@ -401,7 +419,7 @@ export function sanitizeAppHeaders(input: unknown): Record<string, string> {
 }
 
 export async function proxyGateway(request: Request, env: Env, waitUntil: (promise: Promise<unknown>) => void, args: { path: string; method?: "GET" | "POST"; requestBody?: Record<string, unknown>; appHeaders?: unknown; debug?: boolean; stream?: boolean; baseUrl?: string }): Promise<Response> {
-	const auth = await resolveGatewayKeys(request, env, waitUntil);
+	const auth = await resolveGatewayKeys(request, env, waitUntil, { connections: chatRequestUsesConnections(env, args.requestBody) });
 	if (!("apiKey" in auth)) return jsonError(auth.status, auth.code, auth.message);
 	const baseUrl = resolveGatewayBaseUrlForEnvironment({ configuredBaseUrl: env.AI_STATS_GATEWAY_URL ?? env.PHASEO_GATEWAY_URL, stagingBaseUrl: env.STAGING_GATEWAY_BASE_URL, requestedBaseUrl: args.baseUrl, environment: env.ENV });
 	if (!baseUrl) return jsonError(500, "gateway_not_configured", "Missing AI_STATS_GATEWAY_URL for chat gateway proxy.");
