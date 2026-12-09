@@ -71,6 +71,8 @@ type RowControls = { picked: boolean; bulk?: ReactNode; onPick: (event: MouseEve
 
 /** A chat listed under a group's heading: indented, joined by a line, and showing only the details that differ in the group. */
 type Member = { traits: GroupTraits; last: boolean };
+/** A group's chat with nothing different from the other chats has no details line, so its row is one line tall. */
+const memberCompact = (task: TaskOverview, member: Member, branch?: string) => !member.traits.project && !(branch && member.traits.branch) && !(member.traits.pullRequests && task.pullRequests?.length) && !member.traits.model && !task.issues?.length && !task.tags?.length;
 
 function CardRow({ task, now, scope, onScope, hint, controls, twoLine, member }: { task: TaskOverview; now: number; scope: readonly string[]; onScope: (id: string) => void; hint?: number; controls: RowControls; twoLine?: boolean; member?: Member }) {
 	const { overview, selectedId, select } = useWorkspace();
@@ -82,9 +84,10 @@ function CardRow({ task, now, scope, onScope, hint, controls, twoLine, member }:
 	const selected = task.id === selectedId;
 	const quiet = (task.status === "running" || task.status === "waiting" || !isUnread(task)) && !task.approvalsCount && !task.answersCount && !hasWoken(task, now) && !["failed", "limited", "interrupted"].includes(task.status);
 	const blocked = settleBlocker(task);
+	const compact = member && memberCompact(task, member, project?.worktree?.branch);
 	return <ContextMenu.Root>
 		<ContextMenu.Trigger render={<div role="button" tabIndex={0} data-row-id={task.id} aria-current={selected ? "page" : undefined} onPointerEnter={() => prefetchTask(task.id)} aria-selected={controls.picked || undefined} draggable={!renaming && Boolean(controls.drag)} onClick={event => { if (!controls.onPick(event)) select(task.id); }} onKeyDown={event => { if (event.key === "Enter") select(task.id); }} {...controls.drag} />}
-			className={cn("group/row relative mx-2 flex flex-col justify-center gap-0.5 rounded-md px-2.5", member && "pl-8", twoLine ? "h-14" : "h-[4.5rem]", "outline-none hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-ring/40", selected && "bg-sidebar-accent", controls.picked && "bg-primary/10 ring-1 ring-primary/30 ring-inset")}>
+			className={cn("group/row relative mx-2 flex flex-col justify-center gap-0.5 rounded-md px-2.5", member && "pl-8", compact ? "h-9" : twoLine ? "h-14" : "h-[4.5rem]", "outline-none hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-ring/40", selected && "bg-sidebar-accent", controls.picked && "bg-primary/10 ring-1 ring-primary/30 ring-inset")}>
 			{member && <GroupConnector last={member.last} />}
 			{controls.dropLine && <span aria-hidden className={cn("pointer-events-none absolute inset-x-2 h-0.5 rounded-full bg-primary", controls.dropLine === "above" ? "-top-px" : "-bottom-px")} />}
 			<div className="flex h-5 items-center gap-1.5 text-xs text-muted-foreground">
@@ -103,15 +106,14 @@ function CardRow({ task, now, scope, onScope, hint, controls, twoLine, member }:
 				</span>
 			</div>
 			{!twoLine && (renaming ? <RenameInput task={task} onDone={() => setRenaming(false)} /> : <div className={cn("truncate text-[13px]", quiet ? "text-sidebar-foreground/80" : "font-medium text-sidebar-foreground")}>{task.title}</div>)}
-			{/* A group's chat whose details all match the other chats' has nothing here, so its title centres in the row. */}
-			<div className={cn("flex h-4 items-center gap-1.5 text-[11px] text-muted-foreground/70", member && "empty:hidden")}>
+			{!compact && <div className="flex h-4 items-center gap-1.5 text-[11px] text-muted-foreground/70">
 				{member?.traits.project && <span className="flex min-w-0 shrink-0 items-center gap-1"><ProjectIcon project={project} className="size-3" /><span className="max-w-24 truncate">{project?.name}</span></span>}
 				{project?.worktree && (!member || member.traits.branch) && <span className="flex min-w-0 items-center gap-1 truncate font-mono"><GitBranch className="size-3 shrink-0" />{project.worktree.branch}</span>}
 				{(!member || member.traits.pullRequests) && <PullRequestBadge taskId={task.id} projectId={task.projectId} links={task.pullRequests} />}
 				<IssueBadge taskId={task.id} links={task.issues} />
 				<TagDots tags={task.tags} />
 				{(!member || member.traits.model) && <span className="ml-auto shrink-0"><ModelStack models={[task]} size="sm" ringClassName="ring-transparent" /></span>}
-			</div>
+			</div>}
 		</ContextMenu.Trigger>
 		<DropdownMenuContent className="w-64">{controls.bulk ?? <ThreadMenuItems task={task} scope={scope} onScope={onScope} onRename={() => setRenaming(true)} onDelete={() => setDeleting(true)} onCustomSnooze={() => setCustomSnooze(true)} />}</DropdownMenuContent>
 		<CustomSnoozeDialog open={customSnooze} onOpenChange={setCustomSnooze} onSnooze={until => void actions.snooze(task, until, scope)} />
@@ -300,7 +302,7 @@ export function CodeThreadList({ viewport }: { viewport?: HTMLDivElement | null 
 	// The cards as one flat list of rows (folder and group headings included), for the virtual list. Sizes include the 2px gap.
 	type Entry = { key: string; size: number; node: () => ReactNode; taskId?: string };
 	const cardEntries = (list: TaskOverview[], where: string, fixed = false, twoLine = false) => grouped<Entry>(list, where,
-		(task, member) => ({ key: task.id, taskId: task.id, size: twoLine || member ? 58 : 74, node: () => card(task, fixed, twoLine || Boolean(member), member) }),
+		(task, member) => ({ key: task.id, taskId: task.id, size: member && memberCompact(task, member, branchOf(task)) ? 38 : twoLine || member ? 58 : 74, node: () => card(task, fixed, twoLine || Boolean(member), member) }),
 		(group, members, open, key) => ({ key, size: 34, node: () => <GroupHeading group={group} members={members} open={open} onToggle={() => toggleGroup(group.id)} mode="code" drop={fixed ? undefined : groupDrop(group)} /> }));
 	const pinnedEntries = cardEntries(sections.pinned, "pinned");
 	const folderEntries = folders?.map(folder => { const open = !collapsedFolders.includes(folder.project.id); return { folder, open, entries: cardEntries(visibleIn(folder.tasks, open), `folder:${folder.project.id}`, true, true) }; });
