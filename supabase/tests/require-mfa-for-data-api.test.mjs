@@ -165,6 +165,10 @@ try {
     create function public.is_workspace_member(p uuid) returns boolean language sql stable security definer set search_path = ''
       as $$ select exists (select 1 from public.workspace_members m where m.workspace_id = p and m.user_id = auth.uid()) $$;
     grant execute on function public.is_workspace_admin(uuid), public.is_workspace_member(uuid) to authenticated;
+    -- approve_workspace_join_request also asks for "Confirm it's you" before a members change; here the
+    -- settings don't ask (step-up-actions.test.mjs covers the check).
+    create function public.step_up_required(uuid, uuid, text) returns boolean language sql stable as $$ select false $$;
+    create function public.step_up_session_confirmed() returns boolean language sql stable as $$ select true $$;
     create table public.workspace_invites (id uuid primary key default gen_random_uuid(), workspace_id uuid not null, email text,
       role public.workspace_role, expires_at timestamptz, max_uses integer, uses_count integer not null default 0);
     create table public.keys (id uuid primary key default gen_random_uuid(), workspace_id uuid not null, status text not null default 'active');
