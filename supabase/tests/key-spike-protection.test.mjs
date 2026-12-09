@@ -35,6 +35,9 @@ const K_NEW = 'a0000000-0000-0000-0000-000000000002';
 const K_STEADY = 'a0000000-0000-0000-0000-000000000003';
 const K_CHAT = 'a0000000-0000-0000-0000-000000000004';
 const K_ALERTWS = 'a0000000-0000-0000-0000-000000000005';
+const K_EDGE = 'a0000000-0000-0000-0000-000000000006';
+const K_VIDEO = 'a0000000-0000-0000-0000-000000000007';
+const K_RESUMED = 'a0000000-0000-0000-0000-000000000008';
 const NOW = '2026-12-09 18:00:00+00';
 const usd = (n) => BigInt(Math.round(n * 1e9)).toString();
 
@@ -48,6 +51,7 @@ try {
     create table public.workspace_members (workspace_id uuid, user_id uuid, role public.workspace_role not null);
     create table public.keys (id uuid primary key, workspace_id uuid not null, name text, prefix text, status text not null default 'active', key_kind text not null default 'standard', created_at timestamptz not null default now());
     create table public.v2_private_usage_15m (workspace_id uuid, bucket_start timestamptz, key_id uuid, cost_nanos bigint);
+    create table public.gateway_requests (workspace_id uuid, key_id uuid, created_at timestamptz, success boolean, endpoint text, cost_nanos bigint);
     create table public.email_outbox (id uuid primary key default gen_random_uuid(), kind text not null, template text not null default 'generic', to_email text not null, workspace_id uuid, user_id uuid, payload jsonb not null default '{}', dedupe_key text, sent_at timestamptz);
     create unique index email_outbox_dedupe_key_unique on public.email_outbox (dedupe_key);
     create table public.workspace_audit_events (id uuid primary key default gen_random_uuid(), workspace_id uuid not null, actor_user_id uuid, action text not null, target_type text not null, target_id text not null, target_name text, metadata jsonb not null default '{}', request_id text, created_at timestamptz not null default now());
@@ -135,6 +139,33 @@ try {
   for (const expected of ['Launch:alert', 'Production:paused']) assert.ok(seen.includes(expected), expected);
   assert.ok(view.events.every((e) => e.key_name !== 'Other'), 'only this workspace');
   assert.equal((await one(`select public.key_spike_protection_get('${WS_ALERT}') as v`)).v.mode, 'off');
+
+  // Review round 1 cases, at later times so they don't touch the events above.
+  await db.exec(`insert into public.keys (id, workspace_id, name, prefix, created_at) values
+    ('${K_EDGE}', '${WS}', 'Edge', 'aistats_v1_sk_edg', timestamptz '${NOW}' - interval '90 days'),
+    ('${K_VIDEO}', '${WS}', 'Video', 'aistats_v1_sk_vid', timestamptz '${NOW}' - interval '90 days'),
+    ('${K_RESUMED}', '${WS}', 'Resumed', 'aistats_v1_sk_res', timestamptz '${NOW}' - interval '90 days')`);
+  // Spend early in the bucket the hour starts in counts: $60 at 17:10 (bucket 17:00) + $50 at 18:04, swept at 18:05.
+  const edgeAt = '2026-12-12 18:05:00+00';
+  await db.exec(`insert into public.v2_private_usage_15m values
+    ('${WS}', '2026-12-12 17:00:00+00', '${K_EDGE}', ${usd(60)}),
+    ('${WS}', '2026-12-12 18:00:00+00', '${K_EDGE}', ${usd(50)})`);
+  assert.deepEqual(await sweep(edgeAt), { alerts: 0, paused: [K_EDGE] }, 'the whole first bucket counts');
+  // Video, batch, music and realtime jobs count too (they aren't in the usage rollup).
+  const videoAt = '2026-12-13 12:00:00+00';
+  await db.exec(`insert into public.gateway_requests values
+    ('${WS}', '${K_VIDEO}', timestamptz '${videoAt}' - interval '20 minutes', true, 'video.generation', ${usd(150)}),
+    ('${WS}', '${K_VIDEO}', timestamptz '${videoAt}' - interval '15 minutes', false, 'video.generation', ${usd(500)})`);
+  assert.deepEqual(await sweep(videoAt), { alerts: 0, paused: [K_VIDEO] }, 'successful video spend pauses');
+  // Turned back on in the last 24 hours (audit api_key.resumed): only alerted about, even when the
+  // pause itself is older than a day.
+  const resumedAt = '2026-12-14 12:00:00+00';
+  await db.exec(`insert into private.key_spike_events (workspace_id, key_id, action, recent_nanos, baseline_nanos, fired_at)
+    values ('${WS}', '${K_RESUMED}', 'paused', ${usd(200)}, 0, timestamptz '${resumedAt}' - interval '25 hours')`);
+  await db.exec(`insert into public.workspace_audit_events (workspace_id, actor_user_id, action, target_type, target_id, created_at)
+    values ('${WS}', '${OWNER}', 'api_key.resumed', 'api_key', '${K_RESUMED}', timestamptz '${resumedAt}' - interval '10 minutes')`);
+  await db.exec(`insert into public.v2_private_usage_15m values ('${WS}', timestamptz '${resumedAt}' - interval '30 minutes', '${K_RESUMED}', ${usd(300)})`);
+  assert.deepEqual(await sweep(resumedAt), { alerts: 1, paused: [] }, 'grace after someone turns it back on');
 
   // Service role only.
   for (const fn of ['sweep_key_spikes(timestamp with time zone)', 'key_spike_protection_get(uuid)', 'key_spike_protection_set(uuid, text, uuid)']) {

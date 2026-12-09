@@ -8372,7 +8372,7 @@
 			}
 		},
 		"managersOnly": "Nur Inhaber und Admins des Workspace können das ändern.",
-		"recentTitle": "Letzte 30 Tage",
+		"recentTitle": "Letzte Benachrichtigungen und Pausen",
 		"recentEmpty": "Keine ungewöhnlichen Ausgaben in den letzten 30 Tagen.",
 		"eventPaused": "Pausiert, nachdem {recent} in einer Stunde ausgegeben wurden (sonst {usual} pro Stunde).",
 		"eventAlert": "{recent} in einer Stunde ausgegeben (sonst {usual} pro Stunde). Inhaber und Admins wurden per E-Mail benachrichtigt.",

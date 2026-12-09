@@ -8372,7 +8372,7 @@
 			}
 		},
 		"managersOnly": "Só os proprietários e administradores do workspace podem mudar isso.",
-		"recentTitle": "Últimos 30 dias",
+		"recentTitle": "Avisos e pausas recentes",
 		"recentEmpty": "Nenhum gasto incomum nos últimos 30 dias.",
 		"eventPaused": "Pausada depois de gastar {recent} em uma hora (normalmente {usual} por hora).",
 		"eventAlert": "Gastou {recent} em uma hora (normalmente {usual} por hora). Os proprietários e administradores receberam um e-mail.",

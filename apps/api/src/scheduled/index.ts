@@ -592,6 +592,8 @@ async function handleSpendRulesScheduledEvent(env: GatewayBindings): Promise<voi
 // API key spike protection: after the rollups are rebuilt and before the email outbox drain, so an
 // alert or pause email goes out in the same tick. Paused keys are dropped from the key cache.
 async function handleKeySpikeProtectionScheduledEvent(env: GatewayBindings): Promise<void> {
+	// jobs.run only labels a disabled job as skipped; it still runs, so check here.
+	if (env.KEY_SPIKE_PROTECTION_ENABLED !== "true") return;
 	configureRuntime(env);
 	try {
 		const summary = await runKeySpikeSweep();

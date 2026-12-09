@@ -53,27 +53,50 @@ declare
   v_alerts integer := 0;
   v_paused jsonb := '[]'::jsonb;
   v_action text;
+  -- The hour is the current 15-minute bucket and the four before it, so the whole of the bucket
+  -- the hour starts in counts (usage is rolled up in 15-minute buckets).
+  v_window_start timestamp with time zone := date_bin('15 minutes', p_now, timestamptz '2000-01-01 00:00:00+00') - interval '1 hour';
 begin
   -- Spike protection for API keys (service role; the gateway's scheduled job, every 5 minutes).
-  -- A key's spend over the last hour is compared with its usual hourly spend: the average over
-  -- the 7 days before that hour.
+  -- A key's spend over the last hour (60 to 75 minutes, whole usage buckets) is compared with its
+  -- usual hourly spend: the average over the 7 days before. Spend is the usage rollup plus
+  -- successful video, batch, music and realtime jobs, which the rollup leaves out (as the spend
+  -- rules count them, private.spend_rule_values).
   --   * Alert: at least 5x usual and at least $20 in the hour. Owners and admins are emailed;
   --     again at most every 6 hours per key.
   --   * Pause: in workspaces set to pause (the default), at least 10x usual and at least $100 in
   --     the hour, on a key older than a day. The key is paused (the gateway refuses it until
   --     someone turns it back on), the change is audited, and owners and admins are emailed.
-  --     A key someone turned back on after a pause is only alerted about for 24 hours.
+  --     A key paused, or turned back on, in the last 24 hours is only alerted about.
+  -- One sweep at a time: a second one that overlaps returns without doing anything.
   -- Only dashboard keys are watched: not app or CLI sign-ins, workload keys or Phaseo's own
   -- chat and Slack keys.
+  if not pg_try_advisory_xact_lock(hashtext('public.sweep_key_spikes')) then
+    return jsonb_build_object('alerts', 0, 'paused', '[]'::jsonb, 'skipped', true);
+  end if;
+
   for v_candidate in
-    with recent as (
-      select u.key_id, u.workspace_id, sum(u.cost_nanos)::bigint as recent_nanos
+    with spend as (
+      select u.key_id, u.workspace_id, u.bucket_start as at, u.cost_nanos::numeric as cost
       from public.v2_private_usage_15m u
       where u.key_id is not null
-        and u.bucket_start >= p_now - interval '1 hour'
+        and u.bucket_start >= v_window_start - interval '168 hours'
         and u.bucket_start < p_now
-      group by u.key_id, u.workspace_id
-      having sum(u.cost_nanos) >= 20000000000
+      union all
+      select g.key_id, g.workspace_id, g.created_at, coalesce(g.cost_nanos, 0)::numeric
+      from public.gateway_requests g
+      where g.success is true
+        and g.endpoint = any (array['video.generation', 'batch', 'music.generate', 'audio.realtime'])
+        and g.key_id is not null
+        and g.created_at >= v_window_start - interval '168 hours'
+        and g.created_at < p_now
+    ),
+    per_key as (
+      select sp.key_id, sp.workspace_id,
+        coalesce(sum(sp.cost) filter (where sp.at >= v_window_start), 0)::bigint as recent_nanos,
+        (coalesce(sum(sp.cost) filter (where sp.at < v_window_start), 0) / 168)::bigint as baseline_nanos
+      from spend sp
+      group by sp.key_id, sp.workspace_id
     )
     select
       r.key_id,
@@ -82,20 +105,16 @@ begin
       k.name,
       k.prefix,
       k.created_at as key_created_at,
-      coalesce((
-        select sum(b.cost_nanos) from public.v2_private_usage_15m b
-        where b.key_id = r.key_id
-          and b.bucket_start >= p_now - interval '169 hours'
-          and b.bucket_start < p_now - interval '1 hour'
-      ), 0)::bigint / 168 as baseline_nanos,
+      r.baseline_nanos,
       coalesce(s.mode, 'pause') as mode
-    from recent r
+    from per_key r
     join public.keys k on k.id = r.key_id and k.workspace_id = r.workspace_id
     left join private.key_spike_settings s on s.workspace_id = r.workspace_id
     where k.status = 'active'
       and k.key_kind = 'standard'
       and k.name not in ('__chat_route_managed_key__', '__slack_agent_managed_key__')
       and coalesce(s.mode, 'pause') <> 'off'
+      and r.recent_nanos >= 20000000000
   loop
     if v_candidate.recent_nanos < 5 * v_candidate.baseline_nanos then
       continue;
@@ -109,6 +128,15 @@ begin
       and not exists (
         select 1 from private.key_spike_events e
         where e.key_id = v_candidate.key_id and e.action = 'paused' and e.fired_at > p_now - interval '24 hours'
+      )
+      -- Someone turned it back on recently: they have seen the spend, so don't pause it again.
+      and not exists (
+        select 1 from public.workspace_audit_events a
+        where a.workspace_id = v_candidate.workspace_id
+          and a.target_type = 'api_key'
+          and a.target_id = v_candidate.key_id::text
+          and a.action = 'api_key.resumed'
+          and a.created_at > p_now - interval '24 hours'
       ) then
       v_action := 'paused';
     elsif not exists (

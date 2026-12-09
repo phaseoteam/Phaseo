@@ -8372,7 +8372,7 @@
 			}
 		},
 		"managersOnly": "Solo los propietarios y administradores del espacio de trabajo pueden cambiar esto.",
-		"recentTitle": "Últimos 30 días",
+		"recentTitle": "Avisos y pausas recientes",
 		"recentEmpty": "Sin gasto inusual en los últimos 30 días.",
 		"eventPaused": "Pausada tras gastar {recent} en una hora (normalmente {usual} por hora).",
 		"eventAlert": "Gastó {recent} en una hora (normalmente {usual} por hora). Se avisó por correo a propietarios y administradores.",

@@ -8372,7 +8372,7 @@
 			}
 		},
 		"managersOnly": "Only workspace owners and admins can change this.",
-		"recentTitle": "Last 30 days",
+		"recentTitle": "Recent alerts and pauses",
 		"recentEmpty": "No unusual spend in the last 30 days.",
 		"eventPaused": "Paused after spending {recent} in an hour (usually {usual} an hour).",
 		"eventAlert": "Spent {recent} in an hour (usually {usual} an hour). Owners and admins were emailed.",

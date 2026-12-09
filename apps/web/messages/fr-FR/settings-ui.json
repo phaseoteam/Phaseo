@@ -8372,7 +8372,7 @@
 			}
 		},
 		"managersOnly": "Seuls les propriétaires et administrateurs de l'espace de travail peuvent modifier ce paramètre.",
-		"recentTitle": "30 derniers jours",
+		"recentTitle": "Alertes et pauses récentes",
 		"recentEmpty": "Aucune dépense inhabituelle ces 30 derniers jours.",
 		"eventPaused": "Mise en pause après {recent} dépensés en une heure (d'habitude {usual} par heure).",
 		"eventAlert": "{recent} dépensés en une heure (d'habitude {usual} par heure). Les propriétaires et administrateurs ont reçu un e-mail.",

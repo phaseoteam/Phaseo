@@ -85,7 +85,7 @@ export function renderKeySpikeEmail(payload: Record<string, unknown> | null) {
 		: `${label} in ${workspace} spent ${recent} in the last hour, against a usual ${usual} an hour. It is still working.`;
 	const next = paused
 		? "If you expected this, turn the key back on under Settings > API Keys. If you didn't, rotate the key: it may have leaked."
-		: "If you didn't expect this, pause or rotate the key: it may have leaked. A much bigger spike pauses it automatically.";
+		: "If you didn't expect this, pause or rotate the key: it may have leaked.";
 	// The key detail page is addressed by name, workspace and prefix (web keyDetailHref).
 	const link = workspaceId && prefix && typeof payload?.key_name === "string"
 		? `https://phaseo.app/settings/keys/${encodeURIComponent(payload.key_name)}?${new URLSearchParams({ workspaceId, prefix }).toString()}`

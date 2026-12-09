@@ -8372,7 +8372,7 @@
 			}
 		},
 		"managersOnly": "只有工作区所有者和管理员可以更改此设置。",
-		"recentTitle": "最近 30 天",
+		"recentTitle": "最近的提醒和暂停",
 		"recentEmpty": "最近 30 天没有异常消费。",
 		"eventPaused": "一小时内消费 {recent} 后已暂停（平时每小时 {usual}）。",
 		"eventAlert": "一小时内消费 {recent}（平时每小时 {usual}）。已邮件通知所有者和管理员。",
