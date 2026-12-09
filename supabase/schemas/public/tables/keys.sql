@@ -67,6 +67,12 @@ CREATE TRIGGER gateway_workspace_publication
   FOR EACH ROW
   EXECUTE FUNCTION private.capture_gateway_workspace_publication();
 
+CREATE TRIGGER keys_record_resumed
+  AFTER UPDATE OF status ON public.keys
+  FOR EACH ROW
+  WHEN (((old.status = 'paused'::text) AND (new.status = 'active'::text)))
+  EXECUTE FUNCTION private.record_key_resumed();
+
 CREATE TRIGGER keys_set_updated_at
   BEFORE UPDATE ON public.keys
   FOR EACH ROW

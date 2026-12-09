@@ -136,6 +136,17 @@ A `spike` rule compares spend in the last `window_hours` (1 to 56) with the usua
 
 The comparison uses exact 24-hour steps, so after a daylight saving change it compares with an hour earlier or later on the local clock. Spike rules are checked when new usage arrives.
 
+## Spike protection for each key
+
+Separately from spend rules, and on even while they are being rolled out, Phaseo watches every dashboard API key. Every 5 minutes it compares a key's spend in the last hour with its usual hourly spend, the average over the week before:
+
+- **Alert:** at 5 times usual and at least $20 in the hour, owners and admins get an email. It repeats at most every 6 hours for a key.
+- **Pause:** at 10 times usual and at least $100, the key is also paused and the change is recorded in the [workspace audit log](./workspace-audit-log.mdx). Requests with it are refused until someone turns it back on. For 24 hours after that, the key is only alerted about. Keys less than a day old are never paused.
+
+Spike protection counts all of a key's spend, including successful batch, video, music and realtime jobs.
+
+Choose **Alert, and pause the key at a big spike** (the default), **Alert only** or **Off** under **Settings → API Keys → Key Security**. App, CLI and workload identity keys aren't watched.
+
 ## Spend reports
 
 Owners get a weekly spend report by default, and admins can opt in. Daily and monthly reports are also available. The [workspace notifications guide](./workspace-notifications.mdx#spend-reports) covers the settings and contents. Also:

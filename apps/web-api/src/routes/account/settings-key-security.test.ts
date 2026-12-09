@@ -20,7 +20,11 @@ const mocks = vi.hoisted(() => {
 			: { update: (values: Record<string, unknown>) => { state.update = values; return updateChain; } }),
 		rpc: (name: string, args: unknown) => {
 			state.rpc(name, args);
-			const data = name === "workspace_key_security_summary"
+			const data = name === "key_spike_protection_get"
+				? { mode: "alert", events: [{ key_name: "Prod", action: "paused" }] }
+				: name === "key_spike_protection_set"
+					? (args as { p_mode: string }).p_mode
+					: name === "workspace_key_security_summary"
 				? { total: 1, locations: [] }
 				: name === "workspace_key_storage_incidents"
 					? [{ id: "incident-1", location_id: "railway", action: "revoke", keys: 1 }]
@@ -144,5 +148,35 @@ describe("key security", () => {
 		const now = new Date("2026-10-22T00:00:00Z");
 		expect(bulkKeyUpdate("set_monthly_spend_limit", { monthlyCostNanos: 50_000_000_000 }, now)).toMatchObject({ ok: true, update: { monthly_limit_cost_nanos: 50_000_000_000 } });
 		expect(bulkKeyUpdate("set_expiry", { expiresAt: "2026-11-01T00:00:00Z" }, now)).toMatchObject({ ok: true, update: { expires_at: "2026-11-01T00:00:00.000Z" } });
+	});
+});
+
+describe("spike protection", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mocks.state.role = "admin";
+	});
+	const put = (body: Record<string, unknown>) => app.request("https://example.com/key-security/spike-protection", {
+		method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ workspaceId: "workspace-1", ...body }),
+	}, {} as Env);
+
+	it("shows the setting and recent events to everyone, and who can change it", async () => {
+		mocks.state.role = "member";
+		const response = await app.request("https://example.com/key-security/spike-protection?workspaceId=workspace-1", {}, {} as Env);
+		expect(await response.json()).toEqual({ workspaceId: "workspace-1", canManage: false, mode: "alert", events: [{ key_name: "Prod", action: "paused" }] });
+	});
+
+	it("lets owners and admins choose pause, alert or off, recording who did", async () => {
+		expect((await put({ mode: "off" })).status).toBe(200);
+		expect(mocks.state.rpc).toHaveBeenCalledWith("key_spike_protection_set", { p_workspace_id: "workspace-1", p_mode: "off", p_actor_id: "user-1" });
+		expect((await put({ mode: "loud" })).status).toBe(400);
+		mocks.state.role = "member";
+		expect((await put({ mode: "off" })).status).toBe(403);
+	});
+	it("rejects a body that is not an object", async () => {
+		for (const body of ["null", "[]", "3"]) {
+			const response = await app.request("https://example.com/key-security/spike-protection", { method: "PUT", headers: { "content-type": "application/json" }, body }, {} as Env);
+			expect(response.status).toBe(400);
+		}
 	});
 });

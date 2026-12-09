@@ -8353,5 +8353,32 @@
 		"failedRequest": "失败：请求已被更改",
 		"failedSignature": "失败：签名无效",
 		"failedKey": "失败：未知密钥"
+	},
+	"keySpikeProtection": {
+		"title": "消费激增保护",
+		"description": "Phaseo 会监控每个 API 密钥的消费。当某个密钥的消费突然远高于平时（例如因为泄露），所有者和管理员会收到邮件。",
+		"modes": {
+			"pause": {
+				"label": "提醒，并在大幅激增时暂停密钥（推荐）",
+				"description": "当消费达到该密钥平时每小时消费的 5 倍且一小时内至少 $20 时发送邮件。达到 10 倍且至少 $100 时，还会暂停该密钥，直到有人重新启用。创建不满一天的密钥不会被暂停。"
+			},
+			"alert": {
+				"label": "仅提醒",
+				"description": "给所有者和管理员发邮件，但从不暂停密钥。"
+			},
+			"off": {
+				"label": "关闭",
+				"description": "异常消费时不提醒也不暂停。密钥的消费上限仍然有效。"
+			}
+		},
+		"managersOnly": "只有工作区所有者和管理员可以更改此设置。",
+		"recentTitle": "最近的提醒和暂停",
+		"recentEmpty": "最近 30 天没有异常消费。",
+		"eventPaused": "一小时内消费 {recent} 后已暂停（平时每小时 {usual}）。",
+		"eventAlert": "一小时内消费 {recent}（平时每小时 {usual}）。已邮件通知所有者和管理员。",
+		"review": "查看并重新启用",
+		"saved": "已保存消费激增保护。",
+		"saveFailed": "无法保存消费激增保护，请重试。",
+		"loadFailed": "无法加载消费激增保护，请刷新页面重试。"
 	}
 }

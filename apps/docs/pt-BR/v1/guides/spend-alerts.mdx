@@ -137,6 +137,17 @@ Uma regra `spike` compara os gastos das últimas `window_hours` (de 1 a 56) com 
 
 A comparação usa passos exatos de 24 horas, então, depois de uma mudança de horário de verão, ela compara com uma hora antes ou depois no relógio local. As regras de pico são verificadas quando chega uso novo.
 
+## Proteção contra picos para cada chave
+
+Além das regras de gasto, e ativa mesmo enquanto elas estão sendo lançadas, o Phaseo acompanha cada chave de API do painel. A cada 5 minutos, ele compara o gasto de uma chave na última hora com o gasto por hora habitual dela, a média da semana anterior:
+
+- **Aviso:** com 5 vezes o habitual e pelo menos US$ 20 na hora, os proprietários e administradores recebem um e-mail. Ele se repete no máximo a cada 6 horas por chave.
+- **Pausa:** com 10 vezes o habitual e pelo menos US$ 100, a chave também é pausada e a mudança fica registrada no [log de auditoria do workspace](./workspace-audit-log.mdx). As solicitações com ela são recusadas até alguém reativá-la. Nas 24 horas seguintes, essa chave só gera avisos. Chaves com menos de um dia nunca são pausadas.
+
+Conta todo o gasto da chave, incluindo jobs de lote, vídeo, música e tempo real concluídos com sucesso.
+
+Escolha **Avisar e pausar a chave num pico grande** (o padrão), **Só avisar** ou **Desativada** em **Configurações → Chaves de API → Segurança das chaves**. Chaves de apps, da CLI e de identidade de workload não são acompanhadas.
+
 ## Relatórios de gastos
 
 Os proprietários recebem um relatório semanal de gastos por padrão, e os administradores podem optar por recebê-lo. Também há relatórios diários e mensais. O [guia de notificações do espaço de trabalho](./workspace-notifications.mdx#spend-reports) mostra as configurações e o conteúdo. Além disso:

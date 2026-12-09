@@ -8353,5 +8353,32 @@
 		"failedRequest": "Fehlgeschlagen: Anfrage verändert",
 		"failedSignature": "Fehlgeschlagen: Signatur ungültig",
 		"failedKey": "Fehlgeschlagen: Schlüssel unbekannt"
+	},
+	"keySpikeProtection": {
+		"title": "Schutz vor Ausgabenspitzen",
+		"description": "Phaseo beobachtet, was jeder API-Schlüssel ausgibt. Gibt ein Schlüssel plötzlich viel mehr aus als sonst, etwa weil er geleakt ist, bekommen Inhaber und Admins eine E-Mail.",
+		"modes": {
+			"pause": {
+				"label": "Benachrichtigen und den Schlüssel bei einer großen Spitze pausieren (empfohlen)",
+				"description": "E-Mail beim 5-Fachen der üblichen stündlichen Ausgaben des Schlüssels und mindestens 20 $ in einer Stunde. Beim 10-Fachen und mindestens 100 $ wird der Schlüssel außerdem pausiert, bis ihn jemand wieder einschaltet. Schlüssel, die jünger als einen Tag sind, werden nie pausiert."
+			},
+			"alert": {
+				"label": "Nur benachrichtigen",
+				"description": "Inhaber und Admins per E-Mail benachrichtigen, aber nie einen Schlüssel pausieren."
+			},
+			"off": {
+				"label": "Aus",
+				"description": "Keine Benachrichtigungen oder Pausen bei ungewöhnlichen Ausgaben. Ausgabenlimits der Schlüssel gelten weiter."
+			}
+		},
+		"managersOnly": "Nur Inhaber und Admins des Workspace können das ändern.",
+		"recentTitle": "Letzte Benachrichtigungen und Pausen",
+		"recentEmpty": "Keine ungewöhnlichen Ausgaben in den letzten 30 Tagen.",
+		"eventPaused": "Pausiert, nachdem {recent} in einer Stunde ausgegeben wurden (sonst {usual} pro Stunde).",
+		"eventAlert": "{recent} in einer Stunde ausgegeben (sonst {usual} pro Stunde). Inhaber und Admins wurden per E-Mail benachrichtigt.",
+		"review": "Prüfen und wieder einschalten",
+		"saved": "Schutz vor Ausgabenspitzen gespeichert.",
+		"saveFailed": "Der Schutz vor Ausgabenspitzen konnte nicht gespeichert werden. Versuch es noch einmal.",
+		"loadFailed": "Der Schutz vor Ausgabenspitzen konnte nicht geladen werden. Lade die Seite neu, um es noch einmal zu versuchen."
 	}
 }

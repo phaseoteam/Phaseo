@@ -137,6 +137,17 @@ Une règle `spike` compare les dépenses des dernières `window_hours` (de 1 à 
 
 La comparaison utilise des pas exacts de 24 heures : après un changement d'heure, elle compare donc avec une heure plus tôt ou plus tard sur l'horloge locale. Les règles de pic sont vérifiées quand une nouvelle utilisation arrive.
 
+## Protection contre les pics pour chaque clé
+
+En plus des règles de dépense, et active même pendant leur déploiement, Phaseo surveille chaque clé API du tableau de bord. Toutes les 5 minutes, il compare la dépense d'une clé sur la dernière heure à sa dépense horaire habituelle, la moyenne de la semaine précédente :
+
+- **Alerte :** à 5 fois l'habitude et au moins 20 $ sur l'heure, les propriétaires et administrateurs reçoivent un e-mail. Elle se répète au plus toutes les 6 heures pour une clé.
+- **Pause :** à 10 fois l'habitude et au moins 100 $, la clé est aussi mise en pause et le changement est enregistré dans le [journal d'audit de l'espace de travail](./workspace-audit-log.mdx). Les requêtes avec cette clé sont refusées jusqu'à ce que quelqu'un la réactive. Pendant les 24 heures qui suivent, cette clé ne fait l'objet que d'alertes. Les clés de moins d'un jour ne sont jamais mises en pause.
+
+Toute la dépense de la clé compte, y compris les tâches par lots, vidéo, musique et temps réel réussies.
+
+Choisissez **Alerter, et mettre la clé en pause en cas de gros pic** (par défaut), **Alerter uniquement** ou **Désactivée** dans **Paramètres → Clés API → Sécurité des clés**. Les clés d'applications, de la CLI et d'identité de charge de travail ne sont pas surveillées.
+
 ## Rapports de dépenses
 
 Les propriétaires reçoivent par défaut un rapport de dépenses hebdomadaire, et les administrateurs peuvent s'y abonner. Des rapports quotidiens et mensuels sont aussi disponibles. Le [guide des notifications de l'espace de travail](./workspace-notifications.mdx#spend-reports) présente les réglages et le contenu. Par ailleurs :

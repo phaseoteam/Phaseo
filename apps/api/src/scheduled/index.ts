@@ -6,6 +6,7 @@ import { createJobObserver } from "@/observability/jobs";
 
 import type { GatewayBindings } from "@/runtime/env";
 import { clearRuntime, configureRuntime, getSupabaseAdmin } from "@/runtime/env";
+import { runKeySpikeSweep } from "@/pipeline/notifications/key-spikes";
 import { readProviderSecret } from "@/runtime/provider-key-bundle";
 import {
 	DEFAULT_MODEL_DISCOVERY_SHARD_SIZE,
@@ -588,6 +589,20 @@ async function handleSpendRulesScheduledEvent(env: GatewayBindings): Promise<voi
 	}
 }
 
+// API key spike protection: after the rollups are rebuilt and before the email outbox drain, so an
+// alert or pause email goes out in the same tick. Paused keys are dropped from the key cache.
+async function handleKeySpikeProtectionScheduledEvent(env: GatewayBindings): Promise<void> {
+	// jobs.run only labels a disabled job as skipped; it still runs, so check here.
+	if (env.KEY_SPIKE_PROTECTION_ENABLED !== "true") return;
+	configureRuntime(env);
+	try {
+		const summary = await runKeySpikeSweep();
+		if (summary.alerts || summary.paused.length) console.log("key_spikes_swept", summary);
+	} finally {
+		clearRuntime();
+	}
+}
+
 // Spend reports: queues the daily, weekly and monthly reports that are due (09:00 in each
 // workspace's billing time zone) after the spend rule sweep, so the report counts its alerts, and
 // before the email outbox drain and routed delivery, which send it in the same tick. Off unless
@@ -903,6 +918,11 @@ export async function handleScheduledEvent(event: ScheduledController, env: Gate
 				await jobs.run("spend_rules", () => handleSpendRulesScheduledEvent(env), env.SPEND_RULES_ENABLED === "true");
 			} catch (error) {
 				console.error("spend_rules_scheduled_failed", serializeError(error));
+			}
+			try {
+				await jobs.run("key_spike_protection", () => handleKeySpikeProtectionScheduledEvent(env), env.KEY_SPIKE_PROTECTION_ENABLED === "true");
+			} catch (error) {
+				console.error("key_spike_protection_scheduled_failed", serializeError(error));
 			}
 			try {
 				await jobs.run("spend_reports", () => handleSpendReportsScheduledEvent(env), env.SPEND_REPORTS_ENABLED === "true");

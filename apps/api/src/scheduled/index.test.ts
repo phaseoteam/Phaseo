@@ -25,6 +25,7 @@ const runSpendRulesSweepMock = vi.fn();
 const runDepartmentBudgetAlertSweepMock = vi.fn();
 const runSpendGuardrailAlertSweepMock = vi.fn();
 const runSpendReportsQueueMock = vi.fn();
+const runKeySpikeSweepMock = vi.fn();
 const runLowBalanceEmailSweepMock = vi.fn();
 const publishSweepSpendBlockEntriesMock = vi.fn();
 const reconcileSpendBlockEntriesMock = vi.fn();
@@ -125,6 +126,10 @@ vi.mock("@/pipeline/notifications/spend-reports", () => ({
 	hasSpendReportActivity: (summary: Record<string, unknown>) => Number(summary.due) > 0 || Number(summary.queued) > 0 || summary.skippedLocked === true,
 }));
 
+vi.mock("@/pipeline/notifications/key-spikes", () => ({
+	runKeySpikeSweep: (...args: unknown[]) => runKeySpikeSweepMock(...args),
+}));
+
 vi.mock("@/pipeline/notifications/low-balance", () => ({
 	runLowBalanceEmailSweep: (...args: unknown[]) => runLowBalanceEmailSweepMock(...args),
 	hasLowBalanceEmailActivity: (summary: Record<string, unknown>) => Number(summary.emailed) > 0 || Number(summary.dropped) > 0,
@@ -204,6 +209,7 @@ describe("handleScheduledEvent", () => {
 		runNotificationDeliveryJobMock.mockReset().mockResolvedValue({ queued: 0, sent: 0, failed: 0 });
 		runSpendRulesSweepMock.mockReset().mockResolvedValue({ dirty: 0, rollover: 0, periodic: 0, evaluated: 0, rules: 0, fired: 0, stateRows: 0, skippedLocked: false, events: [], blocks: [], publish: [] });
 		runSpendReportsQueueMock.mockReset().mockResolvedValue({ skippedLocked: false, due: 0, quiet: 0, zeroSpend: 0, queued: 0, emails: 0, reports: [] });
+		runKeySpikeSweepMock.mockReset().mockResolvedValue({ alerts: 0, paused: [], invalidated: 0, invalidationFailed: 0 });
 		runLowBalanceEmailSweepMock.mockReset().mockResolvedValue({ skipped: false, watched: 0, firstSeen: 0, dropped: 0, rearmed: 0, coveredByTopUp: 0, waiting: 0, emailed: 0, emails: [], automationSent: 0, automationFailed: 0 });
 		publishSweepSpendBlockEntriesMock.mockReset().mockResolvedValue({ published: 0, failed: 0 });
 		reconcileSpendBlockEntriesMock.mockReset().mockResolvedValue({ workspaces: 0, published: 0, failed: 0, truncated: false });
@@ -637,6 +643,15 @@ describe("handleScheduledEvent", () => {
 		} finally {
 			log.mockRestore();
 		}
+	});
+
+	it("sweeps key spikes only when KEY_SPIKE_PROTECTION_ENABLED is exactly \"true\"", async () => {
+		for (const env of [{}, { KEY_SPIKE_PROTECTION_ENABLED: "false" }, { KEY_SPIKE_PROTECTION_ENABLED: "1" }]) {
+			await handleScheduledEvent(scheduledEventAt("2026-10-19T08:30:00.000Z"), env as any);
+		}
+		expect(runKeySpikeSweepMock).not.toHaveBeenCalled();
+		await handleScheduledEvent(scheduledEventAt("2026-10-19T08:30:00.000Z"), { KEY_SPIKE_PROTECTION_ENABLED: "true" } as any);
+		expect(runKeySpikeSweepMock).toHaveBeenCalledTimes(1);
 	});
 
 	it("queues spend reports every five minutes only with SPEND_REPORTS_ENABLED, after spend rules and before the outbox drain", async () => {

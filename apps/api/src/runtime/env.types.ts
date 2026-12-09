@@ -76,6 +76,8 @@ export type GatewayBindings = {
 	RATE_LIMIT_POLICIES_ENABLED?: string;
 	/** "true" runs the spend rule alert sweep (sweep_spend_rules) every 5 minutes. Off by default. */
 	SPEND_RULES_ENABLED?: string;
+	/** "true" runs API key spike protection (sweep_key_spikes: alert, and pause at a much bigger spike) every 5 minutes. */
+	KEY_SPIKE_PROTECTION_ENABLED?: string;
 	/** Kill switch: "false" stops accepting Vercel and GitHub Actions OIDC tokens. On when unset; the Statsig gate decides per workspace. */
 	WORKLOAD_IDENTITY_AUTH_ENABLED?: string;
 	/** "true" lets block spend rules start blocks, publishes their KV entries and enforces them on requests. Off by default. */

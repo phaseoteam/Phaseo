@@ -8353,5 +8353,32 @@
 		"failedRequest": "Falhou: solicitação alterada",
 		"failedSignature": "Falhou: assinatura inválida",
 		"failedKey": "Falhou: chave desconhecida"
+	},
+	"keySpikeProtection": {
+		"title": "Proteção contra picos",
+		"description": "O Phaseo acompanha o gasto de cada chave de API. Quando uma chave de repente gasta muito mais que o normal, por exemplo porque vazou, os proprietários e administradores recebem um e-mail.",
+		"modes": {
+			"pause": {
+				"label": "Avisar e pausar a chave num pico grande (recomendado)",
+				"description": "E-mail ao chegar a 5 vezes o gasto por hora habitual da chave e pelo menos US$ 20 em uma hora. Com 10 vezes e pelo menos US$ 100, a chave também é pausada até alguém reativá-la. Chaves com menos de um dia nunca são pausadas."
+			},
+			"alert": {
+				"label": "Só avisar",
+				"description": "Enviar e-mail aos proprietários e administradores, mas nunca pausar uma chave."
+			},
+			"off": {
+				"label": "Desativada",
+				"description": "Sem avisos nem pausas por gasto incomum. Os limites de gasto das chaves continuam valendo."
+			}
+		},
+		"managersOnly": "Só os proprietários e administradores do workspace podem mudar isso.",
+		"recentTitle": "Avisos e pausas recentes",
+		"recentEmpty": "Nenhum gasto incomum nos últimos 30 dias.",
+		"eventPaused": "Pausada depois de gastar {recent} em uma hora (normalmente {usual} por hora).",
+		"eventAlert": "Gastou {recent} em uma hora (normalmente {usual} por hora). Os proprietários e administradores receberam um e-mail.",
+		"review": "Revisar e reativar",
+		"saved": "Proteção contra picos salva.",
+		"saveFailed": "Não foi possível salvar a proteção contra picos. Tente de novo.",
+		"loadFailed": "Não foi possível carregar a proteção contra picos. Atualize a página para tentar de novo."
 	}
 }

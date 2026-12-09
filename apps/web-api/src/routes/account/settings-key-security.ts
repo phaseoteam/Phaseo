@@ -142,3 +142,37 @@ accountSettingsKeySecurityRouter.post("/key-security/bulk", bodyLimit({ maxSize:
 	}
 	return c.json({ changed: changed.map((key) => key.id), skipped: storageLocation !== null ? 0 : keyIds.length - changed.length }, 200, PRIVATE_NO_STORE_HEADERS);
 });
+
+export const KEY_SPIKE_MODES = ["pause", "alert", "off"] as const;
+
+/** Spike protection: the workspace's setting and its alerts and pauses from the last 30 days. */
+accountSettingsKeySecurityRouter.get("/key-security/spike-protection", async (c) => {
+	const user = await requireUser(c.req.raw, c.env);
+	if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
+	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId: c.req.query("workspaceId")?.trim() });
+	if (!context) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	const result = await context.client.rpc("key_spike_protection_get", { p_workspace_id: context.workspaceId });
+	if (result.error || !result.data) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
+	const data = result.data as { mode?: unknown; events?: unknown };
+	return c.json({
+		workspaceId: context.workspaceId,
+		canManage: isManager(context.role),
+		mode: (KEY_SPIKE_MODES as readonly unknown[]).includes(data.mode) ? data.mode : "pause",
+		events: Array.isArray(data.events) ? data.events : [],
+	}, 200, PRIVATE_NO_STORE_HEADERS);
+});
+
+/** Owners and admins choose: pause (alert, and pause at a much bigger spike), alert only, or off. */
+accountSettingsKeySecurityRouter.put("/key-security/spike-protection", async (c) => {
+	const user = await requireUser(c.req.raw, c.env);
+	if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
+	const parsed: unknown = await c.req.json<unknown>().catch(() => ({}));
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return c.json({ error: "invalid_body" }, 400, PRIVATE_NO_STORE_HEADERS);
+	const body = parsed as Record<string, unknown>;
+	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId: String(body.workspaceId ?? "").trim() });
+	if (!context || !isManager(context.role)) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (!(KEY_SPIKE_MODES as readonly unknown[]).includes(body.mode)) return c.json({ error: "invalid_mode", message: "mode must be pause, alert or off" }, 400, PRIVATE_NO_STORE_HEADERS);
+	const result = await context.client.rpc("key_spike_protection_set", { p_workspace_id: context.workspaceId, p_mode: body.mode, p_actor_id: user.id });
+	if (result.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
+	return c.json({ workspaceId: context.workspaceId, mode: body.mode }, 200, PRIVATE_NO_STORE_HEADERS);
+});
