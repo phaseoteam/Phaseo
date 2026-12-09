@@ -171,6 +171,13 @@ export function ImageModelSettingsDialog({
 	const svgAuthorValue = settings.params.svgModel && svgAuthorOptions.some((option) => option.id === settings.params.svgModel)
 		? settings.params.svgModel
 		: DEFAULT_SVG_AUTHOR_MODEL;
+	// A saved writer that is no longer offered falls back to the default, so what the
+	// dialog shows is what the room sends.
+	useEffect(() => {
+		if (settings.params.svgModel && settings.params.svgModel !== svgAuthorValue) {
+			onUpdateParams({ svgModel: svgAuthorValue });
+		}
+	}, [settings.params.svgModel, svgAuthorValue, onUpdateParams]);
 	const svgAuthorLabel = (id: string) => svgAuthorOptions.find((option) => option.id === id)?.label ?? id;
 	const extra = settings.params.extra ?? {};
 	const setExtra = (name: string, value: ParameterValue | undefined) => {
