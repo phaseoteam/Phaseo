@@ -1,14 +1,14 @@
 import { formatDateParts } from "@phaseo/app-kit/format";
 import { useState } from "react";
 import { AlarmClock, AlarmClockOff, Archive, CircleCheck, Clock, Copy, Filter, Mail, Pencil, Pin, PinOff, Settings, SquarePen, Trash2, Undo2, RefreshCw, FolderInput } from "lucide-react";
-import { hasWoken, isSettled, isSnoozed, settleBlocker, snoozeBlocker, snoozePresets } from "../../shared/threadLifecycle";
+import { hasWoken, isSettled, isSnoozed, settleBlocker, snoozeBlocker, snoozeForever, snoozePresets } from "../../shared/threadLifecycle";
 import type { TaskOverview } from "../../shared/workspaceOverview";
 import { useWorkspace } from "../app/workspace";
 import { TagMenu } from "../components/Tags";
 import { Select } from "../components/Select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "../components/ui/dropdown-menu";
-import { SettingsButton, settingsInput } from "../settings/SettingsLayout";
+import { revealSettingsSection, SettingsButton, settingsInput } from "../settings/SettingsLayout";
 import { cn } from "../lib/utils";
 import { codeSections, nextAfterParking } from "./codeThreads";
 import { offerUndo } from "./threadUndo";
@@ -71,6 +71,7 @@ export function SnoozeItems({ onSnooze, onCustom }: { onSnooze: (until: Date) =>
 	const presets = useWorkspacePreferences().threads.snoozePresets;
 	return <>
 		{snoozePresets(new Date(), presets).map(preset => <DropdownMenuItem key={preset.id} onClick={() => onSnooze(preset.until)}>{preset.label}<span className="ml-auto pl-4 text-xs text-muted-foreground">{snoozeTime(preset.until)}</span></DropdownMenuItem>)}
+		<DropdownMenuItem onClick={() => onSnooze(new Date(snoozeForever))}>Until I wake it</DropdownMenuItem>
 		<DropdownMenuSeparator />
 		<DropdownMenuItem onClick={onCustom}>Custom…</DropdownMenuItem>
 	</>;
@@ -96,7 +97,7 @@ export function CustomSnoozeDialog({ open, onOpenChange, onSnooze }: { open: boo
 					<div className="flex-1"><Select label="Snooze unit" value={unit} onValueChange={value => setUnit(value as typeof unit)} options={[{ value: "minutes", label: "Minutes" }, { value: "hours", label: "Hours" }, { value: "days", label: "Days" }]} /></div></div>}
 			<DialogFooter>
 				{/* The everyday choices live in Settings, so changing them is one click from here. */}
-				<span className="sm:mr-auto"><SettingsButton variant="ghost" onClick={() => { onOpenChange(false); openSettings("threads"); }}><Settings />Edit snooze options</SettingsButton></span>
+				<span className="sm:mr-auto"><SettingsButton variant="ghost" onClick={() => { onOpenChange(false); openSettings("threads"); revealSettingsSection("Snooze options"); }}><Settings />Edit snooze options</SettingsButton></span>
 				<SettingsButton variant="ghost" onClick={() => onOpenChange(false)}>Cancel</SettingsButton><SettingsButton variant="primary" disabled={!valid} onClick={() => { onSnooze(until); onOpenChange(false); }}>Snooze</SettingsButton></DialogFooter>
 		</DialogContent>
 	</Dialog>;
@@ -187,7 +188,8 @@ export function BulkMenuItems({ tasks, scope, onDone }: { tasks: TaskOverview[];
 		<DropdownMenuItem disabled={!settleable.length} onClick={() => each(settleable, task => actions.settle(task, scope))}><CircleCheck />Settle ({settleable.length})</DropdownMenuItem>
 		<DropdownMenuSub>
 			<DropdownMenuSubTrigger disabled={!snoozable}><Clock />Snooze ({tasks.length})</DropdownMenuSubTrigger>
-			<DropdownMenuSubContent className="w-56">{snoozePresets(new Date(), presets).map(preset => <DropdownMenuItem key={preset.id} onClick={() => each(tasks, task => actions.snooze(task, preset.until, scope))}>{preset.label}<span className="ml-auto pl-4 text-xs text-muted-foreground">{snoozeTime(preset.until)}</span></DropdownMenuItem>)}</DropdownMenuSubContent>
+			<DropdownMenuSubContent className="w-56">{snoozePresets(new Date(), presets).map(preset => <DropdownMenuItem key={preset.id} onClick={() => each(tasks, task => actions.snooze(task, preset.until, scope))}>{preset.label}<span className="ml-auto pl-4 text-xs text-muted-foreground">{snoozeTime(preset.until)}</span></DropdownMenuItem>)}
+				<DropdownMenuItem onClick={() => each(tasks, task => actions.snooze(task, new Date(snoozeForever), scope))}>Until I wake it</DropdownMenuItem></DropdownMenuSubContent>
 		</DropdownMenuSub>
 		<DropdownMenuItem disabled={!finished.length} onClick={() => each(finished, task => actions.markUnread(task))}><Mail />Mark unread ({finished.length})</DropdownMenuItem>
 		<ThreadGroupItems tasks={tasks} onDone={onDone} />

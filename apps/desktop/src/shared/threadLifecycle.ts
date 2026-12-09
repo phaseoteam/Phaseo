@@ -46,6 +46,13 @@ export function raisedHand(thread: ThreadLifecycle) {
 	return time(thread.lastCompletedAt) > since;
 }
 
+/**
+ * "Until I wake it": a snooze with no end, stored as the last day of year 9999 so every "is it still snoozed" check
+ * keeps working unchanged. Waking it, pinning it or the chat needing you brings it back, as with any snooze.
+ */
+export const snoozeForever = "9999-12-31T00:00:00.000Z";
+export const isSnoozedForever = (until?: string) => Boolean(until) && time(until) >= Date.parse(snoozeForever);
+
 export function isSnoozed(thread: ThreadLifecycle, now = Date.now()) {
 	return Boolean(thread.snoozedUntil) && time(thread.snoozedUntil) > now && !raisedHand(thread);
 }

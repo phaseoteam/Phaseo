@@ -4,7 +4,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { WorkspaceStore } from "../main/workspaceStore";
 import { validateCommand } from "./workspace";
-import { autoSettleAt, hasWoken, isSnoozed, isUnread, settleBlocker, shortDuration, sidebarSection, snoozePresets, type ThreadLifecycle } from "./threadLifecycle";
+import { snoozeForever } from "./threadLifecycle";
+import { autoSettleAt, hasWoken, isSnoozed, isSnoozedForever, isUnread, settleBlocker, shortDuration, sidebarSection, snoozePresets, type ThreadLifecycle } from "./threadLifecycle";
 import { codeSections, nextAfterParking } from "../renderer/shell/codeThreads";
 import type { TaskOverview } from "./workspaceOverview";
 
@@ -13,6 +14,14 @@ const iso = (offset: number) => new Date(now + offset).toISOString();
 const thread = (patch: Partial<ThreadLifecycle> = {}): ThreadLifecycle => ({ pinned: false, archived: false, status: "completed", createdAt: iso(-10 * day), updatedAt: iso(-10 * day), approvalsCount: 0, answersCount: 0, ...patch });
 
 describe("Code chat lifecycle", () => {
+	it("keeps a snooze with no end until it is woken, and still brings it back when the chat needs you", () => {
+		expect(isSnoozedForever(snoozeForever)).toBe(true);
+		expect(isSnoozedForever(iso(day))).toBe(false);
+		expect(isSnoozed(thread({ snoozedUntil: snoozeForever, snoozedAt: iso(-day) }), Date.now() + 50 * 365 * day)).toBe(true);
+		expect(validateCommand({ type: "snooze", id: "t", until: snoozeForever })).toBeTruthy();
+		expect(isSnoozed(thread({ snoozedUntil: snoozeForever, snoozedAt: iso(-day), approvalsCount: 1 }))).toBe(false);
+	});
+
 	it("refuses to settle a chat that is running, waiting on the person or has a queued message", () => {
 		expect(settleBlocker(thread({ status: "running" }))).toMatch("still running");
 		expect(settleBlocker(thread({ approvalsCount: 1 }))).toMatch("approval or question");

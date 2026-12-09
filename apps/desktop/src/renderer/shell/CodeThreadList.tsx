@@ -7,7 +7,7 @@ import { ContextMenu } from "@base-ui/react/context-menu";
 import { AlarmClock, AlarmClockOff, Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleDotDashed, Clock, FolderPlus, GitBranch, MessageCircleQuestion, Pin, PinOff, Plus, Settings, ShieldQuestion, Trash2, Undo2 } from "lucide-react";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { useRemoveProject } from "../settings/removeProject";
-import { hasWoken, isUnread, settleBlocker, shortDuration } from "../../shared/threadLifecycle";
+import { hasWoken, isSnoozedForever, isUnread, settleBlocker, shortDuration } from "../../shared/threadLifecycle";
 import type { TaskOverview } from "../../shared/workspaceOverview";
 import { errorText, useWorkspace } from "../app/workspace";
 import { TagDots } from "../components/Tags";
@@ -130,7 +130,7 @@ function SlimRow({ task, now, kind, scope, onScope, member }: { task: TaskOvervi
 	const [deleting, setDeleting] = useState(false);
 	const selected = task.id === selectedId;
 	const project = overview.projects.find(value => value.id === task.projectId);
-	const when = kind === "snoozed" ? shortDuration(Date.parse(task.snoozedUntil!) - now) : shortDuration(now - Date.parse(task.settledAt ?? task.updatedAt));
+	const when = kind === "snoozed" ? isSnoozedForever(task.snoozedUntil) ? "No end" : shortDuration(Date.parse(task.snoozedUntil!) - now) : shortDuration(now - Date.parse(task.settledAt ?? task.updatedAt));
 	const action = kind === "snoozed" ? "Wake chat now" : "Un-settle chat";
 	return <ContextMenu.Root>
 		<ContextMenu.Trigger render={<div role="button" tabIndex={0} aria-current={selected ? "page" : undefined} onPointerEnter={() => prefetchTask(task.id)} onClick={() => select(task.id)} onKeyDown={event => { if (event.key === "Enter") select(task.id); }} />}
