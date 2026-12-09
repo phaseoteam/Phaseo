@@ -41,7 +41,7 @@ export function OrbitConnections({ orbit, run }: { orbit: Orbit; run: Run }) {
 					</label>
 				</div>
 				{status?.state === "failed" && status.error && <p title={status.error} className="line-clamp-2 break-all text-2xs text-destructive">{status.error}</p>}
-				{watches.filter(watch => watch.kind === "resource").map(watch => <div key={watch.id} className="group flex items-start gap-1.5 text-xs">
+				{watches.filter(watch => watch.kind !== "messages").map(watch => <div key={watch.id} className="group flex items-start gap-1.5 text-xs">
 					<p className="min-w-0 flex-1"><span className="break-all">{watchLabel(watch, server.name).replace(`${server.name}: `, "")}</span>{watch.note && <span className="block text-2xs text-muted-foreground">{watch.note}</span>}</p>
 					<button type="button" aria-label="Stop watching" title="Stop watching" onClick={() => void run({ type: "unwatch", id: orbit.id, watchId: watch.id })} className="grid size-5 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"><X className="size-3" /></button>
 				</div>)}

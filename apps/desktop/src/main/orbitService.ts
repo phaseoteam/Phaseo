@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { WorkspaceRuntime } from "./workspaceRuntime";
 import type { OrbitAgentTools, OrbitAsk, OrbitPlanUpdate, OrbitServer, OrbitWatchRequest } from "../shared/orchestration";
-import { checkInLabel, defaultOrbitAvatar, orbitAvatarOf, validateOrbitCommand, orbitAnswerMessage, orbitLimits, orbitPrompt, orbitTeammateMessage, watchLabel, type Orbit, type OrbitCommand, type OrbitCreate, type OrbitRequest, type OrbitWatchInput } from "../shared/orbits";
+import { checkInLabel, defaultOrbitAvatar, eventArguments, orbitAvatarOf, validateOrbitCommand, orbitAnswerMessage, orbitLimits, orbitPrompt, orbitTeammateMessage, watchLabel, type Orbit, type OrbitCommand, type OrbitCreate, type OrbitRequest, type OrbitWatchInput } from "../shared/orbits";
 import { mcpInOrbitScope, type McpConnection } from "../shared/mcp";
 import type { Task } from "../shared/workspace";
 import { OrbitWatcher, type OrbitTransportFactory, type OrbitWatcherTiming } from "./orbitWatcher";
@@ -40,6 +40,11 @@ export class OrbitService {
 				return true;
 			},
 			changed: () => this.onChange(),
+			// Not a change the renderer shows, so no onChange.
+			saveCursor: (orbitId, watchId, cursor) => {
+				if (!this.store.list().some(value => value.id === orbitId)) return;
+				this.store.update(orbitId, value => { const watch = value.watches?.find(item => item.id === watchId); if (watch) watch.cursor = cursor; });
+			},
 		}, options.mcpTransport, options.watchTiming);
 		void this.watcher.reconcile();
 	}
@@ -58,8 +63,13 @@ export class OrbitService {
 		if (!server) throw new Error("That MCP server is not connected to this Orbit, or is turned off.");
 		const { result: watch } = this.store.update(orbit.id, value => {
 			const watches = value.watches ?? [];
-			const same = watches.find(item => item.connectionId === input.connectionId && item.kind === input.kind && (input.kind === "resource" ? item.kind === "resource" && item.uri === input.uri : true));
-			if (same) { Object.assign(same, input); return same; }
+			const same = watches.find(item => item.connectionId === input.connectionId && item.kind === input.kind && (input.kind === "resource" ? item.kind === "resource" && item.uri === input.uri : input.kind === "event" ? item.kind === "event" && item.name === input.name : true));
+			if (same) {
+				// Other arguments are another stream of events, so it starts from now rather than the old position.
+				if (same.kind === "event" && input.kind === "event" && JSON.stringify(same.arguments ?? {}) !== JSON.stringify(input.arguments ?? {})) { delete same.cursor; delete same.arguments; }
+				Object.assign(same, input);
+				return same;
+			}
 			if (watches.length >= orbitLimits.watches) throw new Error(`An Orbit watches at most ${orbitLimits.watches} things. Remove one first.`);
 			const created = { ...input, id: randomUUID().slice(0, 8), createdAt: now() };
 			value.watches = [...watches, created];
@@ -236,7 +246,8 @@ export class OrbitService {
 				const current = this.store.get(orbit.id), servers = this.servers(current), name = request.server.trim().toLowerCase();
 				const server = servers.find(connection => connection.name.toLowerCase() === name);
 				if (!server) throw new Error(`No MCP server named "${request.server}" is connected to you. Connected: ${servers.map(connection => connection.name).join(", ") || "none (the person adds them in your details, under Connections)"}.`);
-				const input: OrbitWatchInput = request.uri ? { connectionId: server.id, kind: "resource", uri: request.uri, ...request.note ? { note: request.note } : {} } : { connectionId: server.id, kind: "messages", level: request.level ?? "warning", ...request.note ? { note: request.note } : {} };
+				const note = request.note ? { note: request.note } : {};
+				const input: OrbitWatchInput = request.event ? { connectionId: server.id, kind: "event", name: request.event, ...eventArguments(request.arguments), ...note } : request.uri ? { connectionId: server.id, kind: "resource", uri: request.uri, ...note } : { connectionId: server.id, kind: "messages", level: request.level ?? "warning", ...note };
 				const { watch } = await this.addWatch(current, input);
 				this.onChange();
 				const status = this.watcher.status(current.id)[server.id], problem = this.watcher.problem(current.id, watch.id);
@@ -246,10 +257,11 @@ export class OrbitService {
 					this.removeWatch(current, watch.id); this.onChange();
 					throw new Error(`${problem}${known.length ? ` Resources it lists: ${known.join(", ")}.` : ""}`);
 				}
-				// Log alerts only cover warnings and errors: point at the resources that change when something new arrives.
+				// Log alerts only cover warnings and errors: point at the events, or resources, that say when something new arrives.
 				if (input.kind === "messages") {
 					const connection = (await this.runtime.resolvedMcpConnections(current.projectId, undefined, undefined, current.id).catch(() => [])).find(item => item.id === server.id && item.enabled);
 					const offers = connection ? await this.watcher.offers(current, connection).catch(() => undefined) : undefined;
+					if (offers?.events?.length) return { id: watch.id, watching: watchLabel(watch, server.name), note: `This only wakes you for the server's ${input.level} messages. To be woken when something happens (new mail, a new item), also watch one of its events with event: ${offers.events.slice(0, 10).map(event => event.name).join(", ")}.` };
 					if (offers?.subscriptions && offers.resources.length) return { id: watch.id, watching: watchLabel(watch, server.name), note: `This only wakes you for the server's ${input.level} messages. To be woken when something changes (new mail, a new item), also watch one of its resources with uri: ${offers.resources.slice(0, 10).map(resource => resource.name ? `${resource.uri} (${resource.name})` : resource.uri).join(", ")}.` };
 				}
 				return { id: watch.id, watching: watchLabel(watch, server.name) };
