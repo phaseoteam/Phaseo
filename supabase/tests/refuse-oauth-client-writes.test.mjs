@@ -174,6 +174,10 @@ try {
     grant execute on all functions in schema auth to anon, authenticated, service_role;
     grant usage on schema public to anon, authenticated, service_role;
     create function public.mfa_satisfied() returns boolean language sql stable as $$ select true $$;
+    -- approve_workspace_join_request also asks for "Confirm it's you" before a members change; here the
+    -- settings don't ask (step-up-actions.test.mjs covers the check).
+    create function public.step_up_required(uuid, uuid, text) returns boolean language sql stable as $$ select false $$;
+    create function public.step_up_session_confirmed() returns boolean language sql stable as $$ select true $$;
     create type public.workspace_role as enum ('owner', 'admin', 'member');
     create type public.join_request_status as enum ('pending', 'approved', 'denied', 'cancelled');
     create table public.workspace_members (workspace_id uuid, user_id uuid, role public.workspace_role, note text,
