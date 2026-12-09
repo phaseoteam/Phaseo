@@ -1395,7 +1395,9 @@
 			"seedRandom": "Zufällig",
 			"seedPickRandom": "Zufälligen Seed wählen",
 			"optionOn": "An",
-			"optionOff": "Aus"
+			"optionOff": "Aus",
+			"svgAuthorModel": "Modell, das das SVG schreibt",
+			"svgAuthorHint": "Dieses OpenAI-Modell schreibt das SVG aus dem erzeugten Bild. Seine Tokens werden zu seinen eigenen Preisen zusätzlich zum Bild berechnet."
 		},
 		"selectModelForRoom": "Modell auswählen",
 		"realtimeFlagTitle": "Echtzeit-Sprachfunktion ist eingeschränkt",

@@ -1395,7 +1395,9 @@
 			"seedRandom": "عشوائية",
 			"seedPickRandom": "اختيار بذرة عشوائية",
 			"optionOn": "تشغيل",
-			"optionOff": "إيقاف"
+			"optionOff": "إيقاف",
+			"svgAuthorModel": "النموذج الذي يكتب SVG",
+			"svgAuthorHint": "يكتب نموذج OpenAI هذا ملف SVG من الصورة المُنشأة. تُحتسب رموزه بأسعاره الخاصة، إضافةً إلى سعر الصورة."
 		},
 		"selectModelForRoom": "اختيار نموذج",
 		"realtimeFlagTitle": "الصوت الفوري مقيّد",

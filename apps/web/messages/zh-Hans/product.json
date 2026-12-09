@@ -1395,7 +1395,9 @@
 			"seedRandom": "随机",
 			"seedPickRandom": "随机选择种子",
 			"optionOn": "开",
-			"optionOff": "关"
+			"optionOff": "关",
+			"svgAuthorModel": "编写 SVG 的模型",
+			"svgAuthorHint": "此 OpenAI 模型根据生成的图像编写 SVG。其令牌按该模型自己的价格计费，另加图像费用。"
 		},
 		"selectModelForRoom": "选择模型",
 		"realtimeFlagTitle": "实时语音功能受限",

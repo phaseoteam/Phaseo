@@ -1395,7 +1395,9 @@
 			"seedRandom": "ランダム",
 			"seedPickRandom": "ランダムなシードを選ぶ",
 			"optionOn": "オン",
-			"optionOff": "オフ"
+			"optionOff": "オフ",
+			"svgAuthorModel": "SVG を書くモデル",
+			"svgAuthorHint": "この OpenAI モデルが生成画像から SVG を書きます。そのトークンは画像とは別に、このモデルの料金で課金されます。"
 		},
 		"selectModelForRoom": "モデルを選択",
 		"realtimeFlagTitle": "リアルタイム音声は制限されています",
