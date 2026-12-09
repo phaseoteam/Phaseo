@@ -21,7 +21,7 @@
     "@modelcontextprotocol/server": "2.3.1",
     "@phaseo/app-kit": "workspace:*",
     "agents": "0.20.1",
-    "lucide-react": "^1.17.0",
+    "lucide-react": "^1.86.0",
     "zod": "^4.6.7",
     "react": "19.3.0",
     "react-dom": "19.3.0"
