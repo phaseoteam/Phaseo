@@ -4614,6 +4614,12 @@ public sealed class Guardrail
 	[JsonPropertyName("privacy_enable_paid_may_train")]
 	public bool? PrivacyEnablePaidMayTrain { get; set; }
 
+	[JsonPropertyName("privacy_enable_safety_retention")]
+	public bool? PrivacyEnableSafetyRetention { get; set; }
+
+	[JsonPropertyName("privacy_zdr_allow_safety_retention")]
+	public bool? PrivacyZdrAllowSafetyRetention { get; set; }
+
 	[JsonPropertyName("privacy_zdr_only")]
 	public bool? PrivacyZdrOnly { get; set; }
 
@@ -4677,6 +4683,12 @@ public sealed class GuardrailCreateRequest
 
 	[JsonPropertyName("privacyEnablePaidMayTrain")]
 	public bool? PrivacyEnablePaidMayTrain { get; set; }
+
+	[JsonPropertyName("privacyEnableSafetyRetention")]
+	public bool? PrivacyEnableSafetyRetention { get; set; }
+
+	[JsonPropertyName("privacyZdrAllowSafetyRetention")]
+	public bool? PrivacyZdrAllowSafetyRetention { get; set; }
 
 	[JsonPropertyName("privacyZdrOnly")]
 	public bool? PrivacyZdrOnly { get; set; }
@@ -4856,6 +4868,12 @@ public sealed class GuardrailPolicyInput
 	[JsonPropertyName("privacyEnablePaidMayTrain")]
 	public bool? PrivacyEnablePaidMayTrain { get; set; }
 
+	[JsonPropertyName("privacyEnableSafetyRetention")]
+	public bool? PrivacyEnableSafetyRetention { get; set; }
+
+	[JsonPropertyName("privacyZdrAllowSafetyRetention")]
+	public bool? PrivacyZdrAllowSafetyRetention { get; set; }
+
 	[JsonPropertyName("privacyZdrOnly")]
 	public bool? PrivacyZdrOnly { get; set; }
 
@@ -4927,6 +4945,12 @@ public sealed class GuardrailUpdateRequest
 
 	[JsonPropertyName("privacyEnablePaidMayTrain")]
 	public bool? PrivacyEnablePaidMayTrain { get; set; }
+
+	[JsonPropertyName("privacyEnableSafetyRetention")]
+	public bool? PrivacyEnableSafetyRetention { get; set; }
+
+	[JsonPropertyName("privacyZdrAllowSafetyRetention")]
+	public bool? PrivacyZdrAllowSafetyRetention { get; set; }
 
 	[JsonPropertyName("privacyZdrOnly")]
 	public bool? PrivacyZdrOnly { get; set; }
@@ -11755,6 +11779,12 @@ public sealed class WorkspaceSettings
 	[JsonPropertyName("privacy_enable_paid_may_train")]
 	public bool? PrivacyEnablePaidMayTrain { get; set; }
 
+	[JsonPropertyName("privacy_enable_safety_retention")]
+	public bool? PrivacyEnableSafetyRetention { get; set; }
+
+	[JsonPropertyName("privacy_zdr_allow_safety_retention")]
+	public bool? PrivacyZdrAllowSafetyRetention { get; set; }
+
 	[JsonPropertyName("privacy_zdr_only")]
 	public bool? PrivacyZdrOnly { get; set; }
 
@@ -11831,6 +11861,12 @@ public sealed class WorkspaceSettingsUpdateRequest
 
 	[JsonPropertyName("privacy_enable_paid_may_train")]
 	public bool? PrivacyEnablePaidMayTrain { get; set; }
+
+	[JsonPropertyName("privacy_enable_safety_retention")]
+	public bool? PrivacyEnableSafetyRetention { get; set; }
+
+	[JsonPropertyName("privacy_zdr_allow_safety_retention")]
+	public bool? PrivacyZdrAllowSafetyRetention { get; set; }
 
 	[JsonPropertyName("privacy_zdr_only")]
 	public bool? PrivacyZdrOnly { get; set; }

@@ -11,6 +11,8 @@ export interface GuardrailResponse {
     privacy_enable_free_may_train?: boolean | null;
     privacy_enable_input_output_logging?: boolean | null;
     privacy_enable_paid_may_train?: boolean | null;
+    privacy_enable_safety_retention?: boolean | null;
+    privacy_zdr_allow_safety_retention?: boolean | null;
     privacy_zdr_only?: boolean | null;
     prompt_injection_action?: "flag" | "block" | null;
     prompt_injection_enabled?: boolean | null;

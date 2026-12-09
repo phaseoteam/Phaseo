@@ -1523,6 +1523,7 @@
 			"zeroDataRetention": "Zero data retention",
 			"policyTiers": {
 				"private": "Private",
+				"safety": "Safety retention",
 				"logs": "Logs",
 				"trains": "Trains",
 				"mixed": "Varies by mapping",
@@ -1530,6 +1531,7 @@
 			},
 			"policySummaries": {
 				"private": "The provider doesn't keep your prompts after the request or train on them.",
+				"safety": "The provider keeps prompts only for safety and abuse checks, for a limited time, and doesn't train on them.",
 				"logs": "The provider may keep prompts for a while, for example for abuse checks, but doesn't train on them.",
 				"trains": "The provider may use your prompts or outputs to train or improve its models.",
 				"mixed": "The policy differs between this provider's routes.",
@@ -1784,6 +1786,7 @@
 		"sortMostFreeModels": "Most free models",
 		"sortNameAscending": "Name (A–Z)",
 		"dataPolicyPrivate": "Private",
+		"dataPolicySafety": "Safety retention",
 		"dataPolicyLogs": "Logs",
 		"dataPolicyTrains": "Trains",
 		"yes": "Yes",

@@ -2714,6 +2714,10 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] privacy_enable_paid_may_train
     #   @return [Boolean, nil]
+    # @!attribute [rw] privacy_enable_safety_retention
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacy_zdr_allow_safety_retention
+    #   @return [Boolean, nil]
     # @!attribute [rw] privacy_zdr_only
     #   @return [Boolean, nil]
     # @!attribute [rw] prompt_injection_action
@@ -2736,7 +2740,7 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] workspace_id
     #   @return [String]
-    Guardrail = Struct.new(:allowed_api_model_ids, :created_at, :description, :enabled, :id, :model_restriction_mode, :name, :privacy_enable_free_may_publish_prompts, :privacy_enable_free_may_train, :privacy_enable_input_output_logging, :privacy_enable_paid_may_train, :privacy_zdr_only, :prompt_injection_action, :prompt_injection_enabled, :provider_restriction_enforce_allowed, :provider_restriction_mode, :provider_restriction_provider_ids, :sensitive_info_default_action, :sensitive_info_enabled, :sensitive_info_rules, :updated_at, :workspace_id, keyword_init: true)
+    Guardrail = Struct.new(:allowed_api_model_ids, :created_at, :description, :enabled, :id, :model_restriction_mode, :name, :privacy_enable_free_may_publish_prompts, :privacy_enable_free_may_train, :privacy_enable_input_output_logging, :privacy_enable_paid_may_train, :privacy_enable_safety_retention, :privacy_zdr_allow_safety_retention, :privacy_zdr_only, :prompt_injection_action, :prompt_injection_enabled, :provider_restriction_enforce_allowed, :provider_restriction_mode, :provider_restriction_provider_ids, :sensitive_info_default_action, :sensitive_info_enabled, :sensitive_info_rules, :updated_at, :workspace_id, keyword_init: true)
     # @!attribute [rw] allowedApiModelIds
     #   @return [Array<String>, nil]
     # @!attribute [rw] description
@@ -2754,6 +2758,10 @@ module Phaseo
     # @!attribute [rw] privacyEnableInputOutputLogging
     #   @return [Boolean, nil]
     # @!attribute [rw] privacyEnablePaidMayTrain
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacyEnableSafetyRetention
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacyZdrAllowSafetyRetention
     #   @return [Boolean, nil]
     # @!attribute [rw] privacyZdrOnly
     #   @return [Boolean, nil]
@@ -2773,7 +2781,7 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] sensitiveInfoRules
     #   @return [Array<Hash{String => Object}>, nil]
-    GuardrailCreateRequest = Struct.new(:allowedApiModelIds, :description, :enabled, :modelRestrictionMode, :name, :privacyEnableFreeMayPublishPrompts, :privacyEnableFreeMayTrain, :privacyEnableInputOutputLogging, :privacyEnablePaidMayTrain, :privacyZdrOnly, :promptInjectionAction, :promptInjectionEnabled, :providerRestrictionEnforceAllowed, :providerRestrictionMode, :providerRestrictionProviderIds, :sensitiveInfoDefaultAction, :sensitiveInfoEnabled, :sensitiveInfoRules, keyword_init: true)
+    GuardrailCreateRequest = Struct.new(:allowedApiModelIds, :description, :enabled, :modelRestrictionMode, :name, :privacyEnableFreeMayPublishPrompts, :privacyEnableFreeMayTrain, :privacyEnableInputOutputLogging, :privacyEnablePaidMayTrain, :privacyEnableSafetyRetention, :privacyZdrAllowSafetyRetention, :privacyZdrOnly, :promptInjectionAction, :promptInjectionEnabled, :providerRestrictionEnforceAllowed, :providerRestrictionMode, :providerRestrictionProviderIds, :sensitiveInfoDefaultAction, :sensitiveInfoEnabled, :sensitiveInfoRules, keyword_init: true)
     # @!attribute [rw] deleted
     #   @return [String]
     GuardrailDeleteResponse = Struct.new(:deleted, keyword_init: true)
@@ -2852,6 +2860,10 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] privacyEnablePaidMayTrain
     #   @return [Boolean, nil]
+    # @!attribute [rw] privacyEnableSafetyRetention
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacyZdrAllowSafetyRetention
+    #   @return [Boolean, nil]
     # @!attribute [rw] privacyZdrOnly
     #   @return [Boolean, nil]
     # @!attribute [rw] promptInjectionAction
@@ -2870,7 +2882,7 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] sensitiveInfoRules
     #   @return [Array<Hash{String => Object}>, nil]
-    GuardrailPolicyInput = Struct.new(:allowedApiModelIds, :description, :enabled, :modelRestrictionMode, :name, :privacyEnableFreeMayPublishPrompts, :privacyEnableFreeMayTrain, :privacyEnableInputOutputLogging, :privacyEnablePaidMayTrain, :privacyZdrOnly, :promptInjectionAction, :promptInjectionEnabled, :providerRestrictionEnforceAllowed, :providerRestrictionMode, :providerRestrictionProviderIds, :sensitiveInfoDefaultAction, :sensitiveInfoEnabled, :sensitiveInfoRules, keyword_init: true)
+    GuardrailPolicyInput = Struct.new(:allowedApiModelIds, :description, :enabled, :modelRestrictionMode, :name, :privacyEnableFreeMayPublishPrompts, :privacyEnableFreeMayTrain, :privacyEnableInputOutputLogging, :privacyEnablePaidMayTrain, :privacyEnableSafetyRetention, :privacyZdrAllowSafetyRetention, :privacyZdrOnly, :promptInjectionAction, :promptInjectionEnabled, :providerRestrictionEnforceAllowed, :providerRestrictionMode, :providerRestrictionProviderIds, :sensitiveInfoDefaultAction, :sensitiveInfoEnabled, :sensitiveInfoRules, keyword_init: true)
     # @!attribute [rw] removed_count
     #   @return [Integer]
     GuardrailRemoveResponse = Struct.new(:removed_count, keyword_init: true)
@@ -2895,6 +2907,10 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] privacyEnablePaidMayTrain
     #   @return [Boolean, nil]
+    # @!attribute [rw] privacyEnableSafetyRetention
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacyZdrAllowSafetyRetention
+    #   @return [Boolean, nil]
     # @!attribute [rw] privacyZdrOnly
     #   @return [Boolean, nil]
     # @!attribute [rw] promptInjectionAction
@@ -2913,7 +2929,7 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] sensitiveInfoRules
     #   @return [Array<Hash{String => Object}>, nil]
-    GuardrailUpdateRequest = Struct.new(:allowedApiModelIds, :description, :enabled, :modelRestrictionMode, :name, :privacyEnableFreeMayPublishPrompts, :privacyEnableFreeMayTrain, :privacyEnableInputOutputLogging, :privacyEnablePaidMayTrain, :privacyZdrOnly, :promptInjectionAction, :promptInjectionEnabled, :providerRestrictionEnforceAllowed, :providerRestrictionMode, :providerRestrictionProviderIds, :sensitiveInfoDefaultAction, :sensitiveInfoEnabled, :sensitiveInfoRules, keyword_init: true)
+    GuardrailUpdateRequest = Struct.new(:allowedApiModelIds, :description, :enabled, :modelRestrictionMode, :name, :privacyEnableFreeMayPublishPrompts, :privacyEnableFreeMayTrain, :privacyEnableInputOutputLogging, :privacyEnablePaidMayTrain, :privacyEnableSafetyRetention, :privacyZdrAllowSafetyRetention, :privacyZdrOnly, :promptInjectionAction, :promptInjectionEnabled, :providerRestrictionEnforceAllowed, :providerRestrictionMode, :providerRestrictionProviderIds, :sensitiveInfoDefaultAction, :sensitiveInfoEnabled, :sensitiveInfoRules, keyword_init: true)
     # @!attribute [rw] user_ids
     #   @return [Array<String>]
     GuardrailUserIdsRequest = Struct.new(:user_ids, keyword_init: true)
@@ -6887,6 +6903,10 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] privacy_enable_paid_may_train
     #   @return [Boolean, nil]
+    # @!attribute [rw] privacy_enable_safety_retention
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacy_zdr_allow_safety_retention
+    #   @return [Boolean, nil]
     # @!attribute [rw] privacy_zdr_only
     #   @return [Boolean, nil]
     # @!attribute [rw] provider_restriction_enforce_allowed
@@ -6907,7 +6927,7 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] workspace_id
     #   @return [String]
-    WorkspaceSettings = Struct.new(:alpha_channel_enabled, :beta_channel_enabled, :byok_fallback_enabled, :io_logging_enabled, :io_logging_include_provider_payloads, :model_successor_max_price_increase_percent, :model_successor_price_policy, :model_successor_redirect_enabled, :privacy_enable_free_may_publish_prompts, :privacy_enable_free_may_train, :privacy_enable_input_output_logging, :privacy_enable_paid_may_train, :privacy_zdr_only, :provider_restriction_enforce_allowed, :provider_restriction_mode, :provider_restriction_provider_ids, :response_healing_enabled, :response_healing_locked, :response_healing_mode, :routing_mode, :updated_at, :workspace_id, keyword_init: true)
+    WorkspaceSettings = Struct.new(:alpha_channel_enabled, :beta_channel_enabled, :byok_fallback_enabled, :io_logging_enabled, :io_logging_include_provider_payloads, :model_successor_max_price_increase_percent, :model_successor_price_policy, :model_successor_redirect_enabled, :privacy_enable_free_may_publish_prompts, :privacy_enable_free_may_train, :privacy_enable_input_output_logging, :privacy_enable_paid_may_train, :privacy_enable_safety_retention, :privacy_zdr_allow_safety_retention, :privacy_zdr_only, :provider_restriction_enforce_allowed, :provider_restriction_mode, :provider_restriction_provider_ids, :response_healing_enabled, :response_healing_locked, :response_healing_mode, :routing_mode, :updated_at, :workspace_id, keyword_init: true)
     # @!attribute [rw] data
     #   @return [Hash{String => Object}]
     WorkspaceSettingsResponse = Struct.new(:data, keyword_init: true)
@@ -6935,6 +6955,10 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] privacy_enable_paid_may_train
     #   @return [Boolean, nil]
+    # @!attribute [rw] privacy_enable_safety_retention
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacy_zdr_allow_safety_retention
+    #   @return [Boolean, nil]
     # @!attribute [rw] privacy_zdr_only
     #   @return [Boolean, nil]
     # @!attribute [rw] provider_restriction_enforce_allowed
@@ -6951,7 +6975,7 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] routing_mode
     #   @return [String, nil]
-    WorkspaceSettingsUpdateRequest = Struct.new(:alpha_channel_enabled, :beta_channel_enabled, :byok_fallback_enabled, :io_logging_enabled, :io_logging_include_provider_payloads, :model_successor_max_price_increase_percent, :model_successor_price_policy, :model_successor_redirect_enabled, :privacy_enable_free_may_publish_prompts, :privacy_enable_free_may_train, :privacy_enable_input_output_logging, :privacy_enable_paid_may_train, :privacy_zdr_only, :provider_restriction_enforce_allowed, :provider_restriction_mode, :provider_restriction_provider_ids, :response_healing_enabled, :response_healing_locked, :response_healing_mode, :routing_mode, keyword_init: true)
+    WorkspaceSettingsUpdateRequest = Struct.new(:alpha_channel_enabled, :beta_channel_enabled, :byok_fallback_enabled, :io_logging_enabled, :io_logging_include_provider_payloads, :model_successor_max_price_increase_percent, :model_successor_price_policy, :model_successor_redirect_enabled, :privacy_enable_free_may_publish_prompts, :privacy_enable_free_may_train, :privacy_enable_input_output_logging, :privacy_enable_paid_may_train, :privacy_enable_safety_retention, :privacy_zdr_allow_safety_retention, :privacy_zdr_only, :provider_restriction_enforce_allowed, :provider_restriction_mode, :provider_restriction_provider_ids, :response_healing_enabled, :response_healing_locked, :response_healing_mode, :routing_mode, keyword_init: true)
     WorkspaceSpendAttribution = Object
     WorkspaceSpendReportCadence = Object
     WorkspaceSpendReportIncludeAdmins = Object

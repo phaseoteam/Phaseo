@@ -24,6 +24,7 @@ begin
       workspace_id, name, description, kind, enabled, is_workspace_baseline,
       privacy_enable_paid_may_train, privacy_enable_free_may_train, privacy_enable_free_may_publish_prompts,
       privacy_enable_input_output_logging, privacy_zdr_only,
+      privacy_enable_safety_retention, privacy_zdr_allow_safety_retention,
       provider_restriction_mode, provider_restriction_provider_ids, provider_restriction_enforce_allowed,
       model_restriction_mode, allowed_api_model_ids)
     select
@@ -31,6 +32,7 @@ begin
       coalesce(s.privacy_enable_paid_may_train, true), coalesce(s.privacy_enable_free_may_train, true),
       coalesce(s.privacy_enable_free_may_publish_prompts, true), coalesce(s.privacy_enable_input_output_logging, true),
       coalesce(s.privacy_zdr_only, false),
+      coalesce(s.privacy_enable_safety_retention, true), coalesce(s.privacy_zdr_allow_safety_retention, false),
       coalesce(s.provider_restriction_mode, 'none'), coalesce(s.provider_restriction_provider_ids, '{}'),
       coalesce(s.provider_restriction_enforce_allowed, false),
       coalesce(s.model_restriction_mode, 'none'), coalesce(s.model_restriction_model_ids, '{}')

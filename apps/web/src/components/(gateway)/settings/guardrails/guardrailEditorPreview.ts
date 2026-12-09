@@ -54,6 +54,7 @@ export function buildModelAvailabilityReason(args: {
 		if (reasonCode === "data_policy_unknown") return args.translate("availabilityDataPolicyUnknown");
 		if (reasonCode === "data_policy_unverified") return args.translate("availabilityDataPolicyUnverified");
 		if (reasonCode === "logging_disabled") return args.translate("availabilityLoggingDisabled");
+		if (reasonCode === "safety_retention_disabled") return args.translate("availabilitySafetyRetentionDisabled");
 		if (reasonCode === "training_disabled") return args.translate("availabilityTrainingDisabled");
 		if (reasonCode === "provider_restriction") return args.translate("availabilityProviderRestriction");
 	}
@@ -126,7 +127,7 @@ export type PreviewModelProviderState = {
 	providerId: string;
 	accessible: boolean;
 	reason: string;
-	reasonCode: "available" | "provider_restriction" | "model_restriction" | "zdr_required" | "data_policy_unknown" | "data_policy_unverified" | "logging_disabled" | "training_disabled";
+	reasonCode: "available" | "provider_restriction" | "model_restriction" | "zdr_required" | "data_policy_unknown" | "data_policy_unverified" | "logging_disabled" | "safety_retention_disabled" | "training_disabled";
 };
 
 export function buildProviderReason(args: {
@@ -137,6 +138,8 @@ export function buildProviderReason(args: {
 	privacyEnableInputOutputLogging: boolean;
 	privacyEnablePaidMayTrain: boolean;
 	privacyEnableFreeMayTrain: boolean;
+	privacyEnableSafetyRetention?: boolean;
+	privacyZdrAllowSafetyRetention?: boolean;
 	accountProviderAllowed: boolean;
 	accountModelAllowed: boolean;
 }): { reasonCode: PreviewModelProviderState["reasonCode"] } {

@@ -12,6 +12,7 @@ export type ProviderPolicyFilter =
 	| "training:enterprise_no_train"
 	| "training:unknown"
 	| "data_policy:private"
+	| "data_policy:safety"
 	| "data_policy:logs"
 	| "data_policy:trains"
 	| "data_policy:unknown"
@@ -78,6 +79,8 @@ export function matchesProviderPolicy(
 			return !provider.prompt_training_policy || provider.prompt_training_policy === "unknown";
 		case "data_policy:private":
 			return provider.data_policy_tier === "private";
+		case "data_policy:safety":
+			return provider.data_policy_tier === "safety";
 		case "data_policy:logs":
 			return provider.data_policy_tier === "logs";
 		case "data_policy:trains":

@@ -37,7 +37,7 @@ CREATE TABLE "public"."v2_providers" (
   CONSTRAINT "v2_providers_data_policy_confidence_check" CHECK ((data_policy_confidence = ANY (ARRAY['unknown'::text, 'confirmed'::text, 'maybe'::text]))),
   CONSTRAINT "v2_providers_data_policy_contract_mode_check"
     CHECK ((data_policy_contract_mode = ANY (ARRAY['none'::text, 'customer_agreement'::text, 'enterprise_agreement'::text]))),
-  CONSTRAINT "v2_providers_data_policy_tier_check" CHECK ((data_policy_tier = ANY (ARRAY['unknown'::text, 'private'::text, 'logs'::text, 'trains'::text]))),
+  CONSTRAINT "v2_providers_data_policy_tier_check" CHECK ((data_policy_tier = ANY (ARRAY['unknown'::text, 'private'::text, 'safety'::text, 'logs'::text, 'trains'::text]))),
   CONSTRAINT "v2_providers_data_policy_variant_check" CHECK ((data_policy_variant = ANY (ARRAY['standard'::text, 'zdr'::text]))),
   CONSTRAINT "v2_providers_data_retention_days_check" CHECK (((data_retention_days IS NULL) OR (data_retention_days >= 0))),
   CONSTRAINT "v2_providers_lab_slug_fkey" FOREIGN KEY (lab_slug) REFERENCES public.v2_labs(lab_slug) ON DELETE SET NULL,

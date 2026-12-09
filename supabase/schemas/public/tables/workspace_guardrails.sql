@@ -32,6 +32,8 @@ CREATE TABLE "public"."workspace_guardrails" (
   "spend_period"                            text,
   "spend_action"                            text,
   "spend_counting"                          text,
+  "privacy_enable_safety_retention"         boolean                  NOT NULL DEFAULT true,
+  "privacy_zdr_allow_safety_retention"      boolean                  NOT NULL DEFAULT false,
   CONSTRAINT "workspace_guardrails_baseline_kind_check" CHECK (((NOT is_workspace_baseline) OR (kind = 'access'::text))),
   CONSTRAINT "workspace_guardrails_id_workspace_id_key" UNIQUE (id, workspace_id),
   CONSTRAINT "workspace_guardrails_kind_check" CHECK ((kind = ANY (ARRAY['access'::text, 'safety'::text, 'spend'::text, 'rate'::text]))),
@@ -41,13 +43,13 @@ CREATE TABLE "public"."workspace_guardrails" (
   CONSTRAINT "workspace_guardrails_provider_restriction_mode_check" CHECK ((provider_restriction_mode = ANY (ARRAY['none'::text, 'allowlist'::text, 'blocklist'::text]))),
   CONSTRAINT "workspace_guardrails_rate_concurrent_requests_check" CHECK (((rate_concurrent_requests IS NULL) OR (rate_concurrent_requests > 0))),
   CONSTRAINT "workspace_guardrails_rate_counting_check" CHECK (((rate_counting IS NULL) OR (rate_counting = ANY (ARRAY['shared'::text, 'each_key'::text, 'each_end_user'::text])))),
-  CONSTRAINT "workspace_guardrails_rate_kind_check" CHECK ((((kind = 'rate'::text) AND (num_nonnulls(rate_requests_per_minute, rate_tokens_per_minute, rate_concurrent_requests) > 0) AND privacy_enable_paid_may_train AND privacy_enable_free_may_train AND privacy_enable_free_may_publish_prompts AND privacy_enable_input_output_logging AND (NOT privacy_zdr_only) AND (provider_restriction_mode = 'none'::text) AND (model_restriction_mode = 'none'::text) AND (NOT prompt_injection_enabled) AND (NOT sensitive_info_enabled)) OR ((kind <> 'rate'::text) AND (num_nonnulls(rate_requests_per_minute, rate_tokens_per_minute, rate_concurrent_requests, rate_counting) = 0) AND (NOT rate_fail_closed)))),
+  CONSTRAINT "workspace_guardrails_rate_kind_check" CHECK ((((kind = 'rate'::text) AND (num_nonnulls(rate_requests_per_minute, rate_tokens_per_minute, rate_concurrent_requests) > 0) AND privacy_enable_paid_may_train AND privacy_enable_free_may_train AND privacy_enable_free_may_publish_prompts AND privacy_enable_input_output_logging AND (NOT privacy_zdr_only) AND privacy_enable_safety_retention AND (NOT privacy_zdr_allow_safety_retention) AND (provider_restriction_mode = 'none'::text) AND (model_restriction_mode = 'none'::text) AND (NOT prompt_injection_enabled) AND (NOT sensitive_info_enabled)) OR ((kind <> 'rate'::text) AND (num_nonnulls(rate_requests_per_minute, rate_tokens_per_minute, rate_concurrent_requests, rate_counting) = 0) AND (NOT rate_fail_closed)))),
   CONSTRAINT "workspace_guardrails_rate_requests_per_minute_check" CHECK (((rate_requests_per_minute IS NULL) OR (rate_requests_per_minute > 0))),
   CONSTRAINT "workspace_guardrails_rate_tokens_per_minute_check" CHECK (((rate_tokens_per_minute IS NULL) OR (rate_tokens_per_minute > 0))),
   CONSTRAINT "workspace_guardrails_sensitive_info_default_action_check" CHECK ((sensitive_info_default_action = ANY (ARRAY['flag'::text, 'redact'::text, 'block'::text]))),
   CONSTRAINT "workspace_guardrails_spend_action_check" CHECK (((spend_action IS NULL) OR (spend_action = ANY (ARRAY['notify'::text, 'block'::text])))),
   CONSTRAINT "workspace_guardrails_spend_counting_check" CHECK (((spend_counting IS NULL) OR (spend_counting = ANY (ARRAY['shared'::text, 'each_key'::text])))),
-  CONSTRAINT "workspace_guardrails_spend_kind_check" CHECK ((((kind = 'spend'::text) AND (num_nonnulls(spend_limit_nanos, spend_period, spend_action, spend_counting) = 4) AND privacy_enable_paid_may_train AND privacy_enable_free_may_train AND privacy_enable_free_may_publish_prompts AND privacy_enable_input_output_logging AND (NOT privacy_zdr_only) AND (provider_restriction_mode = 'none'::text) AND (model_restriction_mode = 'none'::text) AND (NOT prompt_injection_enabled) AND (NOT sensitive_info_enabled)) OR ((kind <> 'spend'::text) AND (num_nonnulls(spend_limit_nanos, spend_period, spend_action, spend_counting) = 0)))),
+  CONSTRAINT "workspace_guardrails_spend_kind_check" CHECK ((((kind = 'spend'::text) AND (num_nonnulls(spend_limit_nanos, spend_period, spend_action, spend_counting) = 4) AND privacy_enable_paid_may_train AND privacy_enable_free_may_train AND privacy_enable_free_may_publish_prompts AND privacy_enable_input_output_logging AND (NOT privacy_zdr_only) AND privacy_enable_safety_retention AND (NOT privacy_zdr_allow_safety_retention) AND (provider_restriction_mode = 'none'::text) AND (model_restriction_mode = 'none'::text) AND (NOT prompt_injection_enabled) AND (NOT sensitive_info_enabled)) OR ((kind <> 'spend'::text) AND (num_nonnulls(spend_limit_nanos, spend_period, spend_action, spend_counting) = 0)))),
   CONSTRAINT "workspace_guardrails_spend_limit_nanos_check" CHECK (((spend_limit_nanos IS NULL) OR (spend_limit_nanos > 0))),
   CONSTRAINT "workspace_guardrails_spend_period_check" CHECK (((spend_period IS NULL) OR (spend_period = ANY (ARRAY['daily'::text, 'weekly'::text, 'monthly'::text])))),
   CONSTRAINT "workspace_guardrails_workspace_id_fkey" FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id) ON DELETE CASCADE
@@ -133,6 +135,10 @@ CREATE POLICY "team_guardrails_update_own_team" ON "public"."workspace_guardrail
   WITH CHECK (public.is_workspace_admin(workspace_id));
 
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."workspace_guardrails" TO "anon", "authenticated", "service_role";
+
+COMMENT ON COLUMN "public"."workspace_guardrails"."privacy_enable_safety_retention" IS 'Whether routes whose provider keeps prompts only for safety monitoring (data_policy_tier safety) may be used.';
+
+COMMENT ON COLUMN "public"."workspace_guardrails"."privacy_zdr_allow_safety_retention" IS 'With privacy_zdr_only on, whether safety-retention routes may also be used.';
 
 COMMENT ON COLUMN "public"."workspace_guardrails"."kind" IS 'What the guardrail controls: access (data retention, training, logging, allowed providers and models), safety (prompt injection, sensitive info), spend or rate. One kind per guardrail.';
 

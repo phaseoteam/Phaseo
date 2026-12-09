@@ -20427,6 +20427,14 @@ components:
         privacy_zdr_only:
           type: boolean
           nullable: true
+        privacy_enable_safety_retention:
+          type: boolean
+          nullable: true
+          description: 不正利用と安全性のチェックのためだけに定められた期間プロンプトを保持し、学習には使わないプロバイダー（データポリシー階層 `safety`）のルートを使用できるかどうか。既定値は true です。プロンプトのログ記録をオフにしてもこれらのルートは除外されず、この設定で除外されます。
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          nullable: true
+          description: ワークスペースまたはガードレールがゼロデータ保持を必須にしているとき、確認済みの `safety` データポリシーを持つルートも使用できるかどうか。既定値は false です。安全目的の保持が許可されていない間は効果がありません。リクエスト自体が `provider.require_zero_data_retention` を指定した場合は、引き続きゼロデータ保持のルートのみが使われます。
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20500,6 +20508,12 @@ components:
           type: boolean
         privacy_zdr_only:
           type: boolean
+        privacy_enable_safety_retention:
+          type: boolean
+          description: 不正利用と安全性のチェックのためだけに定められた期間プロンプトを保持し、学習には使わないプロバイダー（データポリシー階層 `safety`）のルートを使用できるかどうか。既定値は true です。プロンプトのログ記録をオフにしてもこれらのルートは除外されず、この設定で除外されます。 Phaseo でサインインするアプリは false にしか設定できません。
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          description: ワークスペースまたはガードレールがゼロデータ保持を必須にしているとき、確認済みの `safety` データポリシーを持つルートも使用できるかどうか。既定値は false です。安全目的の保持が許可されていない間は効果がありません。リクエスト自体が `provider.require_zero_data_retention` を指定した場合は、引き続きゼロデータ保持のルートのみが使われます。 Phaseo でサインインするアプリは false にしか設定できません。
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -27432,6 +27446,12 @@ components:
         privacyZdrOnly:
           type: boolean
           nullable: true
+        privacyEnableSafetyRetention:
+          type: boolean
+          description: 不正利用と安全性のチェックのためだけに定められた期間プロンプトを保持し、学習には使わないプロバイダー（データポリシー階層 `safety`）のルートを使用できるかどうか。既定値は true です。プロンプトのログ記録をオフにしてもこれらのルートは除外されず、この設定で除外されます。
+        privacyZdrAllowSafetyRetention:
+          type: boolean
+          description: ワークスペースまたはガードレールがゼロデータ保持を必須にしているとき、確認済みの `safety` データポリシーを持つルートも使用できるかどうか。既定値は false です。安全目的の保持が許可されていない間は効果がありません。リクエスト自体が `provider.require_zero_data_retention` を指定した場合は、引き続きゼロデータ保持のルートのみが使われます。
         providerRestrictionMode:
           type: string
           enum:
@@ -27519,6 +27539,14 @@ components:
         privacy_zdr_only:
           type: boolean
           nullable: true
+        privacy_enable_safety_retention:
+          type: boolean
+          nullable: true
+          description: 不正利用と安全性のチェックのためだけに定められた期間プロンプトを保持し、学習には使わないプロバイダー（データポリシー階層 `safety`）のルートを使用できるかどうか。既定値は true です。プロンプトのログ記録をオフにしてもこれらのルートは除外されず、この設定で除外されます。
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          nullable: true
+          description: ワークスペースまたはガードレールがゼロデータ保持を必須にしているとき、確認済みの `safety` データポリシーを持つルートも使用できるかどうか。既定値は false です。安全目的の保持が許可されていない間は効果がありません。リクエスト自体が `provider.require_zero_data_retention` を指定した場合は、引き続きゼロデータ保持のルートのみが使われます。
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27630,6 +27658,14 @@ components:
             privacy_zdr_only:
               type: boolean
               nullable: true
+            privacy_enable_safety_retention:
+              type: boolean
+              nullable: true
+              description: 不正利用と安全性のチェックのためだけに定められた期間プロンプトを保持し、学習には使わないプロバイダー（データポリシー階層 `safety`）のルートを使用できるかどうか。既定値は true です。プロンプトのログ記録をオフにしてもこれらのルートは除外されず、この設定で除外されます。
+            privacy_zdr_allow_safety_retention:
+              type: boolean
+              nullable: true
+              description: ワークスペースまたはガードレールがゼロデータ保持を必須にしているとき、確認済みの `safety` データポリシーを持つルートも使用できるかどうか。既定値は false です。安全目的の保持が許可されていない間は効果がありません。リクエスト自体が `provider.require_zero_data_retention` を指定した場合は、引き続きゼロデータ保持のルートのみが使われます。
             provider_restriction_mode:
               type: string
               nullable: true

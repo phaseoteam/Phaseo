@@ -300,7 +300,7 @@ function formatPolicyValue(
 	if (typeof value === "boolean") return value ? labels.yes : labels.no;
 	const normalized = String(value ?? "").trim();
 	if (!normalized || normalized.toLowerCase() === "unknown") return labels.unknown;
-	const keys: Record<string, string> = { private: "Catalogue.modelDetail.providerInfo.policyTiers.private", logs: "Catalogue.modelDetail.providerInfo.policyTiers.logs", trains: "Catalogue.modelDetail.providerInfo.policyTiers.trains", provider_managed: "Catalogue.modelDetail.providerInfo.residencyModes.providerManaged", customer_selectable: "Catalogue.modelDetail.providerInfo.residencyModes.customerSelectable", account_selected: "Catalogue.modelDetail.providerInfo.residencyModes.accountSelected" };
+	const keys: Record<string, string> = { private: "Catalogue.modelDetail.providerInfo.policyTiers.private", safety: "Catalogue.modelDetail.providerInfo.policyTiers.safety", logs: "Catalogue.modelDetail.providerInfo.policyTiers.logs", trains: "Catalogue.modelDetail.providerInfo.policyTiers.trains", provider_managed: "Catalogue.modelDetail.providerInfo.residencyModes.providerManaged", customer_selectable: "Catalogue.modelDetail.providerInfo.residencyModes.customerSelectable", account_selected: "Catalogue.modelDetail.providerInfo.residencyModes.accountSelected" };
 	return keys[normalized.toLowerCase()] ? tx(keys[normalized.toLowerCase()] as never) : normalized;
 }
 

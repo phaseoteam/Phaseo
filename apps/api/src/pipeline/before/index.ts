@@ -81,6 +81,7 @@ import {
 import {
 	AUTO_ROUTER_RESIDENCY_REJECTION,
 	autoRouterNeedsZeroDataRetention,
+	autoRouterZdrAllowsSafetyRetention,
 	autoRouterResidencyRequirement,
 	autoRouterUnmetResidency,
 	buildAutoRouterCandidateEvidence,
@@ -148,9 +149,11 @@ function requiredExecutionParams(endpoint: Endpoint): string[] {
  */
 function applyWorkspacePrivacyRoutingDefaults(
     body: any,
-    workspacePolicy: Pick<WorkspacePolicy, "privacyZdrOnly"> | null | undefined,
+    workspacePolicy: Pick<WorkspacePolicy, "privacyZdrOnly" | "privacyZdrAllowSafetyRetention"> | null | undefined,
 ): any {
-    if (!workspacePolicy?.privacyZdrOnly) return body;
+    // A workspace that allows safety retention under ZDR is enforced by applyWorkspacePolicy alone,
+    // which lets confirmed safety-retention routes through; a request-level ZDR flag would drop them.
+    if (!workspacePolicy?.privacyZdrOnly || workspacePolicy.privacyZdrAllowSafetyRetention === true) return body;
     return {
         ...body,
         routing: {
@@ -171,6 +174,7 @@ const DATA_HANDLING_SKIP_REASONS: Array<[reasons: string[], label: string]> = [
 	[["data_policy_unknown"], "no data policy on file"],
 	[["zdr_required"], "no zero data retention"],
 	[["input_output_logging_disabled"], "keeps prompt logs"],
+	[["safety_retention_disabled"], "keeps prompts for safety checks"],
 	[["paid_training_disabled", "free_training_disabled"], "may train on prompts"],
 ];
 
@@ -786,7 +790,7 @@ async function runBeforeRequest(
 				config,
 				autoRouterBody,
 				classification,
-				{ endpoint, residency: shortlistResidency, providerAllowed: providerPermittedByPolicy(autoRouterBody, policyLoad.value) },
+				{ endpoint, residency: shortlistResidency, providerAllowed: providerPermittedByPolicy(autoRouterBody, policyLoad.value), zdrAllowsSafetyRetention: autoRouterZdrAllowsSafetyRetention(autoRouterBody, policyLoad.value) },
 			));
 		} catch (error) {
 			console.error("[beforeRequest] auto_router_candidates_fetch_failed", {

@@ -1523,6 +1523,7 @@
 			"zeroDataRetention": "Retención cero de datos",
 			"policyTiers": {
 				"private": "Privado",
+				"safety": "Retención por seguridad",
 				"logs": "Registra datos",
 				"trains": "Entrena con datos",
 				"mixed": "Varía según la asignación",
@@ -1530,6 +1531,7 @@
 			},
 			"policySummaries": {
 				"private": "No consta que esta ruta entrene con los datos del proveedor ni almacene las solicitudes de forma persistente.",
+				"safety": "El proveedor conserva los prompts solo para controles de seguridad y abuso, durante un tiempo limitado, y no entrena con ellos.",
 				"logs": "El proveedor puede conservar solicitudes o registros, pero no consta que los use para entrenar.",
 				"trains": "El proveedor puede usar las solicitudes o respuestas para entrenar o mejorar modelos.",
 				"mixed": "La política de datos varía según la asignación de proveedor y modelo.",
@@ -1784,6 +1786,7 @@
 		"sortMostFreeModels": "Más modelos gratuitos",
 		"sortNameAscending": "Nombre (A–Z)",
 		"dataPolicyPrivate": "Privado",
+		"dataPolicySafety": "Retención por seguridad",
 		"dataPolicyLogs": "Registros",
 		"dataPolicyTrains": "Entrena con los datos",
 		"yes": "Sí",

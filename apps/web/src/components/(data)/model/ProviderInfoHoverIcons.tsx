@@ -18,6 +18,7 @@ import {
 	Shield,
 	ShieldAlert,
 	ShieldCheck,
+	ShieldHalf,
 	ShieldQuestion,
 	Tag,
 	Workflow,
@@ -211,6 +212,9 @@ function getDataPolicyIcon(state: ProviderDataPolicyTier | "mixed") {
 			return <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />;
 		// Keeping logs for a while is normal for most providers, so it stays neutral. An unknown
 		// policy is the riskier case and gets the warning colour.
+		case "safety":
+			// Kept only for safety checks, for a stated time: closer to private than to logs.
+			return <ShieldHalf className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />;
 		case "logs":
 			return <Shield className="h-3.5 w-3.5 text-muted-foreground" />;
 		case "trains":
