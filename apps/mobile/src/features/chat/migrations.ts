@@ -8,7 +8,7 @@ export type MigrationDatabase = {
  * Chats live only on this device, so a schema change bumps `user_version` and migrates the database
  * in place. Each step runs in a transaction; a failed step leaves the previous version intact.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const STEPS: Record<number, string> = {
   1: `
@@ -73,6 +73,12 @@ const STEPS: Record<number, string> = {
       created_at INTEGER NOT NULL,
       PRIMARY KEY (chat_id, model, through_position)
     );
+  `,
+  // Connections: the ones a chat may use and the tools it always allows ({ handles, alwaysAllow } as JSON), and
+  // the tool calls an answer made, so their rows stay after it ends.
+  4: `
+    ALTER TABLE chats ADD COLUMN mcp_settings TEXT;
+    ALTER TABLE messages ADD COLUMN tool_calls TEXT;
   `,
 };
 

@@ -11,6 +11,7 @@ Plain TypeScript shared by Phaseo's apps: the website (`apps/web`), the desktop 
 | `@phaseo/app-kit/theme` | Design tokens: the theme model (palettes, accents, presets, swatches), each palette's colours, the status colours, the chart mixes and the radius scale. Also `themeVariables`, a theme's colours as CSS variables (the mobile app applies them), and the colour maths below. |
 | `@phaseo/app-kit/ui-recipes` | Class recipes: plain Tailwind class strings the website and the mobile app (Uniwind) both understand. Callout tones, badge tones and the mobile type scale. |
 | `@phaseo/app-kit/theme/colour` | Colour maths: hex, HSV, OKLCH, WCAG contrast, `mixOklch` (CSS `color-mix(in oklch, …)`) and `readableForegroundForAccent`. |
+| `@phaseo/app-kit/mcp-chat` | Connections in Chat: the `phaseo:mcp` request tools, the connections a chat may use, the calls waiting for approval, the input that answers them, and what a tool row shows. Web and mobile Chat both use it. |
 | `@phaseo/app-kit/format` | Display formatters: money, counts, speed, latency, token limits, durations, dates and times, relative times and the usage dashboard's figures. |
 
 ## Rules

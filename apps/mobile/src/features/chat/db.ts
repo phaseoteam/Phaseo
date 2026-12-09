@@ -1,9 +1,10 @@
+import type { ChatMcpSettings } from "@phaseo/app-kit/mcp-chat";
 import * as SQLite from "expo-sqlite";
 import { endTimer, startTimer } from "@/lib/diagnostics";
 import { perf } from "@/perf";
 import { migrateChatDatabase } from "./migrations";
 import { cleanSettings, type ModelSettings } from "./settings";
-import type { Chat, ChatAttachment, ChatMessage, ChatSummary, MessageUsage, TokenUsage } from "./types";
+import type { Chat, ChatAttachment, ChatMessage, ChatSummary, ChatToolCall, MessageUsage, TokenUsage } from "./types";
 
 let database: SQLite.SQLiteDatabase | null = null;
 
@@ -43,19 +44,19 @@ export function recoverInterrupted(database: Pick<SQLite.SQLiteDatabase, "getAll
   });
 }
 
-type ChatRow = { id: string; title: string; models: string; model_settings: string | null; pinned: number; workspace_id: string | null; preview: string; created_at: number; updated_at: number };
-type MessageRow = { id: string; chat_id: string; role: string; model: string | null; parent_id: string | null; content: string; reasoning: string; status: string; error: string | null; attachments: string; usage: string | null; created_at: number; position: number; error_code: string | null; error_status: number | null; notice: string | null };
+type ChatRow = { id: string; title: string; models: string; model_settings: string | null; mcp_settings: string | null; pinned: number; workspace_id: string | null; preview: string; created_at: number; updated_at: number };
+type MessageRow = { id: string; chat_id: string; role: string; model: string | null; parent_id: string | null; content: string; reasoning: string; status: string; error: string | null; attachments: string; usage: string | null; created_at: number; position: number; error_code: string | null; error_status: number | null; notice: string | null; tool_calls: string | null };
 type SummaryRow = { chat_id: string; model: string; through_position: number; summary: string; usage: string | null; created_at: number };
 
-const CHAT_COLUMNS = "id, title, models, model_settings, pinned, workspace_id, preview, created_at, updated_at";
-const MESSAGE_COLUMNS = "id, chat_id, role, model, parent_id, content, reasoning, status, error, error_code, error_status, attachments, usage, notice, created_at, position";
+const CHAT_COLUMNS = "id, title, models, model_settings, mcp_settings, pinned, workspace_id, preview, created_at, updated_at";
+const MESSAGE_COLUMNS = "id, chat_id, role, model, parent_id, content, reasoning, status, error, error_code, error_status, attachments, usage, notice, tool_calls, created_at, position";
 
 const parseJson = <T,>(value: string | null, fallback: T): T => {
   if (!value) return fallback;
   try { return JSON.parse(value) as T; } catch { return fallback; }
 };
 
-const toChat = (row: ChatRow): Chat => ({ id: row.id, title: row.title, models: parseJson(row.models, []), modelSettings: parseJson<Record<string, ModelSettings>>(row.model_settings, {}), pinned: row.pinned === 1, workspaceId: row.workspace_id, preview: row.preview, createdAt: row.created_at, updatedAt: row.updated_at });
+const toChat = (row: ChatRow): Chat => ({ id: row.id, title: row.title, models: parseJson(row.models, []), modelSettings: parseJson<Record<string, ModelSettings>>(row.model_settings, {}), ...(row.mcp_settings ? { mcpSettings: parseJson<ChatMcpSettings | undefined>(row.mcp_settings, undefined) } : {}), pinned: row.pinned === 1, workspaceId: row.workspace_id, preview: row.preview, createdAt: row.created_at, updatedAt: row.updated_at });
 
 export const toMessage = (row: MessageRow): ChatMessage => ({
   id: row.id,
@@ -72,6 +73,7 @@ export const toMessage = (row: MessageRow): ChatMessage => ({
   attachments: row.attachments === "[]" ? [] : parseJson<ChatAttachment[]>(row.attachments, []),
   usage: parseJson<MessageUsage | null>(row.usage, null),
   notice: row.notice ?? null,
+  ...(row.tool_calls ? { toolCalls: parseJson<ChatToolCall[]>(row.tool_calls, []) } : {}),
   createdAt: row.created_at,
   position: row.position,
 });
@@ -112,7 +114,7 @@ export function newestMatch(chatId: string, query: string): string | null {
 }
 
 export function createChat(chat: Omit<Chat, "preview" | "pinned" | "modelSettings"> & { preview?: string; modelSettings?: Chat["modelSettings"] }) {
-  db().runSync("INSERT INTO chats (id, title, models, model_settings, workspace_id, preview, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", chat.id, chat.title, JSON.stringify(chat.models), JSON.stringify(chat.modelSettings ?? {}), chat.workspaceId, chat.preview ?? "", chat.createdAt, chat.updatedAt);
+  db().runSync("INSERT INTO chats (id, title, models, model_settings, mcp_settings, workspace_id, preview, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", chat.id, chat.title, JSON.stringify(chat.models), JSON.stringify(chat.modelSettings ?? {}), chat.mcpSettings ? JSON.stringify(chat.mcpSettings) : null, chat.workspaceId, chat.preview ?? "", chat.createdAt, chat.updatedAt);
 }
 
 /** Saves one model's settings in a chat; settings left at their defaults are stored as nothing. */
@@ -126,12 +128,13 @@ export function setModelSettings(chatId: string, modelId: string, settings: Mode
   db().runSync("UPDATE chats SET model_settings = ? WHERE id = ?", JSON.stringify(next), chatId);
 }
 
-export function updateChat(id: string, patch: Partial<Pick<Chat, "title" | "models" | "pinned" | "preview" | "updatedAt" | "modelSettings">>) {
+export function updateChat(id: string, patch: Partial<Pick<Chat, "title" | "models" | "pinned" | "preview" | "updatedAt" | "modelSettings">> & { mcpSettings?: ChatMcpSettings | null }) {
   const sets: string[] = [];
   const values: SQLite.SQLiteBindValue[] = [];
   if (patch.title !== undefined) { sets.push("title = ?"); values.push(patch.title); }
   if (patch.models !== undefined) { sets.push("models = ?"); values.push(JSON.stringify(patch.models)); }
   if (patch.modelSettings !== undefined) { sets.push("model_settings = ?"); values.push(JSON.stringify(patch.modelSettings)); }
+  if (patch.mcpSettings !== undefined) { sets.push("mcp_settings = ?"); values.push(patch.mcpSettings ? JSON.stringify(patch.mcpSettings) : null); }
   if (patch.pinned !== undefined) { sets.push("pinned = ?"); values.push(patch.pinned ? 1 : 0); }
   if (patch.preview !== undefined) { sets.push("preview = ?"); values.push(patch.preview); }
   if (patch.updatedAt !== undefined) { sets.push("updated_at = ?"); values.push(patch.updatedAt); }
@@ -157,13 +160,13 @@ export function nextPosition(chatId: string) {
 
 export function insertMessage(message: ChatMessage) {
   db().runSync(
-    "INSERT INTO messages (id, chat_id, role, model, parent_id, content, reasoning, status, error, error_code, error_status, attachments, usage, notice, created_at, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    message.id, message.chatId, message.role, message.model, message.parentId, message.content, message.reasoning, message.status, message.error, message.errorCode, message.errorStatus, JSON.stringify(message.attachments), message.usage ? JSON.stringify(message.usage) : null, message.notice, message.createdAt, message.position,
+    "INSERT INTO messages (id, chat_id, role, model, parent_id, content, reasoning, status, error, error_code, error_status, attachments, usage, notice, tool_calls, created_at, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    message.id, message.chatId, message.role, message.model, message.parentId, message.content, message.reasoning, message.status, message.error, message.errorCode, message.errorStatus, JSON.stringify(message.attachments), message.usage ? JSON.stringify(message.usage) : null, message.notice, message.toolCalls?.length ? JSON.stringify(message.toolCalls) : null, message.createdAt, message.position,
   );
   if (message.role === "user" && message.content) db().runSync("INSERT INTO chat_search (chat_id, body) VALUES (?, ?)", message.chatId, message.content);
 }
 
-export type MessagePatch = Partial<Pick<ChatMessage, "content" | "reasoning" | "status" | "error" | "errorCode" | "errorStatus" | "usage" | "notice">>;
+export type MessagePatch = Partial<Pick<ChatMessage, "content" | "reasoning" | "status" | "error" | "errorCode" | "errorStatus" | "usage" | "notice" | "toolCalls">>;
 
 export function updateMessage(id: string, patch: MessagePatch) {
   const sets: string[] = [];
@@ -176,6 +179,7 @@ export function updateMessage(id: string, patch: MessagePatch) {
   if (patch.errorStatus !== undefined) { sets.push("error_status = ?"); values.push(patch.errorStatus); }
   if (patch.usage !== undefined) { sets.push("usage = ?"); values.push(patch.usage ? JSON.stringify(patch.usage) : null); }
   if (patch.notice !== undefined) { sets.push("notice = ?"); values.push(patch.notice); }
+  if (patch.toolCalls !== undefined) { sets.push("tool_calls = ?"); values.push(patch.toolCalls.length ? JSON.stringify(patch.toolCalls) : null); }
   if (!sets.length) return;
   db().runSync(`UPDATE messages SET ${sets.join(", ")} WHERE id = ?`, ...values, id);
 }
@@ -399,7 +403,7 @@ export function copyMessages(args: { from: string; to: string; upTo: number; mod
   const kept = database.getAllSync<{ id: string; parent_id: string | null }>(`SELECT id, parent_id FROM messages WHERE chat_id = ? AND position <= ? AND (role = 'user' OR model IN (${placeholders})) ORDER BY position`, args.from, args.upTo, ...args.models);
   const ids = new Map(kept.map((row) => [row.id, args.newId()]));
   database.withTransactionSync(() => {
-    const copy = database.prepareSync(`INSERT INTO messages (${MESSAGE_COLUMNS}) SELECT ?, ?, role, model, ?, content, reasoning, CASE WHEN status = 'streaming' THEN 'stopped' ELSE status END, error, error_code, error_status, attachments, usage, notice, created_at, position FROM messages WHERE id = ?`);
+    const copy = database.prepareSync(`INSERT INTO messages (${MESSAGE_COLUMNS}) SELECT ?, ?, role, model, ?, content, reasoning, CASE WHEN status = 'streaming' THEN 'stopped' ELSE status END, error, error_code, error_status, attachments, usage, notice, tool_calls, created_at, position FROM messages WHERE id = ?`);
     try {
       for (const row of kept) copy.executeSync(ids.get(row.id)!, args.to, row.parent_id ? ids.get(row.parent_id) ?? null : null, row.id);
     } finally {

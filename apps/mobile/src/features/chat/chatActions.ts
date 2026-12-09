@@ -7,6 +7,7 @@ import { deleteAllChats, deleteChat, updateChat } from "./db";
 import type { ExportFormat } from "./export";
 import { exportChats, shareExport } from "./exportFile";
 import { stopAllAnswers } from "./runner";
+import { draftMcpStore } from "./connections";
 import { draftSettingsStore, notifyChats } from "./state";
 import type { Chat } from "./types";
 import { reloadAllWindows } from "./window";
@@ -47,6 +48,7 @@ export async function confirmDeleteAllChats(count: number) {
     removeAllAttachmentFiles();
   });
   draftSettingsStore.set({});
+  draftMcpStore.set(undefined);
   reloadAllWindows();
   notifyChats();
   toast(count === 1 ? "Your chat was deleted." : "All chats were deleted from this device.", { tone: "success" });

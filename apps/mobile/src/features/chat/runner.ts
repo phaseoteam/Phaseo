@@ -1,19 +1,24 @@
+import type { ChatMcpSettings } from "@phaseo/app-kit/mcp-chat";
 import * as Crypto from "expo-crypto";
 import { ApiError } from "@/lib/api/http";
 import { endTimer, startTimer } from "@/lib/diagnostics";
 import { perf } from "@/perf";
 import { SUMMARY_MAX_TOKENS } from "./compaction";
+import { loadChatConnections, saveMcpSettings } from "./connections";
+import { mcpToolsFor, planMcpTurn, runConnectionTurn } from "./connectionTurn";
 import { appendDeltas, copyMessages, createChat, deleteMessagesFrom, finishMessage, getChat, getMessage, indexAnswer, insertMessage, nextPosition, updateChat, type MessagePatch, type StreamDelta } from "./db";
 import { setLive, type LiveAnswer } from "./live";
+import { requestMcpApproval } from "./mcpApprovals";
 import { streamingBoundaries } from "./markdownChunks";
 import { contextTokensFor, modelLabelFor, requestCapabilities } from "./models";
 import type { WireMessage } from "./request";
+import { buildResponsesBody } from "./responses";
 import { systemPromptFor, type ModelSettings } from "./settings";
 import { notifyChat, setRunning } from "./state";
 import { StreamError } from "./stream";
 import { prepareThread, type PreparedThread } from "./thread";
-import { ChatRequestError, streamCompletion } from "./transport";
-import type { ChatAttachment, ChatMessage, MessageUsage, TokenUsage } from "./types";
+import { ChatRequestError, streamCompletion, streamResponses } from "./transport";
+import type { ChatAttachment, ChatMessage, ChatToolCall, MessageUsage, TokenUsage } from "./types";
 import { chatReloaded, messageAdded, messageChanged, summaryAdded } from "./window";
 
 const running = new Map<string, { controller: AbortController; chatId: string }>();
@@ -168,6 +173,11 @@ function liveWriter(messageId: string, chatId: string) {
       value = { ...value, phase };
       setLive(messageId, value);
     },
+    tools(toolCalls: ChatToolCall[]) {
+      if (closed) return;
+      value = { ...value, toolCalls };
+      setLive(messageId, value);
+    },
     get: () => value,
     close() {
       closed = true;
@@ -176,12 +186,12 @@ function liveWriter(messageId: string, chatId: string) {
   };
 }
 
-/** Creates a chat with its first message (and any settings chosen before it) and starts every model answering. */
-export function startChat(args: { text: string; attachments: ChatAttachment[]; models: string[]; modelSettings?: Record<string, ModelSettings>; workspaceId: string | null }) {
+/** Creates a chat with its first message (and any settings and connections chosen before it) and starts every model answering. */
+export function startChat(args: { text: string; attachments: ChatAttachment[]; models: string[]; modelSettings?: Record<string, ModelSettings>; mcpSettings?: ChatMcpSettings; workspaceId: string | null }) {
   const now = Date.now();
   const chatId = Crypto.randomUUID();
   const modelSettings = Object.fromEntries(Object.entries(args.modelSettings ?? {}).filter(([model]) => args.models.includes(model)));
-  createChat({ id: chatId, title: titleFrom(args.text), models: args.models, modelSettings, workspaceId: args.workspaceId, createdAt: now, updatedAt: now, preview: args.text.slice(0, 140) });
+  createChat({ id: chatId, title: titleFrom(args.text), models: args.models, modelSettings, ...(args.mcpSettings ? { mcpSettings: args.mcpSettings } : {}), workspaceId: args.workspaceId, createdAt: now, updatedAt: now, preview: args.text.slice(0, 140) });
   sendMessage({ chatId, text: args.text, attachments: args.attachments, workspaceId: args.workspaceId });
   return chatId;
 }
@@ -229,7 +239,7 @@ async function summarise(args: { model: string; settings?: ModelSettings; worksp
 /** Runs one model's answer to one user message. */
 async function answer(batch: Batch, parent: ChatMessage, model: string, workspaceId: string | null, reuse?: ChatMessage) {
   const { chatId } = batch;
-  const reset = { content: "", reasoning: "", status: "streaming" as const, error: null, errorCode: null, errorStatus: null, usage: null, notice: null };
+  const reset = { content: "", reasoning: "", status: "streaming" as const, error: null, errorCode: null, errorStatus: null, usage: null, notice: null, toolCalls: [] as ChatToolCall[] };
   const message: ChatMessage = reuse ? { ...reuse, ...reset } : { id: Crypto.randomUUID(), chatId, role: "assistant", model, parentId: parent.id, attachments: [], createdAt: Date.now(), position: nextPosition(chatId), ...reset };
   if (reuse) {
     finishMessage(message.id, reset);
@@ -245,6 +255,7 @@ async function answer(batch: Batch, parent: ChatMessage, model: string, workspac
   const live = liveWriter(message.id, chatId);
   const writer = streamWriter(message.id);
   let prepared: PreparedThread | null = null;
+  let toolCalls: ChatToolCall[] = [];
   perf?.streamStarted(message.id);
 
   let outcome: ChatOutcome = "error";
@@ -278,18 +289,30 @@ async function answer(batch: Batch, parent: ChatMessage, model: string, workspac
       perf?.log("compaction.done", { model, throughPosition: prepared.summary.throughPosition, chars: prepared.summary.summary.length, usage: prepared.summaryUsage ?? null });
     }
     live.phase("waiting");
-    const result = await streamCompletion({
-      model,
-      messages: prepared.messages,
-      settings,
-      capabilities: await requestCapabilities(model, settings),
-      workspaceId,
-      signal: controller.signal,
-      onText: (text) => { live.append(text, ""); writer.add(text, ""); },
-      onReasoning: (text) => { live.append("", text); writer.add("", text); },
-    });
+    const capabilities = await requestCapabilities(model, settings);
+    const onText = (text: string) => { live.append(text, ""); writer.add(text, ""); };
+    const onReasoning = (text: string) => { live.append("", text); writer.add("", text); };
+    // With connections ticked (and Connections on), the answer goes to the Responses route, where calls that
+    // change data wait for the person's approval (connectionTurn.ts). Otherwise it's a chat completion as before.
+    const mcpSettings = getChat(chatId)?.mcpSettings;
+    const plan = mcpSettings?.handles.length ? planMcpTurn(await loadChatConnections(workspaceId), mcpSettings) : null;
+    const result = plan
+      ? await runConnectionTurn({
+        messageId: message.id,
+        plan,
+        signal: controller.signal,
+        body: buildResponsesBody({ model, messages: prepared.messages, settings, capabilities, tools: mcpToolsFor(plan) }),
+        stream: (requestBody, handlers) => streamResponses({ requestBody, workspaceId, signal: controller.signal, ...handlers }),
+        requestApproval: requestMcpApproval,
+        onSettingsChange: (next) => saveMcpSettings(chatId, next),
+        onWaiting: (waiting) => live.phase(waiting ? "approval" : "streaming"),
+        onToolCalls: (calls) => { toolCalls = calls; live.tools(calls); },
+        onText,
+        onReasoning,
+      })
+      : await streamCompletion({ model, messages: prepared.messages, settings, capabilities, workspaceId, signal: controller.signal, onText, onReasoning });
     const usage: MessageUsage | null = result.usage || prepared.summaryUsage ? { ...toUsage(result.usage), ...(prepared.summaryUsage ? { summary: prepared.summaryUsage } : {}) } : null;
-    finish({ content: result.text, reasoning: result.reasoning, status: "done", usage, notice: prepared.notice ?? null });
+    finish({ content: result.text, reasoning: result.reasoning, status: "done", usage, notice: prepared.notice ?? null, ...(toolCalls.length ? { toolCalls } : {}) });
     indexAnswer(chatId, result.text);
   } catch (error) {
     const stopped = controller.signal.aborted;
@@ -297,7 +320,7 @@ async function answer(batch: Batch, parent: ChatMessage, model: string, workspac
     const code = error instanceof ChatRequestError || error instanceof StreamError ? error.code : error instanceof ApiError ? error.code ?? null : null;
     const status = error instanceof ChatRequestError || error instanceof ApiError ? error.status : null;
     const sofar = live.get();
-    finish({ content: sofar.content, reasoning: sofar.reasoning, status: stopped ? "stopped" : "error", error: stopped ? null : text, errorCode: stopped ? null : code, errorStatus: stopped ? null : status, usage: prepared?.summaryUsage ? { summary: prepared.summaryUsage } : null, notice: prepared?.notice ?? null });
+    finish({ content: sofar.content, reasoning: sofar.reasoning, status: stopped ? "stopped" : "error", error: stopped ? null : text, errorCode: stopped ? null : code, errorStatus: stopped ? null : status, usage: prepared?.summaryUsage ? { summary: prepared.summaryUsage } : null, notice: prepared?.notice ?? null, ...(toolCalls.length ? { toolCalls } : {}) });
     if (!stopped && (error instanceof ChatRequestError || error instanceof ApiError)) for (const listener of errorListeners) listener(chatId, { code: code ?? "", message: text });
   } finally {
     perf?.streamFinished(message.id, { chars: live.get().content.length, reasoningChars: live.get().reasoning.length });

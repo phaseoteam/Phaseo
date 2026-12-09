@@ -19,7 +19,8 @@
 		"./message-chips-remark": "./src/messageChipsRemark.ts",
 		"./message-chips-markdown": "./src/messageChipsMarkdown.ts",
 		"./ui-recipes": "./src/ui-recipes/index.ts",
-		"./format": "./src/format/index.ts"
+		"./format": "./src/format/index.ts",
+		"./mcp-chat": "./src/mcpChat.ts"
 	},
 	"scripts": {
 		"typecheck": "tsc --noEmit -p tsconfig.json",

@@ -351,6 +351,20 @@ describe("Connections list and removal", () => {
 		expect(JSON.stringify(body)).not.toContain("mcpv1");
 	});
 
+	it("says whether Chat offers Connections when mobile Chat asks with for=chat", async () => {
+		const open = world();
+		gate = { on: ["user-a"] };
+		const asked = await call(`/connections?workspaceId=${WORKSPACE}&for=chat`).then((r) => r.json());
+		expect(asked).toMatchObject({ enabled: true, chatEnabled: true });
+		const checked = open.requests.find((request) => request.url.hostname === "api.statsig.com");
+		expect(JSON.parse(checked?.body ?? "{}")).toMatchObject({ gateName: "mcp_connections", user: { userID: "user-a", customIDs: { workspaceID: WORKSPACE } } });
+		// Settings doesn't ask for chatEnabled.
+		const settings = await call(`/connections?workspaceId=${WORKSPACE}`).then((r) => r.json()) as Record<string, unknown>;
+		expect("chatEnabled" in settings).toBe(false);
+		// Off for someone outside the gate.
+		expect(await call(`/connections?workspaceId=${WORKSPACE}&for=chat`, {}, "token-b").then((r) => r.json())).toMatchObject({ enabled: false, chatEnabled: false });
+	});
+
 	it("revokes upstream, removes the connection and records it", async () => {
 		const { tables, requests } = world();
 		const { authorizationUrl } = await (await start()).json() as { authorizationUrl: string };

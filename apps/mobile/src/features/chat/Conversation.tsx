@@ -13,6 +13,7 @@ import { perf } from "@/perf";
 import { useWorkspace } from "@/providers/WorkspaceProvider";
 import { chatActions } from "./chatActions";
 import { ChatComposer } from "./ChatComposer";
+import { draftMcpStore } from "./connections";
 import { buildItems, focusedAnswerPick, focusIndex, reconcileItems, type ConversationItem } from "./conversationItems";
 import { newestMatch } from "./db";
 import { getLive, liveShapes } from "./live";
@@ -291,8 +292,9 @@ export function NewChat({ initialModel }: { initialModel?: string }) {
           running={false}
           disabledReason={!session && !perf?.chatOrigin() ? "Sign in to send messages" : !models.length ? "Choose a model first" : null}
           onSend={(text, attachments) => {
-            const id = startChat({ text, attachments, models, modelSettings: settings, workspaceId });
+            const id = startChat({ text, attachments, models, modelSettings: settings, mcpSettings: draftMcpStore.get(), workspaceId });
             draftSettingsStore.set({});
+            draftMcpStore.set(undefined);
             router.replace(`/chat/${id}`);
           }}
           onStop={() => undefined}
