@@ -191,7 +191,9 @@
 		"sharedWorkspaceRequired": "Die Unternehmensidentität wird für jeden geteilten Arbeitsbereich separat konfiguriert, nicht für deinen persönlichen Arbeitsbereich.",
 		"membersCount": "{count} Mitglieder",
 		"feedbackBroadcastPrompt": "Sag uns, was bei Weiterleitungszielen fehlt oder unklar ist.",
-		"feedbackDynamicRoutesPrompt": "Sag uns, was bei dynamischen Routen fehlt oder unklar ist."
+		"feedbackDynamicRoutesPrompt": "Sag uns, was bei dynamischen Routen fehlt oder unklar ist.",
+		"sessions": "Sitzungen",
+		"sessionsDescription": "Sieh, wo du angemeldet bist, und melde Geräte ab, die du nicht kennst."
 	},
 	"labels": {
 		"save": "Speichern",
@@ -8431,5 +8433,33 @@
 			"saveFailed": "Speichern fehlgeschlagen. Versuche es erneut.",
 			"loadFailed": "Diese Einstellungen konnten nicht geladen werden. Lade die Seite neu, um es erneut zu versuchen."
 		}
+	},
+	"sessions": {
+		"title": "Angemeldete Geräte",
+		"description": "Jeder Browser, der bei deinem Konto angemeldet ist. Melde unbekannte ab und ändere dann dein Passwort.",
+		"thisDevice": "Dieses Gerät",
+		"activeNow": "Gerade aktiv.",
+		"lastActive": "Zuletzt aktiv {time}.",
+		"signedIn": "Angemeldet am {date}.",
+		"twoFactor": "Mit Zwei-Faktor-Anmeldung.",
+		"unknownDevice": "Unbekannter Browser",
+		"unknownLocation": "Unbekannter Ort",
+		"browserOnOs": "{browser} unter {os}",
+		"cityCountry": "{city}, {country}",
+		"signOut": "Abmelden",
+		"signingOut": "Wird abgemeldet …",
+		"signOutOthers": "Von allen anderen Geräten abmelden",
+		"signOutOthersConfirmTitle": "Von allen anderen Geräten abmelden?",
+		"signOutOthersConfirmBody": "{count, plural, one {# anderer Browser wird} other {# andere Browser werden}} von deinem Konto abgemeldet. Die CLI und verbundene Apps bleiben angemeldet; du verwaltest sie unter Verbundene Apps.",
+		"cancel": "Abbrechen",
+		"signedOut": "Von diesem Gerät abgemeldet.",
+		"signedOutOthers": "{count, plural, =0 {Kein anderes Gerät war angemeldet.} one {Von # anderen Gerät abgemeldet.} other {Von # anderen Geräten abgemeldet.}}",
+		"failed": "Abmelden fehlgeschlagen. Versuch es noch einmal.",
+		"loadFailed": "Deine Geräte konnten nicht geladen werden. Lade die Seite neu, um es noch einmal zu versuchen.",
+		"onlyThisDevice": "Du bist nur auf diesem Gerät angemeldet.",
+		"appsTitle": "CLI und Apps",
+		"appsDescription": "{count, plural, =0 {Keine CLI, Desktop-App oder verbundene App ist angemeldet.} one {# Anmeldung über CLI, Desktop-App oder App kann dein Konto nutzen.} other {# Anmeldungen über CLI, Desktop-App oder Apps können dein Konto nutzen.}}",
+		"manageApps": "Verbundene Apps verwalten",
+		"note": "Ein abgemeldetes Gerät kann bis zu einer Stunde angemeldet bleiben, bis seine Anmeldung abläuft. Wir schicken dir eine E-Mail, wenn sich ein Browser anmeldet, den du noch nicht verwendet hast."
 	}
 }

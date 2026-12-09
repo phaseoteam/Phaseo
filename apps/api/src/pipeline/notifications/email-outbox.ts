@@ -9,6 +9,7 @@ import { renderFeedbackRequestEmail } from "@/pipeline/notifications/feedback-re
 import { renderStorageIncidentEmail } from "@/pipeline/notifications/storage-incident";
 import { renderCreditTopupConfirmationEmail } from "@/pipeline/notifications/credit-topup-confirmation";
 import { renderAuthenticatorAddedEmail } from "@/pipeline/notifications/authenticator-added";
+import { renderNewSignInEmail } from "@/pipeline/notifications/new-sign-in";
 import { renderSpendReportEmail } from "@/pipeline/notifications/spend-report-email";
 
 type OutboxRow = {
@@ -289,6 +290,10 @@ function renderEmailForRow(row: OutboxRow): {
 			html: rendered.html,
 			text: rendered.text,
 		};
+	}
+	if (row.template === "security_new_sign_in" || row.kind === "security_new_sign_in") {
+		const rendered = renderNewSignInEmail(row.payload ?? {});
+		return { subject: row.subject ?? rendered.subject, html: rendered.html, text: rendered.text };
 	}
 	if (row.template === "security_authenticator_added" || row.kind === "security_authenticator_added") {
 		const rendered = renderAuthenticatorAddedEmail(row.payload ?? {});

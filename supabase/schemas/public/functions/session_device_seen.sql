@@ -1,0 +1,91 @@
+CREATE OR REPLACE FUNCTION public.session_device_seen (
+  p_user_id     uuid,
+  p_session_id  uuid,
+  p_device_hash text,
+  p_ua_family   text,
+  p_ip_country  text,
+  p_city        text,
+  p_time_zone   text
+)
+  RETURNS jsonb
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path TO ''
+  AS $function$
+declare
+  v_session_created timestamp with time zone;
+  v_known boolean := true;
+  v_history boolean := false;
+  v_new boolean := false;
+  v_country text := case when p_ip_country ~ '^[A-Z][A-Z0-9]$' then p_ip_country end;
+begin
+  -- Records the browser behind a signed-in session (service role: phaseo.app calls it every few
+  -- minutes from a signed-in page), and the account's device history (account_device_seen).
+  -- A sign-in from a browser the account has never used, on an account that already had another
+  -- one, queues a "new sign-in" email. Only sessions started in the last hour count: browsers
+  -- already signed in when this shipped are not new sign-ins.
+  if p_user_id is null or p_session_id is null then
+    raise exception using errcode = '22023', message = 'invalid_session';
+  end if;
+  if p_device_hash is not null and p_device_hash !~ '^[0-9a-f]{64}$' then
+    raise exception using errcode = '22023', message = 'invalid_device';
+  end if;
+
+  select s.created_at into v_session_created
+    from auth.sessions s
+    where s.id = p_session_id and s.user_id = p_user_id;
+  if not found then
+    return jsonb_build_object('recorded', false, 'new_device', false);
+  end if;
+
+  if p_device_hash is not null then
+    select exists (
+      select 1 from private.account_devices d where d.user_id = p_user_id and d.device_hash = p_device_hash
+    ) into v_known;
+    select exists (
+      select 1 from private.account_devices d
+      where d.user_id = p_user_id and d.device_hash <> p_device_hash and d.first_seen_at < now() - interval '1 hour'
+    ) into v_history;
+    v_new := not v_known and v_history and v_session_created > now() - interval '1 hour';
+    perform public.account_device_seen(p_user_id, p_device_hash, p_ua_family, v_country, p_time_zone);
+  end if;
+
+  insert into private.session_devices as d (session_id, user_id, device_hash, ua_family, ip_country, city)
+  values (p_session_id, p_user_id, p_device_hash, left(nullif(p_ua_family, ''), 64), v_country, left(nullif(trim(coalesce(p_city, '')), ''), 80))
+  on conflict (session_id) do update
+    set device_hash = coalesce(excluded.device_hash, d.device_hash),
+        ua_family = coalesce(excluded.ua_family, d.ua_family),
+        ip_country = coalesce(excluded.ip_country, d.ip_country),
+        city = coalesce(excluded.city, d.city),
+        last_seen_at = now();
+
+  if v_new then
+    begin
+      insert into public.email_outbox (kind, template, to_email, user_id, payload, dedupe_key)
+      select 'security_new_sign_in', 'security_new_sign_in', u.email, u.id,
+        jsonb_build_object(
+          'device', left(nullif(p_ua_family, ''), 64),
+          'country', v_country,
+          'city', left(nullif(trim(coalesce(p_city, '')), ''), 80),
+          'signed_in_at', v_session_created
+        ),
+        'new_sign_in:' || p_user_id::text || ':' || p_device_hash
+      from auth.users u
+      where u.id = p_user_id and nullif(trim(u.email), '') is not null
+      on conflict (dedupe_key) do nothing;
+    exception when others then
+      raise warning '[new-sign-in-email] not queued: %', sqlerrm;
+    end;
+  end if;
+
+  return jsonb_build_object('recorded', true, 'new_device', v_new);
+end;
+$function$;
+
+REVOKE ALL ON FUNCTION "public"."session_device_seen"(uuid, uuid, text, text, text, text, text) FROM PUBLIC, "anon", "authenticated";
+
+REVOKE ALL ON FUNCTION "public"."session_device_seen"(uuid, uuid, text, text, text, text, text) FROM "postgres";
+
+GRANT EXECUTE ON FUNCTION "public"."session_device_seen"(uuid, uuid, text, text, text, text, text) TO "postgres";
+
+GRANT EXECUTE ON FUNCTION "public"."session_device_seen"(uuid, uuid, text, text, text, text, text) TO "service_role";

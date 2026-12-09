@@ -351,7 +351,8 @@
 				"nav-how-phaseo-tracks-provider-availability": "提供商可用性如何跟踪",
 				"nav-chat-decisions": "决策",
 				"nav-settings-account-providers": "提供商入驻",
-				"nav-settings-budgets": "预算"
+				"nav-settings-budgets": "预算",
+				"nav-settings-account-sessions": "已登录的会话"
 			}
 		},
 		"searchDataUnavailable": "无法加载搜索数据。",

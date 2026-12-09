@@ -665,6 +665,10 @@ export const unenrollMFAAction = createServerFn({ method: "POST" })
             throw new Error('Failed to disable MFA')
         }
 
+        // Removing two-factor sign-in is a credential change too: end the other sessions and app
+        // grants, so a session someone else holds can't carry on without it.
+        await revokeOtherSessionsAndGrants(supabase, user.id)
+
     	return { success: true }
     });
 /**

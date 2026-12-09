@@ -175,6 +175,7 @@ const additionalPages: Array<[string, string]> = [
 	["/games", "Games"],
 	["/redeem", "Redeem Credits"],
 	["/settings/account/privacy", "Account Privacy"],
+	["/settings/account/sessions", "Signed-in Sessions"],
 	["/settings/credits/onboarding", "Set Up Billing"],
 	["/settings/guardrails/new", "Create Guardrail"],
 	["/settings/classifiers/new", "Create Classifier"],

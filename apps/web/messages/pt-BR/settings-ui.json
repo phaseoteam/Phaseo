@@ -191,7 +191,9 @@
 		"sharedWorkspaceRequired": "A identidade corporativa é configurada por espaço de trabalho compartilhado, não em seu espaço de trabalho pessoal.",
 		"membersCount": "Membros {count}",
 		"feedbackBroadcastPrompt": "Conte o que está faltando ou confuso nos destinos de transmissão.",
-		"feedbackDynamicRoutesPrompt": "Conte o que está faltando ou confuso nas rotas dinâmicas."
+		"feedbackDynamicRoutesPrompt": "Conte o que está faltando ou confuso nas rotas dinâmicas.",
+		"sessions": "Sessões",
+		"sessionsDescription": "Veja onde você está conectado e saia dos dispositivos que você não reconhece."
 	},
 	"labels": {
 		"save": "Salvar",
@@ -8431,5 +8433,33 @@
 			"saveFailed": "Não foi possível salvar. Tente novamente.",
 			"loadFailed": "Não foi possível carregar essas configurações. Atualize a página para tentar novamente."
 		}
+	},
+	"sessions": {
+		"title": "Dispositivos conectados",
+		"description": "Todos os navegadores conectados à sua conta. Saia dos que você não reconhece e depois troque sua senha.",
+		"thisDevice": "Este dispositivo",
+		"activeNow": "Ativo agora.",
+		"lastActive": "Última atividade {time}.",
+		"signedIn": "Conectado em {date}.",
+		"twoFactor": "Usou login em duas etapas.",
+		"unknownDevice": "Navegador desconhecido",
+		"unknownLocation": "Local desconhecido",
+		"browserOnOs": "{browser} no {os}",
+		"cityCountry": "{city}, {country}",
+		"signOut": "Sair",
+		"signingOut": "Saindo…",
+		"signOutOthers": "Sair de todos os outros dispositivos",
+		"signOutOthersConfirmTitle": "Sair de todos os outros dispositivos?",
+		"signOutOthersConfirmBody": "{count, plural, one {# outro navegador sai} other {# outros navegadores saem}} da sua conta. A CLI e os apps conectados continuam conectados; gerencie-os em Apps conectados.",
+		"cancel": "Cancelar",
+		"signedOut": "Você saiu desse dispositivo.",
+		"signedOutOthers": "{count, plural, =0 {Nenhum outro dispositivo estava conectado.} one {Você saiu de # outro dispositivo.} other {Você saiu de # outros dispositivos.}}",
+		"failed": "Não foi possível sair. Tente de novo.",
+		"loadFailed": "Não foi possível carregar seus dispositivos. Atualize a página para tentar de novo.",
+		"onlyThisDevice": "Você está conectado apenas neste dispositivo.",
+		"appsTitle": "CLI e apps",
+		"appsDescription": "{count, plural, =0 {Nenhuma CLI, app de desktop ou app conectado está conectado.} one {# login de CLI, desktop ou app pode usar sua conta.} other {# logins de CLI, desktop ou apps podem usar sua conta.}}",
+		"manageApps": "Gerenciar apps conectados",
+		"note": "Um dispositivo de que você saiu pode continuar conectado por até uma hora, até o login expirar. Enviamos um e-mail quando um navegador que você nunca usou faz login."
 	}
 }

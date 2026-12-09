@@ -15,6 +15,7 @@ type Tab = {
 const TABS: Tab[] = [
 	{ href: "/settings/account/details", label: "Details" },
 	{ href: "/settings/account/mfa", label: "MFA" },
+	{ href: "/settings/account/sessions", label: "Sessions" },
 	{ href: "/settings/account/danger", label: "Danger Zone" },
 ];
 

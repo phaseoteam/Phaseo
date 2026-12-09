@@ -351,7 +351,8 @@
 				"nav-how-phaseo-tracks-provider-availability": "Comment la disponibilité des fournisseurs est suivie",
 				"nav-chat-decisions": "Décisions",
 				"nav-settings-account-providers": "Configuration des fournisseurs",
-				"nav-settings-budgets": "Budgets"
+				"nav-settings-budgets": "Budgets",
+				"nav-settings-account-sessions": "Sessions connectées"
 			}
 		},
 		"searchDataUnavailable": "Impossible de charger les données de recherche.",
