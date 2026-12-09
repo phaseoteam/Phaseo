@@ -36,7 +36,9 @@ export type RiskSignalCode =
 	| "night_hour"
 	| "automation_detected"
 	| "instant_purchase"
-	| "familiar_pattern";
+	| "familiar_pattern"
+	/** Not scored: the person's settings or the workspace's policy ask before every purchase. */
+	| "confirm_every_purchase";
 
 export type RiskSignal = { code: RiskSignalCode; points: number };
 

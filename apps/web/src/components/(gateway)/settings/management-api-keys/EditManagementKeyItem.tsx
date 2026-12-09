@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { MANAGEMENT_KEY_TEMPLATE_SCOPES } from "@/lib/managementKeyScopes";
 import { useTranslations } from "@/i18n/react";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 const KEY_TEMPLATES: Array<{ value: ManagementKeyTemplate; label: string; description: string }> = [
 	{ value: "read-only", label: "Read", description: "All control-plane reads." },
@@ -106,7 +107,7 @@ export default function EditManagementKeyItem({
 			} } }),
 		];
 		if (templateChanged && template) {
-			updates.push(updateManagementKeyScopesAction({ data: { id: k.id, template } }));
+			updates.push(runWithStepUp(() => updateManagementKeyScopesAction({ data: { id: k.id, template } })));
 		}
 		const promise = Promise.all(updates);
 		try {

@@ -6,6 +6,7 @@ import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
 import { recordWorkspaceAuditEvent } from "@/lib/audit/workspaceAudit";
 import { CHAT_MANAGED_KEY_NAME, SLACK_AGENT_MANAGED_KEY_NAME, isManagedKeyName, isReservedKeyName } from "@/lib/managed-keys";
+import { requireStepUp } from "@/auth/stepUp";
 import { requireAccountWorkspace } from "./context";
 import { keyIpAllowlistSchema } from "./keyIpAllowlist";
 import { parseKeyStorageLocations } from "./key-storage-locations";
@@ -227,6 +228,7 @@ accountSettingsKeysRouter.post("/keys", async (c) => {
 	const user = await requireUser(c.req.raw, c.env); if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const body: Record<string, any> = await c.req.json<Record<string, any>>().catch(() => ({})); const workspaceId = String(body.workspaceId ?? "").trim(); const name = String(body.name ?? "").trim();
 	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId }); if (!context || !["owner", "admin"].includes(context.role.toLowerCase())) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS); if (!name) return c.json({ error: "invalid_name" }, 400, PRIVATE_NO_STORE_HEADERS);
+	const stepUp = await requireStepUp({ client: context.client, user, workspaceId: context.workspaceId, action: "api_keys" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS);
 	const storage = parseKeyStorageLocations(body.storageLocations ?? []);
 	if (storage.ok === false) return c.json({ error: "invalid_storage_locations", message: storage.message }, 400, PRIVATE_NO_STORE_HEADERS);
 	try {
@@ -306,6 +308,7 @@ accountSettingsKeysRouter.put("/keys/:keyId/limits", async (c) => {
 accountSettingsKeysRouter.post("/keys/:keyId/rotate", async (c) => {
 	const loaded = await apiKeyContext(c); if (!loaded) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS); if (String(loaded.key.status).toLowerCase() === "deleted") return c.json({ error: "key_deleted" }, 409, PRIVATE_NO_STORE_HEADERS);
 	if (loaded.key.key_kind === "workload_identity") return c.json({ error: "key_not_rotatable" }, 409, PRIVATE_NO_STORE_HEADERS);
+	const stepUp = await requireStepUp({ client: loaded.context.client, user: loaded.user, workspaceId: loaded.context.workspaceId, action: "api_keys" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS);
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({})); let expires: string | null | undefined; try { expires = optionalExpiry(body.previousKeyExpiresAt); } catch { return c.json({ error: "invalid_expiry" }, 400, PRIVATE_NO_STORE_HEADERS); }
 	const key = generateKey("sk"); const newName = typeof body.newName === "string" && body.newName.trim() ? body.newName.trim() : `${loaded.key.name} (rotated)`;
 	// One transaction creates the replacement and copies everything that points at the old key
@@ -337,6 +340,7 @@ accountSettingsKeysRouter.post("/keys/:keyId/rotate", async (c) => {
 
 accountSettingsKeysRouter.delete("/keys/:keyId", async (c) => {
 	const loaded = await apiKeyContext(c); if (!loaded) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS); const confirm = c.req.query("confirmName"); if (confirm && confirm !== loaded.key.name) return c.json({ error: "confirmation_mismatch" }, 409, PRIVATE_NO_STORE_HEADERS); if (String(loaded.key.status).toLowerCase() === "deleted") return c.json({ success: true, alreadyDeleted: true }, 200, PRIVATE_NO_STORE_HEADERS);
+	const stepUp = await requireStepUp({ client: loaded.context.client, user: loaded.user, workspaceId: loaded.context.workspaceId, action: "deletions" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS);
 	await invalidateGatewayKey(c.env, loaded.key.id); let result = await loaded.context.client.from("keys").update({ status: "deleted", expires_at: new Date().toISOString(), soft_blocked: true, hash: `deleted:${loaded.key.id}` }).eq("id", loaded.key.id); if (result.error && missingExpiry(result.error)) result = await loaded.context.client.from("keys").update({ status: "deleted", soft_blocked: true, hash: `deleted:${loaded.key.id}` }).eq("id", loaded.key.id); if (result.error) return c.json({ error: "key_write_failed" }, 503, PRIVATE_NO_STORE_HEADERS);
 	// Bump again now the row is written: a gateway request between the first bump and the update
 	// could have cached the still-active row under the new version. If this fails, the database
@@ -359,6 +363,7 @@ async function managementContext(c: any) {
 accountSettingsKeysRouter.post("/management-keys", async (c) => {
 	const user = await requireUser(c.req.raw, c.env); if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS); const body: Record<string, any> = await c.req.json<Record<string, any>>().catch(() => ({})); const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId: String(body.workspaceId ?? "") }); if (!context || !["owner", "admin"].includes(context.role.toLowerCase())) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const scopes = body.template ? templateScopes(String(body.template)) : Array.isArray(body.scopes) ? body.scopes.filter((scope: unknown) => CONTROL_SCOPES.includes(scope as any)) : null; if (!scopes?.length) return c.json({ error: "invalid_scopes" }, 400, PRIVATE_NO_STORE_HEADERS);
+	const stepUp = await requireStepUp({ client: context.client, user, workspaceId: context.workspaceId, action: "api_keys" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS);
 	try {
 		await enforceKeyLimit(context, c.env, "management"); const key = generateKey("mk"); const name = String(body.name ?? "").trim(); const expiresAt = optionalExpiry(body.expiresAt) ?? null;
 		const result = await context.client.from("management_keys").insert({ workspace_id: context.workspaceId, name, kid: key.kid, hash: await hmac(c.env, key.secret), prefix: key.prefix, status: "active", scopes: JSON.stringify(scopes), expires_at: expiresAt, created_by: user.id, created_at: new Date().toISOString() }).select("id,created_at").maybeSingle(); if (result.error || !result.data?.id) throw result.error ?? new Error("key_write_failed");
@@ -375,6 +380,8 @@ accountSettingsKeysRouter.put("/management-keys/:keyId", async (c) => {
 	if (typeof body.name === "string" && body.name.trim()) update.name = body.name.trim(); if (typeof body.paused === "boolean") update.status = body.paused ? "paused" : "active";
 	try { const expiry = optionalExpiry(body.expiresAt); if (expiry !== undefined) update.expires_at = expiry; } catch { return c.json({ error: "invalid_expiry" }, 400, PRIVATE_NO_STORE_HEADERS); }
 	if (body.template) { const scopes = templateScopes(String(body.template)); if (!scopes) return c.json({ error: "invalid_scopes" }, 400, PRIVATE_NO_STORE_HEADERS); update.scopes = JSON.stringify(scopes); }
+	// Widening what a management key can do is like making a new one.
+	if (body.template) { const stepUp = await requireStepUp({ client: loaded.context.client, user: loaded.user, workspaceId: loaded.context.workspaceId, action: "api_keys" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS); }
 	if (body.limits) { const limits = limitMetadata(body.limits); Object.assign(update, { daily_limit_requests: limits.dailyRequests, weekly_limit_requests: limits.weeklyRequests, monthly_limit_requests: limits.monthlyRequests, daily_limit_cost_nanos: limits.dailyCostNanos, weekly_limit_cost_nanos: limits.weeklyCostNanos, monthly_limit_cost_nanos: limits.monthlyCostNanos, ...(typeof body.limits.softBlocked === "boolean" ? { soft_blocked: body.limits.softBlocked } : {}) }); }
 	const keyStateChanged = ["status", "soft_blocked", "expires_at"].some((field) => field in update);
 	if (keyStateChanged && isUsableKey({ ...loaded.key, ...update })) {
@@ -389,6 +396,7 @@ accountSettingsKeysRouter.put("/management-keys/:keyId", async (c) => {
 
 accountSettingsKeysRouter.delete("/management-keys/:keyId", async (c) => {
 	const loaded = await managementContext(c); if (!loaded) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS); const confirm = c.req.query("confirmName"); if (confirm && confirm !== loaded.key.name) return c.json({ error: "confirmation_mismatch" }, 409, PRIVATE_NO_STORE_HEADERS);
+	const stepUp = await requireStepUp({ client: loaded.context.client, user: loaded.user, workspaceId: loaded.context.workspaceId, action: "deletions" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS);
 	const result = await loaded.context.client.from("management_keys").delete().eq("id", loaded.key.id).eq("workspace_id", loaded.context.workspaceId); if (result.error) return c.json({ error: "key_write_failed" }, 503, PRIVATE_NO_STORE_HEADERS);
 	await recordWorkspaceAuditEvent(loaded.context.client, { workspaceId: loaded.context.workspaceId, actorUserId: loaded.user.id, action: "management_key.deleted", targetType: "management_key", targetId: loaded.key.id, targetName: loaded.key.name, metadata: { prefix: loaded.key.prefix ?? null }, requestId: requestId(c) });
 	return c.json({ success: true }, 200, PRIVATE_NO_STORE_HEADERS);

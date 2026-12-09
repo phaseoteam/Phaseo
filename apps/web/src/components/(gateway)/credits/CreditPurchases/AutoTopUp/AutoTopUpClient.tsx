@@ -16,7 +16,6 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -34,6 +33,7 @@ import {
 } from "@/features/settings/credits/actions";
 import { toast } from "sonner";
 import { CreditCard, Info, Loader2, ShieldCheck } from "lucide-react";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 interface PaymentMethodCard {
 	brand?: string | null;
@@ -67,7 +67,6 @@ interface Props {
 	embedded?: boolean;
 }
 
-const MFA_BYPASS_CONFIRMATION = "I ACCEPT THE RISK";
 
 
 const toNumber = (value: string, locale: string): number | "" => {
@@ -125,7 +124,6 @@ export default function AutoTopUpClient({
 	const locale = useLocale();
 	const t = useTranslations("SettingsUI");
 	const text = (key: string) => t(`credits.autoTopUpPanel.${key}` as never);
-	const riskConfirmationPhrase = text("riskConfirmationPhrase");
 	const minimumTopUpText = text("minimumTopUp").replace("{amount}", formatUsd(5));
 	// Compute current "best" default PM based on provided stripeInfo
 	const initialDefaultPm = useMemo(
@@ -158,8 +156,6 @@ export default function AutoTopUpClient({
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [hasChanges, setHasChanges] = useState(false);
-	const [mfaBypassAcknowledged, setMfaBypassAcknowledged] = useState(false);
-	const [mfaBypassPhrase, setMfaBypassPhrase] = useState("");
 
 	const methods: PaymentMethod[] = stripeInfo?.paymentMethods ?? [];
 	const methodIds = useMemo(
@@ -199,11 +195,8 @@ export default function AutoTopUpClient({
 	}
 
 	const canSubmit = useMemo(() => {
-		const securityRequirementMet =
-			enabled ||
-			mfaEnabled ||
-			(mfaBypassAcknowledged && mfaBypassPhrase === riskConfirmationPhrase);
-		if (!securityRequirementMet) return false;
+		// Turning Auto Top-Up on, or changing it, needs two-factor sign-in (and a fresh code, asked for on save).
+		if (!mfaEnabled) return false;
 		if (!selectedPm || selectedPm === "new") return false;
 		if (!methodIds.has(selectedPm)) return false;
 		if (minBefore === "" || topUpAmount === "") return false;
@@ -214,11 +207,7 @@ export default function AutoTopUpClient({
 		if (topUpAmount < 5 || topUpAmount > 1_000_000) return false;
 		return true;
 	}, [
-		enabled,
 		mfaEnabled,
-		mfaBypassAcknowledged,
-		mfaBypassPhrase,
-		riskConfirmationPhrase,
 		selectedPm,
 		minBefore,
 		topUpAmount,
@@ -244,13 +233,11 @@ export default function AutoTopUpClient({
 			};
 
 			await toast.promise(
-				SetUpAutoTopUp({ data: {
+				runWithStepUp(() => SetUpAutoTopUp({ data: {
 					balanceThreshold: payload.min_balance_nanos ?? 0,
 					topUpAmount: payload.top_up_amount_nanos ?? 0,
 					paymentMethodId: payload.auto_top_up_account_id ?? null,
-					mfaBypassAcknowledged: !mfaEnabled && mfaBypassAcknowledged,
-					mfaBypassPhrase: !mfaEnabled && mfaBypassPhrase === riskConfirmationPhrase ? MFA_BYPASS_CONFIRMATION : undefined,
-				} }),
+				} })),
 				{
 					loading: text("saving"),
 					success: text("enabledToast"),
@@ -373,13 +360,7 @@ export default function AutoTopUpClient({
 			<CardContent className={cn("space-y-3", embedded && "p-0")}>
 				<Dialog
 					open={open}
-					onOpenChange={(nextOpen) => {
-						setOpen(nextOpen);
-						if (!nextOpen) {
-							setMfaBypassAcknowledged(false);
-							setMfaBypassPhrase("");
-						}
-					}}
+					onOpenChange={setOpen}
 				>
 					<DialogTrigger asChild>
 						<Button variant="outline" className="w-full">
@@ -416,58 +397,10 @@ export default function AutoTopUpClient({
 										>
 											{enabled
 												? text("activeWithoutMfa")
-												: text("mfaRecommended")}
+												: text("mfaRequired")}
 										</AlertTitle>
-										<AlertDescription>{t.rich(`credits.autoTopUpPanel.${enabled ? "activeMfaDescription" : "mfaDescription"}`, { mfa: (chunks) => <Link href="/settings/account/mfa">{chunks}</Link> })}</AlertDescription>
+										<AlertDescription>{t.rich(`credits.autoTopUpPanel.${enabled ? "activeMfaRequiredDescription" : "mfaRequiredDescription"}`, { mfa: (chunks) => <Link href="/settings/account/mfa">{chunks}</Link> })}</AlertDescription>
 									</Alert>
-								) : null}
-
-								{!mfaEnabled && !enabled ? (
-									<div className="space-y-3 rounded-2xl border border-border bg-card p-4">
-										<div className="space-y-1">
-											<div className="font-medium">{text("continueWithoutMfa")}</div>
-											<p className="text-sm text-muted-foreground">
-												{text("mfaRisk")}
-											</p>
-										</div>
-
-										<div className="flex items-start gap-3">
-											<Checkbox
-												id="mfa-bypass-acknowledgement"
-												checked={mfaBypassAcknowledged}
-												onCheckedChange={(checked) => {
-													setMfaBypassAcknowledged(checked === true);
-													if (checked !== true) setMfaBypassPhrase("");
-												}}
-											/>
-														<Label
-															htmlFor="mfa-bypass-acknowledgement"
-															className="cursor-pointer text-sm font-normal leading-relaxed"
-														>
-															<span className="min-w-0 flex-1">
-																{t.rich("credits.autoTopUpPanel.acceptRisk", { terms: (chunks) => <Link href="/terms" className="whitespace-nowrap underline underline-offset-2">{chunks}</Link> })}
-												</span>
-											</Label>
-										</div>
-
-										{mfaBypassAcknowledged ? (
-											<div className="space-y-2 border-t border-border pt-3">
-												<Label htmlFor="mfa-bypass-phrase">
-													{t.rich("credits.autoTopUpPanel.typeConfirmation", { phrase: (chunks) => <span className="font-mono">{chunks}</span>, confirmation: riskConfirmationPhrase })}
-												</Label>
-												<Input
-													id="mfa-bypass-phrase"
-													value={mfaBypassPhrase}
-													onChange={(event) => setMfaBypassPhrase(event.target.value)}
-													autoComplete="off"
-													placeholder={riskConfirmationPhrase}
-												/>
-												<p className="text-xs text-muted-foreground">
-													{t.rich("credits.autoTopUpPanel.reviewTerms", { terms: (chunks) => <Link href="/terms" className="whitespace-nowrap underline underline-offset-2">{chunks}</Link> })}
-												</p>
-											</div>
-										) : null}
-									</div>
 								) : null}
 
 								{/* Payment methods */}

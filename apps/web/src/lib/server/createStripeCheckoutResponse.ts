@@ -17,6 +17,7 @@ import { CREDIT_TOPUP_METADATA } from "@/lib/server/creditTopups";
 import { WORKSPACE_RESTRICTED_PURCHASE_MESSAGE } from "@/lib/server/workspaceRestriction";
 import { englishCheckoutLanguage, resolveCheckoutLanguage } from "@/lib/server/checkoutLanguage";
 import { assessPurchase } from "@/lib/server/purchaseRisk/assess";
+import { checkActionStepUp } from "@/lib/server/stepUp/actionStepUp";
 import type { ClientRiskSignals } from "@/lib/server/purchaseRisk/requestContext";
 import { createClient } from "@/utils/supabase/server";
 
@@ -186,6 +187,11 @@ export async function createStripeCheckoutResponse(
 			assessmentId: args.riskAssessmentId,
 		});
 		if (risk.ok === false) return Response.json(risk.body, { status: risk.status });
+	}
+	// Saving a card without buying: "Confirm it's you" first when settings ask before card changes.
+	if (!topUpRequest && kind === "save_only") {
+		const required = await checkActionStepUp({ supabase: await createClient(), userId, workspaceId, action: "payment_methods" });
+		if (required) return Response.json(required, { status: 403 });
 	}
 
 	const { successUrl, cancelUrl } = buildStripeCheckoutRedirectUrls({

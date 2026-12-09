@@ -33,6 +33,7 @@ import {
 import { SecretRevealActions } from "./SecretRevealActions";
 import { KeyStorageLocationPicker } from "./KeyStorageLocationPicker";
 import { captureProductEvent } from "@/lib/productAnalytics";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 export default function CreateKeyDialog({
 	currentUserId,
@@ -80,9 +81,9 @@ export default function CreateKeyDialog({
 			// call server action and get plaintext key
 			const teamArg =
 				selectedTeamId === null ? "" : (selectedTeamId as string);
-			const res: any = await createApiKeyAction(
+			const res: any = await runWithStepUp(() => createApiKeyAction(
 				{ data: { name, creatorUserId: currentUserId as string, workspaceId: teamArg, scopes: JSON.stringify([]), limits: getApiKeyPreset(selectedPresetId).limits, storageLocations } }
-			);
+			));
 			setPlainKey(res?.plaintext ?? null);
 			void invalidateSettings();
 			captureProductEvent("api_key_created", {

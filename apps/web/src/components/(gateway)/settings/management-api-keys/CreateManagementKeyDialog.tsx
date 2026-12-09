@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { SecretRevealActions } from "../keys/SecretRevealActions";
 import { useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 const KEY_TEMPLATES = [
 	{
@@ -119,13 +120,13 @@ export default function CreateManagementKeyDialog({
 		}
 		try {
 			setLoading(true);
-			const res: any = await createManagementKeyAction({ data: {
+			const res: any = await runWithStepUp(() => createManagementKeyAction({ data: {
 				name,
 				creatorUserId: currentUserId as string,
 				workspaceId: selectedWorkspaceId,
 				template,
 				expiresAt,
-			} });
+			} }));
 			setPlainKey(res?.plaintext ?? null);
 			void invalidateSettings();
 		} catch (err: unknown) {

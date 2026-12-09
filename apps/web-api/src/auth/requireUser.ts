@@ -12,6 +12,10 @@ export type AuthenticatedUser = {
     status: string;
   }>;
   userMetadata: Record<string, unknown>;
+  /** The Supabase Auth session the token belongs to (verified token claim). */
+  sessionId?: string | null;
+  /** When this session last verified an authenticator-app code, in epoch seconds (amr claim). */
+  latestTotpAt?: number | null;
 };
 
 function bearerToken(request: Request): string | null {
@@ -35,6 +39,27 @@ function tokenClaims(token: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+/** The token's session id, when it is a uuid. */
+export function tokenSessionId(token: string): string | null {
+  const value = tokenClaims(token)?.session_id;
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : null;
+}
+
+/** The latest authenticator-app (totp) verification in the token's sign-in methods, in epoch seconds. */
+export function tokenLatestTotpAt(token: string): number | null {
+  const amr = tokenClaims(token)?.amr;
+  if (!Array.isArray(amr)) return null;
+  let latest: number | null = null;
+  for (const entry of amr) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const method = String((entry as { method?: unknown }).method ?? "").toLowerCase();
+    const timestamp = (entry as { timestamp?: unknown }).timestamp;
+    if (method !== "totp" || typeof timestamp !== "number" || !Number.isFinite(timestamp)) continue;
+    if (latest === null || timestamp > latest) latest = timestamp;
+  }
+  return latest;
 }
 
 /** The session's authenticator assurance level from the access token, which getUser has already verified. */
@@ -104,5 +129,8 @@ export async function requireUser(request: Request, env: Env): Promise<Authentic
       data.user.user_metadata && typeof data.user.user_metadata === "object"
         ? data.user.user_metadata
         : {},
+    // getUser has verified the token, so its claims can be read.
+    sessionId: tokenSessionId(token),
+    latestTotpAt: tokenLatestTotpAt(token),
   };
 }

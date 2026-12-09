@@ -4468,15 +4468,10 @@
 			"enabledToast": "自动充值已启用。",
 			"saveFailed": "无法保存自动充值设置，请重试。",
 			"activeWithoutMfa": "自动充值已启用，但未开启双重身份验证",
-			"mfaRecommended": "建议开启双重身份验证",
 			"activeMfaDescription": "此账户未启用双重身份验证。建议<mfa>设置 MFA</mfa>以保护自动扣款。",
-			"mfaDescription": "请使用双重身份验证保护自动扣款。只有确认风险后，才能不启用该功能而继续。<mfa>设置 MFA</mfa>。",
-			"continueWithoutMfa": "不启用双重身份验证，继续",
-			"mfaRisk": "未启用双重身份验证时，任何获得账户访问权限的人都可能触发自动扣款。仅在接受此安全风险的情况下继续。",
-			"acceptRisk": "我理解保障账户安全是我的责任，绕过双重身份验证会增加未经授权扣款的风险，并根据<terms>服务条款</terms>及适用法律接受此风险。",
-			"riskConfirmationPhrase": "我接受此风险",
-			"typeConfirmation": "输入 <phrase>{confirmation}</phrase> 以确认。",
-			"reviewTerms": "继续之前，请查看<terms>服务条款</terms>。"
+			"mfaRequired": "需要两步验证登录",
+			"mfaRequiredDescription": "自动充值会在无人确认的情况下扣款，因此需要双重身份验证。请<mfa>设置 MFA</mfa>，然后再回来开启。",
+			"activeMfaRequiredDescription": "如需更改自动充值，请先<mfa>设置 MFA</mfa>。你仍然可以关闭它。"
 		},
 		"purchaseFlow": {
 			"confirmLocation": "确认你的所在地",
@@ -8375,5 +8370,65 @@
 		"failedRequest": "失败：请求已被更改",
 		"failedSignature": "失败：签名无效",
 		"failedKey": "失败：未知密钥"
+	},
+	"stepUp": {
+		"dialog": {
+			"descriptionTotp": "你的设置要求在{reason}前输入验证码。请输入身份验证器应用中的 6 位验证码。",
+			"descriptionEmail": "你的设置要求在{reason}前输入验证码。我们已向你账户的邮箱发送了 6 位验证码。",
+			"autoTopUp": "自动充值会在无人确认的情况下扣款。请输入身份验证器应用中的 6 位验证码以保存。",
+			"confirm": "确认",
+			"whyAsked": "这样即使他人进入你的账户，你的账户也能得到保护。确认在 10 分钟内有效。",
+			"reasons": {
+				"purchases": "购买额度",
+				"api_keys": "创建或更改 API 密钥",
+				"provider_keys": "添加或更改提供商密钥",
+				"payment_methods": "更改付款方式",
+				"deletions": "删除密钥或工作区",
+				"members": "更改工作区成员",
+				"auto_top_up": "更改自动充值",
+				"settings": "关闭某项确认"
+			}
+		},
+		"settings": {
+			"title": "确认是你本人",
+			"description": "在难以撤销的操作前要求输入验证码。确认在 10 分钟内有效。",
+			"methodTotp": "验证码来自你的身份验证器应用。",
+			"methodEmail": "我们会通过邮件向你发送验证码。<mfa>设置两步验证登录</mfa>即可改用身份验证器应用。",
+			"personalTitle": "在以下操作前要求我确认",
+			"purchasesLabel": "购买额度",
+			"purchasesUnusual": "购买看起来异常时",
+			"purchasesUnusualHint": "我们会将每次购买与你平常购买额度的方式进行比较。此项始终开启。",
+			"purchasesEvery": "每次购买",
+			"actions": {
+				"api_keys": {
+					"label": "创建或轮换 API 密钥",
+					"description": "包括管理密钥，以及批准来自 CLI 的密钥请求。"
+				},
+				"provider_keys": {
+					"label": "添加或更改提供商密钥",
+					"description": "你自己的 AI 提供商密钥（BYOK）。"
+				},
+				"payment_methods": {
+					"label": "更改付款方式",
+					"description": "添加、移除卡片或选择默认卡片。"
+				},
+				"deletions": {
+					"label": "删除密钥和工作区",
+					"description": "API 密钥、管理密钥、提供商密钥和工作区。"
+				},
+				"members": {
+					"label": "更改工作区成员",
+					"description": "邀请成员、更改角色和移除成员。"
+				}
+			},
+			"autoTopUpNote": "开启或更改自动充值始终需要两步验证登录，以及身份验证器应用中的最新验证码。",
+			"requiredByWorkspace": "工作区要求",
+			"workspaceTitle": "工作区策略",
+			"workspaceDescription": "要求此工作区的每位成员在执行这些操作前进行确认，无论其个人设置如何。",
+			"workspaceOwnerOnly": "只有工作区所有者可以更改此项。",
+			"saved": "已保存",
+			"saveFailed": "无法保存，请重试。",
+			"loadFailed": "无法加载这些设置，请刷新页面后重试。"
+		}
 	}
 }

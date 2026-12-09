@@ -4468,15 +4468,10 @@
 			"enabledToast": "自動トップアップを有効にしました。",
 			"saveFailed": "自動トップアップの設定を保存できませんでした。もう一度お試しください。",
 			"activeWithoutMfa": "二要素認証なしで自動チャージが有効です",
-			"mfaRecommended": "二要素認証を推奨します",
 			"activeMfaDescription": "このアカウントは二要素認証が無効です。自動請求を保護するため、<mfa>MFAを設定</mfa>することを推奨します。",
-			"mfaDescription": "二要素認証で自動請求を保護してください。認証なしで続行するには、リスクを承認する必要があります。<mfa>MFAを設定</mfa>。",
-			"continueWithoutMfa": "二要素認証なしで続行",
-			"mfaRisk": "二要素認証がない場合、アカウントにアクセスした第三者が自動請求を発生させる可能性があります。このセキュリティリスクを受け入れる場合にのみ続行してください。",
-			"acceptRisk": "アカウントの安全を保つことは自分の責任であり、二要素認証を省略すると不正な請求のリスクが高まることを理解し、<terms>利用規約</terms>と適用法に基づき、このリスクを受け入れます。",
-			"riskConfirmationPhrase": "リスクを受け入れます",
-			"typeConfirmation": "確認するには <phrase>{confirmation}</phrase> と入力してください。",
-			"reviewTerms": "続行する前に<terms>利用規約</terms>をご確認ください。"
+			"mfaRequired": "2 段階認証が必要です",
+			"mfaRequiredDescription": "自動チャージは誰も確認しないままカードに請求するため、2 要素認証が必要です。<mfa>MFA を設定</mfa>してから有効にしてください。",
+			"activeMfaRequiredDescription": "自動チャージを変更するには、先に<mfa>MFA を設定</mfa>してください。無効にすることはいつでもできます。"
 		},
 		"purchaseFlow": {
 			"confirmLocation": "所在地を確認",
@@ -8375,5 +8370,65 @@
 		"failedRequest": "失敗: リクエストが変更されています",
 		"failedSignature": "失敗: 署名が無効です",
 		"failedKey": "失敗: 不明な鍵"
+	},
+	"stepUp": {
+		"dialog": {
+			"descriptionTotp": "設定により、次の操作の前にコードが必要です: {reason}。認証アプリの 6 桁のコードを入力してください。",
+			"descriptionEmail": "設定により、次の操作の前にコードが必要です: {reason}。アカウントのメールアドレスに 6 桁のコードを送信しました。",
+			"autoTopUp": "自動チャージは誰も確認しないままカードに請求します。保存するには認証アプリの 6 桁のコードを入力してください。",
+			"confirm": "確認",
+			"whyAsked": "他の人にアカウントへ入られた場合でも、アカウントを守るためです。確認は 10 分間有効です。",
+			"reasons": {
+				"purchases": "クレジットの購入",
+				"api_keys": "API キーの作成または変更",
+				"provider_keys": "プロバイダーキーの追加または変更",
+				"payment_methods": "支払い方法の変更",
+				"deletions": "キーまたはワークスペースの削除",
+				"members": "ワークスペースメンバーの変更",
+				"auto_top_up": "自動チャージの変更",
+				"settings": "確認をオフにする"
+			}
+		},
+		"settings": {
+			"title": "本人確認",
+			"description": "元に戻しにくい操作の前にコードを求めます。確認は 10 分間有効です。",
+			"methodTotp": "コードは認証アプリから取得します。",
+			"methodEmail": "コードをメールでお送りします。認証アプリを使うには<mfa>2 段階認証を設定</mfa>してください。",
+			"personalTitle": "次の操作の前に確認する",
+			"purchasesLabel": "クレジットの購入",
+			"purchasesUnusual": "購入がいつもと違うとき",
+			"purchasesUnusualHint": "各購入を、普段のクレジットの購入方法と比較します。常にオンです。",
+			"purchasesEvery": "毎回の購入",
+			"actions": {
+				"api_keys": {
+					"label": "API キーの作成またはローテーション",
+					"description": "管理キーや CLI からのキーリクエストの承認も含みます。"
+				},
+				"provider_keys": {
+					"label": "プロバイダーキーの追加または変更",
+					"description": "AI プロバイダー用のご自身のキー (BYOK)。"
+				},
+				"payment_methods": {
+					"label": "支払い方法の変更",
+					"description": "カードの追加、削除、既定のカードの選択。"
+				},
+				"deletions": {
+					"label": "キーとワークスペースの削除",
+					"description": "API キー、管理キー、プロバイダーキー、ワークスペース。"
+				},
+				"members": {
+					"label": "ワークスペースメンバーの変更",
+					"description": "招待、ロールの変更、メンバーの削除。"
+				}
+			},
+			"autoTopUpNote": "自動チャージを有効にしたり変更したりするには、常に 2 段階認証と認証アプリの新しいコードが必要です。",
+			"requiredByWorkspace": "ワークスペースで必須",
+			"workspaceTitle": "ワークスペースのポリシー",
+			"workspaceDescription": "このワークスペースのすべてのメンバーに、各自の設定にかかわらず、これらの操作の前に確認を求めます。",
+			"workspaceOwnerOnly": "これを変更できるのはワークスペースのオーナーのみです。",
+			"saved": "保存しました",
+			"saveFailed": "保存できませんでした。もう一度お試しください。",
+			"loadFailed": "設定を読み込めませんでした。ページを再読み込みしてもう一度お試しください。"
+		}
 	}
 }

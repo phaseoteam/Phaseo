@@ -97,6 +97,7 @@ import {
 } from "@/lib/gateway/usage/limitForecast";
 
 import { getKeyState, organiseKeys, type KeyState } from "./keyOrdering";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 type KeyDialogType = "rotate" | "delete";
 type ActiveKeyDialog = { type: KeyDialogType; key: any } | null;
 
@@ -876,7 +877,7 @@ export default function KeysPanel({ teamsWithKeys, observedAt }: any) {
 		try {
 			const operation = write(settleWrites(
 				selectedKeys.map((key: any) =>
-					deleteApiKeyAction({ data: { id: String(key.id), confirmName: String(key.name ?? "") } })
+					runWithStepUp(() => deleteApiKeyAction({ data: { id: String(key.id), confirmName: String(key.name ?? "") } }))
 				)
 			));
 			toast.promise(operation,

@@ -23,6 +23,8 @@ vi.mock("@/auth/requireUser", () => ({ requireUser: async () => ({ id: "user-1" 
 vi.mock("@/data/supabase", () => ({ getDataClient: () => mocks.client }));
 vi.mock("./context", () => ({ requireAccountWorkspace: async () => ({ workspaceId: "workspace-1", role: "owner", client: mocks.client }) }));
 vi.mock("@/lib/audit/workspaceAudit", () => ({ recordWorkspaceAuditEvent: mocks.audit }));
+// "Confirm it's you" has its own tests (settings-keys-step-up.test.ts).
+vi.mock("@/auth/stepUp", () => ({ requireStepUp: async () => null }));
 
 import { accountSettingsKeysRouter, parseKeyRotation } from "./settings-keys";
 const app = new Hono<{ Bindings: Env }>().route("/", accountSettingsKeysRouter);

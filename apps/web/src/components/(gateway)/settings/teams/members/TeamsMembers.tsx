@@ -62,6 +62,7 @@ import {
 	updateMemberRole,
 } from "@/features/settings/teams/memberActions";
 import { writeClipboardText } from "@/lib/clipboard";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 interface Member {
 	user_id: string;
@@ -286,9 +287,9 @@ export default function TeamsMembers({
 					selectedRole
 				);
 			} else {
-				await updateMemberRole(
+				await runWithStepUp(() => updateMemberRole(
 					{ data: { workspaceId: activeWorkspaceId, userId: selectedMember.user_id, newRole: selectedRole } }
-				);
+				));
 			}
 			setRoleDialogOpen(false);
 			setSelectedMember(null);
@@ -332,9 +333,9 @@ export default function TeamsMembers({
 			if (onRemoveMember) {
 				await onRemoveMember(activeWorkspaceId, selectedMember.user_id);
 			} else {
-				const result = await removeMember(
+				const result = await runWithStepUp(() => removeMember(
 					{ data: { workspaceId: activeWorkspaceId, userId: selectedMember.user_id } }
-				);
+				));
 				if (result && result.ok === false) {
 					const message = localizedSettingsError(
 						result.message,

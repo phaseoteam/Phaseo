@@ -11,8 +11,19 @@ function formatUsd(cents: number): string {
 	return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 }
 
-export function stepUpEmailContent(args: { code: string; amountCents: number | null }) {
-	const action = args.amountCents ? `a ${formatUsd(args.amountCents)} credit purchase` : "a change to your account";
+const ACTION_WORDS: Record<string, string> = {
+	api_keys: "a change to your API keys",
+	provider_keys: "a change to your provider keys",
+	payment_methods: "a change to your payment methods",
+	deletions: "a deletion in your workspace",
+	members: "a change to your workspace's members",
+	settings: "a change to your security settings",
+};
+
+export function stepUpEmailContent(args: { code: string; amountCents: number | null; action?: string | null }) {
+	const action = args.amountCents
+		? `a ${formatUsd(args.amountCents)} credit purchase`
+		: (args.action && ACTION_WORDS[args.action]) || "a change to your account";
 	const subject = `${args.code} is your Phaseo confirmation code`;
 	const text = [
 		`Your code: ${args.code}`,
@@ -50,7 +61,7 @@ export function stepUpEmailContent(args: { code: string; amountCents: number | n
 	return { subject, text, html };
 }
 
-export async function sendStepUpEmail(args: { to: string; code: string; amountCents: number | null; idempotencyKey: string }): Promise<boolean> {
+export async function sendStepUpEmail(args: { to: string; code: string; amountCents: number | null; action?: string | null; idempotencyKey: string }): Promise<boolean> {
 	const apiKey = String(process.env.RESEND_API_KEY ?? "").trim();
 	if (!apiKey) {
 		console.error("[step-up] RESEND_API_KEY is not configured");

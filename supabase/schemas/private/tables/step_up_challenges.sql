@@ -12,7 +12,7 @@ CREATE TABLE "private"."step_up_challenges" (
   CONSTRAINT "step_up_challenges_pkey" PRIMARY KEY (id),
   CONSTRAINT "step_up_challenges_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,
   CONSTRAINT "step_up_challenges_assessment_id_fkey" FOREIGN KEY (assessment_id) REFERENCES private.purchase_risk_assessments(id) ON DELETE CASCADE,
-  CONSTRAINT "step_up_challenges_purpose_check" CHECK ((purpose = 'purchase'::text)),
+  CONSTRAINT "step_up_challenges_purpose_check" CHECK ((purpose = ANY (ARRAY['purchase'::text, 'action'::text]))),
   CONSTRAINT "step_up_challenges_code_hash_format" CHECK ((code_hash ~ '^[0-9a-f]{64}$'::text))
 );
 

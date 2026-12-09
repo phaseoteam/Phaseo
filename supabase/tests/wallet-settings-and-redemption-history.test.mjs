@@ -1,6 +1,6 @@
 // Contract test for wallet_settings_and_redemption_history:
-// 1. Auto top-up settings change only through update_workspace_auto_top_up (MFA or recorded consent,
-//    with an audit event). A signed-in owner can read the wallet but not update it directly.
+// 1. Auto top-up settings change only through update_workspace_auto_top_up (two-factor sign-in
+//    required). A signed-in owner can read the wallet but not update it directly.
 // 2. A credit code redemption stays recorded for the user after its workspace is deleted, so the same
 //    user cannot redeem the code again from another workspace.
 // Install @electric-sql/pglite in a temporary directory and set PGLITE_MODULE to its dist/index.js
@@ -128,11 +128,13 @@ try {
 	assert.equal((await one('select auto_top_up_enabled from public.wallets where workspace_id = $1', [workspace(1)])).auto_top_up_enabled, false);
 
 	await assert.rejects(autoTopUp(1, {}, 'req-1'), /mfa_required/);
-	const consented = await autoTopUp(1, { phrase: 'I ACCEPT THE RISK' }, 'req-2');
-	assert.equal(consented.auto_top_up_enabled, true);
-	assert.equal(Number(consented.low_balance_threshold), 10000000000);
-	assert.equal(Number(consented.auto_top_up_amount), 20000000000);
-	assert.deepEqual(await auditActions(1), ['auto_top_up.enabled_without_mfa'], 'consent is recorded');
+	// Since 20261209160000 there is no "I accept the risk" way round two-factor sign-in.
+	await assert.rejects(autoTopUp(1, { phrase: 'I ACCEPT THE RISK' }, 'req-2'), /mfa_required/);
+	const enabled = await autoTopUp(1, { mfa: true }, 'req-2');
+	assert.equal(enabled.auto_top_up_enabled, true);
+	assert.equal(Number(enabled.low_balance_threshold), 10000000000);
+	assert.equal(Number(enabled.auto_top_up_amount), 20000000000);
+	assert.deepEqual(await auditActions(1), []);
 
 	await newWorkspace(2, owner);
 	assert.equal((await autoTopUp(2, { mfa: true }, 'req-3')).auto_top_up_enabled, true, 'an MFA session enables auto top-up');

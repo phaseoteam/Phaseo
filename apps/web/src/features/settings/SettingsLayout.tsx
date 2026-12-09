@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Suspense } from "react";
 import NoFooterStyle from "@/components/layout/NoFooterStyle";
+import StepUpDialogHost from "@/components/step-up/StepUpDialogHost";
 import { getSettingsMessages } from "@/i18n/settings";
 import { isPublicLocale, type PublicLocale } from "@/i18n/routing";
 import { PrivateSettingsProvider } from "@/components/(gateway)/settings/PrivateSettingsQuery";
@@ -30,6 +31,8 @@ export default function SettingsLayout() {
 	return (
 		<>
 			<NoFooterStyle />
+			{/* "Confirm it's you" before sensitive actions anywhere in settings. */}
+			<StepUpDialogHost />
 
 			<SidebarProvider defaultOpen className="flex min-h-[calc(100dvh-var(--site-header-height,3.75rem)-var(--site-notice-height,0px)-1px)] overflow-visible">
 				<Sidebar

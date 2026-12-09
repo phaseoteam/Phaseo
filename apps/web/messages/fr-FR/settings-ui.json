@@ -4468,15 +4468,10 @@
 			"enabledToast": "Recharge automatique activée.",
 			"saveFailed": "Impossible d’enregistrer les paramètres de recharge automatique. Réessayez.",
 			"activeWithoutMfa": "La recharge automatique est active sans 2FA",
-			"mfaRecommended": "L’authentification à deux facteurs est recommandée",
 			"activeMfaDescription": "La 2FA n’est pas activée sur ce compte. Nous recommandons de <mfa>configurer la MFA</mfa> pour protéger les débits automatiques.",
-			"mfaDescription": "Protégez les débits automatiques avec l’authentification à deux facteurs. Vous ne pouvez continuer sans elle qu’après avoir reconnu le risque. <mfa>Configurer la MFA</mfa>.",
-			"continueWithoutMfa": "Continuer sans 2FA",
-			"mfaRisk": "Sans 2FA, toute personne ayant accès à votre compte pourrait déclencher des débits automatiques. Continuez uniquement si vous acceptez ce risque de sécurité.",
-			"acceptRisk": "Je comprends que la sécurité de mon compte relève de ma responsabilité, que contourner la 2FA augmente le risque de débits non autorisés, et j’accepte ce risque conformément aux <terms>Conditions d’utilisation</terms> et au droit applicable.",
-			"riskConfirmationPhrase": "J’ACCEPTE LE RISQUE",
-			"typeConfirmation": "Saisissez <phrase>{confirmation}</phrase> pour confirmer.",
-			"reviewTerms": "Consultez les <terms>Conditions d’utilisation</terms> avant de continuer."
+			"mfaRequired": "La connexion en deux étapes est obligatoire",
+			"mfaRequiredDescription": "La recharge automatique débite votre carte sans que personne ne confirme, elle nécessite donc l'authentification à deux facteurs. <mfa>Configurez la MFA</mfa>, puis revenez l'activer.",
+			"activeMfaRequiredDescription": "Pour modifier la recharge automatique, <mfa>configurez d'abord la MFA</mfa>. Vous pouvez toujours la désactiver."
 		},
 		"purchaseFlow": {
 			"confirmLocation": "Confirmez votre emplacement",
@@ -8375,5 +8370,65 @@
 		"failedRequest": "Échec : requête modifiée",
 		"failedSignature": "Échec : signature invalide",
 		"failedKey": "Échec : clé inconnue"
+	},
+	"stepUp": {
+		"dialog": {
+			"descriptionTotp": "Vos paramètres demandent un code avant de {reason}. Saisissez le code à 6 chiffres de votre application d'authentification.",
+			"descriptionEmail": "Vos paramètres demandent un code avant de {reason}. Nous avons envoyé un code à 6 chiffres à l'adresse e-mail de votre compte.",
+			"autoTopUp": "La recharge automatique débite votre carte sans que personne ne confirme. Saisissez le code à 6 chiffres de votre application d'authentification pour l'enregistrer.",
+			"confirm": "Confirmer",
+			"whyAsked": "Votre compte reste ainsi protégé si quelqu'un d'autre y accède. Une confirmation dure 10 minutes.",
+			"reasons": {
+				"purchases": "acheter des crédits",
+				"api_keys": "créer ou modifier des clés d'API",
+				"provider_keys": "ajouter ou modifier des clés de fournisseurs",
+				"payment_methods": "modifier les moyens de paiement",
+				"deletions": "supprimer des clés ou des espaces de travail",
+				"members": "modifier les membres de l'espace de travail",
+				"auto_top_up": "modifier la recharge automatique",
+				"settings": "désactiver une confirmation"
+			}
+		},
+		"settings": {
+			"title": "Confirmez qu'il s'agit bien de vous",
+			"description": "Demander un code avant les actions difficiles à annuler. Une confirmation dure 10 minutes.",
+			"methodTotp": "Les codes proviennent de votre application d'authentification.",
+			"methodEmail": "Nous vous envoyons un code par e-mail. <mfa>Configurez la connexion en deux étapes</mfa> pour utiliser plutôt votre application d'authentification.",
+			"personalTitle": "Me demander de confirmer avant de",
+			"purchasesLabel": "Acheter des crédits",
+			"purchasesUnusual": "Quand un achat semble inhabituel",
+			"purchasesUnusualHint": "Nous comparons chaque achat à votre façon habituelle d'acheter des crédits. Toujours activé.",
+			"purchasesEvery": "Chaque achat",
+			"actions": {
+				"api_keys": {
+					"label": "Créer ou renouveler des clés d'API",
+					"description": "Y compris les clés de gestion et l'approbation des demandes de clés depuis la CLI."
+				},
+				"provider_keys": {
+					"label": "Ajouter ou modifier des clés de fournisseurs",
+					"description": "Vos propres clés de fournisseurs d'IA (BYOK)."
+				},
+				"payment_methods": {
+					"label": "Modifier les moyens de paiement",
+					"description": "Ajouter, supprimer ou choisir la carte par défaut."
+				},
+				"deletions": {
+					"label": "Supprimer des clés et des espaces de travail",
+					"description": "Clés d'API, clés de gestion, clés de fournisseurs et espaces de travail."
+				},
+				"members": {
+					"label": "Modifier les membres de l'espace de travail",
+					"description": "Inviter des personnes, changer les rôles et retirer des membres."
+				}
+			},
+			"autoTopUpNote": "La recharge automatique nécessite toujours la connexion en deux étapes et un code récent de l'application d'authentification pour être activée ou modifiée.",
+			"requiredByWorkspace": "Exigé par votre espace de travail",
+			"workspaceTitle": "Règle de l'espace de travail",
+			"workspaceDescription": "Exiger de chaque membre de cet espace de travail une confirmation avant ces actions, quels que soient ses propres paramètres.",
+			"workspaceOwnerOnly": "Seul le propriétaire de l'espace de travail peut modifier ce paramètre.",
+			"saved": "Enregistré",
+			"saveFailed": "Échec de l'enregistrement. Réessayez.",
+			"loadFailed": "Impossible de charger ces paramètres. Actualisez la page pour réessayer."
+		}
 	}
 }

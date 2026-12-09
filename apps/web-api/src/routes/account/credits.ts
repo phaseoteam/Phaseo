@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { requireUser } from "@/auth/requireUser";
 import { refuseIfWorkspaceRestricted } from "@/auth/restrictedWorkspace";
+import { hasVerifiedTotp, recentTotp } from "@/auth/stepUp";
 import { getAuthenticatedDataClient, getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -220,7 +221,13 @@ creditsRouter.put("/auto-top-up", async (c) => {
 	const membership = await context.client.from("workspace_members").select("role").eq("workspace_id", workspaceId).eq("user_id", context.user.id).maybeSingle();
 	if (membership.error || !["owner", "admin"].includes(String(membership.data?.role ?? "").toLowerCase())) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const enabled = body.enabled !== false;
-	const mfaEnabled = context.user.factors.some((factor) => factor.factor_type === "totp" && factor.status === "verified");
+	const mfaEnabled = hasVerifiedTotp(context.user);
+	// Auto Top-Up charges the card with no one there to confirm, so turning it on or changing it needs
+	// two-factor sign-in and an authenticator code from the last 10 minutes. Turning it off never does.
+	if (enabled && !mfaEnabled) return c.json({ error: "mfa_required", message: "Set up two-factor authentication before turning on Auto Top-Up" }, 400, PRIVATE_NO_STORE_HEADERS);
+	if (enabled && !recentTotp(context.user)) {
+		return c.json({ error: "step_up_required", action: "auto_top_up", methods: ["totp"], message: "Enter a code from your authenticator app to change Auto Top-Up." }, 403, PRIVATE_NO_STORE_HEADERS);
+	}
 	const topUpAmount = Number(body.topUpAmount ?? 0);
 	const balanceThreshold = Number(body.balanceThreshold ?? 0);
 	// Same range the Stripe webhook credits ($5 to $1,000,000); wallets_auto_top_up_amount_check enforces it too.
@@ -234,13 +241,14 @@ creditsRouter.put("/auto-top-up", async (c) => {
 		p_amount_nanos: enabled ? topUpAmount : 0,
 		p_payment_method_id: enabled ? (typeof body.paymentMethodId === "string" ? body.paymentMethodId.trim() || null : null) : null,
 		p_mfa_enabled: mfaEnabled,
-		p_mfa_bypass_acknowledged: body.mfaBypassAcknowledged === true,
-		p_mfa_bypass_phrase: typeof body.mfaBypassPhrase === "string" ? body.mfaBypassPhrase : null,
+		// The "I accept the risk" bypass is gone; public.update_workspace_auto_top_up ignores these.
+		p_mfa_bypass_acknowledged: false,
+		p_mfa_bypass_phrase: null,
 		p_actor_user_id: context.user.id,
 		p_request_id: c.req.header("x-request-id") ?? null,
 	});
 	if (result.error) {
-		if (result.error.message.includes("mfa_required")) return c.json({ error: "mfa_required", message: "Enable two-factor authentication before enabling Auto Top-Up" }, 400, PRIVATE_NO_STORE_HEADERS);
+		if (result.error.message.includes("mfa_required")) return c.json({ error: "mfa_required", message: "Set up two-factor authentication before turning on Auto Top-Up" }, 400, PRIVATE_NO_STORE_HEADERS);
 		return c.json({ error: "credits_update_failed" }, 503, PRIVATE_NO_STORE_HEADERS);
 	}
 	return c.json({ data: result.data ?? [] }, 200, PRIVATE_NO_STORE_HEADERS);

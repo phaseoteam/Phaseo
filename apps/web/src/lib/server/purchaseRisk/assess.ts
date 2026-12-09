@@ -87,6 +87,12 @@ function stepUpRequired(assessmentId: string, band: RiskBand, methods: StepUpMet
 	};
 }
 
+async function confirmsEveryPurchase(admin: ReturnType<typeof createAdminClient>, userId: string, workspaceId: string): Promise<boolean> {
+	const { data, error } = await admin.rpc("step_up_required", { p_user_id: userId, p_workspace_id: workspaceId, p_action: "purchases" });
+	if (error) console.error("[purchase-risk] confirmation settings unavailable", { message: error.message });
+	return data === true;
+}
+
 export async function assessPurchase(args: {
 	supabase: SupabaseServerClient;
 	userId: string;
@@ -167,7 +173,7 @@ export async function assessPurchase(args: {
 	}
 	const features = toFeatures(rawFeatures as RawFeatures);
 	const now = new Date();
-	const result = scorePurchaseRisk(features, {
+	let result = scorePurchaseRisk(features, {
 		amountCents: args.amountCents,
 		now,
 		purchaseCountry: args.purchaseCountry,
@@ -179,6 +185,10 @@ export async function assessPurchase(args: {
 		dialogOpenMs: context.dialogOpenMs,
 		cardCreatedAt: args.cardCreatedAt,
 	});
+	if (result.band === "allow" && await confirmsEveryPurchase(admin, args.userId, args.workspaceId)) {
+		// "Every purchase" in Security settings (theirs or the workspace's): at least a recent confirmation.
+		result = { ...result, band: "confirm", signals: [...result.signals, { code: "confirm_every_purchase", points: 0 }] };
+	}
 	const methods: StepUpMethod[] = features.hasTotp ? ["totp"] : ["email"];
 	const record = async (outcome: "allowed" | "step_up_required" | "held") => {
 		const { data, error } = await admin.rpc("purchase_risk_record", {

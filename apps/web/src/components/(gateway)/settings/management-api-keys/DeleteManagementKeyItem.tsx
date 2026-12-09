@@ -18,6 +18,7 @@ import { Trash2, ShieldAlert } from "lucide-react";
 import { deleteManagementKeyAction } from "@/features/settings/management-api-keys/actions";
 import { toast } from "sonner";
 import { useTranslations } from "@/i18n/react";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 export default function DeleteManagementKeyItem({
 	k,
@@ -42,7 +43,7 @@ export default function DeleteManagementKeyItem({
 		e?.preventDefault();
 		if (confirm !== k.name) return;
 		setLoading(true);
-		const promise = deleteManagementKeyAction({ data: { id: k.id, confirmName: confirm } });
+		const promise = runWithStepUp(() => deleteManagementKeyAction({ data: { id: k.id, confirmName: confirm } }));
 		try {
 			await toast.promise(promise, {
 					loading: t("keys.deletingKey"),

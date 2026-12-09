@@ -20,7 +20,7 @@ function stubDatabase(restrictedAt: string | null) {
 		const request = input instanceof Request ? input : new Request(String(input), init);
 		const url = new URL(request.url);
 		const path = url.pathname;
-		if (request.method !== "GET" && request.method !== "HEAD" && path.startsWith("/rest/v1/")) writes.push(`${request.method} ${path}`);
+		if (request.method !== "GET" && request.method !== "HEAD" && path.startsWith("/rest/v1/") && !path.endsWith("/rpc/step_up_required")) writes.push(`${request.method} ${path}`);
 		const rows = (body: unknown[]) => new Response(JSON.stringify(body), { status: 200 });
 		if (path.includes("/auth/v1/user")) return new Response(JSON.stringify({ id: "owner-1" }), { status: 200 });
 		if (path.endsWith("/users")) return rows([{ default_workspace_id: "personal-ws" }]);

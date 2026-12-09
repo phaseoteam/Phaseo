@@ -5,6 +5,13 @@ import { requireActiveTeamStripeCustomer } from "@/lib/server/activeTeamStripe";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { rejectCrossOriginRequest } from "@/lib/http/sameOrigin";
+import { checkActionStepUp } from "@/lib/server/stepUp/actionStepUp";
+
+/** "Confirm it's you" before adding, choosing or removing a card, when settings ask for it. */
+async function paymentMethodStepUp(workspaceId: string, userId: string): Promise<Response | null> {
+	const required = await checkActionStepUp({ supabase: await createClient(), userId, workspaceId, action: "payment_methods" });
+	return required ? Response.json(required, { status: 403 }) : null;
+}
 
 type PaymentMethodSummary = {
     id: string;
@@ -107,7 +114,8 @@ async function handlePost(request: Request) {
     const crossOrigin = rejectCrossOriginRequest(request); if (crossOrigin) return crossOrigin;
     try {
         const stripe = getStripe();
-        const { customerId, workspaceId } = await requireActiveTeamStripeCustomer({ createIfMissing: true });
+        const { customerId, workspaceId, userId } = await requireActiveTeamStripeCustomer({ createIfMissing: true });
+        const stepUp = await paymentMethodStepUp(workspaceId, userId); if (stepUp) return stepUp;
         const body = await request.json().catch(() => ({}));
         const returnUrl = resolveSafeReturnUrl(request, body?.returnUrl);
 
@@ -139,7 +147,8 @@ async function handlePatch(request: Request) {
     const crossOrigin = rejectCrossOriginRequest(request); if (crossOrigin) return crossOrigin;
     try {
         const stripe = getStripe();
-        const { customerId } = await requireActiveTeamStripeCustomer({ createIfMissing: true });
+        const { customerId, workspaceId, userId } = await requireActiveTeamStripeCustomer({ createIfMissing: true });
+        const stepUp = await paymentMethodStepUp(workspaceId, userId); if (stepUp) return stepUp;
         const body = await request.json().catch(() => ({}));
         const paymentMethodId = typeof body?.paymentMethodId === "string" ? body.paymentMethodId.trim() : "";
         if (!paymentMethodId) {
@@ -176,7 +185,8 @@ async function handleDelete(request: Request) {
 	let lease: { workspaceId: string; claimToken: string } | null = null;
     try {
         const stripe = getStripe();
-        const { customerId, workspaceId } = await requireActiveTeamStripeCustomer({ createIfMissing: true });
+        const { customerId, workspaceId, userId } = await requireActiveTeamStripeCustomer({ createIfMissing: true });
+        const stepUp = await paymentMethodStepUp(workspaceId, userId); if (stepUp) return stepUp;
         const body = await request.json().catch(() => ({}));
         const paymentMethodId = typeof body?.paymentMethodId === "string" ? body.paymentMethodId.trim() : "";
         if (!paymentMethodId) {

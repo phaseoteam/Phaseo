@@ -15,6 +15,7 @@ import {
 	keyRequestQuery,
 	type KeyRequestView,
 } from "./keyRequest.functions";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 const ROUTE_ID = "/{-$locale}/_dashboard/settings/keys/requests/$requestId/";
 
@@ -113,7 +114,7 @@ function KeyRequestDecision({ request }: { request: KeyRequestView }) {
 		setError(null);
 		try {
 			const outcome = action === "approve"
-				? await approveKeyRequestAction({ data: { id: request.id, shown: { keyName: request.keyName, dailyCostNanos: request.dailyCostNanos, monthlyCostNanos: request.monthlyCostNanos, keyLifetimeDays: request.keyLifetimeDays } } })
+				? await runWithStepUp(() => approveKeyRequestAction({ data: { id: request.id, shown: { keyName: request.keyName, dailyCostNanos: request.dailyCostNanos, monthlyCostNanos: request.monthlyCostNanos, keyLifetimeDays: request.keyLifetimeDays } } }))
 				: await denyKeyRequestAction({ data: { id: request.id } });
 			if (!outcome.ok) setError(errorMessage(outcome.error));
 			await queryClient.invalidateQueries({ queryKey: keyRequestQuery(request.id).queryKey });

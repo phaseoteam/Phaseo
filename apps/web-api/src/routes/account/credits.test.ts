@@ -3,12 +3,17 @@ import app from "@/index";
 import { parseLowBalanceThresholdNanos } from "./credits";
 
 // The fixtures' users have a verified TOTP factor, so their session must have used it (aal2).
-const sessionToken = `header.${btoa(JSON.stringify({ sub: "user-1", aal: "aal2" })).replace(/=+$/, "")}.signature`;
+const token = (claims: Record<string, unknown> = {}) => `header.${btoa(JSON.stringify({ sub: "user-1", aal: "aal2", ...claims })).replace(/=+$/, "")}.signature`;
+const sessionToken = token();
+// A session that verified an authenticator code a minute ago.
+const freshTotpToken = () => token({ amr: [{ method: "password", timestamp: 1 }, { method: "totp", timestamp: Math.floor(Date.now() / 1000) - 60 }] });
+const ENV = { ENV: "development", SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "anon-key", SUPABASE_SERVICE_ROLE_KEY: "service-role-key" };
+const TOTP = [{ factor_type: "totp", status: "verified" }];
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("account credit routes", () => {
-	function autoTopUpRequest(factors: unknown[], currentAutoTopUpEnabled = false) {
+	function autoTopUpRequest(factors: unknown[]) {
 		const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			const url = String(input);
@@ -21,82 +26,58 @@ describe("account credit routes", () => {
 			if (url.includes("/rpc/update_workspace_auto_top_up")) {
 				const args = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
 				rpcCalls.push({ name: "update_workspace_auto_top_up", args });
-				const mfaEnabled = Array.isArray(factors) && factors.some((factor) =>
-					factor && typeof factor === "object" &&
-						(factor as Record<string, unknown>).factor_type === "totp" &&
-						(factor as Record<string, unknown>).status === "verified",
-				);
-				const bypassAcknowledged = args.p_mfa_bypass_acknowledged === true && args.p_mfa_bypass_phrase === "I ACCEPT THE RISK";
-				if (args.p_enabled === true && !mfaEnabled && !currentAutoTopUpEnabled && !bypassAcknowledged) {
+				if (args.p_enabled === true && args.p_mfa_enabled !== true) {
 					return Response.json({ code: "P0001", message: "mfa_required" }, { status: 400 });
 				}
 				return Response.json([{ workspace_id: "workspace-1", auto_top_up_enabled: args.p_enabled }]);
-			}
-			if (url.includes("wallets")) {
-				return Response.json([]);
 			}
 			return Response.json([]);
 		}));
 		return { rpcCalls };
 	}
+	const put = (body: Record<string, unknown>, bearer = freshTotpToken()) => app.request("https://phaseo.app/api/account/credits/auto-top-up", {
+		method: "PUT",
+		headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
+		body: JSON.stringify({ workspaceId: "workspace-1", ...body }),
+	}, ENV);
 
-	it("rejects enabling Auto Top-Up without a verified TOTP factor", async () => {
+	it("refuses to turn on Auto Top-Up without two-factor sign-in, whatever the old bypass says", async () => {
 		const { rpcCalls } = autoTopUpRequest([]);
-		const response = await app.request("https://phaseo.app/api/account/credits/auto-top-up", {
-			method: "PUT",
-			headers: { authorization: `Bearer ${sessionToken}`, "content-type": "application/json" },
-			body: JSON.stringify({ workspaceId: "workspace-1", enabled: true, topUpAmount: 20_000_000_000 }),
-		}, { ENV: "development", SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "anon-key", SUPABASE_SERVICE_ROLE_KEY: "service-role-key" });
-
-		expect(response.status).toBe(400);
-		await expect(response.json()).resolves.toMatchObject({ error: "mfa_required" });
-		expect(rpcCalls).toHaveLength(1);
-		expect(rpcCalls[0].args).toMatchObject({ p_enabled: true, p_mfa_enabled: false });
+		for (const body of [
+			{ enabled: true, topUpAmount: 20_000_000_000 },
+			{ enabled: true, topUpAmount: 20_000_000_000, mfaBypassAcknowledged: true, mfaBypassPhrase: "I ACCEPT THE RISK" },
+		]) {
+			const response = await put(body, sessionToken);
+			expect(response.status).toBe(400);
+			await expect(response.json()).resolves.toMatchObject({ error: "mfa_required" });
+		}
+		expect(rpcCalls).toHaveLength(0);
 	});
 
-	it("allows enabling Auto Top-Up with a verified TOTP factor", async () => {
-		const { rpcCalls } = autoTopUpRequest([{ factor_type: "totp", status: "verified" }]);
-		const response = await app.request("https://phaseo.app/api/account/credits/auto-top-up", {
-			method: "PUT",
-			headers: { authorization: `Bearer ${sessionToken}`, "content-type": "application/json" },
-			body: JSON.stringify({ workspaceId: "workspace-1", enabled: true, topUpAmount: 20_000_000_000 }),
-		}, { ENV: "development", SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "anon-key", SUPABASE_SERVICE_ROLE_KEY: "service-role-key" });
+	it("asks for an authenticator code from the last 10 minutes to turn it on or change it", async () => {
+		const { rpcCalls } = autoTopUpRequest(TOTP);
+		const stale = token({ amr: [{ method: "totp", timestamp: Math.floor(Date.now() / 1000) - 11 * 60 }] });
+		for (const bearer of [sessionToken, stale]) {
+			const response = await put({ enabled: true, topUpAmount: 20_000_000_000 }, bearer);
+			expect(response.status).toBe(403);
+			await expect(response.json()).resolves.toMatchObject({ error: "step_up_required", action: "auto_top_up", methods: ["totp"] });
+		}
+		expect(rpcCalls).toHaveLength(0);
+	});
 
+	it("turns it on with a fresh authenticator code and never passes a bypass on", async () => {
+		const { rpcCalls } = autoTopUpRequest(TOTP);
+		const response = await put({ enabled: true, topUpAmount: 20_000_000_000, mfaBypassAcknowledged: true, mfaBypassPhrase: "I ACCEPT THE RISK" });
 		expect(response.status).toBe(200);
 		expect(rpcCalls).toHaveLength(1);
-		expect(rpcCalls[0].args).toMatchObject({ p_enabled: true, p_mfa_enabled: true });
+		expect(rpcCalls[0].args).toMatchObject({ p_enabled: true, p_mfa_enabled: true, p_mfa_bypass_acknowledged: false, p_mfa_bypass_phrase: null });
 	});
 
-	it("allows the explicit no-MFA bypass only with the confirmation phrase", async () => {
+	it("always lets it be turned off", async () => {
 		const { rpcCalls } = autoTopUpRequest([]);
-		const response = await app.request("https://phaseo.app/api/account/credits/auto-top-up", {
-			method: "PUT",
-			headers: { authorization: `Bearer ${sessionToken}`, "content-type": "application/json" },
-			body: JSON.stringify({
-				workspaceId: "workspace-1",
-				enabled: true,
-				topUpAmount: 20_000_000_000,
-				mfaBypassAcknowledged: true,
-				mfaBypassPhrase: "I ACCEPT THE RISK",
-			}),
-		}, { ENV: "development", SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "anon-key", SUPABASE_SERVICE_ROLE_KEY: "service-role-key" });
-
+		const response = await put({ enabled: false }, sessionToken);
 		expect(response.status).toBe(200);
-		expect(rpcCalls).toHaveLength(1);
-		expect(rpcCalls[0].args).toMatchObject({ p_mfa_bypass_acknowledged: true, p_mfa_bypass_phrase: "I ACCEPT THE RISK" });
-	});
-
-	it("allows updating an existing no-MFA Auto Top-Up configuration without re-acknowledging the bypass", async () => {
-		const { rpcCalls } = autoTopUpRequest([], true);
-		const response = await app.request("https://phaseo.app/api/account/credits/auto-top-up", {
-			method: "PUT",
-			headers: { authorization: `Bearer ${sessionToken}`, "content-type": "application/json" },
-			body: JSON.stringify({ workspaceId: "workspace-1", enabled: true, topUpAmount: 30_000_000_000 }),
-		}, { ENV: "development", SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "anon-key", SUPABASE_SERVICE_ROLE_KEY: "service-role-key" });
-
-		expect(response.status).toBe(200);
-		expect(rpcCalls).toHaveLength(1);
-		expect(rpcCalls[0].args).toMatchObject({ p_enabled: true, p_mfa_enabled: false, p_mfa_bypass_acknowledged: false });
+		expect(rpcCalls[0].args).toMatchObject({ p_enabled: false });
 	});
 
 	it.each([
@@ -104,36 +85,11 @@ describe("account credit routes", () => {
 		[4_999_999_999, "minimum_top_up"],
 		[1_000_000_001_000_000, "maximum_top_up"],
 	])("refuses an Auto Top-Up amount of %d nanos the Stripe webhook would not credit", async (topUpAmount, error) => {
-		const { rpcCalls } = autoTopUpRequest([{ factor_type: "totp", status: "verified" }]);
-		const response = await app.request("https://phaseo.app/api/account/credits/auto-top-up", {
-			method: "PUT",
-			headers: { authorization: `Bearer ${sessionToken}`, "content-type": "application/json" },
-			body: JSON.stringify({ workspaceId: "workspace-1", enabled: true, topUpAmount }),
-		}, { ENV: "development", SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "anon-key", SUPABASE_SERVICE_ROLE_KEY: "service-role-key" });
-
+		const { rpcCalls } = autoTopUpRequest(TOTP);
+		const response = await put({ enabled: true, topUpAmount });
 		expect(response.status).toBe(400);
 		await expect(response.json()).resolves.toMatchObject({ error });
 		expect(rpcCalls).toHaveLength(0);
-	});
-
-	it("rejects the no-MFA bypass with an incorrect confirmation phrase", async () => {
-		const { rpcCalls } = autoTopUpRequest([]);
-		const response = await app.request("https://phaseo.app/api/account/credits/auto-top-up", {
-			method: "PUT",
-			headers: { authorization: `Bearer ${sessionToken}`, "content-type": "application/json" },
-			body: JSON.stringify({
-				workspaceId: "workspace-1",
-				enabled: true,
-				topUpAmount: 20_000_000_000,
-				mfaBypassAcknowledged: true,
-				mfaBypassPhrase: "I ACCEPT THE CHARGE",
-			}),
-		}, { ENV: "development", SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "anon-key", SUPABASE_SERVICE_ROLE_KEY: "service-role-key" });
-
-		expect(response.status).toBe(400);
-		await expect(response.json()).resolves.toMatchObject({ error: "mfa_required" });
-		expect(rpcCalls).toHaveLength(1);
-		expect(rpcCalls[0].args).toMatchObject({ p_mfa_bypass_acknowledged: true, p_mfa_bypass_phrase: "I ACCEPT THE CHARGE" });
 	});
 
 	it("rejects unsupported notification sample kinds before calling the gateway", async () => {
