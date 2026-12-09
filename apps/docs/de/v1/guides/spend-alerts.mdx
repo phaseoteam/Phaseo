@@ -144,6 +144,8 @@ Unabhängig von den Ausgabenregeln, und auch während diese noch ausgerollt werd
 - **Benachrichtigung:** beim 5-Fachen des Üblichen und mindestens 20 $ in der Stunde bekommen Inhaber und Admins eine E-Mail. Sie wiederholt sich höchstens alle 6 Stunden pro Schlüssel.
 - **Pause:** beim 10-Fachen des Üblichen und mindestens 100 $ wird der Schlüssel außerdem pausiert, und die Änderung wird im [Audit-Log des Workspace](./workspace-audit-log.mdx) festgehalten. Anfragen mit ihm werden abgelehnt, bis ihn jemand wieder einschaltet. In den 24 Stunden danach gibt es für diesen Schlüssel nur Benachrichtigungen. Schlüssel, die jünger als einen Tag sind, werden nie pausiert.
 
+Gezählt werden alle Ausgaben eines Schlüssels, auch erfolgreiche Batch-, Video-, Musik- und Echtzeit-Jobs.
+
 Wähle unter **Einstellungen → API-Schlüssel → Schlüsselsicherheit** zwischen **Benachrichtigen und den Schlüssel bei einer großen Spitze pausieren** (Standard), **Nur benachrichtigen** und **Aus**. App-, CLI- und Workload-Identity-Schlüssel werden nicht beobachtet.
 
 ## Ausgabenberichte
