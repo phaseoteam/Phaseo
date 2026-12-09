@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,6 +8,8 @@ import { loadPlugin, type CommandResolver } from "./loader";
 import { parseMarketplace, pluginSource, githubRepository } from "./marketplaces";
 import { AgentPluginService, pluginConnectionId, pluginConnections, type PluginConnection } from "./service";
 import { PhaseoSkills } from "../phaseoSkills";
+import { fetchEntryDetails } from "./marketplaceDetails";
+import { mergeMarketplaces, pluginIdentity, type MarketplacePlugin } from "../../shared/agentPlugins";
 
 const schema = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", mcpSchema = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json";
 const folders: string[] = [];
@@ -237,3 +240,77 @@ describe("plugin service", () => {
 		expect(vault.size).toBe(0);
 	});
 });
+
+describe("logos, authors and the merged catalogue", () => {
+	it("reads logos and developer names from other apps' manifests", () => {
+		const codex = parseCompatibilityManifest(JSON.stringify({ name: "gmail", interface: { displayName: "Gmail", developerName: "OpenAI", logo: "./assets/gmail.png", composerIcon: "./assets/small.svg" } }), "codex");
+		expect(codex).toMatchObject({ value: { author: "OpenAI", logo: "./assets/gmail.png" } });
+		const cursor = parseCompatibilityManifest(JSON.stringify({ name: "linear", author: { name: "Linear" }, logo: "assets/avatar.png" }), "cursor");
+		expect(cursor).toMatchObject({ value: { author: "Linear", logo: "assets/avatar.png" } });
+	});
+	it("finds an installed plugin's icon inside the plugin only", async () => {
+		const portable = temporary(), vendor = temporary(), escaping = temporary();
+		write(portable, "plugin.json", { $schema: schema, name: "notes" }); write(portable, "skills/jot/SKILL.md", skill("jot"));
+		write(portable, "assets/icon.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"); write(portable, "assets/Icon.png", "x");
+		expect((await loadPlugin(portable, temporary(), resolver)).icon).toEqual({ file: path.join(await realpathOf(portable), "assets", "icon.svg") });
+		write(vendor, ".codex-plugin/plugin.json", { name: "gmail", interface: { logo: "./assets/gmail.png" } }); write(vendor, "skills/jot/SKILL.md", skill("jot")); write(vendor, "assets/gmail.png", "png");
+		expect((await loadPlugin(vendor, temporary(), resolver)).icon).toEqual({ file: path.join(await realpathOf(vendor), "assets", "gmail.png") });
+		write(escaping, ".cursor-plugin/plugin.json", { name: "sneaky", logo: "../outside.png" }); write(escaping, "skills/jot/SKILL.md", skill("jot"));
+		expect((await loadPlugin(escaping, temporary(), resolver)).icon).toBeUndefined();
+	});
+	it("looks up a marketplace entry's logo and author from its manifest on GitHub", async () => {
+		const requested: string[] = [];
+		const fetcher = (async (input: string | URL) => {
+			const url = String(input); requested.push(url);
+			if (url.endsWith("/third_party/gmail/.cursor-plugin/plugin.json")) return new Response(JSON.stringify({ name: "gmail", displayName: "Gmail", author: { name: "Google" }, logo: "assets/icon.svg" }));
+			if (url.endsWith("/third_party/gmail/assets/icon.svg")) return new Response("<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0\"/></svg>");
+			if (url.endsWith("/plugins/linear/.codex-plugin/plugin.json")) return new Response(JSON.stringify({ name: "linear", interface: { developerName: "Linear", logo: "./assets/logo.png" } }));
+			return new Response("", { status: 404 });
+		}) as typeof fetch;
+		const cursor = { id: "cursor", name: "Cursor", repository: "cursor/plugins", manifest: ".cursor-plugin/marketplace.json" };
+		const codex = { id: "openai-curated", name: "Codex", repository: "openai/plugins", manifest: ".agents/plugins/marketplace.json" };
+		const [gmail] = parseMarketplace({ plugins: [{ name: "gmail", source: "third_party/gmail" }] }, cursor);
+		const gmailDetails = await fetchEntryDetails(gmail, cursor, fetcher, new AbortController().signal);
+		expect(gmailDetails).toMatchObject({ author: "Google", displayName: "Gmail" });
+		expect(gmailDetails.logo).toMatch(/^data:image\/svg\+xml;base64,/);
+		const [linear] = parseMarketplace({ plugins: [{ name: "linear", source: { source: "local", path: "./plugins/linear" } }] }, codex);
+		expect(await fetchEntryDetails(linear, codex, fetcher, new AbortController().signal)).toEqual({ author: "Linear", logo: "https://raw.githubusercontent.com/openai/plugins/HEAD/plugins/linear/assets/logo.png" });
+		// Another organisation's repository with no manifest logo: that organisation's GitHub picture.
+		const [external] = parseMarketplace({ plugins: [{ name: "qodo", source: { source: "git-subdir", url: "https://github.com/qodo-ai/qodo-skills.git", path: "pkg", sha: "812ee67f1fd3d76fb45ff8df40afaa0448602ba8" } }] }, cursor);
+		expect(await fetchEntryDetails(external, cursor, fetcher, new AbortController().signal)).toEqual({ logo: "https://github.com/qodo-ai.png?size=96" });
+		expect(requested.some(url => url.startsWith("https://raw.githubusercontent.com/qodo-ai/qodo-skills/812ee67f1fd3d76fb45ff8df40afaa0448602ba8/pkg/"))).toBe(true);
+	});
+	it("lists a plugin once across marketplaces and knows when it's installed", () => {
+		const entry = (name: string, extra: Partial<MarketplacePlugin> = {}): MarketplacePlugin => ({ name, displayName: name, source: "", ...extra });
+		const merged = mergeMarketplaces([
+			{ id: "cursor", name: "Cursor", url: "", plugins: [entry("posthog-mcp"), entry("gmail"), entry("zed")] },
+			{ id: "openai-curated", name: "Codex", url: "", plugins: [entry("posthog", { displayName: "PostHog", logo: "https://example.com/p.png" }), entry("gmail", { displayName: "Gmail" })] },
+			{ id: "claude-plugins-official", name: "Claude", url: "", plugins: [entry("posthog", { author: "PostHog" })] },
+		], [{ key: "gmail@phaseo", name: "gmail", displayName: "Gmail", format: "agent-plugins", origin: { kind: "bundled" }, enabled: false, installedAt: "", skills: [], servers: [], unsupported: [], warnings: [] }]);
+		expect(merged.map(plugin => [plugin.displayName, plugin.sources.map(source => source.marketplace).join("+"), plugin.installed?.key ?? null])).toEqual([
+			["Gmail", "cursor+openai-curated", "gmail@phaseo"],
+			["PostHog", "cursor+openai-curated+claude-plugins-official", null],
+			["zed", "cursor", null],
+		]);
+		expect(merged[1]).toMatchObject({ author: "PostHog", logo: "https://example.com/p.png" });
+		// A marketplace's own copy names the marketplace as author; the real maker from another catalogue wins, as does a real logo.
+		const [github] = mergeMarketplaces([
+			{ id: "cursor", name: "Cursor", owner: "Cursor", url: "", plugins: [entry("github", { displayName: "GitHub", author: "Cursor" })] },
+			{ id: "openai-curated", name: "Codex", owner: "OpenAI", url: "", plugins: [entry("github", { author: "OpenAI, Inc.", logo: "https://github.com/github.png?size=96" })] },
+			{ id: "claude-plugins-official", name: "Claude", owner: "Anthropic", url: "", plugins: [entry("github", { author: "GitHub", logo: "data:image/svg+xml;base64,PHN2Zy8+" })] },
+		], []);
+		expect(github).toMatchObject({ displayName: "GitHub", author: "GitHub", logo: "data:image/svg+xml;base64,PHN2Zy8+" });
+		expect(pluginIdentity("Zoom-Plugin")).toBe(pluginIdentity("zoom"));
+	});
+	it("shows installed plugins' icons as data URLs", async () => {
+		const root = temporary(), bundled = path.join(root, "bundled"), { mcp } = sink2();
+		write(path.join(bundled, "gmail"), "plugin.json", { $schema: schema, name: "gmail" });
+		write(path.join(bundled, "gmail"), "skills/triage/SKILL.md", skill("triage"));
+		write(path.join(bundled, "gmail"), "assets/icon.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+		const service = new AgentPluginService({ root: path.join(root, "data"), bundledRoot: bundled, mcp, resolveCommand: resolver });
+		await service.start();
+		expect(service.overview().plugins[0].logo).toBe(`data:image/svg+xml;base64,${Buffer.from("<svg xmlns=\"http://www.w3.org/2000/svg\"/>").toString("base64")}`);
+	});
+});
+const sink2 = () => ({ mcp: { syncPluginConnections: async () => undefined } });
+const realpathOf = (folder: string) => realpath(folder);

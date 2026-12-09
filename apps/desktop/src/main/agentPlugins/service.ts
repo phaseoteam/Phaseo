@@ -12,9 +12,10 @@
  * and every agent's MCP support work for them unchanged. Its skills join the skill catalogues (see skillSources).
  */
 import { createHash, randomUUID } from "node:crypto";
-import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { loadPlugin, defaultCommandResolver, type CommandResolver, type LoadedPlugin, type PluginSkillFile } from "./loader";
+import { loadPlugin, defaultCommandResolver, iconType, type CommandResolver, type LoadedPlugin, type PluginSkillFile } from "./loader";
+import { detailsPin, fetchEntryDetails, type EntryDetails } from "./marketplaceDetails";
 import { defaultMarketplaces, githubRepository, marketplaceIdFor, marketplaceManifests, parseMarketplace, rawGithubUrl, type MarketplaceEntry, type MarketplaceSource } from "./marketplaces";
 import { fetchPluginSource, runGit, type GitRunner } from "./fetchSource";
 import { parsePluginKey, pluginKey, validMarketplaceId, validPluginName, type AgentPluginCommand, type AgentPluginOrigin, type AgentPluginsOverview, type InstalledAgentPlugin, type MarketplaceListing } from "../../shared/agentPlugins";
@@ -22,11 +23,13 @@ import type { McpConnection, McpOAuthSettings } from "../../shared/mcp";
 
 export const bundledMarketplace = "phaseo";
 const localMarketplace = "local";
-const listingMaxAge = 6 * 60 * 60_000;
+const listingMaxAge = 6 * 60 * 60_000, detailsMaxAge = 7 * 24 * 60 * 60_000, maximumIcon = 192 * 1024, describeConcurrency = 6;
 
 type PluginRecord = { enabled: boolean; origin: AgentPluginOrigin; installedAt: string; directory?: string };
 type State = { version: 1; plugins: Record<string, PluginRecord>; marketplaces: MarketplaceSource[] };
-type Listing = { fetchedAt: string; name: string; entries: MarketplaceEntry[] };
+type Listing = { fetchedAt: string; name: string; owner?: string; entries: MarketplaceEntry[] };
+/** Details looked up for one marketplace entry, by `<marketplace>/<name>`; `pin` is the source they came from (detailsPin). */
+type SavedDetails = EntryDetails & { pin: string; checkedAt: string };
 
 /** One MCP connection a plugin wants saved, with fixed header values and an OAuth client secret for the vault. */
 export type PluginConnection = { connection: McpConnection; headers?: Record<string, string>; clientSecret?: string };
@@ -77,6 +80,13 @@ export class AgentPluginService {
 	private state: State = { version: 1, plugins: {}, marketplaces: [] };
 	private readonly loaded = new Map<string, LoadedPlugin | Error>();
 	private readonly listings = new Map<string, Listing | Error>();
+	/** Installed plugins' icons as data URLs (or an https image), read when the plugin loads. */
+	private readonly icons = new Map<string, string>();
+	private readonly details = new Map<string, SavedDetails>();
+	private readonly describing = new Set<string>();
+	private describeQueue: { source: MarketplaceSource; entry: MarketplaceEntry }[] = [];
+	private describeWorkers = 0;
+	private detailsSave?: ReturnType<typeof setTimeout>;
 	private queue: Promise<unknown> = Promise.resolve();
 	private refreshing?: Promise<void>;
 	private readonly controller = new AbortController();
@@ -104,6 +114,7 @@ export class AgentPluginService {
 			} catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.warn("Plugin state could not be read; starting empty.", error); }
 			try { const saved = await this.options.secrets?.get(googleClientSecret); if (saved) this.googleClient = JSON.parse(saved) as { clientId: string; clientSecret?: string }; } catch { /* Set up again from Plugins. */ }
 			await this.registerBundled();
+			try { for (const [id, value] of Object.entries(JSON.parse(await readFile(path.join(this.root, "marketplaces", "details.json"), "utf8")) as Record<string, SavedDetails>)) if (isObject(value) && typeof value.pin === "string") this.details.set(id, value); } catch { /* Looked up again. */ }
 			for (const source of this.marketplaceSources()) {
 				try { this.listings.set(source.id, JSON.parse(await readFile(path.join(this.root, "marketplaces", `${source.id}.json`), "utf8")) as Listing); } catch { /* Fetched on first refresh. */ }
 			}
@@ -111,7 +122,7 @@ export class AgentPluginService {
 			await this.save();
 		});
 	}
-	close() { this.controller.abort(); }
+	close() { this.controller.abort(); if (this.detailsSave) clearTimeout(this.detailsSave); }
 
 	/** Bundled plugins are added once, off; people turn them on (their servers need a sign-in first anyway). */
 	private async registerBundled() {
@@ -138,12 +149,61 @@ export class AgentPluginService {
 			await mkdir(data, { recursive: true });
 			const plugin = await loadPlugin(record.directory, data, this.options.resolveCommand ?? defaultCommandResolver);
 			this.loaded.set(key, plugin);
+			const icon = await this.readIcon(plugin);
+			if (icon) this.icons.set(key, icon); else this.icons.delete(key);
 			// A plugin that is off has no live connections (they are archived, keeping sign-ins), so MCP servers stays uncluttered.
 			await this.options.mcp.syncPluginConnections(key, record.enabled ? pluginConnections(key, plugin, true, this.clients()) : []);
 		} catch (error) {
 			this.loaded.set(key, error instanceof Error ? error : new Error("The plugin could not be loaded."));
 			await this.options.mcp.syncPluginConnections(key, []);
 		}
+	}
+
+	/** A small icon file as a data URL; larger or unreadable ones are left out (the page shows a generic icon). */
+	private async readIcon(plugin: LoadedPlugin) {
+		if (!plugin.icon) return undefined;
+		if ("url" in plugin.icon) return plugin.icon.url;
+		try {
+			const type = iconType(plugin.icon.file.toLowerCase()); if (!type || (await stat(plugin.icon.file)).size > maximumIcon) return undefined;
+			return `data:${type};base64,${(await readFile(plugin.icon.file)).toString("base64")}`;
+		} catch { return undefined; }
+	}
+
+	/**
+	 * Looks up logos and authors for marketplace entries, six at a time, skipping ones known for the same source in the last
+	 * week. Runs outside the command queue; when the queue empties, details are saved and a change is announced.
+	 */
+	private describe(items: { marketplace: string; plugin: string }[]) {
+		for (const { marketplace, plugin } of items) {
+			const source = this.marketplaceSources().find(value => value.id === marketplace), listing = this.listings.get(marketplace);
+			const entry = listing && !(listing instanceof Error) ? listing.entries.find(value => value.name === plugin) : undefined;
+			const id = `${marketplace}/${plugin}`, saved = this.details.get(id);
+			if (!source || !entry?.pluginSource || this.describing.has(id) || (saved && saved.pin === detailsPin(entry) && Date.now() - Date.parse(saved.checkedAt) < detailsMaxAge)) continue;
+			this.describing.add(id); this.describeQueue.push({ source, entry });
+		}
+		while (this.describeWorkers < describeConcurrency && this.describeQueue.length) { this.describeWorkers += 1; void this.describeWorker(); }
+	}
+	private async describeWorker() {
+		try {
+			for (let next = this.describeQueue.shift(); next; next = this.describeQueue.shift()) {
+				const id = `${next.source.id}/${next.entry.name}`;
+				try {
+					const details = await fetchEntryDetails(next.entry, next.source, this.options.fetcher ?? fetch, this.controller.signal);
+					this.details.set(id, { ...details, pin: detailsPin(next.entry), checkedAt: this.now() });
+				} catch { /* GitHub unreachable or rate-limited: tried again the next time the entry is shown. */ }
+				finally { this.describing.delete(id); }
+			}
+		} finally {
+			this.describeWorkers -= 1;
+			if (!this.describeWorkers && !this.controller.signal.aborted) { this.scheduleDetailsSave(); this.onChange?.(); }
+		}
+	}
+	private scheduleDetailsSave() {
+		if (this.detailsSave) clearTimeout(this.detailsSave);
+		this.detailsSave = setTimeout(() => {
+			this.detailsSave = undefined;
+			void mkdir(path.join(this.root, "marketplaces"), { recursive: true }).then(() => writeFile(path.join(this.root, "marketplaces", "details.json"), JSON.stringify(Object.fromEntries(this.details)))).catch(() => undefined);
+		}, 1000);
 	}
 
 	private marketplaceSources() { return [...defaultMarketplaces, ...this.state.marketplaces.filter(source => !defaultMarketplaces.some(value => value.id === source.id))]; }
@@ -154,7 +214,7 @@ export class AgentPluginService {
 			if (!loaded || loaded instanceof Error) return { key, name, displayName: name, format: "agent-plugins", origin: record.origin, enabled: record.enabled, installedAt: record.installedAt, skills: [], servers: [], unsupported: [], warnings: [loaded?.message ?? "Not loaded yet."] };
 			const { manifest } = loaded;
 			return {
-				key, name: manifest.name, displayName: manifest.displayName, version: manifest.version, description: manifest.description, author: manifest.author, homepage: manifest.homepage, license: manifest.license,
+				key, name: manifest.name, displayName: manifest.displayName, version: manifest.version, description: manifest.description, author: manifest.author, homepage: manifest.homepage, license: manifest.license, ...(this.icons.has(key) ? { logo: this.icons.get(key) } : {}),
 				format: manifest.format, origin: record.origin, enabled: record.enabled, installedAt: record.installedAt,
 				skills: loaded.skills.map(skill => ({ name: skill.name, description: skill.description })),
 				servers: loaded.servers.map(server => ({ name: server.name, transport: server.transport, detail: server.transport === "http" ? server.url : path.basename(server.executable), connectionId: pluginConnectionId(key, server.name) })),
@@ -165,7 +225,12 @@ export class AgentPluginService {
 			const listing = this.listings.get(source.id), url = `https://github.com/${source.repository}`;
 			if (!listing) return { id: source.id, name: source.name, url, plugins: [] };
 			if (listing instanceof Error) return { id: source.id, name: source.name, url, plugins: [], error: listing.message };
-			return { id: source.id, name: source.name, url, fetchedAt: listing.fetchedAt, plugins: listing.entries.map(({ pluginSource: _source, ...entry }) => entry) };
+			const owner = listing.owner ?? source.owner;
+			return { id: source.id, name: source.name, url, fetchedAt: listing.fetchedAt, ...(owner ? { owner } : {}), plugins: listing.entries.map(({ pluginSource: _source, ...entry }) => {
+				const details = this.details.get(`${source.id}/${entry.name}`), author = entry.author ?? details?.author;
+				// A catalogue without display names (Cursor's) lists package names; the manifest's display name replaces those.
+				return details ? { ...entry, ...(author ? { author } : {}), ...(details.logo ? { logo: details.logo } : {}), ...(details.displayName && entry.displayName === entry.name ? { displayName: details.displayName } : {}) } : entry;
+			}) };
 		});
 		return { plugins, marketplaces, googleClient: this.googleClient ? "yours" : this.options.oauthClients?.google ? "built-in" : "none" };
 	}
@@ -185,6 +250,7 @@ export class AgentPluginService {
 	command(command: AgentPluginCommand): Promise<AgentPluginsOverview> {
 		if (command.type === "list") return Promise.resolve(this.overview());
 		if (command.type === "refresh-marketplaces") return this.refreshMarketplaces(true).then(() => this.overview());
+		if (command.type === "describe") { this.describe(command.plugins); return Promise.resolve(this.overview()); }
 		return this.serial(async () => {
 			switch (command.type) {
 				case "install": await this.installFromMarketplace(command.marketplace, command.plugin); break;
@@ -232,7 +298,8 @@ export class AgentPluginService {
 				if (!response.ok) throw new Error(`GitHub answered ${response.status}.`);
 				const text = await response.text(); if (text.length > 5 * 1024 * 1024) throw new Error("This marketplace is too large.");
 				const value = JSON.parse(text) as unknown, entries = parseMarketplace(value, source);
-				const listing: Listing = { fetchedAt: this.now(), name: isObject(value) && isObject(value.interface) && typeof value.interface.displayName === "string" ? value.interface.displayName : source.name, entries };
+				const owner = isObject(value) && isObject(value.owner) && typeof value.owner.name === "string" && value.owner.name.trim() ? value.owner.name.trim().slice(0, 200) : undefined;
+				const listing: Listing = { fetchedAt: this.now(), name: isObject(value) && isObject(value.interface) && typeof value.interface.displayName === "string" ? value.interface.displayName : source.name, ...(owner ? { owner } : {}), entries };
 				this.listings.set(source.id, listing);
 				await mkdir(path.join(this.root, "marketplaces"), { recursive: true });
 				await writeFile(path.join(this.root, "marketplaces", `${source.id}.json`), JSON.stringify(listing));
@@ -308,7 +375,7 @@ export class AgentPluginService {
 	private async uninstall(key: string) {
 		const record = this.state.plugins[key]; if (!record) throw new Error("This plugin is not installed.");
 		if (record.origin.kind === "bundled") throw new Error("Plugins that come with Phaseo can be turned off but not removed.");
-		delete this.state.plugins[key]; this.loaded.delete(key); await this.save();
+		delete this.state.plugins[key]; this.loaded.delete(key); this.icons.delete(key); await this.save();
 		await this.options.mcp.syncPluginConnections(key, []);
 		if (record.directory) await rm(record.directory, { recursive: true, force: true });
 	}

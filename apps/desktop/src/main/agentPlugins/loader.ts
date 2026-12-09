@@ -16,7 +16,8 @@ export type PluginSkillFile = { name: string; description: string; directory: st
 export type ResolvedPluginServer =
 	| { name: string; transport: "stdio"; executable: string; arguments: string[]; env: Record<string, string>; cwd: string }
 	| { name: string; transport: "http"; url: string; headers: Record<string, string>; scope?: string };
-export type LoadedPlugin = { root: string; manifest: PluginManifest; skills: PluginSkillFile[]; servers: ResolvedPluginServer[]; unsupported: string[]; warnings: string[] };
+/** `icon` is an image file inside the plugin, or an https image another app's manifest names. */
+export type LoadedPlugin = { root: string; manifest: PluginManifest; skills: PluginSkillFile[]; servers: ResolvedPluginServer[]; unsupported: string[]; warnings: string[]; icon?: { file: string } | { url: string } };
 /** Turns a bare command such as `npx` into something that can be started without a shell; throws when it isn't installed. */
 export type CommandResolver = (command: string) => Promise<{ executable: string; prefix: string[] }>;
 
@@ -180,6 +181,29 @@ async function unsupportedParts(root: string, manifest: PluginManifest) {
 	return [...parts].map(part => labels[part] ?? part);
 }
 
+/** Image types shown as plugin icons, by extension (lowercase, as Agent Plugins 1.1 §4.3.1 requires of `assets/icon.*`). */
+export const iconTypes: Record<string, string> = { png: "image/png", svg: "image/svg+xml", webp: "image/webp", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif" };
+export const iconType = (file: string) => iconTypes[/\.([a-z]+)$/.exec(file)?.[1] ?? ""];
+const iconCandidates = Object.keys(iconTypes).map(extension => `./assets/icon.${extension}`);
+
+/**
+ * The plugin's icon: the logo another app's manifest names, else the first Agent Plugins icon candidate (`assets/icon.png`,
+ * `.svg` …), which must be a regular file. Icons are optional, so a bad one is ignored, never a warning.
+ */
+async function findIcon(root: string, manifest: PluginManifest): Promise<LoadedPlugin["icon"]> {
+	const named = manifest.format === "agent-plugins" ? undefined : manifest.logo;
+	if (named && /^https:\/\//.test(named)) { try { const url = new URL(named); if (!url.username && !url.password) return { url: url.href }; } catch { /* Not a URL. */ } }
+	const candidates = named && !/^[a-z]+:/i.test(named) && iconType(named.toLowerCase()) ? [named.startsWith("./") ? named : `./${named}`, ...iconCandidates] : iconCandidates;
+	for (const candidate of candidates) {
+		try {
+			const file = await inside(root, candidate);
+			// The resolved name keeps the file's real case, so `Icon.png` on a case-insensitive disk is not `icon.png` (§4.3.1).
+			if (file && (await lstat(file)).isFile() && (!iconCandidates.includes(candidate) || path.basename(file) === path.basename(candidate))) return { file };
+		} catch { /* Outside the plugin or unreadable: try the next. */ }
+	}
+	return undefined;
+}
+
 /** Loads one installed or candidate plugin. Throws only when the plugin itself is rejected (missing or invalid manifest). */
 export async function loadPlugin(directory: string, data: string, resolveCommand: CommandResolver = defaultCommandResolver): Promise<LoadedPlugin> {
 	const root = await realpath(directory);
@@ -189,5 +213,6 @@ export async function loadPlugin(directory: string, data: string, resolveCommand
 	const manifest = found.value, warnings = [...found.warnings];
 	const skills = await discoverSkills(root, manifest, warnings).catch(error => { warnings.push(`Skipped skills: ${error instanceof Error ? error.message : "they could not be read."}`); return []; });
 	const servers = await discoverServers(root, data, manifest, warnings, resolveCommand);
-	return { root, manifest, skills, servers, unsupported: await unsupportedParts(root, manifest), warnings: warnings.map(warning => warning.slice(0, 500)) };
+	const icon = await findIcon(root, manifest);
+	return { root, manifest, skills, servers, unsupported: await unsupportedParts(root, manifest), warnings: warnings.map(warning => warning.slice(0, 500)), ...(icon ? { icon } : {}) };
 }

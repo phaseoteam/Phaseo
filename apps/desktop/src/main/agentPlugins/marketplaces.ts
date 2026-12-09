@@ -5,16 +5,17 @@
 import { normalizedPluginName } from "./manifest";
 import { validMarketplaceId, type MarketplacePlugin } from "../../shared/agentPlugins";
 
-export type MarketplaceSource = { id: string; name: string; repository: string; manifest?: string };
+/** `owner`: who runs the catalogue, when its marketplace.json doesn't say (Codex's has no `owner`). */
+export type MarketplaceSource = { id: string; name: string; repository: string; manifest?: string; owner?: string };
 /** Where a plugin's files come from: a Git repository, optionally a folder inside it and a pinned ref or commit. */
 export type PluginSource = { kind: "git"; url: string; path?: string; ref?: string; sha?: string };
 export type MarketplaceEntry = MarketplacePlugin & { pluginSource?: PluginSource; unsupported?: string };
 
 /** The public catalogues listed by default: the most portable first (Cursor's are almost all MCP servers). */
 export const defaultMarketplaces: MarketplaceSource[] = [
-	{ id: "cursor", name: "Cursor", repository: "cursor/plugins", manifest: ".cursor-plugin/marketplace.json" },
-	{ id: "openai-curated", name: "Codex", repository: "openai/plugins", manifest: ".agents/plugins/marketplace.json" },
-	{ id: "claude-plugins-official", name: "Claude", repository: "anthropics/claude-plugins-official", manifest: ".claude-plugin/marketplace.json" },
+	{ id: "cursor", name: "Cursor", repository: "cursor/plugins", manifest: ".cursor-plugin/marketplace.json", owner: "Cursor" },
+	{ id: "openai-curated", name: "Codex", repository: "openai/plugins", manifest: ".agents/plugins/marketplace.json", owner: "OpenAI" },
+	{ id: "claude-plugins-official", name: "Claude", repository: "anthropics/claude-plugins-official", manifest: ".claude-plugin/marketplace.json", owner: "Anthropic" },
 ];
 export const marketplaceManifests = [".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json", ".cursor-plugin/marketplace.json"];
 

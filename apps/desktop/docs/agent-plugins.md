@@ -63,6 +63,17 @@ Marketplaces are `marketplace.json` catalogues in GitHub repositories. Agent Plu
 
 You can add other repositories as `owner/repo`. Catalogues are fetched from raw.githubusercontent.com at most every six hours, or when you press Refresh.
 
+Browse shows every marketplace as one list, A to Z, with a filter for a single marketplace.
+- **One row per plugin.** Plugins with the same name, ignoring case, punctuation and a trailing `-mcp`, `-plugin` or `-server`, are one row. Cursor's `posthog-mcp`, for example, is Codex's `posthog`. The row says which marketplaces list the plugin. When more than one copy can be installed, a picker chooses which.
+- **Already installed.** A row counts as installed when you have that plugin installed from any source, bundled plugins included.
+
+Catalogues rarely include logos or authors, so the details come from each plugin's own manifest. That is Codex's `interface.logo` and `developerName`, Cursor's `logo`, `author`, or Agent Plugins' `assets/icon.*`.
+- **Reading the manifest.** Phaseo reads it from raw.githubusercontent.com, for the rows on screen only, six at a time. Results are kept in `plugins/marketplaces/details.json` for a week, or until the entry points somewhere new.
+- **Logos.** SVG logos are inlined, because GitHub serves them as text. A plugin from another organisation's repository with no logo of its own shows that organisation's GitHub picture.
+- **Names and authors.** Rows read "Name by Author". When a marketplace's own copy names the marketplace as author (Cursor's GitHub plugin says Cursor), another marketplace's real maker is used. A catalogue without display names, such as Cursor's, gets them from the manifest.
+
+Installed plugins show the logo their manifest names, or their `assets/icon.*`, which Agent Plugins 1.1 §4.3.1 requires to be lowercase. The image is read from the plugin's folder, up to 192 KiB. The bundled plugins ship with icons.
+
 Installing clones with Git: a shallow, partial, sparse clone of just the plugin's folder, pinned to `sha` or `ref` when the entry gives one. The following are listed but can't be installed:
 
 - `npm`, `archive` and `command` sources;

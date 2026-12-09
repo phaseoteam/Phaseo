@@ -14,6 +14,8 @@ export type AgentPluginSkill = { name: string; description: string };
 /** An installed plugin as Settings shows it. `key` is `<name>@<marketplace>`, as in Codex; bundled plugins use `@phaseo`. */
 export type InstalledAgentPlugin = {
 	key: string; name: string; displayName: string; version?: string; description?: string; author?: string; homepage?: string; license?: string;
+	/** The plugin's icon as a data URL (read from its folder), or an https image its manifest names. */
+	logo?: string;
 	format: AgentPluginFormat; origin: AgentPluginOrigin; enabled: boolean; installedAt: string;
 	skills: AgentPluginSkill[]; servers: AgentPluginServer[];
 	/** Parts the app reads but does not run yet (commands, agents, hooks, apps), named so people know what is missing. */
@@ -23,9 +25,53 @@ export type InstalledAgentPlugin = {
 };
 
 /** A plugin a marketplace lists, before it is installed. */
-/** `unsupported` says why the app cannot install this entry (an npm or command source, say). */
-export type MarketplacePlugin = { name: string; displayName: string; description?: string; category?: string; version?: string; author?: string; homepage?: string; source: string; unsupported?: string };
-export type MarketplaceListing = { id: string; name: string; url: string; plugins: MarketplacePlugin[]; error?: string; fetchedAt?: string };
+/**
+ * `unsupported` says why the app cannot install this entry (an npm or command source, say). `logo` and an `author` the
+ * catalogue lacks come from the plugin's own manifest once someone has looked at the entry (the `describe` command).
+ */
+export type MarketplacePlugin = { name: string; displayName: string; description?: string; category?: string; version?: string; author?: string; homepage?: string; source: string; unsupported?: string; logo?: string };
+/** `owner` is who runs the catalogue (its `owner.name`), which is also the author of the copies it makes of others' plugins. */
+export type MarketplaceListing = { id: string; name: string; url: string; plugins: MarketplacePlugin[]; error?: string; fetchedAt?: string; owner?: string };
+
+/**
+ * What makes two plugins the same across marketplaces: their name without case, punctuation or a trailing `-mcp`,
+ * `-plugin` or `-server` (Cursor's `posthog-mcp` is Codex's `posthog`).
+ */
+export const pluginIdentity = (name: string) => name.toLowerCase().replace(/[-_. ](?:mcp|plugin|server)$/, "").replace(/[^a-z0-9]+/g, "");
+export type BrowseSource = { marketplace: string; marketplaceName: string; plugin: MarketplacePlugin };
+/** One plugin in the merged catalogue, with every marketplace that lists it, in marketplace order. */
+export type BrowsePlugin = { id: string; displayName: string; description?: string; category?: string; author?: string; logo?: string; sources: BrowseSource[]; installed?: InstalledAgentPlugin };
+
+const company = (name: string) => name.toLowerCase().replace(/[,.]?\s+(?:inc|llc|ltd|limited|corp|corporation|pbc)\.?$/, "").replace(/[^a-z0-9]+/g, "");
+/** A GitHub organisation's picture: a stand-in, so a logo from the plugin itself wins over it. */
+const standIn = (logo?: string) => Boolean(logo?.startsWith("https://github.com/"));
+
+/**
+ * Every marketplace's plugins as one list, A to Z, the same plugin listed once. Fields come from the first source that has
+ * them, in marketplace order, except that the real maker beats a marketplace's copy (GitHub, not Cursor, made Cursor's
+ * GitHub plugin), a plugin's own logo beats its organisation's picture and a capitalised name beats a package name.
+ */
+export function mergeMarketplaces(marketplaces: MarketplaceListing[], installed: InstalledAgentPlugin[]): BrowsePlugin[] {
+	const merged = new Map<string, BrowsePlugin & { copy?: boolean }>();
+	for (const listing of marketplaces) for (const plugin of listing.plugins) {
+		const id = pluginIdentity(plugin.name); if (!id) continue;
+		const source = { marketplace: listing.id, marketplaceName: listing.name, plugin };
+		const copy = Boolean(plugin.author && listing.owner && company(plugin.author) === company(listing.owner));
+		const existing = merged.get(id);
+		if (!existing) { merged.set(id, { id, displayName: plugin.displayName, description: plugin.description, category: plugin.category, author: plugin.author, logo: plugin.logo, sources: [source], copy }); continue; }
+		existing.sources.push(source);
+		if (existing.displayName === existing.displayName.toLowerCase() && plugin.displayName !== plugin.displayName.toLowerCase()) existing.displayName = plugin.displayName;
+		existing.description ??= plugin.description; existing.category ??= plugin.category;
+		if (plugin.author && (!existing.author || (existing.copy && !copy))) { existing.author = plugin.author; existing.copy = copy; }
+		if (plugin.logo && (!existing.logo || (standIn(existing.logo) && !standIn(plugin.logo)))) existing.logo = plugin.logo;
+	}
+	const byIdentity = new Map(installed.map(plugin => [pluginIdentity(plugin.name), plugin]));
+	return [...merged.values()].map(({ copy: _copy, ...plugin }) => {
+		const exact = installed.find(item => item.origin.kind === "marketplace" && plugin.sources.some(source => item.key === pluginKey(source.plugin.name, source.marketplace)));
+		const match = exact ?? byIdentity.get(plugin.id);
+		return match ? { ...plugin, installed: match } : plugin;
+	}).sort((a, b) => a.displayName.localeCompare(b.displayName, undefined, { sensitivity: "base" }));
+}
 
 /** Which Google OAuth client Google plugins sign in with: one built into this build, the person's own, or none yet. */
 export type GoogleClientState = "built-in" | "yours" | "none";
@@ -37,6 +83,8 @@ export const validGoogleClientId = (value: string) => /^[0-9]{6,30}-[a-z0-9]{10,
 export type AgentPluginCommand =
 	| { type: "list" }
 	| { type: "refresh-marketplaces" }
+	/** Look up logos and authors for entries on screen; the answer arrives as a change once GitHub has replied. */
+	| { type: "describe"; plugins: { marketplace: string; plugin: string }[] }
 	| { type: "install"; marketplace: string; plugin: string }
 	/** The window sends no path: main asks for the folder with its own dialog, so the renderer never names files. */
 	| { type: "install-local"; path?: string }
@@ -65,6 +113,11 @@ export function validateAgentPluginCommand(value: unknown): AgentPluginCommand {
 	if (!command || typeof command !== "object") throw new Error("Invalid plugin command.");
 	switch (command.type) {
 		case "list": case "refresh-marketplaces": return { type: command.type };
+		case "describe": {
+			const plugins = (command as { plugins?: unknown }).plugins;
+			if (!Array.isArray(plugins) || plugins.length > 200 || plugins.some(item => !item || typeof item !== "object" || !validMarketplaceId((item as { marketplace?: unknown }).marketplace as string) || !validPluginName((item as { plugin?: unknown }).plugin as string))) throw new Error("Invalid plugin command.");
+			return { type: "describe", plugins: plugins.map(({ marketplace, plugin }: { marketplace: string; plugin: string }) => ({ marketplace, plugin })) };
+		}
 		case "install":
 			if (!validMarketplaceId(command.marketplace) || !validPluginName(command.plugin)) throw new Error("Invalid plugin.");
 			return { type: "install", marketplace: command.marketplace, plugin: command.plugin };

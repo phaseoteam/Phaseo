@@ -28,6 +28,8 @@ export const phaseoExtension = "app.phaseo";
 export type PluginManifest = {
 	format: AgentPluginFormat; specVersion?: string; name: string; displayName: string; version?: string; description?: string;
 	author?: string; homepage?: string; repository?: string; license?: string; keywords: string[];
+	/** An image other apps' manifests name (Codex `interface.logo`, Cursor `logo`): plugin-relative, or an https URL. */
+	logo?: string;
 	/** Plugin-relative skill folders. Agent Plugins fixes this to `./skills`; vendor manifests may list others. */
 	skillPaths: string[];
 	/** Plugin-relative MCP configuration files, or servers declared inline (vendor manifests only). */
@@ -90,7 +92,9 @@ export function parseCompatibilityManifest(source: string, format: Exclude<Agent
 		const name = normalizedPluginName(value.name);
 		if (!name) throw new Error(`\`${value.name.slice(0, 80)}\` cannot be used as a plugin name.`);
 		const string = (field: unknown) => typeof field === "string" && field.trim() ? field.trim() : undefined;
-		const author = isObject(value.author) ? string(value.author.name) ?? string(value.author.url) : string(value.author);
+		const ui = isObject(value.interface) ? value.interface : undefined;
+		const author = (isObject(value.author) ? string(value.author.name) ?? string(value.author.url) : string(value.author)) ?? string(ui?.developerName);
+		const logo = [ui?.logo, ui?.composerIcon, value.logo, value.icon].map(string).find(item => item !== undefined && item.length <= 500);
 		const repository = isObject(value.repository) ? string(value.repository.url) : string(value.repository);
 		const skillPaths = value.skills === undefined ? ["./skills"] : pathList(value.skills);
 		if (!skillPaths) warnings.push("Ignored `skills`, which must be a path or a list of paths.");
@@ -101,8 +105,7 @@ export function parseCompatibilityManifest(source: string, format: Exclude<Agent
 		else if (pathList(value.mcpServers)) mcpPaths = pathList(value.mcpServers)!;
 		else warnings.push("Ignored `mcpServers`, which must be a path, a list of paths or an object.");
 		const declared = (["commands", "agents", "hooks", "apps", "outputStyles", "lspServers"] as const).filter(field => value[field] !== undefined);
-		const ui = isObject(value.interface) ? value.interface : undefined;
-		return { value: { format, name, displayName: string(ui?.displayName) ?? string(value.displayName) ?? value.name.trim(), version: string(value.version), description: string(ui?.shortDescription) ?? string(value.description), author, homepage: string(value.homepage) ?? string(ui?.websiteURL), repository, license: string(value.license), keywords: Array.isArray(value.keywords) ? value.keywords.filter((keyword): keyword is string => typeof keyword === "string") : [], skillPaths: skillPaths ?? [], mcpPaths, inlineMcp, declared }, warnings };
+		return { value: { format, ...(logo ? { logo } : {}), name, displayName: string(ui?.displayName) ?? string(value.displayName) ?? value.name.trim(), version: string(value.version), description: string(ui?.shortDescription) ?? string(value.description), author, homepage: string(value.homepage) ?? string(ui?.websiteURL), repository, license: string(value.license), keywords: Array.isArray(value.keywords) ? value.keywords.filter((keyword): keyword is string => typeof keyword === "string") : [], skillPaths: skillPaths ?? [], mcpPaths, inlineMcp, declared }, warnings };
 	} catch (error) { return { error: error instanceof Error ? error.message : "Invalid plugin.json.", warnings }; }
 }
 
