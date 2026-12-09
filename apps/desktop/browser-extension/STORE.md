@@ -97,14 +97,23 @@ No host permissions or content scripts. The extension acts only through the `deb
 
 ### Chrome Web Store "Data usage" answers
 
-Tick the data the extension handles in the tabs it's given. The person directs it, but it does reach the chosen model:
+A page snapshot carries the visible text and the non-password form values of whatever page the tab shows, and it reaches
+the chosen model unfiltered. So declare everything a page someone lends or asks an agent to open could show. Handing
+payment entry back to the person doesn't change this, because the agent can still read pages such as statements or
+expense reports.
 
-- **Website content:** yes (page text, links and form fields).
-- **Web history:** yes (addresses and titles of the agent's tabs and lent tabs only).
-- **Personal communications:** yes. The agent can read one emailed sign-in code in the person's inbox.
+- **Personally identifiable information:** yes. Pages show names, addresses, email addresses and account details.
+- **Health information:** yes, if the person lends or opens a health-related page.
+- **Financial and payment information:** yes. Bank, expense and order pages show balances, transactions and invoices.
 - **Authentication information:** yes. The agent can type a password or code the person gave it for the task.
-- Everything else, such as location, health, financial and payment details, and user activity: no. Payment details
-  are handed back to the person.
+- **Personal communications:** yes. The agent can read email and messages on pages it's given, including one emailed
+  sign-in code in the person's inbox.
+- **Web history:** yes. The addresses and titles of the agent's tabs and lent tabs only.
+- **Website content:** yes. Page text, links, element labels and form fields.
+- **Location:** no. The extension never asks for the device's location. An address shown on a page counts under
+  personally identifiable information.
+- **User activity:** no. The extension doesn't watch the person's own clicks, keystrokes or browsing. It acts only on
+  the agent's tabs and lent tabs.
 
 Certify all three: not sold to third parties, not used for purposes unrelated to the single purpose, and not used for
 creditworthiness or lending.
