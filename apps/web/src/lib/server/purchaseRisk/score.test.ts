@@ -63,19 +63,27 @@ describe("scorePurchaseRisk", () => {
 		expect(result.band).toBe("allow");
 	});
 
-	it("asks for a first purchase over $250", () => {
-		const result = scorePurchaseRisk(regular({ paidCount: 0, paidMaxCents: null, paidAt: [] }), purchase({ amountCents: 30_000 }));
-		expect(codes(result)).toContain("large_first_purchase");
+	it("asks for a first purchase over $300 (over $250, and a day's total over $300)", () => {
+		const first = (amountCents: number) => scorePurchaseRisk(regular({ paidCount: 0, paidMaxCents: null, paidMedianCents: null, paidAt: [] }), purchase({ amountCents }));
+		expect(first(30_000).band).toBe("allow");
+		const result = first(40_000);
+		expect(codes(result)).toEqual(expect.arrayContaining(["large_first_purchase", "high_spend_today"]));
 		expect(result.band).toBe("confirm");
 	});
 
 	it("asks for this purchase specifically when a brand-new account buys big", () => {
 		const result = scorePurchaseRisk(
 			regular({ accountCreatedAt: hoursAgo(3), paidCount: 0, paidMaxCents: null, paidAt: [], devices: [] }),
+			purchase({ amountCents: 120_000 }),
+		);
+		expect(codes(result)).toEqual(expect.arrayContaining(["large_first_purchase", "new_account_purchase", "high_spend_today"]));
+		expect(result.band).toBe("confirm_fresh");
+		// A new account weighs less: whoever made it owns its inbox. $300 asks once per session.
+		const smaller = scorePurchaseRisk(
+			regular({ accountCreatedAt: hoursAgo(3), paidCount: 0, paidMaxCents: null, paidAt: [], devices: [] }),
 			purchase({ amountCents: 30_000 }),
 		);
-		expect(codes(result)).toEqual(expect.arrayContaining(["large_first_purchase", "new_account_purchase"]));
-		expect(result.band).toBe("confirm_fresh");
+		expect(smaller.band).toBe("confirm");
 	});
 
 	it("asks when the amount is 5x or more the largest purchase before", () => {
@@ -84,6 +92,25 @@ describe("scorePurchaseRisk", () => {
 		expect(tenTimes.signals.find((signal) => signal.code === "amount_far_above_history")?.points).toBe(40);
 		// 4.9x is not flagged.
 		expect(codes(scorePurchaseRisk(regular(), purchase({ amountCents: 24_500 })))).not.toContain("amount_far_above_history");
+		// Nor is a small amount, however many times the last: $25 after a $5 trial.
+		const trial = regular({ paidCount: 1, paidMaxCents: 500, paidMedianCents: 500 });
+		expect(codes(scorePurchaseRisk(trial, purchase({ amountCents: 2500 })))).not.toContain("amount_far_above_history");
+		expect(scorePurchaseRisk(trial, purchase({ amountCents: 2500 })).band).toBe("allow");
+	});
+
+	it("compares against the usual amount too, when one big purchase hides it", () => {
+		const usual = regular({ paidCount: 5, paidMaxCents: 10_000, paidMedianCents: 2_000 });
+		const result = scorePurchaseRisk(usual, purchase({ amountCents: 30_000 }));
+		expect(codes(result)).toContain("amount_far_above_usual");
+		expect(codes(result)).not.toContain("amount_far_above_history");
+	});
+
+	it("doesn't let a hijacked session on the owner's device buy fast at familiar amounts", () => {
+		// $50 at a time is usual here, but a fourth in a day and $300 in total asks.
+		const result = scorePurchaseRisk(regular({ recent24hCount: 3, recent24hCents: 27_500 }), purchase({ amountCents: 5_000 }));
+		expect(codes(result)).toEqual(expect.arrayContaining(["many_purchases_today", "high_spend_today"]));
+		expect(codes(result)).not.toContain("familiar_pattern");
+		expect(result.band).toBe("confirm");
 	});
 
 	it("counts speed: a fourth purchase in a day and a large day's total", () => {

@@ -193,24 +193,32 @@ begin
       'account_created_at', u.created_at,
       'email_change_requested_at', u.email_change_sent_at,
       'recovery_requested_at', u.recovery_sent_at,
+      -- An authenticator confirms only once every one on the account is a day old: someone with a
+      -- stolen session could otherwise add their own and confirm with it. Until then, email codes.
       'has_totp', exists (
         select 1 from auth.mfa_factors f
         where f.user_id = p_user_id and f.factor_type = 'totp' and f.status = 'verified'
+      ) and not exists (
+        select 1 from auth.mfa_factors f
+        where f.user_id = p_user_id and f.factor_type = 'totp' and f.status = 'verified'
+          and f.created_at > now() - interval '24 hours'
       ),
       'totp_created_at', (
         select max(f.created_at) from auth.mfa_factors f
         where f.user_id = p_user_id and f.factor_type = 'totp' and f.status = 'verified'
       ),
       'session_created_at', v_session_created,
-      -- Supabase Auth's log times are right even though its IPs are our servers'.
+      -- Supabase Auth's log times are right even though its IPs are our servers'. Activity counts
+      -- up to this session's start, or up to a day ago in a long session (its refreshes are use
+      -- too), so a daily user who signed in months ago doesn't look dormant.
       'last_activity_before_session', greatest(
         (select max(a.created_at) from auth.audit_log_entries a
           where a.payload->>'actor_id' = p_user_id::text
             and a.payload->>'action' in ('login', 'token_refreshed')
-            and a.created_at < v_since - interval '1 minute'
+            and a.created_at < greatest(v_since - interval '1 minute', now() - interval '24 hours')
             and a.created_at > now() - interval '400 days'),
         (select (max(d.usage_date) + 1)::timestamp with time zone from public.v2_private_usage_daily d
-          where d.workspace_id = p_workspace_id and d.usage_date < v_since::date)
+          where d.workspace_id = p_workspace_id and d.usage_date < greatest(v_since, now() - interval '24 hours')::date)
       ),
       'paid_count', (select count(*) from paid),
       'paid_max_cents', (select max(amount_nanos) / 10000000 from paid),

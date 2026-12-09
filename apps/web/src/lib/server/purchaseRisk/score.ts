@@ -17,6 +17,7 @@ export type RiskBand = "allow" | "confirm" | "confirm_fresh" | "hold";
 
 export type RiskSignalCode =
 	| "amount_far_above_history"
+	| "amount_far_above_usual"
 	| "large_first_purchase"
 	| "new_account_purchase"
 	| "many_purchases_today"
@@ -57,10 +58,11 @@ export type PurchaseRiskFeatures = {
 	accountCreatedAt: string | null;
 	emailChangeRequestedAt: string | null;
 	recoveryRequestedAt: string | null;
+	/** An authenticator app can confirm: one is set up and none was added in the last day. */
 	hasTotp: boolean;
 	totpCreatedAt: string | null;
 	sessionCreatedAt: string | null;
-	/** Latest sign-in or session refresh before this session started, or the latest day the workspace used the API. */
+	/** Latest sign-in, session refresh or day of API use before this session started (or before a day ago, in a longer session). */
 	lastActivityBeforeSession: string | null;
 	paidCount: number;
 	paidMaxCents: number | null;
@@ -150,22 +152,28 @@ export function scorePurchaseRisk(features: PurchaseRiskFeatures, context: Purch
 	const accountAge = ageMs(features.accountCreatedAt, now);
 	const established = accountAge !== null && accountAge > 7 * DAY;
 
-	// Amount against this workspace's own history.
+	// Amount against this workspace's own history. Small amounts never count, however many times
+	// the last one: $25 after a $5 trial is normal.
 	if (features.paidCount > 0 && features.paidMaxCents && features.paidMaxCents > 0) {
 		const ratio = amountCents / features.paidMaxCents;
-		if (ratio >= 10) add("amount_far_above_history", 40);
-		else if (ratio >= 5) add("amount_far_above_history", 30);
+		if (ratio >= 10 && amountCents >= 250 * DOLLARS) add("amount_far_above_history", 40);
+		else if (ratio >= 5 && amountCents >= 100 * DOLLARS) add("amount_far_above_history", 30);
+		// One big purchase long ago hides how much is usually bought: the median shows that.
+		else if (features.paidCount >= 3 && features.paidMedianCents && amountCents >= 10 * features.paidMedianCents && amountCents >= 250 * DOLLARS) {
+			add("amount_far_above_usual", 20);
+		}
 	} else if (amountCents > 1000 * DOLLARS) {
-		add("large_first_purchase", 45);
+		add("large_first_purchase", 35);
 	} else if (amountCents > 250 * DOLLARS) {
-		add("large_first_purchase", 30);
+		add("large_first_purchase", 20);
 	}
-	if (accountAge !== null && accountAge < DAY && amountCents > 100 * DOLLARS) add("new_account_purchase", 30);
+	// A new account can't have been taken over, and whoever made it owns its inbox, so this weighs less.
+	if (accountAge !== null && accountAge < DAY && amountCents > 100 * DOLLARS) add("new_account_purchase", 15);
 
 	// Speed: a fourth purchase in a day, or a day's total well beyond anything bought before.
-	if (features.recent24hCount >= 3) add("many_purchases_today", 20);
+	if (features.recent24hCount >= 3) add("many_purchases_today", 30);
 	const dayTotal = features.recent24hCents + amountCents;
-	if (dayTotal > Math.max(1000 * DOLLARS, 2 * (features.paidMaxCents ?? 0))) add("high_spend_today", 25);
+	if (dayTotal > Math.max(300 * DOLLARS, 3 * (features.paidMaxCents ?? 0))) add("high_spend_today", 25);
 
 	if (context.cardCreatedAt && now.getTime() - context.cardCreatedAt.getTime() < DAY && amountCents > 200 * DOLLARS) {
 		add("new_card_large_purchase", 20);
@@ -229,7 +237,8 @@ export function scorePurchaseRisk(features: PurchaseRiskFeatures, context: Purch
 	if (context.dialogOpenMs !== null && context.dialogOpenMs >= 0 && context.dialogOpenMs < 1500) add("instant_purchase", 10);
 
 	// The usual: an amount bought before, from somewhere and something seen before.
-	const unfamiliar = signals.some((signal) => ["new_device", "new_country", "unfamiliar_timezone", "automation_detected"].includes(signal.code));
+	// Not when buying fast: a hijacked session on the owner's own device buys amounts seen before.
+	const unfamiliar = signals.some((signal) => ["new_device", "new_country", "unfamiliar_timezone", "automation_detected", "many_purchases_today", "high_spend_today"].includes(signal.code));
 	if (features.paidCount >= 2 && features.paidMaxCents && amountCents <= features.paidMaxCents && !unfamiliar) add("familiar_pattern", -15);
 
 	const score = Math.max(0, Math.min(100, signals.reduce((total, signal) => total + signal.points, 0)));
