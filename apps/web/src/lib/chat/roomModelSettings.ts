@@ -386,8 +386,8 @@ export function getImageModelSchema(modelId: string, capabilityParamsById?: Capa
 	return applyStoredImageParams(getBuiltInImageModelSchema(modelId), capabilityParamsById);
 }
 
-/** The cheapest OpenAI text model the gateway prices for writing SVG output. */
-export const DEFAULT_SVG_AUTHOR_MODEL = "openai/gpt-5-nano";
+/** The OpenAI text model that writes SVG output unless another is chosen. */
+export const DEFAULT_SVG_AUTHOR_MODEL = "openai/gpt-6-luna";
 
 /** Settings the room shows with its own controls. */
 const IMAGE_CORE_PARAMS = new Set(["size", "aspect_ratio", "quality", "style", "background", "output_format", "n"]);
