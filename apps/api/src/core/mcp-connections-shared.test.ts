@@ -7,7 +7,11 @@ import {
 	encryptConnectionSecret,
 	hashOAuthState,
 	hubToolName,
-	labelSlugFromName,
+	handleFromName,
+	isSecretQueryParam,
+	isValidHandle,
+	nextFreeHandle,
+	redactServerUrl,
 } from "./mcp-connections-shared";
 
 const KEY_V1 = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
@@ -59,21 +63,46 @@ describe("connection naming", () => {
 		expect(await hashOAuthState("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
 	});
 
-	it("makes label slugs that satisfy the table check", () => {
-		expect(labelSlugFromName("Linear")).toBe("linear");
-		expect(labelSlugFromName("Linear (work)")).toBe("linear_work");
-		expect(labelSlugFromName("Résumé tools")).toBe("resume_tools");
-		expect(labelSlugFromName("42 Stripe")).toBe("stripe");
-		expect(labelSlugFromName("!!!")).toBe("server");
-		expect(labelSlugFromName("a".repeat(40))).toHaveLength(24);
+	it("makes handles that satisfy the table check", () => {
+		expect(handleFromName("Linear")).toBe("linear");
+		expect(handleFromName("Linear (work)")).toBe("linear-work");
+		expect(handleFromName("Résumé tools")).toBe("resume-tools");
+		expect(handleFromName("42 Stripe")).toBe("42-stripe");
+		expect(handleFromName("!!!")).toBe("server");
+		expect(handleFromName("a".repeat(60))).toHaveLength(40);
+		for (const ok of ["linear", "a", "linear-2", "9"]) expect(isValidHandle(ok), ok).toBe(true);
+		for (const bad of ["", "-linear", "linear-", "Linear", "linear_work", "a".repeat(41), "lin ear"]) expect(isValidHandle(bad), bad).toBe(false);
+	});
+
+	it("defaults to the service name, then adds -2, -3 and so on", () => {
+		expect(nextFreeHandle("linear", [])).toBe("linear");
+		expect(nextFreeHandle("linear", ["linear"])).toBe("linear-2");
+		expect(nextFreeHandle("linear", ["notion"])).toBe("linear");
+		expect(nextFreeHandle("linear", ["linear", "linear-2"])).toBe("linear-3");
+		expect(nextFreeHandle("Linear (work)", [])).toBe("linear-work");
+		const base = "a".repeat(40);
+		const next = nextFreeHandle(base, [base]);
+		expect(next).toBe(`${"a".repeat(38)}-2`);
+		expect(isValidHandle(next)).toBe(true);
+	});
+
+	it("redacts userinfo and secret-looking query parameters from server URLs", () => {
+		expect(redactServerUrl("https://mcp.linear.app/mcp")).toEqual({ url: "https://mcp.linear.app/mcp", hadSecrets: false });
+		expect(redactServerUrl("https://user:pw@mcp.example.com/mcp?region=eu")).toEqual({ url: "https://mcp.example.com/mcp?region=eu", hadSecrets: true });
+		const redacted = redactServerUrl("https://mcp.example.com/mcp?api_key=sk-123&x-api-key=k&token=t&access_token=a&region=eu#frag");
+		expect(redacted.hadSecrets).toBe(true);
+		expect(redacted.url).toBe("https://mcp.example.com/mcp?api_key=redacted&x-api-key=redacted&token=redacted&access_token=redacted&region=eu");
+		for (const secret of ["sk-123", "=k&", "=t&", "=a&"]) expect(redacted.url).not.toContain(secret);
+		expect(isSecretQueryParam("page")).toBe(false);
+		expect(isSecretQueryParam("apiKey")).toBe(true);
 	});
 
 	it("keeps hub tool names within 64 characters and unique", () => {
 		expect(hubToolName("linear", "list_issues")).toBe("linear__list_issues");
 		expect(hubToolName("notion", "notion-search")).toBe("notion__notion-search");
 		expect(hubToolName("x", "a tool/with:odd chars")).toBe("x__a_tool_with_odd_chars");
-		const long = hubToolName("atlassian_work", `get_${"confluence_".repeat(8)}page`);
-		const other = hubToolName("atlassian_work", `get_${"confluence_".repeat(8)}pages`);
+		const long = hubToolName("atlassian-work", `get_${"confluence_".repeat(8)}page`);
+		const other = hubToolName("atlassian-work", `get_${"confluence_".repeat(8)}pages`);
 		expect(long).toHaveLength(64);
 		expect(other).toHaveLength(64);
 		expect(long).not.toBe(other);

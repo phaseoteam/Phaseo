@@ -10,7 +10,7 @@
 // swapped with a refresh token, fails to decrypt. Stored format:
 //   mcpv<key version>.<base64url iv>.<base64url ciphertext and tag>
 
-export type ConnectionSecretField = "access_token" | "refresh_token" | "client_secret" | "code_verifier";
+export type ConnectionSecretField = "access_token" | "refresh_token" | "client_secret" | "code_verifier" | "server_url";
 
 export type ConnectionSecretContext = {
 	/** The mcp_connections, mcp_oauth_clients or mcp_oauth_pending row id. */
@@ -113,12 +113,81 @@ export async function hashOAuthState(state: string): Promise<string> {
 	return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export const LABEL_SLUG_PATTERN = /^[a-z][a-z0-9_]{0,23}$/;
+/**
+ * A connection's handle: what requests name it by ("server": "linear") and the
+ * prefix of its tools on Phaseo's MCP server ("linear__create_issue").
+ * Lowercase letters, digits and hyphens, 1-40 characters, starting and ending
+ * with a letter or digit. Matches mcp_connections_handle_check.
+ */
+export const HANDLE_PATTERN = /^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/;
+export const HANDLE_MAX = 40;
 
-/** "Linear (work)" -> "linear_work". Matches mcp_connections_label_slug_check. */
-export function labelSlugFromName(name: string): string {
-	const slug = name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").replace(/^[^a-z]+/, "").slice(0, 24).replace(/_+$/g, "");
-	return LABEL_SLUG_PATTERN.test(slug) ? slug : "server";
+export function isValidHandle(value: unknown): value is string {
+	return typeof value === "string" && HANDLE_PATTERN.test(value);
+}
+
+/** "Linear (work)" -> "linear-work"; "Résumé tools" -> "resume-tools"; nothing usable -> "server". */
+export function handleFromName(name: string): string {
+	const slug = name
+		.normalize("NFKD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "")
+		.slice(0, HANDLE_MAX)
+		.replace(/-+$/g, "");
+	return HANDLE_PATTERN.test(slug) ? slug : "server";
+}
+
+/**
+ * The default handle for a new connection: the service's own handle if the
+ * person has no connection with it yet, otherwise "<base>-2", "<base>-3" and so
+ * on. The base is shortened so the suffix still fits in 40 characters.
+ */
+export function nextFreeHandle(base: string, taken: Iterable<string>): string {
+	const used = new Set(taken);
+	const root = isValidHandle(base) ? base : handleFromName(base);
+	if (!used.has(root)) return root;
+	for (let index = 2; index < 10_000; index += 1) {
+		const suffix = `-${index}`;
+		const candidate = `${root.slice(0, HANDLE_MAX - suffix.length).replace(/-+$/g, "")}${suffix}`;
+		if (!used.has(candidate)) return candidate;
+	}
+	throw new Error("mcp_connection_handle_exhausted");
+}
+
+const SECRET_QUERY_PARAM = /(^|[_-])(key|apikey|api[_-]?key|token|access[_-]?token|auth|authorization|secret|client[_-]?secret|password|passwd|pwd|sig|signature|session|sessionid|credential|credentials|code|bearer|jwt)$/i;
+
+/** True when a query parameter name looks like it carries a credential. */
+export function isSecretQueryParam(name: string): boolean {
+	return SECRET_QUERY_PARAM.test(name.trim());
+}
+
+/**
+ * The form of a server URL that is safe to store in plain text and show:
+ * userinfo removed and secret-looking query values replaced with "redacted".
+ * `hadSecrets` tells the caller to keep the real URL encrypted.
+ */
+export function redactServerUrl(value: string): { url: string; hadSecrets: boolean } {
+	let parsed: URL;
+	try {
+		parsed = new URL(value);
+	} catch {
+		return { url: value, hadSecrets: false };
+	}
+	let hadSecrets = false;
+	if (parsed.username || parsed.password) {
+		parsed.username = "";
+		parsed.password = "";
+		hadSecrets = true;
+	}
+	for (const name of [...new Set(parsed.searchParams.keys())]) {
+		if (!isSecretQueryParam(name)) continue;
+		parsed.searchParams.set(name, "redacted");
+		hadSecrets = true;
+	}
+	parsed.hash = "";
+	return { url: parsed.toString(), hadSecrets };
 }
 
 export const HUB_TOOL_NAME_MAX = 64;
@@ -133,12 +202,12 @@ function shortHash(text: string): string {
 }
 
 /**
- * The name a connected tool gets on Phaseo's MCP server: "<label>__<tool>".
+ * The name a connected tool gets on Phaseo's MCP server: "<handle>__<tool>".
  * Characters clients reject become "_", and names over 64 characters are cut
  * and end in a hash of the full name so they stay unique.
  */
-export function hubToolName(labelSlug: string, toolName: string): string {
-	const full = `${labelSlug}__${toolName.replace(/[^A-Za-z0-9_.-]/g, "_")}`;
+export function hubToolName(handle: string, toolName: string): string {
+	const full = `${handle}__${toolName.replace(/[^A-Za-z0-9_.-]/g, "_")}`;
 	if (full.length <= HUB_TOOL_NAME_MAX) return full;
 	return `${full.slice(0, HUB_TOOL_NAME_MAX - 7)}_${shortHash(full)}`;
 }

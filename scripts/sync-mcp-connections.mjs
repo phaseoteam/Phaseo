@@ -1,5 +1,5 @@
 // Copies packages/shared/mcp-connections into each app that reads or writes
-// connected MCP server secrets, and checks the label rule against the table
+// connected MCP server secrets, and checks the handle rule against the table
 // constraint that repeats it.
 // Run with --check in CI to fail on drift instead of writing.
 
@@ -29,10 +29,10 @@ for (const target of TARGETS) {
 	else await writeFile(path.join(root, target), output, "utf8");
 }
 
-const pattern = source.match(/LABEL_SLUG_PATTERN = \/(.+)\/;/)?.[1];
+const pattern = source.match(/HANDLE_PATTERN = \/(.+)\/;/)?.[1];
 const table = await read(TABLE);
-if (!pattern || table.match(/label_slug ~ '(.+?)'::text/)?.[1] !== pattern) {
-	problems.push(`${TABLE} label_slug_check does not match LABEL_SLUG_PATTERN (${pattern})`);
+if (!pattern || table.match(/handle ~ '(.+?)'::text/)?.[1] !== pattern) {
+	problems.push(`${TABLE} handle_check does not match HANDLE_PATTERN (${pattern})`);
 }
 
 if (problems.length) {
