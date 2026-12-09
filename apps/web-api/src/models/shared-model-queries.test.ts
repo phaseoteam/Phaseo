@@ -11,6 +11,9 @@ vi.mock("@/models/public-visibility", () => ({
 const env = { ENV: "development" as const, SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "key" };
 afterEach(() => vi.unstubAllGlobals());
 
+const DIGEST_A = "a".repeat(32);
+const DIGEST_B = "b".repeat(32);
+
 function fakeColoCache() {
 	const store = new Map<string, string>();
 	vi.stubGlobal("caches", { default: {
@@ -25,7 +28,7 @@ describe("shared model page queries", () => {
 		fakeColoCache();
 		const bodies: string[] = [];
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-			if (String(input).includes("/rpc/gateway_catalogue_revision")) return Response.json("7");
+			if (String(input).includes("/rpc/get_public_payload_digest")) return Response.json(DIGEST_A);
 			expect(String(input)).toContain("/rpc/get_v2_model_pricing");
 			bodies.push(String(init?.body ?? ""));
 			return Response.json([{ provider: { api_provider_id: "acme" }, pricing_rules: [] }]);
@@ -75,46 +78,79 @@ describe("shared model page queries", () => {
 
 	it("serves the pricing section and its source shape from one pricing read", async () => {
 		fakeColoCache();
-		const fetchMock = vi.fn(async () => Response.json([]));
+		const fetchMock = vi.fn(async (input: RequestInfo | URL) => String(input).includes("/rpc/get_public_payload_digest")
+			? Response.json(DIGEST_A)
+			: Response.json([]));
 		vi.stubGlobal("fetch", fetchMock);
 		expect((await app.request("https://phaseo.app/api/_web/models/lab%2Fmodel/pricing", {}, env)).status).toBe(200);
 		expect((await app.request("https://phaseo.app/api/_web/models/lab%2Fmodel/pricing?shape=source", {}, env)).status).toBe(200);
 		expect(fetchMock.mock.calls.filter(([input]) => String(input).includes("/rpc/get_v2_model_pricing"))).toHaveLength(1);
 	});
-	it("keeps catalogue reads until the catalogue revision moves", async () => {
+	it("keeps a pricing read until its content digest changes", async () => {
 		const store = fakeColoCache();
-		let revision = "7";
+		let digest = DIGEST_A;
+		let pricingReads = 0;
+		const digestBodies: string[] = [];
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (String(input).includes("/rpc/get_public_payload_digest")) {
+				digestBodies.push(String(init?.body ?? ""));
+				return Response.json(digest);
+			}
+			pricingReads += 1;
+			return Response.json([{ provider: { api_provider_id: "acme" }, pricing_rules: [], read: pricingReads }]);
+		}));
+
+		expect(await sharedModelPricingRows(env, "lab/model", null, null)).toEqual([expect.objectContaining({ read: 1 })]);
+		expect(await sharedModelPricingRows(env, "lab/model", null, null)).toEqual([expect.objectContaining({ read: 1 })]);
+		expect(pricingReads).toBe(1);
+		expect(JSON.parse(digestBodies[0])).toEqual({
+			p_kind: "model_pricing",
+			p_args: { model_slug: "lab/model", region: null, service_tier: null, include_external: false },
+		});
+		expect([...store.keys()].some((key) => key.includes(`/digest-payload/v1/model_pricing/`) && key.endsWith(`/${DIGEST_A}`))).toBe(true);
+
+		// The digest is reused for a minute; once it expires, a changed digest reads fresh rows.
+		digest = DIGEST_B;
+		for (const key of [...store.keys()].filter((key) => key.includes("/payload-digest/v1/"))) store.delete(key);
+		expect(await sharedModelPricingRows(env, "lab/model", null, null)).toEqual([expect.objectContaining({ read: 2 })]);
+		expect(pricingReads).toBe(2);
+	});
+
+	it("shares pricing for a minute when the digest cannot be read", async () => {
+		const store = fakeColoCache();
 		let pricingReads = 0;
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-			if (String(input).includes("/rpc/gateway_catalogue_revision")) return Response.json(revision);
+			if (String(input).includes("/rpc/get_public_payload_digest")) return Response.json({ message: "down" }, { status: 500 });
 			pricingReads += 1;
-			return Response.json([{ provider: { api_provider_id: "acme" }, pricing_rules: [] }]);
+			return Response.json([]);
 		}));
 
 		await sharedModelPricingRows(env, "lab/model", null, null);
 		await sharedModelPricingRows(env, "lab/model", null, null);
 		expect(pricingReads).toBe(1);
-		const entry = [...store.keys()].find((key) => key.includes("/model-query/v2/7/pricing/"));
-		expect(entry).toBeDefined();
-
-		// The revision itself is shared for a minute; once it expires, a new revision reads fresh rows.
-		revision = "8";
-		store.delete("https://web-api.internal/shared-payload/catalogue-revision/v1");
-		await sharedModelPricingRows(env, "lab/model", null, null);
-		expect(pricingReads).toBe(2);
-		expect(await sharedCatalogueRevision(env)).toBe("8");
+		expect([...store.keys()].some((key) => key.includes("/digest-fallback/v1/model_pricing/"))).toBe(true);
+		expect([...store.keys()].some((key) => key.includes("/digest-payload/"))).toBe(false);
 	});
 
-	it("falls back to the one-minute share when the revision cannot be read", async () => {
+	it("keeps stealth routes until the catalogue revision moves", async () => {
 		const store = fakeColoCache();
+		let revision = "7";
+		let routeReads = 0;
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-			if (String(input).includes("/rpc/gateway_catalogue_revision")) return Response.json({ message: "down" }, { status: 500 });
-			return Response.json([]);
+			if (String(input).includes("/rpc/gateway_catalogue_revision")) return Response.json(revision);
+			routeReads += 1;
+			return Response.json([{ provider_slug: "hidden" }]);
 		}));
 
-		await sharedModelPricingRows(env, "lab/model", null, null);
-		expect(await sharedCatalogueRevision(env)).toBeNull();
-		expect([...store.keys()].some((key) => key.includes("/model-query/v1/pricing/"))).toBe(true);
-		expect([...store.keys()].some((key) => key.includes("/model-query/v2/"))).toBe(false);
+		await sharedStealthProviderIds(env, "lab/model");
+		await sharedStealthProviderIds(env, "lab/model");
+		expect(routeReads).toBe(1);
+		expect([...store.keys()].some((key) => key.includes("/model-query/v2/7/stealth-providers/"))).toBe(true);
+
+		revision = "8";
+		store.delete("https://web-api.internal/shared-payload/catalogue-revision/v1");
+		await sharedStealthProviderIds(env, "lab/model");
+		expect(routeReads).toBe(2);
+		expect(await sharedCatalogueRevision(env)).toBe("8");
 	});
 });

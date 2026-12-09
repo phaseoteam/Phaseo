@@ -1,6 +1,7 @@
 import { fetchRelatedPlans, sharedSubscriptionCatalogue } from "@/models/subscriptions";
 import { Hono } from "hono";
 import { PUBLIC_LIVE_DATA_CACHE } from "@/cache/publicLiveData";
+import { sharedPayload } from "@/cache/sharedPayload";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { withPublicCache, type PublicCachePolicy } from "@/http/cache";
@@ -43,6 +44,14 @@ const REFERENCE_CACHE: PublicCachePolicy = {
 function policy(tag: string): PublicCachePolicy {
 	return { ...REFERENCE_CACHE, cacheTags: [...(REFERENCE_CACHE.cacheTags ?? []), tag] };
 }
+
+/**
+ * Benchmark pages are crawled ~16k times a day across ~2,000 benchmarks, and each page reads
+ * ~120 kB of results plus its models. One shared copy per benchmark, well inside the page's own
+ * edge lifetime (24 h; 15 minutes for Artificial Analysis).
+ */
+const BENCHMARK_PAGE_SHARE_TTL_SECONDS = 6 * 60 * 60;
+const ARTIFICIAL_ANALYSIS_PAGE_SHARE_TTL_SECONDS = 15 * 60;
 
 export const publicReferenceDataRouter = new Hono<{ Bindings: Env }>();
 
@@ -283,20 +292,33 @@ publicReferenceDataRouter.get("/benchmarks/:benchmarkId", async (c) => {
 				.eq("benchmark_id", resolvedId)
 				.order("rank", { ascending: true, nullsFirst: false });
 		};
-		const [benchmarkResult, resultsResult] = await Promise.all([
-			client.from("v2_benchmarks")
-				.select("benchmark_id,name,category,ascending_order,total_models,link,benchmark_type,source_id,description,unit")
-				.eq("benchmark_id", resolvedId)
-				.maybeSingle(),
-			fetchResults(),
-		]);
-		if (benchmarkResult.error) throw benchmarkResult.error;
-		if (resultsResult.error) throw resultsResult.error;
-		const data = benchmarkResult.data;
-		if (!data) return notFound(c, "benchmark");
-		const modelSlugs = [...new Set((resultsResult.data ?? []).map((row) => row.model_slug).filter(Boolean))];
-		const sourceIds = [...new Set([data.source_id, ...(resultsResult.data ?? []).map((row) => row.source_id)].filter((id): id is string => typeof id === "string" && id.length > 0))];
-		const [modelsResult, stealthResult, sourcesResult] = await Promise.all([
+		const page = await sharedPayload(`benchmark-page/v1/${encodeURIComponent(resolvedId)}/${(comparisonMetrics ?? []).map((metric) => encodeURIComponent(metric.id)).join(",")}`,
+			comparisonMetrics ? ARTIFICIAL_ANALYSIS_PAGE_SHARE_TTL_SECONDS : BENCHMARK_PAGE_SHARE_TTL_SECONDS, async () => {
+			const [benchmarkResult, resultsResult] = await Promise.all([
+				client.from("v2_benchmarks")
+					.select("benchmark_id,name,category,ascending_order,total_models,link,benchmark_type,source_id,description,unit")
+					.eq("benchmark_id", resolvedId)
+					.maybeSingle(),
+				fetchResults(),
+			]);
+			if (benchmarkResult.error) throw benchmarkResult.error;
+			if (resultsResult.error) throw resultsResult.error;
+			const data = benchmarkResult.data;
+			if (!data) return null;
+			const sourceIds = [...new Set([data.source_id, ...(resultsResult.data ?? []).map((row) => row.source_id)].filter((id): id is string => typeof id === "string" && id.length > 0))];
+			const sourcesResult = sourceIds.length > 0
+				? await client.from("v2_benchmark_sources").select("source_id,name,publisher,url,attribution,last_success_at").in("source_id", sourceIds)
+				: { data: [], error: null };
+			if (sourcesResult.error) throw sourcesResult.error;
+			return { benchmark: data, results: resultsResult.data ?? [], sources: sourcesResult.data ?? [] };
+		});
+		if (!page) return notFound(c, "benchmark");
+		const data = page.benchmark;
+		const resultsResult = { data: page.results };
+		const sourcesResult = { data: page.sources };
+		// Which models may be shown (hidden, stealth) is always read live, never from the shared copy.
+		const modelSlugs = [...new Set(resultsResult.data.map((row) => row.model_slug).filter(Boolean))];
+		const [modelsResult, stealthResult] = await Promise.all([
 			modelSlugs.length > 0
 				? client.from("v2_models")
 					.select("model_slug,name,released_at,announced_at,lab_slug,hidden,status,lab:v2_labs!v2_models_lab_slug_fkey(lab_slug,name,metadata)")
@@ -305,13 +327,9 @@ publicReferenceDataRouter.get("/benchmarks/:benchmarkId", async (c) => {
 			modelSlugs.length > 0
 				? client.from("v2_model_provider_routes").select("model_slug").eq("is_stealth", true).in("model_slug", modelSlugs)
 				: Promise.resolve({ data: [], error: null }),
-			sourceIds.length > 0
-				? client.from("v2_benchmark_sources").select("source_id,name,publisher,url,attribution,last_success_at").in("source_id", sourceIds)
-				: Promise.resolve({ data: [], error: null }),
 		]);
 		if (modelsResult.error) throw modelsResult.error;
 		if (stealthResult.error) throw stealthResult.error;
-		if (sourcesResult.error) throw sourcesResult.error;
 		const stealthSlugs = new Set(((stealthResult.data ?? []) as Array<{ model_slug: string }>).map((route) => route.model_slug));
 		const sources = ((sourcesResult.data ?? []) as Array<Record<string, unknown>>).map((source) => ({
 			id: String(source.source_id),

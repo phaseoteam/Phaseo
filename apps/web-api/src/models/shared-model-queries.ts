@@ -1,3 +1,4 @@
+import { digestValidatedPayload } from "@/cache/digestPayload";
 import { sharedPayload } from "@/cache/sharedPayload";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
@@ -11,10 +12,9 @@ import type { Env } from "@/env";
 const SHARED_MODEL_QUERY_TTL_SECONDS = 60;
 
 /**
- * Catalogue reads (pricing, stealth routes) only change when the catalogue revision moves: every
- * table they read bumps it. Keyed by revision they can live for an hour, which bounds only
- * time-based changes (a price window opening without a row edit). A pricing read is 40–260 kB, and
- * with a one-minute lifetime it ran ~47k times a day (~5–10 GB of billed Supabase egress).
+ * Catalogue reads (stealth routes, the gateway model list) only change when the catalogue revision
+ * moves: every table they read bumps it. Keyed by revision they can live for an hour, which bounds
+ * only time-based changes (a price window opening without a row edit).
  */
 const CATALOGUE_QUERY_TTL_SECONDS = 60 * 60;
 const CATALOGUE_REVISION_TTL_SECONDS = 60;
@@ -43,7 +43,7 @@ export async function sharedCatalogueRevision(env: Env): Promise<string | null> 
 }
 
 /** A catalogue read keyed by revision; without a revision it falls back to the one-minute share. */
-async function sharedCatalogueQuery<T>(env: Env, kind: string, parts: Array<string | number | null>, load: () => Promise<T>): Promise<T> {
+export async function sharedCatalogueQuery<T>(env: Env, kind: string, parts: Array<string | number | null>, load: () => Promise<T>): Promise<T> {
 	const revision = await sharedCatalogueRevision(env);
 	if (!revision) return sharedModelQuery(kind, parts, load);
 	return sharedPayload(`model-query/v2/${revision}/${kind}/${queryKey(parts)}`, CATALOGUE_QUERY_TTL_SECONDS, load);
@@ -53,6 +53,10 @@ async function sharedCatalogueQuery<T>(env: Env, kind: string, parts: Array<stri
  * get_v2_model_pricing rows for one model, region and service tier. External providers are
  * catalogue listings that Phaseo cannot route to, so only the model page's provider table asks
  * for them.
+ *
+ * A pricing read is 10–260 kB and ran ~35k times a day. The catalogue revision moves many times a
+ * day (provider feed syncs, benchmark syncs, edits), so a revision-keyed copy rarely survived until
+ * the next crawl of the same model. The content digest only changes when this model's pricing does.
  */
 export function sharedModelPricingRows(
 	env: Env,
@@ -61,7 +65,8 @@ export function sharedModelPricingRows(
 	serviceTier: string | null,
 	includeExternal = false,
 ): Promise<Array<Record<string, unknown>>> {
-	return sharedCatalogueQuery(env, "pricing", includeExternal ? [modelId, region, serviceTier, "external"] : [modelId, region, serviceTier], async () => {
+	const digestArgs = { model_slug: modelId, region, service_tier: serviceTier, include_external: includeExternal };
+	return digestValidatedPayload(env, "model_pricing", digestArgs, async () => {
 		const { data, error } = await getDataClient(env).rpc("get_v2_model_pricing", {
 			p_model_slug: modelId,
 			p_region: region,

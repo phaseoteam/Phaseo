@@ -1,3 +1,4 @@
+import { digestValidatedPayload } from "@/cache/digestPayload";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { STEALTH_PROVIDER_DISPLAY_NAME, STEALTH_PROVIDER_ID } from "@/models/provider-identity";
@@ -47,6 +48,32 @@ function uniqueModelVariants(modelIds: string[]): string[] {
 		const modelId = value.trim();
 		return modelId ? [modelId, `${modelId}-fast`, `${modelId}-flex`] : [];
 	}))];
+}
+
+/**
+ * Public pricing sources, shared until the models' routes, SKUs, meters, capabilities or
+ * providers change. A model's sources are ~100–300 kB across five reads, and crawls of the
+ * pricing history and compare pages repeated them ~15k times a day.
+ *
+ * The shared copy keeps every SKU, including expired ones, so it does not depend on the time it
+ * was built; expired prices are dropped here on each read, exactly as fetchModelPricingSources
+ * would. Callers with a time window filter their own rules.
+ */
+export async function sharedModelPricingSources(
+	env: Env,
+	modelIds: string[],
+	includeInternal = false,
+	includeExpiredPricing = false,
+): Promise<ModelPricingSource> {
+	const sources = await digestValidatedPayload(env, "model_pricing_sources",
+		{ model_slugs: uniqueModelVariants(modelIds), include_internal: includeInternal },
+		() => fetchModelPricingSources(env, modelIds, includeInternal, true));
+	if (includeExpiredPricing) return sources;
+	const now = Date.now();
+	return {
+		...sources,
+		pricingRows: sources.pricingRows.filter((row) => !row.effective_to || !(now >= Date.parse(String(row.effective_to)))),
+	};
 }
 
 /**

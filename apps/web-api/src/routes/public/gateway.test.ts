@@ -216,4 +216,42 @@ describe("public gateway catalogue", () => {
 		const modelRequests = fetchMock.mock.calls.filter(([input]) => String(input).includes("/v2_models?"));
 		expect(modelRequests).toHaveLength(2);
 	});
+
+	it("builds the gateway model list once per catalogue revision for every ids filter", async () => {
+		const store = new Map<string, string>();
+		vi.stubGlobal("caches", { default: {
+			match: async (key: string) => store.has(key) ? new Response(store.get(key)) : undefined,
+			put: async (key: string, response: Response) => { store.set(key, await response.text()); },
+		} });
+		let revision = "7";
+		let routeReads = 0;
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url.includes("/rpc/gateway_catalogue_revision")) return Response.json(revision);
+			if (url.includes("v2_model_provider_routes")) {
+				routeReads += 1;
+				return Response.json(["a", "b"].map((name) => ({ provider_api_model_id: `pm-${name}`, provider_id: "acme", api_model_id: `lab/${name}`, model_id: `lab/${name}`, is_active_gateway: true })));
+			}
+			if (url.includes("v2_route_capabilities")) return Response.json(["a", "b"].map((name) => ({ provider_api_model_id: `pm-${name}`, capability_id: "text.generate", status: "active" })));
+			if (url.includes("v2_providers")) return Response.json([{ api_provider_id: "acme", api_provider_name: "Acme" }]);
+			if (url.includes("v2_labs")) return Response.json([{ lab_slug: "lab", name: "Lab" }]);
+			if (url.includes("v2_models")) return Response.json(["a", "b"].map((name) => ({ model_id: `lab/${name}`, name, status: "active", organisation_id: "lab" })));
+			return Response.json([]);
+		}));
+		const ids = async (query: string) => {
+			const response = await app.request(`https://phaseo.app/api/_web/gateway/models?${query}`, {}, env);
+			expect(response.status).toBe(200);
+			return ((await response.json()) as { models: Array<{ modelId: string }> }).models.map((model) => model.modelId);
+		};
+
+		expect(await ids("ids=lab/a")).toEqual(["lab/a"]);
+		expect(await ids("ids=lab/b")).toEqual(["lab/b"]);
+		expect(await ids("ids=lab/a,lab/b")).toEqual(["lab/a", "lab/b"]);
+		expect(routeReads).toBe(1);
+
+		revision = "8";
+		store.delete("https://web-api.internal/shared-payload/catalogue-revision/v1");
+		expect(await ids("ids=lab/a")).toEqual(["lab/a"]);
+		expect(routeReads).toBe(2);
+	});
 });

@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { composeModelPricing, fetchModelPricingSources, publicPricingRouteIdentity, serviceTierLabels } from "@/models/pricing";
+import { composeModelPricing, fetchModelPricingSources, publicPricingRouteIdentity, serviceTierLabels, sharedModelPricingSources } from "@/models/pricing";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.useRealTimers();
+});
 
 describe("publicPricingRouteIdentity", () => {
 	it("leaves ordinary provider routes unchanged", () => {
@@ -202,4 +205,54 @@ describe("serviceTierLabels", () => {
 		expect(serviceTierLabels({ flex: " " })).toBeNull();
 	});
 });
+});
+
+describe("sharedModelPricingSources", () => {
+	const env = { ENV: "development" as const, SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "key" };
+
+	it("keeps every SKU in the shared copy and drops expired prices on each read", async () => {
+		const store = new Map<string, string>();
+		vi.stubGlobal("caches", { default: {
+			match: async (key: string) => store.has(key) ? new Response(store.get(key)) : undefined,
+			put: async (key: string, response: Response) => { store.set(key, await response.text()); },
+		} });
+		const reads: string[] = [];
+		const digestArgs: unknown[] = [];
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = String(input);
+			if (url.includes("/rpc/get_public_payload_digest")) {
+				digestArgs.push(JSON.parse(String(init?.body ?? "{}")));
+				return Response.json("c".repeat(32));
+			}
+			reads.push(url);
+			if (url.includes("v2_model_provider_routes")) return Response.json([{ provider_model_id: "acme:lab/model", provider_slug: "acme", model_slug: "lab/model", access_scope: "public", status: "active" }]);
+			if (url.includes("v2_pricing_skus")) {
+				expect(url).not.toContain("effective_from=lte");
+				return Response.json([
+					{ sku_id: "current", provider_model_id: "acme:lab/model", status: "active", operation: "text.generate", effective_to: null },
+					{ sku_id: "ending", provider_model_id: "acme:lab/model", status: "active", operation: "text.generate", effective_to: "2026-12-10T00:00:00Z" },
+				]);
+			}
+			if (url.includes("v2_pricing_sku_meters")) return Response.json([
+				{ sku_meter_id: "m-current", sku_id: "current", meter_key: "input_text_tokens", price_nanos: 1, unit_quantity: 1 },
+				{ sku_meter_id: "m-ending", sku_id: "ending", meter_key: "input_text_tokens", price_nanos: 2, unit_quantity: 1 },
+			]);
+			return Response.json([]);
+		}));
+
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-12-09T12:00:00Z"));
+		expect((await sharedModelPricingSources(env, ["lab/model"])).pricingRows.map((row) => row.rule_id)).toEqual(["m-current", "m-ending"]);
+		const readsAfterFirst = reads.length;
+
+		// Same digest after the window closed: no new download, and the expired price is gone.
+		vi.setSystemTime(new Date("2026-12-10T00:00:01Z"));
+		expect((await sharedModelPricingSources(env, ["lab/model"])).pricingRows.map((row) => row.rule_id)).toEqual(["m-current"]);
+		expect((await sharedModelPricingSources(env, ["lab/model"], false, true)).pricingRows.map((row) => row.rule_id)).toEqual(["m-current", "m-ending"]);
+		expect(reads.length).toBe(readsAfterFirst);
+		expect(digestArgs[0]).toEqual({
+			p_kind: "model_pricing_sources",
+			p_args: { model_slugs: ["lab/model", "lab/model-fast", "lab/model-flex"], include_internal: false },
+		});
+	});
 });

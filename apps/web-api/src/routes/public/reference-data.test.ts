@@ -306,6 +306,40 @@ describe("public reference-data routes", () => {
 		expect(body.benchmark.results[0].model.organisation.organisation_id).toBe("openai");
 	});
 
+	it("shares a benchmark's results between page loads but checks model visibility live", async () => {
+		const store = new Map<string, string>();
+		vi.stubGlobal("caches", { default: {
+			match: async (key: string) => store.has(key) ? new Response(store.get(key)) : undefined,
+			put: async (key: string, response: Response) => { store.set(key, await response.text()); },
+		} });
+		const lab = { lab_slug: "openai", name: "OpenAI", metadata: {} };
+		let hidden = false;
+		const reads = { results: 0, models: 0 };
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url.includes("v2_benchmark_results")) {
+				reads.results += 1;
+				return Response.json([{ result_id: "r1", model_slug: "openai/gpt-test", benchmark_id: "mmlu", score: 88, is_self_reported: false }]);
+			}
+			if (url.includes("v2_model_provider_routes")) return Response.json([]);
+			if (url.includes("v2_models")) {
+				reads.models += 1;
+				return Response.json([{ model_slug: "openai/gpt-test", name: "GPT Test", hidden, status: "active", lab_slug: "openai", lab }]);
+			}
+			return Response.json([{ benchmark_id: "mmlu", name: "MMLU", category: "Knowledge", ascending_order: false, total_models: 1 }]);
+		}));
+		const results = async () => {
+			const response = await app.request("https://phaseo.app/api/_web/benchmarks/mmlu", {}, env);
+			expect(response.status).toBe(200);
+			return ((await response.json()) as { benchmark: { results: Array<{ id: string }> } }).benchmark.results.map((result) => result.id);
+		};
+
+		expect(await results()).toEqual(["r1"]);
+		hidden = true;
+		expect(await results()).toEqual([]);
+		expect(reads).toEqual({ results: 1, models: 2 });
+	});
+
 	it("reuses the compact database-backed catalogue for country models", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);

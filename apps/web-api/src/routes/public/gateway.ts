@@ -4,6 +4,7 @@ import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { withPublicCache } from "@/http/cache";
 import { serviceTierLabels } from "@/models/pricing";
+import { sharedCatalogueQuery } from "@/models/shared-model-queries";
 
 const CACHE = PUBLIC_MODEL_CATALOGUE_CACHE;
 export const publicGatewayRouter = new Hono<{ Bindings: Env }>();
@@ -29,7 +30,17 @@ function pricePerMillion(row: any): number | null {
 		: null;
 }
 
-async function gatewayModels(env: Env) {
+/**
+ * The full gateway model list (routes, capabilities, prices, providers, models, labs), shared by
+ * catalogue revision. It reads ~2,000 routes in 200-id chunks, and every distinct `ids` filter
+ * on /gateway/models is its own edge cache entry, so it was rebuilt from Supabase hundreds of
+ * times a day.
+ */
+function gatewayModels(env: Env): Promise<Array<Record<string, unknown>>> {
+	return sharedCatalogueQuery(env, "gateway-models", [], () => loadGatewayModels(env));
+}
+
+async function loadGatewayModels(env: Env) {
 	const client = getDataClient(env); const providerModels: Array<Record<string, unknown>> = [];
 	for (let offset = 0; ; offset += 1_000) { const result = await client.from("v2_model_provider_routes").select("provider_api_model_id:provider_model_id,provider_model_slug,provider_id:provider_slug,api_model_id:model_slug,model_id:model_slug,is_active_gateway:routing_enabled,input_modalities,output_modalities,effective_from,effective_to").eq("is_stealth", false).eq("routing_enabled", true).in("status", ["active", "degraded"]).order("provider_model_id", { ascending: true }).range(offset, offset + 999); if (result.error) throw result.error; providerModels.push(...((result.data ?? []) as Array<Record<string, unknown>>)); if ((result.data?.length ?? 0) < 1_000) break; }
 	const providerModelIds = providerModels.map((row) => String(row.provider_api_model_id ?? "")).filter(Boolean); const capabilities = new Map<string, Set<string>>(); const capabilityParams = new Map<string, Record<string, unknown>>();
