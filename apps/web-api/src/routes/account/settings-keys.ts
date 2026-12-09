@@ -6,6 +6,7 @@ import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
 import { recordWorkspaceAuditEvent } from "@/lib/audit/workspaceAudit";
 import { CHAT_MANAGED_KEY_NAME, SLACK_AGENT_MANAGED_KEY_NAME, isManagedKeyName, isReservedKeyName } from "@/lib/managed-keys";
+import { mcpConnectionsEnabled } from "@/lib/mcp-connections-access";
 import { requireAccountWorkspace } from "./context";
 import { keyIpAllowlistSchema } from "./keyIpAllowlist";
 import { parseKeyStorageLocations } from "./key-storage-locations";
@@ -140,6 +141,7 @@ accountSettingsKeysRouter.get("/keys/:keyId", async (c) => {
 	if (!key || key.status === "deleted" || isManagedKeyName(key.name) || key.key_kind === "workload_identity") return c.json({ error: "not_found" }, 404, PRIVATE_NO_STORE_HEADERS);
 	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId: key.workspace_id });
 	if (!context) return c.json({ error: "not_found" }, 404, PRIVATE_NO_STORE_HEADERS);
+	const connectionsAvailable = mcpConnectionsEnabled(c.env, context.client, { userId: user.id, email: user.email ?? null, workspaceId: context.workspaceId }).catch(() => false);
 	const dayStart = new Date();
 	dayStart.setUTCHours(0, 0, 0, 0);
 	const chartFrom = new Date(dayStart.getTime() - 29 * 86_400_000).toISOString();
@@ -160,8 +162,8 @@ accountSettingsKeysRouter.get("/keys/:keyId", async (c) => {
 	return c.json({ key, observedAt: Date.now(), creatorName: creator?.name ?? null, creatorAvatarUrl: creator?.avatarUrl ?? null, workspaceName: workspace.data?.name ?? null,
 		chart: chartData === null ? null : { from: chartFrom, to: chartTo, points: chartData },
 		currentUserId: user.id,
-		// Whether this deployment offers Connections, so the key page can show its setting.
-		connectionsAvailable: c.env.MCP_HUB_ENABLED === "true",
+		// Whether Connections are on for this person (the mcp_connections gate), so the key page can show its setting.
+		connectionsAvailable: await connectionsAvailable,
 		canManage: ["owner", "admin"].includes(context.role.toLowerCase()),
 		usage: usage.error ? null : (usage.data ?? []).find((row) => row.key_id === key.id) ?? {},
 	}, 200, PRIVATE_NO_STORE_HEADERS);

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "@/index";
 import { connectionKeyringFromEnv, decryptConnectionSecret } from "@/lib/mcp-connections-shared";
 import { pkceChallenge } from "@/lib/mcp-connections-oauth";
+import { __resetMcpConnectionsGateCacheForTests } from "@/lib/mcp-connections-access";
 
 const WORKSPACE = "00000000-0000-4000-8000-000000000001";
 const SERVER = "https://mcp.example.test/mcp";
@@ -11,9 +12,11 @@ const env = {
 	SUPABASE_URL: "https://example.supabase.co",
 	SUPABASE_ANON_KEY: "anon-key",
 	SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
-	MCP_HUB_ENABLED: "true",
+	STATSIG_SERVER_KEY: "statsig-server-key",
 	MCP_CONNECTIONS_KEY_V1: KEY,
 };
+/** The Statsig gate mcp_connections: on for everyone, for some user IDs, off, or failing. */
+let gate: { on: "all" | string[] } | { fail: true } = { on: "all" };
 const executionCtx = { waitUntil: () => undefined, passThroughOnException: () => undefined, props: {} } as any;
 const TOKENS: Record<string, string> = { "token-a": "user-a", "token-b": "user-b" };
 const keyring = connectionKeyringFromEnv(env);
@@ -40,7 +43,7 @@ function handleTaken(rows: Row[], row: Row): boolean {
 
 /** An in-memory PostgREST for the connection tables, plus fake MCP and OAuth servers. */
 function world(upstream: Upstream = {}) {
-	const tables: Record<string, Row[]> = { mcp_connections: [], mcp_oauth_clients: [], mcp_oauth_pending: [], workspace_audit_events: [] };
+	const tables: Record<string, Row[]> = { mcp_connections: [], mcp_oauth_clients: [], mcp_oauth_pending: [], workspace_audit_events: [], users: [] };
 	const requests: Recorded[] = [];
 	vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 		const request = input instanceof Request ? input : new Request(String(input), init);
@@ -50,6 +53,12 @@ function world(upstream: Upstream = {}) {
 		const path = url.pathname;
 
 		if (url.hostname === "cloudflare-dns.com") return Response.json({ Answer: [{ type: 1, data: "93.184.216.34" }] });
+		if (url.hostname === "api.statsig.com") {
+			if ("fail" in gate) throw new Error("statsig down");
+			const checked = JSON.parse(body) as { gateName: string; user: { userID: string } };
+			const value = checked.gateName === "mcp_connections" && (gate.on === "all" || gate.on.includes(checked.user.userID));
+			return Response.json({ name: checked.gateName, value });
+		}
 		if (url.hostname === "mcp.example.test") {
 			if (path === "/mcp") {
 				if (upstream.open) return Response.json({ jsonrpc: "2.0", id: 1, result: { protocolVersion: "2025-06-18", capabilities: {} } });
@@ -170,6 +179,9 @@ function location(response: Response): URL {
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+	gate = { on: "all" };
+	__resetMcpConnectionsGateCacheForTests();
 });
 
 describe("Connections sign-in", () => {
@@ -275,8 +287,52 @@ describe("Connections sign-in", () => {
 		expect(privateUrl.status).toBe(400);
 		expect(await privateUrl.json()).toMatchObject({ error: "ssrf_url_private_network_not_allowed" });
 		expect((await start("http://mcp.example.test/mcp")).status).toBe(400);
-		expect((await start(SERVER, { MCP_HUB_ENABLED: undefined })).status).toBe(503);
+		const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 		expect((await start(SERVER, { MCP_CONNECTIONS_KEY_V1: undefined })).status).toBe(503);
+		expect(logged).toHaveBeenCalledWith(expect.stringContaining("MCP_CONNECTIONS_KEY_V1"));
+		gate = { on: [] };
+		__resetMcpConnectionsGateCacheForTests();
+		expect((await start(SERVER)).status).toBe(503);
+	});
+
+	it("refuses a sign-in callback once the gate is off for that person", async () => {
+		world();
+		const state = await stateOf(await start());
+		gate = { on: [] };
+		__resetMcpConnectionsGateCacheForTests();
+		expect(location(await callback({ state, code: "c", iss: "https://auth.example.test" })).searchParams.get("error")).toBe("connections_unavailable");
+	});
+});
+
+describe("The mcp_connections gate", () => {
+	const list = async (token: string, overrides: Record<string, unknown> = {}) =>
+		(await call(`/connections?workspaceId=${WORKSPACE}`, {}, token, overrides)).json() as Promise<{ enabled: boolean; connections: Row[] }>;
+
+	it("hides Connections everywhere when it is off", async () => {
+		const { tables } = world();
+		gate = { on: [] };
+		tables.mcp_connections.push({ id: "00000000-0000-4000-8000-0000000000c1", workspace_id: WORKSPACE, user_id: "user-a", handle: "linear", display_name: "Linear", server_url: SERVER, status: "active", created_at: "2026-10-22T00:00:00Z" });
+		expect(await list("token-a")).toMatchObject({ enabled: false, connections: [] });
+		expect((await start()).status).toBe(503);
+		expect((await rename("00000000-0000-4000-8000-0000000000c1", { handle: "work" })).status).toBe(503);
+		expect(tables.mcp_connections[0].handle).toBe("linear");
+	});
+
+	it("turns on for one user only", async () => {
+		world();
+		gate = { on: ["user-a"] };
+		expect((await list("token-a")).enabled).toBe(true);
+		expect((await list("token-b")).enabled).toBe(false);
+	});
+
+	it("fails closed when Statsig can't be reached or isn't configured", async () => {
+		world();
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		gate = { fail: true };
+		expect((await list("token-a")).enabled).toBe(false);
+		__resetMcpConnectionsGateCacheForTests();
+		gate = { on: "all" };
+		expect((await list("token-a", { STATSIG_SERVER_KEY: undefined })).enabled).toBe(false);
 	});
 });
 
@@ -293,7 +349,6 @@ describe("Connections list and removal", () => {
 		expect(body.mcpUrl).toBe("https://mcp.phaseo.app/mcp");
 		expect(body.connections.map((row) => row.handle)).toEqual(["linear"]);
 		expect(JSON.stringify(body)).not.toContain("mcpv1");
-		expect((await call(`/connections?workspaceId=${WORKSPACE}`, {}, "token-a", { MCP_HUB_ENABLED: undefined }).then((r) => r.json()))).toMatchObject({ enabled: false, connections: [] });
 	});
 
 	it("revokes upstream, removes the connection and records it", async () => {

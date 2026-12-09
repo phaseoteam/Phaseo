@@ -98,9 +98,7 @@ export type Env = {
 	PHASEO_WEB_ORIGIN?: string;
 	/** The Slack agent Worker's admin entrypoint (service binding, production only): its shared pages. */
 	SLACK_AGENT?: SlackAgentAdminBinding;
-	/** "true" turns on Connections (connected MCP servers). */
-	MCP_HUB_ENABLED?: string;
-	/** Encrypts connected MCP server tokens (shared with the gateway): base64 32-byte keys by version. */
+	/** Encrypts connected MCP server tokens (shared with the gateway): base64 32-byte keys by version. Connections are switched on by the Statsig gate mcp_connections (lib/mcp-connections-access.ts); with the gate on and no key they stay off and log an error. */
 	MCP_CONNECTIONS_KEY_V1?: string;
 	MCP_CONNECTIONS_KEY_V2?: string;
 	MCP_CONNECTIONS_ACTIVE_KEY_VERSION?: string;

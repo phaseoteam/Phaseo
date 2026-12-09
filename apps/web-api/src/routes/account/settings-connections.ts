@@ -29,6 +29,7 @@ import {
 	type OAuthFetch,
 } from "@/lib/mcp-connections-oauth";
 import { SsrfError, safeFetch, validatePublicUrl } from "@/lib/ssrf";
+import { mcpConnectionsEnabled } from "@/lib/mcp-connections-access";
 import { requireAccountWorkspace, type AccountWorkspaceContext } from "./context";
 
 // Connections: remote MCP servers (Linear, Notion, Sentry, ...) a person signs
@@ -105,13 +106,20 @@ export function connectionsClientMetadataUrl(env: Env): string {
 	return `${connectionsWebOrigin(env)}${CLIENT_METADATA_PATH}`;
 }
 
-function hubEnabled(env: Env): boolean {
-	return env.MCP_HUB_ENABLED === "true";
-}
-
 function keyring(env: Env): ConnectionKeyring | null {
 	const ring = connectionKeyringFromEnv(env as unknown as Record<string, unknown>);
 	return ring.keys[ring.activeVersion] ? ring : null;
+}
+
+/**
+ * The keyring when Connections are on for this person (the Statsig gate mcp_connections), else null.
+ * The gate is the only switch; with it on and no encryption key, Connections stay off and the Worker logs why.
+ */
+async function connectionsKeyring(env: Env, context: AccountWorkspaceContext): Promise<ConnectionKeyring | null> {
+	if (!(await mcpConnectionsEnabled(env, context.client, { userId: context.user.id, email: context.user.email ?? null, workspaceId: context.workspaceId }))) return null;
+	const ring = keyring(env);
+	if (!ring) console.error("[web-api] Connections are on for this user, but MCP_CONNECTIONS_KEY_V1 (or the active key version) is not set; treating Connections as off");
+	return ring;
 }
 
 function notAvailable(c: any) {
@@ -348,7 +356,7 @@ accountSettingsConnectionsRouter.get("/connections/client-metadata.json", (c) =>
 accountSettingsConnectionsRouter.get("/connections", async (c) => {
 	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId: c.req.query("workspaceId") });
 	if (!context) return json(c, { error: "forbidden" }, 403);
-	const enabled = hubEnabled(c.env) && keyring(c.env) !== null;
+	const enabled = (await connectionsKeyring(c.env, context)) !== null;
 	const identity = { workspaceId: context.workspaceId, currentUserId: context.user.id };
 	if (!enabled) return json(c, { ...identity, enabled: false, mcpUrl: DEFAULT_MCP_URL, connections: [] });
 	const result = await context.client.from("mcp_connections").select(CONNECTION_COLUMNS)
@@ -361,8 +369,8 @@ accountSettingsConnectionsRouter.post("/connections/start", async (c) => {
 	const body = await readBody(c);
 	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId: String(body.workspaceId ?? "") });
 	if (!context) return json(c, { error: "forbidden" }, 403);
-	const ring = keyring(c.env);
-	if (!hubEnabled(c.env) || !ring) return notAvailable(c);
+	const ring = await connectionsKeyring(c.env, context);
+	if (!ring) return notAvailable(c);
 	const owned = await ownedConnections(context);
 	if (!owned) return json(c, { error: "lookup_failed" }, 503);
 
@@ -472,8 +480,7 @@ accountSettingsConnectionsRouter.post("/connections/start", async (c) => {
 accountSettingsConnectionsRouter.get("/connections/callback", async (c) => {
 	const env = c.env;
 	const fail = (error: string) => redirectToSettings(env, { error });
-	const ring = keyring(env);
-	if (!hubEnabled(env) || !ring) return fail("connections_unavailable");
+	if (!keyring(env)) return fail("connections_unavailable");
 
 	const state = c.req.query("state") ?? "";
 	if (!state || state.length > 200) return fail("state_invalid");
@@ -492,6 +499,8 @@ accountSettingsConnectionsRouter.get("/connections/callback", async (c) => {
 	const context = await requireAccountWorkspace({ request: authRequest, env, workspaceId: String(pending.workspace_id) });
 	if (!context) return fail("sign_in_required");
 	if (context.user.id !== pending.user_id) return fail("session_mismatch");
+	const ring = await connectionsKeyring(env, context);
+	if (!ring) return fail("connections_unavailable");
 
 	// Single use: whoever deletes the row first continues.
 	const claimed = await data.from("mcp_oauth_pending").delete().eq("id", String(pending.id)).eq("state_hash", stateHash).select("id").maybeSingle();
@@ -579,7 +588,7 @@ accountSettingsConnectionsRouter.patch("/connections/:connectionId", async (c) =
 	const body = await readBody(c);
 	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId: String(body.workspaceId ?? c.req.query("workspaceId") ?? "") });
 	if (!context) return json(c, { error: "forbidden" }, 403);
-	if (!hubEnabled(c.env)) return notAvailable(c);
+	if (!(await connectionsKeyring(c.env, context))) return notAvailable(c);
 
 	const update: Record<string, unknown> = {};
 	if (body.handle !== undefined) {
