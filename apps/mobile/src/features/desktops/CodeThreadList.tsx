@@ -22,6 +22,7 @@ import { changedLabel } from "./review/diffLines";
 import { useProjectStatuses } from "./review/hooks";
 import { menuEntries, organises, snoozedLabel, type SwipeAction } from "./threadActions";
 import { ThreadRowActions } from "./ThreadRowActions";
+import { codeThreads } from "@/features/orbits/orbitModel";
 
 const PAIR_LINK = "phaseo://pair?p=";
 
@@ -80,7 +81,8 @@ export function CodeThreadList({ desktop, query, selectedChatId, open }: { deskt
   // Only the loaded threads are searched: the computer has no search to ask.
   const search = useDeferredValue(query);
   const projects = useDesktopProjects(client);
-  const items = useMemo(() => (chats ? codeListItems(chats, { query: search, settledOpen, snoozedOpen, projects }) : null), [chats, search, settledOpen, snoozedOpen, projects]);
+  // An Orbit's own chat is listed with its Orbit, under Orbits.
+  const items = useMemo(() => (chats ? codeListItems(codeThreads(chats), { query: search, settledOpen, snoozedOpen, projects }) : null), [chats, search, settledOpen, snoozedOpen, projects]);
   // Each folder's branch and changed files, while the computer lets this phone read code.
   const folderIds = useMemo(() => (items ?? []).flatMap((item) => (item.type === "folder" && item.projectId ? [item.projectId] : [])), [items]);
   const statuses = useProjectStatuses(client, folderIds, chats);

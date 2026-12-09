@@ -1,11 +1,25 @@
 import type { Href } from "expo-router";
-import type { PhoneOrbit, PhoneOrbitRequest } from "@/features/desktops/protocol";
+import { orbitPictureColors, type OrbitPictureColor, type PhoneOrbit, type PhoneOrbitPictureInput, type PhoneOrbitRequest } from "@/features/desktops/protocol";
 
 /** Orbits came to the phone link in protocol 9; an older computer can't list them. */
 export const ORBITS_PROTOCOL = 9;
+/** From protocol 11 a phone makes Orbits and changes their setup; before it, only the computer's window can. */
+export const ORBIT_SETUP_PROTOCOL = 11;
 export const ORBITS_HREF = "/orbits";
 const segment = (value: string) => encodeURIComponent(value);
 export const orbitHref = (desktopId: string, orbitId: string) => `${ORBITS_HREF}/${segment(desktopId)}/${segment(orbitId)}` as Href;
+export const newOrbitHref = (desktopId: string) => `${ORBITS_HREF}/${segment(desktopId)}/new` as Href;
+
+/** Pictures to pick from on the phone: an emoji on one of the computer's Orbit colours. */
+export const ORBIT_EMOJI = ["🛰️", "📬", "🔭", "🧭", "🛠️", "📈", "🧾", "🐛", "🚀", "📚", "🗓️", "🤖"] as const;
+export const ORBIT_COLORS = Object.keys(orbitPictureColors) as OrbitPictureColor[];
+/** How a picture being picked is drawn, as the computer will draw it. */
+export const shownPicture = (picture: PhoneOrbitPictureInput) => (picture.kind === "emoji" ? { kind: "emoji" as const, emoji: picture.emoji, color: orbitPictureColors[picture.color] } : { kind: "icon" as const, icon: picture.icon, color: orbitPictureColors[picture.color] });
+/** The colour's name for a drawn picture's colour, to start the picker from the Orbit's own. */
+export const colorName = (hex: string): OrbitPictureColor => ORBIT_COLORS.find((name) => orbitPictureColors[name] === hex) ?? "blue";
+
+/** Chats the Code tab lists: an Orbit's own chat belongs to its Orbit, under Orbits. */
+export const codeThreads = <T extends { orbitId?: string }>(chats: readonly T[]) => chats.filter((chat) => !chat.orbitId);
 
 /** The buttons a request answers with in one tap, as the desktop's request card has them. */
 export function quickAnswers(request: PhoneOrbitRequest): { label: string; answer: string; primary?: boolean }[] {

@@ -7,7 +7,8 @@ import { FakeDesktop } from "@/features/desktops/fakeDesktop";
 import { pairDesktop } from "@/features/desktops/pairing";
 import type { PhoneOrbit } from "@/features/desktops/protocol";
 import { chooseTransport } from "@/features/desktops/reach";
-import { iconComponentName, needsYou, orbitHref, orbitStatusLine, quickAnswers, snoozeChoices } from "./orbitModel";
+import { createOrbit } from "./hooks";
+import { codeThreads, colorName, iconComponentName, needsYou, newOrbitHref, orbitHref, orbitStatusLine, quickAnswers, shownPicture, snoozeChoices } from "./orbitModel";
 
 const APP = path.resolve(__dirname, "../../../app");
 const orbit = (change: Partial<PhoneOrbit> = {}): PhoneOrbit => ({ id: "o1", name: "Postie", picture: { kind: "emoji", emoji: "📬", color: "#2f7cf6" }, status: "waiting", job: "Look after my inbox", chatId: "c1", plan: { done: 0, total: 0 }, requests: [], updatedAt: "2026-12-08T09:00:00.000Z", ...change });
@@ -104,5 +105,35 @@ describe("Orbits on the phone", () => {
       expect(answered).toMatchObject({ status: "waiting", requests: [] });
       expect(desktop.orbitActions).toEqual([{ orbitId: "o1", action: "answer", requestId: "r1", answer: "Pay now" }]);
     } finally { client.stop(); }
+  });
+  it("makes an Orbit and changes its setup from the phone (protocol 11)", async () => {
+    const desktop = new FakeDesktop();
+    desktop.protocol = 11;
+    const saved = await pairDesktop(desktop.pairingLink(), { fetch: desktop.fetch, openSocket: desktop.openSocket, deviceName: "Pixel 9", probeMs: 20, relayTimeoutMs: 1000 });
+    const client = new DesktopClient({ deviceId: saved.deviceId, appVersion: "0.1.0", choose: () => chooseTransport(saved, { fetch: desktop.fetch, openSocket: desktop.openSocket, probeMs: 20 }), backoffMs: () => 5, requestTimeoutMs: 60_000 });
+    const ready = new Promise<void>((resolve) => { const stop = client.on((event: ClientEvent) => { if (event.type === "connected") { stop(); resolve(); } }); });
+    client.start();
+    await ready;
+    try {
+      const made = await createOrbit(client, { name: "Scout", picture: { kind: "emoji", emoji: "🔭", color: "teal" }, job: "Watch the competition" });
+      expect(made).toMatchObject({ name: "Scout", job: "Watch the competition", picture: { kind: "emoji", emoji: "🔭", color: shownPicture({ kind: "emoji", emoji: "🔭", color: "teal" }).color } });
+      expect(desktop.createdOrbits).toEqual([{ name: "Scout", picture: { kind: "emoji", emoji: "🔭", color: "teal" }, job: "Watch the competition" }]);
+
+      const { orbit } = await client.request("read_orbit", { orbitId: "o1" });
+      expect(orbit).toMatchObject({ instructions: "Be brief.", memory: [{ id: "m1" }], watches: [{ id: "w1" }], webhook: { url: expect.stringContaining("/v1/inbox/") } });
+      const { orbit: changed } = await client.request("update_orbit", { orbitId: "o1", instructions: "Be very brief.", notify: false });
+      expect(changed).toMatchObject({ instructions: "Be very brief.", notify: false });
+      await client.request("orbit_action", { orbitId: "o1", action: "forget", memoryId: "m1" });
+      await client.request("orbit_action", { orbitId: "o1", action: "unwatch", watchId: "w1" });
+      expect((await client.request("read_orbit", { orbitId: "o1" })).orbit).toMatchObject({ memory: [], watches: [] });
+    } finally { client.stop(); }
+  });
+
+  it("keeps an Orbit's chat out of Code's threads, and draws a picked picture in the computer's colours", () => {
+    expect(codeThreads([{ id: "a" }, { id: "b", orbitId: "o1" }]).map((chat) => chat.id)).toEqual(["a"]);
+    expect(shownPicture({ kind: "emoji", emoji: "📬", color: "blue" })).toEqual({ kind: "emoji", emoji: "📬", color: "#2f7cf6" });
+    expect(colorName("#1a9e9e")).toBe("teal");
+    expect(fs.existsSync(path.join(APP, "(app)", "orbits", "[desktopId]", "new.tsx"))).toBe(true);
+    expect(newOrbitHref("desk 1")).toBe("/orbits/desk%201/new");
   });
 });

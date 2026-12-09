@@ -121,7 +121,7 @@ import { branchPullRequest, forgetBranchPullRequest } from "./branchPullRequest"
 import { createPullRequest, parsePullRequestText, pullRequestPrompt, threadWorkLog, type PullRequestContext } from "./createPullRequest";
 import { OutsideAgentsMcp } from "./outsideAgentsMcp";
 import { PhoneService, type PhaseoSignIn } from "./phone/phoneService";
-import { phoneModels, phoneSetChat, startPhoneChat, startPhoneTriage, type DiscoverModels, type PhoneModelSources } from "./phone/phoneHost";
+import { phoneModels, phoneNewChat, phoneSetChat, startPhoneChat, startPhoneTriage, withPhoneModel, type DiscoverModels, type PhoneModelSources } from "./phone/phoneHost";
 import { phoneFilePreview } from "./phone/phoneFiles";
 import { codeHostSettings, configureCodeHosts, removeCodeHostToken, saveCodeHostToken, saveCustomCodeHosts } from "./codeHosts";
 import { codeHostKinds, validHostName, type CodeHostKind } from "../shared/codeHosts";
@@ -1694,6 +1694,11 @@ app.whenReady().then(() => {
 			issueDraft: (chatId, action, draftedAt) => span("triage.issue", { action, phone: true }, () => workspaceRuntime.issueDraftAction(chatId, action, undefined, draftedAt)),
 			// Orbits start after the phone link; a phone asking before then is told they aren't running.
 			orbits: () => orbitService,
+			// A new Orbit from the phone gets its lead model as a new Code chat would: the phone's pick, or the computer's default.
+			orbitLead: async input => {
+				const create = await withPhoneModel(await phoneNewChat(workspaceRuntime.store.getOverview(), phoneSources, { ...input, text: "", mode: "code" }), phoneSources.discover, input);
+				return { harness: create.harness, model: create.model, ...create.accountId ? { accountId: create.accountId } : {}, ...create.modelOptions ? { modelOptions: create.modelOptions } : {}, ...create.reasoningEffort ? { reasoningEffort: create.reasoningEffort } : {}, ...create.serviceTier ? { serviceTier: create.serviceTier } : {} };
+			},
 			models: input => phoneModels(workspaceRuntime.store.getOverview(), phoneSources, input),
 			// A worktree's .git is a file, which existsSync also finds.
 			isRepository: directory => existsSync(path.join(directory, ".git")),

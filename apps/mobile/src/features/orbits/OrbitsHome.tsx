@@ -1,8 +1,8 @@
 import { useRouter } from "expo-router";
-import { Orbit as OrbitIcon } from "lucide-react-native";
+import { Orbit as OrbitIcon, Plus } from "lucide-react-native";
 import { useEffect } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
-import { Badge, EmptyState, Header, Row, Screen, Section, SkeletonRows, Text } from "@/components/ui";
+import { Badge, EmptyState, Header, IconButton, Row, Screen, Section, SkeletonRows, Text } from "@/components/ui";
 import { ConnectionNotice, PairPrompt } from "@/features/desktops/CodeThreadList";
 import { clientFor } from "@/features/desktops/connections";
 import { chooseDesktop, workspaceDesktop, workspaceStore } from "@/features/desktops/picked";
@@ -10,7 +10,8 @@ import { useDesktops } from "@/features/desktops/store";
 import { WorkspaceSwitcher } from "@/features/desktops/WorkspaceSwitcher";
 import { useDesktopOrbits } from "./hooks";
 import { OrbitPicture } from "./OrbitPicture";
-import { needsYou, orbitHref, orbitStatusLine } from "./orbitModel";
+import { needsYou, newOrbitHref, orbitHref, orbitStatusLine } from "./orbitModel";
+import { OrbitsOffline } from "./OrbitSetup";
 
 /**
  * The Orbits tab: the Orbits on the computer the app works with (or the first paired one). What they need from you
@@ -26,21 +27,23 @@ export function OrbitsHome() {
   const client = desktop ? clientFor(desktop) : null;
   const orbits = useDesktopOrbits(client);
   const open = (orbitId: string) => { if (desktop) router.push(orbitHref(desktop.desktopId, orbitId)); };
+  const make = orbits.setup && desktop ? () => router.push(newOrbitHref(desktop.desktopId)) : undefined;
 
   return (
     <Screen>
-      <Header sidebar large title="Orbits" subtitle={desktop ? `On ${desktop.desktopName}` : null} />
+      <Header sidebar large title="Orbits" subtitle={desktop ? `On ${desktop.desktopName}` : null} right={make ? <IconButton icon={Plus} label="New Orbit" onPress={make} /> : null} />
       {desktops == null ? <SkeletonRows count={4} /> : !desktop || !client ? <PairPrompt /> : (
         <ScrollView contentContainerClassName="pb-8" refreshControl={<RefreshControl refreshing={false} onRefresh={orbits.reload} />}>
           {desktops.length > 1 ? <View className="px-2"><WorkspaceSwitcher /></View> : null}
           <ConnectionNotice client={client} />
+          <OrbitsOffline client={client} desktopName={desktop.desktopName} />
           {orbits.state === "loading" ? <SkeletonRows count={3} /> : null}
           {orbits.state === "unsupported" ? (
             <EmptyState icon={OrbitIcon} title="Update Phaseo on this computer" body={`Orbits reach your phone in a newer Phaseo for desktop. Update it on ${desktop.desktopName}, then come back.`} />
           ) : null}
           {orbits.state === "error" ? <EmptyState icon={OrbitIcon} title="Couldn't read its Orbits" body={orbits.message} action="Try again" onAction={orbits.reload} /> : null}
           {orbits.state === "ready" && !orbits.orbits.length ? (
-            <EmptyState icon={OrbitIcon} title="No Orbits yet" body={`Orbits are agents that look after a job for you on ${desktop.desktopName}: an inbox, a topic, a codebase. Make one in Phaseo for desktop, under Orbits.`} />
+            <EmptyState icon={OrbitIcon} title="No Orbits yet" body={`Orbits are agents that look after a job for you on ${desktop.desktopName}: an inbox, a topic, a codebase. ${make ? "Make one here, or" : "Make one"} in Phaseo for desktop, under Orbits.`} action={make ? "New Orbit" : undefined} onAction={make} />
           ) : null}
           {orbits.state === "ready" && orbits.orbits.length ? (
             <>

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { errorResponse, okResponse, parsePhoneFrame, phoneLimits, phoneProtocolVersion, PhoneProtocolError, RequestRate, type AttentionKind, type DesktopFrame, type PhoneCapability, type PhoneDiffTarget, type PhoneEntry, type PhoneFilePreview, type PhoneFileTarget, type PhoneProject, type PhoneRequest, type PhoneResponse, type PhoneResults } from "@phaseo/phone-protocol";
+import { errorResponse, okResponse, parsePhoneFrame, phoneLimits, phoneProtocolVersion, PhoneProtocolError, RequestRate, type AttentionKind, type DesktopFrame, type PhoneCapability, type PhoneDiffTarget, type PhoneEntry, type PhoneFilePreview, type PhoneFileTarget, type PhoneProject, type PhoneRequest, type PhoneResponse, type PhoneResults, type PhoneSettingValues } from "@phaseo/phone-protocol";
 import type { ConversationPage, ConversationPageQuery } from "../../shared/conversationPage";
 import type { GitDiffRequest, GitDiffResult, TurnFileChange } from "../../shared/gitDiff";
 import { validateCommand, type AgentActivity, type Message, type Task, type TerminalCommand, type TerminalEvent, type TerminalSession, type WorkspaceCommand } from "../../shared/workspace";
@@ -16,8 +16,9 @@ import type { PullRequestFilesPage, PullRequestFilesQuery } from "../../shared/p
 import type { PullRequestActionRequest, PullRequestMergeMethod, PullRequestView } from "../../shared/pullRequestView";
 import type { ProjectScript } from "../../shared/projectSettings";
 import type { ThreadServer } from "../../shared/threadServers";
+import type { OrbitCreate } from "../../shared/orbits";
 import { chatTerminals, latestOutput, phoneScripts, phoneServers, phoneTerminal, terminalReplay } from "./phoneTerminals";
-import { newOrbitRequests, orbitCommand, phoneOrbits, type PhoneOrbitsHost } from "./phoneOrbits";
+import { newOrbitRequests, orbitCommand, orbitCreate, orbitUpdate, phoneOrbit, phoneOrbitDetail, phoneOrbits, type PhoneOrbitsHost } from "./phoneOrbits";
 
 /** What the phone server needs from the app: the same reads and commands the window uses. */
 export type PhoneHost = {
@@ -83,6 +84,8 @@ export type PhoneHost = {
 	issueDraft: (chatId: string, action: "file" | "discard", draftedAt?: string) => Promise<unknown>;
 	/** The computer's Orbits (protocol 9); undefined until they start, or in tests without them. */
 	orbits?: () => PhoneOrbitsHost | undefined;
+	/** A new Orbit's lead model from the phone's choice, resolved as a new Code chat's is (protocol 11). */
+	orbitLead?: (input: { projectId?: string; model?: string; reasoningEffort?: string; harness?: string; accountId?: string; settings?: PhoneSettingValues }) => Promise<OrbitCreate["lead"]>;
 };
 export type PhoneDevice = { id: string; name: string };
 const forbidden = () => new PhoneProtocolError("forbidden", "Allow this on the computer: Settings → Remote access.");
@@ -451,11 +454,32 @@ export class PhoneSession {
 			}
 			case "orbit_action": {
 				const host = this.orbitHost();
-				if (!host.list().some(orbit => orbit.id === request.orbitId && !orbit.archived)) throw new PhoneProtocolError("not_found", "This Orbit is no longer on this computer.");
+				this.liveOrbit(host, request.orbitId);
 				await host.command(orbitCommand(request));
-				const orbit = phoneOrbits(host.list(), this.host.overview(), this.now()).find(value => value.id === request.orbitId);
-				if (!orbit) throw new PhoneProtocolError("not_found", "This Orbit is no longer on this computer.");
-				return okResponse(request, { orbit });
+				// Archived, it leaves the list; the answer still describes it.
+				const after = host.list().find(value => value.id === request.orbitId);
+				if (!after) throw new PhoneProtocolError("not_found", "This Orbit is no longer on this computer.");
+				return okResponse(request, { orbit: phoneOrbit(after, this.host.overview(), this.now()) });
+			}
+			case "read_orbit": {
+				const host = this.orbitHost();
+				return okResponse(request, { orbit: phoneOrbitDetail(this.liveOrbit(host, request.orbitId), this.host.overview(), this.now()) });
+			}
+			case "update_orbit": {
+				const host = this.orbitHost();
+				this.liveOrbit(host, request.orbitId);
+				await host.command(orbitUpdate(request));
+				return okResponse(request, { orbit: phoneOrbitDetail(this.liveOrbit(host, request.orbitId), this.host.overview(), this.now()) });
+			}
+			case "create_orbit": {
+				const host = this.orbitHost();
+				if (!this.host.orbitLead) throw new PhoneProtocolError("not_found", "This computer can't make Orbits from a phone.");
+				if (request.projectId && !this.host.overview().projects.some(project => project.id === request.projectId)) throw new PhoneProtocolError("not_found", "That project isn't on this computer any more.");
+				const lead = await this.host.orbitLead(request);
+				const { homeTaskId } = await host.command(orbitCreate(request, lead)) as { homeTaskId?: string };
+				const created = host.list().find(value => value.homeTaskId === homeTaskId);
+				if (!created) throw new PhoneProtocolError("internal", "The Orbit could not be made.");
+				return okResponse(request, { orbit: phoneOrbit(created, this.host.overview(), this.now()) });
 			}
 			case "subscribe": {
 				const listed = new Set(phoneChats(this.host.overview()).map(task => task.id));
@@ -468,6 +492,12 @@ export class PhoneSession {
 	}
 
 	private allowed(capability: PhoneCapability) { if (!this.capabilities().includes(capability)) throw forbidden(); }
+	/** The Orbit, unless it's gone or archived. */
+	private liveOrbit(host: PhoneOrbitsHost, orbitId: string) {
+		const orbit = host.list().find(value => value.id === orbitId && !value.archived);
+		if (!orbit) throw new PhoneProtocolError("not_found", "This Orbit is no longer on this computer.");
+		return orbit;
+	}
 	private orbitHost() { const host = this.host.orbits?.(); if (!host) throw new PhoneProtocolError("not_found", "Orbits aren't running on this computer."); return host; }
 	private get usesTerminals() { const allowed = this.capabilities(); return allowed.includes("code") && allowed.includes("terminal"); }
 	/** Terminals need Read code too, as Make changes does: a shell can read every file the project has. */

@@ -9,7 +9,8 @@ import { clientFor } from "@/features/desktops/connections";
 import type { PhoneOrbit, PhoneOrbitRequest } from "@/features/desktops/protocol";
 import { desktopChatHref } from "@/features/desktops/routes";
 import { useDesktops } from "@/features/desktops/store";
-import { useDesktopOrbits } from "./hooks";
+import { useDesktopOrbits, useOrbitDetail } from "./hooks";
+import { OrbitSetup, OrbitsOffline } from "./OrbitSetup";
 import { OrbitPicture } from "./OrbitPicture";
 import { orbitStatusLine, quickAnswers, snoozeChoices } from "./orbitModel";
 
@@ -18,6 +19,7 @@ type Act = ReturnType<typeof useDesktopOrbits>["act"];
 /**
  * One Orbit, from the phone: what it's doing, its job and plan, and its open requests, each answered in one tap (its
  * options, Approve, Allow) or in your own words, snoozed or dismissed. Its chat opens as the computer's thread it is.
+ * From protocol 11 its setup is here too (OrbitSetup): job, instructions, name and picture, memory, watches, webhook.
  */
 export function OrbitScreen({ desktopId, orbitId }: { desktopId: string; orbitId: string }) {
   const router = useRouter();
@@ -25,6 +27,7 @@ export function OrbitScreen({ desktopId, orbitId }: { desktopId: string; orbitId
   const client = desktop ? clientFor(desktop) : null;
   const orbits = useDesktopOrbits(client);
   const orbit = orbits.state === "ready" ? orbits.orbits.find((value) => value.id === orbitId) : undefined;
+  const detail = useOrbitDetail(client, orbitId);
   const [busy, setBusy] = useState(false);
   const toggle = async () => {
     if (!orbit) return;
@@ -44,6 +47,7 @@ export function OrbitScreen({ desktopId, orbitId }: { desktopId: string; orbitId
         right={orbit ? <IconButton icon={orbit.status === "paused" ? Play : Pause} label={orbit.status === "paused" ? `Resume ${orbit.name}` : `Pause ${orbit.name}`} onPress={() => { if (!busy) void toggle(); }} /> : null}
       />
       {client ? <ConnectionNotice client={client} /> : null}
+      {client && desktop ? <OrbitsOffline client={client} desktopName={desktop.desktopName} /> : null}
       {!desktop ? <EmptyState title="This computer isn't paired any more" body="Pair it again from Code to see its Orbits." /> : null}
       {desktop && orbits.state === "loading" ? <SkeletonRows count={4} /> : null}
       {desktop && orbits.state === "error" ? <EmptyState title="Couldn't read this Orbit" body={orbits.message} action="Try again" onAction={orbits.reload} /> : null}
@@ -57,9 +61,11 @@ export function OrbitScreen({ desktopId, orbitId }: { desktopId: string; orbitId
                 {orbit.requests.map((request) => <RequestCard key={request.id} orbit={orbit} request={request} act={orbits.act} />)}
               </Section>
             ) : null}
-            <Section title="Job">
-              <Text variant="body" className="px-4">{orbit.job || "No job yet. Tell it what to look after in its chat."}</Text>
-            </Section>
+            {detail.orbit ? null : (
+              <Section title="Job">
+                <Text variant="body" className="px-4">{orbit.job || "No job yet. Tell it what to look after in its chat."}</Text>
+              </Section>
+            )}
             {orbit.plan.total ? (
               <Section title="Plan">
                 <Text variant="body" className="px-4">{orbit.plan.done} of {orbit.plan.total} done</Text>
@@ -70,6 +76,7 @@ export function OrbitScreen({ desktopId, orbitId }: { desktopId: string; orbitId
               <Button label={`Open ${orbit.name}'s chat`} icon={MessageSquare} variant="outline" onPress={() => router.push(desktopChatHref(desktopId, orbit.chatId))} />
               <Text variant="caption" className="mt-2">Its chat is a thread on {desktop.desktopName}: message it there, and see what its workers report.</Text>
             </View>
+            {detail.orbit ? <OrbitSetup orbit={detail.orbit} change={detail.change} act={orbits.act} onArchived={() => router.back()} /> : null}
           </ScrollView>
         </KeyboardAvoidingView>
       ) : null}

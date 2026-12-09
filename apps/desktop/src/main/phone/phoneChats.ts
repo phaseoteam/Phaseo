@@ -58,6 +58,7 @@ export function phoneChat(task: TaskOverview, projects: readonly Project[], now 
 		...needsYou ? { attention: task.attentionReason } : {}, ...project ? { projectId: project.id, project: project.name } : {}, ...own && own !== project ? { workProjectId: own.id } : {},
 		...task.model ? { model: task.model } : {}, ...own?.worktree ? { branch: own.worktree.branch } : {}, ...isSettled(task) ? { settled: true as const } : {},
 		...task.pinned ? { pinned: true as const } : {}, ...isSnoozed(task, now) ? { snoozedUntil: task.snoozedUntil } : {}, ...task.archived ? { archived: true as const } : {},
+		...task.orbitId ? { orbitId: task.orbitId } : {},
 	};
 }
 

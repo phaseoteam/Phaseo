@@ -10,7 +10,7 @@ import { workspaceDesktop, workspaceStore } from "@/features/desktops/picked";
 import { desktopChatHref, newDesktopChatHref } from "@/features/desktops/routes";
 import { useDesktops } from "@/features/desktops/store";
 import { OrbitPicture } from "@/features/orbits/OrbitPicture";
-import { orbitHref, orbitStatusLine, ORBITS_HREF } from "@/features/orbits/orbitModel";
+import { codeThreads, orbitHref, orbitStatusLine, ORBITS_HREF } from "@/features/orbits/orbitModel";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/cn";
 import { useAuth } from "@/providers/AuthProvider";
@@ -178,7 +178,7 @@ function useRecents() {
     const client = clientFor(desktop);
     const unreachable: MenuAction = { key: "offline", label: `Can't reach ${desktop.desktopName}`, disabled: true, onPress: () => {} };
     if (tab.id === "code") {
-      const threads = await client.request("list_chats", { limit: RECENTS }, { timeoutMs: 4000 }).then((page) => page.chats, () => null);
+      const threads = await client.request("list_chats", { limit: RECENTS * 2 }, { timeoutMs: 4000 }).then((page) => codeThreads(page.chats).slice(0, RECENTS), () => null);
       return [
         ...(threads ?? []).map((chat) => ({ key: chat.id, label: chat.title, description: chat.project ?? undefined, icon: MessageSquare, onPress: () => openScreen(String(desktopChatHref(desktop.desktopId, chat.id))) })),
         ...(threads ? [] : [unreachable]),

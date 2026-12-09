@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { DesktopFrame } from "@phaseo/phone-protocol";
-import type { Orbit, OrbitCommand } from "../../shared/orbits";
+import { orbitPictureColors, type DesktopFrame } from "@phaseo/phone-protocol";
+import { orbitColors, type Orbit, type OrbitCommand } from "../../shared/orbits";
 import { fakePhoneHost } from "./fakePhoneHost";
 import { phoneOrbits } from "./phoneOrbits";
+import { phoneChat } from "./phoneChats";
 import { PhoneHub } from "./phoneSession";
 
 const at = "2026-12-08T09:00:00.000Z";
@@ -20,11 +21,22 @@ function fakeOrbits(initial: Orbit[]) {
 			list: () => orbits,
 			command: async (command: OrbitCommand) => {
 				commands.push(command);
+				if (command.type === "create") {
+					orbits = [...orbits, orbit({ id: "o-new", name: command.name, homeTaskId: "home-new", goal: command.goal ?? "", ...command.avatar ? { avatar: command.avatar } : {} })];
+					changed();
+					return { orbits, homeTaskId: "home-new" };
+				}
 				orbits = orbits.map(value => {
 					if (value.id !== ("id" in command ? command.id : "")) return value;
 					if (command.type === "answer") return { ...value, requests: value.requests.map(request => request.id === command.requestId ? { ...request, status: "answered" as const, answer: command.answer } : request) };
 					if (command.type === "pause") return { ...value, paused: true };
 					if (command.type === "resume") return { ...value, paused: false };
+					if (command.type === "update") return { ...value, ...command.name ? { name: command.name } : {}, ...command.goal !== undefined ? { goal: command.goal } : {}, ...command.instructions !== undefined ? { instructions: command.instructions } : {}, ...command.notify !== undefined ? { notify: command.notify } : {} };
+					if (command.type === "remember") return { ...value, memory: [...value.memory, { id: "m-new", text: command.text, createdAt: at }] };
+					if (command.type === "forget") return { ...value, memory: value.memory.filter(item => item.id !== command.memoryId) };
+					if (command.type === "unwatch") return { ...value, watches: value.watches?.filter(item => item.id !== command.watchId) };
+					if (command.type === "inbox-remove") { const { inbox: _inbox, inboxUrl: _url, ...rest } = value; return rest; }
+					if (command.type === "archive") return { ...value, archived: true };
 					return value;
 				});
 				changed();
@@ -81,6 +93,61 @@ describe("Orbits on the phone", () => {
 		const paused = await answer({ id: "3", type: "orbit_action", orbitId: "o1", action: "pause" });
 		expect(paused).toMatchObject({ ok: true, result: { orbit: { status: "paused" } } });
 		expect(await answer({ id: "4", type: "orbit_action", orbitId: "nope", action: "resume" })).toMatchObject({ ok: false, error: { code: "not_found" } });
+	});
+
+	it("makes, reads and changes an Orbit from the phone (protocol 11)", async () => {
+		const app = fakePhoneHost();
+		app.addTask({ id: "home-1", title: "Postie", status: "completed" });
+		const orbits = fakeOrbits([orbit({
+			id: "o1", name: "Postie", homeTaskId: "home-1", instructions: "Be brief.", memory: [{ id: "m1", text: "Dana pays on Fridays", createdAt: at }],
+			watches: [{ id: "w1", connectionId: "c1", kind: "messages", level: "error", note: "Mail errors", createdAt: at }],
+			watchStatus: { c1: { state: "failed", error: "Could not stay connected to Mail: closed." } },
+			inbox: { id: "inbox-1", token: "t".repeat(43), createdAt: at, lastAt: at }, inboxUrl: "https://connect.example/v1/inbox/desk/ttt",
+		})]);
+		const leads: object[] = [];
+		const host = { ...app.host, orbits: () => orbits.host, orbitLead: async (input: { model?: string; harness?: string }) => { leads.push(input); return { harness: "codex" as const, model: input.model ?? "gpt-6.1" }; } };
+		const session = new PhoneHub(host).open({ id: "dev", name: "Pixel" }, frame => frames.push(frame));
+		const frames: DesktopFrame[] = [];
+		const answer = async (frame: object) => { frames.length = 0; await session.receive(JSON.stringify(frame)); return frames.find(value => "ok" in value) as Extract<DesktopFrame, { ok: boolean }>; };
+
+		const created = await answer({ id: "1", type: "create_orbit", name: "Scout", picture: { kind: "emoji", emoji: "🔭", color: "teal" }, job: "Watch the competition", harness: "codex", model: "gpt-6.1-mini" });
+		expect(created).toMatchObject({ ok: true, result: { orbit: { id: "o-new", name: "Scout", job: "Watch the competition", picture: { kind: "emoji", emoji: "🔭", color: "#1a9e9e" } } } });
+		expect(leads).toEqual([expect.objectContaining({ harness: "codex", model: "gpt-6.1-mini" })]);
+		expect(orbits.commands.at(-1)).toEqual({ type: "create", name: "Scout", lead: { harness: "codex", model: "gpt-6.1-mini" }, avatar: { kind: "emoji", emoji: "🔭", color: "teal" }, goal: "Watch the competition" });
+		expect(await answer({ id: "1b", type: "create_orbit", name: "Elsewhere", projectId: "missing" })).toMatchObject({ ok: false, error: { code: "not_found" } });
+
+		const read = await answer({ id: "2", type: "read_orbit", orbitId: "o1" });
+		expect(read).toMatchObject({ ok: true, result: { orbit: {
+			instructions: "Be brief.", notify: true, model: { harness: "phaseo" }, memory: [{ id: "m1", text: "Dana pays on Fridays" }],
+			watches: [{ id: "w1", label: "A removed server: its errors", note: "Mail errors", problem: "Could not stay connected to Mail: closed." }],
+			webhook: { url: "https://connect.example/v1/inbox/desk/ttt", lastAt: at },
+		} } });
+
+		const updated = await answer({ id: "3", type: "update_orbit", orbitId: "o1", job: "Inbox and invoices", instructions: "", notify: false });
+		expect(orbits.commands.at(-1)).toEqual({ type: "update", id: "o1", goal: "Inbox and invoices", instructions: "", notify: false });
+		expect(updated).toMatchObject({ ok: true, result: { orbit: { job: "Inbox and invoices", instructions: "", notify: false } } });
+
+		await answer({ id: "4", type: "orbit_action", orbitId: "o1", action: "remember", text: "Invoices go to Sam" });
+		await answer({ id: "5", type: "orbit_action", orbitId: "o1", action: "forget", memoryId: "m1" });
+		await answer({ id: "6", type: "orbit_action", orbitId: "o1", action: "unwatch", watchId: "w1" });
+		await answer({ id: "7", type: "orbit_action", orbitId: "o1", action: "remove_webhook" });
+		expect(orbits.commands.slice(-4)).toEqual([{ type: "remember", id: "o1", text: "Invoices go to Sam" }, { type: "forget", id: "o1", memoryId: "m1" }, { type: "unwatch", id: "o1", watchId: "w1" }, { type: "inbox-remove", id: "o1" }]);
+		const detail = (await answer({ id: "8", type: "read_orbit", orbitId: "o1" })) as { result: { orbit: { memory: { text: string }[]; watches: unknown[]; webhook?: unknown } } };
+		expect(detail.result.orbit).toMatchObject({ memory: [{ text: "Invoices go to Sam" }], watches: [] });
+		expect(detail.result.orbit.webhook).toBeUndefined();
+
+		// Archived, it still answers once, then it's gone for the phone.
+		expect(await answer({ id: "9", type: "orbit_action", orbitId: "o1", action: "archive" })).toMatchObject({ ok: true, result: { orbit: { id: "o1" } } });
+		expect(await answer({ id: "10", type: "read_orbit", orbitId: "o1" })).toMatchObject({ ok: false, error: { code: "not_found" } });
+	});
+
+	it("draws the colours a phone picks as the window does", () => { expect(orbitPictureColors).toEqual(orbitColors); });
+
+	it("marks an Orbit's chat, so a phone keeps it out of Code's threads", () => {
+		const app = fakePhoneHost();
+		app.addTask({ id: "home-1", title: "Postie" });
+		const task = { ...app.host.overview().tasks[0], orbitId: "o1" };
+		expect(phoneChat(task, [])).toMatchObject({ id: "home-1", orbitId: "o1" });
 	});
 
 	it("tells a phone when the computer has no Orbits running", async () => {

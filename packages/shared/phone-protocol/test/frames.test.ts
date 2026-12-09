@@ -3,6 +3,22 @@ import { effortLabel, parseDesktopFrame, parsePhoneFrame, phoneLimits, PhoneProt
 
 const refused = (text: string) => { try { parsePhoneFrame(text); } catch (error) { return error as PhoneProtocolError; } throw new Error("accepted"); };
 
+describe("Orbits from a phone (protocol 11)", () => {
+	const parse = (frame: object) => parsePhoneFrame(JSON.stringify(frame));
+	it("checks a new Orbit, a change to one, and the new actions", () => {
+		expect(parse({ id: "1", type: "create_orbit", name: " Scout ", picture: { kind: "emoji", emoji: "🔭", color: "teal" }, job: "", model: "m" })).toEqual({ id: "1", type: "create_orbit", name: "Scout", picture: { kind: "emoji", emoji: "🔭", color: "teal" }, model: "m" });
+		expect(() => parse({ id: "1", type: "create_orbit", name: "" })).toThrow("name is required");
+		expect(() => parse({ id: "1", type: "create_orbit", name: "A", picture: { kind: "emoji", emoji: "x", color: "#fff" } })).toThrow("picture");
+		expect(() => parse({ id: "1", type: "create_orbit", name: "A", harness: "codex" })).toThrow("A harness needs its model");
+		expect(parse({ id: "2", type: "update_orbit", orbitId: "o1", instructions: "", notify: false })).toEqual({ id: "2", type: "update_orbit", orbitId: "o1", instructions: "", notify: false });
+		expect(() => parse({ id: "2", type: "update_orbit", orbitId: "o1" })).toThrow("needs something to change");
+		expect(() => parse({ id: "2", type: "update_orbit", orbitId: "o1", name: " " })).toThrow("name must be 1 to");
+		expect(parse({ id: "3", type: "orbit_action", orbitId: "o1", action: "remember", text: " Sam pays " })).toEqual({ id: "3", type: "orbit_action", orbitId: "o1", action: "remember", text: "Sam pays" });
+		expect(() => parse({ id: "3", type: "orbit_action", orbitId: "o1", action: "forget" })).toThrow("forget needs a memoryId");
+		expect(parse({ id: "4", type: "read_orbit", orbitId: "o1" })).toEqual({ id: "4", type: "read_orbit", orbitId: "o1" });
+	});
+});
+
 describe("Orbit frames (protocol 9)", () => {
 	it("lists Orbits and checks each action's fields", () => {
 		expect(parsePhoneFrame(JSON.stringify({ id: "1", type: "list_orbits", extra: 1 }))).toEqual({ id: "1", type: "list_orbits" });
@@ -12,7 +28,7 @@ describe("Orbit frames (protocol 9)", () => {
 		expect(refused(JSON.stringify({ id: "5", type: "orbit_action", orbitId: "o", action: "answer" })).message).toMatch("needs a requestId");
 		expect(refused(JSON.stringify({ id: "6", type: "orbit_action", orbitId: "o", action: "answer", requestId: "r", answer: " " })).message).toMatch("answer must be");
 		expect(refused(JSON.stringify({ id: "7", type: "orbit_action", orbitId: "o", action: "snooze", requestId: "r", until: "soon" })).message).toMatch("ISO time");
-		expect(refused(JSON.stringify({ id: "8", type: "orbit_action", orbitId: "o", action: "archive" })).message).toMatch("action must be");
+		expect(refused(JSON.stringify({ id: "8", type: "orbit_action", orbitId: "o", action: "delete" })).message).toMatch("action must be");
 		expect(parseDesktopFrame(JSON.stringify({ type: "orbits_changed", orbits: [] }))).toEqual({ type: "orbits_changed", orbits: [] });
 	});
 });
