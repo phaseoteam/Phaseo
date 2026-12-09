@@ -10,6 +10,7 @@ export type AuthenticatedUser = {
     id: string;
     factor_type: string;
     status: string;
+    created_at?: string | null;
   }>;
   userMetadata: Record<string, unknown>;
   /** The Supabase Auth session the token belongs to (verified token claim). */
@@ -124,6 +125,7 @@ export async function requireUser(request: Request, env: Env): Promise<Authentic
       id: factor.id,
       factor_type: factor.factor_type,
       status: factor.status,
+      created_at: factor.created_at ?? null,
     })),
     userMetadata:
       data.user.user_metadata && typeof data.user.user_metadata === "object"

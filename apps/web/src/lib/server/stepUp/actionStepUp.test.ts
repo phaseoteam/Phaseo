@@ -22,11 +22,11 @@ import { checkActionStepUp } from "./actionStepUp";
 const SESSION = "33333333-3333-4333-8333-333333333333";
 const now = () => Math.floor(Date.now() / 1000);
 
-function supabase(options: { totp?: boolean; amr?: unknown[] } = {}) {
+function supabase(options: { totp?: boolean; totpAddedAt?: string; amr?: unknown[] } = {}) {
 	return {
 		auth: {
 			getClaims: async () => ({ data: { claims: { session_id: SESSION, amr: options.amr ?? [] } }, error: null }),
-			mfa: { listFactors: async () => ({ data: { totp: options.totp ? [{ id: "f", status: "verified" }] : [] }, error: null }) },
+			mfa: { listFactors: async () => ({ data: { totp: options.totp ? [{ id: "f", status: "verified", created_at: options.totpAddedAt ?? "2026-01-01T00:00:00Z" }] : [] }, error: null }) },
 		},
 	} as never;
 }
@@ -59,6 +59,13 @@ describe("checkActionStepUp", () => {
 		expect(await check(supabase({ totp: true }))).toMatchObject({ methods: ["totp"] });
 		expect(await check(supabase({ totp: true, amr: [{ method: "totp", timestamp: now() - 11 * 60 }] }))).toMatchObject({ methods: ["totp"] });
 		expect(await check(supabase({ totp: true, amr: [{ method: "totp", timestamp: now() - 60 }] }))).toBeNull();
+	});
+
+	it("asks by email while the authenticator is under a day old, and ignores its codes", async () => {
+		const added = new Date(Date.now() - 3_600_000).toISOString();
+		expect(await check(supabase({ totp: true, totpAddedAt: added, amr: [{ method: "totp", timestamp: now() - 60 }] }))).toMatchObject({ methods: ["email"] });
+		db.grant = true;
+		expect(await check(supabase({ totp: true, totpAddedAt: added }))).toBeNull();
 	});
 
 	it("goes ahead (and logs) when the settings can't be read", async () => {

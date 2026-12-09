@@ -17,6 +17,24 @@ export type StepUpRequiredBody = { error: "step_up_required"; action: StepUpActi
 
 type RpcClient = { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> };
 
+/** A newly added authenticator app can't confirm for a day: until then, email codes. */
+export const NEW_AUTHENTICATOR_MS = 24 * 60 * 60 * 1000;
+
+type FactorLike = { status?: string; factor_type?: string; created_at?: string | null };
+
+/**
+ * Can an authenticator app confirm it's you? Only once every one on the account is a day old:
+ * someone with a stolen session could otherwise add their own and confirm with it.
+ */
+export function authenticatorConfirms(factors: readonly FactorLike[] | null | undefined, now = Date.now()): boolean {
+	const verified = (factors ?? []).filter((factor) => (factor.factor_type ?? "totp") === "totp" && factor.status === "verified");
+	return verified.length > 0 && verified.every((factor) => {
+		const added = Date.parse(factor.created_at ?? "");
+		return Number.isFinite(added) && now - added >= NEW_AUTHENTICATOR_MS;
+	});
+}
+
+/** Two-factor sign-in is set up (whatever its age). */
 export function hasVerifiedTotp(user: Pick<AuthenticatedUser, "factors">): boolean {
 	return (user.factors ?? []).some((factor) => factor.factor_type === "totp" && factor.status === "verified");
 }
@@ -33,16 +51,17 @@ export function stepUpRequiredBody(action: StepUpAction, user: Pick<Authenticate
 	return {
 		error: "step_up_required",
 		action,
-		methods: [hasVerifiedTotp(user) ? "totp" : "email"],
+		methods: [authenticatorConfirms(user.factors) ? "totp" : "email"],
 		message: "Confirm it's you to continue. Your settings ask for a code before this action.",
 	};
 }
 
 /** Has the person confirmed in the last 10 minutes, in a way their account allows? */
 export async function stepUpConfirmed(client: RpcClient, user: AuthenticatedUser): Promise<boolean> {
-	if (recentTotp(user)) return true;
 	// Accounts with an authenticator confirm with it; an emailed code would be the weaker factor.
-	if (hasVerifiedTotp(user) || !user.sessionId) return false;
+	// A new one (under a day old) can't confirm yet: email codes until then.
+	if (authenticatorConfirms(user.factors)) return recentTotp(user);
+	if (!user.sessionId) return false;
 	try {
 		const { data, error } = await client.rpc("step_up_grant_active", {
 			p_user_id: user.id,

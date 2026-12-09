@@ -18,7 +18,7 @@ export default function StepUpDialogHost() {
 	const { action, methods } = pending.required;
 	const method = methods.includes("totp") ? "totp" : "email";
 	const reason = t(`stepUp.dialog.reasons.${action}` as never);
-	const description = action === "auto_top_up"
+	const description = action === "auto_top_up" && method === "totp"
 		? t("stepUp.dialog.autoTopUp" as never)
 		: t(`stepUp.dialog.${method === "totp" ? "descriptionTotp" : "descriptionEmail"}` as never, { reason } as never);
 

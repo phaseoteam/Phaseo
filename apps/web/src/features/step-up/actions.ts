@@ -9,7 +9,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { getCurrentRequest } from "@/lib/start/request-context";
 import { getWorkspaceIdFromCookie } from "@/utils/workspaceCookie";
 import { emailConfirms, generateStepUpCode, sessionIdFromClaims, stepUpCodeHash, totpConfirms } from "@/lib/server/stepUp/stepUp";
-import { isStepUpAction, normaliseStepUpActions, type StepUpAction, type StepUpRefusalAction } from "@/lib/stepUp/stepUpActions";
+import { authenticatorConfirms, isStepUpAction, normaliseStepUpActions, type StepUpAction, type StepUpRefusalAction } from "@/lib/stepUp/stepUpActions";
 import { sendStepUpEmail } from "@/lib/server/stepUp/stepUpEmail";
 import { hashDeviceId, readRequestRiskContext } from "@/lib/server/purchaseRisk/requestContext";
 
@@ -136,9 +136,10 @@ export const recordDeviceSeen = createServerFn({ method: "POST" })
 		return { ok: !error };
 	});
 
+/** Confirms with the authenticator app (one set up, none added in the last day), not by email. */
 async function hasVerifiedTotp(supabase: Awaited<ReturnType<typeof createClient>>): Promise<boolean> {
 	const { data } = await supabase.auth.mfa.listFactors();
-	return Boolean(data?.totp?.some((factor) => factor.status === "verified"));
+	return authenticatorConfirms(data?.totp);
 }
 
 /** Emails a code that lets this session do the sensitive actions in Security settings for 10 minutes. */
@@ -221,8 +222,8 @@ async function requireConfirmationToRemove(removed: StepUpAction[]) {
 	const { supabase, user, sessionId } = await currentSession();
 	const { data } = await supabase.auth.getClaims();
 	const claims = (data?.claims ?? null) as Record<string, unknown> | null;
-	if (totpConfirms(claims, { since: null, assessmentId: null })) return;
 	const hasTotp = await hasVerifiedTotp(supabase);
+	if (hasTotp && totpConfirms(claims, { since: null, assessmentId: null })) return;
 	if (!hasTotp && sessionId && await emailConfirms({ userId: user.id, sessionId, assessmentId: null, purpose: "action" })) return;
 	throw new StepUpRequiredError({ action: "settings", methods: [hasTotp ? "totp" : "email"] });
 }

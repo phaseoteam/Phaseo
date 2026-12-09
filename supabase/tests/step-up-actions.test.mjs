@@ -121,6 +121,7 @@ try {
   assert.equal(await confirmedNow(), true, 'email grant for this session');
   await as({ sub: MEMBER, session_id: OWNER });
   assert.equal(await confirmedNow(), false, 'another session');
+  await db.exec(`insert into auth.mfa_factors (user_id, factor_type, status, created_at) values ('${OWNER}', 'totp', 'verified', now() - interval '30 days')`);
   await as({ sub: OWNER, session_id: SESSION, amr: [{ method: 'totp', timestamp: now - 60 }] });
   assert.equal(await confirmedNow(), true, 'recent authenticator code');
   await as({ sub: OWNER, session_id: SESSION, amr: [{ method: 'password', timestamp: now }, { method: 'totp', timestamp: now - 1200 }] });
@@ -135,8 +136,18 @@ try {
   await as({ sub: MEMBER, session_id: SESSION });
   assert.equal((await approve(JOINER)).rows[0].requester_user_id, JOINER, 'goes ahead once confirmed');
   // With an authenticator, the email grant no longer counts.
+  // A new authenticator (under a day old) can't confirm yet: the email grant still does.
   await db.exec(`insert into auth.mfa_factors (user_id, factor_type, status) values ('${MEMBER}', 'totp', 'verified')`);
-  assert.equal(await confirmedNow(), false, 'email grant does not count once an authenticator is set up');
+  assert.equal(await confirmedNow(), true, 'new authenticator: email grant still counts');
+  await as({ sub: MEMBER, session_id: SESSION, amr: [{ method: 'totp', timestamp: now - 30 }] });
+  assert.equal(await confirmedNow(), true, 'email grant, whatever the token says');
+  await as({ sub: MEMBER, session_id: OWNER, amr: [{ method: 'totp', timestamp: now - 30 }] });
+  assert.equal(await confirmedNow(), false, 'a code from an authenticator added today does not count');
+  // Once it is a day old, it confirms and the email grant no longer does.
+  await db.exec(`update auth.mfa_factors set created_at = now() - interval '2 days' where user_id = '${MEMBER}'`);
+  assert.equal(await confirmedNow(), true, 'day-old authenticator code');
+  await as({ sub: MEMBER, session_id: SESSION });
+  assert.equal(await confirmedNow(), false, 'email grant does not count once the authenticator can confirm');
   await db.query(`select set_config('request.jwt.claims', '', false)`);
 
   // Auto Top-Up: on only with two-factor sign-in, whatever the old bypass says; off always.

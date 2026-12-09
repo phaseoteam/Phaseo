@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { requireUser } from "@/auth/requireUser";
 import { refuseIfWorkspaceRestricted } from "@/auth/restrictedWorkspace";
-import { hasVerifiedTotp, recentTotp } from "@/auth/stepUp";
+import { authenticatorConfirms, hasVerifiedTotp, stepUpConfirmed } from "@/auth/stepUp";
 import { getAuthenticatedDataClient, getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -223,10 +223,17 @@ creditsRouter.put("/auto-top-up", async (c) => {
 	const enabled = body.enabled !== false;
 	const mfaEnabled = hasVerifiedTotp(context.user);
 	// Auto Top-Up charges the card with no one there to confirm, so turning it on or changing it needs
-	// two-factor sign-in and an authenticator code from the last 10 minutes. Turning it off never does.
+	// two-factor sign-in and an authenticator code from the last 10 minutes (an emailed code while the
+	// authenticator is under a day old, so one added from a stolen session can't). Turning it off never does.
 	if (enabled && !mfaEnabled) return c.json({ error: "mfa_required", message: "Set up two-factor authentication before turning on Auto Top-Up" }, 400, PRIVATE_NO_STORE_HEADERS);
-	if (enabled && !recentTotp(context.user)) {
-		return c.json({ error: "step_up_required", action: "auto_top_up", methods: ["totp"], message: "Enter a code from your authenticator app to change Auto Top-Up." }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (enabled && !(await stepUpConfirmed(context.client, context.user))) {
+		const byApp = authenticatorConfirms(context.user.factors);
+		return c.json({
+			error: "step_up_required",
+			action: "auto_top_up",
+			methods: [byApp ? "totp" : "email"],
+			message: byApp ? "Enter a code from your authenticator app to change Auto Top-Up." : "Enter the code we email you to change Auto Top-Up. Your authenticator app can confirm once it's a day old.",
+		}, 403, PRIVATE_NO_STORE_HEADERS);
 	}
 	const topUpAmount = Number(body.topUpAmount ?? 0);
 	const balanceThreshold = Number(body.balanceThreshold ?? 0);

@@ -3,7 +3,7 @@
 // workspace's policy, say which actions ask (public.step_up_required).
 import { createAdminClient } from "@/utils/supabase/admin";
 import type { createClient } from "@/utils/supabase/server";
-import type { StepUpAction, StepUpMethod } from "@/lib/stepUp/stepUpActions";
+import { authenticatorConfirms, type StepUpAction, type StepUpMethod } from "@/lib/stepUp/stepUpActions";
 import { emailConfirms, sessionIdFromClaims, totpConfirms } from "./stepUp";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -36,10 +36,11 @@ export async function checkActionStepUp(args: {
 		args.supabase.auth.mfa.listFactors(),
 	]);
 	const claims = (claimsData?.claims ?? null) as Record<string, unknown> | null;
-	const hasTotp = Boolean(factors?.totp?.some((factor) => factor.status === "verified"));
-	if (totpConfirms(claims, { since: null, assessmentId: null })) return null;
+	const hasTotp = authenticatorConfirms(factors?.totp);
+	if (hasTotp && totpConfirms(claims, { since: null, assessmentId: null })) return null;
 	const sessionId = sessionIdFromClaims(claims);
 	// Accounts with an authenticator confirm with it; an emailed code would be the weaker factor.
+	// (A new one, under a day old, can't yet: email codes until then.)
 	if (!hasTotp && sessionId && await emailConfirms({ userId: args.userId, sessionId, assessmentId: null, purpose: "action" })) return null;
 	return {
 		error: "step_up_required",

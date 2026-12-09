@@ -12,6 +12,23 @@ export type StepUpMethod = "totp" | "email";
 
 export type StepUpRequired = { action: StepUpRefusalAction; methods: StepUpMethod[] };
 
+/** A newly added authenticator app can't confirm for a day: until then, email codes. */
+export const NEW_AUTHENTICATOR_MS = 24 * 60 * 60 * 1000;
+
+type FactorLike = { status?: string; factor_type?: string; created_at?: string | null };
+
+/**
+ * Can an authenticator app confirm it's you? Only once every one on the account is a day old:
+ * someone with a stolen session could otherwise add their own and confirm with it.
+ */
+export function authenticatorConfirms(factors: readonly FactorLike[] | null | undefined, now = Date.now()): boolean {
+	const verified = (factors ?? []).filter((factor) => (factor.factor_type ?? "totp") === "totp" && factor.status === "verified");
+	return verified.length > 0 && verified.every((factor) => {
+		const added = Date.parse(factor.created_at ?? "");
+		return Number.isFinite(added) && now - added >= NEW_AUTHENTICATOR_MS;
+	});
+}
+
 export function isStepUpAction(value: unknown): value is StepUpAction {
 	return typeof value === "string" && (STEP_UP_ACTIONS as readonly string[]).includes(value);
 }

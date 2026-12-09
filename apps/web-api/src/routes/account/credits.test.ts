@@ -8,18 +8,19 @@ const sessionToken = token();
 // A session that verified an authenticator code a minute ago.
 const freshTotpToken = () => token({ amr: [{ method: "password", timestamp: 1 }, { method: "totp", timestamp: Math.floor(Date.now() / 1000) - 60 }] });
 const ENV = { ENV: "development", SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "anon-key", SUPABASE_SERVICE_ROLE_KEY: "service-role-key" };
-const TOTP = [{ factor_type: "totp", status: "verified" }];
+const TOTP = [{ factor_type: "totp", status: "verified", created_at: "2026-01-01T00:00:00Z" }];
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("account credit routes", () => {
-	function autoTopUpRequest(factors: unknown[]) {
+	function autoTopUpRequest(factors: unknown[], emailGrant = false) {
 		const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			const url = String(input);
 			if (url.includes("/auth/v1/user")) {
 				return Response.json({ id: "user-1", factors });
 			}
+			if (url.includes("/rpc/step_up_grant_active")) return Response.json(emailGrant);
 			if (url.includes("workspace_members")) {
 				return Response.json(url.includes("select=workspace_id") ? [{ workspace_id: "workspace-1" }] : [{ role: "admin" }]);
 			}
@@ -71,6 +72,18 @@ describe("account credit routes", () => {
 		expect(response.status).toBe(200);
 		expect(rpcCalls).toHaveLength(1);
 		expect(rpcCalls[0].args).toMatchObject({ p_enabled: true, p_mfa_enabled: true, p_mfa_bypass_acknowledged: false, p_mfa_bypass_phrase: null });
+	});
+
+	it("asks for an emailed code, not the app's, while the authenticator is under a day old", async () => {
+		const added = [{ factor_type: "totp", status: "verified", created_at: new Date(Date.now() - 3_600_000).toISOString() }];
+		const withSession = token({ session_id: "33333333-3333-4333-8333-333333333333", amr: [{ method: "totp", timestamp: Math.floor(Date.now() / 1000) - 60 }] });
+		autoTopUpRequest(added);
+		const response = await put({ enabled: true, topUpAmount: 20_000_000_000 }, withSession);
+		expect(response.status).toBe(403);
+		await expect(response.json()).resolves.toMatchObject({ error: "step_up_required", action: "auto_top_up", methods: ["email"] });
+		const { rpcCalls } = autoTopUpRequest(added, true);
+		expect((await put({ enabled: true, topUpAmount: 20_000_000_000 }, withSession)).status).toBe(200);
+		expect(rpcCalls).toHaveLength(1);
 	});
 
 	it("always lets it be turned off", async () => {

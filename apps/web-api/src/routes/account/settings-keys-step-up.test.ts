@@ -70,7 +70,7 @@ describe("key routes when the person asked to confirm first", () => {
 	});
 
 	it("asks accounts with an authenticator app for it, and never checks an emailed code", async () => {
-		mocks.state.user = { sessionId: SESSION, factors: [{ id: "f", factor_type: "totp", status: "verified" }] };
+		mocks.state.user = { sessionId: SESSION, factors: [{ id: "f", factor_type: "totp", status: "verified", created_at: "2026-01-01T00:00:00Z" }] };
 		mocks.state.grant = true;
 		const response = await call("DELETE", "/keys/key-1");
 		expect(await response.json()).toMatchObject({ error: "step_up_required", methods: ["totp"] });
@@ -98,11 +98,19 @@ describe("requireStepUp", () => {
 	const client = (required: unknown, grant = false, error: unknown = null) => ({
 		rpc: async (name: string) => name === "step_up_required" ? { data: required, error } : { data: grant, error: null },
 	});
-	const totp = [{ id: "f", factor_type: "totp", status: "verified" }];
+	const totp = [{ id: "f", factor_type: "totp", status: "verified", created_at: "2026-01-01T00:00:00Z" }];
 
 	it("accepts an authenticator code from the last 10 minutes, not older", async () => {
 		expect(await requireStepUp({ client: client(true), user: user({ factors: totp, latestTotpAt: now() - 9 * 60 }), workspaceId: "w", action: "api_keys" })).toBeNull();
 		expect(await requireStepUp({ client: client(true), user: user({ factors: totp, latestTotpAt: now() - 11 * 60 }), workspaceId: "w", action: "api_keys" })).toMatchObject({ methods: ["totp"] });
+	});
+
+	it("asks by email while the authenticator is under a day old, and ignores its codes", async () => {
+		const added = [{ id: "f", factor_type: "totp", status: "verified", created_at: new Date(Date.now() - 3_600_000).toISOString() }];
+		expect(await requireStepUp({ client: client(true), user: user({ factors: added, latestTotpAt: now() - 60 }), workspaceId: "w", action: "api_keys" })).toMatchObject({ methods: ["email"] });
+		expect(await requireStepUp({ client: client(true, true), user: user({ factors: added }), workspaceId: "w", action: "api_keys" })).toBeNull();
+		// A second, new authenticator on an account with an old one: the same.
+		expect(await requireStepUp({ client: client(true), user: user({ factors: [...totp, ...added], latestTotpAt: now() - 60 }), workspaceId: "w", action: "api_keys" })).toMatchObject({ methods: ["email"] });
 	});
 
 	it("needs a session to accept an emailed code", async () => {
