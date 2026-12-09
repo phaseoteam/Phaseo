@@ -41,7 +41,7 @@ export function fixtureModels(now = Date.now()) {
 /**
  * Seeds `<profile>/workspace/workspace.sqlite`. Options: `demo` (chats talk to the stand-in gateway on `gatewayPort`),
  * `gateway` (another gateway URL), `repo` (a real checkout as a project), `stress` (chats of history to add),
- * `transcripts` ({ claude, codex } folders), `now` (the clock the fixtures are dated from).
+ * `transcripts` ({ claude, codex } folders), `now` (the clock the fixtures are dated from), `images` (a chat whose reply shows an image).
  */
 export async function seedPreviewWorkspace(profile, options = {}) {
 	const demo = Boolean(options.demo), now = options.now ?? Date.now();
@@ -116,6 +116,11 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 	task("french", { title: "Translate onboarding email to French", model: "google/gemini-3.5-flash", age: 60 * 50, group: sdk });
 	task("pgvector", { title: "Explain pgvector index options", age: 60 * 24 * 4 });
 	task("offsite", { title: "Plan a Lisbon offsite agenda", model: "openai/gpt-6", age: 60 * 24 * 12 });
+	if (options.images) {
+		const bars = [38, 64, 52, 88, 71].map((height, index) => `<rect x="${40 + index * 64}" y="${200 - height * 2}" width="40" height="${height * 2}" rx="4" fill="#6d8cf5"/>`).join("");
+		const chart = `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240"><rect width="400" height="240" fill="#f7f7f8"/>${bars}<line x1="24" y1="200" x2="376" y2="200" stroke="#9a9aa2"/></svg>`).toString("base64")}`;
+		task("chart", { title: "Sketch weekly usage chart", age: 8, messages: [user("c1", "Sketch a bar chart of last week's requests per day.", 9, 5), reply("c2", `Here is the chart:\n\n![Weekly requests](${chart})\n\nThursday was the busiest day.`, 8)] });
+	}
 
 	// --stress[=chats] adds a year of history (default 2,000 chats, a tenth archived) and four very long chats, to check loading times.
 	const stress = options.stress ?? 0;

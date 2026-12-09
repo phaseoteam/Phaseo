@@ -16,6 +16,7 @@ import { errorText, useWorkspace } from "../app/workspace";
 import { useSelectedTask } from "../lib/useSelectedTask";
 import { usePersistedState } from "../lib/persistedState";
 import { nextInSidebar, sidebarOrder } from "../lib/sidebarOrder";
+import { attachmentLimitBytes, fileMentionLabel, readsLocalFiles, sortDroppedFiles } from "../../shared/attachmentLimits";
 import { focusSideChatWhenOpened, messageDraftsKey, readDrafts, sideChatDraft, withDraft, writeTaskDraft } from "./taskDrafts";
 import { rememberModel, type ModelSelection } from "../lib/modelPreferences";
 import { cn } from "../lib/utils";
@@ -351,21 +352,25 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 		return false;
 	}
 	const attachmentChips = (attachments: Attachment[]) => editor.insert(attachments.map(attachment => ({ kind: "attachment" as const, ref: attachment.id, label: attachment.name })));
+	/** Files over the attachment limit, named by path for the agent to read from disk (Code and Plan chats). */
+	const pathChips = (paths: readonly string[]) => editor.insert(paths.map(path => ({ kind: "file" as const, ref: path, label: fileMentionLabel(path) })));
 	async function attach() {
 		if (!api || uploading) return;
 		setUploading(true);
-		try { const result = await api.chooseAttachments(task.id); attachmentChips(result.attachments); if (result.errors.length) setError(result.errors.join("\n")); }
+		try { const result = await api.chooseAttachments(task.id); attachmentChips(result.attachments); pathChips(result.paths ?? []); if (result.errors.length) setError(result.errors.join("\n")); }
 		catch (reason) { setError(errorText(reason)); } finally { setUploading(false); }
 	}
 	/** Pasted or dropped files upload straight away and land at the caret: images, PDFs and text, as Attach files takes. */
 	async function upload(files: File[]) {
 		if (!api || task.archived) return;
-		const errors: string[] = [];
+		// A file over the limit goes in as its path where the agent can read it from disk.
+		const sorted = sortDroppedFiles(files, readsLocalFiles(task), file => window.phaseoDesktop?.pathForFile?.(file) ?? "");
+		const errors = sorted.errors;
+		pathChips(sorted.paths);
 		setUploading(true);
 		try {
-			for (const file of files) {
+			for (const file of sorted.files) {
 				// The main process decides by content; the browser's type is often empty for text and code files.
-				if (file.size > 10 * 1024 * 1024) { errors.push(`${file.name} is larger than 10 MB.`); continue; }
 				try { attachmentChips([await api.pasteFile(task.id, file.name || "Pasted file", new Uint8Array(await file.arrayBuffer()))]); }
 				catch (reason) { errors.push(`${file.name || "Pasted file"}: ${errorText(reason)}`); }
 			}
@@ -375,7 +380,7 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 	/** A drawn-on image uploads as a new attachment and its chips point at it; the original is left out of the message. */
 	async function attachAnnotated(image: Mention, file: File) {
 		if (!api || task.archived) return false;
-		if (file.size > 10 * 1024 * 1024) { setError(`The drawn-on ${file.name} is larger than 10 MB.`); return false; }
+		if (file.size > attachmentLimitBytes) { setError(`The drawn-on ${file.name} is larger than 10 MB.`); return false; }
 		try {
 			const attachment = await api.pasteFile(task.id, file.name, new Uint8Array(await file.arrayBuffer()));
 			editor.replace(image.ref, { kind: "attachment", ref: attachment.id, label: attachment.name });

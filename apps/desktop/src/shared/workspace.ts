@@ -382,7 +382,8 @@ export type WorkspaceApi = {
 	pasteImage: (taskId: string, name: string, bytes: Uint8Array) => Promise<Attachment>;
 	/** A dropped or pasted file, or a long paste: an image, audio, video, a PDF or UTF-8 text, as Attach files accepts. */
 	pasteFile: (taskId: string, name: string, bytes: Uint8Array) => Promise<Attachment>;
-	chooseAttachments: (taskId: string) => Promise<{ attachments: Attachment[]; errors: string[] }>;
+	/** `paths`: files over the attachment limit, for the message to name by path (Code and Plan chats only). */
+	chooseAttachments: (taskId: string) => Promise<{ attachments: Attachment[]; errors: string[]; paths?: string[] }>;
 	exportTask: (taskId: string, format: "markdown" | "json") => Promise<boolean>;
 	importTask: (configuration: Extract<WorkspaceCommand, { type: "create-task" }>) => Promise<{ workspace: WorkspaceOverview; taskId: string } | undefined>;
 	/** Claude Code and Codex conversations from the last 30 days on this computer. */

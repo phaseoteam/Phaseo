@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { PhaseoDesktopApi } from "../shared/desktop";
 import type { UsagePeriod } from "../shared/usageLedger";
 
@@ -278,6 +278,7 @@ const desktopApi: PhaseoDesktopApi = {
 		return () => ipcRenderer.removeListener("desktop:update-state", subscription);
 	},
 	openExternal: (url) => ipcRenderer.invoke("desktop:open-external", url),
+	pathForFile: file => { try { return webUtils.getPathForFile(file); } catch { return ""; } },
 	setBadge: (count, overlay) => ipcRenderer.invoke("desktop:set-badge", count, overlay),
 };
 

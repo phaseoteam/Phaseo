@@ -2,7 +2,7 @@
 // Usage: pnpm run build && electron scripts/ui-preview.mjs [--out=dir] [--theme=dark|light] [--states=a,b]
 // With --demo the window stays open on the fixture workspace, chats stream canned
 // replies from a local stand-in for the gateway, and DevTools listens on port 9333.
-import { app, BrowserWindow, ipcMain, nativeTheme } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from "electron";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -163,6 +163,8 @@ await seedPreviewWorkspace(profile, {
 	groups: process.argv.includes("--groups"),
 	// --claude-transcripts <folder> and --codex-transcripts <folder> add transcript folders, as Settings' Usage sources would.
 	transcripts: { claude: argument("claude-transcripts", ""), codex: argument("codex-transcripts", "") },
+	// --images adds a chat whose reply shows an image, for the image viewer.
+	images: process.argv.includes("--images"),
 	now,
 });
 const at = minutes => new Date(now - minutes * 60_000).toISOString();
@@ -170,6 +172,9 @@ const models = fixtureModels(now);
 
 await import("../dist/main/index.mjs");
 const replace = (channel, handler) => { ipcMain.removeHandler(channel); ipcMain.handle(channel, handler); };
+// A state's `pick` answers the next file pickers (Attach files), since the native dialog can't be driven.
+const picks = [], showOpenDialog = dialog.showOpenDialog.bind(dialog);
+dialog.showOpenDialog = async (...args) => picks.length ? { canceled: false, filePaths: picks.splice(0) } : showOpenDialog(...args);
 
 app.whenReady().then(async () => {
 	nativeTheme.themeSource = theme;
@@ -262,6 +267,23 @@ app.whenReady().then(async () => {
 	// Usage's Limits view on the rings' sample limits, and the foot of the month view (what got done and where it went).
 	states["usage-limits"] = { storage: { ...states.rings.storage, "phaseo.desktop.usageView": "limits" }, script: `(async () => { for (let tries = 0; tries < 20 && !document.querySelector('[data-usage-page]'); tries++) { document.querySelector('aside button[aria-label="Usage"]')?.click(); await new Promise(resolve => setTimeout(resolve, 250)); } await new Promise(resolve => setTimeout(resolve, 1500)); })()` };
 	states["usage-foot"] = { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.usagePeriod": "30d", "phaseo.desktop.usageView": "cost" }, script: `(async () => { document.querySelector('aside button[aria-label="Usage"]')?.click(); await new Promise(resolve => setTimeout(resolve, 1200)); document.querySelector('[data-usage-page] [data-slot="scroll-area-viewport"]')?.scrollTo(0, 100000); })()` };
+	// Chat polish: Ask in side chat, Connect a provider, send and next, big files and Add to chat.
+	const wait = "const wait = ms => new Promise(r => setTimeout(r, ms));";
+	const selectReply = "const node = document.querySelector('[data-quote] p'); const range = document.createRange(); range.selectNodeContents(node); getSelection().removeAllRanges(); getSelection().addRange(range);";
+	const clickText = text => `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(text)})?.click();`;
+	const bigFile = path.join(profile, "session-recording.mov");
+	writeFileSync(bigFile, Buffer.alloc(11 * 1024 * 1024));
+	Object.assign(states, {
+		"ask-side-chat": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("pricing") }, script: `(async () => { ${wait} await wait(300); ${selectReply} await wait(300); })()` },
+		"ask-side-chat-open": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("pricing") }, script: `(async () => { ${wait} await wait(300); ${selectReply} await wait(300); ${clickText("Ask in side chat")} await wait(1800); document.execCommand("insertText", false, "Does that include cached input?"); await wait(300); })()` },
+		"model-search-none": { storage: { "phaseo.desktop.workspaceMode": "chat" }, script: `(async () => { document.querySelector('[aria-label="Choose model"]').click(); await new Promise(r => setTimeout(r, 400)); const input = document.querySelector('[aria-label="Search models"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, 'zzqx'); input.dispatchEvent(new Event('input', { bubbles: true })); })()` },
+		"shortcut-send-next": { storage: { "phaseo.desktop.workspaceMode": "code" }, script: `(async () => { ${wait} document.querySelector('[aria-label="Settings"]').click(); await wait(800); ${clickText("Keyboard shortcuts")} await wait(800); const input = document.querySelector('[aria-label="Search keybindings"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, 'send'); input.dispatchEvent(new Event('input', { bubbles: true })); await wait(400); })()` },
+		"file-add-to-chat": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("ci") }, script: `(async () => { ${wait} window.dispatchEvent(new CustomEvent("phaseo:open-project-file", { detail: { projectId: "phaseo", path: "src/usage.ts" } })); await wait(1500); document.querySelector('button[aria-label="Add to chat"]')?.click(); await wait(500); })()` },
+		"file-tree-menu": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("ci") }, script: `(async () => { ${wait} window.dispatchEvent(new CustomEvent("phaseo:open-project-file", { detail: { projectId: "phaseo", path: "src/usage.ts" } })); await wait(1500); const row = document.querySelector('[role=treeitem][title="README.md"]'); const r = row.getBoundingClientRect(); row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.x + 30, clientY: r.y + r.height / 2 })); await wait(500); })()` },
+		"image-add-to-chat": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("chart") }, script: `(async () => { ${wait} await wait(500); document.querySelector('button[aria-label^="Open image"]')?.click(); await wait(600); })()` },
+		"big-file-chat": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("pricing") }, script: `(async () => { ${wait} await wait(300); window.dispatchEvent(new CustomEvent("phaseo:composer-attach", { detail: { files: [new File([new Uint8Array(11 * 1024 * 1024)], "session-recording.mov")] } })); await wait(800); })()` },
+		"big-file-code": { pick: [bigFile], storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("ci") }, script: `(async () => { ${wait} await wait(300); document.querySelector('button[aria-label="Attach files"]').click(); await wait(1200); document.execCommand("insertText", false, " What happens in the first minute?"); await wait(300); })()` },
+	});
 	// Captures never read real subscriptions: limits count as just checked with none found, so the rings stay idle.
 	// The first page may already have started a check; one reload with this in place leaves nothing in flight.
 	const noLimits = { "phaseo.desktop.usageLimits": { checkedAt: Date.now(), statuses: {}, hubs: [], snapshots: {} } };
@@ -272,6 +294,7 @@ app.whenReady().then(async () => {
 		if (only.length && !only.includes(name)) continue;
 		// What workspace rules hide (from /v1/models/me), only in the states that show it.
 		replace("workspace:model-access", () => state.access);
+		picks.splice(0, picks.length, ...state.pick ?? []);
 		await run(`localStorage.clear(); ${Object.entries({ ...noLimits, ...state.storage }).map(([key, value]) => `localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))});`).join(" ")}`);
 		window.webContents.reload();
 		await new Promise(resolve => window.webContents.once("did-finish-load", resolve));
