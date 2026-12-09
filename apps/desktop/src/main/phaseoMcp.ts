@@ -73,10 +73,10 @@ async function startServer(connection: McpConnection, cwd: string, setupSignal: 
   });
  }
  const open = () => connection.transport === "stdio"
-  ? new StdioClientTransport({ command: connection.executable, args: connection.arguments, cwd, env: { ...getDefaultEnvironment(), ELECTRON_RUN_AS_NODE: "1" }, stderr: "ignore", maxBufferSize: 2 * 1024 * 1024 })
+  ? new StdioClientTransport({ command: connection.executable, args: connection.arguments, cwd, env: { ...getDefaultEnvironment(), ELECTRON_RUN_AS_NODE: "1", ...connection.environment }, stderr: "ignore", maxBufferSize: 2 * 1024 * 1024 })
   : new StreamableHTTPClientTransport(new URL(connection.url), { requestInit: { headers: connection.headers } });
  // A server found to speak only the 2025 protocol isn't probed again (on stdio the probe starts it twice) until it fails.
- const eraKey = createHash("sha256").update(JSON.stringify(connection.transport === "stdio" ? [connection.executable, connection.arguments, cwd] : [connection.url, connection.headers])).digest("hex");
+ const eraKey = createHash("sha256").update(JSON.stringify(connection.transport === "stdio" ? [connection.executable, connection.arguments, cwd, connection.environment] : [connection.url, connection.headers])).digest("hex");
  let transport = open();
  try { await client.connect(transport, { signal: setupSignal, timeout: 30000, ...(legacyServers.has(eraKey) ? { prior: legacyPrior } : {}) }); }
  catch (error) {
@@ -139,7 +139,7 @@ function serverTools(server: Server, signal: AbortSignal) {
  return { tools, labels, promptServer };
 }
 
-const poolKey = (owner: string, connection: McpConnection, cwd: string) => createHash("sha256").update(JSON.stringify([owner, cwd, connection.id, connection.transport, connection.transport === "stdio" ? [connection.executable, connection.arguments] : [connection.url, connection.headers]])).digest("hex");
+const poolKey = (owner: string, connection: McpConnection, cwd: string) => createHash("sha256").update(JSON.stringify([owner, cwd, connection.id, connection.transport, connection.transport === "stdio" ? [connection.executable, connection.arguments, connection.environment] : [connection.url, connection.headers]])).digest("hex");
 
 async function connectServers(connections: McpConnection[], cwd: string, signal: AbortSignal, callbacks: AgentCallbacks | undefined, owner: string | undefined): Promise<PhaseoMcpSession> {
  if (signal.aborted) throw new AgentInputRejectedError("MCP setup cancelled. Your instruction was not submitted.");

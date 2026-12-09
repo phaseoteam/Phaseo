@@ -333,6 +333,10 @@ ipcMain.handle("workspace:mcp", (event, value: unknown) => {
 	if (!senderWindow(event)) throw new Error("Invalid MCP request.");
 	return workspaceRuntime.mcp(validateMcpCommand(value));
 });
+ipcMain.handle("workspace:agent-mcp-servers", event => {
+	if (!senderWindow(event)) throw new Error("Invalid MCP request.");
+	return workspaceRuntime.agentMcpServers();
+});
 ipcMain.handle("workspace:terminals", event => {
 	if (!senderWindow(event)) throw new Error("Invalid terminal request.");
 	return terminalService.get();

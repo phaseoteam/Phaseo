@@ -3,20 +3,24 @@ import type { SecretVault } from "./secretVault";
 
 type Vault = Pick<SecretVault, "available" | "get" | "set" | "remove">;
 type Store = { getMcpConnections(): McpConnection[]; saveMcp(connection: McpConnection): void };
-const secretId = (connectionId: string) => `mcp-headers-${connectionId}`;
-const unavailable = () => new Error("Secure credential storage is unavailable on this device, so MCP header values cannot be saved. Remove the headers or try again once it is available.");
-const headerNames = (connection: McpConnection | undefined) => connection?.transport === "http" ? connection.secretHeaders ?? [] : [];
+type Kind = "headers" | "environment";
+const kindOf = (connection: McpConnection): Kind => connection.transport === "http" ? "headers" : "environment";
+const secretId = (connectionId: string, kind: Kind = "headers") => kind === "headers" ? `mcp-headers-${connectionId}` : `mcp-environment-${connectionId}`;
+const unavailable = () => new Error("Secure credential storage is unavailable on this device, so MCP header and environment values cannot be saved. Remove them or try again once it is available.");
+/** The names whose values are in the vault: an HTTP server's headers, or a local server's environment variables. */
+const headerNames = (connection: McpConnection | undefined) => connection?.transport === "http" ? connection.secretHeaders ?? [] : connection?.transport === "stdio" ? connection.secretEnvironment ?? [] : [];
 const plaintext = (connection: McpConnection | undefined) => connection?.transport === "http" ? connection.headers ?? {} : {};
 
 /**
- * MCP HTTP header values (bearer tokens and the like) in the credential vault, one entry per connection. Settings keep
- * only the names (`secretHeaders`); main reads the values right before connecting.
+ * MCP HTTP header values (bearer tokens and the like) and local servers' environment values in the credential vault, one
+ * entry per connection. Settings keep only the names (`secretHeaders`, `secretEnvironment`); main reads the values right
+ * before connecting.
  */
 export class McpHeaderSecrets {
 	constructor(private readonly vault?: Vault) {}
-	private async read(connectionId: string): Promise<Record<string, string>> {
+	private async read(connectionId: string, kind: Kind = "headers"): Promise<Record<string, string>> {
 		if (!this.vault || !await this.vault.available()) throw unavailable();
-		try { return JSON.parse(await this.vault.get(secretId(connectionId))) as Record<string, string>; }
+		try { return JSON.parse(await this.vault.get(secretId(connectionId, kind))) as Record<string, string>; }
 		catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return {}; throw error; }
 	}
 
@@ -25,28 +29,32 @@ export class McpHeaderSecrets {
 	 * without a new value keeps the saved one. Refuses rather than store a value in plaintext.
 	 */
 	async save(connection: McpConnection, values: Record<string, string> = {}, previous?: McpConnection): Promise<McpConnection> {
-		const names = headerNames(connection), before = headerNames(previous), legacy = plaintext(previous);
-		const { headers: _headers, secretHeaders: _names, ...rest } = connection as McpConnection & { headers?: unknown; secretHeaders?: unknown };
-		const stored = (connection.transport === "http" && names.length ? { ...rest, secretHeaders: [...names] } : rest) as McpConnection;
-		for (const name of names) if (values[name] === undefined && !before.includes(name) && legacy[name] === undefined) throw new Error(`Enter a value for the ${name} header.`);
+		const kind = kindOf(connection), sameKind = previous && kindOf(previous) === kind ? previous : undefined;
+		// A server that changed between HTTP and a local process leaves its other values behind.
+		if (previous && !sameKind && headerNames(previous).length) this.vault?.remove(secretId(previous.id, kindOf(previous)));
+		const names = headerNames(connection), before = headerNames(sameKind), legacy = plaintext(sameKind);
+		const { headers: _headers, secretHeaders: _names, environment: _environment, secretEnvironment: _variables, ...rest } = connection as McpConnection & { headers?: unknown; secretHeaders?: unknown; environment?: unknown; secretEnvironment?: unknown };
+		const stored = (names.length ? { ...rest, [kind === "headers" ? "secretHeaders" : "secretEnvironment"]: [...names] } : rest) as McpConnection;
+		for (const name of names) if (values[name] === undefined && !before.includes(name) && legacy[name] === undefined) throw new Error(`Enter a value for the ${name} ${kind === "headers" ? "header" : "variable"}.`);
 		const unchanged = !Object.keys(values).length && !Object.keys(legacy).length && names.length === before.length && names.every(name => before.includes(name));
 		if (unchanged) return stored;
-		if (!names.length) { this.vault?.remove(secretId(connection.id)); return stored; }
+		if (!names.length) { this.vault?.remove(secretId(connection.id, kind)); return stored; }
 		if (!this.vault || !await this.vault.available()) throw unavailable();
-		const current = before.length ? await this.read(connection.id) : {};
-		await this.vault.set(secretId(connection.id), JSON.stringify(Object.fromEntries(names.map(name => [name, values[name] ?? current[name] ?? legacy[name]]))));
+		const current = before.length ? await this.read(connection.id, kind) : {};
+		await this.vault.set(secretId(connection.id, kind), JSON.stringify(Object.fromEntries(names.map(name => [name, values[name] ?? current[name] ?? legacy[name]]))));
 		return stored;
 	}
 
 	/** The connections with their header values, for connecting; those `wanted` rejects are returned as they are. */
 	resolve(connections: McpConnection[], wanted: (connection: McpConnection) => boolean = () => true): Promise<McpConnection[]> {
 		return Promise.all(connections.map(async connection => {
-			const names = headerNames(connection);
-			if (connection.transport !== "http" || !names.length || !wanted(connection)) return connection;
-			const lost = new Error(`The saved headers for MCP server “${connection.name}” could not be read. Enter them again in Settings → MCP servers.`);
-			const values = await this.read(connection.id).catch(error => { throw error instanceof Error && error.message === unavailable().message ? error : lost; });
+			const names = headerNames(connection), kind = kindOf(connection);
+			if (!names.length || !wanted(connection)) return connection;
+			const lost = new Error(`The saved ${kind === "headers" ? "headers" : "environment variables"} for MCP server “${connection.name}” could not be read. Enter them again in Settings → MCP servers.`);
+			const values = await this.read(connection.id, kind).catch(error => { throw error instanceof Error && error.message === unavailable().message ? error : lost; });
 			if (names.some(name => typeof values[name] !== "string")) throw lost;
-			return { ...connection, headers: { ...connection.headers, ...Object.fromEntries(names.map(name => [name, values[name]])) } };
+			const filled = Object.fromEntries(names.map(name => [name, values[name]!]));
+			return connection.transport === "http" ? { ...connection, headers: { ...connection.headers, ...filled } } : { ...connection, environment: { ...connection.environment, ...filled } };
 		}));
 	}
 

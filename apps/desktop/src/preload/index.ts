@@ -106,6 +106,7 @@ const desktopApi: PhaseoDesktopApi = {
 		cancelAgentInstall: () => ipcRenderer.invoke("workspace:cancel-agent-install"),
 		checkAgent: id => ipcRenderer.invoke("workspace:check-agent", id),
 		mcp: command => ipcRenderer.invoke("workspace:mcp", command),
+		agentMcpServers: () => ipcRenderer.invoke("workspace:agent-mcp-servers"),
 		models: (harness, accountId, projectId) => ipcRenderer.invoke("workspace:models", harness, accountId, projectId),
 		modelAccess: accountId => ipcRenderer.invoke("workspace:model-access", accountId),
 		refreshModels: (harness, accountId) => ipcRenderer.invoke("workspace:refresh-models", harness, accountId),

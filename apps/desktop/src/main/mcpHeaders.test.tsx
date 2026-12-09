@@ -86,6 +86,6 @@ describe("MCP header secrets", () => {
 
 	it("shows saved header names without values", () => {
 		const html = renderToStaticMarkup(<HeaderFields value={[{ name: "Authorization", value: "", saved: true }, { name: "X-Team", value: "", saved: false }]} onChange={() => {}} />);
-		expect(html).toContain("Authorization"); expect(html).toContain("Saved · type to replace"); expect(html).toContain('type="password"');
+		expect(html).toContain("Authorization"); expect(html).toContain("Saved, type to replace"); expect(html).toContain('type="password"');
 	});
 });
