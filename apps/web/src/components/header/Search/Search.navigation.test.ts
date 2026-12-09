@@ -17,6 +17,8 @@ describe("global search navigation", () => {
 		expect(disabled).not.toContain("/games");
 		expect(disabled).not.toContain("/settings/classifiers");
 		expect(isSearchDestinationEnabled("/settings/classifiers/new", DEFAULT_SEARCH_CAPABILITIES)).toBe(false);
+		expect(isSearchDestinationEnabled("/settings/account/sessions", DEFAULT_SEARCH_CAPABILITIES)).toBe(false);
+		expect(isSearchDestinationEnabled("/settings/account/sessions", { ...DEFAULT_SEARCH_CAPABILITIES, accountSessions: true })).toBe(true);
 		expect(getGlobalNavigationItems({ ...DEFAULT_SEARCH_CAPABILITIES, classifiers: true }).map((item) => item.href)).toContain("/settings/classifiers");
 		// The palette filters its actions the same way, so "Create a classifier" is hidden too.
 		const createClassifier = GLOBAL_ACTION_ITEMS.find((item) => item.id === "action-create-classifier");

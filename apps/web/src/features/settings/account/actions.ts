@@ -666,8 +666,10 @@ export const unenrollMFAAction = createServerFn({ method: "POST" })
         }
 
         // Removing two-factor sign-in is a credential change too: end the other sessions and app
-        // grants, so a session someone else holds can't carry on without it.
-        await revokeOtherSessionsAndGrants(supabase, user.id)
+        // grants, so a session someone else holds can't carry on without it. Rolled out with the
+        // Sessions page (Statsig gate account_sessions).
+        const { accountSessionsEnabled } = await import('@/lib/flags')
+        if (await accountSessionsEnabled()) await revokeOtherSessionsAndGrants(supabase, user.id)
 
     	return { success: true }
     });

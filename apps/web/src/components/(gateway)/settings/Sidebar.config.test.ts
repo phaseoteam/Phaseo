@@ -91,6 +91,12 @@ describe("settings sidebar navigation", () => {
 		expect(keys(false).find((item) => item.href === "/settings/keys")?.children?.map((child) => child.label)).toEqual(["Keys", "Key Security"]);
 	});
 
+	it("lists Sessions under Account only while the account_sessions gate is on", () => {
+		const account = (showAccountSessions: boolean) => getSettingsSidebar({ showAccountSessions }).flatMap((group) => group.items).find((item) => item.href === "/settings/account");
+		expect(account(true)?.children?.some((child) => child.href === "/settings/account/sessions")).toBe(true);
+		expect(account(false)?.children?.some((child) => child.href === "/settings/account/sessions")).toBe(false);
+	});
+
 	it("exposes Auto Routing within the Routing section", () => {
 		const active = getActiveSettingsNav("/settings/routing/auto", { showAutoRouting: true });
 		expect(active?.item.label).toBe("Routing");

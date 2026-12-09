@@ -18,12 +18,13 @@ const loadShellData = createServerFn({ method: "GET" })
 			import("@/i18n/settings-navigation-messages"),
 			import("@/components/(gateway)/settings/Sidebar.labels"),
 		]);
-		const [account, autoRouting, classifiers, workloadIdentity, slackAgent, enterprise, webhooks, video, realtime, games, messages, navigationMessages] = await Promise.all([
+		const [account, autoRouting, classifiers, workloadIdentity, slackAgent, accountSessions, enterprise, webhooks, video, realtime, games, messages, navigationMessages] = await Promise.all([
 			getHeaderAccountData(),
 			flags.autoRoutingFlag().catch(() => false),
 			flags.requestClassifiersFlag().catch(() => false),
 			flags.workloadIdentityFlag().catch(() => false),
 			flags.slackAgentSettingsEnabled().catch(() => false),
+			flags.accountSessionsEnabled(),
 			flags.enterpriseSelfServePreviewEnabled().catch(() => false),
 			flags.webhookSettingsEnabled().catch(() => false),
 			flags.videoApiFlag().catch(() => false),
@@ -34,7 +35,7 @@ const loadShellData = createServerFn({ method: "GET" })
 		]);
 		return {
 			account,
-			capabilities: { autoRouting, classifiers, workloadIdentity, slackAgent, enterprise, webhooks, video, realtime, games, oauthApps: isThirdPartyOAuthEnabled() },
+			capabilities: { autoRouting, classifiers, workloadIdentity, slackAgent, accountSessions, enterprise, webhooks, video, realtime, games, oauthApps: isThirdPartyOAuthEnabled() },
 			settingsNavigationCopy: getSettingsNavigationCopy(navigationMessages, messages.SettingsUI.sidebarNew),
 		};
 	});

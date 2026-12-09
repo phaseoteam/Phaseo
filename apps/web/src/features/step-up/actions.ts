@@ -12,6 +12,7 @@ import { emailConfirms, generateStepUpCode, sessionIdFromClaims, stepUpCodeHash,
 import { authenticatorConfirms, isStepUpAction, normaliseStepUpActions, type StepUpAction, type StepUpRefusalAction } from "@/lib/stepUp/stepUpActions";
 import { sendStepUpEmail } from "@/lib/server/stepUp/stepUpEmail";
 import { hashDeviceId, readRequestRiskContext } from "@/lib/server/purchaseRisk/requestContext";
+import { accountSessionsEnabled } from "@/lib/flags";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE = /^[0-9]{6}$/;
@@ -125,7 +126,8 @@ function requestCity(request: Request | null): string | null {
 /**
  * Records this browser for the account's device history and for the signed-in session it is using
  * (the Sessions page), and queues a "new sign-in" email for a browser the account has never used.
- * The browser calls it at most every 10 minutes.
+ * Without the Statsig gate account_sessions it only records the device history, as before. The
+ * browser calls it every 10 minutes with the gate, and once a day without.
  */
 export const recordDeviceSeen = createServerFn({ method: "POST" })
 	.middleware([serverAction])
@@ -140,8 +142,9 @@ export const recordDeviceSeen = createServerFn({ method: "POST" })
 		const deviceHash = await hashDeviceId(context.deviceId);
 		const { data: claims } = await supabase.auth.getClaims();
 		const sessionId = sessionIdFromClaims((claims?.claims ?? null) as Record<string, unknown> | null);
+		const sessions = sessionId !== null && await accountSessionsEnabled();
 		const admin = createAdminClient();
-		const { error } = sessionId
+		const { error } = sessions
 			? await admin.rpc("session_device_seen", {
 				p_user_id: user.id,
 				p_session_id: sessionId,

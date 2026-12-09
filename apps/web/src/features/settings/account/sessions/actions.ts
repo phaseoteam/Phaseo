@@ -7,6 +7,7 @@ import { serverAction } from "@/lib/serverFn/actionMiddleware";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { sessionIdFromClaims } from "@/lib/server/stepUp/stepUp";
+import { accountSessionsEnabled } from "@/lib/flags";
 
 export type AccountSession = {
 	id: string;
@@ -57,6 +58,7 @@ export function toAccountSessions(rows: SessionRow[], currentSessionId: string |
 }
 
 async function signedInSession() {
+	if (!(await accountSessionsEnabled())) throw new Error("Sessions aren't available yet");
 	const supabase = await createClient();
 	// getUser asks Supabase Auth, which also checks that this session still exists.
 	const { data: { user } } = await supabase.auth.getUser();

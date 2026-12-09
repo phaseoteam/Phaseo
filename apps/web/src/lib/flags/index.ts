@@ -13,6 +13,7 @@ import {
 	MODEL_SUCCESSOR_REDIRECT_GATE,
 	WORKLOAD_IDENTITY_GATE,
 	SLACK_AGENT_GATE,
+	ACCOUNT_SESSIONS_GATE,
 	PRESET_EXPERIMENTS_GATE,
 	SAML_SSO_GATE,
 	CATALOGUE_GAMES_PREVIEW_GATE,
@@ -77,6 +78,16 @@ export const modelSuccessorRedirectFlag = statsigGate(MODEL_SUCCESSOR_REDIRECT_G
 export const workloadIdentityFlag = statsigGate(WORKLOAD_IDENTITY_GATE, identifyWorkspaceOwner);
 
 export const slackAgentFlag = statsigGate(SLACK_AGENT_GATE);
+
+export const accountSessionsFlag = statsigGate(ACCOUNT_SESSIONS_GATE);
+
+/**
+ * Settings → Account → Sessions, recording which browser each session uses, the new sign-in email
+ * and signing out other sessions when two-step sign-in is removed. A failed check is a no.
+ */
+export async function accountSessionsEnabled(): Promise<boolean> {
+	return accountSessionsFlag().catch(() => false);
+}
 
 /**
  * Settings → Slack stays hidden until the hosted Slack app exists. Phaseo admins
