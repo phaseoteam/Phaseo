@@ -191,7 +191,9 @@
 		"sharedWorkspaceRequired": "La identidad empresarial se configura por espacio de trabajo compartido, no en tu espacio de trabajo personal.",
 		"membersCount": "miembros de {count}",
 		"feedbackBroadcastPrompt": "Cuéntanos qué falta o qué resulta confuso en los destinos de difusión.",
-		"feedbackDynamicRoutesPrompt": "Cuéntanos qué falta o qué resulta confuso en Dynamic Routes."
+		"feedbackDynamicRoutesPrompt": "Cuéntanos qué falta o qué resulta confuso en Dynamic Routes.",
+		"sessions": "Sesiones",
+		"sessionsDescription": "Consulta dónde has iniciado sesión y cierra la sesión en los dispositivos que no reconozcas."
 	},
 	"labels": {
 		"save": "Guardar",
@@ -8438,5 +8440,33 @@
 			"saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
 			"loadFailed": "No se pudo cargar esta configuración. Actualiza la página para volver a intentarlo."
 		}
+	},
+	"sessions": {
+		"title": "Dispositivos con sesión iniciada",
+		"description": "Todos los navegadores con sesión iniciada en tu cuenta. Cierra la sesión en los que no reconozcas y después cambia tu contraseña.",
+		"thisDevice": "Este dispositivo",
+		"activeNow": "Activo ahora.",
+		"lastActive": "Última actividad {time}.",
+		"signedIn": "Sesión iniciada el {date}.",
+		"twoFactor": "Con inicio de sesión en dos pasos.",
+		"unknownDevice": "Navegador desconocido",
+		"unknownLocation": "Ubicación desconocida",
+		"browserOnOs": "{browser} en {os}",
+		"cityCountry": "{city}, {country}",
+		"signOut": "Cerrar sesión",
+		"signingOut": "Cerrando sesión…",
+		"signOutOthers": "Cerrar sesión en los demás dispositivos",
+		"signOutOthersConfirmTitle": "¿Cerrar sesión en los demás dispositivos?",
+		"signOutOthersConfirmBody": "Se cerrará la sesión de tu cuenta en {count, plural, one {# navegador más} other {# navegadores más}}. La CLI y las aplicaciones conectadas siguen con la sesión iniciada; gestiónalas en Aplicaciones conectadas.",
+		"cancel": "Cancelar",
+		"signedOut": "Se cerró la sesión en ese dispositivo.",
+		"signedOutOthers": "{count, plural, =0 {No había otros dispositivos con sesión iniciada.} one {Se cerró la sesión en # dispositivo más.} other {Se cerró la sesión en # dispositivos más.}}",
+		"failed": "No se pudo cerrar la sesión. Vuelve a intentarlo.",
+		"loadFailed": "No se pudieron cargar tus dispositivos. Actualiza la página para volver a intentarlo.",
+		"onlyThisDevice": "Solo tienes la sesión iniciada en este dispositivo.",
+		"appsTitle": "CLI y aplicaciones",
+		"appsDescription": "{count, plural, =0 {No hay ninguna CLI, app de escritorio ni aplicación conectada con sesión iniciada.} one {# inicio de sesión de CLI, escritorio o aplicación puede usar tu cuenta.} other {# inicios de sesión de CLI, escritorio o aplicaciones pueden usar tu cuenta.}}",
+		"manageApps": "Gestionar aplicaciones conectadas",
+		"note": "Un dispositivo en el que cierres la sesión puede seguir con ella iniciada hasta una hora, hasta que caduque. Te avisamos por correo cuando inicia sesión un navegador que no has usado antes."
 	}
 }

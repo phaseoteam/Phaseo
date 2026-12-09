@@ -36,12 +36,18 @@ export function collectRiskSignals(dialogOpenedAt: number | null) {
 	};
 }
 
-/** True once a day per browser and account: time to record the device again. */
-export function shouldRecordDevice(userId: string, now = new Date()): boolean {
-	const today = `${userId}:${now.toISOString().slice(0, 10)}`;
+/** How often a signed-in page records the browser: often enough for "last active" on the Sessions page. */
+export const DEVICE_RECORD_INTERVAL_MS = 10 * 60 * 1000;
+
+/** Until the Sessions page is on for the account, the device history only needs a daily record. */
+export const DEVICE_RECORD_IDLE_MS = 24 * 60 * 60 * 1000;
+
+/** True at most every `intervalMs` per browser and account: time to record the device again. */
+export function shouldRecordDevice(userId: string, intervalMs = DEVICE_RECORD_INTERVAL_MS, now = new Date()): boolean {
 	try {
-		if (window.localStorage.getItem(SEEN_KEY) === today) return false;
-		window.localStorage.setItem(SEEN_KEY, today);
+		const [lastUser, lastAt] = String(window.localStorage.getItem(SEEN_KEY) ?? "").split("|");
+		if (lastUser === userId && now.getTime() - Number(lastAt) < intervalMs) return false;
+		window.localStorage.setItem(SEEN_KEY, `${userId}|${now.getTime()}`);
 		return true;
 	} catch {
 		return false;

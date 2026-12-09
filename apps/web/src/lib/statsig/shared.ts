@@ -36,6 +36,9 @@ export const WORKLOAD_IDENTITY_GATE =
 	process.env.PUBLIC_STATSIG_WORKLOAD_IDENTITY_GATE ?? "gateway_workload_identity";
 export const SLACK_AGENT_GATE =
 	process.env.PUBLIC_STATSIG_SLACK_AGENT_GATE ?? "slack_agent";
+// The Sessions page, session device tracking and new sign-in emails (apps/web only).
+export const ACCOUNT_SESSIONS_GATE =
+	process.env.PUBLIC_STATSIG_ACCOUNT_SESSIONS_GATE ?? "account_sessions";
 export const PRESET_EXPERIMENTS_GATE =
 	process.env.PUBLIC_STATSIG_PRESET_EXPERIMENTS_GATE ?? "preset_experiments";
 export const SAML_SSO_GATE =

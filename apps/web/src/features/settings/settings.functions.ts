@@ -15,13 +15,14 @@ const loadSettingsLayout = createServerFn({ method: "GET" }).handler(async () =>
 	const initialData = await fetchSettingsLayoutInitialData();
 	const account = await getServerAccountContext();
 	if (!initialData.signedIn) return { signedIn: false as const };
-	const [showWebhooks, showEnterprise, showAutoRouting, showClassifiers, showSlackAgent, showWorkloadIdentity] = await Promise.all([
+	const [showWebhooks, showEnterprise, showAutoRouting, showClassifiers, showSlackAgent, showWorkloadIdentity, showAccountSessions] = await Promise.all([
 		flags.webhookSettingsEnabled(),
 		flags.enterpriseSelfServePreviewEnabled(),
 		flags.autoRoutingFlag(),
 		flags.requestClassifiersFlag().catch(() => false),
 		flags.slackAgentSettingsEnabled(),
 		flags.workloadIdentityFlag().catch(() => false),
+		flags.accountSessionsEnabled(),
 	]);
 	const { isThirdPartyOAuthEnabled } = await import("@/lib/oauth/thirdPartyOAuth");
 	return {
@@ -36,6 +37,7 @@ const loadSettingsLayout = createServerFn({ method: "GET" }).handler(async () =>
 		showClassifiers,
 		showSlackAgent,
 		showWorkloadIdentity,
+		showAccountSessions,
 		showOAuthApps: isThirdPartyOAuthEnabled(),
 		showInternal: initialData.accountContext?.isInternalAdmin === true,
 		providerMode: initialData.accountContext?.providerMode === true,
@@ -65,6 +67,7 @@ export const getSettingsInternalAdminStatus = createServerFn({ method: "GET" }).
 });
 
 const SETTINGS_FLAGS = [
+	"accountSessions",
 	"autoRouting",
 	"batchApi",
 	"enterpriseSelfServe",
@@ -90,6 +93,7 @@ export const getSettingsFlag = createServerFn({ method: "GET" })
 	.handler(async ({ data }) => {
 		const flags = await import("@/lib/flags");
 		const read: Record<SettingsFlag, () => Promise<boolean>> = {
+			accountSessions: () => flags.accountSessionsEnabled(),
 			autoRouting: () => flags.autoRoutingFlag(),
 			batchApi: () => flags.batchApiFlag(),
 			enterpriseSelfServe: () => flags.enterpriseSelfServePreviewEnabled(),

@@ -191,7 +191,9 @@
 		"sharedWorkspaceRequired": "Enterprise identity is configured per shared workspace, not on your personal workspace.",
 		"membersCount": "{count} members",
 		"feedbackBroadcastPrompt": "Tell us what is missing or confusing about Broadcast destinations.",
-		"feedbackDynamicRoutesPrompt": "Tell us what is missing or confusing about Dynamic Routes."
+		"feedbackDynamicRoutesPrompt": "Tell us what is missing or confusing about Dynamic Routes.",
+		"sessions": "Sessions",
+		"sessionsDescription": "See where you're signed in, and sign out of devices you don't recognise."
 	},
 	"labels": {
 		"save": "Save",
@@ -8438,5 +8440,33 @@
 			"saveFailed": "Couldn't save. Try again.",
 			"loadFailed": "Couldn't load these settings. Refresh the page to try again."
 		}
+	},
+	"sessions": {
+		"title": "Signed-in devices",
+		"description": "Every browser signed in to your account. Sign out of any you don't recognise, then change your password.",
+		"thisDevice": "This device",
+		"activeNow": "Active now.",
+		"lastActive": "Last active {time}.",
+		"signedIn": "Signed in {date}.",
+		"twoFactor": "Used two-factor sign-in.",
+		"unknownDevice": "Unknown browser",
+		"unknownLocation": "Unknown location",
+		"browserOnOs": "{browser} on {os}",
+		"cityCountry": "{city}, {country}",
+		"signOut": "Sign out",
+		"signingOut": "Signing out…",
+		"signOutOthers": "Sign out of all other devices",
+		"signOutOthersConfirmTitle": "Sign out of all other devices?",
+		"signOutOthersConfirmBody": "{count, plural, one {# other browser will be} other {# other browsers will be}} signed out of your account. The CLI and connected apps stay signed in; manage them under Connected Apps.",
+		"cancel": "Cancel",
+		"signedOut": "Signed out of that device.",
+		"signedOutOthers": "{count, plural, =0 {No other devices were signed in.} one {Signed out of # other device.} other {Signed out of # other devices.}}",
+		"failed": "Couldn't sign out. Try again.",
+		"loadFailed": "Couldn't load your devices. Refresh the page to try again.",
+		"onlyThisDevice": "You're only signed in on this device.",
+		"appsTitle": "CLI and apps",
+		"appsDescription": "{count, plural, =0 {No CLI, desktop app or connected app is signed in.} one {# CLI, desktop or app sign-in can use your account.} other {# CLI, desktop or app sign-ins can use your account.}}",
+		"manageApps": "Manage connected apps",
+		"note": "A device you sign out of can stay signed in for up to an hour, until its sign-in expires. We email you when a browser you haven't used before signs in."
 	}
 }

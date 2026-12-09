@@ -67,6 +67,7 @@ export type SettingsNavigationOptions = {
 	showClassifiers?: boolean;
 	showWorkloadIdentity?: boolean;
 	showSlackAgent?: boolean;
+	showAccountSessions?: boolean;
 	showInternal?: boolean;
 	showOAuthApps?: boolean;
 	providerMode?: boolean;
@@ -98,6 +99,7 @@ const BASE_SETTINGS_SIDEBAR: NavGroup[] = [
 				children: [
 					{ href: "/settings/account/details", label: "Details" },
 					{ href: "/settings/account/mfa", label: "MFA" },
+					{ href: "/settings/account/sessions", label: "Sessions" },
 					{ href: "/settings/authorized-apps", label: "Connected Apps" },
 					{ href: "/settings/account/danger", label: "Danger Zone" },
 				],
@@ -375,6 +377,7 @@ export function getSettingsSidebar(options?: SettingsNavigationOptions): NavGrou
 	const showClassifiers = options?.showClassifiers ?? false;
 	const showWorkloadIdentity = options?.showWorkloadIdentity ?? false;
 	const showSlackAgent = options?.showSlackAgent ?? false;
+	const showAccountSessions = options?.showAccountSessions ?? false;
 	const showInternal = options?.showInternal ?? false;
 	const groups = BASE_SETTINGS_SIDEBAR.map((group) => ({
 		...group,
@@ -394,7 +397,8 @@ export function getSettingsSidebar(options?: SettingsNavigationOptions): NavGrou
 					(showBroadcast ? true : !child.href.startsWith("/settings/broadcast")) &&
 					(showWebhooks ? true : !child.href.startsWith("/settings/webhooks")) &&
 					(showAutoRouting ? true : child.href !== "/settings/routing/auto") &&
-					(showWorkloadIdentity ? true : child.href !== "/settings/trusted-workloads"),
+					(showWorkloadIdentity ? true : child.href !== "/settings/trusted-workloads") &&
+					(showAccountSessions ? true : child.href !== "/settings/account/sessions"),
 				),
 			})),
 	})).filter((group) => group.items.length > 0);

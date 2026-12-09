@@ -12,6 +12,7 @@ import { emailConfirms, generateStepUpCode, sessionIdFromClaims, stepUpCodeHash,
 import { authenticatorConfirms, isStepUpAction, normaliseStepUpActions, type StepUpAction, type StepUpRefusalAction } from "@/lib/stepUp/stepUpActions";
 import { sendStepUpEmail } from "@/lib/server/stepUp/stepUpEmail";
 import { hashDeviceId, readRequestRiskContext } from "@/lib/server/purchaseRisk/requestContext";
+import { accountSessionsEnabled } from "@/lib/flags";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE = /^[0-9]{6}$/;
@@ -116,7 +117,18 @@ export const verifyStepUpAuthenticatorCode = createServerFn({ method: "POST" })
 		return { status: status && status < 500 ? "wrong" : "unavailable" };
 	});
 
-/** Records this browser for the account's device history. The browser calls it at most once a day. */
+/** Cloudflare's city for the request IP, for the Sessions page (approximate, like the country). */
+function requestCity(request: Request | null): string | null {
+	const city = (request as (Request & { cf?: { city?: unknown } }) | null)?.cf?.city;
+	return typeof city === "string" && city.trim() ? city.trim().slice(0, 80) : null;
+}
+
+/**
+ * Records this browser for the account's device history and for the signed-in session it is using
+ * (the Sessions page), and queues a "new sign-in" email for a browser the account has never used.
+ * Without the Statsig gate account_sessions it only records the device history, as before. The
+ * browser calls it every 10 minutes with the gate, and once a day without.
+ */
 export const recordDeviceSeen = createServerFn({ method: "POST" })
 	.middleware([serverAction])
 	.validator((input: { deviceId: string; timeZone?: string | null }) => input)
@@ -124,15 +136,31 @@ export const recordDeviceSeen = createServerFn({ method: "POST" })
 		const supabase = await createClient();
 		const { data: { user } } = await supabase.auth.getUser();
 		if (!user?.id) return { ok: false };
-		const context = readRequestRiskContext(getCurrentRequest() ?? null, { deviceId: data.deviceId, timeZone: data.timeZone });
+		const request = getCurrentRequest() ?? null;
+		const context = readRequestRiskContext(request, { deviceId: data.deviceId, timeZone: data.timeZone });
 		if (!context.deviceId) return { ok: false };
-		const { error } = await createAdminClient().rpc("account_device_seen", {
-			p_user_id: user.id,
-			p_device_hash: await hashDeviceId(context.deviceId),
-			p_ua_family: context.uaFamily,
-			p_ip_country: context.ipCountry,
-			p_time_zone: context.browserTimeZone,
-		});
+		const deviceHash = await hashDeviceId(context.deviceId);
+		const { data: claims } = await supabase.auth.getClaims();
+		const sessionId = sessionIdFromClaims((claims?.claims ?? null) as Record<string, unknown> | null);
+		const sessions = sessionId !== null && await accountSessionsEnabled();
+		const admin = createAdminClient();
+		const { error } = sessions
+			? await admin.rpc("session_device_seen", {
+				p_user_id: user.id,
+				p_session_id: sessionId,
+				p_device_hash: deviceHash,
+				p_ua_family: context.uaFamily,
+				p_ip_country: context.ipCountry,
+				p_city: requestCity(request),
+				p_time_zone: context.browserTimeZone,
+			})
+			: await admin.rpc("account_device_seen", {
+				p_user_id: user.id,
+				p_device_hash: deviceHash,
+				p_ua_family: context.uaFamily,
+				p_ip_country: context.ipCountry,
+				p_time_zone: context.browserTimeZone,
+			});
 		return { ok: !error };
 	});
 

@@ -351,7 +351,8 @@
 				"nav-how-phaseo-tracks-provider-availability": "Wie Anbieterverfügbarkeit erfasst wird",
 				"nav-chat-decisions": "Entscheidungen",
 				"nav-settings-account-providers": "Anbieter-Onboarding",
-				"nav-settings-budgets": "Budgets"
+				"nav-settings-budgets": "Budgets",
+				"nav-settings-account-sessions": "Angemeldete Sitzungen"
 			}
 		},
 		"searchDataUnavailable": "Suchdaten konnten nicht geladen werden.",

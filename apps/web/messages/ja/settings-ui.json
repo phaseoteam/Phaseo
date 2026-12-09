@@ -191,7 +191,9 @@
 		"sharedWorkspaceRequired": "エンタープライズ向けID管理は共有ワークスペースごとに設定します。個人ワークスペースでは設定できません。",
 		"membersCount": "{count} メンバー",
 		"feedbackBroadcastPrompt": "イベント配信先で不足している点や分かりにくい点をお知らせください。",
-		"feedbackDynamicRoutesPrompt": "Dynamic Routes で不足している点や分かりにくい点をお知らせください。"
+		"feedbackDynamicRoutesPrompt": "Dynamic Routes で不足している点や分かりにくい点をお知らせください。",
+		"sessions": "セッション",
+		"sessionsDescription": "サインインしている場所を確認し、心当たりのないデバイスからサインアウトします。"
 	},
 	"labels": {
 		"save": "保存",
@@ -8438,5 +8440,33 @@
 			"saveFailed": "保存できませんでした。もう一度お試しください。",
 			"loadFailed": "設定を読み込めませんでした。ページを再読み込みしてもう一度お試しください。"
 		}
+	},
+	"sessions": {
+		"title": "サインイン中のデバイス",
+		"description": "アカウントにサインインしているすべてのブラウザです。心当たりのないものはサインアウトし、パスワードを変更してください。",
+		"thisDevice": "このデバイス",
+		"activeNow": "現在アクティブ。",
+		"lastActive": "最終アクティブ: {time}。",
+		"signedIn": "サインイン: {date}。",
+		"twoFactor": "二要素サインインを使用。",
+		"unknownDevice": "不明なブラウザ",
+		"unknownLocation": "不明な場所",
+		"browserOnOs": "{browser}({os})",
+		"cityCountry": "{country}、{city}",
+		"signOut": "サインアウト",
+		"signingOut": "サインアウト中…",
+		"signOutOthers": "ほかのすべてのデバイスからサインアウト",
+		"signOutOthersConfirmTitle": "ほかのすべてのデバイスからサインアウトしますか?",
+		"signOutOthersConfirmBody": "ほかの {count} 件のブラウザがアカウントからサインアウトされます。CLI と接続アプリはサインインしたままです。接続アプリで管理できます。",
+		"cancel": "キャンセル",
+		"signedOut": "そのデバイスからサインアウトしました。",
+		"signedOutOthers": "{count, plural, =0 {ほかにサインインしているデバイスはありませんでした。} other {ほかの # 台のデバイスからサインアウトしました。}}",
+		"failed": "サインアウトできませんでした。もう一度お試しください。",
+		"loadFailed": "デバイスを読み込めませんでした。ページを再読み込みしてもう一度お試しください。",
+		"onlyThisDevice": "このデバイスでのみサインインしています。",
+		"appsTitle": "CLI とアプリ",
+		"appsDescription": "{count, plural, =0 {サインインしている CLI、デスクトップアプリ、接続アプリはありません。} other {# 件の CLI、デスクトップ、アプリのサインインがアカウントを利用できます。}}",
+		"manageApps": "接続アプリを管理",
+		"note": "サインアウトしたデバイスは、サインインの期限が切れるまで最大 1 時間サインインしたままになることがあります。これまで使ったことのないブラウザでサインインすると、メールでお知らせします。"
 	}
 }

@@ -191,7 +191,9 @@
 		"sharedWorkspaceRequired": "L'identité d'entreprise est configurée par espace de travail partagé, pas sur votre espace de travail personnel.",
 		"membersCount": "{count} membres",
 		"feedbackBroadcastPrompt": "Dites-nous ce qui manque ou ce qui n’est pas clair dans les destinations de diffusion.",
-		"feedbackDynamicRoutesPrompt": "Dites-nous ce qui manque ou ce qui n’est pas clair dans les routes dynamiques."
+		"feedbackDynamicRoutesPrompt": "Dites-nous ce qui manque ou ce qui n’est pas clair dans les routes dynamiques.",
+		"sessions": "Sessions",
+		"sessionsDescription": "Voyez où vous êtes connecté et déconnectez les appareils que vous ne reconnaissez pas."
 	},
 	"labels": {
 		"save": "Sauvegarder",
@@ -8438,5 +8440,33 @@
 			"saveFailed": "Échec de l'enregistrement. Réessayez.",
 			"loadFailed": "Impossible de charger ces paramètres. Actualisez la page pour réessayer."
 		}
+	},
+	"sessions": {
+		"title": "Appareils connectés",
+		"description": "Tous les navigateurs connectés à votre compte. Déconnectez ceux que vous ne reconnaissez pas, puis changez votre mot de passe.",
+		"thisDevice": "Cet appareil",
+		"activeNow": "Actif maintenant.",
+		"lastActive": "Dernière activité {time}.",
+		"signedIn": "Connecté le {date}.",
+		"twoFactor": "Connexion en deux étapes utilisée.",
+		"unknownDevice": "Navigateur inconnu",
+		"unknownLocation": "Lieu inconnu",
+		"browserOnOs": "{browser} sur {os}",
+		"cityCountry": "{city}, {country}",
+		"signOut": "Déconnecter",
+		"signingOut": "Déconnexion…",
+		"signOutOthers": "Déconnecter tous les autres appareils",
+		"signOutOthersConfirmTitle": "Déconnecter tous les autres appareils ?",
+		"signOutOthersConfirmBody": "{count, plural, one {# autre navigateur sera déconnecté} other {# autres navigateurs seront déconnectés}} de votre compte. La CLI et les applications connectées restent connectées ; gérez-les dans Applications connectées.",
+		"cancel": "Annuler",
+		"signedOut": "Cet appareil a été déconnecté.",
+		"signedOutOthers": "{count, plural, =0 {Aucun autre appareil n'était connecté.} one {# autre appareil déconnecté.} other {# autres appareils déconnectés.}}",
+		"failed": "Impossible de déconnecter. Réessayez.",
+		"loadFailed": "Impossible de charger vos appareils. Actualisez la page pour réessayer.",
+		"onlyThisDevice": "Vous n'êtes connecté que sur cet appareil.",
+		"appsTitle": "CLI et applications",
+		"appsDescription": "{count, plural, =0 {Aucune CLI, application de bureau ou application connectée n'est connectée.} one {# connexion de CLI, de bureau ou d'application peut utiliser votre compte.} other {# connexions de CLI, de bureau ou d'applications peuvent utiliser votre compte.}}",
+		"manageApps": "Gérer les applications connectées",
+		"note": "Un appareil déconnecté peut rester connecté jusqu'à une heure, le temps que sa connexion expire. Nous vous envoyons un e-mail quand un navigateur que vous n'avez jamais utilisé se connecte."
 	}
 }
