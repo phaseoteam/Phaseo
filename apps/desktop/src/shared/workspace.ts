@@ -34,6 +34,7 @@ import type { WorkspaceOverview } from "./workspaceOverview";
 import type { EditorInstallation, ProjectOpenRequest } from "./editors";
 import type { PlanStep } from "./planSteps";
 import { normalizeTags } from "./tags";
+import { groupLimits, validGroupId, groupName, validateGroupTarget, type GroupTarget, type TaskGroup } from "./threadGroups";
 import type { CheckpointChange, TurnFileChange, GitCommitSummary, GitDiffRequest, GitDiffResult, GitRefs, TurnCheckpoint } from "./gitDiff";
 import type { ProjectTreeRequest, ProjectTreeResult } from "./projectTree";
 import type { FilePreview } from "./filePreview";
@@ -135,6 +136,8 @@ export type Task = {
 	model: string; mode: "chat" | "code" | "plan"; status: TaskStatus; pinned: boolean;
 	/** Labels for grouping and filtering chats, set by the person or the chat's agent. */
 	tags?: string[];
+	/** The thread group it lists under (shared/threadGroups.ts); never on agents a chat delegated or side chats. */
+	group?: TaskGroup;
 	/** What the chat's Phaseo turns have used, kept as they stream; filled in from its history for older chats. */
 	usageTotals?: UsageTotals;
 	autopilot?: AutopilotState;
@@ -249,6 +252,14 @@ export type WorkspaceCommand =
 	| { type: "regenerate-title"; id: string }
 	/** The chats of one sidebar section in the order the person dragged them into. */
 	| { type: "reorder"; ids: string[] }
+	/**
+	 * Puts chats in a group (joining one by id, or by name when a group already has it, else making it), or takes them out
+	 * (null). With expected, every chat must still be in that group (null: in none), so racing edits fail rather than mix.
+	 */
+	| { type: "set-group"; ids: string[]; group: GroupTarget | null; expected?: string | null }
+	/** Renames every chat's copy of a group, or takes every chat out of it, at once. */
+	| { type: "rename-group"; groupId: string; name: string }
+	| { type: "ungroup"; groupId: string }
 	| { type: "snooze"; id: string; until: string }
 	| { type: "visit"; id: string; at: string }
 	| { type: "auto-settle"; id: string; enabled: boolean }
@@ -577,6 +588,13 @@ export function validateCommand(value: unknown): WorkspaceCommand {
 		else if (command.kind !== "native" || command.harness === "phaseo") throw new Error("Invalid account type.");
 	} else if (command.type === "reorder") {
 		if (!Array.isArray(command.ids) || !command.ids.length || command.ids.length > 500 || command.ids.some(id => typeof id !== "string" || !id || id.length > 100) || new Set(command.ids).size !== command.ids.length) throw new Error("Invalid chat order.");
+	} else if (command.type === "set-group") {
+		if (!Array.isArray(command.ids) || !command.ids.length || command.ids.length > groupLimits.members || command.ids.some(id => typeof id !== "string" || !id || id.length > 100) || new Set(command.ids).size !== command.ids.length) throw new Error("Choose up to 200 chats.");
+		command.group = validateGroupTarget(command.group);
+		if (command.expected !== undefined && command.expected !== null && !validGroupId(command.expected)) throw new Error("Invalid group.");
+	} else if (command.type === "rename-group" || command.type === "ungroup") {
+		if (!validGroupId(command.groupId)) throw new Error("Invalid group.");
+		if (command.type === "rename-group") command.name = groupName(command.name);
 	} else if (command.type === "create-task" || command.type === "handoff") {
 		if (command.type === "handoff") string("id");
 		if (!harnesses.includes(command.harness as Harness)) throw new Error("Unknown harness.");

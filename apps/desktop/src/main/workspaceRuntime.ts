@@ -1251,6 +1251,9 @@ export class WorkspaceRuntime {
 		if (command.type === "move-task-project") return this.moveTaskProject(command.id, command.projectId);
 		const firstMessage = command.type === "send" && this.store.getTask(command.id).title === "New task";
 		if (command.type === "reorder") { this.store.reorder(command.ids); this.broadcast(); return this.store.getOverview(); }
+		if (command.type === "set-group" || command.type === "rename-group" || command.type === "ungroup") { this.store.changeGroups(command, this.store.getPreferences().threadGroups); this.broadcast(); return this.store.getOverview(); }
+		// The person's own fork joins its source's group (Thread groups); agents' forks go through the thread tools.
+		if (command.type === "fork") { this.store.forkTask(command); this.broadcast(); return this.store.getOverview(); }
 		if (command.type === "organize-project") {
 			const project = this.store.getProjects().find(value => value.id === command.id);
 			if (!project || project.worktree) throw new Error("Choose a project, not a worktree.");

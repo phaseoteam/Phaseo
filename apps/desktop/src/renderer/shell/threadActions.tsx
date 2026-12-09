@@ -14,6 +14,7 @@ import { codeSections, nextAfterParking } from "./codeThreads";
 import { offerUndo } from "./threadUndo";
 import { openMoveChat } from "./MoveChat";
 import { useWorkspacePreferences } from "../lib/workspacePreferences";
+import { ThreadGroupItems } from "./ThreadGroups";
 
 export const snoozeTime = (date: Date) => formatDateParts(date, { weekday: date.getDate() === new Date().getDate() ? undefined : "short", hour: "2-digit", minute: "2-digit" });
 
@@ -121,6 +122,7 @@ export function ThreadMenuItems({ task, scope, onScope, onRename, onDelete, onCu
 		<DropdownMenuItem onClick={() => void actions.regenerateTitle(task)}><RefreshCw />Regenerate title</DropdownMenuItem>
 		<TagMenu task={task} />
 		<DropdownMenuItem disabled={!task.lastCompletedAt} onClick={() => void actions.markUnread(task)}><Mail />Mark unread</DropdownMenuItem>
+		<ThreadGroupItems tasks={[task]} trailing />
 		{onScope && project && <DropdownMenuItem onClick={() => onScope(scope?.length ? "" : project.id)}><Filter />{scope?.length ? "Show all projects" : `Filter by ${project.name}`}</DropdownMenuItem>}
 		{project && <DropdownMenuItem onClick={() => openProjectSettings(project.id)}><Settings />Project settings</DropdownMenuItem>}
 		{!task.delegation?.parentTaskId && <DropdownMenuItem disabled={task.archived || ["running", "waiting"].includes(task.status)} onClick={() => openMoveChat(task.id)}><FolderInput />Move to project…</DropdownMenuItem>}
@@ -184,6 +186,7 @@ export function BulkMenuItems({ tasks, scope, onDone }: { tasks: TaskOverview[];
 			<DropdownMenuSubContent className="w-56">{snoozePresets(new Date(), presets).map(preset => <DropdownMenuItem key={preset.id} onClick={() => each(tasks, task => actions.snooze(task, preset.until, scope))}>{preset.label}<span className="ml-auto pl-4 text-xs text-muted-foreground">{snoozeTime(preset.until)}</span></DropdownMenuItem>)}</DropdownMenuSubContent>
 		</DropdownMenuSub>
 		<DropdownMenuItem disabled={!finished.length} onClick={() => each(finished, task => actions.markUnread(task))}><Mail />Mark unread ({finished.length})</DropdownMenuItem>
+		<ThreadGroupItems tasks={tasks} onDone={onDone} />
 		<DropdownMenuSeparator />
 		<DropdownMenuItem disabled={!stopped.length} onClick={() => each(stopped, task => actions.archive(task, scope))}><Archive />Archive ({stopped.length})</DropdownMenuItem>
 		<DropdownMenuItem variant="destructive" disabled={!stopped.length} closeOnClick={false} onClick={() => setDeleting(true)}><Trash2 />Delete ({stopped.length})</DropdownMenuItem>

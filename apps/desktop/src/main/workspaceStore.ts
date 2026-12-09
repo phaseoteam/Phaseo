@@ -4,6 +4,7 @@ import { textPrefilter } from "./textPrefilter";
 import { existsSync, renameSync } from "node:fs";
 import { BrowserDownloadStore } from "./browserDownloadStore";
 import { settleBlocker, snoozeBlocker } from "../shared/threadLifecycle";
+import { cleanGroupName, groupSince, groupsOffMessage, type TaskGroup } from "../shared/threadGroups";
 import { harnessDisabled } from "../shared/projectSettings";
 import { mentionPlainText } from "../shared/mentions";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
@@ -133,6 +134,8 @@ export class WorkspaceStore {
 			-- Partial, so chats without a delegation or launch have no entry to rewrite on every save.
 			CREATE INDEX IF NOT EXISTS task_delegation_owner ON tasks(json_extract(data, '$.delegation.parentTaskId'), json_extract(data, '$.delegation.requestId')) WHERE json_extract(data, '$.delegation.parentTaskId') IS NOT NULL;
 			CREATE TABLE IF NOT EXISTS delegation_wakes (child_id TEXT PRIMARY KEY);
+			-- Thread groups: a group's chats, for renaming or ungrouping them all at once.
+			CREATE INDEX IF NOT EXISTS task_group ON tasks(json_extract(data, '$.group.id')) WHERE json_extract(data, '$.group.id') IS NOT NULL;
 			CREATE INDEX IF NOT EXISTS task_launch_owner ON tasks(json_extract(data, '$.launch.byTaskId'), json_extract(data, '$.launch.requestId')) WHERE json_extract(data, '$.launch.byTaskId') IS NOT NULL;
 			-- Version 1 used INSERT OR IGNORE here. Inside a trigger fired by saveTask's upsert the outer statement's conflict policy
 			-- applies, so re-saving a finished background child raised UNIQUE. Replace it on every open; NOT EXISTS cannot conflict.
@@ -383,6 +386,8 @@ export class WorkspaceStore {
 			if (launcher) assertForkCheckoutSafe(launcher, command.harness);
 			this.assertAgentCapacity(maxActive);
 			const task = this.apply(command); task.launch = launch; task.title = title;
+			// With Thread groups on, it joins its launcher's group, or both join a new one named after the launcher.
+			if (launcher && this.getPreferences().threadGroups) this.joinFounder(this.getTask(launcher.id), task);
 			// A chat launched by one working on someone else's checkout may work on the same code.
 			if (launcher?.untrustedCheckout) task.untrustedCheckout = true;
 			if (launcher?.forkCheckout) task.forkCheckout = true;
@@ -918,7 +923,7 @@ export class WorkspaceStore {
 			this.saveTask(task); this.db.exec("COMMIT"); return task;
 		} catch (error) { this.db.exec("ROLLBACK"); throw error; }
 	}
-	apply(command: Exclude<WorkspaceCommand, { type: "add-account" | "update-account" | "add-agent" | "update-agent" | "reorder" | "regenerate-title" }>, initialModels?: Task["nativeModels"]): Task {
+	apply(command: Exclude<WorkspaceCommand, { type: "add-account" | "update-account" | "add-agent" | "update-agent" | "reorder" | "regenerate-title" | "set-group" | "rename-group" | "ungroup" }>, initialModels?: Task["nativeModels"]): Task {
 		if (command.type === "handoff") {
 			const source = this.getTask(command.id);
 			if (source.status === "running" || source.status === "waiting") throw new Error("Stop this task before handing it off.");
@@ -1024,7 +1029,7 @@ export class WorkspaceStore {
 				const partial = branchIndex < task.messages.length - 1 || task.status === "running" || task.status === "waiting";
 				const messages = task.messages.slice(0, branchIndex + 1);
 				const turnIds = new Set(messages.filter(message => message.role === "user" && message.id !== command.messageId).map(message => message.id));
-				const fork: Task = { ...task, messages, activities: command.messageId ? task.activities?.filter(activity => [...turnIds].some(id => activity.id.startsWith(id + ":"))) : task.activities, id: randomUUID(), title: `${task.title} (fork)`, parentId: task.id, delegation: undefined, launch: undefined, missionId: undefined, status: "idle", queue: [], steering: [], pinned: false, archived: false, nativeSessionId: undefined, nativeForkFrom: partial ? undefined : task.nativeSessionId, handoffFrom: partial ? task.harness : task.handoffFrom, approvals: [], questions: [], forms: [], error: undefined, createdAt: new Date().toISOString(),
+				const fork: Task = { ...task, messages, activities: command.messageId ? task.activities?.filter(activity => [...turnIds].some(id => activity.id.startsWith(id + ":"))) : task.activities, id: randomUUID(), title: `${task.title} (fork)`, parentId: task.id, delegation: undefined, launch: undefined, group: undefined, missionId: undefined, status: "idle", queue: [], steering: [], pinned: false, archived: false, nativeSessionId: undefined, nativeForkFrom: partial ? undefined : task.nativeSessionId, handoffFrom: partial ? task.harness : task.handoffFrom, approvals: [], questions: [], forms: [], error: undefined, createdAt: new Date().toISOString(),
 					// What the copied turns cost stays the source chat's; left unset, the totals would be rebuilt from the copied usage reports and counted twice.
 					usageTotals: { tokens: 0, costNanos: 0 } };
 				this.saveTask(fork); return fork;
@@ -1077,6 +1082,79 @@ export class WorkspaceStore {
 				task.error = task.usageLimit = task.interruptedByQuit = undefined; break;
 		}
 		this.saveTask(task); return task;
+	}
+	/**
+	 * The person's fork of a chat. With Thread groups on, the fork joins its source's group, or both join a new group named
+	 * after the source. Agents' forks and side chats are made elsewhere and never join groups.
+	 */
+	forkTask(command: Extract<WorkspaceCommand, { type: "fork" }>): Task {
+		this.db.exec("BEGIN IMMEDIATE");
+		try {
+			const fork = this.apply(command);
+			if (this.getPreferences().threadGroups) this.joinFounder(this.getTask(command.id), fork);
+			this.db.exec("COMMIT"); return fork;
+		} catch (error) { this.db.exec("ROLLBACK"); throw error; }
+	}
+	/**
+	 * Puts a new chat in its founder's group: the founder's own, or a new one named after the founder, which the founder
+	 * joins too. It runs inside the caller's transaction, so the founder never ends up alone in a group the new chat failed
+	 * to join. A founder that is an agent or side chat, or part of a comparison, starts no group.
+	 */
+	private joinFounder(founder: Task, member: Task) {
+		if (founder.delegation?.parentTaskId || member.delegation?.parentTaskId || founder.archived || founder.group?.kind === "compare") return;
+		let group = founder.group;
+		if (!group) {
+			group = { id: randomUUID(), name: cleanGroupName(founder.title), since: groupSince(founder) };
+			founder.group = group; this.saveTask(founder, true);
+		}
+		member.group = { ...group }; this.saveTask(member, true);
+	}
+	private groupMembers(groupId: string): Task[] {
+		return this.statement("SELECT id FROM tasks WHERE json_extract(data, '$.group.id') = ?").all(groupId).map(row => this.getTask(row.id as string));
+	}
+	/** The group a set-group joins: one with this id, or else a group with this name (never a comparison, which is its own). */
+	private existingGroup(target: { id?: string; name?: string; kind?: "compare" }): TaskGroup | undefined {
+		const row = target.id
+			? this.statement("SELECT json_extract(data, '$.group') AS grp FROM tasks WHERE json_extract(data, '$.group.id') = ? LIMIT 1").get(target.id)
+			: target.name && !target.kind ? this.statement("SELECT json_extract(data, '$.group') AS grp FROM tasks WHERE json_extract(data, '$.group.id') IS NOT NULL AND coalesce(json_extract(data, '$.group.kind'), '') <> 'compare' AND lower(json_extract(data, '$.group.name')) = lower(?) LIMIT 1").get(target.name) : undefined;
+		return row?.grp ? JSON.parse(row.grp as string) as TaskGroup : undefined;
+	}
+	/**
+	 * set-group, rename-group and ungroup, each in one transaction. Grouping is not activity, so no chat's time changes.
+	 * While Thread groups is off (`enabled` false) only comparisons change, so the compare view keeps working and every
+	 * other group stays as it was.
+	 */
+	changeGroups(command: Extract<WorkspaceCommand, { type: "set-group" | "rename-group" | "ungroup" }>, enabled: boolean): Task[] {
+		this.db.exec("BEGIN IMMEDIATE");
+		try {
+			const allowed = (kind?: string) => { if (!enabled && kind !== "compare") throw new Error(groupsOffMessage); };
+			let changed: Task[];
+			if (command.type === "set-group") {
+				const tasks = command.ids.map(id => this.getTask(id));
+				if (tasks.some(task => task.delegation?.parentTaskId)) throw new Error("Agents a chat started and side chats can't join groups.");
+				if (command.expected !== undefined && tasks.some(task => (task.group?.id ?? null) !== command.expected)) throw new Error("A chat's group changed meanwhile. Try again.");
+				let group: TaskGroup | undefined;
+				if (command.group) {
+					group = this.existingGroup(command.group);
+					if (!group) {
+						if (!command.group.name) throw new Error("This group no longer exists. Name a new one.");
+						// A new group sits where its first chat was.
+						const anchor = [...tasks].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+						group = { id: command.group.id ?? randomUUID(), name: command.group.name, ...command.group.kind ? { kind: command.group.kind } : {}, since: groupSince(anchor) };
+					}
+					allowed(group.kind);
+				}
+				for (const task of tasks) if (task.group) allowed(task.group.kind);
+				changed = tasks.filter(task => task.group?.id !== group?.id || task.group?.name !== group?.name);
+				for (const task of changed) { task.group = group ? { ...group } : undefined; this.saveTask(task, true); }
+			} else {
+				const members = this.groupMembers(command.groupId);
+				for (const task of members) allowed(task.group?.kind);
+				for (const task of members) { task.group = command.type === "rename-group" ? { ...task.group!, name: command.name } : undefined; this.saveTask(task, true); }
+				changed = members;
+			}
+			this.db.exec("COMMIT"); return changed;
+		} catch (error) { this.db.exec("ROLLBACK"); throw error; }
 	}
 	getPreferences(): WorkspacePreferences { const row = this.statement("SELECT data FROM preferences WHERE id='workspace'").get(); return row ? validatePreferences({ ...defaultPreferences, ...JSON.parse(row.data as string) }) : { ...defaultPreferences }; }
 	savePreferences(value: WorkspacePreferences) { const preferences = validatePreferences(value); this.statement("INSERT INTO preferences (id, data) VALUES ('workspace', ?) ON CONFLICT(id) DO UPDATE SET data=excluded.data").run(JSON.stringify(preferences)); return preferences; }

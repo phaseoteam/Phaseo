@@ -417,7 +417,9 @@ export class WorkspaceThreads {
 		};
 	}
 	forThread(parentId: string): ThreadTools {
-		const summary = (task: Pick<Task, "id" | "title" | "harness" | "model" | "status" | "parentId"> & { error?: string; tags?: string[] }) => ({ id: task.id, title: task.title, harness: task.harness, model: task.model, status: task.status, parentId: task.parentId, error: task.error, ...(task.tags?.length ? { tags: task.tags } : {}) });
+		// Agents see groups only while Thread groups is on, as the person does.
+		const groups = this.host.store.getPreferences().threadGroups;
+		const summary = (task: Pick<Task, "id" | "title" | "harness" | "model" | "status" | "parentId"> & { error?: string; tags?: string[]; group?: Task["group"] }) => ({ id: task.id, title: task.title, harness: task.harness, model: task.model, status: task.status, parentId: task.parentId, error: task.error, ...(task.tags?.length ? { tags: task.tags } : {}), ...(groups && task.group ? { group: { id: task.group.id, name: task.group.name } } : {}) });
 		/** Owned: a child this chat delegated, forked or handed off, plus, where `launched`, a top-level chat it launched. */
 		const scoped = (id: string, childOnly = false, launched = false) => {
 			const task = this.host.store.getTask(id);
@@ -650,6 +652,16 @@ export class WorkspaceThreads {
 				}
 				const current = this.host.store.getTask(id); return { ...summary(current), pinned: current.pinned, archived: current.archived, tags: current.tags ?? [], settled: current.settledOverride === "settled", ...(current.settleWhenTurnEnds ? { settlesWhenTurnEnds: true } : {}), ...(current.snoozedUntil ? { snoozedUntil: current.snoozedUntil } : {}), ...(action === "tag" ? { tagsInUse: tagsInUse(this.host.store.getOverview().tasks).slice(0, 50) } : {}) };
 			},
+			...groups ? { group: async (ids: string[], name?: string) => {
+				// This chat and the chats it launched; agents it delegated and side chats never join groups.
+				for (const id of ids) { const task = id === parentId ? this.host.store.getTask(id) : scoped(id, false, true); if (task.delegation?.parentTaskId) throw new Error("Agents and side chats can't join groups."); }
+				if (this.host.isClosing()) throw new Error("The workspace is shutting down.");
+				// The runtime refuses this too if Thread groups was turned off since this turn started.
+				await this.host.command({ type: "set-group", ids, group: name === undefined ? null : { name } });
+				const tasks = ids.map(id => this.host.store.getTask(id));
+				const id = tasks[0]?.group?.id, members = id ? this.host.store.getOverview().tasks.filter(task => task.group?.id === id && !task.archived).length : 0;
+				return { threads: tasks.map(summary), ...(id ? { group: { id, name: tasks[0].group!.name, members } } : {}) };
+			} } : {},
 			pullRequest: async (requested, action, target) => {
 				const id = requested ?? parentId, task = id === parentId ? this.host.store.getTask(id) : scoped(id, true, true);
 				if (this.host.isClosing()) throw new Error("The workspace is shutting down.");

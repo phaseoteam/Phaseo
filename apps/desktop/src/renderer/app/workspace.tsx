@@ -1,7 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { WorkspaceApi, WorkspaceCommand } from "../../shared/workspace";
 import { emptyOverview, type TaskOverview, type WorkspaceOverview } from "../../shared/workspaceOverview";
 import { usePersistedState } from "../lib/persistedState";
+import { cleanGroupName, compareMigration, groupsIn, legacyCompareGroupsKey, type TaskGroup } from "../../shared/threadGroups";
 
 /** The Usage page's views. */
 export type UsageView = "cost" | "tokens" | "limits";
@@ -18,7 +19,10 @@ export type RightPanelTab = RightPanelSurface | "files" | "restore";
 export type SettingsPage = "general" | "appearance" | "chat" | "diffs" | "threads" | "browser" | "source-control" | "worktrees" | "maintenance" | "notifications" | "accounts" | "usage" | "agents" | "mcp" | "code-hosts" | "issue-trackers" | "outside-agents" | "phone" | "keyboard" | "diagnostics" | "experimental" | "project" | FactorySettingsPage;
 /** Factory's pages in Settings. */
 export type FactorySettingsPage = "factory-repositories" | "factory-issues" | "factory-pulls" | "factory-notes" | "factory-checking";
+/** A comparison: the chats one prompt was sent to side by side. Its chats share a group of kind "compare" (shared/threadGroups.ts). */
 export type CompareGroup = { id: string; title: string; taskIds: string[]; createdAt: string };
+/** "New chat in group": the group a new chat joins when it is sent. It is kept while the person switches project. */
+export type NewChatGroup = Pick<TaskGroup, "id" | "name">;
 
 type WorkspaceState = {
 	api?: WorkspaceApi;
@@ -46,8 +50,10 @@ type WorkspaceState = {
 	/** Opens a comparison; a Code fan-out stays in Code. */
 	openCompare: (id?: string, mode?: WorkspaceMode) => void;
 	compareGroups: CompareGroup[];
-	saveCompareGroup: (group: CompareGroup) => void;
+	saveCompareGroup: (group: CompareGroup) => Promise<unknown>;
 	removeCompareGroup: (id: string) => void;
+	newChatGroup?: NewChatGroup;
+	setNewChatGroup: (group?: NewChatGroup) => void;
 	newChatProjectId: string;
 	setNewChatProjectId: (id: string) => void;
 	theme: ThemePreference;
@@ -122,7 +128,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const [factoryRoute, setFactoryRoute] = usePersistedState<FactoryRoute>("phaseo.desktop.factoryRoute", {});
 	const [selectedId, setSelectedId] = usePersistedState<string | undefined>("phaseo.desktop.selectedTask", undefined);
 	const [compareId, setCompareId] = usePersistedState<string | undefined>("phaseo.desktop.selectedCompare", undefined);
-	const [compareGroups, setCompareGroups] = usePersistedState<CompareGroup[]>("phaseo.desktop.compareGroups", []);
+	const [newChatGroup, setNewChatGroup] = usePersistedState<NewChatGroup | undefined>("phaseo.desktop.newChatGroup", undefined);
 	const [newChatProjectId, setNewChatProjectId] = usePersistedState("phaseo.desktop.newChatProject", "");
 	const [theme, setTheme] = usePersistedState<ThemePreference>("phaseo.desktop.theme", "system");
 	const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("dark");
@@ -197,6 +203,26 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	// Notifications and scheduled tasks open a chat from anywhere, including the settings page.
 	useEffect(() => api?.onOpenTask(id => { if (id) { setCodeViewState("threads"); setSelectedId(id); setCompareId(undefined); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setIssuesPage(false); setInboxPage(false); setUsagePage(false); } }), [api, setSelectedId, setCompareId, setSettings, setCodeViewState]);
 
+	// Comparisons are the chats that share a compare group, newest first.
+	const compareGroups = useMemo<CompareGroup[]>(() => groupsIn(overview.tasks, task => task.group?.kind === "compare")
+		.map(({ group, members }) => ({ id: group.id, title: group.name, taskIds: members.map(task => task.id), createdAt: group.since ?? members[0].createdAt }))
+		.sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [overview.tasks]);
+	// Comparisons used to live only in this window's storage: once the workspace has loaded, they move into chat groups,
+	// and the old list is dropped once every one of them has moved.
+	const migrating = useRef(false);
+	useEffect(() => {
+		if (!api || !ready || migrating.current) return;
+		let stored: unknown;
+		try { const raw = window.localStorage.getItem(legacyCompareGroupsKey); if (!raw) return; stored = JSON.parse(raw); } catch { return; }
+		migrating.current = true;
+		void (async () => {
+			let moved = true;
+			for (const { ids, group } of compareMigration(stored, overview.tasks)) {
+				try { setOverview(await api.command({ type: "set-group", ids, group, expected: null })); } catch { moved = false; }
+			}
+			if (moved) try { window.localStorage.removeItem(legacyCompareGroupsKey); } catch { /* Tried again next time. */ }
+		})();
+	}, [api, ready, overview.tasks]);
 	const taskById = useCallback((id: string) => overview.tasks.find(task => task.id === id), [overview.tasks]);
 	const select = useCallback((id?: string) => {
 		setCompareId(undefined); setSelectedId(id); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setIssuesPage(false); setInboxPage(false); setUsagePage(false);
@@ -228,8 +254,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 		api, overview, ready, setOverview, command, error, setError,
 		mode, setMode, codeView, setCodeView, factoryRoute, openFactory, openThread, selectedId, select, compareId, openCompare,
 		compareGroups,
-		saveCompareGroup: group => setCompareGroups(current => [group, ...current.filter(value => value.id !== group.id)]),
-		removeCompareGroup: id => setCompareGroups(current => current.filter(value => value.id !== id)),
+		saveCompareGroup: group => command({ type: "set-group", ids: group.taskIds, group: { id: group.id, name: cleanGroupName(group.title, "Model comparison"), kind: "compare" } }),
+		removeCompareGroup: id => { if (compareId === id) setCompareId(undefined); void command({ type: "ungroup", groupId: id }); },
+		newChatGroup, setNewChatGroup,
 		newChatProjectId, setNewChatProjectId,
 		theme, setTheme, resolvedTheme,
 		sidebarOpen, setSidebarOpen,
