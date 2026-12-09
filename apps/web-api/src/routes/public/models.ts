@@ -7,6 +7,7 @@ import { PUBLIC_LIVE_DATA_CACHE } from "@/cache/publicLiveData";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { buildModelsPageFacets, fetchModelsPageCatalogue, fetchPublicModelWeeklyMetrics } from "@/models/page-catalogue";
+import { fetchByokOnlyModelIdsSafely } from "@/models/byok-only";
 import { composeGatewayMetadata, fetchGatewayMetadataSource } from "@/models/gateway-metadata";
 import { publicPricingRouteIdentity, sharedModelPricingSources } from "@/models/pricing";
 import { publicProviderDisplayName, publicProviderPayload, STEALTH_PROVIDER_DISPLAY_NAME } from "@/models/provider-identity";
@@ -1027,12 +1028,16 @@ publicModelsRouter.get("/", async (c) => {
 		// gateway-monitor projection. Preserve enrichment for existing callers.
 		let gatewayDataComplete = c.req.query("include_gateway_data") !== "false";
 		let gatewayRowsByModelId = new Map<string, Record<string, unknown>[]>();
+		let byokOnlyModelIds = new Set<string>();
 		if (gatewayDataComplete) {
-			try { gatewayRowsByModelId = await fetchGatewayMonitorRows(c.env, catalogueVersion, AbortSignal.timeout(GATEWAY_ENRICHMENT_TIMEOUT_MS)); }
+			const enrichmentSignal = AbortSignal.timeout(GATEWAY_ENRICHMENT_TIMEOUT_MS);
+			const byokOnlyLookup = fetchByokOnlyModelIdsSafely(c.env, enrichmentSignal);
+			try { gatewayRowsByModelId = await fetchGatewayMonitorRows(c.env, catalogueVersion, enrichmentSignal); }
 			catch (error) {
 				console.error("[web-api/models] optional gateway enrichment failed", error);
 				gatewayDataComplete = false;
 			}
+			byokOnlyModelIds = await byokOnlyLookup;
 		}
 		const table = "v2_models";
 		const select = "model_slug,lab_slug,name,description,status,released_at,announced_at,updated_at,input_modalities,output_modalities,organisation:v2_labs!v2_models_lab_slug_fkey(name,metadata)";
@@ -1091,6 +1096,7 @@ publicModelsRouter.get("/", async (c) => {
 				},
 			gateway_monitor_rows:
 				gatewayRowsByModelId.get(String(model.model_slug ?? model.model_id ?? "")) ?? [],
+			...(byokOnlyModelIds.has(String(model.model_slug ?? "")) ? { gateway_byok_only: true } : {}),
 		}));
 		const response = c.json({ models, total: count, limit, offset, catalogue_version: catalogueVersion, gateway_data_complete: gatewayDataComplete });
 		if (!gatewayDataComplete && c.req.query("include_gateway_data") !== "false") {

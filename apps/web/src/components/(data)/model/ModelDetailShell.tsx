@@ -32,6 +32,7 @@ import WorkspacePolicyNotice from "../WorkspacePolicyNotice";
 import { resolveLocalizedModelDescription } from "@/i18n/localized-model-description";
 import type { ModelOverviewPage } from "@/lib/fetchers/models/getModel";
 import type { ModelOverviewHeader } from "@/lib/fetchers/models/getModelOverviewHeader";
+import { isByokOnlyGateway } from "@/lib/models/byokOnly";
 import {
 	FREE_ROUTER_MODEL_ID,
 	FREE_ROUTER_NAME,
@@ -105,9 +106,9 @@ function getVisibleTabKeys(modelStatus?: string | null): string[] {
 	];
 }
 
-function ModelNotice({ modelId, includeHidden, status }: { modelId: string; includeHidden: boolean; status?: string | null }) {
+function ModelNotice({ modelId, includeHidden, status, byokOnly }: { modelId: string; includeHidden: boolean; status?: string | null; byokOnly: boolean }) {
 	const { data: notice } = useSuspenseQuery(modelPageNoticeQuery(modelId, includeHidden));
-	return notice ? <div className="mb-6"><ModelPageNotice notice={notice} /></div> : <ModelStatusBanner status={status} className="mb-6" />;
+	return notice ? <div className="mb-6"><ModelPageNotice notice={notice} /></div> : <ModelStatusBanner status={status} byokOnly={byokOnly} className="mb-6" />;
 }
 
 function ModelStickyHeaderContent({ modelId, chatModelId, organisationId, organisationName, modelName, canChat, canCompare, organisationHref, gatewayMetadata, showUnreleased, isDecisionsModel }: {
@@ -204,6 +205,7 @@ export default function ModelDetailShell({
 	const isDecisionsModel = !isFreeRouter && (gatewayMetadata?.activeProviders.length
 		? capabilities.includes("decisions.make") : matchesDecisionsModel(modelId, modelOverview));
 	const supportsText = capabilities.includes("text.generate") || !isDecisionsModel;
+	const byokOnly = !isFreeRouter && isByokOnlyGateway(gatewayMetadata);
 	if (tab && !scopedVisibleTabKeys.includes(tab)) {
 		redirect(`/models/${modelId}`);
 	}
@@ -217,8 +219,8 @@ export default function ModelDetailShell({
 			<div className="container mx-auto px-4 py-8">
 				<WorkspacePolicyNotice kind="model" id={modelId} />
 				{statusBanner ?? (
-					<Suspense fallback={<ModelStatusBanner status={header.status} className="mb-6" />}>
-						<ModelNotice modelId={modelId} includeHidden={includeHidden} status={header.status} />
+					<Suspense fallback={<ModelStatusBanner status={header.status} byokOnly={byokOnly} className="mb-6" />}>
+						<ModelNotice modelId={modelId} includeHidden={includeHidden} status={header.status} byokOnly={byokOnly} />
 					</Suspense>
 				)}
 

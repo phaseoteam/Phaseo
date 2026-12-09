@@ -18,6 +18,7 @@ import {
 	CalendarClock,
 	Ban,
 	EyeOff,
+	KeyRound,
 	LockKeyhole,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -468,6 +469,8 @@ function ModelCardImpl({
 			: null;
 	const isComingSoon =
 		!isRetired && !isDeprecated && model.gateway_status === "coming_soon";
+	// Callable here, but only with the customer's own provider key.
+	const isByokOnly = !isRetired && model.gateway_byok_only === true;
 	const visibility = resolveModelVisibility(model);
 	const isInternal = visibility === "internal";
 	const isPrivate = visibility === "private";
@@ -1092,6 +1095,15 @@ function ModelCardImpl({
 							<span className="inline-flex items-center gap-1 rounded-md border border-[#2b7fff]/30 bg-[#2b7fff]/10 px-2 py-1 font-medium text-blue-700 dark:text-blue-300">
 								<CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
 								<span>{t("filtersUi.comingSoon")}</span>
+							</span>
+						) : null}
+						{isByokOnly ? (
+							<span
+								title={t("byokOnlyTitle")}
+								className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1 font-medium text-amber-700 dark:text-amber-300"
+							>
+								<KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+								<span>{t("byokOnly")}</span>
 							</span>
 						) : null}
 						{dualDecisionsModel ? (model.operation_pricing?.length ? model.operation_pricing.map(operation => (

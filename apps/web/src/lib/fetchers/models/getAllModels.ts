@@ -36,6 +36,8 @@ export interface ModelCard {
     primary_group_key: string | null;
     model_source?: "api_backed" | "internal_only";
     gateway_status?: "active" | "coming_soon" | "inactive" | "not_listed";
+    /** Every live route needs the customer's own provider key. */
+    gateway_byok_only?: boolean;
     gateway_provider_count?: number;
     gateway_active_provider_count?: number;
     gateway_endpoints?: string[];
@@ -371,6 +373,7 @@ export function mapRawToModelCard(
         gateway_monitor_rows: Array.isArray(raw.gateway_monitor_rows)
             ? raw.gateway_monitor_rows
             : undefined,
+        gateway_byok_only: raw.gateway_byok_only === true ? true : undefined,
     };
 
     return {
