@@ -353,7 +353,7 @@ accountSettingsRouter.put("/preferences", async (c) => {
 	return c.json({ ok: true, preferences }, 200, PRIVATE_NO_STORE_HEADERS);
 });
 
-const WORKSPACE_BASELINE_COLUMNS = "id,privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,allowed_api_model_ids";
+const WORKSPACE_BASELINE_COLUMNS = "id,privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,privacy_enable_safety_retention,privacy_zdr_allow_safety_retention,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,allowed_api_model_ids";
 
 /** The workspace's baseline guardrail (the Settings, Privacy rules), or null data when it has none yet. */
 async function readWorkspaceBaseline(client: ReturnType<typeof getDataClient>, workspaceId: string): Promise<{ data: Record<string, any> | null; error: unknown }> {
@@ -377,6 +377,7 @@ accountSettingsRouter.get("/privacy", async (c) => {
 			policy: {
 				privacyEnablePaidMayTrain: true, privacyEnableFreeMayTrain: true,
 				privacyEnableInputOutputLogging: true, privacyZdrOnly: false,
+				privacyEnableSafetyRetention: true, privacyZdrAllowSafetyRetention: false,
 				providerRestrictionMode: "none", providerRestrictionProviderIds: [],
 				modelRestrictionMode: "none", modelRestrictionModelIds: [],
 			},
@@ -398,7 +399,7 @@ accountSettingsRouter.get("/privacy", async (c) => {
 	if (!context) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	let [teamResult, settingsResult, providersResult, modelsResult, contributionGatewayResult, ioLogContentsAccess, baselineResult] = await Promise.all([
 		context.client.from("workspaces").select("id,name").eq("id", workspaceId).maybeSingle(),
-		context.client.from("workspace_settings").select("privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,io_logging_enabled,io_logging_retention_days,io_logging_include_provider_payloads,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,model_restriction_model_ids,response_healing_enabled,response_healing_locked,response_healing_mode").eq("workspace_id", workspaceId).maybeSingle(),
+		context.client.from("workspace_settings").select("privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,privacy_enable_safety_retention,privacy_zdr_allow_safety_retention,io_logging_enabled,io_logging_retention_days,io_logging_include_provider_payloads,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,model_restriction_model_ids,response_healing_enabled,response_healing_locked,response_healing_mode").eq("workspace_id", workspaceId).maybeSingle(),
 		context.client.from("v2_providers").select("api_provider_id:provider_slug,api_provider_name:name,provider_family_id:provider_family_slug,offer_label,offer_scope,routable,routing_enabled,status").eq("routable", true).eq("routing_enabled", true).in("status", ["active", "degraded"]).order("name", { ascending: true }),
 		context.client.from("v2_model_provider_routes").select("provider_id:provider_slug,api_model_id:model_slug,internal_model_id:model_slug,is_active_gateway:routing_enabled").eq("routing_enabled", true).in("status", ["active", "degraded"]),
 		callDataContributionGateway({ env: c.env, request: c.req.raw, workspaceId: context.workspaceId }),
@@ -407,7 +408,7 @@ accountSettingsRouter.get("/privacy", async (c) => {
 	]);
 	if (settingsResult.error && /model_restriction_(mode|model_ids)/i.test(settingsResult.error.message)) {
 		settingsResult = await context.client.from("workspace_settings")
-			.select("privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,io_logging_enabled,io_logging_retention_days,io_logging_include_provider_payloads,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,response_healing_enabled,response_healing_locked,response_healing_mode")
+			.select("privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,privacy_enable_safety_retention,privacy_zdr_allow_safety_retention,io_logging_enabled,io_logging_retention_days,io_logging_include_provider_payloads,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,response_healing_enabled,response_healing_locked,response_healing_mode")
 			.eq("workspace_id", workspaceId)
 			.maybeSingle();
 	}
@@ -455,6 +456,8 @@ accountSettingsRouter.get("/privacy", async (c) => {
 			privacyEnableFreeMayTrain: settings?.privacy_enable_free_may_train !== false,
 			privacyEnableInputOutputLogging: settings?.privacy_enable_input_output_logging !== false,
 			privacyZdrOnly: settings?.privacy_zdr_only === true,
+			privacyEnableSafetyRetention: settings?.privacy_enable_safety_retention !== false,
+			privacyZdrAllowSafetyRetention: settings?.privacy_zdr_allow_safety_retention === true,
 			providerRestrictionMode: restrictionMode(settings?.provider_restriction_mode),
 			providerRestrictionProviderIds: stringList(settings?.provider_restriction_provider_ids).filter((id) => routableProviderIds.has(id)),
 			modelRestrictionMode: restrictionMode(settings?.model_restriction_mode),

@@ -4,6 +4,7 @@ import { normalizeProviderPromptTrainingPolicy } from "@/lib/providers/promptTra
 export const PROVIDER_DATA_POLICY_TIER_VALUES = [
 	"unknown",
 	"private",
+	"safety",
 	"logs",
 	"trains",
 ] as const;
@@ -35,6 +36,7 @@ export const PROVIDER_DATA_POLICY_TIER_LABELS: Record<
 > = {
 	unknown: "Unknown",
 	private: "Private",
+	safety: "Safety retention",
 	logs: "Logs",
 	trains: "Trains",
 };

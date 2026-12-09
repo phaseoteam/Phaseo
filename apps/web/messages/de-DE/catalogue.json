@@ -1523,6 +1523,7 @@
 			"zeroDataRetention": "Keine Datenspeicherung",
 			"policyTiers": {
 				"private": "Privat",
+				"safety": "Sicherheitsaufbewahrung",
 				"logs": "Protokolle",
 				"trains": "Training",
 				"mixed": "Je nach Zuordnung unterschiedlich",
@@ -1530,6 +1531,7 @@
 			},
 			"policySummaries": {
 				"private": "Für diese Route ist weder Anbietertraining noch eine dauerhafte Speicherung von Prompts dokumentiert.",
+				"safety": "Der Anbieter speichert Prompts nur für Sicherheits- und Missbrauchsprüfungen für begrenzte Zeit und trainiert nicht damit.",
 				"logs": "Der Anbieter kann Prompts oder Anfrageprotokolle speichern, verwendet sie aber offenbar nicht für das Training.",
 				"trains": "Der Anbieter kann Prompts oder Antworten für Training oder Modellverbesserungen verwenden.",
 				"mixed": "Die Datenschutzrichtlinie unterscheidet sich je nach Anbieter-/Modellzuordnung.",
@@ -1784,6 +1786,7 @@
 		"sortMostFreeModels": "Die meisten kostenlosen Modelle",
 		"sortNameAscending": "Name (A–Z)",
 		"dataPolicyPrivate": "Privat",
+		"dataPolicySafety": "Sicherheitsaufbewahrung",
 		"dataPolicyLogs": "Protokolle",
 		"dataPolicyTrains": "Trainiert Modelle",
 		"yes": "Ja",

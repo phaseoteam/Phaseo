@@ -1523,6 +1523,7 @@
 			"zeroDataRetention": "Retenção zero de dados",
 			"policyTiers": {
 				"private": "Privado",
+				"safety": "Retenção para segurança",
 				"logs": "Registros",
 				"trains": "Treinamento",
 				"mixed": "Varia conforme o mapeamento",
@@ -1530,6 +1531,7 @@
 			},
 			"policySummaries": {
 				"private": "Não há registro de treinamento pelo provedor nem de armazenamento persistente de prompts para esta rota.",
+				"safety": "O provedor guarda os prompts apenas para verificações de segurança e abuso, por tempo limitado, e não treina com eles.",
 				"logs": "O provedor pode reter prompts ou registros de solicitações, mas não há indicação de que os use para treinamento.",
 				"trains": "O provedor pode usar prompts ou respostas para treinar ou aprimorar modelos.",
 				"mixed": "A política de dados varia conforme o mapeamento de provedor/modelo.",
@@ -1784,6 +1786,7 @@
 		"sortMostFreeModels": "Mais modelos gratuitos",
 		"sortNameAscending": "Nome (A–Z)",
 		"dataPolicyPrivate": "Privado",
+		"dataPolicySafety": "Retenção para segurança",
 		"dataPolicyLogs": "Registros",
 		"dataPolicyTrains": "Treina com os dados",
 		"yes": "Sim",

@@ -771,8 +771,9 @@ export function autoRouterUnmetResidency(args: {
 }
 
 /** Whether the request, or the workspace or key's privacy policy, needs zero data retention. */
-export function autoRouterNeedsZeroDataRetention(body: any, workspacePolicy: { privacyZdrOnly?: boolean | null } | null | undefined): boolean {
-	return getEffectiveRoutingHints(body).requireZeroDataRetention === true || workspacePolicy?.privacyZdrOnly === true;
+export function autoRouterNeedsZeroDataRetention(body: any, workspacePolicy: { privacyZdrOnly?: boolean | null; privacyZdrAllowSafetyRetention?: boolean | null } | null | undefined): boolean {
+	return getEffectiveRoutingHints(body).requireZeroDataRetention === true
+		|| (workspacePolicy?.privacyZdrOnly === true && workspacePolicy.privacyZdrAllowSafetyRetention !== true);
 }
 
 /**

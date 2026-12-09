@@ -339,6 +339,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 
 	const dataPolicyOptions = useMemo<FilterOption[]>(() => [
 		{ value: "data_policy:private", label: t("dataPolicyPrivate"), count: providers.filter((provider) => matchesProviderPolicy(provider, "data_policy:private")).length },
+		{ value: "data_policy:safety", label: t("dataPolicySafety"), count: providers.filter((provider) => matchesProviderPolicy(provider, "data_policy:safety")).length },
 		{ value: "data_policy:logs", label: t("dataPolicyLogs"), count: providers.filter((provider) => matchesProviderPolicy(provider, "data_policy:logs")).length },
 		{ value: "data_policy:trains", label: t("dataPolicyTrains"), count: providers.filter((provider) => matchesProviderPolicy(provider, "data_policy:trains")).length },
 		{ value: "data_policy:unknown", label: t("unknown"), count: providers.filter((provider) => matchesProviderPolicy(provider, "data_policy:unknown")).length },

@@ -326,7 +326,7 @@ const providerSchema = z
             .nullable()
             .optional(),
         data_policy_tier: z
-            .enum(["unknown", "private", "logs", "trains"])
+            .enum(["unknown", "private", "safety", "logs", "trains"])
             .nullable()
             .optional(),
         data_policy_confidence: z

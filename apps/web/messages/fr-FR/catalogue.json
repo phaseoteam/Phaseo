@@ -1523,6 +1523,7 @@
 			"zeroDataRetention": "Conservation nulle des données",
 			"policyTiers": {
 				"private": "Privé",
+				"safety": "Conservation de sécurité",
 				"logs": "Journaux conservés",
 				"trains": "Entraînement possible",
 				"mixed": "Variable selon le mappage",
@@ -1530,6 +1531,7 @@
 			},
 			"policySummaries": {
 				"private": "Aucun entraînement du fournisseur ni stockage persistant des requêtes n’est documenté pour cette route.",
+				"safety": "Le fournisseur conserve les prompts uniquement pour des contrôles de sécurité et d'abus, pendant une durée limitée, et ne s'en sert pas pour l'entraînement.",
 				"logs": "Le fournisseur peut conserver les requêtes ou leurs journaux, mais rien n’indique qu’il les utilise pour l’entraînement.",
 				"trains": "Le fournisseur peut utiliser les requêtes ou les réponses pour entraîner ou améliorer ses modèles.",
 				"mixed": "La politique de données varie selon le mappage fournisseur/modèle.",
@@ -1784,6 +1786,7 @@
 		"sortMostFreeModels": "Le plus de modèles gratuits",
 		"sortNameAscending": "Nom (A–Z)",
 		"dataPolicyPrivate": "Privé",
+		"dataPolicySafety": "Conservation de sécurité",
 		"dataPolicyLogs": "Journaux",
 		"dataPolicyTrains": "Entraîne les modèles",
 		"yes": "Oui",

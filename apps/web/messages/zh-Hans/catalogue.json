@@ -1523,6 +1523,7 @@
 			"zeroDataRetention": "零数据保留",
 			"policyTiers": {
 				"private": "隐私保护",
+				"safety": "仅安全留存",
 				"logs": "保留日志",
 				"trains": "用于训练",
 				"mixed": "因映射而异",
@@ -1530,6 +1531,7 @@
 			},
 			"policySummaries": {
 				"private": "没有资料表明此路由会用于提供商训练或持久保存提示内容。",
+				"safety": "提供商仅为安全和滥用检查在有限时间内保留提示，且不会用其训练模型。",
 				"logs": "提供商可能保留提示内容或请求日志，但没有已知信息表明会将其用于训练。",
 				"trains": "提供商可能会使用提示内容或输出结果来训练或改进模型。",
 				"mixed": "数据政策因提供商/模型映射而异。",
@@ -1784,6 +1786,7 @@
 		"sortMostFreeModels": "按免费模型数量排序",
 		"sortNameAscending": "按名称排序（A–Z）",
 		"dataPolicyPrivate": "私有",
+		"dataPolicySafety": "仅安全留存",
 		"dataPolicyLogs": "记录日志",
 		"dataPolicyTrains": "用于训练",
 		"yes": "是",
