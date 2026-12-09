@@ -77,5 +77,6 @@ minimumReleaseAgeExclude:
   - "2g@1.0.1"
   - "react-native-drawer-layout@4.2.12"
   - "react-native-keyboard-controller@1.22.7"
-  - "react-native-screens@4.30.0"
+  # Expo SDK 58.1.2 pins react-native-screens ~4.31.0 (released 2026-12-04).
+  - "react-native-screens@4.30.0 || 4.31.0"
   - "react-native-svg@15.16.0"
