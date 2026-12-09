@@ -168,6 +168,18 @@ await seedPreviewWorkspace(profile, {
 	now,
 });
 const at = minutes => new Date(now - minutes * 60_000).toISOString();
+const seedAgents = async () => {
+	const store = await openFixtureStore(path.join(profile, "workspace", "workspace.sqlite"));
+	try {
+		const parent = demoId("revoke");
+		const agent = (name, fields) => store.saveTask({ id: demoId(name), harness: "phaseo", accountId: "phaseo-account", model: "anthropic/claude-sonnet-5.5", mode: "code", projectId: "phaseo", status: "running", pinned: false, archived: false, queue: [], messages: [], activities: [], createdAt: at(fields.age), updatedAt: at(1), ...fields });
+		store.saveTask({ ...store.getTask(parent), status: "running" });
+		agent("agent-tests", { title: "Write sign-out revoke tests", age: 9, model: "openai/gpt-6", delegation: { parentTaskId: parent, requestId: "tests", role: "tester" } });
+		agent("agent-fixtures", { title: "Build expired-token fixtures", age: 6, model: "google/gemini-3.5-flash", delegation: { parentTaskId: demoId("agent-tests"), requestId: "fixtures" } });
+		agent("agent-docs", { title: "Update the sign-out docs", age: 8, status: "waiting", questions: [{ id: "q1", responseMode: "message", questions: [{ id: "scope", header: "Scope", question: "Document the desktop app only, or the web too?", options: [{ label: "Desktop only" }, { label: "Both" }] }] }], delegation: { parentTaskId: parent, requestId: "docs", role: "writer" } });
+		agent("agent-audit", { title: "Audit other token stores", age: 11, status: "completed", updatedAt: at(4), delegation: { parentTaskId: parent, requestId: "audit" } });
+	} finally { store.close(); }
+};
 const models = fixtureModels(now);
 
 await import("../dist/main/index.mjs");
@@ -181,6 +193,14 @@ app.whenReady().then(async () => {
 	if (!demo) { replace("workspace:models", () => models); replace("workspace:refresh-models", () => models); }
 	// Screenshots hide local agents so they look the same on every machine; the demo uses real detection.
 	if (!demo) { replace("workspace:installations", () => []); replace("workspace:connected-harnesses", () => []); }
+	// Settings → MCP servers' "Found in your agents" reads the real agents' files; captures show sample servers instead.
+	if (!demo) replace("workspace:agent-mcp-servers", () => [
+		{ key: "a".repeat(32), name: "github", transport: "http", target: "https://api.githubcopilot.com/mcp/", sources: [{ agent: "claude", file: "~/.claude.json" }, { agent: "codex", file: "~/.codex/config.toml" }], secrets: ["Authorization"], missing: [], leftOut: [], added: false },
+		{ key: "b".repeat(32), name: "playwright", transport: "stdio", target: "npx @playwright/mcp@latest", sources: [{ agent: "codex", file: "~/.codex/config.toml" }], secrets: [], missing: [], leftOut: ["startup_timeout_sec"], added: true },
+		{ key: "c".repeat(32), name: "linear", transport: "stdio", target: "npx -y mcp-remote https://mcp.linear.app/sse", sources: [{ agent: "opencode", file: "~/.config/opencode/opencode.json" }], secrets: ["LINEAR_TEAM"], missing: ["LINEAR_API_KEY"], leftOut: [], added: false },
+		{ key: "d".repeat(32), name: "postgres", transport: "stdio", target: "uvx postgres-mcp --access-mode=restricted", sources: [{ agent: "claude", file: "~/code/phaseo/.mcp.json", project: "~/code/phaseo" }], projectId: undefined, secrets: ["DATABASE_URI"], missing: [], leftOut: [], disabled: true, added: false },
+		{ key: "e".repeat(32), name: "context", transport: "http", target: "https://mcp.example.com/sse", sources: [{ agent: "cursor", file: "~/.cursor/mcp.json" }], secrets: [], missing: [], leftOut: [], added: false, problem: "Uses SSE, which Phaseo doesn't connect to. Add its streamable HTTP address by hand if it has one." },
+	]);
 	// Usage priced at sample catalogue rates and with sample pull request counts, so captures never call the gateway or GitHub.
 	if (!demo) {
 		const rates = { "claude-opus-5-5": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 }, "claude-sonnet-5-5": { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }, "gpt-6-1": { input: 2, output: 12, cacheRead: 0.2 } };
@@ -261,6 +281,11 @@ app.whenReady().then(async () => {
 				statuses: { codex: { checkedAt: new Date().toISOString(), authenticated: true, plan: "ChatGPT Pro", identity: "you@example.com", usage: [{ id: "codex", name: "Codex", primary: { usedPercent: 12, windowDurationMins: 300, resetsAt: hours(4) }, secondary: { usedPercent: 6, windowDurationMins: 10080, resetsAt: hours(140) }, spendControlReached: null }] } },
 			} }, script: `(async () => { document.querySelector('[aria-label^="Usage limits"]')?.click(); await new Promise(r => setTimeout(r, 400)); document.querySelector('section[aria-label^="Claude Max 20x"] button[aria-expanded]')?.click(); })()` };
 		})(),
+		// The Agents tab on a chat with agents working, one waiting on a question and one done (seeded after start-up,
+		// which would otherwise mark the working ones stopped); the sidebar row shows that an agent needs input.
+		"agents-panel": { prepare: () => seedAgents(), storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("revoke"), "phaseo.desktop.rightPanel": "agents" } },
+		"agents-stop-all": { prepare: () => seedAgents(), storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("revoke"), "phaseo.desktop.rightPanel": "agents" }, script: `[...document.querySelectorAll('section[aria-label="Agents"] button')].find(button => button.textContent.trim() === 'Stop all')?.click()` },
+		"settings-mcp": { storage: { "phaseo.desktop.workspaceMode": "code" }, script: `(async () => { document.querySelector('[aria-label="Settings"]').click(); await new Promise(r => setTimeout(r, 500)); [...document.querySelectorAll('nav[aria-label="Settings sections"] button')].find(button => button.textContent.trim() === 'MCP servers')?.click(); await new Promise(r => setTimeout(r, 700)); document.querySelector('section[aria-label="MCP servers found in your agents"]')?.scrollIntoView({ block: "start" }); })()` },
 		"settings-experimental": { storage: { "phaseo.desktop.workspaceMode": "code" }, script: `(async () => { document.querySelector('[aria-label="Settings"]').click(); await new Promise(r => setTimeout(r, 500)); [...document.querySelectorAll('nav[aria-label="Settings sections"] button')].find(button => button.textContent.trim() === 'Experimental')?.click(); })()` },
 		"palette": { storage: { "phaseo.desktop.workspaceMode": "chat" }, script: `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))` },
 	};
@@ -295,6 +320,7 @@ app.whenReady().then(async () => {
 		// What workspace rules hide (from /v1/models/me), only in the states that show it.
 		replace("workspace:model-access", () => state.access);
 		picks.splice(0, picks.length, ...state.pick ?? []);
+		if (state.prepare) await state.prepare();
 		await run(`localStorage.clear(); ${Object.entries({ ...noLimits, ...state.storage }).map(([key, value]) => `localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))});`).join(" ")}`);
 		window.webContents.reload();
 		await new Promise(resolve => window.webContents.once("did-finish-load", resolve));

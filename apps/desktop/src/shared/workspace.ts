@@ -23,6 +23,7 @@ import { parseIssueReference, validGithubReferences, type GithubReferenceSearch,
 import { parseTrackerIssueUrl, type IssueDirectoryQuery, type IssueDirectoryResult, type IssueTrackerConnectRequest, type IssueTrackerSettings, type TrackerIssueCommentResult, type TrackerIssueDetails, type TrackerIssueLink, type TrackerIssueRef } from "./issueTrackers";
 import type { AgentForm, FormAnswer } from "./agentForms";
 import { validateMcpChoices, type McpCommand, type McpConnection } from "./mcp";
+import type { AgentMcpServer } from "./agentMcp";
 import type { WorkspacePreferences } from "./preferences";
 import type { InstructionDocument, InstructionEdit } from "./instructions";
 import type { Mission, MissionCommand } from "./missions";
@@ -415,6 +416,8 @@ export type WorkspaceApi = {
 	cancelAgentInstall: () => Promise<void>;
 	checkAgent: (agentId: string) => Promise<AgentStatus>;
 	mcp: (command: McpCommand) => Promise<WorkspaceOverview>;
+	/** MCP servers other agents on this computer are set up with (Settings → MCP servers), names without values. */
+	agentMcpServers: () => Promise<AgentMcpServer[]>;
 	models: (harness: Harness, accountId?: string, projectId?: string) => Promise<ModelOption[]>;
 	/** What workspace rules hide from a Phaseo account's model list, from its last download; undefined before one, or from a server that doesn't say. */
 	modelAccess: (accountId: string) => Promise<ModelAccess | undefined>;
