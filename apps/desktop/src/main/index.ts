@@ -1663,8 +1663,9 @@ ipcMain.handle("desktop:open-external", async (event, url: unknown) => {
 app.setAppUserModelId(developmentUrl ? "app.phaseo.desktop.dev" : "app.phaseo.desktop");
 const primaryInstance = app.requestSingleInstanceLock();
 if (!primaryInstance) app.quit();
+// Opening Phaseo again brings the app window forward, not a popped-out chat's.
 app.on("second-instance", () => {
-	const window = BrowserWindow.getAllWindows()[0];
+	const window = [...appWindows].find(value => !value.isDestroyed());
 	if (window?.isMinimized()) window.restore(); window?.show(); window?.focus();
 });
 
@@ -1788,10 +1789,10 @@ app.whenReady().then(() => {
 		const event = { ...(projectId ? { projectId } : {}), repository: view.repository, number: view.number, title: view.title, ...(error ? { error } : {}) };
 		for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:pull-request-guide-finished", event);
 		taskNotifications.guide(Boolean(error), view.number, view.repository, view.title, () => {
-			const window = BrowserWindow.getAllWindows().find(value => !value.isDestroyed());
-			if (!window) return;
-			if (window.isMinimized()) window.restore();
-			window.show(); window.focus(); window.webContents.send("workspace:open-pull-request-guide", event);
+			// The guide opens in the app window: a popped-out chat's window has no Pull requests page.
+			const window = revealAppWindow();
+			const open = () => { if (!window.isDestroyed()) window.webContents.send("workspace:open-pull-request-guide", event); };
+			if (window.webContents.isLoading()) window.webContents.once("did-finish-load", open); else open();
 		});
 	};
 	workspaceRuntime.pullRequestGuideTools = {
