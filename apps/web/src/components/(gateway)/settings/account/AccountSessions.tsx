@@ -59,7 +59,11 @@ export default function AccountSessions({ initial }: { initial?: Sessions }) {
 				if (!current || current.browser || current.country || !deviceId) return;
 				await recordDeviceSeen({ data: { deviceId, timeZone: browserTimeZone() } });
 				const refreshed = await listAccountSessions();
-				if (!cancelled) setData(refreshed);
+				// Take only this device's row from the reload: anything signed out meanwhile stays gone.
+				const updated = refreshed.sessions.find((session) => session.current);
+				if (!cancelled && updated) {
+					setData((latest) => latest ? { ...latest, sessions: latest.sessions.map((session) => (session.current ? updated : session)) } : latest);
+				}
 			})
 			// A failed refresh keeps the list already shown.
 			.catch(() => { if (!cancelled && !loaded) setFailed(true); });

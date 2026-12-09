@@ -87,17 +87,20 @@ try {
   // The same session claiming yet another new device id: still one email.
   assert.equal((await seen(S_NEW, hash('d'), USER, 'Edge/Windows', 'ES', 'Madrid')).new_device, false);
   assert.equal((await emails()).length, 1, 'one email per session');
-  // A browser never seen before, in a session older than an hour (signed in before this shipped): no email.
-  await db.exec(`update auth.sessions set created_at = now() - interval '3 hours' where id = '${S_NEW}'`);
-  assert.equal((await seen(S_NEW, hash('c'))).new_device, false);
-  await db.exec(`update auth.sessions set created_at = now() - interval '5 minutes' where id = '${S_NEW}'`);
+  // A browser never seen before, in a session older than an hour (signed in before this shipped),
+  // on its first record: no email.
+  const S_PRE = '77777777-7777-7777-7777-777777777777';
+  await db.exec(`insert into auth.sessions (id, user_id, created_at) values ('${S_PRE}', '${USER}', now() - interval '3 hours')`);
+  assert.deepEqual(await seen(S_PRE, hash('c')), { recorded: true, new_device: false });
+  assert.equal((await emails()).length, 1);
+  await db.exec(`delete from auth.sessions where id = '${S_PRE}'`);
   await assert.rejects(seen(S_NEW, 'not-a-hash'), /invalid_device/);
 
   // The list: this person's live sessions, most recently active first, with their browsers.
   const list = (await one(`select public.list_user_sessions('${USER}') as l`)).l;
   assert.deepEqual(list.map((s) => s.id), [S_NEW, S_OLD], 'expired sessions and other people\'s are left out');
-  assert.equal(list[0].ua_family, 'Chrome/Windows');
-  assert.equal(list[0].city, 'London');
+  assert.equal(list[0].ua_family, 'Edge/Windows');
+  assert.equal(list[0].city, 'Madrid');
   assert.equal(list[0].aal, 'aal2');
 
   // Sign out of one session: never the one in use, never someone else's.
