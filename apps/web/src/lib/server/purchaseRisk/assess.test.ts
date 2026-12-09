@@ -157,6 +157,18 @@ describe("assessPurchase", () => {
 			expect(called("purchase_risk_features")).toHaveLength(1);
 		});
 
+		it("pays for one purchase only: a used or raced id is scored afresh", async () => {
+			db.handlers.purchase_risk_confirm = () => ({ data: { id: ASSESSMENT, created_at: iso(60_000), band: "confirm_fresh", score: 70, outcome: "verified", methods: ["email"] }, error: null });
+			await run({ amountCents: 50_000, assessmentId: ASSESSMENT });
+			expect(called("purchase_risk_features")).toHaveLength(1);
+
+			db.calls.length = 0;
+			db.handlers.purchase_risk_confirm = (args) => (args.p_method ? { data: null, error: null } : pending("confirm_fresh")());
+			db.handlers.step_up_grant_active = (args) => ({ data: args.p_assessment_id === ASSESSMENT, error: null });
+			await run({ amountCents: 50_000, assessmentId: ASSESSMENT });
+			expect(called("purchase_risk_features")).toHaveLength(1);
+		});
+
 		it("ignores an assessment id that is not a uuid", async () => {
 			await run({ assessmentId: "'; drop table x; --" });
 			expect(called("purchase_risk_confirm")).toHaveLength(0);

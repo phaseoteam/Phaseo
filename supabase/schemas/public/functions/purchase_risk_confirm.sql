@@ -15,8 +15,9 @@ declare
   v_row private.purchase_risk_assessments%rowtype;
 begin
   -- A retried purchase after "Confirm it's you" (service role). The assessment must be this
-  -- person's, from this session, for this workspace and amount, under 15 minutes old and still
-  -- waiting. With p_method it is marked confirmed; without, it is only read.
+  -- person's, from this session, for this workspace and amount, and under 15 minutes old.
+  -- Without p_method it is only read. With p_method this call confirms it, once: a confirmation
+  -- pays for one purchase, so a second call (or a reused id) gets null and is scored afresh.
   select * into v_row
     from private.purchase_risk_assessments r
     where r.id = p_assessment_id
@@ -29,7 +30,10 @@ begin
   if not found then
     return null;
   end if;
-  if p_method is not null and v_row.outcome = 'step_up_required' then
+  if p_method is not null then
+    if v_row.outcome <> 'step_up_required' then
+      return null;
+    end if;
     update private.purchase_risk_assessments
       set outcome = 'verified', verified_at = now(), verified_method = p_method
       where id = v_row.id;

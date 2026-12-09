@@ -125,6 +125,7 @@ try {
   assert.equal(confirmed.outcome, 'verified');
   assert.equal(confirmed.band, 'confirm_fresh');
   assert.equal((await one(`select verified_method from private.purchase_risk_assessments where id = '${pending}'`)).verified_method, 'totp');
+  assert.equal(await confirm(`'${pending}', '${USER}', '${SESSION}', '${WS}', 50000, 'totp'`), null, 'one confirmation pays for one purchase');
   await db.exec(`update private.purchase_risk_assessments set created_at = now() - interval '16 minutes' where id = '${pending}'`);
   assert.equal(await confirm(`'${pending}', '${USER}', '${SESSION}', '${WS}', 50000, null`), null, 'too old');
 
