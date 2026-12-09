@@ -168,6 +168,18 @@ await seedPreviewWorkspace(profile, {
 	now,
 });
 const at = minutes => new Date(now - minutes * 60_000).toISOString();
+const seedAgents = async () => {
+	const store = await openFixtureStore(path.join(profile, "workspace", "workspace.sqlite"));
+	try {
+		const parent = demoId("revoke");
+		const agent = (name, fields) => store.saveTask({ id: demoId(name), harness: "phaseo", accountId: "phaseo-account", model: "anthropic/claude-sonnet-5.5", mode: "code", projectId: "phaseo", status: "running", pinned: false, archived: false, queue: [], messages: [], activities: [], createdAt: at(fields.age), updatedAt: at(1), ...fields });
+		store.saveTask({ ...store.getTask(parent), status: "running" });
+		agent("agent-tests", { title: "Write sign-out revoke tests", age: 9, model: "openai/gpt-6", delegation: { parentTaskId: parent, requestId: "tests", role: "tester" } });
+		agent("agent-fixtures", { title: "Build expired-token fixtures", age: 6, model: "google/gemini-3.5-flash", delegation: { parentTaskId: demoId("agent-tests"), requestId: "fixtures" } });
+		agent("agent-docs", { title: "Update the sign-out docs", age: 8, status: "waiting", questions: [{ id: "q1", responseMode: "message", questions: [{ id: "scope", header: "Scope", question: "Document the desktop app only, or the web too?", options: [{ label: "Desktop only" }, { label: "Both" }] }] }], delegation: { parentTaskId: parent, requestId: "docs", role: "writer" } });
+		agent("agent-audit", { title: "Audit other token stores", age: 11, status: "completed", updatedAt: at(4), delegation: { parentTaskId: parent, requestId: "audit" } });
+	} finally { store.close(); }
+};
 const models = fixtureModels(now);
 
 await import("../dist/main/index.mjs");
@@ -269,6 +281,10 @@ app.whenReady().then(async () => {
 				statuses: { codex: { checkedAt: new Date().toISOString(), authenticated: true, plan: "ChatGPT Pro", identity: "you@example.com", usage: [{ id: "codex", name: "Codex", primary: { usedPercent: 12, windowDurationMins: 300, resetsAt: hours(4) }, secondary: { usedPercent: 6, windowDurationMins: 10080, resetsAt: hours(140) }, spendControlReached: null }] } },
 			} }, script: `(async () => { document.querySelector('[aria-label^="Usage limits"]')?.click(); await new Promise(r => setTimeout(r, 400)); document.querySelector('section[aria-label^="Claude Max 20x"] button[aria-expanded]')?.click(); })()` };
 		})(),
+		// The Agents tab on a chat with agents working, one waiting on a question and one done (seeded after start-up,
+		// which would otherwise mark the working ones stopped); the sidebar row shows that an agent needs input.
+		"agents-panel": { prepare: () => seedAgents(), storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("revoke"), "phaseo.desktop.rightPanel": "agents" } },
+		"agents-stop-all": { prepare: () => seedAgents(), storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("revoke"), "phaseo.desktop.rightPanel": "agents" }, script: `[...document.querySelectorAll('section[aria-label="Agents"] button')].find(button => button.textContent.trim() === 'Stop all')?.click()` },
 		"settings-mcp": { storage: { "phaseo.desktop.workspaceMode": "code" }, script: `(async () => { document.querySelector('[aria-label="Settings"]').click(); await new Promise(r => setTimeout(r, 500)); [...document.querySelectorAll('nav[aria-label="Settings sections"] button')].find(button => button.textContent.trim() === 'MCP servers')?.click(); await new Promise(r => setTimeout(r, 700)); document.querySelector('section[aria-label="MCP servers found in your agents"]')?.scrollIntoView({ block: "start" }); })()` },
 		"settings-experimental": { storage: { "phaseo.desktop.workspaceMode": "code" }, script: `(async () => { document.querySelector('[aria-label="Settings"]').click(); await new Promise(r => setTimeout(r, 500)); [...document.querySelectorAll('nav[aria-label="Settings sections"] button')].find(button => button.textContent.trim() === 'Experimental')?.click(); })()` },
 		"palette": { storage: { "phaseo.desktop.workspaceMode": "chat" }, script: `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))` },
@@ -304,6 +320,7 @@ app.whenReady().then(async () => {
 		// What workspace rules hide (from /v1/models/me), only in the states that show it.
 		replace("workspace:model-access", () => state.access);
 		picks.splice(0, picks.length, ...state.pick ?? []);
+		if (state.prepare) await state.prepare();
 		await run(`localStorage.clear(); ${Object.entries({ ...noLimits, ...state.storage }).map(([key, value]) => `localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))});`).join(" ")}`);
 		window.webContents.reload();
 		await new Promise(resolve => window.webContents.once("did-finish-load", resolve));

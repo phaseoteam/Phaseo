@@ -23,6 +23,7 @@ import { seedPullRequestTabStatus, usePullRequestTabStatus } from "../views/pull
 import { useBranchPullRequest } from "../views/pullRequests/useBranchPullRequest";
 import { useProjectRepository } from "../views/pullRequests/useProjectRepository";
 import { currentPullRequest } from "../../shared/pullRequestStacks";
+import { autoOpenSubagents, isActiveAgent, subagentInputFor, subagentTree } from "../../shared/subagents";
 import { closePaneTabs, migratePaneState, movePaneTab, openPaneTab, paneKind, paneValue, paneWidths, reopenPaneTab, type PaneKey, type PaneState } from "./paneTabs";
 
 // The diff viewer and editor are large, so they load when first opened.
@@ -55,7 +56,14 @@ function TabFace({ paneKey, context, projectId, dirty }: { paneKey: PaneKey; con
 	if (kind === "pull") return <PullFace projectId={projectId} number={Number(value)} />;
 	if (kind === "file") return <><FileText />{dirty && <span aria-hidden className="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-current" />}<span className="hidden">{basename(value)}</span></>;
 	const launcher = launchers.find(item => item.kind === kind);
+	if (kind === "agents") return <AgentsFace />;
 	return <>{launcher?.icon ?? <Files />}</>;
+}
+/** The Agents tab's icon, with a warning dot while an agent needs input. */
+function AgentsFace() {
+	const { overview, selectedId } = useWorkspace();
+	const waiting = selectedId ? subagentInputFor(overview.tasks, selectedId) : 0;
+	return <><GitBranch />{waiting > 0 && <span role="img" aria-label="An agent needs your input" className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-warning" />}</>;
 }
 function BrowserFace({ context, id }: { context: string; id: string }) {
 	const tab = useBrowserTab(context, id);
@@ -277,6 +285,21 @@ export function RightPanel() {
 			void api.task(task.id).then(full => { const checkpoint = full.messages.findLast(message => message.role === "user")?.checkpoint; if (checkpoint?.after && checkpoint.after !== checkpoint.before) show("diff"); }, () => undefined);
 		}
 	});
+	// The Agents tab opens by itself the first time agents start in the chat you're watching: in front when the pane is
+	// closed, behind the open tab otherwise. Once per chat, so closing it sticks.
+	const [agentsOpened, setAgentsOpened] = usePersistedState<string[]>("phaseo.desktop.panes.agentsOpened", []);
+	const activeAgents = selectedId ? subagentTree(overview.tasks, selectedId).filter(({ task }) => isActiveAgent(task)).map(({ task }) => task.id) : [];
+	const agentsKey = activeAgents.join(",");
+	const agentsSeen = useRef<{ id?: string; active?: string[] }>({});
+	useEffect(() => {
+		const before = agentsSeen.current;
+		agentsSeen.current = { id: selectedId, active: activeAgents };
+		if (!autoOpen || !selectedId || settings || before.id !== selectedId) return;
+		if (!autoOpenSubagents(before.active, activeAgents, agentsOpened.includes(selectedId))) return;
+		setAgentsOpened(current => [...current.filter(value => value !== selectedId), selectedId].slice(-500));
+		if (!tabs.includes("agents")) show("agents", Boolean(rightPanel && active));
+		else if (!rightPanel) show("agents");
+	}, [selectedId, agentsKey]);
 	// Overflow arrows on the tab strip.
 	useEffect(() => {
 		const element = strip.current;

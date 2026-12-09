@@ -8,6 +8,7 @@ import { Archive, ArchiveRestore, CalendarClock, Copy, Mail, Trash2, ChartLine, 
 import { ScrollArea } from "../components/ui/scroll-area";
 import { chatDragType } from "../../shared/mentions";
 import type { TaskOverview } from "../../shared/workspaceOverview";
+import { subagentInputFor } from "../../shared/subagents";
 import { inboxLists } from "../../shared/inbox";
 import { usablePhaseoAccounts, useWorkspace, type CompareGroup } from "../app/workspace";
 import { cn } from "../lib/utils";
@@ -50,10 +51,10 @@ function relative(iso: string) {
 	return Date.now() - at < 7 * dayMs ? formatAgoShort(at) : formatDateParts(iso, { month: "short", day: "numeric" });
 }
 
-export function StatusDot({ task, className }: { task: TaskOverview; className?: string }) {
-	const attention = task.approvalsCount || task.answersCount || task.status === "waiting";
+export function StatusDot({ task, className, agentInput = 0 }: { task: TaskOverview; className?: string; /** Agents this chat started that need input. */ agentInput?: number }) {
+	const attention = task.approvalsCount || task.answersCount || task.status === "waiting" || agentInput;
 	const tone = attention ? "bg-warning" : task.status === "running" ? "bg-primary animate-pulse" : task.status === "failed" || task.status === "interrupted" ? "bg-destructive" : task.status === "limited" ? "bg-warning/70" : "bg-muted-foreground/40";
-	const label = attention ? "Needs your input" : task.status === "running" ? "Working" : task.status === "failed" ? "Failed" : task.status === "interrupted" ? "Interrupted" : task.status === "limited" ? "Usage limit reached" : "Idle";
+	const label = attention ? (!task.approvalsCount && !task.answersCount && task.status !== "waiting" ? "An agent this chat started needs your input" : "Needs your input") : task.status === "running" ? "Working" : task.status === "failed" ? "Failed" : task.status === "interrupted" ? "Interrupted" : task.status === "limited" ? "Usage limit reached" : "Idle";
 	return <span role="img" aria-label={label} title={label} className={cn("size-1.5 shrink-0 rounded-full", tone, className)} />;
 }
 
@@ -89,10 +90,11 @@ function RowMenu({ task, onRename }: { task: TaskOverview; onRename: () => void 
 
 /** member: a chat under a group's heading, indented and joined to it by a line. */
 function ChatRow({ task, indent, showModel, showTime = true, hint, member }: { task: TaskOverview; indent?: boolean; showModel?: boolean; showTime?: boolean; hint?: number; member?: { last: boolean } }) {
-	const { selectedId, select, command } = useWorkspace();
+	const { selectedId, select, command, overview } = useWorkspace();
 	const [renaming, setRenaming] = useState(false);
 	const selected = task.id === selectedId;
-	const busy = task.status === "running" || task.status === "waiting" || !!task.approvalsCount || !!task.answersCount;
+	const agentInput = subagentInputFor(overview.tasks, task.id);
+	const busy = task.status === "running" || task.status === "waiting" || !!task.approvalsCount || !!task.answersCount || agentInput > 0;
 	// A finished turn not seen yet, as Code's rows show it.
 	const unread = !busy && isUnread(task);
 	// Dragging a chat into a composer mentions it there.
@@ -100,14 +102,14 @@ function ChatRow({ task, indent, showModel, showTime = true, hint, member }: { t
 		draggable={!renaming} onDragStart={event => { event.dataTransfer.setData(chatDragType, JSON.stringify({ id: task.id, title: task.title })); event.dataTransfer.setData("text/plain", task.title); event.dataTransfer.effectAllowed = "copy"; }}
 		className={cn("group/row relative mx-2 flex h-8 items-center gap-2 rounded-md px-2 text-[13px] text-sidebar-foreground/85 outline-none hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-ring/40", selected && "bg-sidebar-accent text-sidebar-foreground", indent && "pl-7", member && "pl-8")}>
 		{member && <GroupConnector last={member.last} />}
-		{showModel ? <span className="shrink-0"><ModelStack models={[task]} size="sm" ringClassName="ring-transparent" /></span> : <StatusDot task={task} />}
+		{showModel ? <span className="shrink-0"><ModelStack models={[task]} size="sm" ringClassName="ring-transparent" /></span> : <StatusDot task={task} agentInput={agentInput} />}
 		{renaming
 			? <input autoFocus defaultValue={task.title} maxLength={200} aria-label="Chat title" onClick={event => event.stopPropagation()} className="h-6 min-w-0 flex-1 rounded border border-ring bg-background px-1.5 text-[13px] outline-none"
 				onBlur={event => { const title = event.target.value.trim(); setRenaming(false); if (title && title !== task.title) void command({ type: "update-task", id: task.id, title }); }}
 				onKeyDown={event => { event.stopPropagation(); if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") setRenaming(false); }} />
 			: <span className={cn("min-w-0 flex-1 truncate", unread && "font-semibold text-sidebar-foreground")}>{task.title}</span>}
 		{!renaming && <TagDots tags={task.tags} />}
-		{showModel && busy && <StatusDot task={task} />}
+		{showModel && busy && <StatusDot task={task} agentInput={agentInput} />}
 		{unread && !renaming && <span role="img" aria-label="Unread" title="Unread" className="size-1.5 shrink-0 rounded-[2px] bg-primary" />}
 		{showTime && !renaming && <span className="text-[11px] text-muted-foreground group-hover/row:hidden">{relative(task.updatedAt)}</span>}
 		{hint !== undefined ? <JumpHint index={hint} /> : !renaming && <RowMenu task={task} onRename={() => setRenaming(true)} />}

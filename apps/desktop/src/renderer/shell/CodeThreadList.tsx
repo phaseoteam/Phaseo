@@ -4,11 +4,12 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { isFactoryWorktree } from "../../shared/factory/projects";
 import { JumpHint, publishSidebarOrder, useJumpHints } from "../lib/sidebarOrder";
 import { ContextMenu } from "@base-ui/react/context-menu";
-import { AlarmClock, AlarmClockOff, Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleDotDashed, Clock, FolderPlus, GitBranch, InfinityIcon, MessageCircleQuestion, Pin, PinOff, Plus, Settings, ShieldQuestion, Trash2, Undo2 } from "lucide-react";
+import { AlarmClock, AlarmClockOff, Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleDotDashed, Clock, FolderPlus, GitBranch, InfinityIcon, MessageCircleQuestion, Network, Pin, PinOff, Plus, Settings, ShieldQuestion, Trash2, Undo2 } from "lucide-react";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { useRemoveProject } from "../settings/removeProject";
 import { hasWoken, isSnoozedForever, isUnread, settleBlocker, shortDuration } from "../../shared/threadLifecycle";
 import type { TaskOverview } from "../../shared/workspaceOverview";
+import { subagentInputFor } from "../../shared/subagents";
 import { errorText, useWorkspace } from "../app/workspace";
 import { TagDots } from "../components/Tags";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
@@ -52,10 +53,12 @@ function elapsed(from: string | undefined, now: number) {
 }
 
 /** The status slot: what needs the person first, then work in progress, then unread results, else when they last wrote. */
-function StatusLabel({ task, now, onDismissWake }: { task: TaskOverview; now: number; onDismissWake: () => void }) {
+function StatusLabel({ task, now, agentInput, onDismissWake }: { task: TaskOverview; now: number; agentInput: number; onDismissWake: () => void }) {
 	const label = (icon: ReactNode, text: ReactNode, className: string) => <span className={cn("flex shrink-0 items-center gap-1 text-[11px] font-medium", className)}>{icon}{text}</span>;
 	if (task.approvalsCount) return label(<ShieldQuestion className="size-3.5" />, "Approval", "text-warning");
 	if (task.answersCount) return label(<MessageCircleQuestion className="size-3.5" />, "Input", "text-indigo-600 dark:text-indigo-300");
+	// An agent this chat started is waiting on the person; the agents themselves aren't in the sidebar.
+	if (agentInput) return <Tip label={agentInput === 1 ? "An agent this chat started needs your input" : `${agentInput} agents this chat started need your input`}><span data-agent-input={agentInput} className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-warning"><Network className="size-3.5" />Agent input</span></Tip>;
 	if (task.status === "running") return label(<CircleDashed className="size-3.5 animate-spin [animation-duration:3s]" />, <>Working <span className="tabular-nums">{elapsed(task.lastUserMessageAt, now)}</span></>, "text-info");
 	if (task.status === "waiting") return label(<CircleDotDashed className="size-3.5" />, "Waiting", "text-muted-foreground");
 	if (task.status === "failed" || task.status === "interrupted") return label(<CircleAlert className="size-3.5" />, task.status === "failed" ? "Failed" : "Stopped", "text-destructive");
@@ -82,7 +85,7 @@ function CardRow({ task, now, scope, onScope, hint, controls, twoLine, member }:
 	const [deleting, setDeleting] = useState(false);
 	const project = overview.projects.find(value => value.id === task.projectId);
 	const selected = task.id === selectedId;
-	const quiet = (task.status === "running" || task.status === "waiting" || !isUnread(task)) && !task.approvalsCount && !task.answersCount && !hasWoken(task, now) && !["failed", "limited", "interrupted"].includes(task.status);
+	const quiet = (task.status === "running" || task.status === "waiting" || !isUnread(task)) && !task.approvalsCount && !task.answersCount && !subagentInputFor(overview.tasks, task.id) && !hasWoken(task, now) && !["failed", "limited", "interrupted"].includes(task.status);
 	const blocked = settleBlocker(task);
 	const compact = member && memberCompact(task, member, project?.worktree?.branch);
 	return <ContextMenu.Root>
@@ -94,7 +97,7 @@ function CardRow({ task, now, scope, onScope, hint, controls, twoLine, member }:
 				{twoLine ? renaming ? <RenameInput task={task} onDone={() => setRenaming(false)} /> : <span className={cn("min-w-0 truncate text-[13px]", quiet ? "text-sidebar-foreground/80" : "font-medium text-sidebar-foreground")}>{task.title}</span>
 					: <><ProjectIcon project={project} className="size-3.5" /><span className="min-w-0 truncate">{project?.name}</span></>}
 				{task.pinned && <Tip label="Unpin chat"><button type="button" aria-label="Unpin chat" onClick={event => { event.stopPropagation(); void actions.pin(task); }} className="group/pin grid size-4 shrink-0 place-items-center rounded hover:text-foreground"><Pin className="size-3 group-hover/pin:hidden" /><PinOff className="hidden size-3 group-hover/pin:block" /></button></Tip>}
-				<span className="ml-auto flex items-center group-hover/row:hidden group-has-[:focus-visible]/row:hidden">{hint !== undefined ? <JumpHint index={hint} /> : <StatusLabel task={task} now={now} onDismissWake={() => void actions.wake(task)} />}</span>
+				<span className="ml-auto flex items-center group-hover/row:hidden group-has-[:focus-visible]/row:hidden">{hint !== undefined ? <JumpHint index={hint} /> : <StatusLabel task={task} now={now} agentInput={subagentInputFor(overview.tasks, task.id)} onDismissWake={() => void actions.wake(task)} />}</span>
 				<span className="ml-auto hidden items-center gap-0.5 group-hover/row:flex group-has-[:focus-visible]/row:flex" onClick={event => event.stopPropagation()}>
 					<DropdownMenu>
 						<Tip label="Snooze chat"><DropdownMenuTrigger render={<button type="button" aria-label="Snooze chat" className="grid size-5 place-items-center rounded text-muted-foreground hover:bg-background/70 hover:text-foreground" />}><Clock className="size-3.5" /></DropdownMenuTrigger></Tip>

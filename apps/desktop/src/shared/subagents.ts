@@ -1,0 +1,67 @@
+import type { TaskOverview } from "./workspaceOverview";
+
+/**
+ * The agents a chat delegated (and the agents they delegated): what the right pane's Agents tab lists and stops, and
+ * what the sidebar marks on the parent's row. Side chats are the person's own and are never counted.
+ */
+type Lineage = Pick<TaskOverview, "id" | "status" | "archived" | "delegation" | "approvalsCount" | "answersCount" | "queueCount" | "createdAt">;
+
+const isSubagent = (task: Lineage) => Boolean(task.delegation?.parentTaskId) && task.delegation?.kind !== "side" && !task.archived;
+/** An agent waiting on the person: an approval, a question or a form, or a turn paused for one. */
+export const needsInput = (task: Pick<TaskOverview, "status" | "approvalsCount" | "answersCount">) => Boolean(task.approvalsCount || task.answersCount || task.status === "waiting");
+/** An agent still doing (or about to do) work that Stop would end. */
+export const isActiveAgent = (task: Lineage) => task.status === "running" || needsInput(task) || (task.status === "idle" && Boolean(task.queueCount));
+
+/** A chat's agents, depth first in the order they started; `depth` 0 for the ones it delegated itself. */
+export function subagentTree<T extends Lineage>(tasks: readonly T[], parentId: string): { task: T; depth: number }[] {
+	const byParent = new Map<string, T[]>();
+	for (const task of tasks) if (isSubagent(task)) byParent.set(task.delegation!.parentTaskId!, [...byParent.get(task.delegation!.parentTaskId!) ?? [], task]);
+	const result: { task: T; depth: number }[] = [], seen = new Set<string>([parentId]);
+	const visit = (id: string, depth: number) => {
+		for (const child of [...byParent.get(id) ?? []].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+			if (seen.has(child.id)) continue;
+			seen.add(child.id); result.push({ task: child, depth }); visit(child.id, depth + 1);
+		}
+	};
+	visit(parentId, 0);
+	return result;
+}
+
+const inputCache = new WeakMap<readonly Lineage[], Map<string, number>>();
+/** How many agents below each chat need input, counted for every chat above them. Cached per overview. */
+function subagentInput(tasks: readonly Lineage[]) {
+	let counts = inputCache.get(tasks);
+	if (counts) return counts;
+	counts = new Map();
+	const byId = new Map(tasks.map(task => [task.id, task]));
+	for (const task of tasks) {
+		if (!isSubagent(task) || !needsInput(task)) continue;
+		const seen = new Set<string>([task.id]);
+		for (let parent = task.delegation?.parentTaskId; parent && !seen.has(parent); parent = byId.get(parent)?.delegation?.kind === "side" ? undefined : byId.get(parent)?.delegation?.parentTaskId) {
+			seen.add(parent); counts.set(parent, (counts.get(parent) ?? 0) + 1);
+		}
+	}
+	inputCache.set(tasks, counts);
+	return counts;
+}
+export const subagentInputFor = (tasks: readonly Lineage[], id: string) => subagentInput(tasks).get(id) ?? 0;
+
+/**
+ * What Stop all does: stop each working agent whose own parent isn't working (stopping one stops the agents it
+ * started), and how many working agents that ends, so more than one can be confirmed first.
+ */
+export function stopAllPlan(tree: readonly { task: Lineage; depth: number }[]) {
+	const active = new Set(tree.filter(({ task }) => isActiveAgent(task)).map(({ task }) => task.id));
+	return { ids: tree.filter(({ task }) => active.has(task.id) && !active.has(task.delegation!.parentTaskId!)).map(({ task }) => task.id), count: active.size };
+}
+
+/**
+ * Whether the Agents tab should open by itself: an agent started that wasn't working at the last look at this chat.
+ * The first look (`previous` undefined) only notes what was there; after it has opened once in a chat it never does
+ * again there, so closing it sticks.
+ */
+export function autoOpenSubagents(previous: readonly string[] | undefined, next: readonly string[], openedBefore: boolean) {
+	if (!previous || openedBefore) return false;
+	const before = new Set(previous);
+	return next.some(id => !before.has(id));
+}
