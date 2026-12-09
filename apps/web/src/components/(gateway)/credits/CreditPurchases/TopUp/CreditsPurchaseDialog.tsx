@@ -332,6 +332,13 @@ export default function CreditsPurchaseDialog({
 
 	/** The server wants "Confirm it's you" (or held the purchase): show that instead of an error. */
 	function handleRiskResponse(status: number, data: any, workspaceId: string | null, amountCents: number): boolean {
+		// The check couldn't run, so nothing was charged: say so and let them try again.
+		if (status === 503 && data?.error === "purchase_check_unavailable") {
+			clearPaymentAttemptParam();
+			setStep("payment");
+			setErr(t("credits.stepUp.checkUnavailable" as never));
+			return true;
+		}
 		if (status !== 403) return false;
 		if (data?.error === "step_up_required" && typeof data.assessment_id === "string" && workspaceId) {
 			clearPaymentAttemptParam();

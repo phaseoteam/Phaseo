@@ -4567,7 +4567,8 @@
 			"unavailable": "Nous n'avons pas pu confirmer pour le moment. Réessayez dans un instant.",
 			"whyAsked": "Nous vous le demandons lorsqu'un achat est nettement plus élevé, plus rapide ou effectué depuis un lieu inhabituel pour votre compte. Vos crédits restent ainsi protégés si quelqu'un d'autre accède à votre compte.",
 			"back": "Retour au paiement",
-			"held": "Nous avons suspendu cet achat pour protéger votre compte, car vos informations de connexion ont changé récemment. Contactez support@phaseo.app et nous vous aiderons à le finaliser."
+			"held": "Nous avons suspendu cet achat pour protéger votre compte, car vos informations de connexion ont changé récemment. Contactez support@phaseo.app et nous vous aiderons à le finaliser.",
+			"checkUnavailable": "Nous n'avons pas pu vérifier cet achat pour le moment, vous n'avez donc pas été débité. Réessayez dans un instant."
 		}
 	},
 	"routingTrace": {

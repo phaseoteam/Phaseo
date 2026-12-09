@@ -4567,7 +4567,8 @@
 			"unavailable": "Wir konnten das gerade nicht bestätigen. Versuche es gleich noch einmal.",
 			"whyAsked": "Wir fragen nach, wenn ein Kauf für dein Konto deutlich größer, schneller oder von einem ungewöhnlichen Ort aus erfolgt. So bleibt dein Guthaben geschützt, falls sich jemand anderes Zugang zu deinem Konto verschafft.",
 			"back": "Zurück zur Zahlung",
-			"held": "Wir haben diesen Kauf zum Schutz deines Kontos angehalten, weil sich deine Anmeldedaten kürzlich geändert haben. Wende dich an support@phaseo.app, dann helfen wir dir, den Kauf abzuschließen."
+			"held": "Wir haben diesen Kauf zum Schutz deines Kontos angehalten, weil sich deine Anmeldedaten kürzlich geändert haben. Wende dich an support@phaseo.app, dann helfen wir dir, den Kauf abzuschließen.",
+			"checkUnavailable": "Wir konnten diesen Kauf gerade nicht prüfen, deshalb wurde dir nichts berechnet. Versuch es gleich noch einmal."
 		}
 	},
 	"routingTrace": {

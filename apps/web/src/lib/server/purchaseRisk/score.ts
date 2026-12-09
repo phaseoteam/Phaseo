@@ -36,6 +36,8 @@ export type RiskSignalCode =
 	| "unusual_hour"
 	| "night_hour"
 	| "automation_detected"
+	| "missing_browser_signals"
+	| "location_cap"
 	| "instant_purchase"
 	| "familiar_pattern";
 
@@ -55,7 +57,8 @@ export type KnownDevice = {
 export type PurchaseRiskFeatures = {
 	accountCreatedAt: string | null;
 	emailChangeRequestedAt: string | null;
-	recoveryRequestedAt: string | null;
+	/** The latest session signed in through a password reset link. */
+	recoveryCompletedAt: string | null;
 	/** An authenticator app can confirm: one is set up and none was added in the last day. */
 	hasTotp: boolean;
 	totpCreatedAt: string | null;
@@ -90,6 +93,8 @@ export type PurchaseRiskContext = {
 	dialogOpenMs: number | null;
 	/** When the saved card being charged was added (null for Checkout, which takes a new card). */
 	cardCreatedAt: Date | null;
+	/** The browser sent no time zone or no device id (both are always sent by the purchase dialog). */
+	browserSignalsMissing?: boolean;
 };
 
 export type PurchaseRiskResult = { score: number; band: RiskBand; signals: RiskSignal[] };
@@ -180,32 +185,39 @@ export function scorePurchaseRisk(features: PurchaseRiskFeatures, context: Purch
 	// Recent changes to how the account signs in: the usual first steps of a takeover.
 	const emailChange = ageMs(features.emailChangeRequestedAt, now);
 	if (emailChange !== null && emailChange < 7 * DAY) add("email_change_recent", 25);
-	const recovery = ageMs(features.recoveryRequestedAt, now);
+	const recovery = ageMs(features.recoveryCompletedAt, now);
 	if (recovery !== null && recovery < DAY) add("password_reset_recent", 20);
 	const totpAge = ageMs(features.totpCreatedAt, now);
 	if (established && totpAge !== null && totpAge < DAY) add("new_authenticator", 15);
 
-	// Where the request comes from, against what the person says and has done before.
+	// Where the request comes from, against what the person says and has done before. Only
+	// browsers first seen over a week ago say what is usual: a new one could be the buyer's own.
 	if (context.ipCountry && context.purchaseCountry && context.ipCountry !== context.purchaseCountry) add("country_mismatch", 15);
 	const otherDevices = features.devices.filter((device) => !device.current);
-	const knownCountries = new Set(otherDevices.map((device) => device.ipCountry).filter(Boolean));
+	const settledDevices = otherDevices.filter((device) => (ageMs(device.firstSeenAt, now) ?? 0) > 7 * DAY);
+	const knownCountries = new Set(settledDevices.map((device) => device.ipCountry).filter(Boolean));
 	if (context.ipCountry && knownCountries.size > 0 && !knownCountries.has(context.ipCountry)) add("new_country", 15);
 
 	// The browser's clock against the IP's location (remote control and some proxies), and
 	// against the time zones the person usually uses.
 	const browserOffset = utcOffsetMinutes(context.browserTimeZone, now);
 	if (offsetsFarApart(browserOffset, utcOffsetMinutes(context.ipTimeZone, now))) add("timezone_mismatch", 10);
-	const usualOffsets = [features.displayTimeZone, ...otherDevices.map((device) => device.timeZone)]
+	const usualOffsets = [features.displayTimeZone, ...settledDevices.map((device) => device.timeZone)]
 		.map((zone) => utcOffsetMinutes(zone, now))
 		.filter((offset): offset is number => offset !== null);
 	if (browserOffset !== null && usualOffsets.length > 0 && usualOffsets.every((offset) => offsetsFarApart(offset, browserOffset))) {
 		add("unfamiliar_timezone", 15);
 	}
+	// A traveller on a new laptop trips all four; together they count for at most 30.
+	const locationPoints = signals
+		.filter((signal) => ["country_mismatch", "new_country", "timezone_mismatch", "unfamiliar_timezone"].includes(signal.code))
+		.reduce((total, signal) => total + signal.points, 0);
+	if (locationPoints > 30) add("location_cap", 30 - locationPoints);
 
 	// A browser seen for the first time today, on an account with an older one on record.
 	const current = features.devices.find((device) => device.current);
 	const currentAge = ageMs(current?.firstSeenAt, now);
-	const hasEstablishedDevice = otherDevices.some((device) => (ageMs(device.firstSeenAt, now) ?? 0) > 7 * DAY);
+	const hasEstablishedDevice = settledDevices.length > 0;
 	if (hasEstablishedDevice && (currentAge === null || currentAge < DAY)) add("new_device", 15);
 
 	// Signed in moments ago and buying straight away.
@@ -232,6 +244,8 @@ export function scorePurchaseRisk(features: PurchaseRiskFeatures, context: Purch
 
 	// A script rather than a person.
 	if (context.automationHint) add("automation_detected", 40);
+	// The dialog always sends both; leaving them out also hides the time zone and device signals.
+	if (context.browserSignalsMissing) add("missing_browser_signals", 10);
 	if (context.dialogOpenMs !== null && context.dialogOpenMs >= 0 && context.dialogOpenMs < 1500) add("instant_purchase", 10);
 
 	// The usual: an amount bought before, from somewhere and something seen before.

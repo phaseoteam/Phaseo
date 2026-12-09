@@ -21,9 +21,14 @@ export type PurchaseStepUpRequired = {
 
 export type PurchaseHeld = { error: "purchase_held"; message: string };
 
+export type PurchaseCheckUnavailable = { error: "purchase_check_unavailable"; message: string };
+
 export type PurchaseAssessment =
 	| { ok: true; assessmentId: string | null }
-	| { ok: false; status: 403; body: PurchaseStepUpRequired | PurchaseHeld };
+	| { ok: false; status: 403; body: PurchaseStepUpRequired | PurchaseHeld }
+	| { ok: false; status: 503; body: PurchaseCheckUnavailable };
+
+export const PURCHASE_CHECK_UNAVAILABLE_MESSAGE = "We couldn't check this purchase just now, so you haven't been charged. Try again in a moment.";
 
 export const PURCHASE_HELD_MESSAGE =
 	"We paused this purchase to keep your account safe, because your sign-in details changed recently. Contact support@phaseo.app and we'll help you finish it.";
@@ -33,7 +38,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type RawFeatures = {
 	account_created_at: string | null;
 	email_change_requested_at: string | null;
-	recovery_requested_at: string | null;
+	recovery_completed_at: string | null;
 	has_totp: boolean;
 	totp_created_at: string | null;
 	session_created_at: string | null;
@@ -52,7 +57,7 @@ export function toFeatures(raw: RawFeatures): PurchaseRiskFeatures {
 	return {
 		accountCreatedAt: raw.account_created_at,
 		emailChangeRequestedAt: raw.email_change_requested_at,
-		recoveryRequestedAt: raw.recovery_requested_at,
+		recoveryCompletedAt: raw.recovery_completed_at,
 		hasTotp: raw.has_totp === true,
 		totpCreatedAt: raw.totp_created_at,
 		sessionCreatedAt: raw.session_created_at,
@@ -162,10 +167,9 @@ export async function assessPurchase(args: {
 		p_device_hash: deviceHash,
 	});
 	if (featuresError || !rawFeatures) {
-		// Fail open: a database hiccup must not stop every purchase. Stripe's own fraud checks and
-		// 3-D Secure still apply, and the log shows how often this happens.
-		console.error("[purchase-risk] features unavailable; purchase not scored", { message: featuresError?.message });
-		return { ok: true, assessmentId: null };
+		// Fail closed: a purchase that can't be checked isn't charged. The person is asked to try again.
+		console.error("[purchase-risk] features unavailable; purchase refused", { message: featuresError?.message });
+		return { ok: false, status: 503, body: { error: "purchase_check_unavailable", message: PURCHASE_CHECK_UNAVAILABLE_MESSAGE } };
 	}
 	const features = toFeatures(rawFeatures as RawFeatures);
 	const now = new Date();
@@ -180,6 +184,7 @@ export async function assessPurchase(args: {
 		automationHint: context.automationHint,
 		dialogOpenMs: context.dialogOpenMs,
 		cardCreatedAt: args.cardCreatedAt,
+		browserSignalsMissing: !context.browserTimeZone || !context.deviceId,
 	});
 	const methods: StepUpMethod[] = features.hasTotp ? ["totp"] : ["email"];
 	const record = async (outcome: "allowed" | "step_up_required" | "held") => {
@@ -218,9 +223,9 @@ export async function assessPurchase(args: {
 
 	const assessmentId = await record("step_up_required");
 	if (!assessmentId || !sessionId) {
-		// Nothing to tie a confirmation to; let it through rather than ask for one that can't count.
-		console.error("[purchase-risk] step-up needed but no assessment or session id", { hasSession: Boolean(sessionId) });
-		return { ok: true, assessmentId };
+		// Nothing to tie a confirmation to, so it can't be confirmed: not charged; try again.
+		console.error("[purchase-risk] step-up needed but no assessment or session id; refused", { hasSession: Boolean(sessionId) });
+		return { ok: false, status: 503, body: { error: "purchase_check_unavailable", message: PURCHASE_CHECK_UNAVAILABLE_MESSAGE } };
 	}
 	// A purchase that only needs a recent confirmation goes ahead if there is one.
 	if (result.band === "confirm") {
