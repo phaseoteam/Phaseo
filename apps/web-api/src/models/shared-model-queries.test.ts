@@ -116,6 +116,23 @@ describe("shared model page queries", () => {
 		expect(pricingReads).toBe(2);
 	});
 
+	it("serves but does not store a payload whose digest moved during the download", async () => {
+		const store = fakeColoCache();
+		let digestReads = 0;
+		let pricingReads = 0;
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			if (String(input).includes("/rpc/get_public_payload_digest")) {
+				digestReads += 1;
+				return Response.json(digestReads === 1 ? DIGEST_A : DIGEST_B);
+			}
+			pricingReads += 1;
+			return Response.json([{ read: pricingReads }]);
+		}));
+
+		expect(await sharedModelPricingRows(env, "lab/model", null, null)).toEqual([{ read: 1 }]);
+		expect([...store.keys()].some((key) => key.includes("/digest-payload/"))).toBe(false);
+	});
+
 	it("shares pricing for a minute when the digest cannot be read", async () => {
 		const store = fakeColoCache();
 		let pricingReads = 0;
