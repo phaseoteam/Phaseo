@@ -1,6 +1,6 @@
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { formatUsdExact } from "@phaseo/app-kit/format";
-import { currentCatalogDataPolicy } from "@/lib/providers/catalogDataPolicy";
+import { currentCatalogDataPolicy, resolveRouteContract } from "@/lib/providers/catalogDataPolicy";
 import { localizedWorkspacePolicyReason } from "@/i18n/workspace-policy-messages";
 import { localizedPricingDisplayLabel } from "@/i18n/pricing-display";
 
@@ -300,7 +300,7 @@ function formatPolicyValue(
 	if (typeof value === "boolean") return value ? labels.yes : labels.no;
 	const normalized = String(value ?? "").trim();
 	if (!normalized || normalized.toLowerCase() === "unknown") return labels.unknown;
-	const keys: Record<string, string> = { private: "Catalogue.modelDetail.providerInfo.policyTiers.private", logs: "Catalogue.modelDetail.providerInfo.policyTiers.logs", trains: "Catalogue.modelDetail.providerInfo.policyTiers.trains", provider_managed: "Catalogue.modelDetail.providerInfo.residencyModes.providerManaged", customer_selectable: "Catalogue.modelDetail.providerInfo.residencyModes.customerSelectable", account_selected: "Catalogue.modelDetail.providerInfo.residencyModes.accountSelected" };
+	const keys: Record<string, string> = { private: "Catalogue.modelDetail.providerInfo.policyTiers.private", safety: "Catalogue.modelDetail.providerInfo.policyTiers.safety", logs: "Catalogue.modelDetail.providerInfo.policyTiers.logs", trains: "Catalogue.modelDetail.providerInfo.policyTiers.trains", provider_managed: "Catalogue.modelDetail.providerInfo.residencyModes.providerManaged", customer_selectable: "Catalogue.modelDetail.providerInfo.residencyModes.customerSelectable", account_selected: "Catalogue.modelDetail.providerInfo.residencyModes.accountSelected" };
 	return keys[normalized.toLowerCase()] ? tx(keys[normalized.toLowerCase()] as never) : normalized;
 }
 
@@ -1490,8 +1490,10 @@ export default function ProviderCard({
 			return policies.map((policy) => ({
 				tier: policy.tier ?? null,
 				confidence: policy.confidence ?? null,
-				contractMode: provider.provider.data_policy_contract_mode ?? null,
-				contractNotes: provider.provider.data_policy_contract_notes ?? null,
+				...resolveRouteContract(policy, {
+					contractMode: provider.provider.data_policy_contract_mode,
+					contractNotes: provider.provider.data_policy_contract_notes,
+				}),
 				notes: policy.reason ?? provider.provider.prompt_training_notes ?? null,
 				sourceUrl: policy.evidenceUrl ?? provider.provider.prompt_training_source_url ?? null,
 				promptTrainingPolicy: policy.trainingPolicy ?? provider.provider.prompt_training_policy ?? null,

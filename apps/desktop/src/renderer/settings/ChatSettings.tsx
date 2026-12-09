@@ -7,10 +7,13 @@ import { Switch } from "../components/ui/switch";
 import { historyPageSizes, quitConfirmations, type ChatPreferences } from "../../shared/chatPreferences";
 import { cn } from "../lib/utils";
 import { usePreferences } from "./GeneralSettings";
-import { SettingsNote, SettingsPageLayout, SettingsRow, SettingsSection, settingsInput } from "./SettingsLayout";
+import { SettingsButton, SettingsNote, SettingsPageLayout, SettingsRow, SettingsSection, settingsInput } from "./SettingsLayout";
+import { useEffect, useState } from "react";
+import { Volume2 } from "lucide-react";
+import { canReadAloud, defaultReadAloudSettings, previewVoice, readAloudRates, readAloudSettingsKey, type ReadAloudSettings } from "../lib/readAloud";
 
 /** Search words for Settings → Chat. */
-export const chatSettingsKeywords = "chat message box composer send enter shortcut new line follow-up follow up queue steer running turn rich text markdown format hold quit ctrl+q cmd+qting bold italic plain text quit quitting confirm close window exit ask before quitting working chats history messages per page page size scroll back load earlier long chats";
+export const chatSettingsKeywords = "chat message box composer send enter shortcut new line follow-up follow up queue steer running turn rich text markdown format hold quit ctrl+q cmd+qting bold italic plain text quit quitting confirm close window exit ask before quitting working chats history messages per page page size scroll back load earlier long chats read aloud speak speech voice voices text to speech tts speed listen";
 
 /** Saves one change to the chat group, keeping the rest. */
 function useChatPreferences() {
@@ -23,11 +26,11 @@ function useChatPreferences() {
 export function ChatSettings() {
 	const { chat, change, disabled, error } = useChatPreferences();
 	const sendKey = useSendKey(), mod = isMac() ? "⌘" : "Ctrl";
-	const sendAndNew = shortcut("composer.sendAndNewChat"), steer = shortcut("composer.steer");
+	const sendAndNew = shortcut("composer.sendAndNewChat"), sendAndNext = shortcut("composer.sendAndNextChat"), steer = shortcut("composer.steer");
 	const other = sendKey === "enter" ? `${mod}+Enter` : "Enter";
 	return <SettingsPageLayout title="Chat">
 		<SettingsSection title="Message box" label="Message box">
-			<SettingsRow title="Send with" description={`${sendKey === "enter" ? "Shift+Enter adds a new line." : "Enter adds a new line."}${sendAndNew ? ` ${sendAndNew} sends and starts a new chat.` : ""}`}
+			<SettingsRow title="Send with" description={`${sendKey === "enter" ? "Shift+Enter adds a new line." : "Enter adds a new line."}${sendAndNew ? ` ${sendAndNew} sends and starts a new chat.` : ""}${sendAndNext ? ` ${sendAndNext} sends and goes to the next chat in the sidebar.` : ""}`}
 				control={<Select label="Send with" value={sendKey} onValueChange={value => setSendKey(value === "mod+enter" ? "mod+enter" : "enter")}
 					options={[{ value: "enter", label: "Enter" }, { value: "mod+enter", label: `${mod}+Enter` }]} />} />
 			<SettingsRow title="Follow-ups while an agent works" description={chat.followUp === "steer"
@@ -45,6 +48,7 @@ export function ChatSettings() {
 					onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
 					className={cn(settingsInput, "w-20 text-right")} />} />
 		</SettingsSection>
+		<ReadAloudSection />
 		<SettingsSection title="Quitting" label="Quitting">
 			<SettingsRow title="Protect against quitting" description={`Quitting stops chats that are still working; they continue the next time Phaseo opens (Settings → Maintenance). Holding means ${isMac() ? "⌘Q" : "Ctrl+Q"} quits only once held for a second, and other ways of quitting${isMac() ? "" : ", such as closing the last window,"} ask while chats are working.`}
 				control={<Select label="Protect against quitting" disabled={disabled} value={chat.quitConfirmation} onValueChange={value => { const choice = quitConfirmations.find(option => option === value); if (choice) change({ quitConfirmation: choice }); }}
@@ -52,6 +56,39 @@ export function ChatSettings() {
 		</SettingsSection>
 		{error && <SettingsNote tone="error" role="alert">{error}</SettingsNote>}
 	</SettingsPageLayout>;
+}
+
+/** The voices installed on this computer; the list fills in once the system has loaded them. */
+function useVoices() {
+	const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => canReadAloud() ? window.speechSynthesis.getVoices() : []);
+	useEffect(() => {
+		if (!canReadAloud()) return;
+		const load = () => setVoices(window.speechSynthesis.getVoices());
+		load();
+		window.speechSynthesis.addEventListener("voiceschanged", load);
+		return () => window.speechSynthesis.removeEventListener("voiceschanged", load);
+	}, []);
+	return voices;
+}
+
+/** Read aloud (a reply's actions): the system voice and the speed it starts at. Kept on this computer. */
+function ReadAloudSection() {
+	const [settings, setSettings] = usePersistedState<ReadAloudSettings>(readAloudSettingsKey, defaultReadAloudSettings);
+	const voices = useVoices();
+	if (!canReadAloud()) return null;
+	const chosen = voices.some(voice => voice.voiceURI === settings.voice) ? settings.voice! : "";
+	const rate = readAloudRates.find(value => value === settings.rate) ?? 1;
+	return <SettingsSection title="Read aloud" label="Read aloud">
+		<SettingsRow title="Voice" description="The voice that reads replies aloud, from the voices installed on this computer. Nothing is sent over the network. Add voices in your system's speech settings."
+			control={<div className="flex items-center gap-2">
+				<Select label="Voice" disabled={!voices.length} value={chosen} onValueChange={value => setSettings({ ...settings, voice: value || undefined })}
+					options={[{ value: "", label: "System default" }, ...voices.map(voice => ({ value: voice.voiceURI, label: voice.name }))]} />
+				<SettingsButton title="Hear this voice" onClick={() => previewVoice(chosen || undefined, rate)}><Volume2 />Preview</SettingsButton>
+			</div>} />
+		<SettingsRow title="Speed" description="How fast replies are read at first. The player above the message box changes it while a reply is read."
+			control={<Select label="Read aloud speed" value={String(rate)} onValueChange={value => setSettings({ ...settings, rate: Number(value) })}
+				options={readAloudRates.map(value => ({ value: String(value), label: value === 1 ? "1× (default)" : `${value}×` }))} />} />
+	</SettingsSection>;
 }
 
 /** Search words for Settings → Diffs. */

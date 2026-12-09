@@ -40,6 +40,8 @@ type WorkspaceSettingsRow = {
 	privacy_enable_free_may_train?: boolean | null;
 	privacy_enable_input_output_logging?: boolean | null;
 	privacy_zdr_only?: boolean | null;
+	privacy_enable_safety_retention?: boolean | null;
+	privacy_zdr_allow_safety_retention?: boolean | null;
 	provider_restriction_mode?: string | null;
 	provider_restriction_provider_ids?: string[] | null;
 	provider_restriction_enforce_allowed?: boolean | null;
@@ -53,6 +55,8 @@ type GuardrailRow = {
 	privacy_enable_free_may_train?: boolean | null;
 	privacy_enable_input_output_logging?: boolean | null;
 	privacy_zdr_only?: boolean | null;
+	privacy_enable_safety_retention?: boolean | null;
+	privacy_zdr_allow_safety_retention?: boolean | null;
 	provider_restriction_mode?: string | null;
 	provider_restriction_provider_ids?: string[] | null;
 	provider_restriction_enforce_allowed?: boolean | null;
@@ -109,7 +113,7 @@ async function fetchResolvedGuardrailIds(
 }
 
 const WORKSPACE_RESTRICTION_COLUMNS =
-	"privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_input_output_logging,privacy_zdr_only,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,model_restriction_model_ids";
+	"privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_input_output_logging,privacy_zdr_only,privacy_enable_safety_retention,privacy_zdr_allow_safety_retention,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,model_restriction_model_ids";
 
 /**
  * The guardrails that apply to a key, and where the workspace-wide privacy and restriction rules
@@ -222,10 +226,13 @@ export type WorkspacePolicyDiagnostics = {
 	privacyEnablePaidMayTrain: boolean | null;
 	privacyEnableFreeMayTrain: boolean | null;
 	privacyEnableInputOutputLogging: boolean | null;
+	privacyEnableSafetyRetention?: boolean;
+	privacyZdrAllowSafetyRetention?: boolean;
 	droppedByPrivacy: Array<{
 		providerId: string;
 		reason:
 			| "input_output_logging_disabled"
+			| "safety_retention_disabled"
 			| "paid_training_disabled"
 			| "free_training_disabled"
 			| "zdr_required"
@@ -351,6 +358,8 @@ function isWorkspacePolicyLike(value: unknown): value is WorkspacePolicy {
 		(policy.privacyEnableFreeMayTrain === undefined || typeof policy.privacyEnableFreeMayTrain === "boolean") &&
 		(policy.privacyEnableInputOutputLogging === undefined || typeof policy.privacyEnableInputOutputLogging === "boolean") &&
 		(policy.privacyZdrOnly === undefined || typeof policy.privacyZdrOnly === "boolean") &&
+		(policy.privacyEnableSafetyRetention === undefined || typeof policy.privacyEnableSafetyRetention === "boolean") &&
+		(policy.privacyZdrAllowSafetyRetention === undefined || typeof policy.privacyZdrAllowSafetyRetention === "boolean") &&
 		(policy.neverStoreContent === undefined || typeof policy.neverStoreContent === "boolean") &&
 		typeof policy.enforceAllowed === "boolean" &&
 		(policy.dynamicRoute === null || policy.dynamicRoute === undefined || typeof policy.dynamicRoute === "object") &&
@@ -373,6 +382,8 @@ function cloneWorkspacePolicy(policy: WorkspacePolicy): WorkspacePolicy {
 		privacyEnableFreeMayTrain: policy.privacyEnableFreeMayTrain ?? true,
 		privacyEnableInputOutputLogging: policy.privacyEnableInputOutputLogging ?? true,
 		privacyZdrOnly: policy.privacyZdrOnly ?? false,
+		privacyEnableSafetyRetention: policy.privacyEnableSafetyRetention ?? true,
+		privacyZdrAllowSafetyRetention: policy.privacyZdrAllowSafetyRetention ?? false,
 		neverStoreContent: policy.neverStoreContent ?? false,
 		enforceAllowed: policy.enforceAllowed,
 		activeGuardrailIds: [...policy.activeGuardrailIds],
@@ -546,12 +557,16 @@ export function buildWorkspacePolicy(args: {
 	let privacyEnableFreeMayTrain = true;
 	let privacyEnableInputOutputLogging = true;
 	let privacyZdrOnly = false;
+	let privacyEnableSafetyRetention = true;
+	let privacyZdrAllowSafetyRetention = false;
 	let enforceAllowed = false;
 
 	privacyEnablePaidMayTrain = args.globalSettings?.privacy_enable_paid_may_train !== false;
 	privacyEnableFreeMayTrain = args.globalSettings?.privacy_enable_free_may_train !== false;
 	privacyEnableInputOutputLogging = args.globalSettings?.privacy_enable_input_output_logging !== false;
 	privacyZdrOnly = args.globalSettings?.privacy_zdr_only === true;
+	privacyEnableSafetyRetention = args.globalSettings?.privacy_enable_safety_retention !== false;
+	privacyZdrAllowSafetyRetention = args.globalSettings?.privacy_zdr_allow_safety_retention === true;
 
 	const globalMode = normalizeMode(args.globalSettings?.provider_restriction_mode);
 	const globalProviderIds = normalizeProviderList(
@@ -579,6 +594,11 @@ export function buildWorkspacePolicy(args: {
 		privacyEnablePaidMayTrain = privacyEnablePaidMayTrain && guardrail.privacy_enable_paid_may_train !== false;
 		privacyEnableFreeMayTrain = privacyEnableFreeMayTrain && guardrail.privacy_enable_free_may_train !== false;
 		privacyEnableInputOutputLogging = privacyEnableInputOutputLogging && guardrail.privacy_enable_input_output_logging !== false;
+		privacyEnableSafetyRetention = privacyEnableSafetyRetention && guardrail.privacy_enable_safety_retention !== false;
+		if (guardrail.privacy_zdr_only === true) {
+			privacyZdrAllowSafetyRetention = (privacyZdrOnly ? privacyZdrAllowSafetyRetention : true)
+				&& guardrail.privacy_zdr_allow_safety_retention === true;
+		}
 		privacyZdrOnly = privacyZdrOnly || guardrail.privacy_zdr_only === true;
 
 		const mode = normalizeMode(guardrail.provider_restriction_mode);
@@ -654,6 +674,8 @@ export function buildWorkspacePolicy(args: {
 		privacyEnableFreeMayTrain,
 		privacyEnableInputOutputLogging,
 		privacyZdrOnly,
+		privacyEnableSafetyRetention,
+		privacyZdrAllowSafetyRetention: privacyZdrOnly && privacyZdrAllowSafetyRetention,
 		neverStoreContent: args.neverStoreContent === true,
 		enforceAllowed,
 		activeGuardrailIds: (args.guardrails ?? []).map((guardrail) => guardrail.id),
@@ -662,7 +684,7 @@ export function buildWorkspacePolicy(args: {
 }
 
 const GUARDRAIL_POLICY_COLUMNS =
-	"id,privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_input_output_logging,privacy_zdr_only,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,allowed_api_model_ids,prompt_injection_enabled,prompt_injection_action,sensitive_info_enabled,sensitive_info_default_action,sensitive_info_rules";
+	"id,privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_input_output_logging,privacy_zdr_only,privacy_enable_safety_retention,privacy_zdr_allow_safety_retention,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,allowed_api_model_ids,prompt_injection_enabled,prompt_injection_action,sensitive_info_enabled,sensitive_info_default_action,sensitive_info_rules";
 
 /** The enabled guardrails with these ids. PostgREST returns at most 1,000 rows and long id lists overflow the URL, so this reads in batches. */
 async function fetchEnabledGuardrails(
@@ -871,6 +893,8 @@ export function applyWorkspacePolicy(args: {
 		privacyEnableFreeMayTrain: workspacePolicy?.privacyEnableFreeMayTrain !== false,
 		privacyEnableInputOutputLogging: workspacePolicy?.privacyEnableInputOutputLogging !== false,
 		privacyZdrOnly: Boolean(workspacePolicy?.privacyZdrOnly),
+		privacyEnableSafetyRetention: workspacePolicy?.privacyEnableSafetyRetention !== false,
+		privacyZdrAllowSafetyRetention: workspacePolicy?.privacyZdrAllowSafetyRetention === true,
 	};
 	const diagnostics: WorkspacePolicyDiagnostics = {
 		resolvedModel: args.resolvedModel,
@@ -885,6 +909,8 @@ export function applyWorkspacePolicy(args: {
 		privacyEnablePaidMayTrain: effectivePrivacy.privacyEnablePaidMayTrain,
 		privacyEnableFreeMayTrain: effectivePrivacy.privacyEnableFreeMayTrain,
 		privacyEnableInputOutputLogging: effectivePrivacy.privacyEnableInputOutputLogging,
+		privacyEnableSafetyRetention: effectivePrivacy.privacyEnableSafetyRetention,
+		privacyZdrAllowSafetyRetention: effectivePrivacy.privacyZdrAllowSafetyRetention,
 		droppedByPrivacy: [],
 		activeGuardrailIds: workspacePolicy?.activeGuardrailIds ?? [],
 		beforeCount: args.providers.length,
@@ -985,13 +1011,13 @@ export function applyWorkspacePolicy(args: {
 	};
 }
 
-type ProviderDataPolicyTier = "unknown" | "private" | "logs" | "trains";
+type ProviderDataPolicyTier = "unknown" | "private" | "safety" | "logs" | "trains";
 type ProviderDataPolicyConfidence = "unknown" | "confirmed" | "maybe";
 type ProviderRouteCostKind = "free" | "paid" | "unknown";
 
 function normalizeDataPolicyTier(value: unknown): ProviderDataPolicyTier {
 	const normalized = String(value ?? "").trim().toLowerCase();
-	if (normalized === "private" || normalized === "logs" || normalized === "trains") {
+	if (normalized === "private" || normalized === "safety" || normalized === "logs" || normalized === "trains") {
 		return normalized;
 	}
 	return "unknown";
@@ -1049,6 +1075,8 @@ function applyProviderDataPolicySettings(args: {
 		privacyEnablePaidMayTrain: boolean;
 		privacyEnableFreeMayTrain: boolean;
 		privacyZdrOnly: boolean;
+		privacyEnableSafetyRetention?: boolean;
+		privacyZdrAllowSafetyRetention?: boolean;
 	};
 	diagnostics: WorkspacePolicyDiagnostics;
 }): ProviderCandidate[] {
@@ -1057,8 +1085,13 @@ function applyProviderDataPolicySettings(args: {
 	const allowInputOutputLogging = settings.privacyEnableInputOutputLogging !== false;
 	const allowPaidMayTrain = settings.privacyEnablePaidMayTrain !== false;
 	const allowFreeMayTrain = settings.privacyEnableFreeMayTrain !== false;
+	// Safety retention: kept only for abuse or safety monitoring, for a stated time, never trained on.
+	// Turning prompt logging off doesn't drop these; their own setting does. ZDR-only drops them
+	// unless the workspace also allows safety retention under ZDR.
+	const allowSafetyRetention = settings.privacyEnableSafetyRetention !== false;
+	const zdrAllowsSafetyRetention = allowSafetyRetention && settings.privacyZdrAllowSafetyRetention === true;
 
-	if (allowInputOutputLogging && allowPaidMayTrain && allowFreeMayTrain && !settings.privacyZdrOnly) {
+	if (allowInputOutputLogging && allowPaidMayTrain && allowFreeMayTrain && allowSafetyRetention && !settings.privacyZdrOnly) {
 		return args.providers;
 	}
 
@@ -1069,7 +1102,8 @@ function applyProviderDataPolicySettings(args: {
 		const costKind = routeCostKind(provider.pricingCard);
 		let reason: WorkspacePolicyDiagnostics["droppedByPrivacy"][number]["reason"] | null = null;
 
-		if (settings.privacyZdrOnly && provider.zeroDataRetention !== true) {
+		const zdrExceptionForSafety = zdrAllowsSafetyRetention && tier === "safety" && confidence === "confirmed";
+		if (settings.privacyZdrOnly && provider.zeroDataRetention !== true && !zdrExceptionForSafety) {
 			reason = "zdr_required";
 		} else if (tier === "unknown") {
 			reason = "data_policy_unknown";
@@ -1077,6 +1111,8 @@ function applyProviderDataPolicySettings(args: {
 			reason = "data_policy_unverified";
 		} else if (!allowInputOutputLogging && tier === "logs") {
 			reason = "input_output_logging_disabled";
+		} else if (!allowSafetyRetention && tier === "safety") {
+			reason = "safety_retention_disabled";
 		} else if (tier === "trains") {
 			if (costKind === "free" && !allowFreeMayTrain) {
 				reason = "free_training_disabled";

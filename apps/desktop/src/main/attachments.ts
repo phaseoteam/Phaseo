@@ -3,6 +3,7 @@ import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Attachment } from "../shared/workspace";
 import { extractPdfText } from "./pdfText";
+import { attachmentLimitBytes, oversizedFile } from "../shared/attachmentLimits";
 
 export type AttachmentContent = Attachment & { filePath: string; text?: string; dataUrl?: string };
 export type AttachmentRepository = { getAttachment: (id: string) => Attachment | undefined; saveAttachment: (attachment: Attachment) => void };
@@ -35,6 +36,23 @@ export function mediaMime(bytes: Buffer, name = ""): { kind: "audio" | "video"; 
 	if (bytes[0] === 0xff && bytes.length > 2 && bytes[1] !== 0xfe && (bytes[1] & 0xe0) === 0xe0 && (bytes[2] & 0xf0) !== 0xf0 && (bytes[2] & 0x0c) !== 0x0c) return (bytes[1] & 0x06) === 0 ? { kind: "audio", mimeType: "audio/aac" } : { kind: "audio", mimeType: "audio/mpeg" };
 	return undefined;
 }
+/** A file over the attachment limit. `path` is where it is on disk (empty for pasted bytes), so a Code chat can take the path instead. */
+export class AttachmentTooLargeError extends Error {
+	constructor(readonly path: string, readonly size: number, name = path.split(/[\\/]/).at(-1) ?? "") { super(oversizedFile({ name, size }, false).error); this.name = "AttachmentTooLargeError"; }
+}
+
+/** Chosen files: the ones that became attachments, the paths of ones too large that the agent reads from disk instead (`localFiles`), and errors. */
+export function sortChosenAttachments(results: readonly PromiseSettledResult<Attachment>[], localFiles: boolean) {
+	const attachments: Attachment[] = [], paths: string[] = [], errors: string[] = [];
+	for (const result of results) {
+		if (result.status === "fulfilled") { attachments.push(result.value); continue; }
+		const reason: unknown = result.reason;
+		if (reason instanceof AttachmentTooLargeError && reason.path && localFiles) paths.push(reason.path);
+		else errors.push(reason instanceof Error ? reason.message : "Attachment import failed.");
+	}
+	return { attachments, paths, errors };
+}
+
 export class AttachmentService {
 	constructor(private readonly directory: string, private readonly repository: AttachmentRepository) {}
 	/** Copies a file into the store; save false leaves recording it to the caller (an agent's files for a chat that does not exist yet). */
@@ -42,8 +60,9 @@ export class AttachmentService {
 		const file = await open(filename, "r");
 		let bytes: Buffer;
 		try {
-			const metadata = await file.stat(); if (!metadata.isFile() || metadata.size > 10 * 1024 * 1024) throw new Error("Attachments must be files up to 10 MB.");
-			bytes = Buffer.alloc(Math.min(metadata.size + 1, 10 * 1024 * 1024 + 1));
+			const metadata = await file.stat(); if (!metadata.isFile()) throw new Error("Attachments must be files.");
+			if (metadata.size > attachmentLimitBytes) throw new AttachmentTooLargeError(filename, metadata.size);
+			bytes = Buffer.alloc(Math.min(metadata.size + 1, attachmentLimitBytes + 1));
 			let length = 0;
 			while (length < bytes.length) { const result = await file.read(bytes, length, bytes.length - length, length); if (!result.bytesRead) break; length += result.bytesRead; }
 			const after = await file.stat();
@@ -56,7 +75,7 @@ export class AttachmentService {
 		catch (error) { await this.discard(attachment); throw error; }
 	}
 	async prepare(taskId: string, name: string, bytes: Buffer): Promise<Attachment> {
-		if (bytes.length > 10 * 1024 * 1024) throw new Error("Attachments must be files up to 10 MB.");
+		if (bytes.length > attachmentLimitBytes) throw new AttachmentTooLargeError("", bytes.length, path.basename(name));
 		const mimeType = imageMime(bytes), media = mimeType ? undefined : mediaMime(bytes, name);
 		const pdf = !mimeType && !media && bytes.subarray(0, 5).toString() === "%PDF-" ? await extractPdfText(bytes) : undefined;
 		if (!mimeType && !media && !pdf) {

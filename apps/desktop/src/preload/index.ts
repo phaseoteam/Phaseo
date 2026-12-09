@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { PhaseoDesktopApi } from "../shared/desktop";
 import type { UsagePeriod } from "../shared/usageLedger";
 
@@ -106,11 +106,13 @@ const desktopApi: PhaseoDesktopApi = {
 		cancelAgentInstall: () => ipcRenderer.invoke("workspace:cancel-agent-install"),
 		checkAgent: id => ipcRenderer.invoke("workspace:check-agent", id),
 		mcp: command => ipcRenderer.invoke("workspace:mcp", command),
+		agentMcpServers: () => ipcRenderer.invoke("workspace:agent-mcp-servers"),
 		models: (harness, accountId, projectId) => ipcRenderer.invoke("workspace:models", harness, accountId, projectId),
 		modelAccess: accountId => ipcRenderer.invoke("workspace:model-access", accountId),
 		refreshModels: (harness, accountId) => ipcRenderer.invoke("workspace:refresh-models", harness, accountId),
 		onModelsChange: listener => { const subscription = (_event: Electron.IpcRendererEvent, change: Parameters<typeof listener>[0]) => listener(change); ipcRenderer.on("workspace:models-changed", subscription); return () => ipcRenderer.removeListener("workspace:models-changed", subscription); },
 		linkTitle: url => ipcRenderer.invoke("workspace:link-title", url),
+		remoteImage: url => ipcRenderer.invoke("workspace:remote-image", url),
 		openLink: url => ipcRenderer.invoke("workspace:open-link", url),
 		terminals: () => ipcRenderer.invoke("workspace:terminals"),
 		terminal: command => ipcRenderer.invoke("workspace:terminal", command),
@@ -238,6 +240,16 @@ const desktopApi: PhaseoDesktopApi = {
 	getRuntimeInfo: () => ipcRenderer.invoke("desktop:get-runtime-info"),
 	getWindowState: () => ipcRenderer.invoke("desktop:get-window-state"),
 	performWindowAction: (action) => ipcRenderer.invoke("desktop:window-action", action),
+	threadWindows: {
+		list: () => ipcRenderer.invoke("desktop:thread-window", "list"),
+		open: taskId => ipcRenderer.invoke("desktop:thread-window", "open", taskId),
+		close: taskId => ipcRenderer.invoke("desktop:thread-window", "close", taskId),
+		bringBack: taskId => ipcRenderer.invoke("desktop:thread-window", "bring-back", taskId),
+		reveal: taskId => ipcRenderer.invoke("desktop:thread-window", "reveal", taskId),
+		onChange: listener => { const subscription = (_event: Electron.IpcRendererEvent, ids: string[]) => listener(ids); ipcRenderer.on("desktop:thread-windows-changed", subscription); return () => ipcRenderer.removeListener("desktop:thread-windows-changed", subscription); },
+		openPage: page => ipcRenderer.invoke("desktop:thread-window", "open-page", page),
+		onOpenPage: listener => { const subscription = (_event: Electron.IpcRendererEvent, page: Parameters<typeof listener>[0]) => listener(page); ipcRenderer.on("desktop:open-page", subscription); return () => ipcRenderer.removeListener("desktop:open-page", subscription); },
+	},
 	performAppAction: (action) => ipcRenderer.invoke("desktop:app-action", action),
 	keybindings: {
 		get: () => ipcRenderer.invoke("desktop:keybindings"),
@@ -278,6 +290,7 @@ const desktopApi: PhaseoDesktopApi = {
 		return () => ipcRenderer.removeListener("desktop:update-state", subscription);
 	},
 	openExternal: (url) => ipcRenderer.invoke("desktop:open-external", url),
+	pathForFile: file => { try { return webUtils.getPathForFile(file); } catch { return ""; } },
 	setBadge: (count, overlay) => ipcRenderer.invoke("desktop:set-badge", count, overlay),
 };
 

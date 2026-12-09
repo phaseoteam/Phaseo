@@ -299,6 +299,8 @@
 		"cardView": "Visualização em cartões",
 		"lifecycleEndOfLife": "Fim de vida útil",
 		"lifecycleDeprecated": "Obsoleto",
+		"byokOnly": "Somente BYOK",
+		"byokOnlyTitle": "Acesso limitado. Use no Phaseo com sua própria chave do provedor.",
 		"tableView": "Visualização em tabela",
 		"searchPlaceholder": "Buscar modelos...",
 		"allModels": "Todos os modelos",
@@ -526,6 +528,8 @@
 				"previewDescription": "Este modelo foi lançado em prévia. A disponibilidade, o comportamento e os preços podem mudar antes da liberação geral.",
 				"limitedAccessTitle": "Modelo com acesso limitado",
 				"limitedAccessDescription": "Sabemos que este modelo existe, mas o acesso é limitado a clientes selecionados, parceiros confiáveis ou programas privados de prévia. Ele não está disponível de forma geral por rotas públicas.",
+				"byokOnlyTitle": "Acesso limitado, disponível com sua própria chave",
+				"byokOnlyDescription": "O desenvolvedor limita este modelo a organizações aprovadas. Se sua organização for aprovada, você pode usá-lo no Phaseo com sua própria chave do provedor. <link>Adicionar uma chave do provedor</link>",
 				"deprecatedTitle": "Modelo obsoleto",
 				"deprecatedDescription": "Este modelo foi marcado como obsoleto e provavelmente será descontinuado em breve. Se você o utiliza, considere migrar para um modelo mais recente.",
 				"retiredTitle": "Modelo descontinuado",
@@ -1519,6 +1523,7 @@
 			"zeroDataRetention": "Retenção zero de dados",
 			"policyTiers": {
 				"private": "Privado",
+				"safety": "Retenção para segurança",
 				"logs": "Registros",
 				"trains": "Treinamento",
 				"mixed": "Varia conforme o mapeamento",
@@ -1526,6 +1531,7 @@
 			},
 			"policySummaries": {
 				"private": "Não há registro de treinamento pelo provedor nem de armazenamento persistente de prompts para esta rota.",
+				"safety": "O provedor guarda os prompts apenas para verificações de segurança e abuso, por tempo limitado, e não treina com eles.",
 				"logs": "O provedor pode reter prompts ou registros de solicitações, mas não há indicação de que os use para treinamento.",
 				"trains": "O provedor pode usar prompts ou respostas para treinar ou aprimorar modelos.",
 				"mixed": "A política de dados varia conforme o mapeamento de provedor/modelo.",
@@ -1780,6 +1786,7 @@
 		"sortMostFreeModels": "Mais modelos gratuitos",
 		"sortNameAscending": "Nome (A–Z)",
 		"dataPolicyPrivate": "Privado",
+		"dataPolicySafety": "Retenção para segurança",
 		"dataPolicyLogs": "Registros",
 		"dataPolicyTrains": "Treina com os dados",
 		"yes": "Sim",
@@ -3700,6 +3707,7 @@
 			"maybe": "Provável",
 			"unknown": "Não verificado"
 		},
+		"uncheckedPolicyNote": "A Phaseo ainda não verificou esta política, então esta rota é ignorada quando qualquer configuração de privacidade está ativada.",
 		"contract": {
 			"none": "Nenhum informado",
 			"customer": "Acordo com o cliente",

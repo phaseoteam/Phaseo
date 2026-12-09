@@ -23,6 +23,7 @@ import { parseIssueReference, validGithubReferences, type GithubReferenceSearch,
 import { parseTrackerIssueUrl, type IssueDirectoryQuery, type IssueDirectoryResult, type IssueTrackerConnectRequest, type IssueTrackerSettings, type TrackerIssueCommentResult, type TrackerIssueDetails, type TrackerIssueLink, type TrackerIssueRef } from "./issueTrackers";
 import type { AgentForm, FormAnswer } from "./agentForms";
 import { validateMcpChoices, type McpCommand, type McpConnection } from "./mcp";
+import type { AgentMcpServer } from "./agentMcp";
 import type { WorkspacePreferences } from "./preferences";
 import type { InstructionDocument, InstructionEdit } from "./instructions";
 import type { Mission, MissionCommand } from "./missions";
@@ -34,6 +35,7 @@ import type { WorkspaceOverview } from "./workspaceOverview";
 import type { EditorInstallation, ProjectOpenRequest } from "./editors";
 import type { PlanStep } from "./planSteps";
 import { normalizeTags } from "./tags";
+import { groupLimits, validGroupId, groupName, validateGroupTarget, type GroupTarget, type TaskGroup } from "./threadGroups";
 import type { CheckpointChange, TurnFileChange, GitCommitSummary, GitDiffRequest, GitDiffResult, GitRefs, TurnCheckpoint } from "./gitDiff";
 import type { ProjectTreeRequest, ProjectTreeResult } from "./projectTree";
 import type { FilePreview } from "./filePreview";
@@ -135,6 +137,8 @@ export type Task = {
 	model: string; mode: "chat" | "code" | "plan"; status: TaskStatus; pinned: boolean;
 	/** Labels for grouping and filtering chats, set by the person or the chat's agent. */
 	tags?: string[];
+	/** The thread group it lists under (shared/threadGroups.ts); never on agents a chat delegated or side chats. */
+	group?: TaskGroup;
 	/** What the chat's Phaseo turns have used, kept as they stream; filled in from its history for older chats. */
 	usageTotals?: UsageTotals;
 	autopilot?: AutopilotState;
@@ -235,7 +239,7 @@ export type WorkspaceCommand =
 	/** onlyIfUnused deletes a side chat only if nothing was ever sent in it (closing its tab). */
 	| { type: "delete-task"; id: string; onlyIfUnused?: boolean }
 	/** Opens a side chat beside the chat `id`, copied from its conversation, and sends it `text` when there is one. */
-	| { type: "side-chat"; id: string; text: string }
+	| { type: "side-chat"; id: string; text: string; /** Names the side chat when it starts without a question (Ask in side chat names it after the passage). */ title?: string }
 	/** /clear: the chat's next message starts a fresh agent session that doesn't see the messages before it, which stay in the chat (contextClear.ts). */
 	| { type: "clear-context"; id: string }
 	/** Queues the side chat `id`'s questions and replies in its main chat, which runs them when it is free. */
@@ -249,6 +253,14 @@ export type WorkspaceCommand =
 	| { type: "regenerate-title"; id: string }
 	/** The chats of one sidebar section in the order the person dragged them into. */
 	| { type: "reorder"; ids: string[] }
+	/**
+	 * Puts chats in a group (joining one by id, or by name when a group already has it, else making it), or takes them out
+	 * (null). With expected, every chat must still be in that group (null: in none), so racing edits fail rather than mix.
+	 */
+	| { type: "set-group"; ids: string[]; group: GroupTarget | null; expected?: string | null }
+	/** Renames every chat's copy of a group, or takes every chat out of it, at once. */
+	| { type: "rename-group"; groupId: string; name: string }
+	| { type: "ungroup"; groupId: string }
 	| { type: "snooze"; id: string; until: string }
 	| { type: "visit"; id: string; at: string }
 	| { type: "auto-settle"; id: string; enabled: boolean }
@@ -371,7 +383,8 @@ export type WorkspaceApi = {
 	pasteImage: (taskId: string, name: string, bytes: Uint8Array) => Promise<Attachment>;
 	/** A dropped or pasted file, or a long paste: an image, audio, video, a PDF or UTF-8 text, as Attach files accepts. */
 	pasteFile: (taskId: string, name: string, bytes: Uint8Array) => Promise<Attachment>;
-	chooseAttachments: (taskId: string) => Promise<{ attachments: Attachment[]; errors: string[] }>;
+	/** `paths`: files over the attachment limit, for the message to name by path (Code and Plan chats only). */
+	chooseAttachments: (taskId: string) => Promise<{ attachments: Attachment[]; errors: string[]; paths?: string[] }>;
 	exportTask: (taskId: string, format: "markdown" | "json") => Promise<boolean>;
 	importTask: (configuration: Extract<WorkspaceCommand, { type: "create-task" }>) => Promise<{ workspace: WorkspaceOverview; taskId: string } | undefined>;
 	/** Claude Code and Codex conversations from the last 30 days on this computer. */
@@ -403,6 +416,8 @@ export type WorkspaceApi = {
 	cancelAgentInstall: () => Promise<void>;
 	checkAgent: (agentId: string) => Promise<AgentStatus>;
 	mcp: (command: McpCommand) => Promise<WorkspaceOverview>;
+	/** MCP servers other agents on this computer are set up with (Settings → MCP servers), names without values. */
+	agentMcpServers: () => Promise<AgentMcpServer[]>;
 	models: (harness: Harness, accountId?: string, projectId?: string) => Promise<ModelOption[]>;
 	/** What workspace rules hide from a Phaseo account's model list, from its last download; undefined before one, or from a server that doesn't say. */
 	modelAccess: (accountId: string) => Promise<ModelAccess | undefined>;
@@ -412,6 +427,8 @@ export type WorkspaceApi = {
 	onModelsChange: (listener: (change: ModelsChange) => void) => () => void;
 	openLink: (url: string) => Promise<void>;
 	linkTitle: (url: string) => Promise<string | undefined>;
+	/** A public https image as a data URL (image types, up to 10 MB), or undefined. */
+	remoteImage: (url: string) => Promise<string | undefined>;
 	terminals: () => Promise<TerminalSession[]>;
 	terminal: (command: TerminalCommand) => Promise<TerminalSession[]>;
 	onTerminalEvent: (listener: (event: TerminalEvent) => void) => () => void;
@@ -577,6 +594,13 @@ export function validateCommand(value: unknown): WorkspaceCommand {
 		else if (command.kind !== "native" || command.harness === "phaseo") throw new Error("Invalid account type.");
 	} else if (command.type === "reorder") {
 		if (!Array.isArray(command.ids) || !command.ids.length || command.ids.length > 500 || command.ids.some(id => typeof id !== "string" || !id || id.length > 100) || new Set(command.ids).size !== command.ids.length) throw new Error("Invalid chat order.");
+	} else if (command.type === "set-group") {
+		if (!Array.isArray(command.ids) || !command.ids.length || command.ids.length > groupLimits.members || command.ids.some(id => typeof id !== "string" || !id || id.length > 100) || new Set(command.ids).size !== command.ids.length) throw new Error("Choose up to 200 chats.");
+		command.group = validateGroupTarget(command.group);
+		if (command.expected !== undefined && command.expected !== null && !validGroupId(command.expected)) throw new Error("Invalid group.");
+	} else if (command.type === "rename-group" || command.type === "ungroup") {
+		if (!validGroupId(command.groupId)) throw new Error("Invalid group.");
+		if (command.type === "rename-group") command.name = groupName(command.name);
 	} else if (command.type === "create-task" || command.type === "handoff") {
 		if (command.type === "handoff") string("id");
 		if (!harnesses.includes(command.harness as Harness)) throw new Error("Unknown harness.");
@@ -658,7 +682,7 @@ export function validateCommand(value: unknown): WorkspaceCommand {
 			case "inbox-read": string("revision", true, 100); break;
 			case "settle": case "unsettle": case "wake": case "mark-unread": case "remove-project": case "regenerate-title": case "bring-back": case "clear-context": break;
 			case "delete-task": if (command.onlyIfUnused !== undefined && typeof command.onlyIfUnused !== "boolean") throw new Error("Invalid delete setting."); break;
-			case "side-chat": if (typeof command.text !== "string" || command.text.length > 100000) throw new Error("Invalid text."); break;
+			case "side-chat": if (typeof command.text !== "string" || command.text.length > 100000) throw new Error("Invalid text."); if (command.title !== undefined && (typeof command.title !== "string" || command.title.length > 10000)) throw new Error("Invalid title."); break;
 			case "snooze": string("until", true, 100); if (Number.isNaN(Date.parse(command.until as string))) throw new Error("Invalid snooze time."); break;
 			case "visit": string("at", true, 100); if (Number.isNaN(Date.parse(command.at as string))) throw new Error("Invalid visit time."); break;
 			case "auto-settle": if (typeof command.enabled !== "boolean") throw new Error("Invalid auto-settle setting."); break;

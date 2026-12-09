@@ -8,7 +8,9 @@ export function capabilityPrivacyDecision(args: {
 	privacyEnableInputOutputLogging: boolean;
 	privacyEnablePaidMayTrain: boolean;
 	privacyEnableFreeMayTrain: boolean;
-}): { accessible: boolean; reasonCode: "available" | "zdr_required" | "data_policy_unknown" | "data_policy_unverified" | "logging_disabled" | "training_disabled" } {
+	privacyEnableSafetyRetention?: boolean;
+	privacyZdrAllowSafetyRetention?: boolean;
+}): { accessible: boolean; reasonCode: "available" | "zdr_required" | "data_policy_unknown" | "data_policy_unverified" | "logging_disabled" | "safety_retention_disabled" | "training_disabled" } {
 	const policy = args.capability.dataPolicy;
 	const stateful = ["batch", "files.upload", "files.list", "files.retrieve"].includes(args.capability.id);
 	const tier = String(policy?.tier ?? (stateful ? "logs" : args.row.providerPolicy?.dataPolicyTier ?? "unknown"));
@@ -19,10 +21,12 @@ export function capabilityPrivacyDecision(args: {
 		typeof policy?.zeroDataRetention === "boolean" ? policy.zeroDataRetention : null,
 	);
 
-	if (args.privacyZdrOnly && zeroDataRetention !== true) {
+	const allowSafetyRetention = args.privacyEnableSafetyRetention !== false;
+	const zdrExceptionForSafety = allowSafetyRetention && args.privacyZdrAllowSafetyRetention === true && tier === "safety" && confidence === "confirmed";
+	if (args.privacyZdrOnly && zeroDataRetention !== true && !zdrExceptionForSafety) {
 		return { accessible: false, reasonCode: "zdr_required" };
 	}
-	const privacyRestricted = args.privacyZdrOnly || !args.privacyEnableInputOutputLogging || !args.privacyEnablePaidMayTrain || !args.privacyEnableFreeMayTrain;
+	const privacyRestricted = args.privacyZdrOnly || !args.privacyEnableInputOutputLogging || !allowSafetyRetention || !args.privacyEnablePaidMayTrain || !args.privacyEnableFreeMayTrain;
 	if (privacyRestricted && tier === "unknown") {
 		return { accessible: false, reasonCode: "data_policy_unknown" };
 	}
@@ -31,6 +35,9 @@ export function capabilityPrivacyDecision(args: {
 	}
 	if (!args.privacyEnableInputOutputLogging && tier === "logs") {
 		return { accessible: false, reasonCode: "logging_disabled" };
+	}
+	if (!allowSafetyRetention && tier === "safety") {
+		return { accessible: false, reasonCode: "safety_retention_disabled" };
 	}
 	if ((!args.privacyEnablePaidMayTrain && !args.privacyEnableFreeMayTrain) && tier === "trains") {
 		return { accessible: false, reasonCode: "training_disabled" };

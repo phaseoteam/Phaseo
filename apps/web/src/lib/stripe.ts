@@ -27,7 +27,7 @@ export function isProductionDeployment(env: NodeJS.ProcessEnv = process.env): bo
 }
 
 export function getStripe() {
-    return new Stripe(resolveStripeSecretKey(), { apiVersion: "2026-06-24.dahlia" });
+    return new Stripe(resolveStripeSecretKey(), { apiVersion: "2026-11-18.endive" });
 }
 
 /**
@@ -45,7 +45,7 @@ export function resolveSandboxStripeSecretKey(env: NodeJS.ProcessEnv = process.e
 }
 
 export function getSandboxStripe() {
-    return new Stripe(resolveSandboxStripeSecretKey(), { apiVersion: "2026-06-24.dahlia" });
+    return new Stripe(resolveSandboxStripeSecretKey(), { apiVersion: "2026-11-18.endive" });
 }
 
 /** The workspace that sandbox payments credit (STRIPE_SANDBOX_WORKSPACE_ID), or null when unset. */

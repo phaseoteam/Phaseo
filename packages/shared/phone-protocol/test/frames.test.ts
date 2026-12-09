@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effortLabel, parseDesktopFrame, parsePhoneFrame, phoneLimits, PhoneProtocolError, relayHolds, RequestRate } from "../src/index";
+import { effortLabel, isSnoozedForever, snoozeForever, parseDesktopFrame, parsePhoneFrame, phoneLimits, PhoneProtocolError, relayHolds, RequestRate } from "../src/index";
 
 const refused = (text: string) => { try { parsePhoneFrame(text); } catch (error) { return error as PhoneProtocolError; } throw new Error("accepted"); };
 
@@ -208,5 +208,15 @@ describe("request rate", () => {
 		now += 100;
 		expect(Array.from({ length: 5 }, () => rate.take()).every(Boolean)).toBe(true);
 		expect(rate.take()).toBe(false);
+	});
+});
+
+describe("snoozed until woken", () => {
+	it("recognises the no-end snooze the computer stores as the last day of year 9999", () => {
+		expect(isSnoozedForever(snoozeForever)).toBe(true);
+		expect(isSnoozedForever("9999-12-31T00:00:00Z")).toBe(true);
+		expect(isSnoozedForever("2099-01-01T00:00:00.000Z")).toBe(false);
+		expect(isSnoozedForever(undefined)).toBe(false);
+		expect(isSnoozedForever("soon")).toBe(false);
 	});
 });

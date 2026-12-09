@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeProviderCatalog } from "./provider-catalog";
 import { normalizedCatalogDocument, type CatalogOverrides } from "./provider-catalog-overrides";
-import { applyEmpirioLabsCatalogOverrides, normalizeEmpirioLabsCatalog } from "./provider-catalog-empiriolabs";
+import { applyEmpirioLabsCatalogOverrides, EMPIRIOLABS_MODEL_LIST_MAX_BYTES, EMPIRIOLABS_MODEL_LIST_URL, fetchEmpirioLabsNativeInference, normalizeEmpirioLabsCatalog, withEmpirioLabsRoutingSignals } from "./provider-catalog-empiriolabs";
 
 function model(id: string, upstream: string, price: number) {
 	return { id, provider_model_slug: upstream, capabilities: ["chat.completions"], context_length: 200_000,
@@ -85,5 +85,41 @@ describe("EmpirioLabs legacy serving offers", () => {
 		const feed = normalizeProviderCatalog({ data: [model("minimax/minimax-m2.7", "base", 123), { ...model("minimax/minimax-m2.7-highspeed", "fast", 456), context_length: 100_000 }] }).allModels;
 		expect(() => normalizeEmpirioLabsCatalog(feed)).toThrow("differs in contextLength");
 		expect(() => normalizeEmpirioLabsCatalog(feed.slice(1))).toThrow("requires an unambiguous standard offer");
+	});
+});
+
+describe("EmpirioLabs native inference routing signal", () => {
+	const list = (body: unknown, status = 200) => (async () => Response.json(body, { status })) as unknown as typeof fetch;
+	it("reads boolean native_inference flags by upstream model ID", async () => {
+		const flags = await fetchEmpirioLabsNativeInference(list({ data: [{ id: "muse-ember-1-1", native_inference: false }, { id: "own-model", native_inference: true }, { id: "unknown" }, { id: "odd", native_inference: "false" }] }));
+		expect(flags && Object.fromEntries(flags)).toEqual({ "muse-ember-1-1": false, "own-model": true });
+	});
+	it("matches unambiguous advertised aliases and keeps exact IDs first", async () => {
+		const flags = await fetchEmpirioLabsNativeInference(list({ data: [
+			{ id: "kimi-k2-7-code-highspeed", native_inference: false, aliases: ["moonshotai/kimi-k2.7-code-highspeed", "shared", "own-model"] },
+			{ id: "own-model", native_inference: true, aliases: ["shared", "acme/own-model"] },
+		] }));
+		expect(flags && Object.fromEntries(flags)).toEqual({ "kimi-k2-7-code-highspeed": false, "moonshotai/kimi-k2.7-code-highspeed": false, "own-model": true, "acme/own-model": true });
+	});
+	it("returns no signal when the list exceeds the size cap", async () => {
+		const big = new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(EMPIRIOLABS_MODEL_LIST_MAX_BYTES + 1)); controller.close(); } });
+		expect(await fetchEmpirioLabsNativeInference((async () => new Response(big, { status: 200 })) as unknown as typeof fetch)).toBeNull();
+		const declared = new Response("{}", { status: 200, headers: { "content-length": String(EMPIRIOLABS_MODEL_LIST_MAX_BYTES + 1) } });
+		expect(await fetchEmpirioLabsNativeInference((async () => declared) as unknown as typeof fetch)).toBeNull();
+	});
+	it.each([
+		["an HTTP error", list({ error: "unavailable" }, 503)],
+		["an unexpected body", list({ models: [] })],
+		["no flags", list({ data: [{ id: "x" }] })],
+		["a network failure", (async () => { throw new Error("offline"); }) as unknown as typeof fetch],
+	])("returns no signal after %s", async (_, fetcher) => {
+		expect(await fetchEmpirioLabsNativeInference(fetcher)).toBeNull();
+	});
+	it("attaches routing signals only for listed offers, including speed tiers", () => {
+		const grouped = normalizeEmpirioLabsCatalog(normalizeProviderCatalog({ data: [model("minimax/minimax-m2.7", "base", 123), model("minimax/minimax-m2.7-highspeed", "speed", 456), model("acme/unlisted", "unlisted", 1)] }).allModels);
+		const result = withEmpirioLabsRoutingSignals(grouped, new Map([["base", true], ["speed", false]]));
+		expect(result[0].routingSignals).toEqual({ source: EMPIRIOLABS_MODEL_LIST_URL, nativeInference: { base: true, speed: false } });
+		expect(result[1]).not.toHaveProperty("routingSignals");
+		expect(withEmpirioLabsRoutingSignals(grouped, null)).toBe(grouped);
 	});
 });

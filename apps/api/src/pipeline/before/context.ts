@@ -582,7 +582,7 @@ function normalizePromptTrainingPolicy(value: unknown): GatewayProviderSnapshot[
 
 function normalizeDataPolicyTier(value: unknown): GatewayProviderSnapshot["dataPolicyTier"] {
     const normalized = String(value ?? "").trim().toLowerCase();
-    if (normalized === "private" || normalized === "logs" || normalized === "trains") {
+    if (normalized === "private" || normalized === "safety" || normalized === "logs" || normalized === "trains") {
         return normalized;
     }
     return "unknown";

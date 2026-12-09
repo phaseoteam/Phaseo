@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { ImagesGenerationSchema } from "../schemas";
 
+describe("provider image settings", () => {
+	it("keeps the settings provider executors read, so validation doesn't drop them", () => {
+		const settings = {
+			negative_prompt: "blurry",
+			steps: 30,
+			num_inference_steps: 28,
+			guidance: 4.5,
+			guidance_scale: 3.5,
+			prompt_extend: false,
+			prompt_upsampling: true,
+			disable_prompt_enhanced: true,
+			watermark: false,
+			safety_tolerance: 2,
+			area: "2K",
+			seed: 42,
+		};
+		const parsed = ImagesGenerationSchema.parse({ model: "qwen/qwen-image", prompt: "A lighthouse", ...settings });
+		expect(parsed).toMatchObject(settings);
+	});
+});
+
 describe("OpenAI image generation schema", () => {
 	it("accepts documented GPT Image 2 flexible sizes and output controls", () => {
 		const parsed = ImagesGenerationSchema.parse({
@@ -229,5 +250,14 @@ describe("GPT Image 2.6 generation options", () => {
 		expect(issues({ model: "black-forest-labs/flux-2-pro", complexity: "low" })).toContain("complexity");
 		expect(issues({ model: "black-forest-labs/flux-2-pro", output_format: "svg" })).toContain("output_format");
 		expect(issues({ model: "black-forest-labs/flux-2-pro", output_format: "gif" })).toContain("output_format");
+	});
+
+	it("lets Nano Banana 3 make SVG itself, without an author model", () => {
+		expect(issues({ model: "google/gemini-nano-banana-3", output_format: "svg" })).toEqual([]);
+		expect(issues({ model: "google/nano-banana-3", output_format: "svg" })).toEqual([]);
+		// The author model is a GPT Image option only.
+		expect(issues({ model: "google/gemini-nano-banana-3", output_format: "svg", svg: { model: "gpt-5-nano" } })).toContain("svg");
+		expect(issues({ model: "google/gemini-nano-banana-2.1", output_format: "svg" })).toContain("output_format");
+		expect(issues({ model: "google/gemini-nano-banana-3", output_format: "gif" })).toContain("output_format");
 	});
 });

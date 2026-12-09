@@ -5,8 +5,7 @@ import path from "node:path";
 import { WorkspaceRuntime } from "./workspaceRuntime";
 import type { AgentAdapter, AgentCallbacks } from "./agentAdapter";
 import { validateDelegate, validatePullRequestTarget } from "./threadTools";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Client, StreamableHTTPClientTransport } from "./mcpTestClient";
 
 describe("scoped desktop orchestration", () => {
 	it("persists native lifecycle updates as one read-only observation", async () => {
@@ -152,9 +151,10 @@ describe("scoped desktop orchestration", () => {
 			const state = await runtime.command({ type: "create-task", harness: "codex", model: "owned-parent", mode: "code" });
 			const id = state.tasks[0].id;
 			await runtime.command({ type: "send", id, text: "Delegate inspection" });
-			await vi.waitFor(() => expect(runtime.store.getTask(id).approvals).toHaveLength(1));
+			// The first connect probes with server/discover before the call; a loaded Windows runner can take over a second.
+			await vi.waitFor(() => expect(runtime.store.getTask(id).approvals).toHaveLength(1), { timeout: 5000 });
 			await runtime.command({ type: "approval", id, approvalId: runtime.store.getTask(id).approvals![0].id, decision: "accept" });
-			await vi.waitFor(() => expect(runtime.store.getTask(id).status).toBe("completed"));
+			await vi.waitFor(() => expect(runtime.store.getTask(id).status).toBe("completed"), { timeout: 5000 });
 			expect(runtime.store.getTask(id).messages.at(-1)?.text).toContain("Native child findings");
 			expect(runtime.store.getMcpConnections()).toEqual([]);
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }

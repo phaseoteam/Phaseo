@@ -29,6 +29,8 @@ function defaults(): GuardrailWizardForm {
 		privacyEnableFreeMayPublishPrompts: true,
 		privacyEnableInputOutputLogging: true,
 		privacyZdrOnly: false,
+		privacyEnableSafetyRetention: true,
+		privacyZdrAllowSafetyRetention: false,
 		providerRestrictionMode: "none",
 		providerRestrictionProviderIds: [],
 		providerRestrictionEnforceAllowed: false,

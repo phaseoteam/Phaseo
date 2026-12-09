@@ -31,6 +31,12 @@ declare
   pricing_hash text;
   pricing_operation text;
   sku_code_value text;
+  existing_routing_override jsonb;
+  routing_override_value jsonb;
+  native_inference_signal text;
+  routing_deranked boolean;
+  routing_override_cleared boolean;
+  routing_derank_marker jsonb;
 begin
   select * into candidate from public.provider_catalog_route_candidates
   where run_id = p_run_id and submitted_model_slug = p_submitted_model_slug for update;
@@ -152,6 +158,32 @@ begin
     if route_blocked then route_status := 'disabled'; end if;
   end if;
 
+  -- Last-resort rank ('degraded') survives catalog syncs. An operator override on the
+  -- route always wins. A provider native_inference=false signal adds a sync-owned override,
+  -- and native_inference=true clears only that sync-owned one. Without a signal, the
+  -- existing override stays. Only an active result is lowered; nothing is upgraded.
+  routing_deranked := false;
+  routing_override_cleared := false;
+  routing_override_value := null;
+  select route.metadata -> 'routing_override' into existing_routing_override
+  from public.v2_model_provider_routes route where route.provider_model_id = provider_model_id_value;
+  native_inference_signal := candidate.routing_signals -> 'nativeInference' ->> candidate.provider_model_slug;
+  if native_inference_signal = 'true' and existing_routing_override ->> 'set_by' = 'provider_catalog_sync' then
+    routing_override_cleared := true;
+  elsif existing_routing_override ->> 'status' = 'degraded' then
+    routing_deranked := true;
+  elsif native_inference_signal = 'false' then
+    routing_deranked := true;
+    routing_override_value := jsonb_build_object('status', 'degraded', 'reason', 'native_inference=false',
+      'source', candidate.routing_signals ->> 'source', 'set_at', to_char(now() at time zone 'UTC', 'YYYY-MM-DD'),
+      'set_by', 'provider_catalog_sync');
+  end if;
+  if routing_deranked and route_status = 'active' then route_status := 'degraded'; end if;
+  -- Children lowered by a sync-owned override carry a marker; only marked children are restored.
+  routing_derank_marker := case when routing_deranked and route_enabled and candidate.availability = 'ready'
+      and coalesce(routing_override_value, existing_routing_override) ->> 'set_by' = 'provider_catalog_sync'
+    then jsonb_build_object('routing_derank_set_by', 'provider_catalog_sync') else '{}'::jsonb end;
+
   insert into public.v2_model_provider_routes (
     provider_model_id, model_slug, provider_slug, provider_model_slug, status,
     routing_enabled, provider_availability_status, phaseo_status, access_scope,
@@ -172,7 +204,8 @@ begin
       'deprecated_at', candidate.deprecated_at,
       'release_scheduled', candidate.available_from > now() and candidate.availability in ('ready', 'degraded') and not coalesce(route_blocked, false),
       'release_at', candidate.available_from
-    ), now()
+    ) || case when routing_override_value is not null
+      then jsonb_build_object('routing_override', routing_override_value) else '{}'::jsonb end, now()
   )
   on conflict (provider_model_id) do update set
     provider_model_slug = excluded.provider_model_slug, status = excluded.status,
@@ -182,7 +215,9 @@ begin
     input_modalities = excluded.input_modalities, output_modalities = excluded.output_modalities,
     context_length = excluded.context_length, max_output_tokens = excluded.max_output_tokens,
     effective_from = excluded.effective_from, effective_to = excluded.effective_to,
-    metadata = public.v2_model_provider_routes.metadata || excluded.metadata, updated_at = now()
+    metadata = case when routing_override_cleared
+      then public.v2_model_provider_routes.metadata - 'routing_override'
+      else public.v2_model_provider_routes.metadata end || excluded.metadata, updated_at = now()
   where public.v2_model_provider_routes.provider_slug = excluded.provider_slug
     and public.v2_model_provider_routes.model_slug = excluded.model_slug
     and public.v2_model_provider_routes.provider_model_slug = excluded.provider_model_slug
@@ -206,7 +241,7 @@ begin
       effective_from, effective_to, metadata, updated_at
     ) values (
       provider_model_id_value, capability ->> 'id',
-      case when route_enabled and candidate.availability = 'ready' then 'active'
+      case when route_enabled and candidate.availability = 'ready' then case when routing_deranked then 'degraded' else 'active' end
            when route_enabled and candidate.availability = 'degraded' then 'degraded'
            when candidate.availability in ('deprecated', 'retired') then 'disabled'
            else 'internal_testing' end,
@@ -220,7 +255,7 @@ begin
             'provider_catalog',jsonb_build_object('name',tier_name,'upstream',tier_offer->>'upstreamServiceTier')))
           else '{}'::jsonb end,
       candidate.available_from, candidate.shutdown_at,
-      jsonb_build_object('managed_by', 'provider_catalog', 'source_run_id', candidate.run_id), now()
+      jsonb_build_object('managed_by', 'provider_catalog', 'source_run_id', candidate.run_id) || routing_derank_marker, now()
     )
     on conflict (provider_model_id, capability_id) do update set
       status = excluded.status, max_output_tokens = excluded.max_output_tokens,
@@ -229,7 +264,7 @@ begin
           then jsonb_build_object('data_policy', public.v2_route_capabilities.metadata->'data_policy')
         else '{}'::jsonb end, effective_from = excluded.effective_from,
       effective_to = excluded.effective_to,
-      metadata = public.v2_route_capabilities.metadata || excluded.metadata, updated_at = now();
+      metadata = (public.v2_route_capabilities.metadata - 'routing_derank_set_by') || excluded.metadata, updated_at = now();
   end loop;
 
   -- Rich provider claims are retained separately; never enable execution or billing from them.
@@ -259,14 +294,14 @@ begin
     provider_model_id_value, 'global:' || tier_name, tier_name,
     case when route_enabled then route_status else 'disabled' end,
     route_enabled, initcap(tier_name),
-    jsonb_build_object('managed_by', 'provider_catalog', 'source_run_id', candidate.run_id), now()
+    jsonb_build_object('managed_by', 'provider_catalog', 'source_run_id', candidate.run_id) || routing_derank_marker, now()
   )
   on conflict (provider_model_id, variant_key) do update set
     service_tier_slug = excluded.service_tier_slug,
     status = excluded.status,
     routing_enabled = excluded.routing_enabled,
     endpoint_label = excluded.endpoint_label,
-    metadata = public.v2_route_variants.metadata || excluded.metadata,
+    metadata = (public.v2_route_variants.metadata - 'routing_derank_set_by') || excluded.metadata,
     updated_at = now()
   returning variant_id into variant_id_value;
 

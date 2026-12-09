@@ -45,7 +45,13 @@ CREATE TABLE "public"."v2_models" (
 ALTER TABLE "public"."v2_models"
   ENABLE ROW LEVEL SECURITY;
 
+CREATE UNIQUE INDEX v2_models_artificial_analysis_id_idx ON public.v2_models USING btree ((((metadata -> 'external_ids'::text) ->> 'artificial_analysis'::text)))
+  WHERE (((metadata -> 'external_ids'::text) ->> 'artificial_analysis'::text) IS NOT NULL);
+
 CREATE INDEX v2_models_catalogue_status_idx ON public.v2_models USING btree (catalogue_status, hidden, model_slug);
+
+CREATE UNIQUE INDEX v2_models_epoch_ai_id_idx ON public.v2_models USING btree ((((metadata -> 'external_ids'::text) ->> 'epoch_ai'::text)))
+  WHERE (((metadata -> 'external_ids'::text) ->> 'epoch_ai'::text) IS NOT NULL);
 
 CREATE INDEX v2_models_input_modalities_idx ON public.v2_models USING gin (input_modalities);
 

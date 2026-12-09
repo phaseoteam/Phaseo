@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskOverview } from "../../shared/workspaceOverview";
-import { codeFolders, codeSections, createReturnTracker, isWorking, scopeLabel, withBackgroundWork } from "./codeThreads";
+import { codeFolders, codeSections, createReturnTracker, nextAfterParking, isWorking, scopeLabel, withBackgroundWork } from "./codeThreads";
 
 const now = Date.parse("2026-10-16T12:00:00Z");
 const iso = (offset: number) => new Date(now + offset).toISOString();
@@ -88,5 +88,48 @@ describe("project folders, archived projects and the project filter", () => {
 	it("groups active chats by project, a worktree's under its project, with the latest message's folder first", () => {
 		const folders = codeFolders(codeSections(chats, many, "", now).active, many);
 		expect(folders.map(folder => [folder.project.id, folder.tasks.map(chat => chat.id).sort()])).toEqual([["a", ["a1", "tree"]], ["b", ["b1"]]]);
+	});
+});
+
+describe("thread groups in Code", () => {
+	const group = { id: "g", name: "Billing", since: iso(-50_000) };
+	const ids = (list: TaskOverview[]) => list.map(value => value.id);
+	it("lists a group's chats together at the group's place, first created first, and only with groups on", () => {
+		const tasks = [
+			task("newest", { createdAt: iso(-1_000) }),
+			task("member-late", { createdAt: iso(-10_000), group }),
+			task("middle", { createdAt: iso(-40_000) }),
+			task("member-early", { createdAt: iso(-90_000), group }),
+			task("oldest", { createdAt: iso(-100_000) }),
+		];
+		expect(ids(codeSections(tasks, projects, "", now).active)).toEqual(["newest", "member-late", "middle", "member-early", "oldest"]);
+		expect(ids(codeSections(tasks, projects, "", now, { groups: true }).active)).toEqual(["newest", "middle", "member-early", "member-late", "oldest"]);
+		// The first chat leaving does not move the group.
+		const left = tasks.map(value => value.id === "member-early" ? { ...value, group: undefined } : value);
+		expect(ids(codeSections(left, projects, "", now, { groups: true }).active)).toEqual(["newest", "middle", "member-late", "member-early", "oldest"]);
+	});
+
+	it("keeps grouped chats out of Working and pulls a group into Pinned when any chat in it is pinned", () => {
+		const tasks = [task("running", { status: "running", group }), task("idle", { group, createdAt: iso(-5) }), task("loose", { status: "running" })];
+		const sections = codeSections(tasks, projects, "", now, { groups: true, working: true });
+		expect(ids(sections.working)).toEqual(["loose"]);
+		expect(ids(sections.active).sort()).toEqual(["idle", "running"]);
+		const pinned = codeSections([...tasks.slice(0, 1).map(value => ({ ...value, pinned: true })), ...tasks.slice(1)], projects, "", now, { groups: true });
+		expect(ids(pinned.pinned).sort()).toEqual(["idle", "running"]);
+		expect(ids(pinned.active)).toEqual(["loose"]);
+		// Snoozed and settled chats keep their own sections.
+		const settled = codeSections([task("parked", { group, settledOverride: "settled", settledAt: iso(-1) }), ...tasks], projects, "", now, { groups: true });
+		expect(ids(settled.settled)).toEqual(["parked"]);
+	});
+});
+
+describe("moving on after parking several chats at once", () => {
+	it("opens the next chat that isn't being parked, once", () => {
+		const list = ["a", "b", "c", "d", "e"].map(id => task(id));
+		const sections = { pinned: [], active: list };
+		expect(nextAfterParking(sections, "b", ["b", "c", "d"])?.id).toBe("e");
+		expect(nextAfterParking(sections, "d", ["c", "d", "e"])?.id).toBe("b");
+		expect(nextAfterParking(sections, "a", ["a", "b", "c", "d", "e"])).toBeUndefined();
+		expect(nextAfterParking(sections, "b")?.id).toBe("c");
 	});
 });

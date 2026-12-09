@@ -1,20 +1,24 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 // The terminal (xterm, about 400 KB) loads when a chat first opens its drawer, not with the window.
 const TerminalDrawer = lazy(() => import("../views/Terminals").then(module => ({ default: module.TerminalDrawer })));
-import { AlarmClockOff, Archive, Box, CircleCheck, Clock, Undo2, CornerLeftUp, Download, Ellipsis, Eraser, Gauge, GitBranch, Layers, ListChecks, MessagesSquare, Paperclip, Pencil, PenLine, Pin, PinOff, Plug, RotateCcw, Settings, ShieldCheck, SquarePen, UserRound, FolderInput } from "lucide-react";
+import { AppWindow, AlarmClockOff, Archive, Box, CircleCheck, Clock, Undo2, CornerLeftUp, Download, Ellipsis, Eraser, Gauge, GitBranch, Layers, ListChecks, MessagesSquare, Paperclip, Pencil, PenLine, Pin, PinOff, Plug, RotateCcw, Settings, ShieldCheck, SquarePen, UserRound, FolderInput } from "lucide-react";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { QuestionPanel } from "./QuestionPanel";
 import { IssueDraftPanel } from "./IssueDraftPanel";
 import { useQuestionAnswerer } from "./questionComposer";
 import { shortcut, useCommand } from "../lib/keybindings";
-import { CustomSnoozeDialog, SnoozeItems, useThreadActions } from "../shell/threadActions";
-import { hasWoken, isSettled, isSnoozed, isUnread, settleBlocker, shortDuration } from "../../shared/threadLifecycle";
+import { CustomSnoozeDialog, PopOutItem, SnoozeItems, useThreadActions } from "../shell/threadActions";
+import { popoutThreadId, threadWindows } from "../lib/threadWindows";
+import { hasWoken, isSettled, isSnoozed, isSnoozedForever, isUnread, settleBlocker, shortDuration } from "../../shared/threadLifecycle";
 import type { TaskOverview } from "../../shared/workspaceOverview";
 import { TagEditor } from "../components/Tags";
 import type { AccountStatus, Attachment, Message, Task } from "../../shared/workspace";
 import { errorText, useWorkspace } from "../app/workspace";
 import { useSelectedTask } from "../lib/useSelectedTask";
 import { usePersistedState } from "../lib/persistedState";
+import { nextInSidebar, sidebarOrder } from "../lib/sidebarOrder";
+import { attachmentLimitBytes, fileMentionLabel, readsLocalFiles, sortDroppedFiles } from "../../shared/attachmentLimits";
+import { focusSideChatWhenOpened, messageDraftsKey, readDrafts, sideChatDraft, withDraft, writeTaskDraft } from "./taskDrafts";
 import { rememberModel, type ModelSelection } from "../lib/modelPreferences";
 import { cn } from "../lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
@@ -73,6 +77,7 @@ import { settingsProject } from "../../shared/projectSettings";
 import { isSideChat, parseSideChatCommand } from "../../shared/sideChats";
 import { openSideChat } from "../panels/events";
 import { openMoveChat } from "../shell/MoveChat";
+import { ReadAloudBar } from "./ReadAloud";
 
 function ChatHeader({ task, onOpenTerminal }: { task: Task; onOpenTerminal: () => void }) {
 	const { overview, command, select, api, setError, openProjectSettings } = useWorkspace();
@@ -106,6 +111,8 @@ function ChatHeader({ task, onOpenTerminal }: { task: Task; onOpenTerminal: () =
 			<DropdownMenu>
 				<DropdownMenuTrigger render={<button type="button" aria-label="Chat actions" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" />}><Ellipsis className="size-4" /></DropdownMenuTrigger>
 				<DropdownMenuContent align="end" className="w-52">
+					<PopOutItem taskId={task.id} />
+					{popoutThreadId && <><DropdownMenuItem onClick={() => threadWindows.bringBack(task.id)}><AppWindow />Bring back to the main window</DropdownMenuItem><DropdownMenuSeparator /></>}
 					<DropdownMenuItem onClick={() => void command({ type: "update-task", id: task.id, pinned: !task.pinned })}>{task.pinned ? <PinOff /> : <Pin />}{task.pinned ? "Unpin" : "Pin"}</DropdownMenuItem>
 					{snapshot?.projectId && (isSettled(snapshot)
 						? <DropdownMenuItem onClick={() => void threadActions.unsettle(snapshot)}><Undo2 />Un-settle chat</DropdownMenuItem>
@@ -131,12 +138,10 @@ function ChatHeader({ task, onOpenTerminal }: { task: Task; onOpenTerminal: () =
 
 /** Draft text for an existing chat, persisted across restarts. Attachments, files and chats sit in it as chips. */
 export function useTaskDraft(id: string) {
-	const [drafts, setDrafts] = usePersistedState<Record<string, string>>("phaseo.desktop.messageDrafts", {});
-	return {
-		text: drafts[id] ?? "",
-		setText: (value: string) => setDrafts(current => { if ((current[id] ?? "") === value) return current; const next = { ...current }; if (value) next[id] = value; else delete next[id]; return next; }),
-		clear: () => { setDrafts(current => { const next = { ...current }; delete next[id]; return next; }); },
-	};
+	const [drafts, setDrafts] = usePersistedState<Record<string, string>>(messageDraftsKey, {});
+	// Each write starts from what is saved, so the main chat and an open side chat never drop each other's draft.
+	const update = (value: string) => setDrafts(current => { if ((current[id] ?? "") === value) return current; return withDraft(readDrafts() ?? current, id, value); });
+	return { text: drafts[id] ?? "", setText: update, clear: () => update("") };
 }
 
 function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "projectId" | "mcpServers" | "revision"> }) {
@@ -291,6 +296,12 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 	const submit = () => { if (running && followUpSteers && !editing && !answerer && !plan) void steer(); else void send(); };
 	useCommand("composer.editQueued", () => { const last = ownQueue(task).at(-1); return last && !editing ? editQueued(last.id) : false; });
 	useCommand("composer.sendAndNewChat", () => { if (!canSend || editing || answerer || plan) return false; void send().then(sent => { if (sent) select(undefined); }); });
+	// Alt+Enter in an idle chat: send, then the next chat down the sidebar, read before sending moves this one.
+	useCommand("composer.sendAndNextChat", () => {
+		if (running || !canSend || editing || answerer || plan) return false;
+		const next = nextInSidebar(sidebarOrder(), task.id);
+		void send().then(sent => { if (sent) select(next); });
+	});
 
 	/** `alternate` is a Ctrl/⌘-click on the send button while a turn runs: into the turn rather than the queue. */
 	async function send(alternate = false): Promise<boolean> {
@@ -345,21 +356,25 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 		return false;
 	}
 	const attachmentChips = (attachments: Attachment[]) => editor.insert(attachments.map(attachment => ({ kind: "attachment" as const, ref: attachment.id, label: attachment.name })));
+	/** Files over the attachment limit, named by path for the agent to read from disk (Code and Plan chats). */
+	const pathChips = (paths: readonly string[]) => editor.insert(paths.map(path => ({ kind: "file" as const, ref: path, label: fileMentionLabel(path) })));
 	async function attach() {
 		if (!api || uploading) return;
 		setUploading(true);
-		try { const result = await api.chooseAttachments(task.id); attachmentChips(result.attachments); if (result.errors.length) setError(result.errors.join("\n")); }
+		try { const result = await api.chooseAttachments(task.id); attachmentChips(result.attachments); pathChips(result.paths ?? []); if (result.errors.length) setError(result.errors.join("\n")); }
 		catch (reason) { setError(errorText(reason)); } finally { setUploading(false); }
 	}
 	/** Pasted or dropped files upload straight away and land at the caret: images, PDFs and text, as Attach files takes. */
 	async function upload(files: File[]) {
 		if (!api || task.archived) return;
-		const errors: string[] = [];
+		// A file over the limit goes in as its path where the agent can read it from disk.
+		const sorted = sortDroppedFiles(files, readsLocalFiles(task), file => window.phaseoDesktop?.pathForFile?.(file) ?? "");
+		const errors = sorted.errors;
+		pathChips(sorted.paths);
 		setUploading(true);
 		try {
-			for (const file of files) {
+			for (const file of sorted.files) {
 				// The main process decides by content; the browser's type is often empty for text and code files.
-				if (file.size > 10 * 1024 * 1024) { errors.push(`${file.name} is larger than 10 MB.`); continue; }
 				try { attachmentChips([await api.pasteFile(task.id, file.name || "Pasted file", new Uint8Array(await file.arrayBuffer()))]); }
 				catch (reason) { errors.push(`${file.name || "Pasted file"}: ${errorText(reason)}`); }
 			}
@@ -369,7 +384,7 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 	/** A drawn-on image uploads as a new attachment and its chips point at it; the original is left out of the message. */
 	async function attachAnnotated(image: Mention, file: File) {
 		if (!api || task.archived) return false;
-		if (file.size > 10 * 1024 * 1024) { setError(`The drawn-on ${file.name} is larger than 10 MB.`); return false; }
+		if (file.size > attachmentLimitBytes) { setError(`The drawn-on ${file.name} is larger than 10 MB.`); return false; }
 		try {
 			const attachment = await api.pasteFile(task.id, file.name, new Uint8Array(await file.arrayBuffer()));
 			editor.replace(image.ref, { kind: "attachment", ref: attachment.id, label: attachment.name });
@@ -452,7 +467,7 @@ function ThreadStatusLine({ task }: { task: TaskOverview }) {
 	const now = Date.now();
 	const line = (text: string, action: string, run: () => void) => <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">{text}<span aria-hidden>·</span><button type="button" onClick={run} className="font-medium text-foreground hover:underline">{action}</button></p>;
 	if (!task.projectId) return null;
-	if (isSnoozed(task, now)) return line(`Snoozed, wakes in ${shortDuration(Date.parse(task.snoozedUntil!) - now)}`, "Wake now", () => void actions.wake(task));
+	if (isSnoozed(task, now)) return line(isSnoozedForever(task.snoozedUntil) ? "Snoozed until you wake it" : `Snoozed, wakes in ${shortDuration(Date.parse(task.snoozedUntil!) - now)}`, "Wake now", () => void actions.wake(task));
 	if (isSettled(task)) return line(`Settled ${shortDuration(now - Date.parse(task.settledAt ?? task.updatedAt))} ago`.replace("Settled now ago", "Settled just now"), "Un-settle", () => void actions.unsettle(task));
 	if (hasWoken(task, now)) return line("Woke from snooze", "Dismiss", () => void actions.wake(task));
 	return null;
@@ -486,6 +501,7 @@ export function ChatView({ id }: { id: string }) {
 	// A rewind can remove the messages the conversation's window starts at, so the window starts over.
 	const [epoch, setEpoch] = useState(0);
 	useEffect(() => { setPreview(undefined); setRewinding(undefined); }, [id]);
+	const asking = useRef(false);
 	// Until a chat's details load, its header and composer render from the sidebar's copy so they stay in place.
 	const task = loaded ?? (snapshot ? { ...snapshot, messages: [], queue: [] } as unknown as Task : undefined);
 	if (!task || (!loaded && detail.error)) return <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
@@ -493,6 +509,19 @@ export function ChatView({ id }: { id: string }) {
 		{detail.error && <div className="flex gap-2"><Button variant="outline" size="sm" onClick={detail.retry}>Retry</Button><Button variant="ghost" size="sm" onClick={() => select(undefined)}>New chat</Button></div>}
 	</div>;
 	const branch = async (messageId: string) => { const known = new Set(overview.tasks.map(value => value.id)); const state = await command({ type: "fork", id: task.id, messageId }); const next = state?.tasks.find(value => !known.has(value.id))?.id; if (next) select(next); };
+	/** Ask in side chat: a side chat named after the passage, with the passage quoted in its message box for the question. */
+	const askInSideChat = async (passage: string) => {
+		if (asking.current) return;
+		asking.current = true;
+		try {
+			const known = new Set(overview.tasks.map(value => value.id));
+			const state = await command({ type: "side-chat", id: task.id, text: "", title: passage });
+			const side = state?.tasks.find(value => !known.has(value.id))?.id;
+			if (!side) return;
+			writeTaskDraft(side, sideChatDraft(passage)); focusSideChatWhenOpened(side);
+			openSideChat({ parentId: task.id, id: side });
+		} finally { asking.current = false; }
+	};
 	const rewind = async (message: Message, restoreFiles: boolean) => {
 		if (await command({ type: "rewind", id: task.id, messageId: message.id, ...(restoreFiles ? { restoreFiles } : {}) })) { restoreDraft(task.id, rewoundDraft(message)); setEpoch(value => value + 1); }
 		setRewinding(undefined);
@@ -500,6 +529,7 @@ export function ChatView({ id }: { id: string }) {
 	return <div className="flex h-full min-w-0 flex-col">
 		<ChatHeader task={task} onOpenTerminal={() => setDrawers(current => ({ ...current, [task.id]: true }))} />
 		{!loaded ? <DelayedStatus>Loading chat…</DelayedStatus> : <Conversation key={`${task.id}:${epoch}`} task={task} unreadSince={arrival?.id === task.id ? arrival.since : undefined} onAttachment={setPreview} onBranch={isRetiredChat(task) ? undefined : messageId => void branch(messageId)} onRewind={isRetiredChat(task) ? undefined : setRewinding}
+				onAskInSideChat={!isSideChat(task) && !task.archived && !isRetiredChat(task) ? passage => void askInSideChat(passage) : undefined}
 				onRegenerate={task.mode === "chat" && !isRetiredChat(task) ? message => void command({ type: "rewind", id: task.id, messageId: message.id, resend: true }).then(state => { if (state) setEpoch(value => value + 1); }) : undefined}>
 			<PendingSends taskId={task.id} projectId={task.projectId} />
 			{snapshot && <ThreadStatusLine task={snapshot} />}
@@ -512,6 +542,7 @@ export function ChatView({ id }: { id: string }) {
 			<BackgroundWork taskId={task.id} />
 			<Requests task={task} />
 		</Conversation>}
+		<ReadAloudBar taskId={task.id} />
 		<IssueDraftPanel task={task} />
 		<ChatComposer task={task} mcpTask={snapshot ?? task} />
 		{drawers[task.id] && <Suspense fallback={null}><TerminalDrawer projectId={task.projectId} taskId={task.id} /></Suspense>}

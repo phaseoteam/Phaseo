@@ -299,6 +299,8 @@
 		"cardView": "Card view",
 		"lifecycleEndOfLife": "End of life",
 		"lifecycleDeprecated": "Deprecated",
+		"byokOnly": "BYOK only",
+		"byokOnlyTitle": "Limited access. Use it on Phaseo with your own provider key.",
 		"tableView": "Table view",
 		"searchPlaceholder": "Search models...",
 		"allModels": "All models",
@@ -526,6 +528,8 @@
 				"previewDescription": "This model is released as a preview. Availability, behaviour and pricing may change before general availability.",
 				"limitedAccessTitle": "Limited Access Model",
 				"limitedAccessDescription": "This model is known to exist, but access is limited to selected customers, trusted partners, or private preview programs. It is not generally available through public routes.",
+				"byokOnlyTitle": "Limited access, available with your own key",
+				"byokOnlyDescription": "The developer limits this model to approved organisations. If your organisation is approved, you can use it on Phaseo with your own provider key. <link>Add a provider key</link>",
 				"deprecatedTitle": "Deprecated Model",
 				"deprecatedDescription": "This model has been marked deprecated. It is likely to be retired soon. You should look to move off this model and onto a newer model if you are using it.",
 				"retiredTitle": "Retired Model",
@@ -1519,17 +1523,19 @@
 			"zeroDataRetention": "Zero data retention",
 			"policyTiers": {
 				"private": "Private",
+				"safety": "Safety retention",
 				"logs": "Logs",
 				"trains": "Trains",
 				"mixed": "Varies by mapping",
 				"unknown": "Unknown"
 			},
 			"policySummaries": {
-				"private": "No provider training or non-transient prompt storage is documented for this route.",
-				"logs": "The provider may retain prompts or request logs, but is not known to train on them.",
-				"trains": "The provider may use prompts or outputs for training or model improvement.",
-				"mixed": "Data policy varies across provider/model mappings.",
-				"unknown": "No clear provider-level policy is listed. Treat this as unknown for sensitive data."
+				"private": "The provider doesn't keep your prompts after the request or train on them.",
+				"safety": "The provider keeps prompts only for safety and abuse checks, for a limited time, and doesn't train on them.",
+				"logs": "The provider may keep prompts for a while, for example for abuse checks, but doesn't train on them.",
+				"trains": "The provider may use your prompts or outputs to train or improve its models.",
+				"mixed": "The policy differs between this provider's routes.",
+				"unknown": "We don't know how this provider handles prompts. Avoid sending sensitive data."
 			},
 			"zdrDetails": {
 				"true": "Documented as true for this provider mapping.",
@@ -1780,6 +1786,7 @@
 		"sortMostFreeModels": "Most free models",
 		"sortNameAscending": "Name (A–Z)",
 		"dataPolicyPrivate": "Private",
+		"dataPolicySafety": "Safety retention",
 		"dataPolicyLogs": "Logs",
 		"dataPolicyTrains": "Trains",
 		"yes": "Yes",
@@ -3696,10 +3703,11 @@
 			"unknown": "Unknown"
 		},
 		"confidence": {
-			"confirmed": "Verified",
-			"maybe": "Likely",
-			"unknown": "Unverified"
+			"confirmed": "Checked by Phaseo",
+			"maybe": "Not yet checked",
+			"unknown": "No policy on file"
 		},
+		"uncheckedPolicyNote": "Phaseo hasn't checked this policy yet, so this route is skipped when any privacy setting is on.",
 		"contract": {
 			"none": "None noted",
 			"customer": "Customer agreement",

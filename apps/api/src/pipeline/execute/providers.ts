@@ -43,6 +43,7 @@ export async function rankProviders(
 		collectDetailedDiagnostics: Boolean(
 			ctx.meta?.debug?.enabled || ctx.meta?.returnRoutingDiagnostics,
 		),
+		workspaceZdrOnly: existingRoutingDiagnostics?.workspacePolicy?.privacyZdrOnly === true,
     });
     const ranked = routed.ranked;
     (ctx as any).routingSnapshot = ranked.map((entry, index) => ({

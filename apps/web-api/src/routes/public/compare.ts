@@ -6,7 +6,7 @@ import type { Env } from "@/env";
 import { withPublicCache } from "@/http/cache";
 import { composeComparisonModels, type ComparisonSources } from "@/models/compare";
 import { composeCompareView } from "@/models/compare-view";
-import { fetchModelPricingSources } from "@/models/pricing";
+import { sharedModelPricingSources } from "@/models/pricing";
 import { composeCompareActivity, composeCompareUsage } from "@/models/compare-usage";
 import { composeComparePeers, type PeerBoardSource } from "@/models/compare-peers";
 import { composeComparePairs } from "@/models/compare-pairs";
@@ -146,7 +146,7 @@ async function loadCompareSources(env: Env, modelIds: string[]): Promise<Compari
 		Promise.all(modelIds.map((modelId) => client.from("v2_benchmark_results").select("result_id,model_slug,benchmark_id,score,is_self_reported,other_info,source_link,rank,source_id,effort,harness,config,benchmark:v2_benchmarks!v2_benchmark_results_benchmark_id_fkey(benchmark_id,name,category,link,ascending_order,benchmark_type)").or(`effective_to.is.null,effective_to.gt.${new Date().toISOString()}`).eq("model_slug", modelId)))
 			.then((results) => ({ data: results.flatMap((result) => result.data ?? []), error: results.find((result) => result.error)?.error ?? null })),
 		fetchSubscriptionPlansForModels(client, modelIds).then((data) => ({ data, error: null })),
-		fetchModelPricingSources(env, modelIds),
+		sharedModelPricingSources(env, modelIds),
 	]);
 	if (modelsResult.error) throw modelsResult.error;
 	if (linksResult.error) throw linksResult.error;

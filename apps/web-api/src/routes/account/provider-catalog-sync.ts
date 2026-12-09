@@ -12,7 +12,7 @@ import {
 } from "./provider-catalog";
 import type { ProviderCatalogRateLimit } from "./provider-catalog-rate-limits";
 import { isProviderCatalogBlockedByReview } from "./provider-review-access";
-import { applyEmpirioLabsCatalogOverrides } from "./provider-catalog-empiriolabs";
+import { applyEmpirioLabsCatalogOverrides, EMPIRIOLABS_MODEL_LIST_URL, fetchEmpirioLabsNativeInference, withEmpirioLabsRoutingSignals } from "./provider-catalog-empiriolabs";
 
 export type ProviderCatalogSyncTrigger = "webhook" | "poll" | "manual";
 
@@ -33,9 +33,11 @@ type ProviderCatalogSource = {
 	last_modified: string | null;
 	refresh_requested: boolean;
 	created_by: string | null;
+	/** SHA-256 of the document the last applied run imported. */
+	last_catalog_sha256?: string | null;
 };
 
-const SOURCE_SELECT = "provider_slug,catalog_url,management_mode,managed_catalog,catalog_overrides,updated_at,status,poll_interval_seconds,consecutive_failures,webhook_secret_ciphertext,webhook_secret_iv,webhook_secret_hash,etag,last_modified,refresh_requested,created_by";
+const SOURCE_SELECT = "provider_slug,catalog_url,management_mode,managed_catalog,catalog_overrides,updated_at,status,poll_interval_seconds,consecutive_failures,webhook_secret_ciphertext,webhook_secret_iv,webhook_secret_hash,etag,last_modified,refresh_requested,created_by,last_catalog_sha256";
 const MAX_WEBHOOK_SKEW_SECONDS = 300;
 
 function bytes(value: Uint8Array): ArrayBuffer {
@@ -214,13 +216,39 @@ export async function syncProviderCatalog(env: Env, providerSlug: string, trigge
 				notModified: false as const,
 			}
 			: await fetchAndValidateProviderCatalog(source.catalog_url ?? "", fetch, trigger === "poll" && started.data !== true ? { etag: source.etag, lastModified: source.last_modified } : undefined);
-		if (!("preview" in catalog)) {
+		const finishNotModified = async (reason?: string) => {
+			// The feed is unchanged, but EmpirioLabs' native_inference list may not be. Apply it to the
+			// existing routes; the RPC writes only routes whose rank or override changes. A failed list read
+			// sends nothing, so ranks stay and the next poll retries. An edit queued meanwhile wins: the RPC
+			// skips while refresh_requested is set, and the queued full sync applies fresh signals.
+			if (source.management_mode === "remote" && providerSlug === "empiriolabs") {
+				const flags = await fetchEmpirioLabsNativeInference();
+				if (flags) {
+					await renewLease(true);
+					const signals = await client.rpc("apply_provider_catalog_routing_signals", { p_provider_slug: providerSlug, p_routing_signals: { source: EMPIRIOLABS_MODEL_LIST_URL, nativeInference: Object.fromEntries(flags) } });
+					if (signals.error) console.error("provider_catalog_routing_signals_failed", { providerSlug, errorCode: signals.error.code });
+					else if (Number(signals.data) > 0) {
+						try { await purgeWorkerCacheTags(executionCtx, [...PUBLIC_MODEL_CATALOGUE_CACHE_TAGS, "web-api-model-pricing", "web-api-model-details", "web-api-compare"]); }
+						catch { console.error("provider_catalog_cache_purge_failed", { providerSlug }); }
+					}
+				}
+			}
 			const now = new Date().toISOString();
-			await client.from("provider_catalog_sync_runs").update({ status: "not_modified", completed_at: now }).eq("id", runId);
+			await client.from("provider_catalog_sync_runs").update({ status: "not_modified", completed_at: now, ...(reason ? { validation_summary: { reason } } : {}) }).eq("id", runId);
 			await client.from("provider_catalog_sources").update({ last_polled_at: now, last_success_at: now, consecutive_failures: 0, last_error: null, etag: catalog.etag, last_modified: catalog.lastModified, updated_at: now }).eq("provider_slug", providerSlug);
 			// A review or edit arriving during the fetch keeps its refresh flag and due time.
 			await client.from("provider_catalog_sources").update({ next_poll_at: nextPollAt(source.poll_interval_seconds, 0) }).eq("provider_slug", providerSlug).eq("refresh_requested", false);
-			return { status: "not_modified", runId };
+			return { status: "not_modified" as const, runId };
+		};
+		// Awaited so the run and source writes finish before the finally block releases the lease.
+		if (!("preview" in catalog)) return await finishNotModified();
+		// A scheduled poll that fetched the same document as the last applied run, with no review or
+		// edit pending, is a 304 without the header: feeds without ETags (EmpirioLabs) re-applied an
+		// unchanged catalogue every 6 hours, rewriting ~300 live routing rows and resetting every
+		// catalogue-keyed cache (and the gateway's full catalogue reload) each time.
+		if (source.management_mode === "remote" && trigger === "poll" && started.data !== true
+			&& source.last_catalog_sha256 && catalog.sha256 === source.last_catalog_sha256) {
+			return await finishNotModified("catalog_unchanged");
 		}
 		await renewLease(true);
 		const feedModels = catalog.preview.allModels;
@@ -238,6 +266,13 @@ export async function syncProviderCatalog(env: Env, providerSlug: string, trigge
 			return { status: "rejected", runId, modelCount: preview.modelCount };
 		}
 
+		// EmpirioLabs resells many models it does not host. Its plain model list says which, and
+		// promotion ranks those offers last resort. A failed list read sends no signal, so
+		// existing ranks stay. Fetch before the heartbeat below, which fixes the expected version.
+		const remoteModels = source.management_mode === "remote" && providerSlug === "empiriolabs"
+			? withEmpirioLabsRoutingSignals(preview.allModels, await fetchEmpirioLabsNativeInference())
+			: preview.allModels;
+
 		// Lease renewals also advance updated_at. Re-read after the heartbeat, but
 		// never accept a document/configuration edit made while this feed was fetched.
 		await renewLease(true);
@@ -249,7 +284,7 @@ export async function syncProviderCatalog(env: Env, providerSlug: string, trigge
 		const applied = !unchanged
 			? { data: null, error: { message: "provider_catalog_version_conflict", code: "40001", details: "", hint: "" } }
 			: source.management_mode === "remote"
-			? await client.rpc("apply_provider_catalog_feed_snapshot", { p_provider_slug: providerSlug, p_run_id: runId, p_feed_models: feedModels, p_models: preview.allModels, p_expected_version: currentSource.updated_at })
+			? await client.rpc("apply_provider_catalog_feed_snapshot", { p_provider_slug: providerSlug, p_run_id: runId, p_feed_models: feedModels, p_models: remoteModels, p_expected_version: currentSource.updated_at })
 			: await client.rpc("apply_provider_catalog_snapshot", { p_provider_slug: providerSlug, p_run_id: runId, p_models: preview.allModels });
 		if (applied.error) {
 			if (applied.error.message.includes("provider_catalog_version_conflict")) {

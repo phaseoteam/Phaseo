@@ -1936,6 +1936,8 @@ public final class Models {
 		public Boolean privacy_enable_free_may_train;
 		public Boolean privacy_enable_input_output_logging;
 		public Boolean privacy_enable_paid_may_train;
+		public Boolean privacy_enable_safety_retention;
+		public Boolean privacy_zdr_allow_safety_retention;
 		public Boolean privacy_zdr_only;
 		public Object prompt_injection_action;
 		public Boolean prompt_injection_enabled;
@@ -1959,6 +1961,8 @@ public final class Models {
 		public Boolean privacyEnableFreeMayTrain;
 		public Boolean privacyEnableInputOutputLogging;
 		public Boolean privacyEnablePaidMayTrain;
+		public Boolean privacyEnableSafetyRetention;
+		public Boolean privacyZdrAllowSafetyRetention;
 		public Boolean privacyZdrOnly;
 		public Object promptInjectionAction;
 		public Boolean promptInjectionEnabled;
@@ -2040,6 +2044,8 @@ public final class Models {
 		public Boolean privacyEnableFreeMayTrain;
 		public Boolean privacyEnableInputOutputLogging;
 		public Boolean privacyEnablePaidMayTrain;
+		public Boolean privacyEnableSafetyRetention;
+		public Boolean privacyZdrAllowSafetyRetention;
 		public Boolean privacyZdrOnly;
 		public Object promptInjectionAction;
 		public Boolean promptInjectionEnabled;
@@ -2069,6 +2075,8 @@ public final class Models {
 		public Boolean privacyEnableFreeMayTrain;
 		public Boolean privacyEnableInputOutputLogging;
 		public Boolean privacyEnablePaidMayTrain;
+		public Boolean privacyEnableSafetyRetention;
+		public Boolean privacyZdrAllowSafetyRetention;
 		public Boolean privacyZdrOnly;
 		public Object promptInjectionAction;
 		public Boolean promptInjectionEnabled;
@@ -4980,6 +4988,8 @@ public final class Models {
 		public Boolean privacy_enable_free_may_train;
 		public Boolean privacy_enable_input_output_logging;
 		public Boolean privacy_enable_paid_may_train;
+		public Boolean privacy_enable_safety_retention;
+		public Boolean privacy_zdr_allow_safety_retention;
 		public Boolean privacy_zdr_only;
 		public Boolean provider_restriction_enforce_allowed;
 		public Object provider_restriction_mode;
@@ -5009,6 +5019,8 @@ public final class Models {
 		public Boolean privacy_enable_free_may_train;
 		public Boolean privacy_enable_input_output_logging;
 		public Boolean privacy_enable_paid_may_train;
+		public Boolean privacy_enable_safety_retention;
+		public Boolean privacy_zdr_allow_safety_retention;
 		public Boolean privacy_zdr_only;
 		public Boolean provider_restriction_enforce_allowed;
 		public Object provider_restriction_mode;

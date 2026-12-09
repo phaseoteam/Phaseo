@@ -87,6 +87,16 @@ try {
     await db.exec(await read(`../schemas/${file}`));
   }
   await db.exec(migration);
+  // A later migration adds two privacy columns and extends this kind check to keep them neutral; the
+  // table file declares the result, so apply those workspace_guardrails statements too.
+  const safetyName = migrations.find((name) => name.endsWith('_safety_retention_tier.sql'));
+  if (safetyName) {
+    const statements = (await read(`../migrations/${safetyName}`)).replace(/\r\n/g, '\n').split(';\n')
+      .map((statement) => statement.replace(/^(\s*--[^\n]*\n)+/, '').trim())
+      .filter((statement) => statement.startsWith('ALTER TABLE "public"."workspace_guardrails"')
+        && (statement.includes('ADD COLUMN') || statement.includes('workspace_guardrails_spend_kind_check')));
+    for (const statement of statements) await db.exec(`${statement};`);
+  }
   // This release's usage function, over the shared key usage calculation (private.key_spend_items).
   await installUnbilledSpend(db);
   await db.exec(await read('../schemas/private/functions/spend_guardrail_usage.sql'));

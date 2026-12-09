@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { loadEnvFile } from "node:process";
 import { createAdminClient } from "../apps/web/src/utils/supabase/admin";
 import { decodePublicData, publicDataManifest } from "./artificial-analysis/public-page";
-import { PROGRESS_INDEX_ID, PROGRESS_INDEX_URL, progressIndexRows, staleProgressResultIds } from "./artificial-analysis/progress-index";
+import { PROGRESS_INDEX_ID, PROGRESS_INDEX_URL, progressIndexRows, staleProgressResultIds, unownedProgressResultIds } from "./artificial-analysis/progress-index";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
@@ -49,7 +49,7 @@ async function main() {
 	if (!owners.size) throw new Error("Latest AA dashboard snapshot has no configuration ownership; publish it first.");
 	const variants = new Map((payload?.models ?? []).map((model) => [model.id, model.effort ?? null]));
 
-	const { rows, scored } = progressIndexRows(models, owners, variants);
+	const { rows, scored, scoredIds } = progressIndexRows(models, owners, variants);
 	console.log(`AA Progress Index v1: ${scored} scored configurations, ${rows.length} matched to ${new Set(rows.map((row) => row.modelSlug)).size} models (ownership from snapshot ${snapshot!.snapshot_id}).`);
 	if (!rows.length) throw new Error("No Progress Index configurations matched; nothing written.");
 	if (!process.argv.includes("--write")) { console.log("Dry run complete. Use --write to update the database catalog."); return; }
@@ -59,9 +59,12 @@ async function main() {
 		const resultKey = `${row.modelSlug}:${PROGRESS_INDEX_ID}:${row.sourceId}`;
 		return { result_id: stableUuid(`benchmark-result:${resultKey}`), model_slug: row.modelSlug, benchmark_id: PROGRESS_INDEX_ID, score: String(Math.round(row.score * 10) / 10), score_numeric: Math.round(row.score * 10) / 10, is_self_reported: false, other_info: `${row.name}; Artificial Analysis ID ${row.sourceId}; Progress Index v1`, source_link: PROGRESS_INDEX_URL, rank: index + 1, occur_idx: index, variant: row.variant, result_key: resultKey, effective_to: null, updated_at: updatedAt };
 	});
-	const { data: active, error: activeError } = await db.from("v2_benchmark_results").select("result_id").eq("benchmark_id", PROGRESS_INDEX_ID).is("effective_to", null);
+	const { data: active, error: activeError } = await db.from("v2_benchmark_results").select("result_id,result_key").eq("benchmark_id", PROGRESS_INDEX_ID).is("effective_to", null);
 	if (activeError) throw activeError;
-	const stale = staleProgressResultIds((active ?? []).map((row) => row.result_id), results.map((row) => row.result_id));
+	// A configuration AA still scores but no model owns now (a mapping conflict or an opt-out) keeps its earlier score.
+	const kept = new Set(unownedProgressResultIds(active ?? [], scoredIds, owners));
+	if (kept.size) console.log(`Keeping ${kept.size} earlier Progress Index results whose configuration has no owning model right now.`);
+	const stale = staleProgressResultIds((active ?? []).filter((row) => !kept.has(row.result_id)).map((row) => row.result_id), results.map((row) => row.result_id));
 
 	const source = await registeredSource(db, "artificial-analysis");
 	const { error: benchmarkError } = await db.from("v2_benchmarks").upsert({ benchmark_id: PROGRESS_INDEX_ID, name: "Artificial Analysis Progress Index v1", category: "general", ascending_order: true, benchmark_type: "numerical", link: PROGRESS_INDEX_URL, ...source, total_models: new Set(rows.map((row) => row.modelSlug)).size, updated_at: updatedAt }, { onConflict: "benchmark_id" });

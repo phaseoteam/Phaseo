@@ -1019,7 +1019,7 @@ export function UpcomingPricingSection({
 					<h4 className="text-xs font-semibold text-foreground">{title ?? t("upcoming")}</h4>
 				</div>
 				<span className="text-xs text-muted-foreground">
-					{sharedTitle ? `${l(sharedTitle)} · ${t("scheduled")}` : t("scheduled")}
+					{sharedTitle ? l(sharedTitle) : t("scheduled")}
 				</span>
 			</div>
 			<div className={`grid gap-2 ${gridClass}`}>
@@ -1066,7 +1066,7 @@ export function UpcomingPricingSection({
 							<div className="text-xs text-muted-foreground">
 								<span>{effectiveDate ?? "--"}</span>
 								{row.currentPrice != null ? (
-									<span className="text-muted-foreground"> · {t("was")} {formatUsdExact(row.currentPrice) ?? "—"}</span>
+									<span className="text-muted-foreground">, {t("was")} {formatUsdExact(row.currentPrice) ?? "—"}</span>
 								) : null}
 							</div>
 						</div>

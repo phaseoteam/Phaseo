@@ -8,6 +8,7 @@ import { Archive, ArchiveRestore, CalendarClock, Copy, Mail, Trash2, ChartLine, 
 import { ScrollArea } from "../components/ui/scroll-area";
 import { chatDragType } from "../../shared/mentions";
 import type { TaskOverview } from "../../shared/workspaceOverview";
+import { subagentInputFor } from "../../shared/subagents";
 import { inboxLists } from "../../shared/inbox";
 import { usablePhaseoAccounts, useWorkspace, type CompareGroup } from "../app/workspace";
 import { cn } from "../lib/utils";
@@ -28,7 +29,10 @@ import { deleteWithUndo, dismissUndo, offerUndo, runUndo, undoLabel, usePendingD
 import { isUnread } from "../../shared/threadLifecycle";
 import { ArchivedChatsDialog, archivedChats, openArchivedChats } from "./ArchivedChats";
 import { TagChip, TagDots, TagMenu } from "../components/Tags";
+import { PopOutItem } from "./threadActions";
 import { tagsInUse } from "../../shared/tags";
+import { collapsedGroupsKey, groupPlace, groupRows, groupTraits, toggleCollapsed, type GroupedRow } from "../../shared/threadGroups";
+import { GroupConnector, GroupDialog, GroupHeading, GroupSnoozeDialog, ThreadGroupItems, useThreadGroups } from "./ThreadGroups";
 
 const dayMs = 86_400_000;
 function dateBucket(iso: string, now = new Date()) {
@@ -47,10 +51,10 @@ function relative(iso: string) {
 	return Date.now() - at < 7 * dayMs ? formatAgoShort(at) : formatDateParts(iso, { month: "short", day: "numeric" });
 }
 
-export function StatusDot({ task, className }: { task: TaskOverview; className?: string }) {
-	const attention = task.approvalsCount || task.answersCount || task.status === "waiting";
+export function StatusDot({ task, className, agentInput = 0 }: { task: TaskOverview; className?: string; /** Agents this chat started that need input. */ agentInput?: number }) {
+	const attention = task.approvalsCount || task.answersCount || task.status === "waiting" || agentInput;
 	const tone = attention ? "bg-warning" : task.status === "running" ? "bg-primary animate-pulse" : task.status === "failed" || task.status === "interrupted" ? "bg-destructive" : task.status === "limited" ? "bg-warning/70" : "bg-muted-foreground/40";
-	const label = attention ? "Needs your input" : task.status === "running" ? "Working" : task.status === "failed" ? "Failed" : task.status === "interrupted" ? "Interrupted" : task.status === "limited" ? "Usage limit reached" : "Idle";
+	const label = attention ? (!task.approvalsCount && !task.answersCount && task.status !== "waiting" ? "An agent this chat started needs your input" : "Needs your input") : task.status === "running" ? "Working" : task.status === "failed" ? "Failed" : task.status === "interrupted" ? "Interrupted" : task.status === "limited" ? "Usage limit reached" : "Idle";
 	return <span role="img" aria-label={label} title={label} className={cn("size-1.5 shrink-0 rounded-full", tone, className)} />;
 }
 
@@ -68,11 +72,13 @@ function RowMenu({ task, onRename }: { task: TaskOverview; onRename: () => void 
 	return <DropdownMenu>
 		<DropdownMenuTrigger render={<button type="button" aria-label={`Actions for ${task.title}`} onClick={event => event.stopPropagation()} className="hidden size-5 shrink-0 place-items-center rounded text-muted-foreground group-hover/row:grid group-has-[:focus-visible]/row:grid hover:bg-background/70 hover:text-foreground data-popup-open:grid [&_svg]:size-3.5" />}><Ellipsis /></DropdownMenuTrigger>
 		<DropdownMenuContent align="start" className="w-44">
+			<PopOutItem taskId={task.id} />
 			<DropdownMenuItem onClick={onRename}><Pencil />Rename</DropdownMenuItem>
 			<DropdownMenuItem onClick={() => void command({ type: "regenerate-title", id: task.id })}><RefreshCw />Regenerate title</DropdownMenuItem>
 			<DropdownMenuItem onClick={() => void pin()}>{task.pinned ? <PinOff /> : <Pin />}{task.pinned ? "Unpin" : "Pin"}</DropdownMenuItem>
 			<TagMenu task={task} />
 			<DropdownMenuItem disabled={!task.lastCompletedAt || isUnread(task)} onClick={() => { leave(); void command({ type: "mark-unread", id: task.id }); }}><Mail />Mark unread</DropdownMenuItem>
+			<ThreadGroupItems tasks={[task]} trailing />
 			<DropdownMenuItem onClick={() => void navigator.clipboard.writeText(task.id)}><Copy />Copy chat ID</DropdownMenuItem>
 			<DropdownMenuSeparator />
 			{task.archived ? <DropdownMenuItem onClick={() => void command({ type: "update-task", id: task.id, archived: false })}><ArchiveRestore />Restore</DropdownMenuItem>
@@ -82,25 +88,28 @@ function RowMenu({ task, onRename }: { task: TaskOverview; onRename: () => void 
 	</DropdownMenu>;
 }
 
-function ChatRow({ task, indent, showModel, showTime = true, hint }: { task: TaskOverview; indent?: boolean; showModel?: boolean; showTime?: boolean; hint?: number }) {
-	const { selectedId, select, command } = useWorkspace();
+/** member: a chat under a group's heading, indented and joined to it by a line. */
+function ChatRow({ task, indent, showModel, showTime = true, hint, member }: { task: TaskOverview; indent?: boolean; showModel?: boolean; showTime?: boolean; hint?: number; member?: { last: boolean } }) {
+	const { selectedId, select, command, overview } = useWorkspace();
 	const [renaming, setRenaming] = useState(false);
 	const selected = task.id === selectedId;
-	const busy = task.status === "running" || task.status === "waiting" || !!task.approvalsCount || !!task.answersCount;
+	const agentInput = subagentInputFor(overview.tasks, task.id);
+	const busy = task.status === "running" || task.status === "waiting" || !!task.approvalsCount || !!task.answersCount || agentInput > 0;
 	// A finished turn not seen yet, as Code's rows show it.
 	const unread = !busy && isUnread(task);
 	// Dragging a chat into a composer mentions it there.
 	return <div role="button" tabIndex={0} aria-current={selected ? "page" : undefined} onPointerEnter={() => prefetchTask(task.id)} onClick={() => select(task.id)} onKeyDown={event => { if (event.key === "Enter" && !renaming) select(task.id); }}
 		draggable={!renaming} onDragStart={event => { event.dataTransfer.setData(chatDragType, JSON.stringify({ id: task.id, title: task.title })); event.dataTransfer.setData("text/plain", task.title); event.dataTransfer.effectAllowed = "copy"; }}
-		className={cn("group/row mx-2 flex h-8 items-center gap-2 rounded-md px-2 text-[13px] text-sidebar-foreground/85 outline-none hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-ring/40", selected && "bg-sidebar-accent text-sidebar-foreground", indent && "pl-7")}>
-		{showModel ? <span className="shrink-0"><ModelStack models={[task]} size="sm" ringClassName="ring-transparent" /></span> : <StatusDot task={task} />}
+		className={cn("group/row relative mx-2 flex h-8 items-center gap-2 rounded-md px-2 text-[13px] text-sidebar-foreground/85 outline-none hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-ring/40", selected && "bg-sidebar-accent text-sidebar-foreground", indent && "pl-7", member && "pl-8")}>
+		{member && <GroupConnector last={member.last} />}
+		{showModel ? <span className="shrink-0"><ModelStack models={[task]} size="sm" ringClassName="ring-transparent" /></span> : <StatusDot task={task} agentInput={agentInput} />}
 		{renaming
 			? <input autoFocus defaultValue={task.title} maxLength={200} aria-label="Chat title" onClick={event => event.stopPropagation()} className="h-6 min-w-0 flex-1 rounded border border-ring bg-background px-1.5 text-[13px] outline-none"
 				onBlur={event => { const title = event.target.value.trim(); setRenaming(false); if (title && title !== task.title) void command({ type: "update-task", id: task.id, title }); }}
 				onKeyDown={event => { event.stopPropagation(); if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") setRenaming(false); }} />
 			: <span className={cn("min-w-0 flex-1 truncate", unread && "font-semibold text-sidebar-foreground")}>{task.title}</span>}
 		{!renaming && <TagDots tags={task.tags} />}
-		{showModel && busy && <StatusDot task={task} />}
+		{showModel && busy && <StatusDot task={task} agentInput={agentInput} />}
 		{unread && !renaming && <span role="img" aria-label="Unread" title="Unread" className="size-1.5 shrink-0 rounded-[2px] bg-primary" />}
 		{showTime && !renaming && <span className="text-[11px] text-muted-foreground group-hover/row:hidden">{relative(task.updatedAt)}</span>}
 		{hint !== undefined ? <JumpHint index={hint} /> : !renaming && <RowMenu task={task} onRename={() => setRenaming(true)} />}
@@ -124,7 +133,9 @@ function CompareRow({ group }: { group: CompareGroup }) {
 
 /** Only the rows in view are mounted: a year of chats is thousands of rows, each with its own menu and tooltips. */
 function ChatList({ viewport }: { viewport: HTMLDivElement | null }) {
-	const { overview, compareGroups } = useWorkspace();
+	const { overview, compareGroups, selectedId } = useWorkspace();
+	const { enabled: groupsOn } = useThreadGroups();
+	const [collapsedGroups, setCollapsedGroups] = usePersistedState<string[]>(collapsedGroupsKey, []);
 	const hidden = usePendingDeletes();
 	const grouped = useMemo(() => new Set(compareGroups.flatMap(group => group.taskIds)), [compareGroups]);
 	const all = overview.tasks.filter(task => !task.projectId && !task.delegation?.parentTaskId && !task.archived && !grouped.has(task.id) && !hidden.has(task.id));
@@ -134,29 +145,43 @@ function ChatList({ viewport }: { viewport: HTMLDivElement | null }) {
 	const active = tags.find(tag => tag.toLowerCase() === filter.toLowerCase());
 	const chats = active ? all.filter(task => task.tags?.some(tag => tag.toLowerCase() === active.toLowerCase())) : all;
 	const groups = active ? [] : compareGroups;
-	const pinned = chats.filter(task => task.pinned);
-	type Item = { kind: "task"; task: TaskOverview; at: string } | { kind: "compare"; group: CompareGroup; at: string };
+	// With Thread groups on (and no tag filter), a group's chats list together under its heading, at the group's own place
+	// (its `since`), so it stays put while its chats run; a group with a pinned chat lists under Pinned.
+	const groupOf = (task: TaskOverview) => groupsOn && !active && task.group?.kind !== "compare" ? task.group : undefined;
+	const pinnedGroups = new Set(chats.flatMap(task => { const group = groupOf(task); return task.pinned && group ? [group.id] : []; }));
+	const inPinned = (task: TaskOverview) => task.pinned || pinnedGroups.has(groupOf(task)?.id ?? "");
+	const pinned = groupRows(chats.filter(inPinned), groupOf);
+	type Item = { kind: "row"; row: GroupedRow<TaskOverview>; at: string } | { kind: "compare"; group: CompareGroup; at: string };
 	const items: Item[] = [
-		...chats.filter(task => !task.pinned).map(task => ({ kind: "task" as const, task, at: task.updatedAt })),
+		...groupRows(chats.filter(task => !inPinned(task)), groupOf).map(row => ({ kind: "row" as const, row, at: row.kind === "task" ? row.task.updatedAt : groupPlace(row.group, row.members) })),
 		...groups.map(group => ({ kind: "compare" as const, group, at: group.taskIds.map(id => overview.tasks.find(task => task.id === id)?.updatedAt ?? group.createdAt).sort().at(-1)! })),
 	].sort((a, b) => b.at.localeCompare(a.at));
 	const buckets = new Map<string, Item[]>();
 	const now = new Date();
 	for (const item of items) { const key = dateBucket(item.at, now), bucket = buckets.get(key); if (bucket) bucket.push(item); else buckets.set(key, [item]); }
-	const ordered = [...pinned.map(task => task.id), ...[...buckets.values()].flat().flatMap(item => item.kind === "task" ? [item.task.id] : [])];
+	// A collapsed group shows only its open chat.
+	const shownOf = (row: Extract<GroupedRow<TaskOverview>, { kind: "group" }>) => collapsedGroups.includes(row.group.id) ? row.members.filter(task => task.id === selectedId) : row.members;
+	const rowIds = (row: GroupedRow<TaskOverview>) => row.kind === "task" ? [row.task.id] : shownOf(row).map(task => task.id);
+	const ordered = [...pinned.flatMap(rowIds), ...[...buckets.values()].flat().flatMap(item => item.kind === "row" ? rowIds(item.row) : [])];
 	publishSidebarOrder(ordered);
 	const hints = useJumpHints();
 	const hint = (id: string) => { if (!hints) return undefined; const index = ordered.indexOf(id); return index >= 0 && index < 9 ? index + 1 : undefined; };
 	type Entry = { key: string; size: number; node: ReactNode };
 	const entries: Entry[] = [];
+	const rowEntries = (row: GroupedRow<TaskOverview>, where: string): Entry[] => {
+		if (row.kind === "task") return [{ key: row.task.id, size: 32, node: <ChatRow task={row.task} showModel showTime={false} hint={hint(row.task.id)} /> }];
+		const shown = shownOf(row), model = groupTraits(row.members).model;
+		return [{ key: `${where}:group:${row.group.id}`, size: 32, node: <GroupHeading group={row.group} members={row.members} open={!collapsedGroups.includes(row.group.id)} onToggle={() => setCollapsedGroups(toggleCollapsed(collapsedGroups, row.group.id))} mode="chat" /> },
+			...shown.map((task, index) => ({ key: task.id, size: 32, node: <ChatRow task={task} showModel={model} showTime={false} hint={hint(task.id)} member={{ last: index === shown.length - 1 }} /> }))];
+	};
 	if (tags.length > 0) entries.push({ key: "tags", size: 34, node: <div role="group" aria-label="Filter chats by tag" className="flex flex-wrap gap-1 px-3 pt-2 pb-1">
 		{tags.slice(0, 12).map(tag => <TagChip key={tag} tag={tag} active={tag === active} onClick={() => setFilter(tag === active ? "" : tag)} className="h-5.5 px-1.5 text-[11px]" />)}
 	</div> });
 	if (active && !chats.length) entries.push({ key: "no-tagged", size: 48, node: <p className="px-4 py-4 text-xs text-muted-foreground">No open chats tagged {active}.</p> });
-	if (pinned.length > 0) { entries.push({ key: "label:Pinned", size: 32, node: <SectionLabel>Pinned</SectionLabel> }); for (const task of pinned) entries.push({ key: task.id, size: 32, node: <ChatRow task={task} showModel showTime={false} hint={hint(task.id)} /> }); }
+	if (pinned.length > 0) { entries.push({ key: "label:Pinned", size: 32, node: <SectionLabel>Pinned</SectionLabel> }); for (const row of pinned) entries.push(...rowEntries(row, "pinned")); }
 	for (const [label, values] of buckets) {
 		entries.push({ key: `label:${label}`, size: 32, node: <SectionLabel>{label}</SectionLabel> });
-		for (const item of values) entries.push(item.kind === "task" ? { key: item.task.id, size: 32, node: <ChatRow task={item.task} showModel showTime={false} hint={hint(item.task.id)} /> } : { key: item.group.id, size: 32, node: <CompareRow group={item.group} /> });
+		for (const item of values) entries.push(...item.kind === "row" ? rowEntries(item.row, label) : [{ key: item.group.id, size: 32, node: <CompareRow group={item.group} /> }]);
 	}
 	if (archived > 0) entries.push({ key: "archived", size: 40, node: <button type="button" onClick={() => openArchivedChats()} className="mx-2 mt-2 flex h-8 w-[calc(100%-1rem)] items-center gap-2 rounded-md px-2 text-[12.5px] text-muted-foreground hover:bg-sidebar-accent/70 hover:text-foreground"><Archive className="size-3.5" />Archived chats<span className="ml-auto text-[11px] tabular-nums">{archived}</span></button> });
 	const virtualizer = useVirtualizer({ count: entries.length, getScrollElement: () => viewport, estimateSize: index => entries[index].size, getItemKey: index => entries[index].key, overscan: 16 });
@@ -317,6 +342,8 @@ export function Sidebar() {
 			: <ScrollArea className="min-h-0 flex-1" viewportRef={setCodeViewport} viewportClassName="[&>div]:min-h-full [&>div]:flex [&>div]:flex-col"><nav aria-label="Code chats" className="flex flex-1 flex-col"><CodeThreadList viewport={codeViewport} /></nav></ScrollArea>}
 		<UndoNotice />
 		<ArchivedChatsDialog />
+		<GroupDialog />
+		<GroupSnoozeDialog />
 		<AccountFooter />
 	</SidebarFrame>;
 }

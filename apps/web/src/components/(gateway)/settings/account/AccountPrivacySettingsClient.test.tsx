@@ -20,7 +20,7 @@ vi.mock("@/i18n/react", () => ({ useTranslations: (namespace: string) => (key: s
 } }));
 
 const policy: AccountPrivacyPolicy = {
-	privacyEnablePaidMayTrain: true, privacyEnableFreeMayTrain: true, privacyEnableInputOutputLogging: true, privacyZdrOnly: false,
+	privacyEnablePaidMayTrain: true, privacyEnableFreeMayTrain: true, privacyEnableInputOutputLogging: true, privacyZdrOnly: false, privacyEnableSafetyRetention: true, privacyZdrAllowSafetyRetention: false,
 	providerRestrictionMode: "blocklist", providerRestrictionProviderIds: ["fixture-provider"], modelRestrictionMode: "blocklist", modelRestrictionModelIds: ["fixture-model"],
 };
 let root: Root;

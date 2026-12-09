@@ -786,6 +786,9 @@ describe("beforeRequest pricing loss-prevention", () => {
 			guardrail: { type: "data_handling", scope: "workspace" },
 		});
 		expect(payload.details?.[0]?.keyword).toBe("no_routes_after_data_handling_policy");
+		expect(payload.details?.[0]?.message).toBe(
+			"No provider route meets this workspace's privacy settings. 1 route was skipped (no zero data retention: 1). Review them at https://phaseo.app/settings/privacy.",
+		);
 	});
 
 	it("blocks request when prompt injection guardrail returns a blocking response", async () => {

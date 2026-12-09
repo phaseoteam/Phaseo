@@ -14,13 +14,16 @@ import { BrowserSurface } from "../views/BrowserSurface";
 import { createBrowserTab, ensureBrowserTab, closeBrowserTab, confirmCloseBrowserTabs, onBrowserTabOpened, setBrowserTabMuted, useBrowserTab, useBrowserTabs } from "../lib/browserTabs";
 import { pullRequestStatePresentation } from "../views/pullRequests/presentation";
 import { closeTerminal, createTerminal, terminalTitle, terminalsFor, useTerminalSessions } from "../lib/terminalSessions";
-import { OPEN_PROJECT_FILE_EVENT, OPEN_SIDE_CHAT_EVENT, OPEN_TURN_DIFF_EVENT, type OpenProjectFileDetail, type OpenSideChatDetail, type OpenTurnDiffDetail } from "../panels/events";
+import { OPEN_PROJECT_FILE_EVENT, OPEN_SIDE_CHAT_EVENT, OPEN_TURN_DIFF_EVENT, openProjectFile, openTurnDiff, type OpenProjectFileDetail, type OpenSideChatDetail, type OpenTurnDiffDetail } from "../panels/events";
+import { popoutThreadId } from "../lib/threadWindows";
+import type { ThreadWindowPane } from "../../shared/desktop";
 import { SideChatPane } from "../chat/SideChatPane";
-import { OPEN_PULL_REQUEST_EVENT, type OpenPullRequestDetail } from "../views/pullRequests/events";
+import { OPEN_PULL_REQUEST_EVENT, openPullRequest, type OpenPullRequestDetail } from "../views/pullRequests/events";
 import { seedPullRequestTabStatus, usePullRequestTabStatus } from "../views/pullRequests/tabStatus";
 import { useBranchPullRequest } from "../views/pullRequests/useBranchPullRequest";
 import { useProjectRepository } from "../views/pullRequests/useProjectRepository";
 import { currentPullRequest } from "../../shared/pullRequestStacks";
+import { autoOpenSubagents, isActiveAgent, subagentInputFor, subagentTree, type SubagentLook } from "../../shared/subagents";
 import { closePaneTabs, migratePaneState, movePaneTab, openPaneTab, paneKind, paneValue, paneWidths, reopenPaneTab, type PaneKey, type PaneState } from "./paneTabs";
 
 // The diff viewer and editor are large, so they load when first opened.
@@ -53,7 +56,14 @@ function TabFace({ paneKey, context, projectId, dirty }: { paneKey: PaneKey; con
 	if (kind === "pull") return <PullFace projectId={projectId} number={Number(value)} />;
 	if (kind === "file") return <><FileText />{dirty && <span aria-hidden className="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-current" />}<span className="hidden">{basename(value)}</span></>;
 	const launcher = launchers.find(item => item.kind === kind);
+	if (kind === "agents") return <AgentsFace />;
 	return <>{launcher?.icon ?? <Files />}</>;
+}
+/** The Agents tab's icon, with a warning dot while an agent needs input. */
+function AgentsFace() {
+	const { overview, selectedId } = useWorkspace();
+	const waiting = selectedId ? subagentInputFor(overview.tasks, selectedId) : 0;
+	return <><GitBranch />{waiting > 0 && <span role="img" aria-label="An agent needs your input" className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-warning" />}</>;
 }
 function BrowserFace({ context, id }: { context: string; id: string }) {
 	const tab = useBrowserTab(context, id);
@@ -248,6 +258,19 @@ export function RightPanel() {
 		window.addEventListener(OPEN_TURN_DIFF_EVENT, open);
 		return () => window.removeEventListener(OPEN_TURN_DIFF_EVENT, open);
 	});
+	// A popped-out chat has no pane: its diffs, files and pull requests open here, with that chat selected. After the
+	// listeners above, so they hear the request with the chat already selected.
+	const [routed, setRouted] = useState<ThreadWindowPane>();
+	useEffect(() => popoutThreadId ? undefined : window.phaseoDesktop?.threadWindows?.onOpenPage(page => { if ("pane" in page) setRouted(page); }), []);
+	useEffect(() => {
+		if (!routed) return;
+		if (!overview.tasks.some(value => value.id === routed.taskId)) { setRouted(undefined); return; }
+		if (selectedId !== routed.taskId) { select(routed.taskId); return; }
+		setRouted(undefined);
+		if (routed.pane === "diff") openTurnDiff({ taskId: routed.taskId, messageId: routed.messageId, ...routed.path ? { path: routed.path } : {} });
+		else if (routed.pane === "file") openProjectFile({ projectId: routed.projectId, path: routed.path, ...routed.line ? { line: routed.line } : {} });
+		else openPullRequest(routed.number ? { number: routed.number } : { list: true });
+	}, [routed, selectedId]);
 	// Panes open by themselves: the Diff when a turn finishes with changes, a pull request when one is linked. It holds back if you used the pane during the turn.
 	// Layers a stack read finds are not new work, so they do not open the pane.
 	const opened = task?.pullRequests?.filter(link => link.source !== "stack" && link.source !== "stack-dismissed") ?? [];
@@ -262,6 +285,24 @@ export function RightPanel() {
 			void api.task(task.id).then(full => { const checkpoint = full.messages.findLast(message => message.role === "user")?.checkpoint; if (checkpoint?.after && checkpoint.after !== checkpoint.before) show("diff"); }, () => undefined);
 		}
 	});
+	// The Agents tab opens by itself when agents start in the chat you're watching: in front when the pane is closed,
+	// behind the open tab otherwise. Once per batch of agents, so closing it sticks until they have all finished; an
+	// agent that starts needing input brings it to the front regardless.
+	const [agentsOpened, setAgentsOpened] = usePersistedState<string[]>("phaseo.desktop.panes.agentsOpened", []);
+	const activeAgents = selectedId ? subagentTree(overview.tasks, selectedId).filter(({ task }) => isActiveAgent(task)).map(({ task }) => task.id) : [];
+	const agentsKey = activeAgents.join(","), agentsWaiting = selectedId ? subagentInputFor(overview.tasks, selectedId) : 0;
+	const agentsSeen = useRef<{ id?: string; look?: SubagentLook }>({});
+	useEffect(() => {
+		const before = agentsSeen.current, look = { active: activeAgents, waiting: agentsWaiting };
+		agentsSeen.current = { id: selectedId, look };
+		if (!autoOpen || !selectedId || settings || before.id !== selectedId) return;
+		const action = autoOpenSubagents(before.look, look, agentsOpened.includes(selectedId));
+		if (!action) return;
+		setAgentsOpened(current => [...current.filter(value => value !== selectedId), selectedId].slice(-500));
+		if (action === "focus") show("agents");
+		else if (!tabs.includes("agents")) show("agents", Boolean(rightPanel && active));
+		else if (!rightPanel) show("agents");
+	}, [selectedId, agentsKey, agentsWaiting]);
 	// Overflow arrows on the tab strip.
 	useEffect(() => {
 		const element = strip.current;

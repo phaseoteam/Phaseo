@@ -2,6 +2,7 @@ import { activeOrder, sidebarSection, type SidebarSection } from "../../shared/t
 import type { Project } from "../../shared/workspace";
 import type { TaskOverview } from "../../shared/workspaceOverview";
 import { isProjectArchived, projectScopes } from "../../shared/projectShelf";
+import { sortUnits, type TaskGroup } from "../../shared/threadGroups";
 
 /** The Working section's setting (Settings → General), kept per window and off by default while it is in beta. */
 export const workingSectionKey = "phaseo.desktop.sidebar.workingSection";
@@ -32,11 +33,27 @@ export const workingOrder = (task: TaskOverview) => Math.max(time(task.createdAt
 /** With the Working section on, the list sorts by when each chat last came back to the person, so one leaving Working lands on top. */
 export const returnOrder = (task: TaskOverview, returnedAt?: number) => Math.max(time(task.createdAt), time(task.unsettledAt), time(task.lastUserMessageAt), time(task.lastCompletedAt), returnedAt ?? 0);
 
-export type CodeSectionOptions = { working?: boolean; returnedAt?: (id: string) => number | undefined };
+/** groups: Thread groups is on, so a group's chats list together (shared/threadGroups.ts). */
+export type CodeSectionOptions = { working?: boolean; returnedAt?: (id: string) => number | undefined; groups?: boolean };
+
+/** The group a Code row lists under while Thread groups is on: any but an agent's. */
+export const codeGroup = (task: TaskOverview) => task.delegation?.parentTaskId ? undefined : task.group;
+
+/**
+ * The row a group sorts as in the pinned and active lists: at its `since` (where its first chat was when it formed, so it
+ * stays put when that chat leaves), a dragged place when any of its chats has one, and brought up by a chat's return
+ * from Settled. Its chats running, asking or finishing never move it.
+ */
+function groupStand(group: TaskGroup, members: TaskOverview[]): TaskOverview {
+	const keys = members.flatMap(task => task.orderKey === undefined ? [] : [task.orderKey]);
+	const unsettled = members.map(task => task.unsettledAt ?? "").sort().at(-1) || undefined;
+	return { ...members[0], id: `group:${group.id}`, orderKey: keys.length ? Math.min(...keys) : undefined, createdAt: group.since ?? members[0].createdAt, unsettledAt: unsettled, lastUserMessageAt: undefined, lastCompletedAt: undefined };
+}
 
 /**
  * Code chats in sidebar order: pinned, active (newest start or return first), then Working when it is on,
- * snoozed (soonest wake) and settled (latest first).
+ * snoozed (soonest wake) and settled (latest first). With groups on, a group's pinned and active chats list together
+ * (in Pinned when any of them is pinned) and never fold into Working, so a group does not jump while its chats run.
  */
 export function codeSections(tasks: TaskOverview[], projects: Project[], scope: string | readonly string[], now = Date.now(), options: CodeSectionOptions = {}): CodeSections {
 	// Archived projects keep their chats, out of the sidebar until the project is unarchived.
@@ -44,19 +61,23 @@ export function codeSections(tasks: TaskOverview[], projects: Project[], scope: 
 	const scopes = new Set(projectScopes(scope));
 	const sections: CodeSections = { pinned: [], active: [], working: [], snoozed: [], settled: [] };
 	const background = options.working ? withBackgroundWork(tasks) : new Set<string>();
-	for (const task of tasks) {
-		if (!task.projectId || !live.has(task.projectId) || task.delegation?.parentTaskId || task.archived) continue;
-		if (scopes.size && !scopes.has(task.projectId)) continue;
-		const section = sidebarSection(task, now);
+	const groupOf = (task: TaskOverview) => options.groups ? codeGroup(task) : undefined;
+	const listed = tasks.filter(task => task.projectId && live.has(task.projectId) && !task.delegation?.parentTaskId && !task.archived && (!scopes.size || scopes.has(task.projectId)));
+	// Pinning any chat in a group pulls the group's active chats into Pinned.
+	const pinnedGroups = new Set(listed.flatMap(task => { const group = groupOf(task); return group && sidebarSection(task, now) === "pinned" ? [group.id] : []; }));
+	for (const task of listed) {
+		const group = groupOf(task), section = sidebarSection(task, now);
+		if (section === "active" && group && pinnedGroups.has(group.id)) { sections.pinned.push(task); continue; }
 		// Only the active list folds away: pins stay where the person put them, and snoozed and settled keep their shelves.
-		sections[section === "active" && options.working && isWorking(task, background) ? "working" : section].push(task);
+		sections[section === "active" && options.working && !group && isWorking(task, background) ? "working" : section].push(task);
 	}
 	// Dragged pinned chats first in their order, then the rest newest first; in the active list, chats never dragged come first.
 	const keyed = (a: TaskOverview, b: TaskOverview) => (a.orderKey ?? 0) - (b.orderKey ?? 0);
-	sections.pinned.sort((a, b) => Number(a.orderKey === undefined) - Number(b.orderKey === undefined) || keyed(a, b) || b.createdAt.localeCompare(a.createdAt));
+	const sort = (list: TaskOverview[], compare: (a: TaskOverview, b: TaskOverview) => number) => options.groups ? sortUnits(list, compare, groupOf, groupStand) : list.sort(compare);
+	sections.pinned = sort(sections.pinned, (a, b) => Number(a.orderKey === undefined) - Number(b.orderKey === undefined) || keyed(a, b) || b.createdAt.localeCompare(a.createdAt));
 	// With the Working section on, the list is ordered by time, so dragged places are ignored (and kept).
-	if (options.working) sections.active.sort((a, b) => returnOrder(b, options.returnedAt?.(b.id)) - returnOrder(a, options.returnedAt?.(a.id)) || a.id.localeCompare(b.id));
-	else sections.active.sort((a, b) => Number(b.orderKey === undefined) - Number(a.orderKey === undefined) || keyed(a, b) || activeOrder(b) - activeOrder(a) || b.createdAt.localeCompare(a.createdAt));
+	if (options.working) sections.active = sort(sections.active, (a, b) => returnOrder(b, options.returnedAt?.(b.id)) - returnOrder(a, options.returnedAt?.(a.id)) || a.id.localeCompare(b.id));
+	else sections.active = sort(sections.active, (a, b) => Number(b.orderKey === undefined) - Number(a.orderKey === undefined) || keyed(a, b) || activeOrder(b) - activeOrder(a) || b.createdAt.localeCompare(a.createdAt));
 	sections.working.sort((a, b) => workingOrder(b) - workingOrder(a) || a.id.localeCompare(b.id));
 	sections.snoozed.sort((a, b) => time(a.snoozedUntil) - time(b.snoozedUntil));
 	sections.settled.sort((a, b) => (time(b.settledAt) || time(b.updatedAt)) - (time(a.settledAt) || time(a.updatedAt)));
@@ -106,9 +127,11 @@ export function createReturnTracker(clock = () => Date.now()) {
 }
 
 /** After parking the open chat, the next one still in the list opens, else the one before it. */
-export function nextAfterParking(sections: Pick<CodeSections, "pinned" | "active">, id: string) {
+export function nextAfterParking(sections: Pick<CodeSections, "pinned" | "active">, id: string, parking: Iterable<string> = [id]) {
 	const visible = [...sections.pinned, ...sections.active];
 	const index = visible.findIndex(task => task.id === id);
 	if (index < 0) return undefined;
-	return visible[index + 1] ?? visible[index - 1];
+	// Several chats parked together (a group, picked chats): the first chat below that stays, else the nearest above.
+	const leaving = new Set(parking);
+	return visible.slice(index + 1).find(task => !leaving.has(task.id)) ?? visible.slice(0, index).reverse().find(task => !leaving.has(task.id));
 }

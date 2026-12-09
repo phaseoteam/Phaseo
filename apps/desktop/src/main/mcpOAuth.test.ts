@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { discoverOAuth, findProtectedResource, McpOAuth, parseWwwAuthenticate } from "./mcpOAuth";
+import { discoverOAuth, findProtectedResource, McpOAuth, parseWwwAuthenticate, probeMcp } from "./mcpOAuth";
 import { SecretVault } from "./secretVault";
 import { WorkspaceRuntime } from "./workspaceRuntime";
 import { chatMcpConnections, validateMcpCommand, type McpConnection, type McpOAuthStatus } from "../shared/mcp";
@@ -137,6 +137,31 @@ describe("MCP OAuth sign-in", () => {
 		await expect(discoverOAuth(huge, serverUrl)).rejects.toThrow("doesn't publish");
 	});
 
+	it("probes with a stateless 2026-07-28 server/discover, and falls back to a 2025 initialize whose session it closes", async () => {
+		const sent: { method?: string; body?: { method: string; params: { _meta?: Record<string, unknown> } }; headers: Headers }[] = [];
+		const server = (modern: boolean) => vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+			const body = init?.body ? JSON.parse(String(init.body)) : undefined, headers = new Headers(init?.headers);
+			sent.push({ method: init?.method, body, headers });
+			if (init?.method === "DELETE") return new Response(null, { status: 204 });
+			if (body.method === "server/discover") return modern ? json({ jsonrpc: "2.0", id: 0, result: { resultType: "complete", supportedVersions: ["2026-07-28"] } }) : json({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Bad Request: No valid session ID provided" } }, 400);
+			return json({ jsonrpc: "2.0", id: 0, result: {} }, 200, { "Mcp-Session-Id": "legacy-session" });
+		}) as unknown as typeof fetch;
+		expect(await probeMcp(server(true), serverUrl, { "X-Team": "a" })).toEqual({ status: 200, challenge: undefined });
+		expect(sent).toHaveLength(1);
+		expect(sent[0].body).toMatchObject({ method: "server/discover", params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": { name: "Phaseo" } } } });
+		expect([sent[0].headers.get("mcp-method"), sent[0].headers.get("mcp-protocol-version"), sent[0].headers.get("x-team")]).toEqual(["server/discover", "2026-07-28", "a"]);
+		sent.length = 0;
+		expect(await probeMcp(server(false), serverUrl)).toEqual({ status: 200, challenge: undefined });
+		await vi.waitFor(() => expect(sent.map(entry => entry.method === "DELETE" ? "DELETE" : entry.body?.method)).toEqual(["server/discover", "initialize", "DELETE"]));
+		expect(sent[1].headers.get("mcp-method")).toBeNull();
+		expect(sent[2].headers.get("mcp-session-id")).toBe("legacy-session");
+		// A 401 is the same in either era, so it ends the probe with its challenge.
+		sent.length = 0;
+		const fake = fakeServers();
+		expect(await probeMcp(fake.fetchImpl, serverUrl)).toMatchObject({ status: 401, challenge: { scope: "read write" } });
+		expect(fake.calls.filter(call => call.url === serverUrl)).toHaveLength(1);
+	});
+
 	it("registers itself, signs in with PKCE through a loopback redirect, and keeps tokens in the vault", async () => {
 		const fake = fakeServers(), vault = memoryVault(), statuses: [string, McpOAuthStatus | undefined][] = [];
 		const oauth = new McpOAuth(vault, fake.fetchImpl, (id, status) => statuses.push([id, status]));
@@ -144,7 +169,10 @@ describe("MCP OAuth sign-in", () => {
 		await oauth.signIn(http);
 		expect(statuses).toEqual([[http.id, "signed-in"]]);
 		expect(await oauth.token(http.id)).toBe("access-1");
-		expect(fake.calls.some(call => call.url === `${issuer}/register`)).toBe(true);
+		// Dynamic registration says it is a native app (SEP-837), returning to a loopback address.
+		const registration = JSON.parse(String(fake.calls.find(call => call.url === `${issuer}/register`)?.init?.body));
+		expect(registration).toMatchObject({ client_name: "Phaseo", application_type: "native", token_endpoint_auth_method: "none" });
+		expect(new URL(registration.redirect_uris[0]).hostname).toBe("127.0.0.1");
 		const [resolved] = await oauth.resolve([{ ...http, oauth: { status: "signed-in" } }], () => true);
 		expect(resolved).toMatchObject({ enabled: true, headers: { Authorization: "Bearer access-1" } });
 		// A second sign-in reuses the registered client on the same port.
