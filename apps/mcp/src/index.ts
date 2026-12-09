@@ -1141,7 +1141,8 @@ function resourceMetadata(request: Request, env: PhaseoEnv): Response {
 	return Response.json({
 		resource: `${origin}/mcp`,
 		authorization_servers: [`${removeTrailingSlashes(env.PHASEO_API_BASE_URL)}/oauth`],
-		scopes_supported: [...challengeScopes(url), "gateway:access", "connections:use"],
+		// connections:use is only worth asking for where Connections are on.
+		scopes_supported: [...challengeScopes(url), "gateway:access", ...(env.MCP_HUB_ENABLED === "true" ? ["connections:use"] : [])],
 		bearer_methods_supported: ["header"],
 	}, { headers: { "Cache-Control": "public, max-age=300" } });
 }

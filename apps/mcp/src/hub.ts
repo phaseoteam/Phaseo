@@ -1,6 +1,6 @@
 // Connected MCP servers on Phaseo's MCP server. For a person whose token has
 // connections:use, every tool of the servers they connected in Settings >
-// Connections is registered here as "<label>__<tool>", and calls are passed to
+// Connections is registered here as "<handle>__<tool>", and calls are passed to
 // the gateway's MCP hub, which holds the upstream tokens. This worker never
 // sees those tokens.
 
@@ -23,7 +23,16 @@ export type HubTool = {
 	annotations?: Record<string, unknown>;
 };
 
-export type HubConnection = { id: string; label: string; name: string; status: string; toolCount: number; error: string | null };
+export type HubConnection = {
+	id: string;
+	handle: string;
+	name: string;
+	status: string;
+	toolCount: number;
+	error: string | null;
+	changedTools?: string[];
+	flaggedTools?: string[];
+};
 
 export type HubListing = { tools: HubTool[]; connections: HubConnection[]; error?: string };
 
@@ -107,7 +116,8 @@ export function registerHubTools(server: McpServer, env: PhaseoEnv, user: Authen
 		async () => {
 			const lines = listing.connections.map((connection) => {
 				const state = connection.error ? `unavailable: ${connection.error}` : connection.status === "active" ? `${connection.toolCount} tools` : "sign in again";
-				return `- ${connection.name} (${connection.label}__*): ${state}`;
+				const changed = connection.changedTools?.length ? `; changed since last review: ${connection.changedTools.join(", ")}` : "";
+				return `- ${connection.name} (${connection.handle}__*): ${state}${changed}`;
 			});
 			const text = listing.connections.length
 				? `Connected servers:\n${lines.join("\n")}\n\nManage them at ${SETTINGS_URL}.`

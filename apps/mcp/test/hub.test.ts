@@ -26,7 +26,7 @@ const listing = {
 		{ name: "linear__list_issues", connectionId: "conn-1", connectionName: "Linear", upstreamName: "list_issues", description: "List issues.", inputSchema: { type: "object", properties: { team: { type: "string" } }, required: ["team"] }, annotations: { readOnlyHint: true } },
 		{ name: "linear__delete_issue", connectionId: "conn-1", connectionName: "Linear", upstreamName: "delete_issue", inputSchema: { type: "object" } },
 	],
-	connections: [{ id: "conn-1", label: "linear", name: "Linear", status: "active", toolCount: 2, error: null }],
+	connections: [{ id: "conn-1", handle: "linear", name: "Linear", status: "active", toolCount: 2, error: null, changedTools: ["create_issue"], flaggedTools: [] }],
 };
 const clients: Client[] = [];
 

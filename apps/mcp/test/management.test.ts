@@ -382,9 +382,17 @@ describe("Phaseo MCP management OAuth opt-in", () => {
 			.json<{ resource: string; scopes_supported: string[] }>();
 		const manage = await (await worker.fetch(new Request("https://mcp.phaseo.app/.well-known/oauth-protected-resource/mcp?access=manage"), env, {} as ExecutionContext))
 			.json<{ resource: string; scopes_supported: string[] }>();
-		expect(plain.scopes_supported).toEqual([...READ_ONLY, "gateway:access", "connections:use"]);
+		expect(plain.scopes_supported).toEqual([...READ_ONLY, "gateway:access"]);
 		expect(manage.resource).toBe("https://mcp.phaseo.app/mcp");
-		expect(manage.scopes_supported).toEqual([...READ_ONLY, ...management.MCP_MANAGEMENT_SCOPES, "gateway:access", "connections:use"]);
+		expect(manage.scopes_supported).toEqual([...READ_ONLY, ...management.MCP_MANAGEMENT_SCOPES, "gateway:access"]);
+	});
+
+	it("advertises connections:use only when Connections are on", async () => {
+		const metadata = async (overrides: Record<string, unknown>) => (await (await worker.fetch(new Request("https://mcp.phaseo.app/.well-known/oauth-protected-resource/mcp"), { ...env, ...overrides } as typeof env, {} as ExecutionContext))
+			.json<{ scopes_supported: string[] }>()).scopes_supported;
+		expect(await metadata({ MCP_HUB_ENABLED: "true" })).toContain("connections:use");
+		expect(await metadata({ MCP_HUB_ENABLED: "false" })).not.toContain("connections:use");
+		expect(await metadata({})).not.toContain("connections:use");
 	});
 
 	it("asks a read-only connection opened with the manage URL to sign in again", async () => {
