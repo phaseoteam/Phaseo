@@ -35,6 +35,7 @@ const OTHER = '22222222-2222-2222-2222-222222222222';
 const WS = '33333333-3333-3333-3333-333333333333';
 const SESSION = '44444444-4444-4444-4444-444444444444';
 const SESSION_2 = '55555555-5555-5555-5555-555555555555';
+const LONG_SESSION = '77777777-7777-7777-7777-777777777777';
 const hash = (c) => c.repeat(64);
 
 try {
@@ -102,6 +103,27 @@ try {
   assert.ok(lastActivityAge > 39 * 86400000 && lastActivityAge < 41 * 86400000, `last activity ~40 days ago, got ${lastActivityAge}`);
   assert.equal(features.devices.length, 2);
   assert.deepEqual(features.devices.map((d) => d.current).sort(), [false, true]);
+  // A long session: its own refreshes count as use once over a day old, so a daily user who signed
+  // in months ago isn't dormant.
+  await db.exec(`
+    insert into auth.sessions (id, user_id, created_at) values ('${LONG_SESSION}', '${USER}', now() - interval '100 days');
+    insert into auth.audit_log_entries (payload, created_at) values (json_build_object('actor_id', '${USER}', 'action', 'token_refreshed'), now() - interval '2 days');
+  `);
+  const long = (await one(`select public.purchase_risk_features('${USER}', '${WS}', '${LONG_SESSION}', null) as f`)).f;
+  const longAge = Date.now() - new Date(long.last_activity_before_session).getTime();
+  assert.ok(longAge > 1.9 * 86400000 && longAge < 2.1 * 86400000, `long session: last activity ~2 days ago, got ${longAge}`);
+  // In the 5-minute session, the refresh 2 days ago is before it and counts as usual.
+  const shortAge = Date.now() - new Date((await one(`select public.purchase_risk_features('${USER}', '${WS}', '${SESSION}', null) as f`)).f.last_activity_before_session).getTime();
+  assert.ok(shortAge < 2.1 * 86400000, 'activity before the session counts');
+
+  // An authenticator confirms only once every one on the account is a day old.
+  await db.exec(`insert into auth.mfa_factors (user_id, factor_type, status, created_at) values ('${USER}', 'totp', 'verified', now() - interval '30 days')`);
+  const hasTotp = async () => (await one(`select public.purchase_risk_features('${USER}', '${WS}', '${SESSION}', null) as f`)).f.has_totp;
+  assert.equal(await hasTotp(), true, 'month-old authenticator');
+  await db.exec(`insert into auth.mfa_factors (user_id, factor_type, status, created_at) values ('${USER}', 'totp', 'verified', now() - interval '2 hours')`);
+  assert.equal(await hasTotp(), false, 'one added in the last day: email codes until it is a day old');
+  await db.exec(`delete from auth.mfa_factors where user_id = '${USER}' and status = 'verified'`);
+
   // Another session id that is not this user's is ignored.
   assert.equal((await one(`select public.purchase_risk_features('${OTHER}', '${WS}', '${SESSION}', null) as f`)).f.session_created_at, null);
 
