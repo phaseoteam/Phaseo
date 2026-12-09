@@ -1425,6 +1425,17 @@ async function runTextGeneratePipelineInner(
 		timing.timer.mark("execute_start");
 		// Protocol detection, IR decode and the response-cache lookup, plus anything untimed between them.
 		timing.timer.between("before_to_execute", "before_end", "execute_start");
+		// MCP calls the caller approved (or declined) in this request's input ran while the
+		// tools were prepared; they reach the client first, each with its result.
+		const approvedMcpCalls = preparedServerTools.config.mcp?.approvedCalls ?? [];
+		const approvedMcpTrace = approvedMcpCalls.map(({ call, result }) => ({
+			id: call.id,
+			name: call.name,
+			arguments: call.arguments,
+			output: result.content,
+			...(result.isError ? { isError: true } : {}),
+		}));
+		for (const item of approvedMcpTrace) liveSink?.toolResult(item);
 		let exec = await doRequestWithIR(pre.ctx, irForExecution, timing);
 		let finalTurnBuffered = !(exec instanceof Response) && exec.result.kind === "completed";
 
@@ -1535,11 +1546,26 @@ async function runTextGeneratePipelineInner(
 			arguments?: string;
 			output?: unknown;
 			isError?: boolean;
-		}> = [];
+		}> = [...approvedMcpTrace];
 
 		if (preparedServerTools.config.enabled && exec.result.kind === "completed" && exec.result.ir) {
 			const retainToolOutput = createToolTraceRetention();
 			const serverToolExecutionTrace: NonNullable<typeof pre.ctx.serverToolTrace> = [];
+			if (approvedMcpCalls.length > 0) {
+				// Round 0: the approved calls, kept like any MCP call (no content for ZDR or never-store).
+				const withholdContent = pre.ctx.zeroDataRetention === true || pre.ctx.neverStoreContent === true;
+				serverToolExecutionTrace.push({
+					round: 0,
+					durationMs: 0,
+					calls: approvedMcpCalls.map(({ call, result }) => ({
+						id: call.id,
+						name: call.name,
+						...(withholdContent ? {} : { arguments: call.arguments?.slice(0, 4096), output: retainToolOutput(result.content) }),
+						...(result.isError ? { isError: true } : {}),
+					})),
+				});
+				pre.ctx.serverToolTrace = serverToolExecutionTrace;
+			}
 			const maxServerToolRounds = 8;
 			const maxServerToolCalls = Math.min(100, Math.max(1, irForExecution.maxToolCalls ?? 30));
 			let serverToolRounds = 0;
@@ -1561,7 +1587,7 @@ async function runTextGeneratePipelineInner(
 				searchModelsRequests: 0,
 			};
 			// Kept out of serverToolUsage so requests without MCP servers report exactly what they did before.
-			let mcpToolCalls = 0;
+			let mcpToolCalls = approvedMcpCalls.filter((entry) => entry.counted).length;
 			let aggregateUsage = (exec.result.ir as IRChatResponse).usage;
 			let latestIrResponse = exec.result.ir as IRChatResponse;
 			let nextIrRequest = irForExecution;

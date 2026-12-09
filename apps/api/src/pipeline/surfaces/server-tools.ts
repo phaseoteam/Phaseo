@@ -12,6 +12,7 @@ import { validateWebhookEndpointUrlForDelivery } from "@core/webhook-endpoints";
 import { webSearchToolCapsResults } from "@core/nativeTools";
 import {
 	executeGatewayMcpToolCall,
+	gatewayMcpCallNeedsApproval,
 	gatewayMcpToolDefinitions,
 	isGatewayMcpToolCall,
 	type GatewayMcpToolset,
@@ -4056,6 +4057,9 @@ export async function buildServerToolContinuation(
 	);
 	// If mixed with advertised client-managed function calls, skip server execution for this turn.
 	if (clientToolCalls.length > 0) return null;
+	// An MCP call that needs the caller's approval ends the turn: the response carries the
+	// calls, and the next request approves or declines them (runApprovedGatewayMcpCalls).
+	if (toolCalls.some((call) => gatewayMcpCallNeedsApproval(config.mcp, call?.name))) return null;
 	if (
 		typeof options?.remainingToolCalls === "number" &&
 		serverToolCalls.length > Math.max(0, options.remainingToolCalls)
