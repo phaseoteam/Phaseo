@@ -13064,7 +13064,7 @@ components:
           additionalProperties: true
     McpToolDefinition:
       type: object
-      description: Um servidor MCP cujas ferramentas a Phaseo lista e executa ela mesma, com qualquer modelo. Informe connection_id (um servidor conectado em Configurações > Conexões, usado com o login salvo) ou url com um name. As ferramentas chegam ao modelo como <name>__<tool>; a Phaseo as chama e retorna a resposta final. Na API Responses, uma ferramenta do tipo mcp com connection_id funciona da mesma forma; com server_url, ela vai para provedores que executam MCP por conta própria.
+      description: Um servidor MCP cujas ferramentas a Phaseo lista e executa ela mesma, em qualquer modelo. Informe server (um servidor conectado em Configurações > Conexões, pelo identificador, como linear, ou pelo ID da conexão, usado com o login salvo) ou url com um name. As ferramentas chegam ao modelo como <handle>__<tool>, ou <name>__<tool> em uma url; a Phaseo as chama e retorna a resposta final. Na API Responses, uma ferramenta do tipo mcp com server é executada da mesma forma; com server_url, vai para provedores que executam MCP eles mesmos.
       required:
         - type
       properties:
@@ -13072,9 +13072,15 @@ components:
           type: string
           enum:
             - phaseo:mcp
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: O identificador de uma conexão, como linear, ou o ID da conexão, de Configurações > Conexões. Os identificadores são verificados primeiro. Um identificador desconhecido retorna 400 mcp_connection_not_found com a lista dos seus identificadores.
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 'Obsoleto: o nome antigo de server.'
         url:
           type: string
           format: uri
@@ -13091,6 +13097,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: Somente estas ferramentas do servidor são oferecidas ao modelo.
           items:
             type: string
         require_approval:
@@ -13100,15 +13107,21 @@ components:
       additionalProperties: false
     MessagesMcpServer:
       type: object
-      description: 'Um servidor MCP que a Phaseo executa como ferramentas de servidor: o formato documentado com url, ou connection_id para um servidor conectado em Configurações > Conexões.'
+      description: 'Um servidor MCP que a Phaseo executa como ferramentas de servidor: o formato url documentado, ou server para um servidor conectado em Configurações > Conexões (o identificador, como linear, ou o ID da conexão).'
       properties:
         type:
           type: string
           enum:
             - url
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: O identificador de uma conexão, como linear, ou o ID da conexão, de Configurações > Conexões. Os identificadores são verificados primeiro. Um identificador desconhecido retorna 400 mcp_connection_not_found com a lista dos seus identificadores.
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 'Obsoleto: o nome antigo de server.'
         url:
           type: string
           format: uri
@@ -13125,6 +13138,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: Somente estas ferramentas do servidor são oferecidas ao modelo.
           items:
             type: string
         require_approval:

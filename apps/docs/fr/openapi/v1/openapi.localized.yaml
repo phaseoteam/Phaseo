@@ -13064,7 +13064,7 @@ components:
           additionalProperties: true
     McpToolDefinition:
       type: object
-      description: Un serveur MCP dont Phaseo liste et exécute lui-même les outils, avec n'importe quel modèle. Indiquez connection_id (un serveur connecté dans Paramètres > Connexions, utilisé avec sa connexion enregistrée) ou url avec un name. Ses outils sont présentés au modèle sous la forme <name>__<tool> ; Phaseo les appelle et renvoie la réponse finale. Sur l'API Responses, un outil de type mcp avec connection_id fonctionne de la même façon ; avec server_url, il est envoyé aux fournisseurs qui exécutent MCP eux-mêmes.
+      description: Un serveur MCP dont Phaseo liste et exécute lui-même les outils, sur n'importe quel modèle. Indiquez server (un serveur connecté dans Paramètres > Connexions, par son identifiant comme linear ou son ID de connexion, utilisé avec sa connexion enregistrée) ou url avec un name. Ses outils parviennent au modèle sous la forme <handle>__<tool>, ou <name>__<tool> pour une url ; Phaseo les appelle et renvoie la réponse finale. Dans l'API Responses, un outil de type mcp avec server s'exécute de la même façon ; avec server_url, il va aux fournisseurs qui exécutent MCP eux-mêmes.
       required:
         - type
       properties:
@@ -13072,9 +13072,15 @@ components:
           type: string
           enum:
             - phaseo:mcp
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: L'identifiant d'une connexion, comme linear, ou son ID de connexion, depuis Paramètres > Connexions. Les identifiants sont vérifiés en premier. Un identifiant inconnu renvoie 400 mcp_connection_not_found avec la liste de vos identifiants.
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 'Obsolète : l''ancien nom de server.'
         url:
           type: string
           format: uri
@@ -13091,6 +13097,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: Seuls ces outils du serveur sont proposés au modèle.
           items:
             type: string
         require_approval:
@@ -13100,15 +13107,21 @@ components:
       additionalProperties: false
     MessagesMcpServer:
       type: object
-      description: 'Un serveur MCP que Phaseo exécute comme outils serveur : la forme documentée avec url, ou connection_id pour un serveur connecté dans Paramètres > Connexions.'
+      description: 'Un serveur MCP que Phaseo exécute comme outils serveur : la forme url documentée, ou server pour un serveur connecté dans Paramètres > Connexions (son identifiant, comme linear, ou son ID de connexion).'
       properties:
         type:
           type: string
           enum:
             - url
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: L'identifiant d'une connexion, comme linear, ou son ID de connexion, depuis Paramètres > Connexions. Les identifiants sont vérifiés en premier. Un identifiant inconnu renvoie 400 mcp_connection_not_found avec la liste de vos identifiants.
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 'Obsolète : l''ancien nom de server.'
         url:
           type: string
           format: uri
@@ -13125,6 +13138,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: Seuls ces outils du serveur sont proposés au modèle.
           items:
             type: string
         require_approval:

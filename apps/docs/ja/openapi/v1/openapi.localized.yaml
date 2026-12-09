@@ -13064,7 +13064,7 @@ components:
           additionalProperties: true
     McpToolDefinition:
       type: object
-      description: Phaseo 自身がツールを一覧表示して実行する MCP サーバーです。どのモデルでも使えます。connection_id（設定 > 接続 で接続したサーバー。保存済みのサインインを使います）か、name を付けた url のどちらかを指定します。ツールは <name>__<tool> としてモデルに渡され、Phaseo が呼び出して最終的な回答を返します。Responses API では、connection_id を持つ type mcp のツールも同じように動作します。server_url の場合は、MCP を自ら実行するプロバイダーに送られます。
+      description: Phaseo が自らツールを一覧・実行する MCP サーバーです。どのモデルでも使えます。server（設定 > 接続 で接続したサーバー。linear のようなハンドルまたは接続 ID で指定し、保存済みのサインインを使います）か、url と name のどちらかを指定します。ツールはモデルに <handle>__<tool>（url の場合は <name>__<tool>）として渡され、Phaseo が呼び出して最終的な回答を返します。Responses API では、server を指定した type mcp のツールも同じように実行されます。server_url の場合は、MCP を自ら実行するプロバイダーに渡されます。
       required:
         - type
       properties:
@@ -13072,9 +13072,15 @@ components:
           type: string
           enum:
             - phaseo:mcp
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: 設定 > 接続 にある接続のハンドル（linear など）または接続 ID です。ハンドルが先に照合されます。不明なハンドルには 400 mcp_connection_not_found が返り、あなたのハンドルが一覧されます。
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: '非推奨: server の以前の名前です。'
         url:
           type: string
           format: uri
@@ -13091,6 +13097,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: サーバーのツールのうち、これらだけがモデルに提供されます。
           items:
             type: string
         require_approval:
@@ -13100,15 +13107,21 @@ components:
       additionalProperties: false
     MessagesMcpServer:
       type: object
-      description: Phaseo がサーバーツールとして実行する MCP サーバーです。url を使うドキュメント記載の形式か、設定 > 接続 で接続したサーバーの connection_id を指定します。
+      description: Phaseo がサーバーツールとして実行する MCP サーバーです。ドキュメントに記載の url 形式か、設定 > 接続 で接続したサーバーを指す server（linear のようなハンドルまたは接続 ID）を使います。
       properties:
         type:
           type: string
           enum:
             - url
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: 設定 > 接続 にある接続のハンドル（linear など）または接続 ID です。ハンドルが先に照合されます。不明なハンドルには 400 mcp_connection_not_found が返り、あなたのハンドルが一覧されます。
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: '非推奨: server の以前の名前です。'
         url:
           type: string
           format: uri
@@ -13125,6 +13138,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: サーバーのツールのうち、これらだけがモデルに提供されます。
           items:
             type: string
         require_approval:

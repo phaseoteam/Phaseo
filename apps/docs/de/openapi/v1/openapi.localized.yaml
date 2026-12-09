@@ -13064,7 +13064,7 @@ components:
           additionalProperties: true
     McpToolDefinition:
       type: object
-      description: Ein MCP-Server, dessen Tools Phaseo selbst auflistet und ausführt, mit jedem Modell. Gib entweder connection_id an (ein unter Einstellungen > Verbindungen verbundener Server, der seine gespeicherte Anmeldung verwendet) oder url mit einem name. Seine Tools erreichen das Modell als <name>__<tool>; Phaseo ruft sie auf und gibt die endgültige Antwort zurück. In der Responses-API läuft ein Tool vom Typ mcp mit connection_id genauso; mit server_url geht es an Anbieter, die MCP selbst ausführen.
+      description: Ein MCP-Server, dessen Tools Phaseo selbst auflistet und ausführt, mit jedem Modell. Gib entweder server an (einen unter Einstellungen > Verbindungen verbundenen Server, über sein Handle wie linear oder seine Verbindungs-ID, mit seiner gespeicherten Anmeldung) oder url mit einem name. Seine Tools erreichen das Modell als <handle>__<tool>, bei einer url als <name>__<tool>; Phaseo ruft sie auf und gibt die endgültige Antwort zurück. In der Responses-API läuft ein Tool vom Typ mcp mit server genauso; mit server_url geht es an Anbieter, die MCP selbst ausführen.
       required:
         - type
       properties:
@@ -13072,9 +13072,15 @@ components:
           type: string
           enum:
             - phaseo:mcp
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: Das Handle einer Verbindung wie linear oder ihre Verbindungs-ID aus Einstellungen > Verbindungen. Handles werden zuerst geprüft. Ein unbekanntes Handle liefert 400 mcp_connection_not_found mit einer Liste deiner Handles.
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 'Veraltet: der frühere Name für server.'
         url:
           type: string
           format: uri
@@ -13091,6 +13097,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: Nur diese Tools des Servers werden dem Modell angeboten.
           items:
             type: string
         require_approval:
@@ -13100,15 +13107,21 @@ components:
       additionalProperties: false
     MessagesMcpServer:
       type: object
-      description: 'Ein MCP-Server, den Phaseo als Server-Tools ausführt: die dokumentierte Form mit url oder connection_id für einen unter Einstellungen > Verbindungen verbundenen Server.'
+      description: 'Ein MCP-Server, den Phaseo als Server-Tools ausführt: die dokumentierte url-Form oder server für einen unter Einstellungen > Verbindungen verbundenen Server (sein Handle wie linear oder seine Verbindungs-ID).'
       properties:
         type:
           type: string
           enum:
             - url
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: Das Handle einer Verbindung wie linear oder ihre Verbindungs-ID aus Einstellungen > Verbindungen. Handles werden zuerst geprüft. Ein unbekanntes Handle liefert 400 mcp_connection_not_found mit einer Liste deiner Handles.
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 'Veraltet: der frühere Name für server.'
         url:
           type: string
           format: uri
@@ -13125,6 +13138,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: Nur diese Tools des Servers werden dem Modell angeboten.
           items:
             type: string
         require_approval:

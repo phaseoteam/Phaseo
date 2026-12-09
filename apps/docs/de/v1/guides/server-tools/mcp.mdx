@@ -29,26 +29,27 @@ Füge einer Anfrage einen MCP-Server hinzu, und Phaseo listet seine Tools auf, g
   "model": "openai/gpt-6-astra",
   "messages": [{ "role": "user", "content": "List my open Linear issues." }],
   "tools": [
-    { "type": "phaseo:mcp", "connection_id": "6f0c5f0e-8a7b-4c1d-9e2f-0a1b2c3d4e5f" }
+    { "type": "phaseo:mcp", "server": "linear", "allowed_tools": ["search_issues"] }
   ]
 }
 ```
 </CodeGroup>
 
-Das Modell sieht jedes Tool als `<name>__<tool>`, zum Beispiel `tracker__list_issues`. Tool-Aufrufe und ihre Ergebnisse erscheinen in der Antwort und im Stream wie die anderer [Server-Tools](./index).
+Das Modell sieht jedes Tool als `<handle>__<tool>` bei einem verbundenen Server (`linear__search_issues`) oder als `<name>__<tool>` bei einer URL (`tracker__list_issues`). Tool-Aufrufe und ihre Ergebnisse erscheinen in der Antwort und im Stream wie die anderer [Server-Tools](./index).
 
 ## Einen Server auswählen
 
 | Feld | Beschreibung |
 | --- | --- |
-| `connection_id` | Ein Server, den du unter **Einstellungen > Verbindungen** verbunden hast. Phaseo verwendet seine gespeicherte Anmeldung und erneuert sie, wenn sie abläuft. Der Name ist standardmäßig die Bezeichnung der Verbindung. |
+| `server` | Ein Server, den du unter **Einstellungen > Verbindungen** verbunden hast, über sein Handle (`linear`) oder seine Verbindungs-ID. Handles werden zuerst geprüft. Phaseo verwendet seine gespeicherte Anmeldung und erneuert sie, wenn sie abläuft. |
+| `connection_id` | Veraltet: der frühere Name für `server`. |
 | `url` | Jeder öffentliche `https`-MCP-Server (Streamable HTTP). Benötigt `name`. `server_url` wird ebenfalls akzeptiert. |
-| `name` | 1–32 Buchstaben, Ziffern, `_` oder `-`. Wird den Tool-Namen des Servers vorangestellt. `server_label` wird ebenfalls akzeptiert. |
+| `name` | 1–32 Buchstaben, Ziffern, `_` oder `-`. Wird den Tool-Namen des Servers vorangestellt; bei einer Verbindung ersetzt er das Handle. `server_label` wird ebenfalls akzeptiert. |
 | `authorization_token` | Wird als `Authorization: Bearer …` an einen `url`-Server gesendet. |
 | `allowed_tools` | Nur diese Tools des Servers erreichen das Modell. |
 | `require_approval` | Nur `"never"`. Phaseo ruft Tools auf, ohne um Freigabe zu bitten. |
 
-Gib entweder `connection_id` oder `url` an, nicht beides. Bei Messages setzt du Server in `mcp_servers` (`tool_configuration.enabled: false` überspringt einen) oder als `phaseo:mcp` in `tools`. Bei Chat Completions und Responses verwendest du `phaseo:mcp` in `tools`.
+Gib entweder `server` oder `url` an, nicht beides. Server per `url` werden getrennt von Verbindungen freigeschaltet; bis dahin liefern sie 400 `mcp_url_servers_unavailable`. Bei Messages setzt du Server in `mcp_servers` (`tool_configuration.enabled: false` überspringt einen) oder als `phaseo:mcp` in `tools`. Bei Chat Completions und Responses verwendest du `phaseo:mcp` in `tools`.
 
 ## Welche Server Phaseo ausführt
 
@@ -56,7 +57,7 @@ Gib entweder `connection_id` oder `url` an, nicht beides. Bei Messages setzt du 
 | --- | --- |
 | Tool `phaseo:mcp`, jede API | Phaseo |
 | `mcp_servers` bei Messages | Phaseo |
-| Responses `{ "type": "mcp", "connection_id": … }` | Phaseo |
+| Responses `{ "type": "mcp", "server": … }` | Phaseo |
 | Responses `{ "type": "mcp", "server_url": … }` | Der Anbieter, der MCP selbst ausführen muss |
 | Tool `mcp_toolset` bei Messages | Der Anbieter, der MCP selbst ausführen muss |
 
@@ -64,7 +65,9 @@ Damit Phaseo einen Server ausführt, den du sonst an einen Anbieter weitergeben 
 
 ## Verbundene Server verwenden
 
-Eine Verbindung gehört der Person, die sie erstellt hat. Ein API-Schlüssel kann die Verbindungen der Person nutzen, die den Schlüssel erstellt hat, im Workspace des Schlüssels. Ein OAuth-Token benötigt zusätzlich den Scope `connections:use`. Die `connection_id` einer anderen Person liefert `mcp_connection_not_found`.
+Jede Verbindung hat ein Handle: den Namen des Dienstes (`linear`), dann `linear-2` usw., wenn du ihn erneut verbindest. Du kannst es unter **Einstellungen > Verbindungen** umbenennen; Anfragen und Tool-Namen verwenden ab dann das neue Handle.
+
+Eine Verbindung gehört der Person, die sie erstellt hat. Ein API-Schlüssel kann die Verbindungen seiner Erstellerin oder seines Erstellers im Workspace des Schlüssels erst nutzen, wenn diese Person in den Einstellungen des Schlüssels **Meine Verbindungen verwenden** einschaltet. Ein OAuth-Token benötigt stattdessen den Scope `connections:use`. Ein Handle, das du nicht hast, liefert 400 `mcp_connection_not_found`, und die Meldung nennt deine Handles. Verbindungen anderer Personen werden nie gefunden.
 
 ## Grenzen
 
@@ -75,6 +78,7 @@ Eine Verbindung gehört der Person, die sie erstellt hat. Ein API-Schlüssel kan
 | MCP-Tool-Aufrufe pro Anfrage | 20, und `max_tool_calls` (Standard 30) gilt weiterhin |
 | Tools eines Servers auflisten | 10 Sekunden |
 | Ein Tool-Aufruf | 30 Sekunden, Antwort bis 1 MiB |
+| MCP-Tool-Zeit pro Anfrage | Insgesamt 120 Sekunden; spätere Aufrufe liefern dem Modell `mcp_time_budget_exhausted`, damit es fertig werden kann |
 | Ergebnis, das das Modell sieht | 100.000 Zeichen, danach mit einem Hinweis gekürzt |
 
 Serveradressen müssen öffentliche `https`-URLs sein. Private, Loopback- und Link-Local-Adressen werden abgelehnt, auch bei jeder Weiterleitung.
@@ -86,16 +90,20 @@ Ein Server, dessen Tools sich nicht auflisten lassen, lässt die Anfrage fehlsch
 | Status | `error.code` | Ursache |
 | --- | --- | --- |
 | 400 | `mcp_server_url_not_allowed` | Die URL ist keine öffentliche `https`-Adresse. |
-| 400 | `mcp_connection_not_found` | Keine solche Verbindung für diese Person. |
+| 400 | `mcp_url_servers_unavailable` | Server per `url` sind noch nicht freigeschaltet. |
+| 400 | `mcp_connection_not_found` | Du hast keine Verbindung mit diesem Handle oder dieser ID. Die Meldung nennt deine Handles. |
 | 403 | `insufficient_scope` | Ein OAuth-Token ohne `connections:use`. |
+| 403 | `mcp_connections_not_enabled` | Ein API-Schlüssel, für den die erstellende Person **Meine Verbindungen verwenden** nicht eingeschaltet hat. |
 | 424 | `mcp_server_auth_failed` | Der Server hat das Token abgelehnt, oder du musst dich für die Verbindung unter **Einstellungen > Verbindungen** neu anmelden. |
 | 424 | `mcp_server_unreachable`, `mcp_server_timeout` | Der Server hat nicht oder nicht rechtzeitig geantwortet. |
 
-Ein Tool-Aufruf, der während der Antwort fehlschlägt, geht als Fehlerergebnis an das Modell zurück (`mcp_server_auth_failed`, `mcp_tool_error`, `mcp_max_calls_exceeded` und andere), damit das Modell es erklären oder etwas anderes versuchen kann.
+Ein Tool-Aufruf, der während der Antwort fehlschlägt, geht als Fehlerergebnis an das Modell zurück (`mcp_server_auth_failed`, `mcp_tool_error`, `mcp_max_calls_exceeded`, `mcp_time_budget_exhausted` und andere), damit das Modell es erklären oder etwas anderes versuchen kann.
 
 ## Ergebnisse, die wie Anweisungen aussehen
 
-Phaseo prüft jedes Ergebnis auf Text, der wie Anweisungen an ein Modell wirkt. Ein markiertes Ergebnis erreicht das Modell mit einem vorangestellten Hinweis, es als Daten zu behandeln. Ist die Prompt-Injection-Guardrail deines Workspace auf Blockieren eingestellt, wird das Ergebnis zurückgehalten und das Modell erhält stattdessen `mcp_result_blocked`.
+Phaseo prüft jedes Ergebnis, auch eingebettete Ressourcen, auf Text, der wie Anweisungen an ein Modell wirkt. Ein markiertes Ergebnis erreicht das Modell mit einem vorangestellten Hinweis, es als Daten zu behandeln. Ist die Prompt-Injection-Guardrail deines Workspace auf Blockieren eingestellt, wird das Ergebnis zurückgehalten und das Modell erhält stattdessen `mcp_result_blocked`.
+
+Tool-Namen und -Beschreibungen durchlaufen dieselbe Prüfung, wenn die Tools aufgelistet werden. Ein markiertes Tool wird mit einem Hinweis in seiner Beschreibung angeboten oder weggelassen, wenn die Guardrail blockiert. **Einstellungen > Verbindungen** zeigt außerdem an, wenn ein verbundener Server seine Tools ändert.
 
 ## Nutzung, Datenschutz und Preise
 

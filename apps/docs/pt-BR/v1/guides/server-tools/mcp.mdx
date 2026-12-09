@@ -29,26 +29,27 @@ Adicione um servidor MCP a uma solicitação e a Phaseo lista as ferramentas del
   "model": "openai/gpt-6-astra",
   "messages": [{ "role": "user", "content": "List my open Linear issues." }],
   "tools": [
-    { "type": "phaseo:mcp", "connection_id": "6f0c5f0e-8a7b-4c1d-9e2f-0a1b2c3d4e5f" }
+    { "type": "phaseo:mcp", "server": "linear", "allowed_tools": ["search_issues"] }
   ]
 }
 ```
 </CodeGroup>
 
-O modelo vê cada ferramenta como `<name>__<tool>`, por exemplo `tracker__list_issues`. As chamadas de ferramentas e seus resultados aparecem na resposta e no stream como os das outras [ferramentas de servidor](./index).
+O modelo vê cada ferramenta como `<handle>__<tool>` em um servidor conectado (`linear__search_issues`) ou como `<name>__<tool>` em uma URL (`tracker__list_issues`). As chamadas de ferramentas e seus resultados aparecem na resposta e no stream como as de outras [ferramentas de servidor](./index).
 
 ## Escolher um servidor
 
 | Campo | Descrição |
 | --- | --- |
-| `connection_id` | Um servidor que você conectou em **Configurações > Conexões**. A Phaseo usa o login salvo e o renova quando expira. O nome padrão é o rótulo da conexão. |
+| `server` | Um servidor que você conectou em **Configurações > Conexões**, pelo identificador (`linear`) ou pelo ID da conexão. Os identificadores são verificados primeiro. A Phaseo usa o login salvo e o renova quando expira. |
+| `connection_id` | Obsoleto: o nome antigo de `server`. |
 | `url` | Qualquer servidor MCP público `https` (Streamable HTTP). Exige `name`. `server_url` também é aceito. |
-| `name` | De 1 a 32 letras, dígitos, `_` ou `-`. Vem antes dos nomes das ferramentas do servidor. `server_label` também é aceito. |
+| `name` | De 1 a 32 letras, dígitos, `_` ou `-`. Prefixa os nomes das ferramentas do servidor; em uma conexão, substitui o identificador. `server_label` também é aceito. |
 | `authorization_token` | Enviado como `Authorization: Bearer …` a um servidor `url`. |
 | `allowed_tools` | Somente estas ferramentas do servidor chegam ao modelo. |
 | `require_approval` | Somente `"never"`. A Phaseo chama as ferramentas sem pedir aprovação. |
 
-Informe `connection_id` ou `url`, não os dois. No Messages, coloque os servidores em `mcp_servers` (`tool_configuration.enabled: false` ignora um) ou em `tools` como `phaseo:mcp`. No Chat Completions e no Responses, use `phaseo:mcp` em `tools`.
+Informe `server` ou `url`, não os dois. Servidores por `url` são ativados separadamente das conexões; até lá, retornam 400 `mcp_url_servers_unavailable`. No Messages, coloque os servidores em `mcp_servers` (`tool_configuration.enabled: false` ignora um) ou em `tools` como `phaseo:mcp`. No Chat Completions e no Responses, use `phaseo:mcp` em `tools`.
 
 ## Quais servidores a Phaseo executa
 
@@ -56,7 +57,7 @@ Informe `connection_id` ou `url`, não os dois. No Messages, coloque os servidor
 | --- | --- |
 | Ferramenta `phaseo:mcp`, qualquer API | Phaseo |
 | `mcp_servers` do Messages | Phaseo |
-| Responses `{ "type": "mcp", "connection_id": … }` | Phaseo |
+| Responses `{ "type": "mcp", "server": … }` | Phaseo |
 | Responses `{ "type": "mcp", "server_url": … }` | O provedor, que precisa executar MCP por conta própria |
 | Ferramenta `mcp_toolset` do Messages | O provedor, que precisa executar MCP por conta própria |
 
@@ -64,7 +65,9 @@ Para que a Phaseo execute um servidor que você passaria a um provedor, envie-o 
 
 ## Usar servidores conectados
 
-Uma conexão pertence à pessoa que a criou. Uma chave de API pode usar as conexões da pessoa que criou a chave, no workspace da chave. Um token OAuth também precisa do escopo `connections:use`. O `connection_id` de qualquer outra pessoa retorna `mcp_connection_not_found`.
+Cada conexão tem um identificador: o nome do serviço (`linear`), depois `linear-2` e assim por diante se você conectá-lo de novo. Renomeie em **Configurações > Conexões**; a partir daí, as solicitações e os nomes das ferramentas usam o novo identificador.
+
+Uma conexão pertence à pessoa que a criou. Uma chave de API pode usar as conexões de quem a criou, no workspace da chave, só depois que essa pessoa ativar **Usar minhas conexões** nas configurações da chave. Um token OAuth precisa, em vez disso, do escopo `connections:use`. Um identificador que você não tem retorna 400 `mcp_connection_not_found`, e a mensagem lista seus identificadores. As conexões de outras pessoas nunca são encontradas.
 
 ## Limites
 
@@ -75,6 +78,7 @@ Uma conexão pertence à pessoa que a criou. Uma chave de API pode usar as conex
 | Chamadas de ferramentas MCP por solicitação | 20, e `max_tool_calls` (padrão 30) continua valendo |
 | Listar as ferramentas de um servidor | 10 segundos |
 | Uma chamada de ferramenta | 30 segundos, resposta de até 1 MiB |
+| Tempo de ferramentas MCP por solicitação | 120 segundos no total; chamadas posteriores retornam `mcp_time_budget_exhausted` ao modelo para que ele possa concluir |
 | Resultado que o modelo vê | 100.000 caracteres; depois disso, cortado com um aviso |
 
 Os endereços dos servidores precisam ser URLs públicas `https`. Endereços privados, de loopback e link-local são recusados, também em cada redirecionamento.
@@ -86,16 +90,20 @@ Um servidor cujas ferramentas não podem ser listadas faz a solicitação falhar
 | Status | `error.code` | Causa |
 | --- | --- | --- |
 | 400 | `mcp_server_url_not_allowed` | A URL não é `https` pública. |
-| 400 | `mcp_connection_not_found` | Não há essa conexão para esta pessoa. |
+| 400 | `mcp_url_servers_unavailable` | Servidores por `url` ainda não estão ativados. |
+| 400 | `mcp_connection_not_found` | Você não tem nenhuma conexão com esse identificador ou ID. A mensagem lista seus identificadores. |
 | 403 | `insufficient_scope` | Um token OAuth sem `connections:use`. |
+| 403 | `mcp_connections_not_enabled` | Uma chave de API cujo criador não ativou **Usar minhas conexões**. |
 | 424 | `mcp_server_auth_failed` | O servidor recusou o token ou a conexão precisa que você entre de novo em **Configurações > Conexões**. |
 | 424 | `mcp_server_unreachable`, `mcp_server_timeout` | O servidor não respondeu, ou não a tempo. |
 
-Uma chamada de ferramenta que falha durante a resposta volta ao modelo como resultado de erro (`mcp_server_auth_failed`, `mcp_tool_error`, `mcp_max_calls_exceeded` e outros), para que o modelo possa explicar ou tentar outra coisa.
+Uma chamada de ferramenta que falha durante a resposta volta ao modelo como resultado de erro (`mcp_server_auth_failed`, `mcp_tool_error`, `mcp_max_calls_exceeded`, `mcp_time_budget_exhausted` e outros), para que o modelo possa explicar ou tentar outra coisa.
 
 ## Resultados que parecem instruções
 
-A Phaseo verifica cada resultado em busca de texto que pareça instruções para um modelo. Um resultado sinalizado chega ao modelo com um aviso na frente dizendo para tratá-lo como dados. Se o guardrail de injeção de prompt do seu workspace estiver configurado para bloquear, o resultado é retido e o modelo recebe `mcp_result_blocked` no lugar.
+A Phaseo verifica cada resultado, incluindo recursos incorporados, em busca de texto que pareça instruções para um modelo. Um resultado sinalizado chega ao modelo com um aviso na frente dizendo para tratá-lo como dados. Se o guardrail de injeção de prompt do seu workspace estiver configurado para bloquear, o resultado é retido e o modelo recebe `mcp_result_blocked` no lugar.
+
+Nomes e descrições de ferramentas passam pela mesma verificação quando as ferramentas são listadas. Uma ferramenta sinalizada é oferecida com um aviso na descrição, ou omitida quando o guardrail bloqueia. **Configurações > Conexões** também mostra quando um servidor conectado altera suas ferramentas.
 
 ## Uso, privacidade e preços
 

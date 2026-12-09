@@ -29,26 +29,27 @@ tag: "Beta"
   "model": "openai/gpt-6-astra",
   "messages": [{ "role": "user", "content": "List my open Linear issues." }],
   "tools": [
-    { "type": "phaseo:mcp", "connection_id": "6f0c5f0e-8a7b-4c1d-9e2f-0a1b2c3d4e5f" }
+    { "type": "phaseo:mcp", "server": "linear", "allowed_tools": ["search_issues"] }
   ]
 }
 ```
 </CodeGroup>
 
-モデルには各ツールが `<name>__<tool>`（例: `tracker__list_issues`）として見えます。ツール呼び出しとその結果は、他の[サーバーツール](./index)と同じようにレスポンスとストリームに表示されます。
+モデルには、接続済みサーバーのツールは `<handle>__<tool>`（`linear__search_issues`）、URL のツールは `<name>__<tool>`（`tracker__list_issues`）として見えます。ツール呼び出しとその結果は、ほかの[サーバーツール](./index)と同じようにレスポンスとストリームに表示されます。
 
 ## サーバーを選ぶ
 
 | フィールド | 説明 |
 | --- | --- |
-| `connection_id` | **設定 > 接続** で接続したサーバーです。Phaseo は保存済みのサインインを使い、期限が切れると更新します。名前の既定値は接続のラベルです。 |
+| `server` | **設定 > 接続** で接続したサーバーを、ハンドル（`linear`）または接続 ID で指定します。ハンドルが先に照合されます。Phaseo は保存済みのサインインを使い、期限が切れると更新します。 |
+| `connection_id` | 非推奨: `server` の以前の名前です。 |
 | `url` | 任意の公開 `https` MCP サーバー（Streamable HTTP）。`name` が必要です。`server_url` も使えます。 |
-| `name` | 1〜32 文字の英字、数字、`_`、`-`。サーバーのツール名の先頭に付きます。`server_label` も使えます。 |
+| `name` | 1〜32 文字の英字、数字、`_`、`-`。サーバーのツール名の先頭に付きます。接続の場合はハンドルの代わりになります。`server_label` も使えます。 |
 | `authorization_token` | `url` サーバーに `Authorization: Bearer …` として送られます。 |
 | `allowed_tools` | サーバーのツールのうち、これらだけがモデルに渡されます。 |
 | `require_approval` | `"never"` のみ。Phaseo は承認を求めずにツールを呼び出します。 |
 
-`connection_id` と `url` のどちらか一方を指定します。Messages では、サーバーを `mcp_servers`（`tool_configuration.enabled: false` でスキップ）に入れるか、`tools` に `phaseo:mcp` として入れます。Chat Completions と Responses では、`tools` に `phaseo:mcp` を使います。
+`server` と `url` はどちらか一方だけを指定します。`url` で指定するサーバーは接続とは別に有効化され、それまでは 400 `mcp_url_servers_unavailable` が返ります。Messages では、サーバーを `mcp_servers`（`tool_configuration.enabled: false` で 1 つをスキップ）に入れるか、`tools` に `phaseo:mcp` として入れます。Chat Completions と Responses では、`tools` に `phaseo:mcp` を使います。
 
 ## Phaseo が実行するサーバー
 
@@ -56,7 +57,7 @@ tag: "Beta"
 | --- | --- |
 | `phaseo:mcp` ツール（すべての API） | Phaseo |
 | Messages の `mcp_servers` | Phaseo |
-| Responses `{ "type": "mcp", "connection_id": … }` | Phaseo |
+| Responses `{ "type": "mcp", "server": … }` | Phaseo |
 | Responses `{ "type": "mcp", "server_url": … }` | プロバイダー（MCP を自ら実行する必要があります） |
 | Messages の `mcp_toolset` ツール | プロバイダー（MCP を自ら実行する必要があります） |
 
@@ -64,7 +65,9 @@ tag: "Beta"
 
 ## 接続済みサーバーを使う
 
-接続は作成した人に属します。API キーは、そのキーのワークスペース内で、キーを作成した人の接続を使えます。OAuth トークンにはさらに `connections:use` スコープが必要です。他の人の `connection_id` を指定すると `mcp_connection_not_found` が返ります。
+各接続にはハンドルがあります。サービス名（`linear`）で、同じサービスをもう一度接続すると `linear-2` のように続きます。**設定 > 接続** で名前を変更でき、以後のリクエストとツール名には新しいハンドルが使われます。
+
+接続は作成した人に属します。API キーは、キーのワークスペース内で作成者の接続を使えますが、作成者がキーの設定で **自分の接続を使う** をオンにした後に限ります。OAuth トークンには代わりに `connections:use` スコープが必要です。持っていないハンドルを指定すると 400 `mcp_connection_not_found` が返り、メッセージにあなたのハンドルが一覧されます。ほかの人の接続が見つかることはありません。
 
 ## 上限
 
@@ -75,6 +78,7 @@ tag: "Beta"
 | リクエストあたりの MCP ツール呼び出し | 20。`max_tool_calls`（既定値 30）も引き続き適用されます |
 | サーバーのツールの一覧取得 | 10 秒 |
 | 1 回のツール呼び出し | 30 秒、応答は最大 1 MiB |
+| リクエストあたりの MCP ツール時間 | 合計 120 秒。それ以降の呼び出しはモデルに `mcp_time_budget_exhausted` を返し、モデルが回答を仕上げられるようにします |
 | モデルが受け取る結果 | 100,000 文字。それを超える部分は注記付きで切り詰められます |
 
 サーバーのアドレスは公開 `https` URL である必要があります。プライベート、ループバック、リンクローカルのアドレスは、リダイレクトのたびにも拒否されます。
@@ -86,16 +90,20 @@ tag: "Beta"
 | ステータス | `error.code` | 原因 |
 | --- | --- | --- |
 | 400 | `mcp_server_url_not_allowed` | URL が公開 `https` ではありません。 |
-| 400 | `mcp_connection_not_found` | この人にはその接続がありません。 |
+| 400 | `mcp_url_servers_unavailable` | `url` で指定するサーバーはまだ有効になっていません。 |
+| 400 | `mcp_connection_not_found` | そのハンドルまたは ID の接続がありません。メッセージにあなたのハンドルが一覧されます。 |
 | 403 | `insufficient_scope` | `connections:use` のない OAuth トークンです。 |
+| 403 | `mcp_connections_not_enabled` | 作成者が **自分の接続を使う** をオンにしていない API キーです。 |
 | 424 | `mcp_server_auth_failed` | サーバーがトークンを拒否したか、**設定 > 接続** で再度サインインする必要があります。 |
 | 424 | `mcp_server_unreachable`, `mcp_server_timeout` | サーバーが応答しなかったか、時間内に応答しませんでした。 |
 
-回答中に失敗したツール呼び出しは、エラー結果（`mcp_server_auth_failed`、`mcp_tool_error`、`mcp_max_calls_exceeded` など）としてモデルに返されるため、モデルは説明したり別の方法を試したりできます。
+回答中に失敗したツール呼び出しは、エラー結果（`mcp_server_auth_failed`、`mcp_tool_error`、`mcp_max_calls_exceeded`, `mcp_time_budget_exhausted` など）としてモデルに返されるため、モデルは説明したり別の方法を試したりできます。
 
 ## 指示のように見える結果
 
-Phaseo は各結果に、モデルへの指示のように読めるテキストがないか確認します。検出された結果には、データとして扱うよう伝える注記が先頭に付いてモデルに渡されます。ワークスペースのプロンプトインジェクションのガードレールがブロックに設定されている場合、結果は渡されず、モデルは代わりに `mcp_result_blocked` を受け取ります。
+Phaseo は各結果（埋め込みリソースを含む）に、モデルへの指示のように読めるテキストがないか確認します。検出された結果には、データとして扱うよう伝える注記が先頭に付いてモデルに渡されます。ワークスペースのプロンプトインジェクションのガードレールがブロックに設定されている場合、結果は渡されず、モデルには代わりに `mcp_result_blocked` が返ります。
+
+ツール名と説明も、ツールの一覧取得時に同じ確認を受けます。検出されたツールは説明に注記を付けて提供され、ガードレールがブロックする場合は除外されます。接続済みサーバーがツールを変更したときは、**設定 > 接続** にも表示されます。
 
 ## 使用量、プライバシー、料金
 

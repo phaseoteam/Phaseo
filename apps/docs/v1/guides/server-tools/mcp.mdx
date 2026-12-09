@@ -30,26 +30,27 @@ Add an MCP server to a request and Phaseo lists its tools, gives them to the mod
   "model": "openai/gpt-6-astra",
   "messages": [{ "role": "user", "content": "List my open Linear issues." }],
   "tools": [
-    { "type": "phaseo:mcp", "connection_id": "6f0c5f0e-8a7b-4c1d-9e2f-0a1b2c3d4e5f" }
+    { "type": "phaseo:mcp", "server": "linear", "allowed_tools": ["search_issues"] }
   ]
 }
 ```
 </CodeGroup>
 
-The model sees each tool as `<name>__<tool>`, for example `tracker__list_issues`. Tool calls and their results appear in the response and stream like those of other [server tools](./index).
+The model sees each tool as `<handle>__<tool>` for a connected server (`linear__search_issues`) or `<name>__<tool>` for a URL (`tracker__list_issues`). Tool calls and their results appear in the response and stream like those of other [server tools](./index).
 
 ## Choose a server
 
 | Field | Description |
 | --- | --- |
-| `connection_id` | A server you connected in **Settings > Connections**. Phaseo uses its stored sign-in and refreshes it when it expires. The name defaults to the connection's label. |
+| `server` | A server you connected in **Settings > Connections**, by its handle (`linear`) or connection ID. Handles are checked first. Phaseo uses its stored sign-in and refreshes it when it expires. |
+| `connection_id` | Deprecated: the older name for `server`. |
 | `url` | Any public `https` MCP server (Streamable HTTP). Needs `name`. `server_url` is accepted too. |
-| `name` | 1–32 letters, digits, `_` or `-`. Prefixes the server's tool names. `server_label` is accepted too. |
+| `name` | 1–32 letters, digits, `_` or `-`. Prefixes the server's tool names; for a connection it replaces the handle. `server_label` is accepted too. |
 | `authorization_token` | Sent as `Authorization: Bearer …` to a `url` server. |
 | `allowed_tools` | Only these of the server's tools reach the model. |
 | `require_approval` | Only `"never"`. Phaseo calls tools without asking for approval. |
 
-Give either `connection_id` or `url`, not both. On Messages, put servers in `mcp_servers` (`tool_configuration.enabled: false` skips one) or in `tools` as `phaseo:mcp`. On Chat Completions and Responses, use `phaseo:mcp` in `tools`.
+Give either `server` or `url`, not both. Servers given by `url` are turned on separately from connections; until they are, they return 400 `mcp_url_servers_unavailable`. On Messages, put servers in `mcp_servers` (`tool_configuration.enabled: false` skips one) or in `tools` as `phaseo:mcp`. On Chat Completions and Responses, use `phaseo:mcp` in `tools`.
 
 ## Which servers Phaseo runs
 
@@ -57,7 +58,7 @@ Give either `connection_id` or `url`, not both. On Messages, put servers in `mcp
 | --- | --- |
 | `phaseo:mcp` tool, any API | Phaseo |
 | Messages `mcp_servers` | Phaseo |
-| Responses `{ "type": "mcp", "connection_id": … }` | Phaseo |
+| Responses `{ "type": "mcp", "server": … }` (or `connection_id`) | Phaseo |
 | Responses `{ "type": "mcp", "server_url": … }` | The provider, which must run MCP itself |
 | Messages `mcp_toolset` tool | The provider, which must run MCP itself |
 
@@ -65,7 +66,9 @@ To have Phaseo run a server that you would otherwise pass to a provider, send it
 
 ## Use connected servers
 
-A connection belongs to the person who made it. An API key can use the connections of the person who created the key, in the key's workspace. An OAuth token also needs the `connections:use` scope. Anyone else's `connection_id` returns `mcp_connection_not_found`.
+Each connection has a handle: the service's name (`linear`), then `linear-2` and so on if you connect it again. Rename it in **Settings > Connections**; requests and tool names use the new handle from then on.
+
+A connection belongs to the person who made it. An API key can use its creator's connections, in the key's workspace, only after the creator turns on **Use my connections** in the key's settings. An OAuth token needs the `connections:use` scope instead. A handle you don't have returns 400 `mcp_connection_not_found`, and the message lists your handles. Other people's connections are never found.
 
 ## Limits
 
@@ -76,6 +79,7 @@ A connection belongs to the person who made it. An API key can use the connectio
 | MCP tool calls per request | 20, and `max_tool_calls` (default 30) still applies |
 | Listing a server's tools | 10 seconds |
 | One tool call | 30 seconds, reply up to 1 MiB |
+| MCP tool time per request | 120 seconds in total; later calls return `mcp_time_budget_exhausted` to the model so it can finish |
 | Result the model sees | 100,000 characters, then cut with a note |
 
 Server addresses must be public `https` URLs. Private, loopback and link-local addresses are refused, on every redirect too.
@@ -87,16 +91,20 @@ A server that cannot be listed fails the request before the model runs:
 | Status | `error.code` | Cause |
 | --- | --- | --- |
 | 400 | `mcp_server_url_not_allowed` | The URL is not public `https`. |
-| 400 | `mcp_connection_not_found` | No such connection for this person. |
+| 400 | `mcp_url_servers_unavailable` | Servers given by `url` are not turned on yet. |
+| 400 | `mcp_connection_not_found` | You have no connection with that handle or ID. The message lists your handles. |
 | 403 | `insufficient_scope` | An OAuth token without `connections:use`. |
+| 403 | `mcp_connections_not_enabled` | An API key whose creator hasn't turned on **Use my connections**. |
 | 424 | `mcp_server_auth_failed` | The server refused the token, or the connection needs you to sign in again in **Settings > Connections**. |
 | 424 | `mcp_server_unreachable`, `mcp_server_timeout` | The server did not answer, or not in time. |
 
-A tool call that fails during the answer goes back to the model as an error result (`mcp_server_auth_failed`, `mcp_tool_error`, `mcp_max_calls_exceeded` and others), so the model can explain or try something else.
+A tool call that fails during the answer goes back to the model as an error result (`mcp_server_auth_failed`, `mcp_tool_error`, `mcp_max_calls_exceeded`, `mcp_time_budget_exhausted` and others), so the model can explain or try something else.
 
 ## Results that look like instructions
 
-Phaseo checks each result for text that reads like instructions to a model. A flagged result reaches the model with a notice in front saying to treat it as data. If your workspace's prompt-injection guardrail is set to block, the result is withheld and the model gets `mcp_result_blocked` instead.
+Phaseo checks each result, including embedded resources, for text that reads like instructions to a model. A flagged result reaches the model with a notice in front saying to treat it as data. If your workspace's prompt-injection guardrail is set to block, the result is withheld and the model gets `mcp_result_blocked` instead.
+
+Tool names and descriptions get the same check when the tools are listed. A flagged tool is offered with a notice in its description, or left out when the guardrail blocks. **Settings > Connections** also shows when a connected server changes its tools.
 
 ## Usage, privacy and pricing
 

@@ -13064,7 +13064,7 @@ components:
           additionalProperties: true
     McpToolDefinition:
       type: object
-      description: 由 Phaseo 自行列出并运行其工具的 MCP 服务器，适用于任何模型。请提供 connection_id（在“设置 > 连接”中连接的服务器，使用其已保存的登录）或带 name 的 url。其工具以 <name>__<tool> 的形式提供给模型；Phaseo 调用这些工具并返回最终答案。在 Responses API 中，带 connection_id 的 mcp 类型工具以同样方式运行；带 server_url 时则发送给自行运行 MCP 的提供商。
+      description: 由 Phaseo 自己列出并运行其工具的 MCP 服务器，适用于任何模型。提供 server（在设置 > 连接中连接的服务器，使用其标识（如 linear）或连接 ID，并使用其已保存的登录），或提供 url 和 name。其工具以 <handle>__<tool>（url 服务器为 <name>__<tool>）的形式交给模型；Phaseo 调用它们并返回最终回答。在 Responses API 中，带 server 的 type mcp 工具同样如此运行；带 server_url 的则交给自行运行 MCP 的提供商。
       required:
         - type
       properties:
@@ -13072,9 +13072,15 @@ components:
           type: string
           enum:
             - phaseo:mcp
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: 设置 > 连接中某个连接的标识（如 linear）或连接 ID。先按标识匹配。未知标识会返回 400 mcp_connection_not_found，并列出你的标识。
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 已弃用：server 的旧名称。
         url:
           type: string
           format: uri
@@ -13091,6 +13097,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: 只向模型提供该服务器的这些工具。
           items:
             type: string
         require_approval:
@@ -13100,15 +13107,21 @@ components:
       additionalProperties: false
     MessagesMcpServer:
       type: object
-      description: Phaseo 作为服务器工具运行的 MCP 服务器：使用 url 的文档格式，或在“设置 > 连接”中连接的服务器的 connection_id。
+      description: Phaseo 作为服务器工具运行的 MCP 服务器：文档中的 url 形式，或指向在设置 > 连接中连接的服务器的 server（其标识，如 linear，或其连接 ID）。
       properties:
         type:
           type: string
           enum:
             - url
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: 设置 > 连接中某个连接的标识（如 linear）或连接 ID。先按标识匹配。未知标识会返回 400 mcp_connection_not_found，并列出你的标识。
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 已弃用：server 的旧名称。
         url:
           type: string
           format: uri
@@ -13125,6 +13138,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: 只向模型提供该服务器的这些工具。
           items:
             type: string
         require_approval:

@@ -13064,7 +13064,7 @@ components:
           additionalProperties: true
     McpToolDefinition:
       type: object
-      description: एक MCP सर्वर जिसके टूल Phaseo खुद सूचीबद्ध करता और चलाता है, किसी भी मॉडल के साथ। या तो connection_id दें (सेटिंग्स > कनेक्शन में जोड़ा गया सर्वर, जो अपने सहेजे गए साइन-इन से चलता है) या name के साथ url। इसके टूल मॉडल को <name>__<tool> के रूप में मिलते हैं; Phaseo उन्हें कॉल करता है और अंतिम उत्तर लौटाता है। Responses API पर connection_id वाला mcp प्रकार का टूल भी ऐसे ही चलता है; server_url के साथ वह उन प्रदाताओं को जाता है जो MCP खुद चलाते हैं।
+      description: ऐसा MCP सर्वर जिसके टूल Phaseo खुद सूचीबद्ध करता और चलाता है, किसी भी मॉडल पर। या तो server दें (सेटिंग्स > कनेक्शन में कनेक्ट किया गया सर्वर, linear जैसे हैंडल या कनेक्शन ID से, उसके सहेजे गए साइन-इन के साथ) या name के साथ url। इसके टूल मॉडल तक <handle>__<tool> के रूप में पहुँचते हैं, या url के लिए <name>__<tool>; Phaseo उन्हें कॉल करता है और अंतिम जवाब लौटाता है। Responses API में server वाला type mcp टूल इसी तरह चलता है; server_url वाला उन प्रदाताओं के पास जाता है जो MCP खुद चलाते हैं।
       required:
         - type
       properties:
@@ -13072,9 +13072,15 @@ components:
           type: string
           enum:
             - phaseo:mcp
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: सेटिंग्स > कनेक्शन से किसी कनेक्शन का हैंडल, जैसे linear, या उसकी कनेक्शन ID। पहले हैंडल जाँचे जाते हैं। अनजान हैंडल 400 mcp_connection_not_found लौटाता है, जिसमें आपके हैंडल की सूची होती है।
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 'पुराना: server का पिछला नाम।'
         url:
           type: string
           format: uri
@@ -13091,6 +13097,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: सर्वर के सिर्फ़ ये टूल मॉडल को दिए जाते हैं।
           items:
             type: string
         require_approval:
@@ -13100,15 +13107,21 @@ components:
       additionalProperties: false
     MessagesMcpServer:
       type: object
-      description: 'एक MCP सर्वर जिसे Phaseo सर्वर टूल के रूप में चलाता है: url वाला दस्तावेज़ित रूप, या सेटिंग्स > कनेक्शन में जोड़े गए सर्वर के लिए connection_id।'
+      description: 'ऐसा MCP सर्वर जिसे Phaseo सर्वर टूल के रूप में चलाता है: प्रलेखित url रूप, या सेटिंग्स > कनेक्शन में कनेक्ट किए गए सर्वर के लिए server (उसका हैंडल, जैसे linear, या उसकी कनेक्शन ID)।'
       properties:
         type:
           type: string
           enum:
             - url
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: सेटिंग्स > कनेक्शन से किसी कनेक्शन का हैंडल, जैसे linear, या उसकी कनेक्शन ID। पहले हैंडल जाँचे जाते हैं। अनजान हैंडल 400 mcp_connection_not_found लौटाता है, जिसमें आपके हैंडल की सूची होती है।
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 'पुराना: server का पिछला नाम।'
         url:
           type: string
           format: uri
@@ -13125,6 +13138,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: सर्वर के सिर्फ़ ये टूल मॉडल को दिए जाते हैं।
           items:
             type: string
         require_approval:

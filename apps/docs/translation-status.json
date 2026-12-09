@@ -2,7 +2,7 @@
   "version": 1,
   "locales": {
     "ar": {
-      "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
+      "@openapi": "333b585f0d9b94c95f3afa979309fc65bbe170fc082a87509c9f329e5c6ea1a7",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -405,7 +405,8 @@
       "guides/server-tools/datetime.mdx": "c7138a2a6b029c2b6932b6c068ea4774b7a9800547f5a88cf4b209b27e78a414",
       "guides/server-tools/fusion.mdx": "f228a2a523a4543bcba72cd87fc362c40acbdfab99d75a6b7022a2b76ff49404",
       "guides/server-tools/image-generation.mdx": "2d493b0d5dc4ed046da98a36b91aa4d8071f14083be52f1bcacb262426fa527b",
-      "guides/server-tools/index.mdx": "272d2a7f7873ede3e3ad97b3e302da8b787a1525b0bf02e6a131115f1fb35d14",
+      "guides/server-tools/index.mdx": "55f9e22112c28b6ac9b9cd43df3364bfa84b02e1660df753c28bb18c97602478",
+      "guides/server-tools/mcp.mdx": "e7e4d037a7b5425fc0b4626bbdd82eaf7ce236404a9fbb9c30dd999256bad6a2",
       "guides/server-tools/search-models.mdx": "1807d28ffa9343e5c661c9507e414f7c16053ee3c49a85205f92fef79d3cd55c",
       "guides/server-tools/subagent.mdx": "c9426e08eee1ca6edfe100b8bd8e49864245a97e245174e4bef8fb132d751704",
       "guides/server-tools/web-fetch.mdx": "d86663ffbc8c0524988234e4bd61fd6efd9747855d32179505b774fbc0d7b273",
@@ -500,11 +501,10 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
-      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "de": {
-      "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
+      "@openapi": "333b585f0d9b94c95f3afa979309fc65bbe170fc082a87509c9f329e5c6ea1a7",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -907,7 +907,8 @@
       "guides/server-tools/datetime.mdx": "c7138a2a6b029c2b6932b6c068ea4774b7a9800547f5a88cf4b209b27e78a414",
       "guides/server-tools/fusion.mdx": "f228a2a523a4543bcba72cd87fc362c40acbdfab99d75a6b7022a2b76ff49404",
       "guides/server-tools/image-generation.mdx": "2d493b0d5dc4ed046da98a36b91aa4d8071f14083be52f1bcacb262426fa527b",
-      "guides/server-tools/index.mdx": "272d2a7f7873ede3e3ad97b3e302da8b787a1525b0bf02e6a131115f1fb35d14",
+      "guides/server-tools/index.mdx": "55f9e22112c28b6ac9b9cd43df3364bfa84b02e1660df753c28bb18c97602478",
+      "guides/server-tools/mcp.mdx": "e7e4d037a7b5425fc0b4626bbdd82eaf7ce236404a9fbb9c30dd999256bad6a2",
       "guides/server-tools/search-models.mdx": "1807d28ffa9343e5c661c9507e414f7c16053ee3c49a85205f92fef79d3cd55c",
       "guides/server-tools/subagent.mdx": "c9426e08eee1ca6edfe100b8bd8e49864245a97e245174e4bef8fb132d751704",
       "guides/server-tools/web-fetch.mdx": "d86663ffbc8c0524988234e4bd61fd6efd9747855d32179505b774fbc0d7b273",
@@ -1002,11 +1003,10 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
-      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "es": {
-      "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
+      "@openapi": "333b585f0d9b94c95f3afa979309fc65bbe170fc082a87509c9f329e5c6ea1a7",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -1409,7 +1409,8 @@
       "guides/server-tools/datetime.mdx": "c7138a2a6b029c2b6932b6c068ea4774b7a9800547f5a88cf4b209b27e78a414",
       "guides/server-tools/fusion.mdx": "f228a2a523a4543bcba72cd87fc362c40acbdfab99d75a6b7022a2b76ff49404",
       "guides/server-tools/image-generation.mdx": "2d493b0d5dc4ed046da98a36b91aa4d8071f14083be52f1bcacb262426fa527b",
-      "guides/server-tools/index.mdx": "272d2a7f7873ede3e3ad97b3e302da8b787a1525b0bf02e6a131115f1fb35d14",
+      "guides/server-tools/index.mdx": "55f9e22112c28b6ac9b9cd43df3364bfa84b02e1660df753c28bb18c97602478",
+      "guides/server-tools/mcp.mdx": "e7e4d037a7b5425fc0b4626bbdd82eaf7ce236404a9fbb9c30dd999256bad6a2",
       "guides/server-tools/search-models.mdx": "1807d28ffa9343e5c661c9507e414f7c16053ee3c49a85205f92fef79d3cd55c",
       "guides/server-tools/subagent.mdx": "c9426e08eee1ca6edfe100b8bd8e49864245a97e245174e4bef8fb132d751704",
       "guides/server-tools/web-fetch.mdx": "d86663ffbc8c0524988234e4bd61fd6efd9747855d32179505b774fbc0d7b273",
@@ -1504,11 +1505,10 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
-      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "fr": {
-      "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
+      "@openapi": "333b585f0d9b94c95f3afa979309fc65bbe170fc082a87509c9f329e5c6ea1a7",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -1911,7 +1911,8 @@
       "guides/server-tools/datetime.mdx": "c7138a2a6b029c2b6932b6c068ea4774b7a9800547f5a88cf4b209b27e78a414",
       "guides/server-tools/fusion.mdx": "f228a2a523a4543bcba72cd87fc362c40acbdfab99d75a6b7022a2b76ff49404",
       "guides/server-tools/image-generation.mdx": "2d493b0d5dc4ed046da98a36b91aa4d8071f14083be52f1bcacb262426fa527b",
-      "guides/server-tools/index.mdx": "272d2a7f7873ede3e3ad97b3e302da8b787a1525b0bf02e6a131115f1fb35d14",
+      "guides/server-tools/index.mdx": "55f9e22112c28b6ac9b9cd43df3364bfa84b02e1660df753c28bb18c97602478",
+      "guides/server-tools/mcp.mdx": "e7e4d037a7b5425fc0b4626bbdd82eaf7ce236404a9fbb9c30dd999256bad6a2",
       "guides/server-tools/search-models.mdx": "1807d28ffa9343e5c661c9507e414f7c16053ee3c49a85205f92fef79d3cd55c",
       "guides/server-tools/subagent.mdx": "c9426e08eee1ca6edfe100b8bd8e49864245a97e245174e4bef8fb132d751704",
       "guides/server-tools/web-fetch.mdx": "d86663ffbc8c0524988234e4bd61fd6efd9747855d32179505b774fbc0d7b273",
@@ -2006,11 +2007,10 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
-      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "hi": {
-      "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
+      "@openapi": "333b585f0d9b94c95f3afa979309fc65bbe170fc082a87509c9f329e5c6ea1a7",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -2413,7 +2413,8 @@
       "guides/server-tools/datetime.mdx": "c7138a2a6b029c2b6932b6c068ea4774b7a9800547f5a88cf4b209b27e78a414",
       "guides/server-tools/fusion.mdx": "f228a2a523a4543bcba72cd87fc362c40acbdfab99d75a6b7022a2b76ff49404",
       "guides/server-tools/image-generation.mdx": "2d493b0d5dc4ed046da98a36b91aa4d8071f14083be52f1bcacb262426fa527b",
-      "guides/server-tools/index.mdx": "272d2a7f7873ede3e3ad97b3e302da8b787a1525b0bf02e6a131115f1fb35d14",
+      "guides/server-tools/index.mdx": "55f9e22112c28b6ac9b9cd43df3364bfa84b02e1660df753c28bb18c97602478",
+      "guides/server-tools/mcp.mdx": "e7e4d037a7b5425fc0b4626bbdd82eaf7ce236404a9fbb9c30dd999256bad6a2",
       "guides/server-tools/search-models.mdx": "1807d28ffa9343e5c661c9507e414f7c16053ee3c49a85205f92fef79d3cd55c",
       "guides/server-tools/subagent.mdx": "c9426e08eee1ca6edfe100b8bd8e49864245a97e245174e4bef8fb132d751704",
       "guides/server-tools/web-fetch.mdx": "d86663ffbc8c0524988234e4bd61fd6efd9747855d32179505b774fbc0d7b273",
@@ -2508,11 +2509,10 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
-      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "ja": {
-      "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
+      "@openapi": "333b585f0d9b94c95f3afa979309fc65bbe170fc082a87509c9f329e5c6ea1a7",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -2915,7 +2915,8 @@
       "guides/server-tools/datetime.mdx": "c7138a2a6b029c2b6932b6c068ea4774b7a9800547f5a88cf4b209b27e78a414",
       "guides/server-tools/fusion.mdx": "f228a2a523a4543bcba72cd87fc362c40acbdfab99d75a6b7022a2b76ff49404",
       "guides/server-tools/image-generation.mdx": "2d493b0d5dc4ed046da98a36b91aa4d8071f14083be52f1bcacb262426fa527b",
-      "guides/server-tools/index.mdx": "272d2a7f7873ede3e3ad97b3e302da8b787a1525b0bf02e6a131115f1fb35d14",
+      "guides/server-tools/index.mdx": "55f9e22112c28b6ac9b9cd43df3364bfa84b02e1660df753c28bb18c97602478",
+      "guides/server-tools/mcp.mdx": "e7e4d037a7b5425fc0b4626bbdd82eaf7ce236404a9fbb9c30dd999256bad6a2",
       "guides/server-tools/search-models.mdx": "1807d28ffa9343e5c661c9507e414f7c16053ee3c49a85205f92fef79d3cd55c",
       "guides/server-tools/subagent.mdx": "c9426e08eee1ca6edfe100b8bd8e49864245a97e245174e4bef8fb132d751704",
       "guides/server-tools/web-fetch.mdx": "d86663ffbc8c0524988234e4bd61fd6efd9747855d32179505b774fbc0d7b273",
@@ -3010,11 +3011,10 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
-      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "pt-BR": {
-      "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
+      "@openapi": "333b585f0d9b94c95f3afa979309fc65bbe170fc082a87509c9f329e5c6ea1a7",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -3417,7 +3417,8 @@
       "guides/server-tools/datetime.mdx": "c7138a2a6b029c2b6932b6c068ea4774b7a9800547f5a88cf4b209b27e78a414",
       "guides/server-tools/fusion.mdx": "f228a2a523a4543bcba72cd87fc362c40acbdfab99d75a6b7022a2b76ff49404",
       "guides/server-tools/image-generation.mdx": "2d493b0d5dc4ed046da98a36b91aa4d8071f14083be52f1bcacb262426fa527b",
-      "guides/server-tools/index.mdx": "272d2a7f7873ede3e3ad97b3e302da8b787a1525b0bf02e6a131115f1fb35d14",
+      "guides/server-tools/index.mdx": "55f9e22112c28b6ac9b9cd43df3364bfa84b02e1660df753c28bb18c97602478",
+      "guides/server-tools/mcp.mdx": "e7e4d037a7b5425fc0b4626bbdd82eaf7ce236404a9fbb9c30dd999256bad6a2",
       "guides/server-tools/search-models.mdx": "1807d28ffa9343e5c661c9507e414f7c16053ee3c49a85205f92fef79d3cd55c",
       "guides/server-tools/subagent.mdx": "c9426e08eee1ca6edfe100b8bd8e49864245a97e245174e4bef8fb132d751704",
       "guides/server-tools/web-fetch.mdx": "d86663ffbc8c0524988234e4bd61fd6efd9747855d32179505b774fbc0d7b273",
@@ -3512,11 +3513,10 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
-      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "zh-Hans": {
-      "@openapi": "63b1e660cceb96d6f202af01c7616ad73996150fbe04d87caef65109cc08b287",
+      "@openapi": "333b585f0d9b94c95f3afa979309fc65bbe170fc082a87509c9f329e5c6ea1a7",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -3919,7 +3919,8 @@
       "guides/server-tools/datetime.mdx": "c7138a2a6b029c2b6932b6c068ea4774b7a9800547f5a88cf4b209b27e78a414",
       "guides/server-tools/fusion.mdx": "f228a2a523a4543bcba72cd87fc362c40acbdfab99d75a6b7022a2b76ff49404",
       "guides/server-tools/image-generation.mdx": "2d493b0d5dc4ed046da98a36b91aa4d8071f14083be52f1bcacb262426fa527b",
-      "guides/server-tools/index.mdx": "272d2a7f7873ede3e3ad97b3e302da8b787a1525b0bf02e6a131115f1fb35d14",
+      "guides/server-tools/index.mdx": "55f9e22112c28b6ac9b9cd43df3364bfa84b02e1660df753c28bb18c97602478",
+      "guides/server-tools/mcp.mdx": "e7e4d037a7b5425fc0b4626bbdd82eaf7ce236404a9fbb9c30dd999256bad6a2",
       "guides/server-tools/search-models.mdx": "1807d28ffa9343e5c661c9507e414f7c16053ee3c49a85205f92fef79d3cd55c",
       "guides/server-tools/subagent.mdx": "c9426e08eee1ca6edfe100b8bd8e49864245a97e245174e4bef8fb132d751704",
       "guides/server-tools/web-fetch.mdx": "d86663ffbc8c0524988234e4bd61fd6efd9747855d32179505b774fbc0d7b273",
@@ -4014,8 +4015,7 @@
       "sdk-reference/sdk/images/index.mdx": "fab3261a6d6e3b7ab2ccb379cdcbb397dcbd3fd9381a183541c8cac31c081a94",
       "sdk-reference/sdk/stream-text/index.mdx": "4bdafc04d1df743a6b9eac6d6eebf79ecf49dba04f072b282ef6fcdefe11db69",
       "sdk-reference/sdk/structured-output/index.mdx": "b69429a8fbc0e152bc4192da3e7120cbfa5f031f3d244efe99ce9fe24b19614e",
-      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f",
-      "guides/server-tools/mcp.mdx": "d87ca2840a14df81ca5dfe00dd5db8b18940a6b960078c89c3b42d7cb29e6c98"
+      "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     }
   }
 }

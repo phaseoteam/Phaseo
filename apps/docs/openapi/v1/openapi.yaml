@@ -13891,7 +13891,7 @@ components:
     McpToolDefinition:
       type: object
       description: >-
-        An MCP server whose tools Phaseo lists and runs itself, on any model. Give either connection_id (a server connected in Settings > Connections, used with its stored sign-in) or url with a name. Its tools reach the model as <name>__<tool>; Phaseo calls them and returns the final answer. On the Responses API a type mcp tool with connection_id runs the same way; with server_url it goes to providers that run MCP themselves.
+        An MCP server whose tools Phaseo lists and runs itself, on any model. Give either server (a server connected in Settings > Connections, by its handle such as linear or its connection ID, used with its stored sign-in) or url with a name. Its tools reach the model as <handle>__<tool>, or <name>__<tool> for a url; Phaseo calls them and returns the final answer. On the Responses API a type mcp tool with server runs the same way; with server_url it goes to providers that run MCP themselves.
       required:
         - type
       properties:
@@ -13899,9 +13899,16 @@ components:
           type: string
           enum:
             - phaseo:mcp
+        server:
+          type: string
+          pattern: '^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$'
+          description: >-
+            A connection's handle, such as linear, or its connection ID, from Settings > Connections. Handles are checked first. An unknown handle returns 400 mcp_connection_not_found, listing your handles.
         connection_id:
           type: string
-          format: uuid
+          pattern: '^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$'
+          deprecated: true
+          description: 'Deprecated: the older name for server.'
         url:
           type: string
           format: uri
@@ -13918,6 +13925,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: Only these of the server's tools are offered to the model.
           items:
             type: string
         require_approval:
@@ -13928,15 +13936,22 @@ components:
     MessagesMcpServer:
       type: object
       description: >-
-        An MCP server Phaseo runs as server tools: the documented url shape, or connection_id for a server connected in Settings > Connections.
+        An MCP server Phaseo runs as server tools: the documented url shape, or server for a server connected in Settings > Connections (its handle, such as linear, or its connection ID).
       properties:
         type:
           type: string
           enum:
             - url
+        server:
+          type: string
+          pattern: '^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$'
+          description: >-
+            A connection's handle, such as linear, or its connection ID, from Settings > Connections. Handles are checked first. An unknown handle returns 400 mcp_connection_not_found, listing your handles.
         connection_id:
           type: string
-          format: uuid
+          pattern: '^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$'
+          deprecated: true
+          description: 'Deprecated: the older name for server.'
         url:
           type: string
           format: uri
@@ -13953,6 +13968,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: Only these of the server's tools are offered to the model.
           items:
             type: string
         require_approval:

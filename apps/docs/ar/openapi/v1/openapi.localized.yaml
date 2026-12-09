@@ -13064,7 +13064,7 @@ components:
           additionalProperties: true
     McpToolDefinition:
       type: object
-      description: خادم MCP يسرد Phaseo أدواته ويشغّلها بنفسه، مع أي نموذج. حدّد إما connection_id (خادم متصل في الإعدادات > الاتصالات، يُستخدم مع تسجيل الدخول المحفوظ له) أو url مع name. تصل أدواته إلى النموذج بالشكل <name>__<tool>؛ يستدعيها Phaseo ويعيد الإجابة النهائية. في واجهة Responses، تعمل أداة من نوع mcp تحمل connection_id بالطريقة نفسها؛ ومع server_url تُرسل إلى المزوّدين الذين يشغّلون MCP بأنفسهم.
+      description: خادم MCP يسرد Phaseo أدواته ويشغّلها بنفسه، على أي نموذج. أعطِ إما server (خادم وصلته في الإعدادات > الاتصالات، بمعرّفه مثل linear أو بمعرّف الاتصال، ويُستخدم بتسجيل الدخول المحفوظ) أو url مع name. تصل أدواته إلى النموذج بالشكل <handle>__<tool>، أو <name>__<tool> لعنوان url؛ ويستدعيها Phaseo ويُرجع الإجابة النهائية. في واجهة Responses، تعمل أداة من النوع mcp مع server بالطريقة نفسها؛ ومع server_url تذهب إلى المزوّدين الذين يشغّلون MCP بأنفسهم.
       required:
         - type
       properties:
@@ -13072,9 +13072,15 @@ components:
           type: string
           enum:
             - phaseo:mcp
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: معرّف الاتصال، مثل linear، أو معرّف الاتصال الرقمي، من الإعدادات > الاتصالات. تُفحص المعرّفات أولًا. يُرجع المعرّف غير المعروف 400 mcp_connection_not_found مع قائمة بمعرّفاتك.
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 'قديم: الاسم السابق لـ server.'
         url:
           type: string
           format: uri
@@ -13091,6 +13097,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: لا تُعرض على النموذج إلا هذه الأدوات من الخادم.
           items:
             type: string
         require_approval:
@@ -13100,15 +13107,21 @@ components:
       additionalProperties: false
     MessagesMcpServer:
       type: object
-      description: 'خادم MCP يشغّله Phaseo كأدوات خادم: الشكل الموثّق مع url، أو connection_id لخادم متصل في الإعدادات > الاتصالات.'
+      description: 'خادم MCP يشغّله Phaseo كأدوات خادم: صيغة url الموثّقة، أو server لخادم وصلته في الإعدادات > الاتصالات (معرّفه، مثل linear، أو معرّف الاتصال).'
       properties:
         type:
           type: string
           enum:
             - url
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: معرّف الاتصال، مثل linear، أو معرّف الاتصال الرقمي، من الإعدادات > الاتصالات. تُفحص المعرّفات أولًا. يُرجع المعرّف غير المعروف 400 mcp_connection_not_found مع قائمة بمعرّفاتك.
         connection_id:
           type: string
-          format: uuid
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 'قديم: الاسم السابق لـ server.'
         url:
           type: string
           format: uri
@@ -13125,6 +13138,7 @@ components:
           type: string
         allowed_tools:
           type: array
+          description: لا تُعرض على النموذج إلا هذه الأدوات من الخادم.
           items:
             type: string
         require_approval:
