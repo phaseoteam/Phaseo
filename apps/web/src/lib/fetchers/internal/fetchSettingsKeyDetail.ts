@@ -5,12 +5,15 @@ import { matchesKeyRouteName } from "@/components/(gateway)/settings/keys/keyDet
 
 export type KeyDetailData = {
 	currentUserId?: string;
+	/** The deployment offers Connections, so the key page shows the "Use my connections" setting. */
+	connectionsAvailable?: boolean;
 	observedAt: number;
 	key: {
 		id: string; workspace_id: string; name: string; prefix: string; status: string;
 		created_by: string | null; created_at: string; last_used_at: string | null; expires_at: string | null;
 		ip_allowlist: Array<{ label: string; address: string }>;
 		storage_locations?: string[];
+		connections_enabled?: boolean;
 		daily_limit_requests: number; weekly_limit_requests: number; monthly_limit_requests: number;
 		daily_limit_cost_nanos: number; weekly_limit_cost_nanos: number; monthly_limit_cost_nanos: number;
 	};

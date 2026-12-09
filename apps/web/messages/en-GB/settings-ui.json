@@ -8393,7 +8393,25 @@
 			"state_invalid": "That sign-in link has already been used. Try again.",
 			"session_mismatch": "Sign in to Phaseo as the person who started the connection.",
 			"sign_in_required": "Sign in to Phaseo, then try again.",
-			"disconnect": "Could not disconnect. Try again."
-		}
+			"disconnect": "Could not disconnect. Try again.",
+			"handle_taken": "You already have a connection with that handle.",
+			"rename": "Could not rename. Try again.",
+			"review": "Could not save. Try again."
+		},
+		"handleLabel": "Handle",
+		"handleHelp": "Requests name this connection by its handle, and its tools start with it.",
+		"rename": "Rename",
+		"save": "Save",
+		"renamed": "Renamed to {handle}.",
+		"invalidHandle": "Use 1 to 40 lowercase letters, digits or hyphens, starting and ending with a letter or digit.",
+		"connectAnother": "Connect another",
+		"toolsChangedTitle": "{name} changed its tools",
+		"toolsChangedBody": "Check these tools before relying on them: {tools}.",
+		"markReviewed": "Mark as reviewed"
+	},
+	"keyConnections": {
+		"title": "Use my connections",
+		"help": "Requests with this key can use your connected MCP servers, acting with your account on each service.",
+		"creatorOnly": "Only the person who created this key can turn this on."
 	}
 }

@@ -134,7 +134,12 @@ function LimitInput({
 	);
 }
 
-export default function KeySettingsForm({ k }: { k: any }) {
+/**
+ * `connections` is set when this deployment offers Connections: the key can then
+ * be allowed to use its creator's connected MCP servers. Only the creator can
+ * turn that on; anyone who manages the key can turn it off.
+ */
+export default function KeySettingsForm({ k, connections }: { k: any; connections?: { currentUserId: string | null } | null }) {
 	const t = useTranslations("SettingsUI");
 	const router = useRouter();
 	const invalidateSettings = useInvalidatePrivateSettings();
@@ -143,20 +148,24 @@ export default function KeySettingsForm({ k }: { k: any }) {
 		limits: initialLimits(k),
 		ipAllowlist: (k.ip_allowlist ?? []) as KeyIpEntry[],
 		storageLocations: (k.storage_locations ?? []) as string[],
+		connectionsEnabled: k.connections_enabled === true,
 	}));
 	const [enabled, setEnabled] = useState(saved.enabled);
 	const [limits, setLimits] = useState(saved.limits);
 	const [ipAllowlist, setIpAllowlist] = useState(saved.ipAllowlist);
 	const [storageLocations, setStorageLocations] = useState(saved.storageLocations);
+	const [connectionsEnabled, setConnectionsEnabled] = useState(saved.connectionsEnabled);
 	const [saving, setSaving] = useState(false);
+	const isCreator = Boolean(connections?.currentUserId && k.created_by === connections.currentUserId);
 	const revoked = ["revoked", "compromised"].includes(String(k?.status ?? "").toLowerCase());
 	const dirty = useMemo(
 		() =>
 			enabled !== saved.enabled ||
 			JSON.stringify(limits) !== JSON.stringify(saved.limits) ||
 			JSON.stringify(ipAllowlist) !== JSON.stringify(saved.ipAllowlist) ||
-			JSON.stringify(storageLocations) !== JSON.stringify(saved.storageLocations),
-		[saved, enabled, limits, ipAllowlist, storageLocations],
+			JSON.stringify(storageLocations) !== JSON.stringify(saved.storageLocations) ||
+			connectionsEnabled !== saved.connectionsEnabled,
+		[saved, enabled, limits, ipAllowlist, storageLocations, connectionsEnabled],
 	);
 
 	const updateLimit = (field: keyof LimitsForm, value: string) => {
@@ -170,7 +179,7 @@ export default function KeySettingsForm({ k }: { k: any }) {
 
 		setSaving(true);
 		try {
-			const promise = updateApiKeyAction({ data: { id: k.id, updates: { ...(enabled !== saved.enabled ? { paused: !enabled } : {}), ...(JSON.stringify(ipAllowlist) !== JSON.stringify(saved.ipAllowlist) ? { ipAllowlist } : {}), ...(JSON.stringify(storageLocations) !== JSON.stringify(saved.storageLocations) ? { storageLocations } : {}), limits: limitPayload } } });
+			const promise = updateApiKeyAction({ data: { id: k.id, updates: { ...(enabled !== saved.enabled ? { paused: !enabled } : {}), ...(JSON.stringify(ipAllowlist) !== JSON.stringify(saved.ipAllowlist) ? { ipAllowlist } : {}), ...(JSON.stringify(storageLocations) !== JSON.stringify(saved.storageLocations) ? { storageLocations } : {}), ...(connectionsEnabled !== saved.connectionsEnabled ? { connectionsEnabled } : {}), limits: limitPayload } } });
 			toast.promise(promise, {
 					loading: t("strings.phraseSavingKey"),
 					success: t("strings.Key updated"),
@@ -178,7 +187,7 @@ export default function KeySettingsForm({ k }: { k: any }) {
 				},
 			);
 			await promise;
-			setSaved({ enabled, limits, ipAllowlist, storageLocations });
+			setSaved({ enabled, limits, ipAllowlist, storageLocations, connectionsEnabled });
 			void invalidateSettings();
 			router.refresh();
 		} catch {
@@ -200,6 +209,24 @@ export default function KeySettingsForm({ k }: { k: any }) {
 					</div>
 					<Switch checked={enabled} onCheckedChange={setEnabled} disabled={revoked} aria-label={t("labels.enabled")} />
 				</div>
+				{connections ? (
+					<div className="flex items-center justify-between gap-4">
+						<div>
+							<div id="edit-key-connections-label" className="text-sm font-medium">{t("keyConnections.title")}</div>
+							<div id="edit-key-connections-help" className="text-xs text-muted-foreground">
+								{!isCreator && !connectionsEnabled ? t("keyConnections.creatorOnly") : t("keyConnections.help")}
+							</div>
+						</div>
+						<Switch
+							checked={connectionsEnabled}
+							onCheckedChange={setConnectionsEnabled}
+							// Turning it off is always allowed; turning it on is for the creator only.
+							disabled={!connectionsEnabled && !isCreator}
+							aria-labelledby="edit-key-connections-label"
+							aria-describedby="edit-key-connections-help"
+						/>
+					</div>
+				) : null}
 			</section>
 
 			<Separator />
@@ -239,6 +266,7 @@ export default function KeySettingsForm({ k }: { k: any }) {
 					setLimits(saved.limits);
 					setIpAllowlist(saved.ipAllowlist);
 					setStorageLocations(saved.storageLocations);
+					setConnectionsEnabled(saved.connectionsEnabled);
 				}}>{t("strings.Cancel")}</Button>
 				<Button type="submit" disabled={saving || !dirty}>{saving ? t("strings.phraseSaving") : t("strings.Save Changes")}</Button>
 			</SettingsFormActions>

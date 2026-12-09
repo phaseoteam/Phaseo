@@ -8393,7 +8393,25 @@
 			"state_invalid": "Dieser Anmeldelink wurde bereits verwendet. Versuche es erneut.",
 			"session_mismatch": "Melde dich bei Phaseo als die Person an, die die Verbindung gestartet hat.",
 			"sign_in_required": "Melde dich bei Phaseo an und versuche es erneut.",
-			"disconnect": "Trennen fehlgeschlagen. Versuche es erneut."
-		}
+			"disconnect": "Trennen fehlgeschlagen. Versuche es erneut.",
+			"handle_taken": "Du hast bereits eine Verbindung mit diesem Handle.",
+			"rename": "Umbenennen fehlgeschlagen. Versuche es erneut.",
+			"review": "Speichern fehlgeschlagen. Versuche es erneut."
+		},
+		"handleLabel": "Handle",
+		"handleHelp": "Anfragen nennen diese Verbindung über ihr Handle, und ihre Tools beginnen damit.",
+		"rename": "Umbenennen",
+		"save": "Speichern",
+		"renamed": "Umbenannt in {handle}.",
+		"invalidHandle": "Verwende 1 bis 40 Kleinbuchstaben, Ziffern oder Bindestriche, mit einem Buchstaben oder einer Ziffer am Anfang und Ende.",
+		"connectAnother": "Weitere verbinden",
+		"toolsChangedTitle": "{name} hat seine Tools geändert",
+		"toolsChangedBody": "Prüfe diese Tools, bevor du dich auf sie verlässt: {tools}.",
+		"markReviewed": "Als geprüft markieren"
+	},
+	"keyConnections": {
+		"title": "Meine Verbindungen verwenden",
+		"help": "Anfragen mit diesem Schlüssel können deine verbundenen MCP-Server nutzen und handeln dabei mit deinem Konto beim jeweiligen Dienst.",
+		"creatorOnly": "Nur die Person, die diesen Schlüssel erstellt hat, kann dies aktivieren."
 	}
 }

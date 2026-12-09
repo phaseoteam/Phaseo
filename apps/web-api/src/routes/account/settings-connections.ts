@@ -8,8 +8,11 @@ import {
 	connectionKeyringFromEnv,
 	decryptConnectionSecret,
 	encryptConnectionSecret,
+	handleFromName,
 	hashOAuthState,
-	labelSlugFromName,
+	isValidHandle,
+	nextFreeHandle,
+	redactServerUrl,
 	type ConnectionKeyring,
 } from "@/lib/mcp-connections-shared";
 import {
@@ -54,7 +57,10 @@ const UPSTREAM_TIMEOUT_MS = 10_000;
 const UPSTREAM_MAX_BYTES = 256 * 1024;
 const OAUTH_CODE_PATTERN = /^[\x21-\x7e]{1,2048}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const CONNECTION_COLUMNS = "id,label_slug,display_name,server_url,auth_kind,status,scopes,tools_changed_at,tools_reviewed_at,disabled_tools,last_used_at,last_error,created_at,updated_at";
+// server_url is the stored display form (no userinfo or secret query values);
+// server_url_enc and the token columns are never selected for the browser.
+const CONNECTION_COLUMNS = "id,handle,display_name,server_url,auth_kind,status,scopes,tools_changed_at,tools_reviewed_at,tools_changed,disabled_tools,last_used_at,last_error,created_at,updated_at";
+const HANDLE_MESSAGE = "Use 1-40 lowercase letters, digits or hyphens, starting and ending with a letter or digit.";
 
 type Body = Record<string, unknown>;
 type OAuthClientRow = {
@@ -165,23 +171,98 @@ function sanitizeName(value: unknown, fallback: string): string {
 	return text || fallback;
 }
 
-/** The person's label for this server: reuse it when reconnecting, otherwise the first free slug. */
-async function chooseLabel(context: AccountWorkspaceContext, serverUrl: string, name: string): Promise<{ label: string; existing: boolean } | { error: string }> {
-	const rows = await context.client.from("mcp_connections").select("label_slug,server_url")
+type OwnedConnection = { id: string; handle: string; display_name: string; server_url: string; server_url_enc: string | null; token_version: number | string | null };
+
+/** The caller's own connections in this workspace, for handle choices and reconnects. */
+async function ownedConnections(context: AccountWorkspaceContext): Promise<OwnedConnection[] | null> {
+	const rows = await context.client.from("mcp_connections").select("id,handle,display_name,server_url,server_url_enc,token_version")
 		.eq("workspace_id", context.workspaceId).eq("user_id", context.user.id);
-	if (rows.error) return { error: "lookup_failed" };
-	const owned = (rows.data ?? []) as Array<{ label_slug: string; server_url: string }>;
-	const same = owned.find((row) => row.server_url === serverUrl);
-	if (same) return { label: same.label_slug, existing: true };
-	if (owned.length >= MAX_CONNECTIONS_PER_PERSON) return { error: "connection_limit_reached" };
-	const taken = new Set(owned.map((row) => row.label_slug));
-	const base = labelSlugFromName(name);
-	for (let index = 1; index < 100; index += 1) {
-		const suffix = index === 1 ? "" : `_${index}`;
-		const label = `${base.slice(0, 24 - suffix.length)}${suffix}`;
-		if (!taken.has(label)) return { label, existing: false };
+	return rows.error ? null : (rows.data ?? []) as OwnedConnection[];
+}
+
+/**
+ * What to store for a server URL: the display form in server_url, and the real
+ * URL sealed in server_url_enc only when the display form had to drop userinfo
+ * or secret-looking query values. The list API only ever returns server_url.
+ */
+async function sealServerUrl(ring: ConnectionKeyring, serverUrl: string, recordId: string, context: AccountWorkspaceContext): Promise<{ server_url: string; server_url_enc: string | null }> {
+	const redacted = redactServerUrl(serverUrl);
+	return {
+		server_url: redacted.url,
+		server_url_enc: redacted.hadSecrets
+			? await encryptConnectionSecret(ring, serverUrl, { recordId, field: "server_url", workspaceId: context.workspaceId, userId: context.user.id })
+			: null,
+	};
+}
+
+async function openServerUrl(ring: ConnectionKeyring, row: { server_url: string; server_url_enc?: string | null }, recordId: string, context: AccountWorkspaceContext): Promise<string> {
+	return row.server_url_enc
+		? decryptConnectionSecret(ring, row.server_url_enc, { recordId, field: "server_url", workspaceId: context.workspaceId, userId: context.user.id })
+		: row.server_url;
+}
+
+/**
+ * A version newer than any the row has had. Token writes from a refresh only
+ * apply while the version they read is current, so a reconnect always wins.
+ */
+function nextTokenVersion(current: unknown): number {
+	return Math.max(Date.now(), (Number(current) || 0) + 1);
+}
+
+type HandleChoice = { handle: string; chosen: boolean } | { error: string; status: 400 | 409; message: string };
+
+/** A handle the person asked for, or the service name made unique among their connections. */
+function chooseHandle(requested: unknown, displayName: string, owned: OwnedConnection[]): HandleChoice {
+	if (requested !== undefined && requested !== null && requested !== "") {
+		if (!isValidHandle(requested)) return { error: "invalid_handle", status: 400, message: HANDLE_MESSAGE };
+		if (owned.some((row) => row.handle === requested)) return { error: "handle_taken", status: 409, message: `You already have a connection called ${requested}.` };
+		return { handle: requested, chosen: true };
 	}
-	return { error: "connection_limit_reached" };
+	return { handle: nextFreeHandle(handleFromName(displayName), owned.map((row) => row.handle)), chosen: false };
+}
+
+type SaveResult = { ok: true; id: string; handle: string; reconnected: boolean } | { ok: false; error: "handle_taken" | "save_failed" };
+
+/**
+ * Saves a connection. A reconnect updates the existing row (keeping its handle);
+ * a new connection is inserted, and if its default handle was taken meanwhile it
+ * moves to the next free one. A handle the person chose is never changed.
+ */
+async function saveConnection(
+	context: AccountWorkspaceContext,
+	ring: ConnectionKeyring,
+	input: { existingId: string | null; handle: string; chosen: boolean; displayName: string; serverUrl: string; fields: (id: string) => Promise<Record<string, unknown>> },
+): Promise<SaveResult> {
+	if (input.existingId) {
+		const fields = await input.fields(input.existingId);
+		const updated = await context.client.from("mcp_connections")
+			.update({ ...fields, ...(await sealServerUrl(ring, input.serverUrl, input.existingId, context)), updated_at: new Date().toISOString() })
+			.eq("id", input.existingId).eq("workspace_id", context.workspaceId).eq("user_id", context.user.id)
+			.select("id,handle").maybeSingle();
+		if (updated.error) return { ok: false, error: "save_failed" };
+		if (updated.data) return { ok: true, id: input.existingId, handle: String(updated.data.handle), reconnected: true };
+		// Disconnected while signing in: save it as a new connection.
+	}
+	let handle = input.handle;
+	for (let attempt = 0; attempt < 3; attempt += 1) {
+		const id = crypto.randomUUID();
+		const inserted = await context.client.from("mcp_connections").insert({
+			id,
+			workspace_id: context.workspaceId,
+			user_id: context.user.id,
+			handle,
+			...(await input.fields(id)),
+			...(await sealServerUrl(ring, input.serverUrl, id, context)),
+			updated_at: new Date().toISOString(),
+		});
+		if (!inserted.error) return { ok: true, id, handle, reconnected: false };
+		if (inserted.error.code !== "23505") return { ok: false, error: "save_failed" };
+		if (input.chosen) return { ok: false, error: "handle_taken" };
+		const owned = await ownedConnections(context);
+		if (!owned) return { ok: false, error: "save_failed" };
+		handle = nextFreeHandle(handleFromName(input.displayName), owned.map((row) => row.handle));
+	}
+	return { ok: false, error: "save_failed" };
 }
 
 function authServerFromRow(row: OAuthClientRow): AuthorizationServerMetadata {
@@ -282,35 +363,69 @@ accountSettingsConnectionsRouter.post("/connections/start", async (c) => {
 	if (!context) return json(c, { error: "forbidden" }, 403);
 	const ring = keyring(c.env);
 	if (!hubEnabled(c.env) || !ring) return notAvailable(c);
+	const owned = await ownedConnections(context);
+	if (!owned) return json(c, { error: "lookup_failed" }, 503);
 
-	const checked = validatePublicUrl(body.serverUrl);
-	if (checked.ok === false) return json(c, { error: `ssrf_${checked.reason}`, message: ERROR_MESSAGES[`ssrf_${checked.reason}`] ?? "Enter the server's https address." }, 400);
-	const serverUrl = checked.url;
-	const displayName = sanitizeName(body.name, new URL(serverUrl).hostname);
-	const label = await chooseLabel(context, serverUrl, displayName);
-	if ("error" in label) {
-		return json(c, { error: label.error, message: label.error === "connection_limit_reached" ? `You can connect up to ${MAX_CONNECTIONS_PER_PERSON} servers.` : undefined }, label.error === "lookup_failed" ? 503 : 409);
+	// Reconnect signs in again to one of the caller's connections and keeps its handle and URL.
+	// Anything else is a new connection, even to a server already connected (linear-2).
+	let serverUrl: string;
+	let displayName: string;
+	let choice: { handle: string; chosen: boolean };
+	const reconnectId = typeof body.connectionId === "string" && body.connectionId ? body.connectionId : null;
+	const target = reconnectId ? owned.find((row) => row.id === reconnectId) ?? null : null;
+	if (reconnectId && !target) return json(c, { error: "not_found" }, 404);
+	if (target) {
+		try {
+			serverUrl = await openServerUrl(ring, target, target.id, context);
+		} catch {
+			return json(c, { error: "connect_failed", message: "Disconnect this server and add it again." }, 409);
+		}
+		displayName = target.display_name;
+		choice = { handle: target.handle, chosen: true };
+	} else {
+		const checked = validatePublicUrl(body.serverUrl);
+		if (checked.ok === false) return json(c, { error: `ssrf_${checked.reason}`, message: ERROR_MESSAGES[`ssrf_${checked.reason}`] ?? "Enter the server's https address." }, 400);
+		serverUrl = checked.url;
+		// fetch() refuses URLs with a username or password, so say so instead of failing later.
+		const parsedUrl = new URL(serverUrl);
+		if (parsedUrl.username || parsedUrl.password) {
+			return json(c, { error: "url_credentials_not_supported", message: "Remove the username and password from the address. Servers that need a key can take it as a query parameter." }, 400);
+		}
+		if (owned.length >= MAX_CONNECTIONS_PER_PERSON) {
+			return json(c, { error: "connection_limit_reached", message: `You can connect up to ${MAX_CONNECTIONS_PER_PERSON} servers.` }, 409);
+		}
+		displayName = sanitizeName(body.name, new URL(serverUrl).hostname);
+		const picked = chooseHandle(body.handle, displayName, owned);
+		if ("error" in picked) return json(c, { error: picked.error, message: picked.message }, picked.status);
+		choice = picked;
 	}
 
 	try {
 		const probe = await probeMcpServer(upstreamFetch, serverUrl);
 		if (probe.kind === "open") {
-			const saved = await context.client.from("mcp_connections").upsert({
-				workspace_id: context.workspaceId,
-				user_id: context.user.id,
-				label_slug: label.label,
-				display_name: displayName,
-				server_url: serverUrl,
-				auth_kind: "none",
-				status: "active",
-				access_token_enc: null,
-				refresh_token_enc: null,
-				last_error: null,
-				updated_at: new Date().toISOString(),
-			}, { onConflict: "workspace_id,user_id,label_slug" }).select("id").maybeSingle();
-			if (saved.error || !saved.data?.id) return json(c, { error: "save_failed" }, 503);
-			await audit(c, context, label.existing ? "reconnected" : "connected", { id: String(saved.data.id), name: displayName }, { server_host: new URL(serverUrl).host, auth_kind: "none" });
-			return json(c, { mode: "connected", id: saved.data.id, label: label.label });
+			const saved = await saveConnection(context, ring, {
+				existingId: target?.id ?? null,
+				handle: choice.handle,
+				chosen: choice.chosen,
+				displayName,
+				serverUrl,
+				fields: async () => ({
+					display_name: displayName,
+					auth_kind: "none",
+					status: "active",
+					access_token_enc: null,
+					refresh_token_enc: null,
+					token_version: nextTokenVersion(target?.token_version),
+					last_error: null,
+				}),
+			});
+			if (saved.ok === false) {
+				return saved.error === "handle_taken"
+					? json(c, { error: "handle_taken", message: `You already have a connection called ${choice.handle}.` }, 409)
+					: json(c, { error: "save_failed" }, 503);
+			}
+			await audit(c, context, saved.reconnected ? "reconnected" : "connected", { id: saved.id, name: displayName }, { server_host: new URL(serverUrl).host, auth_kind: "none", handle: saved.handle });
+			return json(c, { mode: "connected", id: saved.id, handle: saved.handle });
 		}
 
 		const client = await oauthClientFor(c.env, context, ring, probe.authServer);
@@ -323,10 +438,12 @@ accountSettingsConnectionsRouter.post("/connections/start", async (c) => {
 			workspace_id: context.workspaceId,
 			user_id: context.user.id,
 			oauth_client_id: client.id,
-			server_url: serverUrl,
+			connection_id: target?.id ?? null,
+			...(await sealServerUrl(ring, serverUrl, pendingId, context)),
 			resource: probe.resource,
 			issuer: probe.authServer.issuer,
-			label_slug: label.label,
+			// Only a handle the person chose is kept; otherwise the callback picks the next free default.
+			handle: choice.chosen ? choice.handle : null,
 			display_name: displayName,
 			scopes: probe.scopes,
 			code_verifier_enc: await encryptConnectionSecret(ring, codeVerifier, {
@@ -346,7 +463,7 @@ accountSettingsConnectionsRouter.post("/connections/start", async (c) => {
 			state,
 			codeVerifier,
 		});
-		return json(c, { mode: "authorize", authorizationUrl, label: label.label });
+		return json(c, { mode: "authorize", authorizationUrl, handle: choice.handle });
 	} catch (error) {
 		return connectFailure(c, error);
 	}
@@ -360,25 +477,32 @@ accountSettingsConnectionsRouter.get("/connections/callback", async (c) => {
 
 	const state = c.req.query("state") ?? "";
 	if (!state || state.length > 200) return fail("state_invalid");
-	// Single use: whoever reads the row first deletes it.
-	const claimed = await getDataClient(env).from("mcp_oauth_pending")
-		.delete().eq("state_hash", await hashOAuthState(state)).select("*").maybeSingle();
-	if (claimed.error) return fail("connect_failed");
-	const pending = claimed.data as Record<string, any> | null;
+	const stateHash = await hashOAuthState(state);
+	const data = getDataClient(env);
+	const found = await data.from("mcp_oauth_pending").select("*").eq("state_hash", stateHash).maybeSingle();
+	if (found.error) return fail("connect_failed");
+	const pending = found.data as Record<string, any> | null;
 	if (!pending) return fail("state_invalid");
+
+	// Bind the callback to the browser's signed-in user: the one who started it.
+	// This runs before the sign-in is used up, so opening the link while signed
+	// in as someone else (or signed out) leaves it for the right person.
+	const authRequest = withSessionAuthorization(c.req.raw, env);
+	if (!authRequest) return fail("sign_in_required");
+	const context = await requireAccountWorkspace({ request: authRequest, env, workspaceId: String(pending.workspace_id) });
+	if (!context) return fail("sign_in_required");
+	if (context.user.id !== pending.user_id) return fail("session_mismatch");
+
+	// Single use: whoever deletes the row first continues.
+	const claimed = await data.from("mcp_oauth_pending").delete().eq("id", String(pending.id)).eq("state_hash", stateHash).select("id").maybeSingle();
+	if (claimed.error) return fail("connect_failed");
+	if (!claimed.data) return fail("state_invalid");
 	if (Date.parse(String(pending.expires_at)) < Date.now()) return fail("state_expired");
 
 	const upstreamError = c.req.query("error");
 	if (upstreamError) return fail(upstreamError === "access_denied" ? "access_denied" : "upstream_error");
 	const code = c.req.query("code") ?? "";
 	if (!OAUTH_CODE_PATTERN.test(code)) return fail("code_missing");
-
-	// Bind the callback to the browser's signed-in user: the one who started it.
-	const authRequest = withSessionAuthorization(c.req.raw, env);
-	if (!authRequest) return fail("sign_in_required");
-	const context = await requireAccountWorkspace({ request: authRequest, env, workspaceId: String(pending.workspace_id) });
-	if (!context) return fail("sign_in_required");
-	if (context.user.id !== pending.user_id) return fail("session_mismatch");
 
 	const clientResult = await context.client.from("mcp_oauth_clients").select("id,issuer,registration_kind,client_id,client_secret_enc,metadata")
 		.eq("id", String(pending.oauth_client_id)).maybeSingle();
@@ -392,6 +516,7 @@ accountSettingsConnectionsRouter.get("/connections/callback", async (c) => {
 		const codeVerifier = await decryptConnectionSecret(ring, String(pending.code_verifier_enc), {
 			recordId: String(pending.id), field: "code_verifier", workspaceId: context.workspaceId, userId: context.user.id,
 		});
+		const serverUrl = await openServerUrl(ring, { server_url: String(pending.server_url), server_url_enc: pending.server_url_enc ?? null }, String(pending.id), context);
 		const tokens = await exchangeAuthorizationCode(upstreamFetch, {
 			tokenEndpoint: authServer.token_endpoint,
 			clientId: client.client_id,
@@ -399,42 +524,96 @@ accountSettingsConnectionsRouter.get("/connections/callback", async (c) => {
 			tokenEndpointAuthMethod: tokenEndpointAuthMethod(client),
 		}, { code, codeVerifier, redirectUri: connectionsRedirectUri(env), resource: String(pending.resource) });
 
-		const existing = await context.client.from("mcp_connections").select("id")
-			.eq("workspace_id", context.workspaceId).eq("user_id", context.user.id).eq("label_slug", String(pending.label_slug)).maybeSingle();
-		if (existing.error) return fail("connect_failed");
-		const connectionId = String(existing.data?.id ?? crypto.randomUUID());
-		const secretContext = { recordId: connectionId, workspaceId: context.workspaceId, userId: context.user.id };
-		const saved = await context.client.from("mcp_connections").upsert({
-			id: connectionId,
-			workspace_id: context.workspaceId,
-			user_id: context.user.id,
-			label_slug: String(pending.label_slug),
-			display_name: String(pending.display_name),
-			server_url: String(pending.server_url),
-			auth_kind: "oauth",
-			resource: String(pending.resource),
-			issuer: authServer.issuer,
-			oauth_client_id: client.id,
-			scopes: tokens.scopes.length ? tokens.scopes : (pending.scopes ?? []),
-			status: "active",
-			access_token_enc: await encryptConnectionSecret(ring, tokens.accessToken, { ...secretContext, field: "access_token" }),
-			refresh_token_enc: tokens.refreshToken
-				? await encryptConnectionSecret(ring, tokens.refreshToken, { ...secretContext, field: "refresh_token" })
-				: null,
-			access_expires_at: tokens.expiresAt,
-			last_error: null,
-			updated_at: new Date().toISOString(),
-		}, { onConflict: "workspace_id,user_id,label_slug" });
-		if (saved.error) return fail("connect_failed");
-		await audit(c, context, existing.data ? "reconnected" : "connected", { id: connectionId, name: String(pending.display_name) }, {
-			server_host: new URL(String(pending.server_url)).host,
+		const owned = await ownedConnections(context);
+		if (!owned) return fail("connect_failed");
+		const target = pending.connection_id ? owned.find((row) => row.id === pending.connection_id) ?? null : null;
+		const displayName = String(pending.display_name);
+		const requested = typeof pending.handle === "string" && isValidHandle(pending.handle) ? pending.handle : null;
+		const saved = await saveConnection(context, ring, {
+			existingId: target?.id ?? null,
+			handle: target?.handle ?? requested ?? nextFreeHandle(handleFromName(displayName), owned.map((row) => row.handle)),
+			chosen: Boolean(target ?? requested),
+			displayName,
+			serverUrl,
+			fields: async (connectionId) => {
+				const secretContext = { recordId: connectionId, workspaceId: context.workspaceId, userId: context.user.id };
+				return {
+					display_name: displayName,
+					auth_kind: "oauth",
+					resource: String(pending.resource),
+					issuer: authServer.issuer,
+					oauth_client_id: client.id,
+					scopes: tokens.scopes.length ? tokens.scopes : (pending.scopes ?? []),
+					status: "active",
+					access_token_enc: await encryptConnectionSecret(ring, tokens.accessToken, { ...secretContext, field: "access_token" }),
+					refresh_token_enc: tokens.refreshToken
+						? await encryptConnectionSecret(ring, tokens.refreshToken, { ...secretContext, field: "refresh_token" })
+						: null,
+					access_expires_at: tokens.expiresAt,
+					token_version: nextTokenVersion(target?.token_version),
+					last_error: null,
+				};
+			},
+		});
+		if (saved.ok === false) return fail(saved.error === "handle_taken" ? "handle_taken" : "connect_failed");
+		await audit(c, context, saved.reconnected ? "reconnected" : "connected", { id: saved.id, name: displayName }, {
+			server_host: new URL(serverUrl).host,
 			auth_kind: "oauth",
 			registration_kind: client.registration_kind,
+			handle: saved.handle,
 		});
-		return redirectToSettings(env, { connected: String(pending.label_slug) });
+		return redirectToSettings(env, { connected: saved.handle });
 	} catch (error) {
 		return fail(errorCode(error));
 	}
+});
+
+/**
+ * Renames a connection ({ handle }) or marks its changed tools as reviewed
+ * ({ toolsReviewed: true }). Requests and tool names use the new handle from
+ * the next call on.
+ */
+accountSettingsConnectionsRouter.patch("/connections/:connectionId", async (c) => {
+	const connectionId = c.req.param("connectionId");
+	if (!UUID_PATTERN.test(connectionId)) return json(c, { error: "not_found" }, 404);
+	const body = await readBody(c);
+	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId: String(body.workspaceId ?? c.req.query("workspaceId") ?? "") });
+	if (!context) return json(c, { error: "forbidden" }, 403);
+	if (!hubEnabled(c.env)) return notAvailable(c);
+
+	const update: Record<string, unknown> = {};
+	if (body.handle !== undefined) {
+		if (!isValidHandle(body.handle)) return json(c, { error: "invalid_handle", message: HANDLE_MESSAGE }, 400);
+		update.handle = body.handle;
+	}
+	if (body.toolsReviewed === true) {
+		update.tools_reviewed_at = new Date().toISOString();
+		update.tools_changed = [];
+	}
+	if (Object.keys(update).length === 0) return json(c, { error: "nothing_to_update" }, 400);
+
+	const loaded = await context.client.from("mcp_connections").select("id,handle,display_name")
+		.eq("id", connectionId).eq("workspace_id", context.workspaceId).eq("user_id", context.user.id).maybeSingle();
+	if (loaded.error) return json(c, { error: "lookup_failed" }, 503);
+	if (!loaded.data) return json(c, { error: "not_found" }, 404);
+	const row = loaded.data as { id: string; handle: string; display_name: string };
+	if (update.handle === row.handle) delete update.handle;
+	if (Object.keys(update).length === 0) return json(c, { success: true, handle: row.handle });
+
+	// token_version is left alone: a rename never makes a token refresh fail.
+	const saved = await context.client.from("mcp_connections").update(update)
+		.eq("id", connectionId).eq("workspace_id", context.workspaceId).eq("user_id", context.user.id);
+	if (saved.error) {
+		if (saved.error.code === "23505") return json(c, { error: "handle_taken", message: `You already have a connection called ${String(update.handle)}.` }, 409);
+		return json(c, { error: "save_failed" }, 503);
+	}
+	if ("handle" in update) {
+		await audit(c, context, "renamed", { id: connectionId, name: row.display_name }, { from: row.handle, to: update.handle });
+	}
+	if (body.toolsReviewed === true) {
+		await audit(c, context, "tools_reviewed", { id: connectionId, name: row.display_name }, {});
+	}
+	return json(c, { success: true, handle: String(update.handle ?? row.handle) });
 });
 
 accountSettingsConnectionsRouter.delete("/connections/:connectionId", async (c) => {

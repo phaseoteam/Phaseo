@@ -8393,7 +8393,25 @@
 			"state_invalid": "该登录链接已被使用，请重试。",
 			"session_mismatch": "请以发起连接的账户登录 Phaseo。",
 			"sign_in_required": "请先登录 Phaseo，然后重试。",
-			"disconnect": "无法断开连接，请重试。"
-		}
+			"disconnect": "无法断开连接，请重试。",
+			"handle_taken": "你已有使用该标识的连接。",
+			"rename": "无法重命名，请重试。",
+			"review": "无法保存，请重试。"
+		},
+		"handleLabel": "标识",
+		"handleHelp": "请求通过标识指定此连接，其工具名称也以标识开头。",
+		"rename": "重命名",
+		"save": "保存",
+		"renamed": "已重命名为 {handle}。",
+		"invalidHandle": "请使用 1 到 40 个小写字母、数字或连字符，并以字母或数字开头和结尾。",
+		"connectAnother": "再连接一个",
+		"toolsChangedTitle": "{name} 更改了其工具",
+		"toolsChangedBody": "在依赖这些工具之前，请先检查：{tools}。",
+		"markReviewed": "标记为已检查"
+	},
+	"keyConnections": {
+		"title": "使用我的连接",
+		"help": "使用此密钥的请求可以使用你连接的 MCP 服务器，并在各服务中以你的账号执行操作。",
+		"creatorOnly": "只有创建此密钥的人才能开启此项。"
 	}
 }

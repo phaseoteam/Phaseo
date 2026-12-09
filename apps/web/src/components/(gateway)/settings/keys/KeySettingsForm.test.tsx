@@ -80,3 +80,30 @@ it("keeps unsaved edits available after failure and Cancel restores the previous
 	expect(container.querySelector<HTMLInputElement>("#edit-key-daily-requests")!.value).toBe("100");
 	expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
 });
+
+it("hides the connections setting unless Connections are offered", async () => {
+	await render();
+	expect(container.querySelector("#edit-key-connections-label")).toBeNull();
+});
+
+it("lets the key's creator allow its connections, and sends only that change", async () => {
+	vi.mocked(updateApiKeyAction).mockResolvedValue({ success: true });
+	await act(() => root.render(<KeySettingsForm k={{ ...key, created_by: "user-1", connections_enabled: false }} connections={{ currentUserId: "user-1" }} />));
+	const toggle = container.querySelector<HTMLButtonElement>('[aria-labelledby="edit-key-connections-label"]')!;
+	expect(toggle.getAttribute("aria-checked")).toBe("false");
+	expect(toggle.hasAttribute("data-disabled")).toBe(false);
+	await act(() => toggle.click());
+	await act(() => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+	expect(vi.mocked(updateApiKeyAction).mock.lastCall?.[0].data.updates).toMatchObject({ connectionsEnabled: true });
+});
+
+it("only lets someone else turn the setting off", async () => {
+	await act(() => root.render(<KeySettingsForm k={{ ...key, created_by: "user-1", connections_enabled: false }} connections={{ currentUserId: "admin-2" }} />));
+	const off = container.querySelector<HTMLButtonElement>('[aria-labelledby="edit-key-connections-label"]')!;
+	expect(off.hasAttribute("data-disabled")).toBe(true);
+	expect(container.querySelector("#edit-key-connections-help")!.textContent).toBe("keyConnections.creatorOnly");
+	await act(() => root.render(<KeySettingsForm k={{ ...key, id: "on", created_by: "user-1", connections_enabled: true }} connections={{ currentUserId: "admin-2" }} key="on" />));
+	const on = container.querySelector<HTMLButtonElement>('[aria-labelledby="edit-key-connections-label"]')!;
+	expect(on.getAttribute("aria-checked")).toBe("true");
+	expect(on.hasAttribute("data-disabled")).toBe(false);
+});

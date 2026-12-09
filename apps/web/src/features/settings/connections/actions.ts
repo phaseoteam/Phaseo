@@ -6,7 +6,7 @@ import { mcpConnectionsFlag } from "@/lib/flags";
 
 export type StartConnectionResult =
 	| { ok: true; mode: "authorize"; authorizationUrl: string }
-	| { ok: true; mode: "connected"; label: string }
+	| { ok: true; mode: "connected"; handle: string }
 	| { ok: false; message: string | null };
 
 const BASE = "/api/account/settings/connections";
@@ -26,17 +26,18 @@ function failureMessage(error: unknown): string | null {
 
 export const startConnection = createServerFn({ method: "POST" })
 	.middleware([serverMutation])
-	.validator((input: { serverUrl: string; name: string }) => input)
-	.handler(async ({ data: { serverUrl, name } }): Promise<StartConnectionResult> => {
+	// connectionId signs in again to an existing connection; otherwise a new one is added.
+	.validator((input: { serverUrl?: string; name?: string; connectionId?: string }) => input)
+	.handler(async ({ data: { serverUrl, name, connectionId } }): Promise<StartConnectionResult> => {
 		try {
 			const context = await account();
-			const result = await fetchAccountWebApi<{ mode: "authorize" | "connected"; authorizationUrl?: string; label: string }>(
+			const result = await fetchAccountWebApi<{ mode: "authorize" | "connected"; authorizationUrl?: string; handle: string }>(
 				`${BASE}/start`,
 				context.accessToken,
-				{ method: "POST", body: JSON.stringify({ workspaceId: context.workspaceId, serverUrl, name }) },
+				{ method: "POST", body: JSON.stringify({ workspaceId: context.workspaceId, serverUrl, name, connectionId }) },
 			);
 			if (result.mode === "authorize" && result.authorizationUrl) return { ok: true, mode: "authorize", authorizationUrl: result.authorizationUrl };
-			return { ok: true, mode: "connected", label: result.label };
+			return { ok: true, mode: "connected", handle: result.handle };
 		} catch (error) {
 			return { ok: false, message: failureMessage(error) };
 		}
@@ -56,5 +57,25 @@ export const disconnectConnection = createServerFn({ method: "POST" })
 			return { ok: true };
 		} catch {
 			return { ok: false };
+		}
+	});
+
+export type UpdateConnectionResult = { ok: true; handle: string } | { ok: false; code: string | null; message: string | null };
+
+/** Renames a connection ({ handle }) or marks its changed tools as reviewed ({ toolsReviewed: true }). */
+export const updateConnection = createServerFn({ method: "POST" })
+	.middleware([serverMutation])
+	.validator((input: { connectionId: string; handle?: string; toolsReviewed?: boolean }) => input)
+	.handler(async ({ data: { connectionId, handle, toolsReviewed } }): Promise<UpdateConnectionResult> => {
+		try {
+			const context = await account();
+			const result = await fetchAccountWebApi<{ success: true; handle: string }>(
+				`${BASE}/${encodeURIComponent(connectionId)}`,
+				context.accessToken,
+				{ method: "PATCH", body: JSON.stringify({ workspaceId: context.workspaceId, handle, toolsReviewed }) },
+			);
+			return { ok: true, handle: result.handle };
+		} catch (error) {
+			return { ok: false, code: error instanceof WebApiError ? (error.code ?? null) : null, message: failureMessage(error) };
 		}
 	});

@@ -4,6 +4,7 @@ import { useTranslations } from "@/i18n/react";
 import { toast } from "sonner";
 import { PrivateSettingsQuery, useSettingsRouter } from "@/components/(gateway)/settings/PrivateSettingsQuery";
 import SettingsPageHeader from "@/components/(gateway)/settings/SettingsPageHeader";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -20,22 +21,25 @@ import {
 	AlertDialogTitle,
 	AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { disconnectConnection, startConnection } from "@/features/settings/connections/actions";
+import { disconnectConnection, startConnection, updateConnection } from "@/features/settings/connections/actions";
 import { CONNECTORS } from "./connectorsCatalog";
 
 type Connection = {
 	id: string;
-	label_slug: string;
+	handle: string;
 	display_name: string;
 	server_url: string;
 	status: "active" | "needs_reauth" | "revoked";
+	tools_changed?: string[] | null;
 	last_used_at: string | null;
 	created_at: string;
 };
 
 type ConnectionsData = { enabled: boolean; mcpUrl: string; connections: Connection[] };
 
-const CALLBACK_ERRORS = ["access_denied", "state_expired", "state_invalid", "session_mismatch", "sign_in_required"] as const;
+const CALLBACK_ERRORS = ["access_denied", "state_expired", "state_invalid", "session_mismatch", "sign_in_required", "handle_taken"] as const;
+/** Mirrors HANDLE_PATTERN in packages/shared/mcp-connections. */
+const HANDLE_PATTERN = /^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/;
 
 export default function ConnectionsSettings() {
 	const t = useTranslations("SettingsUI.connections");
@@ -50,7 +54,7 @@ export default function ConnectionsSettings() {
 	);
 }
 
-/** The OAuth callback redirects back here with ?connected=<label> or ?error=<code>. */
+/** The OAuth callback redirects back here with ?connected=<handle> or ?error=<code>. */
 export function CallbackNotice() {
 	const t = useTranslations("SettingsUI.connections");
 	const params = useSearchParams();
@@ -71,10 +75,10 @@ export function ConnectionsBody({ data }: { data: ConnectionsData }) {
 	const [name, setName] = useState("");
 	const byServer = new Map(data.connections.map((connection) => [connection.server_url, connection]));
 
-	function connect(serverUrl: string, displayName: string) {
-		setBusyUrl(serverUrl);
+	function connect(serverUrl: string, displayName: string, connectionId?: string) {
+		setBusyUrl(connectionId ?? serverUrl);
 		startTransition(async () => {
-			const result = await startConnection({ data: { serverUrl, name: displayName } });
+			const result = await startConnection({ data: connectionId ? { connectionId } : { serverUrl, name: displayName } });
 			if (result.ok && result.mode === "authorize") {
 				window.location.assign(result.authorizationUrl);
 				return;
@@ -101,6 +105,10 @@ export function ConnectionsBody({ data }: { data: ConnectionsData }) {
 				<p className="text-sm text-muted-foreground">{t("personalNote")}</p>
 			</section>
 
+			{data.connections.filter((connection) => (connection.tools_changed ?? []).length > 0).map((connection) => (
+				<ToolsChangedAlert key={connection.id} connection={connection} onDone={() => router.refresh()} />
+			))}
+
 			<section className="space-y-3">
 				<h2 className="text-base font-medium">{t("connectedHeading")}</h2>
 				{data.connections.length === 0 ? <p className="text-sm text-muted-foreground">{t("empty")}</p> : (
@@ -113,11 +121,11 @@ export function ConnectionsBody({ data }: { data: ConnectionsData }) {
 										<Badge variant={connection.status === "active" ? "secondary" : "destructive"} className="rounded-md">{t(`status.${connection.status}`)}</Badge>
 									</div>
 									<p className="truncate font-mono text-xs text-muted-foreground">{connection.server_url}</p>
-									<p className="truncate font-mono text-xs text-muted-foreground">{t("toolPrefix", { prefix: `${connection.label_slug}__` })}</p>
+									<HandleEditor connection={connection} onDone={() => router.refresh()} />
 								</div>
 								<div className="flex gap-2">
 									{connection.status !== "active" ? (
-										<Button size="sm" variant="outline" disabled={pending} onClick={() => connect(connection.server_url, connection.display_name)}>{t("reconnect")}</Button>
+										<Button size="sm" variant="outline" disabled={pending} onClick={() => connect(connection.server_url, connection.display_name, connection.id)}>{busyUrl === connection.id ? t("connecting") : t("reconnect")}</Button>
 									) : null}
 									<DisconnectButton connection={connection} onDone={() => router.refresh()} />
 								</div>
@@ -139,7 +147,7 @@ export function ConnectionsBody({ data }: { data: ConnectionsData }) {
 									{connector.note ? <p className="text-xs text-muted-foreground">{t(`notes.${connector.note}`)}</p> : null}
 								</div>
 								<Button size="sm" variant={existing ? "outline" : "default"} disabled={pending} onClick={() => connect(connector.serverUrl, connector.name)}>
-									{busyUrl === connector.serverUrl ? t("connecting") : existing ? t("reconnect") : t("connect")}
+									{busyUrl === connector.serverUrl ? t("connecting") : existing ? t("connectAnother") : t("connect")}
 								</Button>
 							</li>
 						);
@@ -170,6 +178,87 @@ function CommandLine({ value }: { value: string }) {
 			<code className="min-w-0 flex-1 truncate font-mono text-xs">{value}</code>
 			<CopyButton content={value} size="sm" variant="ghost" />
 		</div>
+	);
+}
+
+/** The connection's handle, with an inline rename. Tool names and requests use it. */
+function HandleEditor({ connection, onDone }: { connection: Connection; onDone: () => void }) {
+	const t = useTranslations("SettingsUI.connections");
+	const [editing, setEditing] = useState(false);
+	const [value, setValue] = useState(connection.handle);
+	const [pending, startTransition] = useTransition();
+	const valid = HANDLE_PATTERN.test(value);
+	const inputId = `connection-handle-${connection.id}`;
+
+	if (!editing) {
+		return (
+			<div className="flex min-w-0 items-center gap-2">
+				<p className="truncate font-mono text-xs text-muted-foreground">{t("toolPrefix", { prefix: `${connection.handle}__` })}</p>
+				<Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => { setValue(connection.handle); setEditing(true); }}>{t("rename")}</Button>
+			</div>
+		);
+	}
+
+	function save() {
+		if (!valid) return;
+		startTransition(async () => {
+			const result = await updateConnection({ data: { connectionId: connection.id, handle: value } });
+			if (result.ok) {
+				toast.success(t("renamed", { handle: result.handle }));
+				setEditing(false);
+				onDone();
+			} else {
+				toast.error(result.code === "handle_taken" ? t("errors.handle_taken") : result.message ?? t("errors.rename"));
+			}
+		});
+	}
+
+	return (
+		<form className="mt-1 flex flex-col gap-1.5" onSubmit={(event) => { event.preventDefault(); save(); }}>
+			<Label htmlFor={inputId} className="text-xs">{t("handleLabel")}</Label>
+			<div className="flex items-center gap-2">
+				<Input
+					id={inputId}
+					value={value}
+					maxLength={40}
+					autoComplete="off"
+					spellCheck={false}
+					aria-invalid={!valid}
+					aria-describedby={`${inputId}-help`}
+					className="h-8 max-w-56 rounded-md font-mono text-xs"
+					onChange={(event) => setValue(event.target.value.toLowerCase())}
+				/>
+				<Button type="submit" size="sm" disabled={pending || !valid}>{t("save")}</Button>
+				<Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setEditing(false)}>{t("cancel")}</Button>
+			</div>
+			<p id={`${inputId}-help`} className="text-xs text-muted-foreground">{valid ? t("handleHelp") : t("invalidHandle")}</p>
+		</form>
+	);
+}
+
+/** A server whose tool names or descriptions changed since the person last looked. */
+function ToolsChangedAlert({ connection, onDone }: { connection: Connection; onDone: () => void }) {
+	const t = useTranslations("SettingsUI.connections");
+	const [pending, startTransition] = useTransition();
+	return (
+		<Alert>
+			<AlertTitle>{t("toolsChangedTitle", { name: connection.display_name })}</AlertTitle>
+			<AlertDescription className="space-y-2">
+				<p>{t("toolsChangedBody", { tools: (connection.tools_changed ?? []).map((tool) => `${connection.handle}__${tool}`).join(", ") })}</p>
+				<Button
+					size="sm"
+					variant="outline"
+					disabled={pending}
+					onClick={() => startTransition(async () => {
+						const result = await updateConnection({ data: { connectionId: connection.id, toolsReviewed: true } });
+						if (result.ok) onDone();
+						else toast.error(t("errors.review"));
+					})}
+				>
+					{t("markReviewed")}
+				</Button>
+			</AlertDescription>
+		</Alert>
 	);
 }
 

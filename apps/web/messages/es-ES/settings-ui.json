@@ -8393,7 +8393,25 @@
 			"state_invalid": "Ese enlace de inicio de sesión ya se usó. Inténtalo de nuevo.",
 			"session_mismatch": "Inicia sesión en Phaseo como la persona que empezó la conexión.",
 			"sign_in_required": "Inicia sesión en Phaseo e inténtalo de nuevo.",
-			"disconnect": "No se pudo desconectar. Inténtalo de nuevo."
-		}
+			"disconnect": "No se pudo desconectar. Inténtalo de nuevo.",
+			"handle_taken": "Ya tienes una conexión con ese identificador.",
+			"rename": "No se pudo cambiar el nombre. Inténtalo de nuevo.",
+			"review": "No se pudo guardar. Inténtalo de nuevo."
+		},
+		"handleLabel": "Identificador",
+		"handleHelp": "Las solicitudes nombran esta conexión por su identificador, y sus herramientas empiezan por él.",
+		"rename": "Cambiar nombre",
+		"save": "Guardar",
+		"renamed": "Nuevo nombre: {handle}.",
+		"invalidHandle": "Usa de 1 a 40 letras minúsculas, dígitos o guiones, empezando y terminando con una letra o un dígito.",
+		"connectAnother": "Conectar otro",
+		"toolsChangedTitle": "{name} ha cambiado sus herramientas",
+		"toolsChangedBody": "Revisa estas herramientas antes de confiar en ellas: {tools}.",
+		"markReviewed": "Marcar como revisado"
+	},
+	"keyConnections": {
+		"title": "Usar mis conexiones",
+		"help": "Las solicitudes con esta clave pueden usar tus servidores MCP conectados, actuando con tu cuenta en cada servicio.",
+		"creatorOnly": "Solo quien creó esta clave puede activar esta opción."
 	}
 }

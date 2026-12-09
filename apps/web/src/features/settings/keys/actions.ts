@@ -24,7 +24,7 @@ export const createApiKeyAction = createServerFn({ method: "POST" })
 
 export const updateApiKeyAction = createServerFn({ method: "POST" })
 	.middleware([serverMutation])
-	.validator((input: { id: string; updates: { limits?: KeyLimitPayload; name?: string; paused?: boolean; ipAllowlist?: Array<{ label: string; address: string }>; storageLocations?: string[] } }) => input)
+	.validator((input: { id: string; updates: { limits?: KeyLimitPayload; name?: string; paused?: boolean; ipAllowlist?: Array<{ label: string; address: string }>; storageLocations?: string[]; connectionsEnabled?: boolean } }) => input)
 	.handler(async ({ data: { id, updates } }) => {
 		if (!id) throw new Error("Missing id");
 		const result = await fetchAccountWebApi<{ success: true }>(`/api/account/settings/keys/${encodeURIComponent(id)}`, await token(), { method: "PUT", body: JSON.stringify(updates) });
