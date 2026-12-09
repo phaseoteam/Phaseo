@@ -1,7 +1,11 @@
 import { useTranslations } from "@/i18n/react";
 
 import { useEffect, useMemo } from "react";
+import { Dices } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
 	Select,
 	SelectContent,
@@ -17,10 +21,14 @@ import type {
 	RoomModelProfile,
 } from "@/components/(chat)/rooms/useRoomModelSettings";
 import {
+	filterImageCoreOptions,
+	getImageExtraFields,
 	getImageModelSchema,
 	type CapabilityParamsById,
+	type ImageExtraField,
 	type ImageRoomParams,
 } from "@/lib/chat/roomModelSettings";
+import type { ParameterOption, ParameterValue } from "@/lib/models/modelParameters";
 
 type ImageModelSettingsDialogProps = {
 	open: boolean;
@@ -55,6 +63,39 @@ function isKnownBackground(value: string): value is keyof typeof BACKGROUND_LABE
 	return Object.prototype.hasOwnProperty.call(BACKGROUND_LABEL_KEYS, value);
 }
 
+/** Translated names for settings several models share; others are shown from their field name. */
+const PARAM_LABEL_KEYS = {
+	seed: "mediaStudio.paramSeed",
+	negative_prompt: "mediaStudio.paramNegativePrompt",
+	steps: "mediaStudio.paramSteps",
+	num_inference_steps: "mediaStudio.paramSteps",
+	guidance: "mediaStudio.paramGuidance",
+	guidance_scale: "mediaStudio.paramGuidance",
+	cfg_scale: "mediaStudio.paramGuidance",
+	output_compression: "mediaStudio.paramOutputCompression",
+	complexity: "mediaStudio.paramComplexity",
+	prompt_optimizer: "mediaStudio.paramPromptOptimizer",
+	prompt_extend: "mediaStudio.paramPromptOptimizer",
+	disable_prompt_enhanced: "mediaStudio.paramDisablePromptEnhanced",
+	watermark: "mediaStudio.paramWatermark",
+	safety_tolerance: "mediaStudio.paramSafetyTolerance",
+	moderation: "mediaStudio.paramModeration",
+	resolution: "mediaStudio.imageSize",
+	area: "mediaStudio.imageSize",
+	frame_count: "mediaStudio.paramFrameCount",
+	frame_duration_ms: "mediaStudio.paramFrameDuration",
+	scale_factor: "mediaStudio.paramScaleFactor",
+} as const;
+
+function isKnownParam(name: string): name is keyof typeof PARAM_LABEL_KEYS {
+	return Object.prototype.hasOwnProperty.call(PARAM_LABEL_KEYS, name);
+}
+
+function humanizeParamName(name: string): string {
+	const words = name.replace(/[_.-]+/g, " ").trim();
+	return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function pick(options: string[], current: string | undefined, fallback: string | undefined): string {
 	if (current && options.includes(current)) return current;
 	if (fallback && options.includes(fallback)) return fallback;
@@ -86,19 +127,42 @@ export function ImageModelSettingsDialog({
 	const sizePlaceholder = isAspectRatio ? t("selectAspectRatio") : t("selectResolution");
 	const qualityLabel = isImageSize ? t("mediaStudio.imageSize") : t("mediaStudio.quality");
 	const qualityPlaceholder = isImageSize ? t("selectImageSize") : t("selectQuality");
+	// Values the catalogue's rules allow with the rest of the selection (no transparent
+	// background with JPEG, for example).
+	const allowed = useMemo(() => {
+		const filter = (name: Parameters<typeof filterImageCoreOptions>[1], options: string[]) =>
+			filterImageCoreOptions(selectedModelId ?? "", name, options, settings.params, capabilityParamsById);
+		return {
+			quality: filter("quality", schema.qualityOptions),
+			style: filter("style", schema.styleOptions),
+			background: filter("background", schema.backgroundOptions),
+			outputFormat: filter("output_format", schema.outputFormatOptions),
+		};
+	}, [schema, selectedModelId, settings.params, capabilityParamsById]);
 	const normalizedParams = useMemo(() => {
 		const size = pick(schema.sizeOptions, settings.params.size, schema.defaultSize) || "1024x1024";
-		const quality = pick(schema.qualityOptions, settings.params.quality, schema.defaultQuality);
-		const style = schema.styleOptions.length === 0 ? "" : pick(schema.styleOptions, settings.params.style, undefined);
+		const quality = pick(allowed.quality, settings.params.quality, schema.defaultQuality);
+		const style = allowed.style.length === 0 ? "" : pick(allowed.style, settings.params.style, undefined);
 		const background = schema.backgroundOptions.length === 0
 			? settings.params.background
-			: pick(schema.backgroundOptions, settings.params.background, schema.defaultBackground);
+			: pick(allowed.background, settings.params.background, schema.defaultBackground);
 		// An empty output format leaves the provider's default, so it is a valid choice.
-		const outputFormat = settings.params.outputFormat && schema.outputFormatOptions.includes(settings.params.outputFormat)
+		const outputFormat = settings.params.outputFormat && allowed.outputFormat.includes(settings.params.outputFormat)
 			? settings.params.outputFormat
 			: (schema.defaultOutputFormat ?? "");
 		return { size, quality, style, background, outputFormat } satisfies ImageSettingsFormParams;
-	}, [schema, settings.params]);
+	}, [schema, allowed, settings.params]);
+	const extraFields = useMemo(
+		() => getImageExtraFields(selectedModelId ?? "", settings.params, capabilityParamsById),
+		[selectedModelId, settings.params, capabilityParamsById],
+	);
+	const extra = settings.params.extra ?? {};
+	const setExtra = (name: string, value: ParameterValue | undefined) => {
+		const next = { ...extra };
+		if (value === undefined || value === "") delete next[name];
+		else next[name] = value;
+		onUpdateParams({ extra: next });
+	};
 
 	useEffect(() => {
 		const patch: Partial<ImageRoomParams> = {};
@@ -114,6 +178,17 @@ export function ImageModelSettingsDialog({
 
 	const backgroundLabel = (value: string) =>
 		isKnownBackground(value) ? t(BACKGROUND_LABEL_KEYS[value]) : value;
+	const fieldLabel = (name: string) =>
+		isKnownParam(name) ? t(PARAM_LABEL_KEYS[name]) : humanizeParamName(name);
+	const optionLabel = (option: ParameterOption) => {
+		if (typeof option.label === "string" && option.label.trim()) return option.label;
+		if (typeof option.value === "boolean") return option.value ? t("mediaStudio.optionOn") : t("mediaStudio.optionOff");
+		return String(option.value);
+	};
+	const defaultHint = (field: ImageExtraField) =>
+		field.defaultValue === undefined || typeof field.defaultValue === "boolean"
+			? t("mediaStudio.outputFormatDefault")
+			: String(field.defaultValue);
 
 	return (
 		<RoomModelSettingsShell
@@ -160,7 +235,7 @@ export function ImageModelSettingsDialog({
 								<SelectValue placeholder={qualityPlaceholder} />
 							</SelectTrigger>
 							<SelectContent>
-								{schema.qualityOptions.map((quality) => (
+								{allowed.quality.map((quality) => (
 									<SelectItem key={quality} value={quality}>
 										{quality}
 									</SelectItem>
@@ -180,7 +255,7 @@ export function ImageModelSettingsDialog({
 								<SelectValue placeholder={t("selectStyle")} />
 							</SelectTrigger>
 							<SelectContent>
-								{schema.styleOptions.map((style) => (
+								{allowed.style.map((style) => (
 									<SelectItem key={style} value={style}>
 										{style}
 									</SelectItem>
@@ -200,7 +275,7 @@ export function ImageModelSettingsDialog({
 								<SelectValue placeholder={t("selectBackground")} />
 							</SelectTrigger>
 							<SelectContent>
-								{schema.backgroundOptions.map((background) => (
+								{allowed.background.map((background) => (
 									<SelectItem key={background} value={background}>
 										{backgroundLabel(background)}
 									</SelectItem>
@@ -223,7 +298,7 @@ export function ImageModelSettingsDialog({
 								{schema.defaultOutputFormat ? null : (
 									<SelectItem value="default">{t("mediaStudio.outputFormatDefault")}</SelectItem>
 								)}
-								{schema.outputFormatOptions.map((format) => (
+								{allowed.outputFormat.map((format) => (
 									<SelectItem key={format} value={format}>
 										{format.toUpperCase()}
 									</SelectItem>
@@ -232,6 +307,86 @@ export function ImageModelSettingsDialog({
 						</Select>
 					</div>
 				) : null}
+				{extraFields.map((field) => {
+					const id = `image-param-${field.name}`;
+					const value = extra[field.name];
+					if (field.control === "switch") {
+						const checked = typeof value === "boolean" ? value : field.defaultValue === true;
+						return (
+							<div key={field.name} className="flex items-center justify-between gap-3">
+								<Label htmlFor={id}>{fieldLabel(field.name)}</Label>
+								<Switch id={id} checked={checked} onCheckedChange={(next) => setExtra(field.name, next)} />
+							</div>
+						);
+					}
+					return (
+						<div key={field.name} className="grid gap-1.5">
+							<Label htmlFor={id}>{fieldLabel(field.name)}</Label>
+							{field.control === "select" ? (
+								<Select
+									value={value === undefined ? "default" : String(value)}
+									onValueChange={(next) => {
+										const option = field.options.find((entry) => String(entry.value) === next);
+										setExtra(field.name, option?.value);
+									}}
+								>
+									<SelectTrigger id={id}>
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value="default">
+											{field.defaultValue === undefined
+												? t("mediaStudio.outputFormatDefault")
+												: `${t("mediaStudio.outputFormatDefault")} (${optionLabel({ value: field.defaultValue })})`}
+										</SelectItem>
+										{field.options.map((option) => (
+											<SelectItem key={String(option.value)} value={String(option.value)}>
+												{optionLabel(option)}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							) : field.control === "text" ? (
+								<Input
+									id={id}
+									value={typeof value === "string" ? value : ""}
+									maxLength={field.maxLength}
+									onChange={(event) => setExtra(field.name, event.target.value)}
+								/>
+							) : (
+								<div className="flex gap-2">
+									<Input
+										id={id}
+										type="number"
+										inputMode="numeric"
+										min={field.min}
+										max={field.max}
+										step={field.step ?? (field.integer ? 1 : "any")}
+										value={typeof value === "number" ? value : ""}
+										placeholder={field.control === "seed" ? t("mediaStudio.seedRandom") : defaultHint(field)}
+										onChange={(event) => {
+											const raw = event.target.value.trim();
+											const number = Number(raw);
+											setExtra(field.name, raw === "" || !Number.isFinite(number) ? undefined : number);
+										}}
+									/>
+									{field.control === "seed" ? (
+										<Button
+											type="button"
+											variant="outline"
+											size="icon"
+											aria-label={t("mediaStudio.seedPickRandom")}
+											title={t("mediaStudio.seedPickRandom")}
+											onClick={() => setExtra(field.name, Math.floor(Math.random() * 2_147_483_647))}
+										>
+											<Dices />
+										</Button>
+									) : null}
+								</div>
+							)}
+						</div>
+					);
+				})}
 			</div>
 		</RoomModelSettingsShell>
 	);

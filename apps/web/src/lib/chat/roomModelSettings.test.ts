@@ -4,12 +4,14 @@ import {
 	buildEmbeddingsRequestOptions,
 	buildImageRequestOptions,
 	buildVideoRequestOptions,
+	filterImageCoreOptions,
 	getAudioModeSupportForCapabilities,
 	getAudioModelSchema,
 	getDefaultAudioRoomParams,
 	getDefaultEmbeddingsRoomParams,
 	getDefaultImageRoomParams,
 	getDefaultVideoRoomParams,
+	getImageExtraFields,
 	getImageModelSchema,
 	getModerationThreshold,
 	getVideoDurationOptions,
@@ -112,6 +114,106 @@ describe("roomModelSettings", () => {
 		it("leaves other image models unchanged", () => {
 			expect(getImageModelSchema("openai/gpt-image-2.6-flare").variant).toBe("gpt-image");
 			expect(getImageModelSchema("google/imagen-4").variant).toBe("generic");
+		});
+	});
+
+	describe("other image settings from the catalogue", () => {
+		const modelId = "acme/painter-1";
+		const params = {
+			"image.generate": [
+				"prompt",
+				"seed",
+				{ param_id: "size", type: "string", values: ["1:1", "16:9"] },
+				{ param_id: "negative_prompt", type: "string", max_length: 10 },
+				{ param_id: "steps", type: "integer", min: 1, max: 50, default: 28 },
+				{ param_id: "guidance", type: "number", min: 0, max: 20, provider_default: 4 },
+				{ param_id: "watermark", type: "boolean", provider_default: false },
+				{ param_id: "prompt_optimizer", type: "boolean", values: [true] },
+				{ param_id: "moderation", supported: false },
+				{ param_id: "complexity", type: "string", values: ["low", "medium", "high"] },
+				{ param_id: "output_format", type: "string", values: ["png", "jpeg"] },
+				{ param_id: "background", type: "string", values: ["auto", "transparent", "opaque"], when: [{ if: { output_format: ["jpeg"] }, values: ["auto", "opaque"] }] },
+				{ param_id: "output_compression", type: "integer", min: 0, max: 100, when: [{ if: { output_format: ["png"] }, supported: false }] },
+				{ param_id: "response_format", type: "string", values: ["url", "b64_json"] },
+			],
+		};
+		const base = () => getDefaultImageRoomParams(modelId, params);
+
+		it("offers each stored setting with a control that fits it", () => {
+			const fields = getImageExtraFields(modelId, base(), params);
+			expect(fields.map((field) => [field.name, field.control])).toEqual([
+				["seed", "seed"],
+				["negative_prompt", "text"],
+				["steps", "number"],
+				["guidance", "number"],
+				["watermark", "switch"],
+				["complexity", "select"],
+			]);
+			expect(fields.find((field) => field.name === "steps")).toMatchObject({ integer: true, min: 1, max: 50, defaultValue: 28 });
+		});
+
+		it("offers a setting only when the rest of the selection allows it", () => {
+			// Compression is off for PNG, and unknown while the provider picks the format.
+			expect(getImageExtraFields(modelId, { ...base(), outputFormat: "jpeg" }, params).map((field) => field.name)).toContain("output_compression");
+			expect(getImageExtraFields(modelId, { ...base(), outputFormat: "png" }, params).map((field) => field.name)).not.toContain("output_compression");
+			expect(filterImageCoreOptions(modelId, "background", ["auto", "transparent", "opaque"], { ...base(), outputFormat: "jpeg" }, params))
+				.toEqual(["auto", "opaque"]);
+		});
+
+		it("sends the values that are set and fit the catalogue", () => {
+			const request = buildImageRequestOptions(modelId, {
+				...base(),
+				outputFormat: "jpeg",
+				background: "transparent",
+				extra: {
+					seed: 42.7,
+					negative_prompt: "  blurry, low quality  ",
+					steps: 500,
+					watermark: true,
+					complexity: "extreme",
+					output_compression: 80,
+					prompt_optimizer: false,
+					response_format: "url",
+				},
+			}, params);
+			expect(request).toEqual({
+				size: "1:1",
+				output_format: "jpeg",
+				seed: 42,
+				negative_prompt: "blurry, lo",
+				steps: 50,
+				watermark: true,
+				output_compression: 80,
+				n: 1,
+			});
+		});
+
+		it("leaves unset settings to the provider", () => {
+			expect(buildImageRequestOptions(modelId, base(), params)).toEqual({ size: "1:1", background: "auto", n: 1 });
+		});
+	});
+
+	it("sends the aspect ratio as aspect_ratio when the route stores it so, with resolution as its own setting", () => {
+		// As stored for spacex-ai:spacex-ai/grok-imagine-image-2.0; xAI reads size as the 1k/2k resolution.
+		const params = {
+			"image.generate": {
+				n: { max: 10, min: 1, type: "integer", default: 1, supported: true },
+				quality: { type: "string", values: ["low", "medium", "auto"], default: "auto", supported: true },
+				resolution: { type: "string", values: ["1k", "2k"], default: "1k", supported: true },
+				aspect_ratio: { type: "string", values: ["1:1", "16:9", "19.5:9", "auto"], default: "auto", supported: true },
+				response_format: { type: "string", values: ["url", "b64_json"], default: "url", supported: true },
+			},
+		};
+		const modelId = "spacex-ai/grok-imagine-image-2.0";
+		const schema = getImageModelSchema(modelId, params);
+		expect(schema.sizeKind).toBe("aspect_ratio");
+		const defaults = getDefaultImageRoomParams(modelId, params);
+		expect(getImageExtraFields(modelId, defaults, params).map((field) => field.name)).toEqual(["resolution"]);
+		expect(buildImageRequestOptions(modelId, { ...defaults, size: "16:9", extra: { resolution: "2k" } }, params)).toEqual({
+			aspect_ratio: "16:9",
+			quality: "auto",
+			resolution: "2k",
+			n: 1,
 		});
 	});
 
