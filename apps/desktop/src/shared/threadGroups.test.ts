@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareMigration, groupPlace, groupDestinations, groupName, groupRows, groupTraits, groupsIn, sortUnits, toggleCollapsed, validateGroup, type GroupMember, type TaskGroup } from "./threadGroups";
+import { compareMigration, groupPlace, pinOnJoin, groupDestinations, groupName, groupRows, groupTraits, groupsIn, sortUnits, toggleCollapsed, validateGroup, type GroupMember, type TaskGroup } from "./threadGroups";
 
 const member = (id: string, createdAt: string, patch: Partial<GroupMember> = {}): GroupMember => ({ id, createdAt, model: "m", harness: "codex", ...patch });
 const g = (id: string, name = id): TaskGroup => ({ id, name });
@@ -79,5 +79,19 @@ describe("a group's place in Chat mode", () => {
 	});
 	it("falls back to its earliest chat's createdAt", () => {
 		expect(groupPlace(g("x"), [member("b", "2026-12-03T00:00:00Z"), member("a", "2026-12-01T00:00:00Z")])).toBe("2026-12-01T00:00:00Z");
+	});
+});
+
+describe("a chat dropped on a group's heading", () => {
+	const pinnedMember = (id: string, pinned: boolean) => ({ ...member(id, "2026-12-01", { group: g("x") }), pinned });
+	it("is unpinned when no other chat in the group is pinned, so the group doesn't jump to Pinned", () => {
+		expect(pinOnJoin({ id: "m", pinned: true }, [pinnedMember("a", false), pinnedMember("b", false)])).toBe(false);
+	});
+	it("keeps its pin as it is when the group is pinned (the group's pin brings it along) or it isn't pinned", () => {
+		expect(pinOnJoin({ id: "m", pinned: true }, [pinnedMember("a", true)])).toBeUndefined();
+		expect(pinOnJoin({ id: "m", pinned: false }, [pinnedMember("a", false)])).toBeUndefined();
+		expect(pinOnJoin({ id: "m", pinned: false }, [pinnedMember("a", true)])).toBeUndefined();
+		// Its own pin doesn't count as the group's.
+		expect(pinOnJoin({ id: "m", pinned: true }, [{ ...pinnedMember("m", true) }, pinnedMember("a", false)])).toBe(false);
 	});
 });
