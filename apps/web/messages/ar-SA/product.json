@@ -973,6 +973,41 @@
 		"leaderboardDescription": "مرتّب حسب استخدام الرموز خلال الأسابيع الأربعة الماضية."
 	},
 	"chatRooms": {
+		"connections": {
+			"menuLabel": "الاتصالات",
+			"menuNone": "لا شيء مفعّل",
+			"connectService": "ربط خدمة",
+			"back": "العودة إلى الإجراءات",
+			"title": "الاتصالات",
+			"description": "اختر الخدمات التي يمكن لهذه المحادثة استخدامها.",
+			"loading": "جارٍ تحميل اتصالاتك…",
+			"loadFailed": "تعذّر تحميل اتصالاتك.",
+			"empty": "لم تربط أي خدمة بعد.",
+			"needsReauth": "سجّل الدخول مرة أخرى من الإعدادات لاستخدامها.",
+			"toolsChangedTitle": "تغيّرت أدواتها",
+			"toolsChanged": "تغيّر: {tools}.",
+			"review": "راجعها في الإعدادات",
+			"limit": "يمكن للمحادثة استخدام {count} اتصالات كحد أقصى.",
+			"manage": "إدارة الاتصالات",
+			"approvalTitle": "تشغيل {tool} في {service}؟",
+			"approvalDescription": "يمكن لهذه الأداة تغيير البيانات في {service}. راجع التفاصيل أولًا.",
+			"arguments": "التفاصيل",
+			"approve": "موافقة",
+			"deny": "رفض",
+			"alwaysAllow": "السماح دائمًا بهذه الأداة في هذه المحادثة",
+			"approved": "تمت الموافقة",
+			"declined": "مرفوض",
+			"rowLabel": "{service}: {tool}",
+			"result": "النتيجة",
+			"error": "خطأ",
+			"state": {
+				"running": "قيد التشغيل",
+				"waiting": "بانتظار الموافقة",
+				"failed": "فشل",
+				"declined": "مرفوض",
+				"not_run": "لم يُشغَّل"
+			}
+		},
 		"aiElements": {
 			"modelContextUsage": "استخدام سياق النموذج",
 			"totalCost": "التكلفة الإجمالية",

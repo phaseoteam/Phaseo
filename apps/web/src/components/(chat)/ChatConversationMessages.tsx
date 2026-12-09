@@ -81,6 +81,7 @@ import {
 	getRequestContextMarker,
 	type ChatMessageMarker,
 } from "@/components/(chat)/ChatMessageMarkers";
+import { McpApprovalCard } from "@/components/(chat)/connections/ChatConnections";
 import type { ChatMessageNavigationHandler } from "@/components/(chat)/ChatMessageNavigationRail";
 import {
 	formatChatTimeSeparator,
@@ -1173,6 +1174,7 @@ export function ChatConversationMessages({
 												messageId={message.id}
 											/>
 										) : null}
+										<McpApprovalCard messageId={message.id} />
 										{!traceHasReasoning && reasoningText ? (
 											<Reasoning
 												className="mb-0"
@@ -1201,6 +1203,7 @@ export function ChatConversationMessages({
 											toolCalls={toolCalls}
 											messageId={message.id}
 										/>
+										<McpApprovalCard messageId={message.id} />
 										{reasoningText ? (
 											<Reasoning
 												className="mb-1.5"

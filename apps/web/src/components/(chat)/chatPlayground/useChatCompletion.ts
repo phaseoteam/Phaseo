@@ -30,6 +30,17 @@ import { showChatCompletionNotification } from "@/lib/chat/completionNotificatio
 import type { GatewaySupportedModel } from "@/lib/fetchers/gateway/getGatewaySupportedModelIds";
 import type { ChatMessage, ChatThread } from "@/lib/indexeddb/chats";
 import { fetchChatWebApi } from "@/lib/web-api/client";
+import { requestMcpApproval } from "@/lib/chat/mcpApprovalStore";
+import {
+	applyAlwaysAllow,
+	buildMcpConnectionTools,
+	buildMcpContinuationInput,
+	pendingMcpApprovals,
+	replaceMcpTools,
+	type ChatMcpSettings,
+	type McpApprovalDecision,
+	type McpReplyRound,
+} from "@/lib/chat/mcpConnections";
 import { buildChatCompletionRequest } from "./buildChatCompletionRequest";
 import type { ChatModelCatalog, SetState } from "./chatPlaygroundTypes";
 import {
@@ -52,7 +63,15 @@ import {
 import { createChatStreamToolTrace } from "./chatStreamToolTrace";
 import type { AssistantVariantUpdaters } from "./useAssistantVariantUpdaters";
 
+/** Approval exchanges one answer may go through before Chat stops asking. */
+const MAX_MCP_APPROVAL_ROUNDS = 8;
+
+/** The connections a thread's requests use: usable handles and the thread's saved choices. */
+export type ResolveChatMcp = (thread: ChatThread) => { handles: string[]; settings?: ChatMcpSettings } | null;
+
 type UseChatCompletionOptions = AssistantVariantUpdaters & {
+	/** Connections for the request, or null when Connections are off. */
+	resolveMcp?: ResolveChatMcp;
 	apiTarget: ChatApiTarget;
 	baseUrl: string;
 	isUnified: boolean;
@@ -82,6 +101,7 @@ export function useChatCompletion({
 	setError,
 	setRequestError,
 	setIsSending,
+	resolveMcp,
 }: UseChatCompletionOptions) {
 	const {
 		isProviderSupportedForModel,
@@ -128,6 +148,10 @@ export function useChatCompletion({
 				isUnified,
 				isProviderSupportedForModel,
 				resolveRequestModelIdForProvider,
+				mcpTools: (() => {
+					const mcp = resolveMcp?.(thread);
+					return mcp ? buildMcpConnectionTools(mcp.handles, mcp.settings) : [];
+				})(),
 			});
 
 			setError(null);
@@ -425,7 +449,13 @@ export function useChatCompletion({
 					await updateThreadState(latestThread, false);
 				}
 
-				const reader = response.body.getReader();
+				let reader = response.body.getReader();
+				// Text of earlier replies in an approval exchange; assistantContent is the current reply's.
+				let contentPrefix = "";
+				const visibleContent = () =>
+					contentPrefix && assistantContent
+						? `${contentPrefix}\n\n${assistantContent}`
+						: contentPrefix || assistantContent;
 				const decoder = new TextDecoder();
 				const streamFrameDelayMs = 50;
 				let flushTimer: number | null = null;
@@ -455,7 +485,7 @@ export function useChatCompletion({
 								latestThread,
 								assistantId,
 								variantIndex,
-								assistantContent,
+								visibleContent(),
 								undefined,
 								meta,
 								finalProviderId,
@@ -476,7 +506,7 @@ export function useChatCompletion({
 								latestThread,
 								assistantId,
 								variantIndex,
-								assistantContent,
+								visibleContent(),
 								undefined,
 								meta,
 								finalProviderId,
@@ -525,6 +555,7 @@ export function useChatCompletion({
 					};
 				};
 
+				const readStream = async () => {
 				while (true) {
 					const { value, done } = await reader.read();
 					if (done) break;
@@ -672,6 +703,8 @@ export function useChatCompletion({
 						}
 					}
 				}
+				};
+				await readStream();
 
 				const pendingClientDatetimeToolCalls =
 					getPendingClientDatetimeToolCalls();
@@ -727,6 +760,71 @@ export function useChatCompletion({
 					}
 				}
 
+				// Connections: calls the gateway handed back wait for the person's approval here, then the
+				// answer goes back and the rest of the reply streams into this message (lib/chat/mcpConnections).
+				const mcp = resolveMcp?.(thread) ?? null;
+				if (mcp && mcp.handles.length > 0) {
+					const rounds: McpReplyRound[] = [];
+					const decisions = new Map<string, McpApprovalDecision>();
+					const seenCallIds = new Set<string>();
+					const takeRound = () => {
+						const callIds = getStreamToolCalls().map((call) => call.id).filter((id) => !seenCallIds.has(id));
+						for (const id of callIds) seenCallIds.add(id);
+						rounds.push({ text: assistantContent, callIds });
+					};
+					takeRound();
+					let mcpSettings = mcp.settings;
+					for (let round = 0; round < MAX_MCP_APPROVAL_ROUNDS; round += 1) {
+						const waiting = pendingMcpApprovals(getStreamToolCalls(), mcp.handles).filter((call) => !decisions.has(call.id));
+						if (waiting.length === 0) break;
+						scheduleUpdate(buildStreamingMetaPartial());
+						await flushPendingStreamUpdate();
+						const answers = await requestMcpApproval(streamingMessageId, waiting);
+						for (const answer of answers) decisions.set(answer.callId, answer);
+						const nextSettings = applyAlwaysAllow(mcpSettings, waiting, answers, mcp.handles);
+						if (nextSettings !== mcpSettings && nextSettings) {
+							mcpSettings = nextSettings;
+							latestThread = { ...latestThread, settings: { ...latestThread.settings, mcpConnections: nextSettings } };
+						}
+						for (const call of waiting) {
+							if (decisions.get(call.id)?.approve) upsertStreamToolCall({ ...call, status: "running" });
+						}
+						scheduleUpdate(buildStreamingMetaPartial());
+						const continuationBody = {
+							...requestBody,
+							input: buildMcpContinuationInput(
+								input,
+								rounds,
+								new Map(getStreamToolCalls().map((call) => [call.id, call])),
+								decisions,
+							),
+							tools: replaceMcpTools(requestBody.tools, buildMcpConnectionTools(mcp.handles, mcpSettings)),
+							stream: true,
+						};
+						const continuation = await fetchChatWebApi("/api/chat/text", {
+							method: "POST",
+							headers: { "Content-Type": "application/json" },
+							body: JSON.stringify({
+								baseUrl: base,
+								requestBody: continuationBody,
+								appHeaders: APP_HEADERS,
+								debug: shouldDebug,
+							}),
+						});
+						if (!continuation.ok) {
+							await flushPendingStreamUpdate();
+							throw await parseChatErrorResponse(continuation);
+						}
+						if (!continuation.body) break;
+						contentPrefix = visibleContent();
+						assistantContent = "";
+						reader = continuation.body.getReader();
+						buffer = "";
+						await readStream();
+						takeRound();
+					}
+				}
+
 				await flushPendingStreamUpdate();
 
 				const clientMeta = buildClientMeta(performance.now());
@@ -742,7 +840,7 @@ export function useChatCompletion({
 				if (traceEvents.length) {
 					mergedMeta.trace_events = traceEvents;
 				}
-				if (!assistantContent.trim() && !reasoningContent.trim() && toolCalls.length === 0) {
+				if (!visibleContent().trim() && !reasoningContent.trim() && toolCalls.length === 0) {
 					const emptyResponseError = new Error(
 						"The provider returned an empty response. Please retry.",
 					) as Error & { code: string };
@@ -764,7 +862,7 @@ export function useChatCompletion({
 					latestThread,
 					assistantId,
 					variantIndex,
-					assistantContent,
+					visibleContent(),
 					finalUsage,
 					mergedMeta,
 					finalProviderId,
@@ -851,6 +949,7 @@ export function useChatCompletion({
 			temporaryMode,
 			updateAssistantVariant,
 			updateThreadState,
+			resolveMcp,
 			// State setters from the parent; they never change.
 			setError,
 			setRequestError,

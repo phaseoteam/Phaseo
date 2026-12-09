@@ -11,7 +11,7 @@ import { HUB_UPSTREAM_FETCH_OPTIONS, hubDeps, hubKeyring } from "@core/mcp-hub/d
 import { isMcpConnectionsAccessEnabled, isMcpUrlServersAccessEnabled } from "@core/feature-flags";
 import { safeFetch } from "@core/ssrf";
 import { attachGatewayMcpTools, prepareServerToolsForTextRequest } from "./server-tools";
-import { extractGatewayMcpServers, resolveGatewayMcpToolset, type GatewayMcpDeps } from "./mcp-gateway-tools";
+import { extractGatewayMcpServers, resolveGatewayMcpToolset, runApprovedGatewayMcpCalls, type GatewayMcpDeps } from "./mcp-gateway-tools";
 
 export type PreparedServerTools = ReturnType<typeof prepareServerToolsForTextRequest>;
 
@@ -68,5 +68,12 @@ export async function prepareTextServerTools(
 	}
 	const resolved = await resolveGatewayMcpToolset(extracted.servers, deps);
 	if (resolved.ok === false) return { ok: false, ...resolved.error };
-	return attachGatewayMcpTools(prepared, resolved.toolset, protocol);
+	const attached = attachGatewayMcpTools(prepared, resolved.toolset, protocol);
+	if (attached.ok === false || protocol !== "openai.responses") return attached;
+	// The caller's answers to calls handed back for approval: run (or decline) them before the model.
+	const approvals = await runApprovedGatewayMcpCalls(attached.body, resolved.toolset);
+	if (approvals.ok === false) return { ok: false, status: 400, code: "invalid_request", message: approvals.message };
+	if (approvals.calls.length === 0) return attached;
+	resolved.toolset.approvedCalls = approvals.calls;
+	return { ...attached, body: approvals.body };
 }

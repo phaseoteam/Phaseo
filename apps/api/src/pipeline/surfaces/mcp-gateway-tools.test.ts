@@ -208,7 +208,8 @@ describe("extractGatewayMcpServers", () => {
 		[{ type: "phaseo:mcp", server: "not a handle!" }, "connection handle"],
 		[{ type: "phaseo:mcp", server: "-linear" }, "connection handle"],
 		[{ type: "phaseo:mcp", url: SERVER, name: "bad name!" }, "name must be"],
-		[{ type: "phaseo:mcp", url: SERVER, name: "x", require_approval: "always" }, "without asking for approval"],
+		[{ type: "phaseo:mcp", url: SERVER, name: "x", require_approval: "always" }, "/v1/responses only"],
+		[{ type: "phaseo:mcp", url: SERVER, name: "x", require_approval: "sometimes" }, "require_approval must be"],
 		[{ type: "phaseo:mcp" }, "give a server"],
 	])("rejects %j", (tool, message) => {
 		const extracted = extractGatewayMcpServers({ tools: [tool] }, "openai.chat.completions");

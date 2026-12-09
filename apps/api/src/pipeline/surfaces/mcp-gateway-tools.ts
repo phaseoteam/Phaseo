@@ -63,10 +63,23 @@ const MAX_DESCRIPTION_CHARS = 2_000;
 const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type McpServerSpec =
+/**
+ * When a server's tools wait for the caller's approval (Responses only).
+ * - `always`: every tool waits.
+ * - `unless_read_only`: tools the server marks `readOnlyHint: true` run straight away; the rest wait.
+ * - `never` / `always` lists name tools that skip or need approval whatever the mode.
+ */
+export type McpApprovalPolicy = {
+	mode: "always" | "never" | "unless_read_only";
+	never: string[];
+	always: string[];
+};
+
+export type McpServerSpec = (
 	/** ref is a handle ("linear") or a connection ID; handles are looked up first. */
 	| { kind: "connection"; ref: string; name?: string; allowedTools?: string[] }
-	| { kind: "url"; url: string; name: string; authorizationToken?: string; allowedTools?: string[] };
+	| { kind: "url"; url: string; name: string; authorizationToken?: string; allowedTools?: string[] }
+) & { approval?: McpApprovalPolicy };
 
 export type GatewayMcpTool = {
 	functionName: string;
@@ -75,6 +88,8 @@ export type GatewayMcpTool = {
 	description: string;
 	inputSchema: Record<string, unknown>;
 	source: { kind: "connection"; connectionId: string } | { kind: "url"; url: string; authorizationToken?: string };
+	/** A call is handed back to the caller for approval instead of running (require_approval). */
+	requiresApproval?: boolean;
 };
 
 export type McpCallRecord = {
@@ -119,6 +134,8 @@ export type GatewayMcpToolset = {
 	/** Tools left out because their definitions look like prompt injection and the workspace blocks it. */
 	withheldTools: string[];
 	deps: GatewayMcpDeps;
+	/** Calls from an earlier response that were approved (or declined) in this request's input and already answered. */
+	approvedCalls?: ResolvedMcpApprovalCall[];
 };
 
 export type GatewayMcpError = { status: number; code: string; message: string };
@@ -144,8 +161,41 @@ function readAllowedTools(value: unknown): string[] | undefined | { error: strin
 	return list as string[];
 }
 
+const APPROVAL_MODES = new Set(["always", "never", "unless_read_only"]);
+
+function readToolNameList(value: unknown): string[] | null {
+	if (value === undefined || value === null) return [];
+	const list = asRecord(value)?.tool_names;
+	if (!Array.isArray(list) || list.some((entry) => typeof entry !== "string" || !entry)) return null;
+	return list as string[];
+}
+
+/**
+ * require_approval: "never" (the default), "always", "unless_read_only", or the
+ * object form `{ never?: { tool_names }, always?: { tool_names }, mode? }`,
+ * where tools in neither list follow `mode` ("always" unless given).
+ */
+function readApproval(value: unknown): McpApprovalPolicy | undefined | { error: string } {
+	if (value === undefined || value === null || value === "never") return undefined;
+	if (typeof value === "string") {
+		return APPROVAL_MODES.has(value)
+			? { mode: value as McpApprovalPolicy["mode"], never: [], always: [] }
+			: { error: `require_approval must be "never", "always", "unless_read_only" or an object.` };
+	}
+	const record = asRecord(value);
+	if (!record) return { error: `require_approval must be "never", "always", "unless_read_only" or an object.` };
+	const mode = record.mode ?? "always";
+	if (typeof mode !== "string" || !APPROVAL_MODES.has(mode)) {
+		return { error: `require_approval.mode must be "never", "always" or "unless_read_only".` };
+	}
+	const never = readToolNameList(record.never);
+	const always = readToolNameList(record.always);
+	if (!never || !always) return { error: "require_approval.never and .always must be { tool_names: [...] }." };
+	return { mode: mode as McpApprovalPolicy["mode"], never, always };
+}
+
 /** One server entry, in any of the accepted shapes. */
-function parseServer(raw: unknown, where: string): McpServerSpec | { error: string } | null {
+function parseServer(raw: unknown, where: string, protocol?: Protocol): McpServerSpec | { error: string } | null {
 	const entry = asRecord(raw);
 	if (!entry) return { error: `${where} must be an object.` };
 	const configuration = asRecord(entry.tool_configuration);
@@ -157,10 +207,14 @@ function parseServer(raw: unknown, where: string): McpServerSpec | { error: stri
 	if (name !== undefined && !SERVER_NAME_PATTERN.test(name)) {
 		return { error: `${where}: name must be 1-32 letters, digits, "_" or "-".` };
 	}
-	const requireApproval = entry.require_approval;
-	if (requireApproval !== undefined && requireApproval !== "never") {
-		return { error: `${where}: MCP servers run by Phaseo call tools without asking for approval; set require_approval to "never" or remove it.` };
+	const approvalRead = readApproval(entry.require_approval);
+	if (approvalRead && "error" in approvalRead) return { error: `${where}: ${approvalRead.error}` };
+	const approval = approvalRead as McpApprovalPolicy | undefined;
+	// Approvals come back as Responses mcp_approval_response input items; the other APIs have no such item.
+	if (approval && protocol !== undefined && protocol !== "openai.responses") {
+		return { error: `${where}: require_approval is supported on /v1/responses only; set it to "never" or remove it here.` };
 	}
+	const withApproval = <T extends object>(spec: T) => approval ? { ...spec, approval } : spec;
 	// `server` names a connection by handle or ID; `connection_id` is its older name.
 	const serverRef = text(entry.server);
 	const legacyRef = text(entry.connection_id);
@@ -175,12 +229,28 @@ function parseServer(raw: unknown, where: string): McpServerSpec | { error: stri
 		if (!isValidHandle(ref) && !UUID_PATTERN.test(ref)) {
 			return { error: `${where}: server must be a connection handle such as "linear", or a connection ID, from Settings > Connections.` };
 		}
-		return { kind: "connection", ref, ...(name ? { name } : {}), ...(allowed ? { allowedTools: allowed } : {}) };
+		return withApproval({ kind: "connection" as const, ref, ...(name ? { name } : {}), ...(allowed ? { allowedTools: allowed } : {}) });
 	}
 	if (!url) return { error: `${where}: give a server (a connection handle such as "linear") or a url.` };
 	if (!name) return { error: `${where}: a URL server needs a name; its tools are called <name>__<tool>.` };
 	const authorizationToken = text(entry.authorization_token) ?? text(entry.authorization);
-	return { kind: "url", url, name, ...(authorizationToken ? { authorizationToken } : {}), ...(allowed ? { allowedTools: allowed } : {}) };
+	return withApproval({ kind: "url" as const, url, name, ...(authorizationToken ? { authorizationToken } : {}), ...(allowed ? { allowedTools: allowed } : {}) });
+}
+
+/** Whether a tool is marked read-only by its server. Anything else may write, so it counts as a write. */
+export function isReadOnlyMcpTool(tool: Pick<UpstreamTool, "annotations">): boolean {
+	return asRecord(tool.annotations)?.readOnlyHint === true;
+}
+
+function toolNeedsApproval(policy: McpApprovalPolicy | undefined, serverName: string, tool: UpstreamTool, functionName: string): boolean {
+	if (!policy) return false;
+	// A list entry may be the server's tool name or the name the model sees, with or without the server prefix.
+	const named = (list: string[]) => list.some((entry) => entry === tool.name || entry === functionName || hubToolName(serverName, entry) === functionName);
+	if (named(policy.never)) return false;
+	if (named(policy.always)) return true;
+	if (policy.mode === "never") return false;
+	if (policy.mode === "always") return true;
+	return !isReadOnlyMcpTool(tool);
 }
 
 export type ExtractedMcpServers =
@@ -207,7 +277,7 @@ export function extractGatewayMcpServers(body: any, protocol: Protocol): Extract
 
 	const servers: McpServerSpec[] = [];
 	const add = (raw: unknown, where: string): string | null => {
-		const parsed = parseServer(raw, where);
+		const parsed = parseServer(raw, where, protocol);
 		if (parsed === null) return null;
 		if ("error" in parsed) return parsed.error;
 		servers.push(parsed);
@@ -410,6 +480,7 @@ export async function resolveGatewayMcpToolset(
 				source: server.kind === "connection"
 					? { kind: "connection", connectionId: connectionId! }
 					: { kind: "url", url: server.url, ...(server.authorizationToken ? { authorizationToken: server.authorizationToken } : {}) },
+				...(toolNeedsApproval(server.approval, serverName, tool, functionName) ? { requiresApproval: true } : {}),
 			});
 		}
 	}
@@ -482,6 +553,127 @@ function callErrorCode(error: unknown): { code: string; message: string } {
 
 export function isGatewayMcpToolCall(toolset: GatewayMcpToolset | undefined, name: string | undefined): boolean {
 	return Boolean(toolset && name && toolset.tools.has(name));
+}
+
+/** A call the loop must not run: it goes back to the caller, who approves or denies it on the next request. */
+export function gatewayMcpCallNeedsApproval(toolset: GatewayMcpToolset | undefined, name: string | undefined): boolean {
+	return Boolean(toolset && name && toolset.tools.get(name)?.requiresApproval === true);
+}
+
+export type ResolvedMcpApprovalCall = { call: IRToolCall; result: IRToolResult; counted: boolean };
+
+/**
+ * Results of approved calls, so an approved write runs once when the same input
+ * comes back within a few minutes: a model fallback re-runs the whole request
+ * in this isolate, and a client may resend an approval. Keyed by the owner and
+ * the call ID; held in memory only.
+ */
+const APPROVED_RESULT_TTL_MS = 5 * 60_000;
+const APPROVED_RESULT_MAX = 500;
+const approvedResults = new Map<string, { result: IRToolResult; expiresAt: number }>();
+
+function approvedResultKey(toolset: GatewayMcpToolset, call: IRToolCall): string {
+	return JSON.stringify([toolset.deps.owner.workspaceId, toolset.deps.owner.userId, call.id, call.name, call.arguments]);
+}
+
+function rememberApprovedResult(key: string, result: IRToolResult) {
+	const now = Date.now();
+	for (const [entryKey, entry] of approvedResults) {
+		if (entry.expiresAt <= now || approvedResults.size >= APPROVED_RESULT_MAX) approvedResults.delete(entryKey);
+		else break;
+	}
+	approvedResults.set(key, { result, expiresAt: now + APPROVED_RESULT_TTL_MS });
+}
+
+/** Test hook. */
+export function clearApprovedMcpResults() {
+	approvedResults.clear();
+}
+
+/**
+ * The second half of an approval round trip (Responses only). A response that
+ * stopped at a call needing approval ends with that `function_call` item. The
+ * caller sends it back in `input` with an `mcp_approval_response` item
+ * (`approval_request_id` = the call's `call_id`, `approve`), and this runs or
+ * declines it before the model is called again:
+ * - approved calls, and calls that never needed approval, run now;
+ * - declined calls, and calls needing approval with no answer, get an error result;
+ * - the answers are replaced by `function_call_output` items after the turn's calls.
+ * Approvals for other calls (a provider's own MCP tools) are left in place.
+ */
+export async function runApprovedGatewayMcpCalls(
+	body: any,
+	toolset: GatewayMcpToolset,
+): Promise<{ ok: true; body: any; calls: ResolvedMcpApprovalCall[] } | { ok: false; message: string }> {
+	const input: unknown[] = Array.isArray(body?.input) ? body.input : [];
+	if (input.length === 0) return { ok: true, body, calls: [] };
+	const answered = new Set<string>();
+	for (const item of input) {
+		const record = asRecord(item);
+		if (record?.type === "function_call_output" && typeof record.call_id === "string") answered.add(record.call_id);
+	}
+	// Only the latest turn's calls: those after the last message. Older unanswered calls are history, never run here.
+	let lastMessage = -1;
+	input.forEach((item, index) => {
+		const record = asRecord(item);
+		if (record && typeof record.role === "string" && (record.type === undefined || record.type === "message")) lastMessage = index;
+	});
+	const pending: Array<{ index: number; call: IRToolCall }> = [];
+	input.forEach((item, index) => {
+		const record = asRecord(item);
+		if (index < lastMessage) return;
+		if (record?.type !== "function_call" || typeof record.call_id !== "string" || typeof record.name !== "string") return;
+		if (!toolset.tools.has(record.name) || answered.has(record.call_id)) return;
+		pending.push({ index, call: { id: record.call_id, name: record.name, arguments: typeof record.arguments === "string" ? record.arguments : "" } });
+	});
+	const pendingIds = new Set(pending.map((entry) => entry.call.id));
+	const decisions = new Map<string, { approve: boolean; reason?: string }>();
+	const consumed = new Set<number>();
+	for (const [index, item] of input.entries()) {
+		const record = asRecord(item);
+		if (record?.type !== "mcp_approval_response") continue;
+		const id = record.approval_request_id;
+		if (typeof id !== "string" || !pendingIds.has(id)) continue;
+		if (typeof record.approve !== "boolean") return { ok: false, message: `input[${index}]: mcp_approval_response.approve must be true or false.` };
+		decisions.set(id, { approve: record.approve, ...(typeof record.reason === "string" && record.reason.trim() ? { reason: record.reason.trim().slice(0, 500) } : {}) });
+		consumed.add(index);
+	}
+	if (pending.length === 0) return { ok: true, body, calls: [] };
+
+	const calls: ResolvedMcpApprovalCall[] = [];
+	for (const { call } of pending) {
+		const tool = toolset.tools.get(call.name)!;
+		const decision = decisions.get(call.id);
+		if (decision?.approve === false) {
+			calls.push({ call, result: failure(call, tool, "mcp_approval_denied", `The user declined this call${decision.reason ? `: ${decision.reason}` : "."} Don't retry it unless they ask.`), counted: false });
+			continue;
+		}
+		if (tool.requiresApproval && !decision) {
+			calls.push({ call, result: failure(call, tool, "mcp_approval_missing", "This call needed the user's approval and didn't get it, so it didn't run."), counted: false });
+			continue;
+		}
+		const key = approvedResultKey(toolset, call);
+		const earlier = approvedResults.get(key);
+		if (earlier && earlier.expiresAt > Date.now()) {
+			calls.push({ call, result: earlier.result, counted: false });
+			continue;
+		}
+		const executed = await executeGatewayMcpToolCall(toolset, call);
+		if (executed.counted) rememberApprovedResult(key, executed.result);
+		calls.push({ call, result: executed.result, counted: executed.counted });
+	}
+
+	// Outputs go after the last call of the turn, so the turn's calls stay together.
+	let insertAt = Math.max(...pending.map((entry) => entry.index)) + 1;
+	while (insertAt < input.length && asRecord(input[insertAt])?.type === "function_call") insertAt += 1;
+	const outputs = calls.map(({ call, result }) => ({ type: "function_call_output", call_id: call.id, output: result.content }));
+	const next: unknown[] = [];
+	input.forEach((item, index) => {
+		if (index === insertAt) next.push(...outputs);
+		if (!consumed.has(index)) next.push(item);
+	});
+	if (insertAt >= input.length) next.push(...outputs);
+	return { ok: true, body: { ...body, input: next }, calls };
 }
 
 /**

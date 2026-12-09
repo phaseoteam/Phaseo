@@ -1,4 +1,5 @@
 import { chatStorageKey } from "@/lib/chat/userStorage";
+import type { ChatMcpSettings } from "@/lib/chat/mcpConnections";
 import type { ChatRoomId } from "@/lib/chat/rooms";
 
 export type ChatMessageVariant = {
@@ -171,6 +172,8 @@ export type ChatModelSettings = {
 
 export type ChatSettings = ChatModelSettings & {
     interactiveAnswers?: boolean;
+    /** Connections (Settings > Connections) this chat may use, by handle. */
+    mcpConnections?: ChatMcpSettings;
     compareMode?: boolean;
     compareModelIds?: string[];
     modelOverridesById?: Record<string, Partial<ChatModelSettings>>;
