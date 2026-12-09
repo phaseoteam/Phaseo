@@ -75,6 +75,7 @@ import {
 	type DisplayFormattingPreferences,
 } from "@/lib/displayPreferences";
 import { toast } from "sonner";
+import { fetchWithStepUp } from "@/lib/client/stepUpPrompt";
 
 type Transaction = {
 	id: string;
@@ -567,7 +568,7 @@ export default function RecentTransactions({
 					onClick={async (e) => {
 						e.preventDefault();
 						try {
-							const resp = await fetch("/api/stripe/billing-portal", {
+							const resp = await fetchWithStepUp("/api/stripe/billing-portal", {
 								method: "POST",
 								headers: { "Content-Type": "application/json" },
 								body: JSON.stringify({

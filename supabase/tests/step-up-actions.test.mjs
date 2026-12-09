@@ -22,6 +22,8 @@ const paths = [
   'public/functions/step_up_required.sql',
   'public/functions/update_workspace_auto_top_up.sql',
   'public/functions/step_up_session_confirmed.sql',
+  'private/functions/enqueue_authenticator_added_email.sql',
+  'auth/tables/mfa_factors.sql',
   'public/functions/approve_workspace_join_request.sql',
 ];
 for (const path of paths) assert.ok(migration.includes(await schema(path)), `migration includes ${path}`);
@@ -51,11 +53,13 @@ try {
   await db.exec(`
     create role anon; create role authenticated; create role service_role;
     create schema if not exists private; create schema auth;
-    create table auth.users (id uuid primary key, created_at timestamptz not null default now(), email_change_sent_at timestamptz, recovery_sent_at timestamptz);
+    create table auth.users (id uuid primary key, created_at timestamptz not null default now(), email text, email_change_sent_at timestamptz, recovery_sent_at timestamptz);
+    create table public.email_outbox (id uuid primary key default gen_random_uuid(), kind text not null, template text not null default 'generic', to_email text not null, user_id uuid, payload jsonb not null default '{}', dedupe_key text, sent_at timestamptz);
+    create unique index email_outbox_dedupe_key_unique on public.email_outbox (dedupe_key);
     create table auth.sessions (id uuid primary key, user_id uuid not null, created_at timestamptz not null default now());
     create type auth.factor_type as enum ('totp', 'webauthn', 'phone');
     create type auth.factor_status as enum ('unverified', 'verified');
-    create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null, factor_type auth.factor_type not null, status auth.factor_status not null, created_at timestamptz not null default now());
+    create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null, factor_type auth.factor_type not null, status auth.factor_status not null, friendly_name text, created_at timestamptz not null default now());
     create table auth.audit_log_entries (id uuid primary key default gen_random_uuid(), payload json, created_at timestamptz, ip_address varchar(64) not null default '');
     create type public.workspace_role as enum ('owner', 'admin', 'member');
     create table public.workspaces (id uuid primary key, owner_user_id uuid);
@@ -171,6 +175,21 @@ try {
   for (const table of ['step_up_preferences', 'workspace_step_up_policies']) {
     assert.equal((await one(`select relrowsecurity as r from pg_class where oid = 'private.${table}'::regclass`)).r, true);
   }
+  // Adding an authenticator queues one email (on verification, not on enrolment), and never blocks it.
+  await db.exec(`update auth.users set email = 'owner@example.com' where id = '${OWNER}'`);
+  const outbox = async () => (await db.query(`select kind, to_email, payload->>'factor_name' as name from public.email_outbox where kind = 'security_authenticator_added'`)).rows;
+  const before = (await outbox()).length;
+  const factor = (await one(`insert into auth.mfa_factors (user_id, factor_type, status, friendly_name) values ('${OWNER}', 'totp', 'unverified', 'Work phone') returning id`)).id;
+  assert.equal((await outbox()).length, before, 'nothing while unverified');
+  await db.exec(`update auth.mfa_factors set status = 'verified' where id = '${factor}'`);
+  await db.exec(`update auth.mfa_factors set friendly_name = 'Renamed', status = 'verified' where id = '${factor}'`);
+  const queued = (await outbox()).slice(before);
+  assert.deepEqual(queued, [{ kind: 'security_authenticator_added', to_email: 'owner@example.com', name: 'Work phone' }], 'one email per authenticator');
+  // With the outbox gone, adding an authenticator still works (the email is skipped, with a warning).
+  await db.exec(`alter table public.email_outbox rename to email_outbox_gone`);
+  await db.exec(`insert into auth.mfa_factors (user_id, factor_type, status) values ('${OWNER}', 'totp', 'verified')`);
+  await db.exec(`alter table public.email_outbox_gone rename to email_outbox`);
+
   console.log('step-up actions: ok');
 } finally {
   await db.close();

@@ -247,6 +247,10 @@ async function apiKeyContext(c: any) {
 accountSettingsKeysRouter.put("/keys/:keyId", async (c) => {
 	const loaded = await apiKeyContext(c); if (!loaded) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS); if (String(loaded.key.status).toLowerCase() === "deleted") return c.json({ error: "key_deleted" }, 409, PRIVATE_NO_STORE_HEADERS);
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({})); const update: Record<string, unknown> = {};
+	// Renaming or pausing a key only makes it safer; turning it back on or changing its limits, IP
+	// allowlist or storage could let someone else spend with it, so those are API key changes.
+	const widensAccess = body.paused === false || body.limits !== undefined || body.ipAllowlist !== undefined || body.storageLocations !== undefined;
+	if (widensAccess) { const stepUp = await requireStepUp({ client: loaded.context.client, user: loaded.user, workspaceId: loaded.context.workspaceId, action: "api_keys" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS); }
 	if (typeof body.name === "string") update.name = body.name;
 	if (typeof body.paused === "boolean") {
 		// Revoked keys may be exposed; they stay revoked (protect_revoked_key_status).
@@ -293,7 +297,9 @@ accountSettingsKeysRouter.put("/keys/:keyId", async (c) => {
 });
 
 accountSettingsKeysRouter.put("/keys/:keyId/limits", async (c) => {
-	const loaded = await apiKeyContext(c); if (!loaded) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS); const body: Record<string, any> = await c.req.json<Record<string, any>>().catch(() => ({})); const limits = limitMetadata(body);
+	const loaded = await apiKeyContext(c); if (!loaded) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	const stepUp = await requireStepUp({ client: loaded.context.client, user: loaded.user, workspaceId: loaded.context.workspaceId, action: "api_keys" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS);
+	const body: Record<string, any> = await c.req.json<Record<string, any>>().catch(() => ({})); const limits = limitMetadata(body);
 	const update: Record<string, unknown> = { daily_limit_requests: limits.dailyRequests, weekly_limit_requests: limits.weeklyRequests, monthly_limit_requests: limits.monthlyRequests, daily_limit_cost_nanos: limits.dailyCostNanos, weekly_limit_cost_nanos: limits.weeklyCostNanos, monthly_limit_cost_nanos: limits.monthlyCostNanos }; if (typeof body.softBlocked === "boolean") update.soft_blocked = body.softBlocked;
 	const keyStateChanged = ["status", "soft_blocked", "expires_at"].some((field) => field in update);
 	if (keyStateChanged && isUsableKey({ ...loaded.key, ...update })) {

@@ -61,12 +61,24 @@ describe("key routes when the person asked to confirm first", () => {
 		["creating a management key", "POST", "/management-keys", { workspaceId: "workspace-1", name: "Ops", template: "read-only" }, "api_keys"],
 		["widening a management key", "PUT", "/management-keys/key-1", { template: "full-control" }, "api_keys"],
 		["deleting a management key", "DELETE", "/management-keys/key-1", undefined, "deletions"],
+		["turning a paused key back on", "PUT", "/keys/key-1", { paused: false }, "api_keys"],
+		["changing a key's limits", "PUT", "/keys/key-1", { limits: { dailyCostNanos: null } }, "api_keys"],
+		["changing a key's IP allowlist", "PUT", "/keys/key-1", { ipAllowlist: [] }, "api_keys"],
+		["changing limits on their own route", "PUT", "/keys/key-1/limits", { dailyCostNanos: 0 }, "api_keys"],
 	])("refuses %s until they confirm, and writes nothing", async (_label, method, path, body, action) => {
 		const response = await call(method, path, body);
 		expect(response.status).toBe(403);
 		expect(await response.json()).toMatchObject({ error: "step_up_required", action, methods: ["email"] });
 		expect(mocks.writes).toEqual([]);
 		expect(mocks.rpcCalls[0]).toEqual({ name: "step_up_required", args: { p_user_id: "user-1", p_workspace_id: "workspace-1", p_action: action } });
+	});
+
+	it("doesn't ask to rename or pause a key: both only make it safer", async () => {
+		for (const body of [{ name: "Renamed" }, { paused: true }]) {
+			mocks.rpcCalls.length = 0;
+			await call("PUT", "/keys/key-1", body);
+			expect(mocks.rpcCalls.map((entry) => entry.name)).not.toContain("step_up_required");
+		}
 	});
 
 	it("asks accounts with an authenticator app for it, and never checks an emailed code", async () => {
