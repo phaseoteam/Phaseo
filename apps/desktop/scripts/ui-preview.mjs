@@ -270,7 +270,7 @@ app.whenReady().then(async () => {
 	// Chat polish: Ask in side chat, Connect a provider, send and next, big files and Add to chat.
 	const wait = "const wait = ms => new Promise(r => setTimeout(r, ms));";
 	const selectReply = "const node = document.querySelector('[data-quote] p'); const range = document.createRange(); range.selectNodeContents(node); getSelection().removeAllRanges(); getSelection().addRange(range);";
-	const clickText = text => `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(text)})?.click();`;
+	const clickText = text => `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === ${javascriptLiteral(text)})?.click();`;
 	const bigFile = path.join(profile, "session-recording.mov");
 	writeFileSync(bigFile, Buffer.alloc(11 * 1024 * 1024));
 	Object.assign(states, {
