@@ -357,7 +357,10 @@ function applyStoredImageParams(schema: ImageModelSchema, paramsById: Capability
 		next.defaultBackground = stringDefault(specs.background, backgrounds);
 	}
 
-	const formats = stringOptions(specs.output_format);
+	// GPT Image's SVG output needs an `svg` object naming a text model to write the SVG,
+	// which the room has no setting for, so it is not offered there. Nano Banana 3 writes
+	// SVG itself and stores no `svg` parameter.
+	const formats = stringOptions(specs.output_format).filter((format) => format !== "svg" || !specs.svg?.supported);
 	if (formats.length > 0) {
 		next.outputFormatOptions = formats;
 		next.defaultOutputFormat = stringDefault(specs.output_format, formats);

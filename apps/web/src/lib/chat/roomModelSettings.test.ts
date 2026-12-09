@@ -217,6 +217,19 @@ describe("roomModelSettings", () => {
 		});
 	});
 
+	it("does not offer SVG where it needs an svg author model", () => {
+		const modelId = "openai/gpt-image-2.6-flare";
+		const params = {
+			"image.generate": {
+				output_format: { type: "string", values: ["png", "jpeg", "webp", "gif", "svg"] },
+				svg: { type: "object", when: [{ if: { output_format: ["png", "jpeg", "webp", "gif"] }, supported: false }] },
+			},
+		};
+		expect(getImageModelSchema(modelId, params).outputFormatOptions).toEqual(["png", "jpeg", "webp", "gif"]);
+		expect(buildImageRequestOptions(modelId, { ...getDefaultImageRoomParams(modelId, params), outputFormat: "svg" }, params))
+			.not.toHaveProperty("output_format");
+	});
+
 	it("clamps image count to model max", () => {
 		const params = getDefaultImageRoomParams("openai/dall-e-3");
 		const request = buildImageRequestOptions("openai/dall-e-3", {
