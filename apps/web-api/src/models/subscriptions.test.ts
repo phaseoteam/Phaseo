@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
-import { fetchRelatedPlans, fetchSubscriptionCatalogue, fetchSubscriptionPlansForModels, mergeOrderedPlanLists, subscriptionPayload } from "./subscriptions";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fetchRelatedPlans, fetchSubscriptionCatalogue, fetchSubscriptionPlansForModels, mergeOrderedPlanLists, sharedSubscriptionCatalogue, subscriptionPayload } from "./subscriptions";
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("structured subscription payload", () => {
 	it("preserves offer identity, composite charges, allowances and model access", () => {
@@ -102,5 +104,36 @@ describe("related plans", () => {
 		expect(related.map((plan) => [plan.plan_id, plan.monthly_price_usd, plan.account_price_usd, plan.seat_price_usd, plan.usage.length])).toEqual([["pro", 25, 0, 25, 1], ["ultra", 200, 200, 0, 0], ["ent", null, null, null, 0]]);
 		expect(rpc).toHaveBeenCalledWith("get_v2_subscription_monthly_price_details", { p_lab_slug: "lab" });
 		expect(usageFilter).toHaveBeenCalledWith("lab_slug", "lab");
+	});
+});
+
+describe("shared subscription catalogue", () => {
+	const env = { ENV: "development" as const, SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "key" };
+
+	it("serves a catalogue without usage when usage fails, but never keeps it under the digest", async () => {
+		const store = new Map<string, string>();
+		vi.stubGlobal("caches", { default: {
+			match: async (key: string) => store.has(key) ? new Response(store.get(key)) : undefined,
+			put: async (key: string, response: Response) => { store.set(key, await response.text()); },
+		} });
+		let usageUp = false;
+		let catalogueReads = 0;
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url.includes("/rpc/get_public_payload_digest")) return Response.json("d".repeat(32));
+			if (url.includes("/rpc/get_v2_subscription_model_usage")) return usageUp
+				? Response.json([{ plan_uuid: "plan", model_slug: "lab/model", scenario: "standard", monthly_tokens: 1000 }])
+				: Response.json({ message: "down" }, { status: 500 });
+			catalogueReads += 1;
+			return Response.json([{ plan_uuid: "plan", plan_id: "pro", offers: [], models: [] }]);
+		}));
+
+		expect((await sharedSubscriptionCatalogue(env, undefined, "lab/model"))[0].usage).toEqual([]);
+		expect([...store.keys()].some((key) => key.includes("/digest-payload/"))).toBe(false);
+
+		usageUp = true;
+		expect((await sharedSubscriptionCatalogue(env, undefined, "lab/model"))[0].usage).toEqual([expect.objectContaining({ monthly_tokens: 1000 })]);
+		expect((await sharedSubscriptionCatalogue(env, undefined, "lab/model"))[0].usage).toHaveLength(1);
+		expect(catalogueReads).toBe(2);
 	});
 });

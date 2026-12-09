@@ -836,12 +836,10 @@ export default function GuardrailEditorPageClient(props: {
 		let count = 0;
 		if (!form.privacyEnablePaidMayTrain) count += 1;
 		if (!form.privacyEnableFreeMayTrain) count += 1;
-		if (!form.privacyEnableFreeMayPublishPrompts) count += 1;
 		if (!form.privacyEnableInputOutputLogging) count += 1;
 		if (form.privacyZdrOnly) count += 1;
 		return count;
 	}, [
-		form.privacyEnableFreeMayPublishPrompts,
 		form.privacyEnableFreeMayTrain,
 		form.privacyEnableInputOutputLogging,
 		form.privacyEnablePaidMayTrain,

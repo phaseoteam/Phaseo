@@ -3700,6 +3700,7 @@
 			"maybe": "Wahrscheinlich",
 			"unknown": "Unbestätigt"
 		},
+		"uncheckedPolicyNote": "Phaseo hat diese Richtlinie noch nicht geprüft. Daher wird diese Route übersprungen, sobald eine Datenschutzeinstellung aktiv ist.",
 		"contract": {
 			"none": "Keiner vermerkt",
 			"customer": "Kundenvereinbarung",

@@ -132,6 +132,8 @@ export interface ProviderModelDataPolicy {
     trainingPolicy?: string | null;
     termsOfServiceUrl?: string | null;
     requirements?: { contract_mode: string; account_settings: Array<{ id: string; description: string; documentation_url: string }> } | null;
+    /** Set on admin route pins; overrides the provider's contract for this route. */
+    contractMode?: string | null;
     zeroDataRetention?: boolean | null;
     tier?: string | null;
     confidence?: string | null;

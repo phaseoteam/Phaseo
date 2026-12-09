@@ -3700,6 +3700,7 @@
 			"maybe": "可能",
 			"unknown": "未核实"
 		},
+		"uncheckedPolicyNote": "Phaseo 尚未核实此政策，因此只要开启任何隐私设置，就会跳过此路由。",
 		"contract": {
 			"none": "未注明",
 			"customer": "客户协议",

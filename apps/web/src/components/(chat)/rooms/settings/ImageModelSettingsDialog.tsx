@@ -185,6 +185,10 @@ export function ImageModelSettingsDialog({
 		if (typeof option.value === "boolean") return option.value ? t("mediaStudio.optionOn") : t("mediaStudio.optionOff");
 		return String(option.value);
 	};
+	const defaultOptionLabel = (field: ImageExtraField) =>
+		field.defaultValue === undefined
+			? t("mediaStudio.outputFormatDefault")
+			: `${t("mediaStudio.outputFormatDefault")} (${optionLabel({ value: field.defaultValue })})`;
 	const defaultHint = (field: ImageExtraField) =>
 		field.defaultValue === undefined || typeof field.defaultValue === "boolean"
 			? t("mediaStudio.outputFormatDefault")
@@ -272,7 +276,9 @@ export function ImageModelSettingsDialog({
 							onValueChange={(value) => onUpdateParams({ background: value })}
 						>
 							<SelectTrigger>
-								<SelectValue placeholder={t("selectBackground")} />
+								<SelectValue placeholder={t("selectBackground")}>
+									{backgroundLabel(normalizedParams.background)}
+								</SelectValue>
 							</SelectTrigger>
 							<SelectContent>
 								{allowed.background.map((background) => (
@@ -292,7 +298,11 @@ export function ImageModelSettingsDialog({
 							onValueChange={(value) => onUpdateParams({ outputFormat: value === "default" ? "" : value })}
 						>
 							<SelectTrigger>
-								<SelectValue placeholder={t("selectOutputFormat")} />
+								<SelectValue placeholder={t("selectOutputFormat")}>
+									{normalizedParams.outputFormat
+										? normalizedParams.outputFormat.toUpperCase()
+										: t("mediaStudio.outputFormatDefault")}
+								</SelectValue>
 							</SelectTrigger>
 							<SelectContent>
 								{schema.defaultOutputFormat ? null : (
@@ -331,14 +341,14 @@ export function ImageModelSettingsDialog({
 									}}
 								>
 									<SelectTrigger id={id}>
-										<SelectValue />
+										<SelectValue>
+											{value === undefined
+												? defaultOptionLabel(field)
+												: optionLabel(field.options.find((option) => String(option.value) === String(value)) ?? { value })}
+										</SelectValue>
 									</SelectTrigger>
 									<SelectContent>
-										<SelectItem value="default">
-											{field.defaultValue === undefined
-												? t("mediaStudio.outputFormatDefault")
-												: `${t("mediaStudio.outputFormatDefault")} (${optionLabel({ value: field.defaultValue })})`}
-										</SelectItem>
+										<SelectItem value="default">{defaultOptionLabel(field)}</SelectItem>
 										{field.options.map((option) => (
 											<SelectItem key={String(option.value)} value={String(option.value)}>
 												{optionLabel(option)}
