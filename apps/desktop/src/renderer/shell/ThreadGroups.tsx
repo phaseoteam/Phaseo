@@ -179,18 +179,19 @@ export function GroupSnoozeDialog() {
 	return <CustomSnoozeDialog open={Boolean(ids)} onOpenChange={open => { if (!open) openGroupSnooze(undefined); }} onSnooze={until => void (async () => { for (const task of tasks) await thread.snooze(task, until); })()} />;
 }
 
+/** Corner radius of a group line's elbow, in px. */
+const elbow = 6;
 /**
- * The tree lines joining a group's chats to its heading: a rail down the left with a branch out to each chat's title.
- * Each row draws its own part, the rail bridging the gap to the next row and the branch starting past the rail,
- * so no two lines overlap (a doubled translucent line shows as a bright spot). The last chat's branch is an elbow.
+ * The tree lines joining a group's chats to its heading: a rail down the left with a rounded elbow out to each chat's
+ * title. Each row draws its own part. Above the last chat, the rail carries on from where the elbow starts to curve,
+ * down across the gap to the next row. The colour is solid, so where the rail and an elbow meet there's no bright spot.
  * `branch` is how far down the row the title's middle sits.
  */
 export function GroupConnector({ last, branch = "50%" }: { last: boolean; branch?: string }) {
-	const line = "pointer-events-none absolute border-muted-foreground/45";
-	if (last) return <span aria-hidden className={cn(line, "left-4 top-0 w-3 rounded-bl-[5px] border-b border-l")} style={{ height: branch }} />;
+	const line = "pointer-events-none absolute border-[color-mix(in_oklch,var(--muted-foreground)_45%,var(--sidebar))]";
 	return <>
-		<span aria-hidden className={cn(line, "left-4 top-0 -bottom-0.5 border-l")} />
-		<span aria-hidden className={cn(line, "left-[17px] w-[11px] border-t")} style={{ top: branch }} />
+		<span aria-hidden className={cn(line, "left-4 top-0 w-3 border-b border-l")} style={{ height: branch, borderBottomLeftRadius: elbow }} />
+		{!last && <span aria-hidden className={cn(line, "left-4 -bottom-0.5 border-l")} style={{ top: `calc(${branch} - ${elbow}px)` }} />}
 	</>;
 }
 
