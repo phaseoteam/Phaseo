@@ -299,6 +299,8 @@
 		"cardView": "卡片视图",
 		"lifecycleEndOfLife": "已停止支持",
 		"lifecycleDeprecated": "已弃用",
+		"byokOnly": "仅 BYOK",
+		"byokOnlyTitle": "访问受限。可使用你自己的提供商密钥在 Phaseo 上使用。",
 		"tableView": "表格视图",
 		"searchPlaceholder": "搜索模型...",
 		"allModels": "所有模型",
@@ -526,6 +528,8 @@
 				"previewDescription": "该模型以预览版形式发布。在正式开放前，其可用性、行为和价格可能会变化。",
 				"limitedAccessTitle": "访问受限的模型",
 				"limitedAccessDescription": "已知该模型存在，但仅限特定客户、可信合作伙伴或私有预览计划访问。它不会通过公开路由普遍提供。",
+				"byokOnlyTitle": "访问受限，可使用你自己的密钥",
+				"byokOnlyDescription": "开发者仅向获批组织开放此模型。如果你的组织已获批，可以使用你自己的提供商密钥在 Phaseo 上使用。<link>添加提供商密钥</link>",
 				"deprecatedTitle": "已弃用模型",
 				"deprecatedDescription": "该模型已被标记为弃用，并可能很快停止服务。如果你正在使用它，请考虑迁移到更新的模型。",
 				"retiredTitle": "已退役模型",
@@ -1519,6 +1523,7 @@
 			"zeroDataRetention": "零数据保留",
 			"policyTiers": {
 				"private": "隐私保护",
+				"safety": "仅安全留存",
 				"logs": "保留日志",
 				"trains": "用于训练",
 				"mixed": "因映射而异",
@@ -1526,6 +1531,7 @@
 			},
 			"policySummaries": {
 				"private": "没有资料表明此路由会用于提供商训练或持久保存提示内容。",
+				"safety": "提供商仅为安全和滥用检查在有限时间内保留提示，且不会用其训练模型。",
 				"logs": "提供商可能保留提示内容或请求日志，但没有已知信息表明会将其用于训练。",
 				"trains": "提供商可能会使用提示内容或输出结果来训练或改进模型。",
 				"mixed": "数据政策因提供商/模型映射而异。",
@@ -1780,6 +1786,7 @@
 		"sortMostFreeModels": "按免费模型数量排序",
 		"sortNameAscending": "按名称排序（A–Z）",
 		"dataPolicyPrivate": "私有",
+		"dataPolicySafety": "仅安全留存",
 		"dataPolicyLogs": "记录日志",
 		"dataPolicyTrains": "用于训练",
 		"yes": "是",
@@ -3700,6 +3707,7 @@
 			"maybe": "可能",
 			"unknown": "未核实"
 		},
+		"uncheckedPolicyNote": "Phaseo 尚未核实此政策，因此只要开启任何隐私设置，就会跳过此路由。",
 		"contract": {
 			"none": "未注明",
 			"customer": "客户协议",

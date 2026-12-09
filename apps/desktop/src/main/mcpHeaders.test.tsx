@@ -61,7 +61,29 @@ describe("MCP header secrets", () => {
 		}, true, factory as never);
 	});
 
-	it("refuses header values without secure storage", () => withRuntime(async runtime => {
+	it("keeps the old credentials when switching between HTTP and a local process fails", () => withRuntime(async (runtime, directory) => {
+		await runtime.mcp({ type: "save", connection: http, headers: { Authorization: token } });
+		const local: McpConnection = { id: http.id, name: "Remote", enabled: true, transport: "stdio", executable: process.execPath, arguments: [], secretEnvironment: ["API_KEY"] };
+		const unchanged = async () => {
+			expect(runtime.store.getMcpConnections()).toEqual([http]);
+			expect(existsSync(path.join(directory, "credentials", `mcp-headers-${http.id}.credential`))).toBe(true);
+			expect((await runtime.resolvedMcpConnections())[0]).toMatchObject({ headers: { Authorization: token } });
+		};
+		// The vault refuses the new values.
+		const write = vi.spyOn(SecretVault.prototype, "set").mockRejectedValueOnce(new Error("disk full"));
+		await expect(runtime.mcp({ type: "save", connection: local, environment: { API_KEY: "local-value" } })).rejects.toThrow("disk full");
+		write.mockRestore(); await unchanged();
+		// The database refuses the new row after the values were written.
+		const store = vi.spyOn(runtime.store, "saveMcp").mockImplementationOnce(() => { throw new Error("database locked"); });
+		await expect(runtime.mcp({ type: "save", connection: local, environment: { API_KEY: "local-value" } })).rejects.toThrow("database locked");
+		store.mockRestore(); await unchanged();
+		// A switch that is saved leaves the old values behind.
+		await runtime.mcp({ type: "save", connection: local, environment: { API_KEY: "local-value" } });
+		expect(existsSync(path.join(directory, "credentials", `mcp-headers-${http.id}.credential`))).toBe(false);
+		expect((await runtime.resolvedMcpConnections())[0]).toMatchObject({ environment: { API_KEY: "local-value" } });
+	}));
+
+	it("refuses header values without secure storage",() => withRuntime(async runtime => {
 		await expect(runtime.mcp({ type: "save", connection: http, headers: { Authorization: token } })).rejects.toThrow("Secure credential storage is unavailable");
 		expect(runtime.store.getMcpConnections()).toEqual([]);
 		await runtime.mcp({ type: "save", connection: { ...http, secretHeaders: undefined } });
@@ -86,6 +108,6 @@ describe("MCP header secrets", () => {
 
 	it("shows saved header names without values", () => {
 		const html = renderToStaticMarkup(<HeaderFields value={[{ name: "Authorization", value: "", saved: true }, { name: "X-Team", value: "", saved: false }]} onChange={() => {}} />);
-		expect(html).toContain("Authorization"); expect(html).toContain("Saved · type to replace"); expect(html).toContain('type="password"');
+		expect(html).toContain("Authorization"); expect(html).toContain("Saved, type to replace"); expect(html).toContain('type="password"');
 	});
 });

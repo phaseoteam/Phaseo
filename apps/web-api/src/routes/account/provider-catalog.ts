@@ -266,7 +266,8 @@ async function assertPublicDns(hostname: string): Promise<void> {
 	if (!addresses.length || addresses.some(isPrivateHostname)) throw new Error("Catalog hostname must resolve only to public addresses.");
 }
 
-async function readLimitedBody(response: Response): Promise<Uint8Array> {
+/** Reads a response body, cancelling and throwing once it exceeds `maxBytes`. */
+export async function readLimitedBody(response: Response, maxBytes = MAX_BODY_BYTES): Promise<Uint8Array> {
 	if (!response.body) return new Uint8Array();
 	const reader = response.body.getReader();
 	const chunks: Uint8Array[] = [];
@@ -275,7 +276,7 @@ async function readLimitedBody(response: Response): Promise<Uint8Array> {
 		const { done, value } = await reader.read();
 		if (done) break;
 		total += value.byteLength;
-		if (total > MAX_BODY_BYTES) { await reader.cancel(); throw new Error("Catalog is larger than the 5 MB limit."); }
+		if (total > maxBytes) { await reader.cancel(); throw new Error(`Catalog is larger than the ${Math.round(maxBytes / 1024 / 1024)} MB limit.`); }
 		chunks.push(value);
 	}
 	const output = new Uint8Array(total);

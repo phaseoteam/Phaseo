@@ -225,7 +225,7 @@ export async function createStripeCheckoutResponse(
 			...checkoutLocale,
 			// Top-ups are charged in TOP_UP_CURRENCY only; the webhook credits no other currency.
 			adaptive_pricing: { enabled: false },
-			payment_method_types: ["card", "link"],
+			allowed_payment_method_types: ["card", "link"],
 			payment_method_options: {
 				card: {
 					request_three_d_secure: "automatic",
@@ -310,7 +310,7 @@ export async function createStripeCheckoutResponse(
 			...checkoutLocale,
 			// Top-ups are charged in TOP_UP_CURRENCY only; the webhook credits no other currency.
 			adaptive_pricing: { enabled: false },
-			payment_method_types: ["card", "link"],
+			allowed_payment_method_types: ["card", "link"],
 			payment_method_options: {
 				card: { request_three_d_secure: "automatic" },
 			},
@@ -387,7 +387,7 @@ export async function createStripeCheckoutResponse(
 		const session = await stripe.checkout.sessions.create({
 			mode: "setup",
 			...checkoutLocale,
-			payment_method_types: ["card", "link"],
+			allowed_payment_method_types: ["card", "link"],
 			customer: customerId,
 			success_url: successUrl,
 			cancel_url: cancelUrl,

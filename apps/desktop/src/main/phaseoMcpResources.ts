@@ -1,4 +1,4 @@
-import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import type { Client } from "@modelcontextprotocol/client";
 import { defineTool, type AgentTool } from "@phaseo/agent-sdk";
 import { nativeMcpName, type McpConnection } from "../shared/mcp";
 import { McpCallBudget } from "./mcpCallBudget";
@@ -18,7 +18,7 @@ export function phaseoMcpResourceTools(client: Client, connection: McpConnection
     const budget = new McpCallBudget(); budgetState.active.add(budget); if (budgetState.waiting()) budget.pause();
     try {
      const options = { signal: AbortSignal.any([signal, ...(context.signal ? [context.signal] : []), budget.signal]), timeout: 2147483647 };
-     const result = reading ? await client.readResource({ uri: value as string }, options) : operation === "resources" ? await client.listResources(value ? { cursor: value as string } : {}, options) : await client.listResourceTemplates(value ? { cursor: value as string } : {}, options);
+     const result = reading ? await client.readResource({ uri: value as string }, options) : await client.request({ method: operation === "resources" ? "resources/list" : "resources/templates/list", params: value ? { cursor: value as string } : {} }, options); // One page: the list helpers walk every page without a cursor.
      if (Buffer.byteLength(JSON.stringify(result), "utf8") > 1000000) throw Error("MCP resource result exceeds the 1 MB limit.");
      if (!reading) {
       const page = result as { resources?: unknown[]; resourceTemplates?: unknown[]; nextCursor?: string };

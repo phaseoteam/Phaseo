@@ -1,4 +1,4 @@
-import type { GetPromptResult } from "@modelcontextprotocol/sdk/types.js";
+import type { GetPromptResult } from "@modelcontextprotocol/client";
 export type McpPromptEntry = { connectionId: string; server: string; name: string; description: string; arguments: { name: string; description?: string; required?: boolean }[] };
 export type McpPromptCatalog = { prompts: McpPromptEntry[] };
 export type McpPromptPreview = { server: string; name: string; description?: string; messages: GetPromptResult["messages"]; text?: string; imageCount?: number; insertionError?: string };

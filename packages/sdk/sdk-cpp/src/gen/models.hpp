@@ -1920,6 +1920,8 @@ struct Guardrail {
 	std::optional<bool> privacy_enable_free_may_train;
 	std::optional<bool> privacy_enable_input_output_logging;
 	std::optional<bool> privacy_enable_paid_may_train;
+	std::optional<bool> privacy_enable_safety_retention;
+	std::optional<bool> privacy_zdr_allow_safety_retention;
 	std::optional<bool> privacy_zdr_only;
 	std::optional<std::any> prompt_injection_action;
 	std::optional<bool> prompt_injection_enabled;
@@ -1943,6 +1945,8 @@ struct GuardrailCreateRequest {
 	std::optional<bool> privacyEnableFreeMayTrain;
 	std::optional<bool> privacyEnableInputOutputLogging;
 	std::optional<bool> privacyEnablePaidMayTrain;
+	std::optional<bool> privacyEnableSafetyRetention;
+	std::optional<bool> privacyZdrAllowSafetyRetention;
 	std::optional<bool> privacyZdrOnly;
 	std::any promptInjectionAction;
 	std::optional<bool> promptInjectionEnabled;
@@ -2024,6 +2028,8 @@ struct GuardrailPolicyInput {
 	std::optional<bool> privacyEnableFreeMayTrain;
 	std::optional<bool> privacyEnableInputOutputLogging;
 	std::optional<bool> privacyEnablePaidMayTrain;
+	std::optional<bool> privacyEnableSafetyRetention;
+	std::optional<bool> privacyZdrAllowSafetyRetention;
 	std::optional<bool> privacyZdrOnly;
 	std::any promptInjectionAction;
 	std::optional<bool> promptInjectionEnabled;
@@ -2053,6 +2059,8 @@ struct GuardrailUpdateRequest {
 	std::optional<bool> privacyEnableFreeMayTrain;
 	std::optional<bool> privacyEnableInputOutputLogging;
 	std::optional<bool> privacyEnablePaidMayTrain;
+	std::optional<bool> privacyEnableSafetyRetention;
+	std::optional<bool> privacyZdrAllowSafetyRetention;
 	std::optional<bool> privacyZdrOnly;
 	std::any promptInjectionAction;
 	std::optional<bool> promptInjectionEnabled;
@@ -4926,6 +4934,8 @@ struct WorkspaceSettings {
 	std::optional<bool> privacy_enable_free_may_train;
 	std::optional<bool> privacy_enable_input_output_logging;
 	std::optional<bool> privacy_enable_paid_may_train;
+	std::optional<bool> privacy_enable_safety_retention;
+	std::optional<bool> privacy_zdr_allow_safety_retention;
 	std::optional<bool> privacy_zdr_only;
 	std::optional<bool> provider_restriction_enforce_allowed;
 	std::optional<std::any> provider_restriction_mode;
@@ -4955,6 +4965,8 @@ struct WorkspaceSettingsUpdateRequest {
 	std::optional<bool> privacy_enable_free_may_train;
 	std::optional<bool> privacy_enable_input_output_logging;
 	std::optional<bool> privacy_enable_paid_may_train;
+	std::optional<bool> privacy_enable_safety_retention;
+	std::optional<bool> privacy_zdr_allow_safety_retention;
 	std::optional<bool> privacy_zdr_only;
 	std::optional<bool> provider_restriction_enforce_allowed;
 	std::any provider_restriction_mode;

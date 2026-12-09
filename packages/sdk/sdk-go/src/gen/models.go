@@ -2659,6 +2659,8 @@ type Guardrail struct {
 	PrivacyEnableFreeMayTrain *bool `json:"privacy_enable_free_may_train,omitempty"`
 	PrivacyEnableInputOutputLogging *bool `json:"privacy_enable_input_output_logging,omitempty"`
 	PrivacyEnablePaidMayTrain *bool `json:"privacy_enable_paid_may_train,omitempty"`
+	PrivacyEnableSafetyRetention *bool `json:"privacy_enable_safety_retention,omitempty"`
+	PrivacyZdrAllowSafetyRetention *bool `json:"privacy_zdr_allow_safety_retention,omitempty"`
 	PrivacyZdrOnly *bool `json:"privacy_zdr_only,omitempty"`
 	PromptInjectionAction *string `json:"prompt_injection_action,omitempty"`
 	PromptInjectionEnabled *bool `json:"prompt_injection_enabled,omitempty"`
@@ -2682,6 +2684,8 @@ type GuardrailCreateRequest struct {
 	PrivacyEnableFreeMayTrain *bool `json:"privacyEnableFreeMayTrain,omitempty"`
 	PrivacyEnableInputOutputLogging *bool `json:"privacyEnableInputOutputLogging,omitempty"`
 	PrivacyEnablePaidMayTrain *bool `json:"privacyEnablePaidMayTrain,omitempty"`
+	PrivacyEnableSafetyRetention *bool `json:"privacyEnableSafetyRetention,omitempty"`
+	PrivacyZdrAllowSafetyRetention *bool `json:"privacyZdrAllowSafetyRetention,omitempty"`
 	PrivacyZdrOnly *bool `json:"privacyZdrOnly,omitempty"`
 	PromptInjectionAction *string `json:"promptInjectionAction,omitempty"`
 	PromptInjectionEnabled *bool `json:"promptInjectionEnabled,omitempty"`
@@ -2763,6 +2767,8 @@ type GuardrailPolicyInput struct {
 	PrivacyEnableFreeMayTrain *bool `json:"privacyEnableFreeMayTrain,omitempty"`
 	PrivacyEnableInputOutputLogging *bool `json:"privacyEnableInputOutputLogging,omitempty"`
 	PrivacyEnablePaidMayTrain *bool `json:"privacyEnablePaidMayTrain,omitempty"`
+	PrivacyEnableSafetyRetention *bool `json:"privacyEnableSafetyRetention,omitempty"`
+	PrivacyZdrAllowSafetyRetention *bool `json:"privacyZdrAllowSafetyRetention,omitempty"`
 	PrivacyZdrOnly *bool `json:"privacyZdrOnly,omitempty"`
 	PromptInjectionAction *string `json:"promptInjectionAction,omitempty"`
 	PromptInjectionEnabled *bool `json:"promptInjectionEnabled,omitempty"`
@@ -2792,6 +2798,8 @@ type GuardrailUpdateRequest struct {
 	PrivacyEnableFreeMayTrain *bool `json:"privacyEnableFreeMayTrain,omitempty"`
 	PrivacyEnableInputOutputLogging *bool `json:"privacyEnableInputOutputLogging,omitempty"`
 	PrivacyEnablePaidMayTrain *bool `json:"privacyEnablePaidMayTrain,omitempty"`
+	PrivacyEnableSafetyRetention *bool `json:"privacyEnableSafetyRetention,omitempty"`
+	PrivacyZdrAllowSafetyRetention *bool `json:"privacyZdrAllowSafetyRetention,omitempty"`
 	PrivacyZdrOnly *bool `json:"privacyZdrOnly,omitempty"`
 	PromptInjectionAction *string `json:"promptInjectionAction,omitempty"`
 	PromptInjectionEnabled *bool `json:"promptInjectionEnabled,omitempty"`
@@ -6696,6 +6704,8 @@ type WorkspaceSettings struct {
 	PrivacyEnableFreeMayTrain *bool `json:"privacy_enable_free_may_train,omitempty"`
 	PrivacyEnableInputOutputLogging *bool `json:"privacy_enable_input_output_logging,omitempty"`
 	PrivacyEnablePaidMayTrain *bool `json:"privacy_enable_paid_may_train,omitempty"`
+	PrivacyEnableSafetyRetention *bool `json:"privacy_enable_safety_retention,omitempty"`
+	PrivacyZdrAllowSafetyRetention *bool `json:"privacy_zdr_allow_safety_retention,omitempty"`
 	PrivacyZdrOnly *bool `json:"privacy_zdr_only,omitempty"`
 	ProviderRestrictionEnforceAllowed *bool `json:"provider_restriction_enforce_allowed,omitempty"`
 	ProviderRestrictionMode *interface{} `json:"provider_restriction_mode,omitempty"`
@@ -6725,6 +6735,8 @@ type WorkspaceSettingsUpdateRequest struct {
 	PrivacyEnableFreeMayTrain *bool `json:"privacy_enable_free_may_train,omitempty"`
 	PrivacyEnableInputOutputLogging *bool `json:"privacy_enable_input_output_logging,omitempty"`
 	PrivacyEnablePaidMayTrain *bool `json:"privacy_enable_paid_may_train,omitempty"`
+	PrivacyEnableSafetyRetention *bool `json:"privacy_enable_safety_retention,omitempty"`
+	PrivacyZdrAllowSafetyRetention *bool `json:"privacy_zdr_allow_safety_retention,omitempty"`
 	PrivacyZdrOnly *bool `json:"privacy_zdr_only,omitempty"`
 	ProviderRestrictionEnforceAllowed *bool `json:"provider_restriction_enforce_allowed,omitempty"`
 	ProviderRestrictionMode *string `json:"provider_restriction_mode,omitempty"`

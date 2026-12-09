@@ -733,6 +733,122 @@ describe("buildProviderSections", () => {
 		]);
 	});
 
+	test("skips scheduled prices that repeat the current price", () => {
+		const provider = makeProviderPricing();
+		const search = {
+			...provider.pricing_rules[0]!,
+			id: "web-search-free-window",
+			meter: "native_web_search_requests",
+			unit: "request",
+			unit_size: 1_000,
+			price_per_unit: 2.5,
+			effective_from: "2026-12-08T00:00:00.000Z",
+			effective_to: "2026-12-16T08:00:00.000Z",
+			match: [],
+		};
+		provider.pricing_rules = [search, {
+			...search,
+			id: "web-search-v2",
+			effective_from: "2026-12-16T08:00:00.000Z",
+			effective_to: "2027-01-01T00:00:00.000Z",
+		}, {
+			...search,
+			id: "web-search-v3",
+			price_per_unit: 3,
+			effective_from: "2027-01-01T00:00:00.000Z",
+			effective_to: null,
+		}];
+
+		const sections = buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z"));
+		expect(sections.upcomingChanges).toEqual([
+			expect.objectContaining({
+				price: 3,
+				currentPrice: 2.5,
+				effectiveFrom: "2027-01-01T00:00:00.000Z",
+				trend: "up",
+			}),
+		]);
+
+		provider.pricing_rules = [search, {
+			...search,
+			id: "web-search-v2-priority",
+			priority: 200,
+			effective_from: "2026-12-16T08:00:00.000Z",
+			effective_to: null,
+		}, {
+			...search,
+			id: "web-search-v2-fallback",
+			priority: 100,
+			price_per_unit: 4,
+			effective_from: "2026-12-16T08:00:00.000Z",
+			effective_to: null,
+		}];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toBeUndefined();
+
+		const peak = (price: number) => [{ timezone: "UTC", start_time: "12:00", end_time: "16:00", price_per_unit: price }];
+		provider.pricing_rules = [
+			{ ...search, time_windows: peak(3) },
+			{ ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null, time_windows: peak(4) },
+		];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toEqual([expect.objectContaining({ price: 2.5, currentPrice: 2.5, trend: "flat" })]);
+
+		// An app-only promotion at the new price does not hide a general change.
+		provider.pricing_rules = [
+			{ ...search, price_per_unit: 5 },
+			{ ...search, id: "web-search-app-promo", priority: 200, match: [{ op: "eq", path: "client_id", value: "claude-code" }] },
+			{ ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null },
+		];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toEqual([expect.objectContaining({ price: 2.5, effectiveFrom: "2026-12-16T08:00:00.000Z" })]);
+
+		// Window prices stored as strings still match.
+		provider.pricing_rules = [
+			{ ...search, time_windows: peak(3) },
+			{ ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null, time_windows: [{ ...peak(3)[0]!, price_per_unit: "3" }] },
+		];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toBeUndefined();
+
+		// A window that becomes free is a change from a window with no price.
+		provider.pricing_rules = [
+			{ ...search, time_windows: [{ ...peak(3)[0]!, price_per_unit: null }] },
+			{ ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null, time_windows: peak(0) },
+		];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toEqual([expect.objectContaining({ effectiveFrom: "2026-12-16T08:00:00.000Z" })]);
+
+		// A still-active higher-priority rule outranks a later lower-priority one.
+		provider.pricing_rules = [search, {
+			...search,
+			id: "web-search-v2-priority",
+			priority: 200,
+			effective_from: "2026-12-16T08:00:00.000Z",
+			effective_to: null,
+		}, {
+			...search,
+			id: "web-search-v3-fallback",
+			priority: 100,
+			price_per_unit: 3,
+			effective_from: "2027-01-01T00:00:00.000Z",
+			effective_to: null,
+		}];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toBeUndefined();
+
+		provider.pricing_rules = [search, { ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null }];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toBeUndefined();
+	});
+
 	test("keeps conditional character prices in the detailed rules", () => {
 		const provider = makeProviderPricing();
 		provider.provider_models[0] = { ...provider.provider_models[0]!, endpoint: "audio.speech" };

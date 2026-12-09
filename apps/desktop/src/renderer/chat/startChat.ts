@@ -2,6 +2,7 @@ import type { Harness, Task, WorkspaceApi, WorkspaceCommand } from "../../shared
 import type { NativeAction } from "../../shared/nativeActions";
 import type { WorkspaceOverview } from "../../shared/workspaceOverview";
 import { attachmentsOnlyText } from "./MessageAttachments";
+import { writeTaskDraft } from "./taskDrafts";
 import { rememberModel, type ModelSelection } from "../lib/modelPreferences";
 
 export type StartChat = {
@@ -55,14 +56,7 @@ export async function startChat(api: WorkspaceApi, command: (value: WorkspaceCom
 	// A failed first send leaves the message in the new chat's composer so it can be retried.
 	const sent = await command({ type: "send", id, text, attachments,
 		...(input.threadReferences?.length ? { threadReferences: input.threadReferences } : {}), ...(input.githubReferences?.length ? { githubReferences: input.githubReferences } : {}), ...(input.nativeAction ? { nativeAction: input.nativeAction } : {}) });
-	if (!sent && input.text.trim()) keepDraft(id, input.text);
+	if (!sent && input.text.trim()) writeTaskDraft(id, input.text);
 	return id;
 }
 
-/** Writes the draft the chat's composer reads when it opens (see useTaskDraft). */
-function keepDraft(id: string, text: string) {
-	try {
-		const drafts = JSON.parse(window.localStorage.getItem("phaseo.desktop.messageDrafts") ?? "{}") as Record<string, string>;
-		window.localStorage.setItem("phaseo.desktop.messageDrafts", JSON.stringify({ ...drafts, [id]: text }));
-	} catch { /* The error banner still reports the failure when storage is unavailable. */ }
-}

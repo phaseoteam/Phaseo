@@ -89,7 +89,7 @@ function MessageImage({ src, alt }: { src?: string; alt?: string }) {
 		<button type="button" className="message-image" aria-label={`Open image: ${label}`} onClick={event => open(event.currentTarget)}>
 			<img data-message-image="" data-href={source?.kind === "direct" && src?.startsWith("https:") ? src : undefined} src={shown} alt={label} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
 		</button>
-		{viewer && <ImageViewer images={viewer.images} index={viewer.index} onClose={() => setViewer(undefined)} />}
+		{viewer && <ImageViewer images={viewer.images} index={viewer.index} addToChat onClose={() => setViewer(undefined)} />}
 	</>;
 }
 

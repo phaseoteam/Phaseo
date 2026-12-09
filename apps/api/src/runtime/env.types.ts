@@ -138,6 +138,9 @@ export type GatewayBindings = {
     AKASHML_BASE_URL?: string;
     /** JSON object of provider key name -> key, read when the named binding is unset (see runtime/provider-key-bundle.ts). */
     GATEWAY_PROVIDER_KEYS?: string;
+    /** Further bundle parts, used when one secret's 5 KB limit is not enough. */
+    GATEWAY_PROVIDER_KEYS_2?: string;
+    GATEWAY_PROVIDER_KEYS_3?: string;
     PRIMALABS_API_KEY?: string;
     PRIMALABS_BASE_URL?: string;
     LG_EXAONE_PLATFORM?: string;

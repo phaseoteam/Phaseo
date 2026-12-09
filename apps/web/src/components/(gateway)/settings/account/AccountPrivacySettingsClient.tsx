@@ -114,6 +114,8 @@ export default function AccountPrivacySettingsClient({
 					privacyEnableFreeMayTrain: policy.privacyEnableFreeMayTrain,
 					privacyEnableInputOutputLogging: policy.privacyEnableInputOutputLogging,
 					privacyZdrOnly: policy.privacyZdrOnly,
+					privacyEnableSafetyRetention: policy.privacyEnableSafetyRetention,
+					privacyZdrAllowSafetyRetention: policy.privacyZdrAllowSafetyRetention,
 				}),
 				...(section === "privacy" && logStorage ? {
 					ioLoggingEnabled: logStorage.enabled,
@@ -219,7 +221,9 @@ export default function AccountPrivacySettingsClient({
 				<SettingRow disabled={editingDisabled} title={s("Allow paid routes that may train")} description={s("phrasePermitPaidRoutesWhoseProviderMayUsePromptsOrCompletionsForTraining")} checked={policy.privacyEnablePaidMayTrain} onCheckedChange={(value) => set("privacyEnablePaidMayTrain", value)} />
 				<SettingRow disabled={editingDisabled} title={s("Allow free routes that may train")} description={s("phrasePermitFreeRoutesWhoseProviderMayUsePromptsOrCompletionsForTraining")} checked={policy.privacyEnableFreeMayTrain} onCheckedChange={(value) => set("privacyEnableFreeMayTrain", value)} />
 				<SettingRow disabled={editingDisabled} title={s("Allow prompt logging")} description={s("phrasePermitProvidersThatMayRetainPromptsButDoNotUseThemForTraining")} checked={policy.privacyEnableInputOutputLogging} onCheckedChange={(value) => set("privacyEnableInputOutputLogging", value)} />
+				<SettingRow disabled={editingDisabled} title={s("Allow safety-only retention")} description={s("phrasePermitProvidersThatKeepPromptsOnlyForSafetyChecks")} checked={policy.privacyEnableSafetyRetention} onCheckedChange={(value) => set("privacyEnableSafetyRetention", value)} />
 				<SettingRow disabled={editingDisabled} title={s("Require zero data retention")} description={s("phraseOnlyRouteRequestsWhereTheSelectedCapabilityIsEligibleForZDR")} checked={policy.privacyZdrOnly} onCheckedChange={(value) => set("privacyZdrOnly", value)} />
+				{policy.privacyZdrOnly ? <SettingRow disabled={editingDisabled || !policy.privacyEnableSafetyRetention} title={s("Also allow safety-only retention")} description={s("phraseWithZdrOnlyAlsoAllowProvidersThatKeepPromptsOnlyForSafetyChecks")} checked={policy.privacyZdrAllowSafetyRetention && policy.privacyEnableSafetyRetention} onCheckedChange={(value) => set("privacyZdrAllowSafetyRetention", value)} /> : null}
 			</div>
 		</section> : null}
 		{section === "privacy" && logStorage ? <section className="border-t pt-8">

@@ -20427,6 +20427,14 @@ components:
         privacy_zdr_only:
           type: boolean
           nullable: true
+        privacy_enable_safety_retention:
+          type: boolean
+          nullable: true
+          description: Indica se rotas cujo provedor guarda os prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treina com eles (nível de política de dados `safety`) podem ser usadas. O padrão é true. Desativar o registro de prompts não exclui essas rotas; esta configuração, sim.
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          nullable: true
+          description: Quando o workspace ou um guardrail exige retenção zero, indica se rotas com política de dados `safety` confirmada também podem ser usadas. O padrão é false. Não tem efeito enquanto a retenção para segurança não for permitida. Uma solicitação que define `provider.require_zero_data_retention` continua recebendo apenas rotas com retenção zero.
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20500,6 +20508,12 @@ components:
           type: boolean
         privacy_zdr_only:
           type: boolean
+        privacy_enable_safety_retention:
+          type: boolean
+          description: Indica se rotas cujo provedor guarda os prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treina com eles (nível de política de dados `safety`) podem ser usadas. O padrão é true. Desativar o registro de prompts não exclui essas rotas; esta configuração, sim. Apps que entram com o Phaseo só podem definir isso como false.
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          description: Quando o workspace ou um guardrail exige retenção zero, indica se rotas com política de dados `safety` confirmada também podem ser usadas. O padrão é false. Não tem efeito enquanto a retenção para segurança não for permitida. Uma solicitação que define `provider.require_zero_data_retention` continua recebendo apenas rotas com retenção zero. Apps que entram com o Phaseo só podem definir isso como false.
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -27432,6 +27446,12 @@ components:
         privacyZdrOnly:
           type: boolean
           nullable: true
+        privacyEnableSafetyRetention:
+          type: boolean
+          description: Indica se rotas cujo provedor guarda os prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treina com eles (nível de política de dados `safety`) podem ser usadas. O padrão é true. Desativar o registro de prompts não exclui essas rotas; esta configuração, sim.
+        privacyZdrAllowSafetyRetention:
+          type: boolean
+          description: Quando o workspace ou um guardrail exige retenção zero, indica se rotas com política de dados `safety` confirmada também podem ser usadas. O padrão é false. Não tem efeito enquanto a retenção para segurança não for permitida. Uma solicitação que define `provider.require_zero_data_retention` continua recebendo apenas rotas com retenção zero.
         providerRestrictionMode:
           type: string
           enum:
@@ -27519,6 +27539,14 @@ components:
         privacy_zdr_only:
           type: boolean
           nullable: true
+        privacy_enable_safety_retention:
+          type: boolean
+          nullable: true
+          description: Indica se rotas cujo provedor guarda os prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treina com eles (nível de política de dados `safety`) podem ser usadas. O padrão é true. Desativar o registro de prompts não exclui essas rotas; esta configuração, sim.
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          nullable: true
+          description: Quando o workspace ou um guardrail exige retenção zero, indica se rotas com política de dados `safety` confirmada também podem ser usadas. O padrão é false. Não tem efeito enquanto a retenção para segurança não for permitida. Uma solicitação que define `provider.require_zero_data_retention` continua recebendo apenas rotas com retenção zero.
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27630,6 +27658,14 @@ components:
             privacy_zdr_only:
               type: boolean
               nullable: true
+            privacy_enable_safety_retention:
+              type: boolean
+              nullable: true
+              description: Indica se rotas cujo provedor guarda os prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treina com eles (nível de política de dados `safety`) podem ser usadas. O padrão é true. Desativar o registro de prompts não exclui essas rotas; esta configuração, sim.
+            privacy_zdr_allow_safety_retention:
+              type: boolean
+              nullable: true
+              description: Quando o workspace ou um guardrail exige retenção zero, indica se rotas com política de dados `safety` confirmada também podem ser usadas. O padrão é false. Não tem efeito enquanto a retenção para segurança não for permitida. Uma solicitação que define `provider.require_zero_data_retention` continua recebendo apenas rotas com retenção zero.
             provider_restriction_mode:
               type: string
               nullable: true

@@ -299,6 +299,8 @@
 		"cardView": "カード表示",
 		"lifecycleEndOfLife": "提供終了",
 		"lifecycleDeprecated": "非推奨",
+		"byokOnly": "BYOKのみ",
+		"byokOnlyTitle": "限定アクセス。ご自身のプロバイダーキーでPhaseoから利用できます。",
 		"tableView": "テーブル表示",
 		"searchPlaceholder": "モデルを検索…",
 		"allModels": "すべてのモデル",
@@ -526,6 +528,8 @@
 				"previewDescription": "このモデルはプレビュー版としてリリースされています。一般公開までに、提供状況、動作、価格が変更される場合があります。",
 				"limitedAccessTitle": "アクセス制限付きモデル",
 				"limitedAccessDescription": "このモデルの存在は確認されていますが、アクセスは一部の顧客、信頼できるパートナー、非公開プログラムに限られます。公開ルートでは一般提供されていません。",
+				"byokOnlyTitle": "限定アクセス（ご自身のキーで利用可能）",
+				"byokOnlyDescription": "開発元はこのモデルを承認済みの組織に限定しています。組織が承認済みであれば、ご自身のプロバイダーキーでPhaseoから利用できます。<link>プロバイダーキーを追加</link>",
 				"deprecatedTitle": "非推奨モデル",
 				"deprecatedDescription": "このモデルは非推奨とされており、まもなく提供終了となる可能性があります。利用中の場合は、より新しいモデルへの移行をご検討ください。",
 				"retiredTitle": "提供終了モデル",
@@ -1519,6 +1523,7 @@
 			"zeroDataRetention": "データ保持ゼロ",
 			"policyTiers": {
 				"private": "非公開",
+				"safety": "安全目的の保持",
 				"logs": "ログを保持",
 				"trains": "学習に使用",
 				"mixed": "マッピングによって異なる",
@@ -1526,6 +1531,7 @@
 			},
 			"policySummaries": {
 				"private": "このルートについて、プロバイダーによる学習や一時的でないプロンプト保存は記録されていません。",
+				"safety": "プロバイダーは安全性と不正利用のチェックのためだけに限られた期間プロンプトを保持し、学習には使用しません。",
 				"logs": "プロバイダーはプロンプトやリクエストログを保持する場合がありますが、学習には使用しないとされています。",
 				"trains": "プロバイダーはプロンプトや出力を学習またはモデル改善に使用する場合があります。",
 				"mixed": "データポリシーはプロバイダーとモデルのマッピングによって異なります。",
@@ -1780,6 +1786,7 @@
 		"sortMostFreeModels": "無料モデル数が多い順",
 		"sortNameAscending": "名前順（A–Z）",
 		"dataPolicyPrivate": "非公開",
+		"dataPolicySafety": "安全目的の保持",
 		"dataPolicyLogs": "ログを保存",
 		"dataPolicyTrains": "学習に使用",
 		"yes": "はい",
@@ -3700,6 +3707,7 @@
 			"maybe": "推定",
 			"unknown": "未確認"
 		},
+		"uncheckedPolicyNote": "Phaseo はまだこのポリシーを確認していないため、プライバシー設定が1つでも有効な場合、このルートはスキップされます。",
 		"contract": {
 			"none": "記載なし",
 			"customer": "顧客契約",

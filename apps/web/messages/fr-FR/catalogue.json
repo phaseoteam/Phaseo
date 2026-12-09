@@ -299,6 +299,8 @@
 		"cardView": "Vue en cartes",
 		"lifecycleEndOfLife": "Fin de vie",
 		"lifecycleDeprecated": "Obsolète",
+		"byokOnly": "BYOK uniquement",
+		"byokOnlyTitle": "Accès limité. Utilisable sur Phaseo avec votre propre clé du fournisseur.",
 		"tableView": "Vue en tableau",
 		"searchPlaceholder": "Rechercher des modèles...",
 		"allModels": "Tous les modèles",
@@ -526,6 +528,8 @@
 				"previewDescription": "Ce modèle est disponible en aperçu. Sa disponibilité, son comportement et son tarif peuvent changer avant sa mise à disposition générale.",
 				"limitedAccessTitle": "Modèle à accès limité",
 				"limitedAccessDescription": "Ce modèle existe, mais son accès est réservé à certains clients, partenaires de confiance ou programmes d’aperçu privés. Il n’est pas généralement disponible via les routes publiques.",
+				"byokOnlyTitle": "Accès limité, disponible avec votre propre clé",
+				"byokOnlyDescription": "Le développeur réserve ce modèle aux organisations approuvées. Si votre organisation est approuvée, vous pouvez l’utiliser sur Phaseo avec votre propre clé du fournisseur. <link>Ajouter une clé du fournisseur</link>",
 				"deprecatedTitle": "Modèle obsolète",
 				"deprecatedDescription": "Ce modèle est déclaré obsolète et pourrait bientôt être retiré. Si vous l’utilisez, envisagez de passer à un modèle plus récent.",
 				"retiredTitle": "Modèle retiré",
@@ -1519,6 +1523,7 @@
 			"zeroDataRetention": "Conservation nulle des données",
 			"policyTiers": {
 				"private": "Privé",
+				"safety": "Conservation de sécurité",
 				"logs": "Journaux conservés",
 				"trains": "Entraînement possible",
 				"mixed": "Variable selon le mappage",
@@ -1526,6 +1531,7 @@
 			},
 			"policySummaries": {
 				"private": "Aucun entraînement du fournisseur ni stockage persistant des requêtes n’est documenté pour cette route.",
+				"safety": "Le fournisseur conserve les prompts uniquement pour des contrôles de sécurité et d'abus, pendant une durée limitée, et ne s'en sert pas pour l'entraînement.",
 				"logs": "Le fournisseur peut conserver les requêtes ou leurs journaux, mais rien n’indique qu’il les utilise pour l’entraînement.",
 				"trains": "Le fournisseur peut utiliser les requêtes ou les réponses pour entraîner ou améliorer ses modèles.",
 				"mixed": "La politique de données varie selon le mappage fournisseur/modèle.",
@@ -1780,6 +1786,7 @@
 		"sortMostFreeModels": "Le plus de modèles gratuits",
 		"sortNameAscending": "Nom (A–Z)",
 		"dataPolicyPrivate": "Privé",
+		"dataPolicySafety": "Conservation de sécurité",
 		"dataPolicyLogs": "Journaux",
 		"dataPolicyTrains": "Entraîne les modèles",
 		"yes": "Oui",
@@ -3700,6 +3707,7 @@
 			"maybe": "Probable",
 			"unknown": "Non vérifié"
 		},
+		"uncheckedPolicyNote": "Phaseo n'a pas encore vérifié cette politique : cette route est donc ignorée dès qu'un paramètre de confidentialité est activé.",
 		"contract": {
 			"none": "Aucun indiqué",
 			"customer": "Accord client",

@@ -121,6 +121,6 @@ export function MessageAttachments({ taskId, attachments, onPreview }: { taskId:
 		</div>}
 		{audio.map(item => <AudioAttachment key={item.id} taskId={taskId} attachment={item} />)}
 		{files.length > 0 && <div className="flex flex-wrap justify-end gap-1.5">{files.map(file => <FileCard key={file.id} taskId={taskId} attachment={file} onPreview={onPreview} />)}</div>}
-		{viewing !== undefined && gallery.length > 0 && <ImageViewer images={gallery} index={viewing} onClose={() => setViewing(undefined)} />}
+		{viewing !== undefined && gallery.length > 0 && <ImageViewer images={gallery} index={viewing} addToChat onClose={() => setViewing(undefined)} />}
 	</div>;
 }

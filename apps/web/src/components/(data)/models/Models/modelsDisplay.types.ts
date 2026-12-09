@@ -53,6 +53,7 @@ export type ModelsPageModel = Omit<
 		| "primary_timestamp"
 		| "primary_group_key"
 		| "gateway_status"
+		| "gateway_byok_only"
 		| "gateway_provider_count"
 		| "gateway_active_provider_count"
 		| "gateway_endpoints"

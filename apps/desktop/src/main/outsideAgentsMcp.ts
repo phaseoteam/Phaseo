@@ -2,8 +2,8 @@ import { createServer, type IncomingMessage, type Server as HttpServer, type Ser
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { loadedMcpServerSdk, mcpServerSdk } from "./mcpSdk";
+import { readMcpBody, serveMcpRequest } from "./mcpHttpServer";
 import type { ThreadTools } from "../shared/orchestration";
 import { defaultOutsideAgentPort, outsideAgentTools, validateOutsideAgentToken, validOutsideAgentPort, type CreatedOutsideAgentToken, type OutsideAgentAccess, type OutsideAgentSettings, type OutsideAgentToken } from "../shared/outsideAgents";
 import { toolContent } from "./orchestratorMcp";
@@ -38,7 +38,8 @@ export class OutsideAgentsMcp {
 	private server?: HttpServer;
 	private running = false;
 	private error?: string;
-	private readonly transports = new Set<StreamableHTTPServerTransport>();
+	/** Requests being answered, so stop() can end them. */
+	private readonly open = new Set<AbortController>();
 	private readonly file: string;
 	constructor(directory: string, private readonly ports: OutsideAgentPorts, private readonly now: () => Date = () => new Date()) {
 		this.file = path.join(directory, "outside-agents.json");
@@ -96,24 +97,26 @@ export class OutsideAgentsMcp {
 		if (used && (!used.lastUsedAt || this.now().getTime() - Date.parse(used.lastUsedAt) > 60_000)) { used.lastUsedAt = this.now().toISOString(); this.save(); }
 		const allowed = outsideAgentTools[token.access];
 		const tools = threadTools(this.ports.tools({ id: token.id, name: token.name, access: token.access }) as ThreadTools).filter(tool => allowed.includes(tool.id));
-		const { Server, StreamableHTTPServerTransport, CallToolRequestSchema, ListToolsRequestSchema } = loadedMcpServerSdk() ?? await mcpServerSdk();
-		const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-		const mcp = new Server({ name: "phaseo", version: "1.0.0" }, { capabilities: { tools: {} } });
-		const disconnected = new AbortController(); response.on("close", () => disconnected.abort());
-		mcp.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: tools.map(tool => ({ name: tool.id, description: descriptions[tool.id] ?? tool.description, inputSchema: tool.parameters as { type: "object" } })) }));
-		mcp.setRequestHandler(CallToolRequestSchema, async ({ params }, extra) => {
-			try {
-				// A token revoked mid-session stops working at its next call.
-				if (!this.stored.tokens.some(entry => entry.id === token.id)) throw new Error("This token was revoked.");
-				const tool = tools.find(value => value.id === params.name);
-				if (!tool) throw new Error(`Unknown tool. This token can use: ${allowed.join(", ")}.`);
-				return { content: toolContent(await tool.execute(params.arguments ?? {}, AbortSignal.any([disconnected.signal, extra.signal]))) };
-			} catch (error) { return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : "The tool failed." }] }; }
-		});
-		this.transports.add(transport);
-		response.on("close", () => { this.transports.delete(transport); void mcp.close().catch(() => {}); });
-		try { await mcp.connect(transport); await transport.handleRequest(request, response); }
-		catch { if (!response.headersSent) response.writeHead(500).end(); }
+		let body: unknown;
+		try { body = await readMcpBody(request); } catch { response.writeHead(400).end(); return; }
+		const { Server } = loadedMcpServerSdk() ?? await mcpServerSdk();
+		const disconnected = new AbortController(); this.open.add(disconnected);
+		response.on("close", () => { disconnected.abort(); this.open.delete(disconnected); });
+		const create = () => {
+			const mcp = new Server({ name: "phaseo", version: "1.0.0" }, { capabilities: { tools: {} } });
+			mcp.setRequestHandler("tools/list", async () => ({ tools: tools.map(tool => ({ name: tool.id, description: descriptions[tool.id] ?? tool.description, inputSchema: tool.parameters as { type: "object" } })) }));
+			mcp.setRequestHandler("tools/call", async ({ params }, ctx) => {
+				try {
+					// A token revoked mid-session stops working at its next call.
+					if (!this.stored.tokens.some(entry => entry.id === token.id)) throw new Error("This token was revoked.");
+					const tool = tools.find(value => value.id === params.name);
+					if (!tool) throw new Error(`Unknown tool. This token can use: ${allowed.join(", ")}.`);
+					return { content: toolContent(await tool.execute(params.arguments ?? {}, AbortSignal.any([disconnected.signal, ctx.mcpReq.signal]))) };
+				} catch (error) { return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : "The tool failed." }] }; }
+			});
+			return mcp;
+		};
+		await serveMcpRequest(request, response, body, create, disconnected.signal);
 	}
 	private listen() {
 		if (this.server) return Promise.resolve();
@@ -129,7 +132,7 @@ export class OutsideAgentsMcp {
 	}
 	async stop() {
 		const server = this.server; this.server = undefined; this.running = false; this.error = undefined;
-		await Promise.allSettled([...this.transports].map(transport => transport.close()));
+		for (const request of this.open) request.abort(); this.open.clear();
 		if (server) await new Promise<void>(resolve => { server.close(() => resolve()); server.closeAllConnections(); });
 	}
 }

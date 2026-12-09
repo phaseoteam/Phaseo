@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { progressIndexRows, staleProgressResultIds } from "./progress-index";
+import { progressIndexRows, staleProgressResultIds, unownedProgressResultIds } from "./progress-index";
 
 const anchors = [
 	{ id: "076f2674-bc4b-4925-be59-50832eb8c090", name: "o3-mini (High)", score: 220 },
@@ -32,4 +32,27 @@ test("retires rows absent from the latest fit but refuses a collapsed run", () =
 	assert.deepEqual(staleProgressResultIds(["1", "2", "3"], ["1", "2", "4"]), ["3"]);
 	assert.deepEqual(staleProgressResultIds([], ["1"]), []);
 	assert.throws(() => staleProgressResultIds(["1", "2", "3"], ["1"]), /refusing/);
+});
+
+test("a configuration AA still scores but no model owns keeps its earlier result", () => {
+	// "b" lost its owner to a mapping conflict, "gone" was dropped from AA's fit, "a" is owned and incoming.
+	const models = [...anchors, { id: "a", name: "A", score: 330 }, { id: "b", name: "B", score: 340 }, { id: "unscored", name: "U", score: null }];
+	const owners = new Map([["a", "lab/a"]]);
+	const { rows, scoredIds } = progressIndexRows(models, owners, new Map());
+	assert.deepEqual(rows.map((row) => row.sourceId), ["a"]);
+	const key = (model: string, source: string) => `${model}:aa-progress-index-v1:${source}`;
+	const active = [
+		{ result_id: "r-a", result_key: key("lab/a", "a") },
+		{ result_id: "r-b", result_key: key("lab/b", "b") },
+		{ result_id: "r-gone", result_key: key("lab/gone", "gone") },
+		{ result_id: "r-other", result_key: "lab/c:other-benchmark:b" },
+		{ result_id: "r-null", result_key: null },
+	];
+	const kept = unownedProgressResultIds(active, scoredIds, owners);
+	assert.deepEqual(kept, ["r-b"]);
+	// Only the dropped configuration retires; the guard still counts the rest as active.
+	const stale = staleProgressResultIds(active.filter((row) => !kept.includes(row.result_id)).map((row) => row.result_id), ["r-a", "r-other", "r-null"]);
+	assert.deepEqual(stale, ["r-gone"]);
+	// Once "b" has an owner again it is incoming and owned, not kept.
+	assert.deepEqual(unownedProgressResultIds(active, scoredIds, new Map([["a", "lab/a"], ["b", "lab/b"]])), []);
 });

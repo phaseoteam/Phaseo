@@ -4,6 +4,7 @@ import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { withPublicCache } from "@/http/cache";
 import { serviceTierLabels } from "@/models/pricing";
+import { sharedCatalogueQuery } from "@/models/shared-model-queries";
 
 const CACHE = PUBLIC_MODEL_CATALOGUE_CACHE;
 export const publicGatewayRouter = new Hono<{ Bindings: Env }>();
@@ -29,7 +30,28 @@ function pricePerMillion(row: any): number | null {
 		: null;
 }
 
-async function gatewayModels(env: Env) {
+/**
+ * The full gateway model list (routes, capabilities, prices, providers, models), shared by
+ * catalogue revision. It reads ~2,000 routes in 200-id chunks, and every distinct `ids` filter
+ * on /gateway/models is its own edge cache entry, so it was rebuilt from Supabase hundreds of
+ * times a day.
+ */
+async function gatewayModels(env: Env): Promise<Array<Record<string, unknown>>> {
+	const models = await sharedCatalogueQuery(env, "gateway-models", [], () => loadGatewayModels(env));
+	// Lab edits do not move the catalogue revision, so lab names are read live (one small query).
+	const labIds = [...new Set(models.map((model) => String(model.organisationId ?? "")).filter(Boolean))];
+	const labResults = await Promise.all(
+		Array.from({ length: Math.ceil(labIds.length / 200) }, (_, index) =>
+			getDataClient(env).from("v2_labs")
+				.select("lab_slug,name")
+				.in("lab_slug", labIds.slice(index * 200, (index + 1) * 200))),
+	);
+	for (const result of labResults) if (result.error) throw result.error;
+	const labs = new Map(labResults.flatMap((result) => result.data ?? []).map((row) => [row.lab_slug, row.name ?? null]));
+	return models.map((model) => ({ ...model, organisationName: labs.get(String(model.organisationId ?? "")) ?? null }));
+}
+
+async function loadGatewayModels(env: Env) {
 	const client = getDataClient(env); const providerModels: Array<Record<string, unknown>> = [];
 	for (let offset = 0; ; offset += 1_000) { const result = await client.from("v2_model_provider_routes").select("provider_api_model_id:provider_model_id,provider_model_slug,provider_id:provider_slug,api_model_id:model_slug,model_id:model_slug,is_active_gateway:routing_enabled,input_modalities,output_modalities,effective_from,effective_to").eq("is_stealth", false).eq("routing_enabled", true).in("status", ["active", "degraded"]).order("provider_model_id", { ascending: true }).range(offset, offset + 999); if (result.error) throw result.error; providerModels.push(...((result.data ?? []) as Array<Record<string, unknown>>)); if ((result.data?.length ?? 0) < 1_000) break; }
 	const providerModelIds = providerModels.map((row) => String(row.provider_api_model_id ?? "")).filter(Boolean); const capabilities = new Map<string, Set<string>>(); const capabilityParams = new Map<string, Record<string, unknown>>();
@@ -92,17 +114,6 @@ async function gatewayModels(env: Env) {
 	}
 	const providers = new Map(providerResults.flatMap((result) => result.data ?? []).map((row) => [row.api_provider_id, row]));
 	const models = new Map(modelResults.flatMap((result) => result.data ?? []).map((row) => [row.model_id, row]));
-	const labIds = [...new Set(Array.from(models.values()).map((model) => String(model.organisation_id ?? "")).filter(Boolean))];
-	const labResults = await Promise.all(
-		Array.from({ length: Math.ceil(labIds.length / idChunkSize) }, (_, index) =>
-			client.from("v2_labs")
-				.select("lab_slug,name")
-				.in("lab_slug", labIds.slice(index * idChunkSize, (index + 1) * idChunkSize))),
-	);
-	for (const result of labResults) {
-		if (result.error) throw result.error;
-	}
-	const labs = new Map(labResults.flatMap((result) => result.data ?? []).map((row) => [row.lab_slug, row]));
 	const now = Date.now(); const seen = new Set<string>(); const output: Array<Record<string, unknown>> = [];
 	const routePriority = (row: Record<string, unknown>) => {
 		const modelSlug = String(row.api_model_id ?? "");
@@ -113,7 +124,7 @@ async function gatewayModels(env: Env) {
 		return (activeAt(row, now) ? 2 : 0) + (canonical ? 1 : 0);
 	};
 	providerModels.sort((left, right) => routePriority(right) - routePriority(left));
-	for (const row of providerModels) { const providerModelId = String(row.provider_api_model_id ?? ""); const apiModelId = String(row.api_model_id ?? ""); const providerId = String(row.provider_id ?? ""); if (!providerModelId || !apiModelId || !providerId || !capabilities.has(providerModelId)) continue; const key = `${providerId}:${apiModelId}`; if (seen.has(key)) continue; seen.add(key); const model = models.get(String(row.model_id ?? "")); const provider = providers.get(providerId); const from = row.effective_from ? Date.parse(String(row.effective_from)) : Number.NEGATIVE_INFINITY; const to = row.effective_to ? Date.parse(String(row.effective_to)) : Number.POSITIVE_INFINITY; const retirementDate = model?.retirement_date ? Date.parse(String(model.retirement_date)) : Number.POSITIVE_INFINITY; const status = String(model?.status ?? "").toLowerCase(); const isAvailable = Boolean(row.is_active_gateway) && now >= from && now < to && now < retirementDate && status !== "retired"; const internalModelId = model?.model_id ?? null; const selectorModelId = internalModelId || apiModelId; const inputModalities = Array.isArray(row.input_modalities) && row.input_modalities.length > 0 ? row.input_modalities : model?.input_modalities ?? []; const outputModalities = Array.isArray(row.output_modalities) && row.output_modalities.length > 0 ? row.output_modalities : model?.output_modalities ?? []; const prices = pricesByProviderModel.get(providerModelId); output.push({ modelId: apiModelId, internalModelId, selectorModelId, providerId, capabilities: [...(capabilities.get(providerModelId) ?? [])], capabilityParamsById: capabilityParams.get(providerModelId) ?? {}, serviceTiers: [...(serviceTiersByProviderModel.get(providerModelId) ?? [])].sort(), inputModalities, outputModalities, effectiveFrom: row.effective_from ?? null, effectiveTo: row.effective_to ?? null, providerName: provider?.api_provider_name ?? null, providerFamilyId: provider?.provider_family_id ?? null, providerOfferLabel: provider?.offer_label ?? null, providerOfferScope: provider?.offer_scope ?? null, providerPromptTrainingPolicy: provider?.prompt_training_policy ?? null, serviceTierLabels: serviceTierLabels(provider?.service_tier_labels), modelName: model?.name ?? null, modelStatus: model?.status ?? null, organisationId: model?.organisation_id ?? null, organisationName: labs.get(model?.organisation_id ?? "")?.name ?? null, previousModelId: model?.previous_model_id ?? null, releaseDate: model?.release_date ?? null, announcementDate: model?.announcement_date ?? null, inputPricePerMillion: prices?.input ?? null, outputPricePerMillion: prices?.output ?? null, isAvailable }); }
+	for (const row of providerModels) { const providerModelId = String(row.provider_api_model_id ?? ""); const apiModelId = String(row.api_model_id ?? ""); const providerId = String(row.provider_id ?? ""); if (!providerModelId || !apiModelId || !providerId || !capabilities.has(providerModelId)) continue; const key = `${providerId}:${apiModelId}`; if (seen.has(key)) continue; seen.add(key); const model = models.get(String(row.model_id ?? "")); const provider = providers.get(providerId); const from = row.effective_from ? Date.parse(String(row.effective_from)) : Number.NEGATIVE_INFINITY; const to = row.effective_to ? Date.parse(String(row.effective_to)) : Number.POSITIVE_INFINITY; const retirementDate = model?.retirement_date ? Date.parse(String(model.retirement_date)) : Number.POSITIVE_INFINITY; const status = String(model?.status ?? "").toLowerCase(); const isAvailable = Boolean(row.is_active_gateway) && now >= from && now < to && now < retirementDate && status !== "retired"; const internalModelId = model?.model_id ?? null; const selectorModelId = internalModelId || apiModelId; const inputModalities = Array.isArray(row.input_modalities) && row.input_modalities.length > 0 ? row.input_modalities : model?.input_modalities ?? []; const outputModalities = Array.isArray(row.output_modalities) && row.output_modalities.length > 0 ? row.output_modalities : model?.output_modalities ?? []; const prices = pricesByProviderModel.get(providerModelId); output.push({ modelId: apiModelId, internalModelId, selectorModelId, providerId, capabilities: [...(capabilities.get(providerModelId) ?? [])], capabilityParamsById: capabilityParams.get(providerModelId) ?? {}, serviceTiers: [...(serviceTiersByProviderModel.get(providerModelId) ?? [])].sort(), inputModalities, outputModalities, effectiveFrom: row.effective_from ?? null, effectiveTo: row.effective_to ?? null, providerName: provider?.api_provider_name ?? null, providerFamilyId: provider?.provider_family_id ?? null, providerOfferLabel: provider?.offer_label ?? null, providerOfferScope: provider?.offer_scope ?? null, providerPromptTrainingPolicy: provider?.prompt_training_policy ?? null, serviceTierLabels: serviceTierLabels(provider?.service_tier_labels), modelName: model?.name ?? null, modelStatus: model?.status ?? null, organisationId: model?.organisation_id ?? null, organisationName: null, previousModelId: model?.previous_model_id ?? null, releaseDate: model?.release_date ?? null, announcementDate: model?.announcement_date ?? null, inputPricePerMillion: prices?.input ?? null, outputPricePerMillion: prices?.output ?? null, isAvailable }); }
 	return output.sort((a, b) => String(a.providerId).localeCompare(String(b.providerId)) || String(a.modelId).localeCompare(String(b.modelId)));
 }
 

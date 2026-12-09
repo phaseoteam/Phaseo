@@ -1,5 +1,4 @@
-import type { GetPromptResult, ListPromptsResult } from "@modelcontextprotocol/sdk/types.js";
-import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import type { Client, GetPromptResult, ListPromptsResult } from "@modelcontextprotocol/client";
 import { defineTool, type AgentTool } from "@phaseo/agent-sdk";
 import { nativeMcpName, type McpConnection } from "../shared/mcp";
 import { McpCallBudget } from "./mcpCallBudget";
@@ -19,7 +18,7 @@ export function phaseoMcpPromptTools(client: Client, connection: McpConnection, 
     const budget = new McpCallBudget(); budgetState.active.add(budget); if (budgetState.waiting()) budget.pause();
     try {
      const options = { signal: AbortSignal.any([signal, ...(executionSignal ? [executionSignal] : []), budget.signal]), timeout: 2147483647 };
-     const result = getting ? await client.getPrompt({ name: args.name as string, ...(args.arguments === undefined ? {} : { arguments: args.arguments as Record<string, string> }) }, options) : await client.listPrompts(args.cursor ? { cursor: args.cursor as string } : {}, options);
+     const result = getting ? await client.getPrompt({ name: args.name as string, ...(args.arguments === undefined ? {} : { arguments: args.arguments as Record<string, string> }) }, options) : await client.request({ method: "prompts/list", params: args.cursor ? { cursor: args.cursor as string } : {} }, options); // One page, as listPrompts() without a cursor would walk them all.
      if (Buffer.byteLength(JSON.stringify(result), "utf8") > 1000000) throw Error("MCP prompt result exceeds the 1 MB limit.");
      if (!getting) {
       const page = result as { prompts: unknown[]; nextCursor?: string };

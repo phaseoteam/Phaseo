@@ -240,7 +240,7 @@ export async function chargeConfirmedCreditTopup(args: {
 				currency: TOP_UP_CURRENCY,
 				customer: customerId,
 				payment_method: row.payment_method_id,
-				payment_method_types: ["card"],
+				allowed_payment_method_types: ["card"],
 				payment_method_options: { card: { request_three_d_secure: "automatic" } },
 				confirm: true,
 				description: "AI Credits top-up (API or CLI request)",

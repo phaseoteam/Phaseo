@@ -1,7 +1,7 @@
 import { changesLabel, chatItems, mergeArchived, mergeChat, mergeDetail, settingsChange, workLogSummary } from "./chatState";
 import { codeListItems } from "./codeList";
 import type { PhoneActivity, PhoneChat, PhoneChatDetail, PhoneEntry } from "./protocol";
-import { menuEntries, reverseOf, snoozeChoices, swipeActions } from "./threadActions";
+import { menuEntries, reverseOf, snoozeChoices, snoozedLabel, swipeActions } from "./threadActions";
 
 const chat = (id: string, more: Partial<PhoneChat> = {}): PhoneChat => ({ id, title: id, mode: "code", status: "completed", updatedAt: "2026-11-01T10:00:00Z", unread: false, needsYou: false, ...more });
 const tool = (id: string, more: Partial<PhoneActivity> = {}): PhoneActivity => ({ kind: "activity", id, type: "tool", title: `Ran ${id}`, text: "", status: "completed", ...more });
@@ -106,5 +106,12 @@ describe("a computer thread's screen", () => {
     ];
     expect(chatItems(entries).map((item) => (item.kind === "message" ? item.message.id : item.kind === "changes" ? `changes:${changesLabel(item.changes)}` : "log"))).toEqual(["u1", "log", "a1", "s1", "changes:3 files changed · +12 −4", "u2", "a2"]);
     expect(changesLabel({ files: 1, additions: -1, deletions: -1 })).toBe("1 file changed");
+  });
+});
+
+describe("a snoozed thread's label", () => {
+  it("says until you wake it for a snooze with no end, not a date in year 9999", () => {
+    expect(snoozedLabel("9999-12-31T00:00:00.000Z")).toBe("Until you wake it");
+    expect(snoozedLabel("2099-01-01T09:00:00.000Z", new Date("2026-12-09T10:00:00Z"))).toMatch(/^Until \S+ /);
   });
 });

@@ -66,7 +66,8 @@ export function policyRestrictsModels(policy: WorkspacePolicy): boolean {
         || policy.privacyZdrOnly
         || policy.privacyEnablePaidMayTrain === false
         || policy.privacyEnableFreeMayTrain === false
-        || policy.privacyEnableInputOutputLogging === false,
+        || policy.privacyEnableInputOutputLogging === false
+        || policy.privacyEnableSafetyRetention === false,
     );
 }
 
@@ -75,7 +76,8 @@ function policyChecksPrivacy(policy: WorkspacePolicy): boolean {
     return policy.privacyZdrOnly
         || policy.privacyEnablePaidMayTrain === false
         || policy.privacyEnableFreeMayTrain === false
-        || policy.privacyEnableInputOutputLogging === false;
+        || policy.privacyEnableInputOutputLogging === false
+        || policy.privacyEnableSafetyRetention === false;
 }
 
 export async function fetchProviderDataFacts(providerIds: string[]): Promise<Map<string, ProviderDataFacts>> {

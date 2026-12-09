@@ -30,6 +30,7 @@ describe("triage playbook", () => {
 		expect(triageTitle("Read @.phaseo-triage/playbook-20261030-140509.md and follow it.\n\nThe sidebar goes blank after I archive a chat.\nIt started today.")).toBe("Triage: The sidebar goes blank after I archive a chat.");
 		expect(triageTitle("Read @.phaseo-triage/playbook-20261030-140509.md and follow it.")).toBe("Triage a Phaseo bug");
 		expect(triageTitle(`Read @x and follow it. ${"word ".repeat(30)}`)).toMatch(/^Triage: (word ){13}word…$/);
+		expect(triageTitle("Read @\"C:\\Users\\Jo Smith\\.phaseo-triage\\playbook.md\" and follow it.\n\nIt crashed.")).toBe("Triage: It crashed.");
 	});
 	it("keeps what the person typed when the playbook link is replaced or removed", () => {
 		const link = "Read @[triage-playbook.md](file:.phaseo-triage%2Fplaybook-20261030-140509.md) and follow it.\n\n";

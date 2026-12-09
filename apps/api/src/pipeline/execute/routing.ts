@@ -951,6 +951,12 @@ export async function routeProviders(
         requestRegionCode?: string | null;
         cacheAwareRouting?: boolean;
 		collectDetailedDiagnostics?: boolean;
+		/**
+		 * The workspace or key policy requires zero data retention. applyWorkspacePolicy already
+		 * enforces it (with any safety-retention exception), so here it only admits specialized ZDR
+		 * offers, which would otherwise need a request-level ZDR flag.
+		 */
+		workspaceZdrOnly?: boolean;
         meta?: {
             debug?: {
                 enabled?: boolean;
@@ -999,6 +1005,7 @@ export async function routeProviders(
     const requiredExecutionRegion = routingHints.requiredExecutionRegion;
     const requiredDataRegion = routingHints.requiredDataRegion;
     const requireZeroDataRetention = routingHints.requireZeroDataRetention;
+    const admitZdrOffers = requireZeroDataRetention === true || ctx.workspaceZdrOnly === true;
     const requireTrustedExecution = routingHints.requireTrustedExecution;
     const preferredMinThroughputValue = routingHints.preferredMinThroughput;
     const preferredMaxLatencyValue = routingHints.preferredMaxLatency;
@@ -1257,9 +1264,9 @@ export async function routeProviders(
 		// A trusted-execution offer is the point of a request that requires one, even when it is
 		// a specialized offer beside a global sibling; the residency gate drops the rest.
 		if (requireTrustedExecution === true && candidate.trustedExecution === true) return true;
-		if (isZdrSpecializedOffer(candidate)) return requireZeroDataRetention === true;
+		if (isZdrSpecializedOffer(candidate)) return admitZdrOffers;
 		if (
-			requireZeroDataRetention === true &&
+			admitZdrOffers &&
 			candidate.dataPolicyVariant !== "zdr" &&
 			hasZdrSpecializedSibling(beforeOfferScopeGate, candidate)
 		) {
@@ -1279,11 +1286,11 @@ export async function routeProviders(
     });
     pushStage("offer_scope_gate", beforeOfferScopeGate, poolCandidates, (candidate) => {
         const offerScope = normalizeOfferScope(candidate.offerScope);
-		if (isZdrSpecializedOffer(candidate) && requireZeroDataRetention !== true) {
+		if (isZdrSpecializedOffer(candidate) && !admitZdrOffers) {
 			return "zdr_offer_requires_zdr_request";
 		}
 		if (
-			requireZeroDataRetention === true &&
+			admitZdrOffers &&
 			candidate.dataPolicyVariant !== "zdr" &&
 			hasZdrSpecializedSibling(beforeOfferScopeGate, candidate)
 		) {

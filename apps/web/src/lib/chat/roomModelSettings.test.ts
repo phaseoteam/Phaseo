@@ -4,12 +4,15 @@ import {
 	buildEmbeddingsRequestOptions,
 	buildImageRequestOptions,
 	buildVideoRequestOptions,
+	DEFAULT_SVG_AUTHOR_MODEL,
+	filterImageCoreOptions,
 	getAudioModeSupportForCapabilities,
 	getAudioModelSchema,
 	getDefaultAudioRoomParams,
 	getDefaultEmbeddingsRoomParams,
 	getDefaultImageRoomParams,
 	getDefaultVideoRoomParams,
+	getImageExtraFields,
 	getImageModelSchema,
 	getModerationThreshold,
 	getVideoDurationOptions,
@@ -22,6 +25,231 @@ describe("roomModelSettings", () => {
 		expect(schema.variant).toBe("dalle3");
 		expect(schema.styleOptions).toEqual(["vivid", "natural"]);
 		expect(schema.maxCount).toBe(1);
+	});
+
+	describe("Gemini image models", () => {
+		it("offers aspect ratios and image sizes, not pixel sizes", () => {
+			const schema = getImageModelSchema("google/gemini-nano-banana-3");
+			expect(schema.variant).toBe("google-image");
+			expect(schema.sizeOptions).toContain("16:9");
+			expect(schema.sizeOptions).toContain("8:1");
+			expect(schema.sizeOptions.some((size) => size.includes("x"))).toBe(false);
+			expect(schema.qualityOptions).toEqual(["1K", "2K", "4K", "8K"]);
+		});
+
+		it("lists each model's own image sizes and aspect ratios", () => {
+			expect(getImageModelSchema("google/nano-banana-3").qualityOptions).toEqual(["1K", "2K", "4K", "8K"]);
+			// 512 is Gemini 3.1 Flash Image only; Google rejects it on Nano Banana 2.1 and 3.
+			expect(getImageModelSchema("google/gemini-nano-banana-2.1").qualityOptions).toEqual(["1K", "2K", "4K"]);
+			expect(getImageModelSchema("google/gemini-3.1-flash-image-preview").qualityOptions).toEqual(["512", "1K", "2K", "4K"]);
+			expect(getImageModelSchema("google/gemini-3.1-flash-lite-image").qualityOptions).toEqual(["1K", "2K", "4K"]);
+			const pro = getImageModelSchema("google/gemini-3-pro-image-preview");
+			expect(pro.qualityOptions).toEqual(["1K", "2K", "4K"]);
+			expect(pro.sizeOptions).toHaveLength(10);
+			expect(pro.sizeOptions).not.toContain("1:8");
+			const flash25 = getImageModelSchema("google/gemini-2.5-flash-image");
+			expect(flash25.qualityOptions).toEqual([]);
+			expect(flash25.sizeOptions).toHaveLength(10);
+		});
+
+		it("defaults to a square 1K image and sends the ratio and size", () => {
+			const modelId = "google/gemini-nano-banana-2.1";
+			const params = getDefaultImageRoomParams(modelId);
+			expect(params.size).toBe("1:1");
+			expect(params.quality).toBe("1K");
+			expect(buildImageRequestOptions(modelId, { ...params, size: "16:9", quality: "4K", n: 2 })).toEqual({
+				size: "16:9",
+				quality: "4K",
+				n: 2,
+			});
+			// A pixel size left over from another model is dropped, not sent.
+			expect(buildImageRequestOptions(modelId, { ...params, size: "1024x1024" })).toEqual({ quality: "1K", n: 1 });
+		});
+
+		it("reads sizes, image sizes, backgrounds and output formats from the catalogue", () => {
+			// As stored in v2_route_capabilities.params for google-ai-studio:google/gemini-nano-banana-3.
+			const params = {
+				"image.generate": {
+					prompt: { type: "string", required: true, supported: true },
+					size: { type: "string", values: ["1:1", "16:9"], supported: true, upstream_name: "generationConfig.imageConfig.aspectRatio" },
+					quality: { type: "string", values: ["1K", "2K", "4K", "8K", "16K"], default: "2K", supported: true, upstream_name: "generationConfig.imageConfig.imageSize" },
+					background: { type: "string", values: ["transparent", "opaque", "auto"], default: "auto", supported: true },
+					output_format: { type: "string", values: ["png", "jpeg", "svg"], supported: true },
+				},
+			};
+			const modelId = "google/gemini-nano-banana-3";
+			const schema = getImageModelSchema(modelId, params);
+			expect(schema.sizeOptions).toEqual(["1:1", "16:9"]);
+			expect(schema.sizeKind).toBe("aspect_ratio");
+			// A value added in the catalogue shows up without a code change.
+			expect(schema.qualityOptions).toContain("16K");
+			expect(schema.qualityKind).toBe("image_size");
+			expect(schema.backgroundOptions).toEqual(["transparent", "opaque", "auto"]);
+			expect(schema.outputFormatOptions).toEqual(["png", "jpeg", "svg"]);
+			const defaults = getDefaultImageRoomParams(modelId, params);
+			expect(defaults).toMatchObject({ size: "1:1", quality: "2K", background: "auto", outputFormat: "" });
+			expect(buildImageRequestOptions(modelId, { ...defaults, background: "transparent", outputFormat: "svg" }, params)).toEqual({
+				size: "1:1",
+				quality: "2K",
+				background: "transparent",
+				output_format: "svg",
+				n: 1,
+			});
+			// Values the catalogue doesn't list are not sent.
+			expect(buildImageRequestOptions(modelId, { ...defaults, background: "blurred", outputFormat: "webp" }, params)).toEqual({
+				size: "1:1",
+				quality: "2K",
+				n: 1,
+			});
+		});
+
+		it("labels a generic model's stored aspect ratios as aspect ratios", () => {
+			const schema = getImageModelSchema("acme/painter-1", {
+				"image.generate": { size: { type: "string", values: ["1:1", "3:2"], supported: true } },
+			});
+			expect(schema.variant).toBe("generic");
+			expect(schema.sizeKind).toBe("aspect_ratio");
+			expect(schema.qualityKind).toBe("quality");
+		});
+
+		it("leaves other image models unchanged", () => {
+			expect(getImageModelSchema("openai/gpt-image-2.6-flare").variant).toBe("gpt-image");
+			expect(getImageModelSchema("google/imagen-4").variant).toBe("generic");
+		});
+	});
+
+	describe("other image settings from the catalogue", () => {
+		const modelId = "acme/painter-1";
+		const params = {
+			"image.generate": [
+				"prompt",
+				"seed",
+				{ param_id: "size", type: "string", values: ["1:1", "16:9"] },
+				{ param_id: "negative_prompt", type: "string", max_length: 10 },
+				{ param_id: "steps", type: "integer", min: 1, max: 50, default: 28 },
+				{ param_id: "guidance", type: "number", min: 0, max: 20, provider_default: 4 },
+				{ param_id: "watermark", type: "boolean", provider_default: false },
+				{ param_id: "prompt_optimizer", type: "boolean", values: [true] },
+				{ param_id: "moderation", supported: false },
+				{ param_id: "complexity", type: "string", values: ["low", "medium", "high"] },
+				{ param_id: "output_format", type: "string", values: ["png", "jpeg"] },
+				{ param_id: "background", type: "string", values: ["auto", "transparent", "opaque"], when: [{ if: { output_format: ["jpeg"] }, values: ["auto", "opaque"] }] },
+				{ param_id: "output_compression", type: "integer", min: 0, max: 100, when: [{ if: { output_format: ["png"] }, supported: false }] },
+				{ param_id: "response_format", type: "string", values: ["url", "b64_json"] },
+			],
+		};
+		const base = () => getDefaultImageRoomParams(modelId, params);
+
+		it("offers each stored setting with a control that fits it", () => {
+			const fields = getImageExtraFields(modelId, base(), params);
+			expect(fields.map((field) => [field.name, field.control])).toEqual([
+				["seed", "seed"],
+				["negative_prompt", "text"],
+				["steps", "number"],
+				["guidance", "number"],
+				["watermark", "switch"],
+				["complexity", "select"],
+			]);
+			expect(fields.find((field) => field.name === "steps")).toMatchObject({ integer: true, min: 1, max: 50, defaultValue: 28 });
+		});
+
+		it("offers a setting only when the rest of the selection allows it", () => {
+			// Compression is off for PNG, and unknown while the provider picks the format.
+			expect(getImageExtraFields(modelId, { ...base(), outputFormat: "jpeg" }, params).map((field) => field.name)).toContain("output_compression");
+			expect(getImageExtraFields(modelId, { ...base(), outputFormat: "png" }, params).map((field) => field.name)).not.toContain("output_compression");
+			expect(filterImageCoreOptions(modelId, "background", ["auto", "transparent", "opaque"], { ...base(), outputFormat: "jpeg" }, params))
+				.toEqual(["auto", "opaque"]);
+		});
+
+		it("sends the values that are set and fit the catalogue", () => {
+			const request = buildImageRequestOptions(modelId, {
+				...base(),
+				outputFormat: "jpeg",
+				background: "transparent",
+				extra: {
+					seed: 42.7,
+					negative_prompt: "  blurry, low quality  ",
+					steps: 500,
+					watermark: true,
+					complexity: "extreme",
+					output_compression: 80,
+					prompt_optimizer: false,
+					response_format: "url",
+				},
+			}, params);
+			expect(request).toEqual({
+				size: "1:1",
+				output_format: "jpeg",
+				seed: 42,
+				negative_prompt: "blurry, lo",
+				steps: 50,
+				watermark: true,
+				output_compression: 80,
+				n: 1,
+			});
+		});
+
+		it("leaves unset settings to the provider", () => {
+			expect(buildImageRequestOptions(modelId, base(), params)).toEqual({ size: "1:1", background: "auto", n: 1 });
+		});
+	});
+
+	it("sends the aspect ratio as aspect_ratio when the route stores it so, with resolution as its own setting", () => {
+		// As stored for spacex-ai:spacex-ai/grok-imagine-image-2.0; xAI reads size as the 1k/2k resolution.
+		const params = {
+			"image.generate": {
+				n: { max: 10, min: 1, type: "integer", default: 1, supported: true },
+				quality: { type: "string", values: ["low", "medium", "auto"], default: "auto", supported: true },
+				resolution: { type: "string", values: ["1k", "2k"], default: "1k", supported: true },
+				aspect_ratio: { type: "string", values: ["1:1", "16:9", "19.5:9", "auto"], default: "auto", supported: true },
+				response_format: { type: "string", values: ["url", "b64_json"], default: "url", supported: true },
+			},
+		};
+		const modelId = "spacex-ai/grok-imagine-image-2.0";
+		const schema = getImageModelSchema(modelId, params);
+		expect(schema.sizeKind).toBe("aspect_ratio");
+		const defaults = getDefaultImageRoomParams(modelId, params);
+		expect(getImageExtraFields(modelId, defaults, params).map((field) => field.name)).toEqual(["resolution"]);
+		expect(buildImageRequestOptions(modelId, { ...defaults, size: "16:9", extra: { resolution: "2k" } }, params)).toEqual({
+			aspect_ratio: "16:9",
+			quality: "auto",
+			resolution: "2k",
+			n: 1,
+		});
+	});
+
+	describe("SVG written by a separate model (GPT Image 2.6)", () => {
+		const modelId = "openai/gpt-image-2.6-flare";
+		const params = {
+			"image.generate": {
+				output_format: { type: "string", values: ["png", "jpeg", "webp", "gif", "svg"] },
+				svg: { type: "object", when: [{ if: { output_format: ["png", "jpeg", "webp", "gif"] }, supported: false }] },
+			},
+		};
+		const defaults = () => getDefaultImageRoomParams(modelId, params);
+
+		it("offers SVG and sends the writer model with it", () => {
+			const schema = getImageModelSchema(modelId, params);
+			expect(schema.outputFormatOptions).toContain("svg");
+			expect(schema.svgAuthorRequired).toBe(true);
+			expect(buildImageRequestOptions(modelId, { ...defaults(), outputFormat: "svg", svgModel: "openai/gpt-5-mini" }, params))
+				.toMatchObject({ output_format: "svg", svg: { model: "openai/gpt-5-mini" } });
+		});
+
+		it("falls back to the default writer and sends none for other formats", () => {
+			expect(buildImageRequestOptions(modelId, { ...defaults(), outputFormat: "svg" }, params))
+				.toMatchObject({ svg: { model: DEFAULT_SVG_AUTHOR_MODEL } });
+			expect(buildImageRequestOptions(modelId, { ...defaults(), outputFormat: "png", svgModel: "openai/gpt-5-mini" }, params))
+				.not.toHaveProperty("svg");
+		});
+
+		it("needs no writer for Nano Banana 3, which writes SVG itself", () => {
+			const nb3 = { "image.generate": { output_format: { type: "string", values: ["png", "jpeg", "svg"] } } };
+			const id = "google/gemini-nano-banana-3";
+			expect(getImageModelSchema(id, nb3).svgAuthorRequired).toBe(false);
+			expect(buildImageRequestOptions(id, { ...getDefaultImageRoomParams(id, nb3), outputFormat: "svg" }, nb3))
+				.not.toHaveProperty("svg");
+		});
 	});
 
 	it("clamps image count to model max", () => {

@@ -46,6 +46,18 @@ describe("side chats", () => {
 		} finally { store.close(); }
 	});
 
+	it("starts empty from a selected passage, titled by the passage, for the question to be typed", () => {
+		const store = new WorkspaceStore(":memory:");
+		try {
+			const parent = chat(store);
+			const side = store.createSideChat(parent.id, "", "  The session cookie   is signed\nwith the app key  ");
+			expect(side.title).toBe("The session cookie is signed with the app key");
+			expect(side.queue).toEqual([]);
+			expect(validateCommand({ type: "side-chat", id: parent.id, text: "", title: "A passage" })).toMatchObject({ title: "A passage" });
+			expect(() => validateCommand({ type: "side-chat", id: parent.id, text: "", title: 5 })).toThrow("Invalid title.");
+		} finally { store.close(); }
+	});
+
 	it("brings back the side chat's own questions and replies as one notice, replacing a copy still queued", () => {
 		const store = new WorkspaceStore(":memory:");
 		try {

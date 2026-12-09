@@ -2,7 +2,7 @@ import { Component, useCallback, useEffect, useMemo, useRef, useState, type Reac
 import { EditProvider, File as PierreFile, Virtualizer } from "@pierre/diffs/react";
 import { Editor, type EditorFactory } from "@pierre/diffs/edit";
 import type { FileContents } from "@pierre/diffs";
-import { ChevronRight, Code2, ExternalLink, Eye, File as FileIcon, Folder, FolderTree, Globe2, Table2, WrapText } from "lucide-react";
+import { ChevronRight, Code2, ExternalLink, Eye, File as FileIcon, Folder, FolderTree, Globe2, MessageSquarePlus, Table2, WrapText } from "lucide-react";
 import type { FilePreview } from "../../shared/filePreview";
 import type { EditorId, EditorInstallation } from "../../shared/editors";
 import type { ProjectFile } from "../../shared/workspace";
@@ -15,6 +15,7 @@ import { ScrollArea } from "../components/ui/scroll-area";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { FileBrowserSurface } from "./FileBrowserSurface";
+import { addFileToChat } from "../chat/composerAttach";
 import { useRevealLine } from "./revealLine";
 import { announceProjectChange, onProjectChange, openProjectFile } from "./events";
 import { ipcError, SurfaceError, SurfaceMessage, SurfaceNotice, ToolbarButton, useThemeType } from "./surfaceChrome";
@@ -195,6 +196,7 @@ export function FileSurface({ projectId, path, onDirtyChange, onOpenFile }: { pr
 			</nav>
 		</ScrollArea>
 		<div className="flex shrink-0 items-center gap-0.5">
+			<ToolbarButton label="Add to chat" onClick={() => addFileToChat(path)}><MessageSquarePlus /></ToolbarButton>
 			<OpenInEditor projectId={projectId} path={path} />
 			{mode && <ToolbarButton label={renderedToggleLabel(mode, showRendered)} pressed={showRendered} onClick={() => setRendered({ ...rendered, [mode]: !showRendered })}>{showRendered ? <Code2 /> : mode === "table" ? <Table2 /> : mode === "html" ? <Globe2 /> : <Eye />}</ToolbarButton>}
 			{showsSource && <ToolbarButton label={wrap ? "Disable word wrap" : "Enable word wrap"} pressed={wrap} onClick={() => setWrap(!wrap)}><WrapText /></ToolbarButton>}
