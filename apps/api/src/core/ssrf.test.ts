@@ -20,7 +20,7 @@ async function rejection(promise: Promise<unknown>): Promise<string> {
 
 describe("SSRF guard", () => {
 	it("rejects private, loopback and mapped IPv6 literals", () => {
-		for (const host of ["127.0.0.1", "10.1.2.3", "100.64.0.1", "169.254.169.254", "[::1]", "[::ffff:127.0.0.1]", "[::ffff:7f00:1]", "[64:ff9b::a00:1]", "[fd00::1]", "localhost", "api.localhost"]) {
+		for (const host of ["127.0.0.1", "10.1.2.3", "100.64.0.1", "169.254.169.254", "[::1]", "[::ffff:127.0.0.1]", "[::ffff:7f00:1]", "[64:ff9b::a00:1]", "[fd00::1]", "localhost", "api.localhost", "localhost.", "LOCALHOST..", "api.localhost.", "127.0.0.1.", "10.0.0.1."]) {
 			expect(isPrivateOrLocalhostLiteral(host), host).toBe(true);
 		}
 		for (const host of ["93.184.216.34", "[2606:4700::1111]", "mcp.linear.app"]) {

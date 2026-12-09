@@ -46,8 +46,9 @@ function normalizeText(value: unknown): string | null {
 	return trimmed.length > 0 ? trimmed : null;
 }
 
+// A trailing dot names the same host ("localhost." is localhost), so drop it before any check.
 function normalizeHostname(value: string): string {
-	return value.trim().toLowerCase().replace(/^\[/, "").replace(/\]$/, "");
+	return value.trim().toLowerCase().replace(/^\[/, "").replace(/\]$/, "").replace(/\.+$/, "");
 }
 
 function isPrivateIpv4(hostname: string): boolean {
