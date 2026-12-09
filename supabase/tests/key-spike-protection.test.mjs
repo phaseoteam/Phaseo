@@ -183,7 +183,7 @@ try {
     ('c0000000-0000-0000-0000-000000000001', '${WS}', 'Week start', 'aistats_v1_sk_wks', timestamptz '${NOW}' - interval '90 days')`);
   await db.exec(`insert into public.v2_private_usage_15m values
     ('${WS}', timestamptz '${weekStartAt}' - interval '1 hour' - interval '168 hours' - interval '5 minutes', 'c0000000-0000-0000-0000-000000000001', ${usd(2000)}),
-    ('${WS}', timestamptz '${weekStartAt}' - interval '30 minutes', 'c0000000-0000-0000-0000-000000000001', ${usd(110)})`);
+    ('${WS}', timestamptz '${weekStartAt}' - interval '35 minutes', 'c0000000-0000-0000-0000-000000000001', ${usd(110)})`);
   assert.deepEqual(await sweep(weekStartAt), { alerts: 1, paused: [] }, 'the bucket at the start of the week counts as usual spend');
 
   // Video, batch, music and realtime jobs count too (they aren't in the usage rollup).

@@ -17,8 +17,8 @@ begin
   -- Spike protection for API keys (service role; the gateway's scheduled job, every 5 minutes).
   -- A key's spend over the last hour is compared with its usual hourly spend: the average over the
   -- 7 days before. Usage is rolled up in 15-minute buckets, and each window errs on the side of not
-  -- pausing: the hour counts only buckets wholly inside it (it may read up to 15 minutes short, but
-  -- spend from before it never counts), and the usual spend counts every bucket that overlaps the
+  -- pausing: the hour counts only buckets that start inside it, the one in progress included (it
+  -- may read up to 15 minutes short, but spend from before it never counts), and the usual spend counts every bucket that overlaps the
   -- week, including the one straddling the start of the hour. Spend is the usage rollup plus
   -- successful video, batch, music and realtime jobs, which the rollup leaves out (as the spend
   -- rules count them, private.spend_rule_values).
