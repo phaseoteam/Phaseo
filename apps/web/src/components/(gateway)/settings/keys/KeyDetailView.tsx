@@ -43,6 +43,6 @@ export function KeyDetailView({ data }: { data: KeyDetailData }) {
 			<p className="text-xs text-muted-foreground">{t("keyDetail.usagePeriod")} {t("keyDetail.projectionNote")}</p>
 			<KeyUsageCharts chart={data.chart} />
 		</section>
-		<section className="space-y-4"><h2 className="text-base font-semibold">{t("headers.settings")}</h2>{data.canManage ? <KeySettingsForm key={JSON.stringify(key)} k={key} /> : <p className="text-sm text-muted-foreground">{t("keyDetail.adminOnly")}</p>}</section>
+		<section className="space-y-4"><h2 className="text-base font-semibold">{t("headers.settings")}</h2>{data.canManage ? <KeySettingsForm key={JSON.stringify(key)} k={key} connections={data.connectionsAvailable ? { currentUserId: data.currentUserId ?? null } : null} /> : <p className="text-sm text-muted-foreground">{t("keyDetail.adminOnly")}</p>}</section>
 	</div>;
 }

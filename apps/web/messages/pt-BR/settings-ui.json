@@ -4851,7 +4851,8 @@
 		"newClassifier": "Novo classificador",
 		"classifier": "Classificador",
 		"budgets": "Orçamentos",
-		"security": "Segurança das chaves"
+		"security": "Segurança das chaves",
+		"connections": "Conexões"
 	},
 	"passwordStrength": {
 		"labels": {
@@ -5084,7 +5085,8 @@
 		"budgets": "Orçamentos",
 		"keys": "Chaves",
 		"keySecurity": "Segurança das chaves",
-		"slack": "Slack"
+		"slack": "Slack",
+		"connections": "Conexões"
 	},
 	"settingsAvailability": {
 		"title": "As configurações estão temporariamente indisponíveis",
@@ -8353,5 +8355,63 @@
 		"failedRequest": "Falhou: solicitação alterada",
 		"failedSignature": "Falhou: assinatura inválida",
 		"failedKey": "Falhou: chave desconhecida"
+	},
+	"connections": {
+		"toolPrefix": "As ferramentas aparecem como {prefix}…",
+		"title": "Conexões",
+		"description": "Conecte servidores MCP como Linear ou Notion uma vez e use as ferramentas deles em qualquer cliente MCP pelo Phaseo.",
+		"unavailable": "As conexões ainda não estão disponíveis para este workspace.",
+		"connectedNotice": "Conectado. As ferramentas agora aparecem no seu servidor MCP do Phaseo.",
+		"serverHeading": "Seu servidor MCP do Phaseo",
+		"serverHelp": "Adicione este servidor ao Claude Code, Codex, Cursor ou outro cliente MCP. Ele mostra as ferramentas de todos os servidores que você conectar aqui.",
+		"personalNote": "As conexões são pessoais. Só você pode usá-las, e as ferramentas rodam com a sua própria conta em cada serviço.",
+		"connectedHeading": "Conectados",
+		"empty": "Nada conectado ainda.",
+		"status": {
+			"active": "Conectado",
+			"needs_reauth": "Entre novamente",
+			"revoked": "Revogado"
+		},
+		"catalogHeading": "Conectar um servidor",
+		"notes": {
+			"atlassianAdmin": "Um administrador do site precisa permitir o Phaseo primeiro."
+		},
+		"connect": "Conectar",
+		"connecting": "Conectando…",
+		"reconnect": "Reconectar",
+		"urlLabel": "URL do servidor",
+		"nameLabel": "Nome",
+		"addByUrl": "Adicionar por URL",
+		"disconnect": "Desconectar",
+		"disconnectTitle": "Desconectar {name}?",
+		"disconnectBody": "As ferramentas vão sumir dos seus clientes MCP, e o Phaseo vai pedir ao servidor que revogue o acesso.",
+		"cancel": "Cancelar",
+		"errors": {
+			"generic": "Não foi possível conectar esse servidor.",
+			"access_denied": "O login foi cancelado.",
+			"state_expired": "O login demorou demais. Tente novamente.",
+			"state_invalid": "Esse link de login já foi usado. Tente novamente.",
+			"session_mismatch": "Entre no Phaseo com a conta que iniciou a conexão.",
+			"sign_in_required": "Entre no Phaseo e tente novamente.",
+			"disconnect": "Não foi possível desconectar. Tente novamente.",
+			"handle_taken": "Você já tem uma conexão com esse identificador.",
+			"rename": "Não foi possível renomear. Tente novamente.",
+			"review": "Não foi possível salvar. Tente novamente."
+		},
+		"handleLabel": "Identificador",
+		"handleHelp": "As solicitações chamam esta conexão pelo identificador, e as ferramentas dela começam com ele.",
+		"rename": "Renomear",
+		"save": "Salvar",
+		"renamed": "Renomeada para {handle}.",
+		"invalidHandle": "Use de 1 a 40 letras minúsculas, dígitos ou hifens, começando e terminando com uma letra ou um dígito.",
+		"connectAnother": "Conectar outro",
+		"toolsChangedTitle": "{name} alterou suas ferramentas",
+		"toolsChangedBody": "Confira estas ferramentas antes de confiar nelas: {tools}.",
+		"markReviewed": "Marcar como revisado"
+	},
+	"keyConnections": {
+		"title": "Usar minhas conexões",
+		"help": "As solicitações com esta chave podem usar seus servidores MCP conectados, agindo com sua conta em cada serviço.",
+		"creatorOnly": "Somente quem criou esta chave pode ativar esta opção."
 	}
 }

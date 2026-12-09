@@ -32,7 +32,7 @@ function statsigEnvironmentTier(env: Env): "production" | "staging" | "developme
 }
 
 /** The user's Phaseo role and beta profile, as /api/account/auth/statsig gives the web app. Unreadable counts as no admin and no betas. */
-async function installerProfile(client: DataClient, userId: string): Promise<Profile> {
+export async function installerProfile(client: DataClient, userId: string): Promise<Profile> {
 	const { data, error } = await client.from("users").select("role,beta_opt_in,beta_features").eq("user_id", userId).maybeSingle();
 	if (error || !data) return { isAdmin: false, betaOptIn: false, betaFeatureKeys: [] };
 	const isAdmin = String(data.role ?? "").toLowerCase() === "admin";

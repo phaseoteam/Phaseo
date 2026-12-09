@@ -6,6 +6,7 @@ import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
 import { recordWorkspaceAuditEvent } from "@/lib/audit/workspaceAudit";
 import { CHAT_MANAGED_KEY_NAME, SLACK_AGENT_MANAGED_KEY_NAME, isManagedKeyName, isReservedKeyName } from "@/lib/managed-keys";
+import { mcpConnectionsEnabled } from "@/lib/mcp-connections-access";
 import { requireAccountWorkspace } from "./context";
 import { keyIpAllowlistSchema } from "./keyIpAllowlist";
 import { parseKeyStorageLocations } from "./key-storage-locations";
@@ -133,13 +134,14 @@ accountSettingsKeysRouter.get("/keys/:keyId", async (c) => {
 	const user = await requireUser(c.req.raw, c.env);
 	if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const result = await getDataClient(c.env).from("keys")
-		.select("id,workspace_id,name,prefix,status,key_kind,created_by,created_at,last_used_at,expires_at,ip_allowlist,storage_locations,daily_limit_requests,weekly_limit_requests,monthly_limit_requests,daily_limit_cost_nanos,weekly_limit_cost_nanos,monthly_limit_cost_nanos")
+		.select("id,workspace_id,name,prefix,status,key_kind,created_by,created_at,last_used_at,expires_at,ip_allowlist,storage_locations,connections_enabled,daily_limit_requests,weekly_limit_requests,monthly_limit_requests,daily_limit_cost_nanos,weekly_limit_cost_nanos,monthly_limit_cost_nanos")
 		.eq("id", c.req.param("keyId")).maybeSingle();
 	if (result.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
 	const key = result.data;
 	if (!key || key.status === "deleted" || isManagedKeyName(key.name) || key.key_kind === "workload_identity") return c.json({ error: "not_found" }, 404, PRIVATE_NO_STORE_HEADERS);
 	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId: key.workspace_id });
 	if (!context) return c.json({ error: "not_found" }, 404, PRIVATE_NO_STORE_HEADERS);
+	const connectionsAvailable = mcpConnectionsEnabled(c.env, context.client, { userId: user.id, email: user.email ?? null, workspaceId: context.workspaceId }).catch(() => false);
 	const dayStart = new Date();
 	dayStart.setUTCHours(0, 0, 0, 0);
 	const chartFrom = new Date(dayStart.getTime() - 29 * 86_400_000).toISOString();
@@ -160,6 +162,8 @@ accountSettingsKeysRouter.get("/keys/:keyId", async (c) => {
 	return c.json({ key, observedAt: Date.now(), creatorName: creator?.name ?? null, creatorAvatarUrl: creator?.avatarUrl ?? null, workspaceName: workspace.data?.name ?? null,
 		chart: chartData === null ? null : { from: chartFrom, to: chartTo, points: chartData },
 		currentUserId: user.id,
+		// Whether Connections are on for this person (the mcp_connections gate), so the key page can show its setting.
+		connectionsAvailable: await connectionsAvailable,
 		canManage: ["owner", "admin"].includes(context.role.toLowerCase()),
 		usage: usage.error ? null : (usage.data ?? []).find((row) => row.key_id === key.id) ?? {},
 	}, 200, PRIVATE_NO_STORE_HEADERS);
@@ -274,6 +278,15 @@ accountSettingsKeysRouter.put("/keys/:keyId", async (c) => {
 		if (storage.ok === false) return c.json({ error: "invalid_storage_locations", message: storage.message }, 400, PRIVATE_NO_STORE_HEADERS);
 		update.storage_locations = storage.value;
 	}
+	if (body.connectionsEnabled !== undefined) {
+		if (typeof body.connectionsEnabled !== "boolean") return c.json({ error: "invalid_connections_enabled" }, 400, PRIVATE_NO_STORE_HEADERS);
+		// The key would act with its creator's own upstream accounts, so only they can turn this on.
+		// Anyone who manages the key can turn it off.
+		if (body.connectionsEnabled && loaded.key.connections_enabled !== true && loaded.key.created_by !== loaded.user.id) {
+			return c.json({ error: "connections_creator_only", message: "Only the person who created this key can let it use their connections." }, 403, PRIVATE_NO_STORE_HEADERS);
+		}
+		update.connections_enabled = body.connectionsEnabled;
+	}
     if (body.ipAllowlist !== undefined) {
         const parsed = keyIpAllowlistSchema.safeParse(body.ipAllowlist);
         if (!parsed.success) return c.json({ error: "invalid_ip_allowlist", message: "Each entry needs a label and a valid IPv4, IPv6, or CIDR address (maximum 100 entries)." }, 400, PRIVATE_NO_STORE_HEADERS);
@@ -284,7 +297,7 @@ accountSettingsKeysRouter.put("/keys/:keyId", async (c) => {
 	const statusChanged = typeof update.status === "string" && update.status !== String(loaded.key.status ?? "");
 	const action = statusChanged ? (update.status === "paused" ? "api_key.paused" : "api_key.resumed") : "api_key.updated";
 	await recordWorkspaceAuditEvent(loaded.context.client, { workspaceId: loaded.context.workspaceId, actorUserId: loaded.user.id, action, targetType: "api_key", targetId: loaded.key.id, targetName: String(update.name ?? loaded.key.name ?? ""), metadata: { changedFields: Object.keys(update), ...(update.status ? { status: update.status } : {}), ...("storage_locations" in update ? { storageLocations: update.storage_locations } : {}) }, requestId: requestId(c) });
-	if ("ip_allowlist" in update) {
+	if ("ip_allowlist" in update || "connections_enabled" in update) {
 		if (!await invalidateGatewayKey(c.env, loaded.key.id)) return c.json({ error: "key_gateway_sync_failed", message: "Settings saved, but gateway policy refresh failed. Retry saving to synchronize access restrictions." }, 503, PRIVATE_NO_STORE_HEADERS);
 	} else if ("status" in update || body.limits !== undefined) c.executionCtx.waitUntil(invalidateGatewayKey(c.env, loaded.key.id));
 	return c.json({ success: true }, 200, PRIVATE_NO_STORE_HEADERS);

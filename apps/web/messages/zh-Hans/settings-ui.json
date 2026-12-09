@@ -4851,7 +4851,8 @@
 		"newClassifier": "新建分类器",
 		"classifier": "分类器",
 		"budgets": "预算",
-		"security": "密钥安全"
+		"security": "密钥安全",
+		"connections": "连接"
 	},
 	"passwordStrength": {
 		"labels": {
@@ -5084,7 +5085,8 @@
 		"budgets": "预算",
 		"keys": "密钥",
 		"keySecurity": "密钥安全",
-		"slack": "Slack"
+		"slack": "Slack",
+		"connections": "连接"
 	},
 	"settingsAvailability": {
 		"title": "设置暂时不可用",
@@ -8353,5 +8355,63 @@
 		"failedRequest": "失败：请求已被更改",
 		"failedSignature": "失败：签名无效",
 		"failedKey": "失败：未知密钥"
+	},
+	"connections": {
+		"toolPrefix": "工具显示为 {prefix}…",
+		"title": "连接",
+		"description": "只需连接一次 Linear 或 Notion 等 MCP 服务器，即可通过 Phaseo 在任意 MCP 客户端中使用它们的工具。",
+		"unavailable": "此工作区暂时无法使用连接功能。",
+		"connectedNotice": "已连接。它的工具现在会显示在你的 Phaseo MCP 服务器上。",
+		"serverHeading": "你的 Phaseo MCP 服务器",
+		"serverHelp": "将此服务器添加到 Claude Code、Codex、Cursor 或其他 MCP 客户端。它会显示你在这里连接的所有服务器的工具。",
+		"personalNote": "连接仅供个人使用。只有你可以使用，工具会以你在各服务上的账户运行。",
+		"connectedHeading": "已连接",
+		"empty": "尚未连接任何服务器。",
+		"status": {
+			"active": "已连接",
+			"needs_reauth": "需要重新登录",
+			"revoked": "已撤销"
+		},
+		"catalogHeading": "连接服务器",
+		"notes": {
+			"atlassianAdmin": "需要站点管理员先允许 Phaseo。"
+		},
+		"connect": "连接",
+		"connecting": "正在连接…",
+		"reconnect": "重新连接",
+		"urlLabel": "服务器 URL",
+		"nameLabel": "名称",
+		"addByUrl": "通过 URL 添加",
+		"disconnect": "断开连接",
+		"disconnectTitle": "断开 {name} 的连接？",
+		"disconnectBody": "它的工具将从你的 MCP 客户端中消失，Phaseo 会请求服务器撤销其访问权限。",
+		"cancel": "取消",
+		"errors": {
+			"generic": "无法连接该服务器。",
+			"access_denied": "登录已取消。",
+			"state_expired": "登录耗时过长，请重试。",
+			"state_invalid": "该登录链接已被使用，请重试。",
+			"session_mismatch": "请以发起连接的账户登录 Phaseo。",
+			"sign_in_required": "请先登录 Phaseo，然后重试。",
+			"disconnect": "无法断开连接，请重试。",
+			"handle_taken": "你已有使用该标识的连接。",
+			"rename": "无法重命名，请重试。",
+			"review": "无法保存，请重试。"
+		},
+		"handleLabel": "标识",
+		"handleHelp": "请求通过标识指定此连接，其工具名称也以标识开头。",
+		"rename": "重命名",
+		"save": "保存",
+		"renamed": "已重命名为 {handle}。",
+		"invalidHandle": "请使用 1 到 40 个小写字母、数字或连字符，并以字母或数字开头和结尾。",
+		"connectAnother": "再连接一个",
+		"toolsChangedTitle": "{name} 更改了其工具",
+		"toolsChangedBody": "在依赖这些工具之前，请先检查：{tools}。",
+		"markReviewed": "标记为已检查"
+	},
+	"keyConnections": {
+		"title": "使用我的连接",
+		"help": "使用此密钥的请求可以使用你连接的 MCP 服务器，并在各服务中以你的账号执行操作。",
+		"creatorOnly": "只有创建此密钥的人才能开启此项。"
 	}
 }

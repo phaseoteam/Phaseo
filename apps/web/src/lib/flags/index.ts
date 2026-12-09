@@ -13,6 +13,7 @@ import {
 	MODEL_SUCCESSOR_REDIRECT_GATE,
 	WORKLOAD_IDENTITY_GATE,
 	SLACK_AGENT_GATE,
+	MCP_CONNECTIONS_GATE,
 	PRESET_EXPERIMENTS_GATE,
 	SAML_SSO_GATE,
 	CATALOGUE_GAMES_PREVIEW_GATE,
@@ -77,6 +78,9 @@ export const modelSuccessorRedirectFlag = statsigGate(MODEL_SUCCESSOR_REDIRECT_G
 export const workloadIdentityFlag = statsigGate(WORKLOAD_IDENTITY_GATE, identifyWorkspaceOwner);
 
 export const slackAgentFlag = statsigGate(SLACK_AGENT_GATE);
+
+/** Settings → Connections (connected MCP servers). */
+export const mcpConnectionsFlag = statsigGate(MCP_CONNECTIONS_GATE);
 
 /**
  * Settings → Slack stays hidden until the hosted Slack app exists. Phaseo admins
