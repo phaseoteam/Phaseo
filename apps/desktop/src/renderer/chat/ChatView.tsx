@@ -15,6 +15,7 @@ import type { AccountStatus, Attachment, Message, Task } from "../../shared/work
 import { errorText, useWorkspace } from "../app/workspace";
 import { useSelectedTask } from "../lib/useSelectedTask";
 import { usePersistedState } from "../lib/persistedState";
+import { focusSideChatWhenOpened, messageDraftsKey, readDrafts, sideChatDraft, withDraft, writeTaskDraft } from "./taskDrafts";
 import { rememberModel, type ModelSelection } from "../lib/modelPreferences";
 import { cn } from "../lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
@@ -131,12 +132,10 @@ function ChatHeader({ task, onOpenTerminal }: { task: Task; onOpenTerminal: () =
 
 /** Draft text for an existing chat, persisted across restarts. Attachments, files and chats sit in it as chips. */
 export function useTaskDraft(id: string) {
-	const [drafts, setDrafts] = usePersistedState<Record<string, string>>("phaseo.desktop.messageDrafts", {});
-	return {
-		text: drafts[id] ?? "",
-		setText: (value: string) => setDrafts(current => { if ((current[id] ?? "") === value) return current; const next = { ...current }; if (value) next[id] = value; else delete next[id]; return next; }),
-		clear: () => { setDrafts(current => { const next = { ...current }; delete next[id]; return next; }); },
-	};
+	const [drafts, setDrafts] = usePersistedState<Record<string, string>>(messageDraftsKey, {});
+	// Each write starts from what is saved, so the main chat and an open side chat never drop each other's draft.
+	const update = (value: string) => setDrafts(current => { if ((current[id] ?? "") === value) return current; return withDraft(readDrafts() ?? current, id, value); });
+	return { text: drafts[id] ?? "", setText: update, clear: () => update("") };
 }
 
 function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "projectId" | "mcpServers" | "revision"> }) {
@@ -486,6 +485,7 @@ export function ChatView({ id }: { id: string }) {
 	// A rewind can remove the messages the conversation's window starts at, so the window starts over.
 	const [epoch, setEpoch] = useState(0);
 	useEffect(() => { setPreview(undefined); setRewinding(undefined); }, [id]);
+	const asking = useRef(false);
 	// Until a chat's details load, its header and composer render from the sidebar's copy so they stay in place.
 	const task = loaded ?? (snapshot ? { ...snapshot, messages: [], queue: [] } as unknown as Task : undefined);
 	if (!task || (!loaded && detail.error)) return <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
@@ -493,6 +493,19 @@ export function ChatView({ id }: { id: string }) {
 		{detail.error && <div className="flex gap-2"><Button variant="outline" size="sm" onClick={detail.retry}>Retry</Button><Button variant="ghost" size="sm" onClick={() => select(undefined)}>New chat</Button></div>}
 	</div>;
 	const branch = async (messageId: string) => { const known = new Set(overview.tasks.map(value => value.id)); const state = await command({ type: "fork", id: task.id, messageId }); const next = state?.tasks.find(value => !known.has(value.id))?.id; if (next) select(next); };
+	/** Ask in side chat: a side chat named after the passage, with the passage quoted in its message box for the question. */
+	const askInSideChat = async (passage: string) => {
+		if (asking.current) return;
+		asking.current = true;
+		try {
+			const known = new Set(overview.tasks.map(value => value.id));
+			const state = await command({ type: "side-chat", id: task.id, text: "", title: passage });
+			const side = state?.tasks.find(value => !known.has(value.id))?.id;
+			if (!side) return;
+			writeTaskDraft(side, sideChatDraft(passage)); focusSideChatWhenOpened(side);
+			openSideChat({ parentId: task.id, id: side });
+		} finally { asking.current = false; }
+	};
 	const rewind = async (message: Message, restoreFiles: boolean) => {
 		if (await command({ type: "rewind", id: task.id, messageId: message.id, ...(restoreFiles ? { restoreFiles } : {}) })) { restoreDraft(task.id, rewoundDraft(message)); setEpoch(value => value + 1); }
 		setRewinding(undefined);
@@ -500,6 +513,7 @@ export function ChatView({ id }: { id: string }) {
 	return <div className="flex h-full min-w-0 flex-col">
 		<ChatHeader task={task} onOpenTerminal={() => setDrawers(current => ({ ...current, [task.id]: true }))} />
 		{!loaded ? <DelayedStatus>Loading chat…</DelayedStatus> : <Conversation key={`${task.id}:${epoch}`} task={task} unreadSince={arrival?.id === task.id ? arrival.since : undefined} onAttachment={setPreview} onBranch={isRetiredChat(task) ? undefined : messageId => void branch(messageId)} onRewind={isRetiredChat(task) ? undefined : setRewinding}
+				onAskInSideChat={!isSideChat(task) && !task.archived && !isRetiredChat(task) ? passage => void askInSideChat(passage) : undefined}
 				onRegenerate={task.mode === "chat" && !isRetiredChat(task) ? message => void command({ type: "rewind", id: task.id, messageId: message.id, resend: true }).then(state => { if (state) setEpoch(value => value + 1); }) : undefined}>
 			<PendingSends taskId={task.id} projectId={task.projectId} />
 			{snapshot && <ThreadStatusLine task={snapshot} />}

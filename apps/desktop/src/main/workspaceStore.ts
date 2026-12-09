@@ -320,7 +320,7 @@ export class WorkspaceStore {
 	 * the copy as text), with the same harness, account and model. It asks before edits and commands until the person
 	 * chooses otherwise in its composer, since the main chat may be working in the same folder.
 	 */
-	createSideChat(parentId: string, text: string): Task {
+	createSideChat(parentId: string, text: string, title?: string): Task {
 		this.db.exec("BEGIN IMMEDIATE");
 		try {
 			const parent = this.getTask(parentId);
@@ -329,7 +329,7 @@ export class WorkspaceStore {
 			const running = parent.status === "running" || parent.status === "waiting";
 			const side = this.apply({ type: "fork", id: parentId, messageId: running ? parent.messages.at(-1)?.id : undefined });
 			side.delegation = { parentTaskId: parentId, requestId: randomUUID(), kind: "side", sourceTaskId: parentId, sourceMessageId: side.messages.at(-1)?.id };
-			side.title = sideChatTitle(text);
+			side.title = sideChatTitle(text.trim() ? text : title ?? "");
 			side.mode = parent.mode === "chat" ? "chat" : "code"; side.permissionMode = "supervised";
 			side.autopilot = side.pullRequests = side.issues = side.trackerIssues = side.tags = side.settledOverride = side.settledAt = side.snoozedUntil = side.snoozedAt = side.orderKey = undefined;
 			if (text.trim()) side.queue.push({ id: randomUUID(), text: text.trim(), createdAt: new Date().toISOString() });

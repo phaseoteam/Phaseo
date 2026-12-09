@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CornerDownLeft, Trash2, X } from "lucide-react";
 import { useWorkspace } from "../app/workspace";
 import { useSelectedTask } from "../lib/useSelectedTask";
@@ -15,6 +15,7 @@ import { Conversation } from "./Conversation";
 import { Requests } from "./Requests";
 import { ComposerOverflowMenu, ModeBlock, PermissionMenu, type PermissionMode } from "./ComposerControls";
 import { useTaskDraft } from "./ChatView";
+import { takeSideChatFocus } from "./taskDrafts";
 import { isRetiredChat } from "./retiredHarness";
 import { RetiredHarnessNotice } from "./RetiredHarnessNotice";
 import type { ModelSelection } from "../lib/modelPreferences";
@@ -34,6 +35,8 @@ export function SideChatPane({ id, onClose }: { id: string; onClose: () => void 
 	const running = snapshot?.status === "running" || snapshot?.status === "waiting";
 	const editor = useComposerEditor({ value: draft.text, onChange: draft.setText, disabled: !snapshot, label: "Side chat message", placeholder: running ? "Queue a follow-up…" : "Ask a follow-up…" });
 	const menu = useComposerMenu({ editor, taskId: id, harness: snapshot?.harness, accountId: snapshot?.accountId, projectId: snapshot?.projectId });
+	// Started from selected text: the passage is quoted in the box, and the question is typed under it.
+	useEffect(() => { if (editor.editor && takeSideChatFocus(id)) editor.focus("end"); }, [editor.editor, id]);
 	const message = composeMessage(draft.text);
 	const retired = Boolean(snapshot && isRetiredChat(snapshot));
 	const canSend = !busy && Boolean(snapshot) && !retired && Boolean(message.text) && !message.attachments.length;

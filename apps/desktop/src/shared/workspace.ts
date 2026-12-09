@@ -238,7 +238,7 @@ export type WorkspaceCommand =
 	/** onlyIfUnused deletes a side chat only if nothing was ever sent in it (closing its tab). */
 	| { type: "delete-task"; id: string; onlyIfUnused?: boolean }
 	/** Opens a side chat beside the chat `id`, copied from its conversation, and sends it `text` when there is one. */
-	| { type: "side-chat"; id: string; text: string }
+	| { type: "side-chat"; id: string; text: string; /** Names the side chat when it starts without a question (Ask in side chat names it after the passage). */ title?: string }
 	/** /clear: the chat's next message starts a fresh agent session that doesn't see the messages before it, which stay in the chat (contextClear.ts). */
 	| { type: "clear-context"; id: string }
 	/** Queues the side chat `id`'s questions and replies in its main chat, which runs them when it is free. */
@@ -676,7 +676,7 @@ export function validateCommand(value: unknown): WorkspaceCommand {
 			case "inbox-read": string("revision", true, 100); break;
 			case "settle": case "unsettle": case "wake": case "mark-unread": case "remove-project": case "regenerate-title": case "bring-back": case "clear-context": break;
 			case "delete-task": if (command.onlyIfUnused !== undefined && typeof command.onlyIfUnused !== "boolean") throw new Error("Invalid delete setting."); break;
-			case "side-chat": if (typeof command.text !== "string" || command.text.length > 100000) throw new Error("Invalid text."); break;
+			case "side-chat": if (typeof command.text !== "string" || command.text.length > 100000) throw new Error("Invalid text."); if (command.title !== undefined && (typeof command.title !== "string" || command.title.length > 10000)) throw new Error("Invalid title."); break;
 			case "snooze": string("until", true, 100); if (Number.isNaN(Date.parse(command.until as string))) throw new Error("Invalid snooze time."); break;
 			case "visit": string("at", true, 100); if (Number.isNaN(Date.parse(command.at as string))) throw new Error("Invalid visit time."); break;
 			case "auto-settle": if (typeof command.enabled !== "boolean") throw new Error("Invalid auto-settle setting."); break;
