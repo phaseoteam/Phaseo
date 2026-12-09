@@ -39,13 +39,25 @@ test("a mapping to a removed Epoch row skips that model without blocking the oth
 	assert.ok(matches.every((match) => !match.candidates.some((candidate) => candidate.model_slug === "lab/removed")));
 });
 
-test("missing most explicit Epoch IDs, or duplicate IDs, fail closed", () => {
+test("missing most explicit Epoch IDs, or duplicate source rows, fail closed", () => {
 	assert.throws(() => matchEpochRows([{ model_slug: "lab/model", name: "Model", metadata: { external_ids: { epoch_ai: "missing" } } }], [epochRow]), /1 of 1 Epoch mappings refer to missing source IDs/);
-	const models = ["one", "two"].map((name) => ({ model_slug: `lab/${name}`, name, metadata: { external_ids: { epoch_ai: epochRow.model } } }));
-	assert.throws(() => matchEpochRows(models, [epochRow]), /maps to both/);
-	const missingTwice = ["one", "two"].map((name) => ({ model_slug: `lab/${name}`, name, metadata: { external_ids: { epoch_ai: "removed-id" } } }));
-	assert.throws(() => matchEpochRows([...missingTwice, ...models.slice(0, 1)], [epochRow]), /Epoch source removed-id maps to both/);
 	assert.throws(() => matchEpochRows([], [epochRow, epochRow]), /Duplicate Epoch/);
+});
+
+test("two models pinned to one Epoch source are skipped and reported without blocking the others", () => {
+	const pin = (model_slug: string, id: string) => ({ model_slug, name: model_slug, metadata: { external_ids: { epoch_ai: id } } });
+	const models = [pin("lab/one", epochRow.model), pin("lab/two", epochRow.model), pin("lab/fine", "other-id")];
+	const rows = [epochRow, { ...epochRow, model: "other-id", displayName: "Other" }];
+	const { matches, conflicts } = matchEpochRows(models, rows);
+	assert.deepEqual(conflicts, [{ sourceId: epochRow.model, models: ["lab/one", "lab/two"] }]);
+	assert.equal(matches[0].model, null);
+	assert.deepEqual(matches[0].candidates, []);
+	assert.equal(matches[1].model?.model_slug, "lab/fine");
+	// Two models pinned to one source that has since been removed is a conflict too, not a crash.
+	const removed = matchEpochRows([pin("lab/one", "removed-id"), pin("lab/two", "removed-id"), pin("lab/fine", "other-id")], rows);
+	assert.deepEqual(removed.conflicts, [{ sourceId: "removed-id", models: ["lab/one", "lab/two"] }]);
+	assert.equal(removed.matches[1].model?.model_slug, "lab/fine");
+	assert.deepEqual(matchEpochRows([pin("lab/fine", "other-id")], rows).conflicts, []);
 });
 
 test("parses quoted Epoch ECI rows and orders them by score", () => {
