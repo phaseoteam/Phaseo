@@ -4153,7 +4153,7 @@ paths:
         - Gateway
       operationId: updateWorkspaceNotificationSettings
       summary: Mettre à jour les paramètres de notification de l’espace de travail
-      description: Met à jour une ou plusieurs sections persistantes de la politique de notification. Activer la recharge automatique, ou modifier son montant, son seuil ou son moyen de paiement, nécessite `billing:write`, l’identifiant d’un moyen de paiement enregistré et une authentification à deux facteurs vérifiée, et les applications qui utilisent Se connecter avec Phaseo ne peuvent pas le faire. La désactiver nécessite seulement `settings:write`. Une configuration de recharge automatique existante peut être mise à jour sans répéter la confirmation MFA. Le contournement de l’authentification à deux facteurs (`mfa_bypass_acknowledged` et `mfa_bypass_phrase`) ne peut être accepté que dans les Paramètres ; l’API le refuse. L’encaissement reste un parcours interactif du compte.
+      description: 'Met à jour une ou plusieurs sections persistantes de la politique de notification. Ici, la recharge automatique peut seulement être désactivée, ce qui nécessite `settings:write`. L’activer, ou modifier son montant, son seuil ou son moyen de paiement, nécessite un code de l’application d’authentification de la personne ; cela se fait donc dans Paramètres, Crédits : l’API renvoie `403` avec `confirmation_required`. Les champs de contournement de l’authentification à deux facteurs (`mfa_bypass_acknowledged` et `mfa_bypass_phrase`) sont refusés. L’encaissement reste un parcours interactif du compte.'
       requestBody:
         required: true
         content:

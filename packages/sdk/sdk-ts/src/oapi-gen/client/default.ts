@@ -32854,7 +32854,7 @@ export type UpdateWorkspaceNotificationSettingsParams = {
 };
 
 /**
- * Updates one or more durable notification-policy sections. Turning on auto top-up, or changing its amount, threshold or payment method, needs `billing:write`, an existing saved payment method identifier and verified two-factor authentication, and apps that use Sign in with Phaseo can't do it. Turning it off needs only `settings:write`. An existing auto top-up configuration may be updated without repeating the MFA acknowledgement. The two-factor bypass (`mfa_bypass_acknowledged` and `mfa_bypass_phrase`) can only be accepted in Settings; the API rejects it. Payment collection remains an interactive account flow.
+ * Updates one or more durable notification-policy sections. Auto top-up can only be turned off here, which needs `settings:write`. Turning it on, or changing its amount, threshold or payment method, needs a code from the person's authenticator app, so it is done in Settings, Credits: the API returns `403` with `confirmation_required`. The two-factor bypass fields (`mfa_bypass_acknowledged` and `mfa_bypass_phrase`) are rejected. Payment collection remains an interactive account flow.
  */
 export async function updateWorkspaceNotificationSettings(
   client: Client,
