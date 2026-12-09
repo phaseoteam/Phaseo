@@ -4,6 +4,7 @@ CREATE TABLE "public"."mcp_oauth_pending" (
   "workspace_id"      uuid                     NOT NULL,
   "user_id"           uuid                     NOT NULL,
   "oauth_client_id"   uuid                     NOT NULL,
+  "connection_id"     uuid,
   "server_url"        text                     NOT NULL,
   "server_url_enc"    text,
   "resource"          text                     NOT NULL,
@@ -15,6 +16,7 @@ CREATE TABLE "public"."mcp_oauth_pending" (
   "redirect_after"    text,
   "created_at"        timestamp with time zone NOT NULL DEFAULT now(),
   "expires_at"        timestamp with time zone NOT NULL DEFAULT (now() + '00:10:00'::interval),
+  CONSTRAINT "mcp_oauth_pending_connection_id_fkey" FOREIGN KEY (connection_id) REFERENCES public.mcp_connections(id) ON DELETE SET NULL,
   CONSTRAINT "mcp_oauth_pending_oauth_client_id_fkey" FOREIGN KEY (oauth_client_id) REFERENCES public.mcp_oauth_clients(id) ON DELETE CASCADE,
   CONSTRAINT "mcp_oauth_pending_pkey" PRIMARY KEY (id),
   CONSTRAINT "mcp_oauth_pending_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -23,6 +25,8 @@ CREATE TABLE "public"."mcp_oauth_pending" (
 
 ALTER TABLE "public"."mcp_oauth_pending"
   ENABLE ROW LEVEL SECURITY;
+
+CREATE INDEX mcp_oauth_pending_connection_id_idx ON public.mcp_oauth_pending USING btree (connection_id);
 
 CREATE INDEX mcp_oauth_pending_expires_at_idx ON public.mcp_oauth_pending USING btree (expires_at);
 

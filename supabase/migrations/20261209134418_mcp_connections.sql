@@ -49,6 +49,7 @@ CREATE TABLE "public"."mcp_connections" (
   "access_token_enc"  text,
   "refresh_token_enc" text,
   "access_expires_at" timestamp with time zone,
+  "token_version"     bigint                   NOT NULL DEFAULT 0,
   "tools_hash"        text,
   "tools_changed_at"  timestamp with time zone,
   "tools_reviewed_at" timestamp with time zone,
@@ -91,6 +92,8 @@ COMMENT ON COLUMN "public"."mcp_connections"."handle" IS 'The name requests and 
 
 COMMENT ON COLUMN "public"."mcp_connections"."server_url" IS 'Display form of the server URL, with userinfo and secret-looking query parameters removed. When the real URL had any, it is sealed in server_url_enc and only server runtimes decrypt it.';
 
+COMMENT ON COLUMN "public"."mcp_connections"."token_version" IS 'Changes on every token write. A refresh saves its tokens only if the version it read is still current, so it cannot overwrite a reconnect.';
+
 COMMENT ON COLUMN "public"."mcp_connections"."tools_changed" IS 'Tools added or changed since the person last reviewed this connection, from tools_snapshot.';
 
 REVOKE ALL ON TABLE "public"."mcp_connections" FROM "service_role";
@@ -105,6 +108,7 @@ CREATE TABLE "public"."mcp_oauth_pending" (
   "workspace_id"      uuid                     NOT NULL,
   "user_id"           uuid                     NOT NULL,
   "oauth_client_id"   uuid                     NOT NULL,
+  "connection_id"     uuid,
   "server_url"        text                     NOT NULL,
   "server_url_enc"    text,
   "resource"          text                     NOT NULL,
@@ -116,6 +120,7 @@ CREATE TABLE "public"."mcp_oauth_pending" (
   "redirect_after"    text,
   "created_at"        timestamp with time zone NOT NULL DEFAULT now(),
   "expires_at"        timestamp with time zone NOT NULL DEFAULT (now() + '00:10:00'::interval),
+  CONSTRAINT "mcp_oauth_pending_connection_id_fkey" FOREIGN KEY (connection_id) REFERENCES public.mcp_connections(id) ON DELETE SET NULL,
   CONSTRAINT "mcp_oauth_pending_oauth_client_id_fkey" FOREIGN KEY (oauth_client_id) REFERENCES public.mcp_oauth_clients(id) ON DELETE CASCADE,
   CONSTRAINT "mcp_oauth_pending_pkey" PRIMARY KEY (id),
   CONSTRAINT "mcp_oauth_pending_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -124,6 +129,8 @@ CREATE TABLE "public"."mcp_oauth_pending" (
 
 ALTER TABLE "public"."mcp_oauth_pending"
   ENABLE ROW LEVEL SECURITY;
+
+CREATE INDEX mcp_oauth_pending_connection_id_idx ON public.mcp_oauth_pending USING btree (connection_id);
 
 CREATE INDEX mcp_oauth_pending_expires_at_idx ON public.mcp_oauth_pending USING btree (expires_at);
 

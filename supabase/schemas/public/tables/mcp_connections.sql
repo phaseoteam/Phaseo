@@ -15,6 +15,7 @@ CREATE TABLE "public"."mcp_connections" (
   "access_token_enc"  text,
   "refresh_token_enc" text,
   "access_expires_at" timestamp with time zone,
+  "token_version"     bigint                   NOT NULL DEFAULT 0,
   "tools_hash"        text,
   "tools_changed_at"  timestamp with time zone,
   "tools_reviewed_at" timestamp with time zone,
@@ -56,6 +57,8 @@ COMMENT ON TABLE "public"."mcp_connections" IS 'MCP servers a person connected f
 COMMENT ON COLUMN "public"."mcp_connections"."handle" IS 'The name requests and tool prefixes use for this connection, unique per person in a workspace. New connections default to the service name (linear), then linear-2, linear-3 and so on; the person can rename it.';
 
 COMMENT ON COLUMN "public"."mcp_connections"."server_url" IS 'Display form of the server URL, with userinfo and secret-looking query parameters removed. When the real URL had any, it is sealed in server_url_enc and only server runtimes decrypt it.';
+
+COMMENT ON COLUMN "public"."mcp_connections"."token_version" IS 'Changes on every token write. A refresh saves its tokens only if the version it read is still current, so it cannot overwrite a reconnect.';
 
 COMMENT ON COLUMN "public"."mcp_connections"."tools_changed" IS 'Tools added or changed since the person last reviewed this connection, from tools_snapshot.';
 

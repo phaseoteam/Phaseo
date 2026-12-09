@@ -45,11 +45,20 @@ try {
     for (const bad of ['Linear-Work', 'linear_work', '-linear', 'linear-', '', 'a'.repeat(41)]) {
         await assert.rejects(connect(user, bad), /mcp_connections_handle_check/, bad);
     }
+    // A reconnect sign-in points at its connection; removing the connection keeps the sign-in as a new one.
+    const spare = (await connect(user, 'spare')).rows[0].id;
+    await db.query(
+        `insert into public.mcp_oauth_pending(state_hash,workspace_id,user_id,oauth_client_id,connection_id,server_url,resource,issuer,display_name,code_verifier_enc)
+         values('h2',$1,$2,$3,$4,'https://mcp.linear.app/mcp','https://mcp.linear.app/mcp','https://mcp.linear.app','Linear','mcpv1.a.b')`,
+        [workspace, user, client, spare],
+    );
+    await db.query('delete from public.mcp_connections where id = $1', [spare]);
+    assert.equal((await db.query('select connection_id from public.mcp_oauth_pending where state_hash = $1', ['h2'])).rows[0].connection_id, null);
     // Renaming keeps the same checks.
     await assert.rejects(db.query('update public.mcp_connections set handle = $1 where id = $2', ['linear-2', connection]), /mcp_connections_owner_handle_idx/);
     await db.query('update public.mcp_connections set handle = $1 where id = $2', ['linear-work', connection]);
-    const fresh = (await db.query('select tools_snapshot, tools_changed, server_url_enc from public.mcp_connections where id = $1', [connection])).rows[0];
-    assert.deepEqual(fresh, { tools_snapshot: {}, tools_changed: [], server_url_enc: null });
+    const fresh = (await db.query('select tools_snapshot, tools_changed, server_url_enc, token_version from public.mcp_connections where id = $1', [connection])).rows[0];
+    assert.deepEqual(fresh, { tools_snapshot: {}, tools_changed: [], server_url_enc: null, token_version: 0 });
     await assert.rejects(connect(user, 'notion', 'shared'), /mcp_connections_status_check/);
     await assert.rejects(db.query(`insert into public.mcp_tool_calls(workspace_id,tool_name,status) values($1,'x','pending')`, [workspace]), /mcp_tool_calls_status_check/);
     await db.exec('reset role');
