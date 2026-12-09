@@ -111,6 +111,7 @@ const desktopApi: PhaseoDesktopApi = {
 		refreshModels: (harness, accountId) => ipcRenderer.invoke("workspace:refresh-models", harness, accountId),
 		onModelsChange: listener => { const subscription = (_event: Electron.IpcRendererEvent, change: Parameters<typeof listener>[0]) => listener(change); ipcRenderer.on("workspace:models-changed", subscription); return () => ipcRenderer.removeListener("workspace:models-changed", subscription); },
 		linkTitle: url => ipcRenderer.invoke("workspace:link-title", url),
+		remoteImage: url => ipcRenderer.invoke("workspace:remote-image", url),
 		openLink: url => ipcRenderer.invoke("workspace:open-link", url),
 		terminals: () => ipcRenderer.invoke("workspace:terminals"),
 		terminal: command => ipcRenderer.invoke("workspace:terminal", command),

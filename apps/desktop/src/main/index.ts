@@ -2,6 +2,7 @@ import "./threadPool";
 import { imageMime, sortChosenAttachments } from "./attachments";
 import { readsLocalFiles } from "../shared/attachmentLimits";
 import { linkTitle } from "./linkTitle";
+import { remoteImage } from "./remoteImage";
 import { KeybindingsFile } from "./keybindingsFile";
 import { browserShortcuts } from "../shared/keybindings";
 import { phaseoProfile, renewPhaseoKey, PHASEO_GATEWAY_ENDPOINT } from "./phaseoOAuth";
@@ -345,6 +346,7 @@ function terminalCommand(command: unknown) {
 	return terminalService.command(command);
 }
 ipcMain.handle("workspace:link-title", (event, value: unknown) => { if (!senderWindow(event) || typeof value !== "string") throw new Error("Invalid link."); return linkTitle(value); });
+ipcMain.handle("workspace:remote-image", (event, value: unknown) => { if (!senderWindow(event) || typeof value !== "string") throw new Error("Invalid image."); return remoteImage(value); });
 ipcMain.handle("workspace:open-link", async (event, value: unknown) => {
 	if (!senderWindow(event) || typeof value !== "string") throw new Error("Invalid link.");
 	const url = new URL(value);

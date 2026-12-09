@@ -424,6 +424,8 @@ export type WorkspaceApi = {
 	onModelsChange: (listener: (change: ModelsChange) => void) => () => void;
 	openLink: (url: string) => Promise<void>;
 	linkTitle: (url: string) => Promise<string | undefined>;
+	/** A public https image as a data URL (image types, up to 10 MB), or undefined. */
+	remoteImage: (url: string) => Promise<string | undefined>;
 	terminals: () => Promise<TerminalSession[]>;
 	terminal: (command: TerminalCommand) => Promise<TerminalSession[]>;
 	onTerminalEvent: (listener: (event: TerminalEvent) => void) => () => void;
