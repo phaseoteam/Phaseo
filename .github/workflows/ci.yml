@@ -927,13 +927,14 @@ jobs:
               if: steps.web-changes.outputs.deploy == 'true'
               shell: bash
               env:
-                  POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+                  # Set to 'true' once PostHog trusts this repository's OIDC token (hog ci setup).
+                  POSTHOG_SOURCE_MAPS_ENABLED: ${{ vars.POSTHOG_SOURCE_MAPS_ENABLED }}
               run: |
-                  if [ -n "$POSTHOG_CLI_API_KEY" ]; then
+                  if [ "$POSTHOG_SOURCE_MAPS_ENABLED" = "true" ]; then
                     echo "enabled=true" >> "$GITHUB_OUTPUT"
                   else
                     echo "enabled=false" >> "$GITHUB_OUTPUT"
-                    echo "::notice::Private PostHog source-map uploads are disabled: POSTHOG_CLI_API_KEY is not configured."
+                    echo "::notice::Private PostHog source-map uploads are disabled: the POSTHOG_SOURCE_MAPS_ENABLED variable is not 'true'."
                   fi
 
             # PUBLIC_* settings are inlined into the bundle at build time. The GitHub
@@ -1006,12 +1007,13 @@ jobs:
               with:
                   directory: apps/web/dist
                   project-id: '81404'
-                  api-key: ${{ secrets.POSTHOG_CLI_API_KEY }}
                   host: https://eu.posthog.com
                   release-name: phaseo-web
                   release-version: ${{ github.sha }}
                   delete-after-upload: 'true'
-                  cli-version: '0.19.3'
+                  # hog signs in with this job's OIDC token (needs id-token: write), so no PostHog key is stored.
+                  hog-version: '1.0.1'
+                  hog-sha256: b59a68bbd28a4e05f0ee9e482376534d6dbba922ee4d2b903d140a9ac8a6f6bb
 
             - name: Remove public source maps
               if: always() && steps.web-changes.outputs.deploy == 'true'
