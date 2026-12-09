@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { extractFullPublicModels, publicDataManifest } from "./artificial-analysis/public-page";
 import { createAdminClient } from "../apps/web/src/utils/supabase/admin";
 import { databaseModelMappings, matchModelsWithConflicts, type CatalogModel, type SourceModel } from "./artificial-analysis/core";
-import { warnAboutConflicts } from "./benchmark-source-ids";
+import { warnAboutConflicts, warnAboutMissingMappings } from "./benchmark-source-ids";
 
 async function main() {
 	const { values } = parseArgs({ options: { url: { type: "string", default: "https://artificialanalysis.ai/models" }, input: { type: "string" }, data: { type: "string" }, output: { type: "string" }, "match-db": { type: "boolean" }, write: { type: "boolean" } } });
@@ -45,8 +45,9 @@ async function main() {
 		}
 		const sources: SourceModel[] = full.models.map((model) => ({ id: model.id as string, slug: model.slug as string, name: model.name as string, model_creator: model.creator as SourceModel["model_creator"], evaluations: {}, artificial_analysis_intelligence_index_cost: null }));
 		const creators = JSON.parse(readFileSync(new URL("./artificial-analysis/creators.json", import.meta.url), "utf8"));
-		const { matches, conflicts } = matchModelsWithConflicts(catalogue, sources, { models: databaseModelMappings(catalogue), creators });
+		const { matches, conflicts, missingMappings } = matchModelsWithConflicts(catalogue, sources, { models: databaseModelMappings(catalogue), creators });
 		warnAboutConflicts(conflicts, "Artificial Analysis");
+		warnAboutMissingMappings(missingMappings, "Artificial Analysis", "artificial_analysis");
 		const owners = new Map<string, string>();
 		for (let index = 0; index < matches.length; index++) for (const source of matches[index].sources ?? []) owners.set(source.id, catalogue[index].model_id);
 		matching = { catalogueModels: catalogue.length, matchedModels: matches.filter((match) => match.status === "matched").length,

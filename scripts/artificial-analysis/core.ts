@@ -1,4 +1,4 @@
-import { benchmarkSourceId, type MappingConflict } from "../benchmark-source-ids";
+import { benchmarkSourceId, type MappingConflict, type MissingMapping } from "../benchmark-source-ids";
 
 export const METRICS = [
 	{ id: "aa-intelligence-index", name: "Artificial Analysis Intelligence Index", field: "artificial_analysis_intelligence_index", higherBetter: true },
@@ -146,9 +146,11 @@ export function metricValue(source: SourceModel, metric: typeof METRICS[number])
 type ModelMatch = ReturnType<typeof matchModel>;
 
 /**
- * Matches catalogue models to Artificial Analysis sources. Two models claiming the same source is a data error, but
- * one bad pin must not stop every other model from syncing: the claimants and the contested source are left unmatched
- * (their earlier results are kept) and returned in `conflicts` for the caller to report.
+ * Matches catalogue models to Artificial Analysis sources. One bad pin must not stop every other model from syncing:
+ * - Two models claiming the same source is a data error. The claimants and the contested source are left unmatched
+ *   (their earlier results are kept) and returned in `conflicts`.
+ * - A pin to a source AA no longer lists leaves that model unmatched, keeping its earlier results, and is returned in
+ *   `missingMappings`. If most pins go missing at once the source format probably changed, so nothing is written.
  */
 export function matchModelsWithConflicts(models: CatalogModel[], sources: SourceModel[], config: MappingConfig) {
 	const claims = new Map<string, Set<string>>();
@@ -158,7 +160,12 @@ export function matchModelsWithConflicts(models: CatalogModel[], sources: Source
 	for (const [id, owners] of pinned) if (owners.length > 1) for (const owner of owners) claim(id, owner);
 	const blocked = new Set([...claims.values()].flatMap((owners) => [...owners]));
 	const noMatch: ModelMatch = { status: "ambiguous", sources: [], candidates: [] };
-	const initialMatches = models.map((model) => blocked.has(model.model_id) ? noMatch : matchModel(model, sources, config));
+	const stale: ModelMatch = { status: "unmatched", sources: [], candidates: [] };
+	const present = new Set(sources.map((source) => source.id));
+	const pins = Object.entries(config.models).filter((entry): entry is [string, string] => entry[1] !== null && !blocked.has(entry[0]));
+	const missingMappings: MissingMapping[] = pins.filter(([, sourceId]) => !present.has(sourceId)).map(([model_id, sourceId]) => ({ model_id, sourceId }));
+	const missingModels = new Set(missingMappings.map(({ model_id }) => model_id));
+	const initialMatches = models.map((model) => blocked.has(model.model_id) ? noMatch : missingModels.has(model.model_id) ? stale : matchModel(model, sources, config));
 	const directOwners = new Map<string, Set<string>>();
 	for (let index = 0; index < initialMatches.length; index++) {
 		const sourceId = initialMatches[index].source?.id;
@@ -190,6 +197,9 @@ export function matchModelsWithConflicts(models: CatalogModel[], sources: Source
 		}
 	}
 	const conflicted = new Set([...claims.values()].flatMap((owners) => [...owners]));
+	// Losing most pinned sources at once points to a source format change, not routine removals.
+	const livePins = pins.filter(([modelId]) => !conflicted.has(modelId));
+	if (missingMappings.length * 2 > livePins.length) throw new Error(`${missingMappings.length} of ${livePins.length} Artificial Analysis mappings refer to missing source IDs; no data was written.`);
 	const settled = matches.map((match, index) => conflicted.has(models[index].model_id) ? noMatch : match);
 	const contested = new Set(claims.keys());
 	const result = settled.map((match, index) => {
@@ -205,7 +215,7 @@ export function matchModelsWithConflicts(models: CatalogModel[], sources: Source
 		return match;
 	});
 	const conflicts: MappingConflict[] = [...claims].map(([sourceId, owners]) => ({ sourceId, models: [...owners].sort() }));
-	return { matches: result, conflicts };
+	return { matches: result, conflicts, missingMappings };
 }
 
 export function matchModels(models: CatalogModel[], sources: SourceModel[], config: MappingConfig) {

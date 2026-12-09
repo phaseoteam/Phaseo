@@ -22,7 +22,19 @@ export function conflictMessages(conflicts: MappingConflict[], label: string) {
 	return conflicts.map(({ sourceId, models }) => `${label} source ${sourceId} is pinned to ${models.join(" and ")}; skipped them and kept their earlier scores. Give each its own ID or set one to null.`);
 }
 
+// A model pinned to a source ID the source no longer lists. The sync skips it and keeps its earlier scores.
+export type MissingMapping = { model_id: string; sourceId: string };
+
+function warn(messages: string[]) {
+	for (const message of messages) console.warn(process.env.GITHUB_ACTIONS === "true" ? `::warning::${message}` : message);
+}
+
 /** Prints each conflict, as a warning annotation when running in GitHub Actions so it shows on the run summary. */
 export function warnAboutConflicts(conflicts: MappingConflict[], label: string) {
-	for (const message of conflictMessages(conflicts, label)) console.warn(process.env.GITHUB_ACTIONS === "true" ? `::warning::${message}` : message);
+	warn(conflictMessages(conflicts, label));
+}
+
+/** Same for pins to source IDs that no longer exist. */
+export function warnAboutMissingMappings(missing: MissingMapping[], label: string, field: string) {
+	warn(missing.map(({ model_id, sourceId }) => `${label} mapping for ${model_id} refers to missing source ID ${sourceId}; kept its existing scores. Set ${field} to null or a current ID.`));
 }
