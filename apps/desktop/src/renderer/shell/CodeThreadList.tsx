@@ -103,7 +103,8 @@ function CardRow({ task, now, scope, onScope, hint, controls, twoLine, member }:
 				</span>
 			</div>
 			{!twoLine && (renaming ? <RenameInput task={task} onDone={() => setRenaming(false)} /> : <div className={cn("truncate text-[13px]", quiet ? "text-sidebar-foreground/80" : "font-medium text-sidebar-foreground")}>{task.title}</div>)}
-			<div className="flex h-4 items-center gap-1.5 text-[11px] text-muted-foreground/70">
+			{/* A group's chat whose details all match the other chats' has nothing here, so its title centres in the row. */}
+			<div className={cn("flex h-4 items-center gap-1.5 text-[11px] text-muted-foreground/70", member && "empty:hidden")}>
 				{member?.traits.project && <span className="flex min-w-0 shrink-0 items-center gap-1"><ProjectIcon project={project} className="size-3" /><span className="max-w-24 truncate">{project?.name}</span></span>}
 				{project?.worktree && (!member || member.traits.branch) && <span className="flex min-w-0 items-center gap-1 truncate font-mono"><GitBranch className="size-3 shrink-0" />{project.worktree.branch}</span>}
 				{(!member || member.traits.pullRequests) && <PullRequestBadge taskId={task.id} projectId={task.projectId} links={task.pullRequests} />}
