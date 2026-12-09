@@ -162,6 +162,35 @@ test("two models whose mapped families overlap are skipped and reported", () => 
 	assert.deepEqual(conflicts, [{ sourceId: "aa-medium", models: [twin.model_id, model.model_id].sort() }]);
 });
 
+test("a pin to a source AA no longer lists is skipped and reported without blocking the others", () => {
+	const pin = (id: string) => ({ model_id: `openai/${id}`, organisation_id: "openai", name: id });
+	const [a, b, c] = ["a", "b", "c"].map(pin);
+	const sources = [source({ id: "aa-a", name: "a", slug: "a" }), source({ id: "aa-b", name: "b", slug: "b" })];
+	const { matches, missingMappings, conflicts } = matchModelsWithConflicts([a, b, c], sources, { ...config, models: { [a.model_id]: "aa-a", [b.model_id]: "aa-b", [c.model_id]: "aa-gone" } });
+	assert.deepEqual(matches.map((match) => match.status), ["matched", "matched", "unmatched"]);
+	assert.deepEqual(matches[2].sources, []);
+	assert.deepEqual(missingMappings, [{ model_id: c.model_id, sourceId: "aa-gone" }]);
+	assert.deepEqual(conflicts, []);
+	assert.deepEqual(matchModelsWithConflicts([a, b], sources, { ...config, models: { [a.model_id]: "aa-a", [b.model_id]: "aa-b" } }).missingMappings, []);
+	// A null pin opts a model out and is never counted as missing.
+	assert.deepEqual(matchModelsWithConflicts([a, c], sources, { ...config, models: { [a.model_id]: "aa-a", [c.model_id]: null } }).missingMappings, []);
+});
+
+test("losing most pinned sources at once fails closed", () => {
+	const pin = (id: string) => ({ model_id: `openai/${id}`, organisation_id: "openai", name: id });
+	const [a, b, c] = ["a", "b", "c"].map(pin);
+	const sources = [source({ id: "aa-a", name: "a", slug: "a" })];
+	assert.throws(() => matchModelsWithConflicts([a, b, c], sources, { ...config, models: { [a.model_id]: "aa-a", [b.model_id]: "aa-x", [c.model_id]: "aa-y" } }), /2 of 3 Artificial Analysis mappings refer to missing source IDs/);
+	// Exactly half is tolerated, as for Epoch.
+	assert.equal(matchModelsWithConflicts([a, b], sources, { ...config, models: { [a.model_id]: "aa-a", [b.model_id]: "aa-x" } }).missingMappings.length, 1);
+	// Models skipped for an overlapping reasoning family do not count towards the pins that remain: 2 of 3, not 2 of 5.
+	const variants = ["low", "medium", "high"].map((effort) => source({ id: `aa-${effort}`, name: `Example 1 (${effort})`, slug: `example-1-${effort}` }));
+	const twin = { ...model, model_id: "openai/example-1-twin" };
+	const models = [model, twin, a, b, c];
+	const pins = { [model.model_id]: "aa-low", [twin.model_id]: "aa-high", [a.model_id]: "aa-a", [b.model_id]: "aa-x", [c.model_id]: "aa-y" };
+	assert.throws(() => matchModelsWithConflicts(models, [...variants, source({ id: "aa-a", name: "a", slug: "a" })], { ...config, models: pins }), /2 of 3 Artificial Analysis mappings refer to missing source IDs/);
+});
+
 test("a separately catalogued reasoning configuration stays with its canonical model", () => {
 	const variants = [
 		source({ id: "aa-low", name: "Example 1 (low)", slug: "example-1-low" }),

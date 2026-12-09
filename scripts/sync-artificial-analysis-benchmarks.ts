@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { loadEnvFile } from "node:process";
 import { createAdminClient } from "../apps/web/src/utils/supabase/admin";
 import { METRICS, benchmarkId, databaseModelMappings, fetchModels, matchModelsWithConflicts, mergeResults, metricValue, methodologyVersionFromHtml, resultsForConfigurations, type CatalogModel, type MappingConfig } from "./artificial-analysis/core";
-import { warnAboutConflicts } from "./benchmark-source-ids";
+import { warnAboutConflicts, warnAboutMissingMappings } from "./benchmark-source-ids";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
@@ -61,9 +61,9 @@ async function main() {
 	const versionResponse = await fetch("https://artificialanalysis.ai/data-api/docs", { signal: AbortSignal.timeout(30_000) });
 	if (!versionResponse.ok) throw new Error(`Artificial Analysis version documentation returned ${versionResponse.status}; no data was written.`);
 	const methodologyVersion = methodologyVersionFromHtml(await versionResponse.text(), source.version);
-	const { matches, conflicts } = matchModelsWithConflicts(entries.map((entry) => entry.model), source.models, config);
+	const { matches, conflicts, missingMappings } = matchModelsWithConflicts(entries.map((entry) => entry.model), source.models, config);
 	const plan = entries.map((entry, index) => ({ ...entry, match: matches[index] }));
-	const report = { version: source.version, methodologyVersion, conflicts, sourceModels: source.models.length,
+	const report = { version: source.version, methodologyVersion, conflicts, missingMappings, sourceModels: source.models.length,
 		matched: plan.filter((entry) => entry.match.status === "matched").length,
 		models: plan.map((entry) => ({ model_id: entry.model.model_id, status: entry.match.status, source_id: entry.match.source?.id, source_name: entry.match.source?.name, sources: (entry.match.sources ?? []).map(({ id, name, slug }) => ({ id, name, slug })), candidates: entry.match.candidates.map(({ id, name, slug }) => ({ id, name, slug })) })),
 		unmappedSources: source.models.filter((model) => !plan.some((entry) => entry.match.sources?.some((match) => match.id === model.id))).map(({ id, name, slug }) => ({ id, name, slug })),
@@ -71,6 +71,7 @@ async function main() {
 	const reportArg = process.argv.find((arg) => arg.startsWith("--report="));
 	if (reportArg) writeJson(resolve(reportArg.slice("--report=".length)), report);
 	warnAboutConflicts(conflicts, "Artificial Analysis");
+	warnAboutMissingMappings(missingMappings, "Artificial Analysis", "artificial_analysis");
 	console.log(`Artificial Analysis v${methodologyVersion} (API v${source.version}): ${report.matched}/${entries.length} Phaseo models matched; ${source.models.length} source models.`);
 	for (const status of ["ambiguous", "unmatched", "excluded"]) console.log(`${status}: ${plan.filter((entry) => entry.match.status === status).length}`);
 	if (!report.matched) throw new Error("No models matched; no benchmark data was written.");
