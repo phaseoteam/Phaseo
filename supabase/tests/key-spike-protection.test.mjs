@@ -144,13 +144,13 @@ try {
   assert.equal((await one(`select count(*)::int as n from public.workspace_audit_events where action = 'key_spike_protection.updated'`)).n, 2);
 
   // The page's view: the setting (pause with no row) and recent events, newest first.
-  const view = (await one(`select public.key_spike_protection_get('${WS}') as v`)).v;
+  const view = (await one(`select public.key_spike_protection_get('${WS}', '2026-12-10 02:00:00+00') as v`)).v;
   assert.equal(view.mode, 'pause');
   assert.deepEqual(view.events[0] && [view.events[0].key_name, view.events[0].action], ['Production', 'alert'], 'newest first');
   const seen = view.events.map((e) => `${e.key_name}:${e.action}`);
   for (const expected of ['Launch:alert', 'Production:paused']) assert.ok(seen.includes(expected), expected);
   assert.ok(view.events.every((e) => e.key_name !== 'Other'), 'only this workspace');
-  assert.equal((await one(`select public.key_spike_protection_get('${WS_ALERT}') as v`)).v.mode, 'off');
+  assert.equal((await one(`select public.key_spike_protection_get('${WS_ALERT}', '2026-12-10 02:00:00+00') as v`)).v.mode, 'off');
 
   // Review round 1 cases, at later times so they don't touch the events above.
   await db.exec(`insert into public.keys (id, workspace_id, name, prefix, created_at) values
@@ -209,7 +209,7 @@ try {
   assert.equal((await one(`select count(*)::int as n from private.key_resumes where key_id = '${K_EDGE}'`)).n, 1, 'paused to active is recorded');
 
   // Service role only.
-  for (const fn of ['sweep_key_spikes(timestamp with time zone)', 'key_spike_protection_get(uuid)', 'key_spike_protection_set(uuid, text, uuid)']) {
+  for (const fn of ['sweep_key_spikes(timestamp with time zone)', 'key_spike_protection_get(uuid, timestamp with time zone)', 'key_spike_protection_set(uuid, text, uuid)']) {
     for (const role of ['anon', 'authenticated']) {
       assert.equal((await one(`select has_function_privilege('${role}', 'public.${fn}', 'execute') as p`)).p, false, `${role} cannot run ${fn}`);
     }

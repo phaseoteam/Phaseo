@@ -90,7 +90,7 @@ export function renderKeySpikeEmail(payload: Record<string, unknown> | null) {
 	const link = workspaceId && prefix && typeof payload?.key_name === "string"
 		? `https://phaseo.app/settings/keys/${encodeURIComponent(payload.key_name)}?${new URLSearchParams({ workspaceId, prefix }).toString()}`
 		: "https://phaseo.app/settings/keys";
-	const settings = "Change spike protection under Settings > Key Security.";
+	const settings = "Change spike protection under Settings > API Keys > Key Security.";
 
 	return {
 		subject,

@@ -173,4 +173,10 @@ describe("spike protection", () => {
 		mocks.state.role = "member";
 		expect((await put({ mode: "off" })).status).toBe(403);
 	});
+	it("rejects a body that is not an object", async () => {
+		for (const body of ["null", "[]", "3"]) {
+			const response = await app.request("https://example.com/key-security/spike-protection", { method: "PUT", headers: { "content-type": "application/json" }, body }, {} as Env);
+			expect(response.status).toBe(400);
+		}
+	});
 });

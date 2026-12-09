@@ -166,7 +166,9 @@ accountSettingsKeySecurityRouter.get("/key-security/spike-protection", async (c)
 accountSettingsKeySecurityRouter.put("/key-security/spike-protection", async (c) => {
 	const user = await requireUser(c.req.raw, c.env);
 	if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
-	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
+	const parsed: unknown = await c.req.json<unknown>().catch(() => ({}));
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return c.json({ error: "invalid_body" }, 400, PRIVATE_NO_STORE_HEADERS);
+	const body = parsed as Record<string, unknown>;
 	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId: String(body.workspaceId ?? "").trim() });
 	if (!context || !isManager(context.role)) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	if (!(KEY_SPIKE_MODES as readonly unknown[]).includes(body.mode)) return c.json({ error: "invalid_mode", message: "mode must be pause, alert or off" }, 400, PRIVATE_NO_STORE_HEADERS);

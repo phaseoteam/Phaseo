@@ -1,5 +1,6 @@
 CREATE OR REPLACE FUNCTION public.key_spike_protection_get (
-  p_workspace_id uuid
+  p_workspace_id uuid,
+  p_now          timestamp with time zone DEFAULT now()
 )
   RETURNS jsonb
   LANGUAGE sql
@@ -25,7 +26,7 @@ CREATE OR REPLACE FUNCTION public.key_spike_protection_get (
         ) order by e.fired_at desc)
       from (
         select * from private.key_spike_events e
-        where e.workspace_id = p_workspace_id and e.fired_at > now() - interval '30 days'
+        where e.workspace_id = p_workspace_id and e.fired_at > p_now - interval '30 days'
         order by e.fired_at desc
         limit 20
       ) e
@@ -34,10 +35,10 @@ CREATE OR REPLACE FUNCTION public.key_spike_protection_get (
   );
 $function$;
 
-REVOKE ALL ON FUNCTION "public"."key_spike_protection_get"(uuid) FROM PUBLIC, "anon", "authenticated";
+REVOKE ALL ON FUNCTION "public"."key_spike_protection_get"(uuid, timestamp with time zone) FROM PUBLIC, "anon", "authenticated";
 
-REVOKE ALL ON FUNCTION "public"."key_spike_protection_get"(uuid) FROM "postgres";
+REVOKE ALL ON FUNCTION "public"."key_spike_protection_get"(uuid, timestamp with time zone) FROM "postgres";
 
-GRANT EXECUTE ON FUNCTION "public"."key_spike_protection_get"(uuid) TO "postgres";
+GRANT EXECUTE ON FUNCTION "public"."key_spike_protection_get"(uuid, timestamp with time zone) TO "postgres";
 
-GRANT EXECUTE ON FUNCTION "public"."key_spike_protection_get"(uuid) TO "service_role";
+GRANT EXECUTE ON FUNCTION "public"."key_spike_protection_get"(uuid, timestamp with time zone) TO "service_role";
