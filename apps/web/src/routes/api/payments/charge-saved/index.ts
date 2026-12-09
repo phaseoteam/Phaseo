@@ -8,6 +8,7 @@ import { purchaseRefusalFor, readWorkspaceRestriction } from "@/lib/server/works
 const INTERNAL_PAYMENTS_TOKEN = process.env.INTERNAL_PAYMENTS_TOKEN ?? process.env.INTERNAL_API_TOKEN;
 const INTERNAL_HEADER = "x-internal-payments-token";
 const TOP_UP_PURPOSES = new Set(["top_up", "top_up_one_off", "auto_top_up", "credits_topup_offsession"]);
+const PURCHASE_ATTEMPT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Constant-time comparison. Only the token's length can leak, which says nothing useful about a random secret.
 function tokensMatch(provided: string | null, expected: string): boolean {
@@ -79,6 +80,13 @@ async function handlePost(req: Request) {
 			}
 		}
 
+        // One purchase attempt, one charge: a repeated request with the same attempt id gets the
+        // same PaymentIntent back from Stripe instead of a second charge.
+        const purchaseAttemptId = typeof body.purchase_attempt_id === "string" && PURCHASE_ATTEMPT_ID.test(body.purchase_attempt_id)
+            ? body.purchase_attempt_id.toLowerCase()
+            : null;
+        if (!purchaseAttemptId) return Response.json({ error: "Missing purchase attempt id" }, { status: 400 });
+
         const pi = await stripe.paymentIntents.create({
             amount: amount_pence,
             currency: TOP_UP_CURRENCY,
@@ -90,10 +98,11 @@ async function handlePost(req: Request) {
             confirm: true,
             metadata: {
                 purpose: normalizedPurpose,
+                purchase_attempt_id: purchaseAttemptId,
                 ...(purchaseCountry ? { country_code: purchaseCountry } : {}),
                 ...(workspaceId ? { workspace_id: workspaceId } : {}),
             },
-        });
+        }, { idempotencyKey: `saved-card-top-up:${workspaceId}:${purchaseAttemptId}` });
 
         return Response.json({ status: pi.status, clientSecret: pi.client_secret });
     } catch (e: any) {

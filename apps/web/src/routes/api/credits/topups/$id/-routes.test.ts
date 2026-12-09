@@ -8,6 +8,7 @@ const TOKEN = "token-from-email";
 
 const state: {
 	userId: string | null;
+	aal: { currentLevel: string; nextLevel: string };
 	rows: Array<Record<string, any>>;
 	users: Array<Record<string, any>>;
 	members: Array<Record<string, any>>;
@@ -20,7 +21,10 @@ const state: {
 } = {} as any;
 
 vi.mock("@/utils/supabase/server", () => ({
-	createClient: async () => ({ auth: { getUser: async () => ({ data: { user: state.userId ? { id: state.userId } : null } }) } }),
+	createClient: async () => ({ auth: {
+		getUser: async () => ({ data: { user: state.userId ? { id: state.userId } : null } }),
+		mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: state.aal, error: null }) },
+	} }),
 }));
 
 vi.mock("@/utils/supabase/admin", () => ({
@@ -103,6 +107,7 @@ function pendingRow(extra: Record<string, any> = {}) {
 
 beforeEach(() => {
 	state.userId = OWNER;
+	state.aal = { currentLevel: "aal1", nextLevel: "aal1" };
 	state.rows = [pendingRow()];
 	state.users = [{ user_id: OWNER, declared_country_code: "GB" }];
 	state.members = [{ workspace_id: WORKSPACE, user_id: OWNER, role: "owner" }];
@@ -148,6 +153,15 @@ describe("credit top-up review routes", () => {
 		expect(state.paymentIntentsCreate).toHaveBeenCalledTimes(1);
 		expect(state.paymentIntentsCreate.mock.calls[0][1]).toEqual({ idempotencyKey: REQUEST });
 		expect(state.rows[0].stripe_payment_intent_id).toBe("pi_1");
+	});
+
+	it("refuses an account with two-factor sign-in that has not finished it, without charging", async () => {
+		state.aal = { currentLevel: "aal1", nextLevel: "aal2" };
+		const response = await post(confirmRoute.POST, { token: TOKEN });
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({ error: "mfa_required" });
+		expect(state.paymentIntentsCreate).not.toHaveBeenCalled();
+		expect(state.rows[0].status).toBe("pending");
 	});
 
 	it("refuses a wrong token without charging", async () => {

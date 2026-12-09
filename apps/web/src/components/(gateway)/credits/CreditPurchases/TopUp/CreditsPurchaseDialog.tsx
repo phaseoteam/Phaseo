@@ -164,6 +164,7 @@ export default function CreditsPurchaseDialog({
 	const [mode, setMode] = useState<"oneoff" | "pay_and_save">("pay_and_save");
 
 	const [isLoading, setIsLoading] = useState(false);
+	const payInFlightRef = useRef(false);
 	const [err, setErr] = useState<string | null>(null);
 
 	// Use a string for the raw input so the user can freely delete/enter
@@ -320,6 +321,12 @@ export default function CreditsPurchaseDialog({
 
 	async function handlePay() {
 		if (disabled || !locationPreview || locationPreview.countryCode !== countryCode) return;
+		// One purchase at a time: a second click before the first finishes does nothing.
+		if (payInFlightRef.current) return;
+		payInFlightRef.current = true;
+		// The saved-card charge uses this as Stripe's idempotency key, so a retried request for
+		// this attempt can't charge twice. A new attempt (after this one ends) gets a new id.
+		const purchaseAttemptId = crypto.randomUUID();
 		setErr(null);
 		setIsLoading(true);
 
@@ -371,6 +378,7 @@ export default function CreditsPurchaseDialog({
 					event_type: "top_up",
 					workspace_id: workspaceId,
 					country_code: countryCode,
+					purchase_attempt_id: purchaseAttemptId,
 				} as any });
 
 				const { data, status, ok } = response;
@@ -470,6 +478,7 @@ export default function CreditsPurchaseDialog({
 		} catch {
 			setErr(text("genericPaymentFailure"));
 		} finally {
+			payInFlightRef.current = false;
 			setIsLoading(false);
 		}
 	}

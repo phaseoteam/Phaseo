@@ -24,6 +24,13 @@ async function handlePost(req: Request, params: { id: string }) {
 	const supabase = await createClient();
 	const { data: { user } } = await supabase.auth.getUser();
 	if (!user?.id) return Response.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
+	// This confirms a charge: an account with two-factor sign-in must have finished it in this
+	// session, as on every other billing route (web-api's requireUser does the same).
+	const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+	if (aalError) return Response.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
+	if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+		return Response.json({ error: "mfa_required" }, { status: 403, headers: NO_STORE });
+	}
 
 	const body = await req.json().catch(() => ({})) as { token?: unknown; country_code?: unknown };
 	const token = typeof body.token === "string" ? body.token.trim() : "";
