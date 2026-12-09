@@ -20,18 +20,19 @@ describe("desktop feature flags", () => {
 	afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 	it("does not initialize without a public client key", async () => {
 		vi.stubEnv("VITE_STATSIG_CLIENT_KEY", "");
-		expect(await loadDesktopFlags()).toEqual({ browserSuggestions: true });
+		expect(await loadDesktopFlags()).toEqual({ browserSuggestions: true, mcpConnections: false });
 		expect(sdk.construct).not.toHaveBeenCalled();
 	});
 	it.each([true, false])("uses a recognized remote gate: %s", async value => {
 		sdk.gate.mockReturnValue({ value, details: { reason: "Network:Recognized" } });
-		expect(await loadDesktopFlags()).toEqual({ browserSuggestions: value });
+		expect(await loadDesktopFlags()).toEqual({ browserSuggestions: value, mcpConnections: value });
+		expect(sdk.gate).toHaveBeenCalledWith("mcp_connections");
 		expect(sdk.gate).toHaveBeenCalledWith("desktop_browser_suggestions");
 		expect(sdk.initialize).toHaveBeenCalledWith({ timeoutMs: 2000 });
 		expect(sdk.construct).toHaveBeenCalledWith("client-owned-fixture", expect.objectContaining({ userID: "owned-anonymous-id" }), expect.objectContaining({ loggingEnabled: "disabled", includeCurrentPageUrlWithEvents: false }));
 	});
 	it.each(["NoValues", "Network:Unrecognized"])("preserves suggestions when the gate is unavailable: %s", async reason => {
 		sdk.gate.mockReturnValue({ value: false, details: { reason } });
-		expect(await loadDesktopFlags()).toEqual({ browserSuggestions: true });
+		expect(await loadDesktopFlags()).toEqual({ browserSuggestions: true, mcpConnections: false });
 	});
 });

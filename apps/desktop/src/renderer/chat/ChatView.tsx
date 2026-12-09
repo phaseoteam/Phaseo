@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 // The terminal (xterm, about 400 KB) loads when a chat first opens its drawer, not with the window.
 const TerminalDrawer = lazy(() => import("../views/Terminals").then(module => ({ default: module.TerminalDrawer })));
-import { AlarmClockOff, Archive, Box, CircleCheck, Clock, Undo2, CornerLeftUp, Download, Ellipsis, Eraser, Gauge, GitBranch, Layers, ListChecks, MessagesSquare, Paperclip, Pencil, PenLine, Pin, PinOff, Plug, RotateCcw, Settings, ShieldCheck, SquarePen, UserRound, FolderInput } from "lucide-react";
+import { AlarmClockOff, Archive, Box, Cable, CircleCheck, Clock, Undo2, CornerLeftUp, Download, Ellipsis, Eraser, Gauge, GitBranch, Layers, ListChecks, MessagesSquare, Paperclip, Pencil, PenLine, Pin, PinOff, Plug, RotateCcw, Settings, ShieldCheck, SquarePen, UserRound, FolderInput } from "lucide-react";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { QuestionPanel } from "./QuestionPanel";
 import { IssueDraftPanel } from "./IssueDraftPanel";
@@ -24,6 +24,9 @@ import { StatusDot } from "../shell/Sidebar";
 import { Composer } from "./Composer";
 import { ComposerNotice } from "./ComposerBanner";
 import { ChatMcpServers } from "./ChatMcpServers";
+import { ChatConnections, openConnectionsEvent } from "./ChatConnections";
+import { chatSupportsConnections } from "../../shared/phaseoConnections";
+import { useDesktopFlags } from "../lib/DesktopFlags";
 import { supportsSavedMcp } from "../../shared/mcp";
 import { ComposerOverflowMenu, ModeBlock, PermissionMenu, PermissionsFooterMenu, PlanIndicator, type PermissionMode } from "./ComposerControls";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
@@ -140,7 +143,10 @@ export function useTaskDraft(id: string) {
 }
 
 function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "projectId" | "mcpServers" | "revision"> }) {
-	const { api, command, overview, select, setError, openSettings, openUsage } = useWorkspace();
+	const { api, command, overview, select, setError, openSettings, openUsage, setOverview } = useWorkspace();
+	const flags = useDesktopFlags();
+	// Connections run through a Phaseo login's key, so an older OAuth sign-in or an API key never shows them.
+	const connectionsAccount = flags.mcpConnections && chatSupportsConnections(task) && !task.archived ? overview.accounts.find(account => account.id === task.accountId && account.harness === "phaseo" && account.sessionSecretId && !account.archived) : undefined;
 	const draft = useTaskDraft(task.id);
 	const [busy, setBusy] = useState(false);
 	const [uploading, setUploading] = useState(false);
@@ -222,6 +228,7 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 		] : [],
 		{ id: "export", label: "Export", description: "Save this chat as a file", icon: <Download />, options: (["markdown", "json"] as const).map(format => ({ id: `export:${format}`, label: format === "markdown" ? "Markdown" : "JSON", icon: null, run: () => void api?.exportTask(task.id, format).catch(reason => setError(errorText(reason))) })) },
 		{ id: "attach", label: "Attach files", description: "Add files or images to this message", icon: <Paperclip />, run: () => void attach() },
+		...connectionsAccount ? [{ id: "connections", label: "Connections", description: "Choose the connected services this chat may use", icon: <Cable />, run: () => window.dispatchEvent(new Event(openConnectionsEvent)) }] : [],
 		{ id: "mcp", label: "MCP", description: "Manage MCP servers", icon: <Plug />, run: () => openSettings("mcp") },
 		{ id: "model", label: "Model", description: "Switch this chat's model", icon: <Box />, run: () => window.dispatchEvent(new Event(openModelPickerEvent)) },
 		{ id: "new", label: "New chat", description: "Start a new chat", icon: <SquarePen />, run: () => select(undefined) },
@@ -426,6 +433,7 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 					{(preferences.autopilot || task.autopilot) && <AutopilotControl value={task.autopilot ? { capNanos: task.autopilot.capNanos } : undefined} disabled={running || task.archived || !preferences.autopilot} disabledReason={preferences.autopilot ? "Stop the chat to turn on Autopilot." : "Allow Autopilot in Settings → Experimental."} onChange={autopilot => void command({ type: "update-task", id: task.id, autopilot })} />}
 				</ModeBlock>}
 				{supportsSavedMcp(task) && !task.archived && <ChatMcpServers key={task.id} task={mcpTask} connections={overview.mcpConnections} onChange={async mcpServers => (await command({ type: "update-task", id: task.id, mcpServers }))?.tasks.find(value => value.id === task.id)} onManage={() => openSettings("mcp")} />}
+				{connectionsAccount && <ChatConnections key={`${task.id}:${connectionsAccount.id}`} task={task} accountId={connectionsAccount.id} onSignedIn={setOverview} onChange={async phaseoConnections => { await command({ type: "update-task", id: task.id, phaseoConnections }); }} />}
 			</>}
 			/* Only Phaseo's harness reports its window, and /compact is its own. */
 			meter={<ContextMeter task={task} onCompact={canCompact && task.harness === "phaseo" ? () => void command({ type: "send", id: task.id, text: "/compact" }) : undefined} />}

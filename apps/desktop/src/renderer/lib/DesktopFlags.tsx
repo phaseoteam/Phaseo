@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { StatsigClient } from "@statsig/js-client";
 
-const defaults = { browserSuggestions: true };
+/** Off until Statsig says otherwise: Connections in Chat (mcp_connections, the same gate as the web's). */
+const defaults = { browserSuggestions: true, mcpConnections: false };
 const FlagsContext = createContext(defaults);
 let initialization: Promise<typeof defaults> | undefined;
 export async function loadDesktopFlags() {
@@ -16,8 +17,8 @@ export async function loadDesktopFlags() {
 	});
 	window.addEventListener("beforeunload", () => { void client.shutdown().catch(() => {}); }, { once: true });
 	await client.initializeAsync({ timeoutMs: 2000 });
-	const gate = client.getFeatureGate("desktop_browser_suggestions");
-	return gate.details.reason.endsWith(":Recognized") ? { browserSuggestions: gate.value } : defaults;
+	const gate = (name: string, fallback: boolean) => { const value = client.getFeatureGate(name); return value.details.reason.endsWith(":Recognized") ? value.value : fallback; };
+	return { browserSuggestions: gate("desktop_browser_suggestions", defaults.browserSuggestions), mcpConnections: gate("mcp_connections", defaults.mcpConnections) };
 }
 export function DesktopFlags({ children }: { children: ReactNode }) {
 	const [flags, setFlags] = useState(defaults);

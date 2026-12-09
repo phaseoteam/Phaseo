@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { browserSignIn, issuePhaseoKey, parsePhaseoSession, passwordSignIn, phaseoAccountProfile, refreshPhaseoSession, secondFactor, verifySecondFactor, type PhaseoSession } from "./phaseoLogin";
+import { browserSignIn, issuePhaseoKey, phaseoConnectionsList, parsePhaseoSession, passwordSignIn, phaseoAccountProfile, refreshPhaseoSession, secondFactor, verifySecondFactor, type PhaseoSession } from "./phaseoLogin";
 import { PHASEO_GATEWAY_ENDPOINT } from "./phaseoOAuth";
 
 const jwt = (claims: Record<string, unknown>) => `e30.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.sig`;
@@ -94,13 +94,19 @@ describe("Phaseo desktop key for a login", () => {
 	const issued = { access_token: "owned-desktop-key", token_type: "Bearer", workspace_id: "ws-1", scope: "gateway:access models:read", resource: PHASEO_GATEWAY_ENDPOINT, expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString() };
 	it("asks the API for a key with the login, for a workspace when one is given", async () => {
 		const fetcher = respond(issued);
-		expect(await issuePhaseoKey(session, "ws-1", fetcher as unknown as typeof fetch)).toEqual({ key: "owned-desktop-key", expiresAt: issued.expires_at, workspaceId: "ws-1" });
+		expect(await issuePhaseoKey(session, "ws-1", fetcher as unknown as typeof fetch)).toEqual({ key: "owned-desktop-key", expiresAt: issued.expires_at, workspaceId: "ws-1", scopes: ["gateway:access", "models:read"] });
 		const [url, request] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
 		expect(url).toBe("https://api.phaseo.app/oauth/desktop/key"); expect(request.redirect).toBe("error");
 		expect((request.headers as Record<string, string>).Authorization).toBe(`Bearer ${session.accessToken}`);
-		expect(JSON.parse(String(request.body))).toEqual({ workspace_id: "ws-1" });
+		expect(JSON.parse(String(request.body))).toEqual({ workspace_id: "ws-1", scope: "connections:use" });
 		await issuePhaseoKey(session, undefined, fetcher as unknown as typeof fetch);
-		expect(JSON.parse(String((fetcher.mock.calls[1] as unknown as [string, RequestInit])[1].body))).toEqual({});
+		expect(JSON.parse(String((fetcher.mock.calls[1] as unknown as [string, RequestInit])[1].body))).toEqual({ scope: "connections:use" });
+	});
+	it("asks for connections:use, and keeps what the key actually got", async () => {
+		const granted = await issuePhaseoKey(session, undefined, respond({ ...issued, scope: "gateway:access models:read connections:use" }) as unknown as typeof fetch);
+		expect(granted.scopes).toContain("connections:use");
+		// A server that doesn't know the scope yet gives the plain key, which the app records as such.
+		expect((await issuePhaseoKey(session, undefined, respond(issued) as unknown as typeof fetch)).scopes).not.toContain("connections:use");
 	});
 	it("refuses a key that isn't a gateway key, and words the API's refusals", async () => {
 		for (const invalid of [{ ...issued, resource: "https://another.example/v1" }, { ...issued, scope: "models:read" }, { ...issued, expires_at: new Date(Date.now() - 1000).toISOString() }, { ...issued, access_token: "" }]) {
@@ -124,5 +130,18 @@ describe("Phaseo profile for a login", () => {
 		expect(parsePhaseoSession(JSON.stringify(session))).toEqual(session);
 		expect(() => parsePhaseoSession("{")).toThrow("damaged");
 		expect(() => parsePhaseoSession(JSON.stringify({ accessToken: "a" }))).toThrow("damaged");
+	});
+});
+
+describe("Phaseo connections for Chat", () => {
+	it("reads the website's list for the key's workspace with the login, kept to what Chat needs", async () => {
+		const fetcher = respond({ enabled: true, connections: [
+			{ id: "c1", handle: "linear", display_name: "Linear", server_url: "https://mcp.linear.app/mcp", status: "active", tools_changed: ["create_issue"] },
+			{ id: "c2", handle: "Not A Handle", display_name: "Broken", server_url: "https://example.invalid", status: "active" },
+		] });
+		expect(await phaseoConnectionsList(session, "ws-1", fetcher as unknown as typeof fetch)).toEqual({ enabled: true, connections: [{ id: "c1", handle: "linear", display_name: "Linear", server_url: "https://mcp.linear.app/mcp", status: "active", tools_changed: ["create_issue"] }] });
+		expect(fetcher).toHaveBeenCalledWith("https://phaseo.app/api/account/settings/connections?workspaceId=ws-1", expect.objectContaining({ headers: { Authorization: `Bearer ${session.accessToken}` }, redirect: "error" }));
+		expect(await phaseoConnectionsList(session, "ws-1", respond({ enabled: false, connections: [] }) as unknown as typeof fetch)).toEqual({ enabled: false, connections: [] });
+		await expect(phaseoConnectionsList(session, "ws-1", respond({}, 401) as unknown as typeof fetch)).rejects.toThrow("Sign in again");
 	});
 });

@@ -928,6 +928,8 @@ export class WorkspaceStore {
 			if (source.untrustedCheckout) destination.untrustedCheckout = true;
 			if (source.forkCheckout) destination.forkCheckout = true;
 			if (source.mcpServers) destination.mcpServers = { ...source.mcpServers };
+			// Connections run through the gateway, so only a Phaseo chat keeps them.
+			if (source.phaseoConnections && destination.harness === "phaseo") destination.phaseoConnections = structuredClone(source.phaseoConnections);
 			destination.messages = source.messages; this.saveTask(destination); return destination;
 		}
 		if (command.type === "create-task") {
@@ -997,6 +999,8 @@ export class WorkspaceStore {
 					const choices = Object.entries(command.mcpServers).filter(([id]) => known.has(id));
 					task.mcpServers = choices.length ? Object.fromEntries(choices) : undefined;
 				}
+				// A running turn keeps the connections it started with; the choice applies from the next one.
+				if (command.phaseoConnections !== undefined) task.phaseoConnections = command.phaseoConnections.handles.length || command.phaseoConnections.alwaysAllow ? command.phaseoConnections : undefined;
 				if (command.archived !== undefined) {
 					if (task.status === "running" || task.status === "waiting") throw new Error("Stop this task before archiving it.");
 					task.archived = command.archived;

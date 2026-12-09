@@ -15,6 +15,7 @@
 		"./theme": "./src/theme/index.ts",
 		"./theme/colour": "./src/theme/colour.ts",
 		"./mentions": "./src/mentions.ts",
+		"./mcp-connections": "./src/mcpConnections.ts",
 		"./message-chips": "./src/messageChips.ts",
 		"./message-chips-remark": "./src/messageChipsRemark.ts",
 		"./message-chips-markdown": "./src/messageChipsMarkdown.ts",

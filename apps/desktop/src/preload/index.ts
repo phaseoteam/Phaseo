@@ -122,6 +122,7 @@ const desktopApi: PhaseoDesktopApi = {
 		signInPhaseo: (id, method) => ipcRenderer.invoke("workspace:phaseo-sign-in", id, method),
 		verifyPhaseoSignIn: code => ipcRenderer.invoke("workspace:phaseo-verify-sign-in", code),
 		cancelPhaseoSignIn: () => ipcRenderer.invoke("workspace:phaseo-cancel-sign-in"),
+		phaseoConnections: accountId => ipcRenderer.invoke("workspace:phaseo-connections", accountId),
 		signIn: id => ipcRenderer.invoke("workspace:sign-in", id),
 		accountStatus: (harness, id, purpose) => ipcRenderer.invoke("workspace:account-status", harness, id, purpose),
 		submitSignInCode: (id, code) => ipcRenderer.invoke("workspace:sign-in-code", id, code),
