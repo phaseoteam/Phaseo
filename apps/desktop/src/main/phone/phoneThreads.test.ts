@@ -113,6 +113,25 @@ describe("phone thread organisation and settings", () => {
 		expect(await ask({ type: "set_chat", chatId: "codex-1", settings: { serviceTier: "warp" } })).toMatchObject({ ok: false, error: { message: "GPT-6.1 doesn't offer that speed." } });
 	});
 
+	it("tells a phone with the chat open when the window changes its model or settings", async () => {
+		vi.useFakeTimers();
+		const { app, ask, frames } = connected();
+		app.addTask({ id: "codex-1", harness: "codex", model: "gpt-6.1", mode: "code" });
+		await ask({ type: "subscribe", chatIds: ["codex-1"] });
+		frames.length = 0;
+		await app.host.command({ type: "update-task", id: "codex-1", reasoningEffort: "xhigh", serviceTier: "fast" });
+		vi.advanceTimersByTime(250);
+		expect(frames).toContainEqual({ type: "chat_updated", chat: expect.objectContaining({ id: "codex-1", model: "gpt-6.1", reasoningEffort: "xhigh", settings: { serviceTier: "fast" } }) });
+		frames.length = 0;
+		// Another model drops them, and the phone hears that too.
+		await app.host.command({ type: "update-task", id: "codex-1", model: "gpt-6.1-mini" });
+		vi.advanceTimersByTime(250);
+		const update = frames.find(frame => frame.type === "chat_updated") as { chat: Record<string, unknown> } | undefined;
+		expect(update?.chat).toMatchObject({ id: "codex-1", model: "gpt-6.1-mini" });
+		expect(update?.chat).not.toHaveProperty("settings");
+		expect(update?.chat).not.toHaveProperty("reasoningEffort");
+	});
+
 	it("switches Code and Plan but never turns a chat into code, and waits for a running turn", async () => {
 		const { app, ask } = connected();
 		await ask({ type: "set_chat", chatId: "chat-1", mode: "plan" });
