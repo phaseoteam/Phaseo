@@ -253,7 +253,10 @@ from an unapproved organisation.
 
 1. Work through the full new model checklist. Prices are still required:
    the BYOK fee is a percentage of the listed price, so a route without
-   active SKUs bills a $0 fee.
+   active SKUs bills a $0 fee. Take each route's platform and upstream ID
+   from the lab's page for that exact model: a restricted model often runs
+   on fewer platforms than its unrestricted twin (Claude Mythos is on
+   Bedrock and Google Cloud but not Claude Platform on AWS, where Fable is).
 2. Set `credential_mode = 'byok_only'` on each route, or on the provider when
    every route it serves is BYOK-only. Then set `status = 'active'`,
    `phaseo_status = 'enabled'` and `routing_enabled = true`. The gateway
