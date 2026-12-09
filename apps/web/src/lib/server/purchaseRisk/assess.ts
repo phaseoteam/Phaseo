@@ -122,9 +122,10 @@ export async function assessPurchase(args: {
 			p_method: null,
 		});
 		const row = previous as { id: string; created_at: string; band: RiskBand; outcome: string; methods: StepUpMethod[] | null } | null;
-		if (row && (row.outcome === "step_up_required" || row.outcome === "verified")) {
+		// Only one still waiting: a confirmation pays for one purchase, so an id that already paid
+		// for one is scored afresh (with the purchase count and daily spend it has added to).
+		if (row && row.outcome === "step_up_required") {
 			const methods = row.methods?.length ? row.methods : (["email"] as StepUpMethod[]);
-			if (row.outcome === "verified") return { ok: true, assessmentId: row.id };
 			const confirmed = await confirmedStepUp({
 				userId: args.userId,
 				sessionId,
@@ -133,7 +134,8 @@ export async function assessPurchase(args: {
 				requirement: requirementFor(row.band, row.id, new Date(row.created_at)),
 			});
 			if (!confirmed) return stepUpRequired(row.id, row.band, methods);
-			await admin.rpc("purchase_risk_confirm", {
+			// Claimed once: two retries racing with the same id can't both go ahead on it.
+			const { data: claimed } = await admin.rpc("purchase_risk_confirm", {
 				p_assessment_id: row.id,
 				p_user_id: args.userId,
 				p_session_id: sessionId,
@@ -141,9 +143,9 @@ export async function assessPurchase(args: {
 				p_amount_cents: args.amountCents,
 				p_method: confirmed,
 			});
-			return { ok: true, assessmentId: row.id };
+			if (claimed) return { ok: true, assessmentId: row.id };
 		}
-		// Expired or not this purchase: assess it afresh.
+		// Expired, already used, or not this purchase: assess it afresh.
 	}
 
 	const context = readRequestRiskContext(args.request, args.clientSignals);
