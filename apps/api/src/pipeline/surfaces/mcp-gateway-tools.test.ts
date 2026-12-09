@@ -115,6 +115,7 @@ function deps(overrides: Partial<GatewayMcpDeps> & { fetch: GatewayMcpDeps["fetc
 	return {
 		owner: OWNER,
 		connectionsAllowed: true,
+		connectionsEnabled: true,
 		urlServersEnabled: true,
 		hub: null,
 		recordCall: (record) => records.push(record),
@@ -590,7 +591,7 @@ describe("the server-tool loop with MCP tools", () => {
 });
 
 describe("prepareTextServerTools", () => {
-	it("explains when gateway MCP is not enabled", async () => {
+	it("explains when gateway MCP is off for the caller", async () => {
 		const prepared = await prepareTextServerTools({ model: "m", tools: [urlServer] }, "openai.chat.completions", () => null);
 		expect(prepared).toMatchObject({ ok: false, status: 400, code: "mcp_unavailable" });
 	});

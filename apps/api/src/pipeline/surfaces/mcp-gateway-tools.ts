@@ -21,8 +21,11 @@
 // mcp_tool_calls row holds timing, sizes and outcome only.
 //
 // Connections are named by `server`: a handle is looked up first, then a
-// connection ID. `connection_id` is the older name for the same field. URL
-// servers are off unless MCP_URL_SERVERS_ENABLED is on.
+// connection ID. `connection_id` is the older name for the same field.
+//
+// Two Statsig gates switch this on per caller (prepare-server-tools.ts):
+// mcp_connections for saved connections and mcp_url_servers for servers given
+// by URL. Each is independent of the other.
 
 import type { IRToolCall, IRToolResult } from "@core/ir";
 import type { Protocol } from "@protocols/detect";
@@ -92,7 +95,9 @@ export type GatewayMcpDeps = {
 	connectionsAllowed: boolean;
 	/** Which of those it was, for the error message. */
 	connectionsDenial?: "oauth_scope" | "key_setting" | null;
-	/** MCP_URL_SERVERS_ENABLED: servers given by URL rather than a saved connection. */
+	/** The mcp_connections gate for this caller: saved connections. */
+	connectionsEnabled?: boolean;
+	/** The mcp_url_servers gate for this caller: servers given by URL rather than a saved connection. */
 	urlServersEnabled?: boolean;
 	/** Null when connections are not configured on this deployment. */
 	hub: HubDeps | null;
@@ -329,6 +334,7 @@ export async function resolveGatewayMcpToolset(
 			}
 			continue;
 		}
+		if (deps.connectionsEnabled !== true) return { ok: false, error: { status: 400, code: "mcp_unavailable", message: "Connected MCP servers are not available to you yet." } };
 		if (!deps.hub) return { ok: false, error: { status: 400, code: "mcp_connections_unavailable", message: "Connected MCP servers are not available yet. Pass the server's url instead." } };
 		if (!owner.userId) return { ok: false, error: { status: 403, code: "mcp_connection_forbidden", message: "This credential is not tied to a person, so it cannot use connected MCP servers." } };
 		if (!deps.connectionsAllowed) {

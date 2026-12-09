@@ -18,6 +18,7 @@ const DEFAULT_REQUEST_CLASSIFIERS_GATE = "gateway_request_classifiers";
 const DEFAULT_MODEL_SUCCESSOR_REDIRECT_GATE = "gateway_model_successor_redirect";
 const DEFAULT_WORKLOAD_IDENTITY_GATE = "gateway_workload_identity";
 const DEFAULT_MCP_CONNECTIONS_GATE = "mcp_connections";
+const DEFAULT_MCP_URL_SERVERS_GATE = "mcp_url_servers";
 const WORKSPACE_OWNER_CACHE_TTL_MS = 5 * 60 * 1000;
 
 type StatsigGateSubject = {
@@ -130,6 +131,11 @@ export function getWorkloadIdentityFeatureGateName(bindings: Partial<GatewayBind
 /** Connections (connected MCP servers): the feature's only switch, shared with web-api and the website. */
 export function getMcpConnectionsFeatureGateName(bindings: Partial<GatewayBindings> = getBindings()): string {
 	return normalizeText(bindings.STATSIG_MCP_CONNECTIONS_GATE) ?? DEFAULT_MCP_CONNECTIONS_GATE;
+}
+
+/** MCP servers given by raw URL in a request, decided apart from mcp_connections. */
+export function getMcpUrlServersFeatureGateName(bindings: Partial<GatewayBindings> = getBindings()): string {
+	return normalizeText(bindings.STATSIG_MCP_URL_SERVERS_GATE) ?? DEFAULT_MCP_URL_SERVERS_GATE;
 }
 
 async function resolveWorkspaceOwnerUserId(workspaceId: string): Promise<string | null> {
@@ -404,5 +410,19 @@ export async function isMcpConnectionsAccessEnabled(
 	return isStatsigGateEnabled(getMcpConnectionsFeatureGateName(bindings), {
 		...subject,
 		surface: "mcp_connections",
+	}, bindings);
+}
+
+/**
+ * Whether a request may name MCP servers by raw URL for the gateway to run. Independent of
+ * mcp_connections: either can be on without the other. Fails closed like every gate here.
+ */
+export async function isMcpUrlServersAccessEnabled(
+	subject: Omit<StatsigGateSubject, "surface">,
+	bindings: Partial<GatewayBindings> = getBindings(),
+): Promise<boolean> {
+	return isStatsigGateEnabled(getMcpUrlServersFeatureGateName(bindings), {
+		...subject,
+		surface: "mcp_url_servers",
 	}, bindings);
 }
