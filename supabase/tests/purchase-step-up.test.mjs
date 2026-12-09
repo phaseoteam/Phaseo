@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 
 const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pglite');
 
-const migration = (await readFile(new URL('../migrations/20261209121000_purchase_step_up.sql', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+const migration = (await readFile(new URL('../migrations/20261209213143_purchase_step_up.sql', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 const schema = (path) => readFile(new URL(`../schemas/${path}`, import.meta.url), 'utf8').then((text) => text.replace(/\r\n/g, '\n').trimEnd());
 
 // The migration carries every declarative definition it adds, verbatim, and the manifest lists them.
