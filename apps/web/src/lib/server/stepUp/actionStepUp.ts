@@ -25,11 +25,9 @@ export async function checkActionStepUp(args: {
 		p_workspace_id: args.workspaceId,
 		p_action: args.action,
 	});
-	if (error) {
-		console.error("[step-up] settings not read; going ahead", { action: args.action, message: error.message });
-		return null;
-	}
-	if (required !== true) return null;
+	// Settings that can't be read ask for a confirmation rather than skip one the person chose.
+	if (error) console.error("[step-up] settings not read; asking", { action: args.action, message: error.message });
+	else if (required !== true) return null;
 
 	const [{ data: claimsData }, { data: factors }] = await Promise.all([
 		args.supabase.auth.getClaims(),

@@ -77,8 +77,8 @@ export async function stepUpConfirmed(client: RpcClient, user: AuthenticatedUser
 
 /**
  * Returns the 403 body when this person must confirm before the action and hasn't in the last
- * 10 minutes, or null to go ahead. If the settings can't be read, the action goes ahead (logged):
- * the same as the purchase risk check, so a database hiccup doesn't block every key change.
+ * 10 minutes, or null to go ahead. If the settings can't be read, it asks (logged) rather than
+ * skip a confirmation the person chose.
  */
 export async function requireStepUp(args: {
 	client: RpcClient;
@@ -94,13 +94,14 @@ export async function requireStepUp(args: {
 			p_action: args.action,
 		});
 		if (error) {
-			console.error("[step-up] settings not read; going ahead", { action: args.action, message: (error as { message?: unknown }).message });
-			return null;
+			console.error("[step-up] settings not read; asking", { action: args.action, message: (error as { message?: unknown }).message });
+			required = true;
+		} else {
+			required = data === true;
 		}
-		required = data === true;
 	} catch (error) {
-		console.error("[step-up] settings not read; going ahead", { action: args.action, error });
-		return null;
+		console.error("[step-up] settings not read; asking", { action: args.action, error });
+		required = true;
 	}
 	if (!required) return null;
 	if (await stepUpConfirmed(args.client, args.user)) return null;

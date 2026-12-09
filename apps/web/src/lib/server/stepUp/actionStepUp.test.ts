@@ -68,10 +68,12 @@ describe("checkActionStepUp", () => {
 		expect(await check(supabase({ totp: true, totpAddedAt: added }))).toBeNull();
 	});
 
-	it("goes ahead (and logs) when the settings can't be read", async () => {
+	it("asks (and logs) when the settings can't be read", async () => {
 		const log = vi.spyOn(console, "error").mockImplementation(() => {});
 		db.requiredError = { message: "timeout" };
+		expect(await check()).toMatchObject({ error: "step_up_required", methods: ["email"] });
+		db.grant = true;
 		expect(await check()).toBeNull();
-		expect(log).toHaveBeenCalledWith(expect.stringContaining("going ahead"), expect.anything());
+		expect(log).toHaveBeenCalledWith(expect.stringContaining("asking"), expect.anything());
 	});
 });

@@ -117,10 +117,12 @@ describe("requireStepUp", () => {
 		expect(await requireStepUp({ client: client(true, true), user: user({ sessionId: null }), workspaceId: "w", action: "members" })).toMatchObject({ error: "step_up_required", action: "members" });
 	});
 
-	it("goes ahead (and logs) when the settings can't be read", async () => {
+	it("asks (and logs) when the settings can't be read", async () => {
 		const log = vi.spyOn(console, "error").mockImplementation(() => {});
-		expect(await requireStepUp({ client: client(null, false, { message: "timeout" }), user: user(), workspaceId: "w", action: "api_keys" })).toBeNull();
-		expect(log).toHaveBeenCalledWith(expect.stringContaining("going ahead"), expect.anything());
+		expect(await requireStepUp({ client: client(null, false, { message: "timeout" }), user: user(), workspaceId: "w", action: "api_keys" })).toMatchObject({ error: "step_up_required", methods: ["email"] });
+		// A recent confirmation still counts.
+		expect(await requireStepUp({ client: client(null, true, { message: "timeout" }), user: user(), workspaceId: "w", action: "api_keys" })).toBeNull();
+		expect(log).toHaveBeenCalledWith(expect.stringContaining("asking"), expect.anything());
 		log.mockRestore();
 	});
 });

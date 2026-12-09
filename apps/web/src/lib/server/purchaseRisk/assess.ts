@@ -94,7 +94,11 @@ function stepUpRequired(assessmentId: string, band: RiskBand, methods: StepUpMet
 
 async function confirmsEveryPurchase(admin: ReturnType<typeof createAdminClient>, userId: string, workspaceId: string): Promise<boolean> {
 	const { data, error } = await admin.rpc("step_up_required", { p_user_id: userId, p_workspace_id: workspaceId, p_action: "purchases" });
-	if (error) console.error("[purchase-risk] confirmation settings unavailable", { message: error.message });
+	// Unreadable settings ask once rather than skip a check the person chose.
+	if (error) {
+		console.error("[purchase-risk] confirmation settings unavailable; asking", { message: error.message });
+		return true;
+	}
 	return data === true;
 }
 
