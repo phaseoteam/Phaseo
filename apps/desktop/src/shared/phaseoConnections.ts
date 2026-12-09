@@ -12,9 +12,9 @@ export const CONNECTIONS_USE_SCOPE = "connections:use";
 /** Where people add and manage connections: the web app's Settings > Connections. */
 export const CONNECTIONS_SETTINGS_URL = "https://phaseo.app/settings/connections";
 
-/** What the composer needs: whether Connections are on for this deployment, the list, and whether the key may use them. */
+/** What the composer needs: whether Connections are on for this person, the list, and whether the key may use them. */
 export type PhaseoConnectionsState = {
-	/** The deployment runs Connections (MCP_HUB_ENABLED): off hides everything. */
+	/** Connections are on for this person: web-api's answer to the mcp_connections gate. Off hides everything. */
 	enabled: boolean;
 	connections: ChatConnection[];
 	/** The account's key carries connections:use. When it doesn't, turning one on asks the person to sign in again. */

@@ -218,7 +218,7 @@ export async function phaseoAccountProfile(session: PhaseoSession, fetcher: type
 
 /**
  * The person's connections in the key's workspace, from the website's own list (Settings > Connections), for Chat. A
- * deployment without Connections answers `enabled: false`.
+ * person outside the mcp_connections gate (decided by web-api on the server) gets `enabled: false`.
  */
 export async function phaseoConnectionsList(session: PhaseoSession, workspaceId: string | undefined, fetcher: typeof fetch = fetch, signal: AbortSignal = AbortSignal.timeout(15_000)): Promise<Omit<PhaseoConnectionsState, "scopeGranted">> {
 	const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
