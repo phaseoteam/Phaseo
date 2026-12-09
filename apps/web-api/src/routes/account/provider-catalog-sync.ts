@@ -33,9 +33,11 @@ type ProviderCatalogSource = {
 	last_modified: string | null;
 	refresh_requested: boolean;
 	created_by: string | null;
+	/** SHA-256 of the document the last applied run imported. */
+	last_catalog_sha256?: string | null;
 };
 
-const SOURCE_SELECT = "provider_slug,catalog_url,management_mode,managed_catalog,catalog_overrides,updated_at,status,poll_interval_seconds,consecutive_failures,webhook_secret_ciphertext,webhook_secret_iv,webhook_secret_hash,etag,last_modified,refresh_requested,created_by";
+const SOURCE_SELECT = "provider_slug,catalog_url,management_mode,managed_catalog,catalog_overrides,updated_at,status,poll_interval_seconds,consecutive_failures,webhook_secret_ciphertext,webhook_secret_iv,webhook_secret_hash,etag,last_modified,refresh_requested,created_by,last_catalog_sha256";
 const MAX_WEBHOOK_SKEW_SECONDS = 300;
 
 function bytes(value: Uint8Array): ArrayBuffer {
@@ -214,13 +216,22 @@ export async function syncProviderCatalog(env: Env, providerSlug: string, trigge
 				notModified: false as const,
 			}
 			: await fetchAndValidateProviderCatalog(source.catalog_url ?? "", fetch, trigger === "poll" && started.data !== true ? { etag: source.etag, lastModified: source.last_modified } : undefined);
-		if (!("preview" in catalog)) {
+		const finishNotModified = async (reason?: string) => {
 			const now = new Date().toISOString();
-			await client.from("provider_catalog_sync_runs").update({ status: "not_modified", completed_at: now }).eq("id", runId);
+			await client.from("provider_catalog_sync_runs").update({ status: "not_modified", completed_at: now, ...(reason ? { validation_summary: { reason } } : {}) }).eq("id", runId);
 			await client.from("provider_catalog_sources").update({ last_polled_at: now, last_success_at: now, consecutive_failures: 0, last_error: null, etag: catalog.etag, last_modified: catalog.lastModified, updated_at: now }).eq("provider_slug", providerSlug);
 			// A review or edit arriving during the fetch keeps its refresh flag and due time.
 			await client.from("provider_catalog_sources").update({ next_poll_at: nextPollAt(source.poll_interval_seconds, 0) }).eq("provider_slug", providerSlug).eq("refresh_requested", false);
-			return { status: "not_modified", runId };
+			return { status: "not_modified" as const, runId };
+		};
+		if (!("preview" in catalog)) return finishNotModified();
+		// A scheduled poll that fetched the same document as the last applied run, with no review or
+		// edit pending, is a 304 without the header: feeds without ETags (EmpirioLabs) re-applied an
+		// unchanged catalogue every 6 hours, rewriting ~300 live routing rows and resetting every
+		// catalogue-keyed cache (and the gateway's full catalogue reload) each time.
+		if (source.management_mode === "remote" && trigger === "poll" && started.data !== true
+			&& source.last_catalog_sha256 && catalog.sha256 === source.last_catalog_sha256) {
+			return finishNotModified("catalog_unchanged");
 		}
 		await renewLease(true);
 		const feedModels = catalog.preview.allModels;
