@@ -44,7 +44,7 @@ function fakeMcpServer() {
 }
 
 function deps(fetch: GatewayMcpDeps["fetch"]): GatewayMcpDeps {
-	return { owner: OWNER, connectionsAllowed: true, urlServersEnabled: true, hub: null, fetch };
+	return { owner: OWNER, connectionsAllowed: true, connectionsEnabled: true, urlServersEnabled: true, hub: null, fetch };
 }
 
 async function toolsetWith(approval: McpServerSpec["approval"]) {

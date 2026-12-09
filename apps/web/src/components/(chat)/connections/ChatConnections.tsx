@@ -63,8 +63,8 @@ async function loadConnections(workspaceId: string | null): Promise<ChatConnecti
 
 /**
  * The state behind the provider. `gateEnabled` is the Statsig gate
- * (mcp_connections); the list's `enabled` says whether this deployment runs
- * Connections (MCP_HUB_ENABLED). Either off hides everything.
+ * (mcp_connections); the list's `enabled` is web-api's answer to the same gate for
+ * this person (false without the encryption key). Either off hides everything.
  */
 export function useChatConnectionsState({
 	gateEnabled,
