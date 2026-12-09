@@ -158,11 +158,11 @@ try {
     ('${K_VIDEO}', '${WS}', 'Video', 'aistats_v1_sk_vid', timestamptz '${NOW}' - interval '90 days'),
     ('${K_RESUMED}', '${WS}', 'Resumed', 'aistats_v1_sk_res', timestamptz '${NOW}' - interval '90 days'),
     ('${K_LATE}', '${WS}', 'Late', 'aistats_v1_sk_lat', timestamptz '${NOW}' - interval '90 days')`);
-  // Only whole buckets inside the hour count. Swept at 18:05: the 17:00 bucket straddles the edge
-  // and counts in neither window; $120 in the 17:15 bucket pauses.
+  // Only whole buckets inside the hour count. Swept at 18:05: the 17:00 bucket straddles the edge and
+  // counts towards the usual spend ($9 / 168 an hour); $120 in the 17:15 bucket pauses.
   const edgeAt = '2026-12-12 18:05:00+00';
   await db.exec(`insert into public.v2_private_usage_15m values
-    ('${WS}', '2026-12-12 17:00:00+00', '${K_EDGE}', ${usd(90)}),
+    ('${WS}', '2026-12-12 17:00:00+00', '${K_EDGE}', ${usd(9)}),
     ('${WS}', '2026-12-12 17:15:00+00', '${K_EDGE}', ${usd(120)})`);
   assert.deepEqual(await sweep(edgeAt), { alerts: 0, paused: [K_EDGE] }, 'whole buckets inside the hour count');
   // A $330 charge at 19:01 (bucket 19:00), swept at 20:10: nothing in the last hour, nothing happens.
@@ -176,6 +176,16 @@ try {
     ('${WS}', timestamptz '${weekAt}' - interval '1 hour' - interval '168 hours' - interval '15 minutes', '${K_LATE}', ${usd(4000)}),
     ('${WS}', timestamptz '${weekAt}' - interval '30 minutes', '${K_LATE}', ${usd(110)})`);
   assert.deepEqual(await sweep(weekAt), { alerts: 0, paused: [K_LATE] }, 'spend outside the week is not usual spend');
+  // The bucket straddling the start of the week counts towards the usual spend: $2,000 there
+  // ($11.90 an hour) keeps $110 in the last hour (9.2x) at an alert, not a pause.
+  const weekStartAt = '2026-12-13 05:05:00+00';
+  await db.exec(`insert into public.keys (id, workspace_id, name, prefix, created_at) values
+    ('c0000000-0000-0000-0000-000000000001', '${WS}', 'Week start', 'aistats_v1_sk_wks', timestamptz '${NOW}' - interval '90 days')`);
+  await db.exec(`insert into public.v2_private_usage_15m values
+    ('${WS}', timestamptz '${weekStartAt}' - interval '1 hour' - interval '168 hours' - interval '5 minutes', 'c0000000-0000-0000-0000-000000000001', ${usd(2000)}),
+    ('${WS}', timestamptz '${weekStartAt}' - interval '30 minutes', 'c0000000-0000-0000-0000-000000000001', ${usd(110)})`);
+  assert.deepEqual(await sweep(weekStartAt), { alerts: 1, paused: [] }, 'the bucket at the start of the week counts as usual spend');
+
   // Video, batch, music and realtime jobs count too (they aren't in the usage rollup).
   const videoAt = '2026-12-13 12:00:00+00';
   await db.exec(`insert into public.gateway_requests values
