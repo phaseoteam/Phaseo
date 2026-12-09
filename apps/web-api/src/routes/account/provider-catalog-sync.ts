@@ -224,14 +224,15 @@ export async function syncProviderCatalog(env: Env, providerSlug: string, trigge
 			await client.from("provider_catalog_sources").update({ next_poll_at: nextPollAt(source.poll_interval_seconds, 0) }).eq("provider_slug", providerSlug).eq("refresh_requested", false);
 			return { status: "not_modified" as const, runId };
 		};
-		if (!("preview" in catalog)) return finishNotModified();
+		// Awaited so the run and source writes finish before the finally block releases the lease.
+		if (!("preview" in catalog)) return await finishNotModified();
 		// A scheduled poll that fetched the same document as the last applied run, with no review or
 		// edit pending, is a 304 without the header: feeds without ETags (EmpirioLabs) re-applied an
 		// unchanged catalogue every 6 hours, rewriting ~300 live routing rows and resetting every
 		// catalogue-keyed cache (and the gateway's full catalogue reload) each time.
 		if (source.management_mode === "remote" && trigger === "poll" && started.data !== true
 			&& source.last_catalog_sha256 && catalog.sha256 === source.last_catalog_sha256) {
-			return finishNotModified("catalog_unchanged");
+			return await finishNotModified("catalog_unchanged");
 		}
 		await renewLease(true);
 		const feedModels = catalog.preview.allModels;
