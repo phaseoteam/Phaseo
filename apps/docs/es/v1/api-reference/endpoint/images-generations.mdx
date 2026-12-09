@@ -4,3 +4,39 @@ sidebarTitle: "Generar una imagen"
 openapi: "/es/openapi/v1/openapi.localized.yaml POST /images/generations"
 ---
 Crea una o varias imágenes a partir de una indicación de texto.
+
+## Ejecutar como trabajo (Beta)
+
+Los trabajos de imagen están en [Beta](../../developers/feature-maturity.mdx). Algunos proveedores de imágenes ejecutan la generación como su propio trabajo. Para un modelo que sirve uno de ellos, envía el mismo cuerpo JSON a `POST /v1/images/jobs` en lugar de mantener una solicitud abierta. Ejecuta las mismas comprobaciones que este endpoint (autenticación, validación, guardrails, precios y tu saldo), envía el trabajo al proveedor y devuelve `202`.
+
+```bash
+curl https://api.phaseo.app/v1/images/jobs \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "tencent/hy-image-v3.5-preview", "prompt": "A lighthouse at dusk"}'
+```
+
+```json
+{
+  "id": "imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha",
+  "object": "image.job",
+  "status": "queued",
+  "model": "tencent/hy-image-v3.5-preview",
+  "created_at": 1765190000,
+  "polling_url": "https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha"
+}
+```
+
+```bash
+# Consulta hasta que status sea completed o failed
+curl https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+Consulta `GET /v1/images/jobs/{id}` hasta que `status` sea `completed` o `failed`. Cada consulta comprueba el trabajo con su proveedor. Un trabajo completado devuelve `data` con las imágenes del proveedor tal como las devolvió (`url` o `b64_json`), además de `usage` y `cost`. Un trabajo fallido devuelve `error`. El trabajo se factura una vez, cuando se completa.
+
+- Solo los modelos indicados pueden ejecutarse como trabajos. Hoy es `tencent/hy-image-v3.5-preview`. Los demás modelos devuelven `400` (`unsupported_model_or_endpoint`).
+- Las URL de las imágenes las aloja el proveedor y pueden caducar. Descarga las imágenes poco después de que el trabajo se complete.
+- Las solicitudes con retención de datos cero devuelven `400`.
+- Los trabajos no hacen streaming, así que se rechazan `stream` y `partial_images`. Las ediciones de imagen con archivos subidos no pueden ejecutarse como trabajos.
+- Para seguir un trabajo sin consultar, abre `wss://api.phaseo.app/v1/async/image/{id}/ws`. Envía el mismo cuerpo que la URL de consulta cada vez que el trabajo cambia.

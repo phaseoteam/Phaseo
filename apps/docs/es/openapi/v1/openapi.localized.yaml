@@ -1957,6 +1957,61 @@ paths:
             text/event-stream:
               schema:
                 type: string
+  /images/jobs:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: createImageJob
+      summary: Crear trabajo de imagen
+      description: Beta. Inicia una generación de imagen como trabajo en un proveedor que ejecuta la generación de imágenes como su propio trabajo, y responde de inmediato. El cuerpo es el mismo que en POST /images/generations, sin streaming. Solo los modelos indicados admiten trabajos; los demás devuelven 400. Consulta la polling_url devuelta para obtener el resultado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImagesGenerationRequest'
+      responses:
+        '202':
+          description: Trabajo de imagen creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageJob'
+        '400':
+          description: Solicitud no válida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /images/jobs/{job_id}:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getImageJob
+      summary: Obtener trabajo de imagen
+      description: Beta. Devuelve un trabajo de imagen creado con POST /images/jobs. Cada consulta comprueba el trabajo con su proveedor. Un trabajo completado devuelve data con las imágenes del proveedor, usage y cost, y se factura una sola vez. Un trabajo fallido devuelve error.
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          description: El ID del trabajo de imagen devuelto por POST /images/jobs.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Trabajo de imagen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageJob'
+        '404':
+          description: No se encontró el trabajo de imagen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /images/models:
     get:
       tags:
@@ -16124,6 +16179,63 @@ components:
           type: string
         revised_prompt:
           type: string
+    ImageJob:
+      type: object
+      required:
+        - id
+        - object
+        - status
+        - created_at
+        - polling_url
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+            - image.job
+        status:
+          type: string
+          enum:
+            - queued
+            - in_progress
+            - completed
+            - failed
+        model:
+          type: string
+          nullable: true
+        created_at:
+          type: integer
+        completed_at:
+          type: integer
+          nullable: true
+        polling_url:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Image'
+        usage:
+          type: object
+          nullable: true
+          additionalProperties: true
+        cost:
+          type: object
+          nullable: true
+          properties:
+            total_nanos:
+              type: integer
+            total_usd:
+              type: string
+            currency:
+              type: string
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
     ImagesEditRequest:
       type: object
       required:

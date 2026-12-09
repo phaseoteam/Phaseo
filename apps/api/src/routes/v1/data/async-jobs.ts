@@ -5,12 +5,23 @@ import type { AuthFailure } from "@pipeline/before/auth";
 import { generatePublicId } from "@pipeline/before/genId";
 import { err } from "@pipeline/before/http";
 import { withGatewayErrorObject } from "@core/error-object";
-import { getAsyncOperation } from "@core/async-operations";
+import { getAsyncOperation, type AsyncOperationKind, type AsyncOperationRecord } from "@core/async-operations";
 import {
 	buildAsyncNotificationData,
 	resolveAsyncNotificationKind,
 } from "@core/async-notifications";
+import { imageJobBody, reconcileImageJob } from "@core/image-jobs";
 import { withRuntime, json } from "../../utils";
+
+/** Image jobs (Beta): each update reads the provider job, so the socket advances without polling. */
+async function buildImageJobNotificationData(origin: string, record: AsyncOperationRecord): Promise<Record<string, unknown>> {
+	const meta = await reconcileImageJob(record);
+	return { ...imageJobBody(origin, record.internalId, meta), kind: "image" };
+}
+
+function resolveKind(segment: string): AsyncOperationKind | null {
+	return resolveAsyncNotificationKind(segment) ?? (segment === "image" ? "image" : null);
+}
 
 const DEFAULT_POLL_INTERVAL_MS = 2500;
 const MIN_POLL_INTERVAL_MS = 1000;
@@ -68,7 +79,7 @@ async function asyncJobsWsHandler(req: Request): Promise<Response> {
 
 	const url = new URL(req.url);
 	const segments = url.pathname.split("/").filter(Boolean);
-	const kind = resolveAsyncNotificationKind(segments[segments.length - 3] ?? "");
+	const kind = resolveKind(segments[segments.length - 3] ?? "");
 	const internalId = decodeURIComponent(segments[segments.length - 2] ?? "");
 	if (!kind || !internalId) {
 		return err("validation_error", {
@@ -112,7 +123,7 @@ async function asyncJobsWsHandler(req: Request): Promise<Response> {
 	};
 
 	const emitCurrentState = async (eventType = "job.snapshot"): Promise<void> => {
-		const current = await getAsyncOperation(auth.workspaceId, kind, internalId);
+		const current = await getAsyncOperation(auth.workspaceId, kind, internalId, kind === "image" ? { fresh: true } : undefined);
 		if (!current) {
 			sendSocketJson(server, {
 				type: "job.deleted",
@@ -124,10 +135,12 @@ async function asyncJobsWsHandler(req: Request): Promise<Response> {
 			cleanup();
 			return;
 		}
-		const data = await buildAsyncNotificationData({
-			baseUrl: url.origin,
-			record: current,
-		});
+		const data = kind === "image"
+			? await buildImageJobNotificationData(url.origin, current)
+			: await buildAsyncNotificationData({
+				baseUrl: url.origin,
+				record: current,
+			});
 		if (!data) return;
 		const signature = JSON.stringify({
 			status: current.status,

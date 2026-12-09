@@ -4,3 +4,39 @@ sidebarTitle: "إنشاء صورة"
 openapi: "/ar/openapi/v1/openapi.localized.yaml POST /images/generations"
 ---
 ينشئ صورة واحدة أو أكثر من مطالبة نصية.
+
+## التشغيل كمهمة (تجريبي)
+
+مهام الصور في مرحلة [تجريبية](../../developers/feature-maturity.mdx). يشغّل بعض مزوّدي الصور التوليد كمهمة خاصة بهم. لنموذج يقدّمه أحدهم، أرسل جسم JSON نفسه إلى `POST /v1/images/jobs` بدلًا من إبقاء الطلب مفتوحًا. ينفّذ الفحوصات نفسها التي ينفّذها هذا المسار (المصادقة والتحقق والضوابط والتسعير ورصيدك)، ثم يرسل المهمة إلى المزوّد ويُعيد `202`.
+
+```bash
+curl https://api.phaseo.app/v1/images/jobs \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "tencent/hy-image-v3.5-preview", "prompt": "A lighthouse at dusk"}'
+```
+
+```json
+{
+  "id": "imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha",
+  "object": "image.job",
+  "status": "queued",
+  "model": "tencent/hy-image-v3.5-preview",
+  "created_at": 1765190000,
+  "polling_url": "https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha"
+}
+```
+
+```bash
+# استطلع حتى تصبح status مساوية لـ completed أو failed
+curl https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+استطلع `GET /v1/images/jobs/{id}` حتى تصبح `status` مساوية لـ `completed` أو `failed`. يتحقق كل استطلاع من المهمة لدى مزوّدها. تُعيد المهمة المكتملة `data` بصور المزوّد كما أعادها (`url` أو `b64_json`)، إضافةً إلى `usage` و`cost`. وتُعيد المهمة الفاشلة `error`. تُحتسب تكلفة المهمة مرة واحدة عند اكتمالها.
+
+- لا يمكن تشغيل غير النماذج المدرجة كمهام. حاليًا هو `tencent/hy-image-v3.5-preview`. وتُعيد النماذج الأخرى `400` (`unsupported_model_or_endpoint`).
+- يستضيف المزوّد روابط الصور وقد تنتهي صلاحيتها. نزّل الصور بعد اكتمال المهمة بوقت قصير.
+- تُعيد الطلبات التي تستخدم عدم الاحتفاظ بالبيانات `400`.
+- لا تُبث المهام، لذا يُرفض `stream` و`partial_images`. ولا يمكن تشغيل تعديلات الصور التي ترفع ملفات كمهام.
+- لمتابعة مهمة دون استطلاع، افتح `wss://api.phaseo.app/v1/async/image/{id}/ws`. يرسل جسم رابط الاستطلاع نفسه في كل مرة تتغير فيها المهمة.

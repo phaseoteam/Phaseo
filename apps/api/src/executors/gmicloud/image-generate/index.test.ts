@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ExecutorExecuteArgs } from "@executors/types";
 import { setupTestRuntime, teardownTestRuntime } from "../../../../tests/helpers/runtime";
 import { installFetchMock, jsonResponse } from "../../../../tests/helpers/mock-fetch";
-import { execute } from ".";
+import { execute, imageJobExecutor } from ".";
 
 function args(image?: Array<string | Blob>): ExecutorExecuteArgs {
 	return {
@@ -94,6 +94,76 @@ describe("GMI Cloud Hy Image 3.5", () => {
 			const result = await execute(args());
 			expect(result.upstream.status).toBe(503);
 			expect(result.kind === "completed" && result.terminal).toBe(true);
+		} finally { mock.restore(); }
+	});
+});
+
+describe("GMI Cloud Hy Image 3.5 image jobs", () => {
+	const queueUrl = "/api/v1/ie/requestqueue/apikey/requests";
+
+	it("submits without waiting and returns GMI's request id", async () => {
+		const mock = installFetchMock([{
+			match: (url, init) => url.endsWith(queueUrl) && init?.method === "POST",
+			response: jsonResponse({ request_id: "hy_job_1", status: "queued" }),
+		}]);
+		try {
+			const result = await imageJobExecutor.submit(args());
+			expect(mock.calls).toHaveLength(1);
+			expect(result.kind).toBe("completed");
+			expect(result.upstream.ok).toBe(true);
+			expect((result.ir as any)?.nativeId).toBe("hy_job_1");
+			expect((result.ir as any)?.data).toEqual([]);
+			expect(result.bill.cost_cents).toBe(0);
+			expect(result.keySource).toBe("gateway");
+		} finally { mock.restore(); }
+	});
+
+	it("does not submit an invalid request", async () => {
+		const mock = installFetchMock([]);
+		try {
+			const request = args();
+			request.ir.n = 2;
+			const result = await imageJobExecutor.submit(request);
+			expect(result.upstream.status).toBe(400);
+			expect(mock.calls).toHaveLength(0);
+		} finally { mock.restore(); }
+	});
+
+	it("reads a running job", async () => {
+		const mock = installFetchMock([{
+			match: (url) => url.endsWith(`${queueUrl}/hy_job_1`),
+			response: jsonResponse({ request_id: "hy_job_1", status: "processing" }),
+		}]);
+		try {
+			const result = await imageJobExecutor.poll({ nativeId: "hy_job_1", providerModelSlug: "hy-image-v3.5-preview", key: "k" });
+			expect(result).toEqual({ status: "in_progress" });
+			expect(mock.calls[0]?.headers?.authorization ?? mock.calls[0]?.headers?.Authorization).toBe("Bearer k");
+		} finally { mock.restore(); }
+	});
+
+	it("reads a completed job with its image and usage", async () => {
+		const mock = installFetchMock([{
+			match: (url) => url.endsWith(`${queueUrl}/hy_job_1`),
+			response: jsonResponse({ request_id: "hy_job_1", status: "success", outcome: { image_url: "https://gmi.example/image.png" } }),
+		}]);
+		try {
+			const result = await imageJobExecutor.poll({ nativeId: "hy_job_1", providerModelSlug: "hy-image-v3.5-preview", key: "k" });
+			expect(result.status).toBe("completed");
+			expect(result.data).toEqual([{ url: "https://gmi.example/image.png", b64Json: null, revisedPrompt: null }]);
+			expect(result.usage).toMatchObject({ requests: 1, output_image: 1 });
+		} finally { mock.restore(); }
+	});
+
+	it("reports a failed job without provider text", async () => {
+		const mock = installFetchMock([{
+			match: (url) => url.endsWith(`${queueUrl}/hy_job_1`),
+			response: jsonResponse({ request_id: "hy_job_1", status: "failed", error: "prompt echoed here" }),
+		}]);
+		try {
+			const result = await imageJobExecutor.poll({ nativeId: "hy_job_1", providerModelSlug: null, key: "k" });
+			expect(result.status).toBe("failed");
+			expect(result.error?.code).toBe("provider_job_failed");
+			expect(JSON.stringify(result)).not.toContain("prompt echoed");
 		} finally { mock.restore(); }
 	});
 });

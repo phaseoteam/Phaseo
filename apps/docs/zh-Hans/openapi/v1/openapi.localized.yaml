@@ -1957,6 +1957,61 @@ paths:
             text/event-stream:
               schema:
                 type: string
+  /images/jobs:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: createImageJob
+      summary: 创建图像任务
+      description: Beta。在将图像生成作为自身任务运行的提供商上，以任务形式启动图像生成并立即返回。请求体与 POST /images/generations 相同，但不支持流式传输。只有列出的模型支持任务，其他模型返回 400。轮询返回的 polling_url 获取结果。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImagesGenerationRequest'
+      responses:
+        '202':
+          description: 图像任务已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageJob'
+        '400':
+          description: 无效请求
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /images/jobs/{job_id}:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getImageJob
+      summary: 获取图像任务
+      description: Beta。返回通过 POST /images/jobs 创建的图像任务。每次轮询都会向提供商检查任务。已完成的任务返回包含提供商图像的 data、usage 和 cost，并且只计费一次。失败的任务返回 error。
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          description: POST /images/jobs 返回的图像任务 ID。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 图像任务
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageJob'
+        '404':
+          description: 未找到图像任务
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /images/models:
     get:
       tags:
@@ -16124,6 +16179,63 @@ components:
           type: string
         revised_prompt:
           type: string
+    ImageJob:
+      type: object
+      required:
+        - id
+        - object
+        - status
+        - created_at
+        - polling_url
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+            - image.job
+        status:
+          type: string
+          enum:
+            - queued
+            - in_progress
+            - completed
+            - failed
+        model:
+          type: string
+          nullable: true
+        created_at:
+          type: integer
+        completed_at:
+          type: integer
+          nullable: true
+        polling_url:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Image'
+        usage:
+          type: object
+          nullable: true
+          additionalProperties: true
+        cost:
+          type: object
+          nullable: true
+          properties:
+            total_nanos:
+              type: integer
+            total_usd:
+              type: string
+            currency:
+              type: string
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
     ImagesEditRequest:
       type: object
       required:

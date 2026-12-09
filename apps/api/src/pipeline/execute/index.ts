@@ -48,7 +48,8 @@ import {
 } from "./managedCredentials";
 import { getBaseModel, calculateMaxTries, googleFlexMinimumHeadersTimeoutMs, longThinkingMinimumHeadersTimeoutMs } from "./utils";
 import { rankProviders } from "./providers";
-import { resolveProviderExecutor } from "../../executors";
+import { resolveImageJobExecutor, resolveProviderExecutor } from "../../executors";
+import { filterImageJobCandidates } from "./image-jobs";
 import { applyAttemptHealth, classifyAttemptHealthDetail } from "./attempt-health";
 import {
 	admitThroughBreaker,
@@ -589,6 +590,13 @@ export async function doRequestWithIR(
 	let candidates = candidatesGuard.value;
 	const normalizedCapability = normalizeCapability(ctx.capability);
 
+	// 1.05) Image jobs (Beta) run only on routes whose provider runs the generation as its own job.
+	if (ctx.imageJob) {
+		const imageJobRoutes = filterImageJobCandidates(ctx, candidates);
+		if (imageJobRoutes instanceof Response) return imageJobRoutes;
+		candidates = imageJobRoutes;
+	}
+
 	// 1.1) Drop providers this request cannot authenticate to: no managed key in the
 	// Worker (or a managed account out of credit) and no BYOK key of the customer's.
 	const credentialFilter = filterCandidatesByCredential(candidates, normalizedCapability);
@@ -1073,7 +1081,9 @@ async function attemptProviderWithIR(
 		delete (ctx.meta as Record<string, unknown>).latency_ms;
 		delete (ctx.meta as Record<string, unknown>).generation_ms;
 		const executorResolveStart = performance.now();
-		const executor = resolveProviderExecutor(candidate.providerId, ctx.capability);
+		const executor = ctx.imageJob
+			? resolveImageJobExecutor(candidate.providerId, providerModelSlug ?? null)?.submit ?? null
+			: resolveProviderExecutor(candidate.providerId, ctx.capability);
 		timing.timer.record(
 			`${attemptPrefix}_resolve_executor`,
 			performance.now() - executorResolveStart,

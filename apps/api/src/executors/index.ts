@@ -12,7 +12,7 @@
  * a simple capability-based lookup at runtime.
  */
 
-import type { ProviderExecutor } from "./types";
+import type { ImageJobExecutor, ProviderExecutor } from "./types";
 import { normalizeProviderId } from "@/lib/config/providerAliases";
 
 // Text generation executors (migrated providers only)
@@ -113,7 +113,7 @@ import { executor as friendliText } from "./friendli/text-generate";
 import { executor as gmicloudText } from "./gmicloud/text-generate";
 import { executor as gmicloudMusic } from "./gmicloud/music-generate";
 import { executor as gmicloudAudioSpeech } from "./gmicloud/audio-speech";
-import { executor as gmicloudImage } from "./gmicloud/image-generate";
+import { executor as gmicloudImage, imageJobExecutor as gmicloudImageJob } from "./gmicloud/image-generate";
 import { executor as hyperbolicText } from "./hyperbolic/text-generate";
 import { executor as inceptionText } from "./inception/text-generate";
 import { executor as inceptionDecisions } from "./inception/decisions";
@@ -615,6 +615,21 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	"black-forest-labs": { "image.generate": blackForestLabsImage, "image.edit": blackForestLabsImage, "video.generate": blackForestLabsVideo },
 	elevenlabs: { "audio.speech": nonTextAdapterExecutor, "audio.transcription": nonTextAdapterExecutor, "music.generate": nonTextAdapterExecutor },
 };
+
+/**
+ * Providers whose image generation runs as the provider's own asynchronous job
+ * (POST /v1/images/jobs, Beta). Each entry implements submit and poll.
+ */
+const IMAGE_JOB_EXECUTORS: Record<string, ImageJobExecutor> = {
+	gmicloud: gmicloudImageJob,
+};
+
+export function resolveImageJobExecutor(providerId: string, providerModelSlug?: string | null): ImageJobExecutor | null {
+	const executor = IMAGE_JOB_EXECUTORS[normalizeProviderId(providerId)];
+	if (!executor) return null;
+	if (providerModelSlug != null && !executor.models.includes(providerModelSlug.trim())) return null;
+	return executor;
+}
 
 export function resolveProviderExecutor(providerId: string, capability: string): ProviderExecutor | null {
 	const normalizedCapability = normalizeCapability(capability);

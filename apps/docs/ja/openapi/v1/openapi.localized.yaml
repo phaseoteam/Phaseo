@@ -1957,6 +1957,61 @@ paths:
             text/event-stream:
               schema:
                 type: string
+  /images/jobs:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: createImageJob
+      summary: 画像ジョブを作成
+      description: ベータ。画像生成を独自のジョブとして実行するプロバイダーで、画像生成をジョブとして開始し、すぐに応答します。本文は POST /images/generations と同じで、ストリーミングはありません。ジョブに対応するのは一覧にあるモデルだけで、その他のモデルは 400 を返します。結果は返された polling_url をポーリングして取得します。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImagesGenerationRequest'
+      responses:
+        '202':
+          description: 画像ジョブを作成しました
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageJob'
+        '400':
+          description: 無効なリクエスト
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /images/jobs/{job_id}:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getImageJob
+      summary: 画像ジョブを取得
+      description: ベータ。POST /images/jobs で作成した画像ジョブを返します。ポーリングのたびにプロバイダーでジョブを確認します。完了したジョブはプロバイダーの画像を含む data、usage、cost を返し、課金は一度だけです。失敗したジョブは error を返します。
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          description: POST /images/jobs が返した画像ジョブ ID。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 画像ジョブ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageJob'
+        '404':
+          description: 画像ジョブが見つかりません
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /images/models:
     get:
       tags:
@@ -16124,6 +16179,63 @@ components:
           type: string
         revised_prompt:
           type: string
+    ImageJob:
+      type: object
+      required:
+        - id
+        - object
+        - status
+        - created_at
+        - polling_url
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+            - image.job
+        status:
+          type: string
+          enum:
+            - queued
+            - in_progress
+            - completed
+            - failed
+        model:
+          type: string
+          nullable: true
+        created_at:
+          type: integer
+        completed_at:
+          type: integer
+          nullable: true
+        polling_url:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Image'
+        usage:
+          type: object
+          nullable: true
+          additionalProperties: true
+        cost:
+          type: object
+          nullable: true
+          properties:
+            total_nanos:
+              type: integer
+            total_usd:
+              type: string
+            currency:
+              type: string
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
     ImagesEditRequest:
       type: object
       required:

@@ -13091,6 +13091,96 @@
 			"zh-Hans": "仅将匹配的请求路由到在经硬件证明的可信执行环境中运行的提供商路由。请求无法将其关闭。",
 			"hi": "मेल खाने वाले अनुरोधों को केवल उन प्रदाता रूट पर भेजें जो हार्डवेयर-सत्यापित विश्वसनीय निष्पादन परिवेश में चलते हैं। अनुरोध इसे बंद नहीं कर सकते।",
 			"ar": "توجيه الطلبات المطابقة فقط إلى مسارات المزوّدين التي تعمل داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد. لا يمكن للطلبات إيقاف ذلك."
+		},
+		"Create image job": {
+			"es": "Crear trabajo de imagen",
+			"fr": "Créer une tâche d’image",
+			"de": "Bildauftrag erstellen",
+			"pt-BR": "Criar job de imagem",
+			"hi": "इमेज जॉब बनाएँ",
+			"ja": "画像ジョブを作成",
+			"zh-Hans": "创建图像任务",
+			"ar": "إنشاء مهمة صورة"
+		},
+		"Beta. Starts an image generation as a job on a provider that runs image generation as its own job, and returns at once. The body is the same as POST /images/generations, without streaming. Only listed models support jobs; other models return 400. Poll the returned polling_url for the result.": {
+			"es": "Beta. Inicia una generación de imagen como trabajo en un proveedor que ejecuta la generación de imágenes como su propio trabajo, y responde de inmediato. El cuerpo es el mismo que en POST /images/generations, sin streaming. Solo los modelos indicados admiten trabajos; los demás devuelven 400. Consulta la polling_url devuelta para obtener el resultado.",
+			"fr": "Bêta. Lance une génération d’image sous forme de tâche chez un fournisseur qui exécute la génération d’images comme sa propre tâche, et répond immédiatement. Le corps est le même que pour POST /images/generations, sans streaming. Seuls les modèles indiqués prennent en charge les tâches ; les autres renvoient 400. Interrogez la polling_url renvoyée pour obtenir le résultat.",
+			"de": "Beta. Startet eine Bildgenerierung als Auftrag bei einem Anbieter, der Bildgenerierung als eigenen Auftrag ausführt, und antwortet sofort. Der Body ist derselbe wie bei POST /images/generations, ohne Streaming. Nur aufgeführte Modelle unterstützen Aufträge; andere Modelle geben 400 zurück. Fragen Sie die zurückgegebene polling_url ab, um das Ergebnis zu erhalten.",
+			"pt-BR": "Beta. Inicia uma geração de imagem como job em um provedor que executa a geração de imagens como seu próprio job, e responde imediatamente. O corpo é o mesmo de POST /images/generations, sem streaming. Só os modelos listados aceitam jobs; os demais retornam 400. Consulte a polling_url retornada para obter o resultado.",
+			"hi": "बीटा। इमेज जनरेशन को ऐसे प्रदाता पर जॉब के रूप में शुरू करता है जो इमेज जनरेशन को अपने जॉब के रूप में चलाता है, और तुरंत जवाब देता है। बॉडी POST /images/generations जैसी ही है, स्ट्रीमिंग के बिना। केवल सूचीबद्ध मॉडल जॉब सपोर्ट करते हैं; बाकी मॉडल 400 लौटाते हैं। परिणाम के लिए लौटाए गए polling_url को पोल करें।",
+			"ja": "ベータ。画像生成を独自のジョブとして実行するプロバイダーで、画像生成をジョブとして開始し、すぐに応答します。本文は POST /images/generations と同じで、ストリーミングはありません。ジョブに対応するのは一覧にあるモデルだけで、その他のモデルは 400 を返します。結果は返された polling_url をポーリングして取得します。",
+			"zh-Hans": "Beta。在将图像生成作为自身任务运行的提供商上，以任务形式启动图像生成并立即返回。请求体与 POST /images/generations 相同，但不支持流式传输。只有列出的模型支持任务，其他模型返回 400。轮询返回的 polling_url 获取结果。",
+			"ar": "تجريبي. يبدأ توليد صورة كمهمة لدى مزوّد يشغّل توليد الصور كمهمة خاصة به، ويستجيب فورًا. جسم الطلب هو نفسه في POST /images/generations، بدون بث. لا تدعم المهام إلا النماذج المدرجة؛ وتُعيد النماذج الأخرى 400. استطلع polling_url المُعاد للحصول على النتيجة."
+		},
+		"Image job created": {
+			"es": "Trabajo de imagen creado",
+			"fr": "Tâche d’image créée",
+			"de": "Bildauftrag erstellt",
+			"pt-BR": "Job de imagem criado",
+			"hi": "इमेज जॉब बनाया गया",
+			"ja": "画像ジョブを作成しました",
+			"zh-Hans": "图像任务已创建",
+			"ar": "تم إنشاء مهمة الصورة"
+		},
+		"Invalid request": {
+			"es": "Solicitud no válida",
+			"fr": "Requête non valide",
+			"de": "Ungültige Anfrage",
+			"pt-BR": "Solicitação inválida",
+			"hi": "अमान्य अनुरोध",
+			"ja": "無効なリクエスト",
+			"zh-Hans": "无效请求",
+			"ar": "طلب غير صالح"
+		},
+		"Get image job": {
+			"es": "Obtener trabajo de imagen",
+			"fr": "Obtenir une tâche d’image",
+			"de": "Bildauftrag abrufen",
+			"pt-BR": "Obter job de imagem",
+			"hi": "इमेज जॉब प्राप्त करें",
+			"ja": "画像ジョブを取得",
+			"zh-Hans": "获取图像任务",
+			"ar": "الحصول على مهمة صورة"
+		},
+		"Beta. Returns an image job created with POST /images/jobs. Each poll checks the job with its provider. A completed job returns data with the provider's images, usage and cost, and is billed once. A failed job returns error.": {
+			"es": "Beta. Devuelve un trabajo de imagen creado con POST /images/jobs. Cada consulta comprueba el trabajo con su proveedor. Un trabajo completado devuelve data con las imágenes del proveedor, usage y cost, y se factura una sola vez. Un trabajo fallido devuelve error.",
+			"fr": "Bêta. Renvoie une tâche d’image créée avec POST /images/jobs. Chaque interrogation vérifie la tâche auprès de son fournisseur. Une tâche terminée renvoie data avec les images du fournisseur, usage et cost, et n’est facturée qu’une fois. Une tâche en échec renvoie error.",
+			"de": "Beta. Gibt einen mit POST /images/jobs erstellten Bildauftrag zurück. Jede Abfrage prüft den Auftrag beim Anbieter. Ein abgeschlossener Auftrag gibt data mit den Bildern des Anbieters, usage und cost zurück und wird einmal abgerechnet. Ein fehlgeschlagener Auftrag gibt error zurück.",
+			"pt-BR": "Beta. Retorna um job de imagem criado com POST /images/jobs. Cada consulta verifica o job com o provedor. Um job concluído retorna data com as imagens do provedor, usage e cost, e é cobrado uma única vez. Um job com falha retorna error.",
+			"hi": "बीटा। POST /images/jobs से बनाया गया इमेज जॉब लौटाता है। हर पोल जॉब को उसके प्रदाता से जाँचता है। पूरा हुआ जॉब प्रदाता की इमेज के साथ data, usage और cost लौटाता है, और उसका बिल एक बार बनता है। विफल जॉब error लौटाता है।",
+			"ja": "ベータ。POST /images/jobs で作成した画像ジョブを返します。ポーリングのたびにプロバイダーでジョブを確認します。完了したジョブはプロバイダーの画像を含む data、usage、cost を返し、課金は一度だけです。失敗したジョブは error を返します。",
+			"zh-Hans": "Beta。返回通过 POST /images/jobs 创建的图像任务。每次轮询都会向提供商检查任务。已完成的任务返回包含提供商图像的 data、usage 和 cost，并且只计费一次。失败的任务返回 error。",
+			"ar": "تجريبي. يُعيد مهمة صورة أُنشئت باستخدام POST /images/jobs. يتحقق كل استطلاع من المهمة لدى مزوّدها. تُعيد المهمة المكتملة data مع صور المزوّد وusage وcost، وتُحتسب تكلفتها مرة واحدة. وتُعيد المهمة الفاشلة error."
+		},
+		"The image job ID returned by POST /images/jobs.": {
+			"es": "El ID del trabajo de imagen devuelto por POST /images/jobs.",
+			"fr": "L’ID de la tâche d’image renvoyé par POST /images/jobs.",
+			"de": "Die von POST /images/jobs zurückgegebene Bildauftrags-ID.",
+			"pt-BR": "O ID do job de imagem retornado por POST /images/jobs.",
+			"hi": "POST /images/jobs द्वारा लौटाई गई इमेज जॉब ID।",
+			"ja": "POST /images/jobs が返した画像ジョブ ID。",
+			"zh-Hans": "POST /images/jobs 返回的图像任务 ID。",
+			"ar": "معرّف مهمة الصورة الذي يُعيده POST /images/jobs."
+		},
+		"Image job": {
+			"es": "Trabajo de imagen",
+			"fr": "Tâche d’image",
+			"de": "Bildauftrag",
+			"pt-BR": "Job de imagem",
+			"hi": "इमेज जॉब",
+			"ja": "画像ジョブ",
+			"zh-Hans": "图像任务",
+			"ar": "مهمة صورة"
+		},
+		"Image job not found": {
+			"es": "No se encontró el trabajo de imagen",
+			"fr": "Tâche d’image introuvable",
+			"de": "Bildauftrag nicht gefunden",
+			"pt-BR": "Job de imagem não encontrado",
+			"hi": "इमेज जॉब नहीं मिला",
+			"ja": "画像ジョブが見つかりません",
+			"zh-Hans": "未找到图像任务",
+			"ar": "لم يتم العثور على مهمة الصورة"
 		}
 	},
 	"GET /apps": {

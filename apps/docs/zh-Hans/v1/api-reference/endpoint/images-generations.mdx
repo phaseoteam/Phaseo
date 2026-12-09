@@ -4,3 +4,39 @@ sidebarTitle: "生成图像"
 openapi: "/zh-Hans/openapi/v1/openapi.localized.yaml POST /images/generations"
 ---
 根据文本提示生成一张或多张图像。
+
+## 以任务方式运行（Beta）
+
+图像任务处于 [Beta](../../developers/feature-maturity.mdx) 阶段。部分图像提供商会将生成作为自身的任务运行。对于由这类提供商提供的模型，你可以把相同的 JSON 请求体发送到 `POST /v1/images/jobs`，而不必让请求一直保持打开。它会执行与此端点相同的检查（身份验证、校验、护栏、定价和你的余额），将任务提交给提供商并返回 `202`。
+
+```bash
+curl https://api.phaseo.app/v1/images/jobs \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "tencent/hy-image-v3.5-preview", "prompt": "A lighthouse at dusk"}'
+```
+
+```json
+{
+  "id": "imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha",
+  "object": "image.job",
+  "status": "queued",
+  "model": "tencent/hy-image-v3.5-preview",
+  "created_at": 1765190000,
+  "polling_url": "https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha"
+}
+```
+
+```bash
+# 轮询直到 status 为 completed 或 failed
+curl https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+轮询 `GET /v1/images/jobs/{id}`，直到 `status` 为 `completed` 或 `failed`。每次轮询都会向提供商检查任务。已完成的任务会在 `data` 中按提供商返回的原样给出图像（`url` 或 `b64_json`），并附带 `usage` 和 `cost`。失败的任务返回 `error`。任务在完成时计费一次。
+
+- 只有列出的模型可以以任务方式运行。目前是 `tencent/hy-image-v3.5-preview`。其他模型返回 `400`（`unsupported_model_or_endpoint`）。
+- 图像 URL 由提供商托管，可能会过期。请在任务完成后尽快下载图像。
+- 启用零数据保留的请求返回 `400`。
+- 任务不支持流式传输，因此会拒绝 `stream` 和 `partial_images`。带文件上传的图像编辑无法以任务方式运行。
+- 如需不轮询就跟踪任务，请打开 `wss://api.phaseo.app/v1/async/image/{id}/ws`。任务每次变化时，它都会发送与轮询 URL 相同的响应体。

@@ -4,3 +4,39 @@ sidebarTitle: "Gerar uma imagem"
 openapi: "/pt-BR/openapi/v1/openapi.localized.yaml POST /images/generations"
 ---
 Cria uma ou mais imagens a partir de um prompt de texto.
+
+## Executar como job (Beta)
+
+Os jobs de imagem estão em [Beta](../../developers/feature-maturity.mdx). Alguns provedores de imagem executam a geração como seu próprio job. Para um modelo servido por um deles, envie o mesmo corpo JSON para `POST /v1/images/jobs` em vez de manter uma solicitação aberta. Ele faz as mesmas verificações deste endpoint (autenticação, validação, guardrails, preços e seu saldo), envia o job ao provedor e retorna `202`.
+
+```bash
+curl https://api.phaseo.app/v1/images/jobs \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "tencent/hy-image-v3.5-preview", "prompt": "A lighthouse at dusk"}'
+```
+
+```json
+{
+  "id": "imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha",
+  "object": "image.job",
+  "status": "queued",
+  "model": "tencent/hy-image-v3.5-preview",
+  "created_at": 1765190000,
+  "polling_url": "https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha"
+}
+```
+
+```bash
+# Consulte até status ser completed ou failed
+curl https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+Consulte `GET /v1/images/jobs/{id}` até `status` ser `completed` ou `failed`. Cada consulta verifica o job com o provedor. Um job concluído retorna `data` com as imagens do provedor como ele as retornou (`url` ou `b64_json`), além de `usage` e `cost`. Um job com falha retorna `error`. O job é cobrado uma vez, quando é concluído.
+
+- Só os modelos listados podem ser executados como jobs. Hoje é `tencent/hy-image-v3.5-preview`. Os demais modelos retornam `400` (`unsupported_model_or_endpoint`).
+- As URLs das imagens são hospedadas pelo provedor e podem expirar. Baixe as imagens logo depois que o job for concluído.
+- Solicitações com retenção zero de dados retornam `400`.
+- Jobs não fazem streaming, então `stream` e `partial_images` são rejeitados. Edições de imagem com upload de arquivos não podem ser executadas como jobs.
+- Para acompanhar um job sem consultar, abra `wss://api.phaseo.app/v1/async/image/{id}/ws`. Ele envia o mesmo corpo da URL de consulta sempre que o job muda.
