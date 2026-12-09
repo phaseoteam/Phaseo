@@ -4164,6 +4164,8 @@ class McpToolDefinition
 	/** @var string|null */
 	public $require_approval;
 	/** @var string|null */
+	public $server;
+	/** @var string|null */
 	public $server_label;
 	/** @var string|null */
 	public $server_url;
@@ -4193,6 +4195,8 @@ class MessagesMcpServer
 	public $name;
 	/** @var string|null */
 	public $require_approval;
+	/** @var string|null */
+	public $server;
 	/** @var string|null */
 	public $server_label;
 	/** @var string|null */

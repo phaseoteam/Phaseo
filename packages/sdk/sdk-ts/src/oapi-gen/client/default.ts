@@ -1006,6 +1006,7 @@ export type CreateAnthropicMessageParams = {
       connection_id?: string;
       name?: string;
       require_approval?: "never";
+      server?: string;
       server_label?: string;
       server_url?: string;
       tool_configuration?: {
@@ -1311,6 +1312,7 @@ export type CreateAnthropicMessageParams = {
           connection_id?: string;
           name?: string;
           require_approval?: "never";
+          server?: string;
           server_label?: string;
           server_url?: string;
           type: "phaseo:mcp";
@@ -2761,6 +2763,7 @@ export type CreateChatCompletionParams = {
           connection_id?: string;
           name?: string;
           require_approval?: "never";
+          server?: string;
           server_label?: string;
           server_url?: string;
           type: "phaseo:mcp";
@@ -6918,6 +6921,7 @@ export type CreateResponseParams = {
           connection_id?: string;
           name?: string;
           require_approval?: "never";
+          server?: string;
           server_label?: string;
           server_url?: string;
           type: "phaseo:mcp";

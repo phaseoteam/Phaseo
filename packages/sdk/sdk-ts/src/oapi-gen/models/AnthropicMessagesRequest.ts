@@ -30,6 +30,7 @@ export interface AnthropicMessagesRequest {
     connection_id?: string;
     name?: string;
     require_approval?: "never";
+    server?: string;
     server_label?: string;
     server_url?: string;
     tool_configuration?: {
@@ -335,6 +336,7 @@ export interface AnthropicMessagesRequest {
         connection_id?: string;
         name?: string;
         require_approval?: "never";
+        server?: string;
         server_label?: string;
         server_url?: string;
         type: "phaseo:mcp";

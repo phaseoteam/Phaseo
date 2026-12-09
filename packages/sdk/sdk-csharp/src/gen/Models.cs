@@ -5695,6 +5695,9 @@ public sealed class McpToolDefinition
 	[JsonPropertyName("require_approval")]
 	public string? RequireApproval { get; set; }
 
+	[JsonPropertyName("server")]
+	public string? Server { get; set; }
+
 	[JsonPropertyName("server_label")]
 	public string? ServerLabel { get; set; }
 
@@ -5734,6 +5737,9 @@ public sealed class MessagesMcpServer
 
 	[JsonPropertyName("require_approval")]
 	public string? RequireApproval { get; set; }
+
+	[JsonPropertyName("server")]
+	public string? Server { get; set; }
 
 	[JsonPropertyName("server_label")]
 	public string? ServerLabel { get; set; }

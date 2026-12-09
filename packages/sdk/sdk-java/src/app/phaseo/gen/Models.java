@@ -2387,6 +2387,7 @@ public final class Models {
 		public String connection_id;
 		public String name;
 		public Object require_approval;
+		public String server;
 		public String server_label;
 		public String server_url;
 		public Object type;
@@ -2406,6 +2407,7 @@ public final class Models {
 		public String connection_id;
 		public String name;
 		public Object require_approval;
+		public String server;
 		public String server_label;
 		public String server_url;
 		public Object tool_configuration;

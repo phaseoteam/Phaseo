@@ -3346,6 +3346,8 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] require_approval
     #   @return [String, nil]
+    # @!attribute [rw] server
+    #   @return [String, nil]
     # @!attribute [rw] server_label
     #   @return [String, nil]
     # @!attribute [rw] server_url
@@ -3354,7 +3356,7 @@ module Phaseo
     #   @return [String]
     # @!attribute [rw] url
     #   @return [String, nil]
-    McpToolDefinition = Struct.new(:allowed_tools, :authorization_token, :connection_id, :name, :require_approval, :server_label, :server_url, :type, :url, keyword_init: true)
+    McpToolDefinition = Struct.new(:allowed_tools, :authorization_token, :connection_id, :name, :require_approval, :server, :server_label, :server_url, :type, :url, keyword_init: true)
     # @!attribute [rw] data
     #   @return [Hash{String => Object}]
     MeResponse = Struct.new(:data, keyword_init: true)
@@ -3369,6 +3371,8 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] require_approval
     #   @return [String, nil]
+    # @!attribute [rw] server
+    #   @return [String, nil]
     # @!attribute [rw] server_label
     #   @return [String, nil]
     # @!attribute [rw] server_url
@@ -3379,7 +3383,7 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] url
     #   @return [String, nil]
-    MessagesMcpServer = Struct.new(:allowed_tools, :authorization_token, :connection_id, :name, :require_approval, :server_label, :server_url, :tool_configuration, :type, :url, keyword_init: true)
+    MessagesMcpServer = Struct.new(:allowed_tools, :authorization_token, :connection_id, :name, :require_approval, :server, :server_label, :server_url, :tool_configuration, :type, :url, keyword_init: true)
     # @!attribute [rw] aliases
     #   @return [Array<String>]
     # @!attribute [rw] availability

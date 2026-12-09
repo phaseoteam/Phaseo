@@ -2370,6 +2370,7 @@ struct McpToolDefinition {
 	std::string connection_id;
 	std::string name;
 	std::any require_approval;
+	std::string server;
 	std::string server_label;
 	std::string server_url;
 	std::any type;
@@ -2388,6 +2389,7 @@ struct MessagesMcpServer {
 	std::string connection_id;
 	std::string name;
 	std::any require_approval;
+	std::string server;
 	std::string server_label;
 	std::string server_url;
 	std::map<std::string, std::any> tool_configuration;

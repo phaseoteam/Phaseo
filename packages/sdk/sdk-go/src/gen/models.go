@@ -3794,6 +3794,7 @@ type McpToolDefinition struct {
 	ConnectionId *string `json:"connection_id,omitempty"`
 	Name *string `json:"name,omitempty"`
 	RequireApproval *string `json:"require_approval,omitempty"`
+	Server *string `json:"server,omitempty"`
 	ServerLabel *string `json:"server_label,omitempty"`
 	ServerUrl *string `json:"server_url,omitempty"`
 	Type string `json:"type"`
@@ -3812,6 +3813,7 @@ type MessagesMcpServer struct {
 	ConnectionId *string `json:"connection_id,omitempty"`
 	Name *string `json:"name,omitempty"`
 	RequireApproval *string `json:"require_approval,omitempty"`
+	Server *string `json:"server,omitempty"`
 	ServerLabel *string `json:"server_label,omitempty"`
 	ServerUrl *string `json:"server_url,omitempty"`
 	ToolConfiguration *map[string]interface{} `json:"tool_configuration,omitempty"`
