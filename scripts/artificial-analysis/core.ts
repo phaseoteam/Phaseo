@@ -1,4 +1,4 @@
-import { benchmarkSourceId } from "../benchmark-source-ids";
+import { benchmarkSourceId, type MappingConflict } from "../benchmark-source-ids";
 
 export const METRICS = [
 	{ id: "aa-intelligence-index", name: "Artificial Analysis Intelligence Index", field: "artificial_analysis_intelligence_index", higherBetter: true },
@@ -143,10 +143,22 @@ export function metricValue(source: SourceModel, metric: typeof METRICS[number])
 	const value = metric.field === "total_cost" ? source.artificial_analysis_intelligence_index_cost?.total_cost : source.evaluations?.[metric.field];
 	return finite(value) ? value : null;
 }
-export function matchModels(models: CatalogModel[], sources: SourceModel[], config: MappingConfig) {
-	const explicitIds = Object.values(config.models).filter((id) => id !== null);
-	if (new Set(explicitIds).size !== explicitIds.length) throw new Error("Each Artificial Analysis source must have only one explicit catalog mapping.");
-	const initialMatches = models.map((model) => matchModel(model, sources, config));
+type ModelMatch = ReturnType<typeof matchModel>;
+
+/**
+ * Matches catalogue models to Artificial Analysis sources. Two models claiming the same source is a data error, but
+ * one bad pin must not stop every other model from syncing: the claimants and the contested source are left unmatched
+ * (their earlier results are kept) and returned in `conflicts` for the caller to report.
+ */
+export function matchModelsWithConflicts(models: CatalogModel[], sources: SourceModel[], config: MappingConfig) {
+	const claims = new Map<string, Set<string>>();
+	const claim = (sourceId: string, modelId: string) => claims.set(sourceId, (claims.get(sourceId) ?? new Set<string>()).add(modelId));
+	const pinned = new Map<string, string[]>();
+	for (const [modelId, id] of Object.entries(config.models)) if (id !== null) pinned.set(id, [...(pinned.get(id) ?? []), modelId]);
+	for (const [id, owners] of pinned) if (owners.length > 1) for (const owner of owners) claim(id, owner);
+	const blocked = new Set([...claims.values()].flatMap((owners) => [...owners]));
+	const noMatch: ModelMatch = { status: "ambiguous", sources: [], candidates: [] };
+	const initialMatches = models.map((model) => blocked.has(model.model_id) ? noMatch : matchModel(model, sources, config));
 	const directOwners = new Map<string, Set<string>>();
 	for (let index = 0; index < initialMatches.length; index++) {
 		const sourceId = initialMatches[index].source?.id;
@@ -171,22 +183,33 @@ export function matchModels(models: CatalogModel[], sources: SourceModel[], conf
 		for (const source of matches[index].sources ?? []) {
 			const previous = explicitlyMappedSources.get(source.id);
 			if (previous && previous !== models[index].model_id) {
-				throw new Error(`Artificial Analysis source ${source.id} maps to both ${previous} and ${models[index].model_id}.`);
+				claim(source.id, previous);
+				claim(source.id, models[index].model_id);
 			}
 			explicitlyMappedSources.set(source.id, models[index].model_id);
 		}
 	}
-	return matches.map((match, index) => {
+	const conflicted = new Set([...claims.values()].flatMap((owners) => [...owners]));
+	const settled = matches.map((match, index) => conflicted.has(models[index].model_id) ? noMatch : match);
+	const contested = new Set(claims.keys());
+	const result = settled.map((match, index) => {
 		if (!match.source || Object.hasOwn(config.models, models[index].model_id)) return match;
+		if (contested.has(match.source.id)) return { status: "ambiguous" as const, sources: [], candidates: match.candidates };
 		const explicitOwner = explicitlyMappedSources.get(match.source.id);
 		if (explicitOwner && explicitOwner !== models[index].model_id) {
 			return { status: "ambiguous" as const, sources: [], candidates: match.candidates };
 		}
-		if (matches.some((other, otherIndex) => otherIndex !== index && other.source?.id === match.source.id)) {
+		if (settled.some((other, otherIndex) => otherIndex !== index && other.source?.id === match.source.id)) {
 			return { status: "ambiguous" as const, sources: [], candidates: match.candidates };
 		}
 		return match;
 	});
+	const conflicts: MappingConflict[] = [...claims].map(([sourceId, owners]) => ({ sourceId, models: [...owners].sort() }));
+	return { matches: result, conflicts };
+}
+
+export function matchModels(models: CatalogModel[], sources: SourceModel[], config: MappingConfig) {
+	return matchModelsWithConflicts(models, sources, config).matches;
 }
 
 export function resultsFor(source: SourceModel, version: number, allSources: SourceModel[], updated_at = new Date().toISOString(), methodologyVersion = String(version)) {

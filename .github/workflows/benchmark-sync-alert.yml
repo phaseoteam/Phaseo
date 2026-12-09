@@ -1,0 +1,87 @@
+name: Benchmark sync alert
+
+# Called by the benchmark sync workflows once their jobs finish. A sync that fails twice in a row opens an issue,
+# a sync that keeps failing adds a comment at most once a day, and the first success closes the issue again.
+# One failure on its own is usually a network blip, so it stays quiet.
+
+on:
+    workflow_call:
+        inputs:
+            workflow:
+                description: Name of the calling workflow, as shown in the Actions tab
+                required: true
+                type: string
+            result:
+                description: failure, success, or anything else to leave the issue alone
+                required: true
+                type: string
+
+permissions:
+    contents: read
+
+jobs:
+    alert:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            actions: read
+            contents: read
+            issues: write
+        steps:
+            - name: Open, update or close the issue
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  WORKFLOW: ${{ inputs.workflow }}
+                  RESULT: ${{ inputs.result }}
+                  RUN_ID: ${{ github.run_id }}
+                  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+              run: |
+                  set -euo pipefail
+                  [ "$RESULT" = "failure" ] || [ "$RESULT" = "success" ] || exit 0
+
+                  export TITLE="Benchmark sync failing: $WORKFLOW"
+                  gh label create benchmark-sync --color B60205 --description "A benchmark sync workflow is failing" 2>/dev/null || true
+                  existing=$(gh issue list --state open --label benchmark-sync --limit 50 --json number,title --jq '[.[] | select(.title == env.TITLE)][0].number // empty')
+
+                  if [ "$RESULT" = "success" ]; then
+                      if [ -n "$existing" ]; then
+                          gh issue close "$existing" --comment "The sync succeeded again: $RUN_URL"
+                      fi
+                      exit 0
+                  fi
+
+                  # The run being checked is still in progress, so the latest completed run is the one before it.
+                  previous=$(gh run list --workflow "$WORKFLOW" --branch main --status completed --limit 10 --json conclusion --jq '[.[] | select(.conclusion == "failure" or .conclusion == "success")][0].conclusion // "none"')
+                  if [ -z "$existing" ] && [ "$previous" != "failure" ]; then
+                      echo "First failure; no issue until it fails again."
+                      exit 0
+                  fi
+
+                  # Which step failed, and the error it printed, from this run's failed jobs.
+                  failed_jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" --paginate --jq '.jobs[] | select(.conclusion == "failure") | "\(.id)\t\(.name) / \([.steps[] | select(.conclusion == "failure") | .name][0] // "unknown step")"')
+                  details=""
+                  while IFS=$'\t' read -r id label; do
+                      [ -n "$id" ] || continue
+                      error=$(gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" 2>/dev/null | sed -E 's/\x1b\[[0-9;]*m//g; s/\r$//; s/^[0-9TZ:.-]+ //' | grep -B3 '##\[error\]' | grep -vE '^--$|^##\[endgroup\]|\*\*\*$' | tail -6 || true)
+                      details="$details"$'\n'"**$label**"$'\n\n```text\n'"${error:-No error text found in the log.}"$'\n```\n'
+                  done <<< "$failed_jobs"
+
+                  body_file=$(mktemp)
+                  {
+                      echo "The **$WORKFLOW** workflow failed again, so its benchmark data is not refreshing."
+                      echo
+                      echo "Failing run: $RUN_URL"
+                      echo "$details"
+                      echo "Earlier results stay on the site until this is fixed. This issue closes itself when the sync succeeds."
+                  } > "$body_file"
+
+                  if [ -z "$existing" ]; then
+                      gh issue create --title "$title" --label benchmark-sync --body-file "$body_file"
+                      exit 0
+                  fi
+
+                  # Already reported: add a comment only if the last activity is over a day old.
+                  last=$(gh issue view "$existing" --json comments,createdAt --jq '(.comments | map(.createdAt) | last) // .createdAt')
+                  if [ $(( $(date +%s) - $(date -d "$last" +%s) )) -ge 86400 ]; then
+                      gh issue comment "$existing" --body-file "$body_file"
+                  fi

@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { databaseModelMappings, fetchModels, matchModel, matchModels, mergeResults, methodologyVersionFromHtml, reasoningVariant, reassignedArtificialAnalysisResultIds, resultsFor, resultsForConfigurations, type SourceModel } from "./core";
+import { databaseModelMappings, fetchModels, matchModel, matchModels, matchModelsWithConflicts, mergeResults, methodologyVersionFromHtml, reasoningVariant, reassignedArtificialAnalysisResultIds, resultsFor, resultsForConfigurations, type SourceModel } from "./core";
 import { writeBenchmarks } from "./catalog";
 
 const source = (overrides: Partial<SourceModel> = {}): SourceModel => ({
@@ -135,7 +135,31 @@ test("a source shared by catalog aliases requires explicit mapping", () => {
 	assert.deepEqual(matchModels([model, alias], [source()], config).map((match) => match.status), ["ambiguous", "ambiguous"]);
 	const mapped = matchModels([model, alias], [source()], { ...config, models: { [model.model_id]: "aa-1" } });
 	assert.deepEqual(mapped.map((match) => match.status), ["matched", "ambiguous"]);
-	assert.throws(() => matchModels([model, alias], [source()], { ...config, models: { [model.model_id]: "aa-1", [alias.model_id]: "aa-1" } }), /only one explicit/);
+});
+
+test("two models pinned to one source are skipped and reported without blocking the others", () => {
+	const alias = { ...model, model_id: "openai/example_1" };
+	const other = { model_id: "openai/other", organisation_id: "openai", name: "Other" };
+	const sources = [source(), source({ id: "aa-2", name: "Other", slug: "other" })];
+	const { matches, conflicts } = matchModelsWithConflicts([model, alias, other], sources, { ...config, models: { [model.model_id]: "aa-1", [alias.model_id]: "aa-1" } });
+	assert.deepEqual(conflicts, [{ sourceId: "aa-1", models: [alias.model_id, model.model_id].sort() }]);
+	assert.deepEqual(matches.map((match) => match.status), ["ambiguous", "ambiguous", "matched"]);
+	assert.deepEqual(matches[0].sources, []);
+	assert.equal(matches[2].source?.id, "aa-2");
+	assert.deepEqual(matchModelsWithConflicts([model, other], sources, config).conflicts, []);
+	// A model that only matches the contested source by name does not quietly take it over.
+	const bystander = { ...model, model_id: "openai/example-one-more" };
+	const [, , taken] = matchModelsWithConflicts([model, alias, bystander], [source()], { ...config, models: { [model.model_id]: "aa-1", [alias.model_id]: "aa-1" } }).matches;
+	assert.equal(taken.status, "ambiguous");
+});
+
+test("two models whose mapped families overlap are skipped and reported", () => {
+	// "medium" belongs to both families and neither model owns it directly.
+	const variants = ["low", "medium", "high"].map((effort) => source({ id: `aa-${effort}`, name: `Example 1 (${effort})`, slug: `example-1-${effort}` }));
+	const twin = { ...model, model_id: "openai/example-1-twin" };
+	const { matches, conflicts } = matchModelsWithConflicts([model, twin], variants, { ...config, models: { [model.model_id]: "aa-low", [twin.model_id]: "aa-high" } });
+	assert.deepEqual(matches.map((match) => match.status), ["ambiguous", "ambiguous"]);
+	assert.deepEqual(conflicts, [{ sourceId: "aa-medium", models: [twin.model_id, model.model_id].sort() }]);
 });
 
 test("a separately catalogued reasoning configuration stays with its canonical model", () => {

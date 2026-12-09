@@ -44,3 +44,16 @@ jobs:
                   name: epoch-eci-matching
                   path: epoch-eci-report.json
                   if-no-files-found: ignore
+
+    # Opens an issue after two failures in a row and closes it on recovery; see benchmark-sync-alert.yml.
+    alert:
+        needs: [sync]
+        if: ${{ always() && github.ref == 'refs/heads/main' }}
+        permissions:
+            actions: read
+            contents: read
+            issues: write
+        uses: ./.github/workflows/benchmark-sync-alert.yml
+        with:
+            workflow: Epoch ECI benchmark sync
+            result: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'success') && 'success' || 'other' }}
