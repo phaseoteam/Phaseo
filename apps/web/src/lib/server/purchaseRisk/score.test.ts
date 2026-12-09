@@ -222,6 +222,13 @@ describe("scorePurchaseRisk", () => {
 		expect(scorePurchaseRisk(regular(), purchase({ browserSignalsMissing: true })).signals).toContainEqual({ code: "missing_browser_signals", points: 10 });
 	});
 
+	it("counts a key or member added in the hour before buying, on an established account", () => {
+		expect(codes(scorePurchaseRisk(regular({ accessAddedAt: hoursAgo(0.5) }), purchase()))).toContain("access_added_recently");
+		expect(codes(scorePurchaseRisk(regular({ accessAddedAt: hoursAgo(2) }), purchase()))).not.toContain("access_added_recently");
+		// Setting up a brand-new account always adds a key first.
+		expect(codes(scorePurchaseRisk(regular({ accountCreatedAt: hoursAgo(3), accessAddedAt: hoursAgo(0.5) }), purchase()))).not.toContain("access_added_recently");
+	});
+
 	it("keeps the score between 0 and 100", () => {
 		const worst = scorePurchaseRisk(
 			regular({ accountCreatedAt: hoursAgo(1), paidCount: 0, paidMaxCents: null, recent24hCount: 5, recent24hCents: 500_000, emailChangeRequestedAt: hoursAgo(1), recoveryCompletedAt: hoursAgo(1) }),

@@ -42,6 +42,7 @@ type RawFeatures = {
 	has_totp: boolean;
 	totp_created_at: string | null;
 	session_created_at: string | null;
+	access_added_at?: string | null;
 	last_activity_before_session: string | null;
 	paid_count: number;
 	paid_max_cents: number | null;
@@ -61,6 +62,7 @@ export function toFeatures(raw: RawFeatures): PurchaseRiskFeatures {
 		hasTotp: raw.has_totp === true,
 		totpCreatedAt: raw.totp_created_at,
 		sessionCreatedAt: raw.session_created_at,
+		accessAddedAt: raw.access_added_at ?? null,
 		lastActivityBeforeSession: raw.last_activity_before_session,
 		paidCount: Number(raw.paid_count) || 0,
 		paidMaxCents: raw.paid_max_cents === null ? null : Number(raw.paid_max_cents),

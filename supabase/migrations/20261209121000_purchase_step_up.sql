@@ -214,6 +214,16 @@ begin
         where f.user_id = p_user_id and f.factor_type = 'totp' and f.status = 'verified'
       ),
       'session_created_at', v_session_created,
+      -- An API key, management key or member added to the workspace in the last hour: the usual
+      -- steps of a takeover before spending.
+      'access_added_at', greatest(
+        (select max(k.created_at) from public.keys k
+          where k.workspace_id = p_workspace_id and k.created_at > now() - interval '1 hour'),
+        (select max(mk.created_at) from public.management_keys mk
+          where mk.workspace_id = p_workspace_id and mk.created_at > now() - interval '1 hour'),
+        (select max(wm.joined_at) from public.workspace_members wm
+          where wm.workspace_id = p_workspace_id and wm.joined_at > now() - interval '1 hour')
+      ),
       -- Supabase Auth's log times are right even though its IPs are our servers'. Activity counts
       -- up to this session's start, or up to a day ago in a long session (its refreshes are use
       -- too), so a daily user who signed in months ago doesn't look dormant.

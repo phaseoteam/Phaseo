@@ -50,6 +50,9 @@ try {
     create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null, factor_type auth.factor_type not null, status auth.factor_status not null, created_at timestamptz not null default now());
     create table auth.audit_log_entries (id uuid primary key default gen_random_uuid(), payload json, created_at timestamptz, ip_address varchar(64) not null default '');
     create table public.workspaces (id uuid primary key);
+    create table public.keys (id uuid primary key default gen_random_uuid(), workspace_id uuid, created_at timestamptz not null default now());
+    create table public.management_keys (id uuid primary key default gen_random_uuid(), workspace_id uuid, created_at timestamptz not null default now());
+    create table public.workspace_members (workspace_id uuid, user_id uuid, joined_at timestamptz not null default now());
     create table public.users (user_id uuid primary key, display_time_zone text);
     create table public.credit_ledger (id uuid primary key default gen_random_uuid(), workspace_id uuid, event_time timestamptz, kind text, amount_nanos bigint, status text);
     create table public.v2_private_usage_daily (usage_date date, workspace_id uuid);
@@ -134,6 +137,13 @@ try {
   assert.equal(await recovery(), null, 'a sign-in code is not a reset');
   await db.exec(`insert into auth.mfa_amr_claims (session_id, authentication_method) values ('${SESSION_2}', 'recovery')`);
   assert.ok(await recovery(), 'completed reset');
+
+  // Access added in the last hour: keys, management keys and members, this workspace only.
+  const accessAdded = async () => (await one(`select public.purchase_risk_features('${USER}', '${WS}', '${SESSION}', null) as f`)).f.access_added_at;
+  await db.exec(`insert into public.keys (workspace_id, created_at) values ('${WS}', now() - interval '2 hours'), (null, now())`);
+  assert.equal(await accessAdded(), null, 'an older key, or another workspace\'s, does not count');
+  await db.exec(`insert into public.workspace_members (workspace_id, user_id, joined_at) values ('${WS}', '${OTHER}', now() - interval '10 minutes')`);
+  assert.ok(await accessAdded(), 'a member added 10 minutes ago');
 
   // Another session id that is not this user's is ignored.
   assert.equal((await one(`select public.purchase_risk_features('${OTHER}', '${WS}', '${SESSION}', null) as f`)).f.session_created_at, null);
