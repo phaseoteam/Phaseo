@@ -4,7 +4,7 @@ const mockDb = testDatabase();
 jest.mock("expo-sqlite", () => ({ openDatabaseSync: () => mockDb }));
 
 // eslint-disable-next-line import/first
-import { appendDeltas, copyMessages, createChat, db, deleteMessagesFrom, finishMessage, insertMessage, newerPage, newestMatch, newestPage, olderPage, pageAround, recoverInterrupted, saveSummary, threadSize, threadTail, type MessagePage } from "./db";
+import { appendDeltas, copyMessages, createChat, db, deleteMessagesFrom, finishMessage, getChat, getMessage, insertMessage, newerPage, newestMatch, newestPage, olderPage, pageAround, recoverInterrupted, saveSummary, threadSize, threadTail, updateChat, type MessagePage } from "./db";
 // eslint-disable-next-line import/first
 import type { ChatMessage } from "./types";
 
@@ -140,4 +140,30 @@ test("branching copies questions, the kept model's answers and its summaries, wi
   expect(rows.filter((row) => row.role === "assistant").map((row) => row.parent_id)).toEqual(["b0", "b2", "b4"]);
   expect(mockDb.getAllSync("SELECT model, through_position FROM chat_summaries WHERE chat_id = 'branch'")).toEqual([{ model: "m/two", through_position: 7 }]);
   expect(mockDb.getAllSync("SELECT chat_id FROM chat_search WHERE chat_search MATCH 'question' AND chat_id = 'branch'")).toHaveLength(3);
+});
+
+describe("connections", () => {
+  test("a chat keeps its connections, and an answer keeps its tool calls through a retry and a branch", () => {
+    createChat({ id: "mcp", title: "mcp", models: ["m/one"], mcpSettings: { handles: ["linear"] }, workspaceId: null, createdAt: 1, updatedAt: 1 });
+    expect(getChat("mcp")?.mcpSettings).toEqual({ handles: ["linear"] });
+    updateChat("mcp", { mcpSettings: { handles: ["linear", "notion"], alwaysAllow: { linear: ["create_issue"] } } });
+    expect(getChat("mcp")?.mcpSettings).toEqual({ handles: ["linear", "notion"], alwaysAllow: { linear: ["create_issue"] } });
+    updateChat("mcp", { mcpSettings: null });
+    expect(getChat("mcp")?.mcpSettings).toBeUndefined();
+    expect(getChat("long")?.mcpSettings).toBeUndefined();
+
+    const calls = [{ id: "call_1", name: "linear__create_issue", inputText: "{\"title\":\"Bug\"}", output: "{\"status\":\"ok\"}", status: "completed" as const }];
+    insertMessage({ ...base, id: "mcp-u", chatId: "mcp", role: "user", model: null, parentId: null, content: "file it", status: "done", createdAt: 1, position: 0 });
+    insertMessage({ ...base, id: "mcp-a", chatId: "mcp", role: "assistant", model: "m/one", parentId: "mcp-u", content: "", status: "streaming", createdAt: 1, position: 1 });
+    expect(getMessage("mcp-a")?.toolCalls).toBeUndefined();
+    finishMessage("mcp-a", { content: "Filed.", status: "done", toolCalls: calls });
+    expect(getMessage("mcp-a")?.toolCalls).toEqual(calls);
+    createChat({ id: "mcp-branch", title: "b", models: ["m/one"], workspaceId: null, createdAt: 1, updatedAt: 1 });
+    let next = 0;
+    copyMessages({ from: "mcp", to: "mcp-branch", upTo: 1, models: ["m/one"], newId: () => `mb${next++}` });
+    expect(getMessage("mb1")?.toolCalls).toEqual(calls);
+    // A retry starts the answer again without the calls it replaces.
+    finishMessage("mcp-a", { status: "streaming", toolCalls: [] });
+    expect(getMessage("mcp-a")?.toolCalls).toBeUndefined();
+  });
 });

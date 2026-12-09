@@ -357,7 +357,9 @@ accountSettingsConnectionsRouter.get("/connections", async (c) => {
 	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId: c.req.query("workspaceId") });
 	if (!context) return json(c, { error: "forbidden" }, 403);
 	const enabled = (await connectionsKeyring(c.env, context)) !== null;
-	const identity = { workspaceId: context.workspaceId, currentUserId: context.user.id };
+	// Mobile Chat has no Statsig client: `for=chat` also returns `chatEnabled`, which is the same mcp_connections gate.
+	const chat = c.req.query("for") === "chat" ? { chatEnabled: enabled } : {};
+	const identity = { workspaceId: context.workspaceId, currentUserId: context.user.id, ...chat };
 	if (!enabled) return json(c, { ...identity, enabled: false, mcpUrl: DEFAULT_MCP_URL, connections: [] });
 	const result = await context.client.from("mcp_connections").select(CONNECTION_COLUMNS)
 		.eq("workspace_id", context.workspaceId).eq("user_id", context.user.id).order("created_at", { ascending: true });

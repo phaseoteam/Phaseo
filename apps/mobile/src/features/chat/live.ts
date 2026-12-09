@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { createStore } from "@/lib/store";
+import type { ChatToolCall } from "./types";
 
 /**
  * Answers while they stream, kept in memory (the database gets small appended pieces; see runner.ts).
@@ -10,8 +11,11 @@ import { createStore } from "@/lib/store";
 export type LiveAnswer = {
   content: string;
   reasoning: string;
-  phase: "waiting" | "summarising" | "streaming";
+  /** "approval": stopped at connection calls the person has to approve. */
+  phase: "waiting" | "summarising" | "streaming" | "approval";
   boundaries: number[];
+  /** The connections' tool calls so far. */
+  toolCalls?: ChatToolCall[];
 };
 
 type Entry = { value: LiveAnswer | null; listeners: Set<() => void> };

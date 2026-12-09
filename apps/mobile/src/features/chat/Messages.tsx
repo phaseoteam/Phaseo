@@ -15,10 +15,12 @@ import { formatUsdCost } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { createStore } from "@/lib/store";
 import { perf } from "@/perf";
+import { McpToolCalls } from "./ChatConnections";
 import type { ConversationItem } from "./conversationItems";
 import { chatErrorPresentation } from "./errors";
 import type { Turn } from "./groups";
 import { getLive, useLive } from "./live";
+import { usePendingMcpApproval } from "./mcpApprovals";
 import { liveBlocks } from "./markdownChunks";
 import { useOpenModelPicker, useOpenModelSettings } from "./ModelChips";
 import { forkChat, retryAnswer } from "./runner";
@@ -197,8 +199,19 @@ function AnswerTop({ message, header, compact }: { message: ChatMessage; header:
         </View>
       ) : null}
       {message.status === "streaming" ? <LiveThinking message={message} /> : message.reasoning ? <Thinking text={message.reasoning} streaming={false} /> : null}
+      <AnswerTools message={message} />
     </>
   );
+}
+
+/** The answer's calls to the chat's connections, and the approval card while some wait (ChatConnections.tsx). */
+function AnswerTools({ message }: { message: ChatMessage }) {
+  const { workspaceId } = useContext(ConversationContext);
+  const live = useLive(message.id);
+  const pending = usePendingMcpApproval(message.id);
+  const calls = live?.toolCalls ?? message.toolCalls ?? [];
+  if (!calls.length && !pending?.length) return null;
+  return <McpToolCalls messageId={message.id} calls={calls} workspaceId={workspaceId} />;
 }
 
 function LiveThinking({ message }: { message: ChatMessage }) {
@@ -214,7 +227,8 @@ function LiveTail({ message }: { message: ChatMessage }) {
   if (!live) return message.content ? <Markdown text={message.content} chips /> : null;
   const tail = live.content.slice(live.boundaries.at(-1) ?? 0);
   if (!tail) {
-    if (live.boundaries.length) return null;
+    // Waiting for approval: the card above says so.
+    if (live.boundaries.length || live.phase === "approval") return null;
     return (
       <View className="flex-row items-center gap-2 py-2">
         <ActivityIndicator size="small" color={spinner} />

@@ -1,4 +1,16 @@
+import type { ChatMcpSettings } from "@phaseo/app-kit/mcp-chat";
 import type { ModelSettings } from "./settings";
+
+/** One tool call in an answer (a connection's tool), as its row and the approval card read it. */
+export type ChatToolCall = {
+  id: string;
+  name: string;
+  inputText: string;
+  /** The gateway's result envelope, when it ran the call. */
+  output?: unknown;
+  errorText?: string;
+  status: "running" | "completed" | "failed";
+};
 
 export type ChatAttachment = {
   id: string;
@@ -31,6 +43,8 @@ export type ChatMessage = {
   usage: MessageUsage | null;
   /** Something the reader should know about how this answer was asked for (a summary that couldn't be written). */
   notice: string | null;
+  /** The connections' tool calls the answer made, in order. */
+  toolCalls?: ChatToolCall[];
   createdAt: number;
   position: number;
 };
@@ -60,6 +74,8 @@ export type Chat = {
   models: string[];
   /** Each model's own settings in this chat. Models without an entry use the defaults. */
   modelSettings: Record<string, ModelSettings>;
+  /** The connections this chat may use, and the tools it always allows. */
+  mcpSettings?: ChatMcpSettings;
   pinned: boolean;
   workspaceId: string | null;
   createdAt: number;

@@ -1,4 +1,4 @@
-import { AudioLines, Camera, FileCode2, ImageIcon, X } from "lucide-react-native";
+import { AudioLines, Camera, FileCode2, ImageIcon, Plug, X } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Icon, showActions, Text, type Anchor, type MenuAction } from "@/components/ui";
@@ -10,6 +10,7 @@ import { resolveSendPresentation } from "@/features/composer/sendPresentation";
 import { useBalance, useWeekSpend } from "@/features/account/queries";
 import { formatUsd, nanosToUsd } from "@/lib/format";
 import { pickAudioFile, pickImages, pickTextFile, removeAttachmentFiles } from "./attachments";
+import { ConnectionsSheet, useChatConnectionCount } from "./ChatConnections";
 import { useChatModelLabel } from "./ChatModelSheet";
 import { beginEdit, cancelEdit, chatQueues, enqueue, removeQueued, resumeQueue, saveEdit } from "./chatQueue";
 import { sendNextQueued } from "./chatQueueDispatch";
@@ -44,6 +45,9 @@ export function ChatComposer({ chatId, models, settings, workspaceId, running, o
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [error, setError] = useState<string | null>(null);
   const [usageOpen, setUsageOpen] = useState(false);
+  const [connectionsOpen, setConnectionsOpen] = useState(false);
+  // Null while Connections are off for this person (the mcp_connections gate) or this deployment.
+  const connectionCount = useChatConnectionCount(chatId, workspaceId);
   const stash = useRef<Draft>(EMPTY_DRAFT);
   const labels = useModelLabels();
   const { byId } = useChatModelOptions();
@@ -87,6 +91,7 @@ export function ChatComposer({ chatId, models, settings, workspaceId, running, o
     ];
     // Audio is offered only when every selected model takes it, as the website hides its audio input otherwise.
     if (!noAudio.length) actions.push({ key: "audio", label: "Audio file", icon: AudioLines, description: "A recording, up to 10 MB", disabled: full, onPress: () => void attach("audio") });
+    if (connectionCount !== null) actions.push({ key: "connections", label: "Connections", icon: Plug, description: connectionCount ? `${connectionCount} on in this chat` : "None on", onPress: () => setConnectionsOpen(true) });
     showActions({ title: full ? `Up to ${MAX_ATTACHMENTS} attachments per message` : "Add to message", actions, anchor });
   };
 
@@ -175,6 +180,7 @@ export function ChatComposer({ chatId, models, settings, workspaceId, running, o
           {editing ? <ComposerQueuedEditBanner onCancel={() => finishEdit(false)} /> : null}
           {error ? <ComposerErrorNotice message={error} onDismiss={() => setError(null)} /> : null}
           {usageOpen && workspaceId ? <ChatUsageCard workspaceId={workspaceId} onClose={() => setUsageOpen(false)} /> : null}
+          {connectionCount !== null ? <ConnectionsSheet open={connectionsOpen} onClose={() => setConnectionsOpen(false)} chatId={chatId} workspaceId={workspaceId} /> : null}
         </>
       )}
     />

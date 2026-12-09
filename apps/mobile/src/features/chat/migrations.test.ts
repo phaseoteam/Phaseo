@@ -60,7 +60,7 @@ describe("chat database migrations", () => {
     raw.exec("ALTER TABLE chats ADD COLUMN model_settings TEXT NOT NULL DEFAULT '{}'; ALTER TABLE messages ADD COLUMN error_code TEXT; ALTER TABLE messages ADD COLUMN error_status INTEGER; PRAGMA user_version = 2;");
     raw.prepare("UPDATE messages SET error_code = 'insufficient_credits', error_status = 402 WHERE id = 'm2'").run();
     expect(migrateChatDatabase(database)).toBe(2);
-    expect(schemaVersion(database)).toBe(3);
+    expect(schemaVersion(database)).toBe(SCHEMA_VERSION);
     // Nothing existing changes; answers gain an empty notice.
     expect(raw.prepare("SELECT id, content, error_code, error_status, notice FROM messages ORDER BY position").all()).toEqual([
       { id: "m1", content: "Hello", error_code: null, error_status: null, notice: null },
@@ -78,6 +78,17 @@ describe("chat database migrations", () => {
     expect(raw.prepare("SELECT count(*) AS n FROM message_deltas").get()).toEqual({ n: 0 });
     raw.prepare("DELETE FROM chats WHERE id = 'c1'").run();
     expect(raw.prepare("SELECT count(*) AS n FROM chat_summaries").get()).toEqual({ n: 0 });
+  });
+
+  test("a version 3 database gains each chat's connections and each answer's tool calls, empty", () => {
+    const { raw, database } = open();
+    migrateChatDatabase(database);
+    raw.exec("ALTER TABLE chats DROP COLUMN mcp_settings; ALTER TABLE messages DROP COLUMN tool_calls; PRAGMA user_version = 3;");
+    raw.prepare("INSERT INTO chats (id, created_at, updated_at) VALUES ('c3', 1, 1)").run();
+    expect(migrateChatDatabase(database)).toBe(3);
+    expect(schemaVersion(database)).toBe(4);
+    expect(raw.prepare("SELECT mcp_settings FROM chats WHERE id = 'c3'").get()).toEqual({ mcp_settings: null });
+    expect(columns(raw, "messages").map((column) => column.name)).toContain("tool_calls");
   });
 
   test("running again does nothing", () => {

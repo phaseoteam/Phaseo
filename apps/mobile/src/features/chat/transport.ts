@@ -4,6 +4,7 @@ import { endTimer } from "@/lib/diagnostics";
 import { perf } from "@/perf";
 import { buildRequestBody, loggableRequest, type WireMessage } from "./request";
 import type { ModelSettings, RequestCapabilities } from "./settings";
+import { readResponsesStream, type ResponsesBody, type ResponsesHandlers, type ResponsesResult } from "./responses";
 import { readChatCompletion, StreamError, type StreamHandlers, type StreamToolCall, type StreamUsage } from "./stream";
 
 export class ChatRequestError extends Error {
@@ -40,8 +41,23 @@ export async function streamRequestBody(args: { requestBody: Record<string, unkn
   return postCompletion({ requestBody: args.requestBody, body, headers, standIn: null, signal: args.signal }, args);
 }
 
-async function postCompletion({ body, headers, standIn, signal }: { requestBody: unknown; body: string; headers: Record<string, string>; standIn: { origin: string } | null; signal: AbortSignal }, handlers: StreamHandlers): Promise<CompletionResult> {
-  const response = await streamingFetch(standIn ? new URL("/api/chat/chat-completions", standIn.origin).toString() : buildUrl("/api/chat/chat-completions"), {
+/**
+ * Streams a Responses body through the same proxy's /api/chat/text (the gateway's /v1/responses). Answers that use
+ * the chat's connections go this way, since approving a tool call is a Responses round trip (connectionTurn.ts).
+ */
+export async function streamResponses(args: { requestBody: ResponsesBody; workspaceId: string | null; signal: AbortSignal } & ResponsesHandlers): Promise<ResponsesResult> {
+  const headers: Record<string, string> = { ...(await authHeaders()), ...workspaceCookie(args.workspaceId), "content-type": "application/json", accept: "text/event-stream" };
+  if (process.env.EXPO_PUBLIC_CHAT_DEBUG === "1") console.info(`[phaseo-chat] POST /api/chat/text ${JSON.stringify({ model: args.requestBody.model, items: args.requestBody.input.length, tools: args.requestBody.tools.length })}`);
+  const body = JSON.stringify({ workspaceId: args.workspaceId, requestBody: args.requestBody });
+  return readResponsesStream(await openStream("/api/chat/text", { body, headers, standIn: null, signal: args.signal }), args);
+}
+
+async function postCompletion(request: { requestBody: unknown; body: string; headers: Record<string, string>; standIn: { origin: string } | null; signal: AbortSignal }, handlers: StreamHandlers): Promise<CompletionResult> {
+  return readChatCompletion(await openStream("/api/chat/chat-completions", request), handlers);
+}
+
+async function openStream(path: string, { body, headers, standIn, signal }: { body: string; headers: Record<string, string>; standIn: { origin: string } | null; signal: AbortSignal }): Promise<ReadableStream<Uint8Array>> {
+  const response = await streamingFetch(standIn ? new URL(path, standIn.origin).toString() : buildUrl(path), {
     method: "POST",
     headers,
     signal,
@@ -57,5 +73,5 @@ async function postCompletion({ body, headers, standIn, signal }: { requestBody:
     throw new ChatRequestError(message, code || `http_${response.status}`, response.status);
   }
   if (!response.body) throw new StreamError("No answer stream came back.", "no_stream", true);
-  return readChatCompletion(response.body as ReadableStream<Uint8Array>, handlers);
+  return response.body as ReadableStream<Uint8Array>;
 }
