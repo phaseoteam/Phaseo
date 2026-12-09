@@ -74,3 +74,5 @@ EmpirioLabs should map its native text-model information to explicit declaration
 The sync also reads EmpirioLabs' plain model list (`https://api.empiriolabs.ai/v1/models`). Offers whose upstream model has `native_inference: false` are ranked last resort (`degraded`), with `metadata.routing_override` on the route stating the reason. This affects routing rank only, never data policy. If the list cannot be loaded, ranks stay as they are. `native_inference: true` clears only an override the sync set itself.
 
 An operator can rank any catalog-managed route last resort by setting route `metadata.routing_override.status` to `degraded`. Promotion then lowers an active result to `degraded` on the route, its capabilities and its variant. It never raises a disabled, testing or internal state.
+
+When the feed is unchanged (HTTP 304 or the same digest), the sync still reads the plain list and applies changed flags to the existing routes under the same rules. Only routes whose rank changes are written. A scheduled release that carries a `degraded` override activates as `degraded`.

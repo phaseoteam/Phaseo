@@ -12,7 +12,7 @@ import {
 } from "./provider-catalog";
 import type { ProviderCatalogRateLimit } from "./provider-catalog-rate-limits";
 import { isProviderCatalogBlockedByReview } from "./provider-review-access";
-import { applyEmpirioLabsCatalogOverrides, fetchEmpirioLabsNativeInference, withEmpirioLabsRoutingSignals } from "./provider-catalog-empiriolabs";
+import { applyEmpirioLabsCatalogOverrides, EMPIRIOLABS_MODEL_LIST_URL, fetchEmpirioLabsNativeInference, withEmpirioLabsRoutingSignals } from "./provider-catalog-empiriolabs";
 
 export type ProviderCatalogSyncTrigger = "webhook" | "poll" | "manual";
 
@@ -217,6 +217,21 @@ export async function syncProviderCatalog(env: Env, providerSlug: string, trigge
 			}
 			: await fetchAndValidateProviderCatalog(source.catalog_url ?? "", fetch, trigger === "poll" && started.data !== true ? { etag: source.etag, lastModified: source.last_modified } : undefined);
 		const finishNotModified = async (reason?: string) => {
+			// The feed is unchanged, but EmpirioLabs' native_inference list may not be. Apply it to the
+			// existing routes; the RPC writes only routes whose rank changes. A failed list read sends
+			// nothing, so ranks stay and the next poll retries.
+			if (source.management_mode === "remote" && providerSlug === "empiriolabs") {
+				const flags = await fetchEmpirioLabsNativeInference();
+				if (flags) {
+					await renewLease(true);
+					const signals = await client.rpc("apply_provider_catalog_routing_signals", { p_provider_slug: providerSlug, p_routing_signals: { source: EMPIRIOLABS_MODEL_LIST_URL, nativeInference: Object.fromEntries(flags) } });
+					if (signals.error) console.error("provider_catalog_routing_signals_failed", { providerSlug, errorCode: signals.error.code });
+					else if (Number(signals.data) > 0) {
+						try { await purgeWorkerCacheTags(executionCtx, [...PUBLIC_MODEL_CATALOGUE_CACHE_TAGS, "web-api-model-pricing", "web-api-model-details", "web-api-compare"]); }
+						catch { console.error("provider_catalog_cache_purge_failed", { providerSlug }); }
+					}
+				}
+			}
 			const now = new Date().toISOString();
 			await client.from("provider_catalog_sync_runs").update({ status: "not_modified", completed_at: now, ...(reason ? { validation_summary: { reason } } : {}) }).eq("id", runId);
 			await client.from("provider_catalog_sources").update({ last_polled_at: now, last_success_at: now, consecutive_failures: 0, last_error: null, etag: catalog.etag, last_modified: catalog.lastModified, updated_at: now }).eq("provider_slug", providerSlug);

@@ -10,12 +10,13 @@ const functionBody = (sql) => sql.slice(sql.indexOf('AS $function$'), sql.indexO
 
 try {
   const migration = await read('../migrations/20261209123823_sticky_provider_catalog_routing_derank.sql');
-  for (const name of ['apply_provider_catalog_snapshot', 'promote_provider_catalog_candidate']) {
+  for (const name of ['apply_provider_catalog_snapshot', 'promote_provider_catalog_candidate', 'activate_due_provider_catalog_releases', 'apply_provider_catalog_routing_signals']) {
     assert.ok(migration.includes(functionBody(await read(`../schemas/public/functions/${name}.sql`))), `migration carries the declarative ${name}`);
   }
   assert.match(await read('../schemas/public/tables/provider_catalog_route_candidates.sql'), /"routing_signals"\s+jsonb\s+NOT NULL DEFAULT '\{\}'::jsonb/);
 
   await db.exec(`
+    create role service_role; create role anon; create role authenticated;
     create table public.v2_providers (provider_slug text primary key, name text, status text, base_url text,
       metadata jsonb not null default '{}', routable boolean default false, routing_enabled boolean default false,
       lab_slug text, updated_at timestamptz);
@@ -81,7 +82,7 @@ try {
     values ('empiriolabs', 'EmpirioLabs', 'active', 'https://api.example.invalid',
       '{"adapter_ready":true,"credentials_ready":true}', true, true);
     insert into public.provider_catalog_sources (provider_slug) values ('empiriolabs');
-    insert into public.v2_models (model_slug, name) select 'lab/' || slug, slug from unnest(array['resold','native','unlisted','admin','offline']) slug;
+    insert into public.v2_models (model_slug, name) select 'lab/' || slug, slug from unnest(array['resold','native','unlisted','admin','offline','scheduled','scheduled-native']) slug;
   `);
   await db.exec(migration);
 
@@ -150,5 +151,54 @@ try {
   assert.deepEqual([offline.route, offline.capability, offline.variant, offline.enabled], ['disabled', 'internal_testing', 'disabled', false]);
   assert.deepEqual(offline.override, operatorOverride);
 
-  console.log('Provider catalog routing override passed: native=false derank, native=true and missing stay active, operator override survives, list failure keeps ranks, disabled not upgraded');
+  // 5. Feed unchanged (HTTP 304): a fresh signal applies to existing routes under the same rules.
+  const applySignals = async (flags) => (await db.query(`select public.apply_provider_catalog_routing_signals('empiriolabs', $1) as n`,
+    [JSON.stringify(signals(flags))])).rows[0].n;
+  const stamps = async () => (await db.query(`select string_agg(provider_model_id || '=' || updated_at::text, ',' order by provider_model_id) as s
+    from (select provider_model_id, updated_at from public.v2_model_provider_routes
+      union all select provider_model_id, updated_at from public.v2_route_capabilities
+      union all select provider_model_id, updated_at from public.v2_route_variants) rows`)).rows[0].s;
+  assert.equal(await applySignals({ native: false, admin: true, offline: true }), 1, 'only the changed route is written');
+  const nativeNow = await state('native');
+  deranked(nativeNow, 'native_inference=false on a 304 ranks an active route last resort');
+  assert.equal(nativeNow.override.set_by, 'provider_catalog_sync');
+  deranked(await state('admin'), 'native_inference=true on a 304 keeps an operator override');
+  assert.deepEqual((await state('admin')).override, operatorOverride);
+  assert.deepEqual((await state('offline')).override, operatorOverride);
+  active(await state('unlisted'), 'a missing signal on a 304 changes nothing');
+  const before = await stamps();
+  assert.equal(await applySignals({ native: false, admin: true, offline: true }), 0, 'a repeated signal changes nothing');
+  assert.equal(await db.query(`select public.apply_provider_catalog_routing_signals('empiriolabs', '{}') as n`).then((r) => r.rows[0].n), 0, 'no signal changes nothing');
+  assert.equal(await stamps(), before, 'no rows are rewritten when nothing changes');
+  assert.equal(await applySignals({ native: true }), 1);
+  const restored = await state('native');
+  active(restored, 'native_inference=true on a 304 restores a sync-deranked route');
+  assert.equal(restored.override, null);
+  // A sync-owned override on a disabled route is cleared without raising its state.
+  await db.query(`update public.v2_model_provider_routes set metadata = jsonb_set(metadata, '{routing_override,set_by}', '"provider_catalog_sync"')
+    where provider_model_slug = 'offline'`);
+  assert.equal(await applySignals({ offline: true }), 1);
+  const offlineNow = await state('offline');
+  assert.deepEqual([offlineNow.route, offlineNow.capability, offlineNow.variant, offlineNow.enabled, offlineNow.override],
+    ['disabled', 'internal_testing', 'disabled', false, null], 'a disabled route is never raised');
+
+  // 6. A scheduled release keeps a derank when it activates.
+  const later = new Date(Date.now() + 86_400_000).toISOString();
+  const scheduled = (slug, flag) => ({ ...withSignal(slug, flag), availableFrom: later });
+  await sync([model('resold'), model('native'), model('unlisted'), model('admin'), model('offline'),
+    scheduled('scheduled', false), scheduled('scheduled-native', true)]);
+  for (const slug of ['scheduled', 'scheduled-native']) {
+    const row = await state(slug);
+    assert.deepEqual([row.route, row.enabled], ['disabled', false], `${slug} waits for its release`);
+  }
+  assert.equal((await state('scheduled')).override.set_by, 'provider_catalog_sync');
+  await db.query(`update public.v2_model_provider_routes set effective_from = now() - interval '1 minute'
+    where provider_model_slug in ('scheduled', 'scheduled-native')`);
+  assert.equal((await db.query(`select public.activate_due_provider_catalog_releases() as n`)).rows[0].n, 2);
+  deranked(await state('scheduled'), 'a deranked release activates as degraded on route, capability and variant');
+  active(await state('scheduled-native'), 'a release without an override activates as active');
+  assert.equal((await db.query(`select provider_availability_status as s from public.v2_model_provider_routes
+    where provider_model_slug = 'scheduled'`)).rows[0].s, 'available', 'a ready release is still available');
+
+  console.log('Provider catalog routing override passed: native=false derank, native=true and missing stay active, operator override survives, list failure keeps ranks, disabled not upgraded, 304 signals applied, scheduled release keeps derank');
 } finally { await db.close(); }

@@ -8,15 +8,21 @@ declare
   activated_route_ids text[] := '{}';
   due_route_ids text[];
   due_statuses text[];
+  due_availability text[];
 begin
   -- Every catalogue table bumps the routing catalogue revision once per
   -- statement, even when no row changes. This runs every minute, so it must
   -- not issue updates when nothing is due.
-  select coalesce(array_agg(due.provider_model_id), '{}'), coalesce(array_agg(due.next_status), '{}')
-  into due_route_ids, due_statuses
+  -- A routing_override derank set before the release keeps the route last resort.
+  select coalesce(array_agg(due.provider_model_id), '{}'), coalesce(array_agg(due.next_status), '{}'),
+    coalesce(array_agg(due.next_availability), '{}')
+  into due_route_ids, due_statuses, due_availability
   from (
     select route.provider_model_id,
-      case when candidate.availability = 'ready' then 'active' else 'degraded' end as next_status
+      case when candidate.availability = 'ready'
+        and route.metadata -> 'routing_override' ->> 'status' is distinct from 'degraded'
+        then 'active' else 'degraded' end as next_status,
+      case when candidate.availability = 'ready' then 'available' else 'preview' end as next_availability
     from public.v2_model_provider_routes route
     join public.provider_catalog_route_candidates candidate
       on candidate.provider_slug = route.provider_slug
@@ -59,12 +65,12 @@ begin
   end if;
 
   with due as (
-    select * from unnest(due_route_ids, due_statuses) as due(provider_model_id, next_status)
+    select * from unnest(due_route_ids, due_statuses, due_availability) as due(provider_model_id, next_status, next_availability)
   ), activated as (
     update public.v2_model_provider_routes route
     set status = due.next_status,
         routing_enabled = true,
-        provider_availability_status = case when due.next_status = 'active' then 'available' else 'preview' end,
+        provider_availability_status = due.next_availability,
         phaseo_status = 'enabled', access_scope = 'public',
         metadata = route.metadata || jsonb_build_object('release_scheduled', false, 'release_activated_at', now()),
         updated_at = now()
