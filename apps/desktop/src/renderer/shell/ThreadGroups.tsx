@@ -209,7 +209,8 @@ export function GroupHeading({ group, members, open, onToggle, mode, drop }: { g
 			<span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{members.length}</span>
 			<DropdownMenu>
 				<Tip label="Group actions"><DropdownMenuTrigger render={<button type="button" aria-label={`Actions for ${group.name}`} onClick={event => event.stopPropagation()} className="ml-auto hidden size-5 shrink-0 place-items-center rounded text-muted-foreground group-hover/heading:grid group-has-[:focus-visible]/heading:grid hover:bg-background/70 hover:text-foreground data-popup-open:grid [&_svg]:size-3.5" />}><Ellipsis /></DropdownMenuTrigger></Tip>
-				<DropdownMenuContent align="start" className="w-56"><GroupMenuItems group={group} members={members} mode={mode} /></DropdownMenuContent>
+				{/* Opens beside the sidebar, so it doesn't cover the group's own chats. */}
+				<DropdownMenuContent side="right" align="start" sideOffset={10} className="w-56"><GroupMenuItems group={group} members={members} mode={mode} /></DropdownMenuContent>
 			</DropdownMenu>
 		</ContextMenu.Trigger>
 		<DropdownMenuContent className="w-56"><GroupMenuItems group={group} members={members} mode={mode} /></DropdownMenuContent>
