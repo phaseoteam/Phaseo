@@ -179,9 +179,19 @@ export function GroupSnoozeDialog() {
 	return <CustomSnoozeDialog open={Boolean(ids)} onOpenChange={open => { if (!open) openGroupSnooze(undefined); }} onSnooze={until => void (async () => { for (const task of tasks) await thread.snooze(task, until); })()} />;
 }
 
-/** A thin line joining a group's chats to its heading: one per row, so rows never overlap or leave gaps between them. */
-export function GroupConnector({ last, className }: { last: boolean; className?: string }) {
-	return <span aria-hidden className={cn("pointer-events-none absolute left-4 w-2 border-l border-sidebar-border", last ? "top-0 h-1/2 rounded-bl-[4px] border-b" : "top-0 -bottom-0.5", className)} />;
+/**
+ * The tree lines joining a group's chats to its heading: a rail down the left with a branch out to each chat's title.
+ * Each row draws its own part, the rail bridging the gap to the next row and the branch starting past the rail,
+ * so no two lines overlap (a doubled translucent line shows as a bright spot). The last chat's branch is an elbow.
+ * `branch` is how far down the row the title's middle sits.
+ */
+export function GroupConnector({ last, branch = "50%" }: { last: boolean; branch?: string }) {
+	const line = "pointer-events-none absolute border-muted-foreground/45";
+	if (last) return <span aria-hidden className={cn(line, "left-4 top-0 w-3 rounded-bl-[5px] border-b border-l")} style={{ height: branch }} />;
+	return <>
+		<span aria-hidden className={cn(line, "left-4 top-0 -bottom-0.5 border-l")} />
+		<span aria-hidden className={cn(line, "left-[17px] w-[11px] border-t")} style={{ top: branch }} />
+	</>;
 }
 
 export type GroupDrop = { active: boolean; onDragOver: (event: DragEvent) => void; onDragLeave: () => void; onDrop: (event: DragEvent) => void };

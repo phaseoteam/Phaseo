@@ -88,7 +88,7 @@ function CardRow({ task, now, scope, onScope, hint, controls, twoLine, member }:
 	return <ContextMenu.Root>
 		<ContextMenu.Trigger render={<div role="button" tabIndex={0} data-row-id={task.id} aria-current={selected ? "page" : undefined} onPointerEnter={() => prefetchTask(task.id)} aria-selected={controls.picked || undefined} draggable={!renaming && Boolean(controls.drag)} onClick={event => { if (!controls.onPick(event)) select(task.id); }} onKeyDown={event => { if (event.key === "Enter") select(task.id); }} {...controls.drag} />}
 			className={cn("group/row relative mx-2 flex flex-col justify-center gap-0.5 rounded-md px-2.5", member && "pl-8", compact ? "h-9" : twoLine ? "h-14" : "h-[4.5rem]", "outline-none hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-ring/40", selected && "bg-sidebar-accent", controls.picked && "bg-primary/10 ring-1 ring-primary/30 ring-inset")}>
-			{member && <GroupConnector last={member.last} />}
+			{member && <GroupConnector last={member.last} branch={compact ? "50%" : "19px"} />}
 			{controls.dropLine && <span aria-hidden className={cn("pointer-events-none absolute inset-x-2 h-0.5 rounded-full bg-primary", controls.dropLine === "above" ? "-top-px" : "-bottom-px")} />}
 			<div className="flex h-5 items-center gap-1.5 text-xs text-muted-foreground">
 				{twoLine ? renaming ? <RenameInput task={task} onDone={() => setRenaming(false)} /> : <span className={cn("min-w-0 truncate text-[13px]", quiet ? "text-sidebar-foreground/80" : "font-medium text-sidebar-foreground")}>{task.title}</span>
