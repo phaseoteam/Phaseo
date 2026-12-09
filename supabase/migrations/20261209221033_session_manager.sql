@@ -1,3 +1,4 @@
+-- phaseo:allow-destructive-migration reason: the only DELETE is inside the body of the new public.revoke_user_sessions, which deletes one of the caller's own auth.sessions rows (or all but the current one) when they sign out from the Sessions page; this migration removes no rows.
 -- Sessions page: the browser behind each signed-in session, the list, signing out one session or
 -- all others, and a "new sign-in" email for a browser the account has never used.
 
