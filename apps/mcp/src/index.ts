@@ -6,6 +6,7 @@ import { registerModelExplorer, modelCardToolMeta } from "./model-explorer";
 import { modelExplorerIcon } from "./generated/modelExplorerHtml";
 import { registerInference } from "./inference";
 import { MCP_MANAGEMENT_SCOPES, hasManagementConsent, registerManagementTools } from "./management";
+import { fetchHubListing, hubAvailable, registerHubTools, type HubListing } from "./hub";
 export { InferenceRunReceipt } from "./inference";
 
 import {
@@ -37,6 +38,17 @@ const MCP_CORS_HEADERS = {
 	"Access-Control-Expose-Headers": "WWW-Authenticate, MCP-Session-Id, MCP-Protocol-Version",
 	"Access-Control-Max-Age": "86400",
 } as const;
+
+/** Only tool listing and calls need the person's connected tools, so other requests skip fetching them. */
+async function listsOrCallsTools(request: Request): Promise<boolean> {
+	if (request.method !== "POST") return false;
+	const body = await request.clone().json().catch(() => null) as unknown;
+	const messages = Array.isArray(body) ? body : [body];
+	return messages.some((message) => {
+		const method = (message as { method?: unknown } | null)?.method;
+		return method === "tools/list" || method === "tools/call";
+	});
+}
 
 async function boundedMcpRequest(request: Request): Promise<Request | Response> {
 	const contentLength = Number(request.headers.get("content-length"));
@@ -769,8 +781,9 @@ function registerControlPlaneReadTools(
 export function createServer(
 	env: PhaseoEnv,
 	authenticatedUser: AuthenticatedPhaseoUser,
-	options: { managementAccess?: boolean } = {},
+	options: { managementAccess?: boolean; hubListing?: HubListing | null } = {},
 ): McpServer {
+	const hubListing = options.hubListing ?? null;
 	const server = new McpServer(
 		{
 			name: "Phaseo",
@@ -1096,6 +1109,7 @@ export function createServer(
 	) {
 		registerModelExplorer(server, env);
 	}
+	if (hubListing) registerHubTools(server, env, authenticatedUser, hubListing);
 
 	return server;
 }
@@ -1127,7 +1141,10 @@ function resourceMetadata(request: Request, env: PhaseoEnv): Response {
 	return Response.json({
 		resource: `${origin}/mcp`,
 		authorization_servers: [`${removeTrailingSlashes(env.PHASEO_API_BASE_URL)}/oauth`],
-		scopes_supported: [...challengeScopes(url), "gateway:access"],
+		// Always listed, like gateway:access: Connections are switched on per person by the gateway
+		// (the Statsig gate mcp_connections), which this public, cached document can't know. Holding
+		// connections:use grants nothing while the gate is off, and the sign-in challenge never asks for it.
+		scopes_supported: [...challengeScopes(url), "gateway:access", "connections:use"],
 		bearer_methods_supported: ["header"],
 	}, { headers: { "Cache-Control": "public, max-age=300" } });
 }
@@ -1274,7 +1291,10 @@ export default {
 		if (managementAccess && !hasManagementConsent(authenticatedUser)) {
 			return secureResponse(insufficientManagementScope(request));
 		}
-		const response = await createMcpHandler(() => createServer(env, authenticatedUser, { managementAccess }), {
+		const hubListing = hubAvailable(authenticatedUser) && await listsOrCallsTools(boundedRequest)
+			? await fetchHubListing(env, authenticatedUser)
+			: null;
+		const response = await createMcpHandler(() => createServer(env, authenticatedUser, { managementAccess, hubListing }), {
 			route: "/mcp",
 			legacy: "stateless",
 			allowedHostnames: ["mcp.phaseo.app"],

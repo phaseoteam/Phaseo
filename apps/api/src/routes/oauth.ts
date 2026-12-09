@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Env } from "@/runtime/types";
 import { getBindings, getSupabaseAdmin } from "@/runtime/env";
-import { ALL_SUPPORTED_SCOPES, GATEWAY_ACCESS_SCOPE } from "@/lib/authz/capabilities";
+import { ALL_SUPPORTED_SCOPES, CONNECTIONS_USE_SCOPE, GATEWAY_ACCESS_SCOPE } from "@/lib/authz/capabilities";
 import {
 	MCP_MANAGEMENT_SCOPES,
 	PHASEO_MCP_RESOURCE,
@@ -72,6 +72,7 @@ export const OAUTH_CORS_HEADERS: Record<string, string> = {
 };
 const DYNAMIC_MCP_SCOPES = [
 	GATEWAY_ACCESS_SCOPE,
+	CONNECTIONS_USE_SCOPE,
 	"openid",
 	"profile",
 	"email",
@@ -110,7 +111,8 @@ const DYNAMIC_MCP_DEFAULT_SCOPES = [
 ] as const;
 const DYNAMIC_MCP_SCOPE_SET = new Set<string>(DYNAMIC_MCP_SCOPES);
 const RESOURCE_BOUND_MCP_SCOPE_SET = new Set<string>(RESOURCE_BOUND_MCP_SCOPES);
-const MCP_STEP_UP_SCOPE_SET = new Set<string>([GATEWAY_ACCESS_SCOPE, ...MCP_MANAGEMENT_SCOPES]);
+// Clients registered before connections:use existed may ask for it the same way as gateway:access.
+const MCP_STEP_UP_SCOPE_SET = new Set<string>([GATEWAY_ACCESS_SCOPE, CONNECTIONS_USE_SCOPE, ...MCP_MANAGEMENT_SCOPES]);
 const MCP_RESOURCE_SERVER_CLIENT_ID = "phaseo_mcp_resource_server";
 const TOKEN_EXCHANGE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:token-exchange";
 const ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token";

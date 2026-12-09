@@ -797,7 +797,9 @@ describe("Phaseo MCP OAuth discovery", () => {
 			"analytics:read",
 			"generations:read",
 			"gateway:access",
+			"connections:use",
 		]);
+		// connections:use is always listed (see management.test.ts).
 		expect(response.headers.get("x-content-type-options")).toBe("nosniff");
 		expect(response.headers.get("access-control-allow-origin")).toBe("*");
 		expect(response.headers.get("access-control-expose-headers")).toContain("WWW-Authenticate");

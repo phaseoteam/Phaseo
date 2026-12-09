@@ -85,6 +85,12 @@ export type GatewayBindings = {
 	/** Kill switch: "false" stops request classifiers. On when unset. */
 	REQUEST_CLASSIFIERS_ENABLED?: string;
 	SPEND_LIMITS?: DurableObjectNamespace;
+	/** Refreshes one connected MCP server's tokens at a time (McpConnectionLockDurableObject). */
+	MCP_CONNECTION_LOCKS?: DurableObjectNamespace;
+	/** Decrypts connected MCP server tokens (shared with the web API): base64 32-byte keys by version. Connections are switched on by the Statsig gate mcp_connections; with the gate on and no key they stay off and log an error. */
+	MCP_CONNECTIONS_KEY_V1?: string;
+	MCP_CONNECTIONS_KEY_V2?: string;
+	MCP_CONNECTIONS_ACTIVE_KEY_VERSION?: string;
 	/** off | shadow | enforce for the SpendLimit Durable Object (default off). */
 	GATEWAY_SPEND_LIMIT_DO_MODE?: string;
     KV?: KVNamespace;
@@ -447,6 +453,8 @@ export type GatewayBindings = {
     STATSIG_REQUEST_CLASSIFIERS_GATE?: string;
     STATSIG_MODEL_SUCCESSOR_REDIRECT_GATE?: string;
     STATSIG_WORKLOAD_IDENTITY_GATE?: string;
+    /** Overrides the Connections gate's name (default mcp_connections). */
+    STATSIG_MCP_CONNECTIONS_GATE?: string;
     STATSIG_ENVIRONMENT_TIER?: string;
     REALTIME_SESSION_RECONCILIATION_ENABLED?: string;
     REALTIME_SESSION_RECONCILIATION_LIMIT?: string;

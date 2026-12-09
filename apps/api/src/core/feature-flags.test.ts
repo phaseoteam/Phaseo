@@ -8,6 +8,7 @@ import {
 	getRequestClassifiersFeatureGateName,
 	getModelSuccessorRedirectFeatureGateName,
 	getWorkloadIdentityFeatureGateName,
+	getMcpConnectionsFeatureGateName,
 	getVideoApiFeatureGateName,
 	getRealtimeVoiceFeatureGateName,
 	getLiveWebRTCFeatureGateName,
@@ -75,6 +76,8 @@ describe("batch API feature gate", () => {
 		expect(getModelSuccessorRedirectFeatureGateName({})).toBe("gateway_model_successor_redirect");
 		expect(getWorkloadIdentityFeatureGateName({ STATSIG_WORKLOAD_IDENTITY_GATE: "custom_oidc_gate" })).toBe("custom_oidc_gate");
 		expect(getWorkloadIdentityFeatureGateName({})).toBe("gateway_workload_identity");
+		expect(getMcpConnectionsFeatureGateName({ STATSIG_MCP_CONNECTIONS_GATE: "custom_connections_gate" })).toBe("custom_connections_gate");
+		expect(getMcpConnectionsFeatureGateName({})).toBe("mcp_connections");
 	});
 
 	it("fails workload identity closed when the workspace owner cannot be found", async () => {

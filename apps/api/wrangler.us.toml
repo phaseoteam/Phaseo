@@ -113,3 +113,8 @@ namespace_id = "41004"
 [ratelimits.simple]
 limit = 200
 period = 60
+
+[[durable_objects.bindings]]
+name = "MCP_CONNECTION_LOCKS"
+class_name = "McpConnectionLockDurableObject"
+script_name = "phaseo-gateway"
