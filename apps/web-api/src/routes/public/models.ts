@@ -1,3 +1,4 @@
+import { digestValidatedPayload } from "@/cache/digestPayload";
 import { sharedSubscriptionCatalogue } from "@/models/subscriptions";
 import { Hono } from "hono";
 import { normalizeCatalogueTier, normalizeCatalogueTiers } from "@/models/catalogue-tiers";
@@ -7,7 +8,7 @@ import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { buildModelsPageFacets, fetchModelsPageCatalogue, fetchPublicModelWeeklyMetrics } from "@/models/page-catalogue";
 import { composeGatewayMetadata, fetchGatewayMetadataSource } from "@/models/gateway-metadata";
-import { fetchModelPricingSources, publicPricingRouteIdentity } from "@/models/pricing";
+import { publicPricingRouteIdentity, sharedModelPricingSources } from "@/models/pricing";
 import { publicProviderDisplayName, publicProviderPayload, STEALTH_PROVIDER_DISPLAY_NAME } from "@/models/provider-identity";
 import { buildFreeRouterCatalogueRow, fetchFreeRouterOverview } from "@/models/free-router";
 import { normalizeModelLicense } from "@/models/license";
@@ -1602,13 +1603,8 @@ publicModelsRouter.get("/:modelId/pricing-history", async (c) => {
 	try {
 		const blocked = await guardPublicModel(c, modelId);
 		if (blocked) return blocked;
-		const { providerRows, pricingRows } = await fetchModelPricingSources(
-			c.env,
-			[modelId],
-			false,
-			true,
-			{ startMs: windowStart, endMs: now },
-		);
+		// Every SKU of the model; the rules below keep only those inside the window.
+		const { providerRows, pricingRows } = await sharedModelPricingSources(c.env, [modelId], false, true);
 		const providerNames = new Map(providerRows.map((row) => {
 			const provider = Array.isArray(row.data_api_providers) ? row.data_api_providers[0] : row.data_api_providers as Record<string, unknown> | null;
 			return [String(row.provider_id ?? ""), String(provider?.api_provider_name ?? row.provider_id ?? "")];
@@ -1689,19 +1685,20 @@ publicModelsRouter.get("/:modelId/benchmarks", async (c) => {
 	try {
 		const blocked = await guardPublicModel(c, modelId);
 		if (blocked) return blocked;
-		const client = getDataClient(c.env);
-		const v2 = await client.rpc("get_v2_model_benchmarks", { p_model_slug: modelId });
-		if (!v2.error && (v2.data == null || Array.isArray(v2.data))) {
-			const results = ((v2.data ?? []) as Array<Record<string, unknown>>).map((row) => ({
-				id: row.result_id, benchmark_id: row.benchmark_id, score: row.score, score_numeric: row.score_numeric,
-				is_self_reported: row.is_self_reported, other_info: row.other_info, source_link: row.source_link,
-				created_at: row.created_at, updated_at: row.updated_at, rank: row.result_rank, occur_idx: row.occur_idx,
-				variant: row.variant, result_key: row.result_key, source_id: row.source_id ?? null,
-				benchmark: { id: row.benchmark_id, name: row.benchmark_name, category: row.category, link: row.link, total_models: row.total_models, ascending_order: row.ascending_order, type: row.benchmark_type },
-			}));
-			return withPublicCache(c.json({ modelId, results, highlights: benchmarkHighlights(results), source: "v2" }), sectionPolicy("benchmarks", modelId));
-		}
-		throw v2.error ?? new Error("V2 benchmark query returned an invalid payload");
+		const rows = await digestValidatedPayload(c.env, "model_benchmarks", { model_slug: modelId }, async () => {
+			const { data, error } = await getDataClient(c.env).rpc("get_v2_model_benchmarks", { p_model_slug: modelId });
+			if (error) throw error;
+			if (data != null && !Array.isArray(data)) throw new Error("V2 benchmark query returned an invalid payload");
+			return (data ?? []) as Array<Record<string, unknown>>;
+		});
+		const results = rows.map((row) => ({
+			id: row.result_id, benchmark_id: row.benchmark_id, score: row.score, score_numeric: row.score_numeric,
+			is_self_reported: row.is_self_reported, other_info: row.other_info, source_link: row.source_link,
+			created_at: row.created_at, updated_at: row.updated_at, rank: row.result_rank, occur_idx: row.occur_idx,
+			variant: row.variant, result_key: row.result_key, source_id: row.source_id ?? null,
+			benchmark: { id: row.benchmark_id, name: row.benchmark_name, category: row.category, link: row.link, total_models: row.total_models, ascending_order: row.ascending_order, type: row.benchmark_type },
+		}));
+		return withPublicCache(c.json({ modelId, results, highlights: benchmarkHighlights(results), source: "v2" }), sectionPolicy("benchmarks", modelId));
 	} catch (error) {
 		console.error("[web-api/models] benchmarks failed", { modelId, error });
 		return c.json({ error: "benchmarks_unavailable" }, 503);
@@ -1714,9 +1711,12 @@ publicModelsRouter.get("/:modelId/benchmark-profile", async (c) => {
 	try {
 		const blocked = await guardPublicModel(c, modelId);
 		if (blocked) return blocked;
-		const { data, error } = await getDataClient(c.env).rpc("get_model_benchmark_profile", { p_model_slug: modelId });
-		if (error) throw error;
-		const results = mapProfileRows((Array.isArray(data) ? data : []) as Array<Record<string, unknown>>);
+		const rows = await digestValidatedPayload(c.env, "model_benchmark_profile", { model_slug: modelId }, async () => {
+			const { data, error } = await getDataClient(c.env).rpc("get_model_benchmark_profile", { p_model_slug: modelId });
+			if (error) throw error;
+			return (Array.isArray(data) ? data : []) as Array<Record<string, unknown>>;
+		});
+		const results = mapProfileRows(rows);
 		return withPublicCache(c.json({ modelId, results }), sectionPolicy("benchmarks", modelId));
 	} catch (error) {
 		console.error("[web-api/models] benchmark profile failed", { modelId, error });
