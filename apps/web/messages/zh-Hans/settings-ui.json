@@ -4553,7 +4553,30 @@
 		"approxSavingsThisMonth": "本月至今预计节省：{amount}",
 		"enterpriseTierDisclosure": "你目前处于企业级别。如需定制定价或专属支持，请联系我们。",
 		"spendToUnlockTier": "本月再消费 {amount}，即可在下个月解锁{tier}等级。",
-		"clickPricingDetails": "点击查看价格详情。"
+		"clickPricingDetails": "点击查看价格详情。",
+		"stepUp": {
+			"title": "确认是你本人",
+			"descriptionTotp": "此次购买与你平常购买额度的方式不同。请输入身份验证器应用中的 6 位验证码以继续。",
+			"descriptionEmail": "此次购买与你平常购买额度的方式不同。我们已向你账户的邮箱发送了 6 位验证码，请输入验证码以继续。",
+			"codeLabel": "验证码",
+			"confirmAndPay": "确认并付款",
+			"confirming": "正在确认…",
+			"resend": "发送新验证码",
+			"resendIn": "{seconds} 秒后可发送新验证码",
+			"sending": "正在发送…",
+			"codeSent": "验证码已发送，10 分钟内有效。",
+			"wrongCode": "验证码不正确，请检查后重试。",
+			"tooManyEmail": "尝试次数过多，请发送新验证码。",
+			"tooManyTotp": "尝试次数过多，请等待一分钟后重试。",
+			"expired": "此验证码已过期，请发送新验证码。",
+			"wait": "我们在一分钟内已发送过验证码，请检查收件箱和垃圾邮件文件夹。",
+			"rateLimited": "你请求的验证码次数过多，请一小时后重试。",
+			"unavailable": "暂时无法完成确认，请稍后重试。",
+			"whyAsked": "当某次购买金额明显偏大、频率明显偏快，或来自你账户不常见的地点时，我们会请你确认。这样即使他人进入你的账户，你的额度也能得到保护。",
+			"back": "返回付款",
+			"held": "由于你的登录信息最近发生了变更，为保护你的账户，我们已暂停此次购买。请联系 support@phaseo.app，我们会协助你完成购买。",
+			"checkUnavailable": "我们暂时无法核实这次购买，因此没有向你收费。请稍后再试。"
+		}
 	},
 	"routingTrace": {
 		"partialTrace": "部分追踪",

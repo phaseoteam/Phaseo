@@ -4553,7 +4553,30 @@
 		"approxSavingsThisMonth": "Bisherige Ersparnis in diesem Monat (ca.): {amount}",
 		"enterpriseTierDisclosure": "Du nutzt den Unternehmenstarif. Kontaktiere uns für individuelle Preise oder persönlichen Support.",
 		"spendToUnlockTier": "Gib diesen Monat weitere {amount} aus, um den {tier}-Tarif für den nächsten Monat freizuschalten.",
-		"clickPricingDetails": "Klicken, um die Preisinformationen anzuzeigen."
+		"clickPricingDetails": "Klicken, um die Preisinformationen anzuzeigen.",
+		"stepUp": {
+			"title": "Bestätige, dass du es bist",
+			"descriptionTotp": "Dieser Kauf weicht davon ab, wie du normalerweise Guthaben kaufst. Gib den 6-stelligen Code aus deiner Authenticator-App ein, um fortzufahren.",
+			"descriptionEmail": "Dieser Kauf weicht davon ab, wie du normalerweise Guthaben kaufst. Wir haben einen 6-stelligen Code an die E-Mail-Adresse deines Kontos gesendet. Gib ihn ein, um fortzufahren.",
+			"codeLabel": "Bestätigungscode",
+			"confirmAndPay": "Bestätigen und bezahlen",
+			"confirming": "Wird bestätigt …",
+			"resend": "Neuen Code senden",
+			"resendIn": "Neuen Code in {seconds} s senden",
+			"sending": "Wird gesendet …",
+			"codeSent": "Code gesendet. Er läuft in 10 Minuten ab.",
+			"wrongCode": "Dieser Code ist nicht richtig. Prüfe ihn und versuche es erneut.",
+			"tooManyEmail": "Zu viele Versuche. Fordere einen neuen Code an.",
+			"tooManyTotp": "Zu viele Versuche. Warte eine Minute und versuche es dann erneut.",
+			"expired": "Dieser Code ist abgelaufen. Fordere einen neuen Code an.",
+			"wait": "Wir haben vor weniger als einer Minute einen Code gesendet. Sieh in deinem Posteingang und Spam-Ordner nach.",
+			"rateLimited": "Du hast zu viele Codes angefordert. Versuche es in einer Stunde erneut.",
+			"unavailable": "Wir konnten das gerade nicht bestätigen. Versuche es gleich noch einmal.",
+			"whyAsked": "Wir fragen nach, wenn ein Kauf für dein Konto deutlich größer, schneller oder von einem ungewöhnlichen Ort aus erfolgt. So bleibt dein Guthaben geschützt, falls sich jemand anderes Zugang zu deinem Konto verschafft.",
+			"back": "Zurück zur Zahlung",
+			"held": "Wir haben diesen Kauf zum Schutz deines Kontos angehalten, weil sich deine Anmeldedaten kürzlich geändert haben. Wende dich an support@phaseo.app, dann helfen wir dir, den Kauf abzuschließen.",
+			"checkUnavailable": "Wir konnten diesen Kauf gerade nicht prüfen, deshalb wurde dir nichts berechnet. Versuch es gleich noch einmal."
+		}
 	},
 	"routingTrace": {
 		"partialTrace": "Unvollständige Spur",

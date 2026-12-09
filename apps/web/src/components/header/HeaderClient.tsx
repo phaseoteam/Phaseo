@@ -56,6 +56,7 @@ import type { DisplayPreferences } from "@/lib/displayPreferences";
 import type { InternalAuthHeaderUser } from "@/lib/fetchers/internal/authTypes";
 import { WorkspaceCombobox } from "./WorkspaceCombobox";
 import { AnalyticsIdentitySync } from "@/components/analytics/AnalyticsIdentitySync";
+import { DeviceSeenSync } from "@/components/analytics/DeviceSeenSync";
 import { setActionDockEnabled, useActionDockEnabled } from "@/lib/actionDockPreferences";
 
 const PhaseoActionDock = dynamic(
@@ -565,6 +566,7 @@ export default function HeaderClient({
 				workspaceId={isLoggedIn ? (activeWorkspaceId ?? null) : null}
 				signedUpAt={isLoggedIn ? (user?.createdAt ?? null) : null}
 			/>
+			<DeviceSeenSync userId={isLoggedIn ? (user?.id ?? null) : null} />
 			{isLoggedIn ? (
 				<>
 					<TeamSwitcher

@@ -5,7 +5,7 @@ import { rejectCrossOriginRequest } from "@/lib/http/sameOrigin";
 async function handlePost(req: Request) {
 	const crossOrigin = rejectCrossOriginRequest(req); if (crossOrigin) return crossOrigin;
 	try {
-		const { kind, amount_pence, workspace_id, country_code } =
+		const { kind, amount_pence, workspace_id, country_code, risk_signals, risk_assessment_id } =
 			await req.json();
 		const requestedWorkspaceId =
 			typeof workspace_id === "string" && workspace_id.trim().length > 0
@@ -21,6 +21,9 @@ async function handlePost(req: Request) {
 			refererHeader: req.headers.get("referer"),
 			acceptLanguage: req.headers.get("accept-language"),
 			requestedWorkspaceId,
+			request: req,
+			riskSignals: risk_signals,
+			riskAssessmentId: risk_assessment_id,
 		});
 	} catch (e: any) {
 		if (e?.message === "unauthorized") {

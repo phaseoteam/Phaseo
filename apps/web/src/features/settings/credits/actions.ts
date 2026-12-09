@@ -18,6 +18,9 @@ import { getStripe } from "@/lib/stripe";
 import { requireActiveTeamStripeCustomer } from "@/lib/server/activeTeamStripe";
 import { WORKSPACE_RESTRICTED_PURCHASE_MESSAGE, WORKSPACE_RESTRICTED_REDEEM_MESSAGE } from "@/lib/server/workspaceRestriction";
 import { isValidTopUpAmountPence, TOP_UP_CURRENCY } from "@/lib/server/topUpValidation";
+import { assessPurchase } from "@/lib/server/purchaseRisk/assess";
+import type { ClientRiskSignals } from "@/lib/server/purchaseRisk/requestContext";
+import { getCurrentRequest } from "@/lib/start/request-context";
 
 type PurchaseLocationPreview = {
 	countryCode: string;
@@ -320,6 +323,10 @@ type ChargeSavedPaymentArgs = {
 	 * double click or a retried request returns the same payment instead of charging twice.
 	 */
 	purchase_attempt_id?: string | null;
+	/** The browser's time zone, device id and so on, for the purchase risk score. */
+	risk_signals?: ClientRiskSignals | null;
+	/** Set when retrying after "Confirm it's you": the assessment that asked for it. */
+	risk_assessment_id?: string | null;
 };
 
 const PURCHASE_ATTEMPT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -360,8 +367,10 @@ export const ChargeSavedPayment = createServerFn({ method: "POST" })
 			throw error;
 		}
 		const paymentMethodId = args.paymentMethodId ?? args.payment_method_id ?? null;
+		let cardCreatedAt: Date | null = null;
 		if (paymentMethodId) {
 			const paymentMethod = await getStripe().paymentMethods.retrieve(paymentMethodId);
+			cardCreatedAt = typeof paymentMethod.created === "number" ? new Date(paymentMethod.created * 1000) : null;
 			const boundCustomerId = typeof paymentMethod.customer === "string"
 				? paymentMethod.customer
 				: paymentMethod.customer?.id;
@@ -390,6 +399,21 @@ export const ChargeSavedPayment = createServerFn({ method: "POST" })
 			.update({ declared_country_code: countryCode, country_declared_at: new Date().toISOString() })
 			.eq("user_id", user.id);
 		if (countryError) throw new Error("Could not confirm purchase location");
+
+		// Does this look like the account's owner? If not, "Confirm it's you" first.
+		const risk = await assessPurchase({
+			supabase,
+			userId: user.id,
+			workspaceId,
+			flow: "saved_card",
+			amountCents: args.amount_pence,
+			purchaseCountry: countryCode,
+			request: getCurrentRequest() ?? null,
+			clientSignals: args.risk_signals,
+			cardCreatedAt,
+			assessmentId: args.risk_assessment_id,
+		});
+		if (risk.ok === false) return { ok: false, status: risk.status, data: risk.body };
 
 		const token = process.env.INTERNAL_PAYMENTS_TOKEN ?? process.env.INTERNAL_API_TOKEN;
 		if (!token) throw new Error("Internal payments token not configured");
