@@ -93,7 +93,7 @@ function snoozePreview(presets: SnoozePreset[], now: Date) {
 		if (!resolved) return "Left out when less than an hour away";
 		if (seen.has(id)) return "Same as an option above";
 		seen.add(id);
-		return shown.has(id) ? `${resolved.label} · ${snoozeTime(resolved.until)}` : "Same time as another option";
+		return shown.has(id) ? `${resolved.label}, ${snoozeTime(resolved.until)}` : "Same time as another option";
 	});
 }
 

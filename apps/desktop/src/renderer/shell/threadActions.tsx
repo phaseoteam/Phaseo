@@ -78,6 +78,7 @@ export function SnoozeItems({ onSnooze, onCustom }: { onSnooze: (until: Date) =>
 
 /** A custom snooze: a date and time, or a duration from now. */
 export function CustomSnoozeDialog({ open, onOpenChange, onSnooze }: { open: boolean; onOpenChange: (open: boolean) => void; onSnooze: (until: Date) => void }) {
+	const { openSettings } = useWorkspace();
 	const [mode, setMode] = useState<"date" | "duration">("date");
 	const local = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 	const [when, setWhen] = useState(() => local(new Date(Date.now() + 2 * 3_600_000)));
@@ -93,7 +94,10 @@ export function CustomSnoozeDialog({ open, onOpenChange, onSnooze }: { open: boo
 				? <input type="datetime-local" aria-label="Snooze until" value={when} min={local(new Date())} onChange={event => setWhen(event.target.value)} className={cn(settingsInput, "h-9")} />
 				: <div className="flex gap-2"><input type="number" aria-label="Snooze for" min={1} max={999} value={amount} onChange={event => setAmount(Number(event.target.value))} className={cn(settingsInput, "h-9 w-24")} />
 					<div className="flex-1"><Select label="Snooze unit" value={unit} onValueChange={value => setUnit(value as typeof unit)} options={[{ value: "minutes", label: "Minutes" }, { value: "hours", label: "Hours" }, { value: "days", label: "Days" }]} /></div></div>}
-			<DialogFooter><SettingsButton variant="ghost" onClick={() => onOpenChange(false)}>Cancel</SettingsButton><SettingsButton variant="primary" disabled={!valid} onClick={() => { onSnooze(until); onOpenChange(false); }}>Snooze</SettingsButton></DialogFooter>
+			<DialogFooter>
+				{/* The everyday choices live in Settings, so changing them is one click from here. */}
+				<span className="sm:mr-auto"><SettingsButton variant="ghost" onClick={() => { onOpenChange(false); openSettings("threads"); }}><Settings />Edit snooze options</SettingsButton></span>
+				<SettingsButton variant="ghost" onClick={() => onOpenChange(false)}>Cancel</SettingsButton><SettingsButton variant="primary" disabled={!valid} onClick={() => { onSnooze(until); onOpenChange(false); }}>Snooze</SettingsButton></DialogFooter>
 		</DialogContent>
 	</Dialog>;
 }
