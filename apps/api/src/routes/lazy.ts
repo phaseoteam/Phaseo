@@ -1,4 +1,5 @@
 import { Hono, type Context, type Handler } from "hono";
+import { routePath } from "hono/route";
 import type { Env } from "@/runtime/types";
 
 /** Defer route/schema initialization until that surface is used. Only the
@@ -11,7 +12,7 @@ export function lazyRouter(prefix: string | null, load: () => Promise<Hono<Env>>
     return async (c, next) => {
         initialized ??= load().catch(error => { initialized = undefined; throw error; });
         const router = await initialized;
-        const base = prefix ?? (c.req.routePath.replace(/\/?\*$/, "") || "/");
+        const base = prefix ?? (routePath(c).replace(/\/?\*$/, "") || "/");
         let mounted = mounts.get(base);
         if (!mounted) {
             mounted = new Hono<Env>();
