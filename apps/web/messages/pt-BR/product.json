@@ -1395,7 +1395,9 @@
 			"seedRandom": "Aleatória",
 			"seedPickRandom": "Escolher uma semente aleatória",
 			"optionOn": "Ativado",
-			"optionOff": "Desativado"
+			"optionOff": "Desativado",
+			"svgAuthorModel": "Modelo que escreve o SVG",
+			"svgAuthorHint": "Este modelo da OpenAI escreve o SVG a partir da imagem gerada. Os tokens dele são cobrados pelos próprios preços, além da imagem."
 		},
 		"selectModelForRoom": "Selecionar modelo",
 		"realtimeFlagTitle": "A voz em tempo real está restrita",

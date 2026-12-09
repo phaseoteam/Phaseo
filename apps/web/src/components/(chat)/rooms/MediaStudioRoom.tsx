@@ -904,12 +904,25 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 			const withParams = rows.find((model) => {
 				const params = model.capabilityParamsById as Record<string, unknown> | null | undefined;
 				const stored = params?.[capabilityId];
-				return Boolean(stored && typeof stored === "object" && !Array.isArray(stored));
+				// Routes store their params as a map or as a list of names and descriptions.
+				return Array.isArray(stored) ? stored.length > 0 : Boolean(stored && typeof stored === "object");
 			});
 			return (preferred ?? withParams ?? rows[0])?.capabilityParamsById;
 		},
 		[filteredModels],
 	);
+	// OpenAI text models that can write GPT Image's SVG output (`svg.model`).
+	const svgAuthorChoices = useMemo(() => {
+		const seen = new Set<string>();
+		return models
+			.filter((model) =>
+				model.isAvailable &&
+				model.providerId === "openai" &&
+				model.modelId.startsWith("openai/") &&
+				model.capabilities.includes("text.generate"))
+			.filter((model) => !seen.has(model.modelId) && Boolean(seen.add(model.modelId)))
+			.map((model) => ({ id: model.modelId, label: model.modelName ?? model.modelId }));
+	}, [models]);
 	const videoParamsFor = useCallback(
 		(modelId: string, providerId?: string | null) => capabilityParamsFor("video.generate", modelId, providerId),
 		[capabilityParamsFor],
@@ -2572,6 +2585,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 					settings={dialogProfile as RoomModelProfile<ImageRoomParams>}
 					selectedModelId={dialogModelId}
 					capabilityParamsById={dialogModelId ? imageParamsFor(dialogModelId, dialogProfile.providerId) : undefined}
+					svgAuthorChoices={svgAuthorChoices}
 					modelChoices={modelSettings.modelSettingsChoices}
 					onModelChange={handleModelSettingsModelChange}
 					providerOptions={modelSettings.providerOptions}

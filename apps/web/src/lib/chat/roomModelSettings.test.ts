@@ -4,6 +4,7 @@ import {
 	buildEmbeddingsRequestOptions,
 	buildImageRequestOptions,
 	buildVideoRequestOptions,
+	DEFAULT_SVG_AUTHOR_MODEL,
 	filterImageCoreOptions,
 	getAudioModeSupportForCapabilities,
 	getAudioModelSchema,
@@ -217,7 +218,7 @@ describe("roomModelSettings", () => {
 		});
 	});
 
-	it("does not offer SVG where it needs an svg author model", () => {
+	describe("SVG written by a separate model (GPT Image 2.6)", () => {
 		const modelId = "openai/gpt-image-2.6-flare";
 		const params = {
 			"image.generate": {
@@ -225,9 +226,30 @@ describe("roomModelSettings", () => {
 				svg: { type: "object", when: [{ if: { output_format: ["png", "jpeg", "webp", "gif"] }, supported: false }] },
 			},
 		};
-		expect(getImageModelSchema(modelId, params).outputFormatOptions).toEqual(["png", "jpeg", "webp", "gif"]);
-		expect(buildImageRequestOptions(modelId, { ...getDefaultImageRoomParams(modelId, params), outputFormat: "svg" }, params))
-			.not.toHaveProperty("output_format");
+		const defaults = () => getDefaultImageRoomParams(modelId, params);
+
+		it("offers SVG and sends the writer model with it", () => {
+			const schema = getImageModelSchema(modelId, params);
+			expect(schema.outputFormatOptions).toContain("svg");
+			expect(schema.svgAuthorRequired).toBe(true);
+			expect(buildImageRequestOptions(modelId, { ...defaults(), outputFormat: "svg", svgModel: "openai/gpt-5-mini" }, params))
+				.toMatchObject({ output_format: "svg", svg: { model: "openai/gpt-5-mini" } });
+		});
+
+		it("falls back to the default writer and sends none for other formats", () => {
+			expect(buildImageRequestOptions(modelId, { ...defaults(), outputFormat: "svg" }, params))
+				.toMatchObject({ svg: { model: DEFAULT_SVG_AUTHOR_MODEL } });
+			expect(buildImageRequestOptions(modelId, { ...defaults(), outputFormat: "png", svgModel: "openai/gpt-5-mini" }, params))
+				.not.toHaveProperty("svg");
+		});
+
+		it("needs no writer for Nano Banana 3, which writes SVG itself", () => {
+			const nb3 = { "image.generate": { output_format: { type: "string", values: ["png", "jpeg", "svg"] } } };
+			const id = "google/gemini-nano-banana-3";
+			expect(getImageModelSchema(id, nb3).svgAuthorRequired).toBe(false);
+			expect(buildImageRequestOptions(id, { ...getDefaultImageRoomParams(id, nb3), outputFormat: "svg" }, nb3))
+				.not.toHaveProperty("svg");
+		});
 	});
 
 	it("clamps image count to model max", () => {

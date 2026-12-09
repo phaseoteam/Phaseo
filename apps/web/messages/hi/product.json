@@ -1395,7 +1395,9 @@
 			"seedRandom": "रैंडम",
 			"seedPickRandom": "रैंडम सीड चुनें",
 			"optionOn": "चालू",
-			"optionOff": "बंद"
+			"optionOff": "बंद",
+			"svgAuthorModel": "SVG लिखने वाला मॉडल",
+			"svgAuthorHint": "यह OpenAI मॉडल बनी हुई इमेज से SVG लिखता है। इसके टोकन इमेज के अलावा इसकी अपनी कीमतों पर बिल होते हैं।"
 		},
 		"selectModelForRoom": "मॉडल चुनें",
 		"realtimeFlagTitle": "रीयल-टाइम आवाज़ सुविधा सीमित है",

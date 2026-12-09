@@ -27,6 +27,11 @@ export type ImageRoomParams = {
 	background: string;
 	/** `output_format`; empty (or missing in older saved settings) leaves the provider default. */
 	outputFormat?: string;
+	/**
+	 * The OpenAI text model that writes GPT Image's SVG output (`svg.model`); used only
+	 * with SVG output on routes that take it. Missing means DEFAULT_SVG_AUTHOR_MODEL.
+	 */
+	svgModel?: string;
 	n: number;
 	/**
 	 * Other settings the catalogue lists for the route (seed, negative_prompt, steps…),
@@ -87,6 +92,11 @@ type ImageModelSchema = {
 	/** Output formats the catalogue lists (`output_format`); empty leaves the provider's default. */
 	outputFormatOptions: string[];
 	defaultOutputFormat?: string;
+	/**
+	 * SVG output needs a text model to write it (`svg.model`, GPT Image 2.6). Nano Banana 3
+	 * writes SVG itself and stores no `svg` parameter.
+	 */
+	svgAuthorRequired: boolean;
 	maxCount: number;
 	/** Every image setting the catalogue stores for the route; empty for built-in schemas. */
 	specs: ParameterSpecs;
@@ -247,6 +257,7 @@ function imageSchema(
 		supportsBackground: false,
 		backgroundOptions: [],
 		outputFormatOptions: [],
+		svgAuthorRequired: false,
 		specs: {},
 		...schema,
 	};
@@ -357,10 +368,8 @@ function applyStoredImageParams(schema: ImageModelSchema, paramsById: Capability
 		next.defaultBackground = stringDefault(specs.background, backgrounds);
 	}
 
-	// GPT Image's SVG output needs an `svg` object naming a text model to write the SVG,
-	// which the room has no setting for, so it is not offered there. Nano Banana 3 writes
-	// SVG itself and stores no `svg` parameter.
-	const formats = stringOptions(specs.output_format).filter((format) => format !== "svg" || !specs.svg?.supported);
+	const formats = stringOptions(specs.output_format);
+	next.svgAuthorRequired = Boolean(specs.svg?.supported) && formats.includes("svg");
 	if (formats.length > 0) {
 		next.outputFormatOptions = formats;
 		next.defaultOutputFormat = stringDefault(specs.output_format, formats);
@@ -376,6 +385,9 @@ function applyStoredImageParams(schema: ImageModelSchema, paramsById: Capability
 export function getImageModelSchema(modelId: string, capabilityParamsById?: CapabilityParamsById): ImageModelSchema {
 	return applyStoredImageParams(getBuiltInImageModelSchema(modelId), capabilityParamsById);
 }
+
+/** The OpenAI text model that writes SVG output unless another is chosen. */
+export const DEFAULT_SVG_AUTHOR_MODEL = "openai/gpt-6-luna";
 
 /** Settings the room shows with its own controls. */
 const IMAGE_CORE_PARAMS = new Set(["size", "aspect_ratio", "quality", "style", "background", "output_format", "n"]);
@@ -1136,6 +1148,9 @@ export function buildImageRequestOptions(
 	for (const name of ["quality", "style", "background"] as const) {
 		const value = next[name];
 		if (typeof value === "string" && !coreValueAllowed(schema, name, value, selection)) delete next[name];
+	}
+	if (next.output_format === "svg" && schema.svgAuthorRequired) {
+		next.svg = { model: params.svgModel?.trim() || DEFAULT_SVG_AUTHOR_MODEL };
 	}
 	for (const field of getImageExtraFields(modelId, params, capabilityParamsById)) {
 		const value = extraRequestValue(field, params.extra?.[field.name]);

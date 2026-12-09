@@ -21,6 +21,7 @@ import type {
 	RoomModelProfile,
 } from "@/components/(chat)/rooms/useRoomModelSettings";
 import {
+	DEFAULT_SVG_AUTHOR_MODEL,
 	filterImageCoreOptions,
 	getImageExtraFields,
 	getImageModelSchema,
@@ -43,6 +44,8 @@ type ImageModelSettingsDialogProps = {
 	selectedModelId?: string | null;
 	/** The image options the catalogue stores for the model, laid over the built-in ones. */
 	capabilityParamsById?: CapabilityParamsById;
+	/** Text models that can write SVG output, for models that need one (GPT Image 2.6). */
+	svgAuthorChoices?: Array<{ id: string; label: string }>;
 	onModelChange: (modelId: string) => void;
 	providerOptions: Array<{ id: string; name: string }>;
 	supportedProvidersForModel?: string[];
@@ -109,6 +112,7 @@ export function ImageModelSettingsDialog({
 	modelChoices,
 	selectedModelId,
 	capabilityParamsById,
+	svgAuthorChoices = [],
 	onModelChange,
 	providerOptions,
 	supportedProvidersForModel,
@@ -156,6 +160,25 @@ export function ImageModelSettingsDialog({
 		() => getImageExtraFields(selectedModelId ?? "", settings.params, capabilityParamsById),
 		[selectedModelId, settings.params, capabilityParamsById],
 	);
+	// Only GPT Image 2.6 needs a text model to write its SVG, and only when SVG is chosen.
+	const showSvgAuthor = schema.svgAuthorRequired && normalizedParams.outputFormat === "svg";
+	const svgAuthorOptions = useMemo(
+		() => svgAuthorChoices.some((choice) => choice.id === DEFAULT_SVG_AUTHOR_MODEL)
+			? svgAuthorChoices
+			: [{ id: DEFAULT_SVG_AUTHOR_MODEL, label: DEFAULT_SVG_AUTHOR_MODEL }, ...svgAuthorChoices],
+		[svgAuthorChoices],
+	);
+	const svgAuthorValue = settings.params.svgModel && svgAuthorOptions.some((option) => option.id === settings.params.svgModel)
+		? settings.params.svgModel
+		: DEFAULT_SVG_AUTHOR_MODEL;
+	// A saved writer that is no longer offered falls back to the default, so what the
+	// dialog shows is what the room sends. An empty list means the models haven't loaded.
+	useEffect(() => {
+		if (svgAuthorChoices.length > 0 && settings.params.svgModel && settings.params.svgModel !== svgAuthorValue) {
+			onUpdateParams({ svgModel: svgAuthorValue });
+		}
+	}, [svgAuthorChoices.length, settings.params.svgModel, svgAuthorValue, onUpdateParams]);
+	const svgAuthorLabel = (id: string) => svgAuthorOptions.find((option) => option.id === id)?.label ?? id;
 	const extra = settings.params.extra ?? {};
 	const setExtra = (name: string, value: ParameterValue | undefined) => {
 		const next = { ...extra };
@@ -315,6 +338,27 @@ export function ImageModelSettingsDialog({
 								))}
 							</SelectContent>
 						</Select>
+					</div>
+				) : null}
+				{showSvgAuthor ? (
+					<div className="grid gap-1.5">
+						<Label htmlFor="image-svg-author">{t("mediaStudio.svgAuthorModel")}</Label>
+						<Select
+							value={svgAuthorValue}
+							onValueChange={(value) => onUpdateParams({ svgModel: value })}
+						>
+							<SelectTrigger id="image-svg-author">
+								<SelectValue>{svgAuthorLabel(svgAuthorValue)}</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								{svgAuthorOptions.map((option) => (
+									<SelectItem key={option.id} value={option.id}>
+										{option.label}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						<p className="text-xs text-muted-foreground">{t("mediaStudio.svgAuthorHint")}</p>
 					</div>
 				) : null}
 				{extraFields.map((field) => {
