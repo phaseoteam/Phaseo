@@ -1,19 +1,52 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AppWindow, PictureInPicture2 } from "lucide-react";
 import { useWorkspace } from "../app/workspace";
 import { useCommand, useKeybindingDispatcher, useKeybindings } from "../lib/keybindings";
 import { threadWindows } from "../lib/threadWindows";
 import { typeIntoComposer } from "../chat/composerFocusRedirect";
 import { ChatView } from "../chat/ChatView";
+import { SideChatPane } from "../chat/SideChatPane";
+import { OPEN_PROJECT_FILE_EVENT, OPEN_SIDE_CHAT_EVENT, OPEN_TURN_DIFF_EVENT, type OpenProjectFileDetail, type OpenSideChatDetail, type OpenTurnDiffDetail } from "../panels/events";
+import { OPEN_PULL_REQUEST_EVENT, type OpenPullRequestDetail } from "../views/pullRequests/events";
+import type { ThreadWindowPane } from "../../shared/desktop";
 import { Button } from "../components/ui/button";
-import { Toaster } from "../components/ui/toast";
+import { showToast, Toaster } from "../components/ui/toast";
 import { QuitHoldNotice } from "./QuitHoldNotice";
 import { BrandMark } from "./BrandMark";
 import { IconButton, WindowControls } from "./Titlebar";
 
-/** A popped-out thread's window: a slim title bar and the chat, nothing else. */
+/**
+ * A popped-out chat's right-pane requests. Its side chats open beside it in this window; the rest of the pane (a turn's
+ * diff, project files, pull requests) opens in the app window, beside that chat's place there.
+ */
+function usePopoutPane(id: string) {
+	const { command } = useWorkspace();
+	const [side, setSide] = useState<string>();
+	useEffect(() => {
+		const toMain = (pane: ThreadWindowPane) => {
+			const api = window.phaseoDesktop?.threadWindows;
+			if (!api) return;
+			api.openPage(pane).then(() => showToast("info", "Opened in the main window"), () => showToast("error", "Could not open it in the main window"));
+		};
+		const openSide = (event: Event) => { const detail = (event as CustomEvent<OpenSideChatDetail>).detail; if (detail?.parentId === id) setSide(detail.id); };
+		const openDiff = (event: Event) => { const detail = (event as CustomEvent<OpenTurnDiffDetail>).detail; if (detail?.taskId === id) toMain({ pane: "diff", taskId: id, messageId: detail.messageId, ...detail.path ? { path: detail.path } : {} }); };
+		const openFile = (event: Event) => { const detail = (event as CustomEvent<OpenProjectFileDetail>).detail; if (detail?.path) toMain({ pane: "file", taskId: id, projectId: detail.projectId, path: detail.path, ...detail.line ? { line: detail.line } : {} }); };
+		const openPull = (event: Event) => { const detail = (event as CustomEvent<OpenPullRequestDetail>).detail; if (detail) toMain({ pane: "pull", taskId: id, ..."number" in detail ? { number: detail.number } : {} }); };
+		window.addEventListener(OPEN_SIDE_CHAT_EVENT, openSide);
+		window.addEventListener(OPEN_TURN_DIFF_EVENT, openDiff);
+		window.addEventListener(OPEN_PROJECT_FILE_EVENT, openFile);
+		window.addEventListener(OPEN_PULL_REQUEST_EVENT, openPull);
+		return () => { window.removeEventListener(OPEN_SIDE_CHAT_EVENT, openSide); window.removeEventListener(OPEN_TURN_DIFF_EVENT, openDiff); window.removeEventListener(OPEN_PROJECT_FILE_EVENT, openFile); window.removeEventListener(OPEN_PULL_REQUEST_EVENT, openPull); };
+	}, [id]);
+	// As in the app window's pane, a side chat nothing was sent in goes when it closes.
+	const closeSide = () => { if (side) void command({ type: "delete-task", id: side, onlyIfUnused: true }); setSide(undefined); };
+	return { side, closeSide };
+}
+
+/** A popped-out thread's window: a slim title bar and the chat, with its side chat beside it when one is open. */
 export function ThreadWindowShell({ id, errorBanner }: { id: string; errorBanner: React.ReactNode }) {
 	const { overview, ready, mode } = useWorkspace();
+	const { side, closeSide } = usePopoutPane(id);
 	const task = overview.tasks.find(value => value.id === id);
 	const mac = window.phaseoDesktop?.platform === "darwin";
 	useKeybindings();
@@ -34,7 +67,13 @@ export function ThreadWindowShell({ id, errorBanner }: { id: string; errorBanner
 			<IconButton label="Bring back to the main window" onClick={() => threadWindows.bringBack(id)}><AppWindow /></IconButton>
 			{!mac && <WindowControls />}
 		</header>
-		<main className="relative min-h-0 min-w-0 flex-1 bg-background">{task && <ChatView id={id} />}{errorBanner}</main>
+		<div className="relative flex min-h-0 flex-1">
+			<main className="relative min-h-0 min-w-0 flex-1 bg-background">{task && <ChatView id={id} />}{errorBanner}</main>
+			{/* Beside the chat when there is room; over it in a narrow window. */}
+			{task && side && <aside aria-label="Side chat" className="flex w-[45%] max-w-[520px] min-w-[320px] flex-col border-l border-border bg-background max-[760px]:absolute max-[760px]:inset-0 max-[760px]:z-20 max-[760px]:w-full max-[760px]:max-w-none max-[760px]:min-w-0 max-[760px]:border-l-0">
+				<SideChatPane key={side} id={side} onClose={closeSide} />
+			</aside>}
+		</div>
 		<Toaster />
 		<QuitHoldNotice />
 	</div>;

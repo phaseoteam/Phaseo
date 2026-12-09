@@ -121,12 +121,29 @@ export type PhaseoDesktopApi = {
 	setBadge: (count: number, overlay?: string) => Promise<void>;
 };
 
+/**
+ * A right-pane surface a popped-out thread opens in the app window, beside its chat there: a turn's diff, a project
+ * file, or a pull request (no number: the chat's linked list).
+ */
+export type ThreadWindowPane = { pane: "diff"; taskId: string; messageId: string; path?: string } | { pane: "file"; taskId: string; projectId: string; path: string; line?: number } | { pane: "pull"; taskId: string; number?: number };
 /** A page a popped-out thread opens in the app window. */
-export type ThreadWindowPage = { settings: string; projectId?: string } | { usage: string };
+export type ThreadWindowPage = { settings: string; projectId?: string } | { usage: string } | ThreadWindowPane;
+
+function validThreadWindowPane({ pane, taskId, messageId, projectId, path, line, number }: Record<string, unknown>): ThreadWindowPane | undefined {
+	const id = (part: unknown): part is string => typeof part === "string" && part.length > 0 && part.length <= 200;
+	const count = (part: unknown): part is number => typeof part === "number" && Number.isSafeInteger(part) && part > 0;
+	const file = (part: unknown): part is string => typeof part === "string" && part.length > 0 && part.length <= 4096 && !part.includes("\0");
+	if (!id(taskId)) return undefined;
+	if (pane === "diff" && id(messageId)) return { pane, taskId, messageId, ...file(path) ? { path } : {} };
+	if (pane === "file" && id(projectId) && file(path)) return { pane, taskId, projectId, path, ...count(line) ? { line } : {} };
+	if (pane === "pull" && (number === undefined || count(number))) return { pane, taskId, ...count(number) ? { number } : {} };
+	return undefined;
+}
 
 /** Checks a page request from a window: page names are short lowercase words. */
 export function validThreadWindowPage(value: unknown): ThreadWindowPage | undefined {
 	if (!value || typeof value !== "object") return undefined;
+	if ("pane" in value) return validThreadWindowPane(value as Record<string, unknown>);
 	const { settings, usage, projectId } = value as Record<string, unknown>;
 	const name = (part: unknown) => typeof part === "string" && /^[a-z-]{1,40}$/.test(part);
 	if (name(settings)) return { settings: settings as string, ...typeof projectId === "string" && projectId.length > 0 && projectId.length <= 200 ? { projectId } : {} };

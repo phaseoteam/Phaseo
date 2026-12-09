@@ -258,8 +258,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const setCodeView = useCallback((view: CodeView) => { setMode("code"); setCodeViewState(view); }, [setMode, setCodeViewState]);
 	const openFactory = useCallback((route?: FactoryRoute) => { setMode("code"); setCodeViewState("factory"); if (route) setFactoryRoute(route); }, [setMode, setCodeViewState, setFactoryRoute]);
 
-	// A popped-out thread opens Settings and Usage in the app window.
+	// A popped-out thread opens Settings and Usage in the app window (right-pane surfaces go to RightPanel).
 	useEffect(() => popoutThreadId ? undefined : window.phaseoDesktop?.threadWindows?.onOpenPage(page => {
+		if ("pane" in page) return;
 		if ("usage" in page) { openUsage(usageViews.find(view => view === page.usage)); return; }
 		if (page.settings === "project" && page.projectId) setSettingsProjectId(page.projectId);
 		setSettings(page.settings as SettingsPage);

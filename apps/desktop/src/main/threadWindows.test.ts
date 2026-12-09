@@ -181,3 +181,21 @@ describe("threadWindowRequest", () => {
 		expect(openPage).toHaveBeenCalledWith({ usage: "cost" });
 	});
 });
+
+describe("validThreadWindowPage pane requests", () => {
+	it("passes the right-pane surfaces a pop-out hands to the app window", () => {
+		expect(validThreadWindowPage({ pane: "diff", taskId: "t1", messageId: "m1", path: "src/a.ts" })).toEqual({ pane: "diff", taskId: "t1", messageId: "m1", path: "src/a.ts" });
+		expect(validThreadWindowPage({ pane: "diff", taskId: "t1", messageId: "m1" })).toEqual({ pane: "diff", taskId: "t1", messageId: "m1" });
+		expect(validThreadWindowPage({ pane: "file", taskId: "t1", projectId: "p1", path: "README.md", line: 4 })).toEqual({ pane: "file", taskId: "t1", projectId: "p1", path: "README.md", line: 4 });
+		expect(validThreadWindowPage({ pane: "pull", taskId: "t1", number: 12 })).toEqual({ pane: "pull", taskId: "t1", number: 12 });
+		expect(validThreadWindowPage({ pane: "pull", taskId: "t1" })).toEqual({ pane: "pull", taskId: "t1" });
+	});
+	it("refuses malformed ones", () => {
+		for (const value of [
+			{ pane: "terminal", taskId: "t1" }, { pane: "diff", taskId: "", messageId: "m1" }, { pane: "diff", taskId: "t1" },
+			{ pane: "file", taskId: "t1", projectId: "p1" }, { pane: "file", taskId: "t1", path: "a" }, { pane: "pull", taskId: "t1", number: -1 },
+			{ pane: "pull", taskId: "t1", number: 1.5 }, { pane: "diff", taskId: "x".repeat(201), messageId: "m1" },
+		]) expect(validThreadWindowPage(value)).toBeUndefined();
+		expect(validThreadWindowPage({ pane: "file", taskId: "t1", projectId: "p1", path: "a", line: 0 })).toEqual({ pane: "file", taskId: "t1", projectId: "p1", path: "a" });
+	});
+});

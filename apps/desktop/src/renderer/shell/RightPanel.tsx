@@ -14,9 +14,11 @@ import { BrowserSurface } from "../views/BrowserSurface";
 import { createBrowserTab, ensureBrowserTab, closeBrowserTab, confirmCloseBrowserTabs, onBrowserTabOpened, setBrowserTabMuted, useBrowserTab, useBrowserTabs } from "../lib/browserTabs";
 import { pullRequestStatePresentation } from "../views/pullRequests/presentation";
 import { closeTerminal, createTerminal, terminalTitle, terminalsFor, useTerminalSessions } from "../lib/terminalSessions";
-import { OPEN_PROJECT_FILE_EVENT, OPEN_SIDE_CHAT_EVENT, OPEN_TURN_DIFF_EVENT, type OpenProjectFileDetail, type OpenSideChatDetail, type OpenTurnDiffDetail } from "../panels/events";
+import { OPEN_PROJECT_FILE_EVENT, OPEN_SIDE_CHAT_EVENT, OPEN_TURN_DIFF_EVENT, openProjectFile, openTurnDiff, type OpenProjectFileDetail, type OpenSideChatDetail, type OpenTurnDiffDetail } from "../panels/events";
+import { popoutThreadId } from "../lib/threadWindows";
+import type { ThreadWindowPane } from "../../shared/desktop";
 import { SideChatPane } from "../chat/SideChatPane";
-import { OPEN_PULL_REQUEST_EVENT, type OpenPullRequestDetail } from "../views/pullRequests/events";
+import { OPEN_PULL_REQUEST_EVENT, openPullRequest, type OpenPullRequestDetail } from "../views/pullRequests/events";
 import { seedPullRequestTabStatus, usePullRequestTabStatus } from "../views/pullRequests/tabStatus";
 import { useBranchPullRequest } from "../views/pullRequests/useBranchPullRequest";
 import { useProjectRepository } from "../views/pullRequests/useProjectRepository";
@@ -248,6 +250,19 @@ export function RightPanel() {
 		window.addEventListener(OPEN_TURN_DIFF_EVENT, open);
 		return () => window.removeEventListener(OPEN_TURN_DIFF_EVENT, open);
 	});
+	// A popped-out chat has no pane: its diffs, files and pull requests open here, with that chat selected. After the
+	// listeners above, so they hear the request with the chat already selected.
+	const [routed, setRouted] = useState<ThreadWindowPane>();
+	useEffect(() => popoutThreadId ? undefined : window.phaseoDesktop?.threadWindows?.onOpenPage(page => { if ("pane" in page) setRouted(page); }), []);
+	useEffect(() => {
+		if (!routed) return;
+		if (!overview.tasks.some(value => value.id === routed.taskId)) { setRouted(undefined); return; }
+		if (selectedId !== routed.taskId) { select(routed.taskId); return; }
+		setRouted(undefined);
+		if (routed.pane === "diff") openTurnDiff({ taskId: routed.taskId, messageId: routed.messageId, ...routed.path ? { path: routed.path } : {} });
+		else if (routed.pane === "file") openProjectFile({ projectId: routed.projectId, path: routed.path, ...routed.line ? { line: routed.line } : {} });
+		else openPullRequest(routed.number ? { number: routed.number } : { list: true });
+	}, [routed, selectedId]);
 	// Panes open by themselves: the Diff when a turn finishes with changes, a pull request when one is linked. It holds back if you used the pane during the turn.
 	// Layers a stack read finds are not new work, so they do not open the pane.
 	const opened = task?.pullRequests?.filter(link => link.source !== "stack" && link.source !== "stack-dismissed") ?? [];
