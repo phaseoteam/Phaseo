@@ -23,7 +23,7 @@ import { seedPullRequestTabStatus, usePullRequestTabStatus } from "../views/pull
 import { useBranchPullRequest } from "../views/pullRequests/useBranchPullRequest";
 import { useProjectRepository } from "../views/pullRequests/useProjectRepository";
 import { currentPullRequest } from "../../shared/pullRequestStacks";
-import { autoOpenSubagents, isActiveAgent, subagentInputFor, subagentTree } from "../../shared/subagents";
+import { autoOpenSubagents, isActiveAgent, subagentInputFor, subagentTree, type SubagentLook } from "../../shared/subagents";
 import { closePaneTabs, migratePaneState, movePaneTab, openPaneTab, paneKind, paneValue, paneWidths, reopenPaneTab, type PaneKey, type PaneState } from "./paneTabs";
 
 // The diff viewer and editor are large, so they load when first opened.
@@ -285,21 +285,24 @@ export function RightPanel() {
 			void api.task(task.id).then(full => { const checkpoint = full.messages.findLast(message => message.role === "user")?.checkpoint; if (checkpoint?.after && checkpoint.after !== checkpoint.before) show("diff"); }, () => undefined);
 		}
 	});
-	// The Agents tab opens by itself the first time agents start in the chat you're watching: in front when the pane is
-	// closed, behind the open tab otherwise. Once per chat, so closing it sticks.
+	// The Agents tab opens by itself when agents start in the chat you're watching: in front when the pane is closed,
+	// behind the open tab otherwise. Once per batch of agents, so closing it sticks until they have all finished; an
+	// agent that starts needing input brings it to the front regardless.
 	const [agentsOpened, setAgentsOpened] = usePersistedState<string[]>("phaseo.desktop.panes.agentsOpened", []);
 	const activeAgents = selectedId ? subagentTree(overview.tasks, selectedId).filter(({ task }) => isActiveAgent(task)).map(({ task }) => task.id) : [];
-	const agentsKey = activeAgents.join(",");
-	const agentsSeen = useRef<{ id?: string; active?: string[] }>({});
+	const agentsKey = activeAgents.join(","), agentsWaiting = selectedId ? subagentInputFor(overview.tasks, selectedId) : 0;
+	const agentsSeen = useRef<{ id?: string; look?: SubagentLook }>({});
 	useEffect(() => {
-		const before = agentsSeen.current;
-		agentsSeen.current = { id: selectedId, active: activeAgents };
+		const before = agentsSeen.current, look = { active: activeAgents, waiting: agentsWaiting };
+		agentsSeen.current = { id: selectedId, look };
 		if (!autoOpen || !selectedId || settings || before.id !== selectedId) return;
-		if (!autoOpenSubagents(before.active, activeAgents, agentsOpened.includes(selectedId))) return;
+		const action = autoOpenSubagents(before.look, look, agentsOpened.includes(selectedId));
+		if (!action) return;
 		setAgentsOpened(current => [...current.filter(value => value !== selectedId), selectedId].slice(-500));
-		if (!tabs.includes("agents")) show("agents", Boolean(rightPanel && active));
+		if (action === "focus") show("agents");
+		else if (!tabs.includes("agents")) show("agents", Boolean(rightPanel && active));
 		else if (!rightPanel) show("agents");
-	}, [selectedId, agentsKey]);
+	}, [selectedId, agentsKey, agentsWaiting]);
 	// Overflow arrows on the tab strip.
 	useEffect(() => {
 		const element = strip.current;

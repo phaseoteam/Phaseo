@@ -76,13 +76,20 @@ export function stopAllPlan(tree: readonly { task: Lineage; depth: number }[]) {
 	return { ids: tree.filter(({ task }) => active.has(task.id) && !active.has(task.delegation!.parentTaskId!)).map(({ task }) => task.id), count: active.size };
 }
 
+/** One look at a chat's agents: the working ones' ids, and how many below it need input. */
+export type SubagentLook = { active: readonly string[]; waiting: number };
+
 /**
- * Whether the Agents tab should open by itself: an agent started that wasn't working at the last look at this chat.
- * The first look (`previous` undefined) only notes what was there; after it has opened once in a chat it never does
- * again there, so closing it sticks.
+ * Whether the Agents tab should open by itself, comparing this look at a chat with the last one. The first look
+ * (`previous` undefined) only notes what was there. "focus": an agent began needing input, so the tab comes to the
+ * front even if it was closed. "open": an agent started that wasn't working before, once per batch: while agents from
+ * the batch it opened for (`openedBefore`) still work, closing it sticks; a batch started after all of them finished
+ * opens it again.
  */
-export function autoOpenSubagents(previous: readonly string[] | undefined, next: readonly string[], openedBefore: boolean) {
-	if (!previous || openedBefore) return false;
-	const before = new Set(previous);
-	return next.some(id => !before.has(id));
+export function autoOpenSubagents(previous: SubagentLook | undefined, next: SubagentLook, openedBefore: boolean): "open" | "focus" | undefined {
+	if (!previous) return undefined;
+	if (next.waiting > 0 && previous.waiting === 0) return "focus";
+	if (openedBefore && previous.active.length) return undefined;
+	const before = new Set(previous.active);
+	return next.active.some(id => !before.has(id)) ? "open" : undefined;
 }

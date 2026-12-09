@@ -46,15 +46,24 @@ describe("subagents", () => {
 		expect(stopAllPlan(subagentTree(tasks, "other"))).toEqual({ ids: [], count: 0 });
 	});
 
-	it("opens the panel once, when an agent starts while the chat is watched", () => {
+	it("opens the panel once per batch of agents, and in front when one starts needing input", () => {
+		const look = (active: string[], waiting = 0) => ({ active, waiting });
 		// The first look at a chat only sets what was already there.
-		expect(autoOpenSubagents(undefined, ["a"], false)).toBe(false);
-		expect(autoOpenSubagents([], ["a"], false)).toBe(true);
-		expect(autoOpenSubagents(["a"], ["a"], false)).toBe(false);
-		expect(autoOpenSubagents(["a"], ["a", "b"], false)).toBe(true);
-		expect(autoOpenSubagents(["a"], [], false)).toBe(false);
-		// Once opened in a chat it doesn't open again there, closed or not.
-		expect(autoOpenSubagents([], ["a"], true)).toBe(false);
+		expect(autoOpenSubagents(undefined, look(["a"]), false)).toBeUndefined();
+		expect(autoOpenSubagents(undefined, look(["a"], 1), false)).toBeUndefined();
+		expect(autoOpenSubagents(look([]), look(["a"]), false)).toBe("open");
+		expect(autoOpenSubagents(look(["a"]), look(["a"]), false)).toBeUndefined();
+		expect(autoOpenSubagents(look(["a"]), look(["a", "b"]), false)).toBe("open");
+		expect(autoOpenSubagents(look(["a"]), look([]), false)).toBeUndefined();
+		// Once opened for a batch, more agents joining it don't open it again, closed or not.
+		expect(autoOpenSubagents(look(["a"]), look(["a", "b"]), true)).toBeUndefined();
+		// A new batch, after every earlier agent finished, opens it again.
+		expect(autoOpenSubagents(look([]), look(["c"]), true)).toBe("open");
+		// An agent starting to need input brings it to the front, even after it was closed.
+		expect(autoOpenSubagents(look(["a"]), look(["a"], 1), true)).toBe("focus");
+		expect(autoOpenSubagents(look([]), look(["a"], 1), false)).toBe("focus");
+		expect(autoOpenSubagents(look(["a"], 1), look(["a"], 2), true)).toBeUndefined();
+		expect(autoOpenSubagents(look(["a"], 1), look(["a"], 1), true)).toBeUndefined();
 	});
 
 	it("draws tree lines: elbows on last agents, lines that carry on past nested agents to a later sibling", () => {
