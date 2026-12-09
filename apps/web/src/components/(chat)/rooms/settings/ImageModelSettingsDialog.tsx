@@ -172,12 +172,12 @@ export function ImageModelSettingsDialog({
 		? settings.params.svgModel
 		: DEFAULT_SVG_AUTHOR_MODEL;
 	// A saved writer that is no longer offered falls back to the default, so what the
-	// dialog shows is what the room sends.
+	// dialog shows is what the room sends. An empty list means the models haven't loaded.
 	useEffect(() => {
-		if (settings.params.svgModel && settings.params.svgModel !== svgAuthorValue) {
+		if (svgAuthorChoices.length > 0 && settings.params.svgModel && settings.params.svgModel !== svgAuthorValue) {
 			onUpdateParams({ svgModel: svgAuthorValue });
 		}
-	}, [settings.params.svgModel, svgAuthorValue, onUpdateParams]);
+	}, [svgAuthorChoices.length, settings.params.svgModel, svgAuthorValue, onUpdateParams]);
 	const svgAuthorLabel = (id: string) => svgAuthorOptions.find((option) => option.id === id)?.label ?? id;
 	const extra = settings.params.extra ?? {};
 	const setExtra = (name: string, value: ParameterValue | undefined) => {
