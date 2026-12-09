@@ -28,12 +28,14 @@ ALTER TABLE "public"."workspace_settings"
   ADD COLUMN IF NOT EXISTS "privacy_enable_safety_retention" boolean NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS "privacy_zdr_allow_safety_retention" boolean NOT NULL DEFAULT false;
 
-CREATE OR REPLACE FUNCTION private.ensure_workspace_baseline_guardrail(p_workspace_id uuid)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+CREATE OR REPLACE FUNCTION private.ensure_workspace_baseline_guardrail (
+  p_workspace_id uuid
+)
+  RETURNS uuid
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path TO ''
+  AS $function$
 -- The workspace's baseline guardrail, created on first use: an access guardrail holding the
 -- workspace-wide rules the Privacy page edits, assigned to the whole workspace. A new baseline starts
 -- from the workspace_settings privacy and restriction columns (defaults when there is no row), so
@@ -85,12 +87,20 @@ begin
 end;
 $function$;
 
+COMMENT ON FUNCTION "private"."ensure_workspace_baseline_guardrail"(uuid) IS 'Returns the workspace''s baseline guardrail, creating it (from the workspace_settings privacy and restriction columns) and its workspace assignment when missing.';
+
+REVOKE ALL ON FUNCTION "private"."ensure_workspace_baseline_guardrail"(uuid) FROM PUBLIC;
+
+REVOKE ALL ON FUNCTION "private"."ensure_workspace_baseline_guardrail"(uuid) FROM "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."ensure_workspace_baseline_guardrail"(uuid) TO "postgres";
+
 CREATE OR REPLACE FUNCTION private.sync_workspace_baseline_guardrail()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+  RETURNS TRIGGER
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path TO ''
+  AS $function$
 -- Keeps a workspace's baseline guardrail and the privacy and restriction columns of its
 -- workspace_settings row equal, in both directions, while those columns still exist (dropping them is
 -- a later, separately confirmed step). The gateway reads the baseline; older code may still read or
@@ -196,22 +206,30 @@ begin
 end;
 $function$;
 
+COMMENT ON FUNCTION "private"."sync_workspace_baseline_guardrail"() IS 'Keeps the workspace baseline guardrail and the workspace_settings privacy and restriction columns equal in both directions, creating the baseline when older code saves restricting values for a workspace without one.';
+
+REVOKE ALL ON FUNCTION "private"."sync_workspace_baseline_guardrail"() FROM PUBLIC;
+
+REVOKE ALL ON FUNCTION "private"."sync_workspace_baseline_guardrail"() FROM "postgres";
+
+GRANT EXECUTE ON FUNCTION "private"."sync_workspace_baseline_guardrail"() TO "postgres";
+
 -- The workspace_settings trigger fires only for the listed columns, so it is recreated with the new two.
 DROP TRIGGER IF EXISTS sync_workspace_baseline_guardrail ON public.workspace_settings;
 CREATE TRIGGER sync_workspace_baseline_guardrail
-  AFTER INSERT OR UPDATE OF privacy_enable_paid_may_train, privacy_enable_free_may_train, privacy_enable_free_may_publish_prompts,
-    privacy_enable_input_output_logging, privacy_zdr_only, privacy_enable_safety_retention, privacy_zdr_allow_safety_retention,
-    provider_restriction_mode, provider_restriction_provider_ids, provider_restriction_enforce_allowed,
-    model_restriction_mode, model_restriction_model_ids
-  ON public.workspace_settings
-  FOR EACH ROW EXECUTE FUNCTION private.sync_workspace_baseline_guardrail();
+  AFTER INSERT OR UPDATE OF privacy_enable_paid_may_train, privacy_enable_free_may_train, privacy_enable_free_may_publish_prompts, privacy_enable_input_output_logging, privacy_zdr_only, privacy_enable_safety_retention, privacy_zdr_allow_safety_retention, provider_restriction_mode, provider_restriction_provider_ids, provider_restriction_enforce_allowed, model_restriction_mode, model_restriction_model_ids ON public.workspace_settings
+  FOR EACH ROW
+  EXECUTE FUNCTION private.sync_workspace_baseline_guardrail();
 
-CREATE OR REPLACE FUNCTION public.save_workspace_baseline_guardrail(p_workspace_id uuid, p_settings jsonb)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+CREATE OR REPLACE FUNCTION public.save_workspace_baseline_guardrail (
+  p_workspace_id uuid,
+  p_settings     jsonb
+)
+  RETURNS jsonb
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+  SET search_path TO ''
+  AS $function$
 -- Saves the workspace-wide rules (Settings, Privacy and PATCH /v1/control/settings) to the
 -- workspace's baseline guardrail in one transaction, creating the baseline and its workspace
 -- assignment first when the workspace has none. p_settings holds only the columns to change, named as
@@ -271,3 +289,13 @@ begin
   return to_jsonb(v_row);
 end;
 $function$;
+
+COMMENT ON FUNCTION "public"."save_workspace_baseline_guardrail"(uuid, jsonb) IS 'Saves the workspace-wide privacy and restriction rules to the workspace baseline guardrail, creating it (and its workspace assignment) if missing, in one transaction. Mirrored to workspace_settings by a trigger. Service role only.';
+
+GRANT EXECUTE ON FUNCTION "public"."save_workspace_baseline_guardrail"(uuid, jsonb) TO "service_role";
+
+REVOKE ALL ON FUNCTION "public"."save_workspace_baseline_guardrail"(uuid, jsonb) FROM "postgres";
+
+GRANT EXECUTE ON FUNCTION "public"."save_workspace_baseline_guardrail"(uuid, jsonb) TO "postgres";
+
+REVOKE ALL ON FUNCTION "public"."save_workspace_baseline_guardrail"(uuid, jsonb) FROM PUBLIC, "anon", "authenticated";
