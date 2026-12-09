@@ -27,7 +27,7 @@ export function useThreadActions() {
 	const run = (value: Parameters<typeof command>[0]) => command(value);
 	// Parking the open chat opens the next one in the list, or a new chat in the same project.
 	const moveOn = (task: TaskOverview, scope: Scope) => {
-		// A popped-out thread's window closes once its thread is parked.
+		// A popped-out thread's window has nothing to move on to: it stays open (archiving or deleting the thread closes it).
 		if (task.id !== selectedId || popoutThreadId) return;
 		const next = nextAfterParking(codeSections(overview.tasks, overview.projects, scope), task.id);
 		if (next) select(next.id); else { setNewChatProjectId(task.projectId ?? ""); select(undefined); }
