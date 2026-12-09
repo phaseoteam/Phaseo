@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { PhaseoDesktopApi } from "../shared/desktop";
 import type { UsagePeriod } from "../shared/usageLedger";
 
@@ -111,6 +111,7 @@ const desktopApi: PhaseoDesktopApi = {
 		refreshModels: (harness, accountId) => ipcRenderer.invoke("workspace:refresh-models", harness, accountId),
 		onModelsChange: listener => { const subscription = (_event: Electron.IpcRendererEvent, change: Parameters<typeof listener>[0]) => listener(change); ipcRenderer.on("workspace:models-changed", subscription); return () => ipcRenderer.removeListener("workspace:models-changed", subscription); },
 		linkTitle: url => ipcRenderer.invoke("workspace:link-title", url),
+		remoteImage: url => ipcRenderer.invoke("workspace:remote-image", url),
 		openLink: url => ipcRenderer.invoke("workspace:open-link", url),
 		terminals: () => ipcRenderer.invoke("workspace:terminals"),
 		terminal: command => ipcRenderer.invoke("workspace:terminal", command),
@@ -278,6 +279,7 @@ const desktopApi: PhaseoDesktopApi = {
 		return () => ipcRenderer.removeListener("desktop:update-state", subscription);
 	},
 	openExternal: (url) => ipcRenderer.invoke("desktop:open-external", url),
+	pathForFile: file => { try { return webUtils.getPathForFile(file); } catch { return ""; } },
 	setBadge: (count, overlay) => ipcRenderer.invoke("desktop:set-badge", count, overlay),
 };
 

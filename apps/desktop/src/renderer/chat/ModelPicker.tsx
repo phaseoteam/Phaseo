@@ -1,7 +1,7 @@
 import { formatDateParts } from "@phaseo/app-kit/format";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ChevronDown, CircleCheck, Hourglass, LoaderCircle, Rocket, RotateCw, SearchIcon, ShieldCheck, Star, Zap } from "lucide-react";
+import { ChevronDown, CircleCheck, Hourglass, LoaderCircle, Plus, Rocket, RotateCw, SearchIcon, ShieldCheck, Star, Zap } from "lucide-react";
 import { speedColour } from "./speedColour";
 import { runnableHarnesses, type Harness, type ModelOption } from "../../shared/workspace";
 import { usablePhaseoAccounts, useWorkspace } from "../app/workspace";
@@ -138,7 +138,7 @@ export function ModelPicker({ selections, onChange, multiple, disabled, classNam
 	/** Agents the chat's project turns off. */
 	hidden?: readonly Harness[];
 }) {
-	const { overview } = useWorkspace();
+	const { overview, openSettings } = useWorkspace();
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [source, setSource] = useState<Source>("phaseo");
@@ -268,6 +268,8 @@ export function ModelPicker({ selections, onChange, multiple, disabled, classNam
 	const first = selections[0];
 	const openChange = (value: boolean) => { setOpen(value); setQuery(""); if (value) setSource(first ? sourceOf(first.harness) : "phaseo"); };
 	const latestOpen = useRef(openChange); latestOpen.current = openChange;
+	/** The model you want isn't listed: Settings → Accounts connects another agent, API key or sign-in. */
+	const connectProvider = () => { openChange(false); openSettings("accounts"); };
 	useEffect(() => {
 		if (!openEvent || disabled) return;
 		const show = () => latestOpen.current(true);
@@ -309,10 +311,11 @@ export function ModelPicker({ selections, onChange, multiple, disabled, classNam
 					<FilterButton active={filters.new} onClick={() => setFilters(current => ({ ...current, new: !current.new }))}>New</FilterButton>
 				</>}
 				{multiple && <span className="ml-auto text-[11px] text-muted-foreground">{isMac() ? "⌘" : "Ctrl"}-click to compare up to {MAX_COMPARE}</span>}
-				<button type="button" aria-label="Refresh models" title="Refresh models" disabled={refreshing} onClick={() => void refresh()} className={cn("grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60", !multiple && "ml-auto")}><RotateCw className={cn("size-3.5", refreshing && "animate-spin")} /></button>
+				<button type="button" aria-label="Connect a provider" title="Connect a provider or account" onClick={connectProvider} className={cn("grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", !multiple && "ml-auto")}><Plus className="size-3.5" /></button>
+				<button type="button" aria-label="Refresh models" title="Refresh models" disabled={refreshing} onClick={() => void refresh()} className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60"><RotateCw className={cn("size-3.5", refreshing && "animate-spin")} /></button>
 			</div>
 			{!normalized && hiddenNotice && <div className="border-b border-border/70"><AccessNotice>{hiddenNotice}</AccessNotice></div>}
-			{rows.length > 0 && <ScrollArea style={{ height: `min(60vh, 440px, ${virtualizer.getTotalSize() + 12}px)` }} viewportRef={setViewport} viewportClassName="py-1.5 pr-3.5 pl-1.5">
+			{optionCount > 0 && <ScrollArea style={{ height: `min(60vh, 440px, ${virtualizer.getTotalSize() + 12}px)` }} viewportRef={setViewport} viewportClassName="py-1.5 pr-3.5 pl-1.5">
 				<div id="model-picker-list" role="listbox" aria-label="Models" className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
 					{virtualizer.getVirtualItems().map(item => {
 						const row = rows[item.index], highlighted = item.index === activeIndex;
@@ -342,10 +345,10 @@ export function ModelPicker({ selections, onChange, multiple, disabled, classNam
 					})}
 				</div>
 			</ScrollArea>}
-			{!rows.length && !loading.length && !(normalized && hiddenNotice && !elsewhere) && <p className="py-6 text-center text-sm text-muted-foreground">{!harnesses.length ? "Sign in to Phaseo to choose from hundreds of models."
+			{!optionCount && !loading.length && !(normalized && hiddenNotice && !elsewhere) && <p className="py-6 text-center text-sm text-muted-foreground">{!harnesses.length ? "Sign in to Phaseo to choose from hundreds of models."
 				: elsewhere ? <button type="button" onClick={() => setSource(otherSource)} className="font-semibold text-primary hover:underline">{elsewhere} {elsewhere === 1 ? "match" : "matches"} in {sourceNames[otherSource]}</button>
-				: "No models found."}</p>}
-			{normalized && hiddenNotice && !loading.length && <div className={cn(rows.length ? "border-t border-border/70" : "py-3")}><AccessNotice>{hiddenNotice}</AccessNotice></div>}
+				: <>No models found. <button type="button" onClick={connectProvider} className="font-semibold text-primary hover:underline">Connect a provider</button></>}</p>}
+			{normalized && hiddenNotice && !loading.length && <div className={cn(optionCount ? "border-t border-border/70" : "py-3")}><AccessNotice>{hiddenNotice}</AccessNotice></div>}
 			{loading.map(harness => <div key={harness} className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"><LoaderCircle className="size-3.5 animate-spin" />Loading {harnessNames[harness]} models…</div>)}
 			{errors.map(error => <p key={error} className="px-3 py-2 text-xs text-destructive">{error}</p>)}
 			</div>

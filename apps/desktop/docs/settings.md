@@ -115,7 +115,7 @@ Among the defaults: `F6` and `Shift+F6` (also with `Ctrl`/`⌘`) move focus betw
 
 ## Message box
 
-**Settings → General → Message box → Send with** chooses Enter (Shift+Enter adds a line) or Ctrl+Enter / ⌘Enter (Enter adds a line). It is kept on this device. With Enter chosen, `Ctrl+Enter` (`⌘Enter`) while a turn runs sends into that turn instead of queueing. The message box's other keys (send into the running turn, edit the last queued message, send and start a new chat, prompt history and stash) are under **Composer** in Keyboard shortcuts.
+**Settings → General → Message box → Send with** chooses Enter (Shift+Enter adds a line) or Ctrl+Enter / ⌘Enter (Enter adds a line). It is kept on this device. With Enter chosen, `Ctrl+Enter` (`⌘Enter`) while a turn runs sends into that turn instead of queueing. The message box's other keys (send into the running turn, edit the last queued message, send and start a new chat, send and go to the next chat, prompt history and stash) are under **Composer** in Keyboard shortcuts.
 
 ## Chat titles
 

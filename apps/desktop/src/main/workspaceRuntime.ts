@@ -1236,7 +1236,7 @@ export class WorkspaceRuntime {
 		if (this.closing) throw new Error("The workspace is shutting down.");
 		if (command.type === "delete-task") return this.deleteTask(command.id, command.onlyIfUnused === true);
 		if (command.type === "side-chat") {
-			const side = this.store.createSideChat(command.id, command.text);
+			const side = this.store.createSideChat(command.id, command.text, command.title);
 			this.broadcast(); if (side.queue.length) this.start(side.id);
 			return this.store.getOverview();
 		}

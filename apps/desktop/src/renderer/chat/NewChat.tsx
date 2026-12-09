@@ -34,6 +34,7 @@ import { useWorkspacePreferences } from "../lib/workspacePreferences";
 import { newChatDraftEvent, newChatDraftKey, newChatIssueKey, type NewChatIssueLink } from "../lib/newChatDraft";
 import { useWorktreeTarget, WorktreeTargetControls } from "./WorktreeTarget";
 import { OutOfUsageOffer } from "./OutOfUsageOffer";
+import { attachmentLimitBytes, fileMentionLabel, sortDroppedFiles } from "../../shared/attachmentLimits";
 
 // Loaded when first shown: most windows never need it.
 const Welcome = lazy(() => import("../views/Welcome").then(module => ({ default: module.Welcome })));
@@ -211,7 +212,7 @@ export function NewChat() {
 
 	/** A drawn-on image takes the original's place under a new id, so its chips and thumbnail show the drawing. */
 	async function replaceImage(image: Mention, file: File) {
-		if (file.size > 10 * 1024 * 1024) { setError("Attach up to 10 files, each under 10 MB."); return false; }
+		if (file.size > attachmentLimitBytes) { setError(`The drawn-on ${file.name} is larger than 10 MB.`); return false; }
 		const id = crypto.randomUUID();
 		// The original stays while the draft lasts: undo in the message box brings its chip back. Only images whose chips
 		// are in the message are sent, so a kept original costs nothing.
@@ -224,8 +225,13 @@ export function NewChat() {
 		// Images, PDFs and text upload once the chat exists; the main process checks each then.
 		const added = files.filter(file => file.size > 0 || file.type);
 		if (!added.length) return;
-		if (added.some(file => file.size > 10 * 1024 * 1024) || added.length + attached.length > 10) { setError("Attach up to 10 files, each under 10 MB."); return; }
-		const entries = added.map(file => [crypto.randomUUID(), file] as const);
+		// A file over the limit goes in as its path in Code, where the agent reads it from disk.
+		const sorted = sortDroppedFiles(added, code, file => window.phaseoDesktop?.pathForFile?.(file) ?? "");
+		if (sorted.paths.length) editor.insert(sorted.paths.map(path => ({ kind: "file", ref: path, label: fileMentionLabel(path) })));
+		if (sorted.errors.length) setError(sorted.errors.join("\n"));
+		if (!sorted.files.length) return;
+		if (sorted.files.length + attached.length > 10) { setError("Attach up to 10 files."); return; }
+		const entries = sorted.files.map(file => [crypto.randomUUID(), file] as const);
 		setImages(current => ({ ...current, ...Object.fromEntries(entries) }));
 		editor.insert(entries.map(([id, file]) => ({ kind: "image", ref: id, label: file.name })));
 	}

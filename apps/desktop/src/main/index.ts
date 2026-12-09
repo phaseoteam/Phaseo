@@ -1,6 +1,8 @@
 import "./threadPool";
-import { imageMime } from "./attachments";
+import { imageMime, sortChosenAttachments } from "./attachments";
+import { readsLocalFiles } from "../shared/attachmentLimits";
 import { linkTitle } from "./linkTitle";
+import { remoteImage } from "./remoteImage";
 import { KeybindingsFile } from "./keybindingsFile";
 import { browserShortcuts } from "../shared/keybindings";
 import { phaseoProfile, renewPhaseoKey, PHASEO_GATEWAY_ENDPOINT } from "./phaseoOAuth";
@@ -344,6 +346,7 @@ function terminalCommand(command: unknown) {
 	return terminalService.command(command);
 }
 ipcMain.handle("workspace:link-title", (event, value: unknown) => { if (!senderWindow(event) || typeof value !== "string") throw new Error("Invalid link."); return linkTitle(value); });
+ipcMain.handle("workspace:remote-image", (event, value: unknown) => { if (!senderWindow(event) || typeof value !== "string") throw new Error("Invalid image."); return remoteImage(value); });
 ipcMain.handle("workspace:open-link", async (event, value: unknown) => {
 	if (!senderWindow(event) || typeof value !== "string") throw new Error("Invalid link.");
 	const url = new URL(value);
@@ -1254,7 +1257,8 @@ ipcMain.handle("workspace:choose-attachments", async (event, id: unknown) => {
 	if (result.filePaths.length > 10) throw new Error("Choose up to 10 attachments.");
 	if (shutdownStarted) throw new Error("The workspace is shutting down.");
 	const imported = await Promise.allSettled(result.filePaths.map(filename => workspaceRuntime.attachments.import(id, filename)));
-	return { attachments: imported.flatMap(value => value.status === "fulfilled" ? [value.value] : []), errors: imported.flatMap(value => value.status === "rejected" ? [value.reason instanceof Error ? value.reason.message : "Attachment import failed."] : []) };
+	// A file over the limit goes in as its path where the agent can read it from disk (Code and Plan chats).
+	return sortChosenAttachments(imported, readsLocalFiles(workspaceRuntime.store.getTask(id)));
 });
 ipcMain.handle("workspace:mcp-prompt-attachments", async (event, id: unknown, messages: unknown) => {
  if (!senderWindow(event) || typeof id !== "string") throw Error("Invalid prompt attachment request.");
