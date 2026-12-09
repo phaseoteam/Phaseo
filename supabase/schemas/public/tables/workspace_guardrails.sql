@@ -32,6 +32,8 @@ CREATE TABLE "public"."workspace_guardrails" (
   "spend_period"                            text,
   "spend_action"                            text,
   "spend_counting"                          text,
+  "privacy_enable_safety_retention"         boolean                  NOT NULL DEFAULT true,
+  "privacy_zdr_allow_safety_retention"      boolean                  NOT NULL DEFAULT false,
   CONSTRAINT "workspace_guardrails_baseline_kind_check" CHECK (((NOT is_workspace_baseline) OR (kind = 'access'::text))),
   CONSTRAINT "workspace_guardrails_id_workspace_id_key" UNIQUE (id, workspace_id),
   CONSTRAINT "workspace_guardrails_kind_check" CHECK ((kind = ANY (ARRAY['access'::text, 'safety'::text, 'spend'::text, 'rate'::text]))),
@@ -133,6 +135,10 @@ CREATE POLICY "team_guardrails_update_own_team" ON "public"."workspace_guardrail
   WITH CHECK (public.is_workspace_admin(workspace_id));
 
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."workspace_guardrails" TO "anon", "authenticated", "service_role";
+
+COMMENT ON COLUMN "public"."workspace_guardrails"."privacy_enable_safety_retention" IS 'Whether routes whose provider keeps prompts only for safety monitoring (data_policy_tier safety) may be used.';
+
+COMMENT ON COLUMN "public"."workspace_guardrails"."privacy_zdr_allow_safety_retention" IS 'With privacy_zdr_only on, whether safety-retention routes may also be used.';
 
 COMMENT ON COLUMN "public"."workspace_guardrails"."kind" IS 'What the guardrail controls: access (data retention, training, logging, allowed providers and models), safety (prompt injection, sensitive info), spend or rate. One kind per guardrail.';
 

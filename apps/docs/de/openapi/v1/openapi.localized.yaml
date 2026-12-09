@@ -20427,6 +20427,12 @@ components:
         privacy_zdr_only:
           type: boolean
           nullable: true
+        privacy_enable_safety_retention:
+          type: boolean
+          nullable: true
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          nullable: true
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20499,6 +20505,10 @@ components:
         privacy_enable_input_output_logging:
           type: boolean
         privacy_zdr_only:
+          type: boolean
+        privacy_enable_safety_retention:
+          type: boolean
+        privacy_zdr_allow_safety_retention:
           type: boolean
         io_logging_enabled:
           type: boolean
@@ -27432,6 +27442,12 @@ components:
         privacyZdrOnly:
           type: boolean
           nullable: true
+        privacyEnableSafetyRetention:
+          type: boolean
+          nullable: true
+        privacyZdrAllowSafetyRetention:
+          type: boolean
+          nullable: true
         providerRestrictionMode:
           type: string
           enum:
@@ -27517,6 +27533,12 @@ components:
           type: boolean
           nullable: true
         privacy_zdr_only:
+          type: boolean
+          nullable: true
+        privacy_enable_safety_retention:
+          type: boolean
+          nullable: true
+        privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
         provider_restriction_mode:
@@ -27628,6 +27650,12 @@ components:
               type: boolean
               nullable: true
             privacy_zdr_only:
+              type: boolean
+              nullable: true
+            privacy_enable_safety_retention:
+              type: boolean
+              nullable: true
+            privacy_zdr_allow_safety_retention:
               type: boolean
               nullable: true
             provider_restriction_mode:

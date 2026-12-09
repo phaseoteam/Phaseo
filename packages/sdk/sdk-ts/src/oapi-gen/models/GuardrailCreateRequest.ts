@@ -8,6 +8,8 @@ export interface GuardrailCreateRequest {
   privacyEnableFreeMayTrain?: boolean | null;
   privacyEnableInputOutputLogging?: boolean | null;
   privacyEnablePaidMayTrain?: boolean | null;
+  privacyEnableSafetyRetention?: boolean | null;
+  privacyZdrAllowSafetyRetention?: boolean | null;
   privacyZdrOnly?: boolean | null;
   promptInjectionAction?: "flag" | "block";
   promptInjectionEnabled?: boolean;

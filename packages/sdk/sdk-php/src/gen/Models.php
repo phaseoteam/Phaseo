@@ -3372,6 +3372,10 @@ class Guardrail
 	/** @var bool|null */
 	public $privacy_enable_paid_may_train;
 	/** @var bool|null */
+	public $privacy_enable_safety_retention;
+	/** @var bool|null */
+	public $privacy_zdr_allow_safety_retention;
+	/** @var bool|null */
 	public $privacy_zdr_only;
 	/** @var string|null */
 	public $prompt_injection_action;
@@ -3415,6 +3419,10 @@ class GuardrailCreateRequest
 	public $privacyEnableInputOutputLogging;
 	/** @var bool|null */
 	public $privacyEnablePaidMayTrain;
+	/** @var bool|null */
+	public $privacyEnableSafetyRetention;
+	/** @var bool|null */
+	public $privacyZdrAllowSafetyRetention;
 	/** @var bool|null */
 	public $privacyZdrOnly;
 	/** @var string|null */
@@ -3552,6 +3560,10 @@ class GuardrailPolicyInput
 	/** @var bool|null */
 	public $privacyEnablePaidMayTrain;
 	/** @var bool|null */
+	public $privacyEnableSafetyRetention;
+	/** @var bool|null */
+	public $privacyZdrAllowSafetyRetention;
+	/** @var bool|null */
 	public $privacyZdrOnly;
 	/** @var string|null */
 	public $promptInjectionAction;
@@ -3603,6 +3615,10 @@ class GuardrailUpdateRequest
 	public $privacyEnableInputOutputLogging;
 	/** @var bool|null */
 	public $privacyEnablePaidMayTrain;
+	/** @var bool|null */
+	public $privacyEnableSafetyRetention;
+	/** @var bool|null */
+	public $privacyZdrAllowSafetyRetention;
 	/** @var bool|null */
 	public $privacyZdrOnly;
 	/** @var string|null */
@@ -8618,6 +8634,10 @@ class WorkspaceSettings
 	/** @var bool|null */
 	public $privacy_enable_paid_may_train;
 	/** @var bool|null */
+	public $privacy_enable_safety_retention;
+	/** @var bool|null */
+	public $privacy_zdr_allow_safety_retention;
+	/** @var bool|null */
 	public $privacy_zdr_only;
 	/** @var bool|null */
 	public $provider_restriction_enforce_allowed;
@@ -8671,6 +8691,10 @@ class WorkspaceSettingsUpdateRequest
 	public $privacy_enable_input_output_logging;
 	/** @var bool|null */
 	public $privacy_enable_paid_may_train;
+	/** @var bool|null */
+	public $privacy_enable_safety_retention;
+	/** @var bool|null */
+	public $privacy_zdr_allow_safety_retention;
 	/** @var bool|null */
 	public $privacy_zdr_only;
 	/** @var bool|null */
