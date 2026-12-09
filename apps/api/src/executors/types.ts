@@ -212,3 +212,37 @@ export type ExecutorResult = ExecutorCompletedResult | ExecutorStreamingResult;
 export type { ProviderReceiptCheck };
 
 export type ProviderExecutor = (args: ExecutorExecuteArgs) => Promise<ExecutorResult>;
+
+/** State of a provider's own image job. */
+export type ImageJobState = "queued" | "in_progress" | "completed" | "failed";
+
+export type ImageJobPollResult = {
+	status: ImageJobState;
+	/** Completed jobs: the provider's images, passed through as returned. */
+	data?: Array<{ url?: string | null; b64Json?: string | null; revisedPrompt?: string | null }>;
+	/** Completed jobs: billing meters, as the synchronous executor reports them. */
+	usage?: Record<string, number>;
+	/** Failed jobs: a safe error for the caller. */
+	error?: { code: string; message: string };
+};
+
+/**
+ * Optional capability: a provider that runs image generation as its own asynchronous job.
+ * `submit` is a ProviderExecutor that only submits. On success it returns a completed
+ * result whose `ir.nativeId` is the provider's job id and whose bill is zero; the job
+ * is billed when it completes. `poll` reads the job once.
+ */
+export type ImageJobExecutor = {
+	/** Provider model slugs that can run as jobs. */
+	models: readonly string[];
+	submit: ProviderExecutor;
+	poll: (args: {
+		nativeId: string;
+		providerModelSlug: string | null;
+		/** The credential the job was submitted with. */
+		key: string;
+		fetchImpl?: typeof fetch;
+	}) => Promise<ImageJobPollResult>;
+	/** The gateway's managed key for this provider. */
+	gatewayKey: () => string | undefined;
+};

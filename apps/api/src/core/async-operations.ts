@@ -1,10 +1,10 @@
 // Purpose: Persist async operation ownership and billing metadata.
-// Why: Long-running jobs (video/batch) need team-scoped lookup across requests.
+// Why: Long-running jobs (video/batch/music/image) need team-scoped lookup across requests.
 // How: Store operation records in Supabase with team+kind+internalId identity.
 
 import { getSupabaseAdmin } from "@/runtime/env";
 
-export type AsyncOperationKind = "video" | "batch" | "music";
+export type AsyncOperationKind = "video" | "batch" | "music" | "image";
 const ASYNC_OPERATION_L1_TTL_MS = 1_000;
 
 export type AsyncOperationRecord = {

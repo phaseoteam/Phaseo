@@ -20,7 +20,7 @@ CREATE TABLE "public"."gateway_async_operations" (
   "reconcile_locked_by"  text,
   "last_reconcile_error" text,
   CONSTRAINT "gateway_async_operations_app_id_fkey" FOREIGN KEY (app_id) REFERENCES public.api_apps(id) ON DELETE SET NULL,
-  CONSTRAINT "gateway_async_operations_kind_check" CHECK ((kind = ANY (ARRAY['video'::text, 'batch'::text, 'music'::text]))),
+  CONSTRAINT "gateway_async_operations_kind_check" CHECK ((kind = ANY (ARRAY['video'::text, 'batch'::text, 'music'::text, 'image'::text]))),
   CONSTRAINT "gateway_async_operations_pkey" PRIMARY KEY (id),
   CONSTRAINT "gateway_async_operations_workspace_kind_internal_unique" UNIQUE (workspace_id, kind, internal_id),
   CONSTRAINT "gateway_async_operations_workspace_id_fkey" FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id) ON DELETE CASCADE

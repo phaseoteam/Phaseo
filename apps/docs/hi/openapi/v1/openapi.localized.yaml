@@ -1957,6 +1957,61 @@ paths:
             text/event-stream:
               schema:
                 type: string
+  /images/jobs:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: createImageJob
+      summary: इमेज जॉब बनाएँ
+      description: बीटा। इमेज जनरेशन को ऐसे प्रदाता पर जॉब के रूप में शुरू करता है जो इमेज जनरेशन को अपने जॉब के रूप में चलाता है, और तुरंत जवाब देता है। बॉडी POST /images/generations जैसी ही है, स्ट्रीमिंग के बिना। केवल सूचीबद्ध मॉडल जॉब सपोर्ट करते हैं; बाकी मॉडल 400 लौटाते हैं। परिणाम के लिए लौटाए गए polling_url को पोल करें।
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImagesGenerationRequest'
+      responses:
+        '202':
+          description: इमेज जॉब बनाया गया
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageJob'
+        '400':
+          description: अमान्य अनुरोध
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /images/jobs/{job_id}:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getImageJob
+      summary: इमेज जॉब प्राप्त करें
+      description: बीटा। POST /images/jobs से बनाया गया इमेज जॉब लौटाता है। हर पोल जॉब को उसके प्रदाता से जाँचता है। पूरा हुआ जॉब प्रदाता की इमेज के साथ data, usage और cost लौटाता है, और उसका बिल एक बार बनता है। विफल जॉब error लौटाता है।
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          description: POST /images/jobs द्वारा लौटाई गई इमेज जॉब ID।
+          schema:
+            type: string
+      responses:
+        '200':
+          description: इमेज जॉब
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageJob'
+        '404':
+          description: इमेज जॉब नहीं मिला
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /images/models:
     get:
       tags:
@@ -16124,6 +16179,63 @@ components:
           type: string
         revised_prompt:
           type: string
+    ImageJob:
+      type: object
+      required:
+        - id
+        - object
+        - status
+        - created_at
+        - polling_url
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+            - image.job
+        status:
+          type: string
+          enum:
+            - queued
+            - in_progress
+            - completed
+            - failed
+        model:
+          type: string
+          nullable: true
+        created_at:
+          type: integer
+        completed_at:
+          type: integer
+          nullable: true
+        polling_url:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Image'
+        usage:
+          type: object
+          nullable: true
+          additionalProperties: true
+        cost:
+          type: object
+          nullable: true
+          properties:
+            total_nanos:
+              type: integer
+            total_usd:
+              type: string
+            currency:
+              type: string
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
     ImagesEditRequest:
       type: object
       required:

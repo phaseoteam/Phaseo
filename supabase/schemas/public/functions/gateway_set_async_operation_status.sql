@@ -13,7 +13,7 @@ CREATE OR REPLACE FUNCTION public.gateway_set_async_operation_status (
   SET search_path TO ''
   AS $function$
 begin
-  if p_kind not in ('video', 'batch') then
+  if p_kind not in ('video', 'batch', 'image') then
     raise exception 'invalid async operation kind';
   end if;
 

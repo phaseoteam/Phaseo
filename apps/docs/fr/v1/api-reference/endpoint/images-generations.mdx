@@ -4,3 +4,39 @@ sidebarTitle: "Générer une image"
 openapi: "/fr/openapi/v1/openapi.localized.yaml POST /images/generations"
 ---
 Crée une ou plusieurs images à partir d’une consigne textuelle.
+
+## Exécuter en tant que tâche (Bêta)
+
+Les tâches d’image sont en [Bêta](../../developers/feature-maturity.mdx). Certains fournisseurs d’images exécutent la génération comme leur propre tâche. Pour un modèle servi par l’un d’eux, envoyez le même corps JSON à `POST /v1/images/jobs` au lieu de garder une requête ouverte. Il effectue les mêmes vérifications que ce endpoint (authentification, validation, guardrails, tarifs et votre solde), soumet la tâche au fournisseur et renvoie `202`.
+
+```bash
+curl https://api.phaseo.app/v1/images/jobs \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "tencent/hy-image-v3.5-preview", "prompt": "A lighthouse at dusk"}'
+```
+
+```json
+{
+  "id": "imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha",
+  "object": "image.job",
+  "status": "queued",
+  "model": "tencent/hy-image-v3.5-preview",
+  "created_at": 1765190000,
+  "polling_url": "https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha"
+}
+```
+
+```bash
+# Interrogez jusqu’à ce que status soit completed ou failed
+curl https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+Interrogez `GET /v1/images/jobs/{id}` jusqu’à ce que `status` soit `completed` ou `failed`. Chaque interrogation vérifie la tâche auprès de son fournisseur. Une tâche terminée renvoie `data` avec les images du fournisseur telles qu’il les a renvoyées (`url` ou `b64_json`), ainsi que `usage` et `cost`. Une tâche en échec renvoie `error`. La tâche est facturée une fois, lorsqu’elle se termine.
+
+- Seuls les modèles indiqués peuvent s’exécuter en tâche. Aujourd’hui, il s’agit de `tencent/hy-image-v3.5-preview`. Les autres modèles renvoient `400` (`unsupported_model_or_endpoint`).
+- Les URL des images sont hébergées par le fournisseur et peuvent expirer. Téléchargez les images peu après la fin de la tâche.
+- Les requêtes avec conservation zéro des données renvoient `400`.
+- Les tâches ne sont pas diffusées en streaming : `stream` et `partial_images` sont refusés. Les modifications d’image avec envoi de fichiers ne peuvent pas s’exécuter en tâche.
+- Pour suivre une tâche sans l’interroger, ouvrez `wss://api.phaseo.app/v1/async/image/{id}/ws`. Il envoie le même corps que l’URL d’interrogation chaque fois que la tâche change.

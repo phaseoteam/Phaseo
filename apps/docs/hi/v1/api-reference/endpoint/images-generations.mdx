@@ -4,3 +4,39 @@ sidebarTitle: "छवि जनरेट करें"
 openapi: "/hi/openapi/v1/openapi.localized.yaml POST /images/generations"
 ---
 टेक्स्ट प्रॉम्प्ट से एक या अधिक छवियां बनाता है।
+
+## जॉब के रूप में चलाएँ (बीटा)
+
+इमेज जॉब [बीटा](../../developers/feature-maturity.mdx) में हैं। कुछ इमेज प्रदाता जनरेशन को अपने जॉब के रूप में चलाते हैं। ऐसे किसी प्रदाता के मॉडल के लिए, अनुरोध खुला रखने के बजाय वही JSON बॉडी `POST /v1/images/jobs` पर भेजें। यह इस एंडपॉइंट जैसी ही जाँचें करता है (प्रमाणीकरण, सत्यापन, गार्डरेल, मूल्य और आपका बैलेंस), जॉब प्रदाता को भेजता है और `202` लौटाता है।
+
+```bash
+curl https://api.phaseo.app/v1/images/jobs \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "tencent/hy-image-v3.5-preview", "prompt": "A lighthouse at dusk"}'
+```
+
+```json
+{
+  "id": "imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha",
+  "object": "image.job",
+  "status": "queued",
+  "model": "tencent/hy-image-v3.5-preview",
+  "created_at": 1765190000,
+  "polling_url": "https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha"
+}
+```
+
+```bash
+# status के completed या failed होने तक पोल करें
+curl https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+`GET /v1/images/jobs/{id}` को तब तक पोल करें जब तक `status` `completed` या `failed` न हो जाए। हर पोल जॉब को उसके प्रदाता से जाँचता है। पूरा हुआ जॉब `data` में प्रदाता की इमेज वैसे ही लौटाता है जैसे प्रदाता ने लौटाईं (`url` या `b64_json`), साथ में `usage` और `cost`। विफल जॉब `error` लौटाता है। जॉब का बिल एक बार बनता है, जब वह पूरा होता है।
+
+- केवल सूचीबद्ध मॉडल जॉब के रूप में चल सकते हैं। अभी यह `tencent/hy-image-v3.5-preview` है। अन्य मॉडल `400` (`unsupported_model_or_endpoint`) लौटाते हैं।
+- इमेज URL प्रदाता होस्ट करता है और वे समाप्त हो सकते हैं। जॉब पूरा होने के कुछ समय बाद तक इमेज डाउनलोड कर लें।
+- ज़ीरो डेटा रिटेंशन वाले अनुरोध `400` लौटाते हैं।
+- जॉब स्ट्रीम नहीं होते, इसलिए `stream` और `partial_images` अस्वीकार किए जाते हैं। फ़ाइल अपलोड वाले इमेज एडिट जॉब के रूप में नहीं चल सकते।
+- पोल किए बिना जॉब पर नज़र रखने के लिए `wss://api.phaseo.app/v1/async/image/{id}/ws` खोलें। जॉब बदलने पर यह हर बार पोलिंग URL वाली बॉडी भेजता है।

@@ -6,3 +6,38 @@ openapi: "/openapi/v1/openapi.yaml POST /images/generations"
 ---
 Creates one or more images from a text prompt.
 
+## Run as a job (Beta)
+
+Image jobs are in [Beta](../../developers/feature-maturity.mdx). Some image providers run generation as their own job. For a model served by one of them, send the same JSON body to `POST /v1/images/jobs` instead of holding a request open. It runs the same checks as this endpoint (authentication, validation, guardrails, pricing and your balance), submits the job to the provider and returns `202`.
+
+```bash
+curl https://api.phaseo.app/v1/images/jobs \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "tencent/hy-image-v3.5-preview", "prompt": "A lighthouse at dusk"}'
+```
+
+```json
+{
+  "id": "imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha",
+  "object": "image.job",
+  "status": "queued",
+  "model": "tencent/hy-image-v3.5-preview",
+  "created_at": 1765190000,
+  "polling_url": "https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha"
+}
+```
+
+```bash
+# Poll until status is completed or failed
+curl https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+Poll `GET /v1/images/jobs/{id}` until `status` is `completed` or `failed`. Each poll checks the job with its provider. A completed job returns `data` with the provider's images as it returned them (`url` or `b64_json`), plus `usage` and `cost`. A failed job returns `error`. The job is billed once, when it completes.
+
+- Only listed models can run as jobs. Today that is `tencent/hy-image-v3.5-preview`. Other models return `400` (`unsupported_model_or_endpoint`).
+- Image URLs are hosted by the provider and can expire. Download the images soon after the job completes.
+- Requests with zero data retention return `400`.
+- Jobs don't stream, so `stream` and `partial_images` are rejected. Image edits with file uploads can't run as jobs.
+- To follow a job without polling, open `wss://api.phaseo.app/v1/async/image/{id}/ws`. It sends the polling URL's body each time the job changes.

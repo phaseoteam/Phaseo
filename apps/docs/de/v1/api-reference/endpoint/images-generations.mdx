@@ -4,3 +4,39 @@ sidebarTitle: "Bild generieren"
 openapi: "/de/openapi/v1/openapi.localized.yaml POST /images/generations"
 ---
 Erstellt ein oder mehrere Bilder aus einer Texteingabe.
+
+## Als Auftrag ausführen (Beta)
+
+Bildaufträge sind in der [Beta](../../developers/feature-maturity.mdx). Manche Bildanbieter führen die Generierung als eigenen Auftrag aus. Für ein Modell, das einer dieser Anbieter bereitstellt, sende denselben JSON-Body an `POST /v1/images/jobs`, statt eine Anfrage offen zu halten. Der Endpunkt führt dieselben Prüfungen wie dieser aus (Authentifizierung, Validierung, Guardrails, Preise und dein Guthaben), übergibt den Auftrag an den Anbieter und gibt `202` zurück.
+
+```bash
+curl https://api.phaseo.app/v1/images/jobs \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "tencent/hy-image-v3.5-preview", "prompt": "A lighthouse at dusk"}'
+```
+
+```json
+{
+  "id": "imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha",
+  "object": "image.job",
+  "status": "queued",
+  "model": "tencent/hy-image-v3.5-preview",
+  "created_at": 1765190000,
+  "polling_url": "https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha"
+}
+```
+
+```bash
+# Abfragen, bis status completed oder failed ist
+curl https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+Frage `GET /v1/images/jobs/{id}` ab, bis `status` den Wert `completed` oder `failed` hat. Jede Abfrage prüft den Auftrag beim Anbieter. Ein abgeschlossener Auftrag gibt `data` mit den Bildern des Anbieters so zurück, wie er sie geliefert hat (`url` oder `b64_json`), dazu `usage` und `cost`. Ein fehlgeschlagener Auftrag gibt `error` zurück. Der Auftrag wird einmal abgerechnet, wenn er abgeschlossen ist.
+
+- Nur aufgeführte Modelle können als Auftrag laufen. Derzeit ist das `tencent/hy-image-v3.5-preview`. Andere Modelle geben `400` zurück (`unsupported_model_or_endpoint`).
+- Bild-URLs werden vom Anbieter gehostet und können ablaufen. Lade die Bilder bald nach Abschluss des Auftrags herunter.
+- Anfragen mit Zero Data Retention geben `400` zurück.
+- Aufträge streamen nicht, daher werden `stream` und `partial_images` abgelehnt. Bildbearbeitungen mit Datei-Uploads können nicht als Auftrag laufen.
+- Um einen Auftrag ohne Abfragen zu verfolgen, öffne `wss://api.phaseo.app/v1/async/image/{id}/ws`. Er sendet bei jeder Änderung des Auftrags denselben Body wie die Abfrage-URL.

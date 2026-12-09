@@ -854,6 +854,11 @@ export type PipelineContext = {
      */
     zeroDataRetention?: boolean;
     /**
+     * POST /v1/images/jobs (Beta): route only to providers that run the generation as
+     * their own job, and submit it there without waiting for the image.
+     */
+    imageJob?: boolean;
+    /**
      * The request's own limits on where its content may go (requestDataLimits),
      * read before a provider-qualified model pins its provider, for other gateway
      * requests that send the same content (request classifiers).

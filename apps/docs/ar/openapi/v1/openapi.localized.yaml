@@ -1957,6 +1957,61 @@ paths:
             text/event-stream:
               schema:
                 type: string
+  /images/jobs:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: createImageJob
+      summary: إنشاء مهمة صورة
+      description: تجريبي. يبدأ توليد صورة كمهمة لدى مزوّد يشغّل توليد الصور كمهمة خاصة به، ويستجيب فورًا. جسم الطلب هو نفسه في POST /images/generations، بدون بث. لا تدعم المهام إلا النماذج المدرجة؛ وتُعيد النماذج الأخرى 400. استطلع polling_url المُعاد للحصول على النتيجة.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImagesGenerationRequest'
+      responses:
+        '202':
+          description: تم إنشاء مهمة الصورة
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageJob'
+        '400':
+          description: طلب غير صالح
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /images/jobs/{job_id}:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getImageJob
+      summary: الحصول على مهمة صورة
+      description: تجريبي. يُعيد مهمة صورة أُنشئت باستخدام POST /images/jobs. يتحقق كل استطلاع من المهمة لدى مزوّدها. تُعيد المهمة المكتملة data مع صور المزوّد وusage وcost، وتُحتسب تكلفتها مرة واحدة. وتُعيد المهمة الفاشلة error.
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          description: معرّف مهمة الصورة الذي يُعيده POST /images/jobs.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: مهمة صورة
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageJob'
+        '404':
+          description: لم يتم العثور على مهمة الصورة
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /images/models:
     get:
       tags:
@@ -16124,6 +16179,63 @@ components:
           type: string
         revised_prompt:
           type: string
+    ImageJob:
+      type: object
+      required:
+        - id
+        - object
+        - status
+        - created_at
+        - polling_url
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+            - image.job
+        status:
+          type: string
+          enum:
+            - queued
+            - in_progress
+            - completed
+            - failed
+        model:
+          type: string
+          nullable: true
+        created_at:
+          type: integer
+        completed_at:
+          type: integer
+          nullable: true
+        polling_url:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Image'
+        usage:
+          type: object
+          nullable: true
+          additionalProperties: true
+        cost:
+          type: object
+          nullable: true
+          properties:
+            total_nanos:
+              type: integer
+            total_usd:
+              type: string
+            currency:
+              type: string
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
     ImagesEditRequest:
       type: object
       required:

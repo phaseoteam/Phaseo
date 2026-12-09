@@ -4,3 +4,39 @@ sidebarTitle: "画像を生成"
 openapi: "/ja/openapi/v1/openapi.localized.yaml POST /images/generations"
 ---
 テキストプロンプトから1つ以上の画像を生成します。
+
+## ジョブとして実行する（ベータ）
+
+画像ジョブは[ベータ](../../developers/feature-maturity.mdx)です。画像プロバイダーの中には、生成を独自のジョブとして実行するものがあります。そうしたプロバイダーが提供するモデルでは、リクエストを開いたままにせず、同じ JSON 本文を `POST /v1/images/jobs` に送信できます。このエンドポイントと同じチェック（認証、検証、ガードレール、料金、残高）を行い、ジョブをプロバイダーに送信して `202` を返します。
+
+```bash
+curl https://api.phaseo.app/v1/images/jobs \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "tencent/hy-image-v3.5-preview", "prompt": "A lighthouse at dusk"}'
+```
+
+```json
+{
+  "id": "imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha",
+  "object": "image.job",
+  "status": "queued",
+  "model": "tencent/hy-image-v3.5-preview",
+  "created_at": 1765190000,
+  "polling_url": "https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha"
+}
+```
+
+```bash
+# status が completed または failed になるまでポーリング
+curl https://api.phaseo.app/v1/images/jobs/imgjob_01kc2x8m0v4c9t6qz3n5d7r1ha \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+`status` が `completed` または `failed` になるまで `GET /v1/images/jobs/{id}` をポーリングします。ポーリングのたびにプロバイダーでジョブを確認します。完了したジョブは、プロバイダーが返したままの画像（`url` または `b64_json`）を含む `data` と、`usage`、`cost` を返します。失敗したジョブは `error` を返します。課金はジョブの完了時に一度だけ行われます。
+
+- ジョブとして実行できるのは一覧にあるモデルだけです。現在は `tencent/hy-image-v3.5-preview` です。その他のモデルは `400`（`unsupported_model_or_endpoint`）を返します。
+- 画像 URL はプロバイダーがホストしており、期限切れになることがあります。ジョブの完了後、早めに画像をダウンロードしてください。
+- データ保持ゼロのリクエストは `400` を返します。
+- ジョブはストリーミングしないため、`stream` と `partial_images` は拒否されます。ファイルをアップロードする画像編集はジョブとして実行できません。
+- ポーリングせずにジョブを追跡するには、`wss://api.phaseo.app/v1/async/image/{id}/ws` を開きます。ジョブが変わるたびに、ポーリング URL と同じ本文を送信します。

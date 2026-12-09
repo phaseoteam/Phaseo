@@ -57,29 +57,36 @@ function jsonResponse(body: unknown, status: number): Response {
 	});
 }
 
-export async function executeGmiQueueRequest(
-	args: ExecutorExecuteArgs,
-	model: string,
-	payload: Record<string, unknown>,
-): Promise<GmiQueueResult> {
-	const keyInfo = resolveProviderKey(
+function resolveGmiKey(args: ExecutorExecuteArgs) {
+	return resolveProviderKey(
 		{ providerId: args.providerId, byokMeta: args.byokMeta, forceGatewayKey: args.meta.forceGatewayKey },
 		() => readFirstBinding(GMI_CLOUD_API_KEY_ENVS),
 	);
-	const headers = {
-		Authorization: `Bearer ${keyInfo.key}`,
-		"Content-Type": "application/json",
-		...(args.meta.testId ? { "x-test-id": args.meta.testId } : {}),
-	};
-	const body = JSON.stringify({ model, payload });
+}
+
+export type GmiQueueSubmitResult = GmiQueueResult & { status: string };
+
+/** Submits to GMI's request queue and returns once the request is accepted, without waiting for it. */
+export async function submitGmiQueueRequest(
+	args: ExecutorExecuteArgs,
+	model: string,
+	payload: Record<string, unknown>,
+): Promise<GmiQueueSubmitResult> {
+	const keyInfo = resolveGmiKey(args);
 	const submitResponse = await fetchUpstream(args, `${queueBaseUrl()}${QUEUE_PATH}`, {
 		method: "POST",
-		headers,
-		body,
+		headers: {
+			Authorization: `Bearer ${keyInfo.key}`,
+			"Content-Type": "application/json",
+			...(args.meta.testId ? { "x-test-id": args.meta.testId } : {}),
+		},
+		body: JSON.stringify({ model, payload }),
 	});
 	const submitJson = await submitResponse.clone().json().catch(() => ({}));
-	if (!submitResponse.ok) return { requestId: requestIdFrom(submitJson) ?? "", response: submitResponse, json: submitJson, accepted: false };
-
+	const status = queueStatus(submitJson);
+	if (!submitResponse.ok) {
+		return { requestId: requestIdFrom(submitJson) ?? "", response: submitResponse, json: submitJson, accepted: false, status };
+	}
 	const requestId = requestIdFrom(submitJson);
 	if (!requestId) {
 		return {
@@ -87,8 +94,52 @@ export async function executeGmiQueueRequest(
 			response: jsonResponse({ error: "gmicloud_request_id_missing", upstream: submitJson }, 502),
 			json: submitJson,
 			accepted: true,
+			status,
 		};
 	}
+	return { requestId, response: submitResponse, json: submitJson, accepted: true, status };
+}
+
+export type GmiQueueState = "queued" | "in_progress" | "completed" | "failed";
+
+/** Maps a GMI request-queue status to a job state. */
+export function gmiQueueState(json: unknown): GmiQueueState {
+	const status = queueStatus(json);
+	if (isSuccess(status)) return "completed";
+	if (isFailure(status)) return "failed";
+	if (["processing", "running", "in_progress", "dispatched"].includes(status)) return "in_progress";
+	return "queued";
+}
+
+/** One status read of a queued GMI request. */
+export async function fetchGmiQueueRequest(
+	key: string,
+	requestId: string,
+	fetchImpl: typeof fetch = globalThis.fetch,
+): Promise<{ response: Response; json: any }> {
+	const response = await fetchImpl(`${queueBaseUrl()}${QUEUE_PATH}/${encodeURIComponent(requestId)}`, {
+		headers: { Authorization: `Bearer ${key}` },
+	});
+	const json = await response.clone().json().catch(() => ({}));
+	return { response, json };
+}
+
+/** The gateway's own GMI key. */
+export function gmiGatewayKey(): string | undefined {
+	return readFirstBinding(GMI_CLOUD_API_KEY_ENVS);
+}
+
+export async function executeGmiQueueRequest(
+	args: ExecutorExecuteArgs,
+	model: string,
+	payload: Record<string, unknown>,
+): Promise<GmiQueueResult> {
+	const keyInfo = resolveGmiKey(args);
+	const submitted = await submitGmiQueueRequest(args, model, payload);
+	if (!submitted.accepted || !submitted.requestId) {
+		return { requestId: submitted.requestId, response: submitted.response, json: submitted.json, accepted: submitted.accepted };
+	}
+	const { requestId, response: submitResponse, json: submitJson } = submitted;
 
 	let latestResponse = submitResponse;
 	let latestJson = submitJson;
@@ -149,10 +200,7 @@ export function extractQueueOutcome(json: any): any {
 }
 
 export function queueKeyMeta(args: ExecutorExecuteArgs): { source: "gateway" | "byok"; byokId: string | null } {
-	const keyInfo = resolveProviderKey(
-		{ providerId: args.providerId, byokMeta: args.byokMeta, forceGatewayKey: args.meta.forceGatewayKey },
-		() => readFirstBinding(GMI_CLOUD_API_KEY_ENVS),
-	);
+	const keyInfo = resolveGmiKey(args);
 	return { source: keyInfo.source, byokId: keyInfo.byokId };
 }
 
