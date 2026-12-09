@@ -25,7 +25,8 @@ Une requête peut être soumise à plusieurs garde-fous : celui de l’espace de
 
 - Un modèle ou un fournisseur doit être autorisé par chaque garde-fou qui a une liste d’autorisation.
 - Les listes de blocage s’additionnent.
-- Le ZDR (Zero Data Retention) est exigé dès qu’un garde-fou l’exige, et l’entraînement ou la journalisation ne sont autorisés que si tous les garde-fous les autorisent.
+- Le ZDR (Zero Data Retention) est exigé dès qu’un garde-fou l’exige, et l’entraînement, la journalisation ou la conservation de sécurité ne sont autorisés que si tous les garde-fous les autorisent.
+- La conservation de sécurité concerne les fournisseurs qui conservent les prompts uniquement pour des contrôles d’abus et de sécurité, pendant une durée indiquée, sans jamais s’en servir pour l’entraînement. Elle est autorisée par défaut et a son propre paramètre : désactiver la journalisation des prompts n’exclut donc pas ces fournisseurs. Avec le ZDR exigé, ils sont exclus, sauf si chaque garde-fou qui exige le ZDR autorise aussi la conservation de sécurité.
 - Les contrôles d’injection de prompt et d’informations sensibles appliquent l’action la plus forte : **Bloquer**, puis **Masquer**, puis **Signaler**.
 
 ## Déployer le garde-fou
@@ -41,7 +42,7 @@ Définissez l’accès aux routes avant les contrôles de contenu :
 | --- | --- |
 | **Mode fournisseur** | Autoriser tout fournisseurs, Autoriser uniquement les fournisseurs sélectionnés, ou Autoriser tous sauf les fournisseurs sélectionnés |
 | **Mode modèle** | Autoriser tous les modèles, ou Autoriser uniquement les fournisseurs sélectionnés modèles (appliqué après le filtrage des fournisseurs) |
-| **Données traitement** | ZDR uniquement, et si les endpoints gratuits ou payants susceptibles d’entraîner des modèles sur les entrées restent éligibles |
+| **Données traitement** | ZDR uniquement (en autorisant éventuellement la conservation de sécurité), journalisation des prompts, conservation de sécurité, et si les endpoints gratuits ou payants susceptibles d’entraîner des modèles sur les entrées restent éligibles |
 
 Une première règle courante bloque les fournisseurs peu fiables et n’autorise que les modèles de production exacts que la clé doit atteindre. Utilisez l’aperçu pour vérifier quels fournisseurs et modèles restent routables, et si **Autoriser uniquement** est plus restrictif que prévu.
 

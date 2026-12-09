@@ -1453,7 +1453,7 @@
 		"availabilityDataPolicyUnverified": "The data policy is not confirmed.",
 		"availabilityExcludedModelAllowlist": "The model is outside this guardrail’s model allowlist.",
 		"availabilityExcludedModelBlocklist": "The model is excluded by this guardrail’s model blocklist.",
-		"availabilityLoggingDisabled": "Prompt or output retention is not allowed.",
+		"availabilityLoggingDisabled": "Providers that keep prompt logs are not allowed.",
 		"availabilitySafetyRetentionDisabled": "Providers that keep prompts for safety checks are not allowed.",
 		"availabilityNoModelAllowlistSelection": "No models are selected in the guardrail allowlist.",
 		"availabilityNoProviderMatches": "No provider meets every active rule.",

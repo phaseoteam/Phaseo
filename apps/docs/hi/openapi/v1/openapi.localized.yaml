@@ -20430,9 +20430,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: क्या ऐसे रूट इस्तेमाल किए जा सकते हैं जिनका प्रदाता प्रॉम्प्ट केवल दुरुपयोग और सुरक्षा जाँच के लिए तय समय तक रखता है और उन पर कभी प्रशिक्षण नहीं करता (डेटा नीति स्तर `safety`)। डिफ़ॉल्ट true है। प्रॉम्प्ट लॉगिंग बंद करने से ये रूट बाहर नहीं होते; यह सेटिंग करती है।
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: शून्य डेटा संग्रह आवश्यक होने पर, क्या पुष्टि की गई `safety` डेटा नीति वाले रूट भी इस्तेमाल किए जा सकते हैं। डिफ़ॉल्ट false है। जब तक सुरक्षा हेतु संग्रह की अनुमति नहीं है, इसका कोई प्रभाव नहीं होता।
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20508,8 +20510,10 @@ components:
           type: boolean
         privacy_enable_safety_retention:
           type: boolean
+          description: क्या ऐसे रूट इस्तेमाल किए जा सकते हैं जिनका प्रदाता प्रॉम्प्ट केवल दुरुपयोग और सुरक्षा जाँच के लिए तय समय तक रखता है और उन पर कभी प्रशिक्षण नहीं करता (डेटा नीति स्तर `safety`)। डिफ़ॉल्ट true है। प्रॉम्प्ट लॉगिंग बंद करने से ये रूट बाहर नहीं होते; यह सेटिंग करती है।
         privacy_zdr_allow_safety_retention:
           type: boolean
+          description: शून्य डेटा संग्रह आवश्यक होने पर, क्या पुष्टि की गई `safety` डेटा नीति वाले रूट भी इस्तेमाल किए जा सकते हैं। डिफ़ॉल्ट false है। जब तक सुरक्षा हेतु संग्रह की अनुमति नहीं है, इसका कोई प्रभाव नहीं होता।
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -27444,10 +27448,10 @@ components:
           nullable: true
         privacyEnableSafetyRetention:
           type: boolean
-          nullable: true
+          description: क्या ऐसे रूट इस्तेमाल किए जा सकते हैं जिनका प्रदाता प्रॉम्प्ट केवल दुरुपयोग और सुरक्षा जाँच के लिए तय समय तक रखता है और उन पर कभी प्रशिक्षण नहीं करता (डेटा नीति स्तर `safety`)। डिफ़ॉल्ट true है। प्रॉम्प्ट लॉगिंग बंद करने से ये रूट बाहर नहीं होते; यह सेटिंग करती है।
         privacyZdrAllowSafetyRetention:
           type: boolean
-          nullable: true
+          description: शून्य डेटा संग्रह आवश्यक होने पर, क्या पुष्टि की गई `safety` डेटा नीति वाले रूट भी इस्तेमाल किए जा सकते हैं। डिफ़ॉल्ट false है। जब तक सुरक्षा हेतु संग्रह की अनुमति नहीं है, इसका कोई प्रभाव नहीं होता।
         providerRestrictionMode:
           type: string
           enum:
@@ -27538,9 +27542,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: क्या ऐसे रूट इस्तेमाल किए जा सकते हैं जिनका प्रदाता प्रॉम्प्ट केवल दुरुपयोग और सुरक्षा जाँच के लिए तय समय तक रखता है और उन पर कभी प्रशिक्षण नहीं करता (डेटा नीति स्तर `safety`)। डिफ़ॉल्ट true है। प्रॉम्प्ट लॉगिंग बंद करने से ये रूट बाहर नहीं होते; यह सेटिंग करती है।
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: शून्य डेटा संग्रह आवश्यक होने पर, क्या पुष्टि की गई `safety` डेटा नीति वाले रूट भी इस्तेमाल किए जा सकते हैं। डिफ़ॉल्ट false है। जब तक सुरक्षा हेतु संग्रह की अनुमति नहीं है, इसका कोई प्रभाव नहीं होता।
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27655,9 +27661,11 @@ components:
             privacy_enable_safety_retention:
               type: boolean
               nullable: true
+              description: क्या ऐसे रूट इस्तेमाल किए जा सकते हैं जिनका प्रदाता प्रॉम्प्ट केवल दुरुपयोग और सुरक्षा जाँच के लिए तय समय तक रखता है और उन पर कभी प्रशिक्षण नहीं करता (डेटा नीति स्तर `safety`)। डिफ़ॉल्ट true है। प्रॉम्प्ट लॉगिंग बंद करने से ये रूट बाहर नहीं होते; यह सेटिंग करती है।
             privacy_zdr_allow_safety_retention:
               type: boolean
               nullable: true
+              description: शून्य डेटा संग्रह आवश्यक होने पर, क्या पुष्टि की गई `safety` डेटा नीति वाले रूट भी इस्तेमाल किए जा सकते हैं। डिफ़ॉल्ट false है। जब तक सुरक्षा हेतु संग्रह की अनुमति नहीं है, इसका कोई प्रभाव नहीं होता।
             provider_restriction_mode:
               type: string
               nullable: true

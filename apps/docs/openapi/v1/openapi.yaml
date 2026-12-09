@@ -21637,9 +21637,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: "Whether routes whose provider keeps prompts only for abuse and safety checks, for a stated time, and never trains on them (data policy tier `safety`) may be used. Defaults to true. Turning off prompt logging does not exclude these routes; this setting does."
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: "With zero data retention required, whether routes with a confirmed `safety` data policy may also be used. Defaults to false. Has no effect while safety retention is not allowed."
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -21715,8 +21717,10 @@ components:
           type: boolean
         privacy_enable_safety_retention:
           type: boolean
+          description: "Whether routes whose provider keeps prompts only for abuse and safety checks, for a stated time, and never trains on them (data policy tier `safety`) may be used. Defaults to true. Turning off prompt logging does not exclude these routes; this setting does."
         privacy_zdr_allow_safety_retention:
           type: boolean
+          description: "With zero data retention required, whether routes with a confirmed `safety` data policy may also be used. Defaults to false. Has no effect while safety retention is not allowed."
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -28934,10 +28938,10 @@ components:
           nullable: true
         privacyEnableSafetyRetention:
           type: boolean
-          nullable: true
+          description: "Whether routes whose provider keeps prompts only for abuse and safety checks, for a stated time, and never trains on them (data policy tier `safety`) may be used. Defaults to true. Turning off prompt logging does not exclude these routes; this setting does."
         privacyZdrAllowSafetyRetention:
           type: boolean
-          nullable: true
+          description: "With zero data retention required, whether routes with a confirmed `safety` data policy may also be used. Defaults to false. Has no effect while safety retention is not allowed."
         providerRestrictionMode:
           type: string
           enum:
@@ -29028,9 +29032,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: "Whether routes whose provider keeps prompts only for abuse and safety checks, for a stated time, and never trains on them (data policy tier `safety`) may be used. Defaults to true. Turning off prompt logging does not exclude these routes; this setting does."
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: "With zero data retention required, whether routes with a confirmed `safety` data policy may also be used. Defaults to false. Has no effect while safety retention is not allowed."
         provider_restriction_mode:
           type: string
           nullable: true
@@ -29145,9 +29151,11 @@ components:
             privacy_enable_safety_retention:
               type: boolean
               nullable: true
+              description: "Whether routes whose provider keeps prompts only for abuse and safety checks, for a stated time, and never trains on them (data policy tier `safety`) may be used. Defaults to true. Turning off prompt logging does not exclude these routes; this setting does."
             privacy_zdr_allow_safety_retention:
               type: boolean
               nullable: true
+              description: "With zero data retention required, whether routes with a confirmed `safety` data policy may also be used. Defaults to false. Has no effect while safety retention is not allowed."
             provider_restriction_mode:
               type: string
               nullable: true

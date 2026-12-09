@@ -20430,9 +20430,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: Indica si se pueden usar rutas cuyo proveedor conserva los prompts solo para controles de abuso y seguridad, durante un plazo indicado, y nunca entrena con ellos (nivel de política de datos `safety`). El valor predeterminado es true. Desactivar el registro de prompts no excluye estas rutas; este ajuste sí.
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: Con la retención cero exigida, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad.
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20508,8 +20510,10 @@ components:
           type: boolean
         privacy_enable_safety_retention:
           type: boolean
+          description: Indica si se pueden usar rutas cuyo proveedor conserva los prompts solo para controles de abuso y seguridad, durante un plazo indicado, y nunca entrena con ellos (nivel de política de datos `safety`). El valor predeterminado es true. Desactivar el registro de prompts no excluye estas rutas; este ajuste sí.
         privacy_zdr_allow_safety_retention:
           type: boolean
+          description: Con la retención cero exigida, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad.
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -27444,10 +27448,10 @@ components:
           nullable: true
         privacyEnableSafetyRetention:
           type: boolean
-          nullable: true
+          description: Indica si se pueden usar rutas cuyo proveedor conserva los prompts solo para controles de abuso y seguridad, durante un plazo indicado, y nunca entrena con ellos (nivel de política de datos `safety`). El valor predeterminado es true. Desactivar el registro de prompts no excluye estas rutas; este ajuste sí.
         privacyZdrAllowSafetyRetention:
           type: boolean
-          nullable: true
+          description: Con la retención cero exigida, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad.
         providerRestrictionMode:
           type: string
           enum:
@@ -27538,9 +27542,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: Indica si se pueden usar rutas cuyo proveedor conserva los prompts solo para controles de abuso y seguridad, durante un plazo indicado, y nunca entrena con ellos (nivel de política de datos `safety`). El valor predeterminado es true. Desactivar el registro de prompts no excluye estas rutas; este ajuste sí.
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: Con la retención cero exigida, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad.
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27655,9 +27661,11 @@ components:
             privacy_enable_safety_retention:
               type: boolean
               nullable: true
+              description: Indica si se pueden usar rutas cuyo proveedor conserva los prompts solo para controles de abuso y seguridad, durante un plazo indicado, y nunca entrena con ellos (nivel de política de datos `safety`). El valor predeterminado es true. Desactivar el registro de prompts no excluye estas rutas; este ajuste sí.
             privacy_zdr_allow_safety_retention:
               type: boolean
               nullable: true
+              description: Con la retención cero exigida, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad.
             provider_restriction_mode:
               type: string
               nullable: true

@@ -26,7 +26,8 @@ A request can meet more than one guardrail: the workspace's, one on the key, and
 
 - A model or provider must be allowed by every guardrail that has an allow list.
 - Block lists add up.
-- Zero data retention is required if any guardrail requires it, and training or logging is allowed only if every guardrail allows it.
+- Zero data retention is required if any guardrail requires it, and training, logging or safety-only retention is allowed only if every guardrail allows it.
+- Safety-only retention covers providers that keep prompts only for abuse and safety checks, for a stated time, and never train on them. It's allowed by default and has its own setting, so turning off prompt logging doesn't exclude these providers. With zero data retention required, they're excluded unless every guardrail that requires zero data retention also allows safety-only retention.
 - Prompt injection and sensitive info checks take the strongest action: **Block**, then **Redact**, then **Flag**.
 
 ## Roll it out
@@ -42,7 +43,7 @@ Set route access before content checks:
 | --- | --- |
 | **Provider mode** | Allow all providers, Only allow selected providers, or Allow all except selected providers |
 | **Model mode** | Allow all models, or Only allow selected models (applied after provider filtering) |
-| **Data handling** | ZDR only, and whether free or paid endpoints that may train on inputs stay eligible |
+| **Data handling** | ZDR only (optionally allowing safety-only retention), prompt logging, safety-only retention, and whether free or paid endpoints that may train on inputs stay eligible |
 
 A common first policy blocks low-trust providers and allows only the exact production models the key should reach. Use the preview to check which providers and models stay routable, and whether **Only allow** is narrower than you meant.
 

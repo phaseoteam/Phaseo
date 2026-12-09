@@ -20430,9 +20430,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: 是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: 在要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20508,8 +20510,10 @@ components:
           type: boolean
         privacy_enable_safety_retention:
           type: boolean
+          description: 是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。
         privacy_zdr_allow_safety_retention:
           type: boolean
+          description: 在要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -27444,10 +27448,10 @@ components:
           nullable: true
         privacyEnableSafetyRetention:
           type: boolean
-          nullable: true
+          description: 是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。
         privacyZdrAllowSafetyRetention:
           type: boolean
-          nullable: true
+          description: 在要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。
         providerRestrictionMode:
           type: string
           enum:
@@ -27538,9 +27542,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: 是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: 在要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27655,9 +27661,11 @@ components:
             privacy_enable_safety_retention:
               type: boolean
               nullable: true
+              description: 是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。
             privacy_zdr_allow_safety_retention:
               type: boolean
               nullable: true
+              description: 在要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。
             provider_restriction_mode:
               type: string
               nullable: true

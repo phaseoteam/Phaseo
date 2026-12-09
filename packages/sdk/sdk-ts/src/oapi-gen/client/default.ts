@@ -4290,8 +4290,8 @@ export type CreateGuardrailParams = {
     privacyEnableFreeMayTrain?: boolean | null;
     privacyEnableInputOutputLogging?: boolean | null;
     privacyEnablePaidMayTrain?: boolean | null;
-    privacyEnableSafetyRetention?: boolean | null;
-    privacyZdrAllowSafetyRetention?: boolean | null;
+    privacyEnableSafetyRetention?: boolean;
+    privacyZdrAllowSafetyRetention?: boolean;
     privacyZdrOnly?: boolean | null;
     promptInjectionAction?: "flag" | "block";
     promptInjectionEnabled?: boolean;
@@ -30809,8 +30809,8 @@ export type UpdateGuardrailParams = {
     privacyEnableFreeMayTrain?: boolean | null;
     privacyEnableInputOutputLogging?: boolean | null;
     privacyEnablePaidMayTrain?: boolean | null;
-    privacyEnableSafetyRetention?: boolean | null;
-    privacyZdrAllowSafetyRetention?: boolean | null;
+    privacyEnableSafetyRetention?: boolean;
+    privacyZdrAllowSafetyRetention?: boolean;
     privacyZdrOnly?: boolean | null;
     promptInjectionAction?: "flag" | "block";
     promptInjectionEnabled?: boolean;

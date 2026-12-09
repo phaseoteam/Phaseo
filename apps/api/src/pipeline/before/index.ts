@@ -81,6 +81,7 @@ import {
 import {
 	AUTO_ROUTER_RESIDENCY_REJECTION,
 	autoRouterNeedsZeroDataRetention,
+	autoRouterZdrAllowsSafetyRetention,
 	autoRouterResidencyRequirement,
 	autoRouterUnmetResidency,
 	buildAutoRouterCandidateEvidence,
@@ -789,7 +790,7 @@ async function runBeforeRequest(
 				config,
 				autoRouterBody,
 				classification,
-				{ endpoint, residency: shortlistResidency, providerAllowed: providerPermittedByPolicy(autoRouterBody, policyLoad.value) },
+				{ endpoint, residency: shortlistResidency, providerAllowed: providerPermittedByPolicy(autoRouterBody, policyLoad.value), zdrAllowsSafetyRetention: autoRouterZdrAllowsSafetyRetention(autoRouterBody, policyLoad.value) },
 			));
 		} catch (error) {
 			console.error("[beforeRequest] auto_router_candidates_fetch_failed", {

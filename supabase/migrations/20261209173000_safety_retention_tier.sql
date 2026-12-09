@@ -24,6 +24,13 @@ ALTER TABLE "public"."workspace_guardrails"
 COMMENT ON COLUMN "public"."workspace_guardrails"."privacy_enable_safety_retention" IS 'Whether routes whose provider keeps prompts only for safety monitoring (data_policy_tier safety) may be used.';
 COMMENT ON COLUMN "public"."workspace_guardrails"."privacy_zdr_allow_safety_retention" IS 'With privacy_zdr_only on, whether safety-retention routes may also be used.';
 
+-- Rate and spend guardrails carry no privacy rules, so they keep the neutral values (as the
+-- existing kind checks already require for the other privacy columns).
+ALTER TABLE "public"."workspace_guardrails" DROP CONSTRAINT IF EXISTS "workspace_guardrails_rate_kind_check";
+ALTER TABLE "public"."workspace_guardrails" ADD CONSTRAINT "workspace_guardrails_rate_kind_check" CHECK ((((kind = 'rate'::text) AND (num_nonnulls(rate_requests_per_minute, rate_tokens_per_minute, rate_concurrent_requests) > 0) AND privacy_enable_paid_may_train AND privacy_enable_free_may_train AND privacy_enable_free_may_publish_prompts AND privacy_enable_input_output_logging AND (NOT privacy_zdr_only) AND privacy_enable_safety_retention AND (NOT privacy_zdr_allow_safety_retention) AND (provider_restriction_mode = 'none'::text) AND (model_restriction_mode = 'none'::text) AND (NOT prompt_injection_enabled) AND (NOT sensitive_info_enabled)) OR ((kind <> 'rate'::text) AND (num_nonnulls(rate_requests_per_minute, rate_tokens_per_minute, rate_concurrent_requests, rate_counting) = 0) AND (NOT rate_fail_closed))));
+ALTER TABLE "public"."workspace_guardrails" DROP CONSTRAINT IF EXISTS "workspace_guardrails_spend_kind_check";
+ALTER TABLE "public"."workspace_guardrails" ADD CONSTRAINT "workspace_guardrails_spend_kind_check" CHECK ((((kind = 'spend'::text) AND (num_nonnulls(spend_limit_nanos, spend_period, spend_action, spend_counting) = 4) AND privacy_enable_paid_may_train AND privacy_enable_free_may_train AND privacy_enable_free_may_publish_prompts AND privacy_enable_input_output_logging AND (NOT privacy_zdr_only) AND privacy_enable_safety_retention AND (NOT privacy_zdr_allow_safety_retention) AND (provider_restriction_mode = 'none'::text) AND (model_restriction_mode = 'none'::text) AND (NOT prompt_injection_enabled) AND (NOT sensitive_info_enabled)) OR ((kind <> 'spend'::text) AND (num_nonnulls(spend_limit_nanos, spend_period, spend_action, spend_counting) = 0))));
+
 ALTER TABLE "public"."workspace_settings"
   ADD COLUMN IF NOT EXISTS "privacy_enable_safety_retention" boolean NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS "privacy_zdr_allow_safety_retention" boolean NOT NULL DEFAULT false;

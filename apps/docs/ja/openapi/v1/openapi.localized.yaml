@@ -20430,9 +20430,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: 不正利用と安全性のチェックのためだけに定められた期間プロンプトを保持し、学習には使わないプロバイダー（データポリシー階層 `safety`）のルートを使用できるかどうか。既定値は true です。プロンプトのログ記録をオフにしてもこれらのルートは除外されず、この設定で除外されます。
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: ゼロデータ保持が必須のとき、確認済みの `safety` データポリシーを持つルートも使用できるかどうか。既定値は false です。安全目的の保持が許可されていない間は効果がありません。
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20508,8 +20510,10 @@ components:
           type: boolean
         privacy_enable_safety_retention:
           type: boolean
+          description: 不正利用と安全性のチェックのためだけに定められた期間プロンプトを保持し、学習には使わないプロバイダー（データポリシー階層 `safety`）のルートを使用できるかどうか。既定値は true です。プロンプトのログ記録をオフにしてもこれらのルートは除外されず、この設定で除外されます。
         privacy_zdr_allow_safety_retention:
           type: boolean
+          description: ゼロデータ保持が必須のとき、確認済みの `safety` データポリシーを持つルートも使用できるかどうか。既定値は false です。安全目的の保持が許可されていない間は効果がありません。
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -27444,10 +27448,10 @@ components:
           nullable: true
         privacyEnableSafetyRetention:
           type: boolean
-          nullable: true
+          description: 不正利用と安全性のチェックのためだけに定められた期間プロンプトを保持し、学習には使わないプロバイダー（データポリシー階層 `safety`）のルートを使用できるかどうか。既定値は true です。プロンプトのログ記録をオフにしてもこれらのルートは除外されず、この設定で除外されます。
         privacyZdrAllowSafetyRetention:
           type: boolean
-          nullable: true
+          description: ゼロデータ保持が必須のとき、確認済みの `safety` データポリシーを持つルートも使用できるかどうか。既定値は false です。安全目的の保持が許可されていない間は効果がありません。
         providerRestrictionMode:
           type: string
           enum:
@@ -27538,9 +27542,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: 不正利用と安全性のチェックのためだけに定められた期間プロンプトを保持し、学習には使わないプロバイダー（データポリシー階層 `safety`）のルートを使用できるかどうか。既定値は true です。プロンプトのログ記録をオフにしてもこれらのルートは除外されず、この設定で除外されます。
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: ゼロデータ保持が必須のとき、確認済みの `safety` データポリシーを持つルートも使用できるかどうか。既定値は false です。安全目的の保持が許可されていない間は効果がありません。
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27655,9 +27661,11 @@ components:
             privacy_enable_safety_retention:
               type: boolean
               nullable: true
+              description: 不正利用と安全性のチェックのためだけに定められた期間プロンプトを保持し、学習には使わないプロバイダー（データポリシー階層 `safety`）のルートを使用できるかどうか。既定値は true です。プロンプトのログ記録をオフにしてもこれらのルートは除外されず、この設定で除外されます。
             privacy_zdr_allow_safety_retention:
               type: boolean
               nullable: true
+              description: ゼロデータ保持が必須のとき、確認済みの `safety` データポリシーを持つルートも使用できるかどうか。既定値は false です。安全目的の保持が許可されていない間は効果がありません。
             provider_restriction_mode:
               type: string
               nullable: true

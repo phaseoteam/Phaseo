@@ -20430,9 +20430,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: 'Ob Routen verwendet werden dürfen, deren Anbieter Prompts nur für Missbrauchs- und Sicherheitsprüfungen für eine angegebene Zeit speichert und nie damit trainiert (Datenrichtlinienstufe `safety`). Standardwert: true. Das Deaktivieren der Prompt-Protokollierung schließt diese Routen nicht aus; diese Einstellung schon.'
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: 'Ob bei verlangter Zero Data Retention auch Routen mit bestätigter Datenrichtlinie `safety` verwendet werden dürfen. Standardwert: false. Ohne Wirkung, solange Sicherheitsaufbewahrung nicht erlaubt ist.'
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20508,8 +20510,10 @@ components:
           type: boolean
         privacy_enable_safety_retention:
           type: boolean
+          description: 'Ob Routen verwendet werden dürfen, deren Anbieter Prompts nur für Missbrauchs- und Sicherheitsprüfungen für eine angegebene Zeit speichert und nie damit trainiert (Datenrichtlinienstufe `safety`). Standardwert: true. Das Deaktivieren der Prompt-Protokollierung schließt diese Routen nicht aus; diese Einstellung schon.'
         privacy_zdr_allow_safety_retention:
           type: boolean
+          description: 'Ob bei verlangter Zero Data Retention auch Routen mit bestätigter Datenrichtlinie `safety` verwendet werden dürfen. Standardwert: false. Ohne Wirkung, solange Sicherheitsaufbewahrung nicht erlaubt ist.'
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -27444,10 +27448,10 @@ components:
           nullable: true
         privacyEnableSafetyRetention:
           type: boolean
-          nullable: true
+          description: 'Ob Routen verwendet werden dürfen, deren Anbieter Prompts nur für Missbrauchs- und Sicherheitsprüfungen für eine angegebene Zeit speichert und nie damit trainiert (Datenrichtlinienstufe `safety`). Standardwert: true. Das Deaktivieren der Prompt-Protokollierung schließt diese Routen nicht aus; diese Einstellung schon.'
         privacyZdrAllowSafetyRetention:
           type: boolean
-          nullable: true
+          description: 'Ob bei verlangter Zero Data Retention auch Routen mit bestätigter Datenrichtlinie `safety` verwendet werden dürfen. Standardwert: false. Ohne Wirkung, solange Sicherheitsaufbewahrung nicht erlaubt ist.'
         providerRestrictionMode:
           type: string
           enum:
@@ -27538,9 +27542,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: 'Ob Routen verwendet werden dürfen, deren Anbieter Prompts nur für Missbrauchs- und Sicherheitsprüfungen für eine angegebene Zeit speichert und nie damit trainiert (Datenrichtlinienstufe `safety`). Standardwert: true. Das Deaktivieren der Prompt-Protokollierung schließt diese Routen nicht aus; diese Einstellung schon.'
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: 'Ob bei verlangter Zero Data Retention auch Routen mit bestätigter Datenrichtlinie `safety` verwendet werden dürfen. Standardwert: false. Ohne Wirkung, solange Sicherheitsaufbewahrung nicht erlaubt ist.'
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27655,9 +27661,11 @@ components:
             privacy_enable_safety_retention:
               type: boolean
               nullable: true
+              description: 'Ob Routen verwendet werden dürfen, deren Anbieter Prompts nur für Missbrauchs- und Sicherheitsprüfungen für eine angegebene Zeit speichert und nie damit trainiert (Datenrichtlinienstufe `safety`). Standardwert: true. Das Deaktivieren der Prompt-Protokollierung schließt diese Routen nicht aus; diese Einstellung schon.'
             privacy_zdr_allow_safety_retention:
               type: boolean
               nullable: true
+              description: 'Ob bei verlangter Zero Data Retention auch Routen mit bestätigter Datenrichtlinie `safety` verwendet werden dürfen. Standardwert: false. Ohne Wirkung, solange Sicherheitsaufbewahrung nicht erlaubt ist.'
             provider_restriction_mode:
               type: string
               nullable: true

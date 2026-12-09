@@ -170,6 +170,12 @@ describe("auto router and zero data retention", () => {
 				data_policies: [policy("text.generate", { zeroDataRetention: true }, unread)],
 			}, plainProvider, "responses", "model/a")).toBe(false);
 		}
+		// The workspace's ZDR exception lets confirmed safety retention count, and nothing else.
+		const safetyProvider = { ...plainProvider, provider_slug: "safety-co", data_policy_tier: "safety", data_policy_confidence: "confirmed" };
+		expect(routeOffersZeroDataRetention({ data_policies: [] }, safetyProvider, "responses", "model/a")).toBe(false);
+		expect(routeOffersZeroDataRetention({ data_policies: [] }, safetyProvider, "responses", "model/a", undefined, true)).toBe(true);
+		expect(routeOffersZeroDataRetention({ data_policies: [] }, { ...safetyProvider, data_policy_confidence: "maybe" }, "responses", "model/a", undefined, true)).toBe(false);
+		expect(routeOffersZeroDataRetention({ data_policies: [] }, { ...plainProvider, data_policy_tier: "logs", data_policy_confidence: "confirmed" }, "responses", "model/a", undefined, true)).toBe(false);
 		// Only text.generate and the request's own surface are read, as the context loads them.
 		expect(routeOffersZeroDataRetention({
 			data_policies: [policy("text.generate", null), policy("chat.completions", { zeroDataRetention: true })],

@@ -648,6 +648,21 @@ export default function GuardrailEditorPageClient(props: {
 						: form.modelRestrictionMode === "allowlist"
 							? selectedModelIdsSet.has(modelId)
 						: !selectedModelIdsSet.has(modelId);
+				// The gateway applies the workspace's privacy rules together with this guardrail's: each
+				// "allow" must hold in both, ZDR applies if either asks for it, and the ZDR exception for
+				// safety retention holds only while every rule that asks for ZDR allows it.
+				const account = props.accountPolicy;
+				const zdrAllows = (asks: boolean, allows: boolean) => !asks || allows;
+				const combinedPrivacy = {
+					privacyZdrOnly: form.privacyZdrOnly || account.privacyZdrOnly,
+					privacyEnableInputOutputLogging: form.privacyEnableInputOutputLogging && account.privacyEnableInputOutputLogging !== false,
+					privacyEnablePaidMayTrain: form.privacyEnablePaidMayTrain && account.privacyEnablePaidMayTrain !== false,
+					privacyEnableFreeMayTrain: form.privacyEnableFreeMayTrain && account.privacyEnableFreeMayTrain !== false,
+					privacyEnableSafetyRetention: form.privacyEnableSafetyRetention && account.privacyEnableSafetyRetention !== false,
+					privacyZdrAllowSafetyRetention:
+						zdrAllows(form.privacyZdrOnly, form.privacyZdrAllowSafetyRetention)
+						&& zdrAllows(account.privacyZdrOnly, account.privacyZdrAllowSafetyRetention === true),
+				};
 				const accountModelIds = props.accountPolicy.modelRestrictionModelIds;
 				const accountModelAllowed = props.accountPolicy.modelRestrictionMode === "allowlist"
 					? accountModelIds.includes(modelId)
@@ -668,12 +683,7 @@ export default function GuardrailEditorPageClient(props: {
 							row,
 							providerAllowed,
 							modelAllowed,
-							privacyZdrOnly: form.privacyZdrOnly,
-							privacyEnableInputOutputLogging: form.privacyEnableInputOutputLogging,
-							privacyEnablePaidMayTrain: form.privacyEnablePaidMayTrain,
-							privacyEnableFreeMayTrain: form.privacyEnableFreeMayTrain,
-							privacyEnableSafetyRetention: form.privacyEnableSafetyRetention,
-							privacyZdrAllowSafetyRetention: form.privacyZdrAllowSafetyRetention,
+							...combinedPrivacy,
 							accountProviderAllowed,
 							accountModelAllowed,
 						});
@@ -1204,6 +1214,7 @@ export default function GuardrailEditorPageClient(props: {
 												label={t("strings.Also allow safety-only retention" as never)}
 												description={t("strings.phraseWithZdrOnlyAlsoAllowProvidersThatKeepPromptsOnlyForSafetyChecks" as never)}
 												checked={form.privacyZdrAllowSafetyRetention && form.privacyEnableSafetyRetention}
+												disabled={!form.privacyEnableSafetyRetention}
 												onCheckedChange={(checked) => set("privacyZdrAllowSafetyRetention", checked)}
 												flat
 											/>

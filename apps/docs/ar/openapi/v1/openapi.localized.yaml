@@ -20430,9 +20430,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: ما إذا كان يمكن استخدام المسارات التي يحتفظ مزودها بالمطالبات فقط لفحوصات إساءة الاستخدام والسلامة لمدة محددة ولا يدرّب عليها أبدًا (مستوى سياسة البيانات `safety`). القيمة الافتراضية true. إيقاف تسجيل المطالبات لا يستبعد هذه المسارات؛ هذا الإعداد هو ما يستبعدها.
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: عند اشتراط عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح.
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20508,8 +20510,10 @@ components:
           type: boolean
         privacy_enable_safety_retention:
           type: boolean
+          description: ما إذا كان يمكن استخدام المسارات التي يحتفظ مزودها بالمطالبات فقط لفحوصات إساءة الاستخدام والسلامة لمدة محددة ولا يدرّب عليها أبدًا (مستوى سياسة البيانات `safety`). القيمة الافتراضية true. إيقاف تسجيل المطالبات لا يستبعد هذه المسارات؛ هذا الإعداد هو ما يستبعدها.
         privacy_zdr_allow_safety_retention:
           type: boolean
+          description: عند اشتراط عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح.
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -27444,10 +27448,10 @@ components:
           nullable: true
         privacyEnableSafetyRetention:
           type: boolean
-          nullable: true
+          description: ما إذا كان يمكن استخدام المسارات التي يحتفظ مزودها بالمطالبات فقط لفحوصات إساءة الاستخدام والسلامة لمدة محددة ولا يدرّب عليها أبدًا (مستوى سياسة البيانات `safety`). القيمة الافتراضية true. إيقاف تسجيل المطالبات لا يستبعد هذه المسارات؛ هذا الإعداد هو ما يستبعدها.
         privacyZdrAllowSafetyRetention:
           type: boolean
-          nullable: true
+          description: عند اشتراط عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح.
         providerRestrictionMode:
           type: string
           enum:
@@ -27538,9 +27542,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: ما إذا كان يمكن استخدام المسارات التي يحتفظ مزودها بالمطالبات فقط لفحوصات إساءة الاستخدام والسلامة لمدة محددة ولا يدرّب عليها أبدًا (مستوى سياسة البيانات `safety`). القيمة الافتراضية true. إيقاف تسجيل المطالبات لا يستبعد هذه المسارات؛ هذا الإعداد هو ما يستبعدها.
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: عند اشتراط عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح.
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27655,9 +27661,11 @@ components:
             privacy_enable_safety_retention:
               type: boolean
               nullable: true
+              description: ما إذا كان يمكن استخدام المسارات التي يحتفظ مزودها بالمطالبات فقط لفحوصات إساءة الاستخدام والسلامة لمدة محددة ولا يدرّب عليها أبدًا (مستوى سياسة البيانات `safety`). القيمة الافتراضية true. إيقاف تسجيل المطالبات لا يستبعد هذه المسارات؛ هذا الإعداد هو ما يستبعدها.
             privacy_zdr_allow_safety_retention:
               type: boolean
               nullable: true
+              description: عند اشتراط عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح.
             provider_restriction_mode:
               type: string
               nullable: true

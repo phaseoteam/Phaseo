@@ -20430,9 +20430,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: Indica se rotas cujo provedor guarda os prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treina com eles (nível de política de dados `safety`) podem ser usadas. O padrão é true. Desativar o registro de prompts não exclui essas rotas; esta configuração, sim.
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: Com retenção zero exigida, indica se rotas com política de dados `safety` confirmada também podem ser usadas. O padrão é false. Não tem efeito enquanto a retenção para segurança não for permitida.
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20508,8 +20510,10 @@ components:
           type: boolean
         privacy_enable_safety_retention:
           type: boolean
+          description: Indica se rotas cujo provedor guarda os prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treina com eles (nível de política de dados `safety`) podem ser usadas. O padrão é true. Desativar o registro de prompts não exclui essas rotas; esta configuração, sim.
         privacy_zdr_allow_safety_retention:
           type: boolean
+          description: Com retenção zero exigida, indica se rotas com política de dados `safety` confirmada também podem ser usadas. O padrão é false. Não tem efeito enquanto a retenção para segurança não for permitida.
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -27444,10 +27448,10 @@ components:
           nullable: true
         privacyEnableSafetyRetention:
           type: boolean
-          nullable: true
+          description: Indica se rotas cujo provedor guarda os prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treina com eles (nível de política de dados `safety`) podem ser usadas. O padrão é true. Desativar o registro de prompts não exclui essas rotas; esta configuração, sim.
         privacyZdrAllowSafetyRetention:
           type: boolean
-          nullable: true
+          description: Com retenção zero exigida, indica se rotas com política de dados `safety` confirmada também podem ser usadas. O padrão é false. Não tem efeito enquanto a retenção para segurança não for permitida.
         providerRestrictionMode:
           type: string
           enum:
@@ -27538,9 +27542,11 @@ components:
         privacy_enable_safety_retention:
           type: boolean
           nullable: true
+          description: Indica se rotas cujo provedor guarda os prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treina com eles (nível de política de dados `safety`) podem ser usadas. O padrão é true. Desativar o registro de prompts não exclui essas rotas; esta configuração, sim.
         privacy_zdr_allow_safety_retention:
           type: boolean
           nullable: true
+          description: Com retenção zero exigida, indica se rotas com política de dados `safety` confirmada também podem ser usadas. O padrão é false. Não tem efeito enquanto a retenção para segurança não for permitida.
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27655,9 +27661,11 @@ components:
             privacy_enable_safety_retention:
               type: boolean
               nullable: true
+              description: Indica se rotas cujo provedor guarda os prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treina com eles (nível de política de dados `safety`) podem ser usadas. O padrão é true. Desativar o registro de prompts não exclui essas rotas; esta configuração, sim.
             privacy_zdr_allow_safety_retention:
               type: boolean
               nullable: true
+              description: Com retenção zero exigida, indica se rotas com política de dados `safety` confirmada também podem ser usadas. O padrão é false. Não tem efeito enquanto a retenção para segurança não for permitida.
             provider_restriction_mode:
               type: string
               nullable: true

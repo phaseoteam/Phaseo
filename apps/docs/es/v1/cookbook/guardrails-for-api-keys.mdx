@@ -25,7 +25,8 @@ Una solicitud puede encontrarse con más de un guardrail: el del espacio de trab
 
 - Un modelo o proveedor debe estar permitido por todos los guardrails que tengan una lista de permitidos.
 - Las listas de bloqueo se suman.
-- La retención de datos cero es obligatoria si algún guardrail la exige, y el entrenamiento o el registro solo se permiten si todos los guardrails los permiten.
+- La retención de datos cero es obligatoria si algún guardrail la exige, y el entrenamiento, el registro o la retención solo por seguridad solo se permiten si todos los guardrails los permiten.
+- La retención solo por seguridad abarca a los proveedores que conservan los prompts solo para controles de abuso y seguridad, durante un plazo indicado, y nunca entrenan con ellos. Está permitida por defecto y tiene su propio ajuste, así que desactivar el registro de prompts no excluye a estos proveedores. Si se exige retención de datos cero, quedan excluidos, salvo que todos los guardrails que la exigen también permitan la retención solo por seguridad.
 - Las comprobaciones de inyección de prompts y de información sensible aplican la acción más fuerte: **Bloquear**, después **Ocultar** y después **Marcar**.
 
 ## Despliégalo
@@ -41,7 +42,7 @@ Configura el acceso a rutas antes que las comprobaciones de contenido:
 | --- | --- |
 | **Modo de proveedores** | Permitir a todos los proveedores, Permitir solo proveedores seleccionados o Permitir todos excepto los proveedores seleccionados |
 | **Modo de modelos** | Permitir todos los modelos o Solo permitir modelos seleccionados (se aplica después del filtrado de proveedores) |
-| **Manejo de datos** | Sólo ZDR, y si siguen siendo elegibles los endpoints gratuitos o de pago que pueden entrenar con las entradas |
+| **Manejo de datos** | Sólo ZDR (con opción de permitir la retención solo por seguridad), registro de prompts, retención solo por seguridad, y si siguen siendo elegibles los endpoints gratuitos o de pago que pueden entrenar con las entradas |
 
 Una primera política habitual bloquea los proveedores de poca confianza y permite solo los modelos de producción exactos a los que debe llegar la clave. Usa la vista previa para comprobar qué proveedores y modelos siguen siendo enrutables, y si **Solo permitir** es más restrictivo de lo que querías.
 
