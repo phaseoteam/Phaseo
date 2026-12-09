@@ -79,6 +79,18 @@ CREATE TRIGGER keys_record_resumed
   WHEN (((old.status = 'paused'::text) AND (new.status = 'active'::text)))
   EXECUTE FUNCTION private.record_key_resumed();
 
+-- Resumes from the day before this shipped (the trigger records them from now on), so a key someone
+-- has just turned back on gets its 24 hours of alerts only.
+INSERT INTO private.key_resumes (key_id, resumed_at)
+SELECT k.id, max(a.created_at)
+FROM public.workspace_audit_events a
+JOIN public.keys k ON k.id::text = a.target_id AND k.workspace_id = a.workspace_id
+WHERE a.action = 'api_key.resumed'
+  AND a.target_type = 'api_key'
+  AND a.created_at > now() - interval '24 hours'
+GROUP BY k.id
+ON CONFLICT (key_id) DO NOTHING;
+
 CREATE OR REPLACE FUNCTION public.sweep_key_spikes (
   p_now timestamp with time zone DEFAULT now()
 )
@@ -97,8 +109,9 @@ declare
 begin
   -- Spike protection for API keys (service role; the gateway's scheduled job, every 5 minutes).
   -- A key's spend over the last hour is compared with its usual hourly spend: the average over the
-  -- 7 days before. Usage is rolled up in 15-minute buckets; the bucket the hour starts in counts
-  -- in proportion to the part of it inside the hour, the rest towards the usual spend. Spend is the usage rollup plus
+  -- 7 days before. Usage is rolled up in 15-minute buckets; a bucket counts only in a window it
+  -- lies wholly inside, so the bucket straddling either edge counts in neither: spend from before
+  -- the hour never counts towards it (the hour may read up to 15 minutes short). Spend is the usage rollup plus
   -- successful video, batch, music and realtime jobs, which the rollup leaves out (as the spend
   -- rules count them, private.spend_rule_values).
   --   * Alert: at least 5x usual and at least $20 in the hour. Owners and admins are emailed;
@@ -117,15 +130,17 @@ begin
   for v_candidate in
     with spend as (
       select u.key_id, u.workspace_id, u.cost_nanos::numeric as cost,
-        -- The share of the bucket inside the hour: 1 after the start, 0 before, part at the edge.
-        least(1, greatest(0, extract(epoch from (u.bucket_start + interval '15 minutes' - v_window_start)) / 900))::numeric as share
+        u.bucket_start >= v_window_start as in_hour,
+        u.bucket_start >= v_window_start - interval '168 hours'
+          and u.bucket_start + interval '15 minutes' <= v_window_start as in_week
       from public.v2_private_usage_15m u
       where u.key_id is not null
-        and u.bucket_start >= v_window_start - interval '168 hours 15 minutes'
+        and u.bucket_start >= v_window_start - interval '168 hours'
         and u.bucket_start < p_now
       union all
       select g.key_id, g.workspace_id, coalesce(g.cost_nanos, 0)::numeric,
-        case when g.created_at >= v_window_start then 1 else 0 end::numeric
+        g.created_at >= v_window_start,
+        g.created_at < v_window_start
       from public.gateway_requests g
       where g.success is true
         and g.endpoint = any (array['video.generation', 'batch', 'music.generate', 'audio.realtime'])
@@ -135,8 +150,8 @@ begin
     ),
     per_key as (
       select sp.key_id, sp.workspace_id,
-        coalesce(sum(sp.cost * sp.share), 0)::bigint as recent_nanos,
-        (coalesce(sum(sp.cost * (1 - sp.share)), 0) / 168)::bigint as baseline_nanos
+        coalesce(sum(sp.cost) filter (where sp.in_hour), 0)::bigint as recent_nanos,
+        (coalesce(sum(sp.cost) filter (where sp.in_week), 0) / 168)::bigint as baseline_nanos
       from spend sp
       group by sp.key_id, sp.workspace_id
     )

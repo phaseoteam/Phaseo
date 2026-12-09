@@ -59,7 +59,16 @@ try {
     create unique index email_outbox_dedupe_key_unique on public.email_outbox (dedupe_key);
     create table public.workspace_audit_events (id uuid primary key default gen_random_uuid(), workspace_id uuid not null, actor_user_id uuid, action text not null, target_type text not null, target_id text not null, target_name text, metadata jsonb not null default '{}', request_id text, created_at timestamptz not null default now());
   `);
+  // A key turned back on an hour before this shipped: the migration seeds its resume from the audit log.
+  await db.exec(`
+    insert into public.keys (id, workspace_id, name, prefix) values ('b0000000-0000-0000-0000-000000000001', '${WS}', 'Seeded', 'aistats_v1_sk_sed');
+    insert into public.workspace_audit_events (workspace_id, action, target_type, target_id, created_at)
+      values ('${WS}', 'api_key.resumed', 'api_key', 'b0000000-0000-0000-0000-000000000001', now() - interval '1 hour'),
+             ('${WS}', 'api_key.resumed', 'api_key', 'not-a-key', now() - interval '1 hour');
+  `);
   await db.exec(migration);
+  assert.equal((await one(`select count(*)::int as n from private.key_resumes where key_id = 'b0000000-0000-0000-0000-000000000001'`)).n, 1, 'recent resumes seeded at rollout');
+  assert.equal((await one(`select count(*)::int as n from private.key_resumes`)).n, 1, 'only real keys');
 
   await db.exec(`
     insert into auth.users values ('${OWNER}', 'owner@example.com'), ('${ADMIN}', 'admin@example.com'), ('${MEMBER}', 'member@example.com');
@@ -149,17 +158,24 @@ try {
     ('${K_VIDEO}', '${WS}', 'Video', 'aistats_v1_sk_vid', timestamptz '${NOW}' - interval '90 days'),
     ('${K_RESUMED}', '${WS}', 'Resumed', 'aistats_v1_sk_res', timestamptz '${NOW}' - interval '90 days'),
     ('${K_LATE}', '${WS}', 'Late', 'aistats_v1_sk_lat', timestamptz '${NOW}' - interval '90 days')`);
-  // The bucket the hour starts in counts in proportion: swept at 18:05, two thirds of the 17:00
-  // bucket is inside the hour. $90 x 2/3 + $50 = $110: paused.
+  // Only whole buckets inside the hour count. Swept at 18:05: the 17:00 bucket straddles the edge
+  // and counts in neither window; $120 in the 17:15 bucket pauses.
   const edgeAt = '2026-12-12 18:05:00+00';
   await db.exec(`insert into public.v2_private_usage_15m values
     ('${WS}', '2026-12-12 17:00:00+00', '${K_EDGE}', ${usd(90)}),
-    ('${WS}', '2026-12-12 18:00:00+00', '${K_EDGE}', ${usd(50)})`);
-  assert.deepEqual(await sweep(edgeAt), { alerts: 0, paused: [K_EDGE] }, 'the part of the first bucket inside the hour counts');
-  // ...and only that part: $100 in the 17:00 bucket swept at 18:10 is a third inside, $33: an alert, not a pause.
+    ('${WS}', '2026-12-12 17:15:00+00', '${K_EDGE}', ${usd(120)})`);
+  assert.deepEqual(await sweep(edgeAt), { alerts: 0, paused: [K_EDGE] }, 'whole buckets inside the hour count');
+  // A $330 charge at 19:01 (bucket 19:00), swept at 20:10: nothing in the last hour, nothing happens.
   const lateAt = '2026-12-12 20:10:00+00';
-  await db.exec(`insert into public.v2_private_usage_15m values ('${WS}', '2026-12-12 19:00:00+00', '${K_LATE}', ${usd(100)})`);
-  assert.deepEqual(await sweep(lateAt), { alerts: 1, paused: [] }, 'spend mostly before the hour does not pause');
+  await db.exec(`insert into public.v2_private_usage_15m values ('${WS}', '2026-12-12 19:00:00+00', '${K_LATE}', ${usd(330)})`);
+  assert.deepEqual(await sweep(lateAt), { alerts: 0, paused: [] }, 'spend before the hour never counts');
+  // The usual spend ignores the bucket just before its week: $4,000 there doesn't hide $110 in the
+  // last hour.
+  const weekAt = '2026-12-12 23:00:00+00';
+  await db.exec(`insert into public.v2_private_usage_15m values
+    ('${WS}', timestamptz '${weekAt}' - interval '1 hour' - interval '168 hours' - interval '15 minutes', '${K_LATE}', ${usd(4000)}),
+    ('${WS}', timestamptz '${weekAt}' - interval '30 minutes', '${K_LATE}', ${usd(110)})`);
+  assert.deepEqual(await sweep(weekAt), { alerts: 0, paused: [K_LATE] }, 'spend outside the week is not usual spend');
   // Video, batch, music and realtime jobs count too (they aren't in the usage rollup).
   const videoAt = '2026-12-13 12:00:00+00';
   await db.exec(`insert into public.gateway_requests values
