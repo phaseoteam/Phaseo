@@ -3700,6 +3700,7 @@
 			"maybe": "Probable",
 			"unknown": "Non vérifié"
 		},
+		"uncheckedPolicyNote": "Phaseo n'a pas encore vérifié cette politique : cette route est donc ignorée dès qu'un paramètre de confidentialité est activé.",
 		"contract": {
 			"none": "Aucun indiqué",
 			"customer": "Accord client",

@@ -1,5 +1,5 @@
 import { formatLatency, formatTps } from "@phaseo/app-kit/format";
-import { currentCatalogDataPolicy } from "@/lib/providers/catalogDataPolicy";
+import { currentCatalogDataPolicy, resolveRouteContract } from "@/lib/providers/catalogDataPolicy";
 import { GroupedInputPrice } from "./GroupedInputPrice";
 
 import React, {
@@ -643,8 +643,10 @@ function ProviderServiceTierInfoIcons({
 	const dataPolicy = (policies.length > 0 ? policies : [null]).map((policy) => ({
 		tier: policy?.tier ?? provider.provider.data_policy_tier ?? null,
 		confidence: policy?.confidence ?? provider.provider.data_policy_confidence ?? null,
-		contractMode: provider.provider.data_policy_contract_mode ?? null,
-		contractNotes: provider.provider.data_policy_contract_notes ?? null,
+		...resolveRouteContract(policy, {
+			contractMode: provider.provider.data_policy_contract_mode,
+			contractNotes: provider.provider.data_policy_contract_notes,
+		}),
 		notes: policy?.reason ?? provider.provider.prompt_training_notes ?? null,
 		sourceUrl: policy?.evidenceUrl ?? provider.provider.prompt_training_source_url ?? null,
 		promptTrainingPolicy: getProviderPromptTrainingPolicy(provider, plan),

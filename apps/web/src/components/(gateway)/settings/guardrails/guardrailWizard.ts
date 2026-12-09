@@ -285,7 +285,6 @@ export function accessRestricts(form: GuardrailWizardForm): boolean {
 		form.privacyZdrOnly ||
 		!form.privacyEnablePaidMayTrain ||
 		!form.privacyEnableFreeMayTrain ||
-		!form.privacyEnableFreeMayPublishPrompts ||
 		!form.privacyEnableInputOutputLogging ||
 		form.providerRestrictionMode === "allowlist" ||
 		form.modelRestrictionMode === "allowlist" ||
@@ -435,7 +434,7 @@ export function describeGuardrail(form: GuardrailWizardForm, sections: WizardSec
 		if (form.privacyZdrOnly) lines.push({ key: "summaryZdr" });
 		if (!form.privacyEnablePaidMayTrain) lines.push({ key: "summaryNoPaidTraining" });
 		if (!form.privacyEnableFreeMayTrain) lines.push({ key: "summaryNoFreeTraining" });
-		if (!form.privacyEnableFreeMayPublishPrompts) lines.push({ key: "summaryNoPublishing" });
+		// The publish-prompts setting is stored but not enforced by the gateway, so it is not listed as a restriction.
 		if (!form.privacyEnableInputOutputLogging) lines.push({ key: "summaryNoLogging" });
 		if (form.providerRestrictionMode === "allowlist") lines.push({ key: "summaryProvidersAllowed", values: { count: form.providerRestrictionProviderIds.length } });
 		else if (form.providerRestrictionMode === "blocklist" && form.providerRestrictionProviderIds.length) lines.push({ key: "summaryProvidersBlocked", values: { count: form.providerRestrictionProviderIds.length } });

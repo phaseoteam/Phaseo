@@ -3700,6 +3700,7 @@
 			"maybe": "Probable",
 			"unknown": "Sin verificar"
 		},
+		"uncheckedPolicyNote": "Phaseo aún no ha revisado esta política, así que esta ruta se omite cuando hay cualquier ajuste de privacidad activado.",
 		"contract": {
 			"none": "Ninguno indicado",
 			"customer": "Acuerdo con el cliente",
