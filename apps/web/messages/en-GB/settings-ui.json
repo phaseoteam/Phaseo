@@ -4546,7 +4546,29 @@
 		"approxSavingsThisMonth": "Approx. savings so far this month: {amount}",
 		"enterpriseTierDisclosure": "You're on the Enterprise tier. Contact us for custom pricing or dedicated support.",
 		"spendToUnlockTier": "Spend {amount} more this month to unlock the {tier} tier next month.",
-		"clickPricingDetails": "Click to view pricing details."
+		"clickPricingDetails": "Click to view pricing details.",
+		"stepUp": {
+			"title": "Confirm it's you",
+			"descriptionTotp": "This purchase looks different from how you usually buy credits. Enter the 6-digit code from your authenticator app to continue.",
+			"descriptionEmail": "This purchase looks different from how you usually buy credits. We've emailed a 6-digit code to your account's address. Enter it to continue.",
+			"codeLabel": "Confirmation code",
+			"confirmAndPay": "Confirm and pay",
+			"confirming": "Confirming…",
+			"resend": "Send a new code",
+			"resendIn": "Send a new code in {seconds}s",
+			"sending": "Sending…",
+			"codeSent": "Code sent. It expires in 10 minutes.",
+			"wrongCode": "That code isn't right. Check it and try again.",
+			"tooManyEmail": "Too many tries. Send a new code.",
+			"tooManyTotp": "Too many tries. Wait a minute, then try again.",
+			"expired": "This code has expired. Send a new code.",
+			"wait": "We sent a code less than a minute ago. Check your inbox and spam folder.",
+			"rateLimited": "You've asked for too many codes. Try again in an hour.",
+			"unavailable": "We couldn't confirm right now. Try again in a moment.",
+			"whyAsked": "We ask when a purchase is much larger, faster or from somewhere unusual for your account. It keeps your credits safe if someone else gets into your account.",
+			"back": "Back to payment",
+			"held": "We paused this purchase to keep your account safe, because your sign-in details changed recently. Contact support@phaseo.app and we'll help you finish it."
+		}
 	},
 	"routingTrace": {
 		"partialTrace": "Partial trace",

@@ -4546,7 +4546,29 @@
 		"approxSavingsThisMonth": "Ahorro aproximado en lo que va de mes: {amount}",
 		"enterpriseTierDisclosure": "Estás en el nivel empresarial. Contacta con nosotros para consultar precios personalizados o recibir asistencia dedicada.",
 		"spendToUnlockTier": "Gasta {amount} más este mes para desbloquear el nivel {tier} el mes que viene.",
-		"clickPricingDetails": "Haz clic para ver los detalles de precios."
+		"clickPricingDetails": "Haz clic para ver los detalles de precios.",
+		"stepUp": {
+			"title": "Confirma que eres tú",
+			"descriptionTotp": "Esta compra es distinta de como sueles comprar créditos. Introduce el código de 6 dígitos de tu aplicación de autenticación para continuar.",
+			"descriptionEmail": "Esta compra es distinta de como sueles comprar créditos. Hemos enviado un código de 6 dígitos al correo de tu cuenta. Introdúcelo para continuar.",
+			"codeLabel": "Código de confirmación",
+			"confirmAndPay": "Confirmar y pagar",
+			"confirming": "Confirmando…",
+			"resend": "Enviar un código nuevo",
+			"resendIn": "Enviar un código nuevo en {seconds} s",
+			"sending": "Enviando…",
+			"codeSent": "Código enviado. Caduca en 10 minutos.",
+			"wrongCode": "Ese código no es correcto. Revísalo e inténtalo de nuevo.",
+			"tooManyEmail": "Demasiados intentos. Pide un código nuevo.",
+			"tooManyTotp": "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
+			"expired": "Este código ha caducado. Pide un código nuevo.",
+			"wait": "Te enviamos un código hace menos de un minuto. Revisa tu bandeja de entrada y la carpeta de spam.",
+			"rateLimited": "Has pedido demasiados códigos. Inténtalo de nuevo dentro de una hora.",
+			"unavailable": "No hemos podido confirmarlo ahora mismo. Inténtalo de nuevo en un momento.",
+			"whyAsked": "Lo pedimos cuando una compra es mucho mayor, más rápida o desde un lugar poco habitual para tu cuenta. Así tus créditos están protegidos si otra persona entra en tu cuenta.",
+			"back": "Volver al pago",
+			"held": "Hemos pausado esta compra para proteger tu cuenta, porque tus datos de inicio de sesión cambiaron hace poco. Escribe a support@phaseo.app y te ayudaremos a completarla."
+		}
 	},
 	"routingTrace": {
 		"partialTrace": "Traza parcial",

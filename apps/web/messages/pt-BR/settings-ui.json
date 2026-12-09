@@ -4546,7 +4546,29 @@
 		"approxSavingsThisMonth": "Economia aproximada neste mês: {amount}",
 		"enterpriseTierDisclosure": "Você está no nível empresarial. Fale conosco para consultar preços personalizados ou receber suporte dedicado.",
 		"spendToUnlockTier": "Gaste mais {amount} neste mês para desbloquear o nível {tier} no próximo mês.",
-		"clickPricingDetails": "Clique para ver os detalhes dos preços."
+		"clickPricingDetails": "Clique para ver os detalhes dos preços.",
+		"stepUp": {
+			"title": "Confirme que é você",
+			"descriptionTotp": "Esta compra é diferente da forma como você costuma comprar créditos. Digite o código de 6 dígitos do seu app autenticador para continuar.",
+			"descriptionEmail": "Esta compra é diferente da forma como você costuma comprar créditos. Enviamos um código de 6 dígitos para o e-mail da sua conta. Digite-o para continuar.",
+			"codeLabel": "Código de confirmação",
+			"confirmAndPay": "Confirmar e pagar",
+			"confirming": "Confirmando…",
+			"resend": "Enviar um novo código",
+			"resendIn": "Enviar um novo código em {seconds} s",
+			"sending": "Enviando…",
+			"codeSent": "Código enviado. Ele expira em 10 minutos.",
+			"wrongCode": "Esse código não está correto. Confira e tente de novo.",
+			"tooManyEmail": "Tentativas demais. Peça um novo código.",
+			"tooManyTotp": "Tentativas demais. Aguarde um minuto e tente de novo.",
+			"expired": "Este código expirou. Peça um novo código.",
+			"wait": "Enviamos um código há menos de um minuto. Confira sua caixa de entrada e a pasta de spam.",
+			"rateLimited": "Você pediu códigos demais. Tente de novo daqui a uma hora.",
+			"unavailable": "Não conseguimos confirmar agora. Tente de novo em instantes.",
+			"whyAsked": "Pedimos isso quando uma compra é muito maior, mais rápida ou feita de um lugar incomum para a sua conta. Assim seus créditos ficam protegidos se outra pessoa entrar na sua conta.",
+			"back": "Voltar ao pagamento",
+			"held": "Pausamos esta compra para proteger sua conta, porque seus dados de login mudaram recentemente. Fale com support@phaseo.app e ajudaremos você a concluí-la."
+		}
 	},
 	"routingTrace": {
 		"partialTrace": "Rastreamento parcial",

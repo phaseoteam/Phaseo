@@ -4546,7 +4546,29 @@
 		"approxSavingsThisMonth": "Économies approximatives depuis le début du mois : {amount}",
 		"enterpriseTierDisclosure": "Vous êtes au niveau Entreprise. Contactez-nous pour obtenir une tarification personnalisée ou une assistance dédiée.",
 		"spendToUnlockTier": "Dépensez {amount} de plus ce mois-ci pour débloquer le niveau {tier} le mois prochain.",
-		"clickPricingDetails": "Cliquez pour consulter les détails des tarifs."
+		"clickPricingDetails": "Cliquez pour consulter les détails des tarifs.",
+		"stepUp": {
+			"title": "Confirmez qu'il s'agit bien de vous",
+			"descriptionTotp": "Cet achat est différent de vos achats de crédits habituels. Saisissez le code à 6 chiffres de votre application d'authentification pour continuer.",
+			"descriptionEmail": "Cet achat est différent de vos achats de crédits habituels. Nous avons envoyé un code à 6 chiffres à l'adresse e-mail de votre compte. Saisissez-le pour continuer.",
+			"codeLabel": "Code de confirmation",
+			"confirmAndPay": "Confirmer et payer",
+			"confirming": "Confirmation…",
+			"resend": "Envoyer un nouveau code",
+			"resendIn": "Envoyer un nouveau code dans {seconds} s",
+			"sending": "Envoi…",
+			"codeSent": "Code envoyé. Il expire dans 10 minutes.",
+			"wrongCode": "Ce code est incorrect. Vérifiez-le et réessayez.",
+			"tooManyEmail": "Trop de tentatives. Demandez un nouveau code.",
+			"tooManyTotp": "Trop de tentatives. Patientez une minute, puis réessayez.",
+			"expired": "Ce code a expiré. Demandez un nouveau code.",
+			"wait": "Nous vous avons envoyé un code il y a moins d'une minute. Consultez votre boîte de réception et vos spams.",
+			"rateLimited": "Vous avez demandé trop de codes. Réessayez dans une heure.",
+			"unavailable": "Nous n'avons pas pu confirmer pour le moment. Réessayez dans un instant.",
+			"whyAsked": "Nous vous le demandons lorsqu'un achat est nettement plus élevé, plus rapide ou effectué depuis un lieu inhabituel pour votre compte. Vos crédits restent ainsi protégés si quelqu'un d'autre accède à votre compte.",
+			"back": "Retour au paiement",
+			"held": "Nous avons suspendu cet achat pour protéger votre compte, car vos informations de connexion ont changé récemment. Contactez support@phaseo.app et nous vous aiderons à le finaliser."
+		}
 	},
 	"routingTrace": {
 		"partialTrace": "Trace partielle",

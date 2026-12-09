@@ -16,6 +16,9 @@ import { isValidTopUpAmountPence, TOP_UP_CURRENCY } from "@/lib/server/topUpVali
 import { CREDIT_TOPUP_METADATA } from "@/lib/server/creditTopups";
 import { WORKSPACE_RESTRICTED_PURCHASE_MESSAGE } from "@/lib/server/workspaceRestriction";
 import { englishCheckoutLanguage, resolveCheckoutLanguage } from "@/lib/server/checkoutLanguage";
+import { assessPurchase } from "@/lib/server/purchaseRisk/assess";
+import type { ClientRiskSignals } from "@/lib/server/purchaseRisk/requestContext";
+import { createClient } from "@/utils/supabase/server";
 
 type CheckoutKind = "oneoff" | "pay_and_save" | "save_only";
 type CheckoutStartedNotificationKind =
@@ -31,6 +34,11 @@ type CreateStripeCheckoutResponseArgs = {
 	requestedWorkspaceId?: string;
 	/** The buyer's Accept-Language header; picks the Checkout language and product copy. */
 	acceptLanguage?: string | null;
+	/** The buyer's request and browser signals, for the purchase risk score. */
+	request?: Request | null;
+	riskSignals?: ClientRiskSignals | null;
+	/** Set when retrying after "Confirm it's you": the assessment that asked for it. */
+	riskAssessmentId?: unknown;
 	/**
 	 * A top-up request from the API or CLI (credit_topup_requests). Bills that request's
 	 * workspace instead of the active one, tags the PaymentIntent so the webhook can mark the
@@ -160,6 +168,24 @@ export async function createStripeCheckoutResponse(
 		if (error) {
 			return Response.json({ error: "Could not confirm purchase location" }, { status: 503 });
 		}
+	}
+
+	// A purchase from the dialog: does it look like the account's owner? If not, "Confirm it's
+	// you" first. (API and CLI top-up requests are confirmed by a workspace admin from an email.)
+	if (!topUpRequest && kind !== "save_only" && isValidTopUpAmountPence(amountPence)) {
+		const risk = await assessPurchase({
+			supabase: await createClient(),
+			userId,
+			workspaceId,
+			flow: "checkout",
+			amountCents: amountPence,
+			purchaseCountry: countryCode,
+			request: args.request ?? null,
+			clientSignals: args.riskSignals,
+			cardCreatedAt: null,
+			assessmentId: args.riskAssessmentId,
+		});
+		if (risk.ok === false) return Response.json(risk.body, { status: risk.status });
 	}
 
 	const { successUrl, cancelUrl } = buildStripeCheckoutRedirectUrls({

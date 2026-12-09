@@ -46,6 +46,15 @@ vi.mock("@/utils/supabase/admin", () => ({
 		from: () => ({ update: () => ({ eq: async () => ({ error: null }) }) }),
 	}),
 }));
+// The purchase risk score: lets purchases through unless a test says otherwise.
+const risk = { next: { ok: true, assessmentId: null } as unknown, calls: [] as Array<Record<string, unknown>> };
+vi.mock("@/lib/server/purchaseRisk/assess", () => ({
+	assessPurchase: async (args: Record<string, unknown>) => {
+		risk.calls.push(args);
+		return risk.next;
+	},
+}));
+vi.mock("@/utils/supabase/server", () => ({ createClient: async () => ({}) }));
 vi.mock("@/lib/automations/resend-events", () => ({ deriveFirstName: () => "", sendCheckoutStartedEvent: async () => undefined }));
 vi.mock("@/lib/automations/billingDiscord", () => ({ sendBillingDiscordWebhook: async () => undefined }));
 
@@ -133,6 +142,40 @@ describe("resolveCheckoutLanguage", () => {
 		const language = resolveCheckoutLanguage(header);
 		expect(language.stripeLocale).toBe(stripeLocale);
 		expect(language.copy.oneOffDescription).toBe(description);
+	});
+
+	it("asks \"Confirm it's you\" before any Stripe call when the risk score wants it", async () => {
+		const before = sessions.created;
+		const stepUp = { error: "step_up_required", assessment_id: "00000000-0000-4000-8000-0000000000bb", methods: ["email"], scope: "purchase" };
+		risk.next = { ok: false, status: 403, body: stepUp };
+		risk.calls.length = 0;
+		try {
+			const request = new Request("https://phaseo.app/api/checkout/create", { method: "POST" });
+			const response = await createStripeCheckoutResponse({
+				kind: "pay_and_save", amountPence: 50_000, countryCode: "GB", originHeader: "https://phaseo.app", refererHeader: null,
+				request, riskSignals: { timeZone: "Europe/London" }, riskAssessmentId: "00000000-0000-4000-8000-0000000000cc",
+			});
+			expect(response.status).toBe(403);
+			expect(await response.json()).toEqual(stepUp);
+			expect(sessions.created).toBe(before);
+			expect(risk.calls).toHaveLength(1);
+			expect(risk.calls[0]).toMatchObject({
+				userId: "user_1", workspaceId: WORKSPACE, flow: "checkout", amountCents: 50_000, purchaseCountry: "GB",
+				request, clientSignals: { timeZone: "Europe/London" }, cardCreatedAt: null, assessmentId: "00000000-0000-4000-8000-0000000000cc",
+			});
+		} finally {
+			risk.next = { ok: true, assessmentId: null };
+		}
+	});
+
+	it("does not score API/CLI top-up requests or card-only sessions (an admin confirms those by email)", async () => {
+		risk.calls.length = 0;
+		await createStripeCheckoutResponse({ kind: "save_only", originHeader: "https://phaseo.app", refererHeader: null });
+		await createStripeCheckoutResponse({
+			kind: "pay_and_save", amountPence: 2000, countryCode: "GB", originHeader: "https://phaseo.app", refererHeader: null,
+			topUpRequest: { id: "00000000-0000-4000-8000-0000000000dd", workspaceId: WORKSPACE, createdAt: "2026-10-28T15:00:00.000Z", expiresAt: "2026-10-28T15:30:00.000Z", onSessionCreated: async () => undefined },
+		});
+		expect(risk.calls).toHaveLength(0);
 	});
 
 	it("refuses checkout for a restricted workspace before any Stripe call", async () => {
