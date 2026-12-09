@@ -54,7 +54,11 @@ describe("/v1/messages documented parameters", () => {
 	});
 
 	it("still rejects parameters the Messages API does not document", () => {
-		expect(getUnknownTopLevelParams("messages", { ...base, mcp_servers: [] })).toEqual(["mcp_servers"]);
+		expect(getUnknownTopLevelParams("messages", { ...base, container: "c_1" })).toEqual(["container"]);
+	});
+
+	it("accepts mcp_servers, which the gateway runs as server tools", () => {
+		expect(getUnknownTopLevelParams("messages", { ...base, mcp_servers: [] })).toEqual([]);
 	});
 
 	// https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages

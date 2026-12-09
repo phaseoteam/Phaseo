@@ -13026,6 +13026,7 @@ components:
         - $ref: '#/components/schemas/FusionToolDefinition'
         - $ref: '#/components/schemas/SearchModelsToolDefinition'
         - $ref: '#/components/schemas/OpenAIWebSearchToolDefinition'
+        - $ref: '#/components/schemas/McpToolDefinition'
     SubagentToolDefinition:
       type: object
       required:
@@ -13061,6 +13062,99 @@ components:
             model:
               type: string
           additionalProperties: true
+    McpToolDefinition:
+      type: object
+      description: Un servidor MCP cuyas herramientas Phaseo lista y ejecuta por sí mismo, en cualquier modelo. Indica server (un servidor conectado en Ajustes > Conexiones, por su identificador, como linear, o su ID de conexión, usado con su inicio de sesión guardado) o url con un name. Sus herramientas llegan al modelo como <handle>__<tool>, o <name>__<tool> en una url; Phaseo las llama y devuelve la respuesta final. En la API Responses, una herramienta de tipo mcp con server se ejecuta igual; con server_url va a los proveedores que ejecutan MCP por sí mismos.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - phaseo:mcp
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: El identificador de una conexión, como linear, o su ID de conexión, de Ajustes > Conexiones. Primero se comprueban los identificadores. Un identificador desconocido devuelve 400 mcp_connection_not_found con la lista de tus identificadores.
+        connection_id:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 'Obsoleto: el nombre anterior de server.'
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          description: Solo estas herramientas del servidor se ofrecen al modelo.
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+      additionalProperties: false
+    MessagesMcpServer:
+      type: object
+      description: 'Un servidor MCP que Phaseo ejecuta como herramientas de servidor: la forma url documentada, o server para un servidor conectado en Ajustes > Conexiones (su identificador, como linear, o su ID de conexión).'
+      properties:
+        type:
+          type: string
+          enum:
+            - url
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: El identificador de una conexión, como linear, o su ID de conexión, de Ajustes > Conexiones. Primero se comprueban los identificadores. Un identificador desconocido devuelve 400 mcp_connection_not_found con la lista de tus identificadores.
+        connection_id:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: 'Obsoleto: el nombre anterior de server.'
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          description: Solo estas herramientas del servidor se ofrecen al modelo.
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+        tool_configuration:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            allowed_tools:
+              type: array
+              items:
+                type: string
+      additionalProperties: false
     SearchModelsToolDefinition:
       type: object
       required:
@@ -13123,6 +13217,9 @@ components:
           type: integer
           minimum: 0
         apply_patch_requests:
+          type: integer
+          minimum: 0
+        mcp_tool_calls:
           type: integer
           minimum: 0
       additionalProperties: false
@@ -13402,6 +13499,13 @@ components:
               - $ref: '#/components/schemas/SubagentToolDefinition'
               - $ref: '#/components/schemas/FusionToolDefinition'
               - $ref: '#/components/schemas/SearchModelsToolDefinition'
+              - $ref: '#/components/schemas/McpToolDefinition'
+        mcp_servers:
+          type: array
+          maxItems: 5
+          description: Servidores MCP cuyas herramientas Phaseo enumera y ejecuta por sí mismo, con cualquier modelo. Las llamadas a herramientas aparecen en la respuesta como las demás herramientas de servidor y se cuentan en usage.server_tool_use.mcp_tool_calls.
+          items:
+            $ref: '#/components/schemas/MessagesMcpServer'
         tool_choice:
           description: Objeto o cadena de selección de herramientas de Anthropic. También se aceptan los nombres de herramientas de servidor gestionadas por el gateway, que este transforma.
           oneOf:

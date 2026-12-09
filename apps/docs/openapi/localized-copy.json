@@ -13091,6 +13091,66 @@
 			"zh-Hans": "仅将匹配的请求路由到在经硬件证明的可信执行环境中运行的提供商路由。请求无法将其关闭。",
 			"hi": "मेल खाने वाले अनुरोधों को केवल उन प्रदाता रूट पर भेजें जो हार्डवेयर-सत्यापित विश्वसनीय निष्पादन परिवेश में चलते हैं। अनुरोध इसे बंद नहीं कर सकते।",
 			"ar": "توجيه الطلبات المطابقة فقط إلى مسارات المزوّدين التي تعمل داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد. لا يمكن للطلبات إيقاف ذلك."
+		},
+		"MCP servers whose tools Phaseo lists and runs itself, on any model. Tool calls appear in the response like other server tools and are counted in usage.server_tool_use.mcp_tool_calls.": {
+			"es": "Servidores MCP cuyas herramientas Phaseo enumera y ejecuta por sí mismo, con cualquier modelo. Las llamadas a herramientas aparecen en la respuesta como las demás herramientas de servidor y se cuentan en usage.server_tool_use.mcp_tool_calls.",
+			"fr": "Serveurs MCP dont Phaseo liste et exécute lui-même les outils, avec n'importe quel modèle. Les appels d'outils apparaissent dans la réponse comme les autres outils serveur et sont comptés dans usage.server_tool_use.mcp_tool_calls.",
+			"de": "MCP-Server, deren Tools Phaseo selbst auflistet und ausführt, mit jedem Modell. Tool-Aufrufe erscheinen in der Antwort wie andere Server-Tools und werden in usage.server_tool_use.mcp_tool_calls gezählt.",
+			"pt-BR": "Servidores MCP cujas ferramentas a Phaseo lista e executa ela mesma, com qualquer modelo. As chamadas de ferramentas aparecem na resposta como as outras ferramentas de servidor e são contadas em usage.server_tool_use.mcp_tool_calls.",
+			"hi": "MCP सर्वर जिनके टूल Phaseo खुद सूचीबद्ध करता और चलाता है, किसी भी मॉडल के साथ। टूल कॉल उत्तर में दूसरे सर्वर टूल की तरह दिखते हैं और usage.server_tool_use.mcp_tool_calls में गिने जाते हैं।",
+			"ja": "Phaseo 自身がツールを一覧表示して実行する MCP サーバーです。どのモデルでも使えます。ツール呼び出しは他のサーバーツールと同じようにレスポンスに表示され、usage.server_tool_use.mcp_tool_calls に計上されます。",
+			"zh-Hans": "由 Phaseo 自行列出并运行其工具的 MCP 服务器，适用于任何模型。工具调用会像其他服务器工具一样出现在响应中，并计入 usage.server_tool_use.mcp_tool_calls。",
+			"ar": "خوادم MCP يسرد Phaseo أدواتها ويشغّلها بنفسه، مع أي نموذج. تظهر استدعاءات الأدوات في الرد مثل أدوات الخادم الأخرى، وتُحتسب في usage.server_tool_use.mcp_tool_calls."
+		},
+		"An MCP server whose tools Phaseo lists and runs itself, on any model. Give either server (a server connected in Settings > Connections, by its handle such as linear or its connection ID, used with its stored sign-in) or url with a name. Its tools reach the model as <handle>__<tool>, or <name>__<tool> for a url; Phaseo calls them and returns the final answer. On the Responses API a type mcp tool with server runs the same way; with server_url it goes to providers that run MCP themselves.": {
+			"es": "Un servidor MCP cuyas herramientas Phaseo lista y ejecuta por sí mismo, en cualquier modelo. Indica server (un servidor conectado en Ajustes > Conexiones, por su identificador, como linear, o su ID de conexión, usado con su inicio de sesión guardado) o url con un name. Sus herramientas llegan al modelo como <handle>__<tool>, o <name>__<tool> en una url; Phaseo las llama y devuelve la respuesta final. En la API Responses, una herramienta de tipo mcp con server se ejecuta igual; con server_url va a los proveedores que ejecutan MCP por sí mismos.",
+			"fr": "Un serveur MCP dont Phaseo liste et exécute lui-même les outils, sur n'importe quel modèle. Indiquez server (un serveur connecté dans Paramètres > Connexions, par son identifiant comme linear ou son ID de connexion, utilisé avec sa connexion enregistrée) ou url avec un name. Ses outils parviennent au modèle sous la forme <handle>__<tool>, ou <name>__<tool> pour une url ; Phaseo les appelle et renvoie la réponse finale. Dans l'API Responses, un outil de type mcp avec server s'exécute de la même façon ; avec server_url, il va aux fournisseurs qui exécutent MCP eux-mêmes.",
+			"de": "Ein MCP-Server, dessen Tools Phaseo selbst auflistet und ausführt, mit jedem Modell. Gib entweder server an (einen unter Einstellungen > Verbindungen verbundenen Server, über sein Handle wie linear oder seine Verbindungs-ID, mit seiner gespeicherten Anmeldung) oder url mit einem name. Seine Tools erreichen das Modell als <handle>__<tool>, bei einer url als <name>__<tool>; Phaseo ruft sie auf und gibt die endgültige Antwort zurück. In der Responses-API läuft ein Tool vom Typ mcp mit server genauso; mit server_url geht es an Anbieter, die MCP selbst ausführen.",
+			"pt-BR": "Um servidor MCP cujas ferramentas a Phaseo lista e executa ela mesma, em qualquer modelo. Informe server (um servidor conectado em Configurações > Conexões, pelo identificador, como linear, ou pelo ID da conexão, usado com o login salvo) ou url com um name. As ferramentas chegam ao modelo como <handle>__<tool>, ou <name>__<tool> em uma url; a Phaseo as chama e retorna a resposta final. Na API Responses, uma ferramenta do tipo mcp com server é executada da mesma forma; com server_url, vai para provedores que executam MCP eles mesmos.",
+			"ja": "Phaseo が自らツールを一覧・実行する MCP サーバーです。どのモデルでも使えます。server（設定 > 接続 で接続したサーバー。linear のようなハンドルまたは接続 ID で指定し、保存済みのサインインを使います）か、url と name のどちらかを指定します。ツールはモデルに <handle>__<tool>（url の場合は <name>__<tool>）として渡され、Phaseo が呼び出して最終的な回答を返します。Responses API では、server を指定した type mcp のツールも同じように実行されます。server_url の場合は、MCP を自ら実行するプロバイダーに渡されます。",
+			"zh-Hans": "由 Phaseo 自己列出并运行其工具的 MCP 服务器，适用于任何模型。提供 server（在设置 > 连接中连接的服务器，使用其标识（如 linear）或连接 ID，并使用其已保存的登录），或提供 url 和 name。其工具以 <handle>__<tool>（url 服务器为 <name>__<tool>）的形式交给模型；Phaseo 调用它们并返回最终回答。在 Responses API 中，带 server 的 type mcp 工具同样如此运行；带 server_url 的则交给自行运行 MCP 的提供商。",
+			"hi": "ऐसा MCP सर्वर जिसके टूल Phaseo खुद सूचीबद्ध करता और चलाता है, किसी भी मॉडल पर। या तो server दें (सेटिंग्स > कनेक्शन में कनेक्ट किया गया सर्वर, linear जैसे हैंडल या कनेक्शन ID से, उसके सहेजे गए साइन-इन के साथ) या name के साथ url। इसके टूल मॉडल तक <handle>__<tool> के रूप में पहुँचते हैं, या url के लिए <name>__<tool>; Phaseo उन्हें कॉल करता है और अंतिम जवाब लौटाता है। Responses API में server वाला type mcp टूल इसी तरह चलता है; server_url वाला उन प्रदाताओं के पास जाता है जो MCP खुद चलाते हैं।",
+			"ar": "خادم MCP يسرد Phaseo أدواته ويشغّلها بنفسه، على أي نموذج. أعطِ إما server (خادم وصلته في الإعدادات > الاتصالات، بمعرّفه مثل linear أو بمعرّف الاتصال، ويُستخدم بتسجيل الدخول المحفوظ) أو url مع name. تصل أدواته إلى النموذج بالشكل <handle>__<tool>، أو <name>__<tool> لعنوان url؛ ويستدعيها Phaseo ويُرجع الإجابة النهائية. في واجهة Responses، تعمل أداة من النوع mcp مع server بالطريقة نفسها؛ ومع server_url تذهب إلى المزوّدين الذين يشغّلون MCP بأنفسهم."
+		},
+		"An MCP server Phaseo runs as server tools: the documented url shape, or server for a server connected in Settings > Connections (its handle, such as linear, or its connection ID).": {
+			"es": "Un servidor MCP que Phaseo ejecuta como herramientas de servidor: la forma url documentada, o server para un servidor conectado en Ajustes > Conexiones (su identificador, como linear, o su ID de conexión).",
+			"fr": "Un serveur MCP que Phaseo exécute comme outils serveur : la forme url documentée, ou server pour un serveur connecté dans Paramètres > Connexions (son identifiant, comme linear, ou son ID de connexion).",
+			"de": "Ein MCP-Server, den Phaseo als Server-Tools ausführt: die dokumentierte url-Form oder server für einen unter Einstellungen > Verbindungen verbundenen Server (sein Handle wie linear oder seine Verbindungs-ID).",
+			"pt-BR": "Um servidor MCP que a Phaseo executa como ferramentas de servidor: o formato url documentado, ou server para um servidor conectado em Configurações > Conexões (o identificador, como linear, ou o ID da conexão).",
+			"ja": "Phaseo がサーバーツールとして実行する MCP サーバーです。ドキュメントに記載の url 形式か、設定 > 接続 で接続したサーバーを指す server（linear のようなハンドルまたは接続 ID）を使います。",
+			"zh-Hans": "Phaseo 作为服务器工具运行的 MCP 服务器：文档中的 url 形式，或指向在设置 > 连接中连接的服务器的 server（其标识，如 linear，或其连接 ID）。",
+			"hi": "ऐसा MCP सर्वर जिसे Phaseo सर्वर टूल के रूप में चलाता है: प्रलेखित url रूप, या सेटिंग्स > कनेक्शन में कनेक्ट किए गए सर्वर के लिए server (उसका हैंडल, जैसे linear, या उसकी कनेक्शन ID)।",
+			"ar": "خادم MCP يشغّله Phaseo كأدوات خادم: صيغة url الموثّقة، أو server لخادم وصلته في الإعدادات > الاتصالات (معرّفه، مثل linear، أو معرّف الاتصال)."
+		},
+		"A connection's handle, such as linear, or its connection ID, from Settings > Connections. Handles are checked first. An unknown handle returns 400 mcp_connection_not_found, listing your handles.": {
+			"es": "El identificador de una conexión, como linear, o su ID de conexión, de Ajustes > Conexiones. Primero se comprueban los identificadores. Un identificador desconocido devuelve 400 mcp_connection_not_found con la lista de tus identificadores.",
+			"fr": "L'identifiant d'une connexion, comme linear, ou son ID de connexion, depuis Paramètres > Connexions. Les identifiants sont vérifiés en premier. Un identifiant inconnu renvoie 400 mcp_connection_not_found avec la liste de vos identifiants.",
+			"de": "Das Handle einer Verbindung wie linear oder ihre Verbindungs-ID aus Einstellungen > Verbindungen. Handles werden zuerst geprüft. Ein unbekanntes Handle liefert 400 mcp_connection_not_found mit einer Liste deiner Handles.",
+			"pt-BR": "O identificador de uma conexão, como linear, ou o ID da conexão, de Configurações > Conexões. Os identificadores são verificados primeiro. Um identificador desconhecido retorna 400 mcp_connection_not_found com a lista dos seus identificadores.",
+			"ja": "設定 > 接続 にある接続のハンドル（linear など）または接続 ID です。ハンドルが先に照合されます。不明なハンドルには 400 mcp_connection_not_found が返り、あなたのハンドルが一覧されます。",
+			"zh-Hans": "设置 > 连接中某个连接的标识（如 linear）或连接 ID。先按标识匹配。未知标识会返回 400 mcp_connection_not_found，并列出你的标识。",
+			"hi": "सेटिंग्स > कनेक्शन से किसी कनेक्शन का हैंडल, जैसे linear, या उसकी कनेक्शन ID। पहले हैंडल जाँचे जाते हैं। अनजान हैंडल 400 mcp_connection_not_found लौटाता है, जिसमें आपके हैंडल की सूची होती है।",
+			"ar": "معرّف الاتصال، مثل linear، أو معرّف الاتصال الرقمي، من الإعدادات > الاتصالات. تُفحص المعرّفات أولًا. يُرجع المعرّف غير المعروف 400 mcp_connection_not_found مع قائمة بمعرّفاتك."
+		},
+		"Deprecated: the older name for server.": {
+			"es": "Obsoleto: el nombre anterior de server.",
+			"fr": "Obsolète : l'ancien nom de server.",
+			"de": "Veraltet: der frühere Name für server.",
+			"pt-BR": "Obsoleto: o nome antigo de server.",
+			"ja": "非推奨: server の以前の名前です。",
+			"zh-Hans": "已弃用：server 的旧名称。",
+			"hi": "पुराना: server का पिछला नाम।",
+			"ar": "قديم: الاسم السابق لـ server."
+		},
+		"Only these of the server's tools are offered to the model.": {
+			"es": "Solo estas herramientas del servidor se ofrecen al modelo.",
+			"fr": "Seuls ces outils du serveur sont proposés au modèle.",
+			"de": "Nur diese Tools des Servers werden dem Modell angeboten.",
+			"pt-BR": "Somente estas ferramentas do servidor são oferecidas ao modelo.",
+			"ja": "サーバーのツールのうち、これらだけがモデルに提供されます。",
+			"zh-Hans": "只向模型提供该服务器的这些工具。",
+			"hi": "सर्वर के सिर्फ़ ये टूल मॉडल को दिए जाते हैं।",
+			"ar": "لا تُعرض على النموذج إلا هذه الأدوات من الخادم."
 		}
 	},
 	"GET /apps": {

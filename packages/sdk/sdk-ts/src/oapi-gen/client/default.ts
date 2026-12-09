@@ -1000,6 +1000,22 @@ export type CreateAnthropicMessageParams = {
     };
     echo_upstream_request?: boolean;
     max_tokens: number;
+    mcp_servers?: {
+      allowed_tools?: string[];
+      authorization_token?: string;
+      connection_id?: string;
+      name?: string;
+      require_approval?: "never";
+      server?: string;
+      server_label?: string;
+      server_url?: string;
+      tool_configuration?: {
+        allowed_tools?: string[];
+        enabled?: boolean;
+      };
+      type?: "url";
+      url?: string;
+    }[];
     messages: (
       | {
           content:
@@ -1289,6 +1305,18 @@ export type CreateAnthropicMessageParams = {
             max_results?: number;
           };
           type: "phaseo:search_models";
+        }
+      | {
+          allowed_tools?: string[];
+          authorization_token?: string;
+          connection_id?: string;
+          name?: string;
+          require_approval?: "never";
+          server?: string;
+          server_label?: string;
+          server_url?: string;
+          type: "phaseo:mcp";
+          url?: string;
         }
     )[];
     top_k?: number;
@@ -2729,6 +2757,18 @@ export type CreateChatCompletionParams = {
           };
           [key: string]: unknown;
         }
+      | {
+          allowed_tools?: string[];
+          authorization_token?: string;
+          connection_id?: string;
+          name?: string;
+          require_approval?: "never";
+          server?: string;
+          server_label?: string;
+          server_url?: string;
+          type: "phaseo:mcp";
+          url?: string;
+        }
     )[];
     top_logprobs?: number;
     top_p?: number;
@@ -2894,6 +2934,7 @@ export async function createChatCompletion(
       datetime_requests?: number;
       fusion_requests?: number;
       image_generation_requests?: number;
+      mcp_tool_calls?: number;
       search_models_requests?: number;
       subagent_requests?: number;
       web_fetch_requests?: number;
@@ -3060,6 +3101,7 @@ export async function createChatCompletion(
         datetime_requests?: number;
         fusion_requests?: number;
         image_generation_requests?: number;
+        mcp_tool_calls?: number;
         search_models_requests?: number;
         subagent_requests?: number;
         web_fetch_requests?: number;
@@ -3890,6 +3932,7 @@ export async function createEmbedding(
       datetime_requests?: number;
       fusion_requests?: number;
       image_generation_requests?: number;
+      mcp_tool_calls?: number;
       search_models_requests?: number;
       subagent_requests?: number;
       web_fetch_requests?: number;
@@ -3939,6 +3982,7 @@ export async function createEmbedding(
         datetime_requests?: number;
         fusion_requests?: number;
         image_generation_requests?: number;
+        mcp_tool_calls?: number;
         search_models_requests?: number;
         subagent_requests?: number;
         web_fetch_requests?: number;
@@ -6449,6 +6493,7 @@ export async function createRerank(
       datetime_requests?: number;
       fusion_requests?: number;
       image_generation_requests?: number;
+      mcp_tool_calls?: number;
       search_models_requests?: number;
       subagent_requests?: number;
       web_fetch_requests?: number;
@@ -6504,6 +6549,7 @@ export async function createRerank(
         datetime_requests?: number;
         fusion_requests?: number;
         image_generation_requests?: number;
+        mcp_tool_calls?: number;
         search_models_requests?: number;
         subagent_requests?: number;
         web_fetch_requests?: number;
@@ -6869,6 +6915,18 @@ export type CreateResponseParams = {
           };
           [key: string]: unknown;
         }
+      | {
+          allowed_tools?: string[];
+          authorization_token?: string;
+          connection_id?: string;
+          name?: string;
+          require_approval?: "never";
+          server?: string;
+          server_label?: string;
+          server_url?: string;
+          type: "phaseo:mcp";
+          url?: string;
+        }
     )[];
     top_p?: number;
     truncation?: "auto" | "disabled";
@@ -7019,6 +7077,7 @@ export async function createResponse(
       datetime_requests?: number;
       fusion_requests?: number;
       image_generation_requests?: number;
+      mcp_tool_calls?: number;
       search_models_requests?: number;
       subagent_requests?: number;
       web_fetch_requests?: number;
@@ -7165,6 +7224,7 @@ export async function createResponse(
         datetime_requests?: number;
         fusion_requests?: number;
         image_generation_requests?: number;
+        mcp_tool_calls?: number;
         search_models_requests?: number;
         subagent_requests?: number;
         web_fetch_requests?: number;

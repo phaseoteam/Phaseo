@@ -13026,6 +13026,7 @@ components:
         - $ref: '#/components/schemas/FusionToolDefinition'
         - $ref: '#/components/schemas/SearchModelsToolDefinition'
         - $ref: '#/components/schemas/OpenAIWebSearchToolDefinition'
+        - $ref: '#/components/schemas/McpToolDefinition'
     SubagentToolDefinition:
       type: object
       required:
@@ -13061,6 +13062,99 @@ components:
             model:
               type: string
           additionalProperties: true
+    McpToolDefinition:
+      type: object
+      description: Phaseo が自らツールを一覧・実行する MCP サーバーです。どのモデルでも使えます。server（設定 > 接続 で接続したサーバー。linear のようなハンドルまたは接続 ID で指定し、保存済みのサインインを使います）か、url と name のどちらかを指定します。ツールはモデルに <handle>__<tool>（url の場合は <name>__<tool>）として渡され、Phaseo が呼び出して最終的な回答を返します。Responses API では、server を指定した type mcp のツールも同じように実行されます。server_url の場合は、MCP を自ら実行するプロバイダーに渡されます。
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - phaseo:mcp
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: 設定 > 接続 にある接続のハンドル（linear など）または接続 ID です。ハンドルが先に照合されます。不明なハンドルには 400 mcp_connection_not_found が返り、あなたのハンドルが一覧されます。
+        connection_id:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: '非推奨: server の以前の名前です。'
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          description: サーバーのツールのうち、これらだけがモデルに提供されます。
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+      additionalProperties: false
+    MessagesMcpServer:
+      type: object
+      description: Phaseo がサーバーツールとして実行する MCP サーバーです。ドキュメントに記載の url 形式か、設定 > 接続 で接続したサーバーを指す server（linear のようなハンドルまたは接続 ID）を使います。
+      properties:
+        type:
+          type: string
+          enum:
+            - url
+        server:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          description: 設定 > 接続 にある接続のハンドル（linear など）または接続 ID です。ハンドルが先に照合されます。不明なハンドルには 400 mcp_connection_not_found が返り、あなたのハンドルが一覧されます。
+        connection_id:
+          type: string
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$
+          deprecated: true
+          description: '非推奨: server の以前の名前です。'
+        url:
+          type: string
+          format: uri
+        server_url:
+          type: string
+          format: uri
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        server_label:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        authorization_token:
+          type: string
+        allowed_tools:
+          type: array
+          description: サーバーのツールのうち、これらだけがモデルに提供されます。
+          items:
+            type: string
+        require_approval:
+          type: string
+          enum:
+            - never
+        tool_configuration:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            allowed_tools:
+              type: array
+              items:
+                type: string
+      additionalProperties: false
     SearchModelsToolDefinition:
       type: object
       required:
@@ -13123,6 +13217,9 @@ components:
           type: integer
           minimum: 0
         apply_patch_requests:
+          type: integer
+          minimum: 0
+        mcp_tool_calls:
           type: integer
           minimum: 0
       additionalProperties: false
@@ -13402,6 +13499,13 @@ components:
               - $ref: '#/components/schemas/SubagentToolDefinition'
               - $ref: '#/components/schemas/FusionToolDefinition'
               - $ref: '#/components/schemas/SearchModelsToolDefinition'
+              - $ref: '#/components/schemas/McpToolDefinition'
+        mcp_servers:
+          type: array
+          maxItems: 5
+          description: Phaseo 自身がツールを一覧表示して実行する MCP サーバーです。どのモデルでも使えます。ツール呼び出しは他のサーバーツールと同じようにレスポンスに表示され、usage.server_tool_use.mcp_tool_calls に計上されます。
+          items:
+            $ref: '#/components/schemas/MessagesMcpServer'
         tool_choice:
           description: Anthropic のツール選択オブジェクトまたは文字列です。ゲートウェイ管理のサーバーツール名も受け付け、ゲートウェイによって書き換えられます。
           oneOf:

@@ -455,6 +455,8 @@ export type GatewayBindings = {
     STATSIG_WORKLOAD_IDENTITY_GATE?: string;
     /** Overrides the Connections gate's name (default mcp_connections). */
     STATSIG_MCP_CONNECTIONS_GATE?: string;
+    /** Overrides the raw URL MCP servers gate's name (default mcp_url_servers). */
+    STATSIG_MCP_URL_SERVERS_GATE?: string;
     STATSIG_ENVIRONMENT_TIER?: string;
     REALTIME_SESSION_RECONCILIATION_ENABLED?: string;
     REALTIME_SESSION_RECONCILIATION_LIMIT?: string;

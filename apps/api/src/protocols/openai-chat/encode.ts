@@ -261,7 +261,7 @@ function encodeUsage(usage?: IRUsage): GatewayUsage | undefined {
 		typeof serverToolUse?.advisor_requests === "number" ||
 		typeof serverToolUse?.image_generation_requests === "number" ||
 		typeof serverToolUse?.apply_patch_requests === "number" ||
-		typeof serverToolUse?.subagent_requests === "number" || typeof serverToolUse?.fusion_requests === "number" || typeof serverToolUse?.search_models_requests === "number"
+		typeof serverToolUse?.subagent_requests === "number" || typeof serverToolUse?.fusion_requests === "number" || typeof serverToolUse?.search_models_requests === "number" || typeof serverToolUse?.mcp_tool_calls === "number"
 	) {
 		(result as any).server_tool_use = {
 			...(typeof serverToolUse?.datetime_requests === "number"
@@ -291,6 +291,7 @@ function encodeUsage(usage?: IRUsage): GatewayUsage | undefined {
 			...(typeof serverToolUse?.subagent_requests === "number" ? { subagent_requests: serverToolUse.subagent_requests } : {}),
 			...(typeof serverToolUse?.fusion_requests === "number" ? { fusion_requests: serverToolUse.fusion_requests } : {}),
 			...(typeof serverToolUse?.search_models_requests === "number" ? { search_models_requests: serverToolUse.search_models_requests } : {}),
+			...(typeof serverToolUse?.mcp_tool_calls === "number" ? { mcp_tool_calls: serverToolUse.mcp_tool_calls } : {}),
 		};
 	}
 

@@ -3,6 +3,7 @@
 // Why: Centralizes error handling for consistent client behavior.
 // How: Parses upstream errors, builds payloads, sets headers, and triggers audits.
 
+import { redactMcpCredentials } from "@pipeline/mcp-credential-redaction";
 import type { Endpoint } from "./types";
 import {
     isBodyOnlyTextSessionEndpoint,
@@ -836,12 +837,14 @@ export async function handleError({
         normalizeBoundedString(body?.model, 256) ??
         normalizeBoundedString(requestObservability?.model, 256) ??
         requestedModel;
-    const requestPayloadForObservability =
+    // ctx.body still holds MCP server tokens (the gateway uses them), so redact whichever is reported.
+    const requestPayloadForObservability = redactMcpCredentials(
         ctx?.rawBody ??
         ctx?.body ??
         requestObservability?.requestPayload ??
         recoveredRequest.requestPayload ??
-        null;
+        null,
+    );
     // Rejections before makeMeta have no ctx.meta; read metadata and trace keys the same way it would.
     const requestMetadataForObservability = ctx?.meta
         ? ctx.meta.requestMetadata ?? null

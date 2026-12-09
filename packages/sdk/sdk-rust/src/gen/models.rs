@@ -66,6 +66,7 @@ pub struct AnthropicMessagesRequest {
 	pub debug: Option<HashMap<String, String>>,
 	pub echo_upstream_request: Option<bool>,
 	pub max_tokens: i64,
+	pub mcp_servers: Option<Vec<HashMap<String, String>>>,
 	pub messages: Vec<String>,
 	pub meta: Option<bool>,
 	pub metadata: Option<HashMap<String, String>>,
@@ -2364,11 +2365,38 @@ pub struct ManagementKeyUpdateResponse {
 	pub ok: bool,
 }
 
+pub struct McpToolDefinition {
+	pub allowed_tools: Option<Vec<String>>,
+	pub authorization_token: Option<String>,
+	pub connection_id: Option<String>,
+	pub name: Option<String>,
+	pub require_approval: Option<String>,
+	pub server: Option<String>,
+	pub server_label: Option<String>,
+	pub server_url: Option<String>,
+	pub r#type: String,
+	pub url: Option<String>,
+}
+
 pub struct MeResponse {
 	pub data: HashMap<String, String>,
 }
 
 pub type MessageContentPart = JsonValue;
+
+pub struct MessagesMcpServer {
+	pub allowed_tools: Option<Vec<String>>,
+	pub authorization_token: Option<String>,
+	pub connection_id: Option<String>,
+	pub name: Option<String>,
+	pub require_approval: Option<String>,
+	pub server: Option<String>,
+	pub server_label: Option<String>,
+	pub server_url: Option<String>,
+	pub tool_configuration: Option<HashMap<String, String>>,
+	pub r#type: Option<String>,
+	pub url: Option<String>,
+}
 
 pub struct Model {
 	pub aliases: Vec<String>,
@@ -3675,6 +3703,7 @@ pub struct ServerToolUsage {
 	pub datetime_requests: Option<i64>,
 	pub fusion_requests: Option<i64>,
 	pub image_generation_requests: Option<i64>,
+	pub mcp_tool_calls: Option<i64>,
 	pub search_models_requests: Option<i64>,
 	pub subagent_requests: Option<i64>,
 	pub web_fetch_requests: Option<i64>,
