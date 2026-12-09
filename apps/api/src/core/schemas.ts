@@ -784,9 +784,16 @@ const GatewayFusionToolSchema = lazySchema(() => z.object({
 }));
 
 // An MCP server whose tools the gateway lists and runs itself (pipeline/surfaces/mcp-gateway-tools.ts).
-// Either a connection from Settings > Connections or a public https URL.
+// Either a connection from Settings > Connections, named by its handle ("linear") or ID, or a public https URL.
+// A handle, or a connection ID (any case). Handles are looked up first.
+const McpConnectionRefSchema = z.string().regex(
+	/^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$/,
+	"Use a connection handle such as \"linear\", or a connection ID, from Settings > Connections.",
+);
 const GatewayMcpServerFields = {
-	connection_id: z.string().uuid().optional(),
+	server: McpConnectionRefSchema.optional(),
+	/** Deprecated: the older name for server. */
+	connection_id: McpConnectionRefSchema.optional(),
 	url: z.string().url().optional(),
 	server_url: z.string().url().optional(),
 	name: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).optional(),

@@ -467,6 +467,26 @@ export async function listHubTools(deps: HubDeps, owner: HubOwner): Promise<{ to
 }
 
 /**
+ * Finds the person's connections named in a request. Each ref is matched as a
+ * handle first, then as a connection ID. Returns the refs that matched nothing
+ * and the person's handles, so the error can list them.
+ */
+export async function resolveConnectionRefs(deps: Pick<HubDeps, "client">, owner: HubOwner, refs: string[]): Promise<{ resolved: Map<string, string>; unknown: string[]; handles: string[] }> {
+	const result = await deps.client.from("mcp_connections").select("id,handle")
+		.eq("workspace_id", owner.workspaceId).eq("user_id", owner.userId).order("created_at", { ascending: true });
+	if (result.error) throw new HubError("lookup_failed", "Could not load connections.");
+	const rows = (result.data ?? []) as Array<{ id: string; handle: string }>;
+	const resolved = new Map<string, string>();
+	const unknown: string[] = [];
+	for (const ref of refs) {
+		const match = rows.find((row) => row.handle === ref) ?? rows.find((row) => row.id.toLowerCase() === ref.toLowerCase());
+		if (match) resolved.set(ref, match.id);
+		else if (!unknown.includes(ref)) unknown.push(ref);
+	}
+	return { resolved, unknown, handles: rows.map((row) => row.handle) };
+}
+
+/**
  * One of the person's connections and its enabled tools, for the gateway's own
  * tool loop. Unlike listHubTools, a missing, signed-out or unreachable
  * connection throws: the request named it, so it should fail clearly.

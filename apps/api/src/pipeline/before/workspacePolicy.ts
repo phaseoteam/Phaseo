@@ -352,6 +352,7 @@ function isWorkspacePolicyLike(value: unknown): value is WorkspacePolicy {
 		(policy.privacyEnableInputOutputLogging === undefined || typeof policy.privacyEnableInputOutputLogging === "boolean") &&
 		(policy.privacyZdrOnly === undefined || typeof policy.privacyZdrOnly === "boolean") &&
 		(policy.neverStoreContent === undefined || typeof policy.neverStoreContent === "boolean") &&
+		(policy.connectionsEnabled === undefined || typeof policy.connectionsEnabled === "boolean") &&
 		typeof policy.enforceAllowed === "boolean" &&
 		(policy.dynamicRoute === null || policy.dynamicRoute === undefined || typeof policy.dynamicRoute === "object") &&
 		Array.isArray(policy.activeGuardrailIds) &&
@@ -374,6 +375,7 @@ function cloneWorkspacePolicy(policy: WorkspacePolicy): WorkspacePolicy {
 		privacyEnableInputOutputLogging: policy.privacyEnableInputOutputLogging ?? true,
 		privacyZdrOnly: policy.privacyZdrOnly ?? false,
 		neverStoreContent: policy.neverStoreContent ?? false,
+		connectionsEnabled: policy.connectionsEnabled ?? false,
 		enforceAllowed: policy.enforceAllowed,
 		activeGuardrailIds: [...policy.activeGuardrailIds],
 		dynamicRoute: policy.dynamicRoute
@@ -533,6 +535,7 @@ export function buildWorkspacePolicy(args: {
 	guardrails?: GuardrailRow[];
 	dynamicRoute?: DynamicRoutePolicy | null;
 	neverStoreContent?: boolean;
+	connectionsEnabled?: boolean;
 }): WorkspacePolicy {
 	let providerAllowlist: Set<string> | null = null;
 	const providerBlocklist = new Set<string>();
@@ -655,6 +658,7 @@ export function buildWorkspacePolicy(args: {
 		privacyEnableInputOutputLogging,
 		privacyZdrOnly,
 		neverStoreContent: args.neverStoreContent === true,
+		connectionsEnabled: args.connectionsEnabled === true,
 		enforceAllowed,
 		activeGuardrailIds: (args.guardrails ?? []).map((guardrail) => guardrail.id),
 		dynamicRoute: args.dynamicRoute ?? null,
@@ -762,7 +766,7 @@ export async function fetchWorkspacePolicy(args: {
 	// (database triggers), whose drain bumps the workspace version token above.
 	const keyLookup = Promise.resolve(supabase
 		.from("keys")
-		.select("created_by,oauth_user_id,never_store_content")
+		.select("created_by,oauth_user_id,never_store_content,connections_enabled")
 		.eq("id", args.apiKeyId)
 		.eq("workspace_id", args.workspaceId)
 		.maybeSingle());
@@ -836,6 +840,7 @@ export async function fetchWorkspacePolicy(args: {
 		guardrails,
 		dynamicRoute,
 		neverStoreContent: keyData?.never_store_content === true,
+		connectionsEnabled: keyData?.connections_enabled === true,
 	});
 	if (versionToken && kvKey) {
 		writeWorkspacePolicyL1(args.workspaceId, args.apiKeyId, versionToken, policy);

@@ -62,6 +62,13 @@ export const BINDING_KEYS: Array<keyof GatewayBindings> = [
 	"SPEND_RULE_BLOCKS_ENABLED",
 	"SPEND_REPORTS_ENABLED",
 	"REQUEST_CLASSIFIERS_ENABLED",
+	// Gateway-run MCP servers (pipeline/surfaces/prepare-server-tools.ts) read these through getBindings().
+	"MCP_HUB_ENABLED",
+	"MCP_URL_SERVERS_ENABLED",
+	"MCP_CONNECTION_LOCKS",
+	"MCP_CONNECTIONS_ACTIVE_KEY_VERSION",
+	"MCP_CONNECTIONS_KEY_V1",
+	"MCP_CONNECTIONS_KEY_V2",
 	"SPEND_LIMITS",
 	"GATEWAY_SPEND_LIMIT_DO_MODE",
     "PHASEO_CONTROL_SECRET",

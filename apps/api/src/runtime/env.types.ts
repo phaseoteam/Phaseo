@@ -87,6 +87,8 @@ export type GatewayBindings = {
 	SPEND_LIMITS?: DurableObjectNamespace;
 	/** Refreshes one connected MCP server's tokens at a time (McpConnectionLockDurableObject). */
 	MCP_CONNECTION_LOCKS?: DurableObjectNamespace;
+	/** "true" lets requests name MCP servers by URL (not only saved connections). Off by default. */
+	MCP_URL_SERVERS_ENABLED?: string;
 	/** Decrypts connected MCP server tokens (shared with the web API): base64 32-byte keys by version. Connections are switched on by the Statsig gate mcp_connections; with the gate on and no key they stay off and log an error. */
 	MCP_CONNECTIONS_KEY_V1?: string;
 	MCP_CONNECTIONS_KEY_V2?: string;

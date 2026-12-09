@@ -24,6 +24,9 @@ export function gatewayMcpDepsFor(ctx: PipelineContext): GatewayMcpDeps | null {
 	return {
 		owner: { workspaceId, userId },
 		connectionsAllowed: ctx.mcpAccess?.connectionsAllowed === true,
+		connectionsDenial: ctx.mcpAccess?.connectionsDenial ?? null,
+		// Raw URL servers have their own switch, off by default.
+		urlServersEnabled: env.MCP_URL_SERVERS_ENABLED === "true",
 		hub: keyring ? hubDeps(env, keyring) : null,
 		fetch: (input, init) => safeFetch(input, init, HUB_UPSTREAM_FETCH_OPTIONS),
 		promptInjectionAction: ctx.mcpAccess?.promptInjectionAction ?? null,

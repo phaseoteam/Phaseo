@@ -1,6 +1,7 @@
 // Purpose: Run MCP servers' tools inside the gateway's own server-tool loop.
 // Why: Callers can give any model MCP tools, from a server they connected in
-// Settings > Connections (connection_id) or any public server URL, without a
+// Settings > Connections (by its handle, such as "linear") or any public server
+// URL, without a
 // provider that speaks MCP and without running a client loop themselves.
 // How: extractGatewayMcpServers takes the servers out of the request,
 // resolveGatewayMcpToolset lists their tools (as `<server>__<tool>` function
@@ -11,22 +12,37 @@
 // Which servers run here (the rest keep the provider's own MCP support):
 // - `{ type: "phaseo:mcp", ... }` in `tools`, on every text surface;
 // - top-level `mcp_servers` on Messages (it was never forwarded upstream);
-// - a Responses `{ type: "mcp" }` tool that names a `connection_id`.
+// - a Responses `{ type: "mcp" }` tool that names a `server` (or `connection_id`).
 // A Responses `{ type: "mcp", server_url }` tool and a Messages `mcp_toolset`
 // tool are left alone for providers that run MCP themselves.
 //
 // Every customer URL is fetched with safeFetch (SSRF checks on every hop,
 // time and size limits). Tool arguments and results are never logged; the
 // mcp_tool_calls row holds timing, sizes and outcome only.
+//
+// Connections are named by `server`: a handle is looked up first, then a
+// connection ID. `connection_id` is the older name for the same field. URL
+// servers are off unless MCP_URL_SERVERS_ENABLED is on.
 
 import type { IRToolCall, IRToolResult } from "@core/ir";
 import type { Protocol } from "@protocols/detect";
 import type { GuardrailAction } from "@pipeline/before/types";
-import { hubToolName } from "@core/mcp-connections-shared";
-import { HubError, INJECTION_NOTICE, callHubTool, listConnectionTools, resultText, type HubDeps } from "@core/mcp-hub/hub";
+import { hubToolName, isValidHandle } from "@core/mcp-connections-shared";
+import {
+	HubError,
+	INJECTION_NOTICE,
+	TOOL_INJECTION_NOTICE,
+	callHubTool,
+	listConnectionTools,
+	resolveConnectionRefs,
+	resultText,
+	toolDefinitionLooksLikeInjection,
+	type HubDeps,
+} from "@core/mcp-hub/hub";
 import { McpUpstreamError, withUpstreamSession, type HubFetch, type UpstreamCallResult, type UpstreamTool } from "@core/mcp-hub/upstream-client";
 import { SsrfError, validatePublicUrl } from "@core/ssrf";
 import { inspectPromptInjection } from "@pipeline/before/promptInjection";
+import { redactMcpCredentials } from "@pipeline/mcp-credential-redaction";
 
 export const MCP_SERVER_TOOL_TYPE = "phaseo:mcp";
 export const MAX_MCP_SERVERS = 5;
@@ -35,6 +51,8 @@ export const MAX_MCP_TOOLS = 128;
 export const MAX_MCP_TOOL_CALLS = 20;
 const LIST_TIMEOUT_MS = 10_000;
 const CALL_TIMEOUT_MS = 30_000;
+/** MCP tool time one request may use, summed over its calls. When it runs out, calls return an error result so the model can finish. */
+export const MCP_TIME_BUDGET_MS = 120_000;
 const MAX_ARGUMENT_BYTES = 256 * 1024;
 /** What the model sees of one result; the rest is cut with a note. */
 const MAX_RESULT_CHARS = 100_000;
@@ -43,7 +61,8 @@ const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type McpServerSpec =
-	| { kind: "connection"; connectionId: string; name?: string; allowedTools?: string[] }
+	/** ref is a handle ("linear") or a connection ID; handles are looked up first. */
+	| { kind: "connection"; ref: string; name?: string; allowedTools?: string[] }
 	| { kind: "url"; url: string; name: string; authorizationToken?: string; allowedTools?: string[] };
 
 export type GatewayMcpTool = {
@@ -69,13 +88,17 @@ export type McpCallRecord = {
 export type GatewayMcpDeps = {
 	/** The caller: the API key's creator or the OAuth user. Connections must belong to them. */
 	owner: { workspaceId: string; userId: string | null };
-	/** False for an OAuth token without connections:use. */
+	/** False for an OAuth token without connections:use, or an API key whose creator didn't turn on "Use my connections". */
 	connectionsAllowed: boolean;
+	/** Which of those it was, for the error message. */
+	connectionsDenial?: "oauth_scope" | "key_setting" | null;
+	/** MCP_URL_SERVERS_ENABLED: servers given by URL rather than a saved connection. */
+	urlServersEnabled?: boolean;
 	/** Null when connections are not configured on this deployment. */
 	hub: HubDeps | null;
 	/** safeFetch with time and size limits; used for URL servers. */
 	fetch: HubFetch;
-	/** The workspace's prompt-injection guardrail action, applied to tool results. */
+	/** The workspace's prompt-injection guardrail action, applied to tool definitions and results. */
 	promptInjectionAction?: GuardrailAction | null;
 	/** Writes the metering row (surface "gateway"). Never given arguments or results. */
 	recordCall?: (record: McpCallRecord) => void;
@@ -85,6 +108,11 @@ export type GatewayMcpToolset = {
 	tools: Map<string, GatewayMcpTool>;
 	maxCalls: number;
 	callsMade: number;
+	/** Time all MCP calls in this request may take together, and the time they took so far. */
+	budgetMs: number;
+	timeSpentMs: number;
+	/** Tools left out because their definitions look like prompt injection and the workspace blocks it. */
+	withheldTools: string[];
 	deps: GatewayMcpDeps;
 };
 
@@ -128,14 +156,23 @@ function parseServer(raw: unknown, where: string): McpServerSpec | { error: stri
 	if (requireApproval !== undefined && requireApproval !== "never") {
 		return { error: `${where}: MCP servers run by Phaseo call tools without asking for approval; set require_approval to "never" or remove it.` };
 	}
-	const connectionId = text(entry.connection_id);
-	const url = text(entry.url) ?? text(entry.server_url);
-	if (connectionId && url) return { error: `${where}: give either connection_id or url, not both.` };
-	if (connectionId) {
-		if (!UUID_PATTERN.test(connectionId)) return { error: `${where}: connection_id must be a connection ID from Settings > Connections.` };
-		return { kind: "connection", connectionId: connectionId.toLowerCase(), ...(name ? { name } : {}), ...(allowed ? { allowedTools: allowed } : {}) };
+	// `server` names a connection by handle or ID; `connection_id` is its older name.
+	const serverRef = text(entry.server);
+	const legacyRef = text(entry.connection_id);
+	if (serverRef && legacyRef && serverRef.toLowerCase() !== legacyRef.toLowerCase()) {
+		return { error: `${where}: give server or connection_id, not both (connection_id is the older name for server).` };
 	}
-	if (!url) return { error: `${where}: give a connection_id or a url.` };
+	const rawRef = serverRef ?? legacyRef;
+	const url = text(entry.url) ?? text(entry.server_url);
+	if (rawRef && url) return { error: `${where}: give either server or url, not both.` };
+	if (rawRef) {
+		const ref = rawRef.toLowerCase();
+		if (!isValidHandle(ref) && !UUID_PATTERN.test(ref)) {
+			return { error: `${where}: server must be a connection handle such as "linear", or a connection ID, from Settings > Connections.` };
+		}
+		return { kind: "connection", ref, ...(name ? { name } : {}), ...(allowed ? { allowedTools: allowed } : {}) };
+	}
+	if (!url) return { error: `${where}: give a server (a connection handle such as "linear") or a url.` };
 	if (!name) return { error: `${where}: a URL server needs a name; its tools are called <name>__<tool>.` };
 	const authorizationToken = text(entry.authorization_token) ?? text(entry.authorization);
 	return { kind: "url", url, name, ...(authorizationToken ? { authorizationToken } : {}), ...(allowed ? { allowedTools: allowed } : {}) };
@@ -147,9 +184,9 @@ export type ExtractedMcpServers =
 
 function runsOnGateway(tool: Record<string, unknown>, protocol: Protocol): boolean {
 	if (tool.type === MCP_SERVER_TOOL_TYPE) return true;
-	// A Responses MCP tool runs here only when it names a connection; a plain
-	// server_url keeps going to providers that run MCP themselves.
-	return protocol === "openai.responses" && tool.type === "mcp" && typeof tool.connection_id === "string";
+	// A Responses MCP tool runs here only when it names a connection (server or
+	// connection_id); a plain server_url keeps going to providers that run MCP themselves.
+	return protocol === "openai.responses" && tool.type === "mcp" && (typeof tool.server === "string" || typeof tool.connection_id === "string");
 }
 
 /**
@@ -195,52 +232,47 @@ export function extractGatewayMcpServers(body: any, protocol: Protocol): Extract
 	return { ok: true, body: next, servers };
 }
 
-const REDACTED = "[redacted]";
-
-function redactServer(entry: unknown): unknown {
-	const record = asRecord(entry);
-	if (!record || (record.authorization_token === undefined && record.authorization === undefined)) return entry;
-	return {
-		...record,
-		...(record.authorization_token !== undefined ? { authorization_token: REDACTED } : {}),
-		...(record.authorization !== undefined ? { authorization: REDACTED } : {}),
-	};
-}
-
 /**
- * The request as stored for audit and opt-in I/O logs, without the tokens of
- * the MCP servers the gateway runs. Returns the same object when there are none.
+ * The request as stored for audit and opt-in I/O logs, without MCP server
+ * tokens, headers or keyed URLs (pipeline/mcp-credential-redaction.ts). Returns
+ * the same object when there are none.
  */
-export function redactGatewayMcpSecrets(body: any, protocol: Protocol): any {
-	if (!body || typeof body !== "object") return body;
-	let next = body;
-	if (protocol === "anthropic.messages" && Array.isArray(body.mcp_servers)) {
-		const servers = body.mcp_servers.map(redactServer);
-		if (servers.some((server: unknown, index: number) => server !== body.mcp_servers[index])) next = { ...next, mcp_servers: servers };
-	}
-	if (Array.isArray(body.tools)) {
-		const tools = body.tools.map((tool: unknown) => {
-			const record = asRecord(tool);
-			return record && runsOnGateway(record, protocol) ? redactServer(record) : tool;
-		});
-		if (tools.some((tool: unknown, index: number) => tool !== body.tools[index])) next = { ...next, tools };
-	}
-	return next;
+export function redactGatewayMcpSecrets(body: any, _protocol?: Protocol): any {
+	return redactMcpCredentials(body);
 }
 
 // ---------------------------------------------------------------------------
 // Listing tools
 // ---------------------------------------------------------------------------
 
-function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => Error): Promise<T> {
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	const expired = new Promise<T>((_, reject) => {
-		timer = setTimeout(() => reject(onTimeout()), ms);
-	});
-	return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
-}
-
 class McpTimeoutError extends Error {}
+/** The call was cut short because the request's MCP time budget ran out. */
+class McpBudgetError extends Error {}
+
+/**
+ * Runs work with a deadline that also aborts its upstream requests. onTimeout
+ * builds the error the work fails with.
+ */
+async function withAbortingDeadline<T>(fetch: HubFetch, ms: number, onTimeout: () => Error, work: (fetch: HubFetch) => Promise<T>): Promise<T> {
+	const controller = new AbortController();
+	const limited: HubFetch = (input, init) => fetch(input, {
+		...init,
+		signal: init?.signal ? AbortSignal.any([init.signal, controller.signal]) : controller.signal,
+	});
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const expired = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => {
+			const error = onTimeout();
+			controller.abort(error);
+			reject(error);
+		}, ms);
+	});
+	try {
+		return await Promise.race([work(limited), expired]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
 
 /** A clear request error for a server that could not be listed. */
 function listingError(serverName: string, error: unknown): GatewayMcpError {
@@ -263,9 +295,9 @@ function listingError(serverName: string, error: unknown): GatewayMcpError {
 	return { status: 424, code: "mcp_server_unreachable", message: `MCP server "${serverName}" could not be reached.` };
 }
 
-function describe(serverName: string, tool: UpstreamTool): string {
+function describe(serverName: string, tool: UpstreamTool, flagged: boolean): string {
 	const base = tool.description ?? tool.title ?? tool.name;
-	const full = `[MCP server ${serverName}] ${base}`;
+	const full = `[MCP server ${serverName}] ${flagged ? `${TOOL_INJECTION_NOTICE} ` : ""}${base}`;
 	return full.length > MAX_DESCRIPTION_CHARS ? `${full.slice(0, MAX_DESCRIPTION_CHARS - 1)}…` : full;
 }
 
@@ -288,6 +320,9 @@ export async function resolveGatewayMcpToolset(
 	const owner = deps.owner;
 	for (const server of servers) {
 		if (server.kind !== "connection") {
+			if (deps.urlServersEnabled !== true) {
+				return { ok: false, error: { status: 400, code: "mcp_url_servers_unavailable", message: `MCP server "${server.name}": servers given by URL are not available yet. Connect it in Settings > Connections and name it with server instead.` } };
+			}
 			const checked = validatePublicUrl(server.url);
 			if (checked.ok === false) {
 				return { ok: false, error: { status: 400, code: "mcp_server_url_not_allowed", message: `MCP server "${server.name}" must have a public https URL.` } };
@@ -296,22 +331,43 @@ export async function resolveGatewayMcpToolset(
 		}
 		if (!deps.hub) return { ok: false, error: { status: 400, code: "mcp_connections_unavailable", message: "Connected MCP servers are not available yet. Pass the server's url instead." } };
 		if (!owner.userId) return { ok: false, error: { status: 403, code: "mcp_connection_forbidden", message: "This credential is not tied to a person, so it cannot use connected MCP servers." } };
-		if (!deps.connectionsAllowed) return { ok: false, error: { status: 403, code: "insufficient_scope", message: "Using connected MCP servers needs the connections:use scope." } };
+		if (!deps.connectionsAllowed) {
+			return deps.connectionsDenial === "key_setting"
+				? { ok: false, error: { status: 403, code: "mcp_connections_not_enabled", message: "This API key can't use connected MCP servers. Its creator can turn on \"Use my connections\" in the key's settings." } }
+				: { ok: false, error: { status: 403, code: "insufficient_scope", message: "Using connected MCP servers needs the connections:use scope." } };
+		}
+	}
+
+	// Handles first, then IDs. An unknown one fails the request and lists the caller's handles.
+	const refs = servers.flatMap((server) => server.kind === "connection" ? [server.ref] : []);
+	const connectionIds = new Map<string, string>();
+	if (refs.length > 0) {
+		let lookup: Awaited<ReturnType<typeof resolveConnectionRefs>>;
+		try {
+			lookup = await resolveConnectionRefs(deps.hub!, { workspaceId: owner.workspaceId, userId: owner.userId! }, refs);
+		} catch (error) {
+			return { ok: false, error: listingError(refs[0]!, error) };
+		}
+		if (lookup.unknown.length > 0) {
+			const available = lookup.handles.length
+				? `Your connections: ${lookup.handles.join(", ")}.`
+				: "You have no connections yet; add one in Settings > Connections.";
+			return { ok: false, error: { status: 400, code: "mcp_connection_not_found", message: `No connection called ${lookup.unknown.map((ref) => `"${ref}"`).join(", ")}. ${available}` } };
+		}
+		for (const [ref, id] of lookup.resolved) connectionIds.set(ref, id);
 	}
 
 	const listed = await Promise.all(servers.map(async (server) => {
-		const label = server.kind === "connection" ? server.name ?? server.connectionId : server.name;
+		const label = server.kind === "connection" ? server.name ?? server.ref : server.name;
 		try {
 			if (server.kind === "connection") {
-				const connection = await listConnectionTools(deps.hub!, { workspaceId: owner.workspaceId, userId: owner.userId! }, server.connectionId);
-				return { ok: true as const, server, serverName: server.name ?? connection.label, tools: connection.tools };
+				const connectionId = connectionIds.get(server.ref)!;
+				const connection = await listConnectionTools(deps.hub!, { workspaceId: owner.workspaceId, userId: owner.userId! }, connectionId);
+				return { ok: true as const, server, connectionId, serverName: server.name ?? connection.handle, tools: connection.tools };
 			}
-			const tools = await withTimeout(
-				withUpstreamSession(server.url, server.authorizationToken ?? null, deps.fetch, (session) => session.listTools()),
-				LIST_TIMEOUT_MS,
-				() => new McpTimeoutError("timeout"),
-			);
-			return { ok: true as const, server, serverName: server.name, tools };
+			const tools = await withAbortingDeadline(deps.fetch, LIST_TIMEOUT_MS, () => new McpTimeoutError("timeout"), (fetch) =>
+				withUpstreamSession(server.url, server.authorizationToken ?? null, fetch, (session) => session.listTools()));
+			return { ok: true as const, server, connectionId: null, serverName: server.name, tools };
 		} catch (error) {
 			return { ok: false as const, error: listingError(label, error) };
 		}
@@ -319,9 +375,10 @@ export async function resolveGatewayMcpToolset(
 
 	const tools = new Map<string, GatewayMcpTool>();
 	const serverNames = new Set<string>();
+	const withheldTools: string[] = [];
 	for (const entry of listed) {
 		if (entry.ok === false) return { ok: false, error: entry.error };
-		const { server, serverName } = entry;
+		const { server, serverName, connectionId } = entry;
 		if (serverNames.has(serverName)) {
 			return { ok: false, error: { status: 400, code: "invalid_request", message: `Two MCP servers are both named "${serverName}"; give one a different name.` } };
 		}
@@ -331,14 +388,21 @@ export async function resolveGatewayMcpToolset(
 			if (allowed && !allowed.has(tool.name)) continue;
 			const functionName = hubToolName(serverName, tool.name);
 			if (tools.has(functionName)) continue;
+			// Definitions reach the model as well as results, so they get the same guardrail:
+			// withheld when the workspace blocks prompt injection, otherwise offered with a notice.
+			const flagged = toolDefinitionLooksLikeInjection(tool);
+			if (flagged && deps.promptInjectionAction === "block") {
+				withheldTools.push(functionName);
+				continue;
+			}
 			tools.set(functionName, {
 				functionName,
 				serverName,
 				upstreamName: tool.name,
-				description: describe(serverName, tool),
+				description: describe(serverName, tool, flagged),
 				inputSchema: inputSchema(tool),
 				source: server.kind === "connection"
-					? { kind: "connection", connectionId: server.connectionId }
+					? { kind: "connection", connectionId: connectionId! }
 					: { kind: "url", url: server.url, ...(server.authorizationToken ? { authorizationToken: server.authorizationToken } : {}) },
 			});
 		}
@@ -346,26 +410,30 @@ export async function resolveGatewayMcpToolset(
 	if (tools.size > MAX_MCP_TOOLS) {
 		return { ok: false, error: { status: 400, code: "mcp_too_many_tools", message: `The MCP servers offer ${tools.size} tools; at most ${MAX_MCP_TOOLS} fit in one request. Narrow them with allowed_tools.` } };
 	}
-	return { ok: true, toolset: { tools, maxCalls: MAX_MCP_TOOL_CALLS, callsMade: 0, deps } };
+	return { ok: true, toolset: { tools, maxCalls: MAX_MCP_TOOL_CALLS, callsMade: 0, budgetMs: MCP_TIME_BUDGET_MS, timeSpentMs: 0, withheldTools, deps } };
 }
 
 // ---------------------------------------------------------------------------
 // Calling tools
 // ---------------------------------------------------------------------------
 
+/**
+ * What the model reads of a result. Everything textual comes from resultText,
+ * which is also what the injection check reads, so embedded resource text is
+ * never passed on unchecked; other items become short placeholders.
+ */
 function describeContent(result: UpstreamCallResult): string {
 	const parts: string[] = [];
 	const body = resultText(result);
 	if (body) parts.push(body);
 	for (const item of result.content) {
-		if (item.type === "text") continue;
 		if (item.type === "image" || item.type === "audio") {
 			parts.push(`[${item.type}${typeof item.mimeType === "string" ? ` ${item.mimeType}` : ""} omitted]`);
 		} else if (item.type === "resource_link" || item.type === "resource") {
 			const resource = asRecord(item.resource) ?? item;
+			if (typeof resource.text === "string") continue;
 			const uri = typeof resource.uri === "string" ? resource.uri : null;
-			const inline = typeof resource.text === "string" ? resource.text : null;
-			parts.push(inline ?? `[resource${uri ? ` ${uri}` : ""}]`);
+			parts.push(`[resource${uri ? ` ${uri}` : ""}]`);
 		}
 	}
 	return parts.join("\n");
@@ -396,6 +464,9 @@ function callErrorCode(error: unknown): { code: string; message: string } {
 		if (error.code === "input_required") return { code: "mcp_input_required", message: error.message };
 		if (error.code === "rpc") return { code: "mcp_tool_error", message: error.message };
 	}
+	if (error instanceof McpBudgetError) {
+		return { code: "mcp_time_budget_exhausted", message: `MCP tools in this request have used their ${Math.round(MCP_TIME_BUDGET_MS / 1000)} s. Answer with the results you already have.` };
+	}
 	if (error instanceof McpTimeoutError || (error instanceof SsrfError && error.code === "ssrf_timeout")) {
 		return { code: "mcp_server_timeout", message: "The MCP server took too long to answer." };
 	}
@@ -419,6 +490,11 @@ export async function executeGatewayMcpToolCall(
 	if (!tool) return { result: failure(call, undefined, "mcp_tool_not_found", `Tool "${call.name}" is not available.`), counted: false };
 	if (toolset.callsMade >= toolset.maxCalls) {
 		return { result: failure(call, tool, "mcp_max_calls_exceeded", `This request already made ${toolset.maxCalls} MCP tool calls.`), counted: false };
+	}
+	const remainingMs = toolset.budgetMs - toolset.timeSpentMs;
+	if (remainingMs <= 0) {
+		const { code, message } = callErrorCode(new McpBudgetError("budget"));
+		return { result: failure(call, tool, code, message), counted: false };
 	}
 	let args: Record<string, unknown>;
 	try {
@@ -444,36 +520,40 @@ export async function executeGatewayMcpToolCall(
 		}
 	};
 
+	// A call gets its usual limit, or whatever is left of the request's MCP time if that is less.
+	const budgetBound = remainingMs < CALL_TIMEOUT_MS;
+	const timeoutMs = Math.min(CALL_TIMEOUT_MS, remainingMs);
+	const onTimeout = () => budgetBound ? new McpBudgetError("budget") : new McpTimeoutError("timeout");
+
 	let upstream: UpstreamCallResult;
 	let injectionFlagged = false;
 	try {
 		if (tool.source.kind === "connection") {
-			if (!deps.hub || !deps.owner.userId) throw new HubError("not_found", "That connection is not available.");
-			const outcome = await withTimeout(
-				callHubTool(deps.hub, { workspaceId: deps.owner.workspaceId, userId: deps.owner.userId }, { connectionId: tool.source.connectionId, tool: tool.upstreamName, arguments: args }),
-				CALL_TIMEOUT_MS,
-				() => new McpTimeoutError("timeout"),
-			);
+			const hub = deps.hub;
+			const userId = deps.owner.userId;
+			if (!hub || !userId) throw new HubError("not_found", "That connection is not available.");
+			const connectionId = tool.source.connectionId;
+			const outcome = await withAbortingDeadline(hub.fetch, timeoutMs, onTimeout, (fetch) =>
+				callHubTool({ ...hub, fetch }, { workspaceId: deps.owner.workspaceId, userId }, { connectionId, tool: tool.upstreamName, arguments: args }));
 			// The hub already put its notice in front of a flagged result.
 			upstream = outcome.result;
 			injectionFlagged = outcome.injectionFlagged;
 		} else {
 			const source = tool.source;
-			upstream = await withTimeout(
-				withUpstreamSession(source.url, source.authorizationToken ?? null, deps.fetch, (session) => session.callTool(tool.upstreamName, args, tool.inputSchema)),
-				CALL_TIMEOUT_MS,
-				() => new McpTimeoutError("timeout"),
-			);
+			upstream = await withAbortingDeadline(deps.fetch, timeoutMs, onTimeout, (fetch) =>
+				withUpstreamSession(source.url, source.authorizationToken ?? null, fetch, (session) => session.callTool(tool.upstreamName, args, tool.inputSchema)));
 			const body = resultText(upstream);
 			injectionFlagged = body.length > 0 && inspectPromptInjection(body).length > 0;
 			if (injectionFlagged) upstream = { ...upstream, content: [{ type: "text", text: INJECTION_NOTICE }, ...upstream.content] };
 		}
 	} catch (error) {
+		toolset.timeSpentMs += Date.now() - started;
 		const { code, message } = callErrorCode(error);
 		record({ status: code === "mcp_tool_disabled" ? "blocked" : "error", error_code: code, response_bytes: null, injection_flagged: false });
 		return { result: failure(call, tool, code, message), counted: true };
 	}
 
+	toolset.timeSpentMs += Date.now() - started;
 	const responseBytes = new TextEncoder().encode(JSON.stringify(upstream)).byteLength;
 	if (injectionFlagged && deps.promptInjectionAction === "block") {
 		record({ status: "blocked", error_code: "prompt_injection", response_bytes: responseBytes, injection_flagged: true });

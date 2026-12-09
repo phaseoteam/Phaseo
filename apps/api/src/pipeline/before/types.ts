@@ -578,6 +578,8 @@ export type WorkspacePolicy = {
 	privacyZdrOnly?: boolean;
 	/** The key's `never_store_content`: no request or response content is kept or forwarded. */
 	neverStoreContent?: boolean;
+	/** The key's `connections_enabled`: requests with it may use its creator's connected MCP servers. */
+	connectionsEnabled?: boolean;
 	accountPolicyApplied?: boolean;
     enforceAllowed: boolean;
     activeGuardrailIds: string[];
@@ -765,6 +767,8 @@ export type PipelineContext = {
 	mcpAccess?: {
 		userId: string | null;
 		connectionsAllowed: boolean;
+		/** Why connections are refused: an OAuth token without connections:use, or a key without the setting. */
+		connectionsDenial?: "oauth_scope" | "key_setting" | null;
 		promptInjectionAction: GuardrailAction | null;
 	};
 	/** Guardrails active for this key or OAuth user; selects guardrail rate limit policies. */

@@ -98,6 +98,7 @@ import {
 	type AutoRouterClassification,
 	type AutoRouterEvaluation,
 } from "./auto-router";
+import { redactMcpCredentials } from "@pipeline/mcp-credential-redaction";
 
 function resolveRequestRoutingModeOverride(
     body: any,
@@ -366,7 +367,9 @@ async function runBeforeRequest(
     // Each report adds to the last, so a later model never drops an earlier ZDR flag.
     let observabilitySnapshot: BeforeRequestObservabilitySnapshot = { requestPayload: null, requestedModel: null, workspaceId, apiKeyId };
     const reportObservability = (snapshot: Partial<Omit<BeforeRequestObservabilitySnapshot, "workspaceId" | "apiKeyId">>) => {
-        observabilitySnapshot = { ...observabilitySnapshot, ...snapshot };
+        // MCP server tokens and keyed URLs never reach a snapshot (it is also what before-stage errors report).
+        const safe = "requestPayload" in snapshot ? { ...snapshot, requestPayload: redactMcpCredentials(snapshot.requestPayload) } : snapshot;
+        observabilitySnapshot = { ...observabilitySnapshot, ...safe };
         options?.onObservabilitySnapshot?.(observabilitySnapshot);
     };
     reportObservability({ requestPayload: null, requestedModel: null });
@@ -1902,8 +1905,14 @@ async function runBeforeRequest(
 		quotaUserId: userId ?? null,
 		mcpAccess: {
 			userId: userId ?? null,
-			// An API key acts for its creator; an OAuth token needs connections:use.
-			connectionsAllowed: a.value.authMethod !== "oauth" || (a.value.oauthScopes ?? []).includes(CONNECTIONS_USE_SCOPE),
+			// An OAuth token needs connections:use. An API key acts for its creator, and only
+			// once its creator turned on "Use my connections" for it (keys.connections_enabled).
+			connectionsAllowed: a.value.authMethod === "oauth"
+				? (a.value.oauthScopes ?? []).includes(CONNECTIONS_USE_SCOPE)
+				: workspacePolicy.connectionsEnabled === true,
+			connectionsDenial: a.value.authMethod === "oauth"
+				? ((a.value.oauthScopes ?? []).includes(CONNECTIONS_USE_SCOPE) ? null : "oauth_scope")
+				: (workspacePolicy.connectionsEnabled === true ? null : "key_setting"),
 			promptInjectionAction: workspacePolicy.promptInjectionAction ?? null,
 		},
 		activeGuardrailIds: workspacePolicy.activeGuardrailIds ?? [],
