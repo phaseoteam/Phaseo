@@ -7,9 +7,18 @@ export type ByokRouteFacts = {
 	credential_mode: unknown;
 	status: unknown;
 	access_scope: unknown;
+	effective_from?: unknown;
+	effective_to?: unknown;
 };
 
 const LIVE_ROUTE_STATUSES = new Set(["active", "degraded"]);
+
+/** The routing window: started (or no start) and not yet ended (or no end). */
+function inEffectiveWindow(route: ByokRouteFacts, nowMs: number): boolean {
+	const from = route.effective_from ? Date.parse(String(route.effective_from)) : Number.NaN;
+	const to = route.effective_to ? Date.parse(String(route.effective_to)) : Number.NaN;
+	return (Number.isNaN(from) || from <= nowMs) && (Number.isNaN(to) || to > nowMs);
+}
 
 /**
  * Models that are callable on Phaseo only with the customer's own provider key:
@@ -17,12 +26,17 @@ const LIVE_ROUTE_STATUSES = new Set(["active", "degraded"]);
  * either on the route itself or through its provider. `routes` must hold only
  * routing-enabled rows.
  */
-export function byokOnlyModelIds(routes: ByokRouteFacts[], byokOnlyProviders: ReadonlySet<string>): Set<string> {
+export function byokOnlyModelIds(
+	routes: ByokRouteFacts[],
+	byokOnlyProviders: ReadonlySet<string>,
+	nowMs: number = Date.now(),
+): Set<string> {
 	const modeByModel = new Map<string, boolean>();
 	for (const route of routes) {
 		const modelId = String(route.model_slug ?? "").trim();
 		if (!modelId) continue;
 		if (!LIVE_ROUTE_STATUSES.has(String(route.status ?? "").trim().toLowerCase())) continue;
+		if (!inEffectiveWindow(route, nowMs)) continue;
 		if (String(route.access_scope ?? "public").trim().toLowerCase() !== "public") continue;
 		const byokOnly = route.credential_mode === "byok_only"
 			|| byokOnlyProviders.has(String(route.provider_slug ?? "").trim().toLowerCase());
@@ -64,7 +78,7 @@ export async function fetchByokOnlyModelIds(env: Env, signal?: AbortSignal): Pro
 	const routes = await withSignal(
 		client
 			.from("v2_model_provider_routes")
-			.select("model_slug,provider_slug,credential_mode,status,access_scope")
+			.select("model_slug,provider_slug,credential_mode,status,access_scope,effective_from,effective_to")
 			.eq("routing_enabled", true)
 			.in("model_slug", modelIds),
 	);

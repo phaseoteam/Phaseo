@@ -40,6 +40,20 @@ describe("byokOnlyModelIds", () => {
 		expect(ids.has("google/gemini-3.8-flash-cyber")).toBe(true);
 	});
 
+	it("only counts routes inside their effective window", () => {
+		const now = Date.parse("2026-12-09T12:00:00Z");
+		// An expired managed route no longer hides the BYOK-only status.
+		expect(byokOnlyModelIds([
+			route("anthropic/claude-mythos-5", "anthropic", { credential_mode: "byok_only", effective_from: "2026-06-09T00:00:00Z" }),
+			route("anthropic/claude-mythos-5", "anthropic-aws", { effective_to: "2026-06-30T00:00:00Z" }),
+		], new Set(), now).has("anthropic/claude-mythos-5")).toBe(true);
+		// A BYOK-only route that has not started, or has ended, does not advertise the model.
+		expect(byokOnlyModelIds([
+			route("openai/gpt-6.2-cyber", "openai", { credential_mode: "byok_only", effective_from: "2027-01-01T00:00:00Z" }),
+			route("openai/gpt-5.4-cyber", "openai", { credential_mode: "byok_only", effective_to: "2026-11-01T00:00:00Z" }),
+		], new Set(), now).size).toBe(0);
+	});
+
 	it("does not flag a model with no live route", () => {
 		const ids = byokOnlyModelIds([
 			route("openai/daybreak-red-latest", "openai", { credential_mode: "byok_only", status: "disabled" }),
