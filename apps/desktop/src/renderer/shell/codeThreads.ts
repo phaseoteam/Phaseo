@@ -127,9 +127,11 @@ export function createReturnTracker(clock = () => Date.now()) {
 }
 
 /** After parking the open chat, the next one still in the list opens, else the one before it. */
-export function nextAfterParking(sections: Pick<CodeSections, "pinned" | "active">, id: string) {
+export function nextAfterParking(sections: Pick<CodeSections, "pinned" | "active">, id: string, parking: Iterable<string> = [id]) {
 	const visible = [...sections.pinned, ...sections.active];
 	const index = visible.findIndex(task => task.id === id);
 	if (index < 0) return undefined;
-	return visible[index + 1] ?? visible[index - 1];
+	// Several chats parked together (a group, picked chats): the first chat below that stays, else the nearest above.
+	const leaving = new Set(parking);
+	return visible.slice(index + 1).find(task => !leaving.has(task.id)) ?? visible.slice(0, index).reverse().find(task => !leaving.has(task.id));
 }

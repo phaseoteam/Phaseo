@@ -125,7 +125,8 @@ export function ThreadGroupItems({ tasks, onDone, trailing }: { tasks: TaskOverv
 
 /**
  * The group's menu, on its heading's ⋯ button and on right-click. `members` are the chats under this heading; pinning,
- * settling and snoozing act on them, while Unpin group unpins every pinned chat in the group. Chat mode has no settle or snooze.
+ * settling and snoozing act on them, while Unpin group unpins every pinned chat in the group. Each is one batch: one notice
+ * whose Undo reverses every chat, and the open chat is left at most once. Chat mode has no settle or snooze.
  */
 export function GroupMenuItems({ group, members, mode }: { group: TaskGroup; members: TaskOverview[]; mode: "code" | "chat" }) {
 	const { overview, setNewChatProjectId, setNewChatGroup, select, setMode } = useWorkspace();
@@ -136,7 +137,6 @@ export function GroupMenuItems({ group, members, mode }: { group: TaskGroup; mem
 	const pinnable = members.filter(task => !task.pinned && !isSettled(task) && !isSnoozed(task)), pinned = all.filter(task => task.pinned);
 	const settleable = members.filter(task => !isSettled(task) && !settleBlocker(task)), settled = members.filter(task => isSettled(task));
 	const snoozed = members.filter(task => isSnoozed(task)), snoozable = members.filter(task => !isSnoozed(task) && !isSettled(task) && !snoozeBlocker(task, new Date(Date.now() + 60_000).toISOString()));
-	const each = (list: TaskOverview[], run: (task: TaskOverview) => Promise<unknown>) => void (async () => { for (const task of list) await run(task); })();
 	// A new chat in the group starts in one of the projects its chats are in (or with no project, in Chat).
 	const destinations = groupDestinations(all as GroupMember[]);
 	// select(undefined) leaves any earlier group, so the group is set after it.
@@ -150,15 +150,15 @@ export function GroupMenuItems({ group, members, mode }: { group: TaskGroup; mem
 			</DropdownMenuSub>
 			: <DropdownMenuItem onClick={() => start(destinations[0])}><SquarePen />New chat in group</DropdownMenuItem>}
 		<DropdownMenuSeparator />
-		{pinnable.length > 0 && <DropdownMenuItem onClick={() => each(pinnable, task => thread.pin(task))}><Pin />Pin group</DropdownMenuItem>}
-		{pinned.length > 0 && <DropdownMenuItem onClick={() => each(pinned, task => thread.pin(task))}><PinOff />Unpin group</DropdownMenuItem>}
+		{pinnable.length > 0 && <DropdownMenuItem onClick={() => void thread.pinAll(pinnable, true)}><Pin />Pin group</DropdownMenuItem>}
+		{pinned.length > 0 && <DropdownMenuItem onClick={() => void thread.pinAll(pinned, false)}><PinOff />Unpin group</DropdownMenuItem>}
 		{mode === "code" && <>
-			{settleable.length > 0 && <DropdownMenuItem onClick={() => each(settleable, task => thread.settle(task))}><CircleCheck />Settle group</DropdownMenuItem>}
-			{settled.length > 0 && <DropdownMenuItem onClick={() => each(settled, task => thread.unsettle(task))}><Undo2 />Reopen group</DropdownMenuItem>}
-			{snoozed.length > 0 && <DropdownMenuItem onClick={() => each(snoozed, task => thread.wake(task))}><AlarmClockOff />Wake group</DropdownMenuItem>}
+			{settleable.length > 0 && <DropdownMenuItem onClick={() => void thread.settleAll(settleable)}><CircleCheck />Settle group</DropdownMenuItem>}
+			{settled.length > 0 && <DropdownMenuItem onClick={() => void thread.unsettleAll(settled)}><Undo2 />Reopen group</DropdownMenuItem>}
+			{snoozed.length > 0 && <DropdownMenuItem onClick={() => void thread.wakeAll(snoozed)}><AlarmClockOff />Wake group</DropdownMenuItem>}
 			{snoozable.length > 0 && <DropdownMenuSub>
 				<DropdownMenuSubTrigger><Clock />Snooze group</DropdownMenuSubTrigger>
-				<DropdownMenuSubContent className="w-56"><SnoozeItems onSnooze={until => each(snoozable, task => thread.snooze(task, until))} onCustom={() => openGroupSnooze(snoozable.map(task => task.id))} /></DropdownMenuSubContent>
+				<DropdownMenuSubContent className="w-56"><SnoozeItems onSnooze={until => void thread.snoozeAll(snoozable, until)} onCustom={() => openGroupSnooze(snoozable.map(task => task.id))} /></DropdownMenuSubContent>
 			</DropdownMenuSub>}
 		</>}
 		<DropdownMenuSeparator />
@@ -176,7 +176,7 @@ export function GroupSnoozeDialog() {
 	const { overview } = useWorkspace();
 	const thread = useThreadActions();
 	const tasks = overview.tasks.filter(task => ids?.includes(task.id));
-	return <CustomSnoozeDialog open={Boolean(ids)} onOpenChange={open => { if (!open) openGroupSnooze(undefined); }} onSnooze={until => void (async () => { for (const task of tasks) await thread.snooze(task, until); })()} />;
+	return <CustomSnoozeDialog open={Boolean(ids)} onOpenChange={open => { if (!open) openGroupSnooze(undefined); }} onSnooze={until => void thread.snoozeAll(tasks, until)} />;
 }
 
 /** Corner radius of a group line's elbow, in px. */
