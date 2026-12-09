@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Bot, ChevronRight, CircleAlert, CircleCheck, CircleDashed, MessageCircleQuestion, Square } from "lucide-react";
 import type { TaskOverview } from "../../shared/workspaceOverview";
 import { harnessNames } from "../../shared/harnessNames";
-import { isActiveAgent, needsInput, stopAllPlan, subagentTree } from "../../shared/subagents";
+import { isActiveAgent, needsInput, stopAllPlan, subagentTree, subagentTreeLines } from "../../shared/subagents";
 import { useWorkspace } from "../app/workspace";
 import { useSelectedTask } from "../lib/useSelectedTask";
 import { cn } from "../lib/utils";
@@ -34,6 +34,26 @@ function AgentStatus({ task, now }: { task: TaskOverview; now: number }) {
  * has Stop, which also stops the agents it started; Stop all asks first when it would stop more than one. Agents a
  * harness runs inside its own process (such as Claude Code's Task agents) are listed but can't be stopped one by one.
  */
+/** How far each level of agents is indented, in px. A row's icon centre sits 16px in, so a parent's line runs 8px left of its child row. */
+const treeIndent = 24;
+const treeLine = "pointer-events-none absolute border-[color-mix(in_oklch,var(--muted-foreground)_45%,var(--background))]";
+const elbow = 6;
+/**
+ * The tree lines into an agent started by another agent: a rounded elbow from under its parent's icon to its own icon,
+ * the line carrying on down when the parent has more agents after it, and the lines of ancestor levels passing by.
+ * Rows bridge the 2px gap below them, never above, so no two lines overlap.
+ */
+function AgentTreeLines({ depth, last, afterParent, rails }: { depth: number; last: boolean; afterParent: boolean; rails: boolean[] }) {
+	const x = (level: number) => (level - 1) * treeIndent + 16 - depth * treeIndent;
+	// Under the parent's icon: half its 44px row, less half the icon, plus the gap.
+	const top = afterParent ? -14 : 0;
+	return <>
+		{rails.map((open, at) => open && <span key={at} aria-hidden className={cn(treeLine, "top-0 -bottom-0.5 border-l")} style={{ left: x(at + 1) }} />)}
+		<span aria-hidden className={cn(treeLine, "w-3 border-b border-l")} style={{ left: x(depth), top, height: `calc(50% - ${top}px)`, borderBottomLeftRadius: elbow }} />
+		{!last && <span aria-hidden className={cn(treeLine, "-bottom-0.5 border-l")} style={{ left: x(depth), top: `calc(50% - ${elbow}px)` }} />}
+	</>;
+}
+
 export function AgentThreadsPanel({ id, onOpen }: { id?: string; onOpen: (id: string) => void }) {
 	const { overview, command, api } = useWorkspace();
 	const metadata = overview.tasks.find(task => task.id === id);
@@ -41,6 +61,7 @@ export function AgentThreadsPanel({ id, onOpen }: { id?: string; onOpen: (id: st
 	const tree = id ? subagentTree(overview.tasks, id) : [];
 	const native = detail.task?.activities?.filter(activity => activity.nativeAgent) ?? [];
 	const plan = stopAllPlan(tree);
+	const lines = subagentTreeLines(tree);
 	const [confirming, setConfirming] = useState(false);
 	const [stopping, setStopping] = useState<string[]>([]);
 	const [now, setNow] = useState(Date.now());
@@ -69,11 +90,12 @@ export function AgentThreadsPanel({ id, onOpen }: { id?: string; onOpen: (id: st
 				: <button type="button" title="Stop every agent this chat started, and the agents they started" onClick={() => plan.count > 1 ? setConfirming(true) : void stop(plan.ids)}
 					className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"><Square className="size-2.5 fill-current" />Stop all</button>)}
 		</div>}
-		{tree.length > 0 && <div className="flex flex-col gap-0.5">{tree.map(({ task, depth }) => {
+		{tree.length > 0 && <div className="flex flex-col gap-0.5">{tree.map(({ task, depth }, index) => {
 			const active = isActiveAgent(task), pending = stopping.includes(task.id);
 			return <div key={task.id} role="button" tabIndex={0} data-subagent={task.id} onClick={() => onOpen(task.id)} onKeyDown={event => { if (event.key === "Enter") onOpen(task.id); }}
-				style={{ marginLeft: `${depth * 16}px` }}
-				className={cn("group/agent flex min-h-11 min-w-0 items-center gap-2.5 rounded-md py-1.5 pr-1.5 pl-2 text-[13px] outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/40", depth > 0 && "rounded-l-none border-l border-border")}>
+				style={{ marginLeft: `${depth * treeIndent}px` }}
+				className="group/agent relative flex min-h-11 min-w-0 items-center gap-2.5 rounded-md py-1.5 pr-1.5 pl-2 text-[13px] outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/40">
+				{depth > 0 && <AgentTreeLines depth={depth} {...lines[index]} />}
 				<ModelStack models={[task]} size="sm" ringClassName="ring-transparent" />
 				<span className="flex min-w-0 flex-1 flex-col">
 					<span className="truncate font-medium">{task.title}</span>

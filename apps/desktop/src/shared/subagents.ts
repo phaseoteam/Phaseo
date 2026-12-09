@@ -27,6 +27,27 @@ export function subagentTree<T extends Lineage>(tasks: readonly T[], parentId: s
 	return result;
 }
 
+/**
+ * The tree lines for each row of `subagentTree`: whether it is its parent's last agent (its branch ends in an elbow),
+ * whether the row above is its parent (its line starts inside that row, under the parent's icon), and, for each
+ * ancestor level from 1 to depth - 1, whether that level's line carries on past this row to a later sibling.
+ */
+export function subagentTreeLines(tree: readonly { depth: number }[]) {
+	const lastAt = (index: number) => {
+		const depth = tree[index].depth;
+		for (let next = index + 1; next < tree.length; next++) { if (tree[next].depth < depth) return true; if (tree[next].depth === depth) return false; }
+		return true;
+	};
+	const last = tree.map((_, index) => lastAt(index));
+	const open: boolean[] = [];
+	return tree.map(({ depth }, index) => {
+		open.length = depth; // levels deeper than this row are finished
+		const rails = open.slice(1, depth).map(Boolean);
+		open[depth] = !last[index];
+		return { last: last[index], afterParent: depth > 0 && index > 0 && tree[index - 1].depth === depth - 1, rails };
+	});
+}
+
 const inputCache = new WeakMap<readonly Lineage[], Map<string, number>>();
 /** How many agents below each chat need input, counted for every chat above them. Cached per overview. */
 function subagentInput(tasks: readonly Lineage[]) {

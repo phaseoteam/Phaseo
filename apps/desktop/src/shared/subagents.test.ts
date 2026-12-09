@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskOverview } from "./workspaceOverview";
-import { autoOpenSubagents, needsInput, stopAllPlan, subagentInputFor, subagentTree } from "./subagents";
+import { autoOpenSubagents, needsInput, stopAllPlan, subagentInputFor, subagentTree, subagentTreeLines } from "./subagents";
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 9, 10, minute)).toISOString();
 let order = 0;
@@ -55,5 +55,15 @@ describe("subagents", () => {
 		expect(autoOpenSubagents(["a"], [], false)).toBe(false);
 		// Once opened in a chat it doesn't open again there, closed or not.
 		expect(autoOpenSubagents([], ["a"], true)).toBe(false);
+	});
+
+	it("draws tree lines: elbows on last agents, lines that carry on past nested agents to a later sibling", () => {
+		// parent agents a (with a1, a2; a1 has x) and b (with b1)
+		const lines = subagentTreeLines([0, 1, 2, 1, 0, 1].map(depth => ({ depth })));
+		expect(lines.map(line => line.last)).toEqual([false, false, true, true, true, true]);
+		expect(lines.map(line => line.afterParent)).toEqual([false, true, true, false, false, true]);
+		// x (depth 2) sits under a1, which has a later sibling a2, so the level-1 line runs past x.
+		expect(lines[2].rails).toEqual([true]);
+		expect(lines[1].rails).toEqual([]);
 	});
 });
