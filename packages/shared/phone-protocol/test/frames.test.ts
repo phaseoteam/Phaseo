@@ -80,6 +80,19 @@ describe("phone frames", () => {
 		expect(parsePhoneFrame(JSON.stringify({ id: "5", type: "list_models", mode: "code" }))).toEqual({ id: "5", type: "list_models", mode: "code" });
 		expect(refused(JSON.stringify({ id: "6", type: "list_models", mode: "admin" })).message).toContain("mode");
 	});
+	it("lets a new chat and a chat's settings carry the model's other settings", () => {
+		expect(parsePhoneFrame(JSON.stringify({ id: "1", type: "new_chat", text: "Fix it", mode: "code", model: "gpt-6.1", harness: "codex", settings: { serviceTier: "fast" } })))
+			.toEqual({ id: "1", type: "new_chat", text: "Fix it", mode: "code", model: "gpt-6.1", harness: "codex", settings: { serviceTier: "fast" } });
+		expect(refused(JSON.stringify({ id: "2", type: "new_chat", text: "x", mode: "code", settings: { fastMode: true } })).message).toContain("model");
+		expect(refused(JSON.stringify({ id: "3", type: "new_chat", text: "x", mode: "code", model: "m", settings: { fastMode: 1 } })).message).toContain("settings");
+		expect(refused(JSON.stringify({ id: "4", type: "new_chat", text: "x", mode: "code", model: "m", settings: Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`s${i}`, true])) })).message).toContain("settings");
+		expect(parsePhoneFrame(JSON.stringify({ id: "5", type: "set_chat", chatId: "c", settings: { fastMode: true, contextWindow: "1m" } })))
+			.toEqual({ id: "5", type: "set_chat", chatId: "c", settings: { fastMode: true, contextWindow: "1m" } });
+		// {} puts every setting back to the model's default.
+		expect(parsePhoneFrame(JSON.stringify({ id: "6", type: "set_chat", chatId: "c", settings: {} }))).toEqual({ id: "6", type: "set_chat", chatId: "c", settings: {} });
+		expect(refused(JSON.stringify({ id: "7", type: "set_chat", chatId: "c", settings: ["fast"] })).message).toContain("settings");
+		expect(refused(JSON.stringify({ id: "8", type: "set_chat", chatId: "c" })).message).toContain("settings");
+	});
 	it("refuses a model, effort or project that isn't an id", () => {
 		expect(refused(JSON.stringify({ id: "1", type: "new_chat", text: "x", mode: "code", model: "" })).message).toContain("model");
 		expect(refused(JSON.stringify({ id: "1", type: "new_chat", text: "x", mode: "code", reasoningEffort: 3 })).message).toContain("reasoningEffort");

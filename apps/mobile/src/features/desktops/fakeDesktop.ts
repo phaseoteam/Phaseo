@@ -277,9 +277,10 @@ export class FakeDesktop {
       }
       case "set_chat":
         if (request.mode) chat!.mode = request.mode;
-        if (request.model) { chat!.model = request.model; delete chat!.reasoningEffort; }
+        if (request.model) { chat!.model = request.model; delete chat!.reasoningEffort; delete chat!.settings; }
         if (request.reasoningEffort) chat!.reasoningEffort = request.reasoningEffort;
         if (request.defaultEffort) delete chat!.reasoningEffort;
+        if (request.settings) { if (Object.keys(request.settings).length) chat!.settings = request.settings; else delete chat!.settings; }
         return okResponse(request, { chat: chat! });
       case "queue":
         if (!chat!.queue?.some((entry) => entry.id === request.messageId)) return errorResponse(request.id, request.type, "not_found", "That message has already been sent or removed.") as PhoneResponse;
@@ -311,7 +312,7 @@ export class FakeDesktop {
         if (request.model && !model) return errorResponse(request.id, request.type, "rejected", "That model isn't available on this computer any more.") as PhoneResponse;
         if (request.reasoningEffort && !model?.efforts?.some((effort) => effort.id === request.reasoningEffort)) return errorResponse(request.id, request.type, "rejected", "That model doesn't offer that effort.") as PhoneResponse;
         const reasoningEffort = request.reasoningEffort ?? (request.model ? undefined : this.models?.selected.reasoningEffort);
-        const created: PhoneChatDetail = { id: `c${this.chats.length + 1}`, title: "New chat", mode: request.mode, status: "running", updatedAt: "2026-11-01T10:00:00.000Z", unread: false, needsYou: false, ...(model ? { model: model.id } : {}), ...(reasoningEffort ? { reasoningEffort } : {}), approvals: [], questions: [] };
+        const created: PhoneChatDetail = { id: `c${this.chats.length + 1}`, title: "New chat", mode: request.mode, status: "running", updatedAt: "2026-11-01T10:00:00.000Z", unread: false, needsYou: false, ...(model ? { model: model.id } : {}), ...(reasoningEffort ? { reasoningEffort } : {}), ...(request.settings && Object.keys(request.settings).length ? { settings: request.settings } : {}), approvals: [], questions: [] };
         this.chats.push(created);
         this.entries.set(created.id, [{ kind: "message", id: "n1", role: "user", text: request.text, createdAt: created.updatedAt }]);
         return okResponse(request, { chat: created });

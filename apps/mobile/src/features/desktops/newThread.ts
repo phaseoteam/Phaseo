@@ -1,10 +1,13 @@
 import { modelLabel, modelLabelText, type ModelLabel, type SheetRow } from "@/features/chat/modelSheetRows";
 import { formatMonth } from "@/lib/format";
-import { effortLabel, type PhoneAgent, type PhoneChatDetail, type PhoneModel, type PhonePermissionMode, type PhoneResults } from "./protocol";
+import { effortLabel, type PhoneAgent, type PhoneChatDetail, type PhoneModel, type PhoneModelSetting, type PhonePermissionMode, type PhoneResults, type PhoneSettingValues } from "./protocol";
 
 export type ModelList = PhoneResults["list_models"];
-/** The agent, model and effort picked for a new thread; a null effort is the model's default. */
-export type ModelChoice = { harness: string; accountId?: string; model: string; effort: string | null };
+/**
+ * The agent, model and effort picked for a new thread; a null effort is the model's default. `settings` holds the
+ * model's other settings that aren't its default; left out, the computer keeps its own choice's.
+ */
+export type ModelChoice = { harness: string; accountId?: string; model: string; effort: string | null; settings?: PhoneSettingValues };
 
 /**
  * The agents a new thread can run on. A computer from before agents lists only the models of the agent it would use;
@@ -19,7 +22,7 @@ export const modelOf = (list: ModelList, choice: ModelChoice) => agentOf(list, c
 /** What a new thread starts on before anything is picked: the computer's own choice. */
 export const initialChoice = (list: ModelList): ModelChoice => ({
   harness: list.selected.harness ?? "", ...(list.selected.accountId ? { accountId: list.selected.accountId } : {}),
-  model: list.selected.model, effort: list.selected.reasoningEffort ?? null,
+  model: list.selected.model, effort: list.selected.reasoningEffort ?? null, ...(list.selected.settings ? { settings: list.selected.settings } : {}),
 });
 
 /** A pick kept while it's still in a new list (another mode's), else the list's own choice. */
@@ -30,18 +33,44 @@ export const choiceIn = (list: ModelList, picked: ModelChoice | null) => (picked
  * (the model's default by name, since the computer's own choice may have set another). To an older computer, only
  * what differs from its own choice, so an unchanged pick leaves it to decide. Nothing for a model it didn't list.
  */
-export function newThreadModel(list: ModelList | null, choice: ModelChoice | null): { harness?: string; accountId?: string; model?: string; reasoningEffort?: string } {
+export function newThreadModel(list: ModelList | null, choice: ModelChoice | null): { harness?: string; accountId?: string; model?: string; reasoningEffort?: string; settings?: PhoneSettingValues } {
   if (!list || !choice) return {};
   const agent = agentOf(list, choice);
   const model = modelOf(list, choice);
   if (!agent || !model) return {};
   const effort = choice.effort ?? (model.efforts?.length ? model.defaultEffort ?? null : null);
   const offered = effort && model.efforts?.some((entry) => entry.id === effort) ? effort : null;
-  if (list.agents) return { harness: agent.harness, ...(agent.accountId ? { accountId: agent.accountId } : {}), model: model.id, ...(offered ? { reasoningEffort: offered } : {}) };
+  // Settings go only to a computer that lists them (protocol 10), and only those this model has.
+  const settings = model.settings?.length && choice.settings ? settingsFor(model, choice.settings) : null;
+  if (list.agents) return { harness: agent.harness, ...(agent.accountId ? { accountId: agent.accountId } : {}), model: model.id, ...(offered ? { reasoningEffort: offered } : {}), ...(settings ? { settings } : {}) };
   const sameModel = choice.model === list.selected.model;
   const sameEffort = choice.effort === null ? sameModel && !list.selected.reasoningEffort : sameModel && effort === list.selected.reasoningEffort;
   return { ...(sameModel ? {} : { model: choice.model }), ...(effort && !sameEffort ? { reasoningEffort: effort } : {}) };
 }
+
+/** The value a setting has unless one is chosen: its default, else a choice's first option or off. */
+export const settingDefault = (setting: PhoneModelSetting) => (setting.type === "boolean" ? setting.default ?? false : setting.default ?? setting.options[0]?.id ?? "");
+
+/** A setting's value in a choice: the one picked, else the model's default. */
+export function settingValue(setting: PhoneModelSetting, values: PhoneSettingValues | undefined) {
+  const value = values?.[setting.id];
+  if (setting.type === "boolean") return typeof value === "boolean" ? value : settingDefault(setting);
+  return typeof value === "string" && setting.options.some((option) => option.id === value) ? value : settingDefault(setting);
+}
+
+/** Only the model's own settings, each only when it isn't the default, as the computer stores them. */
+export function settingsFor(model: Pick<PhoneModel, "settings">, values: PhoneSettingValues): PhoneSettingValues {
+  const kept: PhoneSettingValues = {};
+  for (const setting of model.settings ?? []) {
+    const value = settingValue(setting, values);
+    if (value !== settingDefault(setting)) kept[setting.id] = value;
+  }
+  return kept;
+}
+
+/** The choice with one setting changed. */
+export const withSetting = (choice: ModelChoice, model: Pick<PhoneModel, "settings">, id: string, value: string | boolean): ModelChoice =>
+  ({ ...choice, settings: settingsFor(model, { ...choice.settings, [id]: value }) });
 
 /** Where a model sits in the sheet: Phaseo's catalogue, or the coding agents on the computer. */
 export type SheetTab = "phaseo" | "local";

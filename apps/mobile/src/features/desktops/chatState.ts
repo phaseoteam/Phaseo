@@ -1,4 +1,4 @@
-import type { PhoneActivity, PhoneChat, PhoneChatDetail, PhoneEntry, PhoneMessage, PhoneTurnChanges } from "./protocol";
+import type { PhoneActivity, PhoneChat, PhoneChatDetail, PhoneEntry, PhoneMessage, PhoneSettingValues, PhoneTurnChanges } from "./protocol";
 
 /** Chats that need the person first, then the most recently changed. */
 export function sortChats<T extends PhoneChat>(chats: T[]): T[] {
@@ -121,10 +121,15 @@ export const chatStatusLabel = (chat: PhoneChat) => (chat.needsYou ? chat.attent
 
 /**
  * What picking a model and effort in a thread's sheet asks the computer to change. A new model starts on its own default
- * effort; the default effort (null) clears the thread's own, so the model goes back to following its default.
+ * effort and settings; the default effort (null) clears the thread's own, so the model goes back to following its
+ * default. Changed settings (speed, thinking and the like) go as the whole set that isn't the model's default.
  */
-export function settingsChange(chat: Pick<PhoneChatDetail, "model" | "reasoningEffort">, next: { model: string; effort: string | null }): { model?: string; reasoningEffort?: string; defaultEffort?: true } | null {
+export function settingsChange(chat: Pick<PhoneChatDetail, "model" | "reasoningEffort" | "settings">, next: { model: string; effort: string | null; settings?: PhoneSettingValues }): { model?: string; reasoningEffort?: string; defaultEffort?: true; settings?: PhoneSettingValues } | null {
   if (next.model !== chat.model) return { model: next.model, ...(next.effort ? { reasoningEffort: next.effort } : {}) };
-  if (next.effort) return next.effort === chat.reasoningEffort ? null : { reasoningEffort: next.effort };
-  return chat.reasoningEffort ? { defaultEffort: true } : null;
+  const settings = next.settings && !sameSettings(next.settings, chat.settings ?? {}) ? { settings: next.settings } : {};
+  const effort = next.effort ? (next.effort === chat.reasoningEffort ? {} : { reasoningEffort: next.effort }) : chat.reasoningEffort ? { defaultEffort: true as const } : {};
+  const change = { ...effort, ...settings };
+  return Object.keys(change).length ? change : null;
 }
+
+const sameSettings = (a: PhoneSettingValues, b: PhoneSettingValues) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([id, value]) => b[id] === value);

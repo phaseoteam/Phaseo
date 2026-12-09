@@ -9,10 +9,11 @@ import { utf8Length } from "./base64url";
  * archived list; 4 added git_status, read_diff, read_diff_file, the access event and forbidden; 5 added list_files and
  * read_file; 6 added list_branches, git_action, commit_message, the pull request frames, git_status's pullRequest and
  * new_chat's workspace; 7 added the terminal and server frames, terminal_output and terminal_updated; 8 added triage,
- * issue_draft and the chat's issueDraft. A phone gates each newer frame on hello.protocol, since an older computer
- * answers an unknown request with invalid_frame.
+ * issue_draft and the chat's issueDraft; 9 added list_orbits, orbit_action and orbits_changed; 10 added a model's
+ * settings (speed, thinking, context and the like) to list_models, and settings to new_chat, set_chat and the chat.
+ * A phone gates each newer frame on hello.protocol, since an older computer answers an unknown request with invalid_frame.
  */
-export const phoneProtocolVersion = 9;
+export const phoneProtocolVersion = 10;
 export const phoneLimits = {
 	/** Largest frame either side accepts, before or after decryption. */
 	frameBytes: 1024 * 1024,
@@ -70,6 +71,8 @@ export type PhoneChatDetail = PhoneChat & {
 	queue?: { id: string; text: string; truncated?: true }[]; harness?: string; accountId?: string; permissionMode?: PhonePermissionMode; pullRequests?: PhoneLinkedPullRequest[];
 	/** From protocol 8: the issue a triage chat's agent drafted. Only the person files it, with issue_draft. */
 	issueDraft?: PhoneIssueDraft;
+	/** From protocol 10: the model's settings that differ from its defaults (its effort is reasoningEffort). */
+	settings?: PhoneSettingValues;
 };
 /** An issue a triage chat drafted for `repository`: waiting, filed (with its number and link) or discarded. */
 export type PhoneIssueDraft = { repository: string; title: string; body: string; status: "draft" | "filed" | "discarded"; number?: number; url?: string; /** The body was cut for the phone; the computer files all of it. */ truncated?: true; /** When the agent drafted it; issue_draft sends it back so only the draft the person read is filed. */ draftedAt?: string };
@@ -83,14 +86,25 @@ export type PhoneModel = {
 	id: string; name: string; efforts?: { id: string; label: string }[]; defaultEffort?: string;
 	/** From protocol 2: an older model, listed behind "N older"; when it came out; its lab, for the logo; whether it has a fast tier. */
 	legacy?: true; releaseDate?: string; organisationId?: string; fast?: true;
+	/** From protocol 10: the model's other settings, as the window's settings menu lists them after its effort. */
+	settings?: PhoneModelSetting[];
 };
+/**
+ * One of a model's settings besides its effort: a choice among options (Speed, Context window) or on and off (Fast
+ * mode, Thinking). Without a value set, the model runs at `default` (a select's first option when it names none).
+ */
+export type PhoneModelSetting =
+	| { id: string; label: string; type: "select"; options: { id: string; label: string; description?: string }[]; default?: string }
+	| { id: string; label: string; type: "boolean"; default?: boolean };
+/** A model's settings by id, each only when it isn't the model's default. */
+export type PhoneSettingValues = Record<string, string | boolean>;
 /**
  * One agent a new chat can run on, from protocol 2: Phaseo (source "phaseo", with the computer's Phaseo account) or a
  * coding agent on the computer (source "local"). `error` says why its models couldn't be read; it then has none.
  */
 export type PhoneAgent = { harness: string; name: string; accountId?: string; agentId?: string; source: "phaseo" | "local"; models: PhoneModel[]; error?: string };
 /** The agent and model a new chat starts with, and the effort when it sets one. */
-export type PhoneModelChoice = { harness?: string; accountId?: string; agentId?: string; model: string; reasoningEffort?: string };
+export type PhoneModelChoice = { harness?: string; accountId?: string; agentId?: string; model: string; reasoningEffort?: string; /** From protocol 10: its settings that aren't the model's default. */ settings?: PhoneSettingValues };
 export type PhonePermissionMode = "supervised" | "accept-edits" | "full-access";
 /** What a turn changed in the project, from its snapshots; lines are -1 when only binary files changed. */
 export type PhoneTurnChanges = { files: number; additions: number; deletions: number };
@@ -213,14 +227,15 @@ export type PhoneRequest =
 	| { id: string; type: "stop"; chatId: string }
 	| { id: string; type: "new_chat"; text: string; projectId?: string; mode: PhoneChatMode; /** One of list_models' ids; the computer's choice without it. */ model?: string; reasoningEffort?: string;
 		/** From protocol 2: the agent (one of list_models' agents) the model belongs to; without it, the model is the default agent's. */ harness?: string; accountId?: string; agentId?: string;
-		/** From protocol 6, with the changes capability: a new worktree from `base` (one of list_branches'), as the window's New worktree does. */ workspace?: { kind: "worktree"; base: string } }
+		/** From protocol 6, with the changes capability: a new worktree from `base` (one of list_branches'), as the window's New worktree does. */ workspace?: { kind: "worktree"; base: string };
+		/** From protocol 10, with model: the model's settings that aren't its default. */ settings?: PhoneSettingValues }
 	| { id: string; type: "list_models"; projectId?: string; /** From protocol 2: some agents run only in Code (Grok). */ mode?: PhoneChatMode }
 	| { id: string; type: "list_projects" }
 	| { id: string; type: "subscribe"; chatIds: string[] }
 	/** From protocol 3. `title` goes with rename, `until` (an ISO time) with snooze. */
 	| { id: string; type: "update_chat"; chatId: string; action: PhoneChatAction; title?: string; until?: string }
 	/** From protocol 3: a stopped chat's mode (Code or Plan; a Chat stays one), model (one of its own agent's) or effort; `defaultEffort` goes back to the model's own. */
-	| { id: string; type: "set_chat"; chatId: string; mode?: PhoneChatMode; model?: string; reasoningEffort?: string; defaultEffort?: true }
+	| { id: string; type: "set_chat"; chatId: string; mode?: PhoneChatMode; model?: string; reasoningEffort?: string; defaultEffort?: true; /** From protocol 10: all of the model's settings that aren't its default; {} puts them back. */ settings?: PhoneSettingValues }
 	/** From protocol 3: a queued message removed, edited (`text`), moved, or sent into the running turn now. */
 	| { id: string; type: "queue"; chatId: string; messageId: string; action: PhoneQueueAction; text?: string }
 	/** From protocol 4, with the code capability: a project's branch and changed files, without their text. */
@@ -392,6 +407,9 @@ const projectPath = (value: unknown, top = false): value is string => typeof val
 	&& (value === "" ? top : !/^[a-zA-Z]:/.test(value) && value.split("/").every(segment => segment !== "" && segment !== "." && segment !== ".."));
 const plain = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const validId = (value: unknown, max = 200): value is string => typeof value === "string" && value.length > 0 && value.length <= max && !/[\u0000-\u001f]/.test(value);
+/** A model's settings as a phone sends them: up to 16, each a short id set to a short string or true/false. */
+const settingValues = (value: unknown): value is PhoneSettingValues => plain(value) && Object.keys(value).length <= 16
+	&& Object.entries(value).every(([key, setting]) => validId(key, 100) && (typeof setting === "boolean" || validId(setting, 100)));
 
 /** The JSON a frame carries, refused when larger than phoneLimits.frameBytes or not an object with a type. */
 export function readFrameObject(text: string): Record<string, unknown> {
@@ -480,11 +498,14 @@ export function parsePhoneFrame(text: string): PhoneFrame {
 			const workspace = frame.workspace;
 			if (workspace !== undefined && (!plain(workspace) || workspace.kind !== "worktree" || !refName(workspace.base) || Object.keys(workspace).length !== 2)) fail("workspace must be a worktree with a base branch.");
 			if (workspace !== undefined && frame.projectId === undefined) fail("A worktree needs its projectId.");
+			if (frame.settings !== undefined && !settingValues(frame.settings)) fail("settings must map up to 16 setting ids to their values.");
+			if (frame.settings !== undefined && frame.model === undefined) fail("settings need their model.");
 			return {
 				id: request, type, text: text_("text"), mode: frame.mode as PhoneChatMode, ...projectId(),
 				...frame.model !== undefined ? { model: frame.model as string } : {}, ...frame.reasoningEffort !== undefined ? { reasoningEffort: frame.reasoningEffort as string } : {},
 				...agent ? { harness: agent } : {}, ...accountId ? { accountId } : {}, ...agentId ? { agentId } : {},
 				...workspace !== undefined ? { workspace: { kind: "worktree" as const, base: (workspace as { base: string }).base } } : {},
+				...frame.settings !== undefined ? { settings: { ...frame.settings as PhoneSettingValues } } : {},
 			};
 		}
 		case "list_models": {
@@ -509,8 +530,10 @@ export function parsePhoneFrame(text: string): PhoneFrame {
 			if (frame.defaultEffort !== undefined && frame.defaultEffort !== true) fail("defaultEffort must be true.");
 			const defaultEffort = frame.defaultEffort === true;
 			if (defaultEffort && reasoningEffort) fail("Send reasoningEffort or defaultEffort, not both.");
-			if (frame.mode === undefined && !model && !reasoningEffort && !defaultEffort) fail("set_chat needs a mode, model or reasoningEffort.");
-			return { id: request, type, chatId: chatId(), ...frame.mode !== undefined ? { mode: frame.mode as PhoneChatMode } : {}, ...model ? { model } : {}, ...reasoningEffort ? { reasoningEffort } : {}, ...defaultEffort ? { defaultEffort: true as const } : {} };
+			if (frame.settings !== undefined && !settingValues(frame.settings)) fail("settings must map up to 16 setting ids to their values.");
+			const settings = frame.settings as PhoneSettingValues | undefined;
+			if (frame.mode === undefined && !model && !reasoningEffort && !defaultEffort && !settings) fail("set_chat needs a mode, model, reasoningEffort or settings.");
+			return { id: request, type, chatId: chatId(), ...frame.mode !== undefined ? { mode: frame.mode as PhoneChatMode } : {}, ...model ? { model } : {}, ...reasoningEffort ? { reasoningEffort } : {}, ...defaultEffort ? { defaultEffort: true as const } : {}, ...settings ? { settings: { ...settings } } : {} };
 		}
 		case "queue": {
 			const action = frame.action as PhoneQueueAction;

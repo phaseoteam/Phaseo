@@ -3,6 +3,7 @@ import { cachedConnectedHarnesses, localConnectedHarnesses } from "../connectedH
 import { fakePhoneHost } from "./fakePhoneHost";
 import { phoneModels, phoneNewChat, withPhoneModel } from "./phoneHost";
 
+const codexSpeed = { id: "serviceTier", label: "Speed", type: "select", default: "default", options: [{ id: "default", label: "Standard" }, { id: "fast", label: "Fast", description: "Faster, at more usage" }] };
 const codexEfforts = [{ id: "low", label: "Low" }, { id: "medium", label: "Medium" }, { id: "xhigh", label: "Extra high" }];
 
 describe("the models a phone can start a chat with", () => {
@@ -12,11 +13,11 @@ describe("the models a phone can start a chat with", () => {
 		expect(result.agents?.map(agent => [agent.harness, agent.name, agent.source, agent.models.length])).toEqual([["phaseo", "Phaseo", "phaseo", 2], ["codex", "Codex", "local", 3], ["claude", "Claude Code", "local", 1]]);
 		expect(result.agents?.[0]).toMatchObject({ accountId: "phaseo-account", models: [{ id: "phaseo/test" }, { id: "anthropic/claude-sonnet-5", releaseDate: "2026-09-01", organisationId: "anthropic", fast: true }] });
 		expect(result.agents?.[1]?.models).toEqual([
-			{ id: "gpt-6.1", name: "GPT-6.1", efforts: codexEfforts, defaultEffort: "medium" },
+			{ id: "gpt-6.1", name: "GPT-6.1", efforts: codexEfforts, defaultEffort: "medium", fast: true, settings: [codexSpeed] },
 			{ id: "gpt-6.1-mini", name: "GPT-6.1 mini" },
 			{ id: "gpt-5", name: "GPT-5", legacy: true },
 		]);
-		expect(result.agents?.[2]?.models).toEqual([{ id: "claude-opus-5-5", name: "Claude Opus 5.5", efforts: [{ id: "low", label: "Low" }, { id: "high", label: "High" }], defaultEffort: "high" }]);
+		expect(result.agents?.[2]?.models).toEqual([{ id: "claude-opus-5-5", name: "Claude Opus 5.5", efforts: [{ id: "low", label: "Low" }, { id: "high", label: "High" }], defaultEffort: "high", settings: [{ id: "thinking", label: "Thinking", type: "boolean" }] }]);
 	});
 	it("gives an agent that can't be read its error instead of failing the list", async () => {
 		const app = fakePhoneHost();
@@ -133,6 +134,18 @@ describe("a model the phone picks", () => {
 		expect(await phoneNewChat(app.overview(), app.sources, { text: "x", projectId: "p1", mode: "code" })).toMatchObject({ harness: "phaseo", model: "phaseo/project" });
 		const base = await phoneNewChat(app.overview(), app.sources, { text: "x", projectId: "p1", mode: "code", harness: "codex", model: "project-model" });
 		expect(await withPhoneModel(base, app.sources.discover, { model: "project-model" })).toMatchObject({ harness: "codex", model: "project-model", projectId: "p1" });
+	});
+	it("starts on the settings the phone picked, leaving defaults unset", async () => {
+		const app = fakePhoneHost();
+		app.projects[0]!.settings = { defaultModel: { harness: "codex", model: "gpt-6.1", reasoningEffort: "low", serviceTier: "fast" } };
+		const base = await phoneNewChat(app.overview(), app.sources, { text: "x", projectId: "p1", mode: "code" });
+		// Settings sent replace the default model's: Standard leaves the speed unset.
+		expect(await withPhoneModel(base, app.sources.discover, { model: "gpt-6.1", settings: {} })).toEqual({ type: "create-task", harness: "codex", model: "gpt-6.1", mode: "code", projectId: "p1", reasoningEffort: "low" });
+		expect(await withPhoneModel(base, app.sources.discover, { model: "gpt-6.1", reasoningEffort: "xhigh", settings: { serviceTier: "fast" } })).toMatchObject({ reasoningEffort: "xhigh", serviceTier: "fast" });
+		const claude = await phoneNewChat(app.overview(), app.sources, { text: "x", mode: "code", harness: "claude", model: "claude-opus-5-5" });
+		expect(await withPhoneModel(claude, app.sources.discover, { model: "claude-opus-5-5", reasoningEffort: "low", settings: { thinking: true } })).toMatchObject({ modelOptions: { effort: "low", thinking: true } });
+		expect(await withPhoneModel(claude, app.sources.discover, { model: "claude-opus-5-5", settings: { thinking: false } })).not.toHaveProperty("modelOptions");
+		await expect(withPhoneModel(claude, app.sources.discover, { model: "claude-opus-5-5", settings: { thinking: "yes" } })).rejects.toThrow("doesn't offer that thinking");
 	});
 	it("puts an option harness's effort in its model options", async () => {
 		const app = fakePhoneHost();

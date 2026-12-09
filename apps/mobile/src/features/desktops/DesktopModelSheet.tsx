@@ -2,12 +2,12 @@ import { Lock } from "lucide-react-native";
 import { useCallback, useDeferredValue, useState } from "react";
 import { View } from "react-native";
 import { Logo } from "@/components/Logo";
-import { Icon, OptionSheet, Segmented, Text } from "@/components/ui";
+import { Icon, OptionSheet, Segmented, Select, Switch, Text } from "@/components/ui";
 import { ModelSheet, type SheetModel } from "@/features/chat/ModelSheet";
 import { effortRows, sheetModelDetail } from "@/features/chat/modelSheetRows";
 import { useChatModelOptions } from "@/features/chat/models";
-import { agentOf, modelOf, permissionLabel, sheetTabs, tabOf, threadSheetRows, type ModelChoice, type ModelList, type SheetItem, type SheetTab } from "./newThread";
-import type { PhoneChatMode, PhonePermissionMode } from "./protocol";
+import { agentOf, modelOf, permissionLabel, settingValue, sheetTabs, tabOf, threadSheetRows, withSetting, type ModelChoice, type ModelList, type SheetItem, type SheetTab } from "./newThread";
+import type { PhoneChatMode, PhoneModel, PhonePermissionMode } from "./protocol";
 
 /** The lab whose logo stands for a coding agent's own models when the computer doesn't name one. */
 const AGENT_LABS: Record<string, string> = { codex: "openai", claude: "anthropic", grok: "xai" };
@@ -32,11 +32,43 @@ export const MODE_LABELS: Record<PhoneChatMode, string> = { chat: "Chat", code: 
 /** The thread's mode, changeable in the settings sheet. */
 export type ModeControl = { value: PhoneChatMode; options: readonly PhoneChatMode[]; onChange(mode: PhoneChatMode): void };
 
-/** Mode and permissions, under the chosen model: the mode switches here, the permissions only on the computer. */
-function ThreadSettingsRows({ mode, permission }: { mode?: ModeControl | null; permission?: PhonePermissionMode | null }) {
-  if (!mode && !permission) return null;
+/**
+ * The chosen model's settings besides its effort, as the window's settings menu has them: a switch for on and off
+ * (Fast mode, Thinking), a segmented control for a short choice (Speed, Context window), a menu for a longer one.
+ */
+function ModelSettingRows({ model, choice, onChoose }: { model: PhoneModel; choice: ModelChoice; onChoose(choice: ModelChoice): void }) {
+  return (
+    <>
+      {(model.settings ?? []).map((setting) => {
+        const value = settingValue(setting, choice.settings);
+        const set = (next: string | boolean) => onChoose(withSetting(choice, model, setting.id, next));
+        return (
+          <View key={setting.id} className="min-h-8 flex-row items-center gap-3">
+            <Text variant="label" numberOfLines={1} className="w-24">{setting.label}</Text>
+            {setting.type === "boolean" ? (
+              <View className="flex-1 items-start"><Switch value={value === true} onValueChange={set} accessibilityLabel={setting.label} /></View>
+            ) : setting.options.length <= 3 ? (
+              <Segmented<string> className="flex-1" value={String(value)} options={setting.options.map((option) => ({ value: option.id, label: option.label }))} onChange={set} />
+            ) : (
+              <Select<string> className="flex-1" size="sm" title={setting.label} value={String(value)} options={setting.options.map((option) => ({ value: option.id, label: option.label, ...(option.description ? { description: option.description } : {}) }))} onChange={set} />
+            )}
+          </View>
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * Under the chosen model: its settings, then the mode and permissions. The settings and mode change here, the
+ * permissions only on the computer.
+ */
+function ThreadSettingsRows({ model, choice, onChoose, mode, permission }: { model?: PhoneModel; choice: ModelChoice; onChoose(choice: ModelChoice): void; mode?: ModeControl | null; permission?: PhonePermissionMode | null }) {
+  const settings = model?.settings?.length ? model : null;
+  if (!settings && !mode && !permission) return null;
   return (
     <View className="gap-3 px-4 pt-3">
+      {settings ? <ModelSettingRows model={settings} choice={choice} onChoose={onChoose} /> : null}
       {mode ? (
         <View className="flex-row items-center gap-3">
           <Text variant="label" className="w-24">Mode</Text>
@@ -63,7 +95,7 @@ export function ModeSheet({ mode, open, onClose }: { mode: ModeControl; open: bo
 }
 
 /**
- * The thread's settings, opened from the model in the composer: the chosen model and its effort, the mode (Chat,
+ * The thread's settings, opened from the model in the composer: the chosen model, its effort and other settings, the mode (Chat,
  * Code, Plan) and the permissions, which only the computer changes. Then the models: Phaseo and On this computer tabs
  * as in the window, the window's favourites first, Phaseo's models by release month (named and priced from this
  * phone's catalogue where it knows them), and each coding agent's models under its name with the older ones folded.
@@ -99,8 +131,8 @@ export function DesktopModelSheet({ list, choice, onChoose, open, onClose, mode,
     <ModelSheet<SheetItem>
       open={open}
       onClose={onClose}
-      title={mode || permission ? "Thread settings" : "Model"}
-      settings={<ThreadSettingsRows mode={mode} permission={permission} />}
+      title={mode || permission || model?.settings?.length ? "Thread settings" : "Model"}
+      settings={<ThreadSettingsRows model={model} choice={choice} onChoose={onChoose} mode={mode} permission={permission} />}
       query={query}
       onQuery={setQuery}
       controls={tabs.length > 1 ? (
