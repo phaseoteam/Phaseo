@@ -8,8 +8,8 @@ import { readFile } from 'node:fs/promises';
 const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pglite');
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8').then((text) => text.replace(/\r\n/g, '\n'));
-const purchaseMigration = await read('../migrations/20261209121000_purchase_step_up.sql');
-const migration = await read('../migrations/20261209180857_session_manager.sql');
+const purchaseMigration = await read('../migrations/20261209213143_purchase_step_up.sql');
+const migration = await read('../migrations/20261209221033_session_manager.sql');
 const schema = (path) => read(`../schemas/${path}`).then((text) => text.trimEnd());
 
 // The migration carries each declarative definition verbatim, and the manifest lists them.
