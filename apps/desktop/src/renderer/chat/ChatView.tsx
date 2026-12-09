@@ -74,6 +74,7 @@ import { settingsProject } from "../../shared/projectSettings";
 import { isSideChat, parseSideChatCommand } from "../../shared/sideChats";
 import { openSideChat } from "../panels/events";
 import { openMoveChat } from "../shell/MoveChat";
+import { ReadAloudBar } from "./ReadAloud";
 
 function ChatHeader({ task, onOpenTerminal }: { task: Task; onOpenTerminal: () => void }) {
 	const { overview, command, select, api, setError, openProjectSettings } = useWorkspace();
@@ -515,6 +516,7 @@ export function ChatView({ id }: { id: string }) {
 			<BackgroundWork taskId={task.id} />
 			<Requests task={task} />
 		</Conversation>}
+		<ReadAloudBar taskId={task.id} />
 		<IssueDraftPanel task={task} />
 		<ChatComposer task={task} mcpTask={snapshot ?? task} />
 		{drawers[task.id] && <Suspense fallback={null}><TerminalDrawer projectId={task.projectId} taskId={task.id} /></Suspense>}

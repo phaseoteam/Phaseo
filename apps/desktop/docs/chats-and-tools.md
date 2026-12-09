@@ -394,6 +394,14 @@ Your own messages render Markdown, keeping each line you typed as its own line. 
 
 A long message of yours (over 600 characters or 8 lines) folds to its first lines; **Show full message** opens it.
 
+### Read aloud
+
+**Read aloud** in a reply's actions row reads the reply with a voice installed on the computer (the Web Speech API; nothing goes over the network). The reply is read as plain prose (`lib/readAloudText.ts`): Markdown marks are dropped, a code block is read as "Code block", links by their words and bare addresses as "a link", and table rows cell by cell. It is read a sentence at a time, and a long sentence in parts, as voices can stall on long text.
+
+- A small player above the message box shows while the reply is read: **Pause** and **Resume** (which starts the sentence again), **Stop reading**, and the speed from 0.75× to 2× (a new speed starts the sentence again). Switching chats or leaving the chat stops it, as does starting another reply.
+- The sentence being read is marked in the reply, and the word too when the voice reports words (Windows' built-in voices do), with the CSS Custom Highlight API. A sentence that is not on the page as written, such as a code block's mention, is not marked, and words inside numbers sometimes aren't.
+- **Settings → Chat → Read aloud** picks the voice from those installed (or the system default), with **Preview**, and the speed replies start at. Both are kept on this computer.
+
 Screen readers hear one short announcement when a turn starts, needs you or ends (Working, Needs approval, Needs your input, Done, Failed, Stopped), not every streamed word. Each message starts with a heading, so heading navigation moves between them.
 
 ## Find and search
