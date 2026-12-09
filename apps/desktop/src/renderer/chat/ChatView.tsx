@@ -15,6 +15,7 @@ import type { AccountStatus, Attachment, Message, Task } from "../../shared/work
 import { errorText, useWorkspace } from "../app/workspace";
 import { useSelectedTask } from "../lib/useSelectedTask";
 import { usePersistedState } from "../lib/persistedState";
+import { nextInSidebar, sidebarOrder } from "../lib/sidebarOrder";
 import { focusSideChatWhenOpened, messageDraftsKey, readDrafts, sideChatDraft, withDraft, writeTaskDraft } from "./taskDrafts";
 import { rememberModel, type ModelSelection } from "../lib/modelPreferences";
 import { cn } from "../lib/utils";
@@ -290,6 +291,12 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 	const submit = () => { if (running && followUpSteers && !editing && !answerer && !plan) void steer(); else void send(); };
 	useCommand("composer.editQueued", () => { const last = ownQueue(task).at(-1); return last && !editing ? editQueued(last.id) : false; });
 	useCommand("composer.sendAndNewChat", () => { if (!canSend || editing || answerer || plan) return false; void send().then(sent => { if (sent) select(undefined); }); });
+	// Alt+Enter in an idle chat: send, then the next chat down the sidebar, read before sending moves this one.
+	useCommand("composer.sendAndNextChat", () => {
+		if (running || !canSend || editing || answerer || plan) return false;
+		const next = nextInSidebar(sidebarOrder(), task.id);
+		void send().then(sent => { if (sent) select(next); });
+	});
 
 	/** `alternate` is a Ctrl/⌘-click on the send button while a turn runs: into the turn rather than the queue. */
 	async function send(alternate = false): Promise<boolean> {

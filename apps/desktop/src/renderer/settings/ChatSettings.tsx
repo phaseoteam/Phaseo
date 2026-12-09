@@ -23,11 +23,11 @@ function useChatPreferences() {
 export function ChatSettings() {
 	const { chat, change, disabled, error } = useChatPreferences();
 	const sendKey = useSendKey(), mod = isMac() ? "⌘" : "Ctrl";
-	const sendAndNew = shortcut("composer.sendAndNewChat"), steer = shortcut("composer.steer");
+	const sendAndNew = shortcut("composer.sendAndNewChat"), sendAndNext = shortcut("composer.sendAndNextChat"), steer = shortcut("composer.steer");
 	const other = sendKey === "enter" ? `${mod}+Enter` : "Enter";
 	return <SettingsPageLayout title="Chat">
 		<SettingsSection title="Message box" label="Message box">
-			<SettingsRow title="Send with" description={`${sendKey === "enter" ? "Shift+Enter adds a new line." : "Enter adds a new line."}${sendAndNew ? ` ${sendAndNew} sends and starts a new chat.` : ""}`}
+			<SettingsRow title="Send with" description={`${sendKey === "enter" ? "Shift+Enter adds a new line." : "Enter adds a new line."}${sendAndNew ? ` ${sendAndNew} sends and starts a new chat.` : ""}${sendAndNext ? ` ${sendAndNext} sends and goes to the next chat in the sidebar.` : ""}`}
 				control={<Select label="Send with" value={sendKey} onValueChange={value => setSendKey(value === "mod+enter" ? "mod+enter" : "enter")}
 					options={[{ value: "enter", label: "Enter" }, { value: "mod+enter", label: `${mod}+Enter` }]} />} />
 			<SettingsRow title="Follow-ups while an agent works" description={chat.followUp === "steer"
