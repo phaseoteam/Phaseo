@@ -311,7 +311,7 @@ function SidebarFrame({ label, children }: { label: string; children: ReactNode 
 }
 
 export function Sidebar() {
-	const { mode, codeView, factoryRoute, openFactory, select, selectedId, compareId, setNewChatProjectId, setNewChatGroup, settings, scheduled, pullRequestsPage, issuesPage, inboxPage } = useWorkspace();
+	const { mode, codeView, factoryRoute, openFactory, select, selectedId, compareId, setNewChatProjectId, settings, scheduled, pullRequestsPage, issuesPage, inboxPage } = useWorkspace();
 	const factory = mode === "code" && codeView === "factory";
 	const writing = factory && factoryRoute.page === "new" && !inboxPage;
 	const [chatViewport, setChatViewport] = useState<HTMLDivElement | null>(null);
@@ -324,7 +324,7 @@ export function Sidebar() {
 			{factory ? <button type="button" onClick={() => openFactory({ page: "new" })}
 				className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-[13px] font-semibold transition-colors", writing ? "bg-sidebar-accent text-foreground" : "bg-primary text-primary-foreground hover:bg-primary/85")}>
 				<Plus className="size-4" />New issue
-			</button> : <button type="button" onClick={() => { if (mode === "chat") setNewChatProjectId(""); setNewChatGroup(undefined); select(undefined); }}
+			</button> : <button type="button" onClick={() => { if (mode === "chat") setNewChatProjectId(""); select(undefined); }}
 				className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-[13px] font-semibold transition-colors", fresh ? "bg-sidebar-accent text-foreground" : "bg-primary text-primary-foreground hover:bg-primary/85")}>
 				<Plus className="size-4" />New chat<span className={cn("ml-auto text-[10.5px] font-medium", fresh ? "text-muted-foreground" : "text-primary-foreground/70")}>{shortcut("chat.new")}</span>
 			</button>}

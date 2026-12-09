@@ -139,7 +139,8 @@ export function GroupMenuItems({ group, members, mode }: { group: TaskGroup; mem
 	const each = (list: TaskOverview[], run: (task: TaskOverview) => Promise<unknown>) => void (async () => { for (const task of list) await run(task); })();
 	// A new chat in the group starts in one of the projects its chats are in (or with no project, in Chat).
 	const destinations = groupDestinations(all as GroupMember[]);
-	const start = (projectId?: string) => { setNewChatGroup({ id: group.id, name: group.name }); setMode(projectId ? "code" : "chat"); setNewChatProjectId(projectId ?? ""); select(undefined); };
+	// select(undefined) leaves any earlier group, so the group is set after it.
+	const start = (projectId?: string) => { select(undefined); setMode(projectId ? "code" : "chat"); setNewChatProjectId(projectId ?? ""); setNewChatGroup({ id: group.id, name: group.name }); };
 	const projectName = (id?: string) => id ? overview.projects.find(project => project.id === id)?.name ?? "Project" : "No project";
 	return <>
 		{destinations.length > 1

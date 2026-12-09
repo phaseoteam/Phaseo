@@ -52,7 +52,7 @@ function greeting() {
 }
 
 export function NewChat() {
-	const { api, overview, ready, command, setOverview, setError, mode, select, openCompare, saveCompareGroup, newChatGroup, setNewChatGroup, newChatProjectId, setNewChatProjectId, openSettings, openUsage, welcome, welcomeSkipped, closeWelcome } = useWorkspace();
+	const { api, overview, ready, command, setOverview, setError, mode, select, openCompare, saveCompareGroup, newChatGroup: chosenGroup, setNewChatGroup, newChatProjectId, setNewChatProjectId, openSettings, openUsage, welcome, welcomeSkipped, closeWelcome } = useWorkspace();
 	const [draft, setDraft] = usePersistedState(newChatDraftKey, "");
 	// "Start a chat" on the Issues page: the issue the new chat links once it exists.
 	const [issueLink, setIssueLink] = usePersistedState<NewChatIssueLink | undefined>(newChatIssueKey, undefined);
@@ -66,6 +66,8 @@ export function NewChat() {
 	// Autopilot is chosen afresh for each new chat, never remembered.
 	const [autopilot, setAutopilot] = useState<AutopilotSetting>();
 	const workspacePreferences = useWorkspacePreferences();
+	// While Thread groups is off, the chosen group is neither shown nor joined; it is kept for when the setting is back on.
+	const newChatGroup = workspacePreferences.threadGroups ? chosenGroup : undefined;
 	const preferences = useModelPreferences();
 	const phaseoAccount = usablePhaseoAccounts(overview)[0];
 	const { harnesses: connected, loaded: connectedLoaded } = useConnectedHarnessesState();

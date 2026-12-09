@@ -225,12 +225,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	}, [api, ready, overview.tasks]);
 	const taskById = useCallback((id: string) => overview.tasks.find(task => task.id === id), [overview.tasks]);
 	const select = useCallback((id?: string) => {
+		// Every way to a fresh new chat (button, Ctrl+N, palette, menus) leaves "New chat in group", which sets its group after this.
+		if (id === undefined) setNewChatGroup(undefined);
 		setCompareId(undefined); setSelectedId(id); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setIssuesPage(false); setInboxPage(false); setUsagePage(false);
 		const task = id ? overview.tasks.find(value => value.id === id) : undefined;
 		if (task) setModeState(task.projectId ? "code" : "chat");
 		// A Code thread, or a new chat in Code, shows in Threads.
 		if (task ? task.projectId : mode === "code") setCodeViewState("threads");
-	}, [overview.tasks, mode, setCompareId, setSelectedId, setModeState, setSettings, setCodeViewState]);
+	}, [overview.tasks, mode, setCompareId, setSelectedId, setModeState, setSettings, setCodeViewState, setNewChatGroup]);
 	const openThread = useCallback((id: string) => {
 		setCompareId(undefined); setSelectedId(id); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setIssuesPage(false); setInboxPage(false); setUsagePage(false);
 		setModeState("code"); setCodeViewState("threads");
