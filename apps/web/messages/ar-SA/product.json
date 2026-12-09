@@ -1371,7 +1371,31 @@
 			"delete": "حذف",
 			"deleteGenerationLabel": "حذف الإنشاء",
 			"download": "تنزيل",
-			"notAvailable": "غير متاح"
+			"notAvailable": "غير متاح",
+			"background": "الخلفية",
+			"backgroundAuto": "تلقائي",
+			"backgroundTransparent": "شفافة",
+			"backgroundOpaque": "معتمة",
+			"outputFormat": "تنسيق المخرجات",
+			"outputFormatDefault": "الافتراضي لدى المزوّد",
+			"paramSeed": "البذرة",
+			"paramNegativePrompt": "الموجّه السلبي",
+			"paramSteps": "الخطوات",
+			"paramGuidance": "التوجيه",
+			"paramOutputCompression": "الضغط",
+			"paramComplexity": "التعقيد",
+			"paramPromptOptimizer": "تحسين الموجّه",
+			"paramDisablePromptEnhanced": "إيقاف تحسين الموجّه",
+			"paramWatermark": "العلامة المائية",
+			"paramSafetyTolerance": "مستوى تحمّل الأمان",
+			"paramModeration": "الإشراف",
+			"paramFrameCount": "الإطارات",
+			"paramFrameDuration": "مدة الإطار (مللي ثانية)",
+			"paramScaleFactor": "معامل التكبير",
+			"seedRandom": "عشوائية",
+			"seedPickRandom": "اختيار بذرة عشوائية",
+			"optionOn": "تشغيل",
+			"optionOff": "إيقاف"
 		},
 		"selectModelForRoom": "اختيار نموذج",
 		"realtimeFlagTitle": "الصوت الفوري مقيّد",
@@ -1489,7 +1513,9 @@
 			"score": "النتيجة {score}",
 			"noRanked": "لم يتم إرجاع مستندات مرتبة.",
 			"fullResponse": "الاستجابة الكاملة"
-		}
+		},
+		"selectBackground": "اختر خلفية",
+		"selectOutputFormat": "اختر تنسيق المخرجات"
 	},
 	"experimentsCouncil": {
 		"partial": "جزئي",

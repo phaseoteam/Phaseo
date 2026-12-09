@@ -1502,6 +1502,20 @@ export const ImagesGenerationSchema = lazySchema(() => z.object({
     height: z.number().int().optional(),
     seed: z.number().int().optional(),
     prompt_optimizer: z.boolean().optional(),
+    // Provider settings that executors read from the request (Baidu, DeepInfra, OVHcloud,
+    // MiniMax, Together); each route's catalogue params say which it accepts. Without
+    // them here, validation drops the fields before the provider sees them.
+    negative_prompt: z.string().optional(),
+    steps: z.number().int().min(1).optional(),
+    num_inference_steps: z.number().int().min(1).optional(),
+    guidance: z.number().optional(),
+    guidance_scale: z.number().optional(),
+    prompt_extend: z.boolean().optional(),
+    prompt_upsampling: z.boolean().optional(),
+    disable_prompt_enhanced: z.boolean().optional(),
+    watermark: z.boolean().optional(),
+    safety_tolerance: z.number().int().min(0).optional(),
+    area: z.string().min(1).optional(),
     echo_upstream_request: z.boolean().optional(),
     debug: DebugOptionsSchema,
     beta: BetaOptionsSchema,
@@ -1538,8 +1552,10 @@ export const ImagesGenerationSchema = lazySchema(() => z.object({
                 ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} is only supported by GPT Image 2.6 models` });
             }
         }
-        if (request.output_format === "gif" || request.output_format === "svg") {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["output_format"], message: `${request.output_format} output is only supported by GPT Image 2.6 models` });
+        // Nano Banana 3 writes layered SVG itself (Gemini's SVG_LAYERING task), so it needs no svg.model.
+        const nativeSvg = request.output_format === "svg" && /nano-banana-3/.test(model);
+        if (request.output_format === "gif" || (request.output_format === "svg" && !nativeSvg)) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["output_format"], message: `${request.output_format} output is only supported by GPT Image 2.6 and Nano Banana 3 models` });
         }
         return;
     }

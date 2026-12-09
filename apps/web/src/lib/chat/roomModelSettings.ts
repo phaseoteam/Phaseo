@@ -2,7 +2,12 @@ import {
 	normalizeParameterSpecs,
 	parameterOptions,
 	resolveParameterSpec,
+	type ParameterOption,
+	type ParameterSelection,
 	type ParameterSpec,
+	type ParameterSpecs,
+	type ParameterType,
+	type ParameterValue,
 } from "@/lib/models/modelParameters";
 
 export type AudioMode = "speech" | "transcription" | "translation" | "music";
@@ -20,7 +25,14 @@ export type ImageRoomParams = {
 	quality: string;
 	style: string;
 	background: string;
+	/** `output_format`; empty (or missing in older saved settings) leaves the provider default. */
+	outputFormat?: string;
 	n: number;
+	/**
+	 * Other settings the catalogue lists for the route (seed, negative_prompt, steps…),
+	 * by request field. A missing field leaves the provider's default.
+	 */
+	extra?: Record<string, ParameterValue>;
 };
 
 export type VideoRoomParams = {
@@ -50,12 +62,34 @@ export type EmbeddingsRoomParams = {
 };
 
 type ImageModelSchema = {
-	variant: "dalle2" | "dalle3" | "gpt-image" | "hy-image" | "generic";
+	/**
+	 * `google-image`: `sizeOptions` are aspect ratios and `qualityOptions` are the
+	 * Gemini `imageSize` values (the room labels them as such).
+	 */
+	variant: "dalle2" | "dalle3" | "gpt-image" | "hy-image" | "google-image" | "generic";
 	sizeOptions: string[];
+	/** What `size` holds, which sets its label: pixel sizes, or aspect ratios (Gemini). */
+	sizeKind: "resolution" | "aspect_ratio";
+	/** The request field for the size: `aspect_ratio` when the route stores only that. */
+	sizeParam: "size" | "aspect_ratio";
+	defaultSize?: string;
 	qualityOptions: string[];
+	/** What `quality` holds: a quality level, or an image size tier such as 2K (Gemini). */
+	qualityKind: "quality" | "image_size";
+	/** Used when the stored quality isn't offered; the first quality option otherwise. */
+	defaultQuality?: string;
 	styleOptions: string[];
+	/** Sends `background` without a list of values (GPT Image's built-in schema). */
 	supportsBackground: boolean;
+	/** Background values the catalogue lists; when set, only these are sent. */
+	backgroundOptions: string[];
+	defaultBackground?: string;
+	/** Output formats the catalogue lists (`output_format`); empty leaves the provider's default. */
+	outputFormatOptions: string[];
+	defaultOutputFormat?: string;
 	maxCount: number;
+	/** Every image setting the catalogue stores for the route; empty for built-in schemas. */
+	specs: ParameterSpecs;
 };
 
 type VideoModelSchema = {
@@ -171,55 +205,361 @@ function applyVoiceParams(
 	};
 }
 
-export function getImageModelSchema(modelId: string): ImageModelSchema {
+// Gemini 3 Pro Image and 2.5 Flash Image take these 10 aspect ratios; the newer
+// Gemini image models (3.1 Flash Image, Nano Banana 2.1 and 3) add 1:4, 4:1, 1:8
+// and 8:1. Mirrors googleImageAspectRatios in the gateway's Google image endpoint.
+const GOOGLE_IMAGE_STANDARD_RATIOS = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"];
+const GOOGLE_IMAGE_EXTENDED_RATIOS = [...GOOGLE_IMAGE_STANDARD_RATIOS, "1:4", "4:1", "1:8", "8:1"];
+
+/** Gemini image models, which take an aspect ratio and an `imageSize` instead of pixel sizes. */
+function getGoogleImageSchema(modelId: string): ImageModelSchema | null {
+	const id = modelId.toLowerCase();
+	if (!/nano-banana|gemini[^/]*image/.test(id)) return null;
+	const legacy = /gemini-3-pro-image|gemini-2[.-]5-flash-image/.test(id);
+	// https://aistudio.google.com/docs/image-generation: 8K is Nano Banana 3 only, and 512 is
+	// Gemini 3.1 Flash Image only ("not supported on Gemini Nano Banana 3 or Gemini Nano Banana 2.1").
+	const qualityOptions = /nano-banana-3/.test(id)
+		? ["1K", "2K", "4K", "8K"]
+		: /gemini-2[.-]5-flash-image/.test(id)
+			? []
+			: /gemini-3[.-]1-flash-image/.test(id)
+				? ["512", "1K", "2K", "4K"]
+				: ["1K", "2K", "4K"];
+	return imageSchema({
+		variant: "google-image",
+		sizeOptions: legacy ? GOOGLE_IMAGE_STANDARD_RATIOS : GOOGLE_IMAGE_EXTENDED_RATIOS,
+		sizeKind: "aspect_ratio",
+		qualityOptions,
+		qualityKind: "image_size",
+		defaultQuality: qualityOptions.includes("1K") ? "1K" : undefined,
+		maxCount: 4,
+	});
+}
+
+function imageSchema(
+	schema: Pick<ImageModelSchema, "variant" | "sizeOptions" | "qualityOptions" | "maxCount"> & Partial<ImageModelSchema>,
+): ImageModelSchema {
+	return {
+		sizeKind: "resolution",
+		sizeParam: "size",
+		qualityKind: "quality",
+		styleOptions: [],
+		supportsBackground: false,
+		backgroundOptions: [],
+		outputFormatOptions: [],
+		specs: {},
+		...schema,
+	};
+}
+
+function getBuiltInImageModelSchema(modelId: string): ImageModelSchema {
+	const google = getGoogleImageSchema(modelId);
+	if (google) return google;
 	if (modelIdIncludes(modelId, ["hy-image-v3.5-preview"])) {
-		return {
+		return imageSchema({
 			variant: "hy-image",
 			sizeOptions: ["1024x1024", "1536x1536", "2048x2048"],
 			qualityOptions: [],
-			styleOptions: [],
-			supportsBackground: false,
 			maxCount: 1,
-		};
+		});
 	}
 	if (modelIdIncludes(modelId, ["dall-e-2"])) {
-		return {
+		return imageSchema({
 			variant: "dalle2",
 			sizeOptions: ["256x256", "512x512", "1024x1024"],
 			qualityOptions: ["standard"],
-			styleOptions: [],
-			supportsBackground: false,
 			maxCount: 10,
-		};
+		});
 	}
 	if (modelIdIncludes(modelId, ["dall-e-3"])) {
-		return {
+		return imageSchema({
 			variant: "dalle3",
 			sizeOptions: ["1024x1024", "1792x1024", "1024x1792"],
 			qualityOptions: ["standard", "hd"],
 			styleOptions: ["vivid", "natural"],
-			supportsBackground: false,
 			maxCount: 1,
-		};
+		});
 	}
 	if (modelIdIncludes(modelId, ["gpt-image"])) {
-		return {
+		return imageSchema({
 			variant: "gpt-image",
 			sizeOptions: ["1024x1024", "1536x1024", "1024x1536", "auto"],
 			qualityOptions: ["low", "medium", "high", "auto"],
-			styleOptions: [],
 			supportsBackground: true,
 			maxCount: 4,
-		};
+		});
 	}
-	return {
+	return imageSchema({
 		variant: "generic",
 		sizeOptions: ["1024x1024", "1280x720", "720x1280"],
 		qualityOptions: ["standard"],
-		styleOptions: [],
-		supportsBackground: false,
 		maxCount: 4,
+	});
+}
+
+const IMAGE_CAPABILITY_IDS = ["image.generate", "image.generation", "image.generations", "images.generations"];
+
+function stringOptions(spec: ParameterSpec | undefined): string[] {
+	return dedupeStrings(
+		parameterOptions(spec)
+			.map((option) => option.value)
+			.filter((value): value is string => typeof value === "string"),
+	);
+}
+
+function stringDefault(spec: ParameterSpec | undefined, options: string[]): string | undefined {
+	return typeof spec?.default === "string" && options.includes(spec.default) ? spec.default : undefined;
+}
+
+/**
+ * Image options stored for a route in `v2_route_capabilities.params` (sizes, qualities,
+ * styles, backgrounds, output formats, their defaults and the image count limit), laid
+ * over the built-in schema. Any part the catalogue leaves out keeps the built-in value,
+ * so a new value added to the catalogue shows up in the room without a code change.
+ */
+function applyStoredImageParams(schema: ImageModelSchema, paramsById: CapabilityParamsById): ImageModelSchema {
+	const params = getCapabilityParams(paramsById, IMAGE_CAPABILITY_IDS);
+	if (!params) return schema;
+	const specs = normalizeParameterSpecs(params);
+	const next: ImageModelSchema = { ...schema, specs };
+
+	const sizeSpec = specs.size ?? specs.aspect_ratio;
+	const sizes = stringOptions(sizeSpec);
+	if (sizes.length > 0) {
+		next.sizeOptions = sizes;
+		// xAI's Grok Imagine takes aspect_ratio, and reads size as its 1k/2k resolution.
+		next.sizeParam = specs.size ? "size" : "aspect_ratio";
+		next.defaultSize = stringDefault(sizeSpec, sizes);
+		if (next.sizeParam === "aspect_ratio" || /aspect/i.test(sizeSpec?.upstream_name ?? "") || sizes.every((size) => /^\d+:\d+$/.test(size))) {
+			next.sizeKind = "aspect_ratio";
+		}
+	}
+
+	const qualities = stringOptions(specs.quality);
+	// The generic built-in quality is a guess; a route that stores its settings without
+	// a quality takes none.
+	if (qualities.length === 0 && schema.variant === "generic" && Object.keys(specs).length > 0) {
+		next.qualityOptions = [];
+		next.defaultQuality = undefined;
+	}
+	if (qualities.length > 0) {
+		next.qualityOptions = qualities;
+		next.defaultQuality = stringDefault(specs.quality, qualities) ?? (qualities.includes(schema.defaultQuality ?? "") ? schema.defaultQuality : undefined);
+		if (/imagesize|image_size/i.test(specs.quality?.upstream_name ?? "")) next.qualityKind = "image_size";
+	}
+
+	const styles = stringOptions(specs.style);
+	if (styles.length > 0) next.styleOptions = styles;
+
+	const backgrounds = stringOptions(specs.background);
+	if (backgrounds.length > 0) {
+		next.backgroundOptions = backgrounds;
+		next.defaultBackground = stringDefault(specs.background, backgrounds);
+	}
+
+	// GPT Image's SVG output needs an `svg` object naming a text model to write the SVG,
+	// which the room has no setting for, so it is not offered there. Nano Banana 3 writes
+	// SVG itself and stores no `svg` parameter.
+	const formats = stringOptions(specs.output_format).filter((format) => format !== "svg" || !specs.svg?.supported);
+	if (formats.length > 0) {
+		next.outputFormatOptions = formats;
+		next.defaultOutputFormat = stringDefault(specs.output_format, formats);
+	}
+
+	const maxCount = specs.n?.max;
+	if (typeof maxCount === "number" && Number.isFinite(maxCount) && maxCount >= 1) {
+		next.maxCount = Math.floor(maxCount);
+	}
+	return next;
+}
+
+export function getImageModelSchema(modelId: string, capabilityParamsById?: CapabilityParamsById): ImageModelSchema {
+	return applyStoredImageParams(getBuiltInImageModelSchema(modelId), capabilityParamsById);
+}
+
+/** Settings the room shows with its own controls. */
+const IMAGE_CORE_PARAMS = new Set(["size", "aspect_ratio", "quality", "style", "background", "output_format", "n"]);
+/** Request fields that are not settings: inputs, transport, routing, and fields set elsewhere. */
+const IMAGE_NON_SETTING_PARAMS = new Set([
+	"model", "prompt", "response_format", "image", "images", "mask", "reference_images", "subject_reference",
+	"stream", "partial_images", "user", "provider", "routing", "provider_options", "provider_params", "svg",
+	"width", "height", "output_count", "input_dimension", "echo_upstream_request", "debug", "beta",
+]);
+/** Types for settings a route lists by name only, so the room can still offer them. */
+const IMAGE_BARE_PARAM_TYPES: Record<string, ParameterType> = {
+	seed: "integer",
+	negative_prompt: "string",
+	steps: "integer",
+	num_inference_steps: "integer",
+	guidance_scale: "number",
+	cfg_scale: "number",
+};
+/** Shown first, in this order; the rest follow the catalogue's order. */
+const IMAGE_EXTRA_ORDER = ["seed", "negative_prompt"];
+
+export type ImageExtraField = {
+	/** The request field. */
+	name: string;
+	control: "select" | "switch" | "number" | "seed" | "text";
+	/** For `select`. */
+	options: ParameterOption[];
+	integer: boolean;
+	min?: number;
+	max?: number;
+	step?: number;
+	maxLength?: number;
+	/** What is used when the setting is left unset (Phaseo's default, else the provider's). */
+	defaultValue?: ParameterValue;
+};
+
+function scalarType(spec: ParameterSpec, name: string): ParameterType | undefined {
+	const types = Array.isArray(spec.type) ? spec.type : spec.type ? [spec.type] : [];
+	const scalar = types.find((type) => type !== "array" && type !== "object" && type !== "file");
+	if (scalar) return scalar;
+	return types.length === 0 ? IMAGE_BARE_PARAM_TYPES[name] : undefined;
+}
+
+/** The request fields the room sends for a selection, which the catalogue's `when` rules read. */
+function imageSelection(schema: ImageModelSchema, params: ImageRoomParams): ParameterSelection {
+	const selection: ParameterSelection = { ...(params.extra ?? {}) };
+	if (params.size) selection[schema.sizeParam] = params.size;
+	if (params.quality) selection.quality = params.quality;
+	if (params.style) selection.style = params.style;
+	if (params.background) selection.background = params.background;
+	if (params.outputFormat) selection.output_format = params.outputFormat;
+	return selection;
+}
+
+/**
+ * The spec with the rules that match the selection applied, or null when the setting
+ * can't be sent. A rule that turns the setting off for some value of another setting
+ * also turns it off while that setting is left to the provider: output_compression is
+ * offered once JPEG is picked, not while the provider might pick PNG.
+ */
+function availableImageSpec(spec: ParameterSpec, selection: ParameterSelection, specs: ParameterSpecs): ParameterSpec | null {
+	if (!spec.supported) return null;
+	for (const rule of spec.when ?? []) {
+		if (rule.supported !== false) continue;
+		const unknown = Object.keys(rule.if).some((name) =>
+			selection[name] === undefined && specs[name]?.default === undefined && specs[name]?.provider_default === undefined);
+		if (unknown) return null;
+	}
+	const resolved = resolveParameterSpec(spec, selection, specs);
+	return resolved.supported ? resolved : null;
+}
+
+/** Whether a core setting's value is allowed with the rest of the selection. */
+function coreValueAllowed(schema: ImageModelSchema, name: string, value: string, selection: ParameterSelection): boolean {
+	const spec = schema.specs[name];
+	if (!spec) return true;
+	const resolved = availableImageSpec(spec, selection, schema.specs);
+	if (!resolved) return false;
+	if (!resolved.values?.length || resolved.open) return true;
+	return resolved.values.some((allowed) => String(allowed).toLowerCase() === value.toLowerCase());
+}
+
+/**
+ * The values of a core setting (size, quality, style, background, output_format) that
+ * the catalogue's rules allow with the rest of the selection.
+ */
+export function filterImageCoreOptions(
+	modelId: string,
+	name: "size" | "quality" | "style" | "background" | "output_format",
+	options: string[],
+	params: ImageRoomParams,
+	capabilityParamsById?: CapabilityParamsById,
+): string[] {
+	const schema = getImageModelSchema(modelId, capabilityParamsById);
+	const selection = imageSelection(schema, params);
+	const specName = name === "size" ? schema.sizeParam : name;
+	return options.filter((option) => coreValueAllowed(schema, specName, option, selection));
+}
+
+function isAliased(name: string, specs: ParameterSpecs): boolean {
+	if (specs[name]?.alias_of) return true;
+	return Object.entries(specs).some(([other, spec]) => other !== name && spec.aliases?.includes(name));
+}
+
+function extraField(name: string, spec: ParameterSpec): ImageExtraField | null {
+	const type = scalarType(spec, name);
+	if (!type || spec.media) return null;
+	// Only a listed set of values is a select; a numeric range is a number field.
+	const options = spec.values?.length ? parameterOptions(spec) : [];
+	const step = spec.step ?? spec.multiple_of;
+	const defaultValue = spec.default ?? spec.provider_default;
+	const base = {
+		name,
+		options: [] as ParameterOption[],
+		integer: type === "integer",
+		...(spec.min !== undefined ? { min: spec.min } : {}),
+		...(spec.max !== undefined ? { max: spec.max } : {}),
+		...(step !== undefined ? { step } : {}),
+		...(defaultValue !== undefined ? { defaultValue } : {}),
 	};
+	if (type === "boolean") {
+		// A single allowed value (BytePlus always optimises prompts) is not a choice.
+		if (options.length === 1) return null;
+		return { ...base, control: "switch" };
+	}
+	if ((name === "seed" || name.endsWith("_seed")) && options.length === 0 && (type === "integer" || type === "number")) {
+		return { ...base, integer: true, control: "seed" };
+	}
+	if (options.length >= 2) return { ...base, options, control: "select" };
+	if (options.length === 1 || spec.values?.length) return null;
+	if (type === "integer" || type === "number") return { ...base, control: "number" };
+	if (type === "string") return { ...base, control: "text", ...(spec.max_length ? { maxLength: spec.max_length } : {}) };
+	return null;
+}
+
+/**
+ * Settings beyond the core ones that the catalogue lists for the route, as controls:
+ * a list of values is a select, a boolean a switch, a number a number field, free text
+ * a text field, and a seed a number field that can be left random. Rules that depend
+ * on the rest of the selection hide or narrow them.
+ */
+export function getImageExtraFields(
+	modelId: string,
+	params: ImageRoomParams,
+	capabilityParamsById?: CapabilityParamsById,
+): ImageExtraField[] {
+	const schema = getImageModelSchema(modelId, capabilityParamsById);
+	const selection = imageSelection(schema, params);
+	const fields: ImageExtraField[] = [];
+	for (const [name, spec] of Object.entries(schema.specs)) {
+		if (IMAGE_CORE_PARAMS.has(name) || IMAGE_NON_SETTING_PARAMS.has(name) || isAliased(name, schema.specs)) continue;
+		const resolved = availableImageSpec(spec, selection, schema.specs);
+		const field = resolved ? extraField(name, resolved) : null;
+		if (field) fields.push(field);
+	}
+	const rank = (name: string) => {
+		const index = IMAGE_EXTRA_ORDER.indexOf(name);
+		return index < 0 ? IMAGE_EXTRA_ORDER.length : index;
+	};
+	return fields.sort((a, b) => rank(a.name) - rank(b.name));
+}
+
+/** The value to send for a setting, or undefined when it is unset or not allowed. */
+function extraRequestValue(field: ImageExtraField, value: ParameterValue | undefined): ParameterValue | undefined {
+	if (value === undefined || value === "") return undefined;
+	switch (field.control) {
+		case "select":
+			return field.options.find((option) => String(option.value) === String(value))?.value;
+		case "switch":
+			return value === true || value === "true";
+		case "text": {
+			const text = String(value).trim();
+			return text ? text.slice(0, field.maxLength ?? text.length) : undefined;
+		}
+		default: {
+			let number = typeof value === "number" ? value : Number(value);
+			if (!Number.isFinite(number)) return undefined;
+			if (field.integer) number = Math.trunc(number);
+			if (field.control === "seed" && !Number.isSafeInteger(number)) return undefined;
+			if (field.min !== undefined) number = Math.max(field.min, number);
+			if (field.max !== undefined) number = Math.min(field.max, number);
+			return number;
+		}
+	}
 }
 
 const VIDEO_CAPABILITY_IDS = ["video.generate", "video.generation", "video.generations"];
@@ -701,13 +1041,17 @@ export function getEmbeddingsModelSchema(modelId: string): EmbeddingsModelSchema
 	};
 }
 
-export function getDefaultImageRoomParams(modelId: string): ImageRoomParams {
-	const schema = getImageModelSchema(modelId);
+export function getDefaultImageRoomParams(
+	modelId: string,
+	capabilityParamsById?: CapabilityParamsById,
+): ImageRoomParams {
+	const schema = getImageModelSchema(modelId, capabilityParamsById);
 	return {
-		size: schema.sizeOptions[0] ?? "1024x1024",
-		quality: schema.qualityOptions[0] ?? "",
+		size: schema.defaultSize ?? schema.sizeOptions[0] ?? "1024x1024",
+		quality: schema.defaultQuality ?? schema.qualityOptions[0] ?? "",
 		style: schema.styleOptions[0] ?? "",
-		background: "auto",
+		background: schema.defaultBackground ?? "auto",
+		outputFormat: schema.defaultOutputFormat ?? "",
 		n: 1,
 	};
 }
@@ -765,11 +1109,12 @@ export function getDefaultEmbeddingsRoomParams(): EmbeddingsRoomParams {
 export function buildImageRequestOptions(
 	modelId: string,
 	params: ImageRoomParams,
+	capabilityParamsById?: CapabilityParamsById,
 ): Record<string, unknown> {
-	const schema = getImageModelSchema(modelId);
+	const schema = getImageModelSchema(modelId, capabilityParamsById);
 	const next: Record<string, unknown> = {};
 	if (schema.sizeOptions.includes(params.size)) {
-		next.size = params.size;
+		next[schema.sizeParam] = params.size;
 	}
 	if (schema.qualityOptions.includes(params.quality)) {
 		next.quality = params.quality;
@@ -777,8 +1122,24 @@ export function buildImageRequestOptions(
 	if (schema.styleOptions.length > 0 && schema.styleOptions.includes(params.style)) {
 		next.style = params.style;
 	}
-	if (schema.supportsBackground && params.background) {
+	if (schema.backgroundOptions.length > 0) {
+		if (schema.backgroundOptions.includes(params.background)) next.background = params.background;
+	} else if (schema.supportsBackground && params.background) {
 		next.background = params.background;
+	}
+	if (params.outputFormat && schema.outputFormatOptions.includes(params.outputFormat)) {
+		next.output_format = params.outputFormat;
+	}
+	// The catalogue's rules (no transparent background with JPEG, for example) drop a
+	// value the provider would reject with the rest of the selection.
+	const selection = imageSelection(schema, params);
+	for (const name of ["quality", "style", "background"] as const) {
+		const value = next[name];
+		if (typeof value === "string" && !coreValueAllowed(schema, name, value, selection)) delete next[name];
+	}
+	for (const field of getImageExtraFields(modelId, params, capabilityParamsById)) {
+		const value = extraRequestValue(field, params.extra?.[field.name]);
+		if (value !== undefined) next[field.name] = value;
 	}
 	const count = Math.max(1, Math.min(schema.maxCount, Math.floor(params.n || 1)));
 	next.n = count;

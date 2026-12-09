@@ -1371,7 +1371,31 @@
 			"delete": "Löschen",
 			"deleteGenerationLabel": "Generierung löschen",
 			"download": "Herunterladen",
-			"notAvailable": "Nicht verfügbar"
+			"notAvailable": "Nicht verfügbar",
+			"background": "Hintergrund",
+			"backgroundAuto": "Automatisch",
+			"backgroundTransparent": "Transparent",
+			"backgroundOpaque": "Deckend",
+			"outputFormat": "Ausgabeformat",
+			"outputFormatDefault": "Standard des Anbieters",
+			"paramSeed": "Seed",
+			"paramNegativePrompt": "Negativer Prompt",
+			"paramSteps": "Schritte",
+			"paramGuidance": "Guidance",
+			"paramOutputCompression": "Komprimierung",
+			"paramComplexity": "Komplexität",
+			"paramPromptOptimizer": "Prompt verbessern",
+			"paramDisablePromptEnhanced": "Prompt-Verbesserung ausschalten",
+			"paramWatermark": "Wasserzeichen",
+			"paramSafetyTolerance": "Sicherheitstoleranz",
+			"paramModeration": "Moderation",
+			"paramFrameCount": "Frames",
+			"paramFrameDuration": "Frame-Dauer (ms)",
+			"paramScaleFactor": "Vergrößerungsfaktor",
+			"seedRandom": "Zufällig",
+			"seedPickRandom": "Zufälligen Seed wählen",
+			"optionOn": "An",
+			"optionOff": "Aus"
 		},
 		"selectModelForRoom": "Modell auswählen",
 		"realtimeFlagTitle": "Echtzeit-Sprachfunktion ist eingeschränkt",
@@ -1489,7 +1513,9 @@
 			"score": "Wertung {score}",
 			"noRanked": "Keine geordneten Dokumente zurückgegeben.",
 			"fullResponse": "Vollständige Antwort"
-		}
+		},
+		"selectBackground": "Hintergrund auswählen",
+		"selectOutputFormat": "Ausgabeformat auswählen"
 	},
 	"experimentsCouncil": {
 		"partial": "Teilweise",

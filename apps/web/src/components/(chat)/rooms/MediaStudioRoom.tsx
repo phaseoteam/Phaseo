@@ -270,17 +270,19 @@ function buildImageGenerationSettings(
 	modelId: string,
 	params: ImageRoomParams,
 	requestOptions: Record<string, unknown>,
+	capabilityParamsById?: CapabilityParamsById,
 ): ImageGenerationSettings | null {
-	const schema = getImageModelSchema(modelId);
-	const isGoogleImage = schema.variant.startsWith("google-");
+	const schema = getImageModelSchema(modelId, capabilityParamsById);
+	const isAspectRatio = schema.sizeKind === "aspect_ratio";
+	const isImageSize = schema.qualityKind === "image_size";
 	return parseImageGenerationSettings({
-		aspectRatio: isGoogleImage ? params.size : null,
-		imageSize: isGoogleImage ? params.quality : null,
+		aspectRatio: isAspectRatio ? params.size : null,
+		imageSize: isImageSize ? params.quality : null,
 		resolution:
 			typeof requestOptions.size === "string" && requestOptions.size.trim()
 				? requestOptions.size
 				: params.size,
-		quality: isGoogleImage ? null : params.quality,
+		quality: isImageSize ? null : params.quality,
 		style: params.style,
 	});
 }
@@ -891,22 +893,30 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 		() => filterModelsForRoom(models, roomId).filter((model) => model.isAvailable),
 		[models, roomId],
 	);
-	// The video options the catalogue stores for a model (sizes, durations and
-	// defaults), from the row of the chosen provider when there is one.
-	const videoParamsFor = useCallback(
-		(modelId: string, providerId?: string | null): CapabilityParamsById => {
+	// The options the catalogue stores for a model (sizes, durations, image sizes,
+	// formats and defaults), from the row of the chosen provider when there is one.
+	const capabilityParamsFor = useCallback(
+		(capabilityId: string, modelId: string, providerId?: string | null): CapabilityParamsById => {
 			const rows = filteredModels.filter((model) => model.modelId === modelId);
 			const preferred = providerId && providerId !== "auto"
 				? rows.find((model) => model.providerId === providerId)
 				: undefined;
 			const withParams = rows.find((model) => {
 				const params = model.capabilityParamsById as Record<string, unknown> | null | undefined;
-				const video = params?.["video.generate"];
-				return Boolean(video && typeof video === "object" && !Array.isArray(video));
+				const stored = params?.[capabilityId];
+				return Boolean(stored && typeof stored === "object" && !Array.isArray(stored));
 			});
 			return (preferred ?? withParams ?? rows[0])?.capabilityParamsById;
 		},
 		[filteredModels],
+	);
+	const videoParamsFor = useCallback(
+		(modelId: string, providerId?: string | null) => capabilityParamsFor("video.generate", modelId, providerId),
+		[capabilityParamsFor],
+	);
+	const imageParamsFor = useCallback(
+		(modelId: string, providerId?: string | null) => capabilityParamsFor("image.generate", modelId, providerId),
+		[capabilityParamsFor],
 	);
 	const [selectedModelIds, setSelectedModelIds] = useState<string[]>([]);
 	const [activeModelId, setActiveModelId] = useState("");
@@ -930,7 +940,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 		onModelChange: setActiveModelId,
 		getDefaultParams: (nextModelId) =>
 			(isImageRoom
-				? getDefaultImageRoomParams(nextModelId)
+				? getDefaultImageRoomParams(nextModelId, imageParamsFor(nextModelId))
 				: getDefaultVideoRoomParams(nextModelId, videoParamsFor(nextModelId))) as ImageRoomParams | VideoRoomParams,
 	});
 	const modelSettingsCompat = modelSettings as any;
@@ -1556,16 +1566,18 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 								? (retrySourceEntry.generationParams as ImageRoomParams | null)
 								: null) ??
 							(profile.params as ImageRoomParams) ??
-							getDefaultImageRoomParams(selectedId);
+							getDefaultImageRoomParams(selectedId, imageParamsFor(selectedId, profile.providerId));
 						const imageRequestOptions = buildImageRequestOptions(
 							selectedId,
 							imageParams,
+							imageParamsFor(selectedId, profile.providerId),
 						);
 						generationParams = { ...imageParams };
 						imageSettings = buildImageGenerationSettings(
 							selectedId,
 							imageParams,
 							imageRequestOptions,
+							imageParamsFor(selectedId, profile.providerId),
 						);
 					} else {
 						const videoParams =
@@ -1650,15 +1662,17 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 								const imageParams =
 									(pendingEntry.generationParams as ImageRoomParams | null) ??
 									(profile.params as ImageRoomParams) ??
-									getDefaultImageRoomParams(targetModelId);
+									getDefaultImageRoomParams(targetModelId, imageParamsFor(targetModelId, profile.providerId));
 								const imageRequestOptions = buildImageRequestOptions(
 									targetModelId,
 									imageParams,
+									imageParamsFor(targetModelId, profile.providerId),
 								);
 								imageSettings = buildImageGenerationSettings(
 									targetModelId,
 									imageParams,
 									imageRequestOptions,
+									imageParamsFor(targetModelId, profile.providerId),
 								);
 								Object.assign(requestBody, imageRequestOptions);
 							} else {
@@ -1788,6 +1802,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 			hasPendingEntries,
 			isLoading,
 			fetchVideoContentObjectUrl,
+			imageParamsFor,
 			modelSettings,
 			prompt,
 			pollVideoEntryUntilSettled,
@@ -1796,6 +1811,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 			selectedModelIds,
 			temporaryMode,
 			t,
+			videoParamsFor,
 		],
 	);
 
@@ -2555,6 +2571,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 					onOpenChange={modelSettings.handleModelSettingsOpenChange}
 					settings={dialogProfile as RoomModelProfile<ImageRoomParams>}
 					selectedModelId={dialogModelId}
+					capabilityParamsById={dialogModelId ? imageParamsFor(dialogModelId, dialogProfile.providerId) : undefined}
 					modelChoices={modelSettings.modelSettingsChoices}
 					onModelChange={handleModelSettingsModelChange}
 					providerOptions={modelSettings.providerOptions}

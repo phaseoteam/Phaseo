@@ -1371,7 +1371,31 @@
 			"delete": "Excluir",
 			"deleteGenerationLabel": "Excluir geração",
 			"download": "Baixar",
-			"notAvailable": "Indisponível"
+			"notAvailable": "Indisponível",
+			"background": "Fundo",
+			"backgroundAuto": "Automático",
+			"backgroundTransparent": "Transparente",
+			"backgroundOpaque": "Opaco",
+			"outputFormat": "Formato de saída",
+			"outputFormatDefault": "Padrão do provedor",
+			"paramSeed": "Semente",
+			"paramNegativePrompt": "Prompt negativo",
+			"paramSteps": "Etapas",
+			"paramGuidance": "Orientação",
+			"paramOutputCompression": "Compressão",
+			"paramComplexity": "Complexidade",
+			"paramPromptOptimizer": "Melhorar o prompt",
+			"paramDisablePromptEnhanced": "Desativar a melhoria do prompt",
+			"paramWatermark": "Marca d’água",
+			"paramSafetyTolerance": "Tolerância de segurança",
+			"paramModeration": "Moderação",
+			"paramFrameCount": "Quadros",
+			"paramFrameDuration": "Duração do quadro (ms)",
+			"paramScaleFactor": "Fator de ampliação",
+			"seedRandom": "Aleatória",
+			"seedPickRandom": "Escolher uma semente aleatória",
+			"optionOn": "Ativado",
+			"optionOff": "Desativado"
 		},
 		"selectModelForRoom": "Selecionar modelo",
 		"realtimeFlagTitle": "A voz em tempo real está restrita",
@@ -1489,7 +1513,9 @@
 			"score": "Pontuação {score}",
 			"noRanked": "Nenhum documento classificado foi retornado.",
 			"fullResponse": "Resposta completa"
-		}
+		},
+		"selectBackground": "Selecione um fundo",
+		"selectOutputFormat": "Selecione um formato de saída"
 	},
 	"experimentsCouncil": {
 		"partial": "Parcial",
