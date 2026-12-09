@@ -23,6 +23,8 @@ import { approvalRule, imageResultsToMessages, phaseoOrchestrationPrompt, runPha
 import { userBrowserApproval } from "../shared/userBrowser";
 import { phaseoAnthropicCache } from "./phaseoCodingAdapter";
 import { messagesSinceClear } from "../shared/contextClear";
+import { generateWithConnections, turnHandles, type ConnectionsTurn } from "./phaseoGatewayConnections";
+import type { ChatMcpSettings, PhaseoConnectionsState } from "../shared/phaseoConnections";
 
 const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const streamIdleMs = 180_000;
@@ -35,7 +37,7 @@ async function httpError(response: Response) {
  return new AgentGatewayError({ status: response.status, statusText: response.statusText, headers: Object.fromEntries(response.headers.entries()), body: (typeof error.message === "string" ? { ...record(body), message: error.message } : body) as never });
 }
 
-export async function runPhaseoChat(task: Task, cwd: string, text: string, callbacks: AgentCallbacks, account: Account, attachments: AttachmentContent[], nativeAction: NativeAction | undefined, dependencies: { store: Pick<WorkspaceStore, "loadAgentRun" | "saveAgentRun">; globalRoot?: string; fetcher: typeof fetch; credential: (id: string) => string | Promise<string>; signal: AbortSignal; mcpConnections?: McpConnection[]; facts?: ModelFacts; steering?: AgentMessage[] }) {
+export async function runPhaseoChat(task: Task, cwd: string, text: string, callbacks: AgentCallbacks, account: Account, attachments: AttachmentContent[], nativeAction: NativeAction | undefined, dependencies: { store: Pick<WorkspaceStore, "loadAgentRun" | "saveAgentRun">; globalRoot?: string; fetcher: typeof fetch; credential: (id: string) => string | Promise<string>; signal: AbortSignal; mcpConnections?: McpConnection[]; facts?: ModelFacts; steering?: AgentMessage[]; connections?: () => Promise<PhaseoConnectionsState>; saveConnections?: (settings: ChatMcpSettings) => void }) {
  const { store, globalRoot, fetcher, credential, signal } = dependencies;
  const previous = task.nativeSessionId ? store.loadAgentRun(task.nativeSessionId) as AgentRunResult<unknown, string> | null : null;
  const unfinished = previous && previous.run.status !== "completed" ? previous : undefined;
@@ -58,6 +60,7 @@ export async function runPhaseoChat(task: Task, cwd: string, text: string, callb
  const tools = [...orchestrationTools, ...phaseoPlanTools(), ...phaseoQuestionTools(), ...toolkit?.tools() ?? [], ...mcp.tools];
  if (unfinished?.run.pause?.pendingToolCalls?.some(entry => !tools.some(tool => tool.id === entry.call.name))) throw new AgentInputRejectedError("This pending run requires tools unavailable in Chat. Restore its connections or resume it in its original mode.");
  const key = await credential(account.id);
+ const connections = await connectionsForTurn(task, callbacks, dependencies);
  const streamed = new Set<number>();
  let step = previous?.run.stepCount ?? 0;
  const client: AgentModelClient = { generate: async request => {
@@ -66,7 +69,23 @@ export async function runPhaseoChat(task: Task, cwd: string, text: string, callb
   const index = visible ? step++ : -1, id = `step:${index}`;
   const wire = request.messages.map(message => message.role === "tool" ? { role: "tool", content: message.content, tool_call_id: message.toolCallId } : message.role === "assistant" ? { role: "assistant", content: message.content, ...(message.toolCalls?.length ? { tool_calls: message.toolCalls.map(call => ({ id: call.id, type: "function", function: { name: call.name, arguments: JSON.stringify(call.input) } })) } : {}) } : message);
   if (request.instructions) wire.unshift({ role: "system", content: request.instructions });
-  const response = await fetcher(`${account.endpoint!.replace(/\/$/, "")}/chat/completions`, { method: "POST", signal: request.signal ?? signal, redirect: "error", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, body: JSON.stringify({ model: request.model ?? task.model, messages: wire, stream: true, stream_options: { include_usage: true }, prompt_cache_key: `phaseo-desktop:${task.id}`, ...(phaseoAnthropicCache.enabled ? { provider_options: phaseoAnthropicCache.options } : {}), ...(request.maxOutputTokens ? { max_tokens: request.maxOutputTokens } : {}), ...phaseoRequestSettings(task.modelOptions), ...(request.tools.length ? { tools: request.tools.map(tool => ({ type: "function", function: { name: tool.id, description: tool.description, parameters: tool.parameters } })) } : {}) }) });
+  const base = account.endpoint!.replace(/\/$/, "");
+  // A chat with connections talks to the Responses API, where the gateway hands back calls that need approval.
+  if (connections && visible) {
+   let shown = false;
+   try {
+    return await generateWithConnections({
+     request, turn: connections, url: `${base}/responses`, fetcher, signal: request.signal ?? signal, idleMs: streamIdleMs, httpError,
+     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+     body: { model: request.model ?? task.model, prompt_cache_key: `phaseo-desktop:${task.id}`, ...(phaseoAnthropicCache.enabled ? { provider_options: phaseoAnthropicCache.options } : {}), ...(request.maxOutputTokens ? { max_output_tokens: request.maxOutputTokens } : {}), ...phaseoRequestSettings(task.modelOptions) },
+     onText: delta => { shown = true; streamed.add(index); callbacks.onDelta(id, delta); },
+    });
+   } catch (error) {
+    if (shown && error && typeof error === "object") Object.defineProperty(error, "retryable", { value: false });
+    throw error;
+   }
+  }
+  const response = await fetcher(`${base}/chat/completions`, { method: "POST", signal: request.signal ?? signal, redirect: "error", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, body: JSON.stringify({ model: request.model ?? task.model, messages: wire, stream: true, stream_options: { include_usage: true }, prompt_cache_key: `phaseo-desktop:${task.id}`, ...(phaseoAnthropicCache.enabled ? { provider_options: phaseoAnthropicCache.options } : {}), ...(request.maxOutputTokens ? { max_tokens: request.maxOutputTokens } : {}), ...phaseoRequestSettings(task.modelOptions), ...(request.tools.length ? { tools: request.tools.map(tool => ({ type: "function", function: { name: tool.id, description: tool.description, parameters: tool.parameters } })) } : {}) }) });
   if (!response.ok) throw await httpError(response);
   let shown = false;
   try {
@@ -107,4 +126,26 @@ export async function runPhaseoChat(task: Task, cwd: string, text: string, callb
   },
  });
  } finally { await mcp.close(); }
+}
+
+/**
+ * The connections this turn uses: the chat's choice, kept to connections that still work. A turn whose key can't use
+ * connections, or whose list can't be read, runs without them and says so.
+ */
+async function connectionsForTurn(task: Task, callbacks: AgentCallbacks, dependencies: { connections?: () => Promise<PhaseoConnectionsState>; saveConnections?: (settings: ChatMcpSettings) => void }): Promise<ConnectionsTurn | undefined> {
+ const saved = task.phaseoConnections;
+ if (!saved?.handles.length || !dependencies.connections) return undefined;
+ const leftOut = (text: string) => { callbacks.onActivity?.({ id: "connections-left-out", type: "tool", title: "Connections left out", text, status: "failed" }); return undefined; };
+ let state: PhaseoConnectionsState;
+ try { state = await dependencies.connections(); } catch (error) { return leftOut(`This turn ran without your connections. ${error instanceof Error ? error.message : "They couldn't be read."}`); }
+ if (!state.enabled) return undefined;
+ const handles = turnHandles(saved, state.connections);
+ if (!handles.length) return leftOut("None of this chat's connections can be used. Sign in to them again in Settings > Connections on the web.");
+ if (!state.scopeGranted) return leftOut("Sign in to Phaseo again to let this app use your connections.");
+ return {
+  handles, connections: state.connections, settings: saved,
+  saveSettings: next => dependencies.saveConnections?.(next),
+  onApproval: (title, details, choices, options) => callbacks.onApproval(title, details, choices, options),
+  onActivity: activity => callbacks.onActivity?.(activity),
+ };
 }

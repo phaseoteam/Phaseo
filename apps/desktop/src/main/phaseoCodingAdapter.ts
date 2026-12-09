@@ -1,4 +1,5 @@
 import { phaseoQuestionTools, answerPhaseoQuestion } from "./phaseoQuestionTools";
+import type { ChatMcpSettings, PhaseoConnectionsState } from "../shared/phaseoConnections";
 import { phaseoPlanTools } from "./phaseoPlanTools";
 import path from "node:path";
 import { execFile } from "node:child_process";
@@ -52,7 +53,7 @@ export function phaseoGatewayClientOptions(account: Account, key: string, task: 
 
 /** What the runtime lends Phaseo turns: model facts for context limits and the long-running command manager. */
 /** `secrets` resolves a chat's request_secret references (name to secretRef) into values for one command. */
-export type PhaseoExtras = { facts?: (account: Account, model: string) => Promise<ModelFacts | undefined>; background?: BackgroundCommands; secrets?: (taskId: string, refs: Record<string, string>) => Promise<Record<string, string>> };
+export type PhaseoExtras = { facts?: (account: Account, model: string) => Promise<ModelFacts | undefined>; /** Chat's connections for a Phaseo account (shared/phaseoConnections.ts). */ connections?: (account: Account) => Promise<PhaseoConnectionsState>; /** Keeps a chat's connections after "Always allow". */ saveConnections?: (taskId: string, settings: ChatMcpSettings) => void; background?: BackgroundCommands; secrets?: (taskId: string, refs: Record<string, string>) => Promise<Record<string, string>> };
 
 const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const details = (input: unknown) => JSON.stringify(input, null, 2);

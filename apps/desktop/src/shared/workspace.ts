@@ -11,6 +11,7 @@ import type { AutopilotDecision } from "./inbox";
 import type { UsageFolder, UsagePeriod, UsageReport } from "./usageLedger";
 import type { PullRequestThreadsQuery, PullRequestThreadsPage } from "./pullRequestThreads";
 import type { ImportableHub, UsageHub, UsageHubRequest, UsageHubSnapshot } from "./usageHubs";
+import { validatePhaseoConnections, type ChatMcpSettings, type PhaseoConnectionsState } from "./phaseoConnections";
 import { nativeActionText, validateNativeAction, type NativeAction, type NativeActionCatalog } from "./nativeActions";
 import type { PromptCommandCatalog, PromptCommandPreview, PromptCommandRequest } from "./promptCommands";
 import type { McpPromptCatalog, McpPromptPreview, McpPromptRequest } from "./mcpPrompts";
@@ -59,7 +60,7 @@ export type TaskStatus = "idle" | "running" | "waiting" | "limited" | "failed" |
 export type Project = { id: string; name: string; directory: string; createdAt: string; worktree?: { sourceProjectId: string; branch: string; baseCommit: string; removedAt?: string; /** The folder it was made in, so it can be removed after the worktree location changes; absent for older worktrees, made in the default folder. */ root?: string; /** Why Settings → Worktrees → Submodules could not check them out when the worktree was made; shown in the chat's Git section. */ submoduleError?: string }; /** Auto-settle overrides and scripts (Project settings). Worktrees use their source project's. */ settings?: ProjectSettings; /** A checkout of the app's own source made by Triage (shared/triage.ts). */ triage?: TriageProject; /** Pinned projects lead the project picker; archived ones, and their chats, leave the sidebar and pickers until unarchived. */ pinned?: boolean; archived?: boolean };
 export type PhaseoSignInMethod = { provider: "github" | "google" | "gitlab" } | { email: string; password: string };
 export type PhaseoSignInResult = { workspace: WorkspaceOverview; accountId: string } | { secondFactor: true };
-export type Account = { id: string; name: string; harness: Harness; kind: "native" | "api"; endpoint?: string; configDirectory?: string; configured: boolean; archived?: boolean; secretId?: string; oauthExpiresAt?: string; /** For a Phaseo login (not an older OAuth sign-in): the vault entry holding the login, and the Phaseo workspace its key is for. */ sessionSecretId?: string; phaseoWorkspaceId?: string; /** For a Phaseo sign-in, who it belongs to, from its Phaseo profile. */ profile?: { name?: string; givenName?: string; email?: string; picture?: string; checkedAt: string } };
+export type Account = { id: string; name: string; harness: Harness; kind: "native" | "api"; endpoint?: string; configDirectory?: string; configured: boolean; archived?: boolean; secretId?: string; oauthExpiresAt?: string; /** For a Phaseo login (not an older OAuth sign-in): the vault entry holding the login, and the Phaseo workspace its key is for. */ sessionSecretId?: string; phaseoWorkspaceId?: string; /** The scopes its key was issued with, such as connections:use (unknown for keys issued before the app kept them). */ phaseoScopes?: string[]; /** For a Phaseo sign-in, who it belongs to, from its Phaseo profile. */ profile?: { name?: string; givenName?: string; email?: string; picture?: string; checkedAt: string } };
 export type AgentConnection = { id: string; name: string; executable: string; arguments: string[]; archived?: boolean };
 export type AgentStatus = { checkedAt: string; name?: string; version?: string; protocolVersion: number; capabilities: string[]; authMethods: string[] };
 export type BackgroundCommandView = { id: string; command: string; directory: string; running: boolean; durationMs: number; output: string };
@@ -80,6 +81,7 @@ export type QueuedMessage = { autopilot?: true; notice?: MessageNotice; sourceTa
 export type SteeringMessage = QueuedMessage & { status: "sending" | "rejected" | "unconfirmed"; error?: string };
 export type AgentActivity = { timelineOrder?: number; /** When the app first saw it running, for a live timer. */ startedAt?: string; nativeAgent?: { id: string; model?: string; status: "pending" | "running" | "completed" | "failed" | "interrupted" }; id: string; type: "tool" | "reasoning" | "plan" | "usage" | "compaction"; title: string; text: string; status?: "running" | "completed" | "failed"; steps?: PlanStep[]; explanation?: string; summary?: string; compaction?: { beforeTokens: number; afterTokens?: number; durationMs?: number }; /** A plan the agent proposed (its Markdown is the text), and what the person did with it. */ proposed?: { outcome?: "implemented" | "revised" | "declined"; feedback?: string };
 	/** A page an agent showed with html_render (its HTML is the text), shown above the reply. */ htmlRender?: HtmlRenderActivity;
+	/** A call to one of the person's connections: its server's address, for the service's icon on the row. */ serviceUrl?: string;
 	/** Set when a window page left the text out (shared/activityPreview.ts): its full length; the row reads the text when opened. */ textLength?: number };
 /** How the person's own answer is typed: text by default, or a typed control with bounds. */
 export type AgentQuestionInput = { kind: "text" | "multiline" | "number" | "integer" | "boolean" | "email" | "uri" | "date" | "date-time"; min?: number; max?: number; minLength?: number; maxLength?: number };
@@ -181,6 +183,8 @@ export type Task = {
 	secretRequests?: SecretRequest[];
 	/** MCP servers this chat turned on or off, by connection ID, over Settings' default; others follow Settings (shared/mcp.ts). */
 	mcpServers?: Record<string, boolean>;
+	/** Phaseo Chat: the person's connections (Settings > Connections on the web) this chat may use, by handle (shared/phaseoConnections.ts). */
+	phaseoConnections?: ChatMcpSettings;
 };
 export type ProjectFolderState = "present" | "missing" | "removed";
 export type Workspace = { version: 1; projects: Project[]; accounts: Account[]; agents: AgentConnection[]; tasks: Task[]; mcpConnections: McpConnection[] };
@@ -269,7 +273,7 @@ export type WorkspaceCommand =
 	| { type: "update-agent"; id: string; name?: string; executable?: string; arguments?: string[]; archived?: boolean }
 	| { type: "create-task"; projectId?: string; harness: Harness; accountId?: string; agentId?: string; model: string; mode: Task["mode"]; permissionMode?: Task["permissionMode"]; reasoningEffort?: string; serviceTier?: string; modelOptions?: ModelOptionValues; autopilot?: { capNanos: number | null }; untrustedCheckout?: true; forkCheckout?: true }
 	| { type: "handoff"; id: string; projectId?: string; harness: Harness; accountId?: string; agentId?: string; model: string; mode: Task["mode"]; permissionMode?: Task["permissionMode"]; reasoningEffort?: string; serviceTier?: string; modelOptions?: ModelOptionValues }
-	| { type: "update-task"; id: string; title?: string; pinned?: boolean; archived?: boolean; tags?: string[]; model?: string; mode?: Task["mode"]; permissionMode?: Task["permissionMode"]; serviceTier?: string; reasoningEffort?: string; nativeMode?: string; modelOptions?: ModelOptionValues; /** Turns Autopilot on with a spend cap, or off with null. */ autopilot?: { capNanos: number | null } | null; /** The chat's MCP server choices, replacing its earlier ones; {} follows Settings again. */ mcpServers?: Record<string, boolean> }
+	| { type: "update-task"; id: string; title?: string; pinned?: boolean; archived?: boolean; tags?: string[]; model?: string; mode?: Task["mode"]; permissionMode?: Task["permissionMode"]; serviceTier?: string; reasoningEffort?: string; nativeMode?: string; modelOptions?: ModelOptionValues; /** Turns Autopilot on with a spend cap, or off with null. */ autopilot?: { capNanos: number | null } | null; /** The chat's MCP server choices, replacing its earlier ones; {} follows Settings again. */ mcpServers?: Record<string, boolean>; /** The connections Phaseo Chat may use, replacing the earlier choice. */ phaseoConnections?: ChatMcpSettings }
 	| { type: "send"; id: string; text: string; threadReferences?: string[]; /** Issue and pull request URLs from `#` chips. */ githubReferences?: string[]; attachments?: string[]; nativeAction?: NativeAction }
 	| { type: "steer"; id: string; text: string; attachments?: string[]; /** Sends this queued message into the running turn instead; it returns to the queue if the agent refuses it. */ queuedId?: string }
 	| { type: "steer-queue" | "steer-discard"; id: string; messageId: string }
@@ -419,6 +423,8 @@ export type WorkspaceApi = {
 	signInPhaseo: (accountId: string | undefined, method: PhaseoSignInMethod) => Promise<PhaseoSignInResult>;
 	verifyPhaseoSignIn: (code: string) => Promise<PhaseoSignInResult>;
 	cancelPhaseoSignIn: () => Promise<void>;
+	/** The Phaseo account's connections for Chat (Settings > Connections on the web), and whether its key may use them. */
+	phaseoConnections: (accountId: string) => Promise<PhaseoConnectionsState>;
 	signIn: (accountId: string) => Promise<WorkspaceOverview>;
 	/** Sign-in and, with usage access, limits. `limits` asks only for limits: without usage access it starts nothing and says access is needed. */
 	accountStatus: (harness: "codex" | "claude" | "cursor" | "antigravity", accountId?: string, purpose?: "limits") => Promise<AccountStatus>;
@@ -615,6 +621,7 @@ export function validateCommand(value: unknown): WorkspaceCommand {
 				for (const key of ["pinned", "archived"]) if (command[key] !== undefined && typeof command[key] !== "boolean") throw new Error(`Invalid ${key}.`);
 				if (command.tags !== undefined) command.tags = normalizeTags(command.tags);
 				if (command.mcpServers !== undefined) command.mcpServers = validateMcpChoices(command.mcpServers);
+				if (command.phaseoConnections !== undefined) command.phaseoConnections = validatePhaseoConnections(command.phaseoConnections);
 				break;
 			case "send": case "steer":
 				if (command.threadReferences !== undefined && (command.type !== "send" || !Array.isArray(command.threadReferences) || command.threadReferences.length > 10 || command.threadReferences.some(id => typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id)))) throw new Error("Invalid chat references.");

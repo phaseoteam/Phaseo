@@ -126,7 +126,11 @@ export class WorkspaceRuntime {
 	private readonly maintainingHarnesses = new Set<Harness>();
 	private readonly steeringExecutions = new Map<string, Promise<WorkspaceOverview>>();
 	/** Lent to Phaseo turns: model facts for context limits, and the long-running commands chats start. */
-	phaseo: PhaseoExtras = { secrets: (taskId, refs) => this.resolveSecrets(taskId, refs) };
+	phaseo: PhaseoExtras = {
+		secrets: (taskId, refs) => this.resolveSecrets(taskId, refs),
+		// "Always allow" on a connection's tool is kept with the chat, so later turns send it without asking.
+		saveConnections: (taskId, settings) => { void this.command({ type: "update-task", id: taskId, phaseoConnections: settings }).catch(() => {}); },
+	};
 	private readonly imports = new Set<Promise<unknown>>();
 	private readonly modelDiscoveries = new Set<Promise<unknown>>();
 	private readonly worktreeOperations = new Set<Promise<unknown>>();

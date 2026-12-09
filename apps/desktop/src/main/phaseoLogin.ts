@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { Account } from "../shared/workspace";
 import { PHASEO_GATEWAY_ENDPOINT } from "./phaseoOAuth";
+import { CONNECTIONS_USE_SCOPE, parseConnectionsResponse, type PhaseoConnectionsState } from "../shared/phaseoConnections";
 
 /**
  * Signing in to Phaseo itself, as the website and the mobile app do (Phaseo's Supabase Auth), rather than through an
@@ -166,15 +167,19 @@ function tokenAssurance(token: string) {
 	try { return (JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { aal?: unknown }).aal; } catch { return undefined; }
 }
 
+/** What the app asks for beyond the key's fixed scopes: connections:use, so Chat can use the person's connections. */
+export const PHASEO_KEY_EXTRA_SCOPES = [CONNECTIONS_USE_SCOPE];
+
 /**
  * The key the app makes model calls with, for this login: in the workspace asked for, else the person's default. It
- * lasts 30 days and the app renews it while it's used.
+ * lasts 30 days and the app renews it while it's used. A server that doesn't know a scope the app asks for leaves it
+ * out, and `scopes` says what the key got.
  */
 export async function issuePhaseoKey(session: PhaseoSession, workspaceId?: string, fetcher: typeof fetch = fetch, signal: AbortSignal = AbortSignal.timeout(20_000)) {
 	const response = await fetcher(`${apiRoot}/oauth/desktop/key`, {
 		method: "POST", redirect: "error", signal,
 		headers: { Authorization: `Bearer ${session.accessToken}`, "content-type": "application/json" },
-		body: JSON.stringify(workspaceId ? { workspace_id: workspaceId } : {}),
+		body: JSON.stringify({ ...workspaceId ? { workspace_id: workspaceId } : {}, scope: PHASEO_KEY_EXTRA_SCOPES.join(" ") }),
 	});
 	const body = await readJson(response);
 	if (!response.ok) {
@@ -188,7 +193,7 @@ export async function issuePhaseoKey(session: PhaseoSession, workspaceId?: strin
 	if (typeof body.access_token !== "string" || !body.access_token || body.access_token.length > 10_000 || body.token_type !== "Bearer" || body.resource !== PHASEO_GATEWAY_ENDPOINT
 		|| typeof body.scope !== "string" || !body.scope.split(" ").includes("gateway:access") || typeof body.workspace_id !== "string" || !body.workspace_id
 		|| !Number.isFinite(expiresAt) || expiresAt <= Date.now() || expiresAt > Date.now() + 90 * 86_400_000) throw new Error(invalidResponse);
-	return { key: body.access_token, expiresAt: new Date(expiresAt).toISOString(), workspaceId: body.workspace_id };
+	return { key: body.access_token, expiresAt: new Date(expiresAt).toISOString(), workspaceId: body.workspace_id, scopes: [...new Set(body.scope.split(" ").filter(Boolean))].slice(0, 20) };
 }
 
 /** Revokes a key the app no longer uses (a sign-in replaced it); best effort, as an unrenewed key ends by itself. */
@@ -209,4 +214,16 @@ export async function phaseoAccountProfile(session: PhaseoSession, fetcher: type
 	try { https = picture && new URL(picture).protocol === "https:" ? picture : undefined; } catch { https = undefined; }
 	const name = text(profile.displayName), email = text(profile.email) ?? session.email, givenName = name?.split(/\s+/)[0];
 	return { checkedAt: new Date().toISOString(), ...name ? { name } : {}, ...givenName ? { givenName } : {}, ...email ? { email } : {}, ...https ? { picture: https } : {} };
+}
+
+/**
+ * The person's connections in the key's workspace, from the website's own list (Settings > Connections), for Chat. A
+ * person outside the mcp_connections gate (decided by web-api on the server) gets `enabled: false`.
+ */
+export async function phaseoConnectionsList(session: PhaseoSession, workspaceId: string | undefined, fetcher: typeof fetch = fetch, signal: AbortSignal = AbortSignal.timeout(15_000)): Promise<Omit<PhaseoConnectionsState, "scopeGranted">> {
+	const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
+	const response = await fetcher(`${webRoot}/api/account/settings/connections${query}`, { headers: { Authorization: `Bearer ${session.accessToken}` }, redirect: "error", signal });
+	if (response.status === 401) throw new Error("Your Phaseo login has ended. Sign in again.");
+	if (!response.ok) throw new Error(`Phaseo couldn't list your connections (HTTP ${response.status}).`);
+	return parseConnectionsResponse(await readJson(response));
 }

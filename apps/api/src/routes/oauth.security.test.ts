@@ -1375,6 +1375,26 @@ describe("OAuth route security", () => {
 		expect((await request()).status).toBe(200);
 	});
 
+	it("lets the desktop app ask for connections:use, and nothing else", async () => {
+		const service = await import("@/lib/oauth/service");
+		const { oauthRouter } = await import("./oauth");
+		const request = (body: unknown) => oauthRouter.request("https://example.com/desktop/key", {
+			method: "POST",
+			headers: { authorization: "Bearer user-session", "content-type": "application/json" },
+			body: JSON.stringify(body),
+		});
+		expect((await request({ scope: "connections:use" })).status).toBe(200);
+		expect(vi.mocked(service.issueDesktopSessionKey)).toHaveBeenLastCalledWith({ userId: "user_1", workspaceId: "00000000-0000-4000-8000-000000000001", scopes: ["connections:use"] });
+		vi.mocked(service.issueDesktopSessionKey).mockClear();
+		for (const scope of ["keys:write", "connections:use gateway:admin"]) {
+			const refused = await request({ scope });
+			expect(refused.status).toBe(400);
+			expect(await refused.json()).toMatchObject({ error: "invalid_scope" });
+		}
+		expect((await request({ scope: ["connections:use"] })).status).toBe(400);
+		expect(vi.mocked(service.issueDesktopSessionKey)).not.toHaveBeenCalled();
+	});
+
 	it("renews the desktop app's own delegated key, and nothing else", async () => {
 		const desktop = { ok: true, workspaceId: "workspace_1", apiKeyId: "key_desktop", apiKeyRef: "kid_abc", apiKeyKid: "abc", userId: "user_1", authMethod: "oauth", oauthClientId: "phaseo_desktop", oauthScopes: ["gateway:access"] };
 		const { oauthRouter } = await import("./oauth");

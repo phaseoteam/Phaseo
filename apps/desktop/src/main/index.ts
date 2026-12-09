@@ -4,7 +4,8 @@ import { linkTitle } from "./linkTitle";
 import { KeybindingsFile } from "./keybindingsFile";
 import { browserShortcuts } from "../shared/keybindings";
 import { phaseoProfile, renewPhaseoKey, PHASEO_GATEWAY_ENDPOINT } from "./phaseoOAuth";
-import { browserSignIn, issuePhaseoKey, parsePhaseoSession, passwordSignIn, phaseoAccountProfile, PHASEO_PROVIDERS, refreshPhaseoSession, revokePhaseoKey, secondFactor, signOutPhaseo, verifySecondFactor, type PhaseoProvider, type PhaseoSession } from "./phaseoLogin";
+import { accountCanUseConnections, type PhaseoConnectionsState } from "../shared/phaseoConnections";
+import { browserSignIn, phaseoConnectionsList, issuePhaseoKey, parsePhaseoSession, passwordSignIn, phaseoAccountProfile, PHASEO_PROVIDERS, refreshPhaseoSession, revokePhaseoKey, secondFactor, signOutPhaseo, verifySecondFactor, type PhaseoProvider, type PhaseoSession } from "./phaseoLogin";
 import { PhaseoSkills } from "./phaseoSkills";
 import { GlobalInstructions } from "./globalInstructions";
 import { codexNativeActions } from "./codexNativeActions";
@@ -419,7 +420,7 @@ async function savePhaseoLogin(owner: BrowserWindow, accountId: string | undefin
 			if (signal.aborted || shutdownStarted || owner.isDestroyed()) throw new Error("Sign-in canceled.");
 			const current = existing ? workspaceRuntime.store.getAccounts().find(account => account.id === existing.id && !account.archived) : undefined;
 			if (existing && !current) throw new Error("Account is unavailable.");
-			workspaceRuntime.store.saveAccount({ ...current, id: accountIdToSave, name: current?.name ?? "Phaseo", harness: "phaseo", kind: "api", endpoint: PHASEO_GATEWAY_ENDPOINT, secretId: keySecret, sessionSecretId: sessionSecret, phaseoWorkspaceId: issued.workspaceId, configured: true, oauthExpiresAt: issued.expiresAt });
+			workspaceRuntime.store.saveAccount({ ...current, id: accountIdToSave, name: current?.name ?? "Phaseo", harness: "phaseo", kind: "api", endpoint: PHASEO_GATEWAY_ENDPOINT, secretId: keySecret, sessionSecretId: sessionSecret, phaseoWorkspaceId: issued.workspaceId, phaseoScopes: issued.scopes, configured: true, oauthExpiresAt: issued.expiresAt });
 		} catch (error) { credentialVault.remove(keySecret); credentialVault.remove(sessionSecret); void revokePhaseoKey(issued.key); throw error; }
 		if (existing) void retirePhaseoSignIn(existing);
 		const state = workspaceRuntime.store.getOverview(); workspaceRuntime.onChange(state);
@@ -485,7 +486,7 @@ async function refreshPhaseoSignIns(signedIn?: string) {
 				const issued = await issuePhaseoKey(await phaseoSession(account), account.phaseoWorkspaceId);
 				const oldSecret = account.secretId ?? account.id, secretId = randomUUID();
 				await credentialVault.set(secretId, issued.key);
-				if (!save({ secretId, oauthExpiresAt: issued.expiresAt, phaseoWorkspaceId: issued.workspaceId })) { credentialVault.remove(secretId); void revokePhaseoKey(issued.key); continue; }
+				if (!save({ secretId, oauthExpiresAt: issued.expiresAt, phaseoWorkspaceId: issued.workspaceId, phaseoScopes: issued.scopes })) { credentialVault.remove(secretId); void revokePhaseoKey(issued.key); continue; }
 				credentialVault.remove(oldSecret);
 			} else if (Date.parse(account.oauthExpiresAt) - Date.now() < 29 * 86_400_000) {
 				const oauthExpiresAt = await renewPhaseoKey(await credentialVault.get(account.secretId ?? account.id)).catch(() => undefined);
@@ -496,6 +497,14 @@ async function refreshPhaseoSignIns(signedIn?: string) {
 		} catch { /* Kept as it was. */ }
 	}
 }
+/** Chat's connections for a Phaseo sign-in: the website's list for its workspace, and whether its key may use them. */
+ipcMain.handle("workspace:phaseo-connections", async (event, accountId: unknown) => {
+	if (!senderWindow(event) || typeof accountId !== "string") throw new Error("Invalid connections request.");
+	const account = workspaceRuntime.store.getAccounts().find(value => value.id === accountId && value.harness === "phaseo" && !value.archived);
+	if (!account?.sessionSecretId) return { enabled: false, connections: [], scopeGranted: false } satisfies PhaseoConnectionsState;
+	const list = await phaseoConnectionsList(await phaseoSession(account), account.phaseoWorkspaceId);
+	return { ...list, scopeGranted: accountCanUseConnections(account) } satisfies PhaseoConnectionsState;
+});
 ipcMain.handle("workspace:phaseo-cancel-sign-in", event => { if (!senderWindow(event)) throw new Error("Invalid sign-in request."); phaseoSecondFactors.delete(event.sender.id); phaseoSignIns.get(event.sender.id)?.abort(); });
 /**
  * Catalogue prices by model, for the Usage page's estimates of what Claude Code and Codex used. They come from the first
@@ -1732,6 +1741,8 @@ app.whenReady().then(() => {
 	// After the ledger's own start-up work, so a first read of large transcripts doesn't compete with opening the app.
 	setTimeout(() => { if (!shutdownStarted) void transcriptScanner?.scan(true).catch(() => {}); }, 5000).unref?.();
 	// Phaseo turns size compaction and output limits from the cached catalogue; a model not in it gets safe defaults.
+	// Chat's connections: the website's list for the sign-in's workspace, read with its login, and whether its key may use them.
+	workspaceRuntime.phaseo.connections = async account => account.sessionSecretId ? { ...await phaseoConnectionsList(await phaseoSession(account), account.phaseoWorkspaceId), scopeGranted: accountCanUseConnections(account) } : { enabled: false, connections: [], scopeGranted: false };
 	workspaceRuntime.phaseo.facts = async (account, model) => account.endpoint ? (await modelCatalogCache.read({ endpoint: account.endpoint, accountId: account.id }))?.models.find(value => value.id === model)?.facts : undefined;
 	pullRequestGuides = new PullRequestGuides(path.join(workspaceDirectory, "pull-request-guides"), input => workspaceRuntime.completeWithTitleModel(input, "guide"), async (root, view) => {
 		try { return await runGh(root, ["pr", "diff", String(view.number), "--repo", `github.com/${view.repository}`, "--color", "never"]); }

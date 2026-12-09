@@ -113,6 +113,8 @@ const DYNAMIC_MCP_SCOPE_SET = new Set<string>(DYNAMIC_MCP_SCOPES);
 const RESOURCE_BOUND_MCP_SCOPE_SET = new Set<string>(RESOURCE_BOUND_MCP_SCOPES);
 // Clients registered before connections:use existed may ask for it the same way as gateway:access.
 const MCP_STEP_UP_SCOPE_SET = new Set<string>([GATEWAY_ACCESS_SCOPE, CONNECTIONS_USE_SCOPE, ...MCP_MANAGEMENT_SCOPES]);
+// What the desktop app's key may carry beyond gateway:access and models:read (DESKTOP_KEY_OPTIONAL_SCOPES).
+const DESKTOP_KEY_EXTRA_SCOPES = new Set<string>([CONNECTIONS_USE_SCOPE]);
 const MCP_RESOURCE_SERVER_CLIENT_ID = "phaseo_mcp_resource_server";
 const TOKEN_EXCHANGE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:token-exchange";
 const ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token";
@@ -1253,8 +1255,18 @@ oauthRouter.post(
 		if ((body.workspace_id !== undefined && body.workspace_id !== null && typeof body.workspace_id !== "string") || (requested && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requested))) {
 			return oauthError("invalid_request", "workspace_id must be a workspace id");
 		}
+		// The app may ask for more than the key's fixed scopes, such as connections:use for Chat's connections.
+		if (body.scope !== undefined && body.scope !== null && typeof body.scope !== "string") {
+			return oauthError("invalid_request", "scope must be a space-separated string");
+		}
+		const extraScopes = typeof body.scope === "string" ? [...new Set(body.scope.split(/\s+/).filter(Boolean))] : [];
+		if (extraScopes.some((scope) => !DESKTOP_KEY_EXTRA_SCOPES.has(scope))) {
+			return oauthError("invalid_scope", `The desktop app may only ask for ${[...DESKTOP_KEY_EXTRA_SCOPES].join(", ")}`);
+		}
 		const workspaceId = await desktopKeyWorkspace(actor.userId, requested || null);
-		const issued = workspaceId ? await issueDesktopSessionKey({ userId: actor.userId, workspaceId }) : null;
+		const issued = workspaceId
+			? await issueDesktopSessionKey({ userId: actor.userId, workspaceId, ...(extraScopes.length ? { scopes: extraScopes } : {}) })
+			: null;
 		if (!workspaceId || !issued) return oauthError("access_denied", "You aren't a member of that workspace", 403);
 		return json({
 			access_token: issued.key,

@@ -1,4 +1,5 @@
 import { activitySummary } from "../../shared/activitySummary";
+import { ConnectionIcon } from "../components/ConnectionIcon";
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, Plane, Bot, Brain, Check, ChevronRight, Circle, CircleDot, CornerDownRight, CircleSlash, Copy, Eraser, FilePen, FileText, FolderInput, FolderSearch, GitBranch, GitPullRequestArrow, Layers, ListChecks, LoaderCircle, MessagesSquare, PenLine, RotateCcw, Search, BookOpen, SquareTerminal, Wrench, X } from "lucide-react";
 import { ScrollArea } from "../components/ui/scroll-area";
@@ -156,7 +157,7 @@ function ActivityRow({ activity, live, openDiff, taskId }: { activity: AgentActi
 	return <div className="group/edit text-[12.5px]">
 		<div className="flex min-w-0 items-center">
 			<button type="button" disabled={!expandable} onClick={() => setOpen(value => !value)} aria-expanded={open} className="group/activity flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-left text-muted-foreground hover:text-foreground disabled:hover:text-muted-foreground">
-				{running ? <LoaderCircle className="size-3.5 shrink-0 animate-spin text-primary" /> : <Icon className={cn("size-3.5 shrink-0 text-muted-foreground", activity.status === "failed" && "text-destructive")} />}
+				{running ? <LoaderCircle className="size-3.5 shrink-0 animate-spin text-primary" /> : activity.serviceUrl ? <ConnectionIcon serverUrl={activity.serviceUrl} /> : <Icon className={cn("size-3.5 shrink-0 text-muted-foreground", activity.status === "failed" && "text-destructive")} />}
 				<span className={cn("shrink-0 font-medium text-foreground/85", running && "animate-pulse")}>{label}</span>
 				{file && !summary.includes(file) ? <span className="min-w-0 truncate font-mono text-[11.5px] text-muted-foreground">{files.length > 1 ? `${file} and ${files.length - 1} more` : file}</span>
 					: summary && <span className="min-w-0 truncate font-mono text-[11.5px] text-muted-foreground">{summary}</span>}

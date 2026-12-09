@@ -3,6 +3,7 @@ import { getBindings, getSupabaseAdmin } from "@/runtime/env";
 import { recordWorkspaceAuditEvent } from "@/lib/audit/workspaceAudit";
 import {
 	CAPABILITIES,
+	CONNECTIONS_USE_SCOPE,
 	DEFAULT_CLI_OAUTH_CAPABILITIES,
 	GATEWAY_ACCESS_SCOPE,
 	IDENTITY_SCOPES,
@@ -1334,6 +1335,12 @@ export async function renewDesktopKey(keyId: string): Promise<{ expiresAt: strin
 }
 
 export const DESKTOP_KEY_SCOPES = [GATEWAY_ACCESS_SCOPE, "models:read"] as const;
+/**
+ * What the desktop app may ask for on top of DESKTOP_KEY_SCOPES: connections:use lets its Chat use the person's
+ * connected MCP servers (Settings > Connections), as the website's Chat can. The gateway still checks that every
+ * connection belongs to the person in that workspace.
+ */
+export const DESKTOP_KEY_OPTIONAL_SCOPES = [CONNECTIONS_USE_SCOPE] as const;
 
 /**
  * The workspace a desktop sign-in's key belongs to: the one asked for, else the person's default, else the first they
@@ -1362,11 +1369,12 @@ export async function desktopKeyWorkspace(userId: string, requested?: string | n
  * Earlier desktop keys stay, one per signed-in computer; keys_oauth_delegated_active_idx doesn't count them.
  * Null when the person isn't a member of the workspace.
  */
-export async function issueDesktopSessionKey(args: { userId: string; workspaceId: string }) {
+export async function issueDesktopSessionKey(args: { userId: string; workspaceId: string; scopes?: readonly string[] }) {
 	const pepper = resolveActiveKeyPepper(getBindings());
 	if (!pepper) throw new Error("KEY_PEPPER_ACTIVE is not configured");
+	const extra = [...new Set(args.scopes ?? [])].filter((scope) => (DESKTOP_KEY_OPTIONAL_SCOPES as readonly string[]).includes(scope)).sort();
 	const generated = generateGatewayKey();
-	const { data, error } = await getSupabaseAdmin().rpc("issue_desktop_session_key", {
+	const common = {
 		p_user_id: args.userId,
 		p_workspace_id: args.workspaceId,
 		p_key_hash: await hmacSecret(generated.secret, pepper),
@@ -1375,11 +1383,15 @@ export async function issueDesktopSessionKey(args: { userId: string; workspaceId
 		p_key_name: "Phaseo desktop",
 		p_resource: getGatewayOAuthResource(),
 		p_ttl_seconds: DESKTOP_KEY_TTL_SECONDS,
-	});
+	};
+	// A sign-in that asks for nothing more keeps using the original function.
+	const { data, error } = extra.length
+		? await getSupabaseAdmin().rpc("issue_desktop_session_key_with_scopes", { ...common, p_extra_scopes: extra })
+		: await getSupabaseAdmin().rpc("issue_desktop_session_key", common);
 	if (error) throw new Error(error.message || "Failed to issue the desktop key");
 	if (typeof data !== "string" || !data) return null;
 	await recordOAuthKeyIssued({ kid: generated.kid, workspaceId: args.workspaceId, userId: args.userId, clientId: DESKTOP_CLIENT_ID, clientName: "Phaseo desktop" });
-	return { key: generated.plaintext, expiresAt: new Date(data).toISOString(), scopes: [...DESKTOP_KEY_SCOPES] };
+	return { key: generated.plaintext, expiresAt: new Date(data).toISOString(), scopes: [...DESKTOP_KEY_SCOPES, ...extra] };
 }
 
 export function makeDeviceCodeExpiry(): string {

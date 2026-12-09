@@ -720,6 +720,19 @@ describe("Desktop key for a Phaseo login", () => {
 		expect(state.auditEvents).toEqual([expect.objectContaining({ action: "api_key.created", target_id: "key_9", metadata: expect.objectContaining({ oauthClientId: "phaseo_desktop", appName: "Phaseo desktop" }) })]);
 	});
 
+	it("adds connections:use when the app asks for it, and drops anything it may not have", async () => {
+		state.rotationStatus = "2026-11-25T12:00:00+00:00";
+		state.delegatedKeyRow = { id: "key_10", name: "Phaseo desktop", prefix: "abc124" };
+		const { issueDesktopSessionKey } = await import("./service");
+		const issued = await issueDesktopSessionKey({ userId: "user_1", workspaceId: "ws_1", scopes: ["connections:use", "keys:write", "connections:use"] });
+		expect(issued?.scopes).toEqual(["gateway:access", "models:read", "connections:use"]);
+		expect(state.rpcCalls.at(-1)).toMatchObject({ name: "issue_desktop_session_key_with_scopes", args: { p_user_id: "user_1", p_workspace_id: "ws_1", p_extra_scopes: ["connections:use"] } });
+
+		// Asking only for scopes it may not have is the plain sign-in.
+		await issueDesktopSessionKey({ userId: "user_1", workspaceId: "ws_1", scopes: ["keys:write"] });
+		expect(state.rpcCalls.at(-1)?.name).toBe("issue_desktop_session_key");
+	});
+
 	it("gives no key outside the person's workspaces, and fails loudly when the database does", async () => {
 		const { issueDesktopSessionKey } = await import("./service");
 		state.rotationStatus = null as unknown as string;
