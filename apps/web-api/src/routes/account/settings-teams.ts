@@ -3,7 +3,7 @@ import { requireUser } from "@/auth/requireUser";
 import { getAuthenticatedDataClient, getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
-import { requireStepUp } from "@/auth/stepUp";
+import { requireStepUp, stepUpRequiredBody } from "@/auth/stepUp";
 import { requireAccountWorkspace } from "./context";
 import { refuseIfWorkspaceRestricted, WorkspaceRestrictedError, WorkspaceStatusUnavailableError } from "@/auth/restrictedWorkspace";
 import { invalidateGatewayKey } from "./settings-keys";
@@ -471,8 +471,11 @@ for (const decision of ["approve", "reject"] as const) {
 			const joinRequest = await client.from("workspace_join_requests").select("workspace_id").eq("id", c.req.param("requestId")).maybeSingle();
 			if (joinRequest.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
 			if (joinRequest.data?.workspace_id) await refuseIfWorkspaceRestricted(client, String(joinRequest.data.workspace_id));
+			// Approving adds a member: "Confirm it's you" first when settings ask (the function checks too).
+			if (joinRequest.data?.workspace_id) { const stepUp = await requireStepUp({ client, user, workspaceId: String(joinRequest.data.workspace_id), action: "members" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS); }
 		}
 		const result = await retryTransaction(() => userClient.rpc(`${decision}_workspace_join_request`, { p_request_id: c.req.param("requestId") }));
+		if (result.error?.code === "42501" && result.error.message === "step_up_required") return c.json(stepUpRequiredBody("members", user), 403, PRIVATE_NO_STORE_HEADERS);
 		// 42501: not allowed, such as an admin approving an invite that makes someone an admin.
 		if (result.error?.code === "42501") return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 		if (result.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);

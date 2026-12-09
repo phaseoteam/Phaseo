@@ -21,6 +21,8 @@ const paths = [
   'public/functions/step_up_policy_set.sql',
   'public/functions/step_up_required.sql',
   'public/functions/update_workspace_auto_top_up.sql',
+  'public/functions/step_up_session_confirmed.sql',
+  'public/functions/approve_workspace_join_request.sql',
 ];
 for (const path of paths) assert.ok(migration.includes(await schema(path)), `migration includes ${path}`);
 const manifest = JSON.parse(await readFile(new URL('../schemas/.pgdelta-export.json', import.meta.url), 'utf8'));
@@ -57,7 +59,14 @@ try {
     create table auth.audit_log_entries (id uuid primary key default gen_random_uuid(), payload json, created_at timestamptz, ip_address varchar(64) not null default '');
     create type public.workspace_role as enum ('owner', 'admin', 'member');
     create table public.workspaces (id uuid primary key, owner_user_id uuid);
-    create table public.workspace_members (workspace_id uuid, user_id uuid, role public.workspace_role not null);
+    create table public.workspace_members (workspace_id uuid, user_id uuid, role public.workspace_role not null, constraint workspace_members_pkey primary key (workspace_id, user_id));
+    create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt()->>'sub', '')::uuid $$;
+    create type public.join_request_status as enum ('pending', 'approved', 'rejected');
+    create table public.workspace_join_requests (id uuid primary key, workspace_id uuid, requester_user_id uuid, invite_id uuid, status public.join_request_status not null default 'pending', decided_by uuid, decided_at timestamptz);
+    create function public.mfa_satisfied() returns boolean language sql as $$ select true $$;
+    create function public.request_is_oauth_client() returns boolean language sql as $$ select false $$;
+    create function public.is_workspace_admin(uuid) returns boolean language sql as $$ select true $$;
     create table public.users (user_id uuid primary key, display_time_zone text);
     create table public.credit_ledger (id uuid primary key default gen_random_uuid(), workspace_id uuid, event_time timestamptz, kind text, amount_nanos bigint, status text);
     create table public.v2_private_usage_daily (usage_date date, workspace_id uuid);
@@ -103,6 +112,33 @@ try {
   assert.equal((await one(`select public.step_up_grant_active('${MEMBER}', '${SESSION}', 'purchase', null) as g`)).g, false);
   await rejects(`select public.step_up_email_start('${MEMBER}', '${OTHER_WS}', 'anything', null, '${'b'.repeat(64)}')`, /purpose_check/);
 
+  // Confirmed in this session? An authenticator code in the token's sign-in methods (last 10
+  // minutes), or, without an authenticator, an emailed code's grant for this session.
+  const now = Math.floor(Date.now() / 1000);
+  const as = async (claims) => db.query(`select set_config('request.jwt.claims', $1, false)`, [JSON.stringify(claims)]);
+  const confirmedNow = async () => (await one('select public.step_up_session_confirmed() as c')).c;
+  await as({ sub: MEMBER, session_id: SESSION });
+  assert.equal(await confirmedNow(), true, 'email grant for this session');
+  await as({ sub: MEMBER, session_id: OWNER });
+  assert.equal(await confirmedNow(), false, 'another session');
+  await as({ sub: OWNER, session_id: SESSION, amr: [{ method: 'totp', timestamp: now - 60 }] });
+  assert.equal(await confirmedNow(), true, 'recent authenticator code');
+  await as({ sub: OWNER, session_id: SESSION, amr: [{ method: 'password', timestamp: now }, { method: 'totp', timestamp: now - 1200 }] });
+  assert.equal(await confirmedNow(), false, 'old authenticator code');
+
+  // Approving a join request is a members change, checked in the function too.
+  const JOINER = '55555555-5555-5555-5555-555555555555';
+  const approve = async (id) => db.query(`select * from public.approve_workspace_join_request('${id}')`);
+  await db.exec(`insert into public.workspace_join_requests (id, workspace_id, requester_user_id) values ('${JOINER}', '${WS}', '${JOINER}')`);
+  await as({ sub: MEMBER, session_id: OWNER });
+  await assert.rejects(approve(JOINER), /step_up_required/, 'workspace asks before members changes');
+  await as({ sub: MEMBER, session_id: SESSION });
+  assert.equal((await approve(JOINER)).rows[0].requester_user_id, JOINER, 'goes ahead once confirmed');
+  // With an authenticator, the email grant no longer counts.
+  await db.exec(`insert into auth.mfa_factors (user_id, factor_type, status) values ('${MEMBER}', 'totp', 'verified')`);
+  assert.equal(await confirmedNow(), false, 'email grant does not count once an authenticator is set up');
+  await db.query(`select set_config('request.jwt.claims', '', false)`);
+
   // Auto Top-Up: on only with two-factor sign-in, whatever the old bypass says; off always.
   const autoTopUp = (enabled, mfa, phrase = null) =>
     `select * from public.update_workspace_auto_top_up('${WS}', ${enabled}, 0, 10000000000, 'pm_1', ${mfa}, ${phrase !== null}, ${phrase === null ? 'null' : `'${phrase}'`}, '${OWNER}', null)`;
@@ -115,7 +151,7 @@ try {
   assert.equal((await one(`select count(*)::int as n from public.workspace_audit_events`)).n, 0);
 
   // Service role only.
-  for (const fn of ['step_up_settings_get(uuid, uuid)', 'step_up_settings_set(uuid, text[])', 'step_up_policy_set(uuid, uuid, text[])', 'step_up_required(uuid, uuid, text)']) {
+  for (const fn of ['step_up_settings_get(uuid, uuid)', 'step_up_settings_set(uuid, text[])', 'step_up_policy_set(uuid, uuid, text[])', 'step_up_required(uuid, uuid, text)', 'step_up_session_confirmed()']) {
     for (const role of ['anon', 'authenticated']) {
       assert.equal((await one(`select has_function_privilege('${role}', 'public.${fn}', 'execute') as p`)).p, false, `${role} cannot run ${fn}`);
     }

@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Env } from "@/runtime/types";
 import { getSupabaseAdmin } from "@/runtime/env";
-import { guardManagementAuth, refuseRestrictedWorkspaces, type GuardErr } from "@/pipeline/before/guards";
+import { guardManagementAuth, type GuardErr } from "@/pipeline/before/guards";
 import { CAPABILITIES } from "@/lib/authz/capabilities";
 import { recordWorkspaceAuditEvent } from "@/lib/audit/workspaceAudit";
 import { deliverNotificationTest, type NotificationTestKind } from "@/pipeline/notifications/notification-delivery";
@@ -56,14 +56,6 @@ export function hasVerifiedTotpFactor(factors: unknown): boolean {
 	);
 }
 
-async function getMfaStatusForAutoTopUp(auth: { userId?: string | null }): Promise<boolean | Response> {
-	const userId = auth.userId?.trim();
-	if (!userId) return false;
-	const result = await getSupabaseAdmin().auth.admin.getUserById(userId);
-	if (result.error) return json({ error: "mfa_status_unavailable" }, 503, NO_STORE);
-	return hasVerifiedTotpFactor(result.data.user?.factors);
-}
-
 async function getSettings(req: Request) {
 	const access = await authorize(req, false); if ("response" in access) return access.response; const client = getSupabaseAdmin();
 	const [wallet, settings] = await Promise.all([
@@ -75,7 +67,7 @@ async function getSettings(req: Request) {
 }
 
 async function updateSettings(req: Request) {
-	const access = await authorize(req, true); if ("response" in access) return access.response; const body = await requireJsonBody(req); if (isResponse(body)) return body; const client = getSupabaseAdmin(); const changed: string[] = []; let autoTopUpUpdate: Record<string, unknown> | null = null; let mfaEnabled = false;
+	const access = await authorize(req, true); if ("response" in access) return access.response; const body = await requireJsonBody(req); if (isResponse(body)) return body; const client = getSupabaseAdmin(); const changed: string[] = []; let autoTopUpUpdate: Record<string, unknown> | null = null;
 	if (body.auto_top_up && typeof body.auto_top_up === "object" && !Array.isArray(body.auto_top_up)) {
 		const value = body.auto_top_up as Record<string, unknown>; if (typeof value.enabled !== "boolean") return json({ error: "bad_request", message: "auto_top_up.enabled is required" }, 400, NO_STORE);
 		// Auto top-up charges the saved card, so turning it on or changing its amount, threshold or card is
@@ -86,12 +78,10 @@ async function updateSettings(req: Request) {
 		}
 		// Enabling it without two-factor authentication is a risk the person accepts themselves in Settings.
 		if (value.mfa_bypass_acknowledged === true || (typeof value.mfa_bypass_phrase === "string" && value.mfa_bypass_phrase.trim())) return json({ error: "bad_request", message: "The two-factor bypass can only be accepted in Settings, Credits. Enable two-factor authentication to turn on auto top-up from the API." }, 400, NO_STORE);
-		// Restricted mode: turning auto top-up on is a payment, so a workspace under review can't; turning it off can.
-		if (value.enabled) { const refused = await refuseRestrictedWorkspaces({ workspaceIds: [access.auth.workspaceId], requestId: access.auth.requestId }); if (refused) return refused; }
-		if (value.enabled) { const mfa = await getMfaStatusForAutoTopUp(access.auth); if (isResponse(mfa)) return mfa; mfaEnabled = mfa; }
-		const amount = Number(value.amount_nanos ?? 0); const threshold = Number(value.balance_threshold_nanos ?? 0);
-		if (value.enabled && (!Number.isSafeInteger(amount) || amount < 5_000_000_000 || amount > 1_000_000_000_000_000 || !Number.isSafeInteger(threshold) || threshold < 0 || !String(value.payment_method_id ?? "").trim())) return json({ error: "bad_request", message: "Enabled auto top-up requires a payment method, non-negative threshold, and an amount from 5 to 1,000,000 credits" }, 400, NO_STORE);
-		autoTopUpUpdate = { enabled: value.enabled, balanceThreshold: value.enabled ? threshold : 0, amount: value.enabled ? amount : 0, paymentMethodId: value.enabled ? String(value.payment_method_id).trim() : null };
+		// Turning it on or changing it needs a fresh authenticator code, which an API call can't give:
+		// it charges the card with no one there to confirm. Turning it off still works here.
+		if (value.enabled) return json({ error: "confirmation_required", message: "Turning on or changing auto top-up needs a code from your authenticator app, so it can only be done in Settings, Credits. Turning it off works from the API." }, 403, NO_STORE);
+		autoTopUpUpdate = { enabled: false, balanceThreshold: 0, amount: 0, paymentMethodId: null };
 		changed.push("auto_top_up");
 	}
 	const settingsUpdate: Record<string, unknown> = { workspace_id: access.auth.workspaceId, updated_at: new Date().toISOString() };
@@ -106,7 +96,7 @@ async function updateSettings(req: Request) {
 			p_balance_threshold_nanos: autoTopUpUpdate.balanceThreshold,
 			p_amount_nanos: autoTopUpUpdate.amount,
 			p_payment_method_id: autoTopUpUpdate.paymentMethodId,
-			p_mfa_enabled: mfaEnabled,
+			p_mfa_enabled: false,
 			p_mfa_bypass_acknowledged: false,
 			p_mfa_bypass_phrase: null,
 			p_actor_user_id: access.auth.userId ?? null,
