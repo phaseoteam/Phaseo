@@ -256,3 +256,29 @@ describe("sharedModelPricingSources", () => {
 		});
 	});
 });
+
+describe("fetchModelPricingSources pagination", () => {
+	const env = { ENV: "development" as const, SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "key" };
+
+	it("reads SKUs and meters past PostgREST's 1,000-row cap", async () => {
+		const skus = Array.from({ length: 1_005 }, (_, index) => ({ sku_id: `sku-${String(index).padStart(4, "0")}`, provider_model_id: "acme:lab/model", status: "active", operation: "text.generate" }));
+		const meterRequests: string[] = [];
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = new URL(String(input));
+			const range = new Headers(init?.headers).get("range") ?? "";
+			const [from, to] = (range.match(/^(\d+)-(\d+)$/)?.slice(1).map(Number) ?? [Number(url.searchParams.get("offset") ?? 0), Number(url.searchParams.get("offset") ?? 0) + Number(url.searchParams.get("limit") ?? 1e9) - 1]);
+			if (url.pathname.endsWith("v2_model_provider_routes")) return Response.json([{ provider_model_id: "acme:lab/model", provider_slug: "acme", model_slug: "lab/model", access_scope: "public" }]);
+			if (url.pathname.endsWith("v2_pricing_skus")) return Response.json(skus.slice(from, to + 1));
+			if (url.pathname.endsWith("v2_pricing_sku_meters")) {
+				meterRequests.push(url.search);
+				const ids = (url.searchParams.get("sku_id") ?? "").replace(/^in\.\(|\)$/g, "").split(",");
+				return Response.json(ids.map((skuId) => ({ sku_meter_id: `m-${skuId}`, sku_id: skuId, meter_key: "input_text_tokens", price_nanos: 1, unit_quantity: 1 })).slice(from, to + 1));
+			}
+			return Response.json([]);
+		}));
+
+		const { pricingRows } = await fetchModelPricingSources(env, ["lab/model"], false, true);
+		expect(pricingRows).toHaveLength(1_005);
+		expect(meterRequests.length).toBe(6);
+	});
+});

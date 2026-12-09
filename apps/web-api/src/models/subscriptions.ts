@@ -10,10 +10,26 @@ type Row = Record<string, any>;
  * model each plan covers, so a read averages ~60 kB (the whole catalogue is ~1.4 MB), and crawls
  * repeated it ~20k times a day. The digest covers both the plans and their measured usage.
  */
-export function sharedSubscriptionCatalogue(env: Env, planId?: string, modelSlug?: string): Promise<Row[]> {
-	return digestValidatedPayload(env, "subscription_catalogue",
-		{ plan_id: planId ?? null, model_slug: modelSlug ?? null, include_hidden: false },
-		() => fetchSubscriptionCatalogue(getDataClient(env), planId, modelSlug));
+/** Carries a catalogue whose usage read failed past the shared cache, so it is served but never stored. */
+class DegradedSubscriptionCatalogue extends Error {
+	constructor(readonly rows: Row[]) {
+		super("subscription_usage_unavailable");
+	}
+}
+
+export async function sharedSubscriptionCatalogue(env: Env, planId?: string, modelSlug?: string): Promise<Row[]> {
+	try {
+		return await digestValidatedPayload(env, "subscription_catalogue",
+			{ plan_id: planId ?? null, model_slug: modelSlug ?? null, include_hidden: false },
+			async () => {
+				const { rows, usageAvailable } = await loadSubscriptionCatalogue(getDataClient(env), planId, modelSlug);
+				if (!usageAvailable) throw new DegradedSubscriptionCatalogue(rows);
+				return rows;
+			});
+	} catch (error) {
+		if (error instanceof DegradedSubscriptionCatalogue) return error.rows;
+		throw error;
+	}
 }
 
 /** Keep the existing price envelope while sourcing every value from offers. */
@@ -40,6 +56,10 @@ export function subscriptionPayload(row: Row, modelSlug?: string): Row {
 }
 
 export async function fetchSubscriptionCatalogue(client: SupabaseClient, planId?: string, modelSlug?: string, includeHidden = false) {
+	return (await loadSubscriptionCatalogue(client, planId, modelSlug, includeHidden)).rows;
+}
+
+async function loadSubscriptionCatalogue(client: SupabaseClient, planId?: string, modelSlug?: string, includeHidden = false) {
 	const [catalogue, usage] = await Promise.all([
 		client.rpc("get_v2_subscription_catalogue", { p_plan_id: planId ?? null, p_model_slug: modelSlug ?? null, p_include_hidden: includeHidden }),
 		fetchSubscriptionUsage(client, planId, modelSlug),
@@ -47,8 +67,11 @@ export async function fetchSubscriptionCatalogue(client: SupabaseClient, planId?
 	const { data, error } = catalogue;
 	if (error) throw error;
 	if (!Array.isArray(data)) throw new Error("Invalid subscription catalogue payload");
-	const usageByPlan = groupUsageByPlan(usage);
-	return data.map((row) => ({ ...subscriptionPayload(row, modelSlug), usage: usageByPlan.get(String(row.plan_uuid)) ?? [] }));
+	const usageByPlan = groupUsageByPlan(usage ?? []);
+	return {
+		rows: data.map((row) => ({ ...subscriptionPayload(row, modelSlug), usage: usageByPlan.get(String(row.plan_uuid)) ?? [] })),
+		usageAvailable: usage !== null,
+	};
 }
 
 const USAGE_FIELDS = ["model_slug", "model_name", "scenario", "monthly_price_usd", "monthly_tokens", "effective_usd_per_mtok",
@@ -59,11 +82,11 @@ const USAGE_NUMBERS = new Set(["monthly_price_usd", "monthly_tokens", "effective
  * Measured monthly token volume per plan and model. Usage is extra detail, so
  * a failed read leaves plans without it instead of failing the catalogue.
  */
-async function fetchSubscriptionUsage(client: SupabaseClient, planId?: string, modelSlug?: string): Promise<Row[]> {
+async function fetchSubscriptionUsage(client: SupabaseClient, planId?: string, modelSlug?: string): Promise<Row[] | null> {
 	const { data, error } = await client.rpc("get_v2_subscription_model_usage", { p_model_slug: modelSlug ?? null, p_plan_id: planId ?? null });
 	if (error || !Array.isArray(data)) {
 		console.warn("[web-api/subscriptions] usage unavailable", error?.message ?? "invalid payload");
-		return [];
+		return null;
 	}
 	return data;
 }
