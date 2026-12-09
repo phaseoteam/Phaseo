@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Monitor, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { useFormatter, useLocale, useNow, useTranslations } from "@/i18n/react";
-import Link from "@/components/link";
+import { Link } from "@/i18n/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
 	AlertDialog,
