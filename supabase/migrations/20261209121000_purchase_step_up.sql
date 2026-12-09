@@ -192,7 +192,13 @@ begin
     select jsonb_build_object(
       'account_created_at', u.created_at,
       'email_change_requested_at', u.email_change_sent_at,
-      'recovery_requested_at', u.recovery_sent_at,
+      -- A completed password reset: a session signed in through the reset link. (recovery_sent_at is
+      -- set by any email sign-in link or code too, and anyone can ask for a reset email.)
+      'recovery_completed_at', (
+        select max(c.created_at) from auth.mfa_amr_claims c
+          join auth.sessions s on s.id = c.session_id
+          where s.user_id = p_user_id and c.authentication_method = 'recovery'
+      ),
       -- An authenticator confirms only once every one on the account is a day old: someone with a
       -- stolen session could otherwise add their own and confirm with it. Until then, email codes.
       'has_totp', exists (

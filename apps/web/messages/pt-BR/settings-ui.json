@@ -4562,7 +4562,8 @@
 			"unavailable": "Não conseguimos confirmar agora. Tente de novo em instantes.",
 			"whyAsked": "Pedimos isso quando uma compra é muito maior, mais rápida ou feita de um lugar incomum para a sua conta. Assim seus créditos ficam protegidos se outra pessoa entrar na sua conta.",
 			"back": "Voltar ao pagamento",
-			"held": "Pausamos esta compra para proteger sua conta, porque seus dados de login mudaram recentemente. Fale com support@phaseo.app e ajudaremos você a concluí-la."
+			"held": "Pausamos esta compra para proteger sua conta, porque seus dados de login mudaram recentemente. Fale com support@phaseo.app e ajudaremos você a concluí-la.",
+			"checkUnavailable": "Não conseguimos verificar esta compra agora, então você não foi cobrado. Tente de novo em instantes."
 		}
 	},
 	"routingTrace": {

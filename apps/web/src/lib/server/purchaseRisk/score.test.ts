@@ -10,7 +10,7 @@ function regular(overrides: Partial<PurchaseRiskFeatures> = {}): PurchaseRiskFea
 	return {
 		accountCreatedAt: daysAgo(365),
 		emailChangeRequestedAt: null,
-		recoveryRequestedAt: null,
+		recoveryCompletedAt: null,
 		hasTotp: false,
 		totpCreatedAt: null,
 		sessionCreatedAt: daysAgo(3),
@@ -180,7 +180,7 @@ describe("scorePurchaseRisk", () => {
 	});
 
 	it("holds a risky purchase when sign-in details just changed and only email can confirm", () => {
-		const features = regular({ emailChangeRequestedAt: daysAgo(1), recoveryRequestedAt: hoursAgo(2) });
+		const features = regular({ emailChangeRequestedAt: daysAgo(1), recoveryCompletedAt: hoursAgo(2) });
 		const result = scorePurchaseRisk(features, purchase({ amountCents: 30_000 }));
 		expect(result.score).toBeGreaterThanOrEqual(60);
 		expect(result.band).toBe("hold");
@@ -193,9 +193,38 @@ describe("scorePurchaseRisk", () => {
 		expect(codes(result)).toContain("new_authenticator");
 	});
 
+	it("counts all four location signals together for at most 30", () => {
+		// A traveller on a new laptop: chosen GB, IP in Japan, browser on New York time.
+		const result = scorePurchaseRisk(
+			regular({ devices: [
+				{ current: false, uaFamily: "Chrome/Windows", ipCountry: "GB", timeZone: "Europe/London", firstSeenAt: daysAgo(200), lastSeenAt: daysAgo(1) },
+			] }),
+			purchase({ ipCountry: "JP", ipTimeZone: "Asia/Tokyo", browserTimeZone: "America/New_York" }),
+		);
+		expect(codes(result)).toEqual(expect.arrayContaining(["country_mismatch", "new_country", "timezone_mismatch", "unfamiliar_timezone", "location_cap"]));
+		const location = result.signals.filter((signal) => ["country_mismatch", "new_country", "timezone_mismatch", "unfamiliar_timezone", "location_cap"].includes(signal.code));
+		expect(location.reduce((total, signal) => total + signal.points, 0)).toBe(30);
+	});
+
+	it("learns usual countries and time zones only from browsers older than a week", () => {
+		// Someone registers a second browser from Japan today: Japan still isn't usual.
+		const result = scorePurchaseRisk(
+			regular({ devices: [
+				{ current: false, uaFamily: "Chrome/Windows", ipCountry: "GB", timeZone: "Europe/London", firstSeenAt: daysAgo(200), lastSeenAt: daysAgo(1) },
+				{ current: false, uaFamily: "Firefox/Linux", ipCountry: "JP", timeZone: "Asia/Tokyo", firstSeenAt: hoursAgo(1), lastSeenAt: hoursAgo(1) },
+			] }),
+			purchase({ purchaseCountry: "JP", ipCountry: "JP", ipTimeZone: "Asia/Tokyo", browserTimeZone: "Asia/Tokyo" }),
+		);
+		expect(codes(result)).toEqual(expect.arrayContaining(["new_country", "unfamiliar_timezone"]));
+	});
+
+	it("adds 10 when the browser sends no time zone or device id", () => {
+		expect(scorePurchaseRisk(regular(), purchase({ browserSignalsMissing: true })).signals).toContainEqual({ code: "missing_browser_signals", points: 10 });
+	});
+
 	it("keeps the score between 0 and 100", () => {
 		const worst = scorePurchaseRisk(
-			regular({ accountCreatedAt: hoursAgo(1), paidCount: 0, paidMaxCents: null, recent24hCount: 5, recent24hCents: 500_000, emailChangeRequestedAt: hoursAgo(1), recoveryRequestedAt: hoursAgo(1) }),
+			regular({ accountCreatedAt: hoursAgo(1), paidCount: 0, paidMaxCents: null, recent24hCount: 5, recent24hCents: 500_000, emailChangeRequestedAt: hoursAgo(1), recoveryCompletedAt: hoursAgo(1) }),
 			purchase({ amountCents: 500_000, automationHint: true, dialogOpenMs: 10, ipCountry: "T1", browserTimeZone: "Pacific/Auckland" }),
 		);
 		expect(worst.score).toBe(100);

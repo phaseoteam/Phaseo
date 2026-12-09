@@ -44,6 +44,7 @@ try {
     create schema if not exists private; create schema auth;
     create table auth.users (id uuid primary key, created_at timestamptz not null default now(), email_change_sent_at timestamptz, recovery_sent_at timestamptz);
     create table auth.sessions (id uuid primary key, user_id uuid not null, created_at timestamptz not null default now());
+    create table auth.mfa_amr_claims (id uuid primary key default gen_random_uuid(), session_id uuid not null, authentication_method text not null, created_at timestamptz not null default now());
     create type auth.factor_type as enum ('totp', 'webauthn', 'phone');
     create type auth.factor_status as enum ('unverified', 'verified');
     create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null, factor_type auth.factor_type not null, status auth.factor_status not null, created_at timestamptz not null default now());
@@ -123,6 +124,16 @@ try {
   await db.exec(`insert into auth.mfa_factors (user_id, factor_type, status, created_at) values ('${USER}', 'totp', 'verified', now() - interval '2 hours')`);
   assert.equal(await hasTotp(), false, 'one added in the last day: email codes until it is a day old');
   await db.exec(`delete from auth.mfa_factors where user_id = '${USER}' and status = 'verified'`);
+
+  // A password reset counts once completed (a session signed in through the reset link), not when
+  // a reset email or sign-in code is sent.
+  assert.equal(features.recovery_completed_at, null, 'reset email alone does not count');
+  await db.exec(`update auth.users set recovery_sent_at = now() where id = '${USER}'`);
+  await db.exec(`insert into auth.mfa_amr_claims (session_id, authentication_method) values ('${SESSION_2}', 'otp')`);
+  const recovery = async () => (await one(`select public.purchase_risk_features('${USER}', '${WS}', '${SESSION}', null) as f`)).f.recovery_completed_at;
+  assert.equal(await recovery(), null, 'a sign-in code is not a reset');
+  await db.exec(`insert into auth.mfa_amr_claims (session_id, authentication_method) values ('${SESSION_2}', 'recovery')`);
+  assert.ok(await recovery(), 'completed reset');
 
   // Another session id that is not this user's is ignored.
   assert.equal((await one(`select public.purchase_risk_features('${OTHER}', '${WS}', '${SESSION}', null) as f`)).f.session_created_at, null);

@@ -28,7 +28,7 @@ function features(overrides: Record<string, unknown> = {}) {
 	return {
 		account_created_at: iso(300 * day),
 		email_change_requested_at: null,
-		recovery_requested_at: null,
+		recovery_completed_at: null,
 		has_totp: false,
 		totp_created_at: null,
 		session_created_at: iso(2 * day),
@@ -128,7 +128,7 @@ describe("assessPurchase", () => {
 	});
 
 	it("holds a risky purchase after recent sign-in changes when only email could confirm", async () => {
-		db.handlers.purchase_risk_features = () => ({ data: features({ email_change_requested_at: iso(day), recovery_requested_at: iso(3_600_000) }), error: null });
+		db.handlers.purchase_risk_features = () => ({ data: features({ email_change_requested_at: iso(day), recovery_completed_at: iso(3_600_000) }), error: null });
 		const result = await run({ amountCents: 30_000 });
 		expect(result).toMatchObject({ ok: false, status: 403, body: { error: "purchase_held" } });
 		expect(called("purchase_risk_record")[0].args).toMatchObject({ p_outcome: "held", p_band: "hold" });
@@ -185,9 +185,19 @@ describe("assessPurchase", () => {
 		});
 	});
 
-	it("lets the purchase through if the database can't score it (and says so in the log)", async () => {
+	it("doesn't charge a purchase the database can't score (and says so in the log)", async () => {
 		db.handlers.purchase_risk_features = () => ({ data: null, error: { message: "timeout" } });
-		expect(await run({ amountCents: 900_000 })).toEqual({ ok: true, assessmentId: null });
-		expect(console.error).toHaveBeenCalledWith(expect.stringContaining("not scored"), expect.anything());
+		expect(await run({ amountCents: 2500 })).toMatchObject({ ok: false, status: 503, body: { error: "purchase_check_unavailable" } });
+		expect(console.error).toHaveBeenCalledWith(expect.stringContaining("refused"), expect.anything());
+	});
+
+	it("doesn't charge a flagged purchase it can't tie a confirmation to", async () => {
+		db.handlers.purchase_risk_record = () => ({ data: null, error: { message: "timeout" } });
+		expect(await run({ amountCents: 30_000 })).toMatchObject({ ok: false, status: 503, body: { error: "purchase_check_unavailable" } });
+	});
+
+	it("counts a browser that sends no time zone or device id", async () => {
+		await run({ clientSignals: {} });
+		expect(called("purchase_risk_record")[0].args.p_signals).toEqual(expect.arrayContaining([{ code: "missing_browser_signals", points: 10 }]));
 	});
 });
