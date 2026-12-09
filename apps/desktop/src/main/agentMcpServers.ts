@@ -13,7 +13,7 @@ import type { McpConnection } from "../shared/mcp";
 
 export type AgentMcpLookup = { home: string; env: NodeJS.ProcessEnv; platform: NodeJS.Platform; projects: { id: string; directory: string }[] };
 
-/** One server as one config file states it, with references to environment variables filled in. */
+/** One server as one config file states it, with references to environment variables filled in (except in a local server's arguments, which keep them as written). */
 export type FoundAgentMcpServer = {
 	name: string; agent: AgentMcpAgent; file: string; project?: string; projectId?: string;
 	leftOut: string[]; missing: string[]; disabled?: boolean; problem?: string;
@@ -132,8 +132,11 @@ export function parseToml(source: string): Record<string, unknown> {
 }
 
 /** Fills in `${VAR}`, `${env:VAR}`, `${VAR:-default}` and OpenCode's `{env:VAR}` from the environment; names unset ones. */
+const reference = /\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}|\{env:([A-Za-z_][A-Za-z0-9_]*)\}/g;
+/** Whether a value names an environment variable `expandReferences` would fill in. */
+const hasReference = (value: string) => new RegExp(reference.source).test(value);
 export function expandReferences(value: string, env: NodeJS.ProcessEnv, missing: string[]) {
-	return value.replace(/\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}|\{env:([A-Za-z_][A-Za-z0-9_]*)\}/g, (reference, name: string | undefined, fallback: string | undefined, openCode: string | undefined) => {
+	return value.replace(reference, (reference, name: string | undefined, fallback: string | undefined, openCode: string | undefined) => {
 		const variable = (name ?? openCode)!, found = env[variable];
 		if (found) return found;
 		if (fallback !== undefined) return fallback;
@@ -232,11 +235,14 @@ export async function findAgentMcpServers(lookup: AgentMcpLookup): Promise<Found
 			const values = (record: Record<string, string>) => Object.fromEntries(Object.entries(record).flatMap(([name, value]) => { const unset: string[] = [], expanded = expandReferences(value, env, unset); if (unset.length) { missing.push(name); return []; } return expanded ? [[name, expanded]] : []; }));
 			let problem = entry.unsupported;
 			if (entry.transport === "stdio") {
-				const command = expandReferences(entry.command, env, targetMissing), args = entry.args.map(arg => expandReferences(arg, env, targetMissing));
+				// Arguments are never expanded: a value filled in there would be saved in plain text and shown in Settings, and a
+				// local server's arguments have no place in the vault.
+				if (entry.args.some(hasReference)) problem ??= "An argument holds a secret; add this server by hand.";
+				const command = expandReferences(entry.command, env, targetMissing);
 				const passed = Object.fromEntries((entry.passThrough ?? []).flatMap(name => env[name] ? [[name, env[name]!]] : []));
 				const executable = targetMissing.length ? undefined : resolveExecutable(command, env, platform);
 				problem ??= targetMissing.length ? `Uses ${targetMissing.join(", ")}, which this computer doesn't set.` : executable ? undefined : `${command} isn't installed or isn't on this computer's PATH.`;
-				found.push({ ...common, transport: "stdio", command: entry.command, args: entry.args.length && !targetMissing.length ? args : entry.args, ...(executable ? { executable } : {}), env: { ...passed, ...values(entry.env) }, ...(problem ? { problem } : {}) });
+				found.push({ ...common, transport: "stdio", command: entry.command, args: entry.args, ...(executable ? { executable } : {}), env: { ...passed, ...values(entry.env) }, ...(problem ? { problem } : {}) });
 			} else {
 				const url = expandReferences(entry.url, env, targetMissing);
 				const headers = { ...values(Object.fromEntries(Object.entries(entry.headerVariables ?? {}).map(([name, variable]) => [name, variable.startsWith("Bearer ") ? `Bearer \${${variable.slice(7)}}` : `\${${variable}}`]))), ...values(entry.headers) };

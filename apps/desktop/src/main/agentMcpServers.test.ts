@@ -92,6 +92,14 @@ describe("servers found in agents' configs", () => {
 		expect(byName("oc")[0]).toMatchObject({ agent: "opencode", args: ["oc"], env: { KEY: "from-environment" } });
 		expect(byName("ocr")[0]).toMatchObject({ agent: "opencode", headers: { "X-Key": "plain" } });
 	});
+	it("never expands a variable in an argument, and won't add a server whose argument holds one", async () => {
+		write(path.join(home, ".cursor", "mcp.json"), JSON.stringify({ mcpServers: { keyed: { command: "fixture-server", args: ["--api-key", "${FIXTURE_TOKEN}"] } } }));
+		const found = (await findAgentMcpServers(lookup())).find(server => server.name === "keyed")!;
+		expect(found).toMatchObject({ args: ["--api-key", "${FIXTURE_TOKEN}"], problem: "An argument holds a secret; add this server by hand." });
+		const server = (await prepareAgentMcpServers(lookup(), [])).find(entry => entry.server.name === "keyed")!.server;
+		expect(server.target).toBe("fixture-server --api-key ${FIXTURE_TOKEN}");
+		expect(JSON.stringify(server)).not.toContain("from-environment");
+	});
 	it("follows CODEX_HOME and CLAUDE_CONFIG_DIR, and skips files that are missing or broken", async () => {
 		write(path.join(root, "codex-home", "config.toml"), "[mcp_servers.moved]\nurl = \"https://moved.example.test/mcp\"");
 		write(path.join(root, "claude-home", ".claude.json"), "{ not json");
@@ -132,6 +140,12 @@ describe("adding a found server", () => {
 			await expect(runtime.mcp({ type: "import", key: local.key })).rejects.toThrow("already");
 			const stream = listed.find(server => server.name === "stream")!;
 			await expect(runtime.mcp({ type: "import", key: stream.key })).rejects.toThrow("SSE");
+			write(path.join(home, ".cursor", "mcp.json"), JSON.stringify({ mcpServers: { keyed: { command: "fixture-server", args: ["--api-key", "${FIXTURE_TOKEN}"] } } }));
+			const keyed = (await runtime.agentMcpServers()).find(server => server.name === "keyed")!;
+			expect(JSON.stringify(keyed)).not.toContain("from-environment");
+			await expect(runtime.mcp({ type: "import", key: keyed.key })).rejects.toThrow("An argument holds a secret");
+			expect(runtime.store.getMcpConnections().map(connection => connection.name)).not.toContain("keyed");
+			expect(readFileSync(path.join(directory, "workspace.sqlite")).toString("latin1")).not.toContain("from-environment");
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
 });
