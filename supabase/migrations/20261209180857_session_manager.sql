@@ -152,8 +152,6 @@ CREATE OR REPLACE FUNCTION public.list_user_sessions (
     left join private.session_devices d on d.session_id = s.id
     where s.user_id = p_user_id
       and (s.not_after is null or s.not_after > now())
-    order by 3 desc nulls last
-    limit 50
   ) x;
 $function$;
 
