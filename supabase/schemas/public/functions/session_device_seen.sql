@@ -17,13 +17,14 @@ declare
   v_known boolean := true;
   v_history boolean := false;
   v_new boolean := false;
+  v_first boolean := false;
   v_country text := case when p_ip_country ~ '^[A-Z][A-Z0-9]$' then p_ip_country end;
 begin
   -- Records the browser behind a signed-in session (service role: phaseo.app calls it every few
   -- minutes from a signed-in page), and the account's device history (account_device_seen).
   -- A sign-in from a browser the account has never used, on an account that already had another
-  -- one, queues a "new sign-in" email. Only sessions started in the last hour count: browsers
-  -- already signed in when this shipped are not new sign-ins.
+  -- one, queues a "new sign-in" email, at most once per session (its first record). Only sessions
+  -- started in the last hour count: browsers already signed in when this shipped are not new sign-ins.
   if p_user_id is null or p_session_id is null then
     raise exception using errcode = '22023', message = 'invalid_session';
   end if;
@@ -50,14 +51,21 @@ begin
     perform public.account_device_seen(p_user_id, p_device_hash, p_ua_family, v_country, p_time_zone);
   end if;
 
-  insert into private.session_devices as d (session_id, user_id, device_hash, ua_family, ip_country, city)
+  insert into private.session_devices (session_id, user_id, device_hash, ua_family, ip_country, city)
   values (p_session_id, p_user_id, p_device_hash, left(nullif(p_ua_family, ''), 64), v_country, left(nullif(trim(coalesce(p_city, '')), ''), 80))
-  on conflict (session_id) do update
-    set device_hash = coalesce(excluded.device_hash, d.device_hash),
-        ua_family = coalesce(excluded.ua_family, d.ua_family),
-        ip_country = coalesce(excluded.ip_country, d.ip_country),
-        city = coalesce(excluded.city, d.city),
-        last_seen_at = now();
+  on conflict (session_id) do nothing;
+  v_first := found;
+  if not v_first then
+    update private.session_devices d
+      set device_hash = coalesce(p_device_hash, d.device_hash),
+          ua_family = coalesce(left(nullif(p_ua_family, ''), 64), d.ua_family),
+          ip_country = coalesce(v_country, d.ip_country),
+          city = coalesce(left(nullif(trim(coalesce(p_city, '')), ''), 80), d.city),
+          last_seen_at = now()
+      where d.session_id = p_session_id;
+  end if;
+  -- Only a session's first record can email: one session can't send more by changing its device id.
+  v_new := v_new and v_first;
 
   if v_new then
     begin

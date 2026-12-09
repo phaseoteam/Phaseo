@@ -84,6 +84,9 @@ try {
   assert.deepEqual(await seen(S_NEW, hash('b'), USER, 'Safari/macOS', 'FR', 'Paris'), { recorded: true, new_device: false });
   await seen(S_OLD, hash('a'));
   assert.equal((await emails()).length, 1);
+  // The same session claiming yet another new device id: still one email.
+  assert.equal((await seen(S_NEW, hash('d'), USER, 'Edge/Windows', 'ES', 'Madrid')).new_device, false);
+  assert.equal((await emails()).length, 1, 'one email per session');
   // A browser never seen before, in a session older than an hour (signed in before this shipped): no email.
   await db.exec(`update auth.sessions set created_at = now() - interval '3 hours' where id = '${S_NEW}'`);
   assert.equal((await seen(S_NEW, hash('c'))).new_device, false);

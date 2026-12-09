@@ -26,6 +26,8 @@ import {
 	type AccountSession,
 	type AccountSessions as Sessions,
 } from "@/features/settings/account/sessions/actions";
+import { recordDeviceSeen } from "@/features/step-up/actions";
+import { browserDeviceId, browserTimeZone } from "@/lib/client/riskSignals";
 
 /** "Active now" within 5 minutes; the recorder updates every 10 while a page is open. */
 const ACTIVE_NOW_MS = 5 * 60 * 1000;
@@ -44,9 +46,23 @@ export default function AccountSessions({ initial }: { initial?: Sessions }) {
 	useEffect(() => {
 		if (initial) return;
 		let cancelled = false;
+		let loaded = false;
 		listAccountSessions()
-			.then((value) => { if (!cancelled) setData(value); })
-			.catch(() => { if (!cancelled) setFailed(true); });
+			.then(async (value) => {
+				if (cancelled) return;
+				setData(value);
+				loaded = true;
+				// Just signed in: this browser may not be recorded yet. Record it now and reload once,
+				// so this device shows its browser and place.
+				const current = value.sessions.find((session) => session.current);
+				const deviceId = browserDeviceId();
+				if (!current || current.browser || current.country || !deviceId) return;
+				await recordDeviceSeen({ data: { deviceId, timeZone: browserTimeZone() } });
+				const refreshed = await listAccountSessions();
+				if (!cancelled) setData(refreshed);
+			})
+			// A failed refresh keeps the list already shown.
+			.catch(() => { if (!cancelled && !loaded) setFailed(true); });
 		return () => { cancelled = true; };
 	}, [initial]);
 
@@ -155,6 +171,16 @@ export default function AccountSessions({ initial }: { initial?: Sessions }) {
 	);
 }
 
+/** A country name, or null for codes that are not regions, such as Cloudflare's T1 (Tor). */
+function regionName(names: Intl.DisplayNames | null, code: string | null): string | null {
+	if (!code || !/^[A-Z]{2}$/.test(code)) return null;
+	try {
+		return names?.of(code) ?? code;
+	} catch {
+		return null;
+	}
+}
+
 function SessionRow({ session, busy, disabled, onSignOut }: { session: AccountSession; busy: boolean; disabled: boolean; onSignOut: () => void }) {
 	const t = useTranslations("SettingsUI");
 	const text = (key: string, values?: Record<string, unknown>) => t(`sessions.${key}` as never, values as never);
@@ -175,7 +201,7 @@ function SessionRow({ session, busy, disabled, onSignOut }: { session: AccountSe
 	const device = session.browser && session.os
 		? text("browserOnOs", { browser: session.browser, os: session.os })
 		: session.browser ?? session.os ?? text("unknownDevice");
-	const country = session.country ? (regionNames?.of(session.country) ?? session.country) : null;
+	const country = regionName(regionNames, session.country);
 	const place = session.city && country ? text("cityCountry", { city: session.city, country }) : country ?? text("unknownLocation");
 	const lastActive = session.lastActiveAt ? new Date(session.lastActiveAt) : null;
 	const activeNow = session.current || (lastActive !== null && now.getTime() - lastActive.getTime() < ACTIVE_NOW_MS);

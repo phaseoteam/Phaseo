@@ -11,6 +11,7 @@ CREATE TABLE "private"."session_devices" (
   "first_seen_at"  timestamp with time zone NOT NULL DEFAULT now(),
   "last_seen_at"   timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT "session_devices_pkey" PRIMARY KEY (session_id),
+  CONSTRAINT "session_devices_session_id_fkey" FOREIGN KEY (session_id) REFERENCES auth.sessions(id) ON DELETE CASCADE,
   CONSTRAINT "session_devices_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,
   CONSTRAINT "session_devices_hash_format" CHECK (((device_hash IS NULL) OR (device_hash ~ '^[0-9a-f]{64}$'::text))),
   CONSTRAINT "session_devices_field_lengths" CHECK (((char_length(COALESCE(ua_family, ''::text)) <= 64) AND (char_length(COALESCE(ip_country, ''::text)) <= 2) AND (char_length(COALESCE(city, ''::text)) <= 80)))
@@ -21,7 +22,7 @@ CREATE INDEX "session_devices_user_idx" ON "private"."session_devices" USING btr
 ALTER TABLE "private"."session_devices"
   ENABLE ROW LEVEL SECURITY;
 
-COMMENT ON TABLE "private"."session_devices" IS 'The browser behind each signed-in Supabase session, as phaseo.app saw it (browser family, IP country and city from Cloudflare, the device hash): Supabase Auth records our servers, not the visitor. Written by public.session_device_seen; read by the Sessions page (public.list_user_sessions). Rows for ended sessions are ignored and pruned with them.';
+COMMENT ON TABLE "private"."session_devices" IS 'The browser behind each signed-in Supabase session, as phaseo.app saw it (browser family, IP country and city from Cloudflare, the device hash): Supabase Auth records our servers, not the visitor. Written by public.session_device_seen; read by the Sessions page (public.list_user_sessions). A row goes when its session ends.';
 
 CREATE OR REPLACE FUNCTION public.session_device_seen (
   p_user_id     uuid,
@@ -42,13 +43,14 @@ declare
   v_known boolean := true;
   v_history boolean := false;
   v_new boolean := false;
+  v_first boolean := false;
   v_country text := case when p_ip_country ~ '^[A-Z][A-Z0-9]$' then p_ip_country end;
 begin
   -- Records the browser behind a signed-in session (service role: phaseo.app calls it every few
   -- minutes from a signed-in page), and the account's device history (account_device_seen).
   -- A sign-in from a browser the account has never used, on an account that already had another
-  -- one, queues a "new sign-in" email. Only sessions started in the last hour count: browsers
-  -- already signed in when this shipped are not new sign-ins.
+  -- one, queues a "new sign-in" email, at most once per session (its first record). Only sessions
+  -- started in the last hour count: browsers already signed in when this shipped are not new sign-ins.
   if p_user_id is null or p_session_id is null then
     raise exception using errcode = '22023', message = 'invalid_session';
   end if;
@@ -75,14 +77,21 @@ begin
     perform public.account_device_seen(p_user_id, p_device_hash, p_ua_family, v_country, p_time_zone);
   end if;
 
-  insert into private.session_devices as d (session_id, user_id, device_hash, ua_family, ip_country, city)
+  insert into private.session_devices (session_id, user_id, device_hash, ua_family, ip_country, city)
   values (p_session_id, p_user_id, p_device_hash, left(nullif(p_ua_family, ''), 64), v_country, left(nullif(trim(coalesce(p_city, '')), ''), 80))
-  on conflict (session_id) do update
-    set device_hash = coalesce(excluded.device_hash, d.device_hash),
-        ua_family = coalesce(excluded.ua_family, d.ua_family),
-        ip_country = coalesce(excluded.ip_country, d.ip_country),
-        city = coalesce(excluded.city, d.city),
-        last_seen_at = now();
+  on conflict (session_id) do nothing;
+  v_first := found;
+  if not v_first then
+    update private.session_devices d
+      set device_hash = coalesce(p_device_hash, d.device_hash),
+          ua_family = coalesce(left(nullif(p_ua_family, ''), 64), d.ua_family),
+          ip_country = coalesce(v_country, d.ip_country),
+          city = coalesce(left(nullif(trim(coalesce(p_city, '')), ''), 80), d.city),
+          last_seen_at = now()
+      where d.session_id = p_session_id;
+  end if;
+  -- Only a session's first record can email: one session can't send more by changing its device id.
+  v_new := v_new and v_first;
 
   if v_new then
     begin
@@ -171,7 +180,8 @@ declare
 begin
   -- Signs the person out of one session (p_session_id) or every session but the one they are
   -- using (p_keep_session_id), from the Sessions page (service role). Deleting a session deletes
-  -- its refresh tokens, so that browser is signed out at its next refresh at the latest.
+  -- its refresh tokens (and its private.session_devices row), so that browser is signed out at its
+  -- next refresh at the latest.
   if p_user_id is null or p_keep_session_id is null then
     raise exception using errcode = '22023', message = 'invalid_session';
   end if;
@@ -180,9 +190,6 @@ begin
       and s.id <> p_keep_session_id
       and (p_session_id is null or s.id = p_session_id);
   get diagnostics v_count = row_count;
-  delete from private.session_devices d
-    where d.user_id = p_user_id
-      and not exists (select 1 from auth.sessions s where s.id = d.session_id);
   return v_count;
 end;
 $function$;
