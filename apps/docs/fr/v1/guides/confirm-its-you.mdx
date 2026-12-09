@@ -1,0 +1,54 @@
+---
+icon: "shield-check"
+title: "Confirmez qu'il s'agit bien de vous"
+description: "Demandez un code avant les achats, les changements de clés et d'autres actions sensibles."
+---
+
+Choisissez les actions qui demandent d'abord un code dans **Paramètres → Compte → MFA**, sous **Confirmez qu'il s'agit bien de vous**. Quand l'une d'elles est activée, Phaseo demande un code à 6 chiffres avant de l'effectuer, puis continue dès que vous le saisissez. Si quelqu'un d'autre accède à votre session, il ne peut pas faire ces changements sans le code.
+
+| Paramètre | Ce qui demande un code | Par défaut |
+| --- | --- | --- |
+| Achat de crédits | Les achats inhabituels pour votre compte, ou tous les achats | Achats inhabituels (toujours activé) |
+| Clés API | Créer, renouveler ou réactiver une clé API ; modifier ses limites, sa liste d'IP autorisées ou ses emplacements de stockage ; créer ou élargir une clé de gestion ; approuver une demande de clé de la CLI | Désactivé |
+| Clés de fournisseur | Ajouter ou modifier une clé de fournisseur (BYOK) | Désactivé |
+| Moyens de paiement | Ajouter ou retirer une carte, choisir la carte par défaut, ouvrir le portail de facturation Stripe | Désactivé |
+| Suppressions | Supprimer une clé API, une clé de gestion, une clé de fournisseur ou un espace de travail | Désactivé |
+| Membres de l'espace de travail | Inviter quelqu'un, approuver une demande d'adhésion, changer un rôle, retirer une autre personne | Désactivé |
+
+Renommer ou mettre en pause une clé ne demande jamais de code : les deux la rendent seulement plus sûre. Quitter vous-même un espace de travail ne le demande pas non plus.
+
+## Comment confirmer
+
+- **Avec une application d'authentification** configurée, saisissez un code de l'application. Les comptes qui en ont une ne reçoivent pas de code par e-mail.
+- **Une application d'authentification ajoutée au cours des dernières 24 heures** ne peut pas encore confirmer : tant qu'elle n'a pas un jour, Phaseo envoie le code par e-mail. Phaseo vous prévient aussi par e-mail chaque fois qu'une application d'authentification est ajoutée, pour que vous puissiez retirer celle que vous n'avez pas ajoutée.
+- **Sans application d'authentification**, Phaseo envoie un code par e-mail. Il expire au bout de 10 minutes et permet 5 essais.
+- **Une confirmation dure 10 minutes** dans cette session de navigateur : plusieurs changements à la suite ne demandent le code qu'une fois.
+
+## L'exiger pour tout l'espace de travail
+
+Le propriétaire de l'espace de travail peut choisir des actions pour tous les membres dans la même section. Les membres voient ces actions activées et verrouillées, avec **Exigé par votre espace de travail**. Seul le propriétaire peut modifier les choix de l'espace de travail.
+
+## Désactiver une protection
+
+Désactiver une protection demande aussi un code, pour que quelqu'un déjà présent dans votre session ne puisse pas la désactiver d'abord. Si Phaseo ne peut pas lire vos paramètres, il demande un code au lieu d'ignorer celui que vous avez choisi.
+
+## Recharge automatique
+
+La recharge automatique débite votre carte sans que personne ne soit là pour confirmer ; elle n'est donc pas facultative :
+
+- L'activer, ou modifier son montant, son seuil ou sa carte, nécessite la connexion en deux étapes et un code de votre application d'authentification (un code par e-mail tant que l'application a moins d'un jour).
+- La désactiver ne demande jamais de code.
+- `PATCH /v1/notifications/settings` peut seulement la désactiver. L'activer depuis l'API renvoie `403` avec `confirmation_required`.
+
+## Achats inhabituels
+
+Chaque achat de crédits depuis le tableau de bord est comparé à l'historique de votre propre compte : le montant par rapport aux achats précédents, le nombre d'achats du jour, une carte, une clé ou un membre ajoutés récemment, des changements récents de connexion, l'origine de la requête, le navigateur, une longue période d'inactivité et des signes d'automatisation. Un achat inhabituel demande un code, et un achat très inhabituel demande un code pour cet achat uniquement.
+
+Dans deux cas, l'achat est arrêté :
+
+- **Suspendu pour vérification.** Un achat très inhabituel juste après un changement d'adresse e-mail ou une réinitialisation du mot de passe, sur un compte sans application d'authentification, est suspendu. Un code par e-mail prouve peu de chose si quelqu'un d'autre a accès à la boîte de réception. Écrivez à support@phaseo.app pour le finaliser.
+- **Vérification indisponible.** Si la vérification ne peut pas avoir lieu, l'achat n'est pas débité. Réessayez dans un instant.
+
+## Ce qu'un code ne couvre pas
+
+Les clés de gestion et les applications qui utilisent Se connecter avec Phaseo agissent sans code, car la clé ou le jeton est lui-même l'identifiant. Conservez les [clés de gestion](../developers/management-api-keys.mdx) dans un gestionnaire de secrets et consultez les changements dans le [journal d'audit de l'espace de travail](./workspace-audit-log.mdx).
