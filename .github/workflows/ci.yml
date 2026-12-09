@@ -49,7 +49,7 @@ jobs:
                   standalone: true
 
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
                   package-manager-cache: false
@@ -91,7 +91,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: 24
                   registry-url: https://registry.npmjs.org
@@ -161,7 +161,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
                   registry-url: https://registry.npmjs.org
@@ -427,7 +427,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
                   registry-url: https://registry.npmjs.org
@@ -461,7 +461,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -534,7 +534,7 @@ jobs:
                   standalone: true
 
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: 24
 
@@ -561,7 +561,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -614,7 +614,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -689,7 +689,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -725,7 +725,7 @@ jobs:
                   standalone: true
 
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -757,7 +757,7 @@ jobs:
                   standalone: true
 
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -795,7 +795,7 @@ jobs:
 
             - name: Setup Ruby
               if: matrix.sdk == 'ruby'
-              uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+              uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
               with:
                   ruby-version: "4.0"
 
@@ -865,7 +865,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -927,13 +927,14 @@ jobs:
               if: steps.web-changes.outputs.deploy == 'true'
               shell: bash
               env:
-                  POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+                  # Set to 'true' once PostHog trusts this repository's OIDC token (hog ci setup).
+                  POSTHOG_SOURCE_MAPS_ENABLED: ${{ vars.POSTHOG_SOURCE_MAPS_ENABLED }}
               run: |
-                  if [ -n "$POSTHOG_CLI_API_KEY" ]; then
+                  if [ "$POSTHOG_SOURCE_MAPS_ENABLED" = "true" ]; then
                     echo "enabled=true" >> "$GITHUB_OUTPUT"
                   else
                     echo "enabled=false" >> "$GITHUB_OUTPUT"
-                    echo "::notice::Private PostHog source-map uploads are disabled: POSTHOG_CLI_API_KEY is not configured."
+                    echo "::notice::Private PostHog source-map uploads are disabled: the POSTHOG_SOURCE_MAPS_ENABLED variable is not 'true'."
                   fi
 
             # PUBLIC_* settings are inlined into the bundle at build time. The GitHub
@@ -1002,16 +1003,17 @@ jobs:
 
             - name: Upload private web source maps
               if: steps.web-changes.outputs.deploy == 'true' && steps.web-source-maps.outputs.enabled == 'true'
-              uses: PostHog/upload-source-maps@991172e085213c222c61d2ba6a0b9e57c81e5066 # v2
+              uses: PostHog/upload-source-maps@233e5123a47b709706e351dfd1a01f541e995ebd # v3.0.0
               with:
                   directory: apps/web/dist
                   project-id: '81404'
-                  api-key: ${{ secrets.POSTHOG_CLI_API_KEY }}
                   host: https://eu.posthog.com
                   release-name: phaseo-web
                   release-version: ${{ github.sha }}
                   delete-after-upload: 'true'
-                  cli-version: '0.19.3'
+                  # hog signs in with this job's OIDC token (needs id-token: write), so no PostHog key is stored.
+                  hog-version: '1.0.1'
+                  hog-sha256: b59a68bbd28a4e05f0ee9e482376534d6dbba922ee4d2b903d140a9ac8a6f6bb
 
             - name: Remove public source maps
               if: always() && steps.web-changes.outputs.deploy == 'true'
@@ -1209,18 +1211,8 @@ jobs:
             - name: Build GATEWAY_PROVIDER_KEYS
               if: matrix.target == 'api' || matrix.target == 'api-eu' || matrix.target == 'api-us'
               shell: bash
-              run: node apps/api/scripts/build-provider-key-bundle.mjs "$GITHUB_WORKSPACE/.provider-keys.env"
-
-            - name: Load SiliconFlow provider key from Infisical
-              if: matrix.target == 'api'
-              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
-              with:
-                  method: oidc
-                  identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
-                  project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
-                  env-slug: prod
-                  secret-path: /operations
-                  secret-name: SILICONFLOW_API_KEY
+              # The global Worker also bundles the keys that used to be its own secrets (provider-key-names.global.json).
+              run: node apps/api/scripts/build-provider-key-bundle.mjs "$GITHUB_WORKSPACE/.provider-keys.env" --target "${{ matrix.target == 'api' && 'global' || 'regional' }}"
 
             - name: Load global Cloudflare runtime token from Infisical
               if: matrix.target == 'api'
@@ -1243,17 +1235,6 @@ jobs:
                   env-slug: prod
                   secret-path: /operations
                   secret-name: CLOUDFLARE_ACCOUNT_ID
-
-            - name: Load global OpenRouter key from Infisical
-              if: matrix.target == 'api'
-              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
-              with:
-                  method: oidc
-                  identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
-                  project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
-                  env-slug: prod
-                  secret-path: /provider-keys
-                  secret-name: OPENROUTER_API_KEY
 
             - name: Load public model discovery webhook from Infisical
               if: matrix.target == 'api' || matrix.target == 'web-api'
@@ -1397,7 +1378,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
             - name: Restore lockfile (guard setup-node cache mutation)
@@ -1437,7 +1418,7 @@ jobs:
                   java-version: "17"
             - name: Setup Ruby
               if: matrix.sdk == 'ruby'
-              uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+              uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
               with:
                   ruby-version: "4.0"
             - name: Setup Rust
@@ -1483,7 +1464,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: 24
                   registry-url: https://registry.npmjs.org

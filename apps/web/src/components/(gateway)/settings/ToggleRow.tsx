@@ -8,6 +8,7 @@ export function ToggleRow(props: {
 	checked: boolean;
 	onCheckedChange: (checked: boolean) => void;
 	flat?: boolean;
+	disabled?: boolean;
 }) {
 	const id = useId();
 	const labelId = `${id}-label`;
@@ -16,6 +17,7 @@ export function ToggleRow(props: {
 		<Switch
 			checked={props.checked}
 			onCheckedChange={props.onCheckedChange}
+			disabled={props.disabled}
 			aria-labelledby={labelId}
 			aria-describedby={descriptionId}
 		/>

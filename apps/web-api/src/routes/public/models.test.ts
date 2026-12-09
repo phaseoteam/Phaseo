@@ -50,6 +50,8 @@ describe("progressive model catalogue", () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			if (String(input).includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify({ code: "57014", message: "canceling statement due to statement timeout" }), { status: 500 });
 			if (String(input).includes("v2_models?")) return new Response(JSON.stringify([{ model_slug: "public/model", name: "Public", status: "active" }]), { headers: { "content-range": "0-0/1" } });
+			// The BYOK-only lookup runs alongside the monitor enrichment.
+			if (String(input).includes("v2_providers?") || String(input).includes("v2_model_provider_routes?")) return new Response("[]");
 			throw new Error("Unexpected request");
 		}));
 		const response = await app.request("/api/_web/models?limit=10", {}, env);
@@ -71,6 +73,26 @@ describe("progressive model catalogue", () => {
 		expect(response.status).toBe(200);
 		expect(response.headers.get("cloudflare-cdn-cache-control")).toBe("public, max-age=300");
 		expect(await response.json()).toMatchObject({ gateway_data_complete: true, models: [{ model_id: "public/model" }] });
+	});
+	it("flags models that are callable only with the customer's own provider key", async () => {
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = new URL(String(input));
+			if (url.pathname.endsWith("/get_public_monitor_rows_payload")) return Response.json([]);
+			if (url.pathname.endsWith("/v2_models")) return new Response(JSON.stringify([
+				{ model_slug: "anthropic/claude-mythos-5.2", name: "Claude Mythos 5.2", status: "active" },
+				{ model_slug: "openai/daybreak-red-latest", name: "Daybreak Red", status: "active" },
+			]), { headers: { "content-range": "0-1/2" } });
+			if (url.pathname.endsWith("/v2_model_provider_routes")) {
+				return Response.json(url.searchParams.get("select") === "model_slug"
+					? [{ model_slug: "anthropic/claude-mythos-5.2" }]
+					: [{ model_slug: "anthropic/claude-mythos-5.2", provider_slug: "anthropic", credential_mode: "byok_only", status: "active", access_scope: "public" }]);
+			}
+			return Response.json([]);
+		}));
+		const response = await app.request("/api/_web/models?limit=10", {}, env);
+		const body = await response.json() as { models: Array<{ model_id: string; gateway_byok_only?: boolean }> };
+		expect(body.models.find((model) => model.model_id === "anthropic/claude-mythos-5.2")?.gateway_byok_only).toBe(true);
+		expect(body.models.find((model) => model.model_id === "openai/daybreak-red-latest")?.gateway_byok_only).toBeUndefined();
 	});
 	it("returns a usable catalogue and router card without querying usage", async () => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {

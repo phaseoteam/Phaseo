@@ -121,7 +121,7 @@ async function handlePost(request: Request) {
 
         const session = await stripe.checkout.sessions.create({
             mode: "setup",
-            payment_method_types: ["card", "link"],
+            allowed_payment_method_types: ["card", "link"],
             customer: customerId,
             success_url: returnUrl,
             cancel_url: returnUrl,

@@ -30,6 +30,8 @@ import { CompareView } from "./chat/CompareView";
 import { GuideRunNotices } from "./views/pullRequests/GuideRunNotices";
 import { useDiffColours } from "./lib/workspacePreferences";
 import { AppAnalytics } from "./lib/AppAnalytics";
+import { popoutThreadId, usePoppedOutThreads } from "./lib/threadWindows";
+import { PoppedOutThread, ThreadWindowShell } from "./shell/ThreadWindow";
 
 /** The app-wide commands behind the keyboard shortcuts (Settings → Keyboard shortcuts). */
 function useShortcuts() {
@@ -106,6 +108,7 @@ function Main() {
 
 function Page() {
 	const { selectedId, compareId, compareGroups, settings, scheduled, pullRequestsPage, issuesPage, inboxPage, usagePage, mode, codeView } = useWorkspace();
+	const poppedOut = usePoppedOutThreads();
 	if (settings) return <SettingsPage />;
 	if (inboxPage) return <Inbox />;
 	if (usagePage) return <Usage />;
@@ -116,6 +119,7 @@ function Page() {
 	const group = compareGroups.find(value => value.id === compareId);
 	if (group) return <CompareView key={group.id} group={group} />;
 	// One ChatView across chats: its task cache and composer editor survive switching, so nothing flickers.
+	if (selectedId && poppedOut.has(selectedId)) return <PoppedOutThread id={selectedId} />;
 	if (selectedId) return <ChatView id={selectedId} />;
 	return <NewChat />;
 }
@@ -155,5 +159,5 @@ function Shell() {
 export function App() {
 	useAppTheme();
 	useDiffColours();
-	return <WorkspaceProvider><Shell /></WorkspaceProvider>;
+	return <WorkspaceProvider>{popoutThreadId ? <ThreadWindowShell id={popoutThreadId} errorBanner={<ErrorBanner />} /> : <Shell />}</WorkspaceProvider>;
 }

@@ -21,6 +21,8 @@ export async function startPromptHttpFixture(calls, control, pixels) {
    if (request.method !== "POST") throw Error("Unexpected prompt fixture method.");
    let raw = ""; for await (const chunk of request) { raw += chunk; if (raw.length > 1000000) throw Error("Prompt fixture request too large."); }
    const rpc = JSON.parse(raw);
+   // A 2025 server refuses the 2026-07-28 probe that arrives before any session, so the client falls back to initialize.
+   if (rpc.method === "server/discover" && !sessionId) { response.writeHead(400, { "content-type": "application/json" }); response.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Bad Request: No valid session ID provided" } })); return; }
    let owner = sessionId, active = session;
    if (rpc.method === "initialize") { owner = randomUUID(); active = { name, pending: new Map() }; sessions.set(owner, active); }
    else if (!active || active.name !== name) {

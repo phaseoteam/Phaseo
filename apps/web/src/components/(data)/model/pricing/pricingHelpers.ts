@@ -1096,6 +1096,63 @@ export function buildProviderSections(
     }
     const entries: RuleEntry[] = [];
     const upcomingChanges: UpcomingPricingChange[] = [];
+    const buildUpcomingChange = (
+        upcomingRule: any,
+        currentRules: any[],
+    ): { change: UpcomingPricingChange; unchanged: boolean } | null => {
+        if (!upcomingRule.effective_from) return null;
+        const endpoint = endpointForRule(upcomingRule);
+        const { sectionKey, title, subtitle } = buildUpcomingChangeLabels(upcomingRule, endpoint);
+        const nextPriceRaw = resolvePricingMeterPrice(upcomingRule, pricingTimeUtc, now).pricePerUnit;
+        if (!Number.isFinite(nextPriceRaw)) return null;
+        const exactCurrentCandidate = [...currentRules].sort(sortByPriorityAndFromDesc)[0];
+        const signatureCurrentPool = currentRulesBySignature.get(ruleSignature(upcomingRule)) ?? [];
+        const coverageCurrentCandidate = signatureCurrentPool
+            .filter((candidate) => ruleMatchCovers(candidate, upcomingRule))
+            .sort(sortByPriorityAndFromDesc)[0];
+        const currentCandidate = exactCurrentCandidate ?? coverageCurrentCandidate;
+        const currentPriceRaw = currentCandidate
+            ? resolvePricingMeterPrice(currentCandidate, pricingTimeUtc, now).pricePerUnit
+            : Number.NaN;
+        const currentPrice = Number.isFinite(currentPriceRaw) ? currentPriceRaw : null;
+        let trend: UpcomingPricingChange["trend"] = null;
+        if (currentPrice != null) {
+            if (nextPriceRaw > currentPrice) trend = "up";
+            else if (nextPriceRaw < currentPrice) trend = "down";
+            else trend = "flat";
+        }
+        // A flat price now can still hide a change in another time window, so
+        // only treat the rule as unchanged when the whole schedule matches.
+        // Window prices may be stored as numbers or strings. A missing price
+        // (window ignored) must stay different from 0 (window free).
+        const scheduleKey = (rule: any) =>
+            JSON.stringify(
+                (Array.isArray(rule?.time_windows) ? rule.time_windows : []).map((window: any) => ({
+                    ...window,
+                    price_per_unit: window?.price_per_unit == null ? null : Number(window.price_per_unit),
+                })),
+            );
+        const unchanged =
+            trend === "flat" &&
+            Number(upcomingRule.price_per_unit) === Number(currentCandidate?.price_per_unit) &&
+            JSON.stringify(upcomingRule.match ?? []) === JSON.stringify(currentCandidate?.match ?? []) &&
+            scheduleKey(upcomingRule) === scheduleKey(currentCandidate);
+        const change: UpcomingPricingChange = {
+            sectionKey,
+            title,
+            subtitle,
+            price: nextPriceRaw,
+            currentPrice,
+            unitLabel: unitLabel(
+                classifyMeterWithEndpoint(upcomingRule.meter || "", upcomingRule.unit || "", endpoint).unit,
+                upcomingRule.unit_size ?? 1,
+            ),
+            effectiveFrom: upcomingRule.effective_from,
+            endpoint,
+            trend,
+        };
+        return { change, unchanged };
+    };
     for (const [groupKey, group] of grouped) {
         const currentRules = group.filter(isCurrentRule);
         const upcomingRules = group
@@ -1112,54 +1169,28 @@ export function buildProviderSections(
             });
         const nextUpcoming = upcomingRules[0];
 
-        if (nextUpcoming?.effective_from) {
-            const { sectionKey, title, subtitle } = buildUpcomingChangeLabels(
-                nextUpcoming,
-                endpointForRule(nextUpcoming),
-            );
-            const nextPriceRaw = resolvePricingMeterPrice(
-                nextUpcoming,
-                pricingTimeUtc,
-                now,
-            ).pricePerUnit;
-            const nextPrice = Number.isFinite(nextPriceRaw) ? nextPriceRaw : null;
-            const exactCurrentCandidate = [...currentRules].sort(sortByPriorityAndFromDesc)[0];
-            const signatureCurrentPool =
-                currentRulesBySignature.get(ruleSignature(nextUpcoming)) ?? [];
-            const coverageCurrentCandidate = signatureCurrentPool
-                .filter((candidate) => ruleMatchCovers(candidate, nextUpcoming))
-                .sort(sortByPriorityAndFromDesc)[0];
-            const currentCandidate = exactCurrentCandidate ?? coverageCurrentCandidate;
-            const currentPriceRaw = currentCandidate
-                ? resolvePricingMeterPrice(currentCandidate, pricingTimeUtc, now).pricePerUnit
-                : Number.NaN;
-            const currentPrice = Number.isFinite(currentPriceRaw) ? currentPriceRaw : null;
-            let trend: UpcomingPricingChange["trend"] = null;
-            if (nextPrice != null && currentPrice != null) {
-                if (nextPrice > currentPrice) trend = "up";
-                else if (nextPrice < currentPrice) trend = "down";
-                else trend = "flat";
-            }
-            if (nextPrice != null) {
-                upcomingChanges.push({
-                    sectionKey,
-                    title,
-                    subtitle,
-                    price: nextPrice,
-                    currentPrice,
-                    unitLabel: unitLabel(
-                        classifyMeterWithEndpoint(
-                            nextUpcoming.meter || "",
-                            nextUpcoming.unit || "",
-                            endpointForRule(nextUpcoming),
-                        ).unit,
-                        nextUpcoming.unit_size ?? 1,
-                    ),
-                    effectiveFrom: nextUpcoming.effective_from,
-                    endpoint: endpointForRule(nextUpcoming),
-                    trend,
-                });
-            }
+        // Show the first scheduled rule that actually changes the price. A
+        // later version that repeats today's price is not an upcoming change.
+        // Rules are sorted by start time, then priority. Skip a rule that an
+        // earlier scheduled rule still outranks when it starts, because it
+        // never takes effect then.
+        const checked: any[] = [];
+        for (const upcomingRule of upcomingRules) {
+            const startMs = toMs(upcomingRule.effective_from) ?? Infinity;
+            const outranked = checked.some((earlier) => {
+                const earlierStart = toMs(earlier.effective_from) ?? Infinity;
+                const earlierEnd = toMs(earlier.effective_to) ?? Infinity;
+                if (earlierEnd <= startMs) return false;
+                return earlierStart === startMs
+                    ? earlier.priority >= upcomingRule.priority
+                    : earlier.priority > upcomingRule.priority;
+            });
+            checked.push(upcomingRule);
+            if (outranked) continue;
+            const result = buildUpcomingChange(upcomingRule, currentRules);
+            if (!result || result.unchanged) continue;
+            upcomingChanges.push(result.change);
+            break;
         }
 
         if (!currentRules.length) continue;

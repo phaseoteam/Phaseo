@@ -22,6 +22,7 @@ CREATE TABLE "public"."provider_catalog_route_candidates" (
   "promoted_at"          timestamp with time zone,
   "created_at"           timestamp with time zone NOT NULL DEFAULT now(),
   "updated_at"           timestamp with time zone NOT NULL DEFAULT now(),
+  "routing_signals"      jsonb                    NOT NULL DEFAULT '{}'::jsonb,
   CONSTRAINT "provider_catalog_route_candidates_availability_check"
     CHECK ((availability = ANY (ARRAY['ready'::text, 'not_ready'::text, 'degraded'::text, 'deprecated'::text, 'retired'::text]))),
   CONSTRAINT "provider_catalog_route_candidates_pkey" PRIMARY KEY (run_id, submitted_model_slug),
@@ -56,3 +57,5 @@ REVOKE ALL ON TABLE "public"."provider_catalog_route_candidates" FROM "service_r
 GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE "public"."provider_catalog_route_candidates" TO "service_role";
 
 REVOKE ALL ON TABLE "public"."provider_catalog_route_candidates" FROM "anon", "authenticated";
+
+COMMENT ON COLUMN "public"."provider_catalog_route_candidates"."routing_signals" IS 'Routing-rank hints from the sync worker, such as nativeInference by upstream model ID. Never used for data policy.';

@@ -299,6 +299,8 @@
 		"cardView": "Vista de tarjetas",
 		"lifecycleEndOfLife": "Fin de vida útil",
 		"lifecycleDeprecated": "Obsoleto",
+		"byokOnly": "Solo BYOK",
+		"byokOnlyTitle": "Acceso limitado. Úsalo en Phaseo con tu propia clave del proveedor.",
 		"tableView": "Vista de tabla",
 		"searchPlaceholder": "Buscar modelos...",
 		"allModels": "Todos los modelos",
@@ -526,6 +528,8 @@
 				"previewDescription": "Este modelo se ha publicado como vista previa. Su disponibilidad, comportamiento y precio pueden cambiar antes de su disponibilidad general.",
 				"limitedAccessTitle": "Modelo de acceso limitado",
 				"limitedAccessDescription": "Se sabe que este modelo existe, pero solo pueden acceder a él determinados clientes, socios de confianza o programas de vista previa privados. No está disponible de forma general mediante rutas públicas.",
+				"byokOnlyTitle": "Acceso limitado, disponible con tu propia clave",
+				"byokOnlyDescription": "El desarrollador limita este modelo a organizaciones aprobadas. Si tu organización está aprobada, puedes usarlo en Phaseo con tu propia clave del proveedor. <link>Añadir una clave del proveedor</link>",
 				"deprecatedTitle": "Modelo obsoleto",
 				"deprecatedDescription": "Este modelo se ha marcado como obsoleto y probablemente se retirará pronto. Si lo usas, te recomendamos cambiar a un modelo más reciente.",
 				"retiredTitle": "Modelo retirado",
@@ -1519,6 +1523,7 @@
 			"zeroDataRetention": "Retención cero de datos",
 			"policyTiers": {
 				"private": "Privado",
+				"safety": "Retención por seguridad",
 				"logs": "Registra datos",
 				"trains": "Entrena con datos",
 				"mixed": "Varía según la asignación",
@@ -1526,6 +1531,7 @@
 			},
 			"policySummaries": {
 				"private": "No consta que esta ruta entrene con los datos del proveedor ni almacene las solicitudes de forma persistente.",
+				"safety": "El proveedor conserva los prompts solo para controles de seguridad y abuso, durante un tiempo limitado, y no entrena con ellos.",
 				"logs": "El proveedor puede conservar solicitudes o registros, pero no consta que los use para entrenar.",
 				"trains": "El proveedor puede usar las solicitudes o respuestas para entrenar o mejorar modelos.",
 				"mixed": "La política de datos varía según la asignación de proveedor y modelo.",
@@ -1780,6 +1786,7 @@
 		"sortMostFreeModels": "Más modelos gratuitos",
 		"sortNameAscending": "Nombre (A–Z)",
 		"dataPolicyPrivate": "Privado",
+		"dataPolicySafety": "Retención por seguridad",
 		"dataPolicyLogs": "Registros",
 		"dataPolicyTrains": "Entrena con los datos",
 		"yes": "Sí",
@@ -3700,6 +3707,7 @@
 			"maybe": "Probable",
 			"unknown": "Sin verificar"
 		},
+		"uncheckedPolicyNote": "Phaseo aún no ha revisado esta política, así que esta ruta se omite cuando hay cualquier ajuste de privacidad activado.",
 		"contract": {
 			"none": "Ninguno indicado",
 			"customer": "Acuerdo con el cliente",

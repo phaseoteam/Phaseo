@@ -20427,6 +20427,14 @@ components:
         privacy_zdr_only:
           type: boolean
           nullable: true
+        privacy_enable_safety_retention:
+          type: boolean
+          nullable: true
+          description: ما إذا كان يمكن استخدام المسارات التي يحتفظ مزودها بالمطالبات فقط لفحوصات إساءة الاستخدام والسلامة لمدة محددة ولا يدرّب عليها أبدًا (مستوى سياسة البيانات `safety`). القيمة الافتراضية true. إيقاف تسجيل المطالبات لا يستبعد هذه المسارات؛ هذا الإعداد هو ما يستبعدها.
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          nullable: true
+          description: عندما تشترط مساحة العمل أو ضابط حماية عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح. الطلب الذي يضبط `provider.require_zero_data_retention` بنفسه يحصل دائمًا على مسارات عدم الاحتفاظ بالبيانات فقط.
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20500,6 +20508,12 @@ components:
           type: boolean
         privacy_zdr_only:
           type: boolean
+        privacy_enable_safety_retention:
+          type: boolean
+          description: ما إذا كان يمكن استخدام المسارات التي يحتفظ مزودها بالمطالبات فقط لفحوصات إساءة الاستخدام والسلامة لمدة محددة ولا يدرّب عليها أبدًا (مستوى سياسة البيانات `safety`). القيمة الافتراضية true. إيقاف تسجيل المطالبات لا يستبعد هذه المسارات؛ هذا الإعداد هو ما يستبعدها. التطبيقات التي تسجّل الدخول عبر Phaseo يمكنها ضبطه على false فقط.
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          description: عندما تشترط مساحة العمل أو ضابط حماية عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح. الطلب الذي يضبط `provider.require_zero_data_retention` بنفسه يحصل دائمًا على مسارات عدم الاحتفاظ بالبيانات فقط. التطبيقات التي تسجّل الدخول عبر Phaseo يمكنها ضبطه على false فقط.
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -27432,6 +27446,12 @@ components:
         privacyZdrOnly:
           type: boolean
           nullable: true
+        privacyEnableSafetyRetention:
+          type: boolean
+          description: ما إذا كان يمكن استخدام المسارات التي يحتفظ مزودها بالمطالبات فقط لفحوصات إساءة الاستخدام والسلامة لمدة محددة ولا يدرّب عليها أبدًا (مستوى سياسة البيانات `safety`). القيمة الافتراضية true. إيقاف تسجيل المطالبات لا يستبعد هذه المسارات؛ هذا الإعداد هو ما يستبعدها.
+        privacyZdrAllowSafetyRetention:
+          type: boolean
+          description: عندما تشترط مساحة العمل أو ضابط حماية عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح. الطلب الذي يضبط `provider.require_zero_data_retention` بنفسه يحصل دائمًا على مسارات عدم الاحتفاظ بالبيانات فقط.
         providerRestrictionMode:
           type: string
           enum:
@@ -27519,6 +27539,14 @@ components:
         privacy_zdr_only:
           type: boolean
           nullable: true
+        privacy_enable_safety_retention:
+          type: boolean
+          nullable: true
+          description: ما إذا كان يمكن استخدام المسارات التي يحتفظ مزودها بالمطالبات فقط لفحوصات إساءة الاستخدام والسلامة لمدة محددة ولا يدرّب عليها أبدًا (مستوى سياسة البيانات `safety`). القيمة الافتراضية true. إيقاف تسجيل المطالبات لا يستبعد هذه المسارات؛ هذا الإعداد هو ما يستبعدها.
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          nullable: true
+          description: عندما تشترط مساحة العمل أو ضابط حماية عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح. الطلب الذي يضبط `provider.require_zero_data_retention` بنفسه يحصل دائمًا على مسارات عدم الاحتفاظ بالبيانات فقط.
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27630,6 +27658,14 @@ components:
             privacy_zdr_only:
               type: boolean
               nullable: true
+            privacy_enable_safety_retention:
+              type: boolean
+              nullable: true
+              description: ما إذا كان يمكن استخدام المسارات التي يحتفظ مزودها بالمطالبات فقط لفحوصات إساءة الاستخدام والسلامة لمدة محددة ولا يدرّب عليها أبدًا (مستوى سياسة البيانات `safety`). القيمة الافتراضية true. إيقاف تسجيل المطالبات لا يستبعد هذه المسارات؛ هذا الإعداد هو ما يستبعدها.
+            privacy_zdr_allow_safety_retention:
+              type: boolean
+              nullable: true
+              description: عندما تشترط مساحة العمل أو ضابط حماية عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح. الطلب الذي يضبط `provider.require_zero_data_retention` بنفسه يحصل دائمًا على مسارات عدم الاحتفاظ بالبيانات فقط.
             provider_restriction_mode:
               type: string
               nullable: true

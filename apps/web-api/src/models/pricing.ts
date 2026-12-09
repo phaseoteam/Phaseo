@@ -1,3 +1,4 @@
+import { digestValidatedPayload } from "@/cache/digestPayload";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { STEALTH_PROVIDER_DISPLAY_NAME, STEALTH_PROVIDER_ID } from "@/models/provider-identity";
@@ -50,6 +51,32 @@ function uniqueModelVariants(modelIds: string[]): string[] {
 }
 
 /**
+ * Public pricing sources, shared until the models' routes, SKUs, meters, capabilities or
+ * providers change. A model's sources are ~100–300 kB across five reads, and crawls of the
+ * pricing history and compare pages repeated them ~15k times a day.
+ *
+ * The shared copy keeps every SKU, including expired ones, so it does not depend on the time it
+ * was built; expired prices are dropped here on each read, exactly as fetchModelPricingSources
+ * would. Callers with a time window filter their own rules.
+ */
+export async function sharedModelPricingSources(
+	env: Env,
+	modelIds: string[],
+	includeInternal = false,
+	includeExpiredPricing = false,
+): Promise<ModelPricingSource> {
+	const sources = await digestValidatedPayload(env, "model_pricing_sources",
+		{ model_slugs: uniqueModelVariants(modelIds), include_internal: includeInternal },
+		() => fetchModelPricingSources(env, modelIds, includeInternal, true));
+	if (includeExpiredPricing) return sources;
+	const now = Date.now();
+	return {
+		...sources,
+		pricingRows: sources.pricingRows.filter((row) => !row.effective_to || !(now >= Date.parse(String(row.effective_to)))),
+	};
+}
+
+/**
  * Loads pricing sources for one or more canonical models with a fixed number of
  * database round trips. The caller can then compose each model independently
  * without repeating provider, capability, and rule queries per model.
@@ -73,25 +100,34 @@ export async function fetchModelPricingSources(
 	).map(publicPricingRouteIdentity);
 	const routeIds = routes.map((row) => id(row.provider_model_id)).filter(Boolean);
 	const providerIds = [...new Set(routes.map((row) => id(row.provider_slug)).filter(Boolean))];
-	let skusQuery = client.from("v2_pricing_skus")
-		.select("sku_id,provider_model_id,service_tier_slug,operation,status,currency,effective_from,effective_to,metadata")
-		.in("provider_model_id", routeIds);
-	if (pricingWindow) {
-		skusQuery = skusQuery
-			.lte("effective_from", new Date(pricingWindow.endMs).toISOString())
-			.or(`effective_to.is.null,effective_to.gte.${new Date(pricingWindow.startMs).toISOString()}`);
-	}
+	// SKUs and meters keep their history, so a model can pass PostgREST's 1,000-row response cap.
+	const skusQuery = () => readAllPages<Row>((from, to) => {
+		let query = client.from("v2_pricing_skus")
+			.select("sku_id,provider_model_id,service_tier_slug,operation,status,currency,effective_from,effective_to,metadata")
+			.in("provider_model_id", routeIds);
+		if (pricingWindow) {
+			query = query
+				.lte("effective_from", new Date(pricingWindow.endMs).toISOString())
+				.or(`effective_to.is.null,effective_to.gte.${new Date(pricingWindow.startMs).toISOString()}`);
+		}
+		return query.order("sku_id", { ascending: true }).range(from, to);
+	});
 	const [capabilitiesResult, providersResult, skusResult] = await Promise.all([
 		routeIds.length ? client.from("v2_effective_route_capabilities").select("provider_model_id,capability_id,params,max_input_tokens,max_output_tokens,status,effective_from,effective_to,metadata").in("provider_model_id", routeIds) : Promise.resolve({ data: [], error: null }),
 		providerIds.length ? client.from("v2_providers").select("provider_slug,name,provider_family_slug,offer_label,offer_scope,country_code,status,routing_enabled,residency_mode,default_execution_regions,default_data_regions,zero_data_retention,data_retention_days,prompt_training_policy,data_policy_tier,data_policy_confidence,data_policy_contract_mode,metadata").in("provider_slug", providerIds) : Promise.resolve({ data: [], error: null }),
-		routeIds.length ? skusQuery : Promise.resolve({ data: [], error: null }),
+		routeIds.length ? skusQuery() : Promise.resolve({ data: [], error: null }),
 	]);
 	for (const result of [capabilitiesResult, providersResult, skusResult]) if (result.error) throw result.error;
 	const skuIds = (skusResult.data ?? []).map((row) => id(row.sku_id)).filter(Boolean);
-	const metersResult = skuIds.length
-		? await client.from("v2_pricing_sku_meters").select("sku_meter_id,sku_id,meter_key,modality,direction,unit,unit_quantity,price_nanos,display_label,display_unit,meter_order,metadata").in("sku_id", skuIds).eq("billable", true)
-		: { data: [], error: null };
-	if (metersResult.error) throw metersResult.error;
+	const meterChunks = await Promise.all(Array.from({ length: Math.ceil(skuIds.length / SKU_ID_CHUNK) }, (_, index) =>
+		readAllPages<Row>((from, to) => client.from("v2_pricing_sku_meters")
+			.select("sku_meter_id,sku_id,meter_key,modality,direction,unit,unit_quantity,price_nanos,display_label,display_unit,meter_order,metadata")
+			.in("sku_id", skuIds.slice(index * SKU_ID_CHUNK, (index + 1) * SKU_ID_CHUNK))
+			.eq("billable", true)
+			.order("sku_meter_id", { ascending: true })
+			.range(from, to))));
+	for (const chunk of meterChunks) if (chunk.error) throw chunk.error;
+	const metersResult = { data: meterChunks.flatMap((chunk) => chunk.data) };
 	const providerMap = new Map((providersResult.data ?? []).map((row) => [id(row.provider_slug), row as Row]));
 	const capabilitiesByRoute = new Map<string, Row[]>();
 	for (const capability of capabilitiesResult.data ?? []) {
@@ -212,6 +248,21 @@ export async function fetchModelPricingSources(
 		}];
 	});
 	return { providerRows, pricingRows };
+}
+
+const PAGE_SIZE = 1000;
+/** SKU ids per meter request, keeping the PostgREST URL short. */
+const SKU_ID_CHUNK = 200;
+
+/** Every row of an ordered query, page by page, as one { data, error } result. */
+async function readAllPages<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<{ data: T[]; error: unknown }> {
+	const rows: T[] = [];
+	for (let from = 0; ; from += PAGE_SIZE) {
+		const { data, error } = await page(from, from + PAGE_SIZE - 1);
+		if (error) return { data: rows, error };
+		rows.push(...((data ?? []) as T[]));
+		if ((data?.length ?? 0) < PAGE_SIZE) return { data: rows, error: null };
+	}
 }
 
 function id(value: unknown): string {

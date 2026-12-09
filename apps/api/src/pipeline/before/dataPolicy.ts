@@ -57,7 +57,7 @@ function parseCapabilityOverride(params: Record<string, any> | null | undefined)
     if (raw.catalogManaged === true && (typeof raw.validUntil !== "string" || !Number.isFinite(Date.parse(raw.validUntil)) || Date.parse(raw.validUntil) <= Date.now())) {
         return { tier: "unknown", confidence: "unknown", zdrEligibility: "ineligible", retentionMode: "unknown", retentionDays: null, reason: "Catalog policy expired." };
     }
-    const tier = ["unknown", "private", "logs", "trains"].includes(String(raw.tier))
+    const tier = ["unknown", "private", "safety", "logs", "trains"].includes(String(raw.tier))
         ? raw.tier as EffectiveDataPolicy["tier"]
         : undefined;
     const confidence = ["unknown", "confirmed", "maybe"].includes(String(raw.confidence))

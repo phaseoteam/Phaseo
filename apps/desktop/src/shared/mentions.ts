@@ -13,7 +13,14 @@ export { MENTION_KINDS, mentionPlainText, mentionToken, parseMentions, type Ment
 export const chatDragType = "application/x-phaseo-chat";
 
 /**
- * What a draft sends: files become `@path` for the agent to open, chats keep their token (the agent
+ * A path as the agent reads it after `@`: in double quotes when it has whitespace (`@"C:\My file.pdf"`), so it is one path.
+ * Nothing inside is escaped: backslashes are Windows separators the agent must see as they are, and a path that itself
+ * holds a double quote (never on Windows) is sent as it is rather than half-escaped.
+ */
+const quotedPath = (path: string) => /\s/.test(path) && !path.includes('"') ? `"${path}"` : path;
+
+/**
+ * What a draft sends: files become `@path` (quoted when the path has spaces) for the agent to open, chats keep their token (the agent
  * gets the id; the message shows a chip) and are listed as references, attachments become ids. A pull request or issue becomes a
  * Markdown link to it by number, which the message shows as a link, and is listed in `githubReferences` so the agent gets its context.
  */
@@ -21,8 +28,8 @@ export function composeMessage(draft: string) {
 	const threadReferences: string[] = [], githubReferences: string[] = [], attachments: string[] = [], images: string[] = [];
 	const text = parseMentions(draft).map(segment => {
 		if (typeof segment === "string") return segment;
-		if (segment.kind === "file") return `@${segment.ref}`;
-		if (segment.kind === "folder") return `@${segment.ref}/`;
+		if (segment.kind === "file") return `@${quotedPath(segment.ref)}`;
+		if (segment.kind === "folder") return `@${quotedPath(`${segment.ref}/`)}`;
 		if (segment.kind === "chat") { if (!threadReferences.includes(segment.ref)) threadReferences.push(segment.ref); return mentionToken(segment); }
 		if (segment.kind === "pull-request" || segment.kind === "issue") {
 			if (!/^https:\/\/github\.com\//.test(segment.ref)) return segment.label;

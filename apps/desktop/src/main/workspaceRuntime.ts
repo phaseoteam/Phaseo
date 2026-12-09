@@ -6,6 +6,7 @@ import type { InstructionDocument } from "../shared/instructions";
 import { completeChat, generateTitle } from "./chatTitles";
 import { mentionPlainText } from "../shared/mentions";
 import { randomUUID } from "node:crypto";
+import { homedir } from "node:os";
 import { autoSettleAt } from "../shared/threadLifecycle";
 import { addUsage, formatSpend, isPhaseoUsageId } from "../shared/usageAmounts";
 import { usageKind } from "../shared/usageLedger";
@@ -50,6 +51,8 @@ import { McpOAuth } from "./mcpOAuth";
 import { PhaseoAdapter } from "./phaseoAdapter";
 import { PhaseoCodingAdapter, type PhaseoExtras } from "./phaseoCodingAdapter";
 import { closePhaseoMcpConnection } from "./phaseoMcp";
+import { prepareAgentMcpServers } from "./agentMcpServers";
+import type { AgentMcpServer } from "../shared/agentMcp";
 import { OpenCodeAdapter } from "./openCodeAdapter";
 import { AcpAdapter } from "./acpAdapter";
 import { PiAdapter } from "./piAdapter";
@@ -64,7 +67,7 @@ import { CursorAdapter } from "./cursorAdapter";
 import type { ImportedConversation } from "./taskImport";
 import { finalResponse, retiredHarnesses, retiredHarnessNotice, type Attachment } from "../shared/workspace";
 import { feedFences, type FenceState } from "./markdownFences";
-import { chatMcpConnections, mcpInScope, supportsSavedMcp, type McpCommand, type McpConnection, type McpOAuthStatus } from "../shared/mcp";
+import { chatMcpConnections, mcpInScope, supportsSavedMcp, validateMcpCommand, type McpCommand, type McpConnection, type McpOAuthStatus } from "../shared/mcp";
 import type { TerminalAuthentication, TerminalAuthRequest } from "./terminalAuth";
 import { checkoutSubmodules, createGitWorktree, ownedWorktreeRoots, removeGitWorktree, worktreeRoot } from "./gitWorktrees";
 import { captureCheckpoint, checkpointChanges, restoreCheckpoint } from "./gitCheckpoints";
@@ -1149,9 +1152,27 @@ export class WorkspaceRuntime {
 			if (current?.transport === "http" && current.url === connection.url && current.oauth?.status === connection.oauth?.status && (this.mcpRevisions.get(connection.id) ?? 0) === revision) this.setMcpSignIn(connection.id, status);
 		}));
 	}
+	/** Where other agents' config files are looked for; tests point it at a fixture home. */
+	agentMcpLookup: { home: string; env: NodeJS.ProcessEnv } = { home: homedir(), env: process.env };
+	private prepareAgentMcp() {
+		const projects = this.store.getOverview().projects.filter(project => !project.archived && !project.worktree && !project.triage);
+		return prepareAgentMcpServers({ ...this.agentMcpLookup, platform: process.platform, projects }, this.store.getMcpConnections());
+	}
+	/** MCP servers other agents on this computer are set up with, for Settings to offer; names only, never values. */
+	async agentMcpServers(): Promise<AgentMcpServer[]> { return (await this.prepareAgentMcp()).map(entry => entry.server); }
 	async mcp(command: McpCommand): Promise<WorkspaceOverview> {
 		if (this.closing) throw new Error("The workspace is shutting down.");
 		if (command.type === "check") { await this.checkMcp(this.store.getMcpConnections()); return this.store.getOverview(); }
+		if (command.type === "import") {
+			// The config files are read again here, so the values never pass through a window.
+			const entry = (await this.prepareAgentMcp()).find(value => value.server.key === command.key);
+			if (!entry) throw new Error("That server is no longer in the agent's settings.");
+			if (entry.server.added) throw new Error(`${entry.server.name} is already in your servers.`);
+			if (entry.server.problem) throw new Error(entry.server.problem);
+			const { found } = entry, common = { id: randomUUID(), name: found.name.trim().slice(0, 100), ...(found.projectId ? { projectId: found.projectId } : {}), enabled: !found.disabled && !found.missing.length };
+			if (found.transport === "stdio") return this.mcp(validateMcpCommand({ type: "save", connection: { ...common, transport: "stdio", executable: found.executable!, arguments: found.args, ...(Object.keys(found.env).length ? { secretEnvironment: Object.keys(found.env) } : {}) }, ...(Object.keys(found.env).length ? { environment: found.env } : {}) }));
+			return this.mcp(validateMcpCommand({ type: "save", connection: { ...common, transport: "http", url: found.url, ...(Object.keys(found.headers).length ? { secretHeaders: Object.keys(found.headers) } : {}) }, ...(Object.keys(found.headers).length ? { headers: found.headers } : {}) }));
+		}
 		if (command.type !== "save") {
 			const target = this.store.getMcpConnections().find(value => value.id === command.id);
 			if (!target || target.transport !== "http") throw new Error("This MCP server no longer exists.");
@@ -1166,10 +1187,12 @@ export class WorkspaceRuntime {
 		if (connection.projectId && !workspace.projects.some(project => project.id === connection.projectId)) throw new Error("Project no longer exists.");
 		if (!previous && workspace.mcpConnections.length >= 100) throw new Error("The workspace supports up to 100 MCP connections.");
 		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "antigravity"].includes(task.harness) && ((!connection.projectId || task.projectId === connection.projectId) || (previous && (!previous.projectId || task.projectId === previous.projectId))))) throw new Error("Stop affected tasks before changing their MCP connections.");
-		const saved = () => this.store.getMcpConnections().find(value => value.id === connection.id);
-		const withHeaders = await this.mcpHeaders.save(connection, command.headers, saved());
+		const saved = () => this.store.getMcpConnections().find(value => value.id === connection.id), before = saved();
+		const withHeaders = await this.mcpHeaders.save(connection, connection.transport === "http" ? command.headers : command.environment, before);
 		const stored = await this.mcpOAuth.save(withHeaders, command.clientSecret, saved());
 		this.store.saveMcp(stored);
+		// Only now that the new row is stored do the values it replaced go.
+		this.mcpHeaders.forget(before, stored);
 		// The next check (Settings asks after a save) asks this server again whether it needs a sign-in.
 		this.mcpChecks.delete(stored.id); this.mcpRevisions.set(stored.id, (this.mcpRevisions.get(stored.id) ?? 0) + 1);
 		// Servers kept warm between turns would otherwise outlive the settings that started them.
@@ -1236,7 +1259,7 @@ export class WorkspaceRuntime {
 		if (this.closing) throw new Error("The workspace is shutting down.");
 		if (command.type === "delete-task") return this.deleteTask(command.id, command.onlyIfUnused === true);
 		if (command.type === "side-chat") {
-			const side = this.store.createSideChat(command.id, command.text);
+			const side = this.store.createSideChat(command.id, command.text, command.title);
 			this.broadcast(); if (side.queue.length) this.start(side.id);
 			return this.store.getOverview();
 		}
@@ -1251,6 +1274,9 @@ export class WorkspaceRuntime {
 		if (command.type === "move-task-project") return this.moveTaskProject(command.id, command.projectId);
 		const firstMessage = command.type === "send" && this.store.getTask(command.id).title === "New task";
 		if (command.type === "reorder") { this.store.reorder(command.ids); this.broadcast(); return this.store.getOverview(); }
+		if (command.type === "set-group" || command.type === "rename-group" || command.type === "ungroup") { this.store.changeGroups(command, this.store.getPreferences().threadGroups); this.broadcast(); return this.store.getOverview(); }
+		// The person's own fork joins its source's group (Thread groups); agents' forks go through the thread tools.
+		if (command.type === "fork") { this.store.forkTask(command); this.broadcast(); return this.store.getOverview(); }
 		if (command.type === "organize-project") {
 			const project = this.store.getProjects().find(value => value.id === command.id);
 			if (!project || project.worktree) throw new Error("Choose a project, not a worktree.");

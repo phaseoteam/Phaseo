@@ -81,6 +81,7 @@ import {
 import {
 	AUTO_ROUTER_RESIDENCY_REJECTION,
 	autoRouterNeedsZeroDataRetention,
+	autoRouterZdrAllowsSafetyRetention,
 	autoRouterResidencyRequirement,
 	autoRouterUnmetResidency,
 	buildAutoRouterCandidateEvidence,
@@ -148,9 +149,11 @@ function requiredExecutionParams(endpoint: Endpoint): string[] {
  */
 function applyWorkspacePrivacyRoutingDefaults(
     body: any,
-    workspacePolicy: Pick<WorkspacePolicy, "privacyZdrOnly"> | null | undefined,
+    workspacePolicy: Pick<WorkspacePolicy, "privacyZdrOnly" | "privacyZdrAllowSafetyRetention"> | null | undefined,
 ): any {
-    if (!workspacePolicy?.privacyZdrOnly) return body;
+    // A workspace that allows safety retention under ZDR is enforced by applyWorkspacePolicy alone,
+    // which lets confirmed safety-retention routes through; a request-level ZDR flag would drop them.
+    if (!workspacePolicy?.privacyZdrOnly || workspacePolicy.privacyZdrAllowSafetyRetention === true) return body;
     return {
         ...body,
         routing: {
@@ -163,6 +166,28 @@ function applyWorkspacePrivacyRoutingDefaults(
 
 function hasItems(value: unknown): boolean {
     return Array.isArray(value) && value.length > 0;
+}
+
+// Plain-words reasons for routes the workspace privacy settings skipped, in the order shown.
+const DATA_HANDLING_SKIP_REASONS: Array<[reasons: string[], label: string]> = [
+	[["data_policy_unverified"], "data policy not yet checked by Phaseo"],
+	[["data_policy_unknown"], "no data policy on file"],
+	[["zdr_required"], "no zero data retention"],
+	[["input_output_logging_disabled"], "keeps prompt logs"],
+	[["safety_retention_disabled"], "keeps prompts for safety checks"],
+	[["paid_training_disabled", "free_training_disabled"], "may train on prompts"],
+];
+
+/** Says how many routes were skipped and why, so the user knows which privacy setting to change. */
+function describeDataHandlingBlock(dropped: Array<{ reason?: unknown }>): string {
+	const parts: string[] = [];
+	for (const [reasons, label] of DATA_HANDLING_SKIP_REASONS) {
+		const count = dropped.filter((entry) => reasons.includes(String(entry.reason))).length;
+		if (count > 0) parts.push(`${label}: ${count}`);
+	}
+	const total = dropped.length;
+	const routes = total === 1 ? "1 route was" : `${total} routes were`;
+	return `No provider route meets this workspace's privacy settings. ${routes} skipped${parts.length ? ` (${parts.join(", ")})` : ""}. Review them at https://phaseo.app/settings/privacy.`;
 }
 
 function classifyWorkspaceProviderFilterFailure(diagnostics: {
@@ -213,7 +238,7 @@ function classifyWorkspaceProviderFilterFailure(diagnostics: {
 			errorOrigin: "user",
 			operationalKind: "data_handling_policy_no_routes",
 			reason: "data_handling_policy_no_routes",
-			description: "No provider routes satisfy the workspace data-handling policy",
+			description: describeDataHandlingBlock(diagnostics.droppedByPrivacy as Array<{ reason?: unknown }>),
 			keyword: "no_routes_after_data_handling_policy",
 		};
 	}
@@ -765,7 +790,7 @@ async function runBeforeRequest(
 				config,
 				autoRouterBody,
 				classification,
-				{ endpoint, residency: shortlistResidency, providerAllowed: providerPermittedByPolicy(autoRouterBody, policyLoad.value) },
+				{ endpoint, residency: shortlistResidency, providerAllowed: providerPermittedByPolicy(autoRouterBody, policyLoad.value), zdrAllowsSafetyRetention: autoRouterZdrAllowsSafetyRetention(autoRouterBody, policyLoad.value) },
 			));
 		} catch (error) {
 			console.error("[beforeRequest] auto_router_candidates_fetch_failed", {

@@ -2,7 +2,7 @@
 // Usage: pnpm run build && electron scripts/ui-preview.mjs [--out=dir] [--theme=dark|light] [--states=a,b]
 // With --demo the window stays open on the fixture workspace, chats stream canned
 // replies from a local stand-in for the gateway, and DevTools listens on port 9333.
-import { app, BrowserWindow, ipcMain, nativeTheme } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from "electron";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -159,21 +159,48 @@ await seedPreviewWorkspace(profile, {
 	demo, gatewayPort, gateway: argument("gateway", ""), repo: argument("repo", ""),
 	// --stress[=chats] adds a year of history (default 2,000 chats, a tenth archived) and four very long chats, to check loading times.
 	stress: process.argv.includes("--stress") ? 2000 : Number(argument("stress", "0")),
+	// --groups turns on Thread groups, for the groups-* states.
+	groups: process.argv.includes("--groups"),
 	// --claude-transcripts <folder> and --codex-transcripts <folder> add transcript folders, as Settings' Usage sources would.
 	transcripts: { claude: argument("claude-transcripts", ""), codex: argument("codex-transcripts", "") },
+	// --images adds a chat whose reply shows an image, for the image viewer.
+	images: process.argv.includes("--images"),
 	now,
 });
 const at = minutes => new Date(now - minutes * 60_000).toISOString();
+const seedAgents = async () => {
+	const store = await openFixtureStore(path.join(profile, "workspace", "workspace.sqlite"));
+	try {
+		const parent = demoId("revoke");
+		const agent = (name, fields) => store.saveTask({ id: demoId(name), harness: "phaseo", accountId: "phaseo-account", model: "anthropic/claude-sonnet-5.5", mode: "code", projectId: "phaseo", status: "running", pinned: false, archived: false, queue: [], messages: [], activities: [], createdAt: at(fields.age), updatedAt: at(1), ...fields });
+		store.saveTask({ ...store.getTask(parent), status: "running" });
+		agent("agent-tests", { title: "Write sign-out revoke tests", age: 9, model: "openai/gpt-6", delegation: { parentTaskId: parent, requestId: "tests", role: "tester" } });
+		agent("agent-fixtures", { title: "Build expired-token fixtures", age: 6, model: "google/gemini-3.5-flash", delegation: { parentTaskId: demoId("agent-tests"), requestId: "fixtures" } });
+		agent("agent-docs", { title: "Update the sign-out docs", age: 8, status: "waiting", questions: [{ id: "q1", responseMode: "message", questions: [{ id: "scope", header: "Scope", question: "Document the desktop app only, or the web too?", options: [{ label: "Desktop only" }, { label: "Both" }] }] }], delegation: { parentTaskId: parent, requestId: "docs", role: "writer" } });
+		agent("agent-audit", { title: "Audit other token stores", age: 11, status: "completed", updatedAt: at(4), delegation: { parentTaskId: parent, requestId: "audit" } });
+	} finally { store.close(); }
+};
 const models = fixtureModels(now);
 
 await import("../dist/main/index.mjs");
 const replace = (channel, handler) => { ipcMain.removeHandler(channel); ipcMain.handle(channel, handler); };
+// A state's `pick` answers the next file pickers (Attach files), since the native dialog can't be driven.
+const picks = [], showOpenDialog = dialog.showOpenDialog.bind(dialog);
+dialog.showOpenDialog = async (...args) => picks.length ? { canceled: false, filePaths: picks.splice(0) } : showOpenDialog(...args);
 
 app.whenReady().then(async () => {
 	nativeTheme.themeSource = theme;
 	if (!demo) { replace("workspace:models", () => models); replace("workspace:refresh-models", () => models); }
 	// Screenshots hide local agents so they look the same on every machine; the demo uses real detection.
 	if (!demo) { replace("workspace:installations", () => []); replace("workspace:connected-harnesses", () => []); }
+	// Settings → MCP servers' "Found in your agents" reads the real agents' files; captures show sample servers instead.
+	if (!demo) replace("workspace:agent-mcp-servers", () => [
+		{ key: "a".repeat(32), name: "github", transport: "http", target: "https://api.githubcopilot.com/mcp/", sources: [{ agent: "claude", file: "~/.claude.json" }, { agent: "codex", file: "~/.codex/config.toml" }], secrets: ["Authorization"], missing: [], leftOut: [], added: false },
+		{ key: "b".repeat(32), name: "playwright", transport: "stdio", target: "npx @playwright/mcp@latest", sources: [{ agent: "codex", file: "~/.codex/config.toml" }], secrets: [], missing: [], leftOut: ["startup_timeout_sec"], added: true },
+		{ key: "c".repeat(32), name: "linear", transport: "stdio", target: "npx -y mcp-remote https://mcp.linear.app/sse", sources: [{ agent: "opencode", file: "~/.config/opencode/opencode.json" }], secrets: ["LINEAR_TEAM"], missing: ["LINEAR_API_KEY"], leftOut: [], added: false },
+		{ key: "d".repeat(32), name: "postgres", transport: "stdio", target: "uvx postgres-mcp --access-mode=restricted", sources: [{ agent: "claude", file: "~/code/phaseo/.mcp.json", project: "~/code/phaseo" }], projectId: undefined, secrets: ["DATABASE_URI"], missing: [], leftOut: [], disabled: true, added: false },
+		{ key: "e".repeat(32), name: "context", transport: "http", target: "https://mcp.example.com/sse", sources: [{ agent: "cursor", file: "~/.cursor/mcp.json" }], secrets: [], missing: [], leftOut: [], added: false, problem: "Uses SSE, which Phaseo doesn't connect to. Add its streamable HTTP address by hand if it has one." },
+	]);
 	// Usage priced at sample catalogue rates and with sample pull request counts, so captures never call the gateway or GitHub.
 	if (!demo) {
 		const rates = { "claude-opus-5-5": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 }, "claude-sonnet-5-5": { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }, "gpt-6-1": { input: 2, output: 12, cacheRead: 0.2 } };
@@ -207,6 +234,12 @@ app.whenReady().then(async () => {
 		"chat-thread": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("pricing") } },
 		"code-thread": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("usage-fix"), "phaseo.desktop.rightPanel": "changes" } },
 		"code-home": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.newChatProject": "phaseo" } },
+		// Thread groups (run with --groups): a group of three chats across two projects in Code, and a group beside a comparison in Chat.
+		"groups-code": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("usage-fix"), "phaseo.desktop.sidebar.workingSection": true } },
+		"groups-code-menu": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("usage-fix") }, script: `document.querySelector('[data-group-id="signin-usage"]').dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 120, clientY: 220, button: 2 }))` },
+		"groups-code-collapsed": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.sidebar.collapsedGroups": ["signin-usage"] } },
+		"groups-chat": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("notes") } },
+		"groups-new-chat": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.newChatProject": "blog", "phaseo.desktop.newChatGroup": { id: "signin-usage", name: "Sign-in usage fix" } } },
 		"work-log": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("usage-fix") }, script: `[...document.querySelectorAll('main button[aria-expanded]')].find(button => /Worked/.test(button.textContent))?.click()` },
 		"model-picker": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.favouriteModels": ["phaseo:anthropic/claude-opus-5.5", "phaseo:openai/gpt-6"] }, script: `document.querySelector('[aria-label="Choose model"]').click()` },
 		"model-search": { storage: { "phaseo.desktop.workspaceMode": "chat" }, script: `(async () => { document.querySelector('[aria-label="Choose model"]').click(); await new Promise(r => setTimeout(r, 400)); const input = document.querySelector('[aria-label="Search models"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, 'gem'); input.dispatchEvent(new Event('input', { bubbles: true })); })()` },
@@ -248,12 +281,34 @@ app.whenReady().then(async () => {
 				statuses: { codex: { checkedAt: new Date().toISOString(), authenticated: true, plan: "ChatGPT Pro", identity: "you@example.com", usage: [{ id: "codex", name: "Codex", primary: { usedPercent: 12, windowDurationMins: 300, resetsAt: hours(4) }, secondary: { usedPercent: 6, windowDurationMins: 10080, resetsAt: hours(140) }, spendControlReached: null }] } },
 			} }, script: `(async () => { document.querySelector('[aria-label^="Usage limits"]')?.click(); await new Promise(r => setTimeout(r, 400)); document.querySelector('section[aria-label^="Claude Max 20x"] button[aria-expanded]')?.click(); })()` };
 		})(),
+		// The Agents tab on a chat with agents working, one waiting on a question and one done (seeded after start-up,
+		// which would otherwise mark the working ones stopped); the sidebar row shows that an agent needs input.
+		"agents-panel": { prepare: () => seedAgents(), storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("revoke"), "phaseo.desktop.rightPanel": "agents" } },
+		"agents-stop-all": { prepare: () => seedAgents(), storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("revoke"), "phaseo.desktop.rightPanel": "agents" }, script: `[...document.querySelectorAll('section[aria-label="Agents"] button')].find(button => button.textContent.trim() === 'Stop all')?.click()` },
+		"settings-mcp": { storage: { "phaseo.desktop.workspaceMode": "code" }, script: `(async () => { document.querySelector('[aria-label="Settings"]').click(); await new Promise(r => setTimeout(r, 500)); [...document.querySelectorAll('nav[aria-label="Settings sections"] button')].find(button => button.textContent.trim() === 'MCP servers')?.click(); await new Promise(r => setTimeout(r, 700)); document.querySelector('section[aria-label="MCP servers found in your agents"]')?.scrollIntoView({ block: "start" }); })()` },
 		"settings-experimental": { storage: { "phaseo.desktop.workspaceMode": "code" }, script: `(async () => { document.querySelector('[aria-label="Settings"]').click(); await new Promise(r => setTimeout(r, 500)); [...document.querySelectorAll('nav[aria-label="Settings sections"] button')].find(button => button.textContent.trim() === 'Experimental')?.click(); })()` },
 		"palette": { storage: { "phaseo.desktop.workspaceMode": "chat" }, script: `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))` },
 	};
 	// Usage's Limits view on the rings' sample limits, and the foot of the month view (what got done and where it went).
 	states["usage-limits"] = { storage: { ...states.rings.storage, "phaseo.desktop.usageView": "limits" }, script: `(async () => { for (let tries = 0; tries < 20 && !document.querySelector('[data-usage-page]'); tries++) { document.querySelector('aside button[aria-label="Usage"]')?.click(); await new Promise(resolve => setTimeout(resolve, 250)); } await new Promise(resolve => setTimeout(resolve, 1500)); })()` };
 	states["usage-foot"] = { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.usagePeriod": "30d", "phaseo.desktop.usageView": "cost" }, script: `(async () => { document.querySelector('aside button[aria-label="Usage"]')?.click(); await new Promise(resolve => setTimeout(resolve, 1200)); document.querySelector('[data-usage-page] [data-slot="scroll-area-viewport"]')?.scrollTo(0, 100000); })()` };
+	// Chat polish: Ask in side chat, Connect a provider, send and next, big files and Add to chat.
+	const wait = "const wait = ms => new Promise(r => setTimeout(r, ms));";
+	const selectReply = "const node = document.querySelector('[data-quote] p'); const range = document.createRange(); range.selectNodeContents(node); getSelection().removeAllRanges(); getSelection().addRange(range);";
+	const clickText = text => `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === ${javascriptLiteral(text)})?.click();`;
+	const bigFile = path.join(profile, "session-recording.mov");
+	writeFileSync(bigFile, Buffer.alloc(11 * 1024 * 1024));
+	Object.assign(states, {
+		"ask-side-chat": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("pricing") }, script: `(async () => { ${wait} await wait(300); ${selectReply} await wait(300); })()` },
+		"ask-side-chat-open": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("pricing") }, script: `(async () => { ${wait} await wait(300); ${selectReply} await wait(300); ${clickText("Ask in side chat")} await wait(1800); document.execCommand("insertText", false, "Does that include cached input?"); await wait(300); })()` },
+		"model-search-none": { storage: { "phaseo.desktop.workspaceMode": "chat" }, script: `(async () => { document.querySelector('[aria-label="Choose model"]').click(); await new Promise(r => setTimeout(r, 400)); const input = document.querySelector('[aria-label="Search models"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, 'zzqx'); input.dispatchEvent(new Event('input', { bubbles: true })); })()` },
+		"shortcut-send-next": { storage: { "phaseo.desktop.workspaceMode": "code" }, script: `(async () => { ${wait} document.querySelector('[aria-label="Settings"]').click(); await wait(800); ${clickText("Keyboard shortcuts")} await wait(800); const input = document.querySelector('[aria-label="Search keybindings"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, 'send'); input.dispatchEvent(new Event('input', { bubbles: true })); await wait(400); })()` },
+		"file-add-to-chat": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("ci") }, script: `(async () => { ${wait} window.dispatchEvent(new CustomEvent("phaseo:open-project-file", { detail: { projectId: "phaseo", path: "src/usage.ts" } })); await wait(1500); document.querySelector('button[aria-label="Add to chat"]')?.click(); await wait(500); })()` },
+		"file-tree-menu": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("ci") }, script: `(async () => { ${wait} window.dispatchEvent(new CustomEvent("phaseo:open-project-file", { detail: { projectId: "phaseo", path: "src/usage.ts" } })); await wait(1500); const row = document.querySelector('[role=treeitem][title="README.md"]'); const r = row.getBoundingClientRect(); row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.x + 30, clientY: r.y + r.height / 2 })); await wait(500); })()` },
+		"image-add-to-chat": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("chart") }, script: `(async () => { ${wait} await wait(500); document.querySelector('button[aria-label^="Open image"]')?.click(); await wait(600); })()` },
+		"big-file-chat": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("pricing") }, script: `(async () => { ${wait} await wait(300); window.dispatchEvent(new CustomEvent("phaseo:composer-attach", { detail: { files: [new File([new Uint8Array(11 * 1024 * 1024)], "session-recording.mov")] } })); await wait(800); })()` },
+		"big-file-code": { pick: [bigFile], storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("ci") }, script: `(async () => { ${wait} await wait(300); document.querySelector('button[aria-label="Attach files"]').click(); await wait(1200); document.execCommand("insertText", false, " What happens in the first minute?"); await wait(300); })()` },
+	});
 	// Captures never read real subscriptions: limits count as just checked with none found, so the rings stay idle.
 	// The first page may already have started a check; one reload with this in place leaves nothing in flight.
 	const noLimits = { "phaseo.desktop.usageLimits": { checkedAt: Date.now(), statuses: {}, hubs: [], snapshots: {} } };
@@ -264,6 +319,8 @@ app.whenReady().then(async () => {
 		if (only.length && !only.includes(name)) continue;
 		// What workspace rules hide (from /v1/models/me), only in the states that show it.
 		replace("workspace:model-access", () => state.access);
+		picks.splice(0, picks.length, ...state.pick ?? []);
+		if (state.prepare) await state.prepare();
 		await run(`localStorage.clear(); ${Object.entries({ ...noLimits, ...state.storage }).map(([key, value]) => `localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))});`).join(" ")}`);
 		window.webContents.reload();
 		await new Promise(resolve => window.webContents.once("did-finish-load", resolve));

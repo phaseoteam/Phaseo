@@ -1,7 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { WorkspaceApi, WorkspaceCommand } from "../../shared/workspace";
 import { emptyOverview, type TaskOverview, type WorkspaceOverview } from "../../shared/workspaceOverview";
-import { usePersistedState } from "../lib/persistedState";
+import { usePersistedState, useWindowState } from "../lib/persistedState";
+import { cleanGroupName, compareMigration, groupsIn, legacyCompareGroupsKey, type TaskGroup } from "../../shared/threadGroups";
+import { popoutThreadId, threadWindows } from "../lib/threadWindows";
 
 /** The Usage page's views. */
 export type UsageView = "cost" | "tokens" | "limits";
@@ -18,7 +20,10 @@ export type RightPanelTab = RightPanelSurface | "files" | "restore";
 export type SettingsPage = "general" | "appearance" | "chat" | "diffs" | "threads" | "browser" | "source-control" | "worktrees" | "maintenance" | "notifications" | "accounts" | "usage" | "agents" | "mcp" | "code-hosts" | "issue-trackers" | "outside-agents" | "phone" | "keyboard" | "diagnostics" | "experimental" | "project" | FactorySettingsPage;
 /** Factory's pages in Settings. */
 export type FactorySettingsPage = "factory-repositories" | "factory-issues" | "factory-pulls" | "factory-notes" | "factory-checking";
+/** A comparison: the chats one prompt was sent to side by side. Its chats share a group of kind "compare" (shared/threadGroups.ts). */
 export type CompareGroup = { id: string; title: string; taskIds: string[]; createdAt: string };
+/** "New chat in group": the group a new chat joins when it is sent. It is kept while the person switches project. */
+export type NewChatGroup = Pick<TaskGroup, "id" | "name">;
 
 type WorkspaceState = {
 	api?: WorkspaceApi;
@@ -46,8 +51,10 @@ type WorkspaceState = {
 	/** Opens a comparison; a Code fan-out stays in Code. */
 	openCompare: (id?: string, mode?: WorkspaceMode) => void;
 	compareGroups: CompareGroup[];
-	saveCompareGroup: (group: CompareGroup) => void;
+	saveCompareGroup: (group: CompareGroup) => Promise<unknown>;
 	removeCompareGroup: (id: string) => void;
+	newChatGroup?: NewChatGroup;
+	setNewChatGroup: (group?: NewChatGroup) => void;
 	newChatProjectId: string;
 	setNewChatProjectId: (id: string) => void;
 	theme: ThemePreference;
@@ -106,6 +113,10 @@ function hideSplash() {
 
 const WorkspaceContext = createContext<WorkspaceState | undefined>(undefined);
 
+/** Where the window is (mode, open chat, panes) is its own in a popped-out thread's window, so it never moves the app window's. */
+const useNavigationState: typeof usePersistedState = popoutThreadId ? useWindowState : usePersistedState;
+const usageViews: readonly UsageView[] = ["cost", "tokens", "limits"];
+
 export function errorText(reason: unknown) {
 	return (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "");
 }
@@ -117,24 +128,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const [overview, setOverview] = useState<WorkspaceOverview>(emptyOverview);
 	const [ready, setReady] = useState(!api);
 	const [error, setError] = useState("");
-	const [mode, setModeState] = usePersistedState<WorkspaceMode>("phaseo.desktop.workspaceMode", "chat");
-	const [codeView, setCodeViewState] = usePersistedState<CodeView>("phaseo.desktop.codeView", "threads");
-	const [factoryRoute, setFactoryRoute] = usePersistedState<FactoryRoute>("phaseo.desktop.factoryRoute", {});
-	const [selectedId, setSelectedId] = usePersistedState<string | undefined>("phaseo.desktop.selectedTask", undefined);
-	const [compareId, setCompareId] = usePersistedState<string | undefined>("phaseo.desktop.selectedCompare", undefined);
-	const [compareGroups, setCompareGroups] = usePersistedState<CompareGroup[]>("phaseo.desktop.compareGroups", []);
-	const [newChatProjectId, setNewChatProjectId] = usePersistedState("phaseo.desktop.newChatProject", "");
+	const [mode, setModeState] = useNavigationState<WorkspaceMode>("phaseo.desktop.workspaceMode", "chat");
+	const [codeView, setCodeViewState] = useNavigationState<CodeView>("phaseo.desktop.codeView", "threads");
+	const [factoryRoute, setFactoryRoute] = useNavigationState<FactoryRoute>("phaseo.desktop.factoryRoute", {});
+	const [selectedId, setSelectedId] = useNavigationState<string | undefined>("phaseo.desktop.selectedTask", undefined);
+	const [compareId, setCompareId] = useNavigationState<string | undefined>("phaseo.desktop.selectedCompare", undefined);
+	// Per window, so a pop-out's own new chat never changes the main window's chosen group.
+	const [newChatGroup, setNewChatGroup] = useNavigationState<NewChatGroup | undefined>("phaseo.desktop.newChatGroup", undefined);
+	const [newChatProjectId, setNewChatProjectId] = useNavigationState("phaseo.desktop.newChatProject", "");
 	const [theme, setTheme] = usePersistedState<ThemePreference>("phaseo.desktop.theme", "system");
 	const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("dark");
-	const [sidebarOpen, setSidebarOpen] = usePersistedState("phaseo.desktop.sidebarOpen", true);
-	const [rightPanel, setRightPanel] = usePersistedState<RightPanelTab | undefined>("phaseo.desktop.rightPanel", undefined);
+	const [sidebarOpen, setSidebarOpen] = useNavigationState("phaseo.desktop.sidebarOpen", true);
+	const [rightPanel, setRightPanel] = useNavigationState<RightPanelTab | undefined>("phaseo.desktop.rightPanel", undefined);
 	const [settings, setSettingsState] = useState<SettingsPage>();
 	const [scheduled, setScheduled] = useState(false);
 	const [pullRequestsPage, setPullRequestsPage] = useState(false);
 	const [issuesPage, setIssuesPage] = useState(false);
 	const [inboxPage, setInboxPage] = useState(false);
 	const [usagePage, setUsagePage] = useState(false);
-	const [usageView, setUsageView] = usePersistedState<UsageView>("phaseo.desktop.usageView", "cost");
+	const [usageView, setUsageView] = useNavigationState<UsageView>("phaseo.desktop.usageView", "cost");
 	const [settingsProjectId, setSettingsProjectId] = useState<string>();
 	const [welcome, setWelcome] = useState(false);
 	const [welcomeSkipped, setWelcomeSkipped] = useState(false);
@@ -197,14 +209,36 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	// Notifications and scheduled tasks open a chat from anywhere, including the settings page.
 	useEffect(() => api?.onOpenTask(id => { if (id) { setCodeViewState("threads"); setSelectedId(id); setCompareId(undefined); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setIssuesPage(false); setInboxPage(false); setUsagePage(false); } }), [api, setSelectedId, setCompareId, setSettings, setCodeViewState]);
 
+	// Comparisons are the chats that share a compare group, newest first.
+	const compareGroups = useMemo<CompareGroup[]>(() => groupsIn(overview.tasks, task => task.group?.kind === "compare")
+		.map(({ group, members }) => ({ id: group.id, title: group.name, taskIds: members.map(task => task.id), createdAt: group.since ?? members[0].createdAt }))
+		.sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [overview.tasks]);
+	// Comparisons used to live only in this window's storage: once the workspace has loaded, they move into chat groups,
+	// and the old list is dropped once every one of them has moved.
+	const migrating = useRef(false);
+	useEffect(() => {
+		if (!api || !ready || migrating.current) return;
+		let stored: unknown;
+		try { const raw = window.localStorage.getItem(legacyCompareGroupsKey); if (!raw) return; stored = JSON.parse(raw); } catch { return; }
+		migrating.current = true;
+		void (async () => {
+			let moved = true;
+			for (const { ids, group } of compareMigration(stored, overview.tasks)) {
+				try { setOverview(await api.command({ type: "set-group", ids, group, expected: null })); } catch { moved = false; }
+			}
+			if (moved) try { window.localStorage.removeItem(legacyCompareGroupsKey); } catch { /* Tried again next time. */ }
+		})();
+	}, [api, ready, overview.tasks]);
 	const taskById = useCallback((id: string) => overview.tasks.find(task => task.id === id), [overview.tasks]);
 	const select = useCallback((id?: string) => {
+		// Every way to a fresh new chat (button, Ctrl+N, palette, menus) leaves "New chat in group", which sets its group after this.
+		if (id === undefined) setNewChatGroup(undefined);
 		setCompareId(undefined); setSelectedId(id); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setIssuesPage(false); setInboxPage(false); setUsagePage(false);
 		const task = id ? overview.tasks.find(value => value.id === id) : undefined;
 		if (task) setModeState(task.projectId ? "code" : "chat");
 		// A Code thread, or a new chat in Code, shows in Threads.
 		if (task ? task.projectId : mode === "code") setCodeViewState("threads");
-	}, [overview.tasks, mode, setCompareId, setSelectedId, setModeState, setSettings, setCodeViewState]);
+	}, [overview.tasks, mode, setCompareId, setSelectedId, setModeState, setSettings, setCodeViewState, setNewChatGroup]);
 	const openThread = useCallback((id: string) => {
 		setCompareId(undefined); setSelectedId(id); setSettings(undefined); setScheduled(false); setPullRequestsPage(false); setIssuesPage(false); setInboxPage(false); setUsagePage(false);
 		setModeState("code"); setCodeViewState("threads");
@@ -224,12 +258,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const setCodeView = useCallback((view: CodeView) => { setMode("code"); setCodeViewState(view); }, [setMode, setCodeViewState]);
 	const openFactory = useCallback((route?: FactoryRoute) => { setMode("code"); setCodeViewState("factory"); if (route) setFactoryRoute(route); }, [setMode, setCodeViewState, setFactoryRoute]);
 
+	// A popped-out thread opens Settings and Usage in the app window (right-pane surfaces go to RightPanel).
+	useEffect(() => popoutThreadId ? undefined : window.phaseoDesktop?.threadWindows?.onOpenPage(page => {
+		if ("pane" in page) return;
+		if ("usage" in page) { openUsage(usageViews.find(view => view === page.usage)); return; }
+		if (page.settings === "project" && page.projectId) setSettingsProjectId(page.projectId);
+		setSettings(page.settings as SettingsPage);
+	}), [openUsage, setSettings]);
+
 	const value: WorkspaceState = {
 		api, overview, ready, setOverview, command, error, setError,
 		mode, setMode, codeView, setCodeView, factoryRoute, openFactory, openThread, selectedId, select, compareId, openCompare,
 		compareGroups,
-		saveCompareGroup: group => setCompareGroups(current => [group, ...current.filter(value => value.id !== group.id)]),
-		removeCompareGroup: id => setCompareGroups(current => current.filter(value => value.id !== id)),
+		saveCompareGroup: group => command({ type: "set-group", ids: group.taskIds, group: { id: group.id, name: cleanGroupName(group.title, "Model comparison"), kind: "compare" } }),
+		removeCompareGroup: id => { if (compareId === id) setCompareId(undefined); void command({ type: "ungroup", groupId: id }); },
+		newChatGroup, setNewChatGroup,
 		newChatProjectId, setNewChatProjectId,
 		theme, setTheme, resolvedTheme,
 		sidebarOpen, setSidebarOpen,
@@ -247,6 +290,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 		openWelcome: () => { select(undefined); setWelcome(true); },
 		closeWelcome: () => { setWelcome(false); setWelcomeSkipped(true); },
 	};
+	if (popoutThreadId) {
+		// The window shows its one thread. Other chats open where they live; pages open in the app window.
+		const thread = popoutThreadId, task = overview.tasks.find(value => value.id === thread);
+		const elsewhere = (id?: string) => { if (id && id !== thread) threadWindows.reveal(id); };
+		const page = (value: Parameters<NonNullable<Window["phaseoDesktop"]>["threadWindows"]["openPage"]>[0]) => void window.phaseoDesktop?.threadWindows.openPage(value).catch(() => undefined);
+		Object.assign(value, {
+			selectedId: thread, compareId: undefined, mode: task?.projectId ? "code" : "chat", codeView: "threads", settings: undefined, scheduled: false, pullRequestsPage: false, issuesPage: false, inboxPage: false, usagePage: false, welcome: false,
+			select: elsewhere, openThread: elsewhere,
+			openSettings: (settings?: SettingsPage) => page({ settings: settings ?? "general" }),
+			openProjectSettings: (projectId: string) => page({ settings: "project", projectId }),
+			openUsage: (usage?: UsageView) => page({ usage: usage ?? "cost" }),
+		} satisfies Partial<WorkspaceState>);
+	}
 	return <WorkspaceContext value={value}>{children}</WorkspaceContext>;
 }
 

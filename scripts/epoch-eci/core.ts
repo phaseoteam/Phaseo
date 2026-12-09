@@ -1,4 +1,4 @@
-import { benchmarkSourceId } from "../benchmark-source-ids";
+import { benchmarkSourceId, type MappingConflict } from "../benchmark-source-ids";
 
 export type EpochEciRow = {
 	model: string;
@@ -80,11 +80,19 @@ export function matchEpochRows(models: EpochCatalogModel[], rows: EpochEciRow[])
 	const missingMappings: Array<{ model_slug: string; sourceId: string }> = [];
 	const sourceIds = new Set(rows.map((row) => row.model));
 	if (sourceIds.size !== rows.length) throw new Error("Duplicate Epoch source IDs; no data was written.");
+	// Two models pinned to one source is a data error, but it must not stop the other models syncing: both are
+	// skipped, as is the row, and they keep their earlier scores. The caller reports the conflicts.
+	const pinned = new Map<string, string[]>();
+	for (const model of models) {
+		const id = benchmarkSourceId(model.metadata, "epoch_ai", model.model_slug);
+		if (typeof id === "string") pinned.set(id, [...(pinned.get(id) ?? []), model.model_slug]);
+	}
+	const conflicts: MappingConflict[] = [...pinned].filter(([, owners]) => owners.length > 1).map(([sourceId, owners]) => ({ sourceId, models: owners.sort() }));
+	const contested = new Set(conflicts.map(({ sourceId }) => sourceId));
 	for (const model of models) {
 		const id = benchmarkSourceId(model.metadata, "epoch_ai", model.model_slug);
 		if (id !== undefined) {
-			if (id === null) continue;
-			if (explicit.has(id)) throw new Error(`Epoch source ${id} maps to both ${explicit.get(id)!.model_slug} and ${model.model_slug}.`);
+			if (id === null || contested.has(id)) continue;
 			explicit.set(id, model);
 			// Epoch drops rows from its CSV; skip the model and keep its scores, as for a null mapping.
 			if (!sourceIds.has(id)) missingMappings.push({ model_slug: model.model_slug, sourceId: id });
@@ -96,6 +104,7 @@ export function matchEpochRows(models: EpochCatalogModel[], rows: EpochEciRow[])
 	// Losing most pinned rows at once points to a source format change, not routine removals.
 	if (missingMappings.length * 2 > explicit.size) throw new Error(`${missingMappings.length} of ${explicit.size} Epoch mappings refer to missing source IDs; no data was written.`);
 	const matches = rows.map((row) => {
+		if (contested.has(row.model)) return { row, model: null, candidates: [] as EpochCatalogModel[] };
 		const mapped = explicit.get(row.model);
 		if (mapped) return { row, model: mapped, candidates: [mapped] };
 		const candidates = [...new Map([
@@ -104,5 +113,5 @@ export function matchEpochRows(models: EpochCatalogModel[], rows: EpochEciRow[])
 		].map((model) => [model.model_slug, model])).values()];
 		return { row, model: candidates.length === 1 ? candidates[0] : null, candidates };
 	});
-	return { matches, missingMappings };
+	return { matches, missingMappings, conflicts };
 }

@@ -36,6 +36,7 @@ import { openTurnDiff } from "../panels/events";
 import { toolCallEdits } from "./toolCallDiff";
 import { useWorkspacePreferences } from "../lib/workspacePreferences";
 import { revealStreamingText } from "../lib/responseStreaming";
+import { ReadAloudButton } from "./ReadAloud";
 
 const planOutcomes = { implemented: "Implemented", revised: "Revision requested", declined: "Not implemented" } as const;
 
@@ -323,6 +324,7 @@ const Turn = memo(function Turn({ user, span, entries, usageActivities, live, co
 			{final?.kind === "message" && finalText && <div data-selectable data-quote data-conversation-id={`message:${final.value.id}`} className="text-[14px] leading-relaxed"><MessageContent text={finalText} projectId={task.projectId} repairLocalLinks /></div>}
 			{final?.kind === "message" && !live && <div className="-ml-1.5 flex items-center gap-0.5 opacity-60 transition-opacity group-hover/turn:opacity-100">
 				<CopyButton text={final.value.text} />
+				<ReadAloudButton taskId={task.id} messageId={final.value.id} text={final.value.text} />
 				{onRegenerate && user && <ActionButton label="Regenerate" disabled={!canBranch} onClick={() => onRegenerate(user)}><RotateCcw /></ActionButton>}
 				{onBranch && <ActionButton label="Branch from this answer" disabled={!canBranch} onClick={() => onBranch(final.value.id)}><GitBranch /></ActionButton>}
 				<time dateTime={user?.completedAt ?? final.value.createdAt} title={fullMessageTime(user?.completedAt ?? final.value.createdAt)} className="ml-1 text-[11px] text-muted-foreground">{messageTime(user?.completedAt ?? final.value.createdAt)}</time>
@@ -344,7 +346,7 @@ const Turn = memo(function Turn({ user, span, entries, usageActivities, live, co
 const scrollPositions = new Map<string, { id: string; offset: number }>();
 
 /** `unreadSince` is when you last looked at the chat before opening it, for the "New since your last visit" line. */
-export function Conversation({ task, onAttachment, onBranch, onRewind, onRegenerate, children, compact, className, unreadSince }: { task: Task; onAttachment: (id: string) => void; onBranch?: (id: string) => void; onRewind?: (message: Message) => void; onRegenerate?: (message: Message) => void; children?: ReactNode; compact?: boolean; className?: string; unreadSince?: string }) {
+export function Conversation({ task, onAttachment, onBranch, onRewind, onRegenerate, onAskInSideChat, children, compact, className, unreadSince }: { task: Task; onAttachment: (id: string) => void; onBranch?: (id: string) => void; onRewind?: (message: Message) => void; onRegenerate?: (message: Message) => void; /** Offers Ask in side chat on selected text. */ onAskInSideChat?: (passage: string) => void; children?: ReactNode; compact?: boolean; className?: string; unreadSince?: string }) {
 	const host = useRef<HTMLDivElement>(null);
 	const content = useRef<HTMLDivElement>(null);
 	const following = useRef(true);
@@ -497,7 +499,7 @@ export function Conversation({ task, onAttachment, onBranch, onRewind, onRegener
 			onScrolled={() => { following.current = false; if (host.current) lastScroll.current = host.current.scrollTop; }} />}
 		<ConversationAnnouncer task={task} />
 		{!compact && <MessageNavigationRail turns={railTurns} viewport={host} onNavigate={() => { following.current = false; }} />}
-		<QuoteToolbar root={content} />
+		<QuoteToolbar root={content} onAskInSideChat={onAskInSideChat} />
 		{/* A window that stops short of the newest entries always offers the way back, even if the reader never scrolled. */}
 		{(showLatest || messages.page.later > 0) && <button type="button" onClick={() => { following.current = true; messages.latest(); if (host.current) host.current.scrollTop = host.current.scrollHeight; setShowLatest(false); }}
 			className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-border bg-popover px-3 py-1.5 text-xs font-medium shadow-md hover:bg-muted"><ArrowDown className="size-3.5" />Jump to latest</button>}

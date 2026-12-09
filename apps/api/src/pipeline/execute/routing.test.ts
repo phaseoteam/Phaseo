@@ -455,6 +455,25 @@ describe("routeProviders testing mode", () => {
 		]);
 	});
 
+	it("admits a specialized ZDR offer for a workspace ZDR policy without a request-level ZDR flag", async () => {
+		// With the safety-retention exception on, the gateway doesn't add routing.zdr to the request, so
+		// the workspace's ZDR policy reaches routing as workspaceZdrOnly. The ZDR offer stays eligible, a
+		// standard sibling gives way to it, and an unrelated safety-retention route is not held to strict ZDR.
+		const providers = [
+			candidate({ providerId: "example", providerFamilyId: "example", offerScope: "global", dataPolicyVariant: "standard", zeroDataRetention: false }),
+			candidate({ providerId: "example-zdr", providerFamilyId: "example", offerScope: "specialized", offerLabel: "ZDR", dataPolicyVariant: "zdr", zeroDataRetention: true }),
+			candidate({ providerId: "safety-co", providerFamilyId: "safety-co", offerScope: "global", dataPolicyVariant: "standard", zeroDataRetention: false }),
+		];
+		const result = await routeProviders(providers, {
+			endpoint: "responses",
+			model: "example/model",
+			workspaceId: "team_123",
+			testingMode: false,
+			workspaceZdrOnly: true,
+		});
+		expect(result.ranked.map((entry) => entry.candidate.providerId).sort()).toEqual(["example-zdr", "safety-co"]);
+	});
+
 	it("keeps regional offers out of the default routing pool when a global sibling exists", async () => {
 		const result = await routeProviders(
 			[

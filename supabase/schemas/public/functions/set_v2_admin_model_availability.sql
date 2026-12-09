@@ -1,5 +1,6 @@
 -- One admin action publishes the prepared routes and model atomically.
 -- Staging preserves internal testing access; it never enables a disabled route.
+-- A last-resort (degraded) route and capability keep their rank through staging and publish.
 CREATE OR REPLACE FUNCTION public.set_v2_admin_model_availability (
   p_actor_user_id uuid,
   p_model_slug    text,
@@ -45,7 +46,7 @@ begin
           and sku.effective_from <= now() and (sku.effective_to is null or sku.effective_to > now()))
       and exists (select 1 from public.v2_route_capabilities capability
         where capability.provider_model_id = route.provider_model_id
-          and capability.status in ('active', 'internal_testing')
+          and capability.status in ('active', 'internal_testing', 'degraded')
           and (capability.effective_from is null or capability.effective_from <= now())
           and (capability.effective_to is null or capability.effective_to > now()));
     if coalesce(cardinality(route_ids), 0) = 0 then

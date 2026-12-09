@@ -4290,6 +4290,8 @@ export type CreateGuardrailParams = {
     privacyEnableFreeMayTrain?: boolean | null;
     privacyEnableInputOutputLogging?: boolean | null;
     privacyEnablePaidMayTrain?: boolean | null;
+    privacyEnableSafetyRetention?: boolean;
+    privacyZdrAllowSafetyRetention?: boolean;
     privacyZdrOnly?: boolean | null;
     promptInjectionAction?: "flag" | "block";
     promptInjectionEnabled?: boolean;
@@ -4323,6 +4325,8 @@ export async function createGuardrail(
     privacy_enable_free_may_train?: boolean | null;
     privacy_enable_input_output_logging?: boolean | null;
     privacy_enable_paid_may_train?: boolean | null;
+    privacy_enable_safety_retention?: boolean | null;
+    privacy_zdr_allow_safety_retention?: boolean | null;
     privacy_zdr_only?: boolean | null;
     prompt_injection_action?: "flag" | "block" | null;
     prompt_injection_enabled?: boolean | null;
@@ -4355,6 +4359,8 @@ export async function createGuardrail(
       privacy_enable_free_may_train?: boolean | null;
       privacy_enable_input_output_logging?: boolean | null;
       privacy_enable_paid_may_train?: boolean | null;
+      privacy_enable_safety_retention?: boolean | null;
+      privacy_zdr_allow_safety_retention?: boolean | null;
       privacy_zdr_only?: boolean | null;
       prompt_injection_action?: "flag" | "block" | null;
       prompt_injection_enabled?: boolean | null;
@@ -11791,6 +11797,8 @@ export async function getGuardrail(
     privacy_enable_free_may_train?: boolean | null;
     privacy_enable_input_output_logging?: boolean | null;
     privacy_enable_paid_may_train?: boolean | null;
+    privacy_enable_safety_retention?: boolean | null;
+    privacy_zdr_allow_safety_retention?: boolean | null;
     privacy_zdr_only?: boolean | null;
     prompt_injection_action?: "flag" | "block" | null;
     prompt_injection_enabled?: boolean | null;
@@ -11826,6 +11834,8 @@ export async function getGuardrail(
       privacy_enable_free_may_train?: boolean | null;
       privacy_enable_input_output_logging?: boolean | null;
       privacy_enable_paid_may_train?: boolean | null;
+      privacy_enable_safety_retention?: boolean | null;
+      privacy_zdr_allow_safety_retention?: boolean | null;
       privacy_zdr_only?: boolean | null;
       prompt_injection_action?: "flag" | "block" | null;
       prompt_injection_enabled?: boolean | null;
@@ -14961,6 +14971,8 @@ export async function getWorkspaceSettings(
     privacy_enable_free_may_train?: boolean | null;
     privacy_enable_input_output_logging?: boolean | null;
     privacy_enable_paid_may_train?: boolean | null;
+    privacy_enable_safety_retention?: boolean | null;
+    privacy_zdr_allow_safety_retention?: boolean | null;
     privacy_zdr_only?: boolean | null;
     provider_restriction_enforce_allowed?: boolean | null;
     provider_restriction_mode?: "none" | "allowlist" | "blocklist" | null;
@@ -14989,6 +15001,8 @@ export async function getWorkspaceSettings(
       privacy_enable_free_may_train?: boolean | null;
       privacy_enable_input_output_logging?: boolean | null;
       privacy_enable_paid_may_train?: boolean | null;
+      privacy_enable_safety_retention?: boolean | null;
+      privacy_zdr_allow_safety_retention?: boolean | null;
       privacy_zdr_only?: boolean | null;
       provider_restriction_enforce_allowed?: boolean | null;
       provider_restriction_mode?: "none" | "allowlist" | "blocklist" | null;
@@ -18179,6 +18193,8 @@ export async function listGuardrails(
     privacy_enable_free_may_train?: boolean | null;
     privacy_enable_input_output_logging?: boolean | null;
     privacy_enable_paid_may_train?: boolean | null;
+    privacy_enable_safety_retention?: boolean | null;
+    privacy_zdr_allow_safety_retention?: boolean | null;
     privacy_zdr_only?: boolean | null;
     prompt_injection_action?: "flag" | "block" | null;
     prompt_injection_enabled?: boolean | null;
@@ -18212,6 +18228,8 @@ export async function listGuardrails(
       privacy_enable_free_may_train?: boolean | null;
       privacy_enable_input_output_logging?: boolean | null;
       privacy_enable_paid_may_train?: boolean | null;
+      privacy_enable_safety_retention?: boolean | null;
+      privacy_zdr_allow_safety_retention?: boolean | null;
       privacy_zdr_only?: boolean | null;
       prompt_injection_action?: "flag" | "block" | null;
       prompt_injection_enabled?: boolean | null;
@@ -30791,6 +30809,8 @@ export type UpdateGuardrailParams = {
     privacyEnableFreeMayTrain?: boolean | null;
     privacyEnableInputOutputLogging?: boolean | null;
     privacyEnablePaidMayTrain?: boolean | null;
+    privacyEnableSafetyRetention?: boolean;
+    privacyZdrAllowSafetyRetention?: boolean;
     privacyZdrOnly?: boolean | null;
     promptInjectionAction?: "flag" | "block";
     promptInjectionEnabled?: boolean;
@@ -30824,6 +30844,8 @@ export async function updateGuardrail(
     privacy_enable_free_may_train?: boolean | null;
     privacy_enable_input_output_logging?: boolean | null;
     privacy_enable_paid_may_train?: boolean | null;
+    privacy_enable_safety_retention?: boolean | null;
+    privacy_zdr_allow_safety_retention?: boolean | null;
     privacy_zdr_only?: boolean | null;
     prompt_injection_action?: "flag" | "block" | null;
     prompt_injection_enabled?: boolean | null;
@@ -30858,6 +30880,8 @@ export async function updateGuardrail(
       privacy_enable_free_may_train?: boolean | null;
       privacy_enable_input_output_logging?: boolean | null;
       privacy_enable_paid_may_train?: boolean | null;
+      privacy_enable_safety_retention?: boolean | null;
+      privacy_zdr_allow_safety_retention?: boolean | null;
       privacy_zdr_only?: boolean | null;
       prompt_injection_action?: "flag" | "block" | null;
       prompt_injection_enabled?: boolean | null;
@@ -32977,6 +33001,8 @@ export type UpdateWorkspaceSettingsParams = {
     privacy_enable_free_may_train?: boolean;
     privacy_enable_input_output_logging?: boolean;
     privacy_enable_paid_may_train?: boolean;
+    privacy_enable_safety_retention?: boolean;
+    privacy_zdr_allow_safety_retention?: boolean;
     privacy_zdr_only?: boolean;
     provider_restriction_enforce_allowed?: boolean;
     provider_restriction_mode?: "none" | "allowlist" | "blocklist";
@@ -33008,6 +33034,8 @@ export async function updateWorkspaceSettings(
     privacy_enable_free_may_train?: boolean | null;
     privacy_enable_input_output_logging?: boolean | null;
     privacy_enable_paid_may_train?: boolean | null;
+    privacy_enable_safety_retention?: boolean | null;
+    privacy_zdr_allow_safety_retention?: boolean | null;
     privacy_zdr_only?: boolean | null;
     provider_restriction_enforce_allowed?: boolean | null;
     provider_restriction_mode?: "none" | "allowlist" | "blocklist" | null;
@@ -33036,6 +33064,8 @@ export async function updateWorkspaceSettings(
       privacy_enable_free_may_train?: boolean | null;
       privacy_enable_input_output_logging?: boolean | null;
       privacy_enable_paid_may_train?: boolean | null;
+      privacy_enable_safety_retention?: boolean | null;
+      privacy_zdr_allow_safety_retention?: boolean | null;
       privacy_zdr_only?: boolean | null;
       provider_restriction_enforce_allowed?: boolean | null;
       provider_restriction_mode?: "none" | "allowlist" | "blocklist" | null;

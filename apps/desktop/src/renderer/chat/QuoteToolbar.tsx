@@ -1,14 +1,15 @@
 import { useEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Quote } from "lucide-react";
+import { MessagesSquare, Quote } from "lucide-react";
 import { showToast } from "../components/ui/toast";
 import { quoteInComposer, quoteLimit } from "./quote";
 
 /**
  * The selection toolbar: selecting text in a reply offers Quote, which puts the passage in the message box as a
- * Markdown quote to reply under. Only replies (elements marked data-quote) offer it.
+ * Markdown quote to reply under, and Ask in side chat (`onAskInSideChat`), which opens a side chat with the passage
+ * quoted in its message box. Only replies (elements marked data-quote) offer it.
  */
-export function QuoteToolbar({ root }: { root: RefObject<HTMLElement | null> }) {
+export function QuoteToolbar({ root, onAskInSideChat }: { root: RefObject<HTMLElement | null>; onAskInSideChat?: (passage: string) => void }) {
 	const [selection, setSelection] = useState<{ top: number; left: number; text: string }>();
 	useEffect(() => {
 		const update = () => {
@@ -25,13 +26,18 @@ export function QuoteToolbar({ root }: { root: RefObject<HTMLElement | null> }) 
 		return () => { document.removeEventListener("selectionchange", update); document.removeEventListener("scroll", update, true); };
 	}, [root]);
 	if (!selection) return null;
-	const quote = () => {
-		if (selection.text.length > quoteLimit) { showToast("info", "That passage is too long to quote", `Select up to ${quoteLimit.toLocaleString("en-GB")} characters.`); return; }
-		if (quoteInComposer(selection.text)) document.getSelection()?.removeAllRanges();
+	const tooLong = () => {
+		if (selection.text.length <= quoteLimit) return false;
+		showToast("info", "That passage is too long to quote", `Select up to ${quoteLimit.toLocaleString("en-GB")} characters.`);
+		return true;
 	};
+	const quote = () => { if (!tooLong() && quoteInComposer(selection.text)) document.getSelection()?.removeAllRanges(); };
+	const ask = () => { if (tooLong() || !onAskInSideChat) return; onAskInSideChat(selection.text); document.getSelection()?.removeAllRanges(); };
+	const button = "flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium hover:bg-muted [&_svg]:size-3.5";
 	return createPortal(<div role="toolbar" aria-label="Selected text" style={{ top: Math.max(8, selection.top - 40), left: selection.left }}
-		className="fixed z-50 flex -translate-x-1/2 items-center rounded-md border border-border bg-popover p-0.5 text-popover-foreground shadow-md">
-		{/* Keeps the selection: the button takes no focus on press. */}
-		<button type="button" onMouseDown={event => event.preventDefault()} onClick={quote} className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium hover:bg-muted"><Quote className="size-3.5" />Quote</button>
+		className="fixed z-50 flex -translate-x-1/2 items-center gap-0.5 rounded-md border border-border bg-popover p-0.5 text-popover-foreground shadow-md">
+		{/* Keeps the selection: the buttons take no focus on press. */}
+		<button type="button" onMouseDown={event => event.preventDefault()} onClick={quote} className={button}><Quote />Quote</button>
+		{onAskInSideChat && <button type="button" onMouseDown={event => event.preventDefault()} onClick={ask} className={button}><MessagesSquare />Ask in side chat</button>}
 	</div>, document.body);
 }

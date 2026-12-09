@@ -55,7 +55,7 @@ export async function createStripeSandboxCheckout(): Promise<{ url: string; work
 		mode: "payment",
 		locale: "en",
 		adaptive_pricing: { enabled: false },
-		payment_method_types: ["card", "link"],
+		allowed_payment_method_types: ["card", "link"],
 		customer,
 		line_items: [{ quantity: 1, price_data: { currency: TOP_UP_CURRENCY, unit_amount: SANDBOX_TOP_UP_CENTS, product_data: { name: t("billingCopy.sandboxTest.productName") } } }],
 		payment_intent_data: { setup_future_usage: "off_session", metadata },

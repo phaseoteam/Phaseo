@@ -57,6 +57,9 @@ const GOOGLE_THINKING_LEVEL_SUPPORT: Record<string, GoogleThinkingLevel[]> = {
 	// xhigh; minimal returns an error. A live Vertex probe on 2026-11-18 matched: LOW to XHIGH work,
 	// MINIMAL and any thinkingBudget return HTTP 400.
 	"gemini-4-neon": GOOGLE_LOW_TO_XHIGH_LEVELS,
+	// https://aistudio.google.com/docs/changelog (2026-12-08): Nano Banana 3 thinking levels are
+	// minimal, medium (default) and high; there is no LOW.
+	"gemini-nano-banana-3": ["MINIMAL", "MEDIUM", "HIGH"],
 };
 
 // Models that refuse thinkingBudget and take thinkingLevel only. Gemini 4 Hydrogen and Neon are

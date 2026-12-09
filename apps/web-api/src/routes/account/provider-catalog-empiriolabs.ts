@@ -1,4 +1,4 @@
-import type { ProviderCatalogModelPreview } from "./provider-catalog";
+import { readLimitedBody, type ProviderCatalogModelPreview } from "./provider-catalog";
 import { applyCatalogOverrides, type CatalogOverrides } from "./provider-catalog-overrides";
 
 // These are reviewed serving offers, not a general suffix-based model matcher.
@@ -23,6 +23,65 @@ export function applyEmpirioLabsCatalogOverrides(feed: ProviderCatalogModelPrevi
 		}
 	}
 	return applyCatalogOverrides(normalizeEmpirioLabsCatalog(applyCatalogOverrides(feed, modelOverrides)), tierOverrides);
+}
+
+/**
+ * EmpirioLabs' plain model list. Its per-model `native_inference` flag says whether
+ * EmpirioLabs hosts the model itself. The v1.2 feed does not carry it.
+ */
+export const EMPIRIOLABS_MODEL_LIST_URL = "https://api.empiriolabs.ai/v1/models";
+
+/** The list is about 2 MB; a larger body is not read, so a valid catalog import still completes. */
+export const EMPIRIOLABS_MODEL_LIST_MAX_BYTES = 8 * 1024 * 1024;
+
+/** Upstream model ID or advertised alias (the route's provider_model_slug) to EmpirioLabs' `native_inference` flag. */
+export type EmpirioLabsNativeInference = Map<string, boolean>;
+
+/**
+ * Reads `native_inference` from the plain model list. Returns null when the list cannot be
+ * loaded or read, so callers send no signal and existing routing ranks stay as they are.
+ * Exact IDs win; an advertised alias is used only when it names exactly one listed model.
+ */
+export async function fetchEmpirioLabsNativeInference(fetcher: typeof fetch = fetch): Promise<EmpirioLabsNativeInference | null> {
+	try {
+		const response = await fetcher(EMPIRIOLABS_MODEL_LIST_URL, { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+		if (!response.ok) return null;
+		if (Number(response.headers.get("content-length") ?? 0) > EMPIRIOLABS_MODEL_LIST_MAX_BYTES) { await response.body?.cancel(); return null; }
+		const body = JSON.parse(new TextDecoder().decode(await readLimitedBody(response, EMPIRIOLABS_MODEL_LIST_MAX_BYTES))) as { data?: unknown };
+		if (!Array.isArray(body?.data)) return null;
+		const flags: EmpirioLabsNativeInference = new Map();
+		const aliases = new Map<string, boolean | null>();
+		for (const entry of body.data) {
+			if (!entry || typeof entry !== "object") continue;
+			const { id, native_inference: native, aliases: entryAliases } = entry as { id?: unknown; native_inference?: unknown; aliases?: unknown };
+			if (typeof id !== "string" || !id || typeof native !== "boolean") continue;
+			flags.set(id, native);
+			for (const alias of Array.isArray(entryAliases) ? new Set(entryAliases) : []) {
+				if (typeof alias === "string" && alias && alias !== id) aliases.set(alias, aliases.has(alias) ? null : native);
+			}
+		}
+		for (const [alias, native] of aliases) if (native !== null && !flags.has(alias)) flags.set(alias, native);
+		return flags.size ? flags : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Adds a routing-rank signal for each offer the plain list covers. Promotion ranks an
+ * offer with `false` as last resort. This is routing only; it never sets a data policy.
+ * Offers the list omits carry no signal and keep their current rank.
+ */
+export function withEmpirioLabsRoutingSignals<T extends ProviderCatalogModelPreview>(models: T[], flags: EmpirioLabsNativeInference | null): Array<T & { routingSignals?: { source: string; nativeInference: Record<string, boolean> } }> {
+	if (!flags) return models;
+	return models.map((model) => {
+		const nativeInference: Record<string, boolean> = {};
+		for (const slug of [model.providerModelSlug, ...(model.serviceTiers ?? []).map((tier) => tier.providerModelSlug)]) {
+			const native = slug ? flags.get(slug) : undefined;
+			if (native !== undefined) nativeInference[slug] = native;
+		}
+		return Object.keys(nativeInference).length ? { ...model, routingSignals: { source: EMPIRIOLABS_MODEL_LIST_URL, nativeInference } } : model;
+	});
 }
 
 export function normalizeEmpirioLabsCatalog(models: ProviderCatalogModelPreview[]): ProviderCatalogModelPreview[] {

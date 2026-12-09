@@ -1,11 +1,13 @@
 import type { Task } from "./workspace";
+import { agentMcpKey } from "./agentMcp";
 
 /**
  * `orchestration` marks the per-turn Phaseo orchestration server: never saved, and the only MCP server allowed in Chat mode.
  * `secretHeaders` names the HTTP headers whose values are in the credential vault; only main fills `headers` with them,
- * right before connecting, so settings and the renderer never hold the values.
+ * right before connecting, so settings and the renderer never hold the values. `secretEnvironment` and `environment` do
+ * the same for a local server's environment variables.
  */
-export type McpConnection = { id: string; name: string; projectId?: string; enabled: boolean; archived?: boolean; orchestration?: boolean } & ({ transport: "stdio"; executable: string; arguments: string[] } | { transport: "http"; url: string; headers?: Record<string, string>; secretHeaders?: string[]; oauth?: McpOAuthSettings });
+export type McpConnection = { id: string; name: string; projectId?: string; enabled: boolean; archived?: boolean; orchestration?: boolean } & ({ transport: "stdio"; executable: string; arguments: string[]; environment?: Record<string, string>; secretEnvironment?: string[] } | { transport: "http"; url: string; headers?: Record<string, string>; secretHeaders?: string[]; oauth?: McpOAuthSettings });
 /**
  * OAuth sign-in for an HTTP server (the MCP authorization spec). Present once the server asked for sign-in or the person
  * entered their own OAuth client. Tokens, a registered client and `clientSecret`'s value stay in the vault (mcpOAuth.ts);
@@ -19,17 +21,26 @@ export type McpOAuthStatus = "needs-sign-in" | "signed-in" | "expired";
  * `clientSecret` is a new secret for the connection's own OAuth client; without one a saved secret stays. Sign-in opens
  * the browser and resolves once it finishes; `check` asks HTTP servers whether they need (another) sign-in.
  */
-export type McpCommand = { type: "save"; connection: McpConnection; headers?: Record<string, string>; clientSecret?: string } | { type: "sign-in" | "cancel-sign-in" | "sign-out"; id: string } | { type: "check" };
+export type McpCommand = { type: "save"; connection: McpConnection; headers?: Record<string, string>; environment?: Record<string, string>; clientSecret?: string } | { type: "sign-in" | "cancel-sign-in" | "sign-out"; id: string } | { type: "check" }
+	/** Adds a server found in another agent's config (shared/agentMcp.ts) by its key; main reads the config again for its values. */
+	| { type: "import"; key: string };
 
 export function supportsSavedMcp({ harness, mode }: Pick<Task, "harness" | "mode">) {
 	return harness !== "pi" && (harness === "phaseo" || (harness === "cursor" ? mode === "code" : mode !== "chat"));
 }
 
 export const maximumMcpHeaders = 20;
+export const maximumMcpEnvironment = 50;
 const headerName = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$/;
+const environmentName = /^[A-Za-z_][A-Za-z0-9_]{0,99}$/;
 /** A connection as settings and the renderer see it: header names, never values. */
 export function publicMcpConnection(connection: McpConnection): McpConnection {
-	if (connection.transport !== "http" || !connection.headers) return connection;
+	if (connection.transport === "stdio") {
+		if (!connection.environment) return connection;
+		const { environment, ...rest } = connection, names = [...new Set([...connection.secretEnvironment ?? [], ...Object.keys(environment)])];
+		return names.length ? { ...rest, secretEnvironment: names } : rest;
+	}
+	if (!connection.headers) return connection;
 	const { headers, ...rest } = connection, names = [...new Set([...connection.secretHeaders ?? [], ...Object.keys(headers)])];
 	return names.length ? { ...rest, secretHeaders: names } : rest;
 }
@@ -50,6 +61,11 @@ export function validateMcpCommand(value: unknown): McpCommand;
 export function validateMcpCommand(value: unknown): McpCommand {
 	const type = value && typeof value === "object" ? (value as McpCommand).type : undefined;
 	if (type === "check") return { type };
+	if (type === "import") {
+		const key = (value as { key?: unknown }).key;
+		if (typeof key !== "string" || !agentMcpKey.test(key)) throw new Error("Invalid MCP server.");
+		return { type, key };
+	}
 	if (type === "sign-in" || type === "cancel-sign-in" || type === "sign-out") {
 		const id = (value as { id?: unknown }).id;
 		if (typeof id !== "string" || !connectionId.test(id)) throw new Error("Invalid MCP connection.");
@@ -61,7 +77,10 @@ export function validateMcpCommand(value: unknown): McpCommand {
 	const common = { id: input.id, name: input.name.trim(), projectId: input.projectId, enabled: input.enabled, archived: input.archived };
 	if (input.transport === "stdio") {
 		if (typeof input.executable !== "string" || !/^(?:[A-Za-z]:[\\/]|\/|\\\\)/.test(input.executable) || input.executable.length > 1000 || input.executable.includes("\0") || !Array.isArray(input.arguments) || input.arguments.length > 100 || input.arguments.some(value => typeof value !== "string" || value.length > 10000 || value.includes("\0"))) throw new Error("Use an absolute MCP executable path and valid arguments.");
-		return { type: "save", connection: { ...common, transport: "stdio", executable: input.executable, arguments: [...input.arguments] } };
+		const names = input.secretEnvironment ?? [], values = (value as Extract<McpCommand, { type: "save" }>).environment ?? {};
+		if (!Array.isArray(names) || names.length > maximumMcpEnvironment || names.some(name => typeof name !== "string" || !environmentName.test(name)) || new Set(names).size !== names.length) throw new Error(`Use up to ${maximumMcpEnvironment} environment variables with distinct names made of letters, digits and _, not starting with a digit.`);
+		if (!values || typeof values !== "object" || Array.isArray(values) || Object.entries(values).some(([name, variable]) => !names.includes(name) || typeof variable !== "string" || !variable || variable.length > 8000 || variable.includes("\0"))) throw new Error("Environment values must be up to 8,000 characters.");
+		return { type: "save", connection: { ...common, transport: "stdio", executable: input.executable, arguments: [...input.arguments], ...(names.length ? { secretEnvironment: [...names] } : {}) }, ...(Object.keys(values).length ? { environment: { ...values } } : {}) };
 	}
 	if (input.transport !== "http" || typeof input.url !== "string" || input.url.length > 4000) throw new Error("Invalid MCP transport.");
 	const url = new URL(input.url);

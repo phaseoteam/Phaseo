@@ -51,6 +51,12 @@ export type PhoneChat = {
 	/** The model's id on the computer. */ model?: string; /** The worktree branch it works on. */ branch?: string; /** Settled on the computer: done with, kept at the foot of the list. */ settled?: true;
 	/** From protocol 3. */ pinned?: true; /** Hidden until then, unless it needs the person sooner. */ snoozedUntil?: string; /** Only in the archived list, or in the update that archived it. */ archived?: true;
 };
+/**
+ * "Until I wake it": a snooze with no end, which the computer stores (and sends as `snoozedUntil`) as the last day of year
+ * 9999. Matches `snoozeForever` in the desktop app's threadLifecycle.ts; show it as "until you wake it", never as a date.
+ */
+export const snoozeForever = "9999-12-31T00:00:00.000Z";
+export const isSnoozedForever = (until?: string) => Boolean(until) && Date.parse(until!) >= Date.parse(snoozeForever);
 export type PhoneApproval = { id: string; title: string; description: string; /** A proposed plan: its Markdown is the description. */ plan?: true };
 /** `value` is what answer_question sends for it, when it differs from the label (MCP choices, yes/no questions). */
 export type PhoneQuestionOption = { label: string; value?: string; description?: string };

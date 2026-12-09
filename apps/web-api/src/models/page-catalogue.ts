@@ -6,6 +6,7 @@ import { withDecisionOperationPricing } from "./decision-pricing";
 import { normalizeModelsPagePricing } from "./card-pricing";
 import { publicProviderDisplayName, STEALTH_PROVIDER_ID } from "@/models/provider-identity";
 import { normalizeModelLicense } from "@/models/license";
+import { fetchByokOnlyModelIdsSafely } from "./byok-only";
 
 export { normalizeModelsPagePricing };
 
@@ -265,15 +266,20 @@ export type ModelsPageQuery = {
 };
 
 async function loadPageRows(env: Env, region: string | null, organisationId: string | null): Promise<Row[]> {
-	const { data, error } = await getDataClient(env).rpc("get_public_models_page_payload", {
-		p_region: region,
-		// Match normalized modes after loading every provider alias in the region.
-		p_service_tier: null,
-		p_organisation_id: organisationId,
-	});
+	const [{ data, error }, byokOnlyIds] = await Promise.all([
+		getDataClient(env).rpc("get_public_models_page_payload", {
+			p_region: region,
+			// Match normalized modes after loading every provider alias in the region.
+			p_service_tier: null,
+			p_organisation_id: organisationId,
+		}),
+		fetchByokOnlyModelIdsSafely(env),
+	]);
 	if (error) throw error;
 	if (!Array.isArray(data)) throw new Error("Invalid models catalogue payload");
-	return data;
+	return byokOnlyIds.size
+		? data.map((row: Row) => byokOnlyIds.has(String(row.model_id ?? "").trim()) ? { ...row, gateway_byok_only: true } : row)
+		: data;
 }
 
 // The payload costs ~1s of database time and ~6.6MB per build, yet edge

@@ -1,19 +1,21 @@
 import { formatDateParts } from "@phaseo/app-kit/format";
 import { useState } from "react";
-import { AlarmClock, AlarmClockOff, Archive, CircleCheck, Clock, Copy, Filter, Mail, Pencil, Pin, PinOff, Settings, SquarePen, Trash2, Undo2, RefreshCw, FolderInput } from "lucide-react";
-import { hasWoken, isSettled, isSnoozed, settleBlocker, snoozeBlocker, snoozePresets } from "../../shared/threadLifecycle";
+import { AppWindow, PictureInPicture2, AlarmClock, AlarmClockOff, Archive, CircleCheck, Clock, Copy, Filter, Mail, Pencil, Pin, PinOff, Settings, SquarePen, Trash2, Undo2, RefreshCw, FolderInput } from "lucide-react";
+import { hasWoken, isSettled, isSnoozed, settleBlocker, snoozeBlocker, snoozeForever, snoozePresets } from "../../shared/threadLifecycle";
 import type { TaskOverview } from "../../shared/workspaceOverview";
 import { useWorkspace } from "../app/workspace";
 import { TagMenu } from "../components/Tags";
 import { Select } from "../components/Select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "../components/ui/dropdown-menu";
-import { SettingsButton, settingsInput } from "../settings/SettingsLayout";
+import { revealSettingsSection, SettingsButton, settingsInput } from "../settings/SettingsLayout";
 import { cn } from "../lib/utils";
 import { codeSections, nextAfterParking } from "./codeThreads";
 import { offerUndo } from "./threadUndo";
 import { openMoveChat } from "./MoveChat";
 import { useWorkspacePreferences } from "../lib/workspacePreferences";
+import { ThreadGroupItems } from "./ThreadGroups";
+import { popoutThreadId, threadWindows, usePoppedOutThreads } from "../lib/threadWindows";
 
 export const snoozeTime = (date: Date) => formatDateParts(date, { weekday: date.getDate() === new Date().getDate() ? undefined : "short", hour: "2-digit", minute: "2-digit" });
 
@@ -25,11 +27,56 @@ export function useThreadActions() {
 	const run = (value: Parameters<typeof command>[0]) => command(value);
 	// Parking the open chat opens the next one in the list, or a new chat in the same project.
 	const moveOn = (task: TaskOverview, scope: Scope) => {
-		if (task.id !== selectedId) return;
+		// A popped-out thread's window has nothing to move on to: it stays open (archiving or deleting the thread closes it).
+		if (task.id !== selectedId || popoutThreadId) return;
 		const next = nextAfterParking(codeSections(overview.tasks, overview.projects, scope), task.id);
 		if (next) select(next.id); else { setNewChatProjectId(task.projectId ?? ""); select(undefined); }
 	};
+	// Parking several chats at once moves on from the open one at most once, past every chat being parked.
+	const moveOnAll = (tasks: readonly TaskOverview[], scope: Scope) => {
+		const open = tasks.find(task => task.id === selectedId);
+		if (!open) return;
+		const next = nextAfterParking(codeSections(overview.tasks, overview.projects, scope), open.id, tasks.map(task => task.id));
+		if (next) select(next.id); else { setNewChatProjectId(open.projectId ?? ""); select(undefined); }
+	};
+	// Runs one command per chat, in turn; the chats it went through for.
+	const each = async (tasks: readonly TaskOverview[], value: (task: TaskOverview) => Parameters<typeof command>[0]) => {
+		const done: TaskOverview[] = [];
+		for (const task of tasks) if (await run(value(task))) done.push(task);
+		return done;
+	};
+	const restore = async (task: TaskOverview) => {
+		await run({ type: "unsettle", id: task.id });
+		if (task.pinned) await run({ type: "update-task", id: task.id, pinned: true });
+		if (task.snoozedUntil && Date.parse(task.snoozedUntil) > Date.now()) await run({ type: "snooze", id: task.id, until: task.snoozedUntil });
+	};
+	const batch = {
+		/** Settles the chats (none blocked) as one action: one "Settled N chats" notice whose Undo reopens every one. */
+		settleAll: async (tasks: readonly TaskOverview[], scope: Scope = "") => {
+			moveOnAll(tasks, scope);
+			const done = await each(tasks, task => ({ type: "settle", id: task.id }));
+			if (done.length) offerUndo("Settled", async () => { for (const task of done) await restore(task); }, undefined, done.length);
+		},
+		unsettleAll: (tasks: readonly TaskOverview[]) => each(tasks, task => ({ type: "unsettle", id: task.id })),
+		snoozeAll: async (tasks: readonly TaskOverview[], until: Date, scope: Scope = "") => {
+			moveOnAll(tasks, scope);
+			const done = await each(tasks, task => ({ type: "snooze", id: task.id, until: until.toISOString() }));
+			if (done.length) offerUndo("Snoozed", () => each(done, task => ({ type: "wake", id: task.id })), undefined, done.length);
+		},
+		wakeAll: (tasks: readonly TaskOverview[]) => each(tasks, task => ({ type: "wake", id: task.id })),
+		/** Pins or unpins the chats; unpinning offers one Undo for all of them. */
+		pinAll: async (tasks: readonly TaskOverview[], pinned: boolean) => {
+			const done = await each(tasks.filter(task => task.pinned !== pinned), task => ({ type: "update-task", id: task.id, pinned }));
+			if (!pinned && done.length) offerUndo("Unpinned", () => each(done, task => ({ type: "update-task", id: task.id, pinned: true })), undefined, done.length);
+		},
+		archiveAll: async (tasks: readonly TaskOverview[], scope: Scope = "") => {
+			moveOnAll(tasks, scope);
+			const done = await each(tasks, task => ({ type: "update-task", id: task.id, archived: true }));
+			if (done.length) offerUndo("Archived", () => each(done, task => ({ type: "update-task", id: task.id, archived: false })), undefined, done.length);
+		},
+	};
 	return {
+		...batch,
 		settle: async (task: TaskOverview, scope: Scope = "") => {
 			const blocked = settleBlocker(task); if (blocked) { await run({ type: "settle", id: task.id }); return; }
 			const wasPinned = task.pinned, wasSnoozed = task.snoozedUntil;
@@ -70,6 +117,7 @@ export function SnoozeItems({ onSnooze, onCustom }: { onSnooze: (until: Date) =>
 	const presets = useWorkspacePreferences().threads.snoozePresets;
 	return <>
 		{snoozePresets(new Date(), presets).map(preset => <DropdownMenuItem key={preset.id} onClick={() => onSnooze(preset.until)}>{preset.label}<span className="ml-auto pl-4 text-xs text-muted-foreground">{snoozeTime(preset.until)}</span></DropdownMenuItem>)}
+		<DropdownMenuItem onClick={() => onSnooze(new Date(snoozeForever))}>Until I wake it</DropdownMenuItem>
 		<DropdownMenuSeparator />
 		<DropdownMenuItem onClick={onCustom}>Custom…</DropdownMenuItem>
 	</>;
@@ -77,6 +125,7 @@ export function SnoozeItems({ onSnooze, onCustom }: { onSnooze: (until: Date) =>
 
 /** A custom snooze: a date and time, or a duration from now. */
 export function CustomSnoozeDialog({ open, onOpenChange, onSnooze }: { open: boolean; onOpenChange: (open: boolean) => void; onSnooze: (until: Date) => void }) {
+	const { openSettings } = useWorkspace();
 	const [mode, setMode] = useState<"date" | "duration">("date");
 	const local = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 	const [when, setWhen] = useState(() => local(new Date(Date.now() + 2 * 3_600_000)));
@@ -92,7 +141,10 @@ export function CustomSnoozeDialog({ open, onOpenChange, onSnooze }: { open: boo
 				? <input type="datetime-local" aria-label="Snooze until" value={when} min={local(new Date())} onChange={event => setWhen(event.target.value)} className={cn(settingsInput, "h-9")} />
 				: <div className="flex gap-2"><input type="number" aria-label="Snooze for" min={1} max={999} value={amount} onChange={event => setAmount(Number(event.target.value))} className={cn(settingsInput, "h-9 w-24")} />
 					<div className="flex-1"><Select label="Snooze unit" value={unit} onValueChange={value => setUnit(value as typeof unit)} options={[{ value: "minutes", label: "Minutes" }, { value: "hours", label: "Hours" }, { value: "days", label: "Days" }]} /></div></div>}
-			<DialogFooter><SettingsButton variant="ghost" onClick={() => onOpenChange(false)}>Cancel</SettingsButton><SettingsButton variant="primary" disabled={!valid} onClick={() => { onSnooze(until); onOpenChange(false); }}>Snooze</SettingsButton></DialogFooter>
+			<DialogFooter>
+				{/* The everyday choices live in Settings, so changing them is one click from here. */}
+				<span className="sm:mr-auto"><SettingsButton variant="ghost" onClick={() => { onOpenChange(false); openSettings("threads"); revealSettingsSection("Snooze options"); }}><Settings />Edit snooze options</SettingsButton></span>
+				<SettingsButton variant="ghost" onClick={() => onOpenChange(false)}>Cancel</SettingsButton><SettingsButton variant="primary" disabled={!valid} onClick={() => { onSnooze(until); onOpenChange(false); }}>Snooze</SettingsButton></DialogFooter>
 		</DialogContent>
 	</Dialog>;
 }
@@ -105,6 +157,7 @@ export function ThreadMenuItems({ task, scope, onScope, onRename, onDelete, onCu
 	const settled = isSettled(task), snoozed = isSnoozed(task), woke = hasWoken(task);
 	const copy = (text: string) => void navigator.clipboard.writeText(text);
 	return <>
+		<PopOutItem taskId={task.id} />
 		{project && <DropdownMenuItem onClick={() => { setNewChatProjectId(project.id); select(undefined); }}><SquarePen />{project.worktree ? `New chat on ${project.worktree.branch}` : `New chat in ${project.name}`}</DropdownMenuItem>}
 		<DropdownMenuItem onClick={() => void actions.pin(task)}>{task.pinned ? <PinOff /> : <Pin />}{task.pinned ? "Unpin chat" : "Pin chat"}</DropdownMenuItem>
 		{settled
@@ -121,6 +174,7 @@ export function ThreadMenuItems({ task, scope, onScope, onRename, onDelete, onCu
 		<DropdownMenuItem onClick={() => void actions.regenerateTitle(task)}><RefreshCw />Regenerate title</DropdownMenuItem>
 		<TagMenu task={task} />
 		<DropdownMenuItem disabled={!task.lastCompletedAt} onClick={() => void actions.markUnread(task)}><Mail />Mark unread</DropdownMenuItem>
+		<ThreadGroupItems tasks={[task]} trailing />
 		{onScope && project && <DropdownMenuItem onClick={() => onScope(scope?.length ? "" : project.id)}><Filter />{scope?.length ? "Show all projects" : `Filter by ${project.name}`}</DropdownMenuItem>}
 		{project && <DropdownMenuItem onClick={() => openProjectSettings(project.id)}><Settings />Project settings</DropdownMenuItem>}
 		{!task.delegation?.parentTaskId && <DropdownMenuItem disabled={task.archived || ["running", "waiting"].includes(task.status)} onClick={() => openMoveChat(task.id)}><FolderInput />Move to project…</DropdownMenuItem>}
@@ -143,6 +197,18 @@ export function ThreadMenuItems({ task, scope, onScope, onRename, onDelete, onCu
 		<DropdownMenuSeparator />
 		<DropdownMenuItem disabled={["running", "waiting"].includes(task.status)} onClick={() => void actions.archive(task, scope)}><Archive />Archive chat</DropdownMenuItem>
 		{onDelete && <DropdownMenuItem variant="destructive" disabled={["running", "waiting"].includes(task.status)} onClick={onDelete}><Trash2 />Delete chat</DropdownMenuItem>}
+	</>;
+}
+
+/** Pop out, or Bring back once the chat is in its own window. Hidden inside that window, which has its own way back. */
+export function PopOutItem({ taskId }: { taskId: string }) {
+	const poppedOut = usePoppedOutThreads().has(taskId);
+	if (popoutThreadId || !window.phaseoDesktop?.threadWindows) return null;
+	return <>
+		{poppedOut
+			? <DropdownMenuItem onClick={() => threadWindows.close(taskId)}><AppWindow />Bring back here</DropdownMenuItem>
+			: <DropdownMenuItem onClick={() => threadWindows.popOut(taskId)}><PictureInPicture2 />Pop out</DropdownMenuItem>}
+		<DropdownMenuSeparator />
 	</>;
 }
 
@@ -176,16 +242,19 @@ export function BulkMenuItems({ tasks, scope, onDone }: { tasks: TaskOverview[];
 	const snoozable = tasks.every(task => !snoozeBlocker(task, new Date(Date.now() + 60_000).toISOString()));
 	const finished = tasks.filter(task => task.lastCompletedAt), stopped = tasks.filter(task => !["running", "waiting"].includes(task.status));
 	const each = (list: TaskOverview[], run: (task: TaskOverview) => Promise<unknown>) => { onDone(); void (async () => { for (const task of list) await run(task); })(); };
+	const once = (run: () => Promise<unknown>) => { onDone(); void run(); };
 	return <>
-		{pinned.length > 0 && <DropdownMenuItem onClick={() => each(pinned, task => actions.pin(task))}><PinOff />Unpin ({pinned.length})</DropdownMenuItem>}
-		<DropdownMenuItem disabled={!settleable.length} onClick={() => each(settleable, task => actions.settle(task, scope))}><CircleCheck />Settle ({settleable.length})</DropdownMenuItem>
+		{pinned.length > 0 && <DropdownMenuItem onClick={() => once(() => actions.pinAll(pinned, false))}><PinOff />Unpin ({pinned.length})</DropdownMenuItem>}
+		<DropdownMenuItem disabled={!settleable.length} onClick={() => once(() => actions.settleAll(settleable, scope))}><CircleCheck />Settle ({settleable.length})</DropdownMenuItem>
 		<DropdownMenuSub>
 			<DropdownMenuSubTrigger disabled={!snoozable}><Clock />Snooze ({tasks.length})</DropdownMenuSubTrigger>
-			<DropdownMenuSubContent className="w-56">{snoozePresets(new Date(), presets).map(preset => <DropdownMenuItem key={preset.id} onClick={() => each(tasks, task => actions.snooze(task, preset.until, scope))}>{preset.label}<span className="ml-auto pl-4 text-xs text-muted-foreground">{snoozeTime(preset.until)}</span></DropdownMenuItem>)}</DropdownMenuSubContent>
+			<DropdownMenuSubContent className="w-56">{snoozePresets(new Date(), presets).map(preset => <DropdownMenuItem key={preset.id} onClick={() => once(() => actions.snoozeAll(tasks, preset.until, scope))}>{preset.label}<span className="ml-auto pl-4 text-xs text-muted-foreground">{snoozeTime(preset.until)}</span></DropdownMenuItem>)}
+				<DropdownMenuItem onClick={() => once(() => actions.snoozeAll(tasks, new Date(snoozeForever), scope))}>Until I wake it</DropdownMenuItem></DropdownMenuSubContent>
 		</DropdownMenuSub>
 		<DropdownMenuItem disabled={!finished.length} onClick={() => each(finished, task => actions.markUnread(task))}><Mail />Mark unread ({finished.length})</DropdownMenuItem>
+		<ThreadGroupItems tasks={tasks} onDone={onDone} />
 		<DropdownMenuSeparator />
-		<DropdownMenuItem disabled={!stopped.length} onClick={() => each(stopped, task => actions.archive(task, scope))}><Archive />Archive ({stopped.length})</DropdownMenuItem>
+		<DropdownMenuItem disabled={!stopped.length} onClick={() => once(() => actions.archiveAll(stopped, scope))}><Archive />Archive ({stopped.length})</DropdownMenuItem>
 		<DropdownMenuItem variant="destructive" disabled={!stopped.length} closeOnClick={false} onClick={() => setDeleting(true)}><Trash2 />Delete ({stopped.length})</DropdownMenuItem>
 		<Dialog open={deleting} onOpenChange={setDeleting}>
 			<DialogContent className="sm:max-w-sm">
