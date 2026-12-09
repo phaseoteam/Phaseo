@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { pickerProjects } from "../../shared/projectShelf";
-import { BookOpen, Box, Bug, Check, ChevronDown, CircleDot, Code2, Columns3, LoaderCircle, FolderOpen, FolderPlus, Gauge, GitFork, Lightbulb, ListChecks, PenLine, Plug, PowerOff, Search, ShieldCheck, UserRound } from "lucide-react";
+import { BookOpen, Box, Bug, Check, ChevronDown, CircleDot, Code2, Columns3, LoaderCircle, FolderOpen, FolderPlus, Gauge, GitFork, Layers, Lightbulb, ListChecks, PenLine, Plug, PowerOff, Search, ShieldCheck, UserRound } from "lucide-react";
 import { isFactoryWorktree } from "../../shared/factory/projects";
 import { settingsProject } from "../../shared/projectSettings";
 import { ProjectIcon } from "../components/ProjectIcon";
@@ -52,7 +52,7 @@ function greeting() {
 }
 
 export function NewChat() {
-	const { api, overview, ready, command, setOverview, setError, mode, select, openCompare, saveCompareGroup, newChatProjectId, setNewChatProjectId, openSettings, openUsage, welcome, welcomeSkipped, closeWelcome } = useWorkspace();
+	const { api, overview, ready, command, setOverview, setError, mode, select, openCompare, saveCompareGroup, newChatGroup: chosenGroup, setNewChatGroup, newChatProjectId, setNewChatProjectId, openSettings, openUsage, welcome, welcomeSkipped, closeWelcome } = useWorkspace();
 	const [draft, setDraft] = usePersistedState(newChatDraftKey, "");
 	// "Start a chat" on the Issues page: the issue the new chat links once it exists.
 	const [issueLink, setIssueLink] = usePersistedState<NewChatIssueLink | undefined>(newChatIssueKey, undefined);
@@ -66,6 +66,8 @@ export function NewChat() {
 	// Autopilot is chosen afresh for each new chat, never remembered.
 	const [autopilot, setAutopilot] = useState<AutopilotSetting>();
 	const workspacePreferences = useWorkspacePreferences();
+	// While Thread groups is off, the chosen group is neither shown nor joined; it is kept for when the setting is back on.
+	const newChatGroup = workspacePreferences.threadGroups ? chosenGroup : undefined;
 	const preferences = useModelPreferences();
 	const phaseoAccount = usablePhaseoAccounts(overview)[0];
 	const { harnesses: connected, loaded: connectedLoaded } = useConnectedHarnessesState();
@@ -180,7 +182,7 @@ export function NewChat() {
 				if (ids.length) {
 					const group = { id: crypto.randomUUID(), title: draft.trim().split("\n")[0].slice(0, 80) || (fanOut ? "Code comparison" : "Model comparison"), taskIds: ids, createdAt: new Date().toISOString() };
 					await linkIssue(ids);
-					saveCompareGroup(group); setDraft(""); setImages({}); openCompare(group.id, fanOut ? "code" : "chat");
+					await saveCompareGroup(group); setDraft(""); setImages({}); openCompare(group.id, fanOut ? "code" : "chat");
 				}
 			} else {
 				// The playbook is written now, so its diagnostics are as fresh as the message; triage works in the checkout itself, never a new worktree.
@@ -190,6 +192,8 @@ export function NewChat() {
 					// Named for the problem, not for the playbook link the message starts with.
 					if (triaging) { endTriage(); void command({ type: "update-task", id, title: triageTitle(prepared.text) }); }
 					await linkIssue([id]);
+					// "New chat in group": the chat joins the group once it exists. The group is made again if it emptied meanwhile.
+					if (newChatGroup) { const joined = await command({ type: "set-group", ids: [id], group: newChatGroup }); if (joined) setNewChatGroup(undefined); }
 					setDraft(""); setImages({}); setAutopilot(undefined); select(id);
 				}
 			}
@@ -254,7 +258,10 @@ export function NewChat() {
 			<Composer size="large" editor={editor} onSubmit={() => void submit()} disabled={busy} canSend={canSend} collapsible={false} files={images} onAnnotate={replaceImage}
 				menu={menu}
 				attach={{ onClick: () => fileInput.current?.click(), disabled: busy }}
-				chips={issueLink && !compare && !fanOut ? <ComposerChip title="Linked to the chat once it starts" onRemove={() => setIssueLink(undefined)}><CircleDot className="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" />Links {issueLink.label}</ComposerChip> : compare || fanOut ? <>
+				chips={(issueLink || newChatGroup) && !compare && !fanOut ? <>
+					{issueLink && <ComposerChip title="Linked to the chat once it starts" onRemove={() => setIssueLink(undefined)}><CircleDot className="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" />Links {issueLink.label}</ComposerChip>}
+					{newChatGroup && <ComposerChip title="The chat joins this group once it starts" onRemove={() => setNewChatGroup(undefined)}><Layers className="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" />Joins {newChatGroup.name}</ComposerChip>}
+				</> : compare || fanOut ? <>
 					{selections.map(value => <ComposerChip key={value.harness + value.model} onRemove={() => setSelections(current => current.filter(item => !sameSelection(item, value)))}>
 						<span className="mr-1 inline-flex size-3.5 align-[-2px] [&_img]:size-3.5 [&_.harness-logo]:size-3.5"><ModelLogo model={knownModel(value.model) ?? { id: value.model, name: value.model }} harness={value.harness} /></span>{knownModel(value.model)?.name ?? modelLabel(value.model)}
 					</ComposerChip>)}

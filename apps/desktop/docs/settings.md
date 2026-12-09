@@ -14,6 +14,10 @@ Settings is a full page. The sidebar becomes its navigation, with a search box t
 
 **Settings → General → Code chats** sets when Code chats settle on their own (merged pull requests, keeping chats that have one, and days without activity) and **Show a Working section**, which folds working chats into a Working section above Snoozed (off by default, kept per window). Each project can change the auto-settle settings in its own **Project settings**.
 
+## Experimental
+
+**Settings → Experimental** holds features still being built, each off until you turn it on. **Allow Autopilot** adds an Autopilot switch to Code chats. **Thread groups** keeps related chats together in the sidebar, across projects, and lets agents read and change groups; see [Thread groups](chats-and-tools.md#thread-groups). While it is off, chats keep their groups but nothing shows them, and agents can neither see nor change them.
+
 ## Project settings
 
 Each project has a page under **Projects** in the settings sidebar, also opened from a Code chat's menu, the chat header and the project menu. It holds the project's name and icon (a Lucide icon with a colour, an emoji or a monogram; an automatic monogram until you choose), its auto-settle settings (each follows General until changed), its actions (with when each runs on its own, a shortcut and a preview URL, and scripts to import from the checkout's project file, `t3.json`) and **Remove project**, which deletes the project entry and its chats but never files on disk. Worktrees use their project's page. Settings are stored with the project in the workspace database and checked by the app before they are saved.

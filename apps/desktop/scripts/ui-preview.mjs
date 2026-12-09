@@ -159,6 +159,8 @@ await seedPreviewWorkspace(profile, {
 	demo, gatewayPort, gateway: argument("gateway", ""), repo: argument("repo", ""),
 	// --stress[=chats] adds a year of history (default 2,000 chats, a tenth archived) and four very long chats, to check loading times.
 	stress: process.argv.includes("--stress") ? 2000 : Number(argument("stress", "0")),
+	// --groups turns on Thread groups, for the groups-* states.
+	groups: process.argv.includes("--groups"),
 	// --claude-transcripts <folder> and --codex-transcripts <folder> add transcript folders, as Settings' Usage sources would.
 	transcripts: { claude: argument("claude-transcripts", ""), codex: argument("codex-transcripts", "") },
 	now,
@@ -207,6 +209,12 @@ app.whenReady().then(async () => {
 		"chat-thread": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("pricing") } },
 		"code-thread": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("usage-fix"), "phaseo.desktop.rightPanel": "changes" } },
 		"code-home": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.newChatProject": "phaseo" } },
+		// Thread groups (run with --groups): a group of three chats across two projects in Code, and a group beside a comparison in Chat.
+		"groups-code": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("usage-fix"), "phaseo.desktop.sidebar.workingSection": true } },
+		"groups-code-menu": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("usage-fix") }, script: `document.querySelector('[data-group-id="signin-usage"]').dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 120, clientY: 220, button: 2 }))` },
+		"groups-code-collapsed": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.sidebar.collapsedGroups": ["signin-usage"] } },
+		"groups-chat": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.selectedTask": demoId("notes") } },
+		"groups-new-chat": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.newChatProject": "blog", "phaseo.desktop.newChatGroup": { id: "signin-usage", name: "Sign-in usage fix" } } },
 		"work-log": { storage: { "phaseo.desktop.workspaceMode": "code", "phaseo.desktop.selectedTask": demoId("usage-fix") }, script: `[...document.querySelectorAll('main button[aria-expanded]')].find(button => /Worked/.test(button.textContent))?.click()` },
 		"model-picker": { storage: { "phaseo.desktop.workspaceMode": "chat", "phaseo.desktop.favouriteModels": ["phaseo:anthropic/claude-opus-5.5", "phaseo:openai/gpt-6"] }, script: `document.querySelector('[aria-label="Choose model"]').click()` },
 		"model-search": { storage: { "phaseo.desktop.workspaceMode": "chat" }, script: `(async () => { document.querySelector('[aria-label="Choose model"]').click(); await new Promise(r => setTimeout(r, 400)); const input = document.querySelector('[aria-label="Search models"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, 'gem'); input.dispatchEvent(new Event('input', { bubbles: true })); })()` },
