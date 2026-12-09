@@ -28,7 +28,7 @@ describe("file paths with spaces", () => {
 	it("quotes a file or folder path that has whitespace, so the agent reads it as one path", () => {
 		const draft = `Read ${mentionToken({ kind: "file", ref: "C:\\Users\\me\\My file.pdf", label: "My file.pdf" })} and ${mentionToken({ kind: "folder", ref: "docs/release notes", label: "release notes" })}`;
 		expect(composeMessage(draft).text).toBe('Read @"C:\\Users\\me\\My file.pdf" and @"docs/release notes/"');
-		expect(composeMessage(mentionToken({ kind: "file", ref: 'odd "name" here.txt', label: "x" })).text).toBe('@"odd \\"name\\" here.txt"');
+		expect(composeMessage(mentionToken({ kind: "file", ref: 'odd "name" here.txt', label: "x" })).text).toBe('@odd "name" here.txt');
 	});
 	it("leaves paths without whitespace as they were", () => {
 		expect(composeMessage(mentionToken({ kind: "file", ref: "C:\\Users\\me\\report.pdf", label: "report.pdf" })).text).toBe("@C:\\Users\\me\\report.pdf");

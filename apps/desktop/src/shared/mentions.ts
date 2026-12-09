@@ -12,8 +12,12 @@ export { MENTION_KINDS, mentionPlainText, mentionToken, parseMentions, type Ment
 /** Drag data for a chat dragged from the sidebar: `{ id, title }` as JSON. */
 export const chatDragType = "application/x-phaseo-chat";
 
-/** A path as the agent reads it after `@`: in double quotes when it has whitespace (`@"C:\My file.pdf"`), so it is one path. */
-const quotedPath = (path: string) => /\s/.test(path) ? `"${path.replace(/"/g, '\\"')}"` : path;
+/**
+ * A path as the agent reads it after `@`: in double quotes when it has whitespace (`@"C:\My file.pdf"`), so it is one path.
+ * Nothing inside is escaped: backslashes are Windows separators the agent must see as they are, and a path that itself
+ * holds a double quote (never on Windows) is sent as it is rather than half-escaped.
+ */
+const quotedPath = (path: string) => /\s/.test(path) && !path.includes('"') ? `"${path}"` : path;
 
 /**
  * What a draft sends: files become `@path` (quoted when the path has spaces) for the agent to open, chats keep their token (the agent
