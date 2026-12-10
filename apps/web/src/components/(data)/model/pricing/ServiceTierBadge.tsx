@@ -120,8 +120,9 @@ export function ServiceTierBadge({
 					{badge}
 				</button>
 			</TooltipTrigger>
-			<TooltipContent className="max-w-64 whitespace-normal leading-relaxed">
-				{tooltip}
+			<TooltipContent className="max-w-72 whitespace-normal leading-relaxed">
+				{/* A flex item won't shrink below its longest word, so long tokens like background_options.completion_window would overflow the popup. */}
+				<span className="min-w-0 [overflow-wrap:anywhere]">{tooltip}</span>
 			</TooltipContent>
 		</Tooltip>
 	);
