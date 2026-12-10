@@ -87,7 +87,17 @@ const MAX_DENIALS = 10_000;
 const MAX_ADMISSIONS = 10_000;
 /** Fallback attempts of one request reuse its admission ID within this window. */
 const ADMISSION_MEMORY_MS = 10 * 60_000;
-type Denial = { until: number; limit: number };
+/**
+ * `until` is how long this isolate replays the denial without asking the counter; `retryAt`, when
+ * set, is the later time the 429 tells the caller to retry at.
+ */
+type Denial = { until: number; limit: number; retryAt?: number };
+/**
+ * A free-day denial is replayed locally for at most this long, then the counter is asked again
+ * with the workspace's current limits. The allowance can rise mid-day (a first paid top-up lifts
+ * the reduced allowance), and a denial that lasted until midnight would hide that.
+ */
+export const FREE_DAY_DENIAL_RECHECK_MS = 60_000;
 /** `${kind}|${scopeKey}` -> remembered denial. Insertion-ordered for eviction. */
 const denials = new Map<string, Denial>();
 /** `${kind}|${scopeKey}|${admissionId}` -> expiry of an admission already counted here. */
@@ -169,8 +179,12 @@ export function __customerQuotaStateSizeForTests(): { denials: number; admission
 /** Records what the counter reported for a scope: a denial to replay locally, or free-day headroom. */
 function noteAdmission(kind: PolicyQuotaKind, scopeKey: string, admission: CustomerAdmission): void {
 	if (!admission.allowed || (admission.remaining <= 0 && admission.retryAfterSeconds > 0)) {
-		const until = Date.now() + Math.max(1, admission.retryAfterSeconds) * 1000;
-		remember(denials, `${kind}|${scopeKey}`, { until, limit: admission.limit }, MAX_DENIALS);
+		const now = Date.now();
+		const retryAt = now + Math.max(1, admission.retryAfterSeconds) * 1000;
+		const denial: Denial = kind === "free-day"
+			? { until: Math.min(retryAt, now + FREE_DAY_DENIAL_RECHECK_MS), limit: admission.limit, retryAt }
+			: { until: retryAt, limit: admission.limit };
+		remember(denials, `${kind}|${scopeKey}`, denial, MAX_DENIALS);
 	}
 	if (kind === "free-day") {
 		remember(freeDayHeadroom, scopeKey, { remaining: admission.remaining, until: Date.now() + FREE_DAY_HEADROOM_MS }, MAX_HEADROOM);
@@ -317,7 +331,7 @@ function checkLocally(args: QuotaArgs): QuotaCheck {
 	// (Minute admissions happen once per HTTP request; see customer-quota.ts.)
 	if ((admissions.get(admissionKey) ?? 0) > now) return { decided: null };
 	const denial = activeDenial(`${args.kind}|${localKey}`, now);
-	if (denial) return { decided: quotaExceeded(args, denial.limit, Math.max(1, Math.ceil((denial.until - now) / 1000))) };
+	if (denial) return { decided: quotaExceeded(args, denial.limit, Math.max(1, Math.ceil(((denial.retryAt ?? denial.until) - now) / 1000))) };
 	if (!bindings.CUSTOMER_RATE_LIMITS) {
 		if (!missingBindingReported) console.error("customer_rate_limit_binding_missing");
 		missingBindingReported = true;

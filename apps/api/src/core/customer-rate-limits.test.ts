@@ -18,7 +18,7 @@ vi.mock("@/runtime/env", () => ({
 
 import {
 	__customerQuotaStateSizeForTests, __resetCustomerQuotaStateForTests,
-	customerScopeKey, FREE_DAY_ADMIT_DEADLINE_MS, FREE_DAY_OUTAGE_PER_DAY, FREE_DAY_PROVISIONAL_PER_DAY, freeDayScopeKey, guardCustomerQuota, guardFreeRouteQuota, parseCustomerLimits,
+	customerScopeKey, FREE_DAY_ADMIT_DEADLINE_MS, FREE_DAY_DENIAL_RECHECK_MS, FREE_DAY_OUTAGE_PER_DAY, FREE_DAY_PROVISIONAL_PER_DAY, freeDayScopeKey, guardCustomerQuota, guardFreeRouteQuota, parseCustomerLimits,
 } from "./customer-rate-limits";
 import type { PriceCard } from "@pipeline/pricing/types";
 
@@ -188,6 +188,22 @@ describe("customer quota integration", () => {
 		// Later requests are rejected locally without asking the counter again.
 		expect((await guardFreeRouteQuota({ ...args, admissionId: "next", pricingCard: card("free", "0") }))?.status).toBe(429);
 		expect(mocks.admit).toHaveBeenCalledTimes(1);
+	});
+
+	it("asks the counter again a minute after a free-day denial, so a raised allowance applies the same day", async () => {
+		mocks.admit.mockResolvedValue({ allowed: false, limit: 50, remaining: 0, retryAfterSeconds: 3600 });
+		expect((await guardFreeRouteQuota({ ...args, admissionId: "a", pricingCard: card("free", "0") }))?.status).toBe(429);
+		// Within the recheck window the denial is replayed locally, still pointing at the real reset.
+		vi.advanceTimersByTime(30_000);
+		const replayed = await guardFreeRouteQuota({ ...args, admissionId: "b", pricingCard: card("free", "0") });
+		expect(replayed?.status).toBe(429);
+		expect(replayed?.headers.get("Retry-After")).toBe("3570");
+		expect(mocks.admit).toHaveBeenCalledTimes(1);
+		// The workspace tops up; once the window has passed the counter is asked with the new limit.
+		vi.advanceTimersByTime(FREE_DAY_DENIAL_RECHECK_MS);
+		mocks.admit.mockResolvedValue({ allowed: true, limit: 1500, remaining: 1449, retryAfterSeconds: 0 });
+		expect(await guardFreeRouteQuota({ ...args, admissionId: "c", pricingCard: card("free", "0") })).toBeNull();
+		expect(mocks.admit).toHaveBeenCalledTimes(2);
 	});
 
 	it("admits from reported headroom without waiting, and asks the counter again near the limit", async () => {
