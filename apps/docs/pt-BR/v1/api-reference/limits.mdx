@@ -33,7 +33,7 @@ A cota aumenta automaticamente à medida que o espaço de trabalho se consolida.
 | Pelo menos 30 dias de existência e pelo menos $50 em recargas pagas, descontados os reembolsos | 60 |
 | Cobrança por fatura | 120 |
 
-Os modelos gratuitos também têm, por padrão, uma cota de **1.500 solicitações por dia UTC**. Ela é compartilhada entre todos os modelos gratuitos e entre todos os espaços de trabalho em que o mesmo usuário envia solicitações. Solicitações a modelos pagos não a consomem. Uma solicitação gratuita admitida conta mesmo que o provedor falhe depois, e os fallbacks de provedor dentro de uma solicitação contam uma única vez.
+Os modelos gratuitos também têm uma cota diária por dia UTC: **50 solicitações** até que o espaço de trabalho faça uma recarga de créditos paga, e depois **1.500 solicitações**. Crédito promocional não conta como recarga, espaços de trabalho com cobrança por fatura sempre têm 1.500, e a cota maior passa a valer poucos minutos após a primeira recarga. A cota é compartilhada entre todos os modelos gratuitos e entre todos os espaços de trabalho em que o mesmo usuário envia solicitações; o espaço de trabalho em que a solicitação é enviada define qual cota se aplica. Solicitações a modelos pagos não a consomem. Uma solicitação gratuita admitida conta mesmo que o provedor falhe depois, e os fallbacks de provedor dentro de uma solicitação contam uma única vez.
 
 Os dois limites valem em todas as regiões do gateway e podem ser aumentados para um usuário e um espaço de trabalho específicos. Operações com arquivos e consultas de status de tarefas consomem a cota por minuto; endpoints de gerenciamento não.
 

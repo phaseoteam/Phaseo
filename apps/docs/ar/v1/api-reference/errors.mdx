@@ -133,7 +133,7 @@ icon: "bug"
 | `model_retired` | `410` | النموذج متقاعد ولا يخدمه أي مزوّد. | انتقل إلى `replacement_model`. راجع [القسم أدناه](#when-a-model-is-retired). |
 | `payload_too_large` | `413` | الجسم أكبر مما تقبله نقطة النهاية. يعطي `max_bytes` الحد. | أرسل جسمًا أصغر أو ارفع ملفًا. |
 | `key_limit_exceeded` | `429` | بلغ الطلب حدًا للمفتاح أو ميزانية أو حد الـ Gateway في الدقيقة. | راجع [حدود المعدل](./limits.mdx#key-limits-and-budgets). |
-| `phaseo_free_model_limit_exceeded` | `429` | استُهلكت الحصة اليومية للنماذج المجانية (1,500 طلب افتراضيًا). | التزم بـ `Retry-After`، أو انتظر إعادة الضبط عند 00:00 UTC، أو استخدم نموذجًا مدفوعًا. |
+| `phaseo_free_model_limit_exceeded` | `429` | استُهلكت الحصة اليومية للنماذج المجانية (50 طلبًا قبل أول شحن مدفوع لمساحة العمل، و1,500 بعده). | التزم بـ `Retry-After`، أو انتظر إعادة الضبط عند 00:00 UTC، أو أضف رصيدًا لرفع الحصة، أو استخدم نموذجًا مدفوعًا. |
 | `rate_limit_exceeded` | `429` | استُنفدت [سياسة حد معدل](./limits.mdx#rate-limit-policies) لمساحة العمل. يحددها `policy_id` و`limit_scope`. | التزم بـ `Retry-After`، أو اطلب من مسؤول تغيير السياسة. |
 | `spend_rule_blocked` | `429` | توجد [قاعدة إنفاق](../guides/spend-alerts.mdx) مضبوطة على الحظر ونشطة. | التزم بـ `Retry-After`، أو اطلب من مالك أو مسؤول رفع الحظر. |
 | `upstream_error` | `429` | فرض كل مزوّد جُرّب حد معدل على الطلب. | التزم بـ `Retry-After`. تحمل طلبات BYOK أيضًا ترويسات `X-Phaseo-Upstream-RateLimit-*`. |

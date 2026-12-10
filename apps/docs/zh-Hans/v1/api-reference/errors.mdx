@@ -133,7 +133,7 @@ icon: "bug"
 | `model_retired` | `410` | 模型已退役，且没有提供商提供它。 | 切换到 `replacement_model`。请参阅[下文](#when-a-model-is-retired)。 |
 | `payload_too_large` | `413` | 正文大于端点接受的大小。`max_bytes` 给出上限。 | 发送更小的正文或上传文件。 |
 | `key_limit_exceeded` | `429` | 达到了密钥限制、预算或 Gateway 每分钟限制。 | 请参阅[速率限制](./limits.mdx#key-limits-and-budgets)。 |
-| `phaseo_free_model_limit_exceeded` | `429` | 免费模型的每日配额（默认 1,500 次请求）已用完。 | 遵守 `Retry-After`，等待 00:00 UTC 重置，或使用付费模型。 |
+| `phaseo_free_model_limit_exceeded` | `429` | 免费模型的每日配额（工作区首次付费充值前为 50 次请求，之后为 1,500 次）已用完。 | 遵守 `Retry-After`，等待 00:00 UTC 重置，充值以提高配额，或使用付费模型。 |
 | `rate_limit_exceeded` | `429` | 某个工作区[速率限制策略](./limits.mdx#rate-limit-policies)已耗尽。`policy_id` 和 `limit_scope` 标识该策略。 | 遵守 `Retry-After`，或请管理员修改策略。 |
 | `spend_rule_blocked` | `429` | 一条设为阻止的[支出规则](../guides/spend-alerts.mdx)正在生效。 | 遵守 `Retry-After`，或请所有者或管理员解除阻止。 |
 | `upstream_error` | `429` | 尝试的所有提供商都对请求进行了限流。 | 遵守 `Retry-After`。BYOK 请求还会携带 `X-Phaseo-Upstream-RateLimit-*` 标头。 |

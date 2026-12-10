@@ -33,7 +33,7 @@ The allowance rises automatically as the workspace becomes established. A worksp
 | At least 30 days old with at least $50 of paid top-ups, net of refunds | 60 |
 | Invoiced billing | 120 |
 
-Free models also have an allowance of **1,500 requests per UTC day** by default. It is shared across all free models and across every workspace the same user sends requests in. Paid-model requests don't use it. An admitted free request counts even if the provider then fails, and provider fallbacks within one request count once.
+Free models also have a daily allowance per UTC day: **50 requests** until the workspace has made a paid credit top-up, then **1,500 requests**. Promotional credit doesn't count as a top-up, invoiced workspaces always get 1,500, and the higher allowance applies within a few minutes of the first top-up. The allowance is shared across all free models and across every workspace the same user sends requests in; the workspace a request is sent in decides which allowance applies. Paid-model requests don't use it. An admitted free request counts even if the provider then fails, and provider fallbacks within one request count once.
 
 Both limits apply across gateway regions and can be raised for a specific user and workspace. File operations and job-status polling use the minute allowance; management endpoints don't.
 

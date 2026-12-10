@@ -157,7 +157,7 @@ puts response
 2. Phaseo 保留能处理该请求的免费模型（端点、参数、工具）。
 3. 它把请求发送给其中一个。
 
-默认情况下，免费模型共享每位用户每个 UTC 日 1,500 次请求的额度。超过之后，请求会返回 `429` 和错误码 `phaseo_free_model_limit_exceeded`，直到 UTC 00:00；参见 [Gateway 限制](../api-reference/limits#gateway-limits)。
+免费模型共享每位用户每个 UTC 日 50 次请求的额度，工作区完成付费充值后为 1,500 次。超过之后，请求会返回 `429` 和错误码 `phaseo_free_model_limit_exceeded`，直到 UTC 00:00；参见 [Gateway 限制](../api-reference/limits#gateway-limits)。
 
 ## 离开免费路由
 

@@ -27,6 +27,7 @@ import { withErrorObject } from "@core/error-object";
 import type { PriceCard } from "@pipeline/pricing/types";
 import { isFreePriceCard } from "@pipeline/pricing/free";
 import { readCustomerLimits } from "@core/customer-rate-limit-tiers";
+import { customerRateLimitLadder } from "@core/customer-rate-limit-ladder";
 
 export const DEFAULT_CUSTOMER_LIMITS = { requestsPerMinute: 25, freeRequestsPerDay: 1500 };
 export type CustomerLimits = typeof DEFAULT_CUSTOMER_LIMITS;
@@ -176,6 +177,26 @@ function noteAdmission(kind: PolicyQuotaKind, scopeKey: string, admission: Custo
 	}
 }
 
+/**
+ * The free-model allowance a first paid top-up would lift `limit` to, when
+ * `limit` is the reduced allowance for workspaces with no paid top-up.
+ */
+function paidFreeAllowanceAbove(limit: number): number | null {
+	const bindings = getBindingsIfConfigured();
+	if (!bindings || bindings.CUSTOMER_RATE_LIMIT_LADDER_ENABLED !== "true") return null;
+	const ladder = customerRateLimitLadder(bindings.CUSTOMER_RATE_LIMIT_LADDER);
+	return limit === ladder.unpaidFreeRequestsPerDay && limit < ladder.freeRequestsPerDay ? ladder.freeRequestsPerDay : null;
+}
+
+function freeDayLimitDescription(limit: number, retryAfterSeconds: number): string {
+	const head = `Phaseo free-model daily limit reached. This user has reached their daily allowance of ${limit} free-model requests, shared across all free models. The allowance resets at 00:00 UTC.`;
+	const paid = paidFreeAllowanceAbove(limit);
+	if (paid !== null) {
+		return `${head} Add credits to this workspace to raise the allowance to ${paid.toLocaleString("en-US")} free-model requests a day; the higher allowance applies within a few minutes of the first paid top-up. Or retry after ${retryAfterSeconds} seconds, or choose a paid model.`;
+	}
+	return `${head} Retry after ${retryAfterSeconds} seconds, choose a paid model, or ask your workspace administrator to request a higher limit.`;
+}
+
 function quotaExceeded(args: { requestId: string; kind: CustomerQuotaKind }, limit: number, retryAfterSeconds: number): Response {
 	const response = err(args.kind === "free-day" ? "phaseo_free_model_limit_exceeded" : "key_limit_exceeded", {
 		request_id: args.requestId,
@@ -183,7 +204,7 @@ function quotaExceeded(args: { requestId: string; kind: CustomerQuotaKind }, lim
 		reason: args.kind === "minute" ? "customer_requests_per_minute" : "free_requests_per_day",
 		description: args.kind === "minute"
 			? `This user and workspace have reached their limit of ${limit} requests per minute. Retry after ${retryAfterSeconds} seconds.`
-			: `Phaseo free-model daily limit reached. This user has reached their daily allowance of ${limit} free-model requests, shared across all free models. The allowance resets at 00:00 UTC. Retry after ${retryAfterSeconds} seconds, choose a paid model, or ask your workspace administrator to request a higher limit.`,
+			: freeDayLimitDescription(limit, retryAfterSeconds),
 	});
 	response.headers.set("Retry-After", String(retryAfterSeconds));
 	return response;

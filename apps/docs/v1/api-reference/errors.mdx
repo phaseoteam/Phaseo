@@ -132,7 +132,7 @@ Errors on `/v1/messages` use the same body, so Anthropic SDKs also find `error.t
 | `model_retired` | `410` | The model is retired and no provider serves it. | Switch to `replacement_model`. See [below](#when-a-model-is-retired). |
 | `payload_too_large` | `413` | The body is larger than the endpoint accepts. `max_bytes` gives the limit. | Send a smaller body or upload a file. |
 | `key_limit_exceeded` | `429` | A key limit, budget or the per-minute gateway limit was reached. | See [Rate Limits](./limits.mdx#key-limits-and-budgets). |
-| `phaseo_free_model_limit_exceeded` | `429` | The daily free-model allowance (1,500 requests by default) is used up. | Honor `Retry-After`, wait for the 00:00 UTC reset, or use a paid model. |
+| `phaseo_free_model_limit_exceeded` | `429` | The daily free-model allowance (50 requests before the workspace's first paid top-up, 1,500 after) is used up. | Honor `Retry-After`, wait for the 00:00 UTC reset, add credits to raise the allowance, or use a paid model. |
 | `rate_limit_exceeded` | `429` | A workspace [rate limit policy](./limits.mdx#rate-limit-policies) is exhausted. `policy_id` and `limit_scope` identify it. | Honor `Retry-After`, or ask an admin to change the policy. |
 | `spend_rule_blocked` | `429` | A [spend rule](../guides/spend-alerts.mdx) set to block is active. | Honor `Retry-After`, or ask an owner or admin to lift the block. |
 | `upstream_error` | `429` | Every provider tried rate limited the request. | Honor `Retry-After`. BYOK requests also carry `X-Phaseo-Upstream-RateLimit-*` headers. |

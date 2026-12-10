@@ -471,6 +471,18 @@ describe("customer quota integration", () => {
 		});
 	});
 
+	it("tells a workspace with no paid top-up that credits raise the reduced allowance", async () => {
+		mocks.bindings = { ...mocks.bindings, CUSTOMER_RATE_LIMIT_LADDER_ENABLED: "true" };
+		mocks.admit.mockResolvedValue({ allowed: false, limit: 50, remaining: 0, retryAfterSeconds: 3600 });
+		const response = await guardFreeRouteQuota({ ...args, pricingCard: card("free", "0") });
+		expect(response?.status).toBe(429);
+		expect(await response?.json()).toMatchObject({
+			code: "phaseo_free_model_limit_exceeded",
+			reason: "free_requests_per_day",
+			description: "Phaseo free-model daily limit reached. This user has reached their daily allowance of 50 free-model requests, shared across all free models. The allowance resets at 00:00 UTC. Add credits to this workspace to raise the allowance to 1,500 free-model requests a day; the higher allowance applies within a few minutes of the first paid top-up. Or retry after 3600 seconds, or choose a paid model.",
+		});
+	});
+
 	it("keeps minute and free-model denials independent", async () => {
 		mocks.admit.mockResolvedValue({ allowed: false, limit: 1500, remaining: 0, retryAfterSeconds: 3600 });
 		await guardFreeRouteQuota({ ...args, pricingCard: card("free", "0") });

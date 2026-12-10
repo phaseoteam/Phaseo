@@ -157,7 +157,7 @@ Abre **Configuración → Uso → Registros** y selecciona la solicitud. Los det
 2. Phaseo se queda con los modelos gratuitos que pueden atender esta solicitud (endpoint, parámetros, herramientas).
 3. Envía la solicitud a uno de ellos.
 
-Por defecto, los modelos gratuitos comparten una cuota de 1.500 solicitudes por usuario y día UTC. Cuando la superas, las solicitudes devuelven `429` con el código `phaseo_free_model_limit_exceeded` hasta las 00:00 UTC; consulta [Límites del Gateway](../api-reference/limits#gateway-limits).
+Los modelos gratuitos comparten una cuota de 50 solicitudes por usuario y día UTC, o 1.500 cuando el espacio de trabajo ha hecho una recarga de pago. Cuando la superas, las solicitudes devuelven `429` con el código `phaseo_free_model_limit_exceeded` hasta las 00:00 UTC; consulta [Límites del Gateway](../api-reference/limits#gateway-limits).
 
 ## Deja el enrutador gratuito
 
