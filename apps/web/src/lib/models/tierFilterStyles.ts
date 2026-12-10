@@ -8,6 +8,7 @@ import {
 	Zap,
 	type LucideIcon,
 } from "lucide-react";
+import { getServiceTierVisualPlan } from "@/lib/models/backgroundWindows";
 
 type TierFilterMeta = {
 	icon: LucideIcon;
@@ -55,7 +56,7 @@ const TIER_FILTER_META: Record<string, TierFilterMeta> = {
 };
 
 export function getTierFilterMeta(value: string): TierFilterMeta {
-	const normalized = String(value ?? "").trim().toLowerCase();
+	const normalized = getServiceTierVisualPlan(String(value ?? "").trim().toLowerCase());
 	return (
 		TIER_FILTER_META[normalized === "fast" ? "priority" : normalized] ?? {
 			icon: CircleDot,

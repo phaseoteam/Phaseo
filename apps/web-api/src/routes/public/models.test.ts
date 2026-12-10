@@ -1757,6 +1757,52 @@ describe("public model routes", () => {
 			.toEqual([null]);
 	});
 
+	it("adds background windows to the provider table, never to headline prices", async () => {
+		const windows = {
+			status: "official",
+			source_url: "https://developers.openai.com/api/docs/pricing",
+			checked_at: "2026-12-10",
+			windows: [{ window: "2h", standard_multiplier: 0.7 }, { window: "8h", standard_multiplier: 0.6 }],
+		};
+		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url.includes("/rpc/get_v2_model_pricing")) {
+				return Response.json([{
+					provider: { api_provider_id: "openai", status: "active" },
+					provider_models: [
+						{ id: "openai:openai/gpt-6.2-sol", api_provider_id: "openai", model_id: "openai/gpt-6.2-sol", endpoint: "text.generate", service_tier: "standard", is_active_gateway: true },
+						{ id: "openai:openai/gpt-6.2-pro", api_provider_id: "openai", model_id: "openai/gpt-6.2-pro", endpoint: "text.generate", service_tier: "standard", is_active_gateway: true },
+					],
+					pricing_rules: [
+						{ id: "sol-input", model_key: "openai:openai/gpt-6.2-sol:text.generate", pricing_plan: "standard", meter: "input_text_tokens", price_per_unit: 2, unit_size: 1_000_000 },
+						{ id: "pro-input", model_key: "openai:openai/gpt-6.2-pro:text.generate", pricing_plan: "standard", meter: "input_text_tokens", price_per_unit: 20, unit_size: 1_000_000 },
+					],
+				}]);
+			}
+			if (url.includes("/v2_model_provider_routes")) {
+				expect(url).toContain("is_stealth=eq.false");
+				return Response.json([
+					{ provider_model_id: "openai:openai/gpt-6.2-sol", windows },
+					{ provider_model_id: "openai:openai/gpt-6.2-pro", windows: { status: "official", windows: [{ window: "2h", standard_multiplier: 1.5 }] } },
+				]);
+			}
+			return Response.json([]);
+		});
+		vi.stubGlobal("fetch", fetchMock);
+
+		const table = await app.request("https://phaseo.app/api/_web/models/openai%2Fgpt-6.2-sol/pricing?include_external=true", {}, env);
+		expect(table.status).toBe(200);
+		const body = await table.json() as { providers: Array<{ provider_models: Array<Record<string, unknown>>; pricing_rules: Array<Record<string, unknown>> }> };
+		expect(body.providers[0]?.provider_models[0]?.background_completion_windows).toEqual(windows);
+		// Malformed metadata is ignored.
+		expect(body.providers[0]?.provider_models[1]).not.toHaveProperty("background_completion_windows");
+		// No pricing rule is added: the web derives the window prices from Standard.
+		expect(body.providers[0]?.pricing_rules.map((rule) => rule.id)).toEqual(["sol-input", "pro-input"]);
+
+		const source = await app.request("https://phaseo.app/api/_web/models/openai%2Fgpt-6.2-sol/pricing?shape=source", {}, env);
+		expect(JSON.stringify(await source.json())).not.toContain("background_completion_windows");
+	});
+
 	it("lists external providers only for the provider table, never for headline prices", async () => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			if (!String(input).includes("/rpc/get_v2_model_pricing")) return Response.json([]);

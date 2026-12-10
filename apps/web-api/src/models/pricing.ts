@@ -1,6 +1,7 @@
 import { digestValidatedPayload } from "@/cache/digestPayload";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
+import { attachBackgroundCompletionWindows, routeBackgroundCompletionWindows } from "@/models/background-windows";
 import { STEALTH_PROVIDER_DISPLAY_NAME, STEALTH_PROVIDER_ID } from "@/models/provider-identity";
 
 export type PricingSourceRow = Record<string, unknown>;
@@ -157,6 +158,7 @@ export async function fetchModelPricingSources(
 			effective_to: route.effective_to,
 			created_at: route.created_at,
 			updated_at: route.updated_at,
+			background_completion_windows: route.is_stealth === true ? null : routeBackgroundCompletionWindows(route.metadata),
 			data_api_provider_model_capabilities: (capabilitiesByRoute.get(id(route.provider_model_id)) ?? []).map((capability) => ({
 				provider_model_id: capability.provider_model_id,
 				capability_id: capability.capability_id,
@@ -368,6 +370,7 @@ function providerModel(row: Row, capability: Row | null) {
 		max_input_tokens: capability?.max_input_tokens ?? null,
 		max_output_tokens: capability?.max_output_tokens ?? row.max_output_tokens ?? null,
 		data_policy: capability?.data_policy ?? null,
+		background_completion_windows: row.background_completion_windows ?? null,
 	};
 }
 
@@ -428,5 +431,6 @@ export function composeModelPricing(providerRows: Row[], pricingRows: Row[]) {
 		const providerId = exactProvider.get(modelKey) ?? (last > 0 ? prefixProvider.get(`${modelKey.slice(0, last)}:`) : undefined);
 		if (providerId) providers.get(providerId)?.pricing_rules.push(rule);
 	}
-	return [...providers.values()].filter((entry) => entry.provider_models.length > 0).sort((left, right) => left.provider.api_provider_name.localeCompare(right.provider.api_provider_name));
+	// Windows are priced from the route's Standard rules, so they stay only where those exist.
+	return attachBackgroundCompletionWindows([...providers.values()]).filter((entry) => entry.provider_models.length > 0).sort((left, right) => left.provider.api_provider_name.localeCompare(right.provider.api_provider_name));
 }

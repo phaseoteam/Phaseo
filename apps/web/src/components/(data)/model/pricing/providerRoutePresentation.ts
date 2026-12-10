@@ -1,6 +1,7 @@
 import type { ProviderInfo, ProviderPricing } from "@/lib/fetchers/models/getModelPricing";
 import { formatProviderOfferDisplayName } from "@/lib/providers/providerOffers";
 import { getProviderServiceTierLabel } from "./providerServiceTierLabel";
+import { isBackgroundWindowPlan } from "@/lib/models/backgroundWindows";
 import { normalizeGatewayStatusValue, type CanonicalGatewayStatus } from "./providerGatewayStatus";
 
 export function getProviderListingCategory(provider: ProviderInfo, status: CanonicalGatewayStatus): "routable" | "preview" | "inactive" | "external" {
@@ -35,7 +36,7 @@ export function getProviderRoutePresentation(provider: ProviderInfo, plan = "sta
 }
 
 export function isSelectableServiceTier(plan: string): boolean {
-    return ["priority", "ultrafast", "flex", "batch"].includes(plan);
+    return ["priority", "ultrafast", "flex", "batch"].includes(plan) || isBackgroundWindowPlan(plan);
 }
 
 // These sections describe route variants, not live health or availability.

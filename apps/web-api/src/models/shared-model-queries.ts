@@ -2,6 +2,7 @@ import { digestValidatedPayload } from "@/cache/digestPayload";
 import { sharedPayload } from "@/cache/sharedPayload";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
+import { parseBackgroundCompletionWindows, type BackgroundCompletionWindows } from "@/models/background-windows";
 
 /**
  * Database reads that several model page sections repeat for the same model. One page view loads
@@ -91,6 +92,28 @@ export async function sharedStealthProviderIds(env: Env, modelId: string): Promi
 		return [...new Set((data ?? []).map((row) => String(row.provider_slug ?? "").trim()).filter(Boolean))];
 	});
 	return new Set(ids);
+}
+
+/**
+ * Background completion windows on the model's non-stealth routes, keyed by provider model id.
+ * Route metadata is catalogue data, so the read is keyed by catalogue revision.
+ */
+export async function sharedBackgroundCompletionWindows(env: Env, modelId: string): Promise<Map<string, BackgroundCompletionWindows>> {
+	const entries = await sharedCatalogueQuery(env, "background-windows", [modelId], async () => {
+		const { data, error } = await getDataClient(env)
+			.from("v2_model_provider_routes")
+			.select("provider_model_id,windows:metadata->background_completion_windows")
+			.eq("model_slug", modelId)
+			.eq("is_stealth", false)
+			.not("metadata->background_completion_windows", "is", null);
+		if (error) throw error;
+		return ((data ?? []) as Array<{ provider_model_id?: unknown; windows?: unknown }>).flatMap((row) => {
+			const routeId = String(row.provider_model_id ?? "").trim();
+			const windows = parseBackgroundCompletionWindows(row.windows);
+			return routeId && windows ? [[routeId, windows] as const] : [];
+		});
+	});
+	return new Map(entries);
 }
 
 /** Raw get_v2_model_provider_attempt_health rows for one model and window. */

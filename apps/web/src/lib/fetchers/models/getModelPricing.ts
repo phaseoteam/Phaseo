@@ -1,6 +1,7 @@
 import { fetchPublicWebApi } from "@/lib/web-api/client";
 import { fetchAdminModelSource } from "@/lib/fetchers/internal/fetchAdminModelSource";
 import { normalizeQuantizationScheme } from "@/lib/quantization";
+import { parseBackgroundCompletionWindows, type BackgroundCompletionWindows } from "@/lib/models/backgroundWindows";
 
 /** mirrors new rules schema */
 export interface PricingRule {
@@ -124,6 +125,8 @@ export interface ProviderModel {
     max_input_tokens?: number | null;
     max_output_tokens?: number | null;
     data_policy?: ProviderModelDataPolicy | null;
+    /** OpenAI background completion windows priced from this route's Standard rules. */
+    background_completion_windows?: BackgroundCompletionWindows | null;
 }
 
 export interface ProviderModelDataPolicy {
@@ -589,6 +592,7 @@ export default async function getModelPricing(
                 max_input_tokens: null,
                 max_output_tokens: row.max_output_tokens ?? null,
                 data_policy: row.data_policy ?? null,
+                background_completion_windows: parseBackgroundCompletionWindows(row.background_completion_windows),
             };
 
             providerModels.push(providerModel);
@@ -636,6 +640,7 @@ export default async function getModelPricing(
                 max_output_tokens:
                     capability.max_output_tokens ?? row.max_output_tokens ?? null,
                 data_policy: capability.data_policy ?? null,
+                background_completion_windows: parseBackgroundCompletionWindows(row.background_completion_windows),
             };
 
             providerModels.push(providerModel);

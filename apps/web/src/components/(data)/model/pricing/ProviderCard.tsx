@@ -71,8 +71,15 @@ import { Logo } from "@/components/Logo";
 import ProviderInfoHoverIcons from "@/components/(data)/model/ProviderInfoHoverIcons";
 import { isExternalListing } from "./providerRoutePresentation";
 import PricingPlanSelect from "@/components/(data)/model/pricing/PricingPlanSelect";
+import {
+	backgroundWindowLabel,
+	getServiceTierVisualPlan,
+	isAsynchronousServiceTier,
+	isBackgroundWindowPlan,
+} from "@/lib/models/backgroundWindows";
 import { getProviderServiceTierLabel } from "@/components/(data)/model/pricing/providerServiceTierLabel";
 import {
+	getBackgroundWindowDiscountPercents,
 	getProviderModelScopeForPlan,
 	getProviderPlanComparisonBase,
 	getProviderPricingRulesForPlan,
@@ -228,8 +235,14 @@ export function getPricingPlanTranslationKey(plan: string): string | null {
 		case "ultrafast":
 			return "tierUltrafast";
 		default:
-			return null;
+			return isBackgroundWindowPlan(plan) ? "tierBackgroundWindow" : null;
 	}
+}
+
+/** Values for a plan's label; background windows name their window, e.g. "Background 2h". */
+export function getPricingPlanTranslationValues(plan: string): Record<string, string> | undefined {
+	const window = backgroundWindowLabel(plan);
+	return window ? { window } : undefined;
 }
 
 function getPerformanceMetricNumberFlowProps(
@@ -321,7 +334,7 @@ function dataPoliciesMatch(
 }
 
 function getPlanTheme(plan: string) {
-	switch (plan) {
+	switch (getServiceTierVisualPlan(plan)) {
 		case "free":
 			return {
 				accent: "text-emerald-700 dark:text-emerald-300",
@@ -731,13 +744,14 @@ export default function ProviderCard({
 		}
 		return labels;
 	}, [availablePlans, planComparisonBase, pricingTimeMs, provider]);
+	const selectedVisualPlan = getServiceTierVisualPlan(selectedPlan);
 	const pricingComparisonAccent =
-		selectedPlan === "batch" ||
-		selectedPlan === "flex" ||
-		selectedPlan === "free" ||
-		selectedPlan === "priority" ||
-		selectedPlan === "ultrafast"
-			? selectedPlan
+		selectedVisualPlan === "batch" ||
+		selectedVisualPlan === "flex" ||
+		selectedVisualPlan === "free" ||
+		selectedVisualPlan === "priority" ||
+		selectedVisualPlan === "ultrafast"
+			? selectedVisualPlan
 			: null;
 
 	const now = new Date(pricingTimeMs);
@@ -1146,7 +1160,7 @@ export default function ProviderCard({
 
 	if (allEmpty && !isFreePlan && hasPlanPricing) return null;
 
-	const selectedRuntimeStats = selectedPlan === "batch"
+	const selectedRuntimeStats = isAsynchronousServiceTier(selectedPlan)
 		? null
 		: runtimeStatsByServiceTier?.[selectedPlan] ??
 			(selectedPlan === tablePlan ? runtimeStats : null);
@@ -1192,12 +1206,12 @@ export default function ProviderCard({
 			: null;
 	const selectedPlanTranslationKey = getPricingPlanTranslationKey(selectedPlan);
 	const selectedPlanLabel = getProviderServiceTierLabel(provider.provider.service_tier_labels, selectedPlan) ?? (selectedPlanTranslationKey
-		? tQuickstart(selectedPlanTranslationKey as never)
+		? tQuickstart(selectedPlanTranslationKey as never, getPricingPlanTranslationValues(selectedPlan) as never)
 		: selectedPlan ? selectedPlan.charAt(0).toUpperCase() + selectedPlan.slice(1) : selectedPlan);
 	const tablePlanTranslationKey = getPricingPlanTranslationKey(tablePlan);
 	const tablePlanLabel = getProviderServiceTierLabel(provider.provider.service_tier_labels, tablePlan) ?? (tablePlanTranslationKey
-		? tQuickstart(tablePlanTranslationKey as never)
-		: tablePlan ? tablePlan.charAt(0).toUpperCase() + tablePlan.slice(1) : null);
+		? tQuickstart(tablePlanTranslationKey as never, getPricingPlanTranslationValues(tablePlan) as never)
+		: tablePlan ?tablePlan.charAt(0).toUpperCase() + tablePlan.slice(1) : null);
 	const selectedPlanTheme = getPlanTheme(selectedPlan);
 	const tablePlanTheme = getPlanTheme(tablePlan);
 	const selectedPlanPriceClass = selectedPlan === "free" ? "text-foreground" : selectedPlanTheme.accent;
@@ -1233,14 +1247,14 @@ export default function ProviderCard({
 	const tablePerformanceMetrics = [
 		{
 			value:
-				tablePlan === "batch" || runtimeStats?.latencyMs30m == null
+				isAsynchronousServiceTier(tablePlan) || runtimeStats?.latencyMs30m == null
 					? "--"
 					: formatLatencySeconds(runtimeStats.latencyMs30m, locale),
 			valueClassName: tablePlanTheme.accent,
 		},
 		{
 			value:
-				tablePlan === "batch" || !tableThroughputValue
+				isAsynchronousServiceTier(tablePlan) || !tableThroughputValue
 					? "--"
 					: `${tableThroughputValue} tps`,
 			valueClassName: tablePlanTheme.accent,
@@ -2239,6 +2253,7 @@ export default function ProviderCard({
 										plans={availablePlans}
 										planMetaLabels={planMultiplierLabels}
 										planLabels={provider.provider.service_tier_labels}
+										planDiscountPercents={getBackgroundWindowDiscountPercents(provider)}
 										compact
 									/>
 								</div>

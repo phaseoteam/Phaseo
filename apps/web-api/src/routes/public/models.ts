@@ -14,7 +14,8 @@ import { publicProviderDisplayName, publicProviderPayload, STEALTH_PROVIDER_DISP
 import { buildFreeRouterCatalogueRow, fetchFreeRouterOverview } from "@/models/free-router";
 import { normalizeModelLicense } from "@/models/license";
 import { resolvePublicModelId } from "@/models/public-visibility";
-import { sharedModelPricingRows, sharedProviderAttemptHealthRows, sharedStealthProviderIds } from "@/models/shared-model-queries";
+import { sharedBackgroundCompletionWindows, sharedModelPricingRows, sharedProviderAttemptHealthRows, sharedStealthProviderIds } from "@/models/shared-model-queries";
+import { attachBackgroundCompletionWindows } from "@/models/background-windows";
 import { withPublicCache, type PublicCachePolicy } from "@/http/cache";
 import { mapProfileRows } from "@/benchmarks/reader";
 import {
@@ -1812,7 +1813,12 @@ publicModelsRouter.get("/:modelId/pricing", async (c) => {
 				pricing_rules: providers.flatMap((row) => Array.isArray(row.pricing_rules) ? row.pricing_rules : []),
 			}), sectionPolicy("pricing", modelId));
 		}
-		return withPublicCache(c.json({ modelId, providers: providers.map(withoutExternalListingPolicy) }), sectionPolicy("pricing", modelId));
+		// Only the provider table shows windows; the source shape feeds headline prices and leaves them out.
+		const windows = await sharedBackgroundCompletionWindows(c.env, modelId).catch((error) => {
+			console.error("[web-api/models] background windows failed", { modelId, error });
+			return new Map();
+		});
+		return withPublicCache(c.json({ modelId, providers: attachBackgroundCompletionWindows(providers.map(withoutExternalListingPolicy), windows) }), sectionPolicy("pricing", modelId));
 	} catch (error) {
 		console.error("[web-api/models] pricing failed", { modelId, error });
 		return c.json({ error: "pricing_unavailable" }, 503);
