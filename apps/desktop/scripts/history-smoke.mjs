@@ -192,9 +192,16 @@ try {
   await wait(atLatest, "reopened conversation follows latest");
   await run(`(()=>{${host}.scrollTop=100;${host}.dispatchEvent(new Event('scroll'))})()`);
   await wait(`Boolean(${jump})`, "reading history pauses automatic following");
+  // The reader's place is the message at the top of the view and where it sits on screen. The app holds it over a few
+  // frames after an update (and turns above may draw at their real height), so the scroll offset itself can change.
+  const readingAt = `(()=>{const view=${host}.getBoundingClientRect().top;const row=${messages}.find(row=>!row.closest('[data-turn-placeholder]')&&row.getBoundingClientRect().bottom>=view);return row&&{id:row.dataset.conversationId,offset:row.getBoundingClientRect().top-view}})()`;
+  await run(`(async()=>{for(let i=0;i<4;i++)await new Promise(resolve=>requestAnimationFrame(resolve));window.__historyReadingAt=${readingAt}})()`);
+  if (!await run(`Boolean(window.__historyReadingAt?.id)`)) throw new Error("No message was in view while reading history.");
   await publishReply("New reply while reading history", "New activity while reading history");
   await wait(`${messages}.length===51&&${messages}[0].dataset.conversationId==='message:long-75'&&${host}.textContent.includes('New reply while reading history')`, "new reply retains the visible history boundary");
-  if (!await run(`Math.abs(${host}.scrollTop-100)<1&&Boolean(${jump})`)) throw new Error("A live update pulled the reader away from older history.");
+  // The view marks itself while it holds the reader's place; the check runs once that has finished.
+  await run(`new Promise(resolve=>{const view=${host};if(!('restoring' in view.dataset))return resolve(true);const observer=new MutationObserver(()=>{if(!('restoring' in view.dataset)){observer.disconnect();resolve(true);}});observer.observe(view,{attributes:true,attributeFilter:['data-restoring']});})`);
+  if (!await run(`(()=>{const now=${readingAt},then=window.__historyReadingAt;return now?.id===then.id&&Math.abs(now.offset-then.offset)<1&&Boolean(${jump})})()`)) throw new Error("A live update pulled the reader away from older history.");
   await run(`${jump}.click()`);
   await wait(`${atLatest}&&!${jump}`, "jump resumes latest following");
   await publishReply("Reply while following latest", "Activity while following latest");

@@ -442,13 +442,20 @@ export function Conversation({ task, onAttachment, onBranch, onRewind, onRegener
 				const stop = () => { moved = true; };
 				const options = { capture: true, passive: true, once: true };
 				for (const type of ["wheel", "pointerdown", "keydown", "touchstart"]) element.addEventListener(type, stop, options);
+				// Marks the view while the place is being held, so checks can await the end of it.
+				const restore = String((Number(element.dataset.restoring) || 0) + 1);
+				element.dataset.restoring = restore;
+				const done = () => {
+					for (const type of ["wheel", "pointerdown", "keydown", "touchstart"]) element.removeEventListener(type, stop, options);
+					if (element.dataset.restoring === restore) delete element.dataset.restoring;
+				};
 				const hold = () => {
 					const current = target();
-					if (moved || following.current || !current) return;
+					if (moved || following.current || !current) return done();
 					const drift = current.getBoundingClientRect().top - saved.top;
 					if (Math.abs(drift) >= 0.5) { element.scrollTop += drift; lastScroll.current = element.scrollTop; }
 					if (++frames < 10) requestAnimationFrame(hold);
-					else for (const type of ["wheel", "pointerdown", "keydown", "touchstart"]) element.removeEventListener(type, stop, options);
+					else done();
 				};
 				requestAnimationFrame(hold);
 			}
