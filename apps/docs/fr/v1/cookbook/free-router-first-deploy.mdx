@@ -157,7 +157,7 @@ Ouvrez **Paramètres → Utilisation → Journaux** et sélectionnez la requête
 2. Phaseo garde les modèles gratuits capables de servir cette requête (endpoint, paramètres, outils).
 3. Il envoie la requête à l’un d’eux.
 
-Les modèles gratuits partagent une allocation de 50 requêtes par utilisateur et par jour UTC, ou 1 500 une fois que l’espace de travail a effectué une recharge payante. Au-delà, les requêtes renvoient `429` avec le code `phaseo_free_model_limit_exceeded` jusqu’à 00:00 UTC ; voir [Limites du Gateway](../api-reference/limits#gateway-limits).
+Les modèles gratuits partagent une allocation de 50 requêtes par utilisateur et par jour UTC, ou 1 500 une fois que l’espace de travail a effectué une recharge payante. Cette première recharge lève aussi une limite atteinte en quelques minutes, avant la réinitialisation. Au-delà, les requêtes renvoient `429` avec le code `phaseo_free_model_limit_exceeded` jusqu’à 00:00 UTC ; voir [Limites du Gateway](../api-reference/limits#gateway-limits).
 
 ## Quitter le routeur gratuit
 

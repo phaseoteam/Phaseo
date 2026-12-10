@@ -1914,7 +1914,7 @@
 				"rate-limits": "速率限制",
 				"no-platform-limits": "平台不设限制",
 				"50-free-model-requests-a-day": "每天 50 次免费模型请求",
-				"per-user-your-first-credit-top-up-raises-it-to-1-500-a-day": "按用户计算。首次充值额度后提高到每天 1,500 次。",
+				"per-user-this-workspace-s-first-credit-top-up-raises-it-to-1-500-a-day": "按用户计算。此工作区首次充值额度后提高到每天 1,500 次。",
 				"1-500-free-model-requests-a-day": "每天 1,500 次免费模型请求",
 				"per-user-per-minute-limits-rise-as-your-workspace-becomes-established": "按用户计算。每分钟限额会随着工作区逐步稳定而提高。",
 				"upstream-provider-limits-may-still-apply": "上游提供商仍可能设置自己的限制。",

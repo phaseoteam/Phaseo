@@ -27,7 +27,6 @@ import { withErrorObject } from "@core/error-object";
 import type { PriceCard } from "@pipeline/pricing/types";
 import { isFreePriceCard } from "@pipeline/pricing/free";
 import { readCustomerLimits } from "@core/customer-rate-limit-tiers";
-import { customerRateLimitLadder } from "@core/customer-rate-limit-ladder";
 
 export const DEFAULT_CUSTOMER_LIMITS = { requestsPerMinute: 25, freeRequestsPerDay: 1500 };
 export type CustomerLimits = typeof DEFAULT_CUSTOMER_LIMITS;
@@ -91,7 +90,12 @@ const ADMISSION_MEMORY_MS = 10 * 60_000;
  * `until` is how long this isolate replays the denial without asking the counter; `retryAt`, when
  * set, is the later time the 429 tells the caller to retry at.
  */
-type Denial = { until: number; limit: number; retryAt?: number };
+type Denial = { until: number; limit: number; retryAt?: number; topUpRaisesTo?: number };
+/**
+ * The limits counted for a workspace, plus what a first paid top-up would raise its
+ * free-model allowance to while it has none (only for the 429's advice; never counted).
+ */
+type WorkspaceLimits = CustomerLimits & { topUpRaisesTo?: number };
 /**
  * A free-day denial is replayed locally for at most this long, then the counter is asked again
  * with the workspace's current limits. The allowance can rise mid-day (a first paid top-up lifts
@@ -177,12 +181,12 @@ export function __customerQuotaStateSizeForTests(): { denials: number; admission
 }
 
 /** Records what the counter reported for a scope: a denial to replay locally, or free-day headroom. */
-function noteAdmission(kind: PolicyQuotaKind, scopeKey: string, admission: CustomerAdmission): void {
+function noteAdmission(kind: PolicyQuotaKind, scopeKey: string, admission: CustomerAdmission, topUpRaisesTo?: number): void {
 	if (!admission.allowed || (admission.remaining <= 0 && admission.retryAfterSeconds > 0)) {
 		const now = Date.now();
 		const retryAt = now + Math.max(1, admission.retryAfterSeconds) * 1000;
 		const denial: Denial = kind === "free-day"
-			? { until: Math.min(retryAt, now + FREE_DAY_DENIAL_RECHECK_MS), limit: admission.limit, retryAt }
+			? { until: Math.min(retryAt, now + FREE_DAY_DENIAL_RECHECK_MS), limit: admission.limit, retryAt, topUpRaisesTo }
 			: { until: retryAt, limit: admission.limit };
 		remember(denials, `${kind}|${scopeKey}`, denial, MAX_DENIALS);
 	}
@@ -192,33 +196,25 @@ function noteAdmission(kind: PolicyQuotaKind, scopeKey: string, admission: Custo
 }
 
 /**
- * The free-model allowance a first paid top-up would lift `limit` to, when
- * `limit` is the reduced allowance for workspaces with no paid top-up.
+ * `topUpRaisesTo` is set only when the workspace has no paid top-up yet and its first one
+ * would raise the allowance (the workspace's own resolved paid allowance, never an override).
  */
-function paidFreeAllowanceAbove(limit: number): number | null {
-	const bindings = getBindingsIfConfigured();
-	if (!bindings || bindings.CUSTOMER_RATE_LIMIT_LADDER_ENABLED !== "true") return null;
-	const ladder = customerRateLimitLadder(bindings.CUSTOMER_RATE_LIMIT_LADDER);
-	return limit === ladder.unpaidFreeRequestsPerDay && limit < ladder.freeRequestsPerDay ? ladder.freeRequestsPerDay : null;
-}
-
-function freeDayLimitDescription(limit: number, retryAfterSeconds: number): string {
+function freeDayLimitDescription(limit: number, retryAfterSeconds: number, topUpRaisesTo?: number): string {
 	const head = `Phaseo free-model daily limit reached. This user has reached their daily allowance of ${limit} free-model requests, shared across all free models. The allowance resets at 00:00 UTC.`;
-	const paid = paidFreeAllowanceAbove(limit);
-	if (paid !== null) {
-		return `${head} Add credits to this workspace to raise the allowance to ${paid.toLocaleString("en-US")} free-model requests a day; the higher allowance applies within a few minutes of the first paid top-up. Or retry after ${retryAfterSeconds} seconds, or choose a paid model.`;
+	if (topUpRaisesTo !== undefined && topUpRaisesTo > limit) {
+		return `${head} This workspace hasn't made a paid top-up yet: its first one raises the allowance to ${topUpRaisesTo.toLocaleString("en-US")} free-model requests a day, within a few minutes. Or retry after ${retryAfterSeconds} seconds, or choose a paid model.`;
 	}
 	return `${head} Retry after ${retryAfterSeconds} seconds, choose a paid model, or ask your workspace administrator to request a higher limit.`;
 }
 
-function quotaExceeded(args: { requestId: string; kind: CustomerQuotaKind }, limit: number, retryAfterSeconds: number): Response {
+function quotaExceeded(args: { requestId: string; kind: CustomerQuotaKind }, limit: number, retryAfterSeconds: number, topUpRaisesTo?: number): Response {
 	const response = err(args.kind === "free-day" ? "phaseo_free_model_limit_exceeded" : "key_limit_exceeded", {
 		request_id: args.requestId,
 		error_origin: args.kind === "free-day" ? "gateway" : "user",
 		reason: args.kind === "minute" ? "customer_requests_per_minute" : "free_requests_per_day",
 		description: args.kind === "minute"
 			? `This user and workspace have reached their limit of ${limit} requests per minute. Retry after ${retryAfterSeconds} seconds.`
-			: freeDayLimitDescription(limit, retryAfterSeconds),
+			: freeDayLimitDescription(limit, retryAfterSeconds, topUpRaisesTo),
 	});
 	response.headers.set("Retry-After", String(retryAfterSeconds));
 	return response;
@@ -246,18 +242,23 @@ function freeQuotaUnavailable(args: { requestId: string }): Response {
  * defaults. When on, the workspace's published trust-ladder tier (or active
  * override) applies, and an unpublished workspace is treated as `new`.
  */
-async function customerLimitsFor(bindings: GatewayBindings, workspaceId: string): Promise<CustomerLimits> {
+async function customerLimitsFor(bindings: GatewayBindings, workspaceId: string): Promise<WorkspaceLimits> {
 	if (bindings.CUSTOMER_RATE_LIMIT_LADDER_ENABLED !== "true") return { ...DEFAULT_CUSTOMER_LIMITS };
-	const { requestsPerMinute, freeRequestsPerDay } = await readCustomerLimits(
+	const { requestsPerMinute, freeRequestsPerDay, unpaid, paidFreeRequestsPerDay } = await readCustomerLimits(
 		workspaceId, bindings.CUSTOMER_RATE_LIMIT_LADDER, bindings.CUSTOMER_RATE_LIMIT_SELF_SERVE_RAISES_ENABLED === "true",
 	);
-	return { requestsPerMinute, freeRequestsPerDay };
+	return unpaid === true ? { requestsPerMinute, freeRequestsPerDay, topUpRaisesTo: paidFreeRequestsPerDay } : { requestsPerMinute, freeRequestsPerDay };
+}
+
+/** The limits the counter enforces, without the advice-only fields. */
+function enforcedLimits({ topUpRaisesTo: _advice, ...limits }: Partial<WorkspaceLimits>): Partial<CustomerLimits> {
+	return limits;
 }
 
 function countInBackground(bindings: GatewayBindings, scopeKey: string, args: {
 	admissionId: string;
 	kind: CustomerQuotaKind;
-	limits: () => Promise<Partial<CustomerLimits>>;
+	limits: () => Promise<Partial<WorkspaceLimits>>;
 	onCounted?: (admission: CustomerAdmission) => void;
 	/** Where this isolate remembers the result, when it differs from the counter's scope. */
 	localKey?: string;
@@ -269,8 +270,8 @@ function countInBackground(bindings: GatewayBindings, scopeKey: string, args: {
 		try {
 			const limits = await args.limits();
 			const stub = namespace.getByName(scopeKey) as unknown as CustomerStub;
-			const admission = await stub.admit(scopeKey, args.kind, args.admissionId, limits);
-			noteAdmission(args.kind, args.localKey ?? scopeKey, admission);
+			const admission = await stub.admit(scopeKey, args.kind, args.admissionId, enforcedLimits(limits));
+			noteAdmission(args.kind, args.localKey ?? scopeKey, admission, limits.topUpRaisesTo);
 			args.onCounted?.(admission);
 		} catch (error) {
 			// Fail open: the request was already admitted.
@@ -331,7 +332,7 @@ function checkLocally(args: QuotaArgs): QuotaCheck {
 	// (Minute admissions happen once per HTTP request; see customer-quota.ts.)
 	if ((admissions.get(admissionKey) ?? 0) > now) return { decided: null };
 	const denial = activeDenial(`${args.kind}|${localKey}`, now);
-	if (denial) return { decided: quotaExceeded(args, denial.limit, Math.max(1, Math.ceil(((denial.retryAt ?? denial.until) - now) / 1000))) };
+	if (denial) return { decided: quotaExceeded(args, denial.limit, Math.max(1, Math.ceil(((denial.retryAt ?? denial.until) - now) / 1000)), denial.topUpRaisesTo) };
 	if (!bindings.CUSTOMER_RATE_LIMITS) {
 		if (!missingBindingReported) console.error("customer_rate_limit_binding_missing");
 		missingBindingReported = true;
@@ -376,15 +377,17 @@ async function guardFreeDayQuota(args: QuotaArgs): Promise<Response | null> {
 	let answered = false;
 	// Every answer is recorded, also one that arrives after this request moved on, so a denial
 	// or fresh headroom reaches the next request in this isolate.
+	let topUpRaisesTo: number | undefined;
 	const counterCall = (async () => {
 		const limitsStartedAt = performance.now();
 		const limits = await customerLimitsFor(bindings, args.workspaceId);
 		if (timing && !answered) timing.limitsMs = performance.now() - limitsStartedAt;
 		const counterStartedAt = performance.now();
+		topUpRaisesTo = limits.topUpRaisesTo;
 		const stub = bindings.CUSTOMER_RATE_LIMITS!.getByName(scopeKey) as unknown as CustomerStub;
-		const admission = await stub.admit(scopeKey, args.kind, args.admissionId, limits);
+		const admission = await stub.admit(scopeKey, args.kind, args.admissionId, enforcedLimits(limits));
 		if (timing && !answered) timing.counterMs = performance.now() - counterStartedAt;
-		noteAdmission(args.kind, localKey, admission);
+		noteAdmission(args.kind, localKey, admission, topUpRaisesTo);
 		return admission;
 	})();
 	let counted = await awaitShared(counterCall, FREE_DAY_ADMIT_DEADLINE_MS);
@@ -421,7 +424,7 @@ async function guardFreeDayQuota(args: QuotaArgs): Promise<Response | null> {
 		return null;
 	}
 	if (!counted.value.allowed) {
-		return quotaExceeded(args, counted.value.limit, Math.max(1, counted.value.retryAfterSeconds));
+		return quotaExceeded(args, counted.value.limit, Math.max(1, counted.value.retryAfterSeconds), topUpRaisesTo);
 	}
 	remember(admissions, admissionKey, Date.now() + ADMISSION_MEMORY_MS, MAX_ADMISSIONS);
 	return null;

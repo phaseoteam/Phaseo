@@ -1914,7 +1914,7 @@
 				"rate-limits": "حدود المعدل",
 				"no-platform-limits": "لا توجد حدود على المنصة",
 				"50-free-model-requests-a-day": "50 طلبًا للنماذج المجانية في اليوم",
-				"per-user-your-first-credit-top-up-raises-it-to-1-500-a-day": "لكل مستخدم. يرفعها أول شحن للرصيد إلى 1,500 في اليوم.",
+				"per-user-this-workspace-s-first-credit-top-up-raises-it-to-1-500-a-day": "لكل مستخدم. يرفعها أول شحن للرصيد في مساحة العمل هذه إلى 1,500 في اليوم.",
 				"1-500-free-model-requests-a-day": "1,500 طلب للنماذج المجانية في اليوم",
 				"per-user-per-minute-limits-rise-as-your-workspace-becomes-established": "لكل مستخدم. ترتفع حدود الطلبات في الدقيقة كلما أصبحت مساحة عملك أكثر رسوخًا.",
 				"upstream-provider-limits-may-still-apply": "قد يفرض المزوّدون في المنبع حدودهم الخاصة.",

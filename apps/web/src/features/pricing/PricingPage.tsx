@@ -632,7 +632,7 @@ const MATRIX_SECTIONS: MatrixSection[] = [
 				free: {
 					type: "included",
 					inlineText: "50 free-model requests a day",
-					note: "Per user. Your first credit top-up raises it to 1,500 a day.",
+					note: "Per user. This workspace's first credit top-up raises it to 1,500 a day.",
 				},
 				payg: {
 					type: "included",

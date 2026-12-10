@@ -487,16 +487,30 @@ describe("customer quota integration", () => {
 		});
 	});
 
-	it("tells a workspace with no paid top-up that credits raise the reduced allowance", async () => {
+	it("tells a workspace with no paid top-up that its first one raises the reduced allowance", async () => {
 		mocks.bindings = { ...mocks.bindings, CUSTOMER_RATE_LIMIT_LADDER_ENABLED: "true" };
+		mocks.readLimits.mockResolvedValue({ tier: "standard", requestsPerMinute: 25, freeRequestsPerDay: 50, unpaid: true, paidFreeRequestsPerDay: 1500 });
 		mocks.admit.mockResolvedValue({ allowed: false, limit: 50, remaining: 0, retryAfterSeconds: 3600 });
 		const response = await guardFreeRouteQuota({ ...args, pricingCard: card("free", "0") });
 		expect(response?.status).toBe(429);
 		expect(await response?.json()).toMatchObject({
 			code: "phaseo_free_model_limit_exceeded",
 			reason: "free_requests_per_day",
-			description: "Phaseo free-model daily limit reached. This user has reached their daily allowance of 50 free-model requests, shared across all free models. The allowance resets at 00:00 UTC. Add credits to this workspace to raise the allowance to 1,500 free-model requests a day; the higher allowance applies within a few minutes of the first paid top-up. Or retry after 3600 seconds, or choose a paid model.",
+			description: "Phaseo free-model daily limit reached. This user has reached their daily allowance of 50 free-model requests, shared across all free models. The allowance resets at 00:00 UTC. This workspace hasn't made a paid top-up yet: its first one raises the allowance to 1,500 free-model requests a day, within a few minutes. Or retry after 3600 seconds, or choose a paid model.",
 		});
+		// The counter only ever sees the enforced limits.
+		expect(mocks.admit.mock.calls[0][3]).toEqual({ requestsPerMinute: 25, freeRequestsPerDay: 50 });
+		// A replayed denial keeps the advice.
+		const replayed = await guardFreeRouteQuota({ ...args, admissionId: "again", pricingCard: card("free", "0") });
+		expect((await replayed?.json()).description).toContain("its first one raises the allowance to 1,500");
+	});
+
+	it("gives no top-up advice when a paid workspace's own override sets a low allowance", async () => {
+		mocks.bindings = { ...mocks.bindings, CUSTOMER_RATE_LIMIT_LADDER_ENABLED: "true" };
+		mocks.readLimits.mockResolvedValue({ tier: "override", requestsPerMinute: 25, freeRequestsPerDay: 50, unpaid: false, paidFreeRequestsPerDay: 1500 });
+		mocks.admit.mockResolvedValue({ allowed: false, limit: 50, remaining: 0, retryAfterSeconds: 3600 });
+		const response = await guardFreeRouteQuota({ ...args, pricingCard: card("free", "0") });
+		expect((await response?.json()).description).toContain("ask your workspace administrator to request a higher limit");
 	});
 
 	it("keeps minute and free-model denials independent", async () => {

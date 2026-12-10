@@ -1914,7 +1914,7 @@
 				"rate-limits": "Rate limits",
 				"no-platform-limits": "No platform limits",
 				"50-free-model-requests-a-day": "50 free-model requests a day",
-				"per-user-your-first-credit-top-up-raises-it-to-1-500-a-day": "Per user. Your first credit top-up raises it to 1,500 a day.",
+				"per-user-this-workspace-s-first-credit-top-up-raises-it-to-1-500-a-day": "Per user. This workspace's first credit top-up raises it to 1,500 a day.",
 				"1-500-free-model-requests-a-day": "1,500 free-model requests a day",
 				"per-user-per-minute-limits-rise-as-your-workspace-becomes-established": "Per user. Per-minute limits rise as your workspace becomes established.",
 				"upstream-provider-limits-may-still-apply": "Upstream provider limits may still apply.",

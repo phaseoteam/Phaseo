@@ -158,7 +158,7 @@ Open **Settings → Usage → Logs** and select the request. The details show th
 2. Phaseo keeps the free models that can serve this request (endpoint, parameters, tools).
 3. It sends the request to one of them.
 
-Free models share an allowance of 50 requests per user per UTC day, or 1,500 once the workspace has made a paid top-up. Past it, requests return `429` with code `phaseo_free_model_limit_exceeded` until 00:00 UTC; see [Gateway limits](../api-reference/limits#gateway-limits).
+Free models share an allowance of 50 requests per user per UTC day, or 1,500 once the workspace has made a paid top-up. That first top-up also lifts a reached limit within a few minutes, before the reset. Past it, requests return `429` with code `phaseo_free_model_limit_exceeded` until 00:00 UTC; see [Gateway limits](../api-reference/limits#gateway-limits).
 
 ## Move off the free router
 
