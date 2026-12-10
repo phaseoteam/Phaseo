@@ -55,6 +55,8 @@ describe("settings UI contracts", () => {
 		expect(sidebarSource).toContain("<DrawerTitle");
 		expect(sidebarSource).toContain("<DrawerDescription");
 		expect(sidebarSource).toContain('aria-haspopup="dialog"');
+		// Closing the sheet must hand keyboard focus back to the bar's button.
+		expect(sidebarSource).toContain("<DrawerTrigger asChild>");
 		expect(pageHeaderSource).toContain("sm:justify-between");
 		expect(pageHeaderSource).toContain("sm:justify-end");
 		expect(pageHeaderSource.indexOf("{actions ?")).toBeGreaterThan(

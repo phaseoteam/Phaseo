@@ -6,7 +6,7 @@ import { Building2, ChevronDown, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 import { getSettingsMessages } from "@/i18n/settings";
 import { isPublicLocale, type PublicLocale } from "@/i18n/routing";
@@ -187,20 +187,23 @@ export function SettingsMobileNav({ workspaceName, ...options }: MenuProps) {
 	return (
 		// `!` margins: the settings content wrapper centres its children with `mx-auto`.
 		<div className={cn("sticky z-10 !-mx-4 -mt-5 mb-5 border-b bg-background/95 px-4 py-2 backdrop-blur sm:!-mx-5 sm:px-5 lg:hidden", STICKY_TOP)}>
-			<button
-				type="button"
-				aria-haspopup="dialog"
-				aria-label={copy.openMenu}
-				onClick={() => { setSectionId(ownerSection.id); setOpen(true); }}
-				className="flex h-10 w-full items-center gap-2.5 rounded-md border bg-background px-3 text-start text-sm outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring/50 active:bg-muted"
-			>
-				<OwnerIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-				<span className="shrink-0 text-muted-foreground">{copy.section(ownerSection.id)}</span>
-				<span aria-hidden="true" className="text-muted-foreground/50">/</span>
-				<span className="min-w-0 flex-1 truncate font-medium">{active ? copy.page(active.item.labelKey) : copy.settings}</span>
-				<ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-			</button>
 			<Drawer open={open} onOpenChange={(next) => { setOpen(next); if (!next) setQuery(""); }}>
+				{/* A registered trigger, so closing the sheet returns keyboard focus to this button. */}
+				<DrawerTrigger asChild>
+					<button
+						type="button"
+						aria-haspopup="dialog"
+						aria-label={copy.openMenu}
+						onClick={() => setSectionId(ownerSection.id)}
+						className="flex h-10 w-full items-center gap-2.5 rounded-md border bg-background px-3 text-start text-sm outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring/50 active:bg-muted"
+					>
+						<OwnerIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+						<span className="shrink-0 text-muted-foreground">{copy.section(ownerSection.id)}</span>
+						<span aria-hidden="true" className="text-muted-foreground/50">/</span>
+						<span className="min-w-0 flex-1 truncate font-medium">{active ? copy.page(active.item.labelKey) : copy.settings}</span>
+						<ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+					</button>
+				</DrawerTrigger>
 				<DrawerContent className="h-[80dvh] max-h-[80dvh]">
 					<DrawerTitle className="sr-only">{copy.settings}</DrawerTitle>
 					<DrawerDescription className="sr-only">{copy.menuDescription}</DrawerDescription>
