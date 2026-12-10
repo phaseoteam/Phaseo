@@ -1,4 +1,4 @@
-import { ModelTryButton } from "@/components/(data)/model/ModelTryPanel";
+import { ModelTryButton, ModelTryLayout } from "@/components/(data)/model/ModelTryPanel";
 import { ReactNode, Suspense } from "react";
 import { useSuspenseQueries, useSuspenseQuery, type UseSuspenseQueryOptions } from "@tanstack/react-query";
 import { decisionModelCapabilities } from "@/lib/models/modelCapabilities";
@@ -211,7 +211,10 @@ export default function ModelDetailShell({
 		redirect(`/models/${modelId}`);
 	}
 
+	const offersTry = canChat && supportsText && !isDecisionsModel;
+
 	return (
+		<ModelTryLayout model={chatModelId ?? modelId} modelName={header.name} enabled={offersTry}>
 		<div className="flex flex-col">
 			<Suspense fallback={null}>
 				<ModelStickyHeaderContent modelId={modelId} chatModelId={chatModelId} organisationId={header.organisation_id} organisationName={header.organisation.name} modelName={header.name} canChat={canChat} canCompare={canCompare} organisationHref={organisationHref} gatewayMetadata={gatewayMetadata} showUnreleased={showUnreleased} isDecisionsModel={isDecisionsModel} />
@@ -278,8 +281,8 @@ export default function ModelDetailShell({
 						{!isFreeRouter && !header.is_private && !header.hidden ? (
 							<Suspense fallback={null}><ModelEditButton modelId={modelId} tab={tab} /></Suspense>
 						) : null}
-						{canChat && supportsText && !isDecisionsModel ? (
-							<ModelTryButton model={chatModelId ?? modelId} modelName={header.name} className="flex-1 justify-center rounded-lg max-sm:h-10 xl:flex-none" />
+						{offersTry ? (
+							<ModelTryButton className="flex-1 justify-center rounded-lg max-sm:h-10 xl:flex-none" />
 						) : canChat ? (
 							<Button asChild variant="outline" size="sm" className="flex-1 justify-center rounded-lg max-sm:h-10 xl:flex-none">
 								<Link href={`${isDecisionsModel && !supportsText ? "/chat/decisions" : "/chat"}?model=${encodeURIComponent(chatModelId ?? modelId)}`}>
@@ -312,5 +315,6 @@ export default function ModelDetailShell({
 				</ModelChartShareProvider>
 			</div>
 		</div>
+		</ModelTryLayout>
 	);
 }

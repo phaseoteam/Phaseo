@@ -1,4 +1,5 @@
 import { IntentLink as Link } from "@/components/navigation/IntentLink";
+import { ModelTryButton, useModelTry } from "@/components/(data)/model/ModelTryPanel";
 import { useEffect, useState } from "react";
 import { MessageSquare, Scale } from "lucide-react";
 import { Logo } from "@/components/Logo";
@@ -74,6 +75,7 @@ export default function ModelStickyHeader({
 	isDecisionsModel?: boolean;
 }) {
 	const visible = useStickyHeaderVisibility(observeId);
+	const tryState = useModelTry();
 	const supportsText = decisionModelCapabilities(gatewayMetadata?.activeProviders.map(provider => provider.endpoint) ?? []).includes("text.generate") || !isDecisionsModel;
 	const decisionsOnly = isDecisionsModel && !supportsText;
 	const t = useTranslations("Catalogue.models.detail.actions");
@@ -83,7 +85,7 @@ export default function ModelStickyHeader({
 		<div className="h-0">
 			<div
 				className={cn(
-					"pointer-events-none fixed inset-x-0 top-[calc(var(--site-notice-height,0px)+var(--site-header-height,3.75rem))] z-40 transition-all duration-200",
+					"pointer-events-none fixed left-0 right-[var(--model-try-dock,0px)] top-[calc(var(--site-notice-height,0px)+var(--site-header-height,3.75rem))] z-40 transition-all duration-200",
 					visible ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0",
 				)}
 			>
@@ -118,7 +120,8 @@ export default function ModelStickyHeader({
 						</div>
 						</div>
 						<div className="flex shrink-0 items-center gap-2">
-							{canChat ? (
+							{tryState ? <ModelTryButton className="h-8 rounded-lg px-2.5 text-[13px]" /> : null}
+							{canChat && !tryState ? (
 								<Button asChild variant="outline" size="sm" className="hidden h-8 rounded-lg px-2.5 text-[13px] sm:inline-flex">
 									<Link href={`${decisionsOnly ? "/chat/decisions" : "/chat"}?model=${encodeURIComponent(chatModelId ?? modelId)}`}>
 										<MessageSquare className="h-4 w-4" />
@@ -132,7 +135,7 @@ export default function ModelStickyHeader({
 									{t("compare")}
 								</Link>
 							</Button> : null}
-							{canChat ? (
+							{canChat && !tryState ? (
 								<Button asChild variant="outline" size="icon-sm" className={cn("rounded-lg sm:hidden", TAP_TARGET_28_TIGHT)}>
 									<Link href={`${decisionsOnly ? "/chat/decisions" : "/chat"}?model=${encodeURIComponent(chatModelId ?? modelId)}`} aria-label={decisionsOnly ? t("openDecisionsPlayground") : t("chatAbout")}>
 										<MessageSquare className="h-4 w-4" />
