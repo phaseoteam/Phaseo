@@ -35,8 +35,8 @@ describe("customer rate-limit trust ladder", () => {
 	});
 
 	it("resolves limits, treating a missing publication as the new tier", () => {
-		expect(resolveCustomerLimits(null, ladder, now)).toEqual({ tier: "new", requestsPerMinute: 10, freeRequestsPerDay: 1500 });
-		expect(resolveCustomerLimits({ tier: "standard" }, ladder, now)).toEqual({ tier: "standard", requestsPerMinute: 25, freeRequestsPerDay: 1500 });
+		expect(resolveCustomerLimits(null, ladder, now)).toEqual({ tier: "new", requestsPerMinute: 10, freeRequestsPerDay: 50, unpaid: true, paidFreeRequestsPerDay: 1500 });
+		expect(resolveCustomerLimits({ tier: "standard" }, ladder, now)).toEqual({ tier: "standard", requestsPerMinute: 25, freeRequestsPerDay: 1500, unpaid: false, paidFreeRequestsPerDay: 1500 });
 		expect(resolveCustomerLimits({ tier: "trusted" }, ladder, now).requestsPerMinute).toBe(60);
 		expect(resolveCustomerLimits({ tier: "enterprise" }, ladder, now).requestsPerMinute).toBe(120);
 	});
@@ -45,14 +45,37 @@ describe("customer rate-limit trust ladder", () => {
 		const published = publishedCustomerTier(inputs({
 			created_at: daysAgo(10), override_requests_per_minute: 5, override_expires_at: new Date(now + 60_000).toISOString(),
 		}), ladder, now);
-		expect(published).toEqual({ tier: "standard", override: { requestsPerMinute: 5, expiresAt: now + 60_000 } });
-		expect(resolveCustomerLimits(published, ladder, now)).toEqual({ tier: "override", requestsPerMinute: 5, freeRequestsPerDay: 1500 });
-		expect(resolveCustomerLimits(published, ladder, now + 60_000)).toEqual({ tier: "standard", requestsPerMinute: 25, freeRequestsPerDay: 1500 });
+		expect(published).toEqual({ tier: "standard", unpaid: true, override: { requestsPerMinute: 5, expiresAt: now + 60_000 } });
+		expect(resolveCustomerLimits(published, ladder, now)).toEqual({ tier: "override", requestsPerMinute: 5, freeRequestsPerDay: 50, unpaid: true, paidFreeRequestsPerDay: 1500 });
+		expect(resolveCustomerLimits(published, ladder, now + 60_000)).toEqual({ tier: "standard", requestsPerMinute: 25, freeRequestsPerDay: 50, unpaid: true, paidFreeRequestsPerDay: 1500 });
 		const free = publishedCustomerTier(inputs({ override_free_requests_per_day: 9000 }), ladder, now);
-		expect(free).toEqual({ tier: "new", override: { freeRequestsPerDay: 9000 } });
-		expect(resolveCustomerLimits(free, ladder, now)).toEqual({ tier: "new", requestsPerMinute: 10, freeRequestsPerDay: 9000 });
+		expect(free).toEqual({ tier: "new", unpaid: true, override: { freeRequestsPerDay: 9000 } });
+		// A free-model override wins over the reduced allowance.
+		expect(resolveCustomerLimits(free, ladder, now)).toEqual({ tier: "new", requestsPerMinute: 10, freeRequestsPerDay: 9000, unpaid: false, paidFreeRequestsPerDay: 1500 });
 		expect(publishedCustomerTier(inputs({ override_requests_per_minute: 5, override_expires_at: daysAgo(1) }), ladder, now))
-			.toEqual({ tier: "new" });
+			.toEqual({ tier: "new", unpaid: true });
+	});
+
+	it("gives workspaces with no paid top-up the reduced free-model allowance until they top up", () => {
+		const resolve = (overrides: Partial<CustomerRateLimitInputs>) => resolveCustomerLimits(publishedCustomerTier(inputs(overrides), ladder, now), ladder, now);
+		// Age alone moves a workspace to standard, but not to the full allowance.
+		expect(publishedCustomerTier(inputs({ created_at: daysAgo(10) }), ladder, now)).toEqual({ tier: "standard", unpaid: true });
+		expect(resolve({ created_at: daysAgo(10) })).toMatchObject({ tier: "standard", freeRequestsPerDay: 50, unpaid: true, paidFreeRequestsPerDay: 1500 });
+		// The first paid top-up lifts it.
+		expect(publishedCustomerTier(inputs({ has_paid_top_up: true }), ladder, now)).toEqual({ tier: "standard" });
+		expect(resolve({ has_paid_top_up: true })).toMatchObject({ freeRequestsPerDay: 1500, unpaid: false });
+		// Invoiced workspaces are never reduced, paid top-up or not.
+		expect(publishedCustomerTier(inputs({ billing_mode: "invoice" }), ladder, now)).toEqual({ tier: "enterprise" });
+		expect(resolve({ billing_mode: "invoice" })).toMatchObject({ freeRequestsPerDay: 1500, unpaid: false });
+		// A value published before the flag existed keeps the full allowance until it is re-published.
+		expect(resolveCustomerLimits({ tier: "standard" }, ladder, now).freeRequestsPerDay).toBe(1500);
+		// Tuning: the reduced allowance is configurable, and never raises the allowance.
+		const tuned = parseCustomerRateLimitLadder(JSON.stringify({ unpaidFreeRequestsPerDay: 200 }));
+		expect(resolveCustomerLimits(null, tuned, now)).toMatchObject({ freeRequestsPerDay: 200, unpaid: true });
+		const off = parseCustomerRateLimitLadder(JSON.stringify({ unpaidFreeRequestsPerDay: 5000 }));
+		expect(resolveCustomerLimits(null, off, now)).toMatchObject({ freeRequestsPerDay: 1500, unpaid: false });
+		const trustedHigher = parseCustomerRateLimitLadder(JSON.stringify({ tiers: { standard: { freeRequestsPerDay: 3000 } } }));
+		expect(resolveCustomerLimits({ tier: "standard", unpaid: true }, trustedHigher, now)).toMatchObject({ freeRequestsPerDay: 50, paidFreeRequestsPerDay: 3000 });
 	});
 
 	it("parses partial tuning over the defaults", () => {
@@ -74,7 +97,7 @@ describe("customer rate-limit trust ladder", () => {
 	});
 
 	it.each([
-		"{", "[]", "{\"unknown\":1}", "{\"freeRequestsPerDay\":0}", "{\"tiers\":{\"vip\":{}}}",
+		"{", "[]", "{\"unknown\":1}", "{\"freeRequestsPerDay\":0}", "{\"tiers\":{\"vip\":{}}}", "{\"unpaidFreeRequestsPerDay\":0}",
 		"{\"tiers\":{\"new\":{\"requestsPerMinute\":1.5}}}", "{\"tiers\":{\"new\":{\"minAgeDays\":1}}}",
 		"{\"tiers\":{\"standard\":{\"minAgeDays\":-1}}}", "{\"tiers\":{\"enterprise\":{\"billingModes\":[1]}}}",
 		"{\"tiers\":{\"trusted\":{\"requestsPerMinute\":20}}}",
@@ -94,7 +117,8 @@ describe("customer rate-limit trust ladder", () => {
 		expect(customerTierKey("ws")).toBe("customer-quota:v2:ws");
 		expect(isPublishedCustomerTier({ tier: "trusted" })).toBe(true);
 		expect(isPublishedCustomerTier({ tier: "standard", override: { requestsPerMinute: 5, expiresAt: now } })).toBe(true);
-		for (const value of [null, {}, { tier: "override" }, { tier: "new", override: { requestsPerMinute: 0 } }, { tier: "new", override: [] }]) {
+		expect(isPublishedCustomerTier({ tier: "standard", unpaid: true })).toBe(true);
+		for (const value of [null, {}, { tier: "override" }, { tier: "standard", unpaid: false }, { tier: "new", override: { requestsPerMinute: 0 } }, { tier: "new", override: [] }]) {
 			expect(isPublishedCustomerTier(value)).toBe(false);
 		}
 	});

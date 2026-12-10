@@ -133,7 +133,7 @@ icon: "bug"
 | `model_retired` | `410` | モデルは提供終了となり、提供するプロバイダーがありません。 | `replacement_model` に切り替えます。[下記](#when-a-model-is-retired)を参照してください。 |
 | `payload_too_large` | `413` | 本文がエンドポイントの上限を超えています。`max_bytes` に上限が入ります。 | 本文を小さくするか、ファイルをアップロードします。 |
 | `key_limit_exceeded` | `429` | キーの上限、予算、または 1 分あたりの Gateway 上限に達しました。 | [レート制限](./limits.mdx#key-limits-and-budgets)を参照してください。 |
-| `phaseo_free_model_limit_exceeded` | `429` | 無料モデルの 1 日あたりの利用枠（デフォルトで 1,500 リクエスト）を使い切りました。 | `Retry-After` に従うか、00:00 UTC のリセットを待つか、有料モデルを使います。 |
+| `phaseo_free_model_limit_exceeded` | `429` | 無料モデルの 1 日あたりの利用枠（ワークスペースの最初の有料チャージ前は 50 リクエスト、チャージ後は 1,500）を使い切りました。 | `Retry-After` に従うか、00:00 UTC のリセットを待つか、ワークスペースがまだ有料チャージをしていない場合は最初のチャージで利用枠を引き上げるか、有料モデルを使います。 |
 | `rate_limit_exceeded` | `429` | ワークスペースの[レート制限ポリシー](./limits.mdx#rate-limit-policies)の上限に達しました。`policy_id` と `limit_scope` で特定できます。 | `Retry-After` に従うか、管理者にポリシーの変更を依頼します。 |
 | `spend_rule_blocked` | `429` | ブロックに設定された[支出ルール](../guides/spend-alerts.mdx)が有効です。 | `Retry-After` に従うか、オーナーまたは管理者にブロックの解除を依頼します。 |
 | `upstream_error` | `429` | 試したすべてのプロバイダーがリクエストをレート制限しました。 | `Retry-After` に従います。BYOK リクエストには `X-Phaseo-Upstream-RateLimit-*` ヘッダーも付きます。 |
