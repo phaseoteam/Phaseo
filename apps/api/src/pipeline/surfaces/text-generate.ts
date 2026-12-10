@@ -1307,6 +1307,26 @@ async function runTextGeneratePipelineInner(
 				req,
 			});
 		}
+		if (backgroundSubmit && preparedServerTools.config.enabled) {
+			// The gateway runs managed tools (phaseo:*) in a loop around the provider call. A background
+			// submission returns before the model asks for a tool, and nothing resumes that loop when
+			// the job finishes, so the caller would get the internal tool call instead of an answer.
+			const header = timing.timer.header();
+			pre.ctx.timing = timing.timer.snapshot();
+			return await handleError({
+				stage: "execute",
+				res: createJsonErrorResponse(
+					400,
+					"invalid_request",
+					"Background responses can't use Phaseo server tools yet. Remove the phaseo: tools, or remove background.",
+				),
+				endpoint,
+				ctx: pre.ctx,
+				timingHeader: header || undefined,
+				auditFailure,
+				req,
+			});
+		}
 		const irForExecution: IRChatRequest = {
 			...ir,
 			// Always use the provider's streaming transport for text generation.
