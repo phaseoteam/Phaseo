@@ -8324,6 +8324,25 @@
 		"banner": "This account is under review. API requests, chat and purchases are paused.",
 		"bannerContact": "Contact support"
 	},
+	"growthFunnel": {
+		"title": "Growth",
+		"description": "Sign-ups to first paid top-up, week by week, and monthly recurring revenue against the target. Workspaces owned by Phaseo admins, and any in the metrics exclusion list, are left out.",
+		"mrr": "Monthly recurring revenue",
+		"mrrHelp": "Paid top-ups in the last 30 days plus active subscriptions. Promotional credit doesn't count.",
+		"target": "Target {amount}",
+		"payingWorkspaces": "Paying workspaces, last 30 days",
+		"subscriptions": "{count, plural, one {# active subscription} other {# active subscriptions}}",
+		"week": "Week of",
+		"currentWeek": "So far",
+		"signups": "Sign-ups",
+		"newWorkspaces": "New workspaces",
+		"firstKeys": "First API key",
+		"firstRequests": "First request",
+		"firstTopUps": "First top-up",
+		"topUps": "Top-ups",
+		"mrrAtWeekEnd": "MRR at week end",
+		"none": "No data yet."
+	},
 	"workspaceRestrictions": {
 		"title": "Workspace restrictions",
 		"description": "Members of a restricted workspace can sign in and use the dashboard, but its API keys are refused within about a minute, and chat, purchases, credit codes, invites, OAuth apps and outbound integrations are blocked. Unrestricting restores full access; nothing is deleted.",

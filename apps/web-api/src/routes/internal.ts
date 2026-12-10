@@ -11,6 +11,7 @@ import { internalRealtimeBillingRouter } from "@/routes/internal-realtime-billin
 import { internalKeyIncidentsRouter } from "@/routes/internal-key-incidents";
 import { internalWorkspaceRestrictionsRouter } from "@/routes/internal-workspace-restrictions";
 import { internalSlackAgentRouter } from "@/routes/internal-slack-agent";
+import { internalGrowthRouter } from "@/routes/internal-growth";
 import {
 	LEGACY_ALLOWED_CACHE_TAGS,
 	isCacheScopeId,
@@ -56,6 +57,7 @@ internalRouter.route("/", internalRealtimeBillingRouter);
 internalRouter.route("/", internalKeyIncidentsRouter);
 internalRouter.route("/", internalWorkspaceRestrictionsRouter);
 internalRouter.route("/", internalSlackAgentRouter);
+internalRouter.route("/", internalGrowthRouter);
 
 internalRouter.get("/cache", async (c) => {
 	if (isCrossSiteBrowserRequest(c.req.raw)) {

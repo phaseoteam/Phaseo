@@ -2466,6 +2466,8 @@
 		"workspaceRestrictionsTitle": "工作区限制",
 		"workspaceRestrictionsDescription": "限制或解除限制工作区，并管理被屏蔽的注册邮箱域名。",
 		"slackAgentTitle": "Slack 智能体",
+		"growthTitle": "增长",
+		"growthDescription": "从注册到首次付费充值的每周数据，以及月度经常性收入与目标的对比。",
 		"slackAgentDescription": "所有 Slack 智能体安装，以及本月的人数、回答数、费用和模型支出。"
 	},
 	"webhookPage": {

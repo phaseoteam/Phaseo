@@ -8324,6 +8324,25 @@
 		"banner": "Esta conta está em análise. Solicitações de API, chat e compras estão pausados.",
 		"bannerContact": "Falar com o suporte"
 	},
+	"growthFunnel": {
+		"title": "Crescimento",
+		"description": "Do cadastro à primeira recarga paga, semana a semana, e a receita recorrente mensal em relação à meta. Espaços de trabalho de administradores da Phaseo e os que estão na lista de exclusão de métricas não são contados.",
+		"mrr": "Receita recorrente mensal",
+		"mrrHelp": "Recargas pagas nos últimos 30 dias mais as assinaturas ativas. Crédito promocional não conta.",
+		"target": "Meta {amount}",
+		"payingWorkspaces": "Espaços de trabalho pagantes, últimos 30 dias",
+		"subscriptions": "{count, plural, one {# assinatura ativa} other {# assinaturas ativas}}",
+		"week": "Semana de",
+		"currentWeek": "Até agora",
+		"signups": "Cadastros",
+		"newWorkspaces": "Novos espaços de trabalho",
+		"firstKeys": "Primeira chave de API",
+		"firstRequests": "Primeira solicitação",
+		"firstTopUps": "Primeira recarga",
+		"topUps": "Recargas",
+		"mrrAtWeekEnd": "MRR no fim da semana",
+		"none": "Ainda não há dados."
+	},
 	"workspaceRestrictions": {
 		"title": "Restrições de espaços de trabalho",
 		"description": "Membros de um espaço de trabalho restrito podem entrar e usar o painel, mas as chaves de API dele são recusadas em cerca de um minuto, e chat, compras, códigos de crédito, convites, apps OAuth e integrações de saída ficam bloqueados. Remover a restrição restaura o acesso completo; nada é excluído.",

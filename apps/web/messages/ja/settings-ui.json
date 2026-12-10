@@ -8324,6 +8324,25 @@
 		"banner": "このアカウントは確認中です。API リクエスト、チャット、購入は一時停止しています。",
 		"bannerContact": "サポートに問い合わせる"
 	},
+	"growthFunnel": {
+		"title": "成長",
+		"description": "登録から最初の有料チャージまでを週ごとに表示し、月次経常収益を目標と比較します。Phaseo の管理者が所有するワークスペースと、指標の除外リストにあるワークスペースは含まれません。",
+		"mrr": "月次経常収益",
+		"mrrHelp": "過去 30 日間の有料チャージと有効なサブスクリプションの合計です。プロモーションクレジットは含みません。",
+		"target": "目標 {amount}",
+		"payingWorkspaces": "支払いのあるワークスペース（過去 30 日間）",
+		"subscriptions": "{count, plural, other {有効なサブスクリプション # 件}}",
+		"week": "週の開始日",
+		"currentWeek": "途中経過",
+		"signups": "登録",
+		"newWorkspaces": "新しいワークスペース",
+		"firstKeys": "最初の API キー",
+		"firstRequests": "最初のリクエスト",
+		"firstTopUps": "最初のチャージ",
+		"topUps": "チャージ",
+		"mrrAtWeekEnd": "週末時点の MRR",
+		"none": "まだデータがありません。"
+	},
 	"workspaceRestrictions": {
 		"title": "ワークスペースの制限",
 		"description": "制限されたワークスペースのメンバーはサインインしてダッシュボードを利用できますが、その API キーは約 1 分以内に拒否されるようになり、チャット、購入、クレジットコード、招待、OAuth アプリ、外部連携はブロックされます。制限を解除するとすべてのアクセスが戻り、何も削除されません。",

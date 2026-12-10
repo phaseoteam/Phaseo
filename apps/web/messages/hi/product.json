@@ -2466,6 +2466,8 @@
 		"workspaceRestrictionsTitle": "वर्कस्पेस प्रतिबंध",
 		"workspaceRestrictionsDescription": "किसी वर्कस्पेस को प्रतिबंधित करें या प्रतिबंध हटाएँ, और ब्लॉक किए गए साइन-अप ईमेल डोमेन प्रबंधित करें।",
 		"slackAgentTitle": "Slack एजेंट",
+		"growthTitle": "विकास",
+		"growthDescription": "साइन-अप से पहले सशुल्क टॉप-अप तक, हफ़्ते-दर-हफ़्ते, और लक्ष्य की तुलना में मासिक आवर्ती राजस्व।",
 		"slackAgentDescription": "हर Slack एजेंट इंस्टॉलेशन, इस महीने के लोगों, जवाबों, शुल्कों और मॉडल खर्च के साथ।"
 	},
 	"webhookPage": {
