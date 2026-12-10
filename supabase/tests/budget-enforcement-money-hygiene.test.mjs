@@ -988,6 +988,10 @@ try {
       where reservation_id = 'response_hold:r1' and workspace_id = $1`, [WS_RESP, 1 * DOLLAR]);
     await db.query(`insert into public.credit_ledger (workspace_id, kind, amount_nanos, ref_type, ref_id, source_ref_type, source_ref_id, status)
       values ($1::uuid, 'charge', $2, 'async_job_charge', $1::text || ':response_hold:r1', 'async_job', 'r1', 'captured')`, [WS_RESP, -1 * DOLLAR]);
+    // Settled and debited, but the row still says $0 (its update failed or hasn't run): the
+    // captured hold keeps counting, because the debit is not in private.unbilled_spend.
+    const unsynced = Number((await one(`select sum(nanos) as n from private.budget_spend_items($1, ${RESP_DAY})`, [WS_RESP])).n);
+    assert.equal(unsynced, 1 * DOLLAR, 'a captured response counts before its row carries the cost');
     await db.query(`update public.gateway_requests set cost_nanos = $2 where workspace_id = $1 and request_id = 'r1'`, [WS_RESP, 1 * DOLLAR]);
     const second = await reserve(WS_RESP, 'response_hold:r2', 3 * DOLLAR, RESP_KEY, 1);
     assert.equal(second.ok, true, `$1 settled + $3 held is within $5: ${JSON.stringify(second)}`);

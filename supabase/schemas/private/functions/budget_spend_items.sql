@@ -37,8 +37,8 @@ CREATE OR REPLACE FUNCTION private.budget_spend_items (
   -- * Active holds (held or reserved), in every period until they end: video and free-model
   --   holds less the cost already audited for them, other holds (batch, realtime) less what was
   --   captured or released. Realtime holds carry no key; their session does.
-  -- * Captured video and free-model holds made in the period, less the cost audited for them, so
-  --   a capture counts before (or without) its request row and once after it lands.
+  -- * Captured video, free-model and background response holds made in the period, less the cost
+  --   audited for them, so a capture counts before (or without) its request row and once after it lands.
   -- * Money movements (private.unbilled_spend), each at its time: stepped charges, one-off charges
   --   whose request row has not landed or is pending reconciliation, batch debits, and the
   --   uncollected part of delivered requests pending reconciliation.
@@ -170,10 +170,12 @@ CREATE OR REPLACE FUNCTION private.budget_spend_items (
           or reservation.reservation_id like 'response_hold:%')
         and reservation.created_at >= coalesce(p_since, '-infinity'::timestamptz)
         -- A video hold whose debit is recorded counts through the debit (private.unbilled_spend).
-        and not exists (
+        -- A response hold's debit is not a money movement there, so a captured response hold keeps
+        -- counting its settled amount less its audited cost until the request row carries the cost.
+        and (reservation.reservation_id like 'response_hold:%' or not exists (
           select 1 from public.credit_ledger debit
           where debit.ref_type = 'async_job_charge'
-            and debit.ref_id = reservation.workspace_id::text || ':' || reservation.reservation_id)))
+            and debit.ref_id = reservation.workspace_id::text || ':' || reservation.reservation_id))))
   union all
   select unbilled.key_id, unbilled.at, false, unbilled.nanos
   from private.unbilled_spend(p_workspace_id, p_since, p_key_ids, p_exclude_request_ids, p_exclude_charge_ids) unbilled;
