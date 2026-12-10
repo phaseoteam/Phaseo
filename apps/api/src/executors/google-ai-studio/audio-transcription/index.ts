@@ -6,11 +6,15 @@ import { fetchPublicMedia } from "@core/public-media-fetch";
 import { imageBytesToBase64 } from "@executors/_shared/image-results";
 
 const MAX_AUDIO_BYTES = 14 * 1024 * 1024; // Keep the base64 JSON body below the 20 MB inline request limit.
+// gemini-transcribe-1 uses the same request schema as 3.5 Transcribe. Only 3.5 refuses
+// custom vocabulary together with diarization or word timestamps.
+const MODELS = new Set(["gemini-3.5-transcribe", "gemini-transcribe-1"]);
+const VOCABULARY_EXCLUSIVE = new Set(["gemini-3.5-transcribe"]);
 export const executor: ProviderExecutor = async args => {
 	const ir = args.ir as IRAudioTranscriptionRequest;
 	const fail = (status: number, message: string): ExecutorResult => ({ kind: "completed", upstream: Response.json({ error: { message } }, { status }), bill: { cost_cents: 0, currency: "USD" } });
 	const model = args.providerModelSlug || ir.model;
-	if (model !== "gemini-3.5-transcribe") return fail(400, "Unsupported Gemini transcription model.");
+	if (!MODELS.has(model)) return fail(400, "Unsupported Gemini transcription model.");
 	for (const name of ["prompt", "temperature", "fileId", "include", "chunkingStrategy", "knownSpeakerNames", "knownSpeakerReferences"] as const) {
 		if (ir[name] !== undefined && ir[name] !== null) return fail(400, `Gemini transcription does not support ${name}.`);
 	}
@@ -20,7 +24,7 @@ export const executor: ProviderExecutor = async args => {
 	const vocabulary = ir.contextBias ?? ir.keywords;
 	const diarize = ir.diarize ?? ir.enableDiarization;
 	const timestamps = ir.timestampGranularities?.length ? ir.timestampGranularities : undefined;
-	if (vocabulary?.length && (diarize || timestamps)) return fail(400, "Custom vocabulary cannot be combined with diarization or timestamps.");
+	if (vocabulary?.length && (diarize || timestamps) && VOCABULARY_EXCLUSIVE.has(model)) return fail(400, "Custom vocabulary cannot be combined with diarization or timestamps.");
 	if (vocabulary && vocabulary.length > 1000) return fail(400, "Gemini accepts at most 1,000 custom vocabulary terms.");
 	const mode = ir.rawRequest?.config?.google?.transcription_mode;
 	if (mode !== undefined && !["smart", "verbatim"].includes(mode)) return fail(400, "Unsupported transcription mode.");
