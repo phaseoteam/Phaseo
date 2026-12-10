@@ -60,6 +60,11 @@ inline Response CancelBatchAlias(Client& client, const std::map<std::string, std
 	return client.request("POST", resolved_path, body);
 }
 
+inline Response CancelResponse(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
+	const std::string resolved_path = "/responses/" + path_segment(path.count("response_id") ? path.at("response_id") : std::string{}) + "/cancel";
+	return client.request("POST", resolved_path, body);
+}
+
 inline Response CancelVideo(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
 	const std::string resolved_path = "/videos/" + path_segment(path.count("video_id") ? path.at("video_id") : std::string{}) + "/cancel";
 	return client.request("POST", resolved_path, body);
@@ -652,6 +657,11 @@ inline Response GetRateLimitPolicy(Client& client, const std::map<std::string, s
 
 inline Response GetRateLimitTier(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
 	const std::string resolved_path = "/rate-limits/tier";
+	return client.request("GET", resolved_path, body);
+}
+
+inline Response GetResponse(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
+	const std::string resolved_path = "/responses/" + path_segment(path.count("response_id") ? path.at("response_id") : std::string{});
 	return client.request("GET", resolved_path, body);
 }
 

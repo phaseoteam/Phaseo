@@ -55,6 +55,11 @@ public final class Operations {
 		return client.request("POST", resolvedPath, query, headers, body);
 	}
 
+	public static Object cancelResponse(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+		String resolvedPath = "/responses/" + pathSegment(path != null && path.containsKey("response_id") ? path.get("response_id") : "") + "/cancel";
+		return client.request("POST", resolvedPath, query, headers, body);
+	}
+
 	public static Object cancelVideo(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/videos/" + pathSegment(path != null && path.containsKey("video_id") ? path.get("video_id") : "") + "/cancel";
 		return client.request("POST", resolvedPath, query, headers, body);
@@ -647,6 +652,11 @@ public final class Operations {
 
 	public static Object getRateLimitTier(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/rate-limits/tier";
+		return client.request("GET", resolvedPath, query, headers, body);
+	}
+
+	public static Object getResponse(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+		String resolvedPath = "/responses/" + pathSegment(path != null && path.containsKey("response_id") ? path.get("response_id") : "");
 		return client.request("GET", resolvedPath, query, headers, body);
 	}
 

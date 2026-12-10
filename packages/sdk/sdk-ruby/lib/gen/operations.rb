@@ -65,6 +65,13 @@ module Phaseo
         client.request(method: "POST", path: resolved_path, query: query, headers: headers, body: body)
       end
 
+      def self.cancelResponse(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["response_id"].to_s)
+        resolved_path = "/responses/#{URI.encode_uri_component(path["response_id"].to_s)}/cancel"
+        client.request(method: "POST", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
       def self.cancelVideo(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["video_id"].to_s)
@@ -836,6 +843,13 @@ module Phaseo
       def self.getRateLimitTier(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         resolved_path = "/rate-limits/tier"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.getResponse(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["response_id"].to_s)
+        resolved_path = "/responses/#{URI.encode_uri_component(path["response_id"].to_s)}"
         client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
       end
 

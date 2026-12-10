@@ -846,6 +846,335 @@ export async function cancelBatchAlias(
   });
 }
 
+export type CancelResponseParams = {
+  path: {
+    response_id: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Cancels a response created with `background: true` and returns it with its current status. A job that has already finished is returned unchanged. Usage before the job stopped is charged.
+ */
+export async function cancelResponse(
+  client: Client,
+  args: CancelResponseParams,
+): Promise<{
+  background?: boolean;
+  content?: {}[];
+  cost_cents?: number;
+  cost_nanos?: number;
+  created?: number;
+  currency?: string;
+  finish_reason?: string | null;
+  id?: string;
+  meta?: {
+    [key: string]: unknown;
+  };
+  model?: string;
+  nativeResponseId?: string | null;
+  object?: string;
+  output?: {
+    arguments?: string;
+    call_id?: string;
+    content?: (
+      | {
+          annotations?: {}[];
+          text: string;
+          type: "output_text";
+        }
+      | {
+          text: string;
+          type: "reasoning_text";
+        }
+      | {
+          b64_json?: string;
+          image_url?: {
+            url?: string;
+          };
+          mime_type?: string;
+          type: "output_image";
+        }
+      | {
+          audio_url?: {
+            url?: string;
+          };
+          b64_json?: string;
+          format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+          mime_type?: string;
+          type: "output_audio";
+        }
+    )[];
+    encrypted_content?: string;
+    id?: string;
+    name?: string;
+    role?: string;
+    summary?: {
+      text: string;
+      type: "summary_text";
+    }[];
+    type?: string;
+  }[];
+  output_items?: {
+    arguments?: string;
+    call_id?: string;
+    content?: (
+      | {
+          annotations?: {}[];
+          text: string;
+          type: "output_text";
+        }
+      | {
+          text: string;
+          type: "reasoning_text";
+        }
+      | {
+          b64_json?: string;
+          image_url?: {
+            url?: string;
+          };
+          mime_type?: string;
+          type: "output_image";
+        }
+      | {
+          audio_url?: {
+            url?: string;
+          };
+          b64_json?: string;
+          format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+          mime_type?: string;
+          type: "output_audio";
+        }
+    )[];
+    encrypted_content?: string;
+    id?: string;
+    name?: string;
+    role?: string;
+    summary?: {
+      text: string;
+      type: "summary_text";
+    }[];
+    type?: string;
+  }[];
+  pricing_lines?: {
+    [key: string]: unknown;
+  }[];
+  provider?: string;
+  provider_id?: string;
+  role?: string;
+  status?:
+    | "queued"
+    | "in_progress"
+    | "completed"
+    | "failed"
+    | "incomplete"
+    | "cancelled";
+  stop_reason?: string;
+  type?: string;
+  usage?: {
+    completion_tokens?: number;
+    cost?: number;
+    cost_details?: {
+      upstream_inference_cost?: number | null;
+    };
+    input_tokens?: number;
+    input_tokens_details?: {
+      cache_write_tokens?: number;
+      cache_write_tokens_details?: {
+        ttl_12h_tokens?: number;
+        ttl_30m_tokens?: number;
+      };
+      cached_tokens?: number;
+    };
+    output_tokens?: number;
+    prompt_tokens?: number;
+    prompt_tokens_details?: {
+      cache_write_tokens?: number;
+      cache_write_tokens_details?: {
+        ttl_12h_tokens?: number;
+        ttl_30m_tokens?: number;
+      };
+      cached_tokens?: number;
+    };
+    server_tool_use?: {
+      advisor_requests?: number;
+      apply_patch_requests?: number;
+      datetime_requests?: number;
+      fusion_requests?: number;
+      image_generation_requests?: number;
+      search_models_requests?: number;
+      subagent_requests?: number;
+      web_fetch_requests?: number;
+      web_search_requests?: number;
+    };
+    total_tokens?: number;
+  } | null;
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["response_id"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/responses/${encodeURIComponent(String(path["response_id"]))}/cancel`;
+  return client.request<{
+    background?: boolean;
+    content?: {}[];
+    cost_cents?: number;
+    cost_nanos?: number;
+    created?: number;
+    currency?: string;
+    finish_reason?: string | null;
+    id?: string;
+    meta?: {
+      [key: string]: unknown;
+    };
+    model?: string;
+    nativeResponseId?: string | null;
+    object?: string;
+    output?: {
+      arguments?: string;
+      call_id?: string;
+      content?: (
+        | {
+            annotations?: {}[];
+            text: string;
+            type: "output_text";
+          }
+        | {
+            text: string;
+            type: "reasoning_text";
+          }
+        | {
+            b64_json?: string;
+            image_url?: {
+              url?: string;
+            };
+            mime_type?: string;
+            type: "output_image";
+          }
+        | {
+            audio_url?: {
+              url?: string;
+            };
+            b64_json?: string;
+            format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+            mime_type?: string;
+            type: "output_audio";
+          }
+      )[];
+      encrypted_content?: string;
+      id?: string;
+      name?: string;
+      role?: string;
+      summary?: {
+        text: string;
+        type: "summary_text";
+      }[];
+      type?: string;
+    }[];
+    output_items?: {
+      arguments?: string;
+      call_id?: string;
+      content?: (
+        | {
+            annotations?: {}[];
+            text: string;
+            type: "output_text";
+          }
+        | {
+            text: string;
+            type: "reasoning_text";
+          }
+        | {
+            b64_json?: string;
+            image_url?: {
+              url?: string;
+            };
+            mime_type?: string;
+            type: "output_image";
+          }
+        | {
+            audio_url?: {
+              url?: string;
+            };
+            b64_json?: string;
+            format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+            mime_type?: string;
+            type: "output_audio";
+          }
+      )[];
+      encrypted_content?: string;
+      id?: string;
+      name?: string;
+      role?: string;
+      summary?: {
+        text: string;
+        type: "summary_text";
+      }[];
+      type?: string;
+    }[];
+    pricing_lines?: {
+      [key: string]: unknown;
+    }[];
+    provider?: string;
+    provider_id?: string;
+    role?: string;
+    status?:
+      | "queued"
+      | "in_progress"
+      | "completed"
+      | "failed"
+      | "incomplete"
+      | "cancelled";
+    stop_reason?: string;
+    type?: string;
+    usage?: {
+      completion_tokens?: number;
+      cost?: number;
+      cost_details?: {
+        upstream_inference_cost?: number | null;
+      };
+      input_tokens?: number;
+      input_tokens_details?: {
+        cache_write_tokens?: number;
+        cache_write_tokens_details?: {
+          ttl_12h_tokens?: number;
+          ttl_30m_tokens?: number;
+        };
+        cached_tokens?: number;
+      };
+      output_tokens?: number;
+      prompt_tokens?: number;
+      prompt_tokens_details?: {
+        cache_write_tokens?: number;
+        cache_write_tokens_details?: {
+          ttl_12h_tokens?: number;
+          ttl_30m_tokens?: number;
+        };
+        cached_tokens?: number;
+      };
+      server_tool_use?: {
+        advisor_requests?: number;
+        apply_patch_requests?: number;
+        datetime_requests?: number;
+        fusion_requests?: number;
+        image_generation_requests?: number;
+        search_models_requests?: number;
+        subagent_requests?: number;
+        web_fetch_requests?: number;
+        web_search_requests?: number;
+      };
+      total_tokens?: number;
+    } | null;
+  }>({
+    method: "POST",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type CancelVideoParams = {
   path: {
     video_id: string;
@@ -6532,6 +6861,10 @@ export type CreateResponseParams = {
   headers?: Record<string, never>;
   body?: {
     background?: boolean;
+    background_options?: {
+      completion_window?: "soonest" | "2h" | "8h";
+      continuation_id?: string;
+    };
     cache_control?: {
       scope?: string;
       ttl?: string;
@@ -6880,6 +7213,10 @@ export type CreateResponseParams = {
     truncation?: "auto" | "disabled";
     usage?: boolean;
     user?: string;
+    webhook?: {
+      endpoint_id: string;
+      events?: string[];
+    };
   };
 };
 
@@ -6890,6 +7227,7 @@ export async function createResponse(
   client: Client,
   args: CreateResponseParams = {},
 ): Promise<{
+  background?: boolean;
   content?: {}[];
   cost_cents?: number;
   cost_nanos?: number;
@@ -6991,7 +7329,13 @@ export async function createResponse(
   provider?: string;
   provider_id?: string;
   role?: string;
-  status?: "completed" | "failed" | "incomplete";
+  status?:
+    | "queued"
+    | "in_progress"
+    | "completed"
+    | "failed"
+    | "incomplete"
+    | "cancelled";
   stop_reason?: string;
   type?: string;
   usage?: {
@@ -7031,11 +7375,12 @@ export async function createResponse(
       web_search_requests?: number;
     };
     total_tokens?: number;
-  };
+  } | null;
 }> {
   const { path, query, headers, body } = args;
   const resolvedPath = "/responses";
   return client.request<{
+    background?: boolean;
     content?: {}[];
     cost_cents?: number;
     cost_nanos?: number;
@@ -7137,7 +7482,13 @@ export async function createResponse(
     provider?: string;
     provider_id?: string;
     role?: string;
-    status?: "completed" | "failed" | "incomplete";
+    status?:
+      | "queued"
+      | "in_progress"
+      | "completed"
+      | "failed"
+      | "incomplete"
+      | "cancelled";
     stop_reason?: string;
     type?: string;
     usage?: {
@@ -7177,7 +7528,7 @@ export async function createResponse(
         web_search_requests?: number;
       };
       total_tokens?: number;
-    };
+    } | null;
   }>({
     method: "POST",
     path: resolvedPath,
@@ -8348,6 +8699,10 @@ export type CreateWebhookEndpointParams = {
       | "batch.failed"
       | "batch.cancelled"
       | "batch.expired"
+      | "response.status_changed"
+      | "response.completed"
+      | "response.failed"
+      | "response.cancelled"
     )[];
     name?: string;
     url: string;
@@ -13204,6 +13559,335 @@ export async function getRateLimitTier(
   });
 }
 
+export type GetResponseParams = {
+  path: {
+    response_id: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns a response created with `background: true`, with its current status. While it is queued or in progress, output is empty and usage is null; once finished it has the same shape as a synchronous response. Only background responses created in the caller's workspace can be retrieved.
+ */
+export async function getResponse(
+  client: Client,
+  args: GetResponseParams,
+): Promise<{
+  background?: boolean;
+  content?: {}[];
+  cost_cents?: number;
+  cost_nanos?: number;
+  created?: number;
+  currency?: string;
+  finish_reason?: string | null;
+  id?: string;
+  meta?: {
+    [key: string]: unknown;
+  };
+  model?: string;
+  nativeResponseId?: string | null;
+  object?: string;
+  output?: {
+    arguments?: string;
+    call_id?: string;
+    content?: (
+      | {
+          annotations?: {}[];
+          text: string;
+          type: "output_text";
+        }
+      | {
+          text: string;
+          type: "reasoning_text";
+        }
+      | {
+          b64_json?: string;
+          image_url?: {
+            url?: string;
+          };
+          mime_type?: string;
+          type: "output_image";
+        }
+      | {
+          audio_url?: {
+            url?: string;
+          };
+          b64_json?: string;
+          format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+          mime_type?: string;
+          type: "output_audio";
+        }
+    )[];
+    encrypted_content?: string;
+    id?: string;
+    name?: string;
+    role?: string;
+    summary?: {
+      text: string;
+      type: "summary_text";
+    }[];
+    type?: string;
+  }[];
+  output_items?: {
+    arguments?: string;
+    call_id?: string;
+    content?: (
+      | {
+          annotations?: {}[];
+          text: string;
+          type: "output_text";
+        }
+      | {
+          text: string;
+          type: "reasoning_text";
+        }
+      | {
+          b64_json?: string;
+          image_url?: {
+            url?: string;
+          };
+          mime_type?: string;
+          type: "output_image";
+        }
+      | {
+          audio_url?: {
+            url?: string;
+          };
+          b64_json?: string;
+          format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+          mime_type?: string;
+          type: "output_audio";
+        }
+    )[];
+    encrypted_content?: string;
+    id?: string;
+    name?: string;
+    role?: string;
+    summary?: {
+      text: string;
+      type: "summary_text";
+    }[];
+    type?: string;
+  }[];
+  pricing_lines?: {
+    [key: string]: unknown;
+  }[];
+  provider?: string;
+  provider_id?: string;
+  role?: string;
+  status?:
+    | "queued"
+    | "in_progress"
+    | "completed"
+    | "failed"
+    | "incomplete"
+    | "cancelled";
+  stop_reason?: string;
+  type?: string;
+  usage?: {
+    completion_tokens?: number;
+    cost?: number;
+    cost_details?: {
+      upstream_inference_cost?: number | null;
+    };
+    input_tokens?: number;
+    input_tokens_details?: {
+      cache_write_tokens?: number;
+      cache_write_tokens_details?: {
+        ttl_12h_tokens?: number;
+        ttl_30m_tokens?: number;
+      };
+      cached_tokens?: number;
+    };
+    output_tokens?: number;
+    prompt_tokens?: number;
+    prompt_tokens_details?: {
+      cache_write_tokens?: number;
+      cache_write_tokens_details?: {
+        ttl_12h_tokens?: number;
+        ttl_30m_tokens?: number;
+      };
+      cached_tokens?: number;
+    };
+    server_tool_use?: {
+      advisor_requests?: number;
+      apply_patch_requests?: number;
+      datetime_requests?: number;
+      fusion_requests?: number;
+      image_generation_requests?: number;
+      search_models_requests?: number;
+      subagent_requests?: number;
+      web_fetch_requests?: number;
+      web_search_requests?: number;
+    };
+    total_tokens?: number;
+  } | null;
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["response_id"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/responses/${encodeURIComponent(String(path["response_id"]))}`;
+  return client.request<{
+    background?: boolean;
+    content?: {}[];
+    cost_cents?: number;
+    cost_nanos?: number;
+    created?: number;
+    currency?: string;
+    finish_reason?: string | null;
+    id?: string;
+    meta?: {
+      [key: string]: unknown;
+    };
+    model?: string;
+    nativeResponseId?: string | null;
+    object?: string;
+    output?: {
+      arguments?: string;
+      call_id?: string;
+      content?: (
+        | {
+            annotations?: {}[];
+            text: string;
+            type: "output_text";
+          }
+        | {
+            text: string;
+            type: "reasoning_text";
+          }
+        | {
+            b64_json?: string;
+            image_url?: {
+              url?: string;
+            };
+            mime_type?: string;
+            type: "output_image";
+          }
+        | {
+            audio_url?: {
+              url?: string;
+            };
+            b64_json?: string;
+            format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+            mime_type?: string;
+            type: "output_audio";
+          }
+      )[];
+      encrypted_content?: string;
+      id?: string;
+      name?: string;
+      role?: string;
+      summary?: {
+        text: string;
+        type: "summary_text";
+      }[];
+      type?: string;
+    }[];
+    output_items?: {
+      arguments?: string;
+      call_id?: string;
+      content?: (
+        | {
+            annotations?: {}[];
+            text: string;
+            type: "output_text";
+          }
+        | {
+            text: string;
+            type: "reasoning_text";
+          }
+        | {
+            b64_json?: string;
+            image_url?: {
+              url?: string;
+            };
+            mime_type?: string;
+            type: "output_image";
+          }
+        | {
+            audio_url?: {
+              url?: string;
+            };
+            b64_json?: string;
+            format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+            mime_type?: string;
+            type: "output_audio";
+          }
+      )[];
+      encrypted_content?: string;
+      id?: string;
+      name?: string;
+      role?: string;
+      summary?: {
+        text: string;
+        type: "summary_text";
+      }[];
+      type?: string;
+    }[];
+    pricing_lines?: {
+      [key: string]: unknown;
+    }[];
+    provider?: string;
+    provider_id?: string;
+    role?: string;
+    status?:
+      | "queued"
+      | "in_progress"
+      | "completed"
+      | "failed"
+      | "incomplete"
+      | "cancelled";
+    stop_reason?: string;
+    type?: string;
+    usage?: {
+      completion_tokens?: number;
+      cost?: number;
+      cost_details?: {
+        upstream_inference_cost?: number | null;
+      };
+      input_tokens?: number;
+      input_tokens_details?: {
+        cache_write_tokens?: number;
+        cache_write_tokens_details?: {
+          ttl_12h_tokens?: number;
+          ttl_30m_tokens?: number;
+        };
+        cached_tokens?: number;
+      };
+      output_tokens?: number;
+      prompt_tokens?: number;
+      prompt_tokens_details?: {
+        cache_write_tokens?: number;
+        cache_write_tokens_details?: {
+          ttl_12h_tokens?: number;
+          ttl_30m_tokens?: number;
+        };
+        cached_tokens?: number;
+      };
+      server_tool_use?: {
+        advisor_requests?: number;
+        apply_patch_requests?: number;
+        datetime_requests?: number;
+        fusion_requests?: number;
+        image_generation_requests?: number;
+        search_models_requests?: number;
+        subagent_requests?: number;
+        web_fetch_requests?: number;
+        web_search_requests?: number;
+      };
+      total_tokens?: number;
+    } | null;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type GetSpendRuleParams = {
   path: {
     id: string;
@@ -14410,6 +15094,10 @@ export async function getWebhookEndpoint(
     | "batch.failed"
     | "batch.cancelled"
     | "batch.expired"
+    | "response.status_changed"
+    | "response.completed"
+    | "response.failed"
+    | "response.cancelled"
   )[];
   hasSecret: boolean;
   id: string;
@@ -14449,6 +15137,10 @@ export async function getWebhookEndpoint(
       | "batch.failed"
       | "batch.cancelled"
       | "batch.expired"
+      | "response.status_changed"
+      | "response.completed"
+      | "response.failed"
+      | "response.cancelled"
     )[];
     hasSecret: boolean;
     id: string;
@@ -25816,6 +26508,10 @@ export async function listWebhookEndpoints(
       | "batch.failed"
       | "batch.cancelled"
       | "batch.expired"
+      | "response.status_changed"
+      | "response.completed"
+      | "response.failed"
+      | "response.cancelled"
     )[];
     hasSecret: boolean;
     id: string;
@@ -25856,6 +26552,10 @@ export async function listWebhookEndpoints(
         | "batch.failed"
         | "batch.cancelled"
         | "batch.expired"
+        | "response.status_changed"
+        | "response.completed"
+        | "response.failed"
+        | "response.cancelled"
       )[];
       hasSecret: boolean;
       id: string;
@@ -32161,6 +32861,10 @@ export type UpdateWebhookEndpointParams = {
       | "batch.failed"
       | "batch.cancelled"
       | "batch.expired"
+      | "response.status_changed"
+      | "response.completed"
+      | "response.failed"
+      | "response.cancelled"
     )[];
     name?: string;
     status?: "active" | "disabled";
@@ -32200,6 +32904,10 @@ export async function updateWebhookEndpoint(
     | "batch.failed"
     | "batch.cancelled"
     | "batch.expired"
+    | "response.status_changed"
+    | "response.completed"
+    | "response.failed"
+    | "response.cancelled"
   )[];
   hasSecret: boolean;
   id: string;
@@ -32239,6 +32947,10 @@ export async function updateWebhookEndpoint(
       | "batch.failed"
       | "batch.cancelled"
       | "batch.expired"
+      | "response.status_changed"
+      | "response.completed"
+      | "response.failed"
+      | "response.cancelled"
     )[];
     hasSecret: boolean;
     id: string;

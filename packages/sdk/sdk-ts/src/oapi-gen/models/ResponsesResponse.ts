@@ -1,4 +1,5 @@
 export interface ResponsesResponse {
+  background?: boolean;
   content?: {}[];
   cost_cents?: number;
   cost_nanos?: number;
@@ -100,7 +101,13 @@ export interface ResponsesResponse {
   provider?: string;
   provider_id?: string;
   role?: string;
-  status?: "completed" | "failed" | "incomplete";
+  status?:
+    | "queued"
+    | "in_progress"
+    | "completed"
+    | "failed"
+    | "incomplete"
+    | "cancelled";
   stop_reason?: string;
   type?: string;
   usage?: {
@@ -140,5 +147,5 @@ export interface ResponsesResponse {
       web_search_requests?: number;
     };
     total_tokens?: number;
-  };
+  } | null;
 }

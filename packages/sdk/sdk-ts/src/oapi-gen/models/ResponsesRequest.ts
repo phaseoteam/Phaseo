@@ -3,6 +3,10 @@
  */
 export interface ResponsesRequest {
   background?: boolean;
+  background_options?: {
+    completion_window?: "soonest" | "2h" | "8h";
+    continuation_id?: string;
+  };
   cache_control?: {
     scope?: string;
     ttl?: string;
@@ -351,4 +355,8 @@ export interface ResponsesRequest {
   truncation?: "auto" | "disabled";
   usage?: boolean;
   user?: string;
+  webhook?: {
+    endpoint_id: string;
+    events?: string[];
+  };
 }
