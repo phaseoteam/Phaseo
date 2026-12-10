@@ -87,6 +87,8 @@ print(job.id, job.status)  # store job.id, status is "queued"
 | `2h` | 比 Standard 低 30% | 2 小时 | 24 小时 |
 | `8h` | 比 Standard 低 40% | 8 小时 | 48 小时 |
 
+模型页面将 `2h` 和 `8h` 窗口显示为 **Flex 2h** 和 **Flex 8h**。在这些模型上，它们取代了 OpenAI 的 Flex 层级，但需要通过 `background_options.completion_window` 而不是 `service_tier` 来请求：在 `2h` 或 `8h` 窗口中发送 `service_tier: "flex"` 会返回 `400 validation_error`。
+
 窗口是目标，不是截止时间：`2h` 任务可能几分钟就完成，也可能超过两小时。举例来说，每百万 token $10 的输出价格，使用 `2h` 时变为 $7，使用 `8h` 时变为 $6。
 
 `2h` 和 `8h` 窗口仅在 OpenAI 上运行，适用于以下模型：

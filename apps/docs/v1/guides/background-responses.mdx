@@ -88,6 +88,8 @@ Store `id`: it is the Phaseo response ID, and the only ID that the retrieve and 
 | `2h` | 30% below Standard | 2 hours | 24 hours |
 | `8h` | 40% below Standard | 8 hours | 48 hours |
 
+Model pages list the `2h` and `8h` windows as **Flex 2h** and **Flex 8h**. They take the place of OpenAI's Flex tier on these models, but you request them with `background_options.completion_window`, not `service_tier`: `service_tier: "flex"` with a `2h` or `8h` window returns `400 validation_error`.
+
 The window is a target, not a deadline: a `2h` job can finish in minutes or run past two hours. As an illustration, an output rate of $10 per million tokens becomes $7 with `2h` and $6 with `8h`.
 
 The `2h` and `8h` windows run only on OpenAI, for these models:

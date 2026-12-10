@@ -87,6 +87,8 @@ Speichere `id`: Das ist die Phaseo-Antwort-ID und die einzige ID, die die Endpun
 | `2h` | 30 % unter Standard | 2 Stunden | 24 Stunden |
 | `8h` | 40 % unter Standard | 8 Stunden | 48 Stunden |
 
+Modellseiten führen die Fenster `2h` und `8h` als **Flex 2h** und **Flex 8h**. Sie ersetzen bei diesen Modellen den Flex-Tarif von OpenAI, werden aber über `background_options.completion_window` angefordert, nicht über `service_tier`: `service_tier: "flex"` zusammen mit einem `2h`- oder `8h`-Fenster ergibt `400 validation_error`.
+
 Das Fenster ist ein Ziel, keine Frist: Ein `2h`-Job kann in Minuten fertig sein oder länger als zwei Stunden laufen. Zur Veranschaulichung: Aus einem Ausgabepreis von 10 $ pro Million Tokens werden mit `2h` 7 $ und mit `8h` 6 $.
 
 Die Fenster `2h` und `8h` laufen nur bei OpenAI, für diese Modelle:

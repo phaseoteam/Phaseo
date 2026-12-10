@@ -87,6 +87,8 @@ Guarde `id`: é o ID de resposta da Phaseo e o único ID aceito pelos endpoints 
 | `2h` | 30% abaixo do Standard | 2 horas | 24 horas |
 | `8h` | 40% abaixo do Standard | 8 horas | 48 horas |
 
+As páginas de modelos mostram as janelas `2h` e `8h` como **Flex 2h** e **Flex 8h**. Elas substituem o nível Flex da OpenAI nesses modelos, mas são solicitadas com `background_options.completion_window`, não com `service_tier`: `service_tier: "flex"` com uma janela `2h` ou `8h` retorna `400 validation_error`.
+
 A janela é uma meta, não um prazo: um job `2h` pode terminar em minutos ou passar de duas horas. Como ilustração, uma tarifa de saída de US$ 10 por milhão de tokens passa a US$ 7 com `2h` e a US$ 6 com `8h`.
 
 As janelas `2h` e `8h` rodam somente na OpenAI, para estes modelos:

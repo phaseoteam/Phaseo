@@ -87,6 +87,8 @@ print(job.id, job.status)  # store job.id, status is "queued"
 | `2h` | Standard より 30% 安い | 2 時間 | 24 時間 |
 | `8h` | Standard より 40% 安い | 8 時間 | 48 時間 |
 
+モデルページでは、`2h` と `8h` のウィンドウを **Flex 2h** と **Flex 8h** として表示します。これらのモデルでは OpenAI の Flex ティアに代わるものですが、指定には `service_tier` ではなく `background_options.completion_window` を使います。`2h` または `8h` のウィンドウと一緒に `service_tier: "flex"` を送ると `400 validation_error` が返ります。
+
 ウィンドウは目標であり、期限ではありません。`2h` のジョブが数分で終わることも、2 時間を超えることもあります。例として、100 万トークンあたり $10 の出力料金は、`2h` で $7、`8h` で $6 になります。
 
 `2h` と `8h` のウィンドウは OpenAI でのみ、次のモデルで実行されます。

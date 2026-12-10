@@ -31,7 +31,10 @@ describe("validateBackgroundOptions (matches OpenAI's 400s probed 2026-11-19)", 
 	it("requires background, no streaming and the standard tier", () => {
 		expect(validateBackgroundOptions({ ...base, background: false })[0]?.message).toBe("A completion window requires background to be true.");
 		expect(validateBackgroundOptions({ ...base, stream: true })[0]?.path).toEqual(["stream"]);
-		expect(validateBackgroundOptions({ ...base, service_tier: "flex" })[0]?.path).toEqual(["service_tier"]);
+		expect(validateBackgroundOptions({ ...base, service_tier: "flex" })[0]).toEqual({
+			path: ["service_tier"],
+			message: "The 2h and 8h windows get their discount from background_options.completion_window alone. Leave service_tier unset or set it to \"default\".",
+		});
 		expect(validateBackgroundOptions({ ...base, service_tier: "priority" })).toHaveLength(1);
 	});
 	it("does not constrain soonest", () => {

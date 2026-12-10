@@ -87,6 +87,8 @@ Conservez `id` : c’est l’ID de réponse Phaseo, et le seul ID qu’acceptent
 | `2h` | 30 % sous le prix Standard | 2 heures | 24 heures |
 | `8h` | 40 % sous le prix Standard | 8 heures | 48 heures |
 
+Les pages des modèles affichent les fenêtres `2h` et `8h` sous les noms **Flex 2h** et **Flex 8h**. Elles remplacent le niveau Flex d'OpenAI sur ces modèles, mais se demandent avec `background_options.completion_window`, pas avec `service_tier` : `service_tier: "flex"` avec une fenêtre `2h` ou `8h` renvoie `400 validation_error`.
+
 La fenêtre est un objectif, pas une échéance : une tâche `2h` peut se terminer en quelques minutes ou dépasser deux heures. À titre d’exemple, un tarif de sortie de 10 $ par million de tokens passe à 7 $ avec `2h` et à 6 $ avec `8h`.
 
 Les fenêtres `2h` et `8h` ne s’exécutent que sur OpenAI, pour ces modèles :

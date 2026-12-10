@@ -98,9 +98,12 @@ export function validateBackgroundOptions(body: Record<string, unknown>): Backgr
 	}
 	const tier = typeof body.service_tier === "string" ? body.service_tier.trim().toLowerCase() : "";
 	if (tier && !["auto", "default", "standard"].includes(tier)) {
+		// Model pages list the windows as "Flex 2h" and "Flex 8h", so say how flex callers get them.
 		issues.push({
 			path: ["service_tier"],
-			message: "background_options.completion_window requires the standard service tier. Leave service_tier unset or set it to \"default\".",
+			message: tier === "flex"
+				? "The 2h and 8h windows get their discount from background_options.completion_window alone. Leave service_tier unset or set it to \"default\"."
+				: "background_options.completion_window requires the standard service tier. Leave service_tier unset or set it to \"default\".",
 		});
 	}
 	return issues;
