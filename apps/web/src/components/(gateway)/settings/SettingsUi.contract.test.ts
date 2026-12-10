@@ -9,71 +9,54 @@ function readSource(relativePath: string): string {
 }
 
 describe("settings UI contracts", () => {
-	it("uses the sidebar as the single settings navigation hierarchy", () => {
+	it("uses the section rail as the single settings navigation", () => {
 		const layoutSource = readSource("src/features/settings/SettingsLayout.tsx");
 		const sidebarSource = readSource(
 			"src/components/(gateway)/settings/Sidebar.tsx",
 		);
-		const configSource = readSource(
-			"src/components/(gateway)/settings/Sidebar.config.ts",
-		);
 
 		expect(layoutSource).toContain("<SettingsSidebar");
-		// Keep the sidebar hidden for the full mobile-menu breakpoint.
-		expect(layoutSource).toContain('desktopClassName="hidden md:hidden lg:block"');
+		expect(layoutSource).toContain("<SettingsMobileNav");
 		expect(layoutSource).not.toContain("SettingsTopTabsClientOnly");
-		expect(sidebarSource).toContain("<Collapsible");
-		expect(sidebarSource).toContain("<CollapsibleTrigger asChild>");
-		expect(sidebarSource).not.toContain("<SidebarMenuAction");
-		expect(sidebarSource).toContain("<SidebarMenuSub");
-		expect(sidebarSource).toContain('className="!rounded-lg"');
-		expect(sidebarSource).toContain("isSettingsNavChildActive");
-		expect(configSource).toContain("children?: NavChildItem[]");
-		expect(configSource).toContain('label: "Transactions"');
-		expect(configSource).toContain('label: "MFA"');
+		// Desktop rail from `lg`; below it the phone bar takes over.
+		expect(sidebarSource).toContain('"sticky hidden');
+		expect(sidebarSource).toContain("lg:flex");
+		expect(sidebarSource).toContain("lg:hidden");
+		// Every page row shows its icon, and scroll areas are the shadcn ScrollArea.
+		expect(sidebarSource).toContain("const Icon = item.icon");
+		expect(sidebarSource).toContain("<ScrollArea");
+		expect(sidebarSource).not.toContain("overflow-y-auto px-2");
+		// Badges are not pills, and labels are not shouted.
+		expect(sidebarSource).not.toContain("rounded-full");
+		expect(sidebarSource).not.toContain("uppercase");
+		expect(sidebarSource).not.toContain("tracking-wide");
+		// Logical spacing so the menu mirrors in right-to-left languages.
+		expect(sidebarSource).toContain("border-e");
+		expect(sidebarSource).not.toContain("border-r ");
 	});
 
-	it("keeps the complete nested mobile settings navigation in a sheet", () => {
+	it("opens the phone settings menu from a bar in the page, not the site header", () => {
 		const headerSource = readSource("src/components/header/header.tsx");
-		const searchSource = readSource("src/components/header/Search/Search.tsx");
-		const menuSource = readSource(
-			"src/components/(gateway)/settings/SettingsSidebarTrigger.tsx",
+		const sidebarSource = readSource(
+			"src/components/(gateway)/settings/Sidebar.tsx",
 		);
 		const pageHeaderSource = readSource(
 			"src/components/(gateway)/settings/SettingsPageHeader.tsx",
 		);
 		const keysPageSource = readSource("src/features/settings/keys/KeysContent.tsx");
 
-		expect(headerSource).toContain("<SettingsSidebarTrigger");
-		expect(headerSource.indexOf("<SettingsSidebarTrigger")).toBeLessThan(
-			headerSource.indexOf('aria-label={t("home")}'),
-		);
+		expect(headerSource).not.toContain("SettingsSidebarTrigger");
 		expect(headerSource.match(/<SearchWrapper/g)).toHaveLength(1);
 		expect(headerSource.indexOf("<SearchWrapper")).toBeLessThan(
 			headerSource.indexOf('<AuthControls variant="mobile"'),
 		);
-		expect(menuSource).toContain("<Sheet");
-		expect(menuSource).toContain('side="left"');
-		expect(menuSource).toContain("<Collapsible");
-		expect(menuSource).toContain("<CollapsibleTrigger asChild>");
-		expect(menuSource).toContain("isSettingsNavChildActive");
-		expect(menuSource).toContain('open={open}');
-		expect(menuSource).toContain("scopeSelection");
-		expect(menuSource).toContain("group.scope === visibleScope");
-		expect(menuSource).toContain('selectScope("personal")');
-		expect(menuSource).toContain("selectScope(businessScope)");
-		expect(menuSource).toContain("settingsCopy.settingsSidebar.close");
-		expect(menuSource).toContain("settingsCopy.settingsSidebar.open");
-		expect(menuSource).toContain("<MenuIcon");
-		expect(menuSource).toContain("<X");
-		expect(menuSource).not.toContain("uppercase");
-		expect(menuSource).not.toContain("tracking-wide");
-		expect(menuSource).toContain('className="flex items-center lg:hidden"');
-		expect(menuSource).toContain("const Icon = item.icon");
-		expect(menuSource).toContain("<Icon className=");
-		expect(menuSource).toContain("settingsCopy.settingsSidebar.accountScope");
-		expect(menuSource).toContain("settingsCopy.settingsSidebar.workspaceScope");
-		expect(menuSource).toContain("visibleGroups.map");
+		expect(sidebarSource).toContain("export function SettingsMobileNav");
+		expect(sidebarSource).toContain("<Drawer");
+		expect(sidebarSource).toContain("<DrawerTitle");
+		expect(sidebarSource).toContain("<DrawerDescription");
+		expect(sidebarSource).toContain('aria-haspopup="dialog"');
+		// Closing the sheet must hand keyboard focus back to the bar's button.
+		expect(sidebarSource).toContain("<DrawerTrigger asChild>");
 		expect(pageHeaderSource).toContain("sm:justify-between");
 		expect(pageHeaderSource).toContain("sm:justify-end");
 		expect(pageHeaderSource.indexOf("{actions ?")).toBeGreaterThan(

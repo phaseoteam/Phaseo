@@ -1,135 +1,123 @@
 import { describe, it, expect } from "vitest";
-import { getActiveSettingsNav, getSettingsSidebar, isSettingsNavChildActive } from "./Sidebar.config";
+import { getActiveSettingsNav, getSettingsSections, getSettingsSidebar, type SettingsNavigationOptions } from "./Sidebar.config";
 
-describe("settings sidebar navigation", () => {
-	it("removes the retired discovery queue while keeping provider review", () => {
-		const hrefs = getSettingsSidebar({ showInternal: true }).flatMap((group) => group.items.map((item) => item.href));
-		expect(hrefs).not.toContain("/settings/internal/model-discovery");
-		expect(hrefs).toContain("/settings/internal/provider-review");
-	});
-	it("puts provider catalogs first without workspace or billing navigation", () => {
-		const groups = getSettingsSidebar({ providerMode: true });
-		expect(groups.map((group) => group.scope)).toEqual(["personal", "provider"]);
-		expect(groups.flatMap((group) => group.items.map((item) => item.label))).toEqual(["Profile", "Account", "Your Models", "Provider Profile", "Integrations"]);
-		expect(getActiveSettingsNav("/settings/provider/models", { providerMode: true })?.group.scope).toBe("provider");
-		expect(getActiveSettingsNav("/settings/provider/review", { providerMode: true })?.item.label).toBe("Provider Profile");
-		expect(groups.flatMap((group) => group.items).some((item) => item.children?.some((child) => child.href === "/settings/account/providers"))).toBe(false);
-	});
-	it("keeps personal settings focused on the account", () => {
-		const personalLabels = getSettingsSidebar()
-			.filter((group) => group.scope === "personal")
-			.flatMap((group) => group.items.map((item) => item.label));
+const ALL_ON: SettingsNavigationOptions = {
+	showBroadcast: true, showWebhooks: true, showEnterprise: true, showAutoRouting: true, showClassifiers: true,
+	showWorkloadIdentity: true, showSlackAgent: true, showAccountSessions: true, showInternal: true, showOAuthApps: true,
+};
+const hrefs = (options?: SettingsNavigationOptions) => getSettingsSidebar(options).flatMap((group) => group.items.map((item) => item.href));
+const active = (pathname: string, options?: SettingsNavigationOptions) => getActiveSettingsNav(pathname, options);
 
-		expect(personalLabels).toEqual([
-			"Profile",
-			"Account",
-			"Workspaces",
-			"Preferences",
-			"Billing",
-			"Feature Preview",
+describe("settings menu", () => {
+	it("has seven sections in rail order", () => {
+		expect(getSettingsSections().map((section) => section.id)).toEqual(["you", "workspace", "billing", "keys", "models", "connect", "observe"]);
+	});
+
+	it("keeps the You section to the account itself", () => {
+		const you = getSettingsSections(ALL_ON)[0];
+		expect(you.scope).toBe("personal");
+		expect(you.groups.flatMap((group) => group.items.map((item) => item.label))).toEqual([
+			"Profile", "Preferences", "Workspaces", "Feature preview",
+			"Two-step verification", "Signed-in devices", "Connected apps", "Account details", "Delete account",
+			"Provider review",
 		]);
+		for (const section of getSettingsSections(ALL_ON).slice(1)) expect(section.scope).toBe("workspace");
 	});
 
-	it("separates workspace usage from request logs", () => {
-		expect(getActiveSettingsNav("/settings/usage")?.item.label).toBe("Usage");
-		expect(getActiveSettingsNav("/settings/usage/overview")?.item.label).toBe("Usage");
-		expect(getActiveSettingsNav("/settings/usage/logs")?.item.label).toBe("Logs");
-		expect(getActiveSettingsNav("/settings/usage/logs/request-1")?.item.label).toBe("Logs");
-		expect(getActiveSettingsNav("/settings/usage/logs/videos")?.item.label).toBe("Logs");
-		expect(getActiveSettingsNav("/settings/usage/logs/batches")?.item.label).toBe("Logs");
+	it("gives every page its own icon and a unique URL", () => {
+		const items = getSettingsSidebar(ALL_ON).flatMap((group) => group.items);
+		expect(items.every((item) => typeof item.icon === "object" || typeof item.icon === "function")).toBe(true);
+		expect(new Set(items.map((item) => item.href)).size).toBe(items.length);
+		// No two pages share an icon; API keys repeats only the Keys section's rail icon.
+		expect(new Set(items.map((item) => item.icon)).size).toBe(items.length);
+	});
+
+	it("puts provider catalogues beside the account in provider mode", () => {
+		const sections = getSettingsSections({ providerMode: true });
+		expect(sections.map((section) => section.id)).toEqual(["you", "provider"]);
+		expect(hrefs({ providerMode: true })).not.toContain("/settings/credits");
+		expect(active("/settings/provider/models", { providerMode: true })?.section.id).toBe("provider");
+		expect(active("/settings/provider/review", { providerMode: true })?.item.label).toBe("Provider profile");
+		expect(active("/settings/account/providers", { providerMode: true })?.item.label).toBe("Your models");
+	});
+
+	it("opens the right page for nested and legacy URLs", () => {
+		const cases: Array<[string, string]> = [
+			["/settings/usage", "Overview"],
+			["/settings/usage/overview", "Overview"],
+			["/settings/usage/logs", "Requests"],
+			["/settings/usage/logs/request-1", "Requests"],
+			["/settings/usage/logs/videos", "Videos"],
+			["/settings/usage/alerts", "Spend alerts"],
+			["/settings/keys/prod-key", "API keys"],
+			["/settings/security", "Key security"],
+			["/settings/credits", "Credits"],
+			["/settings/credits/onboarding", "Credits"],
+			["/settings/credits/transactions", "Transactions"],
+			["/settings/tiers", "Credits"],
+			["/settings/account", "Account details"],
+			["/settings/workspaces", "General"],
+			["/settings/teams/members", "Members"],
+			["/settings/teams/access", "Access"],
+			["/settings/provisioning-keys", "Management keys"],
+			["/settings/observability", "Broadcast"],
+			["/settings/routing", "Defaults"],
+			["/settings/routing/access", "Model access"],
+			["/settings/routing/demo", "Dynamic routes"],
+			["/settings/presets/experiments", "Preset feedback"],
+			["/settings/presets/some-preset", "Presets"],
+			["/settings/workspaces/private-models/new", "Private models"],
+			["/settings/workspaces/activity", "Activity"],
+			["/settings/workspaces/enterprise", "Enterprise"],
+			["/settings/workspaces/enterprise/sso", "Single sign-on"],
+		];
+		for (const [pathname, label] of cases) expect([pathname, active(pathname)?.item.label]).toEqual([pathname, label]);
 	});
 
 	it("opens Classifiers for its list, new and edit pages", () => {
 		for (const path of ["/settings/classifiers", "/settings/classifiers/new", "/settings/classifiers/00000000-0000-4000-8000-0000000000c1"]) {
-			const active = getActiveSettingsNav(path, { showClassifiers: true });
-			expect(active?.item.label).toBe("Classifiers");
-			expect(active?.group.scope).toBe("workspace");
+			const resolved = active(path, { showClassifiers: true });
+			expect(resolved?.item.label).toBe("Classifiers");
+			expect(resolved?.section.id).toBe("keys");
+			expect(resolved?.item.badge).toBe("Beta");
 		}
-		expect(getSettingsSidebar({ showClassifiers: true }).flatMap((group) => group.items).find((item) => item.href === "/settings/classifiers")?.badge).toBe("Beta");
-		// Hidden until the workspace is in the beta gate.
-		expect(getSettingsSidebar().flatMap((group) => group.items).some((item) => item.href === "/settings/classifiers")).toBe(false);
-	});
-
-	it("keeps Budgets with API keys in the gateway group", () => {
-		const workspace = getSettingsSidebar().find((group) => group.heading === "Gateway")!.items.map((item) => item.href);
-		expect(workspace.indexOf("/settings/budgets")).toBe(workspace.indexOf("/settings/keys") + 1);
-		expect(getActiveSettingsNav("/settings/budgets")?.item.label).toBe("Budgets");
+		expect(hrefs()).not.toContain("/settings/classifiers");
 	});
 
 	it("shows Slack after Apps only behind the Slack agent flag", () => {
-		const hrefs = (showSlackAgent: boolean) => getSettingsSidebar({ showSlackAgent }).flatMap((group) => group.items.map((item) => item.href));
-		expect(hrefs(false)).not.toContain("/settings/slack");
-		const shown = hrefs(true);
+		expect(hrefs({ showSlackAgent: false })).not.toContain("/settings/slack");
+		const shown = hrefs({ showSlackAgent: true });
 		expect(shown.indexOf("/settings/slack")).toBe(shown.indexOf("/settings/apps") + 1);
-		const active = getActiveSettingsNav("/settings/slack", { showSlackAgent: true });
-		expect(active?.item.label).toBe("Slack");
-		expect(active?.item.badge).toBe("Alpha");
-		expect(active?.group.scope).toBe("workspace");
-		expect(getActiveSettingsNav("/settings/slack")?.item.label).not.toBe("Slack");
+		expect(active("/settings/slack", { showSlackAgent: true })?.item.badge).toBe("Alpha");
+		expect(active("/settings/slack")?.item.label).not.toBe("Slack");
 	});
 
-	it("includes the workspace activity log under settings", () => {
-		const settings = getActiveSettingsNav("/settings/workspaces/activity")?.item;
-		expect(settings?.label).toBe("Settings");
-		expect(settings?.children?.map((child) => child.label)).toContain("Activity");
-	});
-
-	it("groups Key Security under API Keys", () => {
-		const active = getActiveSettingsNav("/settings/security");
-		expect(active?.item.label).toBe("API Keys");
-		expect(active?.item.children?.find((child) => isSettingsNavChildActive("/settings/security", child))?.label).toBe("Key Security");
-		expect(getActiveSettingsNav("/settings/keys/prod-key")?.item.children?.find((child) => isSettingsNavChildActive("/settings/keys/prod-key", child))?.label).toBe("Keys");
-	});
-
-	it("groups Trusted workloads under API Keys only when the beta is on", () => {
-		const active = getActiveSettingsNav("/settings/trusted-workloads", { showWorkloadIdentity: true });
-		expect(active?.item.label).toBe("API Keys");
-		expect(active?.item.children?.map((child) => child.label)).toEqual(["Keys", "Key Security", "Trusted workloads"]);
-		expect(active?.item.children?.find((child) => isSettingsNavChildActive("/settings/trusted-workloads", child))?.badge).toBe("Beta");
-		const keys = (showWorkloadIdentity: boolean) => getSettingsSidebar({ showWorkloadIdentity }).flatMap((group) => group.items);
-		expect(keys(true).some((item) => item.href === "/settings/trusted-workloads")).toBe(false);
-		expect(keys(false).find((item) => item.href === "/settings/keys")?.children?.map((child) => child.label)).toEqual(["Keys", "Key Security"]);
-	});
-
-	it("lists Sessions under Account only while the account_sessions gate is on", () => {
-		const account = (showAccountSessions: boolean) => getSettingsSidebar({ showAccountSessions }).flatMap((group) => group.items).find((item) => item.href === "/settings/account");
-		expect(account(true)?.children?.some((child) => child.href === "/settings/account/sessions")).toBe(true);
-		expect(account(false)?.children?.some((child) => child.href === "/settings/account/sessions")).toBe(false);
-	});
-
-	it("exposes Auto Routing within the Routing section", () => {
-		const active = getActiveSettingsNav("/settings/routing/auto", { showAutoRouting: true });
-		expect(active?.item.label).toBe("Routing");
-		expect(active?.item.children?.find((child) => isSettingsNavChildActive("/settings/routing/auto", child))?.label).toBe("Auto routing");
-		expect(getSettingsSidebar({ showAutoRouting: false })
-			.flatMap((group) => group.items)
-			.find((item) => item.href === "/settings/routing")
-			?.children?.some((child) => child.href === "/settings/routing/auto"))
-			.toBe(false);
-	});
-
-	it("retains task groups instead of flattening workspace navigation", () => {
-		const groups = getSettingsSidebar({ showClassifiers: true, showOAuthApps: true }).filter((group) => group.scope === "workspace");
-		expect(groups.map((group) => group.heading)).toEqual(["Workspace", "Observe", "Gateway", "Developer"]);
-		expect(groups.find((group) => group.heading === "Observe")?.items.map((item) => item.label)).toEqual(["Usage", "Logs"]);
-		expect(groups.find((group) => group.heading === "Gateway")?.items.map((item) => item.label)).toContain("Routing");
-		expect(getActiveSettingsNav("/settings/routing/access")?.item.children?.find((child) => isSettingsNavChildActive("/settings/routing/access", child))?.label).toBe("Access");
-	});
-
-	it("applies the same feature gates to destinations and active navigation", () => {
-		const hidden = { showBroadcast: false, showWebhooks: false, showEnterprise: false, showInternal: false, showOAuthApps: false };
-		const hrefs = getSettingsSidebar(hidden).flatMap((group) => group.items.map((item) => item.href));
-		for (const href of ["/settings/broadcast", "/settings/webhooks", "/settings/workspaces/enterprise", "/settings/internal/provider-review", "/settings/oauth-apps"]) {
-			expect(hrefs).not.toContain(href);
-			expect(getActiveSettingsNav(href, hidden)?.item.href).not.toBe(href);
+	it("lists gated pages only while their gate is on", () => {
+		const gated: Array<[keyof SettingsNavigationOptions, string]> = [
+			["showAccountSessions", "/settings/account/sessions"],
+			["showWorkloadIdentity", "/settings/trusted-workloads"],
+			["showAutoRouting", "/settings/routing/auto"],
+			["showOAuthApps", "/settings/oauth-apps"],
+			["showInternal", "/settings/internal/provider-review"],
+		];
+		for (const [gate, href] of gated) {
+			expect(hrefs({ [gate]: true })).toContain(href);
+			expect(hrefs({ [gate]: false })).not.toContain(href);
+			expect(active(href, { [gate]: false })?.item.href).not.toBe(href);
 		}
-		expect(getActiveSettingsNav("/settings/internal/provider-review", { showInternal: true })?.item.label).toBe("Provider review");
-		expect(getActiveSettingsNav("/settings/oauth-apps", { showOAuthApps: true })?.item.label).toBe("OAuth Apps");
 	});
 
-	it("shows provider review only to internal users", () => {
-		const labels = (showInternal: boolean) => getSettingsSidebar({ showInternal }).flatMap((group) => group.items.map((item) => item.label));
-		expect(labels(false)).not.toContain("Provider review");
-		expect(labels(true)).toContain("Provider review");
+	it("shows Broadcast, Webhooks and Enterprise unless turned off", () => {
+		const defaults = hrefs();
+		for (const href of ["/settings/broadcast", "/settings/webhooks", "/settings/workspaces/enterprise/sso"]) expect(defaults).toContain(href);
+		const hidden = hrefs({ showBroadcast: false, showWebhooks: false, showEnterprise: false });
+		for (const href of ["/settings/broadcast", "/settings/webhooks", "/settings/workspaces/enterprise", "/settings/workspaces/enterprise/sso"]) {
+			expect(hidden).not.toContain(href);
+		}
+	});
+
+	it("lists the default Connect pages", () => {
+		const connect = getSettingsSections().find((section) => section.id === "connect");
+		expect(connect?.groups[0].items.map((item) => item.label)).toEqual(["Apps", "Broadcast", "Webhooks"]);
 	});
 });
