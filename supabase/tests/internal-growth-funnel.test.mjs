@@ -30,7 +30,7 @@ try {
     create table auth.users (id uuid primary key, created_at timestamptz not null default now());
     create table public.users (user_id uuid primary key, role public.user_role not null default 'user');
     create table public.workspaces (id uuid primary key, owner_user_id uuid, created_at timestamptz not null default now());
-    create table public.keys (id uuid primary key default gen_random_uuid(), workspace_id uuid, key_kind text, created_at timestamptz not null default now());
+    create table public.keys (id uuid primary key default gen_random_uuid(), workspace_id uuid, name text not null default 'key', key_kind text, created_at timestamptz not null default now());
     create table public.gateway_requests (id bigserial primary key, workspace_id uuid, success boolean, created_at timestamptz not null default now());
     create table public.credit_ledger (id uuid primary key default gen_random_uuid(), workspace_id uuid, event_time timestamptz, created_at timestamptz not null default now(),
       kind text, amount_nanos bigint, status text, ref_type text);
@@ -50,6 +50,9 @@ try {
       ('${W_PARTNER}', '${BOB}', ${d(0)}), ('${W_CAROL}', '${CAROL}', ${d(60)});
     insert into private.metrics_excluded_workspaces (workspace_id, reason) values ('${W_PARTNER}', 'partner test account');
     -- Keys: Alice's first standard key now (an older OAuth key does not count); admin and partner keys are left out.
+    -- Bob only used Chat, which created its managed key: that is not an API key.
+    insert into public.keys (workspace_id, name, key_kind, created_at) values
+      ('${W_BOB}', '__chat_route_managed_key__', 'standard', ${d(0)}), ('${W_BOB}', '__slack_agent_managed_key__', 'standard', ${d(0)});
     insert into public.keys (workspace_id, key_kind, created_at) values
       ('${W_ALICE}', 'oauth_delegated', ${d(40)}), ('${W_ALICE}', 'standard', ${d(0)}), ('${W_ALICE}', 'standard', ${d(0)}),
       ('${W_ADMIN}', 'standard', ${d(0)}), ('${W_PARTNER}', 'standard', ${d(0)}), ('${W_CAROL}', 'standard', ${d(60)});

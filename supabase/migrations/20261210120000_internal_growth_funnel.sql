@@ -40,7 +40,8 @@ CREATE OR REPLACE FUNCTION public.internal_growth_funnel (
   -- One row per UTC week (Monday start), newest first; the current week ends now.
   -- Counted workspaces leave out every workspace owned by a Phaseo admin and those in
   -- private.metrics_excluded_workspaces; sign-ups leave out admin accounts.
-  -- "First" columns count workspaces whose first standard API key, first successful
+  -- "First" columns count workspaces whose first standard API key (not the managed keys
+  -- Chat and the Slack agent create), first successful
   -- request or first paid top-up happened that week. Paid top-ups are settled Stripe
   -- top-ups (promo codes and grants excluded), the same rule as the rate-limit ladder.
   -- The 30-day columns look back 30 days from the week's end; subscription columns
@@ -70,6 +71,8 @@ CREATE OR REPLACE FUNCTION public.internal_growth_funnel (
     select k.workspace_id, min(k.created_at) as first_at
     from public.keys k
     where k.key_kind = 'standard'
+      -- Chat and the Slack agent create these for themselves; they are not a customer's key.
+      and k.name not in ('__chat_route_managed_key__', '__slack_agent_managed_key__')
     group by k.workspace_id
   ),
   first_request as (
