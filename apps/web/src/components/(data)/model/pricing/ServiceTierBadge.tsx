@@ -27,7 +27,7 @@ const SERVICE_TIER_LABELS: Record<string, string> = {
 /** The badge text and its tooltip. When the provider uses its own name, the tooltip says which of our tiers it is. */
 type TierCopy = (key: "serviceTierProviderName" | "serviceTierProviderNameFaster" | "serviceTierExplicit" | "serviceTierExplicitFollowUp" | "serviceTierBatch" | "serviceTierBackgroundWindow", values?: Record<string, string>) => string;
 
-/** Copy for a background window badge: its label ("Background 2h") and description, both localised by the caller. */
+/** Copy for a background window badge: its label ("Flex 2h") and description, both localised by the caller. */
 export type BackgroundWindowBadgeCopy = { label: string; description: string | null };
 
 export function getServiceTierBadgeText(plan: string, providerLabel: string | null | undefined, t: TierCopy, backgroundWindow?: BackgroundWindowBadgeCopy | null): { label: string; tooltip: string } {

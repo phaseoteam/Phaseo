@@ -204,13 +204,21 @@ describe("background window presentation", () => {
 		const copy = (key: string, values: Record<string, string> = {}) =>
 			hoverCards[key].replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? `{${name}}`);
 		const { label, tooltip } = getServiceTierBadgeText("background_2h", null, copy, {
-			label: "Background 2h",
-			description: "Background requests on the Responses API that may take up to 2 hours; 30% below Standard.",
+			label: "Flex 2h",
+			description: "Flex pricing for background requests on the Responses API that may take up to 2 hours; 30% below Standard.",
 		});
-		expect(label).toBe("Background 2h");
+		expect(label).toBe("Flex 2h");
 		expect(tooltip).toBe(
-			"Background requests on the Responses API that may take up to 2 hours; 30% below Standard. " +
-			"Set background to true and background_options.completion_window to 2h on the Responses API to use this tier. It is not selected automatically.",
+			"Flex pricing for background requests on the Responses API that may take up to 2 hours; 30% below Standard. " +
+			"Request it by setting background to true and background_options.completion_window to 2h. " +
+			"Setting service_tier to flex doesn't select it, and it is not selected automatically.",
 		);
+	});
+
+	it("labels the windows as Flex in English", () => {
+		const quickstart = (enCatalogue as unknown as {
+			models: { detail: { quickstart: Record<string, string> } };
+		}).models.detail.quickstart;
+		expect(quickstart.tierBackgroundWindow.replace("{window}", "8h")).toBe("Flex 8h");
 	});
 });

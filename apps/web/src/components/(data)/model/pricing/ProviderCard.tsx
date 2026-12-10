@@ -239,7 +239,7 @@ export function getPricingPlanTranslationKey(plan: string): string | null {
 	}
 }
 
-/** Values for a plan's label; background windows name their window, e.g. "Background 2h". */
+/** Values for a plan's label; background windows name their window, e.g. "Flex 2h". */
 export function getPricingPlanTranslationValues(plan: string): Record<string, string> | undefined {
 	const window = backgroundWindowLabel(plan);
 	return window ? { window } : undefined;
