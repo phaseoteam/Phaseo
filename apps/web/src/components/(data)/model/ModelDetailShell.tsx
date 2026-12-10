@@ -1,3 +1,4 @@
+import { ModelTryButton } from "@/components/(data)/model/ModelTryPanel";
 import { ReactNode, Suspense } from "react";
 import { useSuspenseQueries, useSuspenseQuery, type UseSuspenseQueryOptions } from "@tanstack/react-query";
 import { decisionModelCapabilities } from "@/lib/models/modelCapabilities";
@@ -277,7 +278,9 @@ export default function ModelDetailShell({
 						{!isFreeRouter && !header.is_private && !header.hidden ? (
 							<Suspense fallback={null}><ModelEditButton modelId={modelId} tab={tab} /></Suspense>
 						) : null}
-						{canChat ? (
+						{canChat && supportsText && !isDecisionsModel ? (
+							<ModelTryButton model={chatModelId ?? modelId} modelName={header.name} className="flex-1 justify-center rounded-lg max-sm:h-10 xl:flex-none" />
+						) : canChat ? (
 							<Button asChild variant="outline" size="sm" className="flex-1 justify-center rounded-lg max-sm:h-10 xl:flex-none">
 								<Link href={`${isDecisionsModel && !supportsText ? "/chat/decisions" : "/chat"}?model=${encodeURIComponent(chatModelId ?? modelId)}`}>
 									<MessageSquare className="h-4 w-4" />
