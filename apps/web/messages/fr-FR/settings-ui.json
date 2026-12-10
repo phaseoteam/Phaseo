@@ -8324,6 +8324,25 @@
 		"banner": "Ce compte est en cours d'examen. Les requêtes API, le chat et les achats sont suspendus.",
 		"bannerContact": "Contacter le support"
 	},
+	"growthFunnel": {
+		"title": "Croissance",
+		"description": "De l’inscription à la première recharge payante, semaine par semaine, et le revenu mensuel récurrent par rapport à l’objectif. Les espaces de travail des administrateurs Phaseo et ceux de la liste d’exclusion des métriques ne sont pas comptés.",
+		"mrr": "Revenu mensuel récurrent",
+		"mrrHelp": "Recharges payantes des 30 derniers jours plus les abonnements actifs. Le crédit promotionnel ne compte pas.",
+		"target": "Objectif {amount}",
+		"payingWorkspaces": "Espaces de travail payants, 30 derniers jours",
+		"subscriptions": "{count, plural, one {# abonnement actif} other {# abonnements actifs}}",
+		"week": "Semaine du",
+		"currentWeek": "Jusqu’ici",
+		"signups": "Inscriptions",
+		"newWorkspaces": "Nouveaux espaces de travail",
+		"firstKeys": "Première clé API",
+		"firstRequests": "Première requête",
+		"firstTopUps": "Première recharge",
+		"topUps": "Recharges",
+		"mrrAtWeekEnd": "MRR en fin de semaine",
+		"none": "Pas encore de données."
+	},
 	"workspaceRestrictions": {
 		"title": "Restrictions des espaces de travail",
 		"description": "Les membres d'un espace de travail restreint peuvent se connecter et utiliser le tableau de bord, mais ses clés API sont refusées en une minute environ, et le chat, les achats, les codes de crédit, les invitations, les applications OAuth et les intégrations sortantes sont bloqués. Lever la restriction rétablit l'accès complet ; rien n'est supprimé.",

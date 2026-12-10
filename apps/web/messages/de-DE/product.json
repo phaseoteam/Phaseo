@@ -2466,6 +2466,8 @@
 		"workspaceRestrictionsTitle": "Arbeitsbereich-Sperren",
 		"workspaceRestrictionsDescription": "Arbeitsbereiche sperren oder entsperren und gesperrte E-Mail-Domains für Registrierungen verwalten.",
 		"slackAgentTitle": "Slack-Agent",
+		"growthTitle": "Wachstum",
+		"growthDescription": "Von der Registrierung bis zur ersten bezahlten Aufladung, Woche für Woche, und der monatlich wiederkehrende Umsatz im Vergleich zum Ziel.",
 		"slackAgentDescription": "Alle Slack-Agent-Installationen mit den Personen, Antworten, Gebühren und Modellausgaben dieses Monats."
 	},
 	"webhookPage": {

@@ -8324,6 +8324,25 @@
 		"banner": "此账户正在审核中。API 请求、聊天和购买已暂停。",
 		"bannerContact": "联系支持团队"
 	},
+	"growthFunnel": {
+		"title": "增长",
+		"description": "从注册到首次付费充值的每周数据，以及月度经常性收入与目标的对比。不包括 Phaseo 管理员拥有的工作区和指标排除列表中的工作区。",
+		"mrr": "月度经常性收入",
+		"mrrHelp": "过去 30 天的付费充值加上有效订阅。促销额度不计入。",
+		"target": "目标 {amount}",
+		"payingWorkspaces": "付费工作区（过去 30 天）",
+		"subscriptions": "{count, plural, other {# 个有效订阅}}",
+		"week": "周起始日",
+		"currentWeek": "截至目前",
+		"signups": "注册",
+		"newWorkspaces": "新工作区",
+		"firstKeys": "首个 API 密钥",
+		"firstRequests": "首次请求",
+		"firstTopUps": "首次充值",
+		"topUps": "充值",
+		"mrrAtWeekEnd": "周末 MRR",
+		"none": "暂无数据。"
+	},
 	"workspaceRestrictions": {
 		"title": "工作区限制",
 		"description": "受限工作区的成员可以登录并使用控制台，但其 API 密钥会在约一分钟内被拒绝，聊天、购买、额度码、邀请、OAuth 应用和外发集成也会被阻止。解除限制即可恢复全部访问权限，不会删除任何内容。",

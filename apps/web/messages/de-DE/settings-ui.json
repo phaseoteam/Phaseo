@@ -8324,6 +8324,25 @@
 		"banner": "Dieses Konto wird überprüft. API-Anfragen, Chat und Käufe sind pausiert.",
 		"bannerContact": "Support kontaktieren"
 	},
+	"growthFunnel": {
+		"title": "Wachstum",
+		"description": "Von der Registrierung bis zur ersten bezahlten Aufladung, Woche für Woche, und der monatlich wiederkehrende Umsatz im Vergleich zum Ziel. Workspaces von Phaseo-Admins und alle auf der Ausschlussliste für Kennzahlen werden nicht mitgezählt.",
+		"mrr": "Monatlich wiederkehrender Umsatz",
+		"mrrHelp": "Bezahlte Aufladungen der letzten 30 Tage plus aktive Abonnements. Aktionsguthaben zählt nicht.",
+		"target": "Ziel {amount}",
+		"payingWorkspaces": "Zahlende Workspaces, letzte 30 Tage",
+		"subscriptions": "{count, plural, one {# aktives Abonnement} other {# aktive Abonnements}}",
+		"week": "Woche vom",
+		"currentWeek": "Bisher",
+		"signups": "Registrierungen",
+		"newWorkspaces": "Neue Workspaces",
+		"firstKeys": "Erster API-Schlüssel",
+		"firstRequests": "Erste Anfrage",
+		"firstTopUps": "Erste Aufladung",
+		"topUps": "Aufladungen",
+		"mrrAtWeekEnd": "MRR am Wochenende",
+		"none": "Noch keine Daten."
+	},
 	"workspaceRestrictions": {
 		"title": "Arbeitsbereich-Sperren",
 		"description": "Mitglieder eines gesperrten Arbeitsbereichs können sich anmelden und das Dashboard nutzen, aber seine API-Schlüssel werden innerhalb von etwa einer Minute abgelehnt, und Chat, Käufe, Guthabencodes, Einladungen, OAuth-Apps und ausgehende Integrationen sind blockiert. Das Aufheben der Sperre stellt den vollen Zugriff wieder her; es wird nichts gelöscht.",

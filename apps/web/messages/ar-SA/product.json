@@ -2466,6 +2466,8 @@
 		"workspaceRestrictionsTitle": "تقييد مساحات العمل",
 		"workspaceRestrictionsDescription": "قيّد مساحة عمل أو ارفع تقييدها، وأدِر نطاقات البريد المحظورة عند التسجيل.",
 		"slackAgentTitle": "وكيل Slack",
+		"growthTitle": "النمو",
+		"growthDescription": "من التسجيل حتى أول شحن مدفوع، أسبوعًا بأسبوع، والإيرادات الشهرية المتكررة مقارنةً بالهدف.",
 		"slackAgentDescription": "كل عمليات تثبيت وكيل Slack، مع أشخاص هذا الشهر وإجاباته ورسومه وإنفاق النماذج."
 	},
 	"webhookPage": {

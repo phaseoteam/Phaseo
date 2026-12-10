@@ -2466,6 +2466,8 @@
 		"workspaceRestrictionsTitle": "ワークスペースの制限",
 		"workspaceRestrictionsDescription": "ワークスペースの制限と解除、登録をブロックするメールドメインの管理を行います。",
 		"slackAgentTitle": "Slack エージェント",
+		"growthTitle": "成長",
+		"growthDescription": "登録から最初の有料チャージまでを週ごとに表示し、月次経常収益を目標と比較します。",
 		"slackAgentDescription": "すべての Slack エージェントのインストールと、今月の人数、回答数、料金、モデルの支出。"
 	},
 	"webhookPage": {

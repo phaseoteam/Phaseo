@@ -46,6 +46,10 @@ const internalTools = [
 		icon: Shield, href: "/internal/workspace-restrictions", comingSoon: false,
 	},
 	{
+		id: "growth", titleKey: "growthTitle", descriptionKey: "growthDescription",
+		icon: BarChart3, href: "/internal/growth", comingSoon: false,
+	},
+	{
 		id: "slack-agent", titleKey: "slackAgentTitle", descriptionKey: "slackAgentDescription",
 		icon: MessagesSquare, href: "/internal/slack-agent", comingSoon: false,
 	},

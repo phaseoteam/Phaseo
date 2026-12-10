@@ -2466,6 +2466,8 @@
 		"workspaceRestrictionsTitle": "Workspace restrictions",
 		"workspaceRestrictionsDescription": "Restrict or unrestrict a workspace, and manage blocked sign-up email domains.",
 		"slackAgentTitle": "Slack agent",
+		"growthTitle": "Growth",
+		"growthDescription": "Sign-ups to first paid top-up, week by week, and monthly recurring revenue against the target.",
 		"slackAgentDescription": "Every Slack agent installation, with this month's people, answers, charges and model spend."
 	},
 	"webhookPage": {

@@ -2466,6 +2466,8 @@
 		"workspaceRestrictionsTitle": "Restrições de espaços de trabalho",
 		"workspaceRestrictionsDescription": "Restrinja ou remova a restrição de um espaço de trabalho e gerencie os domínios de e-mail bloqueados no cadastro.",
 		"slackAgentTitle": "Agente do Slack",
+		"growthTitle": "Crescimento",
+		"growthDescription": "Do cadastro à primeira recarga paga, semana a semana, e a receita recorrente mensal em relação à meta.",
 		"slackAgentDescription": "Todas as instalações do agente do Slack, com as pessoas, respostas, cobranças e gastos com modelos deste mês."
 	},
 	"webhookPage": {

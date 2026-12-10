@@ -83,6 +83,23 @@ export const realtimeBillingReviewsQuery = (state: "open" | "resolved", offset: 
 		queryFn: () => getRealtimeBillingReviews({ data: { state, offset } }),
 	});
 
+const getGrowthFunnel = createServerFn({ method: "GET" }).handler(async () => {
+	const [{ requireInternalAdmin }, { getServerAccountContext }, { fetchInternalWebApi }] = await Promise.all([
+		import("@/lib/auth/requireInternalAdmin"),
+		import("@/lib/fetchers/internal/serverAccountContext"),
+		import("@/lib/web-api/client"),
+	]);
+	await requireInternalAdmin();
+	const { accessToken } = await getServerAccountContext();
+	return fetchInternalWebApi<import("@/features/internal/growth/types").GrowthFunnel>("/api/internal/growth/funnel", accessToken);
+});
+
+export const growthFunnelQuery = () =>
+	queryOptions({
+		queryKey: [...webQueryKeys.account.all(), "internal", "growth-funnel"],
+		queryFn: () => getGrowthFunnel(),
+	});
+
 const getSlackAgentInstallations = createServerFn({ method: "GET" })
 	.validator((offset: number) => Math.min(100_000, Math.max(0, Math.floor(Number(offset) || 0))))
 	.handler(async ({ data: offset }) => {
