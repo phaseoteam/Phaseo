@@ -166,6 +166,9 @@ export interface ProviderInfo {
     default_data_regions?: string[] | null;
     zero_data_retention?: boolean | null;
     data_retention_days?: number | null;
+    data_retention_status?: "stated" | "none" | "not_stated" | "conditional" | (string & {}) | null;
+    data_retention_notes?: string | null;
+    data_retention_source_url?: string | null;
     residency_source_url?: string | null;
     residency_notes?: string | null;
     regional_pricing_mode?:
@@ -494,6 +497,12 @@ export default async function getModelPricing(
                         typeof row.data_api_providers?.data_retention_days === "number"
                             ? row.data_api_providers.data_retention_days
                             : null,
+                    data_retention_status:
+                        row.data_api_providers?.data_retention_status ?? null,
+                    data_retention_notes:
+                        row.data_api_providers?.data_retention_notes ?? null,
+                    data_retention_source_url:
+                        row.data_api_providers?.data_retention_source_url ?? null,
                     residency_source_url:
                         row.data_api_providers?.residency_source_url ?? null,
                     residency_notes:

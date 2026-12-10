@@ -8,6 +8,7 @@ import { ProviderRouteName } from "./ProviderRouteName";
 import { ProviderRoutingHelp } from "./ProviderRoutingHelp";
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { resolveScopedZdr } from "@/components/(data)/model/pricing/zdr";
+import { resolveRetention } from "@/components/(data)/model/pricing/providerRetention";
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { getLocalizedDocsHref } from "@/lib/docs";
@@ -1893,7 +1894,12 @@ export default function ProviderCard({
 	const selectedZdr = resolveScopedZdr(
 		provider.provider.zero_data_retention, scopedCapabilityPolicies, selectedTierPolicy,
 	);
-	const dataPolicySummary = [
+	const selectedRetention = resolveRetention(
+		{ days: provider.provider.data_retention_days, status: provider.provider.data_retention_status, tier: provider.provider.data_policy_tier },
+		scopedCapabilityPolicies,
+		selectedTierPolicy,
+	);
+	const dataPolicySummary: Array<{ label: string; value: string; title?: string }> = [
 		{
 			label: tProvider("dataPolicy"),
 			value: formatPolicyValue(selectedDataPolicyTier, policyValueLabels, tx),
@@ -1901,6 +1907,18 @@ export default function ProviderCard({
 		{
 			label: "ZDR",
 			value: formatPolicyValue(selectedZdr, policyValueLabels, tx),
+		},
+		{
+			label: tSections("retention"),
+			value: {
+				days: selectedRetention.kind === "days" ? tSections("retentionUpToDays", { days: selectedRetention.days }) : "",
+				none: tSections("retentionNone"),
+				untilDeleted: tSections("retentionUntilDeleted"),
+				notStated: tSections("retentionNotStated"),
+				conditional: tSections("retentionConditional"),
+				unknown: tSections("unknown"),
+			}[selectedRetention.kind],
+			title: provider.provider.data_retention_notes ?? undefined,
 		},
 		{
 			label: tSections("processing"),
@@ -2531,7 +2549,7 @@ export default function ProviderCard({
 											className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4"
 										>
 											<div className="text-[11px] text-muted-foreground">{item.label}</div>
-											<div className="text-right text-sm font-medium text-foreground">{item.value}</div>
+											<div className="text-right text-sm font-medium text-foreground" title={item.title}>{item.value}</div>
 						</div>
 					))}
 				</div>

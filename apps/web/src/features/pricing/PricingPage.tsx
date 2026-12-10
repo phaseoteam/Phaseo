@@ -631,13 +631,13 @@ const MATRIX_SECTIONS: MatrixSection[] = [
 				feature: "Rate limits",
 				free: {
 					type: "included",
-					inlineText: "No platform limits",
-					note: "Upstream provider limits may still apply.",
+					inlineText: "50 free-model requests a day",
+					note: "Per user. This workspace's first credit top-up raises it to 1,500 a day.",
 				},
 				payg: {
 					type: "included",
-					inlineText: "No platform limits",
-					note: "Upstream provider limits may still apply.",
+					inlineText: "1,500 free-model requests a day",
+					note: "Per user. Per-minute limits rise as your workspace becomes established.",
 				},
 			},
 			{

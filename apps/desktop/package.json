@@ -47,7 +47,7 @@
 		"@vitejs/plugin-react": "6.1.1",
 		"class-variance-authority": "^0.7.1",
 		"electron": "45.0.0",
-		"lucide-react": "^1.86.0",
+		"lucide-react": "^1.87.0",
 		"react": "19.3.0",
 		"react-dom": "19.3.0",
 		"rimraf": "^6.0.0",

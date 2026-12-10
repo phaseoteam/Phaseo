@@ -9,16 +9,14 @@ import { isThirdPartyOAuthEnabled } from "@/lib/oauth/thirdPartyOAuth";
 
 const loadShellData = createServerFn({ method: "GET" })
 	.validator((locale: string) => (isPublicLocale(locale) ? locale : defaultLocale))
-	.handler(async ({ data: locale }) => {
-		const [{ getHeaderAccountData }, flags, { catalogueGamesEnabled }, { getPublicMessages }, { getSettingsNavigationMessages }, { getSettingsNavigationCopy }] = await Promise.all([
+	// The locale only keys the cache now; nothing in the shell data is translated.
+	.handler(async () => {
+		const [{ getHeaderAccountData }, flags, { catalogueGamesEnabled }] = await Promise.all([
 			import("./getHeaderAccountData"),
 			import("@/lib/flags"),
 			import("@/lib/games/preview"),
-			import("@/i18n/messages"),
-			import("@/i18n/settings-navigation-messages"),
-			import("@/components/(gateway)/settings/Sidebar.labels"),
 		]);
-		const [account, autoRouting, classifiers, workloadIdentity, slackAgent, accountSessions, enterprise, webhooks, video, realtime, games, messages, navigationMessages] = await Promise.all([
+		const [account, autoRouting, classifiers, workloadIdentity, slackAgent, accountSessions, enterprise, webhooks, video, realtime, games] = await Promise.all([
 			getHeaderAccountData(),
 			flags.autoRoutingFlag().catch(() => false),
 			flags.requestClassifiersFlag().catch(() => false),
@@ -30,13 +28,10 @@ const loadShellData = createServerFn({ method: "GET" })
 			flags.videoApiFlag().catch(() => false),
 			flags.realtimeVoiceFlag().catch(() => false),
 			catalogueGamesEnabled().catch(() => false),
-			getPublicMessages(locale),
-			getSettingsNavigationMessages(locale),
 		]);
 		return {
 			account,
 			capabilities: { autoRouting, classifiers, workloadIdentity, slackAgent, accountSessions, enterprise, webhooks, video, realtime, games, oauthApps: isThirdPartyOAuthEnabled() },
-			settingsNavigationCopy: getSettingsNavigationCopy(navigationMessages, messages.SettingsUI.sidebarNew),
 		};
 	});
 
