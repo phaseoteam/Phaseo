@@ -33,7 +33,9 @@ const WINDOW_PROVIDERS = new Set(["openai"]);
 
 // Upstream model IDs OpenAI lists for the beta. Pro variants and older models answer
 // 400 "Background completion windows are not supported for this model." (probed 2026-11-19).
-const WINDOW_MODELS = new Set(["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"]);
+// GPT-6.3 Astra and Sol are assumed to keep 6.2's windows: OpenAI gave 6.2 no Flex and says Flex
+// won't be added to new models. Unconfirmed until 6.3 launches.
+const WINDOW_MODELS = new Set(["gpt-6.3-astra", "gpt-6.3-sol", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"]);
 
 export function isDiscountedCompletionWindow(value: unknown): value is DiscountedCompletionWindow {
 	return value === "2h" || value === "8h";

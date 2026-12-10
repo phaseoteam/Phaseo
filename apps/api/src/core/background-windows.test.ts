@@ -93,6 +93,9 @@ describe("routing", () => {
 	it("serves discounted windows only on OpenAI for the beta models", () => {
 		expect(routeSupportsDiscountedWindow("openai", "gpt-6.2-sol")).toBe(true);
 		expect(routeSupportsDiscountedWindow("openai", "openai/gpt-6-luna")).toBe(true);
+		expect(routeSupportsDiscountedWindow("openai", "gpt-6.3-astra")).toBe(true);
+		expect(routeSupportsDiscountedWindow("openai", "openai/gpt-6.3-sol")).toBe(true);
+		expect(routeSupportsDiscountedWindow("openai", "gpt-6.3-sol-pro")).toBe(false);
 		expect(routeSupportsDiscountedWindow("openai", "gpt-6.1-sol")).toBe(false);
 		expect(routeSupportsDiscountedWindow("openai", "gpt-6.2-sol-pro")).toBe(false);
 		expect(routeSupportsDiscountedWindow("azure", "gpt-6.2-sol")).toBe(false);
