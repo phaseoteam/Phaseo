@@ -76,6 +76,7 @@
   ],
   "responses": [
     "background",
+    "background_options",
     "frequency_penalty",
     "imageConfig",
     "image_config",
@@ -161,6 +162,7 @@
   "text.generate": [
     "allow_logging",
     "background",
+    "background_options",
     "context_management",
     "custom_timeout",
     "custom_token_bans",
