@@ -46,7 +46,7 @@ CREATE POLICY "service_role_full_access" ON "public"."v2_async_job_facts"
   USING (true)
   WITH CHECK (true);
 
-GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."v2_async_job_facts" TO "service_role";
+GRANT INSERT, SELECT, UPDATE ON TABLE "public"."v2_async_job_facts" TO "service_role";
 
 REVOKE ALL ON TABLE "public"."v2_async_job_facts" FROM "anon", "authenticated";
 
