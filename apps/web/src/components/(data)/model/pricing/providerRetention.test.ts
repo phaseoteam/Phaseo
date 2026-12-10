@@ -28,6 +28,12 @@ describe("resolveRetention", () => {
 		expect(resolveRetention({ days: 30 }, [{ retentionDays: 30 }, null])).toEqual({ kind: "days", days: 30 });
 	});
 
+	it("honours until-deleted retention over provider and day defaults", () => {
+		expect(resolveRetention({ days: 0 }, [null], { retentionMode: "until_deleted" })).toEqual({ kind: "untilDeleted" });
+		expect(resolveRetention({ days: 0 }, [{ retentionMode: "until_deleted", retentionDays: 30 }])).toEqual({ kind: "untilDeleted" });
+		expect(resolveRetention({ days: 0 }, [{ retentionMode: "until_deleted" }, null])).toEqual({ kind: "unknown" });
+	});
+
 	it("does not give a route rated differently from its provider the provider's retention", () => {
 		expect(resolveRetention({ days: 0, tier: "private" }, [{ tier: "logs" }])).toEqual({ kind: "unknown" });
 		expect(resolveRetention({ days: 0, tier: "private" }, [{ tier: "private" }])).toEqual({ kind: "none" });

@@ -1386,6 +1386,7 @@
 			"dataCenters": "Data centres",
 			"retention": "Retention",
 			"retentionNone": "None",
+			"retentionUntilDeleted": "Until you delete it",
 			"retentionUpToDays": "Up to {days, plural, one {# day} other {# days}}",
 			"retentionNotStated": "Not stated",
 			"retentionConditional": "Depends on settings",

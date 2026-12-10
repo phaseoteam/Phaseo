@@ -1386,6 +1386,7 @@
 			"dataCenters": "数据中心",
 			"retention": "数据保留",
 			"retentionNone": "无",
+			"retentionUntilDeleted": "直到你将其删除",
 			"retentionUpToDays": "最长 {days} 天",
 			"retentionNotStated": "未说明",
 			"retentionConditional": "取决于设置",

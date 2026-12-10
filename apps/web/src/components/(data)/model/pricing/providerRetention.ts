@@ -2,9 +2,13 @@ type RetentionPolicy = { retentionDays?: number | null; retentionMode?: string |
 
 export type RetentionSummary =
 	| { kind: "days"; days: number }
-	| { kind: "none" | "notStated" | "conditional" | "unknown" };
+	| { kind: "none" | "untilDeleted" | "notStated" | "conditional" | "unknown" };
 
-function policyDays(policy: RetentionPolicy | null | undefined): number | null {
+type RetentionValue = number | "untilDeleted";
+
+function policyValue(policy: RetentionPolicy | null | undefined): RetentionValue | null {
+	// Stored state (batches, files, stored responses) outlives any day count the policy carries.
+	if (policy?.retentionMode === "until_deleted") return "untilDeleted";
 	if (typeof policy?.retentionDays === "number") return policy.retentionDays;
 	return policy?.retentionMode === "none" ? 0 : null;
 }
@@ -20,21 +24,22 @@ export function resolveRetention(
 	tierPolicy?: RetentionPolicy | null,
 ): RetentionSummary {
 	const providerDays = typeof provider.days === "number" ? provider.days : null;
-	const tierDays = policyDays(tierPolicy);
-	const routeValues = policies.map((policy): number | "unknown" | null => {
-		const days = policyDays(policy);
-		if (days !== null) return days;
+	const tierValue = policyValue(tierPolicy);
+	const routeValues = policies.map((policy): RetentionValue | "unknown" | null => {
+		const value = policyValue(policy);
+		if (value !== null) return value;
 		if (policy?.tier && provider.tier && policy.tier !== provider.tier) return "unknown";
 		return providerDays;
 	});
-	if (tierDays === null) {
+	if (tierValue === null) {
 		if (routeValues.some((value) => value !== routeValues[0])) return { kind: "unknown" };
 		if (routeValues[0] === "unknown") return { kind: "unknown" };
 	}
-	const routeDays = routeValues[0] === "unknown" ? null : routeValues[0];
-	const days = tierDays ?? routeDays ?? providerDays;
-	if (days === 0) return { kind: "none" };
-	if (days !== null && days > 0) return { kind: "days", days };
+	const routeValue = routeValues[0] === "unknown" ? null : routeValues[0];
+	const value = tierValue ?? routeValue ?? providerDays;
+	if (value === "untilDeleted") return { kind: "untilDeleted" };
+	if (value === 0) return { kind: "none" };
+	if (value !== null && value !== undefined && value > 0) return { kind: "days", days: value };
 	switch (provider.status) {
 		case "none":
 			return { kind: "none" };

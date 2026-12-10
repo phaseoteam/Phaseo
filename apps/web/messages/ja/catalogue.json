@@ -1386,6 +1386,7 @@
 			"dataCenters": "データセンター",
 			"retention": "データ保持",
 			"retentionNone": "なし",
+			"retentionUntilDeleted": "削除するまで",
 			"retentionUpToDays": "最大{days}日",
 			"retentionNotStated": "記載なし",
 			"retentionConditional": "設定によって異なる",

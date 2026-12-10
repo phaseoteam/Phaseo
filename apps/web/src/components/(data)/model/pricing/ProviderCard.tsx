@@ -1913,6 +1913,7 @@ export default function ProviderCard({
 			value: {
 				days: selectedRetention.kind === "days" ? tSections("retentionUpToDays", { days: selectedRetention.days }) : "",
 				none: tSections("retentionNone"),
+				untilDeleted: tSections("retentionUntilDeleted"),
 				notStated: tSections("retentionNotStated"),
 				conditional: tSections("retentionConditional"),
 				unknown: tSections("unknown"),
