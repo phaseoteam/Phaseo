@@ -109,7 +109,7 @@
 		"jspdf-autotable": "^5.0.8",
 		"jszip": "^3.10.1",
 		"katex": "0.18.11",
-		"lucide-react": "^1.86.0",
+		"lucide-react": "^1.87.0",
 		"motion": "^13.1.1",
 		"nanoid": "^6.0.1",
 		"nuqs": "^2.10.2",
