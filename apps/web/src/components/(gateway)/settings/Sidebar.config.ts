@@ -1,63 +1,76 @@
-// Centralised sidebar config used by SettingsSidebar
+// The settings menu: a rail of sections, each with its own list of pages.
+// Every page is a real route; `match` lists extra paths (legacy or nested) that highlight it.
 
 import type { LucideIcon } from "lucide-react";
 import {
 	AppWindow,
-	BarChart3,
+	ArrowLeftRight,
+	AudioLines,
 	Beaker,
-	Building2,
+	Bell,
+	BellRing,
+	BookUser,
 	Boxes,
-	Code2,
+	BriefcaseBusiness,
+	Building2,
+	ChartColumn,
+	ClipboardCheck,
+	CodeXml,
+	Coins,
 	CreditCard,
-	FileText,
+	EyeOff,
 	FolderKey,
+	Globe,
+	History,
+	IdCard,
 	KeyRound,
+	KeySquare,
+	Layers,
+	LayoutDashboard,
+	Link2,
+	ListChecks,
+	ListTree,
+	LockKeyhole,
+	LogIn,
+	MessageSquareText,
+	MessagesSquare,
+	MonitorSmartphone,
+	Network,
+	PiggyBank,
+	Plug,
 	RadioTower,
-	Shield,
+	ReceiptText,
+	RefreshCw,
+	Route,
+	ScrollText,
+	Server,
+	ServerCog,
+	Settings,
+	ShieldAlert,
 	ShieldCheck,
-	Settings as SettingsIcon,
+	ShieldUser,
+	Shuffle,
+	Signpost,
+	SlidersHorizontal,
+	Tags,
+	Telescope,
+	Trash2,
+	TrendingUp,
 	User,
-	UserCog,
-	UserKey,
+	UserLock,
+	Users,
+	Video,
+	WalletCards,
 	Waypoints,
 	Webhook,
 	Workflow,
-	ClipboardCheck,
-	MessagesSquare,
-	SlidersHorizontal,
-	Tags,
-	Wallet,
 } from "lucide-react";
+import type { SettingsMessages } from "@/i18n/settings";
 
-export type NavItem = {
-    href: string;
-    label: string;
-	icon?: LucideIcon;
-	children?: NavChildItem[];
-    badge?: string;
-    disabled?: boolean;
-    external?: boolean; // when true, opens in new tab and shows a link icon
-	/**
-	 * Optional route prefixes that should highlight this item as active.
-	 * Useful when the sidebar links to a "section home" but the section has
-	 * multiple subpages rendered as tabs.
-	 */
-	match?: string[];
-};
-
-export type NavChildItem = {
-	href: string;
-	label: string;
-	badge?: string;
-	exactOnly?: boolean;
-	match?: string[];
-};
-
-export type NavGroup = {
-    heading?: string;
-    items: NavItem[];
-	scope: SettingsScope;
-};
+type RailMessages = SettingsMessages["sidebar"]["rail"];
+export type RailPageKey = keyof RailMessages["pages"];
+export type RailHeadingKey = keyof RailMessages["headings"];
+export type RailSectionId = keyof RailMessages["sections"];
 
 export type SettingsNavigationOptions = {
 	showBroadcast?: boolean;
@@ -73,387 +86,318 @@ export type SettingsNavigationOptions = {
 	providerMode?: boolean;
 };
 
+type Gate = Exclude<keyof SettingsNavigationOptions, "providerMode">;
+
+/** Gates that are on unless a caller turns them off. */
+const DEFAULT_ON: ReadonlySet<Gate> = new Set(["showBroadcast", "showWebhooks", "showEnterprise"]);
+
 export type SettingsScope = "personal" | "workspace" | "provider";
 
+export type NavItem = {
+	href: string;
+	/** English label, used by search and tests. The menu shows `labelKey` from the catalogue. */
+	label: string;
+	labelKey: RailPageKey;
+	icon: LucideIcon;
+	badge?: "Beta" | "Alpha";
+	/** Extra route prefixes that highlight this page. */
+	match?: string[];
+	gate?: Gate;
+};
+
+export type NavGroup = {
+	/** English heading, used by search and tests. */
+	heading?: string;
+	headingKey?: RailHeadingKey;
+	scope: SettingsScope;
+	items: NavItem[];
+};
+
+export type SettingsSection = {
+	id: RailSectionId;
+	/** English label, used by search and tests. */
+	label: string;
+	icon: LucideIcon;
+	scope: SettingsScope;
+	groups: NavGroup[];
+};
+
+const YOU_SECURITY: NavGroup = {
+	heading: "Security",
+	headingKey: "security",
+	scope: "personal",
+	items: [
+		{ href: "/settings/account/mfa", label: "Two-step verification", labelKey: "twoStepVerification", icon: ShieldUser },
+		{ href: "/settings/account/sessions", label: "Signed-in devices", labelKey: "signedInDevices", icon: MonitorSmartphone, gate: "showAccountSessions" },
+		{ href: "/settings/authorized-apps", label: "Connected apps", labelKey: "connectedApps", icon: Link2 },
+		{ href: "/settings/account/details", label: "Account details", labelKey: "accountDetails", icon: IdCard, match: ["/settings/account"] },
+		{ href: "/settings/account/danger", label: "Delete account", labelKey: "deleteAccount", icon: Trash2 },
+	],
+};
+
+const SECTIONS: SettingsSection[] = [
+	{
+		id: "you",
+		label: "You",
+		icon: User,
+		scope: "personal",
+		groups: [
+			{
+				scope: "personal",
+				items: [
+					{ href: "/settings/profile", label: "Profile", labelKey: "profile", icon: User },
+					{ href: "/settings/preferences", label: "Preferences", labelKey: "preferences", icon: SlidersHorizontal },
+					{ href: "/settings/account/workspaces", label: "Workspaces", labelKey: "workspaces", icon: ArrowLeftRight },
+					{ href: "/settings/beta", label: "Feature preview", labelKey: "featurePreview", icon: Beaker },
+				],
+			},
+			YOU_SECURITY,
+			{
+				heading: "Internal",
+				headingKey: "internal",
+				scope: "personal",
+				items: [
+					{ href: "/settings/internal/provider-review", label: "Provider review", labelKey: "providerReview", icon: ClipboardCheck, gate: "showInternal" },
+				],
+			},
+		],
+	},
+	{
+		id: "workspace",
+		label: "Workspace",
+		icon: Building2,
+		scope: "workspace",
+		groups: [
+			{
+				scope: "workspace",
+				items: [
+					{ href: "/settings/workspaces/settings", label: "General", labelKey: "general", icon: Settings, match: ["/settings/workspaces", "/settings/teams", "/settings/teams/settings"] },
+					{ href: "/settings/notifications", label: "Notifications", labelKey: "notifications", icon: Bell },
+					{ href: "/settings/workspaces/activity", label: "Activity", labelKey: "activity", icon: History },
+					{ href: "/settings/privacy", label: "Privacy", labelKey: "privacy", icon: EyeOff },
+				],
+			},
+			{
+				heading: "Members & access",
+				headingKey: "membersAccess",
+				scope: "workspace",
+				items: [
+					{ href: "/settings/workspaces/members", label: "Members", labelKey: "members", icon: Users, match: ["/settings/teams/members"] },
+					{ href: "/settings/workspaces/access", label: "Access", labelKey: "access", icon: UserLock, match: ["/settings/teams/access"] },
+					{ href: "/settings/workspaces/enterprise", label: "Enterprise", labelKey: "enterprise", icon: BriefcaseBusiness, badge: "Beta", gate: "showEnterprise" },
+					{ href: "/settings/workspaces/enterprise/sso", label: "Single sign-on", labelKey: "singleSignOn", icon: LogIn, badge: "Beta", gate: "showEnterprise" },
+					{ href: "/settings/workspaces/enterprise/scim", label: "SCIM", labelKey: "scim", icon: RefreshCw, badge: "Beta", gate: "showEnterprise" },
+					{ href: "/settings/workspaces/enterprise/directory", label: "Directory", labelKey: "directory", icon: BookUser, badge: "Beta", gate: "showEnterprise" },
+					{ href: "/settings/workspaces/enterprise/departments", label: "Departments", labelKey: "departments", icon: Network, badge: "Beta", gate: "showEnterprise" },
+				],
+			},
+		],
+	},
+	{
+		id: "billing",
+		label: "Billing",
+		icon: CreditCard,
+		scope: "workspace",
+		groups: [
+			{
+				scope: "workspace",
+				items: [
+					{ href: "/settings/credits", label: "Credits", labelKey: "credits", icon: Coins, match: ["/settings/credits/onboarding", "/settings/tiers"] },
+					{ href: "/settings/credits/transactions", label: "Transactions", labelKey: "transactions", icon: ReceiptText },
+					{ href: "/settings/payment-methods", label: "Payment methods", labelKey: "paymentMethods", icon: WalletCards },
+				],
+			},
+			{
+				heading: "Spend",
+				headingKey: "spend",
+				scope: "workspace",
+				items: [
+					{ href: "/settings/budgets", label: "Budgets", labelKey: "budgets", icon: PiggyBank },
+					{ href: "/settings/usage/alerts", label: "Spend alerts", labelKey: "spendAlerts", icon: BellRing },
+				],
+			},
+		],
+	},
+	{
+		id: "keys",
+		label: "Keys",
+		icon: KeyRound,
+		scope: "workspace",
+		groups: [
+			{
+				scope: "workspace",
+				items: [
+					{ href: "/settings/keys", label: "API keys", labelKey: "apiKeys", icon: KeyRound },
+					{ href: "/settings/management-api-keys", label: "Management keys", labelKey: "managementKeys", icon: KeySquare, match: ["/settings/provisioning-keys"] },
+					{ href: "/settings/trusted-workloads", label: "Trusted workloads", labelKey: "trustedWorkloads", icon: ServerCog, badge: "Beta", gate: "showWorkloadIdentity" },
+				],
+			},
+			{
+				heading: "Security",
+				headingKey: "security",
+				scope: "workspace",
+				items: [
+					{ href: "/settings/security", label: "Key security", labelKey: "keySecurity", icon: LockKeyhole },
+					{ href: "/settings/guardrails", label: "Guardrails", labelKey: "guardrails", icon: ShieldCheck },
+					{ href: "/settings/classifiers", label: "Classifiers", labelKey: "classifiers", icon: Tags, badge: "Beta", gate: "showClassifiers" },
+				],
+			},
+		],
+	},
+	{
+		id: "models",
+		label: "Models",
+		icon: Waypoints,
+		scope: "workspace",
+		groups: [
+			{
+				heading: "Routing",
+				headingKey: "routing",
+				scope: "workspace",
+				items: [
+					{ href: "/settings/routing", label: "Defaults", labelKey: "routingDefaults", icon: Signpost },
+					{ href: "/settings/routing/access", label: "Model access", labelKey: "modelAccess", icon: ListChecks },
+					{ href: "/settings/routing/auto", label: "Auto routing", labelKey: "autoRouting", icon: Shuffle, badge: "Alpha", gate: "showAutoRouting" },
+					{ href: "/settings/routing/dynamic", label: "Dynamic routes", labelKey: "dynamicRoutes", icon: Route, match: ["/settings/routing/demo"] },
+				],
+			},
+			{
+				scope: "workspace",
+				items: [
+					{ href: "/settings/byok", label: "Bring your own key", labelKey: "bringYourOwnKey", icon: FolderKey },
+					{ href: "/settings/presets", label: "Presets", labelKey: "presets", icon: Workflow },
+					{ href: "/settings/presets/experiments", label: "Preset feedback", labelKey: "presetFeedback", icon: MessageSquareText, badge: "Alpha" },
+					{ href: "/settings/workspaces/private-models", label: "Private models", labelKey: "privateModels", icon: Boxes, badge: "Beta" },
+				],
+			},
+		],
+	},
+	{
+		id: "connect",
+		label: "Connect",
+		icon: Plug,
+		scope: "workspace",
+		groups: [
+			{
+				scope: "workspace",
+				items: [
+					{ href: "/settings/apps", label: "Apps", labelKey: "apps", icon: AppWindow },
+					{ href: "/settings/slack", label: "Slack", labelKey: "slack", icon: MessagesSquare, badge: "Alpha", gate: "showSlackAgent" },
+					{ href: "/settings/broadcast", label: "Broadcast", labelKey: "broadcast", icon: RadioTower, match: ["/settings/observability"], gate: "showBroadcast" },
+					{ href: "/settings/webhooks", label: "Webhooks", labelKey: "webhooks", icon: Webhook, gate: "showWebhooks" },
+					{ href: "/settings/oauth-apps", label: "OAuth apps", labelKey: "oauthApps", icon: CodeXml, gate: "showOAuthApps" },
+				],
+			},
+		],
+	},
+	{
+		id: "observe",
+		label: "Observe",
+		icon: ChartColumn,
+		scope: "workspace",
+		groups: [
+			{
+				heading: "Usage",
+				headingKey: "usage",
+				scope: "workspace",
+				items: [
+					{ href: "/settings/usage/overview", label: "Overview", labelKey: "overview", icon: LayoutDashboard, match: ["/settings/usage"] },
+					{ href: "/settings/usage/trends", label: "Trends", labelKey: "trends", icon: TrendingUp },
+					{ href: "/settings/usage/explore", label: "Explore", labelKey: "explore", icon: Telescope },
+					{ href: "/settings/usage/geography", label: "Geography", labelKey: "geography", icon: Globe },
+					{ href: "/settings/usage/guardrails", label: "Guardrail activity", labelKey: "guardrailActivity", icon: ShieldAlert },
+				],
+			},
+			{
+				heading: "Logs",
+				headingKey: "logs",
+				scope: "workspace",
+				items: [
+					{ href: "/settings/usage/logs/requests", label: "Requests", labelKey: "requests", icon: ScrollText, match: ["/settings/usage/logs"] },
+					{ href: "/settings/usage/logs/upstream", label: "Upstream requests", labelKey: "upstreamRequests", icon: Server },
+					{ href: "/settings/usage/logs/sessions", label: "Request sessions", labelKey: "requestSessions", icon: ListTree },
+					{ href: "/settings/usage/logs/videos", label: "Videos", labelKey: "videos", icon: Video },
+					{ href: "/settings/usage/logs/batches", label: "Batches", labelKey: "batches", icon: Layers },
+					{ href: "/settings/usage/logs/realtime", label: "Realtime sessions", labelKey: "realtimeSessions", icon: AudioLines },
+				],
+			},
+		],
+	},
+];
+
+const PROVIDER_SECTIONS: SettingsSection[] = [
+	{
+		id: "you",
+		label: "You",
+		icon: User,
+		scope: "personal",
+		groups: [
+			{ scope: "personal", items: [{ href: "/settings/profile", label: "Profile", labelKey: "profile", icon: User }] },
+			YOU_SECURITY,
+		],
+	},
+	{
+		id: "provider",
+		label: "Provider",
+		icon: Building2,
+		scope: "provider",
+		groups: [
+			{
+				scope: "provider",
+				items: [
+					{ href: "/settings/provider/models", label: "Your models", labelKey: "yourModels", icon: Boxes, match: ["/settings/account/providers"] },
+					{ href: "/settings/provider/review", label: "Provider profile", labelKey: "providerProfile", icon: ClipboardCheck },
+					{ href: "/settings/provider/integrations", label: "Integrations", labelKey: "integrations", icon: Webhook },
+				],
+			},
+		],
+	},
+];
+
+function isVisible(item: NavItem, options?: SettingsNavigationOptions): boolean {
+	if (!item.gate) return true;
+	return options?.[item.gate] ?? DEFAULT_ON.has(item.gate);
+}
+
+/** The sections and pages this account can see. Empty groups and sections are dropped. */
+export function getSettingsSections(options?: SettingsNavigationOptions): SettingsSection[] {
+	const sections = options?.providerMode ? PROVIDER_SECTIONS : SECTIONS;
+	return sections
+		.map((section) => ({
+			...section,
+			groups: section.groups
+				.map((group) => ({ ...group, items: group.items.filter((item) => isVisible(item, options)) }))
+				.filter((group) => group.items.length > 0),
+		}))
+		.filter((section) => section.groups.length > 0);
+}
+
+/** Every visible page as flat groups (section groups in order), for search and the header search. */
+export function getSettingsSidebar(options?: SettingsNavigationOptions): NavGroup[] {
+	return getSettingsSections(options).flatMap((section) => section.groups);
+}
+
 export type ResolvedSettingsNav = {
+	section: SettingsSection;
 	group: NavGroup;
 	item: NavItem;
 };
 
-const BASE_SETTINGS_SIDEBAR: NavGroup[] = [
-	{
-		heading: "General",
-		scope: "personal",
-		items: [
-			{
-				href: "/settings/profile",
-				label: "Profile",
-				icon: User,
-				match: ["/settings/profile"],
-			},
-			{
-				href: "/settings/account",
-				label: "Account",
-				icon: UserCog,
-				match: ["/settings/account", "/settings/authorized-apps"],
-				children: [
-					{ href: "/settings/account/details", label: "Details" },
-					{ href: "/settings/account/mfa", label: "MFA" },
-					{ href: "/settings/account/sessions", label: "Sessions" },
-					{ href: "/settings/authorized-apps", label: "Connected Apps" },
-					{ href: "/settings/account/danger", label: "Danger Zone" },
-				],
-			},
-			{
-				href: "/settings/account/workspaces",
-				label: "Workspaces",
-				icon: Building2,
-				match: ["/settings/account/workspaces"],
-			},
-			{
-				href: "/settings/preferences",
-				label: "Preferences",
-				icon: SlidersHorizontal,
-				match: ["/settings/preferences"],
-			},
-			{
-				href: "/settings/credits",
-				label: "Billing",
-				icon: CreditCard,
-				match: [
-					"/settings/credits",
-					"/settings/credits/onboarding",
-					"/settings/credits/transactions",
-					"/settings/payment-methods",
-					"/settings/tiers",
-				],
-				children: [
-					{ href: "/settings/credits", label: "Billing & Credits", exactOnly: true },
-					{ href: "/settings/credits/transactions", label: "Transactions" },
-					{ href: "/settings/payment-methods", label: "Payment Methods" },
-				],
-			},
-			{
-				href: "/settings/beta",
-				label: "Feature Preview",
-				icon: Beaker,
-				match: ["/settings/beta"],
-			},
-		],
-	},
-	{
-		heading: "Workspace",
-		scope: "workspace",
-		items: [
-			{
-				href: "/settings/workspaces/settings",
-				label: "Settings",
-				icon: SettingsIcon,
-				match: [
-					"/settings/workspaces",
-					"/settings/teams",
-					"/settings/workspaces/members",
-					"/settings/workspaces/access",
-					"/settings/teams/members",
-					"/settings/teams/access",
-					"/settings/teams/settings",
-					"/settings/notifications",
-				],
-				children: [
-					{ href: "/settings/workspaces/settings", label: "General" },
-					{ href: "/settings/workspaces/members", label: "Members" },
-					{ href: "/settings/workspaces/access", label: "Access" },
-					{ href: "/settings/workspaces/activity", label: "Activity" },
-					{ href: "/settings/notifications", label: "Notifications" },
-				],
-			},
-			{
-				href: "/settings/guardrails",
-				label: "Guardrails",
-				icon: ShieldCheck,
-				match: ["/settings/guardrails"],
-			},
-			{
-				href: "/settings/classifiers",
-				label: "Classifiers",
-				icon: Tags,
-				badge: "Beta",
-				match: ["/settings/classifiers"],
-			},
-			{
-				href: "/settings/workspaces/enterprise",
-				label: "Enterprise",
-				icon: Building2,
-				badge: "Beta",
-				match: ["/settings/workspaces/enterprise"],
-				children: [
-					{ href: "/settings/workspaces/enterprise", label: "Overview", exactOnly: true },
-					{ href: "/settings/workspaces/enterprise/directory", label: "Directory" },
-					{ href: "/settings/workspaces/enterprise/departments", label: "Departments" },
-					{ href: "/settings/workspaces/enterprise/sso", label: "Single Sign-On" },
-					{ href: "/settings/workspaces/enterprise/scim", label: "SCIM" },
-				],
-			},
-			{
-				href: "/settings/privacy",
-				label: "Privacy",
-				icon: Shield,
-				match: ["/settings/privacy"],
-			},
-		],
-	},
-	{
-		heading: "Observe",
-		scope: "workspace",
-		items: [
-			{
-				href: "/settings/usage",
-				label: "Usage",
-				icon: BarChart3,
-				match: [
-					"/settings/usage/overview",
-					"/settings/usage/trends",
-					"/settings/usage/explore",
-					"/settings/usage/geography",
-					"/settings/usage/guardrails",
-					"/settings/usage/alerts",
-				],
-				children: [
-					{ href: "/settings/usage/overview", label: "Overview" },
-					{ href: "/settings/usage/trends", label: "Trends" },
-					{ href: "/settings/usage/explore", label: "Explore" },
-					{ href: "/settings/usage/geography", label: "Geography" },
-					{ href: "/settings/usage/guardrails", label: "Guardrail Activity" },
-					{ href: "/settings/usage/alerts", label: "Alerts" },
-				],
-			},
-			{
-				href: "/settings/usage/logs",
-				label: "Logs",
-				icon: FileText,
-				match: ["/settings/usage/logs"],
-				children: [
-					{ href: "/settings/usage/logs/requests", label: "Requests" },
-					{ href: "/settings/usage/logs/upstream", label: "Upstream Requests" },
-					{ href: "/settings/usage/logs/sessions", label: "Sessions" },
-					{ href: "/settings/usage/logs/videos", label: "Videos" },
-					{ href: "/settings/usage/logs/batches", label: "Batches" },
-					{ href: "/settings/usage/logs/realtime", label: "Realtime Sessions" },
-				],
-			},
-		],
-	},
-	{
-		heading: "Gateway",
-		scope: "workspace",
-		items: [
-			{
-				href: "/settings/keys",
-				label: "API Keys",
-				icon: KeyRound,
-				match: ["/settings/keys", "/settings/security", "/settings/trusted-workloads"],
-				children: [
-					{ href: "/settings/keys", label: "Keys" },
-					{ href: "/settings/security", label: "Key Security" },
-					{ href: "/settings/trusted-workloads", label: "Trusted workloads", badge: "Beta" },
-				],
-			},
-			{
-				href: "/settings/budgets",
-				label: "Budgets",
-				icon: Wallet,
-				match: ["/settings/budgets"],
-			},
-			{
-				href: "/settings/management-api-keys",
-				label: "Management Keys",
-				icon: UserKey,
-				match: ["/settings/management-api-keys", "/settings/provisioning-keys"],
-			},
-			{
-				href: "/settings/broadcast",
-				label: "Broadcast",
-				icon: RadioTower,
-				match: ["/settings/broadcast", "/settings/observability"],
-			},
-			{
-				href: "/settings/apps",
-				label: "Apps",
-				icon: AppWindow,
-				match: ["/settings/apps"],
-			},
-			{
-				href: "/settings/slack",
-				label: "Slack",
-				icon: MessagesSquare,
-				badge: "Alpha",
-				match: ["/settings/slack"],
-			},
-			{
-				href: "/settings/routing",
-				label: "Routing",
-				icon: Waypoints,
-				match: ["/settings/routing"],
-				children: [
-					{ href: "/settings/routing", label: "Routing", exactOnly: true },
-					{ href: "/settings/routing/access", label: "Access" },
-					{ href: "/settings/routing/auto", label: "Auto routing", badge: "Alpha" },
-					{ href: "/settings/routing/dynamic", label: "Dynamic Routes", match: ["/settings/routing/demo"] },
-				],
-			},
-			{
-				href: "/settings/byok",
-				label: "Bring Your Own Key",
-				icon: FolderKey,
-				match: ["/settings/byok"],
-			},
-			{
-				href: "/settings/presets",
-				label: "Presets",
-				icon: Workflow,
-				match: ["/settings/presets"],
-				children: [
-					{ href: "/settings/presets", label: "Presets", exactOnly: true },
-					{ href: "/settings/presets/experiments", label: "Feedback", badge: "Alpha" },
-				],
-			},
-			{
-				href: "/settings/workspaces/private-models",
-				label: "Private Models",
-				icon: Boxes,
-				badge: "Beta",
-				match: ["/settings/workspaces/private-models"],
-			},
-		],
-	},
-	{
-		heading: "Developer",
-		scope: "workspace",
-		items: [
-			{
-				href: "/settings/oauth-apps",
-				label: "OAuth Apps",
-				icon: Code2,
-				match: ["/settings/oauth-apps"],
-			},
-			{
-				href: "/settings/webhooks",
-				label: "Webhooks",
-				icon: Webhook,
-				match: ["/settings/webhooks"],
-			},
-		],
-	},
-	{
-		heading: "Internal",
-		scope: "personal",
-		items: [
-			{ href: "/settings/internal/provider-review", label: "Provider review", icon: ClipboardCheck, match: ["/settings/internal/provider-review"] },
-		],
-	},
+const matchesPrefix = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
-    // Example external group (remove or edit as needed):
-    // {
-    //   heading: "Resources",
-    //   items: [{ href: "https://docs.yoursite.com", label: "Docs", external: true }],
-    // },
-];
-
-export function getSettingsSidebar(options?: SettingsNavigationOptions): NavGroup[] {
-	if (options?.providerMode) {
-		return [
-			{ scope: "personal", items: BASE_SETTINGS_SIDEBAR[0].items.filter((item) => ["/settings/profile", "/settings/account"].includes(item.href)) },
-			{ scope: "provider", items: [
-				{ href: "/settings/provider/models", label: "Your Models", icon: Boxes, match: ["/settings/account/providers"] },
-				{ href: "/settings/provider/review", label: "Provider Profile", icon: ClipboardCheck },
-				{ href: "/settings/provider/integrations", label: "Integrations", icon: Webhook },
-			] },
-		];
-	}
-	const showBroadcast = options?.showBroadcast ?? true;
-	const showWebhooks = options?.showWebhooks ?? true;
-	const showEnterprise = options?.showEnterprise ?? true;
-	const showAutoRouting = options?.showAutoRouting ?? false;
-	const showClassifiers = options?.showClassifiers ?? false;
-	const showWorkloadIdentity = options?.showWorkloadIdentity ?? false;
-	const showSlackAgent = options?.showSlackAgent ?? false;
-	const showAccountSessions = options?.showAccountSessions ?? false;
-	const showInternal = options?.showInternal ?? false;
-	const groups = BASE_SETTINGS_SIDEBAR.map((group) => ({
-		...group,
-		items: group.items
-			.filter((item) =>
-				(showBroadcast ? true : item.href !== "/settings/broadcast") &&
-				(showWebhooks ? true : item.href !== "/settings/webhooks") &&
-				(options?.showOAuthApps === true || item.href !== "/settings/oauth-apps") &&
-				(showEnterprise ? true : item.href !== "/settings/workspaces/enterprise") &&
-				(showClassifiers ? true : item.href !== "/settings/classifiers") &&
-				(showSlackAgent ? true : item.href !== "/settings/slack") &&
-				(showInternal ? true : !item.href.startsWith("/settings/internal/")),
-			)
-			.map((item) => ({
-				...item,
-				children: item.children?.filter((child) =>
-					(showBroadcast ? true : !child.href.startsWith("/settings/broadcast")) &&
-					(showWebhooks ? true : !child.href.startsWith("/settings/webhooks")) &&
-					(showAutoRouting ? true : child.href !== "/settings/routing/auto") &&
-					(showWorkloadIdentity ? true : child.href !== "/settings/trusted-workloads") &&
-					(showAccountSessions ? true : child.href !== "/settings/account/sessions"),
-				),
-			})),
-	})).filter((group) => group.items.length > 0);
-	return groups;
-}
-
-export function isSettingsNavChildActive(
-	pathname: string,
-	child: NavChildItem,
-): boolean {
-	const childPath = child.href.split("?")[0] ?? child.href;
-	if (pathname === childPath) return true;
-	if (!child.exactOnly && pathname.startsWith(childPath + "/")) return true;
-	return (child.match ?? []).some(
-		(prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
-	);
-}
-
-export function getActiveSettingsNav(
-	pathname: string,
-	options?: SettingsNavigationOptions,
-): ResolvedSettingsNav | null {
-	const navGroups = getSettingsSidebar(options);
-
-	function matchScore(item: NavItem) {
-		if (item.disabled || item.external) return null;
-
-		if (pathname === item.href) return { exact: true, len: item.href.length };
-		if (pathname.startsWith(item.href + "/"))
-			return { exact: true, len: item.href.length };
-
-		let best = 0;
-		for (const prefix of item.match ?? []) {
-			if (pathname === prefix || pathname.startsWith(prefix + "/")) {
-				best = Math.max(best, prefix.length);
+/** The page `pathname` belongs to: the visible page with the longest matching href or `match` prefix. */
+export function getActiveSettingsNav(pathname: string, options?: SettingsNavigationOptions): ResolvedSettingsNav | null {
+	let best: (ResolvedSettingsNav & { length: number }) | null = null;
+	for (const section of getSettingsSections(options)) {
+		for (const group of section.groups) {
+			for (const item of group.items) {
+				for (const prefix of [item.href, ...(item.match ?? [])]) {
+					if (matchesPrefix(pathname, prefix) && (!best || prefix.length > best.length)) {
+						best = { section, group, item, length: prefix.length };
+					}
+				}
 			}
 		}
-		if (best > 0) return { exact: false, len: best };
-		return null;
 	}
-
-	const matches = navGroups.flatMap((group) =>
-		group.items
-			.map((item) => ({ group, item, score: matchScore(item) }))
-			.filter((entry) => entry.score !== null),
-	);
-
-	return (
-		matches.sort((a, b) => {
-			if (a.score!.exact !== b.score!.exact) return a.score!.exact ? -1 : 1;
-			return b.score!.len - a.score!.len;
-		})[0] ?? null
-	);
+	return best ? { section: best.section, group: best.group, item: best.item } : null;
 }
-
-export const SETTINGS_SIDEBAR: NavGroup[] = getSettingsSidebar({
-	showBroadcast: true,
-});

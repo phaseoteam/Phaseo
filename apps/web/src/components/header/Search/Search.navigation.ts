@@ -1,4 +1,4 @@
-import { getSettingsSidebar } from "@/components/(gateway)/settings/Sidebar.config";
+import { getSettingsSections } from "@/components/(gateway)/settings/Sidebar.config";
 import type { PaletteItem } from "./Search.types";
 
 export type GlobalNavigationItem = PaletteItem & { href: string };
@@ -135,11 +135,14 @@ const CURATED_NAVIGATION_ITEMS: readonly GlobalNavigationItem[] = [
 ];
 
 // Derive settings pages from the sidebar so new subpages remain discoverable.
-const settingsPages: GlobalNavigationItem[] = getSettingsSidebar({ showOAuthApps: true, showAutoRouting: true, showClassifiers: true, showWorkloadIdentity: true, showSlackAgent: true, showAccountSessions: true }).flatMap((group) =>
-	group.items.filter((item) => !item.disabled && !item.external).flatMap((item) => [
-		{ id: `nav-${item.href.slice(1).replaceAll("/", "-")}`, title: item.label, href: item.href, subtitle: `${group.scope === "personal" ? "Account" : "Workspace"} settings`, keywords: ["settings", item.label] },
-		...(item.children ?? []).map((child) => ({ id: `nav-${child.href.slice(1).replaceAll("/", "-")}`, title: `${item.label}: ${child.label}`, href: child.href, subtitle: `${group.scope === "personal" ? "Account" : "Workspace"} settings`, keywords: ["settings", item.label, child.label] })),
-	]),
+const settingsPages: GlobalNavigationItem[] = getSettingsSections({ showOAuthApps: true, showAutoRouting: true, showClassifiers: true, showWorkloadIdentity: true, showSlackAgent: true, showAccountSessions: true }).flatMap((section) =>
+	section.groups.flatMap((group) => group.items.map((item) => ({
+		id: `nav-${item.href.slice(1).replaceAll("/", "-")}`,
+		title: item.label,
+		href: item.href,
+		subtitle: `${section.label} settings`,
+		keywords: ["settings", section.label, ...(group.heading ? [group.heading] : []), item.label],
+	}))),
 );
 
 const additionalPages: Array<[string, string]> = [
