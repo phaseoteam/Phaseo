@@ -85,9 +85,10 @@ export default function ModelStickyHeader({
 		<div className="h-0">
 			<div
 				className={cn(
-					"pointer-events-none fixed left-0 right-[var(--model-try-dock,0px)] top-[calc(var(--site-notice-height,0px)+var(--site-header-height,3.75rem))] z-40 transition-all duration-200",
+					"pointer-events-none fixed left-0 right-0 top-[calc(var(--site-notice-height,0px)+var(--site-header-height,3.75rem))] z-40 transition-all duration-200",
 					visible ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0",
 				)}
+				style={tryState ? { right: tryState.dock.width, transition: `transform 200ms, opacity 200ms, ${tryState.dock.transition}` } : undefined}
 			>
 				<div className="pointer-events-auto border-b border-border/80 bg-background/95 shadow-sm backdrop-blur">
 					<div className="container mx-auto flex items-center justify-between gap-3 px-4 py-2.5 md:px-6 xl:px-8">

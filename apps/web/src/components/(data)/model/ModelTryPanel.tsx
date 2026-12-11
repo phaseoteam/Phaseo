@@ -4,82 +4,108 @@
 // content over; on phones it is a bottom sheet. English-only copy while we decide on the design.
 import * as React from "react";
 import { MessageSquare, ArrowUpRight, Code2, Loader2, Send, X } from "lucide-react";
+import { formatLatency, formatUsdCost } from "@phaseo/app-kit/format";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchChatWebApi } from "@/lib/web-api/client";
 import { extractResponseText } from "@/components/(chat)/chatPayload";
+import { AssistantMessageFooter, UserMessageFooter } from "@/components/(chat)/ChatMessageFooters";
 import { upsertChat, type ChatMessage, type ChatThread } from "@/lib/indexeddb/chats";
 import { DEFAULT_SETTINGS, STORAGE_KEYS, buildDefaultSystemPrompt, nowIso } from "@/components/(chat)/playground/chat-playground-core";
 import { chatLocalStorage, initializeChatStorage } from "@/lib/chat/userStorage";
 import { createClient } from "@/utils/supabase/client";
 
-type Turn = { role: "user" | "assistant"; content: string };
+/** Timings the panel measures itself, in the same shape Chat stores on a message. */
+type TurnMeta = { request_id?: string; latency_ms?: number; generation_ms?: number; end_to_end_ms?: number; throughput_tps?: number };
+type Turn = { role: "user" | "assistant"; content: string; usage?: Record<string, unknown> | null; meta?: TurnMeta | null };
 type SendError = { kind: "signed_out" | "no_credits" | "other"; message: string };
+type SendResult = { error: SendError } | { usage: Record<string, unknown> | null; meta: TurnMeta };
 
 // Chat's Markdown renderer, loaded only once someone opens the panel and gets a reply.
 const AnswerMarkdown = React.lazy(() => import("@/components/(chat)/openui/ChatAnswerContent").then((module) => ({ default: module.ChatAnswerMarkdown })));
 
 const id = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Streams one Responses call with the whole conversation as input. */
-async function streamReply(model: string, turns: Turn[], onDelta: (delta: string) => void): Promise<SendError | null> {
+async function streamReply(model: string, turns: Turn[], onDelta: (delta: string) => void): Promise<SendResult> {
+	const startedAt = performance.now();
 	const response = await fetchChatWebApi("/api/chat/text", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ requestBody: { model, input: turns.map((turn) => ({ role: turn.role, content: turn.content })), stream: true } }),
 	}).catch(() => null);
-	if (!response) return { kind: "other", message: "Couldn't reach Phaseo. Try again." };
+	if (!response) return { error: { kind: "other", message: "Couldn't reach Phaseo. Try again." } };
 	if (!response.ok) {
 		const payload = (await response.json().catch(() => null)) as { message?: string; error?: string; code?: string } | null;
 		const message = payload?.message || payload?.error || `Request failed (${response.status}).`;
-		if (response.status === 401) return { kind: "signed_out", message };
-		if (response.status === 402 || /credit|balance|insufficient/i.test(message)) return { kind: "no_credits", message };
-		return { kind: "other", message };
+		if (response.status === 401) return { error: { kind: "signed_out", message } };
+		if (response.status === 402 || /credit|balance|insufficient/i.test(message)) return { error: { kind: "no_credits", message } };
+		return { error: { kind: "other", message } };
 	}
+	const meta: TurnMeta = { request_id: response.headers.get("x-request-id") ?? undefined };
+	let usage: Record<string, unknown> | null = null;
+	let firstTokenAt: number | null = null;
+	const noteFirstToken = () => { if (firstTokenAt === null) firstTokenAt = performance.now(); };
 	if (!response.body) {
-		const text = extractResponseText(await response.json().catch(() => null));
-		if (text) onDelta(text);
-		return null;
+		const payload = await response.json().catch(() => null);
+		const text = extractResponseText(payload);
+		if (text) { noteFirstToken(); onDelta(text); }
+		usage = isRecord(payload) && isRecord(payload.usage) ? payload.usage : null;
+	} else {
+		const reader = response.body.getReader();
+		const decoder = new TextDecoder();
+		let buffer = "";
+		let text = "";
+		const consume = (frame: string) => {
+			const data = frame.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("").trim();
+			if (!data || data === "[DONE]") return;
+			try {
+				const parsed = JSON.parse(data);
+				if (parsed?.type === "response.reasoning_text.delta") noteFirstToken();
+				if (parsed?.type === "response.output_text.delta" && typeof parsed.delta === "string") {
+					noteFirstToken();
+					text += parsed.delta;
+					onDelta(parsed.delta);
+				} else if (parsed?.type === "response.completed") {
+					const completed = parsed.response ?? parsed;
+					const done = extractResponseText(completed);
+					if (done.length > text.length) { onDelta(done.slice(text.length)); text = done; }
+					if (isRecord(completed?.usage)) usage = completed.usage;
+					if (typeof completed?.id === "string") meta.request_id = completed.id;
+				}
+			} catch { /* ignore partial frames */ }
+		};
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			buffer += decoder.decode(value, { stream: true });
+			const frames = buffer.split(/\r?\n\r?\n/);
+			buffer = frames.pop() ?? "";
+			for (const frame of frames) consume(frame);
+		}
+		if (buffer) consume(buffer);
 	}
-	const reader = response.body.getReader();
-	const decoder = new TextDecoder();
-	let buffer = "";
-	let text = "";
-	const consume = (frame: string) => {
-		const data = frame.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("").trim();
-		if (!data || data === "[DONE]") return;
-		try {
-			const parsed = JSON.parse(data);
-			if (parsed?.type === "response.output_text.delta" && typeof parsed.delta === "string") {
-				text += parsed.delta;
-				onDelta(parsed.delta);
-			} else if (parsed?.type === "response.completed") {
-				const done = extractResponseText(parsed.response ?? parsed);
-				if (done.length > text.length) { onDelta(done.slice(text.length)); text = done; }
-			}
-		} catch { /* ignore partial frames */ }
-	};
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		buffer += decoder.decode(value, { stream: true });
-		const frames = buffer.split(/\r?\n\r?\n/);
-		buffer = frames.pop() ?? "";
-		for (const frame of frames) consume(frame);
+	const finishedAt = performance.now();
+	meta.end_to_end_ms = Math.round(finishedAt - startedAt);
+	if (firstTokenAt !== null) {
+		meta.latency_ms = Math.round(firstTokenAt - startedAt);
+		meta.generation_ms = Math.round(finishedAt - firstTokenAt);
+		const outputTokens = typeof usage?.output_tokens === "number" ? usage.output_tokens : null;
+		if (outputTokens && meta.generation_ms > 0) meta.throughput_tps = Math.round((outputTokens / meta.generation_ms) * 10_000) / 10;
 	}
-	if (buffer) consume(buffer);
-	return null;
+	return { usage, meta };
 }
 
 function curlFor(model: string, turns: Turn[]): string {
-	const messages = turns.length ? turns : [{ role: "user" as const, content: "Hello!" }];
+	const messages = turns.length ? turns.map(({ role, content }) => ({ role, content })) : [{ role: "user" as const, content: "Hello!" }];
 	const body = JSON.stringify({ model, messages }, null, 2).replace(/'/g, "'\\''");
 	return `curl https://api.phaseo.app/v1/chat/completions \\\n  -H "Authorization: Bearer $PHASEO_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '${body}'`;
 }
 
 function typescriptFor(model: string, turns: Turn[]): string {
-	const messages = turns.length ? turns : [{ role: "user", content: "Hello!" }];
+	const messages = turns.length ? turns.map(({ role, content }) => ({ role, content })) : [{ role: "user", content: "Hello!" }];
 	return `import OpenAI from "openai";\n\nconst client = new OpenAI({\n  baseURL: "https://api.phaseo.app/v1",\n  apiKey: process.env.PHASEO_API_KEY,\n});\n\nconst completion = await client.chat.completions.create({\n  model: ${JSON.stringify(model)},\n  messages: ${JSON.stringify(messages, null, 2).replace(/\n/g, "\n  ")},\n});\nconsole.log(completion.choices[0].message.content);`;
 }
 
@@ -92,7 +118,15 @@ async function openInChat(model: string, modelName: string, turns: Turn[]) {
 		return;
 	}
 	const createdAt = nowIso();
-	const messages: ChatMessage[] = turns.map((turn) => ({ id: id(), role: turn.role, content: turn.content, createdAt, modelId: turn.role === "assistant" ? model : undefined }));
+	const messages: ChatMessage[] = turns.map((turn) => ({
+		id: id(),
+		role: turn.role,
+		content: turn.content,
+		createdAt,
+		modelId: turn.role === "assistant" ? model : undefined,
+		usage: turn.usage ?? undefined,
+		meta: turn.meta ?? undefined,
+	}));
 	const thread: ChatThread = {
 		id: id(),
 		title: turns[0]?.content.slice(0, 60) || `Chat with ${modelName}`,
@@ -114,6 +148,8 @@ type TryState = {
 	open: boolean;
 	setOpen: (open: boolean) => void;
 	toggle: () => void;
+	/** Space the dock takes from the page right now, and how a fixed bar should follow its edge. */
+	dock: { width: number; transition: string };
 };
 
 const TryContext = React.createContext<TryState | null>(null);
@@ -128,8 +164,10 @@ const DEFAULT_WIDTH = 416;
 const MIN_WIDTH = 320;
 const MAX_WIDTH = 720;
 const WIDTH_KEY = "phaseo:model-try-width";
-// Slide timing: the page makes room once, then the panel slides in on the compositor.
-const SLIDE_MS = 220;
+// The panel slides over the page first, then the page narrows once, underneath it. Changing the
+// page's width re-renders its tables and charts (hundreds of ms on a model page), so doing that on
+// every frame of the slide made it stutter. Strong ease-out: quick to respond, gentle to settle.
+const SLIDE_MS = 300;
 const SLIDE_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 function useMediaQuery(query: string) {
@@ -168,37 +206,45 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 	const docked = useMediaQuery("(min-width: 1024px)");
 	const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 	const [width, setWidth] = React.useState(DEFAULT_WIDTH);
-	// `mounted` reserves the space; `shown` drives the slide. Opening reserves space first and
-	// slides in on the next frame; closing slides out first and gives the space back after.
+	// `mounted` renders the panel, `shown` slides it in, `reserved` takes its width from the page.
+	// Opening: mount off-screen, slide in, then reserve. Closing: slide out, then give the width
+	// back and unmount. Either way the page re-lays out once, after the motion.
 	const [mounted, setMounted] = React.useState(false);
 	const [shown, setShown] = React.useState(false);
+	const [reserved, setReserved] = React.useState(false);
 	const [resizing, setResizing] = React.useState(false);
-	const value = React.useMemo<TryState>(() => ({ model, modelName, open, setOpen, toggle: () => setOpen((current) => !current) }), [model, modelName, open]);
-
 	React.useEffect(() => { setWidth(clampWidth(readSavedWidth())); }, []);
 
 	React.useEffect(() => {
+		if (reducedMotion) {
+			setMounted(open); setShown(open); setReserved(open);
+			return;
+		}
+		let first = 0;
+		let second = 0;
+		let timer = 0;
+		const afterPaint = (run: () => void) => { first = requestAnimationFrame(() => { second = requestAnimationFrame(run); }); };
 		if (open) {
 			setMounted(true);
-			if (reducedMotion) { setShown(true); return; }
-			const frame = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
-			return () => cancelAnimationFrame(frame);
+			afterPaint(() => {
+				setShown(true);
+				timer = window.setTimeout(() => setReserved(true), SLIDE_MS);
+			});
+		} else {
+			setShown(false);
+			timer = window.setTimeout(() => { setReserved(false); setMounted(false); }, SLIDE_MS);
 		}
-		setShown(false);
-		if (reducedMotion) { setMounted(false); return; }
-		const timer = window.setTimeout(() => setMounted(false), SLIDE_MS);
-		return () => window.clearTimeout(timer);
+		return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); window.clearTimeout(timer); };
 	}, [open, reducedMotion]);
 
-	const reserved = enabled && docked && mounted;
+	const dockWidth = enabled && docked && reserved ? width : 0;
 
-	// The model page's fixed sticky header spans the viewport; keep it clear of the dock.
-	React.useEffect(() => {
-		const root = document.documentElement;
-		if (reserved) root.style.setProperty("--model-try-dock", `${width}px`);
-		else root.style.removeProperty("--model-try-dock");
-		return () => root.style.removeProperty("--model-try-dock");
-	}, [reserved, width]);
+	// Passed down rather than set as a CSS variable on <html>: changing a variable there restyles
+	// the whole page (~150 ms on a model page), which is what made opening stutter.
+	const value = React.useMemo<TryState>(() => ({
+		model, modelName, open, setOpen, toggle: () => setOpen((current) => !current),
+		dock: { width: dockWidth, transition: "right 0s" },
+	}), [model, modelName, open, dockWidth]);
 
 	React.useEffect(() => {
 		if (!open || !docked) return;
@@ -239,22 +285,22 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 	if (!enabled) return <>{children}</>;
 
 	return <TryContext.Provider value={value}>
-		<div className={resizing ? "flex cursor-col-resize items-start select-none" : "flex items-start"}>
+		<div className={resizing ? "flex cursor-col-resize items-start overflow-x-clip select-none" : "flex items-start overflow-x-clip"}>
 			<div className="min-w-0 flex-1">{children}</div>
 			{docked ? <aside
 				aria-label={`Try ${modelName}`}
 				aria-hidden={!open}
 				inert={!open}
-				className="sticky shrink-0"
-				style={{ top: DOCK_TOP, height: `calc(100dvh - ${DOCK_TOP})`, width: mounted ? width : 0 }}
+				className="sticky z-40 shrink-0"
+				style={{ top: DOCK_TOP, height: `calc(100dvh - ${DOCK_TOP})`, width: dockWidth }}
 			>
 				{mounted ? <div
-					className="relative flex h-full flex-col overflow-hidden border-l bg-background"
+					className="absolute inset-y-0 right-0 flex flex-col border-l bg-background"
 					style={{
 						width,
-						transform: shown ? "translateX(0)" : "translateX(24px)",
-						opacity: shown ? 1 : 0,
-						transition: reducedMotion ? "none" : `transform ${SLIDE_MS}ms ${SLIDE_EASE}, opacity ${SLIDE_MS}ms ${SLIDE_EASE}`,
+						transform: shown ? "translateX(0)" : "translateX(100%)",
+						transition: reducedMotion || resizing ? "none" : `transform ${SLIDE_MS}ms ${SLIDE_EASE}`,
+						boxShadow: mounted && (shown !== reserved) ? "-8px 0 24px -12px rgb(0 0 0 / 0.35)" : undefined,
 					}}
 				>
 					<div
@@ -272,9 +318,9 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 							if (event.key === "ArrowLeft") { event.preventDefault(); saveWidth(width + 32); }
 							if (event.key === "ArrowRight") { event.preventDefault(); saveWidth(width - 32); }
 						}}
-						className="group absolute inset-y-0 left-0 z-10 w-2 -translate-x-1 cursor-col-resize focus-visible:outline-none"
+						className="group absolute inset-y-0 left-0 z-10 w-2 cursor-col-resize focus-visible:outline-none"
 					>
-						<span className={`absolute inset-y-0 left-1 w-px transition-colors group-hover:bg-primary group-focus-visible:bg-primary ${resizing ? "bg-primary" : "bg-transparent"}`} />
+						<span className={`absolute inset-y-0 left-0 w-0.5 transition-colors group-hover:bg-primary group-focus-visible:bg-primary ${resizing ? "bg-primary" : "bg-transparent"}`} />
 					</div>
 					<TryPanel onClose={() => setOpen(false)} />
 				</div> : null}
@@ -312,6 +358,13 @@ const STARTER_PROMPTS = [
 // docked panel and the bottom sheet keeps them.
 const conversations = new Map<string, Turn[]>();
 
+function costLabelFor(usage: Record<string, unknown> | null | undefined) {
+	const pricing = isRecord(usage?.pricing_breakdown) ? usage.pricing_breakdown : null;
+	const total = typeof pricing?.total_usd_str === "string" ? pricing.total_usd_str
+		: typeof pricing?.total_nanos === "number" ? (pricing.total_nanos / 1e9).toFixed(9) : null;
+	return formatUsdCost(total);
+}
+
 function TryPanel({ onClose }: { onClose?: () => void }) {
 	const { model, modelName } = useModelTry()!;
 	const [turns, setTurnsState] = React.useState<Turn[]>(() => conversations.get(model) ?? []);
@@ -325,32 +378,56 @@ function TryPanel({ onClose }: { onClose?: () => void }) {
 	const [error, setError] = React.useState<SendError | null>(null);
 	const [showCode, setShowCode] = React.useState(false);
 	const [lang, setLang] = React.useState<"curl" | "ts">("curl");
+	const [copiedIndex, setCopiedIndex] = React.useState<number | null>(null);
+	const [metadataIndex, setMetadataIndex] = React.useState<number | null>(null);
 	const endRef = React.useRef<HTMLDivElement>(null);
+	const inputRef = React.useRef<HTMLTextAreaElement>(null);
 
 	React.useEffect(() => { endRef.current?.scrollIntoView({ block: "nearest" }); }, [turns]);
 
-	const send = async (input?: string) => {
-		const text = (input ?? draft).trim();
-		if (!text || sending) return;
-		const history: Turn[] = [...turns, { role: "user", content: text }];
+	/** Sends `history` (ending in the user's message) and streams the reply after it. */
+	const run = async (history: Turn[]) => {
+		if (sending) return;
+		const last = history[history.length - 1];
 		setTurns([...history, { role: "assistant", content: "" }]);
-		setDraft("");
 		setError(null);
 		setSending(true);
-		const failure = await streamReply(model, history, (delta) => setTurns((current) => {
+		const result = await streamReply(model, history, (delta) => setTurns((current) => {
 			const next = current.slice();
-			const last = next[next.length - 1];
-			next[next.length - 1] = { ...last, content: last.content + delta };
+			const tail = next[next.length - 1];
+			next[next.length - 1] = { ...tail, content: tail.content + delta };
 			return next;
 		}));
 		setSending(false);
-		if (failure) {
-			setError(failure);
+		if ("error" in result) {
+			setError(result.error);
 			setTurns(history.slice(0, -1));
-			setDraft(text);
+			setDraft(last.content);
+			return;
 		}
+		setTurns((current) => {
+			const next = current.slice();
+			next[next.length - 1] = { ...next[next.length - 1], usage: result.usage, meta: result.meta };
+			return next;
+		});
 	};
 
+	const send = (input?: string) => {
+		const text = (input ?? draft).trim();
+		if (!text || sending) return;
+		setDraft("");
+		void run([...turns, { role: "user", content: text }]);
+	};
+
+	const copy = async (index: number) => {
+		try {
+			await navigator.clipboard.writeText(turns[index].content);
+			setCopiedIndex(index);
+			window.setTimeout(() => setCopiedIndex((current) => (current === index ? null : current)), 1500);
+		} catch { /* clipboard blocked; nothing to show */ }
+	};
+
+	const openChat = (upTo: Turn[]) => void openInChat(model, modelName, upTo).catch((cause) => setError({ kind: "other", message: `Couldn't open Chat: ${cause instanceof Error ? cause.message : String(cause)}` }));
 	const sent = turns.filter((turn) => turn.content);
 
 	return <>
@@ -358,7 +435,7 @@ function TryPanel({ onClose }: { onClose?: () => void }) {
 			<Button type="button" variant={showCode ? "secondary" : "ghost"} size="sm" className="h-8 px-2" aria-pressed={showCode} onClick={() => setShowCode((current) => !current)}>
 				<Code2 className="h-4 w-4" />Code
 			</Button>
-			<Button type="button" variant="ghost" size="sm" className="h-8 px-2" disabled={turns.length === 0 || sending} onClick={() => void openInChat(model, modelName, turns).catch((cause) => setError({ kind: "other", message: `Couldn't open Chat: ${cause instanceof Error ? cause.message : String(cause)}` }))}>
+			<Button type="button" variant="ghost" size="sm" className="h-8 px-2" disabled={turns.length === 0 || sending} onClick={() => openChat(turns)}>
 				<ArrowUpRight className="h-4 w-4" />Open in Chat
 			</Button>
 			{onClose ? <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}><X className="h-4 w-4" /></Button> : null}
@@ -372,19 +449,56 @@ function TryPanel({ onClose }: { onClose?: () => void }) {
 			<pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed">{lang === "curl" ? curlFor(model, sent) : typescriptFor(model, sent)}</pre>
 			<Button asChild size="sm" className="self-start"><a href="/settings/keys">Create an API key</a></Button>
 		</div> : <>
-			<div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3 text-sm">
+			<div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 text-sm">
 				{turns.length === 0 ? <div className="flex flex-col gap-2 pt-2">
 					<p className="text-xs text-muted-foreground">Try a prompt</p>
-					{STARTER_PROMPTS.map((prompt) => <button key={prompt} type="button" disabled={sending} onClick={() => void send(prompt)}
+					{STARTER_PROMPTS.map((prompt) => <button key={prompt} type="button" disabled={sending} onClick={() => send(prompt)}
 						className="rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-muted active:scale-[0.99] disabled:opacity-50">
 						{prompt}
 					</button>)}
 				</div> : null}
-				{turns.map((turn, index) => turn.role === "user"
-					? <div key={index} className="ml-auto max-w-[85%] rounded-md bg-secondary px-3 py-2 whitespace-pre-wrap">{turn.content}</div>
-					: <div key={index} className="min-w-0 leading-relaxed [&_pre]:overflow-x-auto">{turn.content
-						? <React.Suspense fallback={<div className="whitespace-pre-wrap">{turn.content}</div>}><AnswerMarkdown content={turn.content} /></React.Suspense>
-						: sending && index === turns.length - 1 ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : null}</div>)}
+				{turns.map((turn, index) => {
+					const pending = sending && index === turns.length - 1;
+					if (turn.role === "user") return <div key={index} className="group/message flex flex-col items-end gap-1">
+						<div className="max-w-[85%] rounded-md bg-secondary px-3 py-2 whitespace-pre-wrap">{turn.content}</div>
+						{sending ? null : <UserMessageFooter copied={copiedIndex === index} sentAtLabel={null} onCopy={() => void copy(index)}
+							onEdit={() => { setTurns(turns.slice(0, index)); setDraft(turn.content); requestAnimationFrame(() => inputRef.current?.focus()); }} />}
+					</div>;
+					const usage = turn.usage ?? null;
+					const meta = turn.meta ?? null;
+					return <div key={index} className="group/message flex min-w-0 flex-col gap-1">
+						<div className="min-w-0 leading-relaxed [&_pre]:overflow-x-auto">{turn.content
+							? <React.Suspense fallback={<div className="whitespace-pre-wrap">{turn.content}</div>}><AnswerMarkdown content={turn.content} /></React.Suspense>
+							: pending ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : null}</div>
+						<AssistantMessageFooter
+							activeVariantIndex={0}
+							variantCount={1}
+							onSelectVariant={() => {}}
+							isPendingAssistant={pending || !turn.content}
+							assistantCopied={copiedIndex === index}
+							onCopy={() => void copy(index)}
+							onRetry={() => void run(turns.slice(0, index))}
+							onBranch={() => openChat(turns.slice(0, index + 1))}
+							metadataOpen={metadataIndex === index}
+							onMetadataOpenChange={(next) => setMetadataIndex(next ? index : null)}
+							metadataProviderId={null}
+							metadataProviderLabel={null}
+							metadataRequestId={meta?.request_id ?? null}
+							metadataServiceTier={null}
+							costLabel={costLabelFor(usage)}
+							inputTokens={typeof usage?.input_tokens === "number" ? usage.input_tokens : null}
+							outputTokens={typeof usage?.output_tokens === "number" ? usage.output_tokens : null}
+							totalTokens={typeof usage?.total_tokens === "number" ? usage.total_tokens : null}
+							latencyMs={meta?.latency_ms ?? null}
+							generationMs={meta?.generation_ms ?? null}
+							endToEndMs={meta?.end_to_end_ms ?? null}
+							endToEndDisplay={typeof meta?.end_to_end_ms === "number" ? formatLatency(meta.end_to_end_ms) : null}
+							throughputTps={meta?.throughput_tps ?? null}
+							outputSpeedTps={null}
+							sentAtLabel={null}
+						/>
+					</div>;
+				})}
 				<div ref={endRef} />
 			</div>
 			{error ? <div role="alert" className="mx-4 mb-2 rounded-md border border-l-4 px-3 py-2 text-xs">
@@ -392,14 +506,11 @@ function TryPanel({ onClose }: { onClose?: () => void }) {
 					: error.kind === "no_credits" ? <>This model needs credits. <a className="underline" href="/settings/credits">Add $5 of credits</a>, and your free-model allowance rises to 1,500 a day too.</>
 					: error.message}
 			</div> : null}
-			<form className="mx-3 mb-3 rounded-md border p-2" onSubmit={(event) => { event.preventDefault(); void send(); }}>
-				<Textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} placeholder={turns.length ? "Ask a follow-up" : `Message ${modelName}`}
-					className="min-h-0 resize-none border-0 p-1 shadow-none focus-visible:ring-0"
-					onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }} />
-				<div className="mt-1 flex items-center justify-between gap-2">
-					<span className="text-xs text-muted-foreground">Billed to your workspace at this page's price.</span>
-					<Button type="submit" size="sm" disabled={sending || !draft.trim()}>{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Send</Button>
-				</div>
+			<form className="mx-3 mb-3 flex items-end gap-2 rounded-md border p-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
+				<Textarea ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} placeholder={turns.length ? "Ask a follow-up" : `Message ${modelName}`}
+					className="min-h-0 flex-1 resize-none border-0 p-1 shadow-none focus-visible:ring-0"
+					onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} />
+				<Button type="submit" size="icon-sm" aria-label="Send" disabled={sending || !draft.trim()}>{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
 			</form>
 		</>}
 	</>;
