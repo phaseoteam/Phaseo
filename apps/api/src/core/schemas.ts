@@ -2169,6 +2169,8 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
 	// Fish Audio /v1/asr (transcribe-2-pro and older): file or a public audio URL, one language hint,
 	// keyterms (at most 128, each at most 50 characters and 8 words), Pro audio up to 60 minutes.
 	const isFishTranscription = body.model.toLowerCase().startsWith("fish-audio/") || /^transcribe-(?:\d|stream-\d)/.test(model);
+	// Gemini batch transcription (gemini-3.5-transcribe, gemini-transcribe-1): keywords map to custom_vocabulary.
+	const isGeminiTranscription = /^gemini-(?:[\d.]+-)?transcribe(?:-\d+)?$/.test(model);
     const sources = [body.file, body.file_url, body.s3_presigned_url, body.file_id].filter(Boolean);
     if (isMistralTranscription && sources.length !== 1) {
         ctx.addIssue({ code: "custom", path: ["file"], message: "Mistral transcription requires exactly one of file, file_url, or file_id" });
@@ -2214,7 +2216,7 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
     if (body.languages && !isGptTranscribe && !isAssemblyAITranscription) {
         ctx.addIssue({ code: "custom", path: ["languages"], message: "languages is only supported by gpt-transcribe and AssemblyAI transcription" });
     }
-	if (body.keywords && !isGptTranscribe && !isXAiTranscription && !isElevenLabsTranscription && !isMetaTranscription && !isStepTranscription && !isAssemblyAITranscription && !isFishTranscription) {
+	if (body.keywords && !isGptTranscribe && !isXAiTranscription && !isElevenLabsTranscription && !isMetaTranscription && !isStepTranscription && !isAssemblyAITranscription && !isFishTranscription && !isGeminiTranscription) {
         ctx.addIssue({ code: "custom", path: ["keywords"], message: "keywords is not supported by this transcription model" });
     }
     if (body.transcript_mode && !(body.model.toLowerCase().startsWith("cohere/") || model.startsWith("cohere-transcribe"))) {
