@@ -1503,7 +1503,6 @@ export default function ModelPricingClient({
 	const providerTableMinWidth = 696 + visiblePriceColumns.length * 112;
     const providerTableViewportRef = useRef<HTMLDivElement>(null);
     const [providerTableOverflows, setProviderTableOverflows] = useState<boolean | null>(null);
-    const [providerTableThumbWidth, setProviderTableThumbWidth] = useState<number | null>(null);
 
     useLayoutEffect(() => {
         const viewport = providerTableViewportRef.current;
@@ -1519,9 +1518,11 @@ export default function ModelPricingClient({
             setProviderTableOverflows((current) =>
                 current === next ? current : next
             );
-            setProviderTableThumbWidth((current) =>
-                current === nextThumbWidth ? current : nextThumbWidth
-            );
+            // Written straight to the scroll area, not held in state: the thumb width changes on
+            // every resize, and re-rendering this component re-renders every provider row.
+            const scrollArea = viewport.closest<HTMLElement>("[data-slot=\"scroll-area\"]");
+            if (nextThumbWidth) scrollArea?.style.setProperty("--provider-table-scrollbar-thumb-width", `${nextThumbWidth}px`);
+            else scrollArea?.style.removeProperty("--provider-table-scrollbar-thumb-width");
         };
         const measure = () => {
             if (frame) window.cancelAnimationFrame(frame);
@@ -1971,13 +1972,6 @@ export default function ModelPricingClient({
                                 )}
                                 keepScrollbarMounted
                                 scrollBarOrientation="horizontal"
-                                style={
-                                    providerTableThumbWidth
-                                        ? ({
-                                              "--provider-table-scrollbar-thumb-width": `${providerTableThumbWidth}px`,
-                                          } as React.CSSProperties)
-                                        : undefined
-                                }
                                 viewportClassName={providerTableOverflows === true ? "pb-1.5" : undefined}
                                 viewportRef={providerTableViewportRef}
                             >

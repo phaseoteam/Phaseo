@@ -10,14 +10,15 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Textarea } from "@/components/ui/textarea";
 import { fetchChatWebApi } from "@/lib/web-api/client";
 import { extractResponseText } from "@/components/(chat)/chatPayload";
+import { extractChatPayloadMeta, resolveMetaProviderId } from "@/components/(chat)/chatPlayground/chatResponseReaders";
 import { AssistantMessageFooter, UserMessageFooter } from "@/components/(chat)/ChatMessageFooters";
 import { upsertChat, type ChatMessage, type ChatThread } from "@/lib/indexeddb/chats";
 import { DEFAULT_SETTINGS, STORAGE_KEYS, buildDefaultSystemPrompt, nowIso } from "@/components/(chat)/playground/chat-playground-core";
 import { chatLocalStorage, initializeChatStorage } from "@/lib/chat/userStorage";
 import { createClient } from "@/utils/supabase/client";
 
-/** Timings the panel measures itself, in the same shape Chat stores on a message. */
-type TurnMeta = { request_id?: string; latency_ms?: number; generation_ms?: number; end_to_end_ms?: number; throughput_tps?: number };
+/** The gateway's response meta (provider, timings), the same shape Chat stores on a message. */
+type TurnMeta = Record<string, unknown>;
 type Turn = { role: "user" | "assistant"; content: string; usage?: Record<string, unknown> | null; meta?: TurnMeta | null };
 type SendError = { kind: "signed_out" | "no_credits" | "other"; message: string };
 type SendResult = { error: SendError } | { usage: Record<string, unknown> | null; meta: TurnMeta };
@@ -34,7 +35,7 @@ async function streamReply(model: string, turns: Turn[], onDelta: (delta: string
 	const response = await fetchChatWebApi("/api/chat/text", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ requestBody: { model, input: turns.map((turn) => ({ role: turn.role, content: turn.content })), stream: true } }),
+		body: JSON.stringify({ requestBody: { model, input: turns.map((turn) => ({ role: turn.role, content: turn.content })), stream: true, meta: true } }),
 	}).catch(() => null);
 	if (!response) return { error: { kind: "other", message: "Couldn't reach Phaseo. Try again." } };
 	if (!response.ok) {
@@ -44,7 +45,7 @@ async function streamReply(model: string, turns: Turn[], onDelta: (delta: string
 		if (response.status === 402 || /credit|balance|insufficient/i.test(message)) return { error: { kind: "no_credits", message } };
 		return { error: { kind: "other", message } };
 	}
-	const meta: TurnMeta = { request_id: response.headers.get("x-request-id") ?? undefined };
+	let meta: TurnMeta = { request_id: response.headers.get("x-request-id") ?? undefined };
 	let usage: Record<string, unknown> | null = null;
 	let firstTokenAt: number | null = null;
 	const noteFirstToken = () => { if (firstTokenAt === null) firstTokenAt = performance.now(); };
@@ -74,6 +75,9 @@ async function streamReply(model: string, turns: Turn[], onDelta: (delta: string
 					if (done.length > text.length) { onDelta(done.slice(text.length)); text = done; }
 					if (isRecord(completed?.usage)) usage = completed.usage;
 					if (typeof completed?.id === "string") meta.request_id = completed.id;
+					// Asked for with `meta: true`, as Chat does: provider, routing and gateway timings.
+					const gatewayMeta = extractChatPayloadMeta(parsed, "responses");
+					if (gatewayMeta) meta = { ...meta, ...gatewayMeta };
 				}
 			} catch { /* ignore partial frames */ }
 		};
@@ -87,13 +91,12 @@ async function streamReply(model: string, turns: Turn[], onDelta: (delta: string
 		}
 		if (buffer) consume(buffer);
 	}
+	// Browser-measured timings only fill in what the gateway didn't send.
 	const finishedAt = performance.now();
-	meta.end_to_end_ms = Math.round(finishedAt - startedAt);
+	meta.end_to_end_ms ??= Math.round(finishedAt - startedAt);
 	if (firstTokenAt !== null) {
-		meta.latency_ms = Math.round(firstTokenAt - startedAt);
-		meta.generation_ms = Math.round(finishedAt - firstTokenAt);
-		const outputTokens = typeof usage?.output_tokens === "number" ? usage.output_tokens : null;
-		if (outputTokens && meta.generation_ms > 0) meta.throughput_tps = Math.round((outputTokens / meta.generation_ms) * 10_000) / 10;
+		meta.latency_ms ??= Math.round(firstTokenAt - startedAt);
+		meta.generation_ms ??= Math.round(finishedAt - firstTokenAt);
 	}
 	return { usage, meta };
 }
@@ -208,16 +211,21 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 	const [width, setWidth] = React.useState(DEFAULT_WIDTH);
 	// `mounted` renders the panel, `shown` slides it in, `reserved` takes its width from the page.
 	// Opening: mount off-screen, slide in, then reserve. Closing: slide out, then give the width
-	// back and unmount. Either way the page re-lays out once, after the motion.
+	// back. Either way the page re-lays out once, after the motion. The panel stays mounted (hidden)
+	// after the first open, so reopening doesn't rebuild the conversation mid-slide.
 	const [mounted, setMounted] = React.useState(false);
 	const [shown, setShown] = React.useState(false);
 	const [reserved, setReserved] = React.useState(false);
 	const [resizing, setResizing] = React.useState(false);
+	// While dragging, the panel's edge moves over the page and the page keeps its width; it takes
+	// the new width once, on release.
+	const [dragBase, setDragBase] = React.useState<number | null>(null);
 	React.useEffect(() => { setWidth(clampWidth(readSavedWidth())); }, []);
 
 	React.useEffect(() => {
 		if (reducedMotion) {
-			setMounted(open); setShown(open); setReserved(open);
+			if (open) setMounted(true);
+			setShown(open); setReserved(open);
 			return;
 		}
 		let first = 0;
@@ -232,12 +240,13 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 			});
 		} else {
 			setShown(false);
-			timer = window.setTimeout(() => { setReserved(false); setMounted(false); }, SLIDE_MS);
+			timer = window.setTimeout(() => setReserved(false), SLIDE_MS);
 		}
 		return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); window.clearTimeout(timer); };
 	}, [open, reducedMotion]);
 
-	const dockWidth = enabled && docked && reserved ? width : 0;
+	const close = React.useCallback(() => setOpen(false), []);
+	const dockWidth = enabled && docked && reserved ? (dragBase ?? width) : 0;
 
 	// Passed down rather than set as a CSS variable on <html>: changing a variable there restyles
 	// the whole page (~150 ms on a model page), which is what made opening stutter.
@@ -266,6 +275,7 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 		let frame = 0;
 		let latest = startWidth;
 		setResizing(true);
+		setDragBase(startWidth);
 		const onMove = (move: PointerEvent) => {
 			latest = clampWidth(startWidth + (startX - move.clientX));
 			cancelAnimationFrame(frame);
@@ -275,6 +285,7 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 			cancelAnimationFrame(frame);
 			saveWidth(latest);
 			setResizing(false);
+			setDragBase(null);
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 		};
@@ -285,7 +296,10 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 	if (!enabled) return <>{children}</>;
 
 	return <TryContext.Provider value={value}>
-		<div className={resizing ? "flex cursor-col-resize items-start overflow-x-clip select-none" : "flex items-start overflow-x-clip"}>
+		<div className="flex items-start overflow-x-clip">
+			{/* A layer over everything while dragging gives the resize cursor and stops text selection,
+			    without restyling the page (a class on this wrapper restyles every element in it). */}
+			{resizing ? <div aria-hidden className="fixed inset-0 z-50 cursor-col-resize" /> : null}
 			<div className="min-w-0 flex-1">{children}</div>
 			{docked ? <aside
 				aria-label={`Try ${modelName}`}
@@ -300,7 +314,9 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 						width,
 						transform: shown ? "translateX(0)" : "translateX(100%)",
 						transition: reducedMotion || resizing ? "none" : `transform ${SLIDE_MS}ms ${SLIDE_EASE}`,
-						boxShadow: mounted && (shown !== reserved) ? "-8px 0 24px -12px rgb(0 0 0 / 0.35)" : undefined,
+						boxShadow: shown !== reserved ? "-8px 0 24px -12px rgb(0 0 0 / 0.35)" : undefined,
+						visibility: shown || reserved ? "visible" : "hidden",
+						willChange: "transform",
 					}}
 				>
 					<div
@@ -322,7 +338,7 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 					>
 						<span className={`absolute inset-y-0 left-0 w-0.5 transition-colors group-hover:bg-primary group-focus-visible:bg-primary ${resizing ? "bg-primary" : "bg-transparent"}`} />
 					</div>
-					<TryPanel onClose={() => setOpen(false)} />
+					<TryPanel model={model} modelName={modelName} onClose={close} />
 				</div> : null}
 			</aside> : <Sheet open={open} onOpenChange={setOpen}>
 				<SheetContent side="bottom" className="z-[70] flex h-[80dvh] flex-col gap-0 rounded-t-md p-0">
@@ -330,7 +346,7 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 						<SheetTitle>Try {modelName}</SheetTitle>
 						<SheetDescription>Chat with {modelName}.</SheetDescription>
 					</SheetHeader>
-					<TryPanel />
+					<TryPanel model={model} modelName={modelName} />
 				</SheetContent>
 			</Sheet>}
 		</div>
@@ -358,6 +374,13 @@ const STARTER_PROMPTS = [
 // docked panel and the bottom sheet keeps them.
 const conversations = new Map<string, Turn[]>();
 
+/** Same display rule as Chat: capitalise each part of the provider id. */
+function providerLabel(providerId: string | null) {
+	if (!providerId) return null;
+	if (providerId.toLowerCase() === "openai") return "OpenAI";
+	return providerId.split(/[-_\s]+/).filter(Boolean).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+}
+
 function costLabelFor(usage: Record<string, unknown> | null | undefined) {
 	const pricing = isRecord(usage?.pricing_breakdown) ? usage.pricing_breakdown : null;
 	const total = typeof pricing?.total_usd_str === "string" ? pricing.total_usd_str
@@ -365,8 +388,9 @@ function costLabelFor(usage: Record<string, unknown> | null | undefined) {
 	return formatUsdCost(total);
 }
 
-function TryPanel({ onClose }: { onClose?: () => void }) {
-	const { model, modelName } = useModelTry()!;
+// Memoised so the slide, the dock width and resizing don't re-render the conversation (formatted
+// replies are the most expensive thing on screen).
+const TryPanel = React.memo(function TryPanel({ model, modelName, onClose }: { model: string; modelName: string; onClose?: () => void }) {
 	const [turns, setTurnsState] = React.useState<Turn[]>(() => conversations.get(model) ?? []);
 	const setTurns = React.useCallback((update: Turn[] | ((current: Turn[]) => Turn[])) => setTurnsState((current) => {
 		const next = typeof update === "function" ? update(current) : update;
@@ -466,6 +490,8 @@ function TryPanel({ onClose }: { onClose?: () => void }) {
 					</div>;
 					const usage = turn.usage ?? null;
 					const meta = turn.meta ?? null;
+					const providerId = resolveMetaProviderId(meta);
+					const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 					return <div key={index} className="group/message flex min-w-0 flex-col gap-1">
 						<div className="min-w-0 leading-relaxed [&_pre]:overflow-x-auto">{turn.content
 							? <React.Suspense fallback={<div className="whitespace-pre-wrap">{turn.content}</div>}><AnswerMarkdown content={turn.content} /></React.Suspense>
@@ -481,20 +507,20 @@ function TryPanel({ onClose }: { onClose?: () => void }) {
 							onBranch={() => openChat(turns.slice(0, index + 1))}
 							metadataOpen={metadataIndex === index}
 							onMetadataOpenChange={(next) => setMetadataIndex(next ? index : null)}
-							metadataProviderId={null}
-							metadataProviderLabel={null}
-							metadataRequestId={meta?.request_id ?? null}
-							metadataServiceTier={null}
+							metadataProviderId={providerId}
+							metadataProviderLabel={providerLabel(providerId)}
+							metadataRequestId={typeof meta?.request_id === "string" ? meta.request_id : null}
+							metadataServiceTier={typeof meta?.service_tier === "string" ? meta.service_tier : null}
 							costLabel={costLabelFor(usage)}
 							inputTokens={typeof usage?.input_tokens === "number" ? usage.input_tokens : null}
 							outputTokens={typeof usage?.output_tokens === "number" ? usage.output_tokens : null}
 							totalTokens={typeof usage?.total_tokens === "number" ? usage.total_tokens : null}
-							latencyMs={meta?.latency_ms ?? null}
-							generationMs={meta?.generation_ms ?? null}
-							endToEndMs={meta?.end_to_end_ms ?? null}
-							endToEndDisplay={typeof meta?.end_to_end_ms === "number" ? formatLatency(meta.end_to_end_ms) : null}
-							throughputTps={meta?.throughput_tps ?? null}
-							outputSpeedTps={null}
+							latencyMs={num(meta?.latency_ms)}
+							generationMs={num(meta?.generation_ms)}
+							endToEndMs={num(meta?.end_to_end_ms)}
+							endToEndDisplay={num(meta?.end_to_end_ms) === null ? null : formatLatency(num(meta?.end_to_end_ms)!)}
+							throughputTps={num(meta?.throughput_tps)}
+							outputSpeedTps={num(meta?.output_speed_tps)}
 							sentAtLabel={null}
 						/>
 					</div>;
@@ -514,4 +540,4 @@ function TryPanel({ onClose }: { onClose?: () => void }) {
 			</form>
 		</>}
 	</>;
-}
+});
