@@ -24,6 +24,7 @@ export function hasUsableIRChatResponse(response: IRChatResponse | undefined): b
 	if (response?.asyncStatus) return true;
 	if (!response?.choices?.length) return false;
 	return response.choices.some((choice) => {
+		if (choice.finishDetail === "reasoning_deadline_exceeded") return true;
 		if (choice.message?.refusal?.trim()) return true;
 		// An empty placeholder tool call (no name, no arguments) is not output.
 		if (countBillableToolCalls(choice.message?.toolCalls) > 0) return true;

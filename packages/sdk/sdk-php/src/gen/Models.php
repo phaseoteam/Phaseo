@@ -6279,7 +6279,7 @@ class ResponsesInputItem
 	public $id;
 	/** @var array|null */
 	public $modalities;
-	/** @var string|array<string, mixed>|null */
+	/** @var string|array<string, mixed>|array|null */
 	public $output;
 	/** @var string|null */
 	public $reason;

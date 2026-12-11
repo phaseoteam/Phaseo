@@ -35,6 +35,15 @@ it("keeps ordinary user content around a verbatim Responses item", () => {
 });
 
 describe("openAIResponsesToIR", () => {
+	it("preserves native items after a function call in encoded output and replay", () => {
+		const output = [
+			{ type: "function_call", call_id: "call_1", name: "lookup", arguments: "{}" },
+			{ type: "clock_call", id: "clock_1", call_id: "clock_call_1" },
+		];
+		const ir = openAIResponsesToIR({ id: "resp_order", status: "completed", output }, "req-order", "gpt-6.3-astra", "openai");
+		expect(encodeOpenAIResponsesResponse(ir).output).toEqual(output);
+		expect(irToOpenAIResponses({ model: ir.model, stream: false, messages: [ir.choices[0].message] }, "gpt-6.3-astra", "openai").input).toEqual(output);
+	});
 	it("retains a client video call in a buffered response", () => {
 		const item = { type: "video_read_call", id: "vrc_1", call_id: "call_1", execution: "client", video_id: "clip" };
 		const ir = openAIResponsesToIR({ id: "resp_video", status: "completed", output: [item] }, "req-video", "gpt-6.3-astra", "openai");

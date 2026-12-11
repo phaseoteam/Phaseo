@@ -59,6 +59,12 @@ describe("billable managed web tool meters", () => {
 		]);
 	});
 
+	it("returns a client video call instead of running a mixed gateway tool turn", async () => {
+		const response = toolCallResponse("gateway_datetime", {});
+		response.choices[0].message.content = [{ type: "responses_item", item: { type: "video_read_call", execution: "client", call_id: "video_1" } }];
+		expect(await buildServerToolContinuation(response, baseConfig as any)).toBeNull();
+	});
+
 	it("does not bill a search that failed before reaching a provider", async () => {
 		getBindingsMock.mockReturnValue({});
 		const continuation = await buildServerToolContinuation(

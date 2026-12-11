@@ -259,6 +259,10 @@ export function irToOpenAIResponses(
 				content: msg.content.map((part) => mapContentPart(part, providerId)),
 			});
 		} else if (msg.role === "assistant") {
+			if ((asyncToolProviderId === "openai" || asyncToolProviderId === "openai-eu") && msg.responsesOutput?.some(isOpenAIAstraOutputItem)) {
+				inputItems.push(...msg.responsesOutput.map((item) => ({ ...item })));
+				continue;
+			}
 			// Reasoning items go back only to the provider family (and model)
 			// that issued their encrypted_content; others are dropped. Items go back
 			// in the order the provider wrote them ("keep those items in their
@@ -639,6 +643,7 @@ function mapContentPart(part: IRContentPart, providerId?: string): any {
 	}
 
 	if (part.type === "audio") {
+		if (part.responsesBlock && (providerId === "openai" || providerId === "openai-eu")) return { ...part.responsesBlock };
 		const inputAudio = part.source === "url"
 			? { url: part.data, ...(part.format ? { format: part.format } : {}) }
 			: { data: part.data, format: part.format || "wav" };
@@ -1068,6 +1073,9 @@ export function openAIResponsesToIR(
 
 	// Convert map to array and determine finish reasons
 	const choicesList = Array.from(choicesMap.values());
+	if ((provider === "openai" || provider === "openai-eu") && outputItems.some(isOpenAIAstraOutputItem) && choicesList[0]) {
+		choicesList[0].message.responsesOutput = outputItems.map((item: Record<string, any>) => ({ ...item }));
+	}
 
 	for (const choice of choicesList) {
 		// Determine finish reason

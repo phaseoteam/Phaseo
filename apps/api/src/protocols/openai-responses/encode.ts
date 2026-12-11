@@ -122,6 +122,31 @@ export function encodeOpenAIResponsesResponse(
 	const origin = { provider: ir.provider, model: ir.model };
 	const responseId = requestId ?? ir.id;
 	for (const choice of ir.choices) {
+		if ((ir.provider === "openai" || ir.provider === "openai-eu") && choice.message.responsesOutput?.length) {
+			outputItems.push(...choice.message.responsesOutput.map((item) => ({ ...item })));
+			continue;
+		}
+		if (choice.message.content.some((part) => part.type === "responses_item")) {
+			let segment: IRContentPart[] = [];
+			const flush = () => {
+				if (!segment.length) return;
+				const partial = encodeOpenAIResponsesResponse({ ...ir, choices: [{ ...choice, message: { ...choice.message, content: segment, toolCalls: undefined, responsesOutput: undefined } }] }, requestId);
+				outputItems.push(...partial.output);
+				segment = [];
+			};
+			for (const part of choice.message.content) {
+				if (part.type === "responses_item") {
+					flush();
+					outputItems.push({ ...part.item });
+				} else segment.push(part);
+			}
+			flush();
+			if (choice.message.toolCalls?.length) {
+				const calls = encodeOpenAIResponsesResponse({ ...ir, choices: [{ ...choice, message: { ...choice.message, content: [], responsesOutput: undefined } }] }, requestId);
+				outputItems.push(...calls.output);
+			}
+			continue;
+		}
 		const hasToolCalls = (choice.message.toolCalls?.length ?? 0) > 0;
 		const { textParts, imageParts, audioParts } = splitContentParts(choice.message.content as IRContentPart[]);
 		// Reasoning generated between tool calls is placed before the call it

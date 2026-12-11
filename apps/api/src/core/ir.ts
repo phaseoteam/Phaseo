@@ -68,6 +68,8 @@ export type IRContentPart =
 		audioId?: string;
 		expiresAt?: number;
 		transcript?: string;
+		// Preserve Responses-specific audio fields when routing back to OpenAI.
+		responsesBlock?: Record<string, any>;
 	}
 	| {
 		type: "video";
@@ -216,6 +218,7 @@ export type IRMessage =
 		toolCalls?: IRToolCall[]; // Optional tool calls
 		name?: string;
 		phase?: "commentary" | "final_answer" | null; // OpenAI Responses assistant phase
+		responsesOutput?: Record<string, any>[];
 		// OpenAI Chat: an earlier audio response, sent back by id (`audio: { id }`).
 		audio?: { id: string };
 		// The effort a Claude turn ran at, from the sealed entry the client sent back.
@@ -999,6 +1002,7 @@ export type IRChoice = {
 		toolCalls?: IRToolCall[];
 		refusal?: string; // Refusal to answer (content filter)
 		phase?: "commentary" | "final_answer" | null; // OpenAI Responses assistant phase
+		responsesOutput?: Record<string, any>[];
 		// The effort this Claude turn ran at; Chat and Responses clients get it as a sealed reasoning entry.
 		effortRecord?: IREffortRecord;
 	};

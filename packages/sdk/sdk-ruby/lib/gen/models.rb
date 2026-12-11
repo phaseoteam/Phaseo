@@ -5052,7 +5052,7 @@ module Phaseo
     # @!attribute [rw] modalities
     #   @return [Array<String>, nil]
     # @!attribute [rw] output
-    #   @return [String, Hash{String => Object}, nil]
+    #   @return [String, Hash{String => Object}, Array<Hash{String => Object}>, nil]
     # @!attribute [rw] reason
     #   @return [String, nil]
     # @!attribute [rw] role

@@ -25,6 +25,13 @@ describe("response output", () => {
 		expect(hasUsableIRChatResponse(irWith({ toolCalls: [{ id: "c1", name: "lookup", arguments: "{}" }] }))).toBe(true);
 	});
 
+	it("accepts an empty response whose persistent reasoning deadline expired", () => {
+		const response = irWith({});
+		response.choices[0].finishReason = "length";
+		response.choices[0].finishDetail = "reasoning_deadline_exceeded";
+		expect(hasUsableIRChatResponse(response)).toBe(true);
+	});
+
 	it.each([
 		["nested image tokens", { completion_tokens_details: { image_tokens: 50 } }],
 		["nested audio tokens", { output_tokens_details: { audio_tokens: 40 } }],

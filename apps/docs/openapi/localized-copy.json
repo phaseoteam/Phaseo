@@ -334,15 +334,15 @@
 			"zh-Hans": "在后台运行请求，立即返回 queued 状态和用于查询或取消的响应 ID。stream 必须为 false 或未设置，要求零数据保留的工作区不可用。信用额度预留是估算值而非支出上限；任务完成时按实际用量结算，例如反复读取视频时可能超过预留额。",
 			"ar": "يشغّل الطلب في الخلفية ويعيد فورًا الحالة queued ومعرّف الاستجابة للاسترجاع أو الإلغاء. يجب أن يكون stream بقيمة false أو غير محدد، ولا يتاح مع الاحتفاظ الصفري بالبيانات. حجز الرصيد تقديري وليس حدًا للإنفاق؛ تُسوّى التكلفة الفعلية عند انتهاء المهمة وقد تتجاوز الحجز، مثلًا عند تكرار قراءة الفيديو."
 		},
-		"Responses API input item. GPT-6.3 Astra accepts input_audio with a file_id or audio_url data URL, and input_video_reference with execution server and file_id or execution client and video_id.": {
-			"es": "Elemento de entrada de Responses. GPT-6.3 Astra acepta input_audio con file_id o URL de datos audio_url, e input_video_reference con execution server y file_id o execution client y video_id.",
-			"fr": "Élément d’entrée Responses. GPT-6.3 Astra accepte input_audio avec file_id ou une URL de données audio_url, et input_video_reference avec execution server et file_id ou execution client et video_id.",
-			"de": "Responses-Eingabeelement. GPT-6.3 Astra akzeptiert input_audio mit file_id oder audio_url-Daten-URL sowie input_video_reference mit execution server und file_id oder execution client und video_id.",
-			"pt-BR": "Item de entrada do Responses. GPT-6.3 Astra aceita input_audio com file_id ou URL de dados audio_url e input_video_reference com execution server e file_id ou execution client e video_id.",
-			"hi": "Responses इनपुट आइटम। GPT-6.3 Astra में input_audio के लिए file_id या audio_url डेटा URL और input_video_reference के लिए execution server और file_id या execution client और video_id दें।",
-			"ja": "Responses の入力項目。GPT-6.3 Astra は file_id または audio_url データ URL を持つ input_audio と、execution server と file_id または execution client と video_id を持つ input_video_reference を受け付けます。",
-			"zh-Hans": "Responses 输入项。GPT-6.3 Astra 接受带有 file_id 或 audio_url 数据 URL 的 input_audio，以及带有 execution server 和 file_id 或 execution client 和 video_id 的 input_video_reference。",
-			"ar": "عنصر إدخال Responses. يقبل GPT-6.3 Astra ‏input_audio مع file_id أو عنوان بيانات audio_url، وinput_video_reference مع execution server وfile_id أو execution client وvideo_id."
+		"Responses API input item. GPT-6.3 Astra accepts input_audio with a file_id or audio_url data URL, and input_video_reference with execution server and file_id or execution client and video_id. A video reference requires a video_read tool with matching execution.": {
+			"es": "Elemento de entrada de Responses. GPT-6.3 Astra acepta input_audio con file_id o URL de datos audio_url, e input_video_reference con execution server y file_id o execution client y video_id. Una referencia de video requiere una herramienta video_read con el mismo execution.",
+			"fr": "Élément d’entrée Responses. GPT-6.3 Astra accepte input_audio avec file_id ou une URL de données audio_url, et input_video_reference avec execution server et file_id ou execution client et video_id. Une référence vidéo exige un outil video_read avec le même execution.",
+			"de": "Responses-Eingabeelement. GPT-6.3 Astra akzeptiert input_audio mit file_id oder audio_url-Daten-URL sowie input_video_reference mit execution server und file_id oder execution client und video_id. Eine Videoreferenz benötigt ein video_read-Werkzeug mit passendem execution.",
+			"pt-BR": "Item de entrada do Responses. GPT-6.3 Astra aceita input_audio com file_id ou URL de dados audio_url e input_video_reference com execution server e file_id ou execution client e video_id. Uma referência de vídeo exige uma ferramenta video_read com o mesmo execution.",
+			"hi": "Responses इनपुट आइटम। GPT-6.3 Astra में input_audio के लिए file_id या audio_url डेटा URL और input_video_reference के लिए execution server और file_id या execution client और video_id दें। वीडियो संदर्भ के लिए उसी execution वाला video_read टूल आवश्यक है।",
+			"ja": "Responses の入力項目。GPT-6.3 Astra は file_id または audio_url データ URL を持つ input_audio と、execution server と file_id または execution client と video_id を持つ input_video_reference を受け付けます。動画参照には同じ execution の video_read ツールが必要です。",
+			"zh-Hans": "Responses 输入项。GPT-6.3 Astra 接受带有 file_id 或 audio_url 数据 URL 的 input_audio，以及带有 execution server 和 file_id 或 execution client 和 video_id 的 input_video_reference。视频引用需要 execution 相匹配的 video_read 工具。",
+			"ar": "عنصر إدخال Responses. يقبل GPT-6.3 Astra ‏input_audio مع file_id أو عنوان بيانات audio_url، وinput_video_reference مع execution server وfile_id أو execution client وvideo_id. يتطلب مرجع الفيديو أداة video_read بقيمة execution مطابقة."
 		},
 		"On a reasoning item, the provider format of signature or encrypted_content. For raw PCM audio, specifies its type and sample rate.": {
 			"es": "En un elemento de razonamiento, formato del proveedor de signature o encrypted_content. Para audio PCM sin procesar, especifica el tipo y la frecuencia de muestreo.",

@@ -542,6 +542,17 @@ describe("filesRoutes", () => {
 		expect(state.fetchCalls).toEqual([]);
 	});
 
+	it("rejects user data uploads whose model selects another provider", async () => {
+		const { filesRoutes } = await import("./files");
+		const body = new FormData();
+		body.set("purpose", "user_data");
+		body.set("file", new Blob(["audio"]), "audio.wav");
+		const response = await filesRoutes.request("https://example.com/?model=mistral/mistral-large-latest", { method: "POST", body });
+		expect(response.status).toBe(400);
+		expect(await response.json()).toMatchObject({ error: { reason: "unsupported_user_data_provider" } });
+		expect(state.fetchCalls).toEqual([]);
+	});
+
 	it("keeps file ownership scoped to the authenticated workspace", async () => {
 		vi.stubGlobal(
 			"fetch",

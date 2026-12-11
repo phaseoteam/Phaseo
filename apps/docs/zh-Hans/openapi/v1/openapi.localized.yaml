@@ -13342,9 +13342,13 @@ components:
             experimental:
               type: object
               description: GPT-6.3 Astra 的持久推理。需要 clock 工具，不能与 reasoning effort 或 truncation 同时使用。
+              additionalProperties: false
+              required:
+                - persistent
               properties:
                 persistent:
                   type: object
+                  additionalProperties: false
                   required:
                     - deadline
                   properties:
@@ -14045,7 +14049,7 @@ components:
           nullable: true
     ResponsesInputItem:
       type: object
-      description: Responses 输入项。GPT-6.3 Astra 接受带有 file_id 或 audio_url 数据 URL 的 input_audio，以及带有 execution server 和 file_id 或 execution client 和 video_id 的 input_video_reference。
+      description: Responses 输入项。GPT-6.3 Astra 接受带有 file_id 或 audio_url 数据 URL 的 input_audio，以及带有 execution server 和 file_id 或 execution client 和 video_id 的 input_video_reference。视频引用需要 execution 相匹配的 video_read 工具。
       properties:
         type:
           type: string
@@ -14071,6 +14075,10 @@ components:
             - type: string
             - type: object
               additionalProperties: true
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
         start_seconds:
           type: number
         end_seconds:

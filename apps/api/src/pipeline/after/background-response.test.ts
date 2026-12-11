@@ -116,6 +116,11 @@ describe("queued background responses", () => {
 });
 
 describe("handleBackgroundResponseSubmit", () => {
+	it("does not count arbitrary function result audio_url fields as audio", () => {
+		const body = { input: [{ type: "function_call_output", call_id: "call_1", output: { audio_url: "https://example.com/audio.wav" } }], max_output_tokens: 10 };
+		const estimate = estimateResponseHoldNanos({ body, card, completionWindow: null });
+		expect(estimate?.estimate.inputTokenUpperBound).toBe(new TextEncoder().encode(JSON.stringify(body)).byteLength + 16);
+	});
 	it("includes one documented example read per hosted video in the estimate", () => {
 		const body = { input: [{ role: "user", content: [{ type: "input_video_reference", execution: "server", file_id: "file_1" }] }], max_output_tokens: 10 };
 		const estimate = estimateResponseHoldNanos({ body, card, completionWindow: null });

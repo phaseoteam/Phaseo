@@ -1,5 +1,5 @@
 /**
- * Responses API input item. GPT-6.3 Astra accepts input_audio with a file_id or audio_url data URL, and input_video_reference with execution server and file_id or execution client and video_id.
+ * Responses API input item. GPT-6.3 Astra accepts input_audio with a file_id or audio_url data URL, and input_video_reference with execution server and file_id or execution client and video_id. A video reference requires a video_read tool with matching execution.
  */
 export interface ResponsesInputItem {
   audio_url?: string;
@@ -32,7 +32,10 @@ export interface ResponsesInputItem {
     | string
     | {
         [key: string]: unknown;
-      };
+      }
+    | {
+        [key: string]: unknown;
+      }[];
   reason?: string;
   role?: "user" | "assistant" | "system" | "developer";
   signature?: string;

@@ -13342,9 +13342,13 @@ components:
             experimental:
               type: object
               description: استدلال مستمر لـ GPT-6.3 Astra. يتطلب أداة clock ولا يمكن دمجه مع reasoning effort أو truncation.
+              additionalProperties: false
+              required:
+                - persistent
               properties:
                 persistent:
                   type: object
+                  additionalProperties: false
                   required:
                     - deadline
                   properties:
@@ -14045,7 +14049,7 @@ components:
           nullable: true
     ResponsesInputItem:
       type: object
-      description: عنصر إدخال Responses. يقبل GPT-6.3 Astra ‏input_audio مع file_id أو عنوان بيانات audio_url، وinput_video_reference مع execution server وfile_id أو execution client وvideo_id.
+      description: عنصر إدخال Responses. يقبل GPT-6.3 Astra ‏input_audio مع file_id أو عنوان بيانات audio_url، وinput_video_reference مع execution server وfile_id أو execution client وvideo_id. يتطلب مرجع الفيديو أداة video_read بقيمة execution مطابقة.
       properties:
         type:
           type: string
@@ -14071,6 +14075,10 @@ components:
             - type: string
             - type: object
               additionalProperties: true
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
         start_seconds:
           type: number
         end_seconds:

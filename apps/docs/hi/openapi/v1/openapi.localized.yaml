@@ -13342,9 +13342,13 @@ components:
             experimental:
               type: object
               description: GPT-6.3 Astra के लिए लगातार रीज़निंग। इसके लिए clock टूल आवश्यक है और इसे reasoning effort या truncation के साथ नहीं जोड़ा जा सकता।
+              additionalProperties: false
+              required:
+                - persistent
               properties:
                 persistent:
                   type: object
+                  additionalProperties: false
                   required:
                     - deadline
                   properties:
@@ -14045,7 +14049,7 @@ components:
           nullable: true
     ResponsesInputItem:
       type: object
-      description: Responses इनपुट आइटम। GPT-6.3 Astra में input_audio के लिए file_id या audio_url डेटा URL और input_video_reference के लिए execution server और file_id या execution client और video_id दें।
+      description: Responses इनपुट आइटम। GPT-6.3 Astra में input_audio के लिए file_id या audio_url डेटा URL और input_video_reference के लिए execution server और file_id या execution client और video_id दें। वीडियो संदर्भ के लिए उसी execution वाला video_read टूल आवश्यक है।
       properties:
         type:
           type: string
@@ -14071,6 +14075,10 @@ components:
             - type: string
             - type: object
               additionalProperties: true
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
         start_seconds:
           type: number
         end_seconds:

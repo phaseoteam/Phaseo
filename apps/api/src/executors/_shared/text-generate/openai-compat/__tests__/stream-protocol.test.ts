@@ -208,6 +208,17 @@ async function expectTextBeforeCompletion(
 }
 
 describe("resolveStreamForProtocol", () => {
+	it("retains the original sequence of text and native items in buffered replay", async () => {
+		const output = [
+			{ type: "message", role: "assistant", content: [{ type: "output_text", text: "before" }] },
+			{ type: "video_read_call", id: "vrc_1", call_id: "call_1", execution: "client", video_id: "clip" },
+			{ type: "message", role: "assistant", content: [{ type: "output_text", text: "after" }] },
+		];
+		const response = makeSseResponse([{ event: "response.completed", data: { type: "response.completed", response: { id: "resp_1", object: "response", status: "completed", output } } }, "[DONE]"]);
+		const stream = resolveStreamForProtocol(response, baseArgs({ endpoint: "responses", protocol: "openai.responses", providerId: "openai" }), "responses");
+		const { ir } = await consumeTextProtocolStreamToIR({ protocol: "openai.responses", stream, requestId: "req_1", model: "gpt-6.3-astra", provider: "openai" });
+		expect(ir.choices[0].message.responsesOutput).toEqual(output);
+	});
 	it("does not discard a client video read when materializing a Responses stream", async () => {
 		const item = { type: "video_read_call", id: "vrc_1", call_id: "call_1", execution: "client", video_id: "clip" };
 		const response = makeSseResponse([{ event: "response.completed", data: { type: "response.completed", response: { id: "resp_1", object: "response", status: "completed", output: [item] } } }, "[DONE]"]);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { filterCandidatesByModalities, filterEmbeddingCandidatesByModalities } from "./modalities";
 import type { IRChatRequest, IREmbeddingsRequest } from "@core/ir";
 import type { ProviderCandidate } from "../before/types";
+import { decodeOpenAIResponsesRequest } from "@protocols/openai-responses/decode";
 
 function buildTextImageRequest(model: string): IRChatRequest {
 	return {
@@ -49,6 +50,11 @@ function buildImageEmbeddingRequest(model: string): IREmbeddingsRequest {
 }
 
 describe("filterCandidatesByModalities", () => {
+	it("keeps portable Responses inline audio routable to Google", () => {
+		const ir = decodeOpenAIResponsesRequest({ model: "google/gemini", input: [{ role: "user", content: [{ type: "input_audio", audio_url: "data:audio/wav;base64,AQ==" }] }] } as any);
+		const providers = [candidate({ providerId: "google-ai-studio", inputModalities: ["text", "audio"] })];
+		expect(filterCandidatesByModalities(providers, ir, { protocol: "openai.responses" })).toHaveLength(1);
+	});
 	it("routes native Responses media only to an OpenAI Responses candidate with the modality", () => {
 		const ir: IRChatRequest = { model: "openai/gpt-6.3-astra", stream: false, messages: [{ role: "user", content: [{ type: "responses_media", modality: "audio", block: { type: "input_audio", audio_url: "data:audio/wav;base64,AQ==" } }] }] };
 		const providers = [candidate({ providerId: "openai", inputModalities: ["text", "audio"] }), candidate({ providerId: "google-ai-studio", inputModalities: ["text", "audio"] })];

@@ -69,7 +69,10 @@ export interface ResponsesRequest {
           | string
           | {
               [key: string]: unknown;
-            };
+            }
+          | {
+              [key: string]: unknown;
+            }[];
         reason?: string;
         role?: "user" | "assistant" | "system" | "developer";
         signature?: string;
@@ -240,7 +243,7 @@ export interface ResponsesRequest {
       | null;
     enabled?: boolean;
     experimental?: {
-      persistent?: {
+      persistent: {
         deadline: "24h";
       };
     };

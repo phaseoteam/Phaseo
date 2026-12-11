@@ -11,7 +11,7 @@ export interface ResponsesReasoningConfig {
     | null;
   enabled?: boolean;
   experimental?: {
-    persistent?: {
+    persistent: {
       deadline: "24h";
     };
   };

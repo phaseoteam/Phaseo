@@ -1264,7 +1264,10 @@ export async function consumeTextProtocolStreamToIR(args: {
 	// provider-native items from the final Responses snapshot for client replay.
 	if (args.protocol === "openai.responses" && (args.provider === "openai" || args.provider === "openai-eu") && Array.isArray(rawResponse?.output)) {
 		const items = rawResponse.output.filter(isOpenAIAstraOutputItem);
-		if (items.length && ir.choices[0]) ir.choices[0].message.content.push(...items.map((item: Record<string, any>) => ({ type: "responses_item" as const, item: { ...item } })));
+		if (items.length && ir.choices[0]) {
+			ir.choices[0].message.content.push(...items.map((item: Record<string, any>) => ({ type: "responses_item" as const, item: { ...item } })));
+			ir.choices[0].message.responsesOutput = rawResponse.output.map((item: Record<string, any>) => ({ ...item }));
+		}
 	}
 	// The upstream reported a failure after output began: never a completion.
 	if (streamErrorMessage !== null) throw new UpstreamStreamError(streamErrorMessage, { ir, rawResponse: rawResponse ?? null, usageRaw: effectiveUsageRaw });

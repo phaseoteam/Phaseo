@@ -544,6 +544,12 @@ function normalizeOpenAIReasoning(
 	if (!reasoning) return undefined;
 	const normalized: IRReasoning = { ...reasoning };
 	const maxTokens = typeof maxReasoningTokens === "number" ? maxReasoningTokens : undefined;
+	if (normalized.persistentDeadline) {
+		delete normalized.effort;
+		delete normalized.enabled;
+		delete normalized.maxTokens;
+		return normalized;
+	}
 
 	if (normalized.enabled === false) {
 		normalized.effort = "none";
@@ -832,18 +838,22 @@ async function executeOpenAIProvider(args: ExecutorExecuteArgs): Promise<Executo
 	// Files uploaded with the shared OpenAI credential belong to a workspace.
 	// A provider file ID alone must never grant another workspace access.
 	if (keyInfo.source === "gateway") {
-		const fileIds = new Set((args.ir as IRChatRequest).messages.flatMap((message) =>
-			message.role === "tool" ? [] : message.content.flatMap((part) =>
+		const fileRefs = (args.ir as IRChatRequest).messages.flatMap((message) =>
+			message.role === "tool" ? [] : message.content.flatMap<readonly [string, boolean]>((part) =>
 				part.type === "responses_media" && typeof part.block.file_id === "string"
-					? [part.block.file_id] : [])));
-		for (const fileId of fileIds) {
+					? [[part.block.file_id, true] as const]
+					: (part.type === "file" || part.type === "image") && part.source === "id"
+						? [[part.data, false] as const] : []));
+		const fileIds = new Map<string, boolean>();
+		for (const [id, media] of fileRefs) fileIds.set(id, media || fileIds.get(id) === true);
+		for (const [fileId, mediaReference] of fileIds) {
 			let file;
 			try {
 				file = await getBatchFileMeta(args.workspaceId, fileId);
 			} catch {
 				return { kind: "completed", ir: undefined, bill: { cost_cents: 0, currency: "USD" }, upstream: new Response(JSON.stringify({ error: { type: "file_ownership_unavailable", message: "Unable to verify ownership of the input file." } }), { status: 503, headers: { "Content-Type": "application/json" } }), keySource: keyInfo.source, byokKeyId: keyInfo.byokId };
 			}
-			if (file?.provider !== "openai" || file.keySource === "byok" || file.purpose !== "user_data" || file.status === "deleted") {
+			if (file?.provider !== "openai" || file.keySource === "byok" || (mediaReference && file.purpose !== "user_data") || file.status === "deleted") {
 				return { kind: "completed", ir: undefined, bill: { cost_cents: 0, currency: "USD" }, upstream: new Response(JSON.stringify({ error: { type: "file_not_found_or_not_owned", message: "The input file was not found or is not owned by this workspace." } }), { status: 404, headers: { "Content-Type": "application/json" } }), keySource: keyInfo.source, byokKeyId: keyInfo.byokId };
 			}
 		}

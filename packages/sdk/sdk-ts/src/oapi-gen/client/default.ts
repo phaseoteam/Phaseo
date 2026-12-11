@@ -1,5 +1,25 @@
 import type { Client } from "../../runtime/client.js";
 
+function toMultipart(value: unknown): FormData | undefined {
+  if (value == null) return undefined;
+  if (value instanceof FormData) return value;
+  const form = new FormData();
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    for (const part of Array.isArray(entry) ? entry : [entry]) {
+      if (part == null) continue;
+      form.append(
+        key,
+        part instanceof Blob
+          ? part
+          : typeof part === "object"
+            ? JSON.stringify(part)
+            : String(part),
+      );
+    }
+  }
+  return form;
+}
+
 export type AcceptWorkspaceInviteParams = {
   path?: Record<string, never>;
   query?: Record<string, never>;
@@ -5008,7 +5028,7 @@ export async function createImageEdit(
     path: resolvedPath,
     query,
     headers,
-    body,
+    body: toMultipart(body),
   });
 }
 
@@ -7005,7 +7025,10 @@ export type CreateResponseParams = {
             | string
             | {
                 [key: string]: unknown;
-              };
+              }
+            | {
+                [key: string]: unknown;
+              }[];
           reason?: string;
           role?: "user" | "assistant" | "system" | "developer";
           signature?: string;
@@ -7176,7 +7199,7 @@ export type CreateResponseParams = {
         | null;
       enabled?: boolean;
       experimental?: {
-        persistent?: {
+        persistent: {
           deadline: "24h";
         };
       };
@@ -8025,7 +8048,7 @@ export async function createTranscription(
     path: resolvedPath,
     query,
     headers,
-    body,
+    body: toMultipart(body),
   });
 }
 
@@ -8101,7 +8124,7 @@ export async function createTranslation(
     path: resolvedPath,
     query,
     headers,
-    body,
+    body: toMultipart(body),
   });
 }
 
@@ -34198,7 +34221,7 @@ export async function uploadBatchFile(
     path: resolvedPath,
     query,
     headers,
-    body,
+    body: toMultipart(body),
   });
 }
 
@@ -34249,7 +34272,7 @@ export async function uploadBatchFileAlias(
     path: resolvedPath,
     query,
     headers,
-    body,
+    body: toMultipart(body),
   });
 }
 
@@ -34300,6 +34323,6 @@ export async function uploadFile(
     path: resolvedPath,
     query,
     headers,
-    body,
+    body: toMultipart(body),
   });
 }

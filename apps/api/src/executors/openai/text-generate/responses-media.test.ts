@@ -19,6 +19,22 @@ beforeAll(() => setupTestRuntime());
 afterAll(() => teardownTestRuntime());
 
 describe("OpenAI Responses media ownership", () => {
+	it.each(["image", "file"] as const)("rejects unowned %s file references under the shared credential", async (type) => {
+		getFile.mockResolvedValueOnce(null);
+		const ir = { ...args.ir, messages: [{ role: "user", content: [{ type, source: "id", data: "file-private" }] }] };
+		const result = await executor({ ...args, ir } as ExecutorExecuteArgs);
+		expect(result.upstream?.status).toBe(404);
+	});
+	it.each(["image", "file"] as const)("forwards owned %s file references", async (type) => {
+		getFile.mockResolvedValueOnce({ provider: "openai", purpose: "user_data", keySource: "gateway", status: "uploaded" });
+		const mock = installFetchMock([{ match: (url) => url === "https://api.openai.com/v1/responses", response: jsonResponse({ id: "resp_1", status: "completed", output: [], usage: { input_tokens: 1, output_tokens: 1 } }) }]);
+		try {
+			const ir = { ...args.ir, messages: [{ role: "user", content: [{ type, source: "id", data: "file-private" }] }] };
+			const result = await executor({ ...args, ir } as ExecutorExecuteArgs);
+			expect(result.upstream?.status).toBe(200);
+			expect(mock.calls[0]?.bodyJson.input[0].content[0]).toMatchObject({ file_id: "file-private" });
+		} finally { mock.restore(); }
+	});
 	it("rejects a file that does not belong to the requesting workspace", async () => {
 		getFile.mockResolvedValueOnce(null);
 		const result = await executor(args);

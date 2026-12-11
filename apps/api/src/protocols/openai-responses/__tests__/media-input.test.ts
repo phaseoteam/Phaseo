@@ -30,9 +30,16 @@ describe("Responses media input decoding", () => {
 		const audio = { type: "input_audio", audio_url: "data:audio/pcm;base64,AQID", format: { type: "audio/pcm", sample_rate: 16000 } };
 		const video = { type: "input_video_reference", execution: "server", file_id: "file-video" };
 		expect(userContent([{ role: "user", content: [audio, video] }])).toEqual([
-			{ type: "responses_media", modality: "audio", block: audio },
+			expect.objectContaining({ type: "audio", source: "url", data: audio.audio_url, responsesBlock: audio }),
 			{ type: "responses_media", modality: "video", block: video },
 		]);
+	});
+
+	it("keeps inline audio portable while preserving OpenAI-specific fields", () => {
+		const audio = { type: "input_audio", audio_url: "data:audio/wav;base64,AQID", prompt_cache_breakpoint: { mode: "explicit" } };
+		const ir = decodeOpenAIResponsesRequest({ model: "openai/gpt-6.3-astra", input: [{ role: "user", content: [audio] }] } as any);
+		expect(ir.messages[0].content[0].type).toBe("audio");
+		expect(irToOpenAIResponses(ir, "gpt-6.3-astra", "openai").input[0].content).toEqual([audio]);
 	});
 
 	it("round trips a client video read and its media output", () => {

@@ -33,6 +33,22 @@ describe("encodeOpenAIResponsesResponse finish status", () => {
 });
 
 describe("encodeOpenAIResponsesResponse", () => {
+	it("emits media before a following native item", () => {
+		const item = { type: "video_read_call", call_id: "call_1" };
+		const ir: IRChatResponse = { id: "req_media", model: "m", choices: [{ index: 0, message: { role: "assistant", content: [{ type: "image", source: "data", data: "AQ==", mimeType: "image/png" }, { type: "responses_item", item }] }, finishReason: "stop" }] };
+		const output = encodeOpenAIResponsesResponse(ir).output;
+		expect(output[0]).toMatchObject({ type: "message", content: [{ type: "output_image", b64_json: "AQ==" }] });
+		expect(output[1]).toEqual(item);
+	});
+
+	it("keeps preceding media and tool calls around a native item", () => {
+		const item = { type: "clock_call", call_id: "clock_1" };
+		const ir: IRChatResponse = { id: "req_media", model: "m", choices: [{ index: 0, message: { role: "assistant", content: [{ type: "audio", source: "data", data: "AQ==", format: "wav" }, { type: "responses_item", item }], toolCalls: [{ id: "call_1", name: "lookup", arguments: "{}" }] }, finishReason: "tool_calls" }] };
+		const output = encodeOpenAIResponsesResponse(ir).output;
+		expect(output[0]).toMatchObject({ type: "message", content: [{ type: "output_audio", b64_json: "AQ==" }] });
+		expect(output[1]).toEqual(item);
+		expect(output[2]).toMatchObject({ type: "function_call", call_id: "call_1" });
+	});
 	it("should encode simple text response", () => {
 		const ir: IRChatResponse = {
 			id: "req-123",

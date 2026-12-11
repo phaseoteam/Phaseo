@@ -1,8 +1,21 @@
 import { describe, expect, test, vi } from "vitest";
 import { Phaseo } from "../src/index.js";
-import { PhaseoHttpError } from "../src/runtime/client.js";
+import { Client, PhaseoHttpError } from "../src/runtime/client.js";
+import { uploadFile } from "../src/oapi-gen/client/default.js";
 
 describe("Phaseo file content helpers", () => {
+  test("uploads user data through the generated multipart operation", async () => {
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.body).toBeInstanceOf(FormData);
+      const form = init!.body as FormData;
+      expect(form.get("purpose")).toBe("user_data");
+      expect(await (form.get("file") as Blob).text()).toBe("sample");
+      return new Response(JSON.stringify({ id: "file_1" }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }) as unknown as typeof fetch;
+    await uploadFile(new Client({ baseUrl: "https://example.test", fetchImpl }), {
+      body: { file: new Blob(["sample"], { type: "audio/wav" }), purpose: "user_data" },
+    });
+  });
   test("downloads file bytes through getFileContent", async () => {
     const fetchImpl: typeof fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       expect(String(input)).toBe("https://example.test/batches/files/file_123/content");

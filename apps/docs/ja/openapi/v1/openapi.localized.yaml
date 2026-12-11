@@ -13342,9 +13342,13 @@ components:
             experimental:
               type: object
               description: GPT-6.3 Astra の永続的な推論。clock ツールが必要で、reasoning effort や truncation とは併用できません。
+              additionalProperties: false
+              required:
+                - persistent
               properties:
                 persistent:
                   type: object
+                  additionalProperties: false
                   required:
                     - deadline
                   properties:
@@ -14045,7 +14049,7 @@ components:
           nullable: true
     ResponsesInputItem:
       type: object
-      description: Responses の入力項目。GPT-6.3 Astra は file_id または audio_url データ URL を持つ input_audio と、execution server と file_id または execution client と video_id を持つ input_video_reference を受け付けます。
+      description: Responses の入力項目。GPT-6.3 Astra は file_id または audio_url データ URL を持つ input_audio と、execution server と file_id または execution client と video_id を持つ input_video_reference を受け付けます。動画参照には同じ execution の video_read ツールが必要です。
       properties:
         type:
           type: string
@@ -14071,6 +14075,10 @@ components:
             - type: string
             - type: object
               additionalProperties: true
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
         start_seconds:
           type: number
         end_seconds:

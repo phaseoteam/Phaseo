@@ -3184,7 +3184,7 @@ class ResponsesInputItem(TypedDict):
 	frames: NotRequired[OcrResponse]
 	id: NotRequired[str]
 	modalities: NotRequired[List[str]]
-	output: NotRequired[Union[str, OcrResponse]]
+	output: NotRequired[Union[str, OcrResponse, List[OcrResponse]]]
 	reason: NotRequired[str]
 	role: NotRequired[Literal["user", "assistant", "system", "developer"]]
 	signature: NotRequired[str]

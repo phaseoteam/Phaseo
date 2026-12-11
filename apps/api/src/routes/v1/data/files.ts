@@ -276,7 +276,9 @@ async function handleUpload(req: Request) {
 	}
 	if (accessDenied && !isUserData) return accessDenied;
 	const requestedProvider = toText(new URL(req.url).searchParams.get("provider")) ?? toText(req.headers.get("x-phaseo-provider")) ?? toText(req.headers.get("x-ai-stats-provider"));
-	if (isUserData && requestedProvider && requestedProvider !== "openai") {
+	const requestedModel = toText(new URL(req.url).searchParams.get("model")) ?? toText(req.headers.get("x-phaseo-model")) ?? toText(req.headers.get("x-ai-stats-model"));
+	const modelProviders = requestedModel ? resolveBatchProvidersFromModel(requestedModel) : [];
+	if (isUserData && ((requestedProvider && requestedProvider !== "openai") || (!requestedProvider && modelProviders.length > 0 && !modelProviders.includes("openai")))) {
 		return jsonPayload({ error: { type: "validation_error", reason: "unsupported_user_data_provider", message: "User data uploads currently support OpenAI only." } }, 400);
 	}
 	const providerResolution = isUserData ? { ok: true as const, providerId: "openai" } : resolveUploadProvider(req);

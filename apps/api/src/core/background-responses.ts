@@ -49,17 +49,30 @@ function countHostedVideos(value: unknown): number {
 	if (!value || typeof value !== "object") return 0;
 	const item = value as Record<string, unknown>;
 	if (item.type === "input_video_reference" && item.execution === "server") return 1;
+	if (typeof item.type === "string" && item.type.endsWith("_call_output")) return 0;
 	return Object.values(item).reduce<number>((sum, child) => sum + countHostedVideos(child), 0);
 }
 
-function countOpenAIInputAudio(value: unknown): number {
-	if (Array.isArray(value)) return value.reduce((sum, item) => sum + countOpenAIInputAudio(item), 0);
+function countOpenAIInputAudio(value: unknown, inlineHolders: WeakSet<object>): number {
+	if (Array.isArray(value)) return value.reduce((sum, item) => sum + countOpenAIInputAudio(item, inlineHolders), 0);
 	if (!value || typeof value !== "object") return 0;
 	const item = value as Record<string, unknown>;
-	if (item.type === "input_audio") return 1;
-	// Client-side video reads may return an audio clip in an output item.
-	if (typeof item.audio_url === "string") return 1;
-	return Object.values(item).reduce<number>((sum, child) => sum + countOpenAIInputAudio(child), 0);
+	if (item.type === "input_audio") {
+		inlineHolders.add(item);
+		return 1;
+	}
+	if (item.type === "video_read_call_output") {
+		const output = item.output;
+		if (!output || typeof output !== "object" || Array.isArray(output)) return 0;
+		const audio = (output as Record<string, unknown>).audio;
+		if (audio && typeof audio === "object" && typeof (audio as Record<string, unknown>).audio_url === "string") {
+			inlineHolders.add(audio);
+			return 1;
+		}
+		return 0;
+	}
+	if (typeof item.type === "string" && item.type.endsWith("_call_output")) return 0;
+	return Object.values(item).reduce<number>((sum, child) => sum + countOpenAIInputAudio(child, inlineHolders), 0);
 }
 
 export const RESPONSE_TERMINAL_STATUSES = ["completed", "failed", "incomplete", "cancelled"] as const;
@@ -165,12 +178,13 @@ export function estimateResponseHoldNanos(args: {
 	const outputTokenUpperBound = resolveOutputTokenUpperBound(args.body, args.routeMaxOutputTokens);
 	if (!outputTokenUpperBound) return null;
 	const openAI = args.card.provider === "openai" || args.card.provider === "openai-eu";
-	const audioTokens = openAI ? countOpenAIInputAudio(args.body.input) * OPENAI_AUDIO_MAX_BILLABLE_TOKENS : 0;
+	const inlineAudioHolders = new WeakSet<object>();
+	const audioTokens = openAI ? countOpenAIInputAudio(args.body.input, inlineAudioHolders) * OPENAI_AUDIO_MAX_BILLABLE_TOKENS : 0;
 	const videoTokens = openAI ? countHostedVideos(args.body.input) * OPENAI_VIDEO_EXAMPLE_INPUT_TOKENS : 0;
 	// Base64 expands encoded media, but its bytes are not text tokens. Count the
 	// documented maximum audio duration instead of reserving for the base64 as well.
 	const inputTokenUpperBound = estimateInputTokenUpperBound(args.body, audioTokens > 0
-		? (key, value) => key === "audio_url" && typeof value === "string" && value.startsWith("data:audio/") ? "" : value
+		? function (this: object, key, value) { return inlineAudioHolders.has(this) && key === "audio_url" && typeof value === "string" && value.startsWith("data:audio/") ? "" : value; }
 		: undefined) + audioTokens + videoTokens;
 	const { card, pricingPlan } = resolveResponsePricing({ card: args.card, completionWindow: args.completionWindow });
 	const priced = computeBill({

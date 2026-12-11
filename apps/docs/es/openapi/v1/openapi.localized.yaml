@@ -13342,9 +13342,13 @@ components:
             experimental:
               type: object
               description: Razonamiento persistente para GPT-6.3 Astra. Requiere la herramienta clock y no admite reasoning effort ni truncation.
+              additionalProperties: false
+              required:
+                - persistent
               properties:
                 persistent:
                   type: object
+                  additionalProperties: false
                   required:
                     - deadline
                   properties:
@@ -14045,7 +14049,7 @@ components:
           nullable: true
     ResponsesInputItem:
       type: object
-      description: Elemento de entrada de Responses. GPT-6.3 Astra acepta input_audio con file_id o URL de datos audio_url, e input_video_reference con execution server y file_id o execution client y video_id.
+      description: Elemento de entrada de Responses. GPT-6.3 Astra acepta input_audio con file_id o URL de datos audio_url, e input_video_reference con execution server y file_id o execution client y video_id. Una referencia de video requiere una herramienta video_read con el mismo execution.
       properties:
         type:
           type: string
@@ -14071,6 +14075,10 @@ components:
             - type: string
             - type: object
               additionalProperties: true
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
         start_seconds:
           type: number
         end_seconds:
