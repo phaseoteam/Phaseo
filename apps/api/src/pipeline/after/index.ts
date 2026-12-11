@@ -12,6 +12,7 @@ import { loadProviderPricing, calculatePricing } from "./pricing";
 import { enrichSuccessPayload, extractFinishReason, formatClientPayload } from "./payload";
 import { handleStreamResponse, handlePassthroughFallback } from "./stream";
 import { handleSpeechStreamResponse } from "./speech-stream";
+import { backgroundResponseStatus, handleBackgroundResponseSubmit } from "./background-response";
 import { alertUnexpectedZeroCostMedia } from "./media-zero-cost";
 import { handleSuccessAudit, handleFailureAudit } from "./audit";
 import { makeHeaders, createResponse } from "./http";
@@ -437,7 +438,14 @@ export async function finalizeRequest(args: {
         return await handleStreamResponse(ctx, result, card, args.timingHeader);
     }
 
-    // 3) Handle non-streaming response
+    // 3) A background Responses submission is a queued handle, not an answer: hold credit,
+    // record it for GET /v1/responses/{id}, and return it unpriced and uncached.
+    const asyncStatus = backgroundResponseStatus(ctx, result);
+    if (asyncStatus) {
+        return await handleBackgroundResponseSubmit(ctx, result, asyncStatus, args.timingHeader);
+    }
+
+    // 3b) Handle non-streaming response
     if (result.normalized && !ctx.stream) {
         return await handleNonStreamResponse(ctx, result, args.timingHeader);
     }

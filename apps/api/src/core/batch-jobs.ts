@@ -69,6 +69,10 @@ export type BatchJobMeta = {
 	submissionError?: string | null;
 	createdAt?: number;
 	providerDispatchedAtMs?: number;
+	/** The provider's own submit time for the job (its `created_at`), epoch ms. */
+	providerCreatedAtMs?: number | null;
+	/** The provider's own finish time for the job (`completed_at`, `ended_at`, `endTime`, ...), epoch ms. */
+	providerCompletedAtMs?: number | null;
 	durationMs?: number | null;
 	generationMs?: number | null;
 	otelParentContext?: {
@@ -290,6 +294,10 @@ function parseBatchMeta(value: unknown): BatchJobMeta | null {
 	if (typeof source.createdAt === "number") out.createdAt = source.createdAt;
 	if (typeof source.providerDispatchedAtMs === "number") out.providerDispatchedAtMs = source.providerDispatchedAtMs;
 	if (typeof source.provider_dispatched_at_ms === "number") out.providerDispatchedAtMs = source.provider_dispatched_at_ms;
+	if (typeof source.providerCreatedAtMs === "number") out.providerCreatedAtMs = source.providerCreatedAtMs;
+	if (typeof source.provider_created_at_ms === "number") out.providerCreatedAtMs = source.provider_created_at_ms;
+	if (typeof source.providerCompletedAtMs === "number") out.providerCompletedAtMs = source.providerCompletedAtMs;
+	if (typeof source.provider_completed_at_ms === "number") out.providerCompletedAtMs = source.provider_completed_at_ms;
 	if (typeof source.durationMs === "number") out.durationMs = source.durationMs;
 	if (typeof source.duration_ms === "number") out.durationMs = source.duration_ms;
 	if (typeof source.generationMs === "number") out.generationMs = source.generationMs;

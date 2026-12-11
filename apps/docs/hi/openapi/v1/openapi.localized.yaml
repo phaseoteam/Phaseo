@@ -818,6 +818,90 @@ paths:
                 $ref: '#/components/schemas/ResponsesResponse'
         '429':
           $ref: '#/components/responses/UpstreamRateLimited'
+  /responses/{response_id}:
+    get:
+      tags:
+        - Gateway
+      operationId: getResponse
+      summary: बैकग्राउंड जवाब प्राप्त करें
+      description: '`background: true` से बनाया गया जवाब उसकी मौजूदा स्थिति के साथ लौटाता है। कतार में या प्रगति पर रहने तक output खाली रहता है और usage null होता है; पूरा होने के बाद इसका स्वरूप सिंक्रोनस जवाब जैसा ही होता है। केवल कॉल करने वाले के वर्कस्पेस में बने बैकग्राउंड जवाब ही प्राप्त किए जा सकते हैं।'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: बैकग्राउंड जवाब बनाते समय लौटाई गई Phaseo जवाब ID।
+          schema:
+            type: string
+      responses:
+        '200':
+          description: बैकग्राउंड जवाब
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: अनधिकृत
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: आपके वर्कस्पेस में इस ID वाला कोई बैकग्राउंड जवाब नहीं है
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: प्रोवाइडर तक नहीं पहुँचा जा सका; जॉब पर कोई असर नहीं पड़ा
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /responses/{response_id}/cancel:
+    post:
+      tags:
+        - Gateway
+      operationId: cancelResponse
+      summary: बैकग्राउंड जवाब रद्द करें
+      description: '`background: true` से बनाए गए जवाब को रद्द करता है और उसे उसकी मौजूदा स्थिति के साथ लौटाता है। पहले ही पूरा हो चुका जॉब बिना बदलाव के लौटाया जाता है। जॉब रुकने से पहले हुए उपयोग का शुल्क लिया जाता है।'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: बैकग्राउंड जवाब बनाते समय लौटाई गई Phaseo जवाब ID।
+          schema:
+            type: string
+      responses:
+        '200':
+          description: बैकग्राउंड जवाब
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: अनधिकृत
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: आपके वर्कस्पेस में इस ID वाला कोई बैकग्राउंड जवाब नहीं है
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: प्रोवाइडर तक नहीं पहुँचा जा सका; जॉब पर कोई असर नहीं पड़ा
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /async/{kind}/{id}/ws:
     get:
       x-beta: true
@@ -13661,6 +13745,39 @@ components:
             - type: object
         background:
           type: boolean
+          description: 'अनुरोध को बैकग्राउंड में चलाता है: जवाब तुरंत queued स्थिति और उस जवाब ID के साथ लौटता है जिससे उसे प्राप्त या रद्द किया जाता है। stream का false होना या सेट न होना ज़रूरी है। ज़ीरो डेटा रिटेंशन माँगने वाले वर्कस्पेस के लिए उपलब्ध नहीं है।'
+        background_options:
+          type: object
+          description: OpenAI पर बैकग्राउंड अनुरोध के विकल्प। इनमें से कोई भी सेट करने पर अनुरोध केवल OpenAI को रूट होता है।
+          additionalProperties: false
+          properties:
+            completion_window:
+              type: string
+              description: OpenAI जॉब को कितनी जल्दी पूरा करने का लक्ष्य रखता है। soonest (डिफ़ॉल्ट) पर Standard कीमतें लगती हैं; 2h पर Standard से 30% और 8h पर 40% कम शुल्क लगता है, केवल openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra और openai/gpt-6-luna पर। 2h और 8h के लिए stream false, और service_tier का flex, सेट न होना, या auto, default या standard होना ज़रूरी है; background true अपने-आप माना जाता है।
+              enum:
+                - soonest
+                - 2h
+                - 8h
+            continuation_id:
+              type: string
+              minLength: 1
+              maxLength: 256
+              description: संबंधित बैकग्राउंड अनुरोधों की एक शृंखला की पहचान करता है। कतार में ऊँची प्राथमिकता के लिए फ़ॉलो-अप अनुरोधों में इसे उसी मॉडल और उसी कंप्लीशन विंडो के साथ दोबारा इस्तेमाल करें।
+        webhook:
+          type: object
+          description: बैकग्राउंड जवाब के लिए वेबहुक सूचनाएँ। background true और stream का false या सेट न होना ज़रूरी है; नहीं तो अनुरोध 400 validation_error लौटाता है।
+          required:
+            - endpoint_id
+          additionalProperties: false
+          properties:
+            endpoint_id:
+              type: string
+              description: आपके वर्कस्पेस का एक सक्रिय वेबहुक एंडपॉइंट। अज्ञात या निष्क्रिय एंडपॉइंट response_webhook_endpoint_not_found_or_inactive कारण के साथ 400 validation_error लौटाता है।
+            events:
+              type: array
+              description: 'भेजे जाने वाले इवेंट: response.status_changed, response.completed (अधूरे जवाबों के लिए भी भेजा जाता है), response.failed और response.cancelled। सामान्य job.* इवेंट और completed जैसे बिना प्रीफ़िक्स वाले चरण भी स्वीकार होते हैं। छोड़ देने पर एंडपॉइंट के सब्सक्राइब किए गए इवेंट इस्तेमाल होते हैं; नए एंडपॉइंट response.* इवेंट के लिए सब्सक्राइब नहीं होते, इसलिए उन्हें यहाँ सूचीबद्ध करें या एंडपॉइंट में जोड़ें।'
+              items:
+                type: string
         include:
           type: array
           items:
@@ -13776,6 +13893,7 @@ components:
       properties:
         id:
           type: string
+          description: Phaseo जवाब ID। बैकग्राउंड जवाब में, इसका इस्तेमाल जवाब को प्राप्त या रद्द करने के लिए करें।
         object:
           type: string
         created:
@@ -13789,12 +13907,20 @@ components:
         nativeResponseId:
           type: string
           nullable: true
+          description: इस जवाब के लिए प्रोवाइडर की अपनी ID।
+        background:
+          type: boolean
+          description: background true से बनाए गए जवाब के लिए true।
         status:
           type: string
+          description: जवाब की स्थिति। queued और in_progress केवल बैकग्राउंड जवाबों पर लागू होते हैं; जब तक किसी बैकग्राउंड जवाब की स्थिति इनमें से कोई हो, output खाली रहता है और usage null होता है। cancelled का अर्थ है कि बैकग्राउंड जवाब रद्द किया गया।
           enum:
+            - queued
+            - in_progress
             - completed
             - failed
             - incomplete
+            - cancelled
         finish_reason:
           type: string
           nullable: true
@@ -13831,7 +13957,9 @@ components:
         type:
           type: string
         usage:
-          $ref: '#/components/schemas/Usage'
+          allOf:
+            - $ref: '#/components/schemas/Usage'
+          nullable: true
     ResponsesInputItem:
       type: object
       description: Responses API का इनपुट आइटम।
@@ -27209,6 +27337,10 @@ components:
         - batch.failed
         - batch.cancelled
         - batch.expired
+        - response.status_changed
+        - response.completed
+        - response.failed
+        - response.cancelled
     WebhookEndpointInput:
       type: object
       properties:

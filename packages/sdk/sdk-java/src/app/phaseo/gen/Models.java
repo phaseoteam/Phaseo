@@ -3642,6 +3642,7 @@ public final class Models {
 
 	public static class ResponsesRequest {
 		public Boolean background;
+		public Object background_options;
 		public Object cache_control;
 		public Object debug;
 		public Boolean echo_upstream_request;
@@ -3678,9 +3679,11 @@ public final class Models {
 		public Object truncation;
 		public Boolean usage;
 		public String user;
+		public Object webhook;
 	}
 
 	public static class ResponsesResponse {
+		public Boolean background;
 		public java.util.List<Object> content;
 		public Integer cost_cents;
 		public Double cost_nanos;

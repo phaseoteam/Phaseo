@@ -198,9 +198,14 @@ export function isResponseCacheEligible(args: {
 	 * its output stays out of the gateway cache, which is outside the enclave.
 	 */
 	trustedExecution?: boolean;
+	/** A background submission: the answer is a queued handle for one job, never reusable. */
+	background?: boolean;
 }): { eligible: boolean; reason: string } {
 	if (!RESPONSE_CACHE_ELIGIBLE_ENDPOINTS.has(args.endpoint)) {
 		return { eligible: false, reason: "unsupported_endpoint" };
+	}
+	if (args.background) {
+		return { eligible: false, reason: "background_request" };
 	}
 	if (args.neverStoreContent) {
 		return { eligible: false, reason: "content_storage_disabled" };

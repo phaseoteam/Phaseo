@@ -9,6 +9,8 @@
 // 3. Support multimodal content (text, images, audio, video)
 // 4. Support reasoning/thinking (MiniMax-style interleaved thinking)
 
+import type { BackgroundOptions } from "./background-windows";
+
 // ============================================================================
 // CONTENT PRIMITIVES
 // ============================================================================
@@ -359,6 +361,8 @@ export type IRChatRequest = {
 		version?: string;
 	};
 	background?: boolean;
+	/** OpenAI Responses `background_options` (completion window, continuation ID). */
+	backgroundOptions?: BackgroundOptions;
 	serviceTier?: string;
 	geo?: IRGeoPreferences;
 	promptCacheKey?: string;
@@ -1069,6 +1073,16 @@ export type IRUsage = {
  * Complete chat response in IR format
  * Can be encoded to any protocol
  */
+/** Non-terminal states of a background Responses request (OpenAI `background: true`). */
+export type IRAsyncResponseStatus = "queued" | "in_progress";
+
+export function readAsyncResponseStatus(json: unknown): IRAsyncResponseStatus | undefined {
+	if (!json || typeof json !== "object") return undefined;
+	const record = json as Record<string, unknown>;
+	if (record.background !== true) return undefined;
+	return record.status === "queued" || record.status === "in_progress" ? record.status : undefined;
+}
+
 export type IRChatResponse = {
 	// Identifiers
 	id: string; // Gateway request ID
@@ -1086,6 +1100,12 @@ export type IRChatResponse = {
 	// Service metadata
 	serviceTier?: string; // e.g., "default", "priority"
 	systemFingerprint?: string; // Provider fingerprint
+	/**
+	 * Set when the provider accepted a background (async) Responses request and has not finished
+	 * it yet. The response has no output or usage: it is a handle the client polls with
+	 * GET /v1/responses/{id}, never an empty completed answer.
+	 */
+	asyncStatus?: IRAsyncResponseStatus;
 	// Search-native provider metadata. Kept separate from generated content so
 	// Chat clients can receive the native fields while Responses clients can
 	// also consume citation annotations on text parts.

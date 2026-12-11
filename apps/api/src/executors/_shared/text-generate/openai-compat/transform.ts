@@ -5,6 +5,7 @@
 // Transformation functions between IR and OpenAI Responses API format
 
 import type { IRChatRequest, IRChatResponse, IRMessage, IRContentPart, IRChoice, IRUsage, IRTool, IRToolResult } from "@core/ir";
+import { readAsyncResponseStatus } from "@core/ir";
 import { isIRNativeToolDefinition } from "@core/nativeTools";
 import { readGatewayStop } from "@core/finish-reason";
 import { applyResponsesRequestQuirks, applyResponsesResponseQuirks } from "./responses-quirks";
@@ -13,6 +14,7 @@ import { getProviderQuirks } from "./quirks";
 import { applyPromptCacheFieldPolicy, cacheMarkFields, promptCacheBreakpointValue } from "./prompt-cache-policy";
 import { normalizeProviderId } from "@/lib/config/providerAliases";
 import { normalizeTextProviderServiceTier } from "@providers/textProfiles";
+import { isDiscountedCompletionWindow, routeSupportsBackgroundOptions } from "@core/background-windows";
 import { imageDetailForProvider } from "./media-parts";
 import {
 	canReplayReasoning,
@@ -432,6 +434,16 @@ export function irToOpenAIResponses(
 	if (ir.serviceTier !== undefined) {
 		// The provider's own name for the tier (OpenAI, Azure and DeepInfra call standard "default").
 		request.service_tier = normalizeTextProviderServiceTier(actualProviderId ?? providerId ?? "", ir.serviceTier) ?? ir.serviceTier;
+	}
+	// Routing only sends background_options to routes that run them (see core/background-windows).
+	if (ir.backgroundOptions && routeSupportsBackgroundOptions(actualProviderId ?? providerId)) {
+		const { completionWindow, continuationId } = ir.backgroundOptions;
+		request.background_options = {
+			...(completionWindow ? { completion_window: completionWindow } : {}),
+			...(continuationId ? { continuation_id: continuationId } : {}),
+		};
+		// The discount applies only on Standard processing; "auto" could pick another tier.
+		if (isDiscountedCompletionWindow(completionWindow)) request.service_tier = "default";
 	}
 	if (ir.store !== undefined) request.store = ir.store;
 	// CreateResponse's stream_options only defines include_obfuscation. Chat's include_usage is
@@ -1067,6 +1079,10 @@ export function openAIResponsesToIR(
 		choices.push(choice);
 	}
 
+	// A background request the provider has queued or is still running: no output yet, and no
+	// finish reason (it has not finished).
+	const asyncStatus = readAsyncResponseStatus(json);
+
 	// If no choices were extracted, create a default one
 	if (choices.length === 0) {
 		choices.push({
@@ -1075,7 +1091,7 @@ export function openAIResponsesToIR(
 				role: "assistant",
 				content: [],
 			},
-			finishReason: "stop",
+			finishReason: asyncStatus ? null : "stop",
 		});
 	}
 
@@ -1097,6 +1113,7 @@ export function openAIResponsesToIR(
 		usage,
 		serviceTier: json.service_tier,
 		systemFingerprint: json.system_fingerprint,
+		...(asyncStatus ? { asyncStatus } : {}),
 	};
 }
 

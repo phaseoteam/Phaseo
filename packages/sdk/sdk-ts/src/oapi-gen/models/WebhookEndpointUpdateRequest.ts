@@ -21,6 +21,10 @@ export interface WebhookEndpointUpdateRequest {
     | "batch.failed"
     | "batch.cancelled"
     | "batch.expired"
+    | "response.status_changed"
+    | "response.completed"
+    | "response.failed"
+    | "response.cancelled"
   )[];
   name?: string;
   status?: "active" | "disabled";

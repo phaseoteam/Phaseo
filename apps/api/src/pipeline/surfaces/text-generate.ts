@@ -1286,14 +1286,58 @@ async function runTextGeneratePipelineInner(
 		// Anthropic documents max_tokens: 0 as a prompt-cache pre-warm: an empty answer is the
 		// requested result, and the cache writes it made are billed.
 		const cachePreWarm = protocol === "anthropic.messages" && ir.maxTokens === 0;
+		// A buffered background Responses request: the provider answers at once with a queued
+		// handle (no output), which the client polls with GET /v1/responses/{id}.
+		const backgroundSubmit = endpoint === "responses" && ir.background === true && !requestedStream;
+		if (backgroundSubmit && pre.ctx.zeroDataRetention === true) {
+			// OpenAI temporarily stores background responses even with store: false or ZDR.
+			const header = timing.timer.header();
+			pre.ctx.timing = timing.timer.snapshot();
+			return await handleError({
+				stage: "execute",
+				res: createJsonErrorResponse(
+					400,
+					"invalid_request",
+					"Background responses are held temporarily by the provider until they finish, so they cannot run with zero data retention. Remove background, or turn off require_zero_data_retention.",
+				),
+				endpoint,
+				ctx: pre.ctx,
+				timingHeader: header || undefined,
+				auditFailure,
+				req,
+			});
+		}
+		if (backgroundSubmit && preparedServerTools.config.enabled) {
+			// The gateway runs managed tools (phaseo:*) in a loop around the provider call. A background
+			// submission returns before the model asks for a tool, and nothing resumes that loop when
+			// the job finishes, so the caller would get the internal tool call instead of an answer.
+			const header = timing.timer.header();
+			pre.ctx.timing = timing.timer.snapshot();
+			return await handleError({
+				stage: "execute",
+				res: createJsonErrorResponse(
+					400,
+					"invalid_request",
+					"Background responses can't use Phaseo server tools yet. Remove the phaseo: tools, or remove background.",
+				),
+				endpoint,
+				ctx: pre.ctx,
+				timingHeader: header || undefined,
+				auditFailure,
+				req,
+			});
+		}
 		const irForExecution: IRChatRequest = {
 			...ir,
 			// Always use the provider's streaming transport for text generation.
 			// Buffered clients are materialized back into their requested JSON shape below.
-			stream: true,
+			// A background submission is the exception: streaming it would hold the connection
+			// until the provider finishes the whole job.
+			stream: !backgroundSubmit,
 		};
 		const responseCacheEligibility = isResponseCacheEligible({
 			endpoint,
+			background: backgroundSubmit,
 			stream: requestedStream,
 			debugEnabled: Boolean(pre.ctx.meta?.debug?.enabled),
 			hasTools: Array.isArray(pre.ctx.body?.tools) && pre.ctx.body.tools.length > 0,

@@ -60,6 +60,11 @@ pub fn cancelBatchAlias<T: Transport>(client: &Client<T>, path: &HashMap<String,
 	client.request("POST", &resolved_path, body)
 }
 
+pub fn cancelResponse<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
+	let resolved_path = format!("/responses/{}/cancel", path_segment(path.get("response_id").map(String::as_str).unwrap_or_default())?);
+	client.request("POST", &resolved_path, body)
+}
+
 pub fn cancelVideo<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
 	let resolved_path = format!("/videos/{}/cancel", path_segment(path.get("video_id").map(String::as_str).unwrap_or_default())?);
 	client.request("POST", &resolved_path, body)
@@ -652,6 +657,11 @@ pub fn getRateLimitPolicy<T: Transport>(client: &Client<T>, path: &HashMap<Strin
 
 pub fn getRateLimitTier<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
 	let resolved_path = String::from("/rate-limits/tier");
+	client.request("GET", &resolved_path, body)
+}
+
+pub fn getResponse<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
+	let resolved_path = format!("/responses/{}", path_segment(path.get("response_id").map(String::as_str).unwrap_or_default())?);
 	client.request("GET", &resolved_path, body)
 }
 

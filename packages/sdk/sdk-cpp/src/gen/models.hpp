@@ -3609,6 +3609,7 @@ struct ResponsesReasoningTextPart {
 
 struct ResponsesRequest {
 	std::optional<bool> background;
+	std::map<std::string, std::any> background_options;
 	std::map<std::string, std::any> cache_control;
 	std::map<std::string, std::any> debug;
 	std::optional<bool> echo_upstream_request;
@@ -3645,9 +3646,11 @@ struct ResponsesRequest {
 	std::any truncation;
 	std::optional<bool> usage;
 	std::string user;
+	std::map<std::string, std::any> webhook;
 };
 
 struct ResponsesResponse {
+	std::optional<bool> background;
 	std::vector<std::map<std::string, std::any>> content;
 	std::optional<int> cost_cents;
 	std::optional<double> cost_nanos;
@@ -3668,7 +3671,7 @@ struct ResponsesResponse {
 	std::any status;
 	std::string stop_reason;
 	std::string type;
-	std::map<std::string, std::any> usage;
+	std::optional<std::map<std::string, std::any>> usage;
 };
 
 struct SearchModelsToolDefinition {

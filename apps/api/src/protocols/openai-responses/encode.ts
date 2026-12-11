@@ -32,7 +32,7 @@ export type OpenAIResponsesResponse = {
 	created_at: number;
 	model: string;
 	output: OpenAIResponseOutputItem[];
-	usage?: {
+	usage?: null | {
 		input_tokens: number;
 		output_tokens: number;
 		total_tokens: number;
@@ -59,7 +59,9 @@ export type OpenAIResponsesResponse = {
 			apply_patch_requests?: number;
 		};
 	};
-	status: "completed" | "failed" | "incomplete";
+	status: "completed" | "failed" | "incomplete" | "queued" | "in_progress" | "cancelled";
+	/** Set on a background response; usage is null until it finishes. */
+	background?: boolean;
 	incomplete_details?: { reason: "max_output_tokens" | "content_filter" } | null;
 	status_details?: {
 		type: string;
@@ -98,6 +100,22 @@ export function encodeOpenAIResponsesResponse(
 	ir: IRChatResponse,
 	requestId?: string,
 ): OpenAIResponsesResponse {
+	// A background request still queued or running is a handle, not an answer: no output, no
+	// usage, and its real status (never "completed").
+	if (ir.asyncStatus) {
+		return {
+			id: requestId ?? ir.id,
+			nativeResponseId: ir.nativeId,
+			object: "response",
+			created_at: ir.created ?? Math.floor(Date.now() / 1000),
+			model: ir.model,
+			output: [],
+			usage: null,
+			...(ir.serviceTier ? { service_tier: ir.serviceTier } : {}),
+			status: ir.asyncStatus,
+			background: true,
+		} as OpenAIResponsesResponse;
+	}
 	const outputItems: OpenAIResponseOutputItem[] = [];
 
 	const origin = { provider: ir.provider, model: ir.model };

@@ -4,7 +4,9 @@
 
 import { getSupabaseAdmin } from "@/runtime/env";
 
-export type AsyncOperationKind = "video" | "batch" | "music";
+// "response": a background Responses request (OpenAI `background: true`), see core/response-finalization.
+// gateway_set_async_operation_status only takes video and batch, so response status is written with upsert.
+export type AsyncOperationKind = "video" | "batch" | "music" | "response";
 const ASYNC_OPERATION_L1_TTL_MS = 1_000;
 
 export type AsyncOperationRecord = {
@@ -31,7 +33,7 @@ export type AsyncOperationRecord = {
 
 export type PendingAsyncWebhookDelivery = {
 	workspaceId: string;
-	kind: "video" | "batch";
+	kind: "video" | "batch" | "response";
 	internalId: string;
 	deliveryKey: string;
 	eventType: string;
@@ -329,7 +331,7 @@ export async function listPendingAsyncWebhookDeliveries(limit = 100): Promise<Pe
 		.from("gateway_async_webhook_deliveries")
 		.select("workspace_id,kind,internal_id,delivery_key,event_type,phase,progress,previous_status,current_status")
 		.or(`and(status.eq.pending,next_attempt_at.lte.${new Date(now).toISOString()}),and(status.eq.claimed,claimed_at.lte.${staleBefore})`)
-		.in("kind", ["video", "batch"])
+		.in("kind", ["video", "batch", "response"])
 		.not("event_type", "is", null)
 		.neq("event_type", "")
 		.not("phase", "is", null)
@@ -338,7 +340,7 @@ export async function listPendingAsyncWebhookDeliveries(limit = 100): Promise<Pe
 		.limit(normalizedLimit);
 	if (error) throw error;
 	return (data ?? []).flatMap((row: any) => {
-		if (row.kind !== "video" && row.kind !== "batch") return [];
+		if (row.kind !== "video" && row.kind !== "batch" && row.kind !== "response") return [];
 		if (!normalizeText(row.event_type) || !normalizeText(row.phase)) return [];
 		return [{
 			workspaceId: String(row.workspace_id),

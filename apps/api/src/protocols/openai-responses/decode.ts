@@ -14,6 +14,7 @@ import type {
 	IRToolCall,
 } from "@core/ir";
 import type { ResponsesRequest } from "@core/schemas";
+import { readBackgroundOptions } from "@core/background-windows";
 import { extractToolNameOrType, isOpenAINativeWebSearchTool } from "@core/nativeTools";
 import { normalizeOpenAIContent, normalizePartCacheControl, normalizeToolResultContent } from "../shared/normalizeContent";
 import { applyToolCallSignatures, decodeResponsesReasoningItem, type ToolCallSignature } from "../shared/reasoning";
@@ -430,6 +431,7 @@ export function decodeOpenAIResponsesRequest(req: ResponsesRequest): IRChatReque
 		previousResponseId: (req as any).previous_response_id,
 		metadata,
 		background: (req as any).background,
+		backgroundOptions: readBackgroundOptions(req),
 		serviceTier: resolveTextServiceTier({
 			service_tier: (req as any).service_tier,
 		}),

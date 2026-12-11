@@ -8663,6 +8663,9 @@ public sealed class ResponsesRequest
 	[JsonPropertyName("background")]
 	public bool? Background { get; set; }
 
+	[JsonPropertyName("background_options")]
+	public Dictionary<string, object>? BackgroundOptions { get; set; }
+
 	[JsonPropertyName("cache_control")]
 	public Dictionary<string, object>? CacheControl { get; set; }
 
@@ -8771,10 +8774,16 @@ public sealed class ResponsesRequest
 	[JsonPropertyName("user")]
 	public string? User { get; set; }
 
+	[JsonPropertyName("webhook")]
+	public Dictionary<string, object>? Webhook { get; set; }
+
 }
 
 public sealed class ResponsesResponse
 {
+	[JsonPropertyName("background")]
+	public bool? Background { get; set; }
+
 	[JsonPropertyName("content")]
 	public List<Dictionary<string, object>>? Content { get; set; }
 

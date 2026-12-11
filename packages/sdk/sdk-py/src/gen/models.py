@@ -3213,6 +3213,7 @@ class ResponsesReasoningTextPart(TypedDict):
 
 class ResponsesRequest(TypedDict):
 	background: NotRequired[bool]
+	background_options: NotRequired[Dict[str, Any]]
 	cache_control: NotRequired[CacheControl]
 	debug: NotRequired[DebugOptions]
 	echo_upstream_request: NotRequired[bool]
@@ -3249,8 +3250,10 @@ class ResponsesRequest(TypedDict):
 	truncation: NotRequired[Literal["auto", "disabled"]]
 	usage: NotRequired[bool]
 	user: NotRequired[str]
+	webhook: NotRequired[Dict[str, Any]]
 
 class ResponsesResponse(TypedDict):
+	background: NotRequired[bool]
 	content: NotRequired[List[Dict[str, Any]]]
 	cost_cents: NotRequired[int]
 	cost_nanos: NotRequired[float]
@@ -3268,10 +3271,10 @@ class ResponsesResponse(TypedDict):
 	provider: NotRequired[str]
 	provider_id: NotRequired[str]
 	role: NotRequired[str]
-	status: NotRequired[Literal["completed", "failed", "incomplete"]]
+	status: NotRequired[Literal["queued", "in_progress", "completed", "failed", "incomplete", "cancelled"]]
 	stop_reason: NotRequired[str]
 	type: NotRequired[str]
-	usage: NotRequired[Usage]
+	usage: NotRequired[Optional[Usage]]
 
 class SearchModelsToolDefinition(TypedDict):
 	parameters: NotRequired[Dict[str, Any]]
@@ -3753,7 +3756,7 @@ class WebhookEndpoint(TypedDict):
 	createdAt: NotRequired[Optional[str]]
 	createdBy: NotRequired[Optional[str]]
 	deletedAt: NotRequired[Optional[str]]
-	events: List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired"]]
+	events: List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired", "response.status_changed", "response.completed", "response.failed", "response.cancelled"]]
 	hasSecret: bool
 	id: str
 	name: str
@@ -3763,7 +3766,7 @@ class WebhookEndpoint(TypedDict):
 	workspaceId: str
 
 class WebhookEndpointCreateRequest(TypedDict):
-	events: NotRequired[List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired"]]]
+	events: NotRequired[List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired", "response.status_changed", "response.completed", "response.failed", "response.cancelled"]]]
 	name: NotRequired[str]
 	url: str
 
@@ -3772,10 +3775,10 @@ class WebhookEndpointDeleteResponse(TypedDict):
 	id: str
 	object: Literal["webhook_endpoint"]
 
-WebhookEndpointEvent = Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired"]
+WebhookEndpointEvent = Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired", "response.status_changed", "response.completed", "response.failed", "response.cancelled"]
 
 class WebhookEndpointInput(TypedDict):
-	events: NotRequired[List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired"]]]
+	events: NotRequired[List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired", "response.status_changed", "response.completed", "response.failed", "response.cancelled"]]]
 	name: NotRequired[str]
 	url: NotRequired[str]
 
@@ -3805,7 +3808,7 @@ class WebhookEndpointTestResponse(TypedDict):
 	status_code: Optional[int]
 
 class WebhookEndpointUpdateRequest(TypedDict):
-	events: NotRequired[List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired"]]]
+	events: NotRequired[List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired", "response.status_changed", "response.completed", "response.failed", "response.cancelled"]]]
 	name: NotRequired[str]
 	status: NotRequired[Literal["active", "disabled"]]
 	url: NotRequired[str]

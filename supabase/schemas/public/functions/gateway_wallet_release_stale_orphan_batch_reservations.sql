@@ -14,6 +14,9 @@ begin
   -- Batch holds with no batch operation, and video holds at least a day old whose video
   -- operation is missing, failed or cancelled, or completed and already billed. A video still
   -- queued or running, or completed but not billed, keeps its hold for billing to settle.
+  -- Background response holds at least three days old with no unbilled response operation (the
+  -- response reconciler cancels a job 48 hours after submission and bills it, so a hold this old
+  -- with nothing left to bill is orphaned).
   for v_reservation in
     select reservation.*
     from public.gateway_wallet_reservations reservation
@@ -49,6 +52,19 @@ begin
                 or (operation.status = 'completed' and operation.billed_at is not null)
               )
           ))
+        or (reservation.reservation_id like 'response_hold:%'
+          and reservation.created_at < now() - make_interval(secs => greatest(259200, p_older_than_seconds))
+          and not exists (
+            select 1
+            from public.gateway_async_operations operation
+            where operation.workspace_id = reservation.workspace_id
+              and operation.kind = 'response'
+              and (
+                operation.internal_id = reservation.hold_ref_id
+                or operation.meta ->> 'reservationId' = reservation.reservation_id
+              )
+              and operation.billed_at is null
+          ))
       )
     order by reservation.created_at asc
     for update skip locked
@@ -63,8 +79,10 @@ begin
     if found then
       update public.gateway_wallet_reservations
       set status = 'released',
-          release_ref_id = case when v_reservation.reservation_id like 'video_hold:%'
-            then 'stale_orphan_video_reaper' else 'stale_orphan_batch_reaper' end,
+          release_ref_id = case
+            when v_reservation.reservation_id like 'video_hold:%' then 'stale_orphan_video_reaper'
+            when v_reservation.reservation_id like 'response_hold:%' then 'stale_orphan_response_reaper'
+            else 'stale_orphan_batch_reaper' end,
           released_at = now(),
           updated_at = now()
       where workspace_id = v_reservation.workspace_id

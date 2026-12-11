@@ -3610,6 +3610,7 @@ pub struct ResponsesReasoningTextPart {
 
 pub struct ResponsesRequest {
 	pub background: Option<bool>,
+	pub background_options: Option<HashMap<String, String>>,
 	pub cache_control: Option<HashMap<String, String>>,
 	pub debug: Option<HashMap<String, String>>,
 	pub echo_upstream_request: Option<bool>,
@@ -3646,9 +3647,11 @@ pub struct ResponsesRequest {
 	pub truncation: Option<String>,
 	pub usage: Option<bool>,
 	pub user: Option<String>,
+	pub webhook: Option<HashMap<String, String>>,
 }
 
 pub struct ResponsesResponse {
+	pub background: Option<bool>,
 	pub content: Option<Vec<HashMap<String, String>>>,
 	pub cost_cents: Option<i64>,
 	pub cost_nanos: Option<f64>,
@@ -3669,7 +3672,7 @@ pub struct ResponsesResponse {
 	pub status: Option<String>,
 	pub stop_reason: Option<String>,
 	pub r#type: Option<String>,
-	pub usage: Option<HashMap<String, String>>,
+	pub usage: Option<Option<HashMap<String, String>>>,
 }
 
 pub struct SearchModelsToolDefinition {

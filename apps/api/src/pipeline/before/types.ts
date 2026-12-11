@@ -505,7 +505,8 @@ export type ProviderEnablementDiagnostics = {
             | "adapter_missing"
             | "pricing_missing"
             | "service_tier_unsupported"
-            | "hosted_tool_unsupported";
+            | "hosted_tool_unsupported"
+            | "background_window_unsupported";
     }>;
 };
 

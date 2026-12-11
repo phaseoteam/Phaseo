@@ -12,6 +12,7 @@ export type BatchCredentialContext = {
 };
 import { openAICompatHeaders, openAICompatUrl, resolveOpenAICompatKey } from "@providers/openai-compatible/config";
 import { saveBatchFileMeta, type BatchJobMeta } from "@core/batch-jobs";
+import { readUpstreamJobTimes } from "@core/async-job-facts";
 
 export const OPENAI_BATCH_PROVIDER_ID = "openai";
 export const ANTHROPIC_BATCH_PROVIDER_ID = "anthropic";
@@ -462,8 +463,12 @@ export function normalizeProviderBatchPayload(providerId: string, payload: any):
 export function batchMetaFromProviderPayload(payload: any, base: BatchJobMeta): BatchJobMeta {
 	const id = batchText(payload?.id);
 	const nativeId = batchText(payload?.native_batch_id) ?? id;
+	// The provider's own submit and finish times, for time-to-result facts (core/async-job-facts).
+	const upstreamTimes = readUpstreamJobTimes(base.provider, payload);
 	return {
 		...base,
+		providerCreatedAtMs: upstreamTimes.startedAtMs ?? base.providerCreatedAtMs ?? null,
+		providerCompletedAtMs: upstreamTimes.completedAtMs ?? base.providerCompletedAtMs ?? null,
 		status: batchText(payload?.status) ?? base.status ?? null,
 		model: base.provider === "google-vertex" ? base.model : batchText(payload?.model) ?? base.model ?? null,
 		nativeBatchId: nativeId ?? base.nativeBatchId ?? null,

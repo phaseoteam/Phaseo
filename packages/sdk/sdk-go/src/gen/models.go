@@ -5225,6 +5225,7 @@ type ResponsesReasoningTextPart struct {
 
 type ResponsesRequest struct {
 	Background *bool `json:"background,omitempty"`
+	BackgroundOptions *map[string]interface{} `json:"background_options,omitempty"`
 	CacheControl *map[string]interface{} `json:"cache_control,omitempty"`
 	Debug *map[string]interface{} `json:"debug,omitempty"`
 	EchoUpstreamRequest *bool `json:"echo_upstream_request,omitempty"`
@@ -5261,9 +5262,11 @@ type ResponsesRequest struct {
 	Truncation *string `json:"truncation,omitempty"`
 	Usage *bool `json:"usage,omitempty"`
 	User *string `json:"user,omitempty"`
+	Webhook *map[string]interface{} `json:"webhook,omitempty"`
 }
 
 type ResponsesResponse struct {
+	Background *bool `json:"background,omitempty"`
 	Content *[]map[string]interface{} `json:"content,omitempty"`
 	CostCents *int `json:"cost_cents,omitempty"`
 	CostNanos *float64 `json:"cost_nanos,omitempty"`
@@ -5907,6 +5910,10 @@ const (
 	WebhookEndpointEventBatchFailed WebhookEndpointEvent = "batch.failed"
 	WebhookEndpointEventBatchCancelled WebhookEndpointEvent = "batch.cancelled"
 	WebhookEndpointEventBatchExpired WebhookEndpointEvent = "batch.expired"
+	WebhookEndpointEventResponseStatusChanged WebhookEndpointEvent = "response.status_changed"
+	WebhookEndpointEventResponseCompleted WebhookEndpointEvent = "response.completed"
+	WebhookEndpointEventResponseFailed WebhookEndpointEvent = "response.failed"
+	WebhookEndpointEventResponseCancelled WebhookEndpointEvent = "response.cancelled"
 )
 
 

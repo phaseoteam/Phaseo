@@ -6336,6 +6336,8 @@ class ResponsesRequest
 	/** @var bool|null */
 	public $background;
 	/** @var array<string, mixed>|null */
+	public $background_options;
+	/** @var array<string, mixed>|null */
 	public $cache_control;
 	/** @var array<string, mixed>|null */
 	public $debug;
@@ -6407,10 +6409,14 @@ class ResponsesRequest
 	public $usage;
 	/** @var string|null */
 	public $user;
+	/** @var array<string, mixed>|null */
+	public $webhook;
 }
 
 class ResponsesResponse
 {
+	/** @var bool|null */
+	public $background;
 	/** @var array|null */
 	public $content;
 	/** @var int|null */

@@ -818,6 +818,90 @@ paths:
                 $ref: '#/components/schemas/ResponsesResponse'
         '429':
           $ref: '#/components/responses/UpstreamRateLimited'
+  /responses/{response_id}:
+    get:
+      tags:
+        - Gateway
+      operationId: getResponse
+      summary: Obtener una respuesta en segundo plano
+      description: 'Devuelve una respuesta creada con `background: true`, con su estado actual. Mientras está en cola o en curso, output está vacío y usage es null; al terminar tiene la misma forma que una respuesta síncrona. Solo se pueden obtener las respuestas en segundo plano creadas en el espacio de trabajo de quien llama.'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: El ID de respuesta de Phaseo devuelto al crear la respuesta en segundo plano.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Respuesta en segundo plano
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: No autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No hay ninguna respuesta en segundo plano con este ID en tu espacio de trabajo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: No se pudo contactar con el proveedor; el trabajo no se ve afectado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /responses/{response_id}/cancel:
+    post:
+      tags:
+        - Gateway
+      operationId: cancelResponse
+      summary: Cancelar una respuesta en segundo plano
+      description: 'Cancela una respuesta creada con `background: true` y la devuelve con su estado actual. Un trabajo que ya terminó se devuelve sin cambios. Se cobra el uso anterior a la detención del trabajo.'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: El ID de respuesta de Phaseo devuelto al crear la respuesta en segundo plano.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Respuesta en segundo plano
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: No autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No hay ninguna respuesta en segundo plano con este ID en tu espacio de trabajo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: No se pudo contactar con el proveedor; el trabajo no se ve afectado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /async/{kind}/{id}/ws:
     get:
       x-beta: true
@@ -13661,6 +13745,39 @@ components:
             - type: object
         background:
           type: boolean
+          description: 'Ejecuta la solicitud en segundo plano: la respuesta llega de inmediato con el estado queued y el ID de respuesta que sirve para obtenerla o cancelarla. Requiere que stream sea false o no esté definido. No está disponible para espacios de trabajo que exigen cero retención de datos.'
+        background_options:
+          type: object
+          description: Opciones para una solicitud en segundo plano en OpenAI. Si defines cualquiera de ellas, la solicitud se enruta solo a OpenAI.
+          additionalProperties: false
+          properties:
+            completion_window:
+              type: string
+              description: En cuánto tiempo pretende OpenAI terminar el trabajo. soonest (el valor predeterminado) se cobra a precios Standard; 2h se cobra un 30 % y 8h un 40 % por debajo de Standard, solo en openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra y openai/gpt-6-luna. 2h y 8h requieren stream false y service_tier flex, sin definir, auto, default o standard; background true se aplica implícitamente.
+              enum:
+                - soonest
+                - 2h
+                - 8h
+            continuation_id:
+              type: string
+              minLength: 1
+              maxLength: 256
+              description: Identifica una serie de solicitudes en segundo plano relacionadas. Reutilízalo, con el mismo modelo y la misma ventana de finalización, en las solicitudes de seguimiento para obtener mayor prioridad en la cola.
+        webhook:
+          type: object
+          description: Notificaciones por webhook para una respuesta en segundo plano. Requiere background true y stream en false o sin definir; si no, la solicitud devuelve 400 validation_error.
+          required:
+            - endpoint_id
+          additionalProperties: false
+          properties:
+            endpoint_id:
+              type: string
+              description: Un endpoint de webhook activo de tu espacio de trabajo. Un endpoint desconocido o inactivo devuelve 400 validation_error con el motivo response_webhook_endpoint_not_found_or_inactive.
+            events:
+              type: array
+              description: 'Eventos que se envían: response.status_changed, response.completed (también para respuestas incompletas), response.failed y response.cancelled. También se aceptan eventos genéricos job.* y fases sin prefijo como completed. Si se omite, se usan los eventos a los que está suscrito el endpoint; los endpoints nuevos no están suscritos a los eventos response.*, así que indícalos aquí o añádelos al endpoint.'
+              items:
+                type: string
         include:
           type: array
           items:
@@ -13776,6 +13893,7 @@ components:
       properties:
         id:
           type: string
+          description: El ID de respuesta de Phaseo. En una respuesta en segundo plano, úsalo para obtenerla o cancelarla.
         object:
           type: string
         created:
@@ -13789,12 +13907,20 @@ components:
         nativeResponseId:
           type: string
           nullable: true
+          description: El ID propio del proveedor para esta respuesta.
+        background:
+          type: boolean
+          description: true para una respuesta creada con background true.
         status:
           type: string
+          description: Estado de la respuesta. queued e in_progress solo se aplican a respuestas en segundo plano; mientras una respuesta en segundo plano tiene uno de ellos, output está vacío y usage es null. cancelled indica que se canceló una respuesta en segundo plano.
           enum:
+            - queued
+            - in_progress
             - completed
             - failed
             - incomplete
+            - cancelled
         finish_reason:
           type: string
           nullable: true
@@ -13831,7 +13957,9 @@ components:
         type:
           type: string
         usage:
-          $ref: '#/components/schemas/Usage'
+          allOf:
+            - $ref: '#/components/schemas/Usage'
+          nullable: true
     ResponsesInputItem:
       type: object
       description: Elemento de entrada de Responses API.
@@ -27209,6 +27337,10 @@ components:
         - batch.failed
         - batch.cancelled
         - batch.expired
+        - response.status_changed
+        - response.completed
+        - response.failed
+        - response.cancelled
     WebhookEndpointInput:
       type: object
       properties:

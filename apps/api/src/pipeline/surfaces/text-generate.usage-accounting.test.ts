@@ -460,3 +460,24 @@ describe("a streamed server-tool request is charged for completed rounds as it g
 async function drainBackgroundWhilePending() {
 	for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve));
 }
+
+describe("a background Responses request with a Phaseo server tool", () => {
+	it("is refused before anything is sent, because nothing would run the tool when the job finishes", async () => {
+		const body = { model: MAIN, input: "What time is it?", background: true, tools: [{ type: "phaseo:datetime" }] };
+		const args = request();
+		args.pre.ctx.endpoint = "responses";
+		args.pre.ctx.protocol = "openai.responses";
+		args.pre.ctx.rawBody = structuredClone(body);
+		args.pre.ctx.body = structuredClone(body);
+		const response = await runTextGeneratePipeline({
+			...args,
+			req: new Request("https://example.com/v1/responses", { method: "POST" }),
+			endpoint: "responses" as const,
+		});
+		expect(response.status).toBe(400);
+		expect(JSON.parse(await response.text()).error.message).toContain("can't use Phaseo server tools");
+		expect(mocks.doRequestWithIR).not.toHaveBeenCalled();
+		await drainBackground();
+		expect(db.debits).toEqual([]);
+	});
+});

@@ -128,7 +128,7 @@ function buildResponsesPayload(ctx: PipelineContext, result: RequestResult): Any
         ? Math.floor(ctx.meta.startedAtMs / 1000)
         : Math.floor(Date.now() / 1000);
     const now = Math.floor(Date.now() / 1000);
-    const status = raw?.status ?? deriveResponsesStatus(ir);
+    const status = ir?.asyncStatus ?? raw?.status ?? deriveResponsesStatus(ir);
     const rawUsage = raw?.usage && typeof raw.usage === "object" ? raw.usage : undefined;
     const irUsage = ir?.usage ? encodeResponsesUsage(ir.usage) : undefined;
     // IR usage is authoritative for canonical token mapping.
@@ -242,6 +242,7 @@ function resolveClientModel(
 }
 
 function deriveResponsesStatus(ir?: IRChatResponse) {
+    if (ir?.asyncStatus) return ir.asyncStatus;
     const mainChoice = ir?.choices?.[0];
     if (!mainChoice) return "completed";
     if (mainChoice.finishReason === "error") return "failed";
