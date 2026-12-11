@@ -960,7 +960,7 @@ try {
     assert.equal(Number(reserved_nanos), 30 * DOLLAR);
   });
 
-  // Background responses (20261211113100): a response_hold counts like a video hold. It counts against
+  // Background responses (20261211111100): a response_hold counts like a video hold. It counts against
   // its key's limits and budgets until settled, creates no batch placeholder rows, and is then counted
   // through its request row (its async_job_charge debit is not in private.unbilled_spend).
   const WS_RESP = id('1', 17);

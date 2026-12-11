@@ -44,7 +44,7 @@ async function run(db, kind, statuses, meta = '{"webhook":{"endpointId":"we_1","
 }
 
 for (const source of [
-  '../migrations/20261211113200_response_webhook_outbox.sql',
+  '../migrations/20261211111200_response_webhook_outbox.sql',
   '../schemas/public/functions/gateway_async_operation_video_webhook_outbox.sql',
 ]) {
   {

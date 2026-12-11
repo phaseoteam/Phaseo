@@ -88,7 +88,7 @@ try {
     const carrier = path === 'private/functions/unbilled_spend.sql'
       ? await readFile(new URL('../migrations/20261111145919_bound_spend_warning_sweep_work.sql', import.meta.url), 'utf8')
       : path === 'private/functions/budget_spend_items.sql'
-      ? await readFile(new URL('../migrations/20261211113100_response_holds_count_against_key_limits.sql', import.meta.url), 'utf8')
+      ? await readFile(new URL('../migrations/20261211111100_response_holds_count_against_key_limits.sql', import.meta.url), 'utf8')
       : path === 'private/functions/key_spend_items.sql'
       ? await readFile(new URL('../migrations/20261110182228_realtime_spend_counts_at_debit_time.sql', import.meta.url), 'utf8')
       : usageMigration;

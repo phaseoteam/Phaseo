@@ -186,7 +186,7 @@ export type ResponseHoldResult = {
  * Holds the upper-bound cost of a background response. Like a video hold, it carries the request
  * key (one request), so the key's spend and request limits and key/department budgets count it
  * until it settles; the wallet RPCs treat `response_hold:` like `video_hold:` and create no batch
- * placeholder rows for it (migration 20261211113100). An OAuth access token has no key row, so
+ * placeholder rows for it (migration 20261211111100). An OAuth access token has no key row, so
  * its hold is workspace-level.
  */
 export async function reserveBackgroundResponseCredits(args: {
