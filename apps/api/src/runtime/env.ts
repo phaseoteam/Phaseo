@@ -5,6 +5,7 @@
 // apps/api/src/runtime/env.ts
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createClient, type GatewaySupabaseClient } from "./supabase-client";
+import { createEgressMeter } from "./egress-meter";
 import type { ResponseCacheStore } from "@/core/response-cache";
 
 import { BINDING_KEYS } from "./env.binding-keys";
@@ -72,7 +73,12 @@ export function configureRuntime(env: GatewayBindings) {
     const bindings = snapshotBindings(env);
     lastBindingsSnapshot = bindings;
 
-    const globalFetch: typeof fetch = (input, init) => fetch(input, init);
+    // Counts Supabase response bytes (private.supabase_egress_meter) to find egress drivers.
+    const globalFetch: typeof fetch = async (input, init) => {
+        const response = await egressMeter.fetch(input, init);
+        flushSupabaseEgress(bindings.SUPABASE_URL, bindings.SUPABASE_SERVICE_ROLE_KEY);
+        return response;
+    };
 
     const reusable = cachedSupabase?.url === bindings.SUPABASE_URL && cachedSupabase.key === bindings.SUPABASE_SERVICE_ROLE_KEY;
     const supabaseAdmin = reusable ? cachedSupabase!.client : createClient(bindings.SUPABASE_URL, bindings.SUPABASE_SERVICE_ROLE_KEY, {
@@ -84,6 +90,23 @@ export function configureRuntime(env: GatewayBindings) {
     cachedSupabase = { url: bindings.SUPABASE_URL, key: bindings.SUPABASE_SERVICE_ROLE_KEY, client: supabaseAdmin };
 
     runtimeState = { bindings, cache: bindings.GATEWAY_CACHE, supabase: supabaseAdmin };
+}
+
+const egressMeter = createEgressMeter(() => "gateway");
+
+/** Writes this isolate's egress totals about once a minute, in the background; never throws. */
+function flushSupabaseEgress(url: string, serviceKey: string) {
+    const rows = egressMeter.takeIfDue();
+    if (!rows || !url || !serviceKey) return;
+    const write = fetch(new URL("rest/v1/rpc/record_supabase_egress", url.endsWith("/") ? url : `${url}/`), {
+        method: "POST",
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_worker: "gateway", p_rows: rows }),
+    }).then(async (response) => {
+        if (!response.ok) console.warn("gateway_egress_meter_flush_failed", response.status);
+        await response.body?.cancel();
+    });
+    captureBackgroundDispatcher()(write);
 }
 
 export function clearRuntime() {

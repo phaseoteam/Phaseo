@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { platformObservability } from "@/observability";
 import { refuseOAuthClientWrites } from "@/auth/oauthClientWrites";
 import { WorkspaceRestrictedError, workspaceRestrictedResponse, WorkspaceStatusUnavailableError, workspaceStatusUnavailableResponse } from "@/auth/restrictedWorkspace";
+import { flushSupabaseEgress, runWithEgressRoute } from "@/data/supabase";
 import type { Env } from "@/env";
 import { accountRouter } from "@/routes/account";
 import { internalRouter } from "@/routes/internal";
@@ -19,6 +20,12 @@ import { handleConnectChargesScheduledEvent } from "@/scheduled/connect-charges"
 const app = new Hono<{ Bindings: Env }>();
 
 app.use("*", platformObservability);
+// Counts Supabase response bytes per route (private.supabase_egress_meter) to find egress drivers.
+app.use("*", async (c, next) => {
+	const handler = [...c.req.matchedRoutes].reverse().find((route) => route.method !== "ALL");
+	await runWithEgressRoute(`${c.req.method} ${handler?.path ?? "(unmatched)"}`, next);
+	try { c.executionCtx.waitUntil(flushSupabaseEgress(c.env)); } catch { /* no execution context in tests */ }
+});
 // Before every route: an OAuth client's token may write only what oauthClientWrites allows.
 app.use("/api/*", refuseOAuthClientWrites);
 
@@ -44,10 +51,11 @@ app.onError((error, c) => {
 
 export default Object.assign(app, {
 	async scheduled(event: ScheduledController, env: Env, executionCtx: ExecutionContext): Promise<void> {
-		await Promise.all([
+		await runWithEgressRoute(`scheduled ${event.cron}`, () => Promise.all([
 			handleProviderCatalogScheduledEvent(event, env, executionCtx),
 			handleSlackAgentChargesScheduledEvent(event, env),
 			handleConnectChargesScheduledEvent(event, env),
-		]);
+		]));
+		executionCtx.waitUntil(flushSupabaseEgress(env));
 	},
 });
