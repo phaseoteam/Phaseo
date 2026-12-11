@@ -167,6 +167,13 @@ describe("finalizeBackgroundResponse", () => {
 		expect(upsertAsyncOperationMock).toHaveBeenLastCalledWith(expect.objectContaining({ meta: expect.objectContaining({ pricingPlan: "standard" }) }));
 	});
 
+	it("settles the full reported usage when it exceeds the estimated hold", async () => {
+		getAsyncOperationMock.mockResolvedValue(record({ completionWindow: null, reservedNanos: 1_000_000 }));
+		const result = await finalizeBackgroundResponse({ workspaceId: "ws_1", responseId: "req_bg", upstream: completed("default") });
+		expect(result).toMatchObject({ charged: true, costNanos: standardNanos, reason: "captured" });
+		expect(settleWalletReservationMock).toHaveBeenCalledWith(expect.objectContaining({ actualNanos: standardNanos }));
+	});
+
 	it("bills a 2h job at 0.7x", async () => {
 		getAsyncOperationMock.mockResolvedValue(record({ completionWindow: "2h" }));
 		const result = await finalizeBackgroundResponse({ workspaceId: "ws_1", responseId: "req_bg", upstream: completed("default") });

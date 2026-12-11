@@ -588,6 +588,14 @@ function deleteSpendRule(Client $client, ?array $path = null, ?array $query = nu
 	return $client->request("DELETE", $resolvedPath, $query, $headers, $body);
 }
 
+function deleteUserDataFile(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	if (in_array((string)($path["file_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
+	$resolvedPath = "/files/" . rawurlencode((string)($path["file_id"] ?? ""));
+	return $client->request("DELETE", $resolvedPath, $query, $headers, $body);
+}
+
 function deleteVideo(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
 {
 	$path = $path ?? [];

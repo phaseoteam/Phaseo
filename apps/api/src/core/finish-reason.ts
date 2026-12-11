@@ -68,6 +68,8 @@ export function normalizeFinishReason(raw: string | null | undefined): Normalize
 		case "max_output_tokens":
 		case "model_context_window_exceeded":
 			return { finishReason: "length" };
+		case "reasoning_deadline_exceeded":
+			return { finishReason: "length", finishDetail: "reasoning_deadline_exceeded" };
 		case "tool_calls":
 		case "tool_use":
 		case "function_call":
@@ -111,10 +113,13 @@ export function anthropicStopReasonFor(
 }
 
 /** The Responses `status` and `incomplete_details` for an IR finish. */
-export function responsesStatusFor(finishReason: IRChoice["finishReason"] | undefined): {
+export function responsesStatusFor(finishReason: IRChoice["finishReason"] | undefined, finishDetail?: IRChoice["finishDetail"]): {
 	status: "completed" | "incomplete" | "failed";
-	incompleteDetails?: { reason: "max_output_tokens" | "content_filter" };
+	incompleteDetails?: { reason: "max_output_tokens" | "content_filter" | "reasoning_deadline_exceeded" };
 } {
+	if (finishReason === "length" && finishDetail === "reasoning_deadline_exceeded") {
+		return { status: "incomplete", incompleteDetails: { reason: "reasoning_deadline_exceeded" } };
+	}
 	switch (finishReason) {
 		case "length":
 			return { status: "incomplete", incompleteDetails: { reason: "max_output_tokens" } };
@@ -144,7 +149,7 @@ export function gatewayStopEntry(
 	detail: IRChoice["finishDetail"] | null | undefined,
 	sequence?: string | null,
 ): Record<string, GatewayStop> {
-	if (!detail) return {};
+	if (!detail || detail === "reasoning_deadline_exceeded") return {};
 	return {
 		[GATEWAY_STOP_KEY]: {
 			reason: detail,

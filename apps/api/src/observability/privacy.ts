@@ -167,7 +167,12 @@ function sanitizeInternal(value: unknown, depth: number): unknown {
 	if (depth > MAX_DEPTH) return "[truncated depth]";
 
 	if (value == null) return value;
-	if (typeof value === "string") return truncateString(value);
+	if (typeof value === "string") {
+		// Responses video tool results contain media inside nested output objects
+		// rather than a message content field. Never log the inline media bytes.
+		if (/^data:(?:audio|video|image)\//i.test(value)) return redactedMarker(value);
+		return truncateString(value);
+	}
 	if (typeof value !== "object") return value;
 
 	if (Array.isArray(value)) {

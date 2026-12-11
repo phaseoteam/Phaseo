@@ -405,6 +405,11 @@ public final class Operations {
 		return client.request("DELETE", resolvedPath, query, headers, body);
 	}
 
+	public static Object deleteUserDataFile(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+		String resolvedPath = "/files/" + pathSegment(path != null && path.containsKey("file_id") ? path.get("file_id") : "");
+		return client.request("DELETE", resolvedPath, query, headers, body);
+	}
+
 	public static Object deleteVideo(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/videos/" + pathSegment(path != null && path.containsKey("video_id") ? path.get("video_id") : "");
 		return client.request("DELETE", resolvedPath, query, headers, body);

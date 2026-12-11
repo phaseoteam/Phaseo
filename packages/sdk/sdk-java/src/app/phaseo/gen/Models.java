@@ -2816,6 +2816,10 @@ public final class Models {
 	public static class OcrResponse {
 	}
 
+	public static class OpenAIClockToolDefinition {
+		public Object type;
+	}
+
 	public static class OpenAIDecisionChoiceQuestion {
 		public java.util.List<Object> choices;
 		public String instructions;
@@ -2871,6 +2875,11 @@ public final class Models {
 		public Integer max_tokens;
 		public Object mode;
 		public Object summary;
+	}
+
+	public static class OpenAIVideoReadToolDefinition {
+		public Object execution;
+		public Object type;
 	}
 
 	public static class OpenAIWebSearchToolDefinition {
@@ -3584,14 +3593,29 @@ public final class Models {
 	}
 
 	public static class ResponsesInputItem {
+		public String audio_url;
+		public String call_id;
+		public Double compression;
 		public Object content;
+		public String current_time;
+		public String deadline;
 		public String encrypted_content;
+		public Double end_seconds;
+		public Object execution;
+		public String file_id;
 		public Object format;
+		public Object frames;
 		public String id;
+		public java.util.List<String> modalities;
+		public Object output;
+		public String reason;
 		public Object role;
 		public String signature;
+		public Double start_seconds;
+		public String status;
 		public java.util.List<Object> summary;
 		public String type;
+		public String video_id;
 	}
 
 	public static class ResponsesOutputAudioPart {
@@ -3615,19 +3639,40 @@ public final class Models {
 	public static class ResponsesOutputItem {
 		public String arguments;
 		public String call_id;
+		public Double compression;
 		public java.util.List<Object> content;
+		public String current_time;
+		public String deadline;
 		public String encrypted_content;
+		public Double end_seconds;
+		public Object execution;
+		public Object frames;
 		public String id;
+		public java.util.List<String> modalities;
 		public String name;
+		public Object output;
+		public String reason;
 		public String role;
+		public Double start_seconds;
+		public String status;
 		public java.util.List<Object> summary;
 		public String type;
+		public String video_id;
 	}
 
 	public static class ResponsesOutputTextPart {
 		public java.util.List<Object> annotations;
 		public String text;
 		public Object type;
+	}
+
+	public static class ResponsesReasoningConfig {
+		public Object effort;
+		public Boolean enabled;
+		public Object experimental;
+		public Integer max_tokens;
+		public Object mode;
+		public Object summary;
 	}
 
 	public static class ResponsesReasoningSummaryPart {
@@ -3691,6 +3736,7 @@ public final class Models {
 		public String currency;
 		public String finish_reason;
 		public String id;
+		public Object incomplete_details;
 		public Object meta;
 		public String model;
 		public String nativeResponseId;
@@ -3705,6 +3751,9 @@ public final class Models {
 		public String stop_reason;
 		public String type;
 		public Object usage;
+	}
+
+	public static class ResponsesTool {
 	}
 
 	public static class SearchModelsToolDefinition {

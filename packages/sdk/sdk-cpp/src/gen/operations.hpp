@@ -410,6 +410,11 @@ inline Response DeleteSpendRule(Client& client, const std::map<std::string, std:
 	return client.request("DELETE", resolved_path, body);
 }
 
+inline Response DeleteUserDataFile(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
+	const std::string resolved_path = "/files/" + path_segment(path.count("file_id") ? path.at("file_id") : std::string{});
+	return client.request("DELETE", resolved_path, body);
+}
+
 inline Response DeleteVideo(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
 	const std::string resolved_path = "/videos/" + path_segment(path.count("video_id") ? path.at("video_id") : std::string{});
 	return client.request("DELETE", resolved_path, body);

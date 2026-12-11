@@ -122,7 +122,7 @@ def test_submission_error_is_not_retried(client, monkeypatch):
 
 
 def test_music_retrieval_uses_generated_operation_and_escapes_id(client, monkeypatch):
-    retrieve = Mock(return_value={"id": "a/b", "status": "completed"})
-    monkeypatch.setattr(ops, "getMusicGeneration", retrieve)
+    request = Mock(return_value={"id": "a/b", "status": "completed"})
+    monkeypatch.setattr(client._client, "request", request)
     client.music.retrieve("a/b")
-    assert retrieve.call_args.kwargs["path"] == {"music_id": "a%2Fb"}
+    assert request.call_args.args[:2] == ("GET", "/music/generate/a%2Fb")

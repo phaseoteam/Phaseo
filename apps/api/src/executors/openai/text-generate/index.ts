@@ -26,6 +26,7 @@ import {
 } from "@providers/openai-compatible/config";
 import { upstreamTestHeaders } from "@providers/shared/testing";
 import { canReplayReasoning } from "@core/reasoning-state";
+import { getBatchFileMeta } from "@core/batch-jobs";
 
 type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -543,6 +544,12 @@ function normalizeOpenAIReasoning(
 	if (!reasoning) return undefined;
 	const normalized: IRReasoning = { ...reasoning };
 	const maxTokens = typeof maxReasoningTokens === "number" ? maxReasoningTokens : undefined;
+	if (normalized.persistentDeadline) {
+		delete normalized.effort;
+		delete normalized.enabled;
+		delete normalized.maxTokens;
+		return normalized;
+	}
 
 	if (normalized.enabled === false) {
 		normalized.effort = "none";
@@ -793,6 +800,7 @@ function cherryPickIRParams(
 	if (ir.reasoning && !next.reasoning) {
 		next.reasoning = ir.reasoning;
 	}
+	if (ir.reasoning?.persistentDeadline && next.reasoning) next.reasoning.persistentDeadline = ir.reasoning.persistentDeadline;
 
 	return next;
 }
@@ -827,6 +835,29 @@ async function executeOpenAIProvider(args: ExecutorExecuteArgs): Promise<Executo
 		providerId: args.providerId,
 		byokMeta: args.byokMeta,
 	} as any);
+	// Files uploaded with the shared OpenAI credential belong to a workspace.
+	// A provider file ID alone must never grant another workspace access.
+	if (keyInfo.source === "gateway") {
+		const fileRefs = (args.ir as IRChatRequest).messages.flatMap((message) =>
+			message.role === "tool" ? [] : message.content.flatMap<readonly [string, boolean]>((part) =>
+				part.type === "responses_media" && typeof part.block.file_id === "string"
+					? [[part.block.file_id, true] as const]
+					: (part.type === "file" || part.type === "image") && part.source === "id"
+						? [[part.data, false] as const] : []));
+		const fileIds = new Map<string, boolean>();
+		for (const [id, media] of fileRefs) fileIds.set(id, media || fileIds.get(id) === true);
+		for (const [fileId, mediaReference] of fileIds) {
+			let file;
+			try {
+				file = await getBatchFileMeta(args.workspaceId, fileId);
+			} catch {
+				return { kind: "completed", ir: undefined, bill: { cost_cents: 0, currency: "USD" }, upstream: new Response(JSON.stringify({ error: { type: "file_ownership_unavailable", message: "Unable to verify ownership of the input file." } }), { status: 503, headers: { "Content-Type": "application/json" } }), keySource: keyInfo.source, byokKeyId: keyInfo.byokId };
+			}
+			if (file?.provider !== "openai" || file.keySource === "byok" || (mediaReference && file.purpose !== "user_data") || file.status === "deleted") {
+				return { kind: "completed", ir: undefined, bill: { cost_cents: 0, currency: "USD" }, upstream: new Response(JSON.stringify({ error: { type: "file_not_found_or_not_owned", message: "The input file was not found or is not owned by this workspace." } }), { status: 404, headers: { "Content-Type": "application/json" } }), keySource: keyInfo.source, byokKeyId: keyInfo.byokId };
+			}
+		}
+	}
 
 	const requestedRoutingModel = args.providerModelSlug ?? (args.ir as IRChatRequest).model;
 	const normalizedRoutingModel = normalizeOpenAIProModelSlug(requestedRoutingModel);

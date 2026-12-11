@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { resolveStreamForProtocol } from "../index";
 import { openReasoningState } from "@core/reasoning-state";
 import { createAnthropicToResponsesStreamTransformer } from "../../../../anthropic/text-generate/stream-transformer";
+import { consumeTextProtocolStreamToIR } from "@pipeline/surfaces/server-tools.stream";
+import { hasUsableIRChatResponse } from "@pipeline/surfaces/empty-response";
 
 function makeSseResponse(frames: Array<{ event?: string; data: any } | "[DONE]">): Response {
 	const lines = frames.map((frame) => {
@@ -206,6 +208,36 @@ async function expectTextBeforeCompletion(
 }
 
 describe("resolveStreamForProtocol", () => {
+	it("retains the original sequence of text and native items in buffered replay", async () => {
+		const output = [
+			{ type: "message", role: "assistant", content: [{ type: "output_text", text: "before" }] },
+			{ type: "video_read_call", id: "vrc_1", call_id: "call_1", execution: "client", video_id: "clip" },
+			{ type: "message", role: "assistant", content: [{ type: "output_text", text: "after" }] },
+		];
+		const response = makeSseResponse([{ event: "response.completed", data: { type: "response.completed", response: { id: "resp_1", object: "response", status: "completed", output } } }, "[DONE]"]);
+		const stream = resolveStreamForProtocol(response, baseArgs({ endpoint: "responses", protocol: "openai.responses", providerId: "openai" }), "responses");
+		const { ir } = await consumeTextProtocolStreamToIR({ protocol: "openai.responses", stream, requestId: "req_1", model: "gpt-6.3-astra", provider: "openai" });
+		expect(ir.choices[0].message.responsesOutput).toEqual(output);
+	});
+	it("does not discard a client video read when materializing a Responses stream", async () => {
+		const item = { type: "video_read_call", id: "vrc_1", call_id: "call_1", execution: "client", video_id: "clip" };
+		const response = makeSseResponse([{ event: "response.completed", data: { type: "response.completed", response: { id: "resp_1", object: "response", status: "completed", output: [item] } } }, "[DONE]"]);
+		const stream = resolveStreamForProtocol(response, baseArgs({ endpoint: "responses", protocol: "openai.responses", providerId: "openai" }), "responses");
+		const { ir, rawResponse } = await consumeTextProtocolStreamToIR({ protocol: "openai.responses", stream, requestId: "req_1", model: "gpt-6.3-astra", provider: "openai" });
+		expect(hasUsableIRChatResponse(ir)).toBe(true);
+		expect(ir.choices[0].message.content).toContainEqual({ type: "responses_item", item });
+		expect(rawResponse.output).toEqual([item]);
+	});
+	it("preserves native video read and persistent deadline items on Responses streams", async () => {
+		const items = [{ type: "video_read_call", id: "vrc_1", call_id: "call_1", execution: "client", video_id: "clip", start_seconds: 1, end_seconds: 3 }, { type: "reasoning_deadline", id: "rd_1", deadline: "2026-12-12T00:00:00Z", reason: "activated" }];
+		const frames = items.map((item, output_index) => ({ event: "response.output_item.done", data: { type: "response.output_item.done", output_index, item } }));
+		frames.push({ event: "response.completed", data: { type: "response.completed", response: { id: "resp_1", object: "response", status: "completed", output: items } } } as any);
+		const response = makeSseResponse([...frames, "[DONE]"]);
+		const output = await readStreamText(resolveStreamForProtocol(response, baseArgs({ endpoint: "responses", protocol: "openai.responses", providerId: "openai" }), "responses"));
+		const parsed = parseSseJsonFrames(output);
+		expect(parsed.filter((frame) => frame.type === "response.output_item.done").map((frame) => frame.item)).toEqual(items);
+		expect(parsed.find((frame) => frame.type === "response.completed")?.response.output).toEqual(items);
+	});
 	it.each([
 		["chat", "openai.chat.completions"],
 		["chat", "openai.responses"],
