@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pglite');
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
-const migration = await read('../migrations/20261210113300_v2_async_job_facts.sql');
+const migration = await read('../migrations/20261211113300_v2_async_job_facts.sql');
 const table = await read('../schemas/public/tables/v2_async_job_facts.sql');
 const fn = await read('../schemas/public/functions/get_v2_model_provider_async_turnaround.sql');
 assert.ok(migration.includes(table), 'migration carries the declarative table');
