@@ -1,5 +1,5 @@
 import type { IRDecisionsRequest } from "@core/ir";
-import { DecisionsSchema } from "@core/schemas";
+import { DecisionImageSchema } from "@core/schemas";
 import type { ExecutorExecuteArgs, ExecutorResult, ProviderExecutor } from "@executors/types";
 import { completeSystemOne } from "@executors/_shared/decisions/systemone";
 import { runCloudflareModel, unwrapCloudflareResult } from "../shared";
@@ -39,7 +39,7 @@ export const executor: ProviderExecutor = async args => {
 		const maxImages = clef2 ? 32 : 4;
 		const maxImageMiB = clef2 ? 16 : 4;
 		const maxTotalMiB = clef2 ? 16 : 8;
-		if (ir.images.length > maxImages || !DecisionsSchema.safeParse(ir).success) return invalidRequest(args, `Clef images must be embedded PNG, JPEG, or WebP base64 data, with at most ${maxImages} images.`);
+		if (ir.images.length > maxImages || ir.images.some(image => !DecisionImageSchema.safeParse(image).success)) return invalidRequest(args, `Clef images must be embedded PNG, JPEG, or WebP base64 data, with at most ${maxImages} images.`);
 		let total = 0;
 		for (const image of ir.images) {
 			const base64 = typeof image === "string" ? image.slice(image.indexOf(",") + 1) : image.base64;

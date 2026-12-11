@@ -1989,17 +1989,19 @@ const DecisionQuestionSchema = lazySchema(() => z.discriminatedUnion("type", [
     }).passthrough(),
 ]));
 
+export const DecisionImageSchema = lazySchema(() => z.union([
+    z.string().regex(/^[Dd][Aa][Tt][Aa]:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/),
+    z.object({
+        content_type: z.enum(["image/png", "image/jpeg", "image/webp"]),
+        base64: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/),
+    }),
+]));
+
 export const LegacyDecisionsSchema = lazySchema(() => z.object({
     provider_options: DecisionProviderOptionsSchema.optional(),
     model: z.string().min(1).default("typesafe/jev-1.13.0"),
     state: DecisionsStateSchema,
-    images: z.array(z.union([
-        z.string().regex(/^[Dd][Aa][Tt][Aa]:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/),
-        z.object({
-            content_type: z.enum(["image/png", "image/jpeg", "image/webp"]),
-            base64: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/),
-        }),
-    ])).max(32).optional(),
+    images: z.array(DecisionImageSchema).max(32).optional(),
     // Audio clips as base64 data URLs, for routes whose model hears audio. Older gateways
     // ignored this field, so anything that is not 1–8 valid clips is still ignored
     // (see decodeDecisionsRequest) rather than refused.

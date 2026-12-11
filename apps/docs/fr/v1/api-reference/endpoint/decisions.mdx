@@ -169,7 +169,7 @@ Les requêtes avec `state` et un dictionnaire de questions nommées fonctionnent
 - `state` : une chaîne, un objet ou un tableau contenant les informations à évaluer.
 - `questions` : jusqu’à 128 questions nommées, ou davantage sur les modèles dont la limite est plus élevée. Chacune définit `type` à `noul` (oui/non), `choice` ou `score`, ainsi que `instructions`. Les questions à choix prennent `criteria` sous forme de dictionnaire option → description ; les questions à score prennent `criteria` sous forme de tableau d’au moins deux descriptions de niveaux.
 - Les questions `locate` n’utilisent que `instructions` et nécessitent un `state` de type chaîne sans `images` ; voir [Perplexity Decider](#liquid-d1-and-perplexity-decider).
-- `images` : images PNG, JPEG ou WebP, sous forme d’URL `data:` ou d’objets `{ "content_type", "base64" }`. Clef 2 accepte jusqu’à 32 images et 16 MiB de données décodées, avec un corps de requête de 25 MiB ; d’autres modèles peuvent avoir des limites inférieures.
+- `images` : images PNG, JPEG ou WebP, sous forme d’URL `data:` ou d’objets `{ "content_type", "base64" }`. `cloudflare/clef-2` accepte jusqu’à 32 images et 16 MiB de données décodées ; le corps sérialisé de la requête au fournisseur est limité à 25 MiB. D’autres modèles peuvent avoir des limites inférieures.
 - `model` : `typesafe/jev-1.13.0` par défaut s’il est omis.
 
 Les réponses utilisent les mêmes clés que `questions`. Les réponses `choice` contiennent l’option choisie, les probabilités et la confiance ; les réponses `noul` contiennent une probabilité de 0 à 1 ; les réponses `score` contiennent un score pondéré par les probabilités, une légende, les probabilités et la confiance.

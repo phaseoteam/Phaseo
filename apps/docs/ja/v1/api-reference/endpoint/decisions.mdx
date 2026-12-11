@@ -169,7 +169,7 @@ print(decision["answers"])
 - `state`: 評価する情報を保持する文字列、オブジェクト、または配列。
 - `questions`: 最大 128 個の名前付きの質問（上限が高いモデルではそれ以上）。それぞれ `type` を `noul`（はい/いいえ）、`choice`、`score` のいずれかに設定し、`instructions` を指定します。choice の質問は、選択肢から説明への対応を `criteria` のマップとして受け取り、score の質問は、2 つ以上のレベルの説明を `criteria` の配列として受け取ります。
 - `locate` の質問は `instructions` だけを使い、`images` のない文字列の `state` が必要です。[Perplexity Decider](#liquid-d1-and-perplexity-decider) を参照してください。
-- `images`: PNG、JPEG、WebP の画像。`data:` URL または `{ "content_type", "base64" }` オブジェクトで指定します。Clef 2 は最大 32 枚、デコード後の合計 16 MiB、リクエスト本文 25 MiB まで受け付けます。他のモデルでは制限が低い場合があります。
+- `images`: PNG、JPEG、WebP の画像。`data:` URL または `{ "content_type", "base64" }` オブジェクトで指定します。`cloudflare/clef-2` は最大 32 枚、デコード後の合計 16 MiB まで受け付けます。プロバイダーに送るシリアライズ済みリクエスト本文は 25 MiB までです。他のモデルでは制限が低い場合があります。
 - `model`: 省略した場合のデフォルトは `typesafe/jev-1.13.0` です。
 
 回答には `questions` と同じキーが使われます。`choice` の回答には選ばれた選択肢、確率、信頼度が、`noul` の回答には 0〜1 の確率が、`score` の回答には確率で重み付けしたスコア、凡例、確率、信頼度が含まれます。

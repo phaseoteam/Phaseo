@@ -15239,7 +15239,7 @@ components:
         images:
           type: array
           maxItems: 32
-          description: Imágenes integradas para modelos de decisión con visión. Los límites varían según el modelo. Clef 2 acepta hasta 32 imágenes PNG, JPEG o WebP, con 16 MiB decodificados en total y un cuerpo de 25 MiB. Clef y Clef Flash aceptan hasta cuatro imágenes, de 4 MiB y 16 megapíxeles cada una, 8 MiB decodificados en total y un cuerpo de 13 MiB. Clef Omni acepta hasta cuatro imágenes y un cuerpo de 37 MiB. No se admiten URL remotas.
+          description: Imágenes integradas para modelos de decisión con visión. Los límites varían según el modelo. Clef 2 acepta hasta 32 imágenes PNG, JPEG o WebP, con 16 MiB decodificados en total y un cuerpo serializado al proveedor de 25 MiB. Clef y Clef Flash aceptan hasta cuatro imágenes, de 4 MiB y 16 megapíxeles cada una, 8 MiB decodificados en total y un cuerpo serializado al proveedor de 13 MiB. Clef Omni acepta hasta cuatro imágenes, 4 MiB por imagen, 8 MiB decodificados en total y un cuerpo serializado al proveedor de 37 MiB. No se admiten URL remotas.
           items:
             oneOf:
               - type: string

@@ -89,6 +89,18 @@ describe("Cloudflare Clef decisions", () => {
 			expect(mock.calls).toHaveLength(0);
 		} finally { mock.restore(); }
 	});
+	it("accepts native image requests with instructions longer than the legacy limit", async () => {
+		const mock = installFetchMock([{ match: () => true, response: jsonResponse({ success: true,
+			result: { model: "clef-2", answers: { question_0: answers.visible }, usage: { input_tokens: 123, output_tokens: 0 } } }) }]);
+		try {
+			const args = argsFor("clef-2");
+			args.ir = decodeDecisionsRequest(DecisionsSchema.parse({ model: "cloudflare/clef-2",
+				input: [{ role: "user", content: [{ type: "input_image", image_url: image }] }],
+				questions: [{ type: "predicate", instructions: "x".repeat(50001) }] }));
+			expect((await execute(args)).upstream.status).toBe(200);
+			expect(mock.calls).toHaveLength(1);
+		} finally { mock.restore(); }
+	});
 	it("accepts a Clef 2 image larger than the original Clef per-image limit", async () => {
 		const mock = installFetchMock([{ match: () => true, response: jsonResponse({ success: true,
 			result: { model: "clef-2", answers, usage: { input_tokens: 123, output_tokens: 0 } } }) }]);
