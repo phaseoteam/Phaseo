@@ -4,7 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { getTierFilterMeta } from "@/lib/models/tierFilterStyles";
 import { cn } from "@/lib/utils";
 import { isSelectableServiceTier } from "./providerRoutePresentation";
-import { backgroundWindowHours, backgroundWindowLabel, getServiceTierVisualPlan } from "@/lib/models/backgroundWindows";
+import { backgroundWindowLabel, getServiceTierVisualPlan } from "@/lib/models/backgroundWindows";
 
 const tierBadgeBackgrounds: Record<string, string> = {
 	priority: "bg-violet-100 dark:bg-violet-950",
@@ -27,18 +27,15 @@ const SERVICE_TIER_LABELS: Record<string, string> = {
 /** The badge text and its tooltip. When the provider uses its own name, the tooltip says which of our tiers it is. */
 type TierCopy = (key: "serviceTierProviderName" | "serviceTierProviderNameFaster" | "serviceTierExplicit" | "serviceTierExplicitFollowUp" | "serviceTierBatch" | "serviceTierBackgroundWindow", values?: Record<string, string>) => string;
 
-/** Copy for a background window badge: its label ("Flex 2h") and description, both localised by the caller. */
-export type BackgroundWindowBadgeCopy = { label: string; description: string | null };
+/** Copy for a background window badge: its label ("Flex 2h"), localised by the caller. */
+export type BackgroundWindowBadgeCopy = { label: string };
 
 export function getServiceTierBadgeText(plan: string, providerLabel: string | null | undefined, t: TierCopy, backgroundWindow?: BackgroundWindowBadgeCopy | null): { label: string; tooltip: string } {
 	const normalizedPlan = String(plan ?? "").trim().toLowerCase() || "standard";
 	const window = backgroundWindowLabel(normalizedPlan);
 	if (window && backgroundWindow) {
-		const howTo = t("serviceTierBackgroundWindow", { window });
-		return {
-			label: backgroundWindow.label,
-			tooltip: backgroundWindow.description ? `${backgroundWindow.description} ${howTo}` : howTo,
-		};
+		// The row already shows the price, so the tooltip only says how to ask for it.
+		return { label: backgroundWindow.label, tooltip: t("serviceTierBackgroundWindow", { window }) };
 	}
 	const visualPlan = normalizedPlan === "fast" ? "priority" : normalizedPlan;
 	const genericLabel =
@@ -61,15 +58,12 @@ export function getServiceTierBadgeText(plan: string, providerLabel: string | nu
 export function ServiceTierBadge({
 	plan,
 	label: labelOverride,
-	discountPercent = null,
 	className,
 	showTooltip = true,
 }: {
 	plan: string;
 	/** Provider-specific tier name, e.g. "Highspeed"; falls back to the generic name. */
 	label?: string | null;
-	/** How far below Standard a background window is priced, e.g. 30. */
-	discountPercent?: number | null;
 	className?: string;
 	showTooltip?: boolean;
 }) {
@@ -81,13 +75,7 @@ export function ServiceTierBadge({
 	const visualPlan = getServiceTierVisualPlan(normalizedPlan === "fast" ? "priority" : normalizedPlan);
 	const tier = getTierFilterMeta(visualPlan);
 	const window = backgroundWindowLabel(normalizedPlan);
-	const hours = backgroundWindowHours(normalizedPlan);
-	const backgroundWindow = window && hours != null ? {
-		label: tQuickstart("tierBackgroundWindow" as never, { window } as never),
-		description: discountPercent != null
-			? tQuickstart("planDescriptionBackgroundWindow" as never, { hours, percent: discountPercent } as never)
-			: null,
-	} : null;
+	const backgroundWindow = window ? { label: tQuickstart("tierBackgroundWindow" as never, { window } as never) } : null;
 	const { label, tooltip } = getServiceTierBadgeText(normalizedPlan, labelOverride, (key, values) => tCard(key as never, values as never), backgroundWindow);
 	const badge = (
 		<Badge

@@ -3684,7 +3684,7 @@
 		"serviceTierExplicit": "{tier} को आपके अनुरोध में स्पष्ट रूप से चुनना होगा या इस टियर के लिए समर्पित रूट का उपयोग करना होगा। यह अपने आप नहीं चुना जाता।",
 		"serviceTierExplicitFollowUp": "इसे आपके अनुरोध में स्पष्ट रूप से चुनना होगा या इस टियर के लिए समर्पित रूट का उपयोग करना होगा। यह अपने आप नहीं चुना जाता।",
 		"serviceTierBatch": "Batch का उपयोग सामान्य अनुरोधों के लिए नहीं होता। इस टियर का उपयोग करने के लिए Batch API से अनुरोध भेजें।",
-		"serviceTierBackgroundWindow": "इसका उपयोग करने के लिए background को true और background_options.completion_window को {window} पर सेट करें। service_tier को flex पर सेट करने से यह नहीं चुना जाता, और यह अपने आप भी नहीं चुना जाता।",
+		"serviceTierBackgroundWindow": "बैकग्राउंड में चलता है और {window} के भीतर पूरा होने का लक्ष्य रखता है। service_tier flex के साथ background_options.completion_window को {window} पर सेट करके भेजें।",
 		"serviceTierInfo": "{tier} सर्विस टियर की जानकारी",
 		"endsOn": "{date} को समाप्त",
 		"providerStatuses": "प्रदाता स्थितियाँ",

@@ -3684,7 +3684,7 @@
 		"serviceTierExplicit": "{tier} doit être sélectionné explicitement dans votre requête ou passer par une route dédiée à ce niveau. Il n'est pas sélectionné automatiquement.",
 		"serviceTierExplicitFollowUp": "Il doit être sélectionné explicitement dans votre requête ou passer par une route dédiée à ce niveau. Il n'est pas sélectionné automatiquement.",
 		"serviceTierBatch": "Batch n'est pas utilisé pour les requêtes ordinaires. Envoyez vos requêtes via l'API Batch pour utiliser ce niveau.",
-		"serviceTierBackgroundWindow": "Pour l'utiliser, définissez background sur true et background_options.completion_window sur {window}. Définir service_tier sur flex ne le sélectionne pas, et il n'est pas sélectionné automatiquement.",
+		"serviceTierBackgroundWindow": "S'exécute en arrière-plan et vise à se terminer en {window}. Envoyez service_tier flex avec background_options.completion_window sur {window}.",
 		"serviceTierInfo": "Informations sur le niveau de service {tier}",
 		"endsOn": "Prend fin le {date}",
 		"providerStatuses": "Statuts des fournisseurs",

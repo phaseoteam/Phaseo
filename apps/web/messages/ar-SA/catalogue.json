@@ -3684,7 +3684,7 @@
 		"serviceTierExplicit": "يجب اختيار {tier} صراحةً في طلبك أو استخدام مسار مخصّص لهذه الفئة. لا يتم اختيارها تلقائيًا.",
 		"serviceTierExplicitFollowUp": "يجب اختيارها صراحةً في طلبك أو استخدام مسار مخصّص لهذه الفئة. لا يتم اختيارها تلقائيًا.",
 		"serviceTierBatch": "لا تُستخدم Batch للطلبات العادية. أرسل الطلبات عبر Batch API لاستخدام هذه الفئة.",
-		"serviceTierBackgroundWindow": "لاستخدامها، اضبط background على true وbackground_options.completion_window على {window}. ضبط service_tier على flex لا يختارها، ولا يتم اختيارها تلقائيًا.",
+		"serviceTierBackgroundWindow": "تعمل في الخلفية وتهدف إلى الانتهاء خلال {window}. أرسل service_tier flex مع ضبط background_options.completion_window على {window}.",
 		"serviceTierInfo": "معلومات فئة الخدمة {tier}",
 		"endsOn": "ينتهي في {date}",
 		"providerStatuses": "حالات المزوّدين",

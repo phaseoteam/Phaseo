@@ -3684,7 +3684,7 @@
 		"serviceTierExplicit": "{tier} requires explicit selection in your request or a route dedicated to this tier. It is not selected automatically.",
 		"serviceTierExplicitFollowUp": "It requires explicit selection in your request or a route dedicated to this tier. It is not selected automatically.",
 		"serviceTierBatch": "Batch is not used for ordinary requests. Submit requests through the Batch API to use this tier.",
-		"serviceTierBackgroundWindow": "Request it by setting background to true and background_options.completion_window to {window}. Setting service_tier to flex doesn't select it, and it is not selected automatically.",
+		"serviceTierBackgroundWindow": "Runs in the background and aims to finish within {window}. Send service_tier flex with background_options.completion_window set to {window}.",
 		"serviceTierInfo": "{tier} service tier information",
 		"endsOn": "Ends {date}",
 		"providerStatuses": "Provider statuses",

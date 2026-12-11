@@ -3684,7 +3684,7 @@
 		"serviceTierExplicit": "{tier} は、リクエストで明示的に選択するか、このティア専用のルートを使う必要があります。自動では選択されません。",
 		"serviceTierExplicitFollowUp": "リクエストで明示的に選択するか、このティア専用のルートを使う必要があります。自動では選択されません。",
 		"serviceTierBatch": "Batch は通常のリクエストには使われません。このティアを使うには Batch API からリクエストを送信してください。",
-		"serviceTierBackgroundWindow": "background を true に、background_options.completion_window を {window} に設定して利用します。service_tier を flex にしても選択されず、自動でも選択されません。",
+		"serviceTierBackgroundWindow": "バックグラウンドで実行され、{window} 以内の完了を目指します。service_tier を flex にし、background_options.completion_window を {window} に設定して送信します。",
 		"serviceTierInfo": "{tier} サービスティアの情報",
 		"endsOn": "{date} に終了",
 		"providerStatuses": "プロバイダーのステータス",

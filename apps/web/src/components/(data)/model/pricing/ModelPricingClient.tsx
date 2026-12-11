@@ -110,7 +110,6 @@ import { normalizeProviderPromptTrainingPolicy } from "@/lib/providers/promptTra
 import { mergeProviderPricingOffers } from "@/lib/providers/providerFamilyGroups";
 import { formatProviderOfferDisplayName } from "@/lib/providers/providerOffers";
 import {
-    getBackgroundWindowDiscountPercent,
     getProviderAvailablePlans,
     getProviderModelScopeForPlan,
 } from "@/components/(data)/model/pricing/providerPlanRouting";
@@ -779,7 +778,7 @@ function ProviderServiceTierRow({
 								/>
 							</span>
 						</button>
-						<ProviderRouteName provider={provider.provider} plan={plan} showTierHelp tierDiscountPercent={getBackgroundWindowDiscountPercent(provider, plan)} />
+						<ProviderRouteName provider={provider.provider} plan={plan} showTierHelp />
 						<ProviderServiceTierInfoIcons provider={provider} plan={plan} pricingTimeMs={pricingTimeMs} />
 						{discountBadge ? (
 							<span className="whitespace-nowrap text-xs font-medium text-emerald-600 dark:text-emerald-400">

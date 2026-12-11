@@ -3684,7 +3684,7 @@
 		"serviceTierExplicit": "{tier} 需要在请求中明确选择，或使用专用于此层级的路由。不会自动选择。",
 		"serviceTierExplicitFollowUp": "需要在请求中明确选择，或使用专用于此层级的路由。不会自动选择。",
 		"serviceTierBatch": "Batch 不用于普通请求。请通过 Batch API 提交请求以使用此层级。",
-		"serviceTierBackgroundWindow": "将 background 设为 true，并将 background_options.completion_window 设为 {window} 即可使用。将 service_tier 设为 flex 不会选择此层级，也不会自动选择。",
+		"serviceTierBackgroundWindow": "在后台运行，目标是在 {window} 内完成。发送 service_tier flex，并将 background_options.completion_window 设为 {window}。",
 		"serviceTierInfo": "{tier} 服务层级信息",
 		"endsOn": "{date} 结束",
 		"providerStatuses": "提供商状态",

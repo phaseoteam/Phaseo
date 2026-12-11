@@ -3,7 +3,7 @@ import { getProviderRoutePresentation, isSelectableServiceTier } from "./provide
 import { ServiceTierBadge } from "./ServiceTierBadge";
 import { getProviderServiceTierLabel } from "./providerServiceTierLabel";
 
-export function ProviderRouteName({ provider, plan = "standard", nameOverride, showTierHelp = false, tierDiscountPercent = null }: { provider: ProviderInfo; plan?: string; nameOverride?: string; showTierHelp?: boolean; tierDiscountPercent?: number | null }) {
+export function ProviderRouteName({ provider, plan = "standard", nameOverride, showTierHelp = false }: { provider: ProviderInfo; plan?: string; nameOverride?: string; showTierHelp?: boolean }) {
     const { name, region } = getProviderRoutePresentation(provider, plan, nameOverride);
     return (
         <span className="inline-flex shrink-0 items-center max-sm:min-w-0 max-sm:max-w-full max-sm:shrink gap-2 whitespace-nowrap">
@@ -11,7 +11,6 @@ export function ProviderRouteName({ provider, plan = "standard", nameOverride, s
             <ServiceTierBadge
                 plan={plan}
                 label={getProviderServiceTierLabel(provider.service_tier_labels, plan)}
-                discountPercent={tierDiscountPercent}
                 showTooltip={showTierHelp && isSelectableServiceTier(plan)}
             />
         </span>

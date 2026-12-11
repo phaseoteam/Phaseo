@@ -203,15 +203,11 @@ describe("background window presentation", () => {
 		const hoverCards = (enCatalogue as unknown as { hoverCards: Record<string, string> }).hoverCards;
 		const copy = (key: string, values: Record<string, string> = {}) =>
 			hoverCards[key].replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? `{${name}}`);
-		const { label, tooltip } = getServiceTierBadgeText("background_2h", null, copy, {
-			label: "Flex 2h",
-			description: "Flex pricing for background requests on the Responses API that may take up to 2 hours; 30% below Standard.",
-		});
+		const { label, tooltip } = getServiceTierBadgeText("background_2h", null, copy, { label: "Flex 2h" });
 		expect(label).toBe("Flex 2h");
 		expect(tooltip).toBe(
-			"Flex pricing for background requests on the Responses API that may take up to 2 hours; 30% below Standard. " +
-			"Request it by setting background to true and background_options.completion_window to 2h. " +
-			"Setting service_tier to flex doesn't select it, and it is not selected automatically.",
+			"Runs in the background and aims to finish within 2h. " +
+			"Send service_tier flex with background_options.completion_window set to 2h.",
 		);
 	});
 
