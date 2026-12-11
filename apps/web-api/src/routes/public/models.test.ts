@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "@/index";
-import { CATALOGUE_CACHE_SCHEMA_VERSION, fetchGatewayMonitorRows, internalProviderFilters, isMissingTierHealthRpcError, publicProviderId } from "@/routes/public/models";
+import { BACKGROUND_WINDOWS_TIMEOUT_MS, CATALOGUE_CACHE_SCHEMA_VERSION, fetchGatewayMonitorRows, internalProviderFilters, isMissingTierHealthRpcError, publicProviderId } from "@/routes/public/models";
 
 // Every model these route tests ask about is public; models.visibility.test.ts covers the guard.
 vi.mock("@/models/public-visibility", () => ({
@@ -1801,6 +1801,35 @@ describe("public model routes", () => {
 
 		const source = await app.request("https://phaseo.app/api/_web/models/openai%2Fgpt-6.2-sol/pricing?shape=source", {}, env);
 		expect(JSON.stringify(await source.json())).not.toContain("background_completion_windows");
+	});
+
+	it("returns prices without windows when the window lookup is slow", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+				const url = String(input);
+				if (url.includes("/rpc/get_v2_model_pricing")) {
+					return Response.json([{
+						provider: { api_provider_id: "openai", status: "active" },
+						provider_models: [{ id: "openai:openai/gpt-6.2-astra", api_provider_id: "openai", model_id: "openai/gpt-6.2-astra", endpoint: "text.generate", service_tier: "standard", is_active_gateway: true }],
+						pricing_rules: [{ id: "astra-input", model_key: "openai:openai/gpt-6.2-astra:text.generate", pricing_plan: "standard", meter: "input_text_tokens", price_per_unit: 8, unit_size: 1_000_000 }],
+					}]);
+				}
+				// The route metadata read never answers.
+				if (url.includes("/v2_model_provider_routes")) return new Promise<Response>(() => {});
+				return Response.json([]);
+			}));
+
+			const pending = app.request("https://phaseo.app/api/_web/models/openai%2Fgpt-6.2-astra/pricing", {}, env);
+			await vi.advanceTimersByTimeAsync(BACKGROUND_WINDOWS_TIMEOUT_MS);
+			const response = await pending;
+			expect(response.status).toBe(200);
+			const body = await response.json() as { providers: Array<{ provider_models: Array<Record<string, unknown>>; pricing_rules: Array<Record<string, unknown>> }> };
+			expect(body.providers[0]?.pricing_rules.map((rule) => rule.id)).toEqual(["astra-input"]);
+			expect(body.providers[0]?.provider_models[0]).not.toHaveProperty("background_completion_windows");
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("lists external providers only for the provider table, never for headline prices", async () => {
