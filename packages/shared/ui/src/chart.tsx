@@ -117,8 +117,12 @@ function ChartContainer({
         {...props}
       >
         <ChartStyle id={chartId} config={config} />
+        {/* Redraw once the size settles rather than on every frame of a resize: a chart
+            re-render costs far more than a frame, so live resizes (window drags, side panels
+            sliding in) stuttered while each chart redrew. */}
         <RechartsPrimitive.ResponsiveContainer
           initialDimension={initialDimension}
+          debounce={150}
         >
           {namedChildren}
         </RechartsPrimitive.ResponsiveContainer>

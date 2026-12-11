@@ -880,8 +880,6 @@ export default function PricingInsights({
 		: undefined;
 	const effectivePricingViewportRef = useRef<HTMLDivElement>(null);
 	const pricingHistoryShareRef = useRef<HTMLDivElement>(null);
-	const [effectivePricingTableOverflows, setEffectivePricingTableOverflows] =
-		useState(false);
 
 	// A shared chart link carries the view, meter and range it was shared with.
 	useEffect(() => {
@@ -904,9 +902,10 @@ export default function PricingInsights({
 		if (!viewport) return;
 
 		const updateOverflow = () => {
-			setEffectivePricingTableOverflows(
-				viewport.scrollWidth > viewport.clientWidth + 1,
-			);
+			// A data attribute, not state: re-rendering this section on every resize made resizes
+			// (and the model page's side chat sliding in) stutter.
+			const scrollArea = viewport.closest<HTMLElement>("[data-slot=\"scroll-area\"]");
+			if (scrollArea) scrollArea.dataset.overflows = String(viewport.scrollWidth > viewport.clientWidth + 1);
 		};
 		const observer = new ResizeObserver(updateOverflow);
 		observer.observe(viewport);
@@ -1613,15 +1612,8 @@ export default function PricingInsights({
 				<div className="mx-4 mb-4 overflow-hidden rounded-lg border bg-background sm:mx-5 sm:mb-5">
 				<ScrollArea
 					className={cn(
-						"w-full",
-						effectivePricingTableOverflows
-							? "[&_[data-orientation=horizontal]]:h-2 [&_[data-orientation=horizontal]]:border-t-0 [&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/70 [&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:transition-colors hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 dark:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 dark:hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/90"
-							: "[&_[data-orientation=horizontal]]:hidden",
-					)}
+						"w-full", "data-[overflows=true]:[&_[data-orientation=horizontal]]:h-2 data-[overflows=true]:[&_[data-orientation=horizontal]]:border-t-0 data-[overflows=true]:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/70 data-[overflows=true]:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:transition-colors data-[overflows=true]:hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 data-[overflows=true]:dark:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 data-[overflows=true]:dark:hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/90 data-[overflows=true]:[&_[data-slot=scroll-area-viewport]]:pb-1.5 not-data-[overflows=true]:[&_[data-orientation=horizontal]]:hidden")}
 					scrollBarOrientation="horizontal"
-					viewportClassName={
-						effectivePricingTableOverflows ? "pb-1.5" : undefined
-					}
 					viewportRef={effectivePricingViewportRef}
 				>
 					<Table className={cn("sm:min-w-[1040px]", MOBILE_TABLE_BLOCK)} wrapInContainer={false}>

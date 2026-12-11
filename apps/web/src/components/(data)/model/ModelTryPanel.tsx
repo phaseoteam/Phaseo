@@ -167,9 +167,10 @@ const DEFAULT_WIDTH = 416;
 const MIN_WIDTH = 320;
 const MAX_WIDTH = 720;
 const WIDTH_KEY = "phaseo:model-try-width";
-// The panel slides over the page first, then the page narrows once, underneath it. Changing the
-// page's width re-renders its tables and charts (hundreds of ms on a model page), so doing that on
-// every frame of the slide made it stutter. Strong ease-out: quick to respond, gentle to settle.
+// The dock's width animates and the page narrows with it frame by frame, so the page edge and the
+// panel edge move as one. That only stays smooth because nothing on the model page re-renders when
+// its width changes (see ModelPricingClient's scrollbar). Strong ease-out: quick to respond, gentle
+// to settle.
 const SLIDE_MS = 300;
 const SLIDE_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 
@@ -209,51 +210,44 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 	const docked = useMediaQuery("(min-width: 1024px)");
 	const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 	const [width, setWidth] = React.useState(DEFAULT_WIDTH);
-	// `mounted` renders the panel, `shown` slides it in, `reserved` takes its width from the page.
-	// Opening: mount off-screen, slide in, then reserve. Closing: slide out, then give the width
-	// back. Either way the page re-lays out once, after the motion. The panel stays mounted (hidden)
-	// after the first open, so reopening doesn't rebuild the conversation mid-slide.
+	// `mounted` renders the panel (and keeps it, hidden, after the first open so reopening doesn't
+	// rebuild the conversation mid-slide); `shown` is the dock's target width. Opening mounts at zero
+	// width and grows on the next frame.
 	const [mounted, setMounted] = React.useState(false);
 	const [shown, setShown] = React.useState(false);
-	const [reserved, setReserved] = React.useState(false);
 	const [resizing, setResizing] = React.useState(false);
-	// While dragging, the panel's edge moves over the page and the page keeps its width; it takes
-	// the new width once, on release.
-	const [dragBase, setDragBase] = React.useState<number | null>(null);
 	React.useEffect(() => { setWidth(clampWidth(readSavedWidth())); }, []);
 
 	React.useEffect(() => {
-		if (reducedMotion) {
-			if (open) setMounted(true);
-			setShown(open); setReserved(open);
-			return;
-		}
-		let first = 0;
+		if (!open) { setShown(false); return; }
+		setMounted(true);
+		if (reducedMotion) { setShown(true); return; }
 		let second = 0;
-		let timer = 0;
-		const afterPaint = (run: () => void) => { first = requestAnimationFrame(() => { second = requestAnimationFrame(run); }); };
-		if (open) {
-			setMounted(true);
-			afterPaint(() => {
-				setShown(true);
-				timer = window.setTimeout(() => setReserved(true), SLIDE_MS);
-			});
-		} else {
-			setShown(false);
-			timer = window.setTimeout(() => setReserved(false), SLIDE_MS);
-		}
-		return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); window.clearTimeout(timer); };
+		const first = requestAnimationFrame(() => { second = requestAnimationFrame(() => setShown(true)); });
+		return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
 	}, [open, reducedMotion]);
 
+	// While the dock is moving, sections scrolled out of view skip layout and paint, so each frame
+	// only re-lays out what is on screen. Only during motion, so jump links to sections stay exact.
+	const [sliding, setSliding] = React.useState(false);
+	React.useEffect(() => {
+		if (!mounted || reducedMotion) return;
+		setSliding(true);
+		const timer = window.setTimeout(() => setSliding(false), SLIDE_MS + 60);
+		return () => window.clearTimeout(timer);
+	}, [shown, mounted, reducedMotion]);
+
 	const close = React.useCallback(() => setOpen(false), []);
-	const dockWidth = enabled && docked && reserved ? (dragBase ?? width) : 0;
+	const dockWidth = enabled && docked && shown ? width : 0;
+	const still = reducedMotion || resizing;
 
 	// Passed down rather than set as a CSS variable on <html>: changing a variable there restyles
-	// the whole page (~150 ms on a model page), which is what made opening stutter.
+	// the whole page (~150 ms on a model page). The sticky header follows the dock's edge with the
+	// same timing.
 	const value = React.useMemo<TryState>(() => ({
 		model, modelName, open, setOpen, toggle: () => setOpen((current) => !current),
-		dock: { width: dockWidth, transition: "right 0s" },
-	}), [model, modelName, open, dockWidth]);
+		dock: { width: dockWidth, transition: still ? "right 0s" : `right ${SLIDE_MS}ms ${SLIDE_EASE}` },
+	}), [model, modelName, open, dockWidth, still]);
 
 	React.useEffect(() => {
 		if (!open || !docked) return;
@@ -275,7 +269,6 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 		let frame = 0;
 		let latest = startWidth;
 		setResizing(true);
-		setDragBase(startWidth);
 		const onMove = (move: PointerEvent) => {
 			latest = clampWidth(startWidth + (startX - move.clientX));
 			cancelAnimationFrame(frame);
@@ -285,7 +278,6 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 			cancelAnimationFrame(frame);
 			saveWidth(latest);
 			setResizing(false);
-			setDragBase(null);
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 		};
@@ -300,23 +292,32 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 			{/* A layer over everything while dragging gives the resize cursor and stops text selection,
 			    without restyling the page (a class on this wrapper restyles every element in it). */}
 			{resizing ? <div aria-hidden className="fixed inset-0 z-50 cursor-col-resize" /> : null}
-			<div className="min-w-0 flex-1">{children}</div>
+			<div
+				data-try-sliding={sliding || resizing ? "" : undefined}
+				className="min-w-0 flex-1 [&[data-try-sliding]_section]:[content-visibility:auto] [&[data-try-sliding]_section]:[contain-intrinsic-size:auto_700px]"
+			>
+				{children}
+			</div>
 			{docked ? <aside
 				aria-label={`Try ${modelName}`}
 				aria-hidden={!open}
 				inert={!open}
-				className="sticky z-40 shrink-0"
-				style={{ top: DOCK_TOP, height: `calc(100dvh - ${DOCK_TOP})`, width: dockWidth }}
+				className="sticky z-40 shrink-0 overflow-hidden"
+				style={{
+					top: DOCK_TOP,
+					height: `calc(100dvh - ${DOCK_TOP})`,
+					width: dockWidth,
+					transition: still ? "none" : `width ${SLIDE_MS}ms ${SLIDE_EASE}`,
+				}}
 			>
+				{/* Pinned to the dock's left edge at full width, so it is revealed as the dock grows:
+				    the panel slides in exactly as fast as the page makes room. Hidden once fully shut. */}
 				{mounted ? <div
-					className="absolute inset-y-0 right-0 flex flex-col border-l bg-background"
+					className="absolute inset-y-0 left-0 flex flex-col border-l bg-background"
 					style={{
 						width,
-						transform: shown ? "translateX(0)" : "translateX(100%)",
-						transition: reducedMotion || resizing ? "none" : `transform ${SLIDE_MS}ms ${SLIDE_EASE}`,
-						boxShadow: shown !== reserved ? "-8px 0 24px -12px rgb(0 0 0 / 0.35)" : undefined,
-						visibility: shown || reserved ? "visible" : "hidden",
-						willChange: "transform",
+						visibility: shown ? "visible" : "hidden",
+						transition: shown || still ? "none" : `visibility 0s linear ${SLIDE_MS}ms`,
 					}}
 				>
 					<div
