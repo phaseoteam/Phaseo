@@ -4,6 +4,14 @@ import { Client, PhaseoHttpError } from "../src/runtime/client.js";
 import { uploadFile } from "../src/oapi-gen/client/default.js";
 
 describe("Phaseo file content helpers", () => {
+  test("keeps audio URL transcription requests as JSON", async () => {
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect(JSON.parse(String(init?.body))).toMatchObject({ model: "test", audio_url: "https://example.test/audio.wav" });
+      return new Response(JSON.stringify({ text: "hello" }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }) as unknown as typeof fetch;
+    const client = new Phaseo({ apiKey: "sk_test", baseUrl: "https://example.test", fetchImpl });
+    await client.generateTranscription({ model: "test", audio_url: "https://example.test/audio.wav" });
+  });
   test("uploads user data through the generated multipart operation", async () => {
     const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       expect(init?.body).toBeInstanceOf(FormData);

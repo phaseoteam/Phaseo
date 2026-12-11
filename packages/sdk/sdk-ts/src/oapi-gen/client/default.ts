@@ -5028,7 +5028,7 @@ export async function createImageEdit(
     path: resolvedPath,
     query,
     headers,
-    body: toMultipart(body),
+    body,
   });
 }
 
@@ -8048,7 +8048,7 @@ export async function createTranscription(
     path: resolvedPath,
     query,
     headers,
-    body: toMultipart(body),
+    body,
   });
 }
 
@@ -8124,7 +8124,7 @@ export async function createTranslation(
     path: resolvedPath,
     query,
     headers,
-    body: toMultipart(body),
+    body,
   });
 }
 
@@ -34221,7 +34221,7 @@ export async function uploadBatchFile(
     path: resolvedPath,
     query,
     headers,
-    body: toMultipart(body),
+    body,
   });
 }
 
@@ -34272,7 +34272,7 @@ export async function uploadBatchFileAlias(
     path: resolvedPath,
     query,
     headers,
-    body: toMultipart(body),
+    body,
   });
 }
 

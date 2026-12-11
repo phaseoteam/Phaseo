@@ -62,7 +62,7 @@ function emitClients(operations: IROperation[]): RawFile[] {
 		const contents = [
 			`import type { Client } from "../../runtime/client.js";`,
 			"",
-			...(ops.some((op) => op.requestBody?.contentType === "multipart/form-data") ? [`function toMultipart(value: unknown): FormData | undefined {
+			...(ops.some((op) => op.operationId === "uploadFile" && op.requestBody?.contentType === "multipart/form-data") ? [`function toMultipart(value: unknown): FormData | undefined {
 	if (value == null) return undefined;
 	if (value instanceof FormData) return value;
 	const form = new FormData();
@@ -152,7 +152,7 @@ function renderOperation(operation: IROperation): string {
 	lines.push(`\t\tpath: resolvedPath,`);
 	lines.push(`\t\tquery,`);
 	lines.push(`\t\theaders,`);
-	lines.push(operation.requestBody?.contentType === "multipart/form-data" ? `\t\tbody: toMultipart(body)` : `\t\tbody`);
+	lines.push(operation.operationId === "uploadFile" && operation.requestBody?.contentType === "multipart/form-data" ? `\t\tbody: toMultipart(body)` : `\t\tbody`);
 	lines.push(`\t});`);
 	lines.push(`}`);
 	lines.push("");
