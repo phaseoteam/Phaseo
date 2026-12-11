@@ -163,6 +163,57 @@ describe("composeModelPricing", () => {
 		expect(providers[0]?.provider_models[0]?.data_policy).toEqual(capabilityPolicy);
 	});
 
+	it("passes background windows through for routes with Standard prices only", () => {
+		const windows = {
+			status: "official",
+			source_url: "https://developers.openai.com/api/docs/pricing",
+			checked_at: "2026-12-10",
+			windows: [{ window: "2h", standard_multiplier: 0.7 }, { window: "8h", standard_multiplier: 0.6 }],
+		};
+		const route = (modelId: string) => ({
+			provider_api_model_id: `openai:${modelId}`,
+			provider_id: "openai",
+			api_model_id: modelId,
+			is_active_gateway: true,
+			background_completion_windows: windows,
+			data_api_provider_model_capabilities: [{ capability_id: "text.generate", status: "active" }],
+			data_api_providers: { api_provider_name: "OpenAI" },
+		});
+		const providers = composeModelPricing([route("openai/gpt-6.2-sol"), route("openai/gpt-6.2-sol-batch-only")], [
+			{ rule_id: "std", model_key: "openai:openai/gpt-6.2-sol:text.generate", pricing_plan: "standard", meter: "input_text_tokens", unit_size: 1_000_000, price_per_unit: 2 },
+			{ rule_id: "batch", model_key: "openai:openai/gpt-6.2-sol-batch-only:text.generate", pricing_plan: "batch", meter: "input_text_tokens", unit_size: 1_000_000, price_per_unit: 1 },
+		]);
+
+		const models = providers[0]?.provider_models as Array<Record<string, unknown>>;
+		expect(models[0]?.background_completion_windows).toEqual(windows);
+		expect(models[1]).not.toHaveProperty("background_completion_windows");
+		// The windows never become pricing rules of their own.
+		expect(providers[0]?.pricing_rules.map((rule) => rule.pricing_plan)).toEqual(["standard", "batch"]);
+	});
+
+	it("reads background windows from route metadata, never for stealth routes", async () => {
+		const windows = { status: "official", windows: [{ window: "2h", standard_multiplier: 0.7 }] };
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).includes("v2_model_provider_routes")
+			? Response.json([
+				{ provider_model_id: "openai:openai/gpt-6.2-sol", provider_slug: "openai", model_slug: "openai/gpt-6.2-sol", status: "active", routing_enabled: true, access_scope: "public", metadata: { background_completion_windows: windows } },
+				{ provider_model_id: "stealth:x", provider_slug: "openai", model_slug: "openai/gpt-6.2-sol", is_stealth: true, status: "active", routing_enabled: true, access_scope: "public", metadata: { background_completion_windows: windows } },
+				{ provider_model_id: "openai:bad", provider_slug: "openai", model_slug: "openai/gpt-6.2-sol", status: "active", routing_enabled: true, access_scope: "public", metadata: { background_completion_windows: { status: "official", windows: [{ window: "2h", standard_multiplier: "cheap" }] } } },
+			])
+			: Response.json([])));
+
+		const result = await fetchModelPricingSources({
+			ENV: "development",
+			SUPABASE_URL: "https://example.supabase.co",
+			SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
+		}, ["openai/gpt-6.2-sol"]);
+
+		expect(result.providerRows.map((row) => row.background_completion_windows)).toEqual([
+			{ status: "official", source_url: null, checked_at: null, windows: [{ window: "2h", standard_multiplier: 0.7 }] },
+			null,
+			null,
+		]);
+	});
+
 	it("groups provider models and attaches active or upcoming normalized rules", () => {
 		const providers = composeModelPricing([
 			{

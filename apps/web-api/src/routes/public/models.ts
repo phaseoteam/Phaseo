@@ -14,7 +14,8 @@ import { publicProviderDisplayName, publicProviderPayload, STEALTH_PROVIDER_DISP
 import { buildFreeRouterCatalogueRow, fetchFreeRouterOverview } from "@/models/free-router";
 import { normalizeModelLicense } from "@/models/license";
 import { resolvePublicModelId } from "@/models/public-visibility";
-import { sharedModelPricingRows, sharedProviderAttemptHealthRows, sharedStealthProviderIds } from "@/models/shared-model-queries";
+import { sharedBackgroundCompletionWindows, sharedModelPricingRows, sharedProviderAttemptHealthRows, sharedStealthProviderIds } from "@/models/shared-model-queries";
+import { attachBackgroundCompletionWindows } from "@/models/background-windows";
 import { withPublicCache, type PublicCachePolicy } from "@/http/cache";
 import { mapProfileRows } from "@/benchmarks/reader";
 import {
@@ -37,6 +38,8 @@ import {
 const PUBLIC_UNFILTERED_MIN_REQUESTS = 1;
 const PUBLIC_FILTERED_MIN_REQUESTS = 20;
 const PUBLIC_APP_ATTRIBUTION_MIN_REQUESTS = 10;
+/** How long the pricing route waits for the optional background window lookup before returning prices without it. */
+export const BACKGROUND_WINDOWS_TIMEOUT_MS = 2_000;
 
 function publicPerformanceMinRequests(filters: { cloudflareColo: string | null; streamMode: string | undefined; contextBucket: string | undefined }) {
 	const filtered = Boolean(filters.cloudflareColo)
@@ -1812,7 +1815,21 @@ publicModelsRouter.get("/:modelId/pricing", async (c) => {
 				pricing_rules: providers.flatMap((row) => Array.isArray(row.pricing_rules) ? row.pricing_rules : []),
 			}), sectionPolicy("pricing", modelId));
 		}
-		return withPublicCache(c.json({ modelId, providers: providers.map(withoutExternalListingPolicy) }), sectionPolicy("pricing", modelId));
+		// Only the provider table shows windows; the source shape feeds headline prices and leaves them out.
+		// The windows are optional extras, so a slow lookup must not hold back the prices already loaded.
+		let windowsTimer: ReturnType<typeof setTimeout> | undefined;
+		const windowsTimedOut = new Promise<Awaited<ReturnType<typeof sharedBackgroundCompletionWindows>>>((resolve) => {
+			windowsTimer = setTimeout(() => {
+				console.warn("[web-api/models] background windows timed out", { modelId, timeoutMs: BACKGROUND_WINDOWS_TIMEOUT_MS });
+				resolve(new Map());
+			}, BACKGROUND_WINDOWS_TIMEOUT_MS);
+		});
+		const windowsLookup = sharedBackgroundCompletionWindows(c.env, modelId).catch((error) => {
+			console.error("[web-api/models] background windows failed", { modelId, error });
+			return new Map();
+		});
+		const windows = await Promise.race([windowsLookup, windowsTimedOut]).finally(() => clearTimeout(windowsTimer));
+		return withPublicCache(c.json({ modelId, providers: attachBackgroundCompletionWindows(providers.map(withoutExternalListingPolicy), windows) }), sectionPolicy("pricing", modelId));
 	} catch (error) {
 		console.error("[web-api/models] pricing failed", { modelId, error });
 		return c.json({ error: "pricing_unavailable" }, 503);

@@ -93,8 +93,10 @@ import type {
 	PricingRuntimeStatsMap as ProviderRuntimeStatsMap,
 } from "./pricingRuntimeStats";
 import type { ProviderRoutingStatusMap } from "@/lib/fetchers/models/getModelProviderRoutingHealth";
+import { backgroundWindowHours, isAsynchronousServiceTier } from "@/lib/models/backgroundWindows";
 import ProviderCard, {
 	getPricingPlanTranslationKey,
+	getPricingPlanTranslationValues,
 	getProviderTableDiscountBadge,
 	UptimeKey,
 } from "@/components/(data)/model/pricing/ProviderCard";
@@ -611,7 +613,9 @@ function ProviderServiceTierInfoIcons({
 	const format = useDisplayFormatters();
 	const providerModels = getProviderModelScopeForPlan(provider, plan);
 	const planKey = getPricingPlanTranslationKey(plan);
-	const genericPlanLabel = planKey ? tQuickstart(planKey as never) : formatServiceTierLabel(plan);
+	const genericPlanLabel = planKey
+		? tQuickstart(planKey as never, getPricingPlanTranslationValues(plan) as never)
+		: formatServiceTierLabel(plan);
 	const providerPlanLabel = getProviderServiceTierLabel(provider.provider.service_tier_labels, plan);
 	// "Highspeed (Fast)": the provider's own name, then ours for the same tier.
 	const planLabel =
@@ -800,13 +804,13 @@ function ProviderServiceTierRow({
 				</TableCell>
 			))}
 			<TableCell data-label={tProvider("latency")} className={cn("py-1 pl-2 pr-4 text-right tabular-nums whitespace-nowrap", MOBILE_STAT_CELL, MOBILE_PERF_ROW_START, MOBILE_PERF_ORDER)}>
-				{plan === "batch" ? "--" : formatTierLatency(runtimeStats?.latencyMs30m)}
+				{isAsynchronousServiceTier(plan) ? "--" : formatTierLatency(runtimeStats?.latencyMs30m)}
 			</TableCell>
 			<TableCell data-label={tProvider("throughput")} className={cn("py-1 pl-2 pr-4 text-right tabular-nums whitespace-nowrap", MOBILE_STAT_CELL, MOBILE_PERF_ORDER)}>
-				{plan === "batch" ? "--" : formatTierThroughput(runtimeStats?.throughput30m)}
+				{isAsynchronousServiceTier(plan) ? "--" : formatTierThroughput(runtimeStats?.throughput30m)}
 			</TableCell>
 			<TableCell data-label={tProvider("uptime")} className={cn("py-1 pl-2 pr-4 text-right tabular-nums whitespace-nowrap", MOBILE_STAT_CELL, MOBILE_PERF_ORDER)}>
-				{plan === "batch" ? "--" : formatTierUptime(runtimeStats)}
+				{isAsynchronousServiceTier(plan) ? "--" : formatTierUptime(runtimeStats)}
 			</TableCell>
 		</TableRow>
 	);
@@ -1381,7 +1385,10 @@ export default function ModelPricingClient({
 			if (plan === "ultrafast") return 2;
 			if (plan === "flex") return 3;
 			if (plan === "batch") return 4;
-			return 5;
+			// Background windows follow Batch, shortest window first.
+			const windowHours = backgroundWindowHours(plan);
+			if (windowHours != null) return 5 + windowHours / 1000;
+			return 6;
 		};
 		const offeringName = (offering: ProviderOffering) =>
 			getProviderServiceTierDisplayName(offering.provider);
@@ -1427,22 +1434,22 @@ export default function ModelPricingClient({
 			);
 			if (sort === "latency") {
 				return metricCompare(
-					a.plan === "batch" ? null : finitePositive(aStats?.latencyMs30m),
-					b.plan === "batch" ? null : finitePositive(bStats?.latencyMs30m),
+					isAsynchronousServiceTier(a.plan) ? null : finitePositive(aStats?.latencyMs30m),
+					isAsynchronousServiceTier(b.plan) ? null : finitePositive(bStats?.latencyMs30m),
 					fallback,
 				);
 			}
 			if (sort === "throughput") {
 				return metricCompare(
-					a.plan === "batch" ? null : finitePositive(aStats?.throughput30m),
-					b.plan === "batch" ? null : finitePositive(bStats?.throughput30m),
+					isAsynchronousServiceTier(a.plan) ? null : finitePositive(aStats?.throughput30m),
+					isAsynchronousServiceTier(b.plan) ? null : finitePositive(bStats?.throughput30m),
 					fallback,
 				);
 			}
 			if (sort === "uptime") {
 				return metricCompare(
-					a.plan === "batch" ? null : getDisplayedProviderUptime(aStats),
-					b.plan === "batch" ? null : getDisplayedProviderUptime(bStats),
+					isAsynchronousServiceTier(a.plan) ? null : getDisplayedProviderUptime(aStats),
+					isAsynchronousServiceTier(b.plan) ? null : getDisplayedProviderUptime(bStats),
 					fallback,
 				);
 			}

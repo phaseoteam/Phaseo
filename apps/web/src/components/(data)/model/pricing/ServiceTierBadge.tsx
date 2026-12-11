@@ -4,6 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { getTierFilterMeta } from "@/lib/models/tierFilterStyles";
 import { cn } from "@/lib/utils";
 import { isSelectableServiceTier } from "./providerRoutePresentation";
+import { backgroundWindowLabel, getServiceTierVisualPlan } from "@/lib/models/backgroundWindows";
 
 const tierBadgeBackgrounds: Record<string, string> = {
 	priority: "bg-violet-100 dark:bg-violet-950",
@@ -24,10 +25,18 @@ const SERVICE_TIER_LABELS: Record<string, string> = {
 };
 
 /** The badge text and its tooltip. When the provider uses its own name, the tooltip says which of our tiers it is. */
-type TierCopy = (key: "serviceTierProviderName" | "serviceTierProviderNameFaster" | "serviceTierExplicit" | "serviceTierExplicitFollowUp" | "serviceTierBatch", values?: Record<string, string>) => string;
+type TierCopy = (key: "serviceTierProviderName" | "serviceTierProviderNameFaster" | "serviceTierExplicit" | "serviceTierExplicitFollowUp" | "serviceTierBatch" | "serviceTierBackgroundWindow", values?: Record<string, string>) => string;
 
-export function getServiceTierBadgeText(plan: string, providerLabel: string | null | undefined, t: TierCopy): { label: string; tooltip: string } {
+/** Copy for a background window badge: its label ("Flex 2h"), localised by the caller. */
+export type BackgroundWindowBadgeCopy = { label: string };
+
+export function getServiceTierBadgeText(plan: string, providerLabel: string | null | undefined, t: TierCopy, backgroundWindow?: BackgroundWindowBadgeCopy | null): { label: string; tooltip: string } {
 	const normalizedPlan = String(plan ?? "").trim().toLowerCase() || "standard";
+	const window = backgroundWindowLabel(normalizedPlan);
+	if (window && backgroundWindow) {
+		// The row already shows the price, so the tooltip only says how to ask for it.
+		return { label: backgroundWindow.label, tooltip: t("serviceTierBackgroundWindow", { window }) };
+	}
 	const visualPlan = normalizedPlan === "fast" ? "priority" : normalizedPlan;
 	const genericLabel =
 		SERVICE_TIER_LABELS[normalizedPlan] ??
@@ -59,12 +68,15 @@ export function ServiceTierBadge({
 	showTooltip?: boolean;
 }) {
 	const tCard = useTranslations("Catalogue.hoverCards");
+	const tQuickstart = useTranslations("Catalogue.models.detail.quickstart");
 	const normalizedPlan = String(plan ?? "").trim().toLowerCase() || "standard";
 	if (normalizedPlan === "standard") return null;
 
-	const visualPlan = normalizedPlan === "fast" ? "priority" : normalizedPlan;
+	const visualPlan = getServiceTierVisualPlan(normalizedPlan === "fast" ? "priority" : normalizedPlan);
 	const tier = getTierFilterMeta(visualPlan);
-	const { label, tooltip } = getServiceTierBadgeText(normalizedPlan, labelOverride, (key, values) => tCard(key as never, values as never));
+	const window = backgroundWindowLabel(normalizedPlan);
+	const backgroundWindow = window ? { label: tQuickstart("tierBackgroundWindow" as never, { window } as never) } : null;
+	const { label, tooltip } = getServiceTierBadgeText(normalizedPlan, labelOverride, (key, values) => tCard(key as never, values as never), backgroundWindow);
 	const badge = (
 		<Badge
 			variant="secondary"
@@ -96,8 +108,9 @@ export function ServiceTierBadge({
 					{badge}
 				</button>
 			</TooltipTrigger>
-			<TooltipContent className="max-w-64 whitespace-normal leading-relaxed">
-				{tooltip}
+			<TooltipContent className="max-w-72 whitespace-normal leading-relaxed">
+				{/* A flex item won't shrink below its longest word, so long tokens like background_options.completion_window would overflow the popup. */}
+				<span className="min-w-0 [overflow-wrap:anywhere]">{tooltip}</span>
 			</TooltipContent>
 		</Tooltip>
 	);
