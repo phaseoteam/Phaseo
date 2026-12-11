@@ -1999,7 +1999,7 @@ export const LegacyDecisionsSchema = lazySchema(() => z.object({
             content_type: z.enum(["image/png", "image/jpeg", "image/webp"]),
             base64: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/),
         }),
-    ])).max(4).optional(),
+    ])).max(32).optional(),
     // Audio clips as base64 data URLs, for routes whose model hears audio. Older gateways
     // ignored this field, so anything that is not 1–8 valid clips is still ignored
     // (see decodeDecisionsRequest) rather than refused.

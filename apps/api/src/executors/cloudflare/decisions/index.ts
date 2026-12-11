@@ -17,8 +17,9 @@ export const executor: ProviderExecutor = async args => {
 	const ir = args.ir as IRDecisionsRequest;
 	const upstreamModel = args.providerModelSlug?.trim();
 	const omni = upstreamModel === "@cf/cloudflare/clef-omni";
-	if (!omni && upstreamModel !== "@cf/cloudflare/clef" && upstreamModel !== "@cf/cloudflare/clef-flash") {
-		return invalidRequest(args, "The Cloudflare decisions route must select Clef, Clef Flash, or Clef Omni.");
+	const clef2 = upstreamModel === "@cf/cloudflare/clef-2";
+	if (!omni && upstreamModel !== "@cf/cloudflare/clef" && upstreamModel !== "@cf/cloudflare/clef-flash" && upstreamModel !== "@cf/cloudflare/clef-2") {
+		return invalidRequest(args, "The Cloudflare decisions route must select Clef, Clef 2, Clef Flash, or Clef Omni.");
 	}
 	if (!omni && (ir.audio?.length || ir.videos?.length)) return invalidRequest(args, "Audio and video decisions require Clef Omni.");
 	const entries = Object.entries(ir.questions);
@@ -35,18 +36,21 @@ export const executor: ProviderExecutor = async args => {
 		}
 	}
 	if (ir.images?.length) {
-		if (!DecisionsSchema.safeParse(ir).success) return invalidRequest(args, "Clef images must be embedded PNG, JPEG, or WebP base64 data, with at most four images.");
+		const maxImages = clef2 ? 32 : 4;
+		const maxImageMiB = clef2 ? 16 : 4;
+		const maxTotalMiB = clef2 ? 16 : 8;
+		if (ir.images.length > maxImages || !DecisionsSchema.safeParse(ir).success) return invalidRequest(args, `Clef images must be embedded PNG, JPEG, or WebP base64 data, with at most ${maxImages} images.`);
 		let total = 0;
 		for (const image of ir.images) {
 			const base64 = typeof image === "string" ? image.slice(image.indexOf(",") + 1) : image.base64;
-			if (base64.length > 4 * Math.ceil(4 * 1024 * 1024 / 3)) {
-				return invalidRequest(args, "Clef accepts at most 4 MiB per image.");
+			if (base64.length > 4 * Math.ceil(maxImageMiB * 1024 * 1024 / 3)) {
+				return invalidRequest(args, `Clef accepts at most ${maxImageMiB} MiB per image.`);
 			}
 			let bytes: number;
 			try { bytes = atob(base64).length; } catch { return invalidRequest(args, "Image data must be valid base64."); }
 			total += bytes;
-			if (bytes > 4 * 1024 * 1024 || total > 8 * 1024 * 1024) {
-				return invalidRequest(args, "Clef accepts at most 4 MiB per image and 8 MiB of decoded images per request.");
+			if (bytes > maxImageMiB * 1024 * 1024 || total > maxTotalMiB * 1024 * 1024) {
+				return invalidRequest(args, `Clef accepts at most ${maxImageMiB} MiB per image and ${maxTotalMiB} MiB of decoded images per request.`);
 			}
 		}
 	}
@@ -68,7 +72,7 @@ export const executor: ProviderExecutor = async args => {
 		...(ir.images?.length ? { images: ir.images } : {}),
 		...media,
 	});
-	const maxBodyMiB = omni ? 37 : 13;
+	const maxBodyMiB = omni ? 37 : clef2 ? 25 : 13;
 	if (new TextEncoder().encode(body).byteLength > maxBodyMiB * 1024 * 1024) {
 		return invalidRequest(args, `Clef request bodies must be at most ${maxBodyMiB} MiB.`);
 	}

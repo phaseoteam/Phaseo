@@ -169,7 +169,7 @@ Las solicitudes con `state` y un mapa de preguntas con nombre siguen funcionando
 - `state`: una cadena, un objeto o un array con la información que se evalúa.
 - `questions`: hasta 128 preguntas con nombre, o más en los modelos con un límite superior. Cada una configura `type` como `noul` (sí/no), `choice` o `score`, además de `instructions`. Las preguntas de opción aceptan `criteria` como un mapa de opción a descripción; las de puntuación aceptan `criteria` como un array de al menos dos descripciones de nivel.
 - Las preguntas `locate` solo usan `instructions` y necesitan un `state` de tipo cadena sin `images`; consulta [Perplexity Decider](#liquid-d1-and-perplexity-decider).
-- `images`: hasta cuatro imágenes PNG, JPEG o WebP, como URLs `data:` u objetos `{ "content_type", "base64" }`.
+- `images`: imágenes PNG, JPEG o WebP, como URLs `data:` u objetos `{ "content_type", "base64" }`. Clef 2 acepta hasta 32 imágenes y 16 MiB de datos decodificados, con un cuerpo de solicitud de 25 MiB; otros modelos pueden tener límites inferiores.
 - `model`: si se omite, es `typesafe/jev-1.13.0` de forma predeterminada.
 
 Las respuestas usan las mismas claves que `questions`. Las respuestas `choice` incluyen la opción seleccionada, las probabilidades y la confianza; las respuestas `noul` incluyen una probabilidad de 0 a 1; las respuestas `score` incluyen una puntuación ponderada por probabilidad, una leyenda, las probabilidades y la confianza.
