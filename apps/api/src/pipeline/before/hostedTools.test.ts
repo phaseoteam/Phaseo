@@ -15,6 +15,11 @@ function candidate(providerId: string, providerModelSlug: string | null = null):
 }
 
 describe("resolveHostedTools", () => {
+	it.each(["video_read", "clock"])("restricts %s to GPT-6.3 Astra on OpenAI Responses", (type) => {
+		const body = { model: "openai/gpt-6.3-astra", input: "hi", tools: [{ type }] };
+		const result = resolveHostedTools({ endpoint: "responses", body, providers: [candidate("openai", "gpt-6.3-astra"), candidate("azure", "gpt-6.3-astra"), candidate("openai", "gpt-6.2-astra")] });
+		expect(result.ok && result.providers.map((p) => p.providerModelSlug)).toEqual(["gpt-6.3-astra"]);
+	});
 	it("leaves requests alone when every candidate runs the hosted tools", () => {
 		const body = { model: "openai/gpt-5", input: "hi", tools: [{ type: "code_interpreter", container: { type: "auto" } }] };
 		const result = resolveHostedTools({

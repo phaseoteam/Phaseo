@@ -120,6 +120,49 @@ describe("filesRoutes", () => {
 		vi.unstubAllGlobals();
 	});
 
+	it("allows workspace-owned OpenAI user data uploads when Batch is disabled", async () => {
+		state.batchApiEnabled = false;
+		const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (String(input) === "https://api.openai.example/v1/files" && init?.method === "POST") return jsonResponse({ id: "file-audio", purpose: "user_data", status: "processed", bytes: 3 });
+			throw new Error("Unexpected upstream request");
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		const { filesRoutes } = await import("./files");
+		const form = new FormData();
+		form.set("purpose", "user_data");
+		form.set("file", new File(["abc"], "clip.mp3", { type: "audio/mpeg" }));
+		const response = await filesRoutes.request("https://example.com/?provider=openai", { method: "POST", body: form });
+		expect(response.status).toBe(200);
+		expect(state.fileMeta.get(fileKey("ws_files_test", "file-audio"))).toMatchObject({ purpose: "user_data", provider: "openai", keySource: "gateway" });
+	});
+
+	it("deletes only workspace-owned user data files", async () => {
+		state.batchApiEnabled = false;
+		state.fileMeta.set(fileKey("ws_files_test", "file-audio"), { provider: "openai", purpose: "user_data", keySource: "gateway", status: "processed" });
+		const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (String(input) === "https://api.openai.example/v1/files/file-audio" && init?.method === "DELETE") return jsonResponse({ id: "file-audio", deleted: true });
+			throw new Error("Unexpected upstream request");
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		const { filesRoutes } = await import("./files");
+		const response = await filesRoutes.request("https://example.com/file-audio", { method: "DELETE" });
+		expect(response.status).toBe(200);
+		expect(state.fileMeta.get(fileKey("ws_files_test", "file-audio"))?.status).toBe("deleted");
+		state.authResult.workspaceId = "other_workspace";
+		expect((await filesRoutes.request("https://example.com/file-audio", { method: "DELETE" })).status).toBe(404);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("retrieves a workspace-owned user data file when Batch is disabled", async () => {
+		state.batchApiEnabled = false;
+		state.fileMeta.set(fileKey("ws_files_test", "file-audio"), { provider: "openai", purpose: "user_data", keySource: "gateway", status: "processed" });
+		vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ id: "file-audio", purpose: "user_data", status: "processed" })));
+		const { filesRoutes } = await import("./files");
+		expect((await filesRoutes.request("https://example.com/file-audio")).status).toBe(200);
+		state.authResult.workspaceId = "other_workspace";
+		expect((await filesRoutes.request("https://example.com/file-audio")).status).toBe(403);
+	});
+
 	it("rejects provider file uploads before upstream work when the Statsig gate is disabled", async () => {
 		state.batchApiEnabled = false;
 		const fetchMock = vi.fn();
@@ -150,13 +193,13 @@ describe("filesRoutes", () => {
 		await expect(readRequestBodyWithLimit(stream, 5)).rejects.toThrow("batch_file_too_large");
 	});
 
-	it("enforces Kimi's 100 MB per-file limit before provider upload", async () => {
+	it("enforces the workspace upload limit before reading or contacting the provider", async () => {
 		const fetchMock = vi.fn();
 		vi.stubGlobal("fetch", fetchMock);
 		const { filesRoutes } = await import("./files");
 		const response = await filesRoutes.request("https://example.com/?provider=moonshotai", {
 			method: "POST",
-			headers: { "content-length": String(100 * 1024 * 1024 + 1) },
+			headers: { "content-length": String(20 * 1024 * 1024 + 1) },
 			body: "{}",
 		});
 		expect(response.status).toBe(413);
@@ -164,11 +207,11 @@ describe("filesRoutes", () => {
 			code: "validation_error",
 			error: {
 				code: "validation_error",
-				message: "The batch file exceeds the 104857600-byte upload limit for this provider.",
+				message: "The upload exceeds the 20971520-byte workspace limit.",
 				type: "invalid_request_error",
 				param: null,
-				reason: "batch_file_too_large",
-				metadata: { reason: "batch_file_too_large" },
+				reason: "file_too_large",
+				metadata: { reason: "file_too_large" },
 			},
 		});
 		expect(fetchMock).not.toHaveBeenCalled();
@@ -484,6 +527,29 @@ describe("filesRoutes", () => {
 				requested_providers: ["anthropic"],
 			},
 		});
+		expect(state.fetchCalls).toEqual([]);
+	});
+
+	it("rejects ambiguous user data purposes before forwarding an upload", async () => {
+		const { filesRoutes } = await import("./files");
+		const body = new FormData();
+		body.append("purpose", "user_data");
+		body.append("purpose", "batch");
+		body.set("file", new Blob(["audio"]), "audio.wav");
+		const response = await filesRoutes.request("https://example.com/", { method: "POST", body });
+		expect(response.status).toBe(400);
+		expect(await response.json()).toMatchObject({ error: { reason: "ambiguous_file_purpose" } });
+		expect(state.fetchCalls).toEqual([]);
+	});
+
+	it("rejects user data uploads whose model selects another provider", async () => {
+		const { filesRoutes } = await import("./files");
+		const body = new FormData();
+		body.set("purpose", "user_data");
+		body.set("file", new Blob(["audio"]), "audio.wav");
+		const response = await filesRoutes.request("https://example.com/?model=mistral/mistral-large-latest", { method: "POST", body });
+		expect(response.status).toBe(400);
+		expect(await response.json()).toMatchObject({ error: { reason: "unsupported_user_data_provider" } });
 		expect(state.fetchCalls).toEqual([]);
 	});
 

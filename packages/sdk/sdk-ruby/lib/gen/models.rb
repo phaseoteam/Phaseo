@@ -3976,6 +3976,9 @@ module Phaseo
     #   @return [Hash{String => Object}, nil]
     OcrRequest = Struct.new(:debug, :echo_upstream_request, :image, :language, :model, :models, :provider, keyword_init: true)
     OcrResponse = Struct.new(:_unused, keyword_init: true)
+    # @!attribute [rw] type
+    #   @return [String]
+    OpenAIClockToolDefinition = Struct.new(:type, keyword_init: true)
     # @!attribute [rw] choices
     #   @return [Array<Hash{String => Object}>]
     # @!attribute [rw] instructions
@@ -4055,6 +4058,11 @@ module Phaseo
     # @!attribute [rw] summary
     #   @return [String, nil]
     OpenAIReasoningConfig = Struct.new(:effort, :enabled, :max_tokens, :mode, :summary, keyword_init: true)
+    # @!attribute [rw] execution
+    #   @return [String]
+    # @!attribute [rw] type
+    #   @return [String]
+    OpenAIVideoReadToolDefinition = Struct.new(:execution, :type, keyword_init: true)
     # @!attribute [rw] filters
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] search_context_size
@@ -5015,23 +5023,53 @@ module Phaseo
     # @!attribute [rw] mode
     #   @return [String, nil]
     ResponseHealingPlugin = Struct.new(:enabled, :id, :mode, keyword_init: true)
+    # @!attribute [rw] audio_url
+    #   @return [String, nil]
+    # @!attribute [rw] call_id
+    #   @return [String, nil]
+    # @!attribute [rw] compression
+    #   @return [Float, nil]
     # @!attribute [rw] content
     #   @return [String, Array<Hash{String => Object}>, Hash{String => Object}, nil]
+    # @!attribute [rw] current_time
+    #   @return [String, nil]
+    # @!attribute [rw] deadline
+    #   @return [String, nil]
     # @!attribute [rw] encrypted_content
     #   @return [String, nil]
-    # @!attribute [rw] format
+    # @!attribute [rw] end_seconds
+    #   @return [Float, nil]
+    # @!attribute [rw] execution
     #   @return [String, nil]
+    # @!attribute [rw] file_id
+    #   @return [String, nil]
+    # @!attribute [rw] format
+    #   @return [String, Hash{String => Object}, nil]
+    # @!attribute [rw] frames
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] id
+    #   @return [String, nil]
+    # @!attribute [rw] modalities
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] output
+    #   @return [String, Hash{String => Object}, Array<Hash{String => Object}>, nil]
+    # @!attribute [rw] reason
     #   @return [String, nil]
     # @!attribute [rw] role
     #   @return [String, nil]
     # @!attribute [rw] signature
     #   @return [String, nil]
+    # @!attribute [rw] start_seconds
+    #   @return [Float, nil]
+    # @!attribute [rw] status
+    #   @return [String, nil]
     # @!attribute [rw] summary
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] type
     #   @return [String, nil]
-    ResponsesInputItem = Struct.new(:content, :encrypted_content, :format, :id, :role, :signature, :summary, :type, keyword_init: true)
+    # @!attribute [rw] video_id
+    #   @return [String, nil]
+    ResponsesInputItem = Struct.new(:audio_url, :call_id, :compression, :content, :current_time, :deadline, :encrypted_content, :end_seconds, :execution, :file_id, :format, :frames, :id, :modalities, :output, :reason, :role, :signature, :start_seconds, :status, :summary, :type, :video_id, keyword_init: true)
     # @!attribute [rw] audio_url
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] b64_json
@@ -5057,21 +5095,45 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] call_id
     #   @return [String, nil]
+    # @!attribute [rw] compression
+    #   @return [Float, nil]
     # @!attribute [rw] content
     #   @return [Array<Hash{String => Object}>, nil]
+    # @!attribute [rw] current_time
+    #   @return [String, nil]
+    # @!attribute [rw] deadline
+    #   @return [String, nil]
     # @!attribute [rw] encrypted_content
     #   @return [String, nil]
+    # @!attribute [rw] end_seconds
+    #   @return [Float, nil]
+    # @!attribute [rw] execution
+    #   @return [String, nil]
+    # @!attribute [rw] frames
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] id
     #   @return [String, nil]
+    # @!attribute [rw] modalities
+    #   @return [Array<String>, nil]
     # @!attribute [rw] name
     #   @return [String, nil]
+    # @!attribute [rw] output
+    #   @return [String, Hash{String => Object}, nil]
+    # @!attribute [rw] reason
+    #   @return [String, nil]
     # @!attribute [rw] role
+    #   @return [String, nil]
+    # @!attribute [rw] start_seconds
+    #   @return [Float, nil]
+    # @!attribute [rw] status
     #   @return [String, nil]
     # @!attribute [rw] summary
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] type
     #   @return [String, nil]
-    ResponsesOutputItem = Struct.new(:arguments, :call_id, :content, :encrypted_content, :id, :name, :role, :summary, :type, keyword_init: true)
+    # @!attribute [rw] video_id
+    #   @return [String, nil]
+    ResponsesOutputItem = Struct.new(:arguments, :call_id, :compression, :content, :current_time, :deadline, :encrypted_content, :end_seconds, :execution, :frames, :id, :modalities, :name, :output, :reason, :role, :start_seconds, :status, :summary, :type, :video_id, keyword_init: true)
     # @!attribute [rw] annotations
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] text
@@ -5079,6 +5141,19 @@ module Phaseo
     # @!attribute [rw] type
     #   @return [String]
     ResponsesOutputTextPart = Struct.new(:annotations, :text, :type, keyword_init: true)
+    # @!attribute [rw] effort
+    #   @return [String, nil]
+    # @!attribute [rw] enabled
+    #   @return [Boolean, nil]
+    # @!attribute [rw] experimental
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] max_tokens
+    #   @return [Integer, nil]
+    # @!attribute [rw] mode
+    #   @return [String, nil]
+    # @!attribute [rw] summary
+    #   @return [String, nil]
+    ResponsesReasoningConfig = Struct.new(:effort, :enabled, :experimental, :max_tokens, :mode, :summary, keyword_init: true)
     # @!attribute [rw] text
     #   @return [String]
     # @!attribute [rw] type
@@ -5184,6 +5259,8 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] id
     #   @return [String, nil]
+    # @!attribute [rw] incomplete_details
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] meta
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] model
@@ -5212,7 +5289,8 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] usage
     #   @return [Hash{String => Object}, nil]
-    ResponsesResponse = Struct.new(:background, :content, :cost_cents, :cost_nanos, :created, :currency, :finish_reason, :id, :meta, :model, :nativeResponseId, :object, :output, :output_items, :pricing_lines, :provider, :provider_id, :role, :status, :stop_reason, :type, :usage, keyword_init: true)
+    ResponsesResponse = Struct.new(:background, :content, :cost_cents, :cost_nanos, :created, :currency, :finish_reason, :id, :incomplete_details, :meta, :model, :nativeResponseId, :object, :output, :output_items, :pricing_lines, :provider, :provider_id, :role, :status, :stop_reason, :type, :usage, keyword_init: true)
+    ResponsesTool = Object
     # @!attribute [rw] parameters
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] type

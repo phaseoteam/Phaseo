@@ -1,5 +1,25 @@
 import type { Client } from "../../runtime/client.js";
 
+function toMultipart(value: unknown): FormData | undefined {
+  if (value == null) return undefined;
+  if (value instanceof FormData) return value;
+  const form = new FormData();
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    for (const part of Array.isArray(entry) ? entry : [entry]) {
+      if (part == null) continue;
+      form.append(
+        key,
+        part instanceof Blob
+          ? part
+          : typeof part === "object"
+            ? JSON.stringify(part)
+            : String(part),
+      );
+    }
+  }
+  return form;
+}
+
 export type AcceptWorkspaceInviteParams = {
   path?: Record<string, never>;
   query?: Record<string, never>;
@@ -870,6 +890,9 @@ export async function cancelResponse(
   currency?: string;
   finish_reason?: string | null;
   id?: string;
+  incomplete_details?: {
+    reason?: string;
+  } | null;
   meta?: {
     [key: string]: unknown;
   };
@@ -879,6 +902,7 @@ export async function cancelResponse(
   output?: {
     arguments?: string;
     call_id?: string;
+    compression?: number;
     content?: (
       | {
           annotations?: {}[];
@@ -907,19 +931,37 @@ export async function cancelResponse(
           type: "output_audio";
         }
     )[];
+    current_time?: string;
+    deadline?: string;
     encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
     id?: string;
+    modalities?: string[];
     name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
     role?: string;
+    start_seconds?: number;
+    status?: string;
     summary?: {
       text: string;
       type: "summary_text";
     }[];
     type?: string;
+    video_id?: string;
   }[];
   output_items?: {
     arguments?: string;
     call_id?: string;
+    compression?: number;
     content?: (
       | {
           annotations?: {}[];
@@ -948,15 +990,32 @@ export async function cancelResponse(
           type: "output_audio";
         }
     )[];
+    current_time?: string;
+    deadline?: string;
     encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
     id?: string;
+    modalities?: string[];
     name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
     role?: string;
+    start_seconds?: number;
+    status?: string;
     summary?: {
       text: string;
       type: "summary_text";
     }[];
     type?: string;
+    video_id?: string;
   }[];
   pricing_lines?: {
     [key: string]: unknown;
@@ -1025,6 +1084,9 @@ export async function cancelResponse(
     currency?: string;
     finish_reason?: string | null;
     id?: string;
+    incomplete_details?: {
+      reason?: string;
+    } | null;
     meta?: {
       [key: string]: unknown;
     };
@@ -1034,6 +1096,7 @@ export async function cancelResponse(
     output?: {
       arguments?: string;
       call_id?: string;
+      compression?: number;
       content?: (
         | {
             annotations?: {}[];
@@ -1062,19 +1125,37 @@ export async function cancelResponse(
             type: "output_audio";
           }
       )[];
+      current_time?: string;
+      deadline?: string;
       encrypted_content?: string;
+      end_seconds?: number;
+      execution?: "server" | "client";
+      frames?: {
+        [key: string]: unknown;
+      };
       id?: string;
+      modalities?: string[];
       name?: string;
+      output?:
+        | string
+        | {
+            [key: string]: unknown;
+          };
+      reason?: string;
       role?: string;
+      start_seconds?: number;
+      status?: string;
       summary?: {
         text: string;
         type: "summary_text";
       }[];
       type?: string;
+      video_id?: string;
     }[];
     output_items?: {
       arguments?: string;
       call_id?: string;
+      compression?: number;
       content?: (
         | {
             annotations?: {}[];
@@ -1103,15 +1184,32 @@ export async function cancelResponse(
             type: "output_audio";
           }
       )[];
+      current_time?: string;
+      deadline?: string;
       encrypted_content?: string;
+      end_seconds?: number;
+      execution?: "server" | "client";
+      frames?: {
+        [key: string]: unknown;
+      };
       id?: string;
+      modalities?: string[];
       name?: string;
+      output?:
+        | string
+        | {
+            [key: string]: unknown;
+          };
+      reason?: string;
       role?: string;
+      start_seconds?: number;
+      status?: string;
       summary?: {
         text: string;
         type: "summary_text";
       }[];
       type?: string;
+      video_id?: string;
     }[];
     pricing_lines?: {
       [key: string]: unknown;
@@ -6897,23 +6995,51 @@ export type CreateResponseParams = {
     input:
       | string
       | {
+          audio_url?: string;
+          call_id?: string;
+          compression?: number;
           content?: string | {}[] | {};
+          current_time?: string;
+          deadline?: string;
           encrypted_content?: string;
+          end_seconds?: number;
+          execution?: "server" | "client";
+          file_id?: string;
           format?:
             | "anthropic-claude-v1"
             | "openai-responses-v1"
             | "azure-openai-responses-v1"
             | "xai-responses-v1"
             | "google-gemini-v1"
-            | "subquadratic-v1";
+            | "subquadratic-v1"
+            | {
+                sample_rate?: number;
+                type?: "audio/pcm";
+              };
+          frames?: {
+            [key: string]: unknown;
+          };
           id?: string;
+          modalities?: string[];
+          output?:
+            | string
+            | {
+                [key: string]: unknown;
+              }
+            | {
+                [key: string]: unknown;
+              }[];
+          reason?: string;
           role?: "user" | "assistant" | "system" | "developer";
           signature?: string;
+          start_seconds?: number;
+          status?: string;
           summary?: {
             text: string;
             type: "summary_text";
           }[];
           type?: string;
+          video_id?: string;
         }[]
       | {};
     instructions?: string;
@@ -7072,6 +7198,11 @@ export type CreateResponseParams = {
         | "max"
         | null;
       enabled?: boolean;
+      experimental?: {
+        persistent: {
+          deadline: "24h";
+        };
+      };
       max_tokens?: number;
       mode?: "standard" | "pro";
       summary?: "auto" | "concise" | "detailed";
@@ -7208,6 +7339,13 @@ export type CreateResponseParams = {
           };
           [key: string]: unknown;
         }
+      | {
+          execution: "server" | "client";
+          type: "video_read";
+        }
+      | {
+          type: "clock";
+        }
     )[];
     top_p?: number;
     truncation?: "auto" | "disabled";
@@ -7235,6 +7373,9 @@ export async function createResponse(
   currency?: string;
   finish_reason?: string | null;
   id?: string;
+  incomplete_details?: {
+    reason?: string;
+  } | null;
   meta?: {
     [key: string]: unknown;
   };
@@ -7244,6 +7385,7 @@ export async function createResponse(
   output?: {
     arguments?: string;
     call_id?: string;
+    compression?: number;
     content?: (
       | {
           annotations?: {}[];
@@ -7272,19 +7414,37 @@ export async function createResponse(
           type: "output_audio";
         }
     )[];
+    current_time?: string;
+    deadline?: string;
     encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
     id?: string;
+    modalities?: string[];
     name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
     role?: string;
+    start_seconds?: number;
+    status?: string;
     summary?: {
       text: string;
       type: "summary_text";
     }[];
     type?: string;
+    video_id?: string;
   }[];
   output_items?: {
     arguments?: string;
     call_id?: string;
+    compression?: number;
     content?: (
       | {
           annotations?: {}[];
@@ -7313,15 +7473,32 @@ export async function createResponse(
           type: "output_audio";
         }
     )[];
+    current_time?: string;
+    deadline?: string;
     encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
     id?: string;
+    modalities?: string[];
     name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
     role?: string;
+    start_seconds?: number;
+    status?: string;
     summary?: {
       text: string;
       type: "summary_text";
     }[];
     type?: string;
+    video_id?: string;
   }[];
   pricing_lines?: {
     [key: string]: unknown;
@@ -7388,6 +7565,9 @@ export async function createResponse(
     currency?: string;
     finish_reason?: string | null;
     id?: string;
+    incomplete_details?: {
+      reason?: string;
+    } | null;
     meta?: {
       [key: string]: unknown;
     };
@@ -7397,6 +7577,7 @@ export async function createResponse(
     output?: {
       arguments?: string;
       call_id?: string;
+      compression?: number;
       content?: (
         | {
             annotations?: {}[];
@@ -7425,19 +7606,37 @@ export async function createResponse(
             type: "output_audio";
           }
       )[];
+      current_time?: string;
+      deadline?: string;
       encrypted_content?: string;
+      end_seconds?: number;
+      execution?: "server" | "client";
+      frames?: {
+        [key: string]: unknown;
+      };
       id?: string;
+      modalities?: string[];
       name?: string;
+      output?:
+        | string
+        | {
+            [key: string]: unknown;
+          };
+      reason?: string;
       role?: string;
+      start_seconds?: number;
+      status?: string;
       summary?: {
         text: string;
         type: "summary_text";
       }[];
       type?: string;
+      video_id?: string;
     }[];
     output_items?: {
       arguments?: string;
       call_id?: string;
+      compression?: number;
       content?: (
         | {
             annotations?: {}[];
@@ -7466,15 +7665,32 @@ export async function createResponse(
             type: "output_audio";
           }
       )[];
+      current_time?: string;
+      deadline?: string;
       encrypted_content?: string;
+      end_seconds?: number;
+      execution?: "server" | "client";
+      frames?: {
+        [key: string]: unknown;
+      };
       id?: string;
+      modalities?: string[];
       name?: string;
+      output?:
+        | string
+        | {
+            [key: string]: unknown;
+          };
+      reason?: string;
       role?: string;
+      start_seconds?: number;
+      status?: string;
       summary?: {
         text: string;
         type: "summary_text";
       }[];
       type?: string;
+      video_id?: string;
     }[];
     pricing_lines?: {
       [key: string]: unknown;
@@ -9858,6 +10074,41 @@ export async function deleteSpendRule(
       deleted: boolean;
       id: string;
     };
+  }>({
+    method: "DELETE",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
+export type DeleteUserDataFileParams = {
+  path: {
+    file_id: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Deletes an OpenAI user_data file owned by the authenticated workspace.
+ */
+export async function deleteUserDataFile(
+  client: Client,
+  args: DeleteUserDataFileParams,
+): Promise<{
+  deleted?: boolean;
+  id?: string;
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["file_id"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/files/${encodeURIComponent(String(path["file_id"]))}`;
+  return client.request<{
+    deleted?: boolean;
+    id?: string;
   }>({
     method: "DELETE",
     path: resolvedPath,
@@ -13583,6 +13834,9 @@ export async function getResponse(
   currency?: string;
   finish_reason?: string | null;
   id?: string;
+  incomplete_details?: {
+    reason?: string;
+  } | null;
   meta?: {
     [key: string]: unknown;
   };
@@ -13592,6 +13846,7 @@ export async function getResponse(
   output?: {
     arguments?: string;
     call_id?: string;
+    compression?: number;
     content?: (
       | {
           annotations?: {}[];
@@ -13620,19 +13875,37 @@ export async function getResponse(
           type: "output_audio";
         }
     )[];
+    current_time?: string;
+    deadline?: string;
     encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
     id?: string;
+    modalities?: string[];
     name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
     role?: string;
+    start_seconds?: number;
+    status?: string;
     summary?: {
       text: string;
       type: "summary_text";
     }[];
     type?: string;
+    video_id?: string;
   }[];
   output_items?: {
     arguments?: string;
     call_id?: string;
+    compression?: number;
     content?: (
       | {
           annotations?: {}[];
@@ -13661,15 +13934,32 @@ export async function getResponse(
           type: "output_audio";
         }
     )[];
+    current_time?: string;
+    deadline?: string;
     encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
     id?: string;
+    modalities?: string[];
     name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
     role?: string;
+    start_seconds?: number;
+    status?: string;
     summary?: {
       text: string;
       type: "summary_text";
     }[];
     type?: string;
+    video_id?: string;
   }[];
   pricing_lines?: {
     [key: string]: unknown;
@@ -13738,6 +14028,9 @@ export async function getResponse(
     currency?: string;
     finish_reason?: string | null;
     id?: string;
+    incomplete_details?: {
+      reason?: string;
+    } | null;
     meta?: {
       [key: string]: unknown;
     };
@@ -13747,6 +14040,7 @@ export async function getResponse(
     output?: {
       arguments?: string;
       call_id?: string;
+      compression?: number;
       content?: (
         | {
             annotations?: {}[];
@@ -13775,19 +14069,37 @@ export async function getResponse(
             type: "output_audio";
           }
       )[];
+      current_time?: string;
+      deadline?: string;
       encrypted_content?: string;
+      end_seconds?: number;
+      execution?: "server" | "client";
+      frames?: {
+        [key: string]: unknown;
+      };
       id?: string;
+      modalities?: string[];
       name?: string;
+      output?:
+        | string
+        | {
+            [key: string]: unknown;
+          };
+      reason?: string;
       role?: string;
+      start_seconds?: number;
+      status?: string;
       summary?: {
         text: string;
         type: "summary_text";
       }[];
       type?: string;
+      video_id?: string;
     }[];
     output_items?: {
       arguments?: string;
       call_id?: string;
+      compression?: number;
       content?: (
         | {
             annotations?: {}[];
@@ -13816,15 +14128,32 @@ export async function getResponse(
             type: "output_audio";
           }
       )[];
+      current_time?: string;
+      deadline?: string;
       encrypted_content?: string;
+      end_seconds?: number;
+      execution?: "server" | "client";
+      frames?: {
+        [key: string]: unknown;
+      };
       id?: string;
+      modalities?: string[];
       name?: string;
+      output?:
+        | string
+        | {
+            [key: string]: unknown;
+          };
+      reason?: string;
       role?: string;
+      start_seconds?: number;
+      status?: string;
       summary?: {
         text: string;
         type: "summary_text";
       }[];
       type?: string;
+      video_id?: string;
     }[];
     pricing_lines?: {
       [key: string]: unknown;
@@ -33963,7 +34292,7 @@ export type UploadFileParams = {
 };
 
 /**
- * Compatibility alias for `/batches/files`. Uploads a file for batch processing and returns the upstream file metadata. Pass `model` so Phaseo can infer the upstream provider. Defaults to OpenAI for legacy clients that omit both `model` and `provider`.
+ * Compatibility alias for `/batches/files`. Uploads a file for batch processing and returns the upstream file metadata. Pass `model` so Phaseo can infer the upstream provider. Defaults to OpenAI for legacy clients that omit both `model` and `provider`. For OpenAI audio or video understanding, upload with purpose `user_data`; the workspace upload limit is 20 MiB including the multipart envelope.
  */
 export async function uploadFile(
   client: Client,
@@ -33994,6 +34323,6 @@ export async function uploadFile(
     path: resolvedPath,
     query,
     headers,
-    body,
+    body: toMultipart(body),
   });
 }

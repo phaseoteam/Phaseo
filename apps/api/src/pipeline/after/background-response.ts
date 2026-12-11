@@ -144,7 +144,7 @@ export async function handleBackgroundResponseSubmit(
 		return refuse({
 			ctx, result, nativeId, keySource, status: hold.denial.status, code: hold.denial.code, attribution: "user",
 			reason: hold.denial.reason,
-			message: "The background response was cancelled: its maximum cost is more than your credit or spending limits allow.",
+			message: "The background response was cancelled: its estimated cost is more than your credit or spending limits allow.",
 		});
 	}
 

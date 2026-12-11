@@ -4921,6 +4921,12 @@ class OcrResponse
 {
 }
 
+class OpenAIClockToolDefinition
+{
+	/** @var string */
+	public $type;
+}
+
 class OpenAIDecisionChoiceQuestion
 {
 	/** @var array */
@@ -5019,6 +5025,14 @@ class OpenAIReasoningConfig
 	public $mode;
 	/** @var string|null */
 	public $summary;
+}
+
+class OpenAIVideoReadToolDefinition
+{
+	/** @var string */
+	public $execution;
+	/** @var string */
+	public $type;
 }
 
 class OpenAIWebSearchToolDefinition
@@ -6237,22 +6251,52 @@ class ResponseHealingPlugin
 
 class ResponsesInputItem
 {
+	/** @var string|null */
+	public $audio_url;
+	/** @var string|null */
+	public $call_id;
+	/** @var float|null */
+	public $compression;
 	/** @var string|array|array<string, mixed>|null */
 	public $content;
 	/** @var string|null */
-	public $encrypted_content;
+	public $current_time;
 	/** @var string|null */
+	public $deadline;
+	/** @var string|null */
+	public $encrypted_content;
+	/** @var float|null */
+	public $end_seconds;
+	/** @var string|null */
+	public $execution;
+	/** @var string|null */
+	public $file_id;
+	/** @var string|array<string, mixed>|null */
 	public $format;
+	/** @var array<string, mixed>|null */
+	public $frames;
 	/** @var string|null */
 	public $id;
+	/** @var array|null */
+	public $modalities;
+	/** @var string|array<string, mixed>|array|null */
+	public $output;
+	/** @var string|null */
+	public $reason;
 	/** @var string|null */
 	public $role;
 	/** @var string|null */
 	public $signature;
+	/** @var float|null */
+	public $start_seconds;
+	/** @var string|null */
+	public $status;
 	/** @var array|null */
 	public $summary;
 	/** @var string|null */
 	public $type;
+	/** @var string|null */
+	public $video_id;
 }
 
 class ResponsesOutputAudioPart
@@ -6289,20 +6333,44 @@ class ResponsesOutputItem
 	public $arguments;
 	/** @var string|null */
 	public $call_id;
+	/** @var float|null */
+	public $compression;
 	/** @var array|null */
 	public $content;
 	/** @var string|null */
+	public $current_time;
+	/** @var string|null */
+	public $deadline;
+	/** @var string|null */
 	public $encrypted_content;
+	/** @var float|null */
+	public $end_seconds;
+	/** @var string|null */
+	public $execution;
+	/** @var array<string, mixed>|null */
+	public $frames;
 	/** @var string|null */
 	public $id;
+	/** @var array|null */
+	public $modalities;
 	/** @var string|null */
 	public $name;
+	/** @var string|array<string, mixed>|null */
+	public $output;
+	/** @var string|null */
+	public $reason;
 	/** @var string|null */
 	public $role;
+	/** @var float|null */
+	public $start_seconds;
+	/** @var string|null */
+	public $status;
 	/** @var array|null */
 	public $summary;
 	/** @var string|null */
 	public $type;
+	/** @var string|null */
+	public $video_id;
 }
 
 class ResponsesOutputTextPart
@@ -6313,6 +6381,22 @@ class ResponsesOutputTextPart
 	public $text;
 	/** @var string */
 	public $type;
+}
+
+class ResponsesReasoningConfig
+{
+	/** @var string|null */
+	public $effort;
+	/** @var bool|null */
+	public $enabled;
+	/** @var array<string, mixed>|null */
+	public $experimental;
+	/** @var int|null */
+	public $max_tokens;
+	/** @var string|null */
+	public $mode;
+	/** @var string|null */
+	public $summary;
 }
 
 class ResponsesReasoningSummaryPart
@@ -6432,6 +6516,8 @@ class ResponsesResponse
 	/** @var string|null */
 	public $id;
 	/** @var array<string, mixed>|null */
+	public $incomplete_details;
+	/** @var array<string, mixed>|null */
 	public $meta;
 	/** @var string|null */
 	public $model;
@@ -6460,6 +6546,8 @@ class ResponsesResponse
 	/** @var array<string, mixed>|null */
 	public $usage;
 }
+
+class ResponsesTool { }
 
 class SearchModelsToolDefinition
 {

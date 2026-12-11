@@ -38,6 +38,7 @@ import { openAIResponsesToIR } from "@executors/_shared/text-generate/openai-com
 import { encodeOpenAIResponsesResponse } from "@protocols/openai-responses/encode";
 import { hasUsableIRChatResponse } from "@pipeline/surfaces/empty-response";
 import { isResponseCacheEligible } from "@core/response-cache";
+import { estimateResponseHoldNanos } from "@core/background-responses";
 
 const card = {
 	provider: "openai", model: "openai/gpt-6.2-astra", endpoint: "text.generate", effective_from: null, effective_to: null, currency: "USD", version: null,
@@ -115,6 +116,33 @@ describe("queued background responses", () => {
 });
 
 describe("handleBackgroundResponseSubmit", () => {
+	it("does not count arbitrary function result audio_url fields as audio", () => {
+		const body = { input: [{ type: "function_call_output", call_id: "call_1", output: { audio_url: "https://example.com/audio.wav" } }], max_output_tokens: 10 };
+		const estimate = estimateResponseHoldNanos({ body, card, completionWindow: null });
+		expect(estimate?.estimate.inputTokenUpperBound).toBe(new TextEncoder().encode(JSON.stringify(body)).byteLength + 16);
+	});
+	it("includes one documented example read per hosted video in the estimate", () => {
+		const body = { input: [{ role: "user", content: [{ type: "input_video_reference", execution: "server", file_id: "file_1" }] }], max_output_tokens: 10 };
+		const estimate = estimateResponseHoldNanos({ body, card, completionWindow: null });
+		const expectedInput = new TextEncoder().encode(JSON.stringify(body)).byteLength + 16 + 1_656;
+		expect(estimate?.estimate.inputTokenUpperBound).toBe(expectedInput);
+		expect(estimate?.nanos).toBe(expectedInput * 5_000 + 10 * 30_000);
+	});
+	it("includes the documented maximum audio cost for each recording in the hold", () => {
+		const body = { input: [
+			{ role: "user", content: [{ type: "input_audio", file_id: "file_1" }, { type: "input_audio", audio_url: "data:audio/wav;base64,AQ==" }] },
+			{ type: "video_read_call_output", output: { audio: { audio_url: "data:audio/wav;base64,Ag==" } } },
+		], max_output_tokens: 10 };
+		const estimate = estimateResponseHoldNanos({ body, card, completionWindow: null });
+		const withoutAudioData = JSON.stringify(body, (key, value) => key === "audio_url" ? "" : value);
+		const expectedInput = new TextEncoder().encode(withoutAudioData).byteLength + 16 + 3 * 24_000;
+		expect(estimate?.estimate.inputTokenUpperBound).toBe(expectedInput);
+		expect(estimate?.nanos).toBe(expectedInput * 5_000 + 10 * 30_000);
+		const longerPayload = { input: [{ type: "input_audio", audio_url: `data:audio/wav;base64,${"A".repeat(100_000)}` }], max_output_tokens: 10 };
+		const shortPayload = { input: [{ type: "input_audio", audio_url: "data:audio/wav;base64,AQ==" }], max_output_tokens: 10 };
+		expect(estimateResponseHoldNanos({ body: longerPayload, card, completionWindow: null })?.nanos)
+			.toBe(estimateResponseHoldNanos({ body: shortPayload, card, completionWindow: null })?.nanos);
+	});
 	it("holds the upper-bound cost on the 8h card, registers the job, and returns it queued", async () => {
 		const body = { model: "openai/gpt-6.2-astra", input: "Summarise the report.", background: true, background_options: { completion_window: "8h" }, max_output_tokens: 1000 };
 		const ctx = makeCtx(body);

@@ -8,6 +8,7 @@ import type { RequestResult } from "../execute";
 import type { GatewayCompletionsChoice } from "@core/types";
 import type { IRChatResponse, IRUsage } from "@core/ir";
 import { encodeAnthropicMessagesResponse } from "@/protocols/anthropic-messages/encode";
+import { encodeOpenAIResponsesResponse } from "@/protocols/openai-responses/encode";
 import { shapeUsageForClient } from "../usage";
 import { irUsageToOpenAIStyle, openAICacheWriteTtlDetails } from "@core/cache-usage";
 
@@ -142,8 +143,11 @@ function buildResponsesPayload(ctx: PipelineContext, result: RequestResult): Any
         Array.isArray(rawOutputItems) && rawOutputItems.length > 0
             ? sanitizeResponsesOutputItems(rawOutputItems)
             : null;
+    const hasOrderedNativeOutput = ir?.choices.some((choice) => choice.message.responsesOutput?.length);
     const outputRaw =
-        Array.isArray(sanitizedRawOutputItems) && sanitizedRawOutputItems.length > 0
+        hasOrderedNativeOutput && ir
+            ? encodeOpenAIResponsesResponse(ir, ctx.requestId).output
+            : Array.isArray(sanitizedRawOutputItems) && sanitizedRawOutputItems.length > 0
             ? sanitizedRawOutputItems
             : irOutputItems;
     const output = backfillAssistantPhaseFromIr(outputRaw, ir);

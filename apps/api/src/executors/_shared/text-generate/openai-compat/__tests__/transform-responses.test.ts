@@ -6,9 +6,73 @@
 import { describe, expect, it } from "vitest";
 import { capabilitySupportsReasoning, irToOpenAIResponses, openAIResponsesToIR } from "../transform";
 import { applyJsonSchemaFallback } from "../quirks/structured";
-import { sealEffortRecord } from "@core/reasoning-state";
+import { openReasoningState, sealEffortRecord } from "@core/reasoning-state";
+import { hasUsableIRChatResponse } from "@pipeline/surfaces/empty-response";
+import { encodeOpenAIResponsesResponse } from "@protocols/openai-responses/encode";
+import { decodeOpenAIResponsesRequest } from "@protocols/openai-responses/decode";
+
+it("preserves OpenAI Responses media references when sending to OpenAI", () => {
+	const block = { type: "input_audio", file_id: "file-123", prompt_cache_breakpoint: { mode: "explicit" } };
+	const request = irToOpenAIResponses({ model: "openai/gpt-6.3-astra", stream: false, messages: [{ role: "user", content: [{ type: "responses_media", modality: "audio", block }] }] }, "gpt-6.3-astra", "openai");
+	expect(request.input[0].content).toEqual([block]);
+});
+
+it("sends the persistent reasoning deadline without inventing an effort", () => {
+	const request = irToOpenAIResponses({ model: "openai/gpt-6.3-astra", stream: false, messages: [{ role: "user", content: [{ type: "text", text: "hi" }] }], reasoning: { persistentDeadline: "24h" }, tools: [{ name: "clock", type: "clock", parameters: {}, raw: { type: "clock" } }] }, "gpt-6.3-astra", "openai");
+	expect(request.reasoning).toEqual({ experimental: { persistent: { deadline: "24h" } } });
+	expect(request.tools).toEqual([{ type: "clock" }]);
+});
+
+it("keeps ordinary user content around a verbatim Responses item", () => {
+	const item = { type: "configuration_update", reasoning: { experimental: { persistent: { deadline: "24h" } } } };
+	const request = irToOpenAIResponses({ model: "openai/gpt-6.3-astra", stream: false, messages: [{
+		role: "user", content: [{ type: "text", text: "before" }, { type: "responses_item", item }, { type: "text", text: "after" }],
+	}] }, "gpt-6.3-astra", "openai");
+	expect(request.input).toEqual([
+		{ type: "message", role: "user", content: [{ type: "input_text", text: "before" }] },
+		item,
+		{ type: "message", role: "user", content: [{ type: "input_text", text: "after" }] },
+	]);
+});
 
 describe("openAIResponsesToIR", () => {
+	it("seals reasoning provenance while preserving native output order", () => {
+		const output = [{ type: "reasoning", id: "rs_1", summary: [], encrypted_content: "provider-secret-state" }, { type: "clock_call", id: "clock_1", call_id: "call_1" }];
+		const ir = openAIResponsesToIR({ id: "resp_1", status: "completed", output }, "req_1", "openai/gpt-6.3-astra", "openai");
+		const encoded = encodeOpenAIResponsesResponse(ir).output;
+		const reasoning = encoded[0] as Record<string, any>;
+		expect(reasoning.encrypted_content).not.toBe("provider-secret-state");
+		expect(openReasoningState(reasoning.encrypted_content)).toMatchObject({ value: "provider-secret-state", model: "openai/gpt-6.3-astra", provider: "openai" });
+		expect(encoded[1]).toEqual(output[1]);
+		const same = irToOpenAIResponses({ model: ir.model, stream: false, messages: [ir.choices[0].message] }, "gpt-6.3-astra", "openai");
+		const other = irToOpenAIResponses({ model: "openai/gpt-6.2-astra", stream: false, messages: [ir.choices[0].message] }, "gpt-6.2-astra", "openai");
+		expect(same.input[0]).toMatchObject({ type: "reasoning", encrypted_content: "provider-secret-state" });
+		expect(other.input.some((item: any) => item.type === "reasoning")).toBe(false);
+		const decoded = decodeOpenAIResponsesRequest({ model: "openai/gpt-6.2-astra", input: encoded } as any);
+		const otherFromClient = irToOpenAIResponses(decoded, "gpt-6.2-astra", "openai");
+		expect(otherFromClient.input.some((item: any) => item.type === "reasoning")).toBe(false);
+		const sameFromClient = irToOpenAIResponses(decoded, "gpt-6.3-astra", "openai");
+		expect(sameFromClient.input.some((item: any) => item.type === "reasoning" && item.encrypted_content === "provider-secret-state")).toBe(true);
+	});
+	it("preserves native items after a function call in encoded output and replay", () => {
+		const output = [
+			{ type: "function_call", call_id: "call_1", name: "lookup", arguments: "{}" },
+			{ type: "clock_call", id: "clock_1", call_id: "clock_call_1" },
+		];
+		const ir = openAIResponsesToIR({ id: "resp_order", status: "completed", output }, "req-order", "gpt-6.3-astra", "openai");
+		expect(encodeOpenAIResponsesResponse(ir).output).toEqual(output);
+		expect(irToOpenAIResponses({ model: ir.model, stream: false, messages: [ir.choices[0].message] }, "gpt-6.3-astra", "openai").input).toEqual(output);
+	});
+	it("retains a client video call in a buffered response", () => {
+		const item = { type: "video_read_call", id: "vrc_1", call_id: "call_1", execution: "client", video_id: "clip" };
+		const ir = openAIResponsesToIR({ id: "resp_video", status: "completed", output: [item] }, "req-video", "gpt-6.3-astra", "openai");
+		expect(hasUsableIRChatResponse(ir)).toBe(true);
+		expect(encodeOpenAIResponsesResponse(ir).output).toEqual([item]);
+	});
+	it.each([[], [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "Partial" }] }]])("preserves an expired deadline, including for empty output", (output) => {
+		const ir = openAIResponsesToIR({ id: "resp_deadline", status: "incomplete", incomplete_details: { reason: "reasoning_deadline_exceeded" }, output }, "req-deadline", "gpt-6.3-astra", "openai");
+		expect(ir.choices[0]).toMatchObject({ finishReason: "length", finishDetail: "reasoning_deadline_exceeded" });
+	});
 	it("keeps the gateway's Claude effort record on the message, not as reasoning", () => {
 		// Buffered Claude replies (Vertex non-streaming) go through this converter.
 		const ir = openAIResponsesToIR({

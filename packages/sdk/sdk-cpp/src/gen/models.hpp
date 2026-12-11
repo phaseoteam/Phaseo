@@ -2795,6 +2795,10 @@ struct OcrRequest {
 struct OcrResponse {
 };
 
+struct OpenAIClockToolDefinition {
+	std::any type;
+};
+
 struct OpenAIDecisionChoiceQuestion {
 	std::vector<std::map<std::string, std::any>> choices;
 	std::string instructions;
@@ -2850,6 +2854,11 @@ struct OpenAIReasoningConfig {
 	std::optional<int> max_tokens;
 	std::any mode;
 	std::any summary;
+};
+
+struct OpenAIVideoReadToolDefinition {
+	std::any execution;
+	std::any type;
 };
 
 struct OpenAIWebSearchToolDefinition {
@@ -3552,14 +3561,29 @@ struct ResponseHealingPlugin {
 };
 
 struct ResponsesInputItem {
+	std::string audio_url;
+	std::string call_id;
+	std::optional<double> compression;
 	std::any content;
+	std::string current_time;
+	std::string deadline;
 	std::string encrypted_content;
+	std::optional<double> end_seconds;
+	std::any execution;
+	std::string file_id;
 	std::any format;
+	std::map<std::string, std::any> frames;
 	std::string id;
+	std::vector<std::string> modalities;
+	std::any output;
+	std::string reason;
 	std::any role;
 	std::string signature;
+	std::optional<double> start_seconds;
+	std::string status;
 	std::vector<std::map<std::string, std::any>> summary;
 	std::string type;
+	std::string video_id;
 };
 
 struct ResponsesOutputAudioPart {
@@ -3582,19 +3606,40 @@ struct ResponsesOutputImagePart {
 struct ResponsesOutputItem {
 	std::string arguments;
 	std::string call_id;
+	std::optional<double> compression;
 	std::vector<std::any> content;
+	std::string current_time;
+	std::string deadline;
 	std::string encrypted_content;
+	std::optional<double> end_seconds;
+	std::any execution;
+	std::map<std::string, std::any> frames;
 	std::string id;
+	std::vector<std::string> modalities;
 	std::string name;
+	std::any output;
+	std::string reason;
 	std::string role;
+	std::optional<double> start_seconds;
+	std::string status;
 	std::vector<std::map<std::string, std::any>> summary;
 	std::string type;
+	std::string video_id;
 };
 
 struct ResponsesOutputTextPart {
 	std::vector<std::map<std::string, std::any>> annotations;
 	std::string text;
 	std::any type;
+};
+
+struct ResponsesReasoningConfig {
+	std::optional<std::any> effort;
+	std::optional<bool> enabled;
+	std::map<std::string, std::any> experimental;
+	std::optional<int> max_tokens;
+	std::any mode;
+	std::any summary;
 };
 
 struct ResponsesReasoningSummaryPart {
@@ -3658,6 +3703,7 @@ struct ResponsesResponse {
 	std::string currency;
 	std::optional<std::string> finish_reason;
 	std::string id;
+	std::optional<std::map<std::string, std::any>> incomplete_details;
 	std::map<std::string, std::any> meta;
 	std::string model;
 	std::optional<std::string> nativeResponseId;
@@ -3673,6 +3719,8 @@ struct ResponsesResponse {
 	std::string type;
 	std::optional<std::map<std::string, std::any>> usage;
 };
+
+using ResponsesTool = std::any;
 
 struct SearchModelsToolDefinition {
 	std::map<std::string, std::any> parameters;

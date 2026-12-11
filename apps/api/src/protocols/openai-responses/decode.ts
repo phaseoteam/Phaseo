@@ -77,7 +77,29 @@ const DECODED_CALL_ITEM_TYPES = new Set([
 	"custom_tool_call",
 	"custom_tool_call_output",
 ]);
-const VERBATIM_INPUT_ITEM_TYPE = /^(?:mcp_[a-z_]+|[a-z_]+_call(?:_output)?|compaction|item_reference)$/;
+const VERBATIM_INPUT_ITEM_TYPE = /^(?:mcp_[a-z_]+|[a-z_]+_call(?:_output)?|compaction|item_reference|reasoning_deadline|current_time_reminder|configuration_update)$/;
+
+function normalizeResponsesContent(content: any): IRContentPart[] {
+	if (!Array.isArray(content)) return normalizeOpenAIContent(content);
+	return content.flatMap<IRContentPart>((part: any) => {
+		if (part && typeof part === "object" && !Array.isArray(part)) {
+			if (part.type === "input_audio" && part.format && typeof part.format === "object") {
+				return [{ type: "responses_media" as const, modality: "audio" as const, block: { ...part } }];
+			}
+			if (part.type === "input_audio" && typeof part.audio_url === "string" && part.file_id === undefined) {
+				const audio = normalizeOpenAIContent([part])[0];
+				if (audio?.type === "audio") return [{ ...audio, responsesBlock: { ...part } }];
+			}
+			if (part.type === "input_audio" && part.file_id !== undefined) {
+				return [{ type: "responses_media" as const, modality: "audio" as const, block: { ...part } }];
+			}
+			if (part.type === "input_video_reference") {
+				return [{ type: "responses_media" as const, modality: "video" as const, block: { ...part } }];
+			}
+		}
+		return normalizeOpenAIContent([part]);
+	});
+}
 
 /**
  * Responses input items the IR has no shape for: OpenAI hosted and local tool
@@ -186,11 +208,11 @@ export function decodeOpenAIResponsesRequest(req: ResponsesRequest): IRChatReque
 				// no `role`) are user content too.
 				if (
 					item?.type === "input_text" || item?.type === "input_image" || item?.type === "input_audio"
-					|| item?.type === "input_video" || item?.type === "input_file"
+					|| item?.type === "input_video" || item?.type === "input_video_reference" || item?.type === "input_file"
 					|| (item && typeof item === "object" && item.type === undefined && item.role === undefined
 						&& (item.inlineData || item.inline_data || item.fileData || item.file_data))
 				) {
-					const parts = normalizeOpenAIContent([item]);
+					const parts = normalizeResponsesContent([item]);
 					if (parts.length > 0) {
 						pendingUserParts.push(...parts);
 					}
@@ -226,7 +248,7 @@ export function decodeOpenAIResponsesRequest(req: ResponsesRequest): IRChatReque
 				// Message item
 				if (item.type === "message" || (!item.type && item.role && "content" in item)) {
 					flushPendingUserParts();
-					const content = normalizeOpenAIContent(item.content ?? "");
+					const content = normalizeResponsesContent(item.content ?? "");
 					const previous = messages[messages.length - 1];
 
 					if (item.role === "user" || item.role === "system" || item.role === "developer") {
@@ -351,6 +373,7 @@ export function decodeOpenAIResponsesRequest(req: ResponsesRequest): IRChatReque
 			context: req.reasoning.context ?? undefined,
 			enabled: req.reasoning.enabled ?? undefined,
 			maxTokens: req.reasoning.max_tokens ?? undefined,
+			persistentDeadline: req.reasoning.experimental?.persistent?.deadline,
 		}
 		: undefined;
 	const reasoningFromThinking = normalizeThinkingConfig((req as any).thinking);

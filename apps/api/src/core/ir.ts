@@ -68,11 +68,20 @@ export type IRContentPart =
 		audioId?: string;
 		expiresAt?: number;
 		transcript?: string;
+		// Preserve Responses-specific audio fields when routing back to OpenAI.
+		responsesBlock?: Record<string, any>;
 	}
 	| {
 		type: "video";
 		source: "url";
 		url: string;
+	}
+	| {
+		// OpenAI Responses audio and video references have provider-specific
+		// fields that cannot be represented by the generic media parts.
+		type: "responses_media";
+		modality: "audio" | "video";
+		block: Record<string, any>;
 	}
 	| {
 		// A document or other file input: an OpenAI Chat `file` part or a
@@ -209,6 +218,8 @@ export type IRMessage =
 		toolCalls?: IRToolCall[]; // Optional tool calls
 		name?: string;
 		phase?: "commentary" | "final_answer" | null; // OpenAI Responses assistant phase
+		responsesOutput?: Record<string, any>[];
+		responsesOutputOrigin?: { provider: string; model: string };
 		// OpenAI Chat: an earlier audio response, sent back by id (`audio: { id }`).
 		audio?: { id: string };
 		// The effort a Claude turn ran at, from the sealed entry the client sent back.
@@ -239,6 +250,8 @@ export type IRToolChoice =
  * Reasoning configuration (for o1-style and MiniMax-style reasoning)
  */
 export type IRReasoning = {
+	/** OpenAI's persistent reasoning deadline, supported on GPT-6.3 Astra. */
+	persistentDeadline?: "24h";
 	effort?: "none" | "instant" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 	mode?: "standard" | "pro";
 	summary?: "auto" | "concise" | "detailed";
@@ -990,6 +1003,8 @@ export type IRChoice = {
 		toolCalls?: IRToolCall[];
 		refusal?: string; // Refusal to answer (content filter)
 		phase?: "commentary" | "final_answer" | null; // OpenAI Responses assistant phase
+		responsesOutput?: Record<string, any>[];
+		responsesOutputOrigin?: { provider: string; model: string };
 		// The effort this Claude turn ran at; Chat and Responses clients get it as a sealed reasoning entry.
 		effortRecord?: IREffortRecord;
 	};
@@ -1000,7 +1015,7 @@ export type IRChoice = {
 	// "content_filter", or "stop" for OpenAI-style refusal text). Messages clients get
 	// it as stop_reason; Chat and Responses clients get the closest documented value.
 	// See core/finish-reason.ts.
-	finishDetail?: "stop_sequence" | "pause_turn" | "refusal";
+	finishDetail?: "stop_sequence" | "pause_turn" | "refusal" | "reasoning_deadline_exceeded";
 
 	// Which stop sequence triggered (if finishReason is "stop")
 	// Useful for debugging and understanding model behavior

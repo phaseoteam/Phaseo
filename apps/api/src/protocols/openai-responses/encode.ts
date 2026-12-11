@@ -13,6 +13,7 @@ import {
 	encodeResponsesReasoningItem,
 	encodeResponsesToolSignatureItem,
 	sealReasoningPart,
+	decodeResponsesReasoningItem,
 	type ResponsesReasoningItem,
 } from "../shared/reasoning";
 import { toResponsesAnnotations } from "../shared/citations";
@@ -62,7 +63,7 @@ export type OpenAIResponsesResponse = {
 	status: "completed" | "failed" | "incomplete" | "queued" | "in_progress" | "cancelled";
 	/** Set on a background response; usage is null until it finishes. */
 	background?: boolean;
-	incomplete_details?: { reason: "max_output_tokens" | "content_filter" } | null;
+	incomplete_details?: { reason: "max_output_tokens" | "content_filter" | "reasoning_deadline_exceeded" } | null;
 	status_details?: {
 		type: string;
 		reason: string;
@@ -83,6 +84,7 @@ export type OpenAIResponseOutputItem =
 	}
 	| { type: "function_call"; call_id: string; name: string; arguments: string }
 	| { type: "custom_tool_call"; call_id: string; name: string; input: string }
+	| Record<string, any>
 	| ResponsesReasoningItem;
 
 /**
@@ -121,6 +123,37 @@ export function encodeOpenAIResponsesResponse(
 	const origin = { provider: ir.provider, model: ir.model };
 	const responseId = requestId ?? ir.id;
 	for (const choice of ir.choices) {
+		if ((ir.provider === "openai" || ir.provider === "openai-eu") && choice.message.responsesOutput?.length) {
+			outputItems.push(...choice.message.responsesOutput.map((item) => {
+				if (item.type !== "reasoning") return { ...item };
+				const decoded = decodeResponsesReasoningItem(item);
+				if (decoded?.kind !== "part") return { ...item };
+				const sealed = sealReasoningPart(decoded.part, choice.message.responsesOutputOrigin ?? origin);
+				return sealed ? { ...item, encrypted_content: sealed } : { ...item };
+			}));
+			continue;
+		}
+		if (choice.message.content.some((part) => part.type === "responses_item")) {
+			let segment: IRContentPart[] = [];
+			const flush = () => {
+				if (!segment.length) return;
+				const partial = encodeOpenAIResponsesResponse({ ...ir, choices: [{ ...choice, message: { ...choice.message, content: segment, toolCalls: undefined, responsesOutput: undefined } }] }, requestId);
+				outputItems.push(...partial.output);
+				segment = [];
+			};
+			for (const part of choice.message.content) {
+				if (part.type === "responses_item") {
+					flush();
+					outputItems.push({ ...part.item });
+				} else segment.push(part);
+			}
+			flush();
+			if (choice.message.toolCalls?.length) {
+				const calls = encodeOpenAIResponsesResponse({ ...ir, choices: [{ ...choice, message: { ...choice.message, content: [], responsesOutput: undefined } }] }, requestId);
+				outputItems.push(...calls.output);
+			}
+			continue;
+		}
 		const hasToolCalls = (choice.message.toolCalls?.length ?? 0) > 0;
 		const { textParts, imageParts, audioParts } = splitContentParts(choice.message.content as IRContentPart[]);
 		// Reasoning generated between tool calls is placed before the call it
@@ -142,6 +175,8 @@ export function encodeOpenAIResponsesResponse(
 				if (!part.text && !sealReasoningPart(part, origin)) continue;
 				item = encodeResponsesReasoningItem(part, `rs_${responseId}_${choice.index}_${reasoningIndex}`, origin);
 				anchor = hasToolCalls ? part.beforeToolCallId : undefined;
+			} else if (part.type === "responses_item") {
+				item = { ...part.item };
 			} else if (part.type === "provider_block" && part.block?.type === "thinking" && typeof part.block.thinking === "string" && part.block.thinking) {
 				item = {
 					type: "reasoning",
@@ -277,7 +312,7 @@ export function encodeOpenAIResponsesResponse(
 		outputItems.push(encodeResponsesEffortItem(mainChoice.message.effortRecord, `rs_effort_${responseId}`, origin));
 	}
 	// length and content_filter are incomplete, with the documented reason.
-	const { status, incompleteDetails } = responsesStatusFor(mainChoice?.finishReason);
+	const { status, incompleteDetails } = responsesStatusFor(mainChoice?.finishReason, mainChoice?.finishDetail);
 
 	return {
 		id: requestId ?? ir.id, // Gateway request ID as primary

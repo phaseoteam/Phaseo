@@ -39,23 +39,51 @@ export interface ResponsesRequest {
   input:
     | string
     | {
+        audio_url?: string;
+        call_id?: string;
+        compression?: number;
         content?: string | {}[] | {};
+        current_time?: string;
+        deadline?: string;
         encrypted_content?: string;
+        end_seconds?: number;
+        execution?: "server" | "client";
+        file_id?: string;
         format?:
           | "anthropic-claude-v1"
           | "openai-responses-v1"
           | "azure-openai-responses-v1"
           | "xai-responses-v1"
           | "google-gemini-v1"
-          | "subquadratic-v1";
+          | "subquadratic-v1"
+          | {
+              sample_rate?: number;
+              type?: "audio/pcm";
+            };
+        frames?: {
+          [key: string]: unknown;
+        };
         id?: string;
+        modalities?: string[];
+        output?:
+          | string
+          | {
+              [key: string]: unknown;
+            }
+          | {
+              [key: string]: unknown;
+            }[];
+        reason?: string;
         role?: "user" | "assistant" | "system" | "developer";
         signature?: string;
+        start_seconds?: number;
+        status?: string;
         summary?: {
           text: string;
           type: "summary_text";
         }[];
         type?: string;
+        video_id?: string;
       }[]
     | {};
   instructions?: string;
@@ -214,6 +242,11 @@ export interface ResponsesRequest {
       | "max"
       | null;
     enabled?: boolean;
+    experimental?: {
+      persistent: {
+        deadline: "24h";
+      };
+    };
     max_tokens?: number;
     mode?: "standard" | "pro";
     summary?: "auto" | "concise" | "detailed";
@@ -349,6 +382,13 @@ export interface ResponsesRequest {
           [key: string]: unknown;
         };
         [key: string]: unknown;
+      }
+    | {
+        execution: "server" | "client";
+        type: "video_read";
+      }
+    | {
+        type: "clock";
       }
   )[];
   top_p?: number;

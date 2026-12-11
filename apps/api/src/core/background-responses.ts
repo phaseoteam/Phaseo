@@ -35,8 +35,45 @@ export const RESPONSE_CAPTURE_REQUEST_ID_PREFIX = "response_capture";
 export const BACKGROUND_RESPONSE_USAGE_MARKER = "background_response";
 // gateway_wallet_reservations.key_id is a keys row UUID.
 const KEY_ROW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const RESPONSE_HOLD_ESTIMATE_STRATEGY = "utf8_input_upper_bound_plus_max_output_v1";
+export const RESPONSE_HOLD_ESTIMATE_STRATEGY = "utf8_plus_media_and_max_output_v2";
 const RESPONSE_PROVIDER_TIMEOUT_MS = 30_000;
+// Each OpenAI Responses audio recording is limited to 20 minutes and billed
+// at 1,200 input tokens per minute, including its audio multiplier.
+const OPENAI_AUDIO_MAX_BILLABLE_TOKENS = 20 * 1_200;
+// OpenAI's documented example: four 768x432 frames (1,616 tokens) and
+// two seconds of audio (40 tokens). Actual hosted reads can cost more.
+const OPENAI_VIDEO_EXAMPLE_INPUT_TOKENS = 1_656;
+
+function countHostedVideos(value: unknown): number {
+	if (Array.isArray(value)) return value.reduce((sum, item) => sum + countHostedVideos(item), 0);
+	if (!value || typeof value !== "object") return 0;
+	const item = value as Record<string, unknown>;
+	if (item.type === "input_video_reference" && item.execution === "server") return 1;
+	if (typeof item.type === "string" && item.type.endsWith("_call_output")) return 0;
+	return Object.values(item).reduce<number>((sum, child) => sum + countHostedVideos(child), 0);
+}
+
+function countOpenAIInputAudio(value: unknown, inlineHolders: WeakSet<object>): number {
+	if (Array.isArray(value)) return value.reduce((sum, item) => sum + countOpenAIInputAudio(item, inlineHolders), 0);
+	if (!value || typeof value !== "object") return 0;
+	const item = value as Record<string, unknown>;
+	if (item.type === "input_audio") {
+		inlineHolders.add(item);
+		return 1;
+	}
+	if (item.type === "video_read_call_output") {
+		const output = item.output;
+		if (!output || typeof output !== "object" || Array.isArray(output)) return 0;
+		const audio = (output as Record<string, unknown>).audio;
+		if (audio && typeof audio === "object" && typeof (audio as Record<string, unknown>).audio_url === "string") {
+			inlineHolders.add(audio);
+			return 1;
+		}
+		return 0;
+	}
+	if (typeof item.type === "string" && item.type.endsWith("_call_output")) return 0;
+	return Object.values(item).reduce<number>((sum, child) => sum + countOpenAIInputAudio(child, inlineHolders), 0);
+}
 
 export const RESPONSE_TERMINAL_STATUSES = ["completed", "failed", "incomplete", "cancelled"] as const;
 export type ResponseTerminalStatus = (typeof RESPONSE_TERMINAL_STATUSES)[number];
@@ -124,10 +161,13 @@ export function resolveOutputTokenUpperBound(body: Record<string, unknown>, rout
 }
 
 /**
- * Upper-bound cost for the hold: every UTF-8 byte of the request body counted as an input token
+ * Estimated cost for the hold: every UTF-8 byte of the request body counted as an input token
  * (a token is never shorter than a byte) plus the maximum output, priced on the window card for a
  * discounted window or the Standard card otherwise. Inputs priced by other meters (images, files,
  * hosted tools) are not bounded by this; finalization charges the actual usage either way.
+ * OpenAI audio is estimated at its maximum billable duration per recording and hosted video
+ * at one documented example read per reference. Repeated reads and other tools can exceed this
+ * estimate; terminal settlement charges the provider's actual reported usage.
  */
 export function estimateResponseHoldNanos(args: {
 	body: Record<string, unknown>;
@@ -137,7 +177,15 @@ export function estimateResponseHoldNanos(args: {
 }): { nanos: number; estimate: ResponseHoldEstimate } | null {
 	const outputTokenUpperBound = resolveOutputTokenUpperBound(args.body, args.routeMaxOutputTokens);
 	if (!outputTokenUpperBound) return null;
-	const inputTokenUpperBound = estimateInputTokenUpperBound(args.body);
+	const openAI = args.card.provider === "openai" || args.card.provider === "openai-eu";
+	const inlineAudioHolders = new WeakSet<object>();
+	const audioTokens = openAI ? countOpenAIInputAudio(args.body.input, inlineAudioHolders) * OPENAI_AUDIO_MAX_BILLABLE_TOKENS : 0;
+	const videoTokens = openAI ? countHostedVideos(args.body.input) * OPENAI_VIDEO_EXAMPLE_INPUT_TOKENS : 0;
+	// Base64 expands encoded media, but its bytes are not text tokens. Count the
+	// documented maximum audio duration instead of reserving for the base64 as well.
+	const inputTokenUpperBound = estimateInputTokenUpperBound(args.body, audioTokens > 0
+		? function (this: object, key, value) { return inlineAudioHolders.has(this) && key === "audio_url" && typeof value === "string" && value.startsWith("data:audio/") ? "" : value; }
+		: undefined) + audioTokens + videoTokens;
 	const { card, pricingPlan } = resolveResponsePricing({ card: args.card, completionWindow: args.completionWindow });
 	const priced = computeBill({
 		input_tokens: inputTokenUpperBound,
@@ -183,7 +231,7 @@ export type ResponseHoldResult = {
 };
 
 /**
- * Holds the upper-bound cost of a background response. Like a video hold, it carries the request
+ * Holds an estimated cost of a background response. Like a video hold, it carries the request
  * key (one request), so the key's spend and request limits and key/department budgets count it
  * until it settles; the wallet RPCs treat `response_hold:` like `video_hold:` and create no batch
  * placeholder rows for it (migration 20261211111100). An OAuth access token has no key row, so

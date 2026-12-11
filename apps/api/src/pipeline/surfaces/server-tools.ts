@@ -4003,7 +4003,9 @@ export async function buildServerToolContinuation(
 		(call) => !isServerToolCall(call) && clientToolNames.has(call.name),
 	);
 	// If mixed with advertised client-managed function calls, skip server execution for this turn.
-	if (clientToolCalls.length > 0) return null;
+	const hasClientVideoCall = firstChoice.message?.content?.some((part) =>
+		part.type === "responses_item" && part.item?.type === "video_read_call" && part.item?.execution === "client");
+	if (clientToolCalls.length > 0 || hasClientVideoCall) return null;
 	if (
 		typeof options?.remainingToolCalls === "number" &&
 		serverToolCalls.length > Math.max(0, options.remainingToolCalls)
@@ -4427,6 +4429,8 @@ export async function buildServerToolContinuation(
 			content: Array.isArray(firstChoice.message.content)
 				? firstChoice.message.content
 				: [],
+			...(firstChoice.message.responsesOutput ? { responsesOutput: firstChoice.message.responsesOutput } : {}),
+			...(firstChoice.message.responsesOutputOrigin ? { responsesOutputOrigin: firstChoice.message.responsesOutputOrigin } : {}),
 			toolCalls: toolCalls.map((call) => ({
 				id: call.id,
 				name: call.name,

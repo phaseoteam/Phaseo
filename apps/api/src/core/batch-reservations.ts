@@ -104,10 +104,10 @@ export function estimateInputQuadTokens(body: Record<string, unknown>): number {
 	return Math.max(1, Math.ceil(textLength(source) / 4));
 }
 
-export function estimateInputTokenUpperBound(body: Record<string, unknown>): number {
+export function estimateInputTokenUpperBound(body: Record<string, unknown>, replacer?: (key: string, value: unknown) => unknown): number {
 	let serialized: string;
 	try {
-		serialized = JSON.stringify(body);
+		serialized = JSON.stringify(body, replacer);
 	} catch {
 		throw new Error("batch_reservation_body_not_serializable");
 	}

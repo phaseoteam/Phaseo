@@ -176,7 +176,16 @@ export const OPENAI_HOSTED_TOOL_TYPES = [
 	"local_shell",
 	"shell",
 	"apply_patch",
+	"video_read",
+	"clock",
 ] as const;
+
+/** Responses items needed to continue Astra video reads or persistent reasoning. */
+export function isOpenAIAstraOutputItem(value: unknown): value is Record<string, any> {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+	return ["video_read_call", "video_read_call_output", "reasoning_deadline", "current_time_reminder", "clock_call", "clock_call_output", "configuration_update"]
+		.includes(String((value as Record<string, unknown>).type ?? ""));
+}
 
 export function isOpenAIHostedToolType(value: unknown): boolean {
 	return (
@@ -298,6 +307,11 @@ export function routeRunsOpenAIHostedTool(args: {
 	// Collapses xAI's ids (x-ai, xai and the routed spacex-ai) onto one id.
 	const providerId = normalizeProviderId(String(args.providerId ?? ""));
 	const model = String(args.model ?? "").toLowerCase();
+	if (args.toolType === "video_read" || args.toolType === "clock") {
+		return (providerId === "openai" || providerId === "openai-eu")
+			&& args.endpoint === "responses"
+			&& /^(?:openai\/)?gpt-6\.3-astra$/.test(model);
+	}
 	// OpenAI's and xAI's search tools take no result or call caps, so a capped search
 	// runs on Phaseo's search, which enforces them.
 	if (isOpenAINativeWebSearchToolType(args.toolType) && webSearchToolCapsResults(args.tool)) return false;

@@ -264,6 +264,33 @@ function isFileLike(value: unknown): boolean {
     return typeof candidate.arrayBuffer === "function" && typeof candidate.stream === "function";
 }
 
+function validateResponsesMedia(input: unknown, tools: Array<Record<string, any>> | undefined, ctx: z.RefinementCtx): void {
+    if (!Array.isArray(input)) return;
+    for (const [itemIndex, item] of input.entries()) {
+        if (!item || typeof item !== "object") continue;
+        const parts = Array.isArray(item.content) ? item.content : [item];
+        for (const [partIndex, part] of parts.entries()) {
+            if (!part || typeof part !== "object") continue;
+            const path = Array.isArray(item.content) ? ["input", itemIndex, "content", partIndex] : ["input", itemIndex];
+            if (part.type === "input_audio" && ("file_id" in part || typeof part.audio_url === "string")) {
+                const fileId = typeof part.file_id === "string" && part.file_id.trim().length > 0;
+                const dataUrl = typeof part.audio_url === "string" && /^data:audio\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+$/i.test(part.audio_url);
+                if (fileId === dataUrl || ("file_id" in part && !fileId) || ("audio_url" in part && !dataUrl)) {
+                    ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: "input_audio requires exactly one non-empty file_id or base64 audio_url data URL." });
+                }
+                if (dataUrl && part.audio_url.length > 50 * 1024 * 1024) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [...path, "audio_url"], message: "Inline audio exceeds the 50 MiB data URL limit." });
+            }
+            if (part.type === "input_video_reference") {
+                const valid = part.execution === "server"
+                    ? typeof part.file_id === "string" && part.file_id.trim().length > 0 && part.video_id === undefined
+                    : part.execution === "client" && typeof part.video_id === "string" && part.video_id.trim().length > 0 && part.file_id === undefined;
+                if (!valid) ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: "input_video_reference requires server execution with file_id or client execution with video_id." });
+                if (!tools?.some((tool) => tool.type === "video_read" && tool.execution === part.execution)) ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: "input_video_reference requires a video_read tool with matching execution." });
+            }
+        }
+    }
+}
+
 const UploadFileSchema = lazySchema(() => z.custom<File | Blob>(isFileLike, {
     message: "file is required",
 }));
@@ -345,6 +372,7 @@ export const ResponsesSchema = lazySchema(() => z.object({
     previous_response_id: z.string().optional(),
 	context_management: OpenAIContextManagementSchema.optional(),
     reasoning: z.object({
+        experimental: z.object({ persistent: z.object({ deadline: z.literal("24h") }).strict() }).strict().optional(),
         effort: z.enum(["none", "instant", "minimal", "low", "medium", "high", "xhigh", "max"]).nullable().optional(),
         mode: z.enum(["standard", "pro"]).nullable().optional(),
         summary: z.enum(["auto", "concise", "detailed"]).nullable().optional(),
@@ -381,6 +409,16 @@ export const ResponsesSchema = lazySchema(() => z.object({
     routing: ProviderRoutingSchema,
 }).passthrough().superRefine((obj, ctx) => {
     validateResponsesInputAssistantPhase((obj as any).input, ctx);
+    validateResponsesMedia(obj.input, obj.tools, ctx);
+    if (obj.reasoning?.experimental?.persistent) {
+        if (obj.reasoning.effort != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reasoning", "effort"], message: "Persistent reasoning cannot be combined with reasoning effort." });
+        if (obj.reasoning.enabled === false) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reasoning", "enabled"], message: "Persistent reasoning cannot disable reasoning." });
+        if (obj.reasoning.max_tokens != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reasoning", "max_tokens"], message: "Persistent reasoning cannot be combined with a reasoning token budget." });
+        if ((obj as any).reasoning_effort != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reasoning_effort"], message: "Persistent reasoning cannot be combined with reasoning effort." });
+        if ((obj as any).thinking != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["thinking"], message: "Persistent reasoning cannot be combined with thinking controls." });
+        if (!obj.tools?.some((tool) => tool.type === "clock")) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["tools"], message: "Persistent reasoning requires the clock tool." });
+        if (obj.truncation != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["truncation"], message: "Persistent reasoning does not support truncation." });
+    }
     for (const issue of validateBackgroundOptions(obj as Record<string, unknown>)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: issue.path, message: issue.message });
     }
