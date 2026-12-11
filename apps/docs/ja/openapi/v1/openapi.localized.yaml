@@ -13753,7 +13753,7 @@ components:
           properties:
             completion_window:
               type: string
-              description: OpenAI がジョブを完了する目標時間。soonest（デフォルト）は Standard 料金で課金されます。2h は Standard より 30%、8h は 40% 安く課金され、対象は openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra、openai/gpt-6-luna のみです。2h と 8h には background true、stream false、および service_tier が未設定か auto、default、standard のいずれかであることが必要です。
+              description: OpenAI がジョブを完了する目標時間。soonest（デフォルト）は Standard 料金で課金されます。2h は Standard より 30%、8h は 40% 安く課金され、対象は openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra、openai/gpt-6-luna のみです。2h と 8h には stream false、および service_tier が flex、未設定、auto、default、standard のいずれかであることが必要です。background true は暗黙に適用されます。
               enum:
                 - soonest
                 - 2h

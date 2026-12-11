@@ -17,6 +17,7 @@ curl https://api.phaseo.app/v1/responses \
     "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
     "max_output_tokens": 4000,
     "background": true,
+    "service_tier": "flex",
     "background_options": { "completion_window": "8h" }
   }'
 ```
@@ -34,6 +35,7 @@ const job = await client.responses.create({
 	input: "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
 	max_output_tokens: 4000,
 	background: true,
+	service_tier: "flex",
 	// Spread so this compiles whether or not your SDK version types background_options
 	...({ background_options: { completion_window: "8h" } } as object),
 });
@@ -55,6 +57,7 @@ job = client.responses.create(
     input="Write a migration plan for moving our job queue from Redis to PostgreSQL.",
     max_output_tokens=4000,
     background=True,
+    service_tier="flex",
     extra_body={"background_options": {"completion_window": "8h"}},
 )
 
@@ -87,7 +90,7 @@ print(job.id, job.status)  # store job.id, status is "queued"
 | `2h` | Standard より 30% 安い | 2 時間 | 24 時間 |
 | `8h` | Standard より 40% 安い | 8 時間 | 48 時間 |
 
-モデルページでは、`2h` と `8h` のウィンドウを **Flex 2h** と **Flex 8h** として表示します。これらのモデルでは OpenAI の Flex ティアに代わるものですが、指定には `service_tier` ではなく `background_options.completion_window` を使います。`2h` または `8h` のウィンドウと一緒に `service_tier: "flex"` を送ると `400 validation_error` が返ります。
+モデルページでは `2h` と `8h` のウィンドウを **Flex 2h** と **Flex 8h** として表示しており、指定方法も同じです。`2h` または `8h` のウィンドウと一緒に `service_tier: "flex"` を送ります。OpenAI はこの形で割引を適用するため、Phaseo はそのウィンドウと Standard ティアを OpenAI に送信します。`service_tier` を未設定にしても動作します。
 
 ウィンドウは目標であり、期限ではありません。`2h` のジョブが数分で終わることも、2 時間を超えることもあります。例として、100 万トークンあたり $10 の出力料金は、`2h` で $7、`8h` で $6 になります。
 
@@ -102,9 +105,9 @@ print(job.id, job.status)  # store job.id, status is "queued"
 
 `2h` または `8h` のウィンドウには、次の条件も必要です。
 
-- `background: true`
+- `background: true`。ウィンドウを指定すると暗黙に有効になるため、`background` は省略できます
 - `stream` が未設定または `false`
-- `service_tier` が未設定、または `auto`、`default`、`standard`。OpenAI は Standard 処理にのみ割引を適用するため、Phaseo は OpenAI に `service_tier: "default"` を送信します。
+- `service_tier` が `flex`、未設定、または `auto`、`default`、`standard`。OpenAI は Standard 処理にのみ割引を適用するため、Phaseo は OpenAI に `service_tier: "default"` を送信します。
 
 ## 結果を取得する
 
@@ -253,7 +256,7 @@ Phaseo はジョブの送信時にクレジットを確保し、ジョブの終�
 
 | ステータス | コード | 原因 |
 | --- | --- | --- |
-| 400 | `validation_error` | `2h` または `8h` のウィンドウで、`background: true` がない（"A completion window requires background to be true."）、`stream: true` が指定されている（"A completion window requires stream to be false."）、または `service_tier` が `auto`、`default`、`standard` 以外。`completion_window` の不明な値はスキーマ検証で失敗します。 |
+| 400 | `validation_error` | `2h` または `8h` のウィンドウで、`background: false` が指定されている("A completion window runs in the background. Remove background: false.")、`stream: true` が指定されている("A completion window requires stream to be false.")、または `service_tier` が `flex`、`auto`、`default`、`standard` 以外("A completion window runs on Flex pricing. Set service_tier to \"flex\" or leave it unset.")。`completion_window` の不明な値はスキーマ検証で失敗します。 |
 | 400 | `validation_error`、理由 `background_window_unsupported` | このモデルとウィンドウに対応する OpenAI のルートがありません。 |
 | 400 | `validation_error`、キーワード `unsupported_param` | `previous_response_id` または `conversation` が設定されています。 |
 | 400 | `validation_error` | `background: true` なしの `webhook`（"webhook requires background to be true."）、または `stream: true` 付きの `webhook`（"webhook requires stream to be false."）。 |

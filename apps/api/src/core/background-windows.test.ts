@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	deriveDiscountedWindowPriceCard,
 	filterBackgroundWindowCandidates,
+	normalizeFlexWindowRequest,
 	readBackgroundOptions,
 	routeSupportsDiscountedWindow,
 	scalePrice,
@@ -28,17 +29,43 @@ describe("validateBackgroundOptions (matches OpenAI's 400s probed 2026-11-19)", 
 		expect(validateBackgroundOptions({ ...base, service_tier: "default" })).toEqual([]);
 		expect(validateBackgroundOptions({ ...base, service_tier: "auto" })).toEqual([]);
 	});
-	it("requires background, no streaming and the standard tier", () => {
-		expect(validateBackgroundOptions({ ...base, background: false })[0]?.message).toBe("A completion window requires background to be true.");
+	it("accepts flex and a missing background, which normalizeFlexWindowRequest translates", () => {
+		expect(validateBackgroundOptions({ ...base, service_tier: "flex" })).toEqual([]);
+		expect(validateBackgroundOptions({ background_options: { completion_window: "8h" } })).toEqual([]);
+	});
+	it("rejects background: false, streaming and other tiers", () => {
+		expect(validateBackgroundOptions({ ...base, background: false })[0]?.message).toBe("A completion window runs in the background. Remove background: false.");
 		expect(validateBackgroundOptions({ ...base, stream: true })[0]?.path).toEqual(["stream"]);
-		expect(validateBackgroundOptions({ ...base, service_tier: "flex" })[0]).toEqual({
+		expect(validateBackgroundOptions({ ...base, service_tier: "priority" })[0]).toEqual({
 			path: ["service_tier"],
-			message: "The 2h and 8h windows get their discount from background_options.completion_window alone. Leave service_tier unset or set it to \"default\".",
+			message: "A completion window runs on Flex pricing. Set service_tier to \"flex\" or leave it unset.",
 		});
-		expect(validateBackgroundOptions({ ...base, service_tier: "priority" })).toHaveLength(1);
 	});
 	it("does not constrain soonest", () => {
 		expect(validateBackgroundOptions({ stream: true, background_options: { completion_window: "soonest" } })).toEqual([]);
+	});
+});
+
+describe("normalizeFlexWindowRequest", () => {
+	const window = { model: "openai/gpt-6.2-sol", input: "hi", background_options: { completion_window: "2h" } };
+	it("turns flex plus a window into Standard and implies background", () => {
+		expect(normalizeFlexWindowRequest("responses", { ...window, service_tier: "flex" }))
+			.toEqual({ ...window, service_tier: "default", background: true });
+		expect(normalizeFlexWindowRequest("responses", { ...window, service_tier: " Flex ", background: true }))
+			.toEqual({ ...window, service_tier: "default", background: true });
+	});
+	it("implies background for any window and keeps other tiers for validation", () => {
+		expect(normalizeFlexWindowRequest("responses", window)).toEqual({ ...window, background: true });
+		expect(normalizeFlexWindowRequest("responses", { ...window, service_tier: "priority", background: false }))
+			.toEqual({ ...window, service_tier: "priority", background: false });
+	});
+	it("leaves flex alone without a discounted window, and other endpoints alone", () => {
+		const flex = { model: "openai/gpt-6.1-terra", input: "hi", service_tier: "flex" };
+		expect(normalizeFlexWindowRequest("responses", flex)).toBe(flex);
+		const soonest = { ...flex, background: true, background_options: { completion_window: "soonest" } };
+		expect(normalizeFlexWindowRequest("responses", soonest)).toBe(soonest);
+		const chat = { ...window, service_tier: "flex" };
+		expect(normalizeFlexWindowRequest("chat.completions", chat)).toBe(chat);
 	});
 });
 

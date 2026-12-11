@@ -18,6 +18,7 @@ curl https://api.phaseo.app/v1/responses \
     "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
     "max_output_tokens": 4000,
     "background": true,
+    "service_tier": "flex",
     "background_options": { "completion_window": "8h" }
   }'
 ```
@@ -35,6 +36,7 @@ const job = await client.responses.create({
 	input: "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
 	max_output_tokens: 4000,
 	background: true,
+	service_tier: "flex",
 	// Spread so this compiles whether or not your SDK version types background_options
 	...({ background_options: { completion_window: "8h" } } as object),
 });
@@ -56,6 +58,7 @@ job = client.responses.create(
     input="Write a migration plan for moving our job queue from Redis to PostgreSQL.",
     max_output_tokens=4000,
     background=True,
+    service_tier="flex",
     extra_body={"background_options": {"completion_window": "8h"}},
 )
 
@@ -88,7 +91,7 @@ Store `id`: it is the Phaseo response ID, and the only ID that the retrieve and 
 | `2h` | 30% below Standard | 2 hours | 24 hours |
 | `8h` | 40% below Standard | 8 hours | 48 hours |
 
-Model pages list the `2h` and `8h` windows as **Flex 2h** and **Flex 8h**. They take the place of OpenAI's Flex tier on these models, but you request them with `background_options.completion_window`, not `service_tier`: `service_tier: "flex"` with a `2h` or `8h` window returns `400 validation_error`.
+Model pages list the `2h` and `8h` windows as **Flex 2h** and **Flex 8h**, and you request them the same way: `service_tier: "flex"` with a `2h` or `8h` window. Phaseo sends OpenAI the Standard tier with that window, which is how OpenAI applies the discount. Leaving `service_tier` unset also works.
 
 The window is a target, not a deadline: a `2h` job can finish in minutes or run past two hours. As an illustration, an output rate of $10 per million tokens becomes $7 with `2h` and $6 with `8h`.
 
@@ -103,9 +106,9 @@ Any other model returns `400 validation_error` with reason `background_window_un
 
 A `2h` or `8h` window also needs:
 
-- `background: true`;
+- `background: true`, or `background` left out, since a window implies it;
 - `stream` unset or `false`;
-- `service_tier` unset, or `auto`, `default` or `standard`. Phaseo sends `service_tier: "default"` to OpenAI, because OpenAI discounts only Standard processing.
+- `service_tier` set to `flex`, unset, or `auto`, `default` or `standard`. Phaseo sends `service_tier: "default"` to OpenAI, because OpenAI discounts only Standard processing.
 
 ## Fetch the result
 
@@ -254,7 +257,7 @@ If the hold is refused, Phaseo cancels the job at OpenAI and returns `402 insuff
 
 | Status | Code | Cause |
 | --- | --- | --- |
-| 400 | `validation_error` | A `2h` or `8h` window without `background: true` ("A completion window requires background to be true."), with `stream: true` ("A completion window requires stream to be false."), or with a `service_tier` other than `auto`, `default` or `standard`. An unknown `completion_window` value fails schema validation. |
+| 400 | `validation_error` | A `2h` or `8h` window with `background: false` ("A completion window runs in the background. Remove background: false."), with `stream: true` ("A completion window requires stream to be false."), or with a `service_tier` other than `flex`, `auto`, `default` or `standard` ("A completion window runs on Flex pricing. Set service_tier to \"flex\" or leave it unset."). An unknown `completion_window` value fails schema validation. |
 | 400 | `validation_error`, reason `background_window_unsupported` | No OpenAI route for this model and window. |
 | 400 | `validation_error`, keyword `unsupported_param` | `previous_response_id` or `conversation` is set. |
 | 400 | `validation_error` | `webhook` without `background: true` ("webhook requires background to be true.") or with `stream: true` ("webhook requires stream to be false."). |

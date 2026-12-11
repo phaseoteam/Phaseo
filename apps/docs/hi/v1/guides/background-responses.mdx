@@ -17,6 +17,7 @@ curl https://api.phaseo.app/v1/responses \
     "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
     "max_output_tokens": 4000,
     "background": true,
+    "service_tier": "flex",
     "background_options": { "completion_window": "8h" }
   }'
 ```
@@ -34,6 +35,7 @@ const job = await client.responses.create({
 	input: "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
 	max_output_tokens: 4000,
 	background: true,
+	service_tier: "flex",
 	// Spread so this compiles whether or not your SDK version types background_options
 	...({ background_options: { completion_window: "8h" } } as object),
 });
@@ -55,6 +57,7 @@ job = client.responses.create(
     input="Write a migration plan for moving our job queue from Redis to PostgreSQL.",
     max_output_tokens=4000,
     background=True,
+    service_tier="flex",
     extra_body={"background_options": {"completion_window": "8h"}},
 )
 
@@ -87,7 +90,7 @@ print(job.id, job.status)  # store job.id, status is "queued"
 | `2h` | Standard से 30% कम | 2 घंटे | 24 घंटे |
 | `8h` | Standard से 40% कम | 8 घंटे | 48 घंटे |
 
-मॉडल पेज `2h` और `8h` विंडो को **Flex 2h** और **Flex 8h** के रूप में दिखाते हैं। इन मॉडलों पर ये OpenAI के Flex टियर की जगह लेती हैं, लेकिन इन्हें `service_tier` से नहीं, `background_options.completion_window` से माँगा जाता है: `2h` या `8h` विंडो के साथ `service_tier: "flex"` भेजने पर `400 validation_error` मिलता है।
+मॉडल पेज `2h` और `8h` विंडो को **Flex 2h** और **Flex 8h** के रूप में दिखाते हैं, और इन्हें उसी तरह माँगा जाता है: `2h` या `8h` विंडो के साथ `service_tier: "flex"`। Phaseo उस विंडो के साथ OpenAI को Standard टियर भेजता है, क्योंकि OpenAI छूट इसी तरह लागू करता है। `service_tier` सेट न करने पर भी यह काम करता है।
 
 विंडो एक लक्ष्य है, समय-सीमा नहीं: `2h` जॉब कुछ मिनटों में पूरा हो सकता है या दो घंटे से ज़्यादा चल सकता है। उदाहरण के लिए, प्रति मिलियन टोकन $10 की आउटपुट दर `2h` के साथ $7 और `8h` के साथ $6 हो जाती है।
 
@@ -102,9 +105,9 @@ print(job.id, job.status)  # store job.id, status is "queued"
 
 `2h` या `8h` विंडो के लिए यह भी ज़रूरी है:
 
-- `background: true`;
+- `background: true`, या `background` छोड़ दें, क्योंकि विंडो से यह अपने-आप माना जाता है;
 - `stream` सेट न हो या `false` हो;
-- `service_tier` सेट न हो, या `auto`, `default` या `standard` हो। Phaseo, OpenAI को `service_tier: "default"` भेजता है, क्योंकि OpenAI केवल Standard प्रोसेसिंग पर छूट देता है।
+- `service_tier` का मान `flex` हो, सेट न हो, या `auto`, `default` या `standard` हो। Phaseo, OpenAI को `service_tier: "default"` भेजता है, क्योंकि OpenAI केवल Standard प्रोसेसिंग पर छूट देता है।
 
 ## नतीजा प्राप्त करें
 
@@ -253,7 +256,7 @@ Phaseo जवाब संग्रहीत नहीं करता, इस�
 
 | स्थिति | कोड | कारण |
 | --- | --- | --- |
-| 400 | `validation_error` | `2h` या `8h` विंडो `background: true` के बिना ("A completion window requires background to be true."), `stream: true` के साथ ("A completion window requires stream to be false."), या `auto`, `default` या `standard` के अलावा किसी `service_tier` के साथ। `completion_window` का अज्ञात मान स्कीमा सत्यापन में विफल होता है। |
+| 400 | `validation_error` | `2h` या `8h` विंडो `background: false` के साथ ("A completion window runs in the background. Remove background: false."), `stream: true` के साथ ("A completion window requires stream to be false."), या `flex`, `auto`, `default` या `standard` के अलावा किसी `service_tier` के साथ ("A completion window runs on Flex pricing. Set service_tier to \"flex\" or leave it unset.")। `completion_window` का अज्ञात मान स्कीमा सत्यापन में विफल होता है। |
 | 400 | `validation_error`, कारण `background_window_unsupported` | इस मॉडल और विंडो के लिए कोई OpenAI रूट नहीं है। |
 | 400 | `validation_error`, कीवर्ड `unsupported_param` | `previous_response_id` या `conversation` सेट है। |
 | 400 | `validation_error` | `background: true` के बिना `webhook` ("webhook requires background to be true.") या `stream: true` के साथ `webhook` ("webhook requires stream to be false.")। |

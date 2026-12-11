@@ -13753,7 +13753,7 @@ components:
           properties:
             completion_window:
               type: string
-              description: En cuánto tiempo pretende OpenAI terminar el trabajo. soonest (el valor predeterminado) se cobra a precios Standard; 2h se cobra un 30 % y 8h un 40 % por debajo de Standard, solo en openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra y openai/gpt-6-luna. 2h y 8h requieren background true, stream false y service_tier sin definir, auto, default o standard.
+              description: En cuánto tiempo pretende OpenAI terminar el trabajo. soonest (el valor predeterminado) se cobra a precios Standard; 2h se cobra un 30 % y 8h un 40 % por debajo de Standard, solo en openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra y openai/gpt-6-luna. 2h y 8h requieren stream false y service_tier flex, sin definir, auto, default o standard; background true se aplica implícitamente.
               enum:
                 - soonest
                 - 2h

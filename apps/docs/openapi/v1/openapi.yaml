@@ -14687,8 +14687,8 @@ components:
                 billed at Standard prices; 2h is billed 30% and 8h 40% below
                 Standard, on openai/gpt-6.2-astra, openai/gpt-6.2-sol,
                 openai/gpt-6.1-terra and openai/gpt-6-luna only. 2h and 8h
-                require background true, stream false, and service_tier unset,
-                auto, default or standard.
+                require stream false and service_tier flex, unset, auto, default
+                or standard; background true is implied.
               enum:
                 - soonest
                 - 2h

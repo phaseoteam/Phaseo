@@ -17,6 +17,7 @@ curl https://api.phaseo.app/v1/responses \
     "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
     "max_output_tokens": 4000,
     "background": true,
+    "service_tier": "flex",
     "background_options": { "completion_window": "8h" }
   }'
 ```
@@ -34,6 +35,7 @@ const job = await client.responses.create({
 	input: "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
 	max_output_tokens: 4000,
 	background: true,
+	service_tier: "flex",
 	// Spread so this compiles whether or not your SDK version types background_options
 	...({ background_options: { completion_window: "8h" } } as object),
 });
@@ -55,6 +57,7 @@ job = client.responses.create(
     input="Write a migration plan for moving our job queue from Redis to PostgreSQL.",
     max_output_tokens=4000,
     background=True,
+    service_tier="flex",
     extra_body={"background_options": {"completion_window": "8h"}},
 )
 
@@ -87,7 +90,7 @@ Speichere `id`: Das ist die Phaseo-Antwort-ID und die einzige ID, die die Endpun
 | `2h` | 30 % unter Standard | 2 Stunden | 24 Stunden |
 | `8h` | 40 % unter Standard | 8 Stunden | 48 Stunden |
 
-Modellseiten führen die Fenster `2h` und `8h` als **Flex 2h** und **Flex 8h**. Sie ersetzen bei diesen Modellen den Flex-Tarif von OpenAI, werden aber über `background_options.completion_window` angefordert, nicht über `service_tier`: `service_tier: "flex"` zusammen mit einem `2h`- oder `8h`-Fenster ergibt `400 validation_error`.
+Modellseiten führen die Fenster `2h` und `8h` als **Flex 2h** und **Flex 8h**, und genauso forderst du sie an: `service_tier: "flex"` zusammen mit einem `2h`- oder `8h`-Fenster. Phaseo sendet OpenAI den Standard-Tarif mit diesem Fenster, denn so gewährt OpenAI den Rabatt. Ohne `service_tier` funktioniert es ebenfalls.
 
 Das Fenster ist ein Ziel, keine Frist: Ein `2h`-Job kann in Minuten fertig sein oder länger als zwei Stunden laufen. Zur Veranschaulichung: Aus einem Ausgabepreis von 10 $ pro Million Tokens werden mit `2h` 7 $ und mit `8h` 6 $.
 
@@ -102,9 +105,9 @@ Jedes andere Modell gibt `400 validation_error` mit dem Grund `background_window
 
 Ein Fenster `2h` oder `8h` braucht außerdem:
 
-- `background: true`;
+- `background: true`, oder `background` weglassen, da ein Fenster es voraussetzt;
 - `stream` nicht gesetzt oder `false`;
-- `service_tier` nicht gesetzt, oder `auto`, `default` oder `standard`. Phaseo sendet `service_tier: "default"` an OpenAI, weil OpenAI nur Standard-Verarbeitung rabattiert.
+- `service_tier` auf `flex` gesetzt, nicht gesetzt, oder `auto`, `default` oder `standard`. Phaseo sendet `service_tier: "default"` an OpenAI, weil OpenAI nur Standard-Verarbeitung rabattiert.
 
 ## Das Ergebnis abrufen
 
@@ -253,7 +256,7 @@ Wird die Reservierung abgelehnt, bricht Phaseo den Job bei OpenAI ab und gibt `4
 
 | Status | Code | Ursache |
 | --- | --- | --- |
-| 400 | `validation_error` | Ein Fenster `2h` oder `8h` ohne `background: true` ("A completion window requires background to be true."), mit `stream: true` ("A completion window requires stream to be false.") oder mit einem anderen `service_tier` als `auto`, `default` oder `standard`. Ein unbekannter Wert für `completion_window` scheitert an der Schemaprüfung. |
+| 400 | `validation_error` | Ein Fenster `2h` oder `8h` mit `background: false` ("A completion window runs in the background. Remove background: false."), mit `stream: true` ("A completion window requires stream to be false.") oder mit einem anderen `service_tier` als `flex`, `auto`, `default` oder `standard` ("A completion window runs on Flex pricing. Set service_tier to \"flex\" or leave it unset."). Ein unbekannter Wert für `completion_window` scheitert an der Schemaprüfung. |
 | 400 | `validation_error`, Grund `background_window_unsupported` | Keine OpenAI-Route für dieses Modell und Fenster. |
 | 400 | `validation_error`, Schlüsselwort `unsupported_param` | `previous_response_id` oder `conversation` ist gesetzt. |
 | 400 | `validation_error` | `webhook` ohne `background: true` ("webhook requires background to be true.") oder mit `stream: true` ("webhook requires stream to be false."). |

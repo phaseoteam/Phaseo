@@ -13753,7 +13753,7 @@ components:
           properties:
             completion_window:
               type: string
-              description: OpenAI 计划在多长时间内完成任务。soonest（默认）按 Standard 价格计费；2h 比 Standard 低 30%，8h 低 40%，仅适用于 openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra 和 openai/gpt-6-luna。2h 和 8h 要求 background 为 true、stream 为 false，且 service_tier 未设置或为 auto、default、standard。
+              description: OpenAI 计划在多长时间内完成任务。soonest（默认）按 Standard 价格计费；2h 比 Standard 低 30%，8h 低 40%，仅适用于 openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra 和 openai/gpt-6-luna。2h 和 8h 要求 stream 为 false，且 service_tier 为 flex、未设置，或为 auto、default、standard；background 默认视为 true。
               enum:
                 - soonest
                 - 2h

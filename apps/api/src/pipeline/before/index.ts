@@ -38,7 +38,7 @@ import { normalizeGatewayPlugins, resolveGatewayPlugins } from "@/plugins/normal
 import { findUnknownGatewayPluginIds } from "@/plugins/registry";
 import { applyServerToolPlugins } from "@/plugins/server-tool-plugins";
 import { resolveHostedTools } from "./hostedTools";
-import { filterBackgroundWindowCandidates, isDiscountedCompletionWindow } from "@core/background-windows";
+import { filterBackgroundWindowCandidates, isDiscountedCompletionWindow, normalizeFlexWindowRequest } from "@core/background-windows";
 import { validateSynchronousTextServiceTierRequest } from "./serviceTierValidation";
 import { withoutNullTextParams } from "./textParamPolicy";
 import { applyPresetPromptTemplate, capabilityViewOfTemplatedRequest, collectTemplateVariableTargets, extractPromptReference, withoutMessagesPlaceholder, type PromptTemplateApplication } from "./promptTemplate";
@@ -412,7 +412,7 @@ async function runBeforeRequest(
     );
     if (!j.ok) return j as { ok: false; response: Response };
     // Optional text parameters sent as null count as unset from here on.
-    let rawBody = withoutNullTextParams(endpoint, j.value);
+    let rawBody = normalizeFlexWindowRequest(endpoint, withoutNullTextParams(endpoint, j.value));
     const requestLabels = parseRequestLabels(req, { allowClassifierLabel: isClassifierSubrequest(req) });
     if (requestLabels.ok === false) {
         return {

@@ -17,6 +17,7 @@ curl https://api.phaseo.app/v1/responses \
     "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
     "max_output_tokens": 4000,
     "background": true,
+    "service_tier": "flex",
     "background_options": { "completion_window": "8h" }
   }'
 ```
@@ -34,6 +35,7 @@ const job = await client.responses.create({
 	input: "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
 	max_output_tokens: 4000,
 	background: true,
+	service_tier: "flex",
 	// Spread so this compiles whether or not your SDK version types background_options
 	...({ background_options: { completion_window: "8h" } } as object),
 });
@@ -55,6 +57,7 @@ job = client.responses.create(
     input="Write a migration plan for moving our job queue from Redis to PostgreSQL.",
     max_output_tokens=4000,
     background=True,
+    service_tier="flex",
     extra_body={"background_options": {"completion_window": "8h"}},
 )
 
@@ -87,7 +90,7 @@ print(job.id, job.status)  # store job.id, status is "queued"
 | `2h` | أقل من Standard بنسبة 30% | ساعتين | 24 ساعة |
 | `8h` | أقل من Standard بنسبة 40% | 8 ساعات | 48 ساعة |
 
-تعرض صفحات النماذج النافذتين `2h` و`8h` باسم **Flex 2h** و**Flex 8h**. وهما تحلّان محل فئة Flex من OpenAI في هذه النماذج، لكنك تطلبهما عبر `background_options.completion_window` وليس عبر `service_tier`: إرسال `service_tier: "flex"` مع نافذة `2h` أو `8h` يُرجع `400 validation_error`.
+تعرض صفحات النماذج النافذتين `2h` و`8h` باسم **Flex 2h** و**Flex 8h**، وتطلبهما بالطريقة نفسها: `service_tier: "flex"` مع نافذة `2h` أو `8h`. ترسل Phaseo إلى OpenAI الفئة Standard مع تلك النافذة، وهكذا تطبّق OpenAI الخصم. ويعمل الطلب أيضًا إذا تركت `service_tier` غير محددة.
 
 النافذة هدف وليست موعدًا نهائيًا: قد تنتهي مهمة `2h` في دقائق أو تتجاوز الساعتين. على سبيل المثال، يصبح سعر مخرجات قدره 10 $ لكل مليون token مساويًا 7 $ مع `2h` و6 $ مع `8h`.
 
@@ -102,9 +105,9 @@ print(job.id, job.status)  # store job.id, status is "queued"
 
 تتطلب نافذة `2h` أو `8h` أيضًا:
 
-- `background: true`؛
+- `background: true`، أو حذف `background`، لأن النافذة تعني ذلك ضمنًا؛
 - أن تكون `stream` غير محددة أو `false`؛
-- أن تكون `service_tier` غير محددة، أو `auto` أو `default` أو `standard`. ترسل Phaseo القيمة `service_tier: "default"` إلى OpenAI، لأن OpenAI لا تخصم إلا المعالجة Standard.
+- أن تكون `service_tier` بالقيمة `flex`، أو غير محددة، أو `auto` أو `default` أو `standard`. ترسل Phaseo القيمة `service_tier: "default"` إلى OpenAI، لأن OpenAI لا تخصم إلا المعالجة Standard.
 
 ## اجلب النتيجة
 
@@ -253,7 +256,7 @@ curl -X POST https://api.phaseo.app/v1/responses/$RESPONSE_ID/cancel \
 
 | الحالة | الرمز | السبب |
 | --- | --- | --- |
-| 400 | `validation_error` | نافذة `2h` أو `8h` دون `background: true` ("A completion window requires background to be true.")، أو مع `stream: true` ("A completion window requires stream to be false.")، أو مع `service_tier` غير `auto` أو `default` أو `standard`. تفشل أي قيمة غير معروفة لـ `completion_window` في التحقق من المخطط. |
+| 400 | `validation_error` | نافذة `2h` أو `8h` مع `background: false` ("A completion window runs in the background. Remove background: false.")، أو مع `stream: true` ("A completion window requires stream to be false.")، أو مع `service_tier` غير `flex` أو `auto` أو `default` أو `standard` ("A completion window runs on Flex pricing. Set service_tier to \"flex\" or leave it unset."). تفشل أي قيمة غير معروفة لـ `completion_window` في التحقق من المخطط. |
 | 400 | `validation_error`، السبب `background_window_unsupported` | لا يوجد مسار OpenAI لهذا النموذج وهذه النافذة. |
 | 400 | `validation_error`، الكلمة المفتاحية `unsupported_param` | تم تعيين `previous_response_id` أو `conversation`. |
 | 400 | `validation_error` | `webhook` دون `background: true` ("webhook requires background to be true.") أو مع `stream: true` ("webhook requires stream to be false."). |

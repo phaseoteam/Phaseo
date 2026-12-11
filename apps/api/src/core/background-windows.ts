@@ -80,6 +80,26 @@ export function routeSupportsDiscountedWindow(
 	return WINDOW_MODELS.has(model);
 }
 
+/**
+ * Model pages present the windows as "Flex 2h" and "Flex 8h", so callers may ask for them the way
+ * they ask for Flex: `service_tier: "flex"` plus `background_options.completion_window`. OpenAI only
+ * discounts the window on Standard processing, so flex becomes "default" here. A window also
+ * implies `background: true` when the caller left it out. Runs before validation and routing.
+ */
+export function normalizeFlexWindowRequest<T>(endpoint: string, body: T): T {
+	if (endpoint !== "responses" || !isRecord(body)) return body;
+	const window = readBackgroundOptions(body)?.completionWindow;
+	if (!window) return body;
+	const tier = typeof body.service_tier === "string" ? body.service_tier.trim().toLowerCase() : "";
+	const flexToStandard = tier === "flex" && isDiscountedCompletionWindow(window);
+	const impliedBackground = body.background === undefined;
+	if (!flexToStandard && !impliedBackground) return body;
+	const next: Record<string, unknown> = { ...body };
+	if (flexToStandard) next.service_tier = "default";
+	if (impliedBackground) next.background = true;
+	return next as T;
+}
+
 export type BackgroundOptionsIssue = { path: (string | number)[]; message: string };
 
 /**
@@ -90,20 +110,18 @@ export function validateBackgroundOptions(body: Record<string, unknown>): Backgr
 	const window = readDiscountedWindow(body);
 	if (!window) return [];
 	const issues: BackgroundOptionsIssue[] = [];
-	if (body.background !== true) {
-		issues.push({ path: ["background_options", "completion_window"], message: "A completion window requires background to be true." });
+	// A missing `background` is implied by the window (see normalizeFlexWindowRequest); only an explicit false conflicts.
+	if (body.background === false) {
+		issues.push({ path: ["background_options", "completion_window"], message: "A completion window runs in the background. Remove background: false." });
 	}
 	if (body.stream === true) {
 		issues.push({ path: ["stream"], message: "A completion window requires stream to be false." });
 	}
 	const tier = typeof body.service_tier === "string" ? body.service_tier.trim().toLowerCase() : "";
-	if (tier && !["auto", "default", "standard"].includes(tier)) {
-		// Model pages list the windows as "Flex 2h" and "Flex 8h", so say how flex callers get them.
+	if (tier && !["auto", "default", "standard", "flex"].includes(tier)) {
 		issues.push({
 			path: ["service_tier"],
-			message: tier === "flex"
-				? "The 2h and 8h windows get their discount from background_options.completion_window alone. Leave service_tier unset or set it to \"default\"."
-				: "background_options.completion_window requires the standard service tier. Leave service_tier unset or set it to \"default\".",
+			message: "A completion window runs on Flex pricing. Set service_tier to \"flex\" or leave it unset.",
 		});
 	}
 	return issues;

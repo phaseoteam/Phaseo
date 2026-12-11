@@ -13753,7 +13753,7 @@ components:
           properties:
             completion_window:
               type: string
-              description: المدة التي تسعى OpenAI لإنهاء المهمة خلالها. تُحتسب soonest (القيمة الافتراضية) بأسعار Standard؛ وتُحتسب 2h بسعر أقل من Standard بنسبة 30% و8h بنسبة 40%، على openai/gpt-6.2-astra وopenai/gpt-6.2-sol وopenai/gpt-6.1-terra وopenai/gpt-6-luna فقط. تتطلب 2h و8h أن تكون background هي true وstream هي false، وأن تكون service_tier غير محددة أو auto أو default أو standard.
+              description: المدة التي تسعى OpenAI لإنهاء المهمة خلالها. تُحتسب soonest (القيمة الافتراضية) بأسعار Standard؛ وتُحتسب 2h بسعر أقل من Standard بنسبة 30% و8h بنسبة 40%، على openai/gpt-6.2-astra وopenai/gpt-6.2-sol وopenai/gpt-6.1-terra وopenai/gpt-6-luna فقط. تتطلب 2h و8h أن تكون stream هي false، وأن تكون service_tier هي flex أو غير محددة أو auto أو default أو standard؛ وتُعدّ background هي true ضمنًا.
               enum:
                 - soonest
                 - 2h
