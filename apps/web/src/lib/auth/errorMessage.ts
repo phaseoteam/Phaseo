@@ -12,7 +12,15 @@ export const AUTH_ERROR_CODES = [
 	"sso-managed",
 	"cancelled",
 	"workspace-setup",
+	"email-not-allowed",
 ] as const;
+
+/** The before-user-created hook's refusal for a blocklisted email domain (hook_before_user_created). */
+export const BLOCKED_EMAIL_DOMAIN_MESSAGE = "sign-ups from this email domain are not allowed";
+
+export function isBlockedEmailDomainError(message: string | null | undefined): boolean {
+	return String(message ?? "").toLowerCase().includes(BLOCKED_EMAIL_DOMAIN_MESSAGE);
+}
 
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[number];
 
@@ -27,6 +35,8 @@ const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
 	cancelled: "Sign-in was cancelled or denied. Please try again.",
 	"workspace-setup":
 		"Your account was authenticated, but we could not finish setting up your workspace. Please contact support.",
+	"email-not-allowed":
+		"We can't create an account with this email address. Please use a different one.",
 };
 
 export function normalizeAuthErrorCode(
@@ -90,6 +100,10 @@ function mapKnownAuthErrorCode(params: URLSearchParams): AuthErrorCode | null {
 	}
 
 	const errorDescription = params.get("error_description");
+	// Google/GitHub/GitLab sign-up refused by the before-user-created hook (blocklisted domain).
+	if (isBlockedEmailDomainError(errorDescription)) {
+		return "email-not-allowed";
+	}
 	if (errorDescription || error || errorCode) {
 		return "default";
 	}
