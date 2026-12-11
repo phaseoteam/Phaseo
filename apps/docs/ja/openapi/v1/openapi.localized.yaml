@@ -2385,7 +2385,7 @@ paths:
         - Gateway
       operationId: uploadFile
       summary: ファイルをアップロード
-      description: バッチ処理用ファイルをアップロードします。model でプロバイダーを指定し、省略時は OpenAI を使います。OpenAI の音声または動画には purpose user_data を指定します。ワークスペースの上限は multipart を含めて 20 MiB です。
+      description: バッチ処理用ファイルをアップロードします。model でプロバイダーを指定し、model と provider の両方を省略した場合は OpenAI を使います。OpenAI の音声または動画には purpose user_data を指定します。ワークスペースの上限は multipart を含めて 20 MiB です。
       parameters:
         - name: model
           in: query

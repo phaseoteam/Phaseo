@@ -412,6 +412,10 @@ export const ResponsesSchema = lazySchema(() => z.object({
     validateResponsesMedia(obj.input, obj.tools, ctx);
     if (obj.reasoning?.experimental?.persistent) {
         if (obj.reasoning.effort != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reasoning", "effort"], message: "Persistent reasoning cannot be combined with reasoning effort." });
+        if (obj.reasoning.enabled === false) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reasoning", "enabled"], message: "Persistent reasoning cannot disable reasoning." });
+        if (obj.reasoning.max_tokens != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reasoning", "max_tokens"], message: "Persistent reasoning cannot be combined with a reasoning token budget." });
+        if ((obj as any).reasoning_effort != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reasoning_effort"], message: "Persistent reasoning cannot be combined with reasoning effort." });
+        if ((obj as any).thinking != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["thinking"], message: "Persistent reasoning cannot be combined with thinking controls." });
         if (!obj.tools?.some((tool) => tool.type === "clock")) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["tools"], message: "Persistent reasoning requires the clock tool." });
         if (obj.truncation != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["truncation"], message: "Persistent reasoning does not support truncation." });
     }

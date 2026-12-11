@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { enrichSuccessPayload, extractFinishReason, formatClientPayload } from "./payload";
+import { openAIResponsesToIR } from "@executors/_shared/text-generate/openai-compat/transform";
+import { openReasoningState } from "@core/reasoning-state";
 
 describe("enrichSuccessPayload model selection", () => {
+	it("returns sealed reasoning in a buffered response with native items", async () => {
+		const output = [{ type: "reasoning", id: "rs_1", summary: [], encrypted_content: "provider-state" }, { type: "clock_call", id: "clock_1", call_id: "call_1" }];
+		const rawResponse = { id: "resp_1", status: "completed", output };
+		const ir = openAIResponsesToIR(rawResponse, "req_1", "openai/gpt-6.3-astra", "openai");
+		const payload = await enrichSuccessPayload({ endpoint: "responses", requestId: "req_1", model: "openai/gpt-6.3-astra", body: {}, meta: {} } as any, { provider: "openai", ir, rawResponse } as any);
+		expect(openReasoningState(payload.output[0].encrypted_content)).toMatchObject({ value: "provider-state", model: "openai/gpt-6.3-astra" });
+		expect(payload.output[1]).toEqual(output[1]);
+	});
 	it("keeps native Decisions answer arrays and usage details in the final payload", () => {
 		const answers = [{ type: "predicate", name: null, probability: 0.8 }];
 		const payload = formatClientPayload({

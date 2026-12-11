@@ -83,6 +83,9 @@ function normalizeResponsesContent(content: any): IRContentPart[] {
 	if (!Array.isArray(content)) return normalizeOpenAIContent(content);
 	return content.flatMap<IRContentPart>((part: any) => {
 		if (part && typeof part === "object" && !Array.isArray(part)) {
+			if (part.type === "input_audio" && part.format && typeof part.format === "object") {
+				return [{ type: "responses_media" as const, modality: "audio" as const, block: { ...part } }];
+			}
 			if (part.type === "input_audio" && typeof part.audio_url === "string" && part.file_id === undefined) {
 				const audio = normalizeOpenAIContent([part])[0];
 				if (audio?.type === "audio") return [{ ...audio, responsesBlock: { ...part } }];

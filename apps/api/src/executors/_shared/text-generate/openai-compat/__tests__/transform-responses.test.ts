@@ -6,9 +6,10 @@
 import { describe, expect, it } from "vitest";
 import { capabilitySupportsReasoning, irToOpenAIResponses, openAIResponsesToIR } from "../transform";
 import { applyJsonSchemaFallback } from "../quirks/structured";
-import { sealEffortRecord } from "@core/reasoning-state";
+import { openReasoningState, sealEffortRecord } from "@core/reasoning-state";
 import { hasUsableIRChatResponse } from "@pipeline/surfaces/empty-response";
 import { encodeOpenAIResponsesResponse } from "@protocols/openai-responses/encode";
+import { decodeOpenAIResponsesRequest } from "@protocols/openai-responses/decode";
 
 it("preserves OpenAI Responses media references when sending to OpenAI", () => {
 	const block = { type: "input_audio", file_id: "file-123", prompt_cache_breakpoint: { mode: "explicit" } };
@@ -35,6 +36,24 @@ it("keeps ordinary user content around a verbatim Responses item", () => {
 });
 
 describe("openAIResponsesToIR", () => {
+	it("seals reasoning provenance while preserving native output order", () => {
+		const output = [{ type: "reasoning", id: "rs_1", summary: [], encrypted_content: "provider-secret-state" }, { type: "clock_call", id: "clock_1", call_id: "call_1" }];
+		const ir = openAIResponsesToIR({ id: "resp_1", status: "completed", output }, "req_1", "openai/gpt-6.3-astra", "openai");
+		const encoded = encodeOpenAIResponsesResponse(ir).output;
+		const reasoning = encoded[0] as Record<string, any>;
+		expect(reasoning.encrypted_content).not.toBe("provider-secret-state");
+		expect(openReasoningState(reasoning.encrypted_content)).toMatchObject({ value: "provider-secret-state", model: "openai/gpt-6.3-astra", provider: "openai" });
+		expect(encoded[1]).toEqual(output[1]);
+		const same = irToOpenAIResponses({ model: ir.model, stream: false, messages: [ir.choices[0].message] }, "gpt-6.3-astra", "openai");
+		const other = irToOpenAIResponses({ model: "openai/gpt-6.2-astra", stream: false, messages: [ir.choices[0].message] }, "gpt-6.2-astra", "openai");
+		expect(same.input[0]).toMatchObject({ type: "reasoning", encrypted_content: "provider-secret-state" });
+		expect(other.input.some((item: any) => item.type === "reasoning")).toBe(false);
+		const decoded = decodeOpenAIResponsesRequest({ model: "openai/gpt-6.2-astra", input: encoded } as any);
+		const otherFromClient = irToOpenAIResponses(decoded, "gpt-6.2-astra", "openai");
+		expect(otherFromClient.input.some((item: any) => item.type === "reasoning")).toBe(false);
+		const sameFromClient = irToOpenAIResponses(decoded, "gpt-6.3-astra", "openai");
+		expect(sameFromClient.input.some((item: any) => item.type === "reasoning" && item.encrypted_content === "provider-secret-state")).toBe(true);
+	});
 	it("preserves native items after a function call in encoded output and replay", () => {
 		const output = [
 			{ type: "function_call", call_id: "call_1", name: "lookup", arguments: "{}" },

@@ -55,6 +55,11 @@ describe("filterCandidatesByModalities", () => {
 		const providers = [candidate({ providerId: "google-ai-studio", inputModalities: ["text", "audio"] })];
 		expect(filterCandidatesByModalities(providers, ir, { protocol: "openai.responses" })).toHaveLength(1);
 	});
+	it("does not route raw PCM with a sample rate to a provider that cannot preserve it", () => {
+		const ir = decodeOpenAIResponsesRequest({ model: "google/gemini", input: [{ role: "user", content: [{ type: "input_audio", audio_url: "data:audio/pcm;base64,AQ==", format: { type: "audio/pcm", sample_rate: 16000 } }] }] } as any);
+		const providers = [candidate({ providerId: "google-ai-studio", inputModalities: ["text", "audio"] })];
+		expect(filterCandidatesByModalities(providers, ir, { protocol: "openai.responses" })).toHaveLength(0);
+	});
 	it("routes native Responses media only to an OpenAI Responses candidate with the modality", () => {
 		const ir: IRChatRequest = { model: "openai/gpt-6.3-astra", stream: false, messages: [{ role: "user", content: [{ type: "responses_media", modality: "audio", block: { type: "input_audio", audio_url: "data:audio/wav;base64,AQ==" } }] }] };
 		const providers = [candidate({ providerId: "openai", inputModalities: ["text", "audio"] }), candidate({ providerId: "google-ai-studio", inputModalities: ["text", "audio"] })];

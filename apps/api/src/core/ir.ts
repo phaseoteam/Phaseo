@@ -219,6 +219,7 @@ export type IRMessage =
 		name?: string;
 		phase?: "commentary" | "final_answer" | null; // OpenAI Responses assistant phase
 		responsesOutput?: Record<string, any>[];
+		responsesOutputOrigin?: { provider: string; model: string };
 		// OpenAI Chat: an earlier audio response, sent back by id (`audio: { id }`).
 		audio?: { id: string };
 		// The effort a Claude turn ran at, from the sealed entry the client sent back.
@@ -1003,6 +1004,7 @@ export type IRChoice = {
 		refusal?: string; // Refusal to answer (content filter)
 		phase?: "commentary" | "final_answer" | null; // OpenAI Responses assistant phase
 		responsesOutput?: Record<string, any>[];
+		responsesOutputOrigin?: { provider: string; model: string };
 		// The effort this Claude turn ran at; Chat and Responses clients get it as a sealed reasoning entry.
 		effortRecord?: IREffortRecord;
 	};

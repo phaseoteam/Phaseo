@@ -24,13 +24,17 @@ describe("Responses media input decoding", () => {
 		const base = { model: "openai/gpt-6.3-astra", input: "hi", reasoning: { experimental: { persistent: { deadline: "24h" } } } };
 		expect(ResponsesSchema.safeParse(base).success).toBe(false);
 		expect(ResponsesSchema.safeParse({ ...base, tools: [{ type: "clock" }], reasoning: { ...base.reasoning, effort: "high" } }).success).toBe(false);
+		expect(ResponsesSchema.safeParse({ ...base, tools: [{ type: "clock" }], reasoning: { ...base.reasoning, enabled: false } }).success).toBe(false);
+		expect(ResponsesSchema.safeParse({ ...base, tools: [{ type: "clock" }], reasoning: { ...base.reasoning, max_tokens: 0 } }).success).toBe(false);
+		expect(ResponsesSchema.safeParse({ ...base, tools: [{ type: "clock" }], reasoning_effort: "low" }).success).toBe(false);
+		expect(ResponsesSchema.safeParse({ ...base, tools: [{ type: "clock" }], thinking: { type: "disabled" } }).success).toBe(false);
 		expect(ResponsesSchema.safeParse({ ...base, tools: [{ type: "clock" }], truncation: "auto" }).success).toBe(false);
 	});
 	it("retains OpenAI audio and video reference fields", () => {
 		const audio = { type: "input_audio", audio_url: "data:audio/pcm;base64,AQID", format: { type: "audio/pcm", sample_rate: 16000 } };
 		const video = { type: "input_video_reference", execution: "server", file_id: "file-video" };
 		expect(userContent([{ role: "user", content: [audio, video] }])).toEqual([
-			expect.objectContaining({ type: "audio", source: "url", data: audio.audio_url, responsesBlock: audio }),
+			{ type: "responses_media", modality: "audio", block: audio },
 			{ type: "responses_media", modality: "video", block: video },
 		]);
 	});

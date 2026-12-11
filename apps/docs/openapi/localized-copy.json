@@ -318,7 +318,7 @@
 			"de": "Lädt eine Datei für die Stapelverarbeitung hoch; model bestimmt den Anbieter. Standardmäßig wird OpenAI verwendet. Für OpenAI-Audio oder -Video purpose user_data verwenden. Das Arbeitsbereichslimit beträgt 20 MiB einschließlich Multipart-Hülle.",
 			"pt-BR": "Envia um arquivo para processamento em lote; informe model para selecionar o provedor. O padrão é OpenAI. Para áudio ou vídeo da OpenAI, use purpose user_data. O limite do espaço de trabalho é 20 MiB, incluindo o conteúdo multipart.",
 			"hi": "बैच प्रोसेसिंग के लिए फ़ाइल अपलोड करें; प्रदाता चुनने के लिए model दें। डिफ़ॉल्ट OpenAI है। OpenAI ऑडियो या वीडियो के लिए purpose user_data दें। मल्टीपार्ट डेटा सहित कार्यक्षेत्र सीमा 20 MiB है।",
-			"ja": "バッチ処理用ファイルをアップロードします。model でプロバイダーを指定し、省略時は OpenAI を使います。OpenAI の音声または動画には purpose user_data を指定します。ワークスペースの上限は multipart を含めて 20 MiB です。",
+			"ja": "バッチ処理用ファイルをアップロードします。model でプロバイダーを指定し、model と provider の両方を省略した場合は OpenAI を使います。OpenAI の音声または動画には purpose user_data を指定します。ワークスペースの上限は multipart を含めて 20 MiB です。",
 			"zh-Hans": "上传用于批处理的文件；使用 model 指定提供商，默认使用 OpenAI。对于 OpenAI 音频或视频，请使用 purpose user_data。工作区上传限制为 20 MiB，包括 multipart 封装。",
 			"ar": "ارفع ملفًا للمعالجة الدفعية وحدد model لاختيار المزوّد. الافتراضي هو OpenAI. لصوت OpenAI أو الفيديو استخدم purpose user_data. حد مساحة العمل هو 20 MiB بما في ذلك غلاف multipart."
 		}

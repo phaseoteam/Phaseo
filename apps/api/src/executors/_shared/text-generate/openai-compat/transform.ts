@@ -16,6 +16,7 @@ import { normalizeProviderId } from "@/lib/config/providerAliases";
 import { normalizeTextProviderServiceTier } from "@providers/textProfiles";
 import { isDiscountedCompletionWindow, routeSupportsBackgroundOptions } from "@core/background-windows";
 import { imageDetailForProvider } from "./media-parts";
+import { decodeResponsesReasoningItem } from "@protocols/shared/reasoning";
 import {
 	canReplayReasoning,
 	effortRecordFromState,
@@ -260,7 +261,14 @@ export function irToOpenAIResponses(
 			});
 		} else if (msg.role === "assistant") {
 			if ((asyncToolProviderId === "openai" || asyncToolProviderId === "openai-eu") && msg.responsesOutput?.some(isOpenAIAstraOutputItem)) {
-				inputItems.push(...msg.responsesOutput.map((item) => ({ ...item })));
+				for (const item of msg.responsesOutput) {
+					if (item.type !== "reasoning") { inputItems.push({ ...item }); continue; }
+					const decoded = decodeResponsesReasoningItem(item);
+					if (decoded?.kind !== "part") continue;
+					const origin = msg.responsesOutputOrigin;
+					const replay = toResponsesReasoningInputItem({ ...decoded.part, reasoningModel: decoded.part.reasoningModel ?? origin?.model, reasoningProvider: decoded.part.reasoningProvider ?? origin?.provider }, replayTarget);
+					if (replay) inputItems.push(replay);
+				}
 				continue;
 			}
 			// Reasoning items go back only to the provider family (and model)
@@ -1075,6 +1083,7 @@ export function openAIResponsesToIR(
 	const choicesList = Array.from(choicesMap.values());
 	if ((provider === "openai" || provider === "openai-eu") && outputItems.some(isOpenAIAstraOutputItem) && choicesList[0]) {
 		choicesList[0].message.responsesOutput = outputItems.map((item: Record<string, any>) => ({ ...item }));
+		choicesList[0].message.responsesOutputOrigin = { provider, model };
 	}
 
 	for (const choice of choicesList) {

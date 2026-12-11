@@ -13,6 +13,7 @@ import {
 	encodeResponsesReasoningItem,
 	encodeResponsesToolSignatureItem,
 	sealReasoningPart,
+	decodeResponsesReasoningItem,
 	type ResponsesReasoningItem,
 } from "../shared/reasoning";
 import { toResponsesAnnotations } from "../shared/citations";
@@ -123,7 +124,13 @@ export function encodeOpenAIResponsesResponse(
 	const responseId = requestId ?? ir.id;
 	for (const choice of ir.choices) {
 		if ((ir.provider === "openai" || ir.provider === "openai-eu") && choice.message.responsesOutput?.length) {
-			outputItems.push(...choice.message.responsesOutput.map((item) => ({ ...item })));
+			outputItems.push(...choice.message.responsesOutput.map((item) => {
+				if (item.type !== "reasoning") return { ...item };
+				const decoded = decodeResponsesReasoningItem(item);
+				if (decoded?.kind !== "part") return { ...item };
+				const sealed = sealReasoningPart(decoded.part, choice.message.responsesOutputOrigin ?? origin);
+				return sealed ? { ...item, encrypted_content: sealed } : { ...item };
+			}));
 			continue;
 		}
 		if (choice.message.content.some((part) => part.type === "responses_item")) {

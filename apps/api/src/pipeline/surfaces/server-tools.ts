@@ -4430,6 +4430,7 @@ export async function buildServerToolContinuation(
 				? firstChoice.message.content
 				: [],
 			...(firstChoice.message.responsesOutput ? { responsesOutput: firstChoice.message.responsesOutput } : {}),
+			...(firstChoice.message.responsesOutputOrigin ? { responsesOutputOrigin: firstChoice.message.responsesOutputOrigin } : {}),
 			toolCalls: toolCalls.map((call) => ({
 				id: call.id,
 				name: call.name,

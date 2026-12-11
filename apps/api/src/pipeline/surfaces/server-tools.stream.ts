@@ -1267,6 +1267,7 @@ export async function consumeTextProtocolStreamToIR(args: {
 		if (items.length && ir.choices[0]) {
 			ir.choices[0].message.content.push(...items.map((item: Record<string, any>) => ({ type: "responses_item" as const, item: { ...item } })));
 			ir.choices[0].message.responsesOutput = rawResponse.output.map((item: Record<string, any>) => ({ ...item }));
+			ir.choices[0].message.responsesOutputOrigin = { provider: args.provider, model: args.model };
 		}
 	}
 	// The upstream reported a failure after output began: never a completion.
