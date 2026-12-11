@@ -45,7 +45,7 @@ describe("Cloudflare Clef decisions", () => {
 			expect(result.bill.usage).toMatchObject({ input_tokens: 1300, output_tokens: 0, total_tokens: 1300 });
 		} finally { mock.restore(); }
 	});
-	it.each(["clef", "clef-flash"])("rejects audio/video on %s without an upstream request", async model => {
+	it.each(["clef", "clef-flash", "clef-2"])("rejects audio/video on %s without an upstream request", async model => {
 		const mock = installFetchMock([]);
 		try {
 			const args = argsFor(model); args.ir = { ...args.ir, videos: ["data:video/mp4;base64,AQID"] };
@@ -53,7 +53,7 @@ describe("Cloudflare Clef decisions", () => {
 			expect(mock.calls).toHaveLength(0);
 		} finally { mock.restore(); }
 	});
-	it.each(["clef", "clef-flash", "clef-omni"])("maps %s to native System One, unwraps the envelope, and bills actual usage", async model => {
+	it.each(["clef", "clef-flash", "clef-2", "clef-omni"])("maps %s to native System One, unwraps the envelope, and bills actual usage", async model => {
 		const mock = installFetchMock([{ match: url => url.endsWith(`/ai/run/@cf/cloudflare/${model}`),
 			response: jsonResponse({ success: true, result: { model, answers, usage: { input_tokens: 123, output_tokens: 0 } } }, { headers: { "cf-ray": "ray-test" } }) }]);
 		try {
@@ -66,6 +66,59 @@ describe("Cloudflare Clef decisions", () => {
 			expect(result.bill.usage).toMatchObject({ input_tokens: 123, total_tokens: 123, requests: 1 });
 			expect(result.bill.upstream_id).toBe("ray-test");
 			expect(JSON.parse(result.mappedRequest!)).toEqual(mock.calls[0].bodyJson);
+		} finally { mock.restore(); }
+	});
+	it.each(["legacy", "native"])("forwards 32 Clef 2 images from the %s request format", async format => {
+		const mock = installFetchMock([{ match: () => true, response: jsonResponse({ success: true,
+			result: { model: "clef-2", answers: { question_0: answers.visible }, usage: { input_tokens: 123, output_tokens: 0 } } }) }]);
+		try {
+			const args = argsFor("clef-2");
+			const request = format === "legacy"
+				? { model: "cloudflare/clef-2", state: "Photo", images: Array(32).fill(image), questions: { question_0: questions.visible } }
+				: { model: "cloudflare/clef-2", input: [{ role: "user", content: Array(32).fill({ type: "input_image", image_url: image }) }], questions: [{ type: "predicate", instructions: "Visible?" }] };
+			args.ir = decodeDecisionsRequest(DecisionsSchema.parse(request));
+			expect((await execute(args)).upstream.status).toBe(200);
+			expect(mock.calls[0].bodyJson.images).toHaveLength(32);
+		} finally { mock.restore(); }
+	});
+	it("rejects more than 32 Clef 2 images before making an upstream request", async () => {
+		const mock = installFetchMock([]);
+		try {
+			const args = argsFor("clef-2"); args.ir.images = Array(33).fill(image);
+			expect((await execute(args)).upstream.status).toBe(400);
+			expect(mock.calls).toHaveLength(0);
+		} finally { mock.restore(); }
+	});
+	it("accepts native image requests with instructions longer than the legacy limit", async () => {
+		const mock = installFetchMock([{ match: () => true, response: jsonResponse({ success: true,
+			result: { model: "clef-2", answers: { question_0: answers.visible }, usage: { input_tokens: 123, output_tokens: 0 } } }) }]);
+		try {
+			const args = argsFor("clef-2");
+			args.ir = decodeDecisionsRequest(DecisionsSchema.parse({ model: "cloudflare/clef-2",
+				input: [{ role: "user", content: [{ type: "input_image", image_url: image }] }],
+				questions: [{ type: "predicate", instructions: "x".repeat(50001) }] }));
+			expect((await execute(args)).upstream.status).toBe(200);
+			expect(mock.calls).toHaveLength(1);
+		} finally { mock.restore(); }
+	});
+	it("accepts a Clef 2 image larger than the original Clef per-image limit", async () => {
+		const mock = installFetchMock([{ match: () => true, response: jsonResponse({ success: true,
+			result: { model: "clef-2", answers, usage: { input_tokens: 123, output_tokens: 0 } } }) }]);
+		try {
+			const args = argsFor("clef-2");
+			args.ir.images = [{ content_type: "image/png", base64: "AAAA".repeat(2 * 1024 * 1024) }];
+			expect((await execute(args)).upstream.status).toBe(200);
+			expect(mock.calls).toHaveLength(1);
+		} finally { mock.restore(); }
+	});
+	it("rejects more than 16 MiB of Clef 2 images before making an upstream request", async () => {
+		const mock = installFetchMock([]);
+		try {
+			const args = argsFor("clef-2");
+			const chunk = { content_type: "image/png" as const, base64: "AAAA".repeat(1024 * 1024) };
+			args.ir.images = Array(6).fill(chunk);
+			expect((await execute(args)).upstream.status).toBe(400);
+			expect(mock.calls).toHaveLength(0);
 		} finally { mock.restore(); }
 	});
 	it("preserves text-only requests and uses BYOK or the forced managed key", async () => {

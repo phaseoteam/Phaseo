@@ -15238,8 +15238,8 @@ components:
           $ref: '#/components/schemas/DecisionProviderOptions'
         images:
           type: array
-          maxItems: 4
-          description: 画像認識に対応する判断モデル用の埋め込み画像。ClefはPNG、JPEG、WebPを受け付けます。リモートURLには対応していません。各画像は最大4 MiBかつ1,600万画素、デコード後のデータ合計は最大8 MiB、リクエスト本文は最大13 MiBです。
+          maxItems: 32
+          description: 画像対応の判断モデルに埋め込む画像です。制限はモデルによって異なります。Clef 2 は PNG、JPEG、WebP 画像を最大32枚、デコード後の合計16 MiB、プロバイダーへのシリアライズ済みリクエスト本文25 MiBまで受け付けます。Clef と Clef Flash は最大4枚、各4 MiBかつ1,600万画素、デコード後の合計8 MiB、プロバイダーへのシリアライズ済み本文13 MiBまでです。Clef Omni は最大4枚、各4 MiB、デコード後の合計8 MiB、プロバイダーへのシリアライズ済み本文37 MiBまでです。リモート URL はサポートされません。
           items:
             oneOf:
               - type: string

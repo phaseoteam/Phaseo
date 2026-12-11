@@ -169,7 +169,7 @@ print(decision["answers"])
 - `state`：一个字符串、对象或数组，包含要评估的信息。
 - `questions`：最多 128 个命名问题，上限更高的模型可接受更多。每个问题将 `type` 设为 `noul`（是/否）、`choice` 或 `score`，并提供 `instructions`。选择题的 `criteria` 是选项到描述的映射；评分题的 `criteria` 是至少包含两个级别描述的数组。
 - `locate` 问题只使用 `instructions`，并且需要不含 `images` 的字符串 `state`；参见 [Perplexity Decider](#liquid-d1-and-perplexity-decider)。
-- `images`：最多四张 PNG、JPEG 或 WebP 图像，形式为 `data:` URL 或 `{ "content_type", "base64" }` 对象。
+- `images`：PNG、JPEG 或 WebP 图像，形式为 `data:` URL 或 `{ "content_type", "base64" }` 对象。`cloudflare/clef-2` 最多接受 32 张图像和 16 MiB 解码后的图像数据；发送给提供商的序列化请求体最多 25 MiB。其他模型的限制可能更低。
 - `model`：省略时默认为 `typesafe/jev-1.13.0`。
 
 回答使用与 `questions` 相同的键。`choice` 回答包含所选选项、概率和置信度；`noul` 回答包含一个 0–1 的概率；`score` 回答包含按概率加权的分数、图例、概率和置信度。
