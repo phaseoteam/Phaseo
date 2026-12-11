@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { meteredSupabaseFetch } from "@/data/supabase";
 import type { Env } from "@/env";
 
 export type AuthenticatedUser = {
@@ -99,6 +100,7 @@ export async function requireUser(request: Request, env: Env): Promise<Authentic
 
   const supabase = createClient(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: meteredSupabaseFetch },
   });
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data.user) return null;

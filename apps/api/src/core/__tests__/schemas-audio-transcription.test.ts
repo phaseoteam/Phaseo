@@ -112,6 +112,14 @@ describe("Mistral audio transcription schema", () => {
 		expect(parsed.success).toBe(true);
 	});
 
+	it.each(["google/gemini-3.5-transcribe", "google/gemini-transcribe-1"])("accepts keywords for %s", (model) => {
+		expect(AudioTranscriptionSchema.safeParse({ model, file: audioFile(), keywords: ["Phaseo", "AC-42"] }).success).toBe(true);
+	});
+
+	it("still rejects keywords on the Gemini Live transcription model", () => {
+		expect(AudioTranscriptionSchema.safeParse({ model: "google/gemini-transcribe-live-1", file: audioFile(), keywords: ["Phaseo"] }).success).toBe(false);
+	});
+
 	it("keeps the single-term context_bias rule for non-Mistral models", () => {
 		expect(AudioTranscriptionSchema.safeParse({
 			model: "google/gemini-3.5-transcribe",
