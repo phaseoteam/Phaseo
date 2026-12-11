@@ -2385,7 +2385,7 @@ paths:
         - Gateway
       operationId: uploadFile
       summary: 上传文件
-      description: '`/batches/files`的兼容别名。上传文件以进行批处理，并返回上游文件元数据。传入`model`以便Phaseo推断上游提供商。对于同时省略`model`和`provider`的旧客户端，默认使用OpenAI。'
+      description: 上传用于批处理的文件；使用 model 指定提供商，默认使用 OpenAI。对于 OpenAI 音频或视频，请使用 purpose user_data。工作区上传限制为 20 MiB，包括 multipart 封装。
       parameters:
         - name: model
           in: query
@@ -2483,6 +2483,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 未找到文件，或文件不属于该工作区
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+        - Gateway
+      operationId: deleteUserDataFile
+      summary: Delete a user data file
+      description: Deletes an OpenAI user_data file owned by the authenticated workspace.
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: File deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  deleted:
+                    type: boolean
         '404':
           description: 未找到文件，或文件不属于该工作区
           content:
@@ -13110,6 +13140,35 @@ components:
         - $ref: '#/components/schemas/FusionToolDefinition'
         - $ref: '#/components/schemas/SearchModelsToolDefinition'
         - $ref: '#/components/schemas/OpenAIWebSearchToolDefinition'
+    ResponsesTool:
+      oneOf:
+        - $ref: '#/components/schemas/TextGenerateTool'
+        - $ref: '#/components/schemas/OpenAIVideoReadToolDefinition'
+        - $ref: '#/components/schemas/OpenAIClockToolDefinition'
+    OpenAIVideoReadToolDefinition:
+      type: object
+      required:
+        - type
+        - execution
+      properties:
+        type:
+          type: string
+          enum:
+            - video_read
+        execution:
+          type: string
+          enum:
+            - server
+            - client
+    OpenAIClockToolDefinition:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - clock
     SubagentToolDefinition:
       type: object
       required:
@@ -13275,6 +13334,24 @@ components:
         max_tokens:
           type: integer
           minimum: 0
+    ResponsesReasoningConfig:
+      allOf:
+        - $ref: '#/components/schemas/OpenAIReasoningConfig'
+        - type: object
+          properties:
+            experimental:
+              type: object
+              description: GPT-6.3 Astra 的持久推理。需要 clock 工具，不能与 reasoning effort 或 truncation 同时使用。
+              properties:
+                persistent:
+                  type: object
+                  required:
+                    - deadline
+                  properties:
+                    deadline:
+                      type: string
+                      enum:
+                        - 24h
     ImageConfig:
       type: object
       properties:
@@ -13745,7 +13822,7 @@ components:
             - type: object
         background:
           type: boolean
-          description: 在后台运行请求：回复立即返回，状态为 queued，并附带用于获取或取消它的响应 ID。stream 必须为 false 或不设置。要求零数据保留的工作区不可用。
+          description: 在后台运行请求，立即返回 queued 状态和用于查询或取消的响应 ID。stream 必须为 false 或未设置，要求零数据保留的工作区不可用。信用额度预留是估算值而非支出上限；任务完成时按实际用量结算，例如反复读取视频时可能超过预留额。
         background_options:
           type: object
           description: OpenAI 后台请求的选项。设置其中任意一项后，请求只会路由到 OpenAI。
@@ -13753,7 +13830,7 @@ components:
           properties:
             completion_window:
               type: string
-              description: OpenAI 计划在多长时间内完成任务。soonest（默认）按 Standard 价格计费；2h 比 Standard 低 30%，8h 低 40%，仅适用于 openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra 和 openai/gpt-6-luna。2h 和 8h 要求 stream 为 false，且 service_tier 为 flex、未设置，或为 auto、default、standard；background 默认视为 true。
+              description: OpenAI 计划在多长时间内完成任务。soonest（默认）按 Standard 价格计费；2h 比 Standard 低 30%，8h 低 40%，仅适用于 openai/gpt-6.3-astra、openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra 和 openai/gpt-6-luna。2h 和 8h 要求 stream 为 false，且 service_tier 为 flex、未设置，或为 auto、default、standard；background 默认视为 true。
               enum:
                 - soonest
                 - 2h
@@ -13801,7 +13878,7 @@ components:
           type: string
           description: 不支持。Phaseo 不存储响应，因此设置了 previous_response_id 或 conversation 的请求会返回 400 unsupported_param。请在 input 中发送完整对话。
         reasoning:
-          $ref: '#/components/schemas/OpenAIReasoningConfig'
+          $ref: '#/components/schemas/ResponsesReasoningConfig'
         service_tier:
           type: string
           nullable: true
@@ -13837,7 +13914,7 @@ components:
           type: array
           description: 用于模型函数调用和网关服务器工具的工具定义。网关内置服务器工具为 `gateway:datetime`、`gateway:web_search` 和 `gateway:web_fetch`。
           items:
-            $ref: '#/components/schemas/TextGenerateTool'
+            $ref: '#/components/schemas/ResponsesTool'
         top_p:
           type: number
           minimum: 0
@@ -13924,6 +14001,12 @@ components:
         finish_reason:
           type: string
           nullable: true
+        incomplete_details:
+          type: object
+          nullable: true
+          properties:
+            reason:
+              type: string
         meta:
           type: object
           additionalProperties: true
@@ -13962,11 +14045,50 @@ components:
           nullable: true
     ResponsesInputItem:
       type: object
-      description: Responses API 输入项。
+      description: Responses 输入项。GPT-6.3 Astra 接受带有 file_id 或 audio_url 数据 URL 的 input_audio，以及带有 execution server 和 file_id 或 execution client 和 video_id 的 input_video_reference。
       properties:
         type:
           type: string
         id:
+          type: string
+        file_id:
+          type: string
+        audio_url:
+          type: string
+        execution:
+          type: string
+          enum:
+            - server
+            - client
+        video_id:
+          type: string
+        call_id:
+          type: string
+        status:
+          type: string
+        output:
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+        start_seconds:
+          type: number
+        end_seconds:
+          type: number
+        modalities:
+          type: array
+          items:
+            type: string
+        frames:
+          type: object
+          additionalProperties: true
+        compression:
+          type: number
+        deadline:
+          type: string
+        current_time:
+          type: string
+        reason:
           type: string
         role:
           type: string
@@ -13993,15 +14115,26 @@ components:
           type: string
           description: 推理项上的原始提供商签名，例如 Claude 的 thinking 签名或 Gemini 的思考签名。需要同时提供 format。
         format:
-          type: string
-          description: 推理项上 signature 或 encrypted_content 的提供商格式。
-          enum:
-            - anthropic-claude-v1
-            - openai-responses-v1
-            - azure-openai-responses-v1
-            - xai-responses-v1
-            - google-gemini-v1
-            - subquadratic-v1
+          description: 对于推理项，表示 signature 或 encrypted_content 的提供商格式。对于原始 PCM 音频，指定其类型和采样率。
+          oneOf:
+            - type: string
+              enum:
+                - anthropic-claude-v1
+                - openai-responses-v1
+                - azure-openai-responses-v1
+                - xai-responses-v1
+                - google-gemini-v1
+                - subquadratic-v1
+            - type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - audio/pcm
+                sample_rate:
+                  type: integer
+                  minimum: 8000
+                  maximum: 48000
     ResponsesOutputItem:
       type: object
       description: Responses API 输出项。
@@ -14027,6 +14160,39 @@ components:
           items:
             $ref: '#/components/schemas/ResponsesReasoningSummaryPart'
         encrypted_content:
+          type: string
+        status:
+          type: string
+        execution:
+          type: string
+          enum:
+            - server
+            - client
+        video_id:
+          type: string
+        start_seconds:
+          type: number
+        end_seconds:
+          type: number
+        modalities:
+          type: array
+          items:
+            type: string
+        frames:
+          type: object
+          additionalProperties: true
+        compression:
+          type: number
+        output:
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+        deadline:
+          type: string
+        current_time:
+          type: string
+        reason:
           type: string
     ResponsesReasoningSummaryPart:
       type: object

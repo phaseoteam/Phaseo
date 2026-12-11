@@ -60,6 +60,15 @@ describe("OpenAI background submission", () => {
 		expect(result.rawResponse).toMatchObject({ id: "resp_bg_1", status: "queued" });
 	});
 
+	it("sends persistent reasoning and the clock tool to Astra", async () => {
+		const mock = installFetchMock([{ match: (url) => url === "https://api.openai.com/v1/responses", response: jsonResponse({ id: "resp_persistent", status: "queued", background: true, model: "gpt-6.3-astra", output: [], usage: null }) }]);
+		try {
+			await executor({ ...buildArgs({ backgroundOptions: undefined, reasoning: { persistentDeadline: "24h" }, tools: [{ name: "clock", type: "clock", parameters: {}, raw: { type: "clock" } }] }), providerModelSlug: "gpt-6.3-astra" });
+			expect(mock.calls[0]?.bodyJson).toMatchObject({ reasoning: { experimental: { persistent: { deadline: "24h" } } }, tools: [{ type: "clock" }], background: true });
+			expect(mock.calls[0]?.bodyJson.reasoning.effort).toBeUndefined();
+		} finally { mock.restore(); }
+	});
+
 	it("keeps a synchronous request streamed and unstored", async () => {
 		const mock = installFetchMock([{
 			match: (url) => url === "https://api.openai.com/v1/responses",

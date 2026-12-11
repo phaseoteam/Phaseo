@@ -26,6 +26,7 @@ import {
 } from "@providers/openai-compatible/config";
 import { upstreamTestHeaders } from "@providers/shared/testing";
 import { canReplayReasoning } from "@core/reasoning-state";
+import { getBatchFileMeta } from "@core/batch-jobs";
 
 type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -793,6 +794,7 @@ function cherryPickIRParams(
 	if (ir.reasoning && !next.reasoning) {
 		next.reasoning = ir.reasoning;
 	}
+	if (ir.reasoning?.persistentDeadline && next.reasoning) next.reasoning.persistentDeadline = ir.reasoning.persistentDeadline;
 
 	return next;
 }
@@ -827,6 +829,25 @@ async function executeOpenAIProvider(args: ExecutorExecuteArgs): Promise<Executo
 		providerId: args.providerId,
 		byokMeta: args.byokMeta,
 	} as any);
+	// Files uploaded with the shared OpenAI credential belong to a workspace.
+	// A provider file ID alone must never grant another workspace access.
+	if (keyInfo.source === "gateway") {
+		const fileIds = new Set((args.ir as IRChatRequest).messages.flatMap((message) =>
+			message.role === "tool" ? [] : message.content.flatMap((part) =>
+				part.type === "responses_media" && typeof part.block.file_id === "string"
+					? [part.block.file_id] : [])));
+		for (const fileId of fileIds) {
+			let file;
+			try {
+				file = await getBatchFileMeta(args.workspaceId, fileId);
+			} catch {
+				return { kind: "completed", ir: undefined, bill: { cost_cents: 0, currency: "USD" }, upstream: new Response(JSON.stringify({ error: { type: "file_ownership_unavailable", message: "Unable to verify ownership of the input file." } }), { status: 503, headers: { "Content-Type": "application/json" } }), keySource: keyInfo.source, byokKeyId: keyInfo.byokId };
+			}
+			if (file?.provider !== "openai" || file.keySource === "byok" || file.purpose !== "user_data" || file.status === "deleted") {
+				return { kind: "completed", ir: undefined, bill: { cost_cents: 0, currency: "USD" }, upstream: new Response(JSON.stringify({ error: { type: "file_not_found_or_not_owned", message: "The input file was not found or is not owned by this workspace." } }), { status: 404, headers: { "Content-Type": "application/json" } }), keySource: keyInfo.source, byokKeyId: keyInfo.byokId };
+			}
+		}
+	}
 
 	const requestedRoutingModel = args.providerModelSlug ?? (args.ir as IRChatRequest).model;
 	const normalizedRoutingModel = normalizeOpenAIProModelSlug(requestedRoutingModel);

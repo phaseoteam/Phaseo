@@ -29,7 +29,7 @@ export function hasUsableIRChatResponse(response: IRChatResponse | undefined): b
 		if (countBillableToolCalls(choice.message?.toolCalls) > 0) return true;
 		return (choice.message?.content ?? []).some((part) => {
 			if (part.type === "text" || part.type === "reasoning_text") return part.text.trim().length > 0;
-			return part.type === "image" || part.type === "audio" || part.type === "video";
+			return part.type === "image" || part.type === "audio" || part.type === "video" || part.type === "responses_item";
 		});
 	});
 }

@@ -2385,7 +2385,7 @@ paths:
         - Gateway
       operationId: uploadFile
       summary: Subir archivo
-      description: Alias de compatibilidad de `/batches/files`. Sube un archivo para procesamiento por lotes y devuelve los metadatos del archivo del proveedor. Pase `model` para que Phaseo pueda inferir el proveedor. El valor predeterminado es OpenAI para clientes antiguos que omitan tanto `model` como `provider`.
+      description: Sube un archivo para procesamiento por lotes; indica model para seleccionar el proveedor. Por defecto se usa OpenAI. Para audio o video de OpenAI usa purpose user_data. El límite del espacio de trabajo es 20 MiB, incluido el contenido multipart.
       parameters:
         - name: model
           in: query
@@ -2483,6 +2483,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: El archivo no se encuentra o no pertenece al espacio de trabajo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+        - Gateway
+      operationId: deleteUserDataFile
+      summary: Delete a user data file
+      description: Deletes an OpenAI user_data file owned by the authenticated workspace.
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: File deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  deleted:
+                    type: boolean
         '404':
           description: El archivo no se encuentra o no pertenece al espacio de trabajo
           content:
@@ -13110,6 +13140,35 @@ components:
         - $ref: '#/components/schemas/FusionToolDefinition'
         - $ref: '#/components/schemas/SearchModelsToolDefinition'
         - $ref: '#/components/schemas/OpenAIWebSearchToolDefinition'
+    ResponsesTool:
+      oneOf:
+        - $ref: '#/components/schemas/TextGenerateTool'
+        - $ref: '#/components/schemas/OpenAIVideoReadToolDefinition'
+        - $ref: '#/components/schemas/OpenAIClockToolDefinition'
+    OpenAIVideoReadToolDefinition:
+      type: object
+      required:
+        - type
+        - execution
+      properties:
+        type:
+          type: string
+          enum:
+            - video_read
+        execution:
+          type: string
+          enum:
+            - server
+            - client
+    OpenAIClockToolDefinition:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - clock
     SubagentToolDefinition:
       type: object
       required:
@@ -13275,6 +13334,24 @@ components:
         max_tokens:
           type: integer
           minimum: 0
+    ResponsesReasoningConfig:
+      allOf:
+        - $ref: '#/components/schemas/OpenAIReasoningConfig'
+        - type: object
+          properties:
+            experimental:
+              type: object
+              description: Razonamiento persistente para GPT-6.3 Astra. Requiere la herramienta clock y no admite reasoning effort ni truncation.
+              properties:
+                persistent:
+                  type: object
+                  required:
+                    - deadline
+                  properties:
+                    deadline:
+                      type: string
+                      enum:
+                        - 24h
     ImageConfig:
       type: object
       properties:
@@ -13745,7 +13822,7 @@ components:
             - type: object
         background:
           type: boolean
-          description: 'Ejecuta la solicitud en segundo plano: la respuesta llega de inmediato con el estado queued y el ID de respuesta que sirve para obtenerla o cancelarla. Requiere que stream sea false o no esté definido. No está disponible para espacios de trabajo que exigen cero retención de datos.'
+          description: 'Ejecuta la solicitud en segundo plano y devuelve de inmediato el estado queued y el ID para consultarla o cancelarla. Requiere stream false o sin establecer y no está disponible con retención cero. La reserva de crédito es una estimación, no un límite: el uso real se cobra al finalizar y puede superarla, por ejemplo si se vuelve a leer un video.'
         background_options:
           type: object
           description: Opciones para una solicitud en segundo plano en OpenAI. Si defines cualquiera de ellas, la solicitud se enruta solo a OpenAI.
@@ -13753,7 +13830,7 @@ components:
           properties:
             completion_window:
               type: string
-              description: En cuánto tiempo pretende OpenAI terminar el trabajo. soonest (el valor predeterminado) se cobra a precios Standard; 2h se cobra un 30 % y 8h un 40 % por debajo de Standard, solo en openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra y openai/gpt-6-luna. 2h y 8h requieren stream false y service_tier flex, sin definir, auto, default o standard; background true se aplica implícitamente.
+              description: En cuánto tiempo pretende OpenAI terminar el trabajo. soonest (el valor predeterminado) se cobra a precios Standard; 2h se cobra un 30 % y 8h un 40 % por debajo de Standard, solo en openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra y openai/gpt-6-luna. 2h y 8h requieren stream false y service_tier flex, sin definir, auto, default o standard; background true se aplica implícitamente.
               enum:
                 - soonest
                 - 2h
@@ -13801,7 +13878,7 @@ components:
           type: string
           description: No se admite. Phaseo no almacena respuestas, por lo que las solicitudes que definen previous_response_id o conversation devuelven 400 unsupported_param. Envía la conversación completa en input.
         reasoning:
-          $ref: '#/components/schemas/OpenAIReasoningConfig'
+          $ref: '#/components/schemas/ResponsesReasoningConfig'
         service_tier:
           type: string
           nullable: true
@@ -13837,7 +13914,7 @@ components:
           type: array
           description: Definiciones de herramientas para llamadas a funciones del modelo y herramientas de servidor del gateway. Las herramientas de servidor integradas del gateway son `gateway:datetime`, `gateway:web_search` y `gateway:web_fetch`.
           items:
-            $ref: '#/components/schemas/TextGenerateTool'
+            $ref: '#/components/schemas/ResponsesTool'
         top_p:
           type: number
           minimum: 0
@@ -13924,6 +14001,12 @@ components:
         finish_reason:
           type: string
           nullable: true
+        incomplete_details:
+          type: object
+          nullable: true
+          properties:
+            reason:
+              type: string
         meta:
           type: object
           additionalProperties: true
@@ -13962,11 +14045,50 @@ components:
           nullable: true
     ResponsesInputItem:
       type: object
-      description: Elemento de entrada de Responses API.
+      description: Elemento de entrada de Responses. GPT-6.3 Astra acepta input_audio con file_id o URL de datos audio_url, e input_video_reference con execution server y file_id o execution client y video_id.
       properties:
         type:
           type: string
         id:
+          type: string
+        file_id:
+          type: string
+        audio_url:
+          type: string
+        execution:
+          type: string
+          enum:
+            - server
+            - client
+        video_id:
+          type: string
+        call_id:
+          type: string
+        status:
+          type: string
+        output:
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+        start_seconds:
+          type: number
+        end_seconds:
+          type: number
+        modalities:
+          type: array
+          items:
+            type: string
+        frames:
+          type: object
+          additionalProperties: true
+        compression:
+          type: number
+        deadline:
+          type: string
+        current_time:
+          type: string
+        reason:
           type: string
         role:
           type: string
@@ -13993,15 +14115,26 @@ components:
           type: string
           description: En un elemento de razonamiento, una firma sin procesar del proveedor, como una firma de thinking de Claude o una firma de pensamiento de Gemini. Requiere format.
         format:
-          type: string
-          description: En un elemento de razonamiento, el formato del proveedor de signature o encrypted_content.
-          enum:
-            - anthropic-claude-v1
-            - openai-responses-v1
-            - azure-openai-responses-v1
-            - xai-responses-v1
-            - google-gemini-v1
-            - subquadratic-v1
+          description: En un elemento de razonamiento, formato del proveedor de signature o encrypted_content. Para audio PCM sin procesar, especifica el tipo y la frecuencia de muestreo.
+          oneOf:
+            - type: string
+              enum:
+                - anthropic-claude-v1
+                - openai-responses-v1
+                - azure-openai-responses-v1
+                - xai-responses-v1
+                - google-gemini-v1
+                - subquadratic-v1
+            - type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - audio/pcm
+                sample_rate:
+                  type: integer
+                  minimum: 8000
+                  maximum: 48000
     ResponsesOutputItem:
       type: object
       description: Elemento de salida de Responses API.
@@ -14027,6 +14160,39 @@ components:
           items:
             $ref: '#/components/schemas/ResponsesReasoningSummaryPart'
         encrypted_content:
+          type: string
+        status:
+          type: string
+        execution:
+          type: string
+          enum:
+            - server
+            - client
+        video_id:
+          type: string
+        start_seconds:
+          type: number
+        end_seconds:
+          type: number
+        modalities:
+          type: array
+          items:
+            type: string
+        frames:
+          type: object
+          additionalProperties: true
+        compression:
+          type: number
+        output:
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+        deadline:
+          type: string
+        current_time:
+          type: string
+        reason:
           type: string
     ResponsesReasoningSummaryPart:
       type: object

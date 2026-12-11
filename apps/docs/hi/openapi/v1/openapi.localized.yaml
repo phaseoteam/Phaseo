@@ -2385,7 +2385,7 @@ paths:
         - Gateway
       operationId: uploadFile
       summary: फ़ाइल अपलोड करें
-      description: '`/batches/files` का संगतता alias। बैच प्रोसेसिंग के लिए फ़ाइल अपलोड करता है और अपस्ट्रीम फ़ाइल मेटाडेटा लौटाता है। `model` दें ताकि Phaseo अपस्ट्रीम प्रदाता का अनुमान लगा सके। `model` और `provider` दोनों छोड़ने वाले पुराने क्लाइंट के लिए डिफ़ॉल्ट OpenAI है।'
+      description: बैच प्रोसेसिंग के लिए फ़ाइल अपलोड करें; प्रदाता चुनने के लिए model दें। डिफ़ॉल्ट OpenAI है। OpenAI ऑडियो या वीडियो के लिए purpose user_data दें। मल्टीपार्ट डेटा सहित कार्यक्षेत्र सीमा 20 MiB है।
       parameters:
         - name: model
           in: query
@@ -2483,6 +2483,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: फ़ाइल नहीं मिली या वह वर्कस्पेस के स्वामित्व में नहीं है
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+        - Gateway
+      operationId: deleteUserDataFile
+      summary: Delete a user data file
+      description: Deletes an OpenAI user_data file owned by the authenticated workspace.
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: File deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  deleted:
+                    type: boolean
         '404':
           description: फ़ाइल नहीं मिली या वह वर्कस्पेस के स्वामित्व में नहीं है
           content:
@@ -13110,6 +13140,35 @@ components:
         - $ref: '#/components/schemas/FusionToolDefinition'
         - $ref: '#/components/schemas/SearchModelsToolDefinition'
         - $ref: '#/components/schemas/OpenAIWebSearchToolDefinition'
+    ResponsesTool:
+      oneOf:
+        - $ref: '#/components/schemas/TextGenerateTool'
+        - $ref: '#/components/schemas/OpenAIVideoReadToolDefinition'
+        - $ref: '#/components/schemas/OpenAIClockToolDefinition'
+    OpenAIVideoReadToolDefinition:
+      type: object
+      required:
+        - type
+        - execution
+      properties:
+        type:
+          type: string
+          enum:
+            - video_read
+        execution:
+          type: string
+          enum:
+            - server
+            - client
+    OpenAIClockToolDefinition:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - clock
     SubagentToolDefinition:
       type: object
       required:
@@ -13275,6 +13334,24 @@ components:
         max_tokens:
           type: integer
           minimum: 0
+    ResponsesReasoningConfig:
+      allOf:
+        - $ref: '#/components/schemas/OpenAIReasoningConfig'
+        - type: object
+          properties:
+            experimental:
+              type: object
+              description: GPT-6.3 Astra के लिए लगातार रीज़निंग। इसके लिए clock टूल आवश्यक है और इसे reasoning effort या truncation के साथ नहीं जोड़ा जा सकता।
+              properties:
+                persistent:
+                  type: object
+                  required:
+                    - deadline
+                  properties:
+                    deadline:
+                      type: string
+                      enum:
+                        - 24h
     ImageConfig:
       type: object
       properties:
@@ -13745,7 +13822,7 @@ components:
             - type: object
         background:
           type: boolean
-          description: 'अनुरोध को बैकग्राउंड में चलाता है: जवाब तुरंत queued स्थिति और उस जवाब ID के साथ लौटता है जिससे उसे प्राप्त या रद्द किया जाता है। stream का false होना या सेट न होना ज़रूरी है। ज़ीरो डेटा रिटेंशन माँगने वाले वर्कस्पेस के लिए उपलब्ध नहीं है।'
+          description: अनुरोध पृष्ठभूमि में चलता है और तुरंत queued स्थिति तथा प्राप्त करने या रद्द करने के लिए ID लौटाता है। stream false या अनुपस्थित होना चाहिए और शून्य डेटा प्रतिधारण वाले कार्यक्षेत्र समर्थित नहीं हैं। क्रेडिट होल्ड अनुमान है, खर्च की सीमा नहीं; काम पूरा होने पर वास्तविक उपयोग का शुल्क लगता है और बार-बार वीडियो पढ़ने पर वह होल्ड से अधिक हो सकता है।
         background_options:
           type: object
           description: OpenAI पर बैकग्राउंड अनुरोध के विकल्प। इनमें से कोई भी सेट करने पर अनुरोध केवल OpenAI को रूट होता है।
@@ -13753,7 +13830,7 @@ components:
           properties:
             completion_window:
               type: string
-              description: OpenAI जॉब को कितनी जल्दी पूरा करने का लक्ष्य रखता है। soonest (डिफ़ॉल्ट) पर Standard कीमतें लगती हैं; 2h पर Standard से 30% और 8h पर 40% कम शुल्क लगता है, केवल openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra और openai/gpt-6-luna पर। 2h और 8h के लिए stream false, और service_tier का flex, सेट न होना, या auto, default या standard होना ज़रूरी है; background true अपने-आप माना जाता है।
+              description: OpenAI जॉब को कितनी जल्दी पूरा करने का लक्ष्य रखता है। soonest (डिफ़ॉल्ट) पर Standard कीमतें लगती हैं; 2h पर Standard से 30% और 8h पर 40% कम शुल्क लगता है, केवल openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra और openai/gpt-6-luna पर। 2h और 8h के लिए stream false, और service_tier का flex, सेट न होना, या auto, default या standard होना ज़रूरी है; background true अपने-आप माना जाता है।
               enum:
                 - soonest
                 - 2h
@@ -13801,7 +13878,7 @@ components:
           type: string
           description: समर्थित नहीं। Phaseo जवाबों को संग्रहीत नहीं करता, इसलिए previous_response_id या conversation सेट करने वाले अनुरोध 400 unsupported_param लौटाते हैं। पूरी बातचीत input में भेजें।
         reasoning:
-          $ref: '#/components/schemas/OpenAIReasoningConfig'
+          $ref: '#/components/schemas/ResponsesReasoningConfig'
         service_tier:
           type: string
           nullable: true
@@ -13837,7 +13914,7 @@ components:
           type: array
           description: मॉडल फ़ंक्शन कॉल और गेटवे सर्वर टूल के लिए टूल परिभाषाएँ। गेटवे के अंतर्निहित सर्वर टूल हैं `gateway:datetime`, `gateway:web_search` और `gateway:web_fetch`।
           items:
-            $ref: '#/components/schemas/TextGenerateTool'
+            $ref: '#/components/schemas/ResponsesTool'
         top_p:
           type: number
           minimum: 0
@@ -13924,6 +14001,12 @@ components:
         finish_reason:
           type: string
           nullable: true
+        incomplete_details:
+          type: object
+          nullable: true
+          properties:
+            reason:
+              type: string
         meta:
           type: object
           additionalProperties: true
@@ -13962,11 +14045,50 @@ components:
           nullable: true
     ResponsesInputItem:
       type: object
-      description: Responses API का इनपुट आइटम।
+      description: Responses इनपुट आइटम। GPT-6.3 Astra में input_audio के लिए file_id या audio_url डेटा URL और input_video_reference के लिए execution server और file_id या execution client और video_id दें।
       properties:
         type:
           type: string
         id:
+          type: string
+        file_id:
+          type: string
+        audio_url:
+          type: string
+        execution:
+          type: string
+          enum:
+            - server
+            - client
+        video_id:
+          type: string
+        call_id:
+          type: string
+        status:
+          type: string
+        output:
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+        start_seconds:
+          type: number
+        end_seconds:
+          type: number
+        modalities:
+          type: array
+          items:
+            type: string
+        frames:
+          type: object
+          additionalProperties: true
+        compression:
+          type: number
+        deadline:
+          type: string
+        current_time:
+          type: string
+        reason:
           type: string
         role:
           type: string
@@ -13993,15 +14115,26 @@ components:
           type: string
           description: रीज़निंग आइटम पर, प्रदाता का कच्चा सिग्नेचर, जैसे Claude का thinking सिग्नेचर या Gemini का थॉट सिग्नेचर। format आवश्यक है।
         format:
-          type: string
-          description: रीज़निंग आइटम पर, signature या encrypted_content का प्रदाता फ़ॉर्मैट।
-          enum:
-            - anthropic-claude-v1
-            - openai-responses-v1
-            - azure-openai-responses-v1
-            - xai-responses-v1
-            - google-gemini-v1
-            - subquadratic-v1
+          description: रीज़निंग आइटम में signature या encrypted_content का प्रदाता फ़ॉर्मेट। रॉ PCM ऑडियो के लिए प्रकार और सैंपल दर निर्दिष्ट करता है।
+          oneOf:
+            - type: string
+              enum:
+                - anthropic-claude-v1
+                - openai-responses-v1
+                - azure-openai-responses-v1
+                - xai-responses-v1
+                - google-gemini-v1
+                - subquadratic-v1
+            - type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - audio/pcm
+                sample_rate:
+                  type: integer
+                  minimum: 8000
+                  maximum: 48000
     ResponsesOutputItem:
       type: object
       description: Responses API का आउटपुट आइटम।
@@ -14027,6 +14160,39 @@ components:
           items:
             $ref: '#/components/schemas/ResponsesReasoningSummaryPart'
         encrypted_content:
+          type: string
+        status:
+          type: string
+        execution:
+          type: string
+          enum:
+            - server
+            - client
+        video_id:
+          type: string
+        start_seconds:
+          type: number
+        end_seconds:
+          type: number
+        modalities:
+          type: array
+          items:
+            type: string
+        frames:
+          type: object
+          additionalProperties: true
+        compression:
+          type: number
+        output:
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+        deadline:
+          type: string
+        current_time:
+          type: string
+        reason:
           type: string
     ResponsesReasoningSummaryPart:
       type: object

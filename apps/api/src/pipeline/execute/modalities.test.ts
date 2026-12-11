@@ -49,6 +49,12 @@ function buildImageEmbeddingRequest(model: string): IREmbeddingsRequest {
 }
 
 describe("filterCandidatesByModalities", () => {
+	it("routes native Responses media only to an OpenAI Responses candidate with the modality", () => {
+		const ir: IRChatRequest = { model: "openai/gpt-6.3-astra", stream: false, messages: [{ role: "user", content: [{ type: "responses_media", modality: "audio", block: { type: "input_audio", audio_url: "data:audio/wav;base64,AQ==" } }] }] };
+		const providers = [candidate({ providerId: "openai", inputModalities: ["text", "audio"] }), candidate({ providerId: "google-ai-studio", inputModalities: ["text", "audio"] })];
+		expect(filterCandidatesByModalities(providers, ir, { protocol: "openai.responses" }).map((p) => p.providerId)).toEqual(["openai"]);
+		expect(filterCandidatesByModalities(providers, ir, { protocol: "openai.chat.completions" })).toEqual([]);
+	});
 	it("keeps google image-preview candidates when modality metadata is missing", () => {
 		const ir = buildTextImageRequest("google/gemini-2-5-flash-image");
 		const filtered = filterCandidatesByModalities(

@@ -81,6 +81,8 @@ export function normalizeTextUsageForPricing(
 		"input_audio_tokens",
 		"_ext.inputAudioTokens",
 		"input_tokens_details.input_audio",
+		"input_tokens_details.audio_tokens",
+		"prompt_tokens_details.audio_tokens",
 	]);
 	const inputVideoTokens = pickFirstNumber(usageRaw, [
 		"input_video_tokens",

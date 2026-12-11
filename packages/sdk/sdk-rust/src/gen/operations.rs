@@ -410,6 +410,11 @@ pub fn deleteSpendRule<T: Transport>(client: &Client<T>, path: &HashMap<String, 
 	client.request("DELETE", &resolved_path, body)
 }
 
+pub fn deleteUserDataFile<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
+	let resolved_path = format!("/files/{}", path_segment(path.get("file_id").map(String::as_str).unwrap_or_default())?);
+	client.request("DELETE", &resolved_path, body)
+}
+
 pub fn deleteVideo<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {
 	let resolved_path = format!("/videos/{}", path_segment(path.get("video_id").map(String::as_str).unwrap_or_default())?);
 	client.request("DELETE", &resolved_path, body)

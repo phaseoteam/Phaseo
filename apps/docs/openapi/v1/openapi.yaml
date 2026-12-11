@@ -2521,7 +2521,9 @@ paths:
         Compatibility alias for `/batches/files`. Uploads a file for batch
         processing and returns the upstream file metadata. Pass `model` so
         Phaseo can infer the upstream provider. Defaults to OpenAI for legacy
-        clients that omit both `model` and `provider`.
+        clients that omit both `model` and `provider`. For OpenAI audio or
+        video understanding, upload with purpose `user_data`; the workspace
+        upload limit is 20 MiB including the multipart envelope.
       parameters:
         - name: model
           in: query
@@ -2623,6 +2625,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: File not found or not owned by the workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+        - Gateway
+      operationId: deleteUserDataFile
+      summary: Delete a user data file
+      description: Deletes an OpenAI user_data file owned by the authenticated workspace.
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: File deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  deleted:
+                    type: boolean
         '404':
           description: File not found or not owned by the workspace
           content:
@@ -13946,6 +13978,28 @@ components:
         - $ref: '#/components/schemas/FusionToolDefinition'
         - $ref: '#/components/schemas/SearchModelsToolDefinition'
         - $ref: '#/components/schemas/OpenAIWebSearchToolDefinition'
+    ResponsesTool:
+      oneOf:
+        - $ref: '#/components/schemas/TextGenerateTool'
+        - $ref: '#/components/schemas/OpenAIVideoReadToolDefinition'
+        - $ref: '#/components/schemas/OpenAIClockToolDefinition'
+    OpenAIVideoReadToolDefinition:
+      type: object
+      required: [type, execution]
+      properties:
+        type:
+          type: string
+          enum: [video_read]
+        execution:
+          type: string
+          enum: [server, client]
+    OpenAIClockToolDefinition:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [clock]
     SubagentToolDefinition:
       type: object
       required:
@@ -14122,6 +14176,22 @@ components:
         max_tokens:
           type: integer
           minimum: 0
+    ResponsesReasoningConfig:
+      allOf:
+        - $ref: '#/components/schemas/OpenAIReasoningConfig'
+        - type: object
+          properties:
+            experimental:
+              type: object
+              description: Persistent reasoning for GPT-6.3 Astra. Requires the clock tool and cannot be combined with reasoning effort or truncation.
+              properties:
+                persistent:
+                  type: object
+                  required: [deadline]
+                  properties:
+                    deadline:
+                      type: string
+                      enum: [24h]
     ImageConfig:
       type: object
       properties:
@@ -14672,7 +14742,9 @@ components:
             Runs the request in the background: the reply returns at once with
             status queued and the response ID used to retrieve or cancel it.
             Requires stream to be false or unset. Not available to workspaces
-            that require zero data retention.
+            that require zero data retention. Credit holds are estimates, not
+            spending caps; actual usage is settled when the job finishes and
+            can exceed the hold, for example when video is read repeatedly.
         background_options:
           type: object
           description: >-
@@ -14685,7 +14757,7 @@ components:
               description: >-
                 How soon OpenAI aims to finish the job. soonest (the default) is
                 billed at Standard prices; 2h is billed 30% and 8h 40% below
-                Standard, on openai/gpt-6.2-astra, openai/gpt-6.2-sol,
+                Standard, on openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol,
                 openai/gpt-6.1-terra and openai/gpt-6-luna only. 2h and 8h
                 require stream false and service_tier flex, unset, auto, default
                 or standard; background true is implied.
@@ -14757,7 +14829,7 @@ components:
             previous_response_id or conversation return 400 unsupported_param.
             Send the full conversation in input.
         reasoning:
-          $ref: '#/components/schemas/OpenAIReasoningConfig'
+          $ref: '#/components/schemas/ResponsesReasoningConfig'
         service_tier:
           type: string
           nullable: true
@@ -14804,7 +14876,7 @@ components:
             Built-in gateway server tools are `gateway:datetime`,
             `gateway:web_search`, and `gateway:web_fetch`.
           items:
-            $ref: '#/components/schemas/TextGenerateTool'
+            $ref: '#/components/schemas/ResponsesTool'
         top_p:
           type: number
           minimum: 0
@@ -14903,6 +14975,12 @@ components:
         finish_reason:
           type: string
           nullable: true
+        incomplete_details:
+          type: object
+          nullable: true
+          properties:
+            reason:
+              type: string
         meta:
           type: object
           additionalProperties: true
@@ -14941,11 +15019,51 @@ components:
           nullable: true
     ResponsesInputItem:
       type: object
-      description: Responses API input item.
+      description: >-
+        Responses API input item. GPT-6.3 Astra accepts input_audio with a
+        file_id or audio_url data URL, and input_video_reference with execution
+        server and file_id or execution client and video_id.
       properties:
         type:
           type: string
         id:
+          type: string
+        file_id:
+          type: string
+        audio_url:
+          type: string
+        execution:
+          type: string
+          enum: [server, client]
+        video_id:
+          type: string
+        call_id:
+          type: string
+        status:
+          type: string
+        output:
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+        start_seconds:
+          type: number
+        end_seconds:
+          type: number
+        modalities:
+          type: array
+          items:
+            type: string
+        frames:
+          type: object
+          additionalProperties: true
+        compression:
+          type: number
+        deadline:
+          type: string
+        current_time:
+          type: string
+        reason:
           type: string
         role:
           type: string
@@ -14976,17 +15094,21 @@ components:
             On a reasoning item, a raw provider signature, such as a Claude
             thinking signature or a Gemini thought signature. Requires format.
         format:
-          type: string
           description: >-
             On a reasoning item, the provider format of signature or
-            encrypted_content.
-          enum:
-            - anthropic-claude-v1
-            - openai-responses-v1
-            - azure-openai-responses-v1
-            - xai-responses-v1
-            - google-gemini-v1
-            - subquadratic-v1
+            encrypted_content. For raw PCM audio, specifies its type and sample rate.
+          oneOf:
+            - type: string
+              enum: [anthropic-claude-v1, openai-responses-v1, azure-openai-responses-v1, xai-responses-v1, google-gemini-v1, subquadratic-v1]
+            - type: object
+              properties:
+                type:
+                  type: string
+                  enum: [audio/pcm]
+                sample_rate:
+                  type: integer
+                  minimum: 8000
+                  maximum: 48000
     ResponsesOutputItem:
       type: object
       description: Responses API output item.
@@ -15012,6 +15134,37 @@ components:
           items:
             $ref: '#/components/schemas/ResponsesReasoningSummaryPart'
         encrypted_content:
+          type: string
+        status:
+          type: string
+        execution:
+          type: string
+          enum: [server, client]
+        video_id:
+          type: string
+        start_seconds:
+          type: number
+        end_seconds:
+          type: number
+        modalities:
+          type: array
+          items:
+            type: string
+        frames:
+          type: object
+          additionalProperties: true
+        compression:
+          type: number
+        output:
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+        deadline:
+          type: string
+        current_time:
+          type: string
+        reason:
           type: string
     ResponsesReasoningSummaryPart:
       type: object

@@ -38,6 +38,8 @@ import { resolveBatchSubmissionCredential } from "@core/batch-credentials";
 const MAX_BATCH_FILE_UPLOAD_BYTES = 200 * 1024 * 1024;
 const MAX_MOONSHOT_BATCH_FILE_UPLOAD_BYTES = 100 * 1024 * 1024;
 const MAX_PARASAIL_BATCH_FILE_UPLOAD_BYTES = 100 * 1024 * 1024;
+// gateway_claim_batch_file_upload applies this limit to every workspace upload.
+const MAX_WORKSPACE_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 class BatchFileTooLargeError extends Error {
 	constructor() {
@@ -246,15 +248,45 @@ async function handleUpload(req: Request) {
 		return err("unauthorised", { reason, request_id: requestId });
 	}
 	const accessDenied = await requireBatchApiAccess(auth, requestId);
-	if (accessDenied) return accessDenied;
-	const providerResolution = resolveUploadProvider(req);
+	let isUserData = false;
+	const contentType = req.headers.get("content-type") ?? "";
+	// Read once: cloning a streaming request tees and buffers the unread branch, and
+	// cancelling one branch can wait indefinitely for the other to be consumed.
+	const inspectionLimit = MAX_WORKSPACE_UPLOAD_BYTES;
+	const declaredLength = Number(req.headers.get("content-length") ?? 0);
+	if (Number.isFinite(declaredLength) && declaredLength > inspectionLimit) {
+		return jsonPayload({ error: { type: "validation_error", reason: "file_too_large", message: `The upload exceeds the ${inspectionLimit}-byte workspace limit.` } }, 413);
+	}
+	let uploadBody: ArrayBuffer;
+	try {
+		uploadBody = await readRequestBodyWithLimit(req.body, inspectionLimit);
+	} catch (error) {
+		if (error instanceof BatchFileTooLargeError) return jsonPayload({ error: { type: "validation_error", reason: "file_too_large", message: `The upload exceeds the ${inspectionLimit}-byte limit.` } }, 413);
+		throw error;
+	}
+	if (contentType.toLowerCase().startsWith("multipart/form-data")) {
+		try {
+			const form = await new Response(uploadBody, { headers: { "Content-Type": contentType } }).formData();
+			const purposes = form.getAll("purpose");
+			if (purposes.includes("user_data") && purposes.length !== 1) return jsonPayload({ error: { type: "validation_error", reason: "ambiguous_file_purpose", message: "Specify exactly one file purpose." } }, 400);
+			isUserData = purposes[0] === "user_data";
+		} catch {
+			if (accessDenied) return accessDenied;
+		}
+	}
+	if (accessDenied && !isUserData) return accessDenied;
+	const requestedProvider = toText(new URL(req.url).searchParams.get("provider")) ?? toText(req.headers.get("x-phaseo-provider")) ?? toText(req.headers.get("x-ai-stats-provider"));
+	if (isUserData && requestedProvider && requestedProvider !== "openai") {
+		return jsonPayload({ error: { type: "validation_error", reason: "unsupported_user_data_provider", message: "User data uploads currently support OpenAI only." } }, 400);
+	}
+	const providerResolution = isUserData ? { ok: true as const, providerId: "openai" } : resolveUploadProvider(req);
 	if (providerResolution.ok === false) return providerResolution.response;
 	const providerId = providerResolution.providerId;
 	const uploadModel =
 		toText(new URL(req.url).searchParams.get("model")) ??
 		toText(req.headers.get("x-phaseo-model")) ??
 		toText(req.headers.get("x-ai-stats-model")) ??
-		"batch";
+		(isUserData ? "openai/gpt-6.3-astra" : "batch");
 	let credential;
 	try {
 		credential = (await resolveBatchSubmissionCredential({
@@ -279,19 +311,10 @@ async function handleUpload(req: Request) {
 			: providerId === XIAOMI_BATCH_PROVIDER_ID
 				? XIAOMI_BATCH_FILE_MAX_BYTES
 				: MAX_BATCH_FILE_UPLOAD_BYTES;
-	const declaredLength = Number(req.headers.get("content-length") ?? 0);
 	if (Number.isFinite(declaredLength) && declaredLength > maxUploadBytes) {
 		return jsonPayload({ error: { type: "validation_error", reason: "batch_file_too_large", message: `The batch file exceeds the ${maxUploadBytes}-byte upload limit for this provider.` } }, 413);
 	}
-	let uploadBody: ArrayBuffer;
-	try {
-		uploadBody = await readRequestBodyWithLimit(req.body, maxUploadBytes);
-	} catch (error) {
-		if (error instanceof BatchFileTooLargeError) {
-			return jsonPayload({ error: { type: "validation_error", reason: "batch_file_too_large", message: `The batch file exceeds the ${maxUploadBytes}-byte upload limit for this provider.` } }, 413);
-		}
-		throw error;
-	}
+	if (uploadBody.byteLength > maxUploadBytes) return jsonPayload({ error: { type: "validation_error", reason: "batch_file_too_large", message: `The batch file exceeds the ${maxUploadBytes}-byte upload limit for this provider.` } }, 413);
 	if (uploadBody.byteLength <= 0) {
 		return jsonPayload({ error: { type: "validation_error", reason: "batch_file_empty", message: "The batch file is empty." } }, 400);
 	}
@@ -422,7 +445,6 @@ async function handleRetrieve(req: Request, id: string) {
 		return err("unauthorised", { reason, request_id: requestId });
 	}
 	const accessDenied = await requireBatchApiAccess(auth, requestId);
-	if (accessDenied) return accessDenied;
 	const fileId = String(id ?? "").trim();
 	if (!fileId) {
 		return err("validation_error", {
@@ -432,6 +454,7 @@ async function handleRetrieve(req: Request, id: string) {
 		});
 	}
 	const owned = await getBatchFileMeta(auth.workspaceId, fileId);
+	if (accessDenied && owned?.purpose !== "user_data") return accessDenied;
 	if (!owned) {
 		return err("not_found", {
 			reason: "file_not_found_or_not_owned",
@@ -481,7 +504,6 @@ async function handleRetrieveContent(req: Request, id: string) {
 		return err("unauthorised", { reason, request_id: requestId });
 	}
 	const accessDenied = await requireBatchApiAccess(auth, requestId);
-	if (accessDenied) return accessDenied;
 	const fileId = String(id ?? "").trim();
 	if (!fileId) {
 		return err("validation_error", {
@@ -491,6 +513,7 @@ async function handleRetrieveContent(req: Request, id: string) {
 		});
 	}
 	const owned = await getBatchFileMeta(auth.workspaceId, fileId);
+	if (accessDenied && owned?.purpose !== "user_data") return accessDenied;
 	if (!owned) {
 		return err("not_found", {
 			reason: "file_not_found_or_not_owned",
@@ -509,9 +532,24 @@ async function handleRetrieveContent(req: Request, id: string) {
 	return proxyResponse(upstream, "content");
 }
 
+async function handleDelete(req: Request, id: string) {
+	const requestId = generatePublicId();
+	const auth = await authenticate(req);
+	if (!auth.ok) return err("unauthorised", { reason: (auth as AuthFailure).reason, request_id: requestId });
+	const fileId = String(id ?? "").trim();
+	if (!fileId) return err("validation_error", { reason: "missing_file_id", request_id: requestId, workspace_id: auth.workspaceId });
+	const owned = await getBatchFileMeta(auth.workspaceId, fileId);
+	if (!owned || owned.purpose !== "user_data" || owned.status === "deleted") return err("not_found", { reason: "file_not_found_or_not_owned", request_id: requestId, workspace_id: auth.workspaceId });
+	const providerId = owned.provider || OPENAI_BATCH_PROVIDER_ID;
+	const upstream = await fetchProviderBatchApi(providerId, { endpointPath: buildProviderFileDeletePath(providerId, fileId), method: "DELETE", credentialContext: { workspaceId: auth.workspaceId, keySource: owned.keySource, byokKeyId: owned.byokKeyId } });
+	if (upstream.ok) await saveBatchFileMeta(auth.workspaceId, fileId, { ...owned, status: "deleted" });
+	return proxyResponse(upstream);
+}
+
 export const filesRoutes = new Hono<Env>();
 
 filesRoutes.post("/", withRuntime(handleUpload));
 filesRoutes.get("/", withRuntime(handleList));
 filesRoutes.get("/:id", withRuntime((req) => handleRetrieve(req, (req as any).param?.("id") ?? req.url.split("/").pop() ?? "")));
 filesRoutes.get("/:id/content", withRuntime((req) => handleRetrieveContent(req, (req as any).param?.("id") ?? new URL(req.url).pathname.split("/").slice(-2, -1)[0] ?? "")));
+filesRoutes.delete("/:id", withRuntime((req) => handleDelete(req, (req as any).param?.("id") ?? req.url.split("/").pop() ?? "")));

@@ -311,7 +311,59 @@
 			}
 		}
 	},
+	"POST /files": {
+		"description": {
+			"es": "Sube un archivo para procesamiento por lotes; indica model para seleccionar el proveedor. Por defecto se usa OpenAI. Para audio o video de OpenAI usa purpose user_data. El límite del espacio de trabajo es 20 MiB, incluido el contenido multipart.",
+			"fr": "Envoie un fichier pour le traitement par lots ; indiquez model pour choisir le fournisseur. OpenAI est utilisé par défaut. Pour l’audio ou la vidéo OpenAI, utilisez purpose user_data. La limite de l’espace de travail est de 20 Mio, enveloppe multipart comprise.",
+			"de": "Lädt eine Datei für die Stapelverarbeitung hoch; model bestimmt den Anbieter. Standardmäßig wird OpenAI verwendet. Für OpenAI-Audio oder -Video purpose user_data verwenden. Das Arbeitsbereichslimit beträgt 20 MiB einschließlich Multipart-Hülle.",
+			"pt-BR": "Envia um arquivo para processamento em lote; informe model para selecionar o provedor. O padrão é OpenAI. Para áudio ou vídeo da OpenAI, use purpose user_data. O limite do espaço de trabalho é 20 MiB, incluindo o conteúdo multipart.",
+			"hi": "बैच प्रोसेसिंग के लिए फ़ाइल अपलोड करें; प्रदाता चुनने के लिए model दें। डिफ़ॉल्ट OpenAI है। OpenAI ऑडियो या वीडियो के लिए purpose user_data दें। मल्टीपार्ट डेटा सहित कार्यक्षेत्र सीमा 20 MiB है।",
+			"ja": "バッチ処理用ファイルをアップロードします。model でプロバイダーを指定し、省略時は OpenAI を使います。OpenAI の音声または動画には purpose user_data を指定します。ワークスペースの上限は multipart を含めて 20 MiB です。",
+			"zh-Hans": "上传用于批处理的文件；使用 model 指定提供商，默认使用 OpenAI。对于 OpenAI 音频或视频，请使用 purpose user_data。工作区上传限制为 20 MiB，包括 multipart 封装。",
+			"ar": "ارفع ملفًا للمعالجة الدفعية وحدد model لاختيار المزوّد. الافتراضي هو OpenAI. لصوت OpenAI أو الفيديو استخدم purpose user_data. حد مساحة العمل هو 20 MiB بما في ذلك غلاف multipart."
+		}
+	},
 	"_strings": {
+		"Runs the request in the background: the reply returns at once with status queued and the response ID used to retrieve or cancel it. Requires stream to be false or unset. Not available to workspaces that require zero data retention. Credit holds are estimates, not spending caps; actual usage is settled when the job finishes and can exceed the hold, for example when video is read repeatedly.": {
+			"es": "Ejecuta la solicitud en segundo plano y devuelve de inmediato el estado queued y el ID para consultarla o cancelarla. Requiere stream false o sin establecer y no está disponible con retención cero. La reserva de crédito es una estimación, no un límite: el uso real se cobra al finalizar y puede superarla, por ejemplo si se vuelve a leer un video.",
+			"fr": "Exécute la requête en arrière-plan et renvoie immédiatement le statut queued et l’identifiant de consultation ou d’annulation. Nécessite stream false ou non défini et exclut la rétention zéro. La réserve de crédit est une estimation, pas un plafond : l’utilisation réelle est facturée à la fin et peut la dépasser, par exemple en cas de lectures vidéo répétées.",
+			"de": "Führt die Anfrage im Hintergrund aus und gibt sofort den Status queued und die ID zum Abrufen oder Abbrechen zurück. stream muss false oder nicht gesetzt sein; Zero Data Retention wird nicht unterstützt. Die Kreditreservierung ist eine Schätzung und keine Ausgabenobergrenze. Die tatsächliche Nutzung wird nach Abschluss berechnet und kann die Reservierung überschreiten, etwa bei wiederholten Videozugriffen.",
+			"pt-BR": "Executa a solicitação em segundo plano e retorna imediatamente o status queued e o ID para consulta ou cancelamento. Exige stream false ou ausente e não está disponível com retenção zero. A reserva de crédito é uma estimativa, não um limite: o uso real é cobrado ao final e pode excedê-la, por exemplo em leituras repetidas de vídeo.",
+			"hi": "अनुरोध पृष्ठभूमि में चलता है और तुरंत queued स्थिति तथा प्राप्त करने या रद्द करने के लिए ID लौटाता है। stream false या अनुपस्थित होना चाहिए और शून्य डेटा प्रतिधारण वाले कार्यक्षेत्र समर्थित नहीं हैं। क्रेडिट होल्ड अनुमान है, खर्च की सीमा नहीं; काम पूरा होने पर वास्तविक उपयोग का शुल्क लगता है और बार-बार वीडियो पढ़ने पर वह होल्ड से अधिक हो सकता है।",
+			"ja": "リクエストをバックグラウンドで実行し、queued 状態と取得・キャンセル用 ID を直ちに返します。stream は false または未指定にし、ゼロデータ保持を必須とするワークスペースでは使用できません。クレジットの保留額は見積もりであり上限ではありません。完了時に実使用量を精算するため、動画の繰り返し読み取りなどで保留額を超える場合があります。",
+			"zh-Hans": "在后台运行请求，立即返回 queued 状态和用于查询或取消的响应 ID。stream 必须为 false 或未设置，要求零数据保留的工作区不可用。信用额度预留是估算值而非支出上限；任务完成时按实际用量结算，例如反复读取视频时可能超过预留额。",
+			"ar": "يشغّل الطلب في الخلفية ويعيد فورًا الحالة queued ومعرّف الاستجابة للاسترجاع أو الإلغاء. يجب أن يكون stream بقيمة false أو غير محدد، ولا يتاح مع الاحتفاظ الصفري بالبيانات. حجز الرصيد تقديري وليس حدًا للإنفاق؛ تُسوّى التكلفة الفعلية عند انتهاء المهمة وقد تتجاوز الحجز، مثلًا عند تكرار قراءة الفيديو."
+		},
+		"Responses API input item. GPT-6.3 Astra accepts input_audio with a file_id or audio_url data URL, and input_video_reference with execution server and file_id or execution client and video_id.": {
+			"es": "Elemento de entrada de Responses. GPT-6.3 Astra acepta input_audio con file_id o URL de datos audio_url, e input_video_reference con execution server y file_id o execution client y video_id.",
+			"fr": "Élément d’entrée Responses. GPT-6.3 Astra accepte input_audio avec file_id ou une URL de données audio_url, et input_video_reference avec execution server et file_id ou execution client et video_id.",
+			"de": "Responses-Eingabeelement. GPT-6.3 Astra akzeptiert input_audio mit file_id oder audio_url-Daten-URL sowie input_video_reference mit execution server und file_id oder execution client und video_id.",
+			"pt-BR": "Item de entrada do Responses. GPT-6.3 Astra aceita input_audio com file_id ou URL de dados audio_url e input_video_reference com execution server e file_id ou execution client e video_id.",
+			"hi": "Responses इनपुट आइटम। GPT-6.3 Astra में input_audio के लिए file_id या audio_url डेटा URL और input_video_reference के लिए execution server और file_id या execution client और video_id दें।",
+			"ja": "Responses の入力項目。GPT-6.3 Astra は file_id または audio_url データ URL を持つ input_audio と、execution server と file_id または execution client と video_id を持つ input_video_reference を受け付けます。",
+			"zh-Hans": "Responses 输入项。GPT-6.3 Astra 接受带有 file_id 或 audio_url 数据 URL 的 input_audio，以及带有 execution server 和 file_id 或 execution client 和 video_id 的 input_video_reference。",
+			"ar": "عنصر إدخال Responses. يقبل GPT-6.3 Astra ‏input_audio مع file_id أو عنوان بيانات audio_url، وinput_video_reference مع execution server وfile_id أو execution client وvideo_id."
+		},
+		"On a reasoning item, the provider format of signature or encrypted_content. For raw PCM audio, specifies its type and sample rate.": {
+			"es": "En un elemento de razonamiento, formato del proveedor de signature o encrypted_content. Para audio PCM sin procesar, especifica el tipo y la frecuencia de muestreo.",
+			"fr": "Pour un élément de raisonnement, format du fournisseur de signature ou encrypted_content. Pour l’audio PCM brut, indique le type et la fréquence d’échantillonnage.",
+			"de": "Bei einem Reasoning-Element das Anbieterformat von signature oder encrypted_content. Für rohes PCM-Audio werden Typ und Abtastrate angegeben.",
+			"pt-BR": "Em um item de raciocínio, formato do provedor de signature ou encrypted_content. Para áudio PCM bruto, especifica o tipo e a taxa de amostragem.",
+			"hi": "रीज़निंग आइटम में signature या encrypted_content का प्रदाता फ़ॉर्मेट। रॉ PCM ऑडियो के लिए प्रकार और सैंपल दर निर्दिष्ट करता है।",
+			"ja": "推論項目では signature または encrypted_content のプロバイダー形式です。生の PCM 音声では種類とサンプルレートを指定します。",
+			"zh-Hans": "对于推理项，表示 signature 或 encrypted_content 的提供商格式。对于原始 PCM 音频，指定其类型和采样率。",
+			"ar": "في عنصر الاستدلال، تنسيق المزوّد لـ signature أو encrypted_content. للصوت PCM الخام، يحدد النوع ومعدل أخذ العينات."
+		},
+		"Persistent reasoning for GPT-6.3 Astra. Requires the clock tool and cannot be combined with reasoning effort or truncation.": {
+			"es": "Razonamiento persistente para GPT-6.3 Astra. Requiere la herramienta clock y no admite reasoning effort ni truncation.",
+			"fr": "Raisonnement persistant pour GPT-6.3 Astra. Nécessite l’outil clock et ne peut pas être associé à reasoning effort ou truncation.",
+			"de": "Persistentes Reasoning für GPT-6.3 Astra. Erfordert das clock-Werkzeug und kann nicht mit reasoning effort oder truncation kombiniert werden.",
+			"pt-BR": "Raciocínio persistente para GPT-6.3 Astra. Exige a ferramenta clock e não pode ser combinado com reasoning effort ou truncation.",
+			"hi": "GPT-6.3 Astra के लिए लगातार रीज़निंग। इसके लिए clock टूल आवश्यक है और इसे reasoning effort या truncation के साथ नहीं जोड़ा जा सकता।",
+			"ja": "GPT-6.3 Astra の永続的な推論。clock ツールが必要で、reasoning effort や truncation とは併用できません。",
+			"zh-Hans": "GPT-6.3 Astra 的持久推理。需要 clock 工具，不能与 reasoning effort 或 truncation 同时使用。",
+			"ar": "استدلال مستمر لـ GPT-6.3 Astra. يتطلب أداة clock ولا يمكن دمجه مع reasoning effort أو truncation."
+		},
 		"Cohere Transcribe models only. verbatim keeps the speech as spoken; clean removes filler words and false starts, and needs Cohere Transcribe 2.": {
 			"es": "Solo para los modelos Cohere Transcribe. verbatim conserva el habla tal como se dijo; clean elimina las muletillas y los arranques en falso, y requiere Cohere Transcribe 2.",
 			"fr": "Modèles Cohere Transcribe uniquement. verbatim conserve la parole telle qu’elle a été prononcée ; clean supprime les mots de remplissage et les faux départs, et nécessite Cohere Transcribe 2.",
@@ -13232,15 +13284,15 @@
 			"zh-Hans": "OpenAI 后台请求的选项。设置其中任意一项后，请求只会路由到 OpenAI。",
 			"ar": "خيارات طلب في الخلفية على OpenAI. يؤدي تعيين أي منها إلى توجيه الطلب إلى OpenAI فقط."
 		},
-		"How soon OpenAI aims to finish the job. soonest (the default) is billed at Standard prices; 2h is billed 30% and 8h 40% below Standard, on openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra and openai/gpt-6-luna only. 2h and 8h require stream false and service_tier flex, unset, auto, default or standard; background true is implied.": {
-			"es": "En cuánto tiempo pretende OpenAI terminar el trabajo. soonest (el valor predeterminado) se cobra a precios Standard; 2h se cobra un 30 % y 8h un 40 % por debajo de Standard, solo en openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra y openai/gpt-6-luna. 2h y 8h requieren stream false y service_tier flex, sin definir, auto, default o standard; background true se aplica implícitamente.",
-			"fr": "Délai dans lequel OpenAI vise à terminer la tâche. soonest (la valeur par défaut) est facturé au prix Standard ; 2h est facturé 30 % et 8h 40 % sous le prix Standard, uniquement sur openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra et openai/gpt-6-luna. 2h et 8h exigent stream false et un service_tier flex, non défini, auto, default ou standard ; background true est implicite.",
-			"de": "Wie schnell OpenAI den Job abschließen will. soonest (Standardwert) wird zu Standard-Preisen berechnet; 2h kostet 30 % und 8h 40 % weniger als Standard, nur bei openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra und openai/gpt-6-luna. 2h und 8h erfordern stream false und service_tier flex, nicht gesetzt, auto, default oder standard; background true wird automatisch angenommen.",
-			"pt-BR": "Em quanto tempo a OpenAI pretende concluir o job. soonest (o padrão) é cobrado a preços Standard; 2h é cobrado 30% e 8h 40% abaixo do Standard, somente em openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra e openai/gpt-6-luna. 2h e 8h exigem stream false e service_tier flex, não definido, auto, default ou standard; background true fica implícito.",
-			"hi": "OpenAI जॉब को कितनी जल्दी पूरा करने का लक्ष्य रखता है। soonest (डिफ़ॉल्ट) पर Standard कीमतें लगती हैं; 2h पर Standard से 30% और 8h पर 40% कम शुल्क लगता है, केवल openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra और openai/gpt-6-luna पर। 2h और 8h के लिए stream false, और service_tier का flex, सेट न होना, या auto, default या standard होना ज़रूरी है; background true अपने-आप माना जाता है।",
-			"ja": "OpenAI がジョブを完了する目標時間。soonest（デフォルト）は Standard 料金で課金されます。2h は Standard より 30%、8h は 40% 安く課金され、対象は openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra、openai/gpt-6-luna のみです。2h と 8h には stream false、および service_tier が flex、未設定、auto、default、standard のいずれかであることが必要です。background true は暗黙に適用されます。",
-			"zh-Hans": "OpenAI 计划在多长时间内完成任务。soonest（默认）按 Standard 价格计费；2h 比 Standard 低 30%，8h 低 40%，仅适用于 openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra 和 openai/gpt-6-luna。2h 和 8h 要求 stream 为 false，且 service_tier 为 flex、未设置，或为 auto、default、standard；background 默认视为 true。",
-			"ar": "المدة التي تسعى OpenAI لإنهاء المهمة خلالها. تُحتسب soonest (القيمة الافتراضية) بأسعار Standard؛ وتُحتسب 2h بسعر أقل من Standard بنسبة 30% و8h بنسبة 40%، على openai/gpt-6.2-astra وopenai/gpt-6.2-sol وopenai/gpt-6.1-terra وopenai/gpt-6-luna فقط. تتطلب 2h و8h أن تكون stream هي false، وأن تكون service_tier هي flex أو غير محددة أو auto أو default أو standard؛ وتُعدّ background هي true ضمنًا."
+		"How soon OpenAI aims to finish the job. soonest (the default) is billed at Standard prices; 2h is billed 30% and 8h 40% below Standard, on openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra and openai/gpt-6-luna only. 2h and 8h require stream false and service_tier flex, unset, auto, default or standard; background true is implied.": {
+			"es": "En cuánto tiempo pretende OpenAI terminar el trabajo. soonest (el valor predeterminado) se cobra a precios Standard; 2h se cobra un 30 % y 8h un 40 % por debajo de Standard, solo en openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra y openai/gpt-6-luna. 2h y 8h requieren stream false y service_tier flex, sin definir, auto, default o standard; background true se aplica implícitamente.",
+			"fr": "Délai dans lequel OpenAI vise à terminer la tâche. soonest (la valeur par défaut) est facturé au prix Standard ; 2h est facturé 30 % et 8h 40 % sous le prix Standard, uniquement sur openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra et openai/gpt-6-luna. 2h et 8h exigent stream false et un service_tier flex, non défini, auto, default ou standard ; background true est implicite.",
+			"de": "Wie schnell OpenAI den Job abschließen will. soonest (Standardwert) wird zu Standard-Preisen berechnet; 2h kostet 30 % und 8h 40 % weniger als Standard, nur bei openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra und openai/gpt-6-luna. 2h und 8h erfordern stream false und service_tier flex, nicht gesetzt, auto, default oder standard; background true wird automatisch angenommen.",
+			"pt-BR": "Em quanto tempo a OpenAI pretende concluir o job. soonest (o padrão) é cobrado a preços Standard; 2h é cobrado 30% e 8h 40% abaixo do Standard, somente em openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra e openai/gpt-6-luna. 2h e 8h exigem stream false e service_tier flex, não definido, auto, default ou standard; background true fica implícito.",
+			"hi": "OpenAI जॉब को कितनी जल्दी पूरा करने का लक्ष्य रखता है। soonest (डिफ़ॉल्ट) पर Standard कीमतें लगती हैं; 2h पर Standard से 30% और 8h पर 40% कम शुल्क लगता है, केवल openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra और openai/gpt-6-luna पर। 2h और 8h के लिए stream false, और service_tier का flex, सेट न होना, या auto, default या standard होना ज़रूरी है; background true अपने-आप माना जाता है।",
+			"ja": "OpenAI がジョブを完了する目標時間。soonest（デフォルト）は Standard 料金で課金されます。2h は Standard より 30%、8h は 40% 安く課金され、対象は openai/gpt-6.3-astra、openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra、openai/gpt-6-luna のみです。2h と 8h には stream false、および service_tier が flex、未設定、auto、default、standard のいずれかであることが必要です。background true は暗黙に適用されます。",
+			"zh-Hans": "OpenAI 计划在多长时间内完成任务。soonest（默认）按 Standard 价格计费；2h 比 Standard 低 30%，8h 低 40%，仅适用于 openai/gpt-6.3-astra、openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra 和 openai/gpt-6-luna。2h 和 8h 要求 stream 为 false，且 service_tier 为 flex、未设置，或为 auto、default、standard；background 默认视为 true。",
+			"ar": "المدة التي تسعى OpenAI لإنهاء المهمة خلالها. تُحتسب soonest (القيمة الافتراضية) بأسعار Standard؛ وتُحتسب 2h بسعر أقل من Standard بنسبة 30% و8h بنسبة 40%، على openai/gpt-6.3-astra وopenai/gpt-6.2-astra وopenai/gpt-6.2-sol وopenai/gpt-6.1-terra وopenai/gpt-6-luna فقط. تتطلب 2h و8h أن تكون stream هي false، وأن تكون service_tier هي flex أو غير محددة أو auto أو default أو standard؛ وتُعدّ background هي true ضمنًا."
 		},
 		"Identifies a run of related background requests. Reuse it, with the same model and completion window, on follow-up requests for higher queue priority.": {
 			"es": "Identifica una serie de solicitudes en segundo plano relacionadas. Reutilízalo, con el mismo modelo y la misma ventana de finalización, en las solicitudes de seguimiento para obtener mayor prioridad en la cola.",

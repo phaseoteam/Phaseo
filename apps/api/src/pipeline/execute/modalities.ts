@@ -237,6 +237,9 @@ function collectInputModalities(messages: IRMessage[]): Set<Modality> {
 				case "video":
 					required.add("video");
 					break;
+				case "responses_media":
+					required.add((part as Extract<IRContentPart, { type: "responses_media" }>).modality);
+					break;
 				case "file": {
 					// A Gemini Files API upload of audio or video stays a file
 					// reference, but the model still has to hear or watch it.
@@ -280,6 +283,8 @@ function collectFileRequirements(messages: IRMessage[]): FileRequirements {
 				if (part.source === "id") requirements.fileIds.push(part.data);
 			} else if (part.type === "image" && part.source === "id") {
 				requirements.fileIds.push(part.data);
+			} else if (part.type === "responses_media" && typeof part.block.file_id === "string") {
+				requirements.fileIds.push(part.block.file_id);
 			} else if (part.type === "provider_block" && part.block?.type === "document") {
 				requirements.files = true;
 				requirements.nativeDocuments = true;
@@ -572,8 +577,12 @@ export function filterCandidatesByModalities(
 	const fileRequirements = collectFileRequirements(ir.messages);
 	const needsNonTextInput = Array.from(requirements.input).some((m) => m !== "text");
 	const needsNonTextOutput = Array.from(requirements.output).some((m) => m !== "text");
+	// These wire formats are defined only for OpenAI's Responses API.
+	const needsResponsesMedia = ir.messages.some((message) =>
+		messageParts(message).some((part) => part.type === "responses_media"));
 
 	return candidates.filter((candidate) => {
+		if (needsResponsesMedia && (options.protocol !== "openai.responses" || !["openai", "openai-eu"].includes(candidate.providerId))) return false;
 		let input = normalizeModalities(candidate.inputModalities ?? undefined, toBaseInputModality);
 		let output = normalizeModalities(candidate.outputModalities ?? undefined, toBaseOutputModality);
 

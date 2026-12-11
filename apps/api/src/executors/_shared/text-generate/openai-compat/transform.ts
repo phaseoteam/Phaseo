@@ -6,7 +6,7 @@
 
 import type { IRChatRequest, IRChatResponse, IRMessage, IRContentPart, IRChoice, IRUsage, IRTool, IRToolResult } from "@core/ir";
 import { readAsyncResponseStatus } from "@core/ir";
-import { isIRNativeToolDefinition } from "@core/nativeTools";
+import { isIRNativeToolDefinition, isOpenAIAstraOutputItem } from "@core/nativeTools";
 import { readGatewayStop } from "@core/finish-reason";
 import { applyResponsesRequestQuirks, applyResponsesResponseQuirks } from "./responses-quirks";
 import { applyReasoningParams } from "./reasoning";
@@ -372,6 +372,9 @@ export function irToOpenAIResponses(
 
 	// Add reasoning configuration
 	applyReasoningParams({ ir, request, providerId, providerModelSlug });
+	if (ir.reasoning?.persistentDeadline && (providerId === "openai" || providerId === "openai-eu")) {
+		request.reasoning = { ...(request.reasoning ?? {}), experimental: { persistent: { deadline: ir.reasoning.persistentDeadline } } };
+	}
 
 	// Add response format
 	// For Responses API: use text.format instead of response_format
@@ -582,6 +585,7 @@ function toOpenAIResponsesTool(tool: IRTool, useOpenAIShape: boolean, providerId
  * Map IR content part to Responses API content item
  */
 function mapContentPart(part: IRContentPart, providerId?: string): any {
+	if (part.type === "responses_media") return { ...part.block };
 	if (part.type === "text") {
 		const promptCacheBreakpoint = part.cacheControl?.type === "prompt_cache_breakpoint"
 			? promptCacheBreakpointValue(part.cacheControl)
@@ -1028,6 +1032,8 @@ export function openAIResponsesToIR(
 			if (audioPart) {
 				choice.message.content.push(audioPart);
 			}
+		} else if ((provider === "openai" || provider === "openai-eu") && isOpenAIAstraOutputItem(item)) {
+			choice.message.content.push({ type: "responses_item", item: { ...item } });
 		} else {
 			const toolCall = readCustomResponseToolCall(item) ?? readExecutableResponseToolCall(item);
 			if (!toolCall) continue;
@@ -1054,6 +1060,7 @@ export function openAIResponsesToIR(
 		} else if (json.status === "incomplete") {
 			const reason = json.incomplete_details?.reason;
 			choice.finishReason = reason === "content_filter" ? "content_filter" : "length";
+			if (reason === "reasoning_deadline_exceeded") choice.finishDetail = reason;
 		} else if (choice.message.toolCalls && choice.message.toolCalls.length > 0) {
 			choice.finishReason = "tool_calls";
 		} else if (json.finish_reason === "length" || json.finish_reason === "max_tokens") {
@@ -1091,7 +1098,8 @@ export function openAIResponsesToIR(
 				role: "assistant",
 				content: [],
 			},
-			finishReason: asyncStatus ? null : "stop",
+			finishReason: asyncStatus ? null : json.status === "incomplete" ? (json.incomplete_details?.reason === "content_filter" ? "content_filter" : "length") : "stop",
+			...(json.status === "incomplete" && json.incomplete_details?.reason === "reasoning_deadline_exceeded" ? { finishDetail: "reasoning_deadline_exceeded" as const } : {}),
 		});
 	}
 

@@ -2796,6 +2796,10 @@ pub struct OcrRequest {
 pub struct OcrResponse {
 }
 
+pub struct OpenAIClockToolDefinition {
+	pub r#type: String,
+}
+
 pub struct OpenAIDecisionChoiceQuestion {
 	pub choices: Vec<HashMap<String, String>>,
 	pub instructions: String,
@@ -2851,6 +2855,11 @@ pub struct OpenAIReasoningConfig {
 	pub max_tokens: Option<i64>,
 	pub mode: Option<String>,
 	pub summary: Option<String>,
+}
+
+pub struct OpenAIVideoReadToolDefinition {
+	pub execution: String,
+	pub r#type: String,
 }
 
 pub struct OpenAIWebSearchToolDefinition {
@@ -3553,14 +3562,29 @@ pub struct ResponseHealingPlugin {
 }
 
 pub struct ResponsesInputItem {
+	pub audio_url: Option<String>,
+	pub call_id: Option<String>,
+	pub compression: Option<f64>,
 	pub content: Option<String>,
+	pub current_time: Option<String>,
+	pub deadline: Option<String>,
 	pub encrypted_content: Option<String>,
+	pub end_seconds: Option<f64>,
+	pub execution: Option<String>,
+	pub file_id: Option<String>,
 	pub format: Option<String>,
+	pub frames: Option<HashMap<String, String>>,
 	pub id: Option<String>,
+	pub modalities: Option<Vec<String>>,
+	pub output: Option<String>,
+	pub reason: Option<String>,
 	pub role: Option<String>,
 	pub signature: Option<String>,
+	pub start_seconds: Option<f64>,
+	pub status: Option<String>,
 	pub summary: Option<Vec<HashMap<String, String>>>,
 	pub r#type: Option<String>,
+	pub video_id: Option<String>,
 }
 
 pub struct ResponsesOutputAudioPart {
@@ -3583,19 +3607,40 @@ pub struct ResponsesOutputImagePart {
 pub struct ResponsesOutputItem {
 	pub arguments: Option<String>,
 	pub call_id: Option<String>,
+	pub compression: Option<f64>,
 	pub content: Option<Vec<String>>,
+	pub current_time: Option<String>,
+	pub deadline: Option<String>,
 	pub encrypted_content: Option<String>,
+	pub end_seconds: Option<f64>,
+	pub execution: Option<String>,
+	pub frames: Option<HashMap<String, String>>,
 	pub id: Option<String>,
+	pub modalities: Option<Vec<String>>,
 	pub name: Option<String>,
+	pub output: Option<String>,
+	pub reason: Option<String>,
 	pub role: Option<String>,
+	pub start_seconds: Option<f64>,
+	pub status: Option<String>,
 	pub summary: Option<Vec<HashMap<String, String>>>,
 	pub r#type: Option<String>,
+	pub video_id: Option<String>,
 }
 
 pub struct ResponsesOutputTextPart {
 	pub annotations: Option<Vec<HashMap<String, String>>>,
 	pub text: String,
 	pub r#type: String,
+}
+
+pub struct ResponsesReasoningConfig {
+	pub effort: Option<Option<String>>,
+	pub enabled: Option<bool>,
+	pub experimental: Option<HashMap<String, String>>,
+	pub max_tokens: Option<i64>,
+	pub mode: Option<String>,
+	pub summary: Option<String>,
 }
 
 pub struct ResponsesReasoningSummaryPart {
@@ -3659,6 +3704,7 @@ pub struct ResponsesResponse {
 	pub currency: Option<String>,
 	pub finish_reason: Option<Option<String>>,
 	pub id: Option<String>,
+	pub incomplete_details: Option<Option<HashMap<String, String>>>,
 	pub meta: Option<HashMap<String, String>>,
 	pub model: Option<String>,
 	pub nativeResponseId: Option<Option<String>>,
@@ -3674,6 +3720,8 @@ pub struct ResponsesResponse {
 	pub r#type: Option<String>,
 	pub usage: Option<Option<HashMap<String, String>>>,
 }
+
+pub type ResponsesTool = JsonValue;
 
 pub struct SearchModelsToolDefinition {
 	pub parameters: Option<HashMap<String, String>>,

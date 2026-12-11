@@ -4247,6 +4247,10 @@ type OcrRequest struct {
 type OcrResponse struct {
 }
 
+type OpenAIClockToolDefinition struct {
+	Type string `json:"type"`
+}
+
 type OpenAIDecisionChoiceQuestion struct {
 	Choices []map[string]interface{} `json:"choices"`
 	Instructions string `json:"instructions"`
@@ -4302,6 +4306,11 @@ type OpenAIReasoningConfig struct {
 	MaxTokens *int `json:"max_tokens,omitempty"`
 	Mode *string `json:"mode,omitempty"`
 	Summary *string `json:"summary,omitempty"`
+}
+
+type OpenAIVideoReadToolDefinition struct {
+	Execution string `json:"execution"`
+	Type string `json:"type"`
 }
 
 type OpenAIWebSearchToolDefinition struct {
@@ -5168,14 +5177,29 @@ type ResponseHealingPlugin struct {
 }
 
 type ResponsesInputItem struct {
+	AudioUrl *string `json:"audio_url,omitempty"`
+	CallId *string `json:"call_id,omitempty"`
+	Compression *float64 `json:"compression,omitempty"`
 	Content interface{} `json:"content,omitempty"`
+	CurrentTime *string `json:"current_time,omitempty"`
+	Deadline *string `json:"deadline,omitempty"`
 	EncryptedContent *string `json:"encrypted_content,omitempty"`
-	Format *string `json:"format,omitempty"`
+	EndSeconds *float64 `json:"end_seconds,omitempty"`
+	Execution *string `json:"execution,omitempty"`
+	FileId *string `json:"file_id,omitempty"`
+	Format interface{} `json:"format,omitempty"`
+	Frames *map[string]interface{} `json:"frames,omitempty"`
 	Id *string `json:"id,omitempty"`
+	Modalities *[]string `json:"modalities,omitempty"`
+	Output interface{} `json:"output,omitempty"`
+	Reason *string `json:"reason,omitempty"`
 	Role *string `json:"role,omitempty"`
 	Signature *string `json:"signature,omitempty"`
+	StartSeconds *float64 `json:"start_seconds,omitempty"`
+	Status *string `json:"status,omitempty"`
 	Summary *[]map[string]interface{} `json:"summary,omitempty"`
 	Type *string `json:"type,omitempty"`
+	VideoId *string `json:"video_id,omitempty"`
 }
 
 type ResponsesOutputAudioPart struct {
@@ -5198,19 +5222,40 @@ type ResponsesOutputImagePart struct {
 type ResponsesOutputItem struct {
 	Arguments *string `json:"arguments,omitempty"`
 	CallId *string `json:"call_id,omitempty"`
+	Compression *float64 `json:"compression,omitempty"`
 	Content *[]interface{} `json:"content,omitempty"`
+	CurrentTime *string `json:"current_time,omitempty"`
+	Deadline *string `json:"deadline,omitempty"`
 	EncryptedContent *string `json:"encrypted_content,omitempty"`
+	EndSeconds *float64 `json:"end_seconds,omitempty"`
+	Execution *string `json:"execution,omitempty"`
+	Frames *map[string]interface{} `json:"frames,omitempty"`
 	Id *string `json:"id,omitempty"`
+	Modalities *[]string `json:"modalities,omitempty"`
 	Name *string `json:"name,omitempty"`
+	Output interface{} `json:"output,omitempty"`
+	Reason *string `json:"reason,omitempty"`
 	Role *string `json:"role,omitempty"`
+	StartSeconds *float64 `json:"start_seconds,omitempty"`
+	Status *string `json:"status,omitempty"`
 	Summary *[]map[string]interface{} `json:"summary,omitempty"`
 	Type *string `json:"type,omitempty"`
+	VideoId *string `json:"video_id,omitempty"`
 }
 
 type ResponsesOutputTextPart struct {
 	Annotations *[]map[string]interface{} `json:"annotations,omitempty"`
 	Text string `json:"text"`
 	Type string `json:"type"`
+}
+
+type ResponsesReasoningConfig struct {
+	Effort *string `json:"effort,omitempty"`
+	Enabled *bool `json:"enabled,omitempty"`
+	Experimental *map[string]interface{} `json:"experimental,omitempty"`
+	MaxTokens *int `json:"max_tokens,omitempty"`
+	Mode *string `json:"mode,omitempty"`
+	Summary *string `json:"summary,omitempty"`
 }
 
 type ResponsesReasoningSummaryPart struct {
@@ -5274,6 +5319,7 @@ type ResponsesResponse struct {
 	Currency *string `json:"currency,omitempty"`
 	FinishReason *string `json:"finish_reason,omitempty"`
 	Id *string `json:"id,omitempty"`
+	IncompleteDetails *map[string]interface{} `json:"incomplete_details,omitempty"`
 	Meta *map[string]interface{} `json:"meta,omitempty"`
 	Model *string `json:"model,omitempty"`
 	NativeResponseId *string `json:"nativeResponseId,omitempty"`
@@ -5289,6 +5335,8 @@ type ResponsesResponse struct {
 	Type *string `json:"type,omitempty"`
 	Usage *map[string]interface{} `json:"usage,omitempty"`
 }
+
+type ResponsesTool = interface{}
 
 type SearchModelsToolDefinition struct {
 	Parameters *map[string]interface{} `json:"parameters,omitempty"`

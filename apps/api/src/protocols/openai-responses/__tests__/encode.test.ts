@@ -8,6 +8,13 @@ import { encodeOpenAIResponsesResponse } from "../encode";
 import type { IRChatResponse } from "@core/ir";
 
 describe("encodeOpenAIResponsesResponse finish status", () => {
+	it("preserves an expired persistent reasoning deadline", () => {
+		const response = encodeOpenAIResponsesResponse({
+			id: "req-1", model: "m", choices: [{ index: 0, message: { role: "assistant", content: [] }, finishReason: "length", finishDetail: "reasoning_deadline_exceeded" }],
+		} as IRChatResponse);
+		expect(response.status).toBe("incomplete");
+		expect(response.incomplete_details).toEqual({ reason: "reasoning_deadline_exceeded" });
+	});
 	it.each([
 		["length", "incomplete", { reason: "max_output_tokens" }],
 		["content_filter", "incomplete", { reason: "content_filter" }],

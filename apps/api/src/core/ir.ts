@@ -75,6 +75,13 @@ export type IRContentPart =
 		url: string;
 	}
 	| {
+		// OpenAI Responses audio and video references have provider-specific
+		// fields that cannot be represented by the generic media parts.
+		type: "responses_media";
+		modality: "audio" | "video";
+		block: Record<string, any>;
+	}
+	| {
 		// A document or other file input: an OpenAI Chat `file` part or a
 		// Responses `input_file` part, or an Anthropic `document` block.
 		// Executors map it to the provider's own file block.
@@ -239,6 +246,8 @@ export type IRToolChoice =
  * Reasoning configuration (for o1-style and MiniMax-style reasoning)
  */
 export type IRReasoning = {
+	/** OpenAI's persistent reasoning deadline, supported on GPT-6.3 Astra. */
+	persistentDeadline?: "24h";
 	effort?: "none" | "instant" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 	mode?: "standard" | "pro";
 	summary?: "auto" | "concise" | "detailed";
@@ -1000,7 +1009,7 @@ export type IRChoice = {
 	// "content_filter", or "stop" for OpenAI-style refusal text). Messages clients get
 	// it as stop_reason; Chat and Responses clients get the closest documented value.
 	// See core/finish-reason.ts.
-	finishDetail?: "stop_sequence" | "pause_turn" | "refusal";
+	finishDetail?: "stop_sequence" | "pause_turn" | "refusal" | "reasoning_deadline_exceeded";
 
 	// Which stop sequence triggered (if finishReason is "stop")
 	// Useful for debugging and understanding model behavior

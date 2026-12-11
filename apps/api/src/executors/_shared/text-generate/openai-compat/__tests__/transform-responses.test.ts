@@ -7,8 +7,32 @@ import { describe, expect, it } from "vitest";
 import { capabilitySupportsReasoning, irToOpenAIResponses, openAIResponsesToIR } from "../transform";
 import { applyJsonSchemaFallback } from "../quirks/structured";
 import { sealEffortRecord } from "@core/reasoning-state";
+import { hasUsableIRChatResponse } from "@pipeline/surfaces/empty-response";
+import { encodeOpenAIResponsesResponse } from "@protocols/openai-responses/encode";
+
+it("preserves OpenAI Responses media references when sending to OpenAI", () => {
+	const block = { type: "input_audio", file_id: "file-123", prompt_cache_breakpoint: { mode: "explicit" } };
+	const request = irToOpenAIResponses({ model: "openai/gpt-6.3-astra", stream: false, messages: [{ role: "user", content: [{ type: "responses_media", modality: "audio", block }] }] }, "gpt-6.3-astra", "openai");
+	expect(request.input[0].content).toEqual([block]);
+});
+
+it("sends the persistent reasoning deadline without inventing an effort", () => {
+	const request = irToOpenAIResponses({ model: "openai/gpt-6.3-astra", stream: false, messages: [{ role: "user", content: [{ type: "text", text: "hi" }] }], reasoning: { persistentDeadline: "24h" }, tools: [{ name: "clock", type: "clock", parameters: {}, raw: { type: "clock" } }] }, "gpt-6.3-astra", "openai");
+	expect(request.reasoning).toEqual({ experimental: { persistent: { deadline: "24h" } } });
+	expect(request.tools).toEqual([{ type: "clock" }]);
+});
 
 describe("openAIResponsesToIR", () => {
+	it("retains a client video call in a buffered response", () => {
+		const item = { type: "video_read_call", id: "vrc_1", call_id: "call_1", execution: "client", video_id: "clip" };
+		const ir = openAIResponsesToIR({ id: "resp_video", status: "completed", output: [item] }, "req-video", "gpt-6.3-astra", "openai");
+		expect(hasUsableIRChatResponse(ir)).toBe(true);
+		expect(encodeOpenAIResponsesResponse(ir).output).toEqual([item]);
+	});
+	it.each([[], [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "Partial" }] }]])("preserves an expired deadline, including for empty output", (output) => {
+		const ir = openAIResponsesToIR({ id: "resp_deadline", status: "incomplete", incomplete_details: { reason: "reasoning_deadline_exceeded" }, output }, "req-deadline", "gpt-6.3-astra", "openai");
+		expect(ir.choices[0]).toMatchObject({ finishReason: "length", finishDetail: "reasoning_deadline_exceeded" });
+	});
 	it("keeps the gateway's Claude effort record on the message, not as reasoning", () => {
 		// Buffered Claude replies (Vertex non-streaming) go through this converter.
 		const ir = openAIResponsesToIR({
