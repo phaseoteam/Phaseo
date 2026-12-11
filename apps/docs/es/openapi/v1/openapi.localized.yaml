@@ -15404,8 +15404,8 @@ components:
           $ref: '#/components/schemas/DecisionProviderOptions'
         images:
           type: array
-          maxItems: 4
-          description: Imágenes integradas para modelos de decisión con capacidad visual. Clef acepta PNG, JPEG o WebP; no se admiten URL remotas. Máximo de 4 MiB y 16 megapíxeles por imagen, 8 MiB de datos decodificados en total y 13 MiB por cuerpo de solicitud.
+          maxItems: 32
+          description: Imágenes integradas para modelos de decisión con visión. Los límites varían según el modelo. Clef 2 acepta hasta 32 imágenes PNG, JPEG o WebP, con 16 MiB decodificados en total y un cuerpo serializado al proveedor de 25 MiB. Clef y Clef Flash aceptan hasta cuatro imágenes, de 4 MiB y 16 megapíxeles cada una, 8 MiB decodificados en total y un cuerpo serializado al proveedor de 13 MiB. Clef Omni acepta hasta cuatro imágenes, 4 MiB por imagen, 8 MiB decodificados en total y un cuerpo serializado al proveedor de 37 MiB. No se admiten URL remotas.
           items:
             oneOf:
               - type: string

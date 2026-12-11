@@ -15404,8 +15404,8 @@ components:
           $ref: '#/components/schemas/DecisionProviderOptions'
         images:
           type: array
-          maxItems: 4
-          description: 用于具备视觉能力的决策模型的嵌入图像。Clef接受PNG、JPEG或WebP，不支持远程URL。每张图像最多4 MiB和1,600万像素，解码后数据总量最多8 MiB，每个请求体最多13 MiB。
+          maxItems: 32
+          description: 用于视觉决策模型的嵌入图像。限制因模型而异。Clef 2 最多接受 32 张 PNG、JPEG 或 WebP 图像，解码后总计最多 16 MiB，发送给提供商的序列化请求体最多 25 MiB。Clef 和 Clef Flash 最多接受四张图像，每张最多 4 MiB 和 1,600 万像素，解码后总计最多 8 MiB，发送给提供商的序列化请求体最多 13 MiB。Clef Omni 最多接受四张图像，每张最多 4 MiB，解码后总计最多 8 MiB，发送给提供商的序列化请求体最多 37 MiB。不支持远程 URL。
           items:
             oneOf:
               - type: string
