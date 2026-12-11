@@ -14,11 +14,12 @@ documented body, question and Max option counts locally. Image token counts are
 already included in input tokens and must not be added again. Output tokens are
 preserved for reporting; Nace lists their billing rate as zero.
 
-This is the IR and translation layer. No public endpoint, executor registration,
-credentials, billing SKU, or enabled route is added. Serving decisions requires
-connecting a dedicated decision surface to the common auth, policy, routing,
-reservation and settlement pipeline. Perception document jobs need a separate
-document contract and asynchronous lifecycle.
+The dedicated decisions executor supports the pinned `drex-max-v2` model through
+`/v1/systemone` with a Nace BYOK credential. It accepts text and up to eight
+inline images, validates the 512-question and 4 MiB serialized input limits,
+and accounts for aggregate input usage without charging image tokens twice.
+The production route must stay disabled until deployment and live verification.
+Perception document jobs need a separate document contract and asynchronous lifecycle.
 
 Official evidence, checked 2026-10-19:
 
