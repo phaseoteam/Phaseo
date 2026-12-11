@@ -22,6 +22,18 @@ it("sends the persistent reasoning deadline without inventing an effort", () => 
 	expect(request.tools).toEqual([{ type: "clock" }]);
 });
 
+it("keeps ordinary user content around a verbatim Responses item", () => {
+	const item = { type: "configuration_update", reasoning: { experimental: { persistent: { deadline: "24h" } } } };
+	const request = irToOpenAIResponses({ model: "openai/gpt-6.3-astra", stream: false, messages: [{
+		role: "user", content: [{ type: "text", text: "before" }, { type: "responses_item", item }, { type: "text", text: "after" }],
+	}] }, "gpt-6.3-astra", "openai");
+	expect(request.input).toEqual([
+		{ type: "message", role: "user", content: [{ type: "input_text", text: "before" }] },
+		item,
+		{ type: "message", role: "user", content: [{ type: "input_text", text: "after" }] },
+	]);
+});
+
 describe("openAIResponsesToIR", () => {
 	it("retains a client video call in a buffered response", () => {
 		const item = { type: "video_read_call", id: "vrc_1", call_id: "call_1", execution: "client", video_id: "clip" };

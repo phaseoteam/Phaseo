@@ -223,10 +223,21 @@ export function irToOpenAIResponses(
 	for (const msg of ir.messages) {
 		// Input items the IR keeps verbatim go back as they came, in place. The
 		// execute stage has already removed them for providers other than OpenAI.
-		if (msg.role !== "tool" && msg.content.some((part) => part.type === "responses_item")) {
+		if (msg.role !== "tool" && msg.role !== "assistant" && msg.content.some((part) => part.type === "responses_item")) {
+			let pending: any[] = [];
+			const flush = () => {
+				if (pending.length) inputItems.push({ type: "message", role: msg.role, content: pending });
+				pending = [];
+			};
 			for (const part of msg.content) {
-				if (part.type === "responses_item") inputItems.push({ ...part.item });
+				if (part.type === "responses_item") {
+					flush();
+					inputItems.push({ ...part.item });
+				} else {
+					pending.push(mapContentPart(part, providerId));
+				}
 			}
+			flush();
 			continue;
 		}
 		if (msg.role === "system") {
@@ -270,6 +281,11 @@ export function irToOpenAIResponses(
 				pendingContent = [];
 			};
 			for (const part of msg.content) {
+				if (part.type === "responses_item") {
+					flushAssistantMessage();
+					inputItems.push({ ...part.item });
+					continue;
+				}
 				if (part.type !== "reasoning_text") {
 					const mapped = mapAssistantContentPart(part);
 					if (mapped) pendingContent.push(mapped);

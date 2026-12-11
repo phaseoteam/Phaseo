@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attachServerToolUsageToRawUsage, buildServerToolContinuation } from "./server-tools";
+import { irToOpenAIResponses } from "@executors/_shared/text-generate/openai-compat/transform";
 
 const getBindingsMock = vi.fn();
 
@@ -37,6 +38,25 @@ describe("billable managed web tool meters", () => {
 	});
 	afterEach(() => {
 		vi.unstubAllGlobals();
+	});
+
+	it("replays native Astra items, assistant text and the matching managed tool call before its result", async () => {
+		getBindingsMock.mockReturnValue({});
+		const native = { type: "clock_call", id: "clock_1", call_id: "clock_call_1" };
+		const response = toolCallResponse("gateway_datetime", {});
+		response.choices[0].message.content = [{ type: "text", text: "Checking the time." }, { type: "responses_item", item: native }];
+		const continuation = await buildServerToolContinuation(response, baseConfig as any);
+		expect(continuation).not.toBeNull();
+		const request = irToOpenAIResponses({
+			model: "openai/gpt-6.3-astra", stream: false,
+			messages: [continuation!.assistantMessage, { role: "tool", toolResults: continuation!.toolResults }],
+		}, "gpt-6.3-astra", "openai");
+		expect(request.input).toEqual([
+			{ type: "message", role: "assistant", content: [{ type: "output_text", text: "Checking the time." }] },
+			native,
+			expect.objectContaining({ type: "function_call", call_id: "call_gateway_datetime", name: "gateway_datetime" }),
+			expect.objectContaining({ type: "function_call_output", call_id: "call_gateway_datetime" }),
+		]);
 	});
 
 	it("does not bill a search that failed before reaching a provider", async () => {
