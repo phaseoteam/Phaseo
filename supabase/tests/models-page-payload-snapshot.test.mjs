@@ -8,7 +8,7 @@ const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pgli
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const migration = await read('migrations/20261130212000_models_page_payload_snapshot.sql');
-const orderingMigration = await read('migrations/20261212120000_order_models_by_release_day.sql');
+const orderingMigration = await read('migrations/20261212110000_order_models_by_release_day.sql');
 const files = [
   'private/tables/public_models_page_snapshot.sql',
   'public/functions/get_public_models_page_payload_live.sql',
