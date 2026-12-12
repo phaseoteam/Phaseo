@@ -8,6 +8,7 @@ const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pgli
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const migration = await read('migrations/20261130212000_models_page_payload_snapshot.sql');
+const orderingMigration = await read('migrations/20261212120000_order_models_by_release_day.sql');
 const files = [
   'private/tables/public_models_page_snapshot.sql',
   'public/functions/get_public_models_page_payload_live.sql',
@@ -18,8 +19,14 @@ const files = [
 const schemas = {};
 for (const path of files) {
   schemas[path] = (await read(`schemas/${path}`)).trimEnd();
-  // The migration must carry the same definitions as the declarative schema.
-  assert.ok(migration.includes(schemas[path]), `${path} matches the migration`);
+  // The live function was replaced by a later migration; its grants remain unchanged.
+  if (path === 'public/functions/get_public_models_page_payload_live.sql') {
+    const [definition, grants] = schemas[path].split('$function$;');
+    assert.ok(orderingMigration.includes(`${definition}$function$;`), `${path} matches the ordering migration`);
+    assert.ok(migration.includes(grants.trim()), `${path} grants match the snapshot migration`);
+  } else {
+    assert.ok(migration.includes(schemas[path]), `${path} matches the migration`);
+  }
 }
 assert.ok((await read('schemas/_cluster/misc.sql')).includes("'refresh-public-models-page-snapshot', '* * * * *'"), 'cron is declared');
 assert.ok(migration.includes("select cron.schedule('refresh-public-models-page-snapshot', '* * * * *'"), 'migration schedules the cron');
