@@ -16,6 +16,7 @@ const FORWARDED_EVENTS = new Set(["Runtime.consoleAPICalled", "Runtime.exception
 /** How many of an agent's latest actions the toolbar popup lists for a tab. */
 const TRAIL_LENGTH = 20;
 const HANDOFF_WORLD = "phaseo-handoff";
+const DOT_WORLD = "phaseo-dot";
 
 let socket;
 let connecting;
@@ -180,6 +181,138 @@ async function badge(tabId) {
 	const color = handoffs[tabId] ? "#d97706" : running.has(tabId) ? "#2563eb" : "#16a34a";
 	await chrome.action.setBadgeText({ tabId, text: socket || handoffs[tabId] ? text : (lentTabs[tabId] || agentTabs[tabId] ? "OFF" : "") }).catch(() => undefined);
 	await chrome.action.setBadgeBackgroundColor({ tabId, color: socket ? color : "#71717a" }).catch(() => undefined);
+	await dot(tabId, handoffs[tabId] ? "wait" : agentTabs[tabId] || lentTabs[tabId] ? "on" : null);
+}
+
+// ---- The dot on the tab: agents' tabs show their own icon with a green dot (amber while the agent waits for you). ----
+/** Runs in an isolated world. Draws the page's icon with the dot cut into its corner, or puts the page's own icons back. */
+const dotScript = (kind, shown) => `(() => {
+	const root = document.documentElement, at = () => document.head || root;
+	const ours = () => document.querySelector("link[data-phaseo-dot]");
+	const hide = () => { for (const link of document.querySelectorAll('link[rel~="icon"]:not([data-phaseo-dot])')) { link.dataset.phaseoRel = link.rel; link.rel = "phaseo-hidden-icon"; } };
+	// The dot is remembered on <html>, so it comes back when a page rewrites its <head>.
+	const show = () => {
+		hide();
+		const link = ours() || Object.assign(document.createElement("link"), { rel: "icon", type: "image/png" });
+		link.dataset.phaseoDot = "";
+		if (link.href !== root.dataset.phaseoDot) link.href = root.dataset.phaseoDot;
+		if (link.parentNode !== at() || link.nextElementSibling) at().append(link);
+	};
+	const put = href => { root.dataset.phaseoDot = href; root.dataset.phaseoDotKind = ${JSON.stringify(kind)}; root.dataset.phaseoDotSource = source; show(); };
+	// Each draw owns the dot until a newer draw or a removal starts; late image events from older draws are ignored.
+	const request = String(Date.now()) + Math.random();
+	root.dataset.phaseoDotRequest = request;
+	const current = () => root.dataset.phaseoDotRequest === request;
+	if (${JSON.stringify(kind)} === null) {
+		delete root.dataset.phaseoDot; delete root.dataset.phaseoDotKind; delete root.dataset.phaseoDotSource; delete root.dataset.phaseoDotRequest;
+		ours()?.remove();
+		// Put the page's icons back. The browser keeps an icon it has already shown, so each comes back under a fresh address.
+		const own = [...document.querySelectorAll("link[data-phaseo-rel]")];
+		// Without an icon at a real address (none, or an empty data: one), the browser would keep showing the dot, so the site's /favicon.ico is offered too.
+		const back = own.some(link => /^https?:/.test(link.href)) ? own : [...own, Object.assign(document.createElement("link"), { rel: "icon", href: new URL("/favicon.ico", location.href).href })];
+		for (const link of back) {
+			if (link.dataset.phaseoRel) { link.rel = link.dataset.phaseoRel; delete link.dataset.phaseoRel; }
+			const address = new URL(link.href); address.hash = "phaseo-" + Date.now(); link.href = address.href;
+			at().append(link);
+		}
+		// If that /favicon.ico doesn't exist either, a blank icon replaces the dot (what the site showed before).
+		const offered = back.find(link => !own.includes(link));
+		if (offered) {
+			const probe = new Image();
+			probe.onerror = () => { if (!root.dataset.phaseoDot && offered.isConnected) offered.href = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=#phaseo-" + Date.now(); };
+			probe.src = offered.href;
+		}
+		return "off";
+	}
+	if (!root.dataset.phaseoDotWatch) {
+		root.dataset.phaseoDotWatch = "1";
+		new MutationObserver(() => {
+			if (!root.dataset.phaseoDot) return;
+			const link = ours();
+			if (!link || link.href !== root.dataset.phaseoDot || document.querySelector('link[rel~="icon"]:not([data-phaseo-dot])')) show();
+		}).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["rel", "href"] });
+	}
+	// The icon the browser would pick: one for the current colour scheme, preferring SVG, then the largest PNG.
+	const score = link => {
+		if (link.media && !matchMedia(link.media).matches) return -1;
+		if (/svg/.test(link.type) || /\\.svg(\\?|$)/.test(link.href)) return 1000;
+		const size = Math.max(0, ...String(link.sizes?.value ?? "").split(/\\s+/).map(value => parseInt(value, 10) || 0));
+		return size >= 32 ? 500 - Math.abs(size - 64) : /ico/.test(link.type) || /\\.ico(\\?|$)/.test(link.href) ? 50 : 100 + size;
+	};
+	const icons = [...document.querySelectorAll('link[data-phaseo-rel], link[rel~="icon"]:not([data-phaseo-dot])')].filter(link => score(link) >= 0).sort((a, b) => score(b) - score(a));
+	// The icon the tab shows now (the dot's own source once it is on), else the page's best icon.
+	const source = root.dataset.phaseoDotSource || ${JSON.stringify(shown ?? "")} || icons[0]?.href || new URL("/favicon.ico", location.href).href;
+	const draw = image => {
+		const canvas = document.createElement("canvas"); canvas.width = canvas.height = 32;
+		const g = canvas.getContext("2d");
+		if (image) g.drawImage(image, 0, 0, 32, 32);
+		else {
+			g.fillStyle = "#71717a"; g.beginPath(); g.roundRect(0, 0, 32, 32, 7); g.fill();
+			g.fillStyle = "#fff"; g.font = "600 19px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+			g.fillText((location.hostname.replace(/^www\\./, "")[0] || "?").toUpperCase(), 16, 17);
+		}
+		g.globalCompositeOperation = "destination-out"; g.beginPath(); g.arc(25, 25, 8.5, 0, Math.PI * 2); g.fill();
+		g.globalCompositeOperation = "source-over"; g.fillStyle = ${JSON.stringify(kind === "wait" ? "#f59e0b" : "#22c55e")};
+		g.beginPath(); g.arc(25, 25, 6, 0, Math.PI * 2); g.fill();
+		return canvas.toDataURL("image/png");
+	};
+	return new Promise(resolve => {
+		let done = false;
+		const finish = () => { clearTimeout(timer); if (!done) { done = true; resolve("on"); } };
+		const fallback = () => { if (!current()) return; try { put(draw(null)); } catch { /* Leave the page's icon. */ } };
+		const image = new Image();
+		image.crossOrigin = "anonymous";
+		// The site's icon replaces the letter whenever it arrives, as long as this draw still owns the dot.
+		image.onload = () => { if (current()) { try { put(draw(image)); } catch { fallback(); } } finish(); };
+		image.onerror = () => { if (!done) fallback(); finish(); };
+		const timer = setTimeout(() => { fallback(); if (!done) { done = true; resolve("on"); } }, 2000);
+		image.src = source;
+	});
+})()`;
+/** What each tab's dot is: "on", "wait", or "unsure" after a draw or removal that didn't finish (so the next call always retries). */
+const dots = new Map();
+/** How many agent commands each tab has had, so a draw's temporary attach is undone only if no agent started on that tab meanwhile. */
+const cdpUses = new Map();
+/** Each tab's draws run one at a time, so one draw's detach never cuts off another's commands. */
+const dotQueue = new Map();
+/** How many unfinished draws in a row each tab has had. */
+const dotRetries = new Map();
+/** Shows ("on", "wait") or removes (null) the dot. A tab that isn't attached is attached just long enough to draw it. */
+function dot(tabId, kind, again = false) {
+	const run = (dotQueue.get(tabId) ?? Promise.resolve()).then(() => drawDot(tabId, kind, again));
+	const tail = run.catch(() => undefined);
+	dotQueue.set(tabId, tail);
+	tail.then(() => { if (dotQueue.get(tabId) === tail) dotQueue.delete(tabId); });
+	return run;
+}
+async function drawDot(tabId, kind, again) {
+	if (!again && (dots.get(tabId) ?? null) === kind) return;
+	const tab = await chrome.tabs.get(tabId).catch(() => undefined);
+	if (!tab || tab.incognito || !/^https?:/.test(tab.url ?? "")) { dots.delete(tabId); return; }
+	const wasAttached = attached.has(tabId), uses = cdpUses.get(tabId) ?? 0;
+	let drawn = false;
+	try {
+		const draw = async () => {
+			await attach(tabId);
+			const { frameTree } = await cdp(tabId, "Page.getFrameTree");
+			const { executionContextId } = await cdp(tabId, "Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: DOT_WORLD });
+			await cdp(tabId, "Runtime.evaluate", { contextId: executionContextId, expression: dotScript(kind, /^https?:/.test(tab.favIconUrl ?? "") ? tab.favIconUrl : ""), awaitPromise: true });
+			return true;
+		};
+		// A page still busy loading may not answer yet; its DOMContentLoaded draws the dot then.
+		drawn = await Promise.race([draw(), new Promise(resolve => setTimeout(() => resolve(false), 8000))]);
+	} catch { /* The badge still shows the tab's state. */ }
+	finally {
+		if (drawn && kind) dots.set(tabId, kind);
+		else if (drawn) dots.delete(tabId);
+		else dots.set(tabId, "unsure");
+		// A background tab can be slow to answer for a while, so an unfinished draw is tried again a few times from the tab's state then.
+		const tries = drawn ? 0 : (dotRetries.get(tabId) ?? 0) + 1;
+		if (tries && tries <= 3) setTimeout(() => { if (dots.get(tabId) === "unsure") badge(tabId).catch(() => undefined); }, 3000 * tries);
+		if (tries) dotRetries.set(tabId, tries); else dotRetries.delete(tabId);
+		// Detach again unless an agent started using this tab meanwhile.
+		if (!wasAttached && uses === (cdpUses.get(tabId) ?? 0) && attached.delete(tabId)) await chrome.debugger.detach({ tabId }).catch(() => undefined);
+	}
 }
 async function refreshBadges() { const { agentTabs, lentTabs } = await state(); for (const id of new Set([...Object.keys(agentTabs), ...Object.keys(lentTabs)])) await badge(Number(id)); }
 
@@ -251,8 +384,8 @@ const operations = {
 	},
 	async release({ tabId }) {
 		await update(current => { delete current.lentTabs[tabId]; delete current.handoffs[tabId]; });
-		if (attached.delete(tabId)) await chrome.debugger.detach({ tabId }).catch(() => undefined);
 		await badge(tabId);
+		if (attached.delete(tabId)) await chrome.debugger.detach({ tabId }).catch(() => undefined);
 		return true;
 	},
 	async cdp({ tabId, method, params }) {
@@ -260,6 +393,7 @@ const operations = {
 		if (typeof method !== "string" || BLOCKED_METHODS.some(pattern => pattern.test(method))) throw new Error(`${method} is not allowed.`);
 		if (method === "Page.navigate" && !/^https?:\/\//i.test(String(params?.url ?? ""))) throw new Error("Only http and https pages open.");
 		if (method === "Network.getCookies" && params?.urls) throw new Error("Cookies are read for the tab's own page only.");
+		cdpUses.set(tabId, (cdpUses.get(tabId) ?? 0) + 1);
 		await attach(tabId);
 		return cdp(tabId, method, params ?? {});
 	},
@@ -321,13 +455,15 @@ chrome.debugger.onDetach.addListener(async (source, reason) => {
 	attached.delete(tabId);
 	// Cancel on the "is debugging this browser" bar takes the tab back from the agent.
 	if (reason === "canceled_by_user") {
+		// Cancel stops DevTools use, so the dot stays drawn until the page next loads.
+		dots.delete(tabId);
 		await update(current => { delete current.lentTabs[tabId]; delete current.agentTabs[tabId]; delete current.handoffs[tabId]; });
 		send({ event: "returned", tabId });
 		await badge(tabId);
 	} else send({ event: "detached", tabId, reason });
 });
 chrome.tabs.onRemoved.addListener(async tabId => {
-	attached.delete(tabId); running.delete(tabId);
+	attached.delete(tabId); running.delete(tabId); dots.delete(tabId); cdpUses.delete(tabId); dotRetries.delete(tabId);
 	const { agentTabs, lentTabs, handoffs } = await state();
 	if (!agentTabs[tabId] && !lentTabs[tabId]) return;
 	if (handoffs[tabId]) send({ event: "handoff", tabId, outcome: "cancelled" });
@@ -345,6 +481,13 @@ chrome.tabs.onUpdated.addListener(async (tabId, change) => {
 		} else await update(current => { if (current.agentTabs[tabId]) current.agentTabs[tabId].last = change.url; });
 	}
 	if (handoffs[tabId] && change.status === "complete") await showCard(tabId);
+});
+// A new page has the site's own icon again: draw the dot on it once its head is parsed (background tabs can stay
+// "loading" for a long time, so this doesn't wait for the load to finish).
+chrome.webNavigation.onDOMContentLoaded.addListener(async ({ tabId, frameId }) => {
+	if (frameId !== 0) return;
+	const { agentTabs, lentTabs, handoffs } = await state();
+	if (agentTabs[tabId] || lentTabs[tabId]) await dot(tabId, handoffs[tabId] ? "wait" : "on", true);
 });
 // The tabs the person looked at most recently, per window, so a popup an agent opens can hand the view straight back.
 const recentlyActive = new Map();
@@ -402,6 +545,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 				if (handoffs[tabId]) await endHandoff(tabId, "cancelled");
 				await operations.release({ tabId });
 				await update(current => { delete current.agentTabs[tabId]; });
+				await badge(tabId);
 				send({ event: "returned", tabId });
 				return { ok: true };
 			}
