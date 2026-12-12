@@ -7,14 +7,14 @@ const model = (model_id: string, gateway_status: string, primary_timestamp: numb
 
 describe("firstModelsOfDefaultView", () => {
 	const models = [
-		model("a", "active", 100),
-		model("retired", "retired", 900),
-		model("b", "coming_soon", 300),
-		model("c", "active", 300),
-		model("inactive", "inactive", 800),
-		model("d", "deprecated", 700),
+		model("a", "active", 86_400_000),
+		model("retired", "retired", 9 * 86_400_000),
+		model("b", "coming_soon", 3 * 86_400_000),
+		model("c", "active", 3 * 86_400_000),
+		model("inactive", "inactive", 8 * 86_400_000),
+		model("d", "deprecated", 7 * 86_400_000),
 		model("e", "active", null),
-		model("f", "active", 200),
+		model("f", "active", 2 * 86_400_000),
 	];
 
 	it("keeps live and coming-soon models, newest first, payload order on ties", () => {
@@ -36,6 +36,17 @@ describe("firstModelsOfDefaultView", () => {
 });
 
 describe("compareModelsByNewest", () => {
+	it("preserves creation order for different release times on the same UTC day", () => {
+		const entries = [
+			model("newer-addition", "active", Date.parse("2026-12-11T04:00:00Z")),
+			model("older-addition", "active", Date.parse("2026-12-11T23:00:00Z")),
+			model("next-day", "active", Date.parse("2026-12-12T00:00:00Z")),
+			model("undated", "active", null),
+		];
+		expect(firstModelsOfDefaultView(entries, 4).map((entry) => entry.model_id))
+			.toEqual(["next-day", "newer-addition", "older-addition", "undated"]);
+	});
+
 	it("keeps the API availability order when lifecycle dates tie", () => {
 		const models = [
 			{ model_id: "upstage/solar-mini-4", primary_timestamp: 1_790_035_200_000 },

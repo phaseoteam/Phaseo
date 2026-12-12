@@ -301,7 +301,7 @@ async function sharedPageRows(env: Env, cache: Cache, region: string | null, org
 	const revision = await catalogueRevision(env);
 	// Without a revision nothing is cached, so keep the narrow organisation query.
 	if (!revision) return loadPageRows(env, region, organisationId);
-	const key = `https://web-api.internal/models-page-rows/v2/${revision}/${encodeURIComponent(region ?? "")}`;
+	const key = `https://web-api.internal/models-page-rows/v3/${revision}/${encodeURIComponent(region ?? "")}`;
 	const inflight = sharedRowsInflight.get(key);
 	if (inflight) return inflight;
 	const load = (async () => {

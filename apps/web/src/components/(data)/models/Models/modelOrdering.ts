@@ -1,14 +1,18 @@
 import { resolveDefaultGatewayStatuses } from "@/lib/models/defaultGatewayStatuses";
 import type { GatewayStatusFilter, ModelsPageModel } from "./modelsDisplay.types";
 
-/** Preserve the catalogue payload's canonical order when lifecycle dates tie. */
+/** Preserve the catalogue's creation-time order within each UTC calendar day. */
 export function compareModelsByNewest(
 	left: ModelsPageModel,
 	right: ModelsPageModel,
 ): number {
-	const leftTimestamp = left.primary_timestamp ?? Number.NEGATIVE_INFINITY;
-	const rightTimestamp = right.primary_timestamp ?? Number.NEGATIVE_INFINITY;
-	return leftTimestamp === rightTimestamp ? 0 : rightTimestamp - leftTimestamp;
+	const day = (timestamp: number | null) =>
+		timestamp == null || !Number.isFinite(timestamp)
+			? Number.NEGATIVE_INFINITY
+			: Math.floor(timestamp / 86_400_000);
+	const leftDay = day(left.primary_timestamp);
+	const rightDay = day(right.primary_timestamp);
+	return leftDay === rightDay ? 0 : rightDay - leftDay;
 }
 
 export function getGatewayStatusBucket(

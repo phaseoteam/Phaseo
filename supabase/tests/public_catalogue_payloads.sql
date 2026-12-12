@@ -32,7 +32,7 @@ begin
   select coalesce(
     jsonb_agg(
       payload || jsonb_build_object('license', nullif(btrim(model.license), '')) order by
-        nullif(payload->>'primary_timestamp', '')::numeric desc nulls last,
+        floor(nullif(payload->>'primary_timestamp', '')::numeric / 86400000) desc nulls last,
         model.created_at desc nulls last,
         position
     ),
@@ -47,7 +47,7 @@ begin
     raise exception 'Catalogue payload RPC changed the caller work memory';
   end if;
   if actual_payload <> expected_payload then
-    raise exception 'Catalogue payload is not ordered by lifecycle date and catalogue availability';
+    raise exception 'Catalogue payload is not ordered by lifecycle day and catalogue availability';
   end if;
 
   with original as materialized (
@@ -65,7 +65,7 @@ begin
   select coalesce(
     jsonb_agg(
       payload || jsonb_build_object('license', nullif(btrim(model.license), '')) order by
-        nullif(payload->>'primary_timestamp', '')::numeric desc nulls last,
+        floor(nullif(payload->>'primary_timestamp', '')::numeric / 86400000) desc nulls last,
         model.created_at desc nulls last,
         position
     ),
@@ -78,7 +78,7 @@ begin
 
   select public.get_public_models_page_payload('us', 'standard') into actual_payload;
   if actual_payload <> expected_payload then
-    raise exception 'Scoped catalogue payload is not ordered by lifecycle date and catalogue availability';
+    raise exception 'Scoped catalogue payload is not ordered by lifecycle day and catalogue availability';
   end if;
 
   with original as materialized (

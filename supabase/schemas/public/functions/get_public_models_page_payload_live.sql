@@ -15,7 +15,7 @@ CREATE OR REPLACE FUNCTION public.get_public_models_page_payload_live (
         payload || jsonb_build_object('organisation_colour',
           coalesce(nullif(lab.colour, ''), nullif(lab.metadata->>'colour', '')),
           'license', nullif(btrim(model.license), ''))
-        order by nullif(payload->>'primary_timestamp', '')::numeric desc nulls last,
+        order by floor(nullif(payload->>'primary_timestamp', '')::numeric / 86400000) desc nulls last,
           model.created_at desc nulls last, position
       ), '[]'::jsonb
     )
@@ -29,7 +29,7 @@ CREATE OR REPLACE FUNCTION public.get_public_models_page_payload_live (
         payload || jsonb_build_object('organisation_colour',
           coalesce(nullif(lab.colour, ''), nullif(lab.metadata->>'colour', '')),
           'license', nullif(btrim(model.license), ''))
-        order by nullif(payload->>'primary_timestamp', '')::numeric desc nulls last,
+        order by floor(nullif(payload->>'primary_timestamp', '')::numeric / 86400000) desc nulls last,
           model.created_at desc nulls last, position
       ), '[]'::jsonb
     )
