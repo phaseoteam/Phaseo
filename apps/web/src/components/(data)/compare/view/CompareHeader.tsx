@@ -1,4 +1,4 @@
-import Link from "@/components/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "@/i18n/react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -157,8 +157,8 @@ export function CompareHeader({
 	return (
 		<>
 			<div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:hidden">
-				<div className="flex gap-3">{toggles}</div>
-				<div className="w-32">{addModel}</div>
+				<div className="flex flex-wrap gap-x-3">{toggles}</div>
+				{addModel ? <div className="w-32">{addModel}</div> : null}
 			</div>
 			<div className="sticky top-[calc(var(--site-notice-height,0px)+var(--site-header-height,3.75rem))] z-20 -mx-4 border-b border-border bg-background/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/85">
 				<div role="group" aria-label={t("selectedModels")} style={gridStyle(models.length)} className={cn(GRID_CLASS, "items-stretch gap-y-2")}>
@@ -171,14 +171,14 @@ export function CompareHeader({
 							<div className="flex min-h-8 items-center gap-2 pl-1">
 								<span aria-hidden className="h-5 w-1 shrink-0 rounded-sm" style={{ background: MODEL_COLOURS[index] }} />
 								<ProviderLogo id={model.lab.id} alt={model.lab.name} size="xxs" className="hidden shrink-0 sm:flex" />
-								{/* Two lines, not an ellipsis: on a phone half the width can't fit "Claude Opus 5.5". */}
-								<span className="line-clamp-2 min-w-0 flex-1 text-sm leading-tight font-semibold break-words" title={model.name}>{model.name}</span>
 								<Link
 									href={`/models/${model.id}`}
-									className="hidden size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground sm:inline-flex"
+									className="group flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-md underline-offset-2 max-sm:underline hover:underline"
 									aria-label={t("openModel", { name: model.name })}
+									title={model.name}
 								>
-									<ArrowUpRight className="size-3.5" />
+									<span className="line-clamp-2 min-w-0 flex-1 text-sm leading-tight font-semibold break-words">{model.name}</span>
+									<ArrowUpRight className="hidden size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground sm:block" />
 								</Link>
 								<button
 									type="button"
