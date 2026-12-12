@@ -148,7 +148,7 @@ export function BenchmarkLeaderboard({ rows, scale }: { rows: BoardRow[]; scale:
 															<ChevronDown className={cn("size-3 transition-transform", open && "rotate-180")} />
 														</button>
 													) : null}
-													<ResultNote note={entry.best.note} className="max-w-80" />
+													<ResultNote note={entry.best.note} className="max-w-80 wrap-anywhere" />
 												</div>
 											</div>
 										</TableCell>
@@ -159,7 +159,7 @@ export function BenchmarkLeaderboard({ rows, scale }: { rows: BoardRow[]; scale:
 											<TableCell />
 											<TableCell className="text-sm text-muted-foreground max-sm:max-w-[50vw] max-sm:[overflow-wrap:anywhere] sm:pl-[2.875rem]">
 												<span className="flex flex-wrap items-center gap-2">{[other.effort ? effortLabel(other.effort) : null, other.harness, other.config].filter(Boolean).join(", ") || t("defaultConfiguration")}{other.selfReported ? <SelfReportedBadge /> : null}</span>
-												<ResultNote note={other.note} className="max-w-80" />
+												<ResultNote note={other.note} className="max-w-80 wrap-anywhere" />
 											</TableCell>
 											{cells(other)}
 										</TableRow>
