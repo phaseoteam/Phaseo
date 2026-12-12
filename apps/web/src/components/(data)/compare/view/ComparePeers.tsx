@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import Link from "@/components/link";
+import { Link } from "@/i18n/navigation";
 import { useTranslations } from "@/i18n/react";
 import { cn } from "@/lib/utils";
 import { MODEL_COLOURS } from "./CompareGrid";
