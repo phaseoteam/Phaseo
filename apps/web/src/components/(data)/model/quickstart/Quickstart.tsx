@@ -734,16 +734,13 @@ curl --get ${endpointUrl} \\
   -H "Authorization: Bearer $PHASEO_API_KEY" \\
   --data-urlencode "model_id=${modelIdentifierInCode}" \\
   --data-urlencode "availability=all"`
-		: `# 1) Set your key
-export PHASEO_API_KEY="phaseo_v1_sk_..."
+		: `${batchEnabled ? `${batchLineCommentPy}
 
-${batchEnabled ? `${batchLineCommentPy}
-
-` : ""}# 2) ${curlCommandLabel}
+` : ""}# ${curlCommandLabel}
 curl ${curlFlags} ${endpointUrl} \\
 -H "Authorization: Bearer $PHASEO_API_KEY" \\
 -H "Content-Type: application/json" \\
--d '${activePayloadJson}'`;
+-d '${activePayloadJson.replaceAll("'", "\\u0027")}'`;
 
 	const normalizedEndpoint = normalizeEndpointValue(quickstartEndpoint);
 	const openaiMethod = OPENAI_METHODS[normalizedEndpoint];

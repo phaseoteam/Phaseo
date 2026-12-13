@@ -92,14 +92,14 @@ export function BenchmarkLeaderboard({ rows, scale }: { rows: BoardRow[]; scale:
 					<h2 className="text-xl font-semibold tracking-tight">{t("leaderboard")}</h2>
 					<p className="mt-1 text-sm text-muted-foreground">{t("leaderboardHelp")}</p>
 				</div>
-				<div className="flex w-full gap-2 sm:w-auto">
+				<div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
 					<div className="relative flex-1 sm:w-56 sm:flex-none">
 						<Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 						<Input aria-label={t("searchModels")} placeholder={t("searchModels")} value={query} onChange={(event) => { setQuery(event.target.value); setLimit(PAGE_SIZE); }} className="pl-9" />
 					</div>
 					{showEffortFilter(efforts, rows.some((row) => !row.effort), effort) ? (
 						<Select value={effort ?? ALL} onValueChange={(value: string) => { void setEffortParam(value === ALL ? null : value); setLimit(PAGE_SIZE); }}>
-							<SelectTrigger aria-label={t("effortFilter")} className="w-40 shrink-0"><SelectValue>{effort ? effortLabel(effort) : t("allEfforts")}</SelectValue></SelectTrigger>
+							<SelectTrigger aria-label={t("effortFilter")} className="w-full shrink-0 sm:w-40"><SelectValue>{effort ? effortLabel(effort) : t("allEfforts")}</SelectValue></SelectTrigger>
 							<SelectContent align="end" alignItemWithTrigger={false}>
 								<SelectItem value={ALL}>{t("allEfforts")}</SelectItem>
 								{efforts.map((value) => <SelectItem key={value} value={value}>{effortLabel(value)}</SelectItem>)}
@@ -134,12 +134,12 @@ export function BenchmarkLeaderboard({ rows, scale }: { rows: BoardRow[]; scale:
 								<Fragment key={entry.best.modelId}>
 									<TableRow>
 										<TableCell className="text-right tabular-nums text-muted-foreground">{entry.rank ?? "—"}</TableCell>
-										<TableCell className="min-w-56">
+										<TableCell className="max-sm:min-w-[min(14rem,50vw)] max-sm:max-w-[50vw] sm:min-w-56">
 											<div className="flex items-center gap-2.5">
-												<span className="relative size-5 shrink-0 overflow-hidden rounded-[4px] bg-muted"><Logo id={entry.best.organisationId ?? entry.best.modelId} alt="" fill className="object-contain p-0.5" /></span>
+												<span className="relative hidden size-5 shrink-0 overflow-hidden rounded-[4px] bg-muted sm:block"><Logo id={entry.best.organisationId ?? entry.best.modelId} alt="" fill className="object-contain p-0.5" /></span>
 												<div className="min-w-0">
-													<div className="flex min-w-0 items-center gap-2">
-														<Link href={`/models/${entry.best.modelId}`} className="truncate font-medium hover:underline">{entry.best.modelName}</Link>
+													<div className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
+														<Link href={`/models/${entry.best.modelId}`} className="font-medium hover:underline max-sm:[overflow-wrap:anywhere] sm:truncate">{entry.best.modelName}</Link>
 														{entry.best.selfReported ? <SelfReportedBadge /> : null}
 													</div>
 													{entry.others.length ? (
@@ -148,7 +148,7 @@ export function BenchmarkLeaderboard({ rows, scale }: { rows: BoardRow[]; scale:
 															<ChevronDown className={cn("size-3 transition-transform", open && "rotate-180")} />
 														</button>
 													) : null}
-													<ResultNote note={entry.best.note} className="max-w-80" />
+													<ResultNote note={entry.best.note} className="max-w-80 wrap-anywhere" />
 												</div>
 											</div>
 										</TableCell>
@@ -157,9 +157,9 @@ export function BenchmarkLeaderboard({ rows, scale }: { rows: BoardRow[]; scale:
 									{open ? entry.others.map((other) => (
 										<TableRow key={other.id} className="bg-muted/30 hover:bg-muted/40">
 											<TableCell />
-											<TableCell className="pl-[2.875rem] text-sm text-muted-foreground">
-												<span className="flex items-center gap-2">{[other.effort ? effortLabel(other.effort) : null, other.harness, other.config].filter(Boolean).join(", ") || t("defaultConfiguration")}{other.selfReported ? <SelfReportedBadge /> : null}</span>
-												<ResultNote note={other.note} className="max-w-80" />
+											<TableCell className="text-sm text-muted-foreground max-sm:max-w-[50vw] max-sm:[overflow-wrap:anywhere] sm:pl-[2.875rem]">
+												<span className="flex flex-wrap items-center gap-2">{[other.effort ? effortLabel(other.effort) : null, other.harness, other.config].filter(Boolean).join(", ") || t("defaultConfiguration")}{other.selfReported ? <SelfReportedBadge /> : null}</span>
+												<ResultNote note={other.note} className="max-w-80 wrap-anywhere" />
 											</TableCell>
 											{cells(other)}
 										</TableRow>
