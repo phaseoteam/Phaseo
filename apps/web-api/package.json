@@ -21,7 +21,7 @@
     "fast-xml-parser": "^5.12.0",
     "hono": "^4.13.16",
     "js-yaml": "^4.2.0",
-    "resend": "^6.12.4",
+    "resend": "^6.42.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
