@@ -37,9 +37,10 @@ export function getServiceTierBadgeText(plan: string, providerLabel: string | nu
 		// The row already shows the price, so the tooltip only says how to ask for it.
 		return { label: backgroundWindow.label, tooltip: t("serviceTierBackgroundWindow", { window }) };
 	}
-	const visualPlan = normalizedPlan === "fast" ? "priority" : normalizedPlan;
+	const visualPlan = getServiceTierVisualPlan(normalizedPlan);
 	const genericLabel =
 		SERVICE_TIER_LABELS[normalizedPlan] ??
+		SERVICE_TIER_LABELS[visualPlan] ??
 		normalizedPlan.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 	const ownLabel = providerLabel?.trim() || null;
 	const label = ownLabel || genericLabel;
@@ -72,7 +73,7 @@ export function ServiceTierBadge({
 	const normalizedPlan = String(plan ?? "").trim().toLowerCase() || "standard";
 	if (normalizedPlan === "standard") return null;
 
-	const visualPlan = getServiceTierVisualPlan(normalizedPlan === "fast" ? "priority" : normalizedPlan);
+	const visualPlan = getServiceTierVisualPlan(normalizedPlan);
 	const tier = getTierFilterMeta(visualPlan);
 	const window = backgroundWindowLabel(normalizedPlan);
 	const backgroundWindow = window ? { label: tQuickstart("tierBackgroundWindow" as never, { window } as never) } : null;
