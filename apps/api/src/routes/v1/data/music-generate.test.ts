@@ -3,7 +3,7 @@ import { MusicGenerateSchema } from "@core/schemas";
 import { __musicGenerateTestUtils } from "./music-generate";
 
 describe("music-generate route helpers", () => {
-	it("accepts audio references for Lyria 4 and rejects them for other music models", () => {
+	it("validates audio reference structure before model routing", () => {
 		const lyria = MusicGenerateSchema.safeParse({
 			model: "google/lyria-4",
 			prompt: "Arrange this instrumental",
@@ -28,7 +28,7 @@ describe("music-generate route helpers", () => {
 
 		expect(lyria.success).toBe(true);
 		expect(audioOnly.success).toBe(true);
-		expect(other.success).toBe(false);
+		expect(other.success).toBe(true);
 		expect(missingAudio.success).toBe(false);
 		expect(duplicateSources.success).toBe(false);
 	});

@@ -2753,14 +2753,6 @@ export const MusicGenerateSchema = lazySchema(() => z.object({
     echo_upstream_request: z.boolean().optional(),
     debug: DebugOptionsSchema,
     beta: BetaOptionsSchema,
-}).superRefine((body, ctx) => {
-    if (body.input_audio && !["lyria-4", "google/lyria-4"].includes(body.model.toLowerCase())) {
-        ctx.addIssue({
-            code: "custom",
-            path: ["input_audio"],
-            message: "input_audio is only supported by google/lyria-4",
-        });
-    }
 }));
 export type MusicGenerateRequest = z.infer<typeof MusicGenerateSchema>;
 
