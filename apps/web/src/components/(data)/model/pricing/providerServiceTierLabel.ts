@@ -13,7 +13,10 @@ export function getProviderServiceTierLabel(
 	if (!labels || typeof labels !== "object") return null;
 	const normalizedPlan = String(plan ?? "").trim().toLowerCase();
 	if (!normalizedPlan) return null;
-	const aliases = normalizedPlan === "fast" ? ["fast", "priority"] : normalizedPlan === "priority" ? ["priority", "fast"] : [normalizedPlan];
+	const priorityAliases = ["priority", "fast", "highspeed", "high-speed"];
+	const aliases = priorityAliases.includes(normalizedPlan)
+		? [normalizedPlan, ...priorityAliases.filter((alias) => alias !== normalizedPlan)]
+		: [normalizedPlan];
 	for (const key of aliases) {
 		const value = labels[key];
 		if (typeof value === "string" && value.trim()) return value.trim();

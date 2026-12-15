@@ -50,11 +50,14 @@ export function isAsynchronousServiceTier(plan: string | null | undefined): bool
 }
 
 /**
- * Background windows reuse the Flex tier's colours and icon: they are OpenAI's replacement for
- * Flex on models without it, and a new colour would be a new visual style.
+ * Resolve aliases and specialized plans to their semantic tier for presentation.
+ * Background windows reuse Flex colours; Fast and Highspeed are Priority aliases.
  */
 export function getServiceTierVisualPlan(plan: string): string {
-	return isBackgroundWindowPlan(plan) ? "flex" : plan;
+	const normalizedPlan = String(plan ?? "").trim().toLowerCase();
+	if (isBackgroundWindowPlan(normalizedPlan)) return "flex";
+	if (["fast", "highspeed", "high-speed"].includes(normalizedPlan)) return "priority";
+	return normalizedPlan;
 }
 
 /** Validated windows; malformed entries are dropped and null is returned when none are left. */

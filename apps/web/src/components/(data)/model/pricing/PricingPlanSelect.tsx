@@ -41,7 +41,9 @@ export default function PricingPlanSelect({
 	const labelForPlan = (plan: string) => {
 		const providerLabel = getProviderServiceTierLabel(planLabels, plan);
 		if (providerLabel) return providerLabel;
-		switch (plan) {
+		const window = backgroundWindowLabel(plan);
+		if (window) return t("tierBackgroundWindow", { window });
+		switch (getServiceTierVisualPlan(plan)) {
 			case "standard":
 				return t("tierStandard");
 			case "free":
@@ -54,11 +56,8 @@ export default function PricingPlanSelect({
 				return t("tierFast");
 			case "ultrafast":
 				return t("tierUltrafast");
-			default: {
-				const window = backgroundWindowLabel(plan);
-				if (window) return t("tierBackgroundWindow", { window });
+			default:
 				return plan ? plan.charAt(0).toUpperCase() + plan.slice(1) : plan;
-			}
 		}
 	};
 	const renderPlanIcon = (plan: string, className: string) => {
@@ -101,7 +100,12 @@ export default function PricingPlanSelect({
 		}
 	};
 	const descriptionForPlan = (plan: string) => {
-		switch (plan) {
+		const hours = backgroundWindowHours(plan);
+		const percent = planDiscountPercents[plan];
+		if (hours != null && percent != null) {
+			return t("planDescriptionBackgroundWindow", { hours, percent });
+		}
+		switch (getServiceTierVisualPlan(plan)) {
 			case "free":
 				return t("planDescriptionFree");
 			case "batch":
@@ -114,14 +118,8 @@ export default function PricingPlanSelect({
 				return t("planDescriptionUltrafast");
 			case "standard":
 				return t("planDescriptionStandard");
-			default: {
-				const hours = backgroundWindowHours(plan);
-				const percent = planDiscountPercents[plan];
-				if (hours != null && percent != null) {
-					return t("planDescriptionBackgroundWindow", { hours, percent });
-				}
+			default:
 				return t("planDescriptionStandard");
-			}
 		}
 	};
 
