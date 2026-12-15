@@ -17612,6 +17612,7 @@ components:
           type: object
           additionalProperties: true
     MusicGenerateRequest:
+      description: Genera música con modelos de proveedor compatibles. Google Lyria 4 acepta instrucciones de texto y referencias de audio instrumental opcionales, y devuelve MP3 de forma predeterminada o WAV cuando format es wav. Usa el texto de la instrucción para orientar la duración. La edición en varias rondas y por pistas no está disponible.
       type: object
       required:
         - model
@@ -17631,6 +17632,28 @@ components:
             - wav
             - ogg
             - aac
+          description: Google Lyria 4 admite mp3 (predeterminado) y wav. Otros modelos pueden admitir un subconjunto distinto.
+        input_audio:
+          type: object
+          description: Referencia opcional de audio instrumental para google/lyria-4. Proporciona datos en base64 (o una URL de datos de audio) o una URL de acceso público. Otros proveedores no aceptan este campo.
+          properties:
+            data:
+              type: string
+              description: Audio codificado en base64 o una URL de datos de audio/* codificada en base64.
+            url:
+              type: string
+              format: uri
+              description: URL de una referencia de audio instrumental.
+            format:
+              type: string
+              enum:
+                - wav
+                - mp3
+                - flac
+                - m4a
+                - ogg
+              default: wav
+          additionalProperties: false
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
         suno:
@@ -17733,6 +17756,9 @@ components:
           format: uri
         audio_base64:
           type: string
+        audio_mime_type:
+          type: string
+          description: Tipo MIME del audio generado, cuando lo proporciona el proveedor.
         result:
           description: Metadatos del resultado del proveedor normalizados por Phaseo.
         output:
@@ -28840,6 +28866,7 @@ components:
         - google/imagen-4.0-preview
         - google/lyria-3-clip-preview
         - google/lyria-3-pro-preview
+        - google/lyria-4
         - google/veo-3.1
         - google/veo-3.1-fast
         - google/veo-3.1-fast-preview

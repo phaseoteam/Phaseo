@@ -6082,6 +6082,9 @@ public sealed class MusicGenerateRequest
 	[JsonPropertyName("format")]
 	public string? Format { get; set; }
 
+	[JsonPropertyName("input_audio")]
+	public Dictionary<string, object>? InputAudio { get; set; }
+
 	[JsonPropertyName("model")]
 	public string Model { get; set; }
 
@@ -6103,6 +6106,9 @@ public sealed class MusicGenerateResponse
 {
 	[JsonPropertyName("audio_base64")]
 	public string? AudioBase64 { get; set; }
+
+	[JsonPropertyName("audio_mime_type")]
+	public string? AudioMimeType { get; set; }
 
 	[JsonPropertyName("audio_url")]
 	public string? AudioUrl { get; set; }

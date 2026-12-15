@@ -17612,6 +17612,7 @@ components:
           type: object
           additionalProperties: true
     MusicGenerateRequest:
+      description: أنشئ الموسيقى باستخدام نماذج المزوّدين المدعومة. يقبل Google Lyria 4 المطالبات النصية ومراجع الصوت الآلي الاختيارية، ويعيد MP3 افتراضيًا أو WAV عند ضبط format على wav. حدّد مدة الأغنية في نص المطالبة. لا تتوفر تعديلات متعددة الجولات أو تعديلات المسارات المنفردة.
       type: object
       required:
         - model
@@ -17631,6 +17632,28 @@ components:
             - wav
             - ogg
             - aac
+          description: يدعم Google Lyria 4 تنسيقي mp3 (الافتراضي) وwav. قد تدعم النماذج الأخرى مجموعة مختلفة من التنسيقات.
+        input_audio:
+          type: object
+          description: مرجع صوت آلي اختياري لـ google/lyria-4. قدّم بيانات base64 (أو عنوان URL لبيانات صوتية) أو عنوان URL متاحًا للعامة. لا يقبل المزوّدون الآخرون هذا الحقل.
+          properties:
+            data:
+              type: string
+              description: صوت بترميز base64 أو عنوان URL لبيانات audio/* بترميز base64.
+            url:
+              type: string
+              format: uri
+              description: عنوان URL لمرجع صوت آلي.
+            format:
+              type: string
+              enum:
+                - wav
+                - mp3
+                - flac
+                - m4a
+                - ogg
+              default: wav
+          additionalProperties: false
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
         suno:
@@ -17733,6 +17756,9 @@ components:
           format: uri
         audio_base64:
           type: string
+        audio_mime_type:
+          type: string
+          description: نوع MIME للصوت المُنشأ عند توفيره من المزوّد.
         result:
           description: بيانات وصفية لنتيجة المزوّد بعد توحيدها بواسطة Phaseo.
         output:
@@ -28840,6 +28866,7 @@ components:
         - google/imagen-4.0-preview
         - google/lyria-3-clip-preview
         - google/lyria-3-pro-preview
+        - google/lyria-4
         - google/veo-3.1
         - google/veo-3.1-fast
         - google/veo-3.1-fast-preview

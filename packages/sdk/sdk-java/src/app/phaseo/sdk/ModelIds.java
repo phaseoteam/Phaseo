@@ -387,6 +387,9 @@ public final class ModelIds {
     /** Model ID: <code>deepseek/deepseek-v4-pro-0813</code>. Model page: https://phaseo.app/models/deepseek/deepseek-v4-pro-0813 */
     public static final String DEEPSEEK_DEEPSEEK_V4_PRO_0813 = "deepseek/deepseek-v4-pro-0813";
 
+    /** Model ID: <code>deepseek/deepseek-v4.1-flash-1017</code>. Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-1017 */
+    public static final String DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017 = "deepseek/deepseek-v4.1-flash-1017";
+
     /** Model ID: <code>deepseek/deepseek-v4.1-flash-beta</code>. Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-beta */
     public static final String DEEPSEEK_DEEPSEEK_V4_1_FLASH_BETA = "deepseek/deepseek-v4.1-flash-beta";
 
@@ -539,6 +542,9 @@ public final class ModelIds {
 
     /** Model ID: <code>google/lyria-3-pro-preview</code>. Model page: https://phaseo.app/models/google/lyria-3-pro-preview */
     public static final String GOOGLE_LYRIA_3_PRO_PREVIEW = "google/lyria-3-pro-preview";
+
+    /** Model ID: <code>google/lyria-4</code>. Model page: https://phaseo.app/models/google/lyria-4 */
+    public static final String GOOGLE_LYRIA_4 = "google/lyria-4";
 
     /** Model ID: <code>google/veo-3.1</code>. Model page: https://phaseo.app/models/google/veo-3.1 */
     public static final String GOOGLE_VEO_3_1 = "google/veo-3.1";

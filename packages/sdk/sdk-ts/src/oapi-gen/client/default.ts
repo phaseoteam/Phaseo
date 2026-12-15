@@ -10841,6 +10841,11 @@ export type GenerateMusicParams = {
       with_timestamps?: boolean;
     };
     format?: "mp3" | "wav" | "ogg" | "aac";
+    input_audio?: {
+      data?: string;
+      format?: "wav" | "mp3" | "flac" | "m4a" | "ogg";
+      url?: string;
+    };
     model: string;
     models?: string[];
     prompt?: string;
@@ -10909,6 +10914,7 @@ export async function generateMusic(
   args: GenerateMusicParams = {},
 ): Promise<{
   audio_base64?: string;
+  audio_mime_type?: string;
   audio_url?: string;
   id: string;
   model: string;
@@ -10929,6 +10935,7 @@ export async function generateMusic(
   const resolvedPath = "/music/generate";
   return client.request<{
     audio_base64?: string;
+    audio_mime_type?: string;
     audio_url?: string;
     id: string;
     model: string;
@@ -10979,6 +10986,11 @@ export type GenerateMusicAliasParams = {
       with_timestamps?: boolean;
     };
     format?: "mp3" | "wav" | "ogg" | "aac";
+    input_audio?: {
+      data?: string;
+      format?: "wav" | "mp3" | "flac" | "m4a" | "ogg";
+      url?: string;
+    };
     model: string;
     models?: string[];
     prompt?: string;
@@ -11047,6 +11059,7 @@ export async function generateMusicAlias(
   args: GenerateMusicAliasParams = {},
 ): Promise<{
   audio_base64?: string;
+  audio_mime_type?: string;
   audio_url?: string;
   id: string;
   model: string;
@@ -11067,6 +11080,7 @@ export async function generateMusicAlias(
   const resolvedPath = "/music/generations";
   return client.request<{
     audio_base64?: string;
+    audio_mime_type?: string;
     audio_url?: string;
     id: string;
     model: string;
@@ -12720,6 +12734,7 @@ export async function getMusicGeneration(
   args: GetMusicGenerationParams,
 ): Promise<{
   audio_base64?: string;
+  audio_mime_type?: string;
   audio_url?: string;
   id: string;
   model: string;
@@ -12742,6 +12757,7 @@ export async function getMusicGeneration(
   const resolvedPath = `/music/generate/${encodeURIComponent(String(path["music_id"]))}`;
   return client.request<{
     audio_base64?: string;
+    audio_mime_type?: string;
     audio_url?: string;
     id: string;
     model: string;
@@ -12783,6 +12799,7 @@ export async function getMusicGenerationAlias(
   args: GetMusicGenerationAliasParams,
 ): Promise<{
   audio_base64?: string;
+  audio_mime_type?: string;
   audio_url?: string;
   id: string;
   model: string;
@@ -12805,6 +12822,7 @@ export async function getMusicGenerationAlias(
   const resolvedPath = `/music/generations/${encodeURIComponent(String(path["music_id"]))}`;
   return client.request<{
     audio_base64?: string;
+    audio_mime_type?: string;
     audio_url?: string;
     id: string;
     model: string;

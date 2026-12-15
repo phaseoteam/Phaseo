@@ -2543,6 +2543,7 @@ public final class Models {
 		public Boolean echo_upstream_request;
 		public Object elevenlabs;
 		public Object format;
+		public Object input_audio;
 		public String model;
 		public java.util.List<String> models;
 		public String prompt;
@@ -2552,6 +2553,7 @@ public final class Models {
 
 	public static class MusicGenerateResponse {
 		public String audio_base64;
+		public String audio_mime_type;
 		public String audio_url;
 		public String id;
 		public String model;

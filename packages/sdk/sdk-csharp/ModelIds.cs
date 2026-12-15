@@ -262,6 +262,8 @@ namespace PhaseoSdk
         public const string DeepseekDeepseekV4Pro = "deepseek/deepseek-v4-pro";
         /// <summary>Model ID: <c>deepseek/deepseek-v4-pro-0813</c>. Model page: https://phaseo.app/models/deepseek/deepseek-v4-pro-0813</summary>
         public const string DeepseekDeepseekV4Pro0813 = "deepseek/deepseek-v4-pro-0813";
+        /// <summary>Model ID: <c>deepseek/deepseek-v4.1-flash-1017</c>. Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-1017</summary>
+        public const string DeepseekDeepseekV41Flash1017 = "deepseek/deepseek-v4.1-flash-1017";
         /// <summary>Model ID: <c>deepseek/deepseek-v4.1-flash-beta</c>. Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-beta</summary>
         public const string DeepseekDeepseekV41FlashBeta = "deepseek/deepseek-v4.1-flash-beta";
         /// <summary>Model ID: <c>deepseek/deepseek-v4.1-flash-preview</c>. Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-preview</summary>
@@ -364,6 +366,8 @@ namespace PhaseoSdk
         public const string GoogleLyria3ClipPreview = "google/lyria-3-clip-preview";
         /// <summary>Model ID: <c>google/lyria-3-pro-preview</c>. Model page: https://phaseo.app/models/google/lyria-3-pro-preview</summary>
         public const string GoogleLyria3ProPreview = "google/lyria-3-pro-preview";
+        /// <summary>Model ID: <c>google/lyria-4</c>. Model page: https://phaseo.app/models/google/lyria-4</summary>
+        public const string GoogleLyria4 = "google/lyria-4";
         /// <summary>Model ID: <c>google/veo-3.1</c>. Model page: https://phaseo.app/models/google/veo-3.1</summary>
         public const string GoogleVeo31 = "google/veo-3.1";
         /// <summary>Model ID: <c>google/veo-3.1-fast</c>. Model page: https://phaseo.app/models/google/veo-3.1-fast</summary>

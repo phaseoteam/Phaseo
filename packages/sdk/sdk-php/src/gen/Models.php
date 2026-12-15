@@ -4439,6 +4439,8 @@ class MusicGenerateRequest
 	public $elevenlabs;
 	/** @var string|null */
 	public $format;
+	/** @var array<string, mixed>|null */
+	public $input_audio;
 	/** @var string */
 	public $model;
 	/** @var array|null */
@@ -4455,6 +4457,8 @@ class MusicGenerateResponse
 {
 	/** @var string|null */
 	public $audio_base64;
+	/** @var string|null */
+	public $audio_mime_type;
 	/** @var string|null */
 	public $audio_url;
 	/** @var string */

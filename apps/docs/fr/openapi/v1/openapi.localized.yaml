@@ -17612,6 +17612,7 @@ components:
           type: object
           additionalProperties: true
     MusicGenerateRequest:
+      description: Générez de la musique avec les modèles fournisseurs pris en charge. Google Lyria 4 accepte des invites textuelles et des références audio instrumentales facultatives, et renvoie du MP3 par défaut ou du WAV lorsque format vaut wav. Guidez la durée avec le texte de l’invite. La retouche en plusieurs tours et l’édition des pistes séparées ne sont pas exposées.
       type: object
       required:
         - model
@@ -17631,6 +17632,28 @@ components:
             - wav
             - ogg
             - aac
+          description: Google Lyria 4 prend en charge mp3 (par défaut) et wav. D’autres modèles peuvent prendre en charge un sous-ensemble différent.
+        input_audio:
+          type: object
+          description: Référence audio instrumentale facultative pour google/lyria-4. Fournissez des données en base64 (ou une URL de données audio) ou une URL accessible publiquement. Les autres fournisseurs n’acceptent pas ce champ.
+          properties:
+            data:
+              type: string
+              description: Audio encodé en base64 ou URL de données audio/* encodée en base64.
+            url:
+              type: string
+              format: uri
+              description: URL d’une référence audio instrumentale.
+            format:
+              type: string
+              enum:
+                - wav
+                - mp3
+                - flac
+                - m4a
+                - ogg
+              default: wav
+          additionalProperties: false
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
         suno:
@@ -17733,6 +17756,9 @@ components:
           format: uri
         audio_base64:
           type: string
+        audio_mime_type:
+          type: string
+          description: Type MIME de l’audio généré, lorsqu’il est fourni par le fournisseur.
         result:
           description: Métadonnées du résultat fournisseur normalisées par Phaseo.
         output:
@@ -28840,6 +28866,7 @@ components:
         - google/imagen-4.0-preview
         - google/lyria-3-clip-preview
         - google/lyria-3-pro-preview
+        - google/lyria-4
         - google/veo-3.1
         - google/veo-3.1-fast
         - google/veo-3.1-fast-preview

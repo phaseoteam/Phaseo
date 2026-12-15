@@ -3583,6 +3583,8 @@ module Phaseo
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] format
     #   @return [String, nil]
+    # @!attribute [rw] input_audio
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] model
     #   @return [String]
     # @!attribute [rw] models
@@ -3593,8 +3595,10 @@ module Phaseo
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] suno
     #   @return [Hash{String => Object}, nil]
-    MusicGenerateRequest = Struct.new(:debug, :duration, :echo_upstream_request, :elevenlabs, :format, :model, :models, :prompt, :provider, :suno, keyword_init: true)
+    MusicGenerateRequest = Struct.new(:debug, :duration, :echo_upstream_request, :elevenlabs, :format, :input_audio, :model, :models, :prompt, :provider, :suno, keyword_init: true)
     # @!attribute [rw] audio_base64
+    #   @return [String, nil]
+    # @!attribute [rw] audio_mime_type
     #   @return [String, nil]
     # @!attribute [rw] audio_url
     #   @return [String, nil]
@@ -3616,7 +3620,7 @@ module Phaseo
     #   @return [String]
     # @!attribute [rw] usage
     #   @return [Hash{String => Object}, nil]
-    MusicGenerateResponse = Struct.new(:audio_base64, :audio_url, :id, :model, :nativeResponseId, :object, :output, :provider, :result, :status, :usage, keyword_init: true)
+    MusicGenerateResponse = Struct.new(:audio_base64, :audio_mime_type, :audio_url, :id, :model, :nativeResponseId, :object, :output, :provider, :result, :status, :usage, keyword_init: true)
     # @!attribute [rw] created_at
     #   @return [String, nil]
     # @!attribute [rw] decided_at

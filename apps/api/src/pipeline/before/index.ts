@@ -57,6 +57,7 @@ import {
 } from "../requestRouting";
 import { fetchWorkspacePolicy, applyWorkspacePolicy, providerPermittedByPolicy } from "./workspacePolicy";
 import { normalizeSvgAuthorModel, resolveSvgAuthor } from "@providers/openai/endpoints/images-svg";
+import { validateMusicRequestFeatures } from "./musicRequestValidation";
 import {
     findModelSuccessor,
     findWorkspaceModelSuccessor,
@@ -1387,6 +1388,30 @@ async function runBeforeRequest(
         };
     }
     mergedBody = providerQualifiedConstraint.body;
+
+    if (endpoint === "music.generate") {
+        const effectiveModel = resolvedModel || mergedBody?.model || model;
+        const musicFeatureIssue = validateMusicRequestFeatures(effectiveModel, mergedBody);
+        if (musicFeatureIssue) {
+            return {
+                ok: false,
+                response: err("validation_error", {
+                    reason: "unsupported_music_request_feature",
+                    description: musicFeatureIssue.message,
+                    error_type: "user",
+                    error_origin: "user",
+                    details: [{
+                        message: musicFeatureIssue.message,
+                        path: [musicFeatureIssue.field],
+                        keyword: "unsupported_music_request_feature",
+                        params: { model: effectiveModel },
+                    }],
+                    request_id: requestId,
+                    workspace_id: workspaceId,
+                }),
+            };
+        }
+    }
 
     const providerQualifiedCandidates =
         filterProviderQualifiedModelCandidates(

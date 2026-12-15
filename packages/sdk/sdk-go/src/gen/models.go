@@ -3098,6 +3098,7 @@ const (
 	KnownModelIdGoogleImagen40Preview KnownModelId = "google/imagen-4.0-preview"
 	KnownModelIdGoogleLyria3ClipPreview KnownModelId = "google/lyria-3-clip-preview"
 	KnownModelIdGoogleLyria3ProPreview KnownModelId = "google/lyria-3-pro-preview"
+	KnownModelIdGoogleLyria4 KnownModelId = "google/lyria-4"
 	KnownModelIdGoogleVeo31 KnownModelId = "google/veo-3.1"
 	KnownModelIdGoogleVeo31Fast KnownModelId = "google/veo-3.1-fast"
 	KnownModelIdGoogleVeo31FastPreview KnownModelId = "google/veo-3.1-fast-preview"
@@ -3947,6 +3948,7 @@ type MusicGenerateRequest struct {
 	EchoUpstreamRequest *bool `json:"echo_upstream_request,omitempty"`
 	Elevenlabs *map[string]interface{} `json:"elevenlabs,omitempty"`
 	Format *string `json:"format,omitempty"`
+	InputAudio *map[string]interface{} `json:"input_audio,omitempty"`
 	Model string `json:"model"`
 	Models *[]string `json:"models,omitempty"`
 	Prompt *string `json:"prompt,omitempty"`
@@ -3956,6 +3958,7 @@ type MusicGenerateRequest struct {
 
 type MusicGenerateResponse struct {
 	AudioBase64 *string `json:"audio_base64,omitempty"`
+	AudioMimeType *string `json:"audio_mime_type,omitempty"`
 	AudioUrl *string `json:"audio_url,omitempty"`
 	Id string `json:"id"`
 	Model string `json:"model"`

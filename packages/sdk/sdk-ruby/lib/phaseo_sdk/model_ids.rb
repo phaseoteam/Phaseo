@@ -379,6 +379,9 @@ module PhaseoSdk
     # Model ID: deepseek/deepseek-v4-pro-0813
     # Model page: https://phaseo.app/models/deepseek/deepseek-v4-pro-0813
     DEEPSEEK_DEEPSEEK_V4_PRO_0813 = "deepseek/deepseek-v4-pro-0813"
+    # Model ID: deepseek/deepseek-v4.1-flash-1017
+    # Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-1017
+    DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017 = "deepseek/deepseek-v4.1-flash-1017"
     # Model ID: deepseek/deepseek-v4.1-flash-beta
     # Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-beta
     DEEPSEEK_DEEPSEEK_V4_1_FLASH_BETA = "deepseek/deepseek-v4.1-flash-beta"
@@ -532,6 +535,9 @@ module PhaseoSdk
     # Model ID: google/lyria-3-pro-preview
     # Model page: https://phaseo.app/models/google/lyria-3-pro-preview
     GOOGLE_LYRIA_3_PRO_PREVIEW = "google/lyria-3-pro-preview"
+    # Model ID: google/lyria-4
+    # Model page: https://phaseo.app/models/google/lyria-4
+    GOOGLE_LYRIA_4 = "google/lyria-4"
     # Model ID: google/veo-3.1
     # Model page: https://phaseo.app/models/google/veo-3.1
     GOOGLE_VEO_3_1 = "google/veo-3.1"
@@ -2176,6 +2182,7 @@ module PhaseoSdk
     ModelIds::DEEPSEEK_DEEPSEEK_V4_FLASH_VISION_EXP,
     ModelIds::DEEPSEEK_DEEPSEEK_V4_PRO,
     ModelIds::DEEPSEEK_DEEPSEEK_V4_PRO_0813,
+    ModelIds::DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017,
     ModelIds::DEEPSEEK_DEEPSEEK_V4_1_FLASH_BETA,
     ModelIds::DEEPSEEK_DEEPSEEK_V4_1_FLASH_PREVIEW,
     ModelIds::EARLY_ACCESS_EA_29B_A4B,
@@ -2227,6 +2234,7 @@ module PhaseoSdk
     ModelIds::GOOGLE_IMAGEN_4_0_PREVIEW,
     ModelIds::GOOGLE_LYRIA_3_CLIP_PREVIEW,
     ModelIds::GOOGLE_LYRIA_3_PRO_PREVIEW,
+    ModelIds::GOOGLE_LYRIA_4,
     ModelIds::GOOGLE_VEO_3_1,
     ModelIds::GOOGLE_VEO_3_1_FAST,
     ModelIds::GOOGLE_VEO_3_1_FAST_PREVIEW,

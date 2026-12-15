@@ -338,6 +338,7 @@ export function decodeNonTextRequest(endpoint: NonTextEndpoint, body: any): NonT
 				prompt: body?.prompt,
 				duration: body?.duration,
 				format: body?.format,
+				inputAudio: body?.input_audio,
 				vendor: {
 					suno: body?.suno,
 					elevenlabs: body?.elevenlabs,
@@ -467,6 +468,7 @@ export function encodeNonTextResponse(
 				nativeResponseId: music.nativeId ?? null,
 				...(music.audioUrl ? { audio_url: music.audioUrl } : {}),
 				...(music.audioBase64 ? { audio_base64: music.audioBase64 } : {}),
+				...(music.audioMimeType ? { audio_mime_type: music.audioMimeType } : {}),
 				...(music.result != null ? { result: music.result } : {}),
 				...(usage ? { usage } : {}),
 			};
@@ -513,6 +515,7 @@ async function persistMusicResponse(
 		status: response.status ?? "completed",
 		nativeResponseId: response.nativeId ?? null,
 		audioBase64: response.audioBase64 ?? null,
+		audioMimeType: response.audioMimeType ?? null,
 		output,
 		result: result ?? null,
 		rawResponse: rawResponse ?? null,

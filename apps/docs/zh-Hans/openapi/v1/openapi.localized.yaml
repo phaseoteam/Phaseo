@@ -17612,6 +17612,7 @@ components:
           type: object
           additionalProperties: true
     MusicGenerateRequest:
+      description: 使用受支持的提供商模型生成音乐。Google Lyria 4 接受文本提示和可选的器乐音频参考，默认返回 MP3；format 为 wav 时返回 WAV。请在提示中指定歌曲时长。目前不支持多轮编辑和分轨编辑。
       type: object
       required:
         - model
@@ -17631,6 +17632,28 @@ components:
             - wav
             - ogg
             - aac
+          description: Google Lyria 4 支持 mp3（默认）和 wav。其他模型支持的格式可能不同。
+        input_audio:
+          type: object
+          description: google/lyria-4 的可选器乐音频参考。请提供 base64 数据（或音频数据 URL）或可公开访问的 URL。其他提供商不接受此字段。
+          properties:
+            data:
+              type: string
+              description: base64 编码的音频或 audio/* base64 数据 URL。
+            url:
+              type: string
+              format: uri
+              description: 器乐音频参考的 URL。
+            format:
+              type: string
+              enum:
+                - wav
+                - mp3
+                - flac
+                - m4a
+                - ogg
+              default: wav
+          additionalProperties: false
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
         suno:
@@ -17733,6 +17756,9 @@ components:
           format: uri
         audio_base64:
           type: string
+        audio_mime_type:
+          type: string
+          description: 提供商返回时，表示生成音频的 MIME 类型。
         result:
           description: 由 Phaseo 标准化的提供商结果元数据。
         output:
@@ -28840,6 +28866,7 @@ components:
         - google/imagen-4.0-preview
         - google/lyria-3-clip-preview
         - google/lyria-3-pro-preview
+        - google/lyria-4
         - google/veo-3.1
         - google/veo-3.1-fast
         - google/veo-3.1-fast-preview

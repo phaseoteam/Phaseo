@@ -17612,6 +17612,7 @@ components:
           type: object
           additionalProperties: true
     MusicGenerateRequest:
+      description: 対応するプロバイダーモデルで音楽を生成します。Google Lyria 4 はテキストプロンプトと任意のインストゥルメンタル音声参照を受け付け、既定では MP3、format が wav の場合は WAV を返します。曲の長さはプロンプトで指定してください。複数ターンの編集とステム編集には対応していません。
       type: object
       required:
         - model
@@ -17631,6 +17632,28 @@ components:
             - wav
             - ogg
             - aac
+          description: Google Lyria 4 は mp3（既定）と wav に対応しています。他のモデルでは対応形式が異なる場合があります。
+        input_audio:
+          type: object
+          description: google/lyria-4 用の任意のインストゥルメンタル音声参照です。Base64 データ（または音声データ URL）か、公開アクセス可能な URL を指定します。他のプロバイダーはこのフィールドに対応していません。
+          properties:
+            data:
+              type: string
+              description: Base64 エンコードされた音声、または audio/* の Base64 データ URL です。
+            url:
+              type: string
+              format: uri
+              description: インストゥルメンタル音声参照の URL です。
+            format:
+              type: string
+              enum:
+                - wav
+                - mp3
+                - flac
+                - m4a
+                - ogg
+              default: wav
+          additionalProperties: false
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
         suno:
@@ -17733,6 +17756,9 @@ components:
           format: uri
         audio_base64:
           type: string
+        audio_mime_type:
+          type: string
+          description: プロバイダーから提供される場合の、生成音声の MIME タイプです。
         result:
           description: Phaseo によって正規化されたプロバイダー結果のメタデータです。
         output:
@@ -28840,6 +28866,7 @@ components:
         - google/imagen-4.0-preview
         - google/lyria-3-clip-preview
         - google/lyria-3-pro-preview
+        - google/lyria-4
         - google/veo-3.1
         - google/veo-3.1-fast
         - google/veo-3.1-fast-preview

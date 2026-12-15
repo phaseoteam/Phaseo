@@ -17612,6 +17612,7 @@ components:
           type: object
           additionalProperties: true
     MusicGenerateRequest:
+      description: Gere música com os modelos de provedor compatíveis. O Google Lyria 4 aceita prompts de texto e referências opcionais de áudio instrumental, e retorna MP3 por padrão ou WAV quando format é wav. Use o texto do prompt para orientar a duração. Edição em várias etapas e edição de stems não estão disponíveis.
       type: object
       required:
         - model
@@ -17631,6 +17632,28 @@ components:
             - wav
             - ogg
             - aac
+          description: O Google Lyria 4 oferece suporte a mp3 (padrão) e wav. Outros modelos podem oferecer suporte a um subconjunto diferente.
+        input_audio:
+          type: object
+          description: Referência opcional de áudio instrumental para google/lyria-4. Forneça dados em base64 (ou uma URL de dados de áudio) ou uma URL acessível publicamente. Outros provedores não aceitam este campo.
+          properties:
+            data:
+              type: string
+              description: Áudio codificado em base64 ou uma URL de dados audio/* codificada em base64.
+            url:
+              type: string
+              format: uri
+              description: URL de uma referência de áudio instrumental.
+            format:
+              type: string
+              enum:
+                - wav
+                - mp3
+                - flac
+                - m4a
+                - ogg
+              default: wav
+          additionalProperties: false
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
         suno:
@@ -17733,6 +17756,9 @@ components:
           format: uri
         audio_base64:
           type: string
+        audio_mime_type:
+          type: string
+          description: Tipo MIME do áudio gerado, quando fornecido pelo provedor.
         result:
           description: Metadados do resultado do provedor normalizados pelo Phaseo.
         output:
@@ -28840,6 +28866,7 @@ components:
         - google/imagen-4.0-preview
         - google/lyria-3-clip-preview
         - google/lyria-3-pro-preview
+        - google/lyria-4
         - google/veo-3.1
         - google/veo-3.1-fast
         - google/veo-3.1-fast-preview
