@@ -17612,6 +17612,7 @@ components:
           type: object
           additionalProperties: true
     MusicGenerateRequest:
+      description: समर्थित प्रदाता मॉडल से संगीत बनाएं। Google Lyria 4 टेक्स्ट प्रॉम्प्ट और वैकल्पिक वाद्य ऑडियो संदर्भ स्वीकार करता है और डिफ़ॉल्ट रूप से MP3 देता है; format को wav करने पर WAV देता है। अवधि तय करने के लिए प्रॉम्प्ट में निर्देश दें। कई चरणों में संपादन और stem संपादन उपलब्ध नहीं हैं।
       type: object
       required:
         - model
@@ -17631,6 +17632,28 @@ components:
             - wav
             - ogg
             - aac
+          description: Google Lyria 4 mp3 (डिफ़ॉल्ट) और wav का समर्थन करता है। अन्य मॉडल अलग-अलग प्रारूपों का समर्थन कर सकते हैं।
+        input_audio:
+          type: object
+          description: google/lyria-4 के लिए वैकल्पिक वाद्य ऑडियो संदर्भ। base64 डेटा (या ऑडियो डेटा URL) या सार्वजनिक रूप से उपलब्ध URL दें। अन्य प्रदाता इस फ़ील्ड को स्वीकार नहीं करते।
+          properties:
+            data:
+              type: string
+              description: base64-एन्कोड किया गया ऑडियो या audio/* की base64 डेटा URL।
+            url:
+              type: string
+              format: uri
+              description: वाद्य ऑडियो संदर्भ का URL।
+            format:
+              type: string
+              enum:
+                - wav
+                - mp3
+                - flac
+                - m4a
+                - ogg
+              default: wav
+          additionalProperties: false
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
         suno:
@@ -17733,6 +17756,9 @@ components:
           format: uri
         audio_base64:
           type: string
+        audio_mime_type:
+          type: string
+          description: जनरेट किए गए ऑडियो का MIME प्रकार, यदि प्रदाता इसे देता है।
         result:
           description: Phaseo द्वारा सामान्यीकृत प्रदाता परिणाम मेटाडेटा।
         output:
@@ -28840,6 +28866,7 @@ components:
         - google/imagen-4.0-preview
         - google/lyria-3-clip-preview
         - google/lyria-3-pro-preview
+        - google/lyria-4
         - google/veo-3.1
         - google/veo-3.1-fast
         - google/veo-3.1-fast-preview

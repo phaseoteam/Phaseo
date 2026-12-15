@@ -2698,6 +2698,13 @@ export const MusicGenerateSchema = lazySchema(() => z.object({
     prompt: z.string().optional(),
     duration: z.number().int().positive().optional(),
     format: z.enum(["mp3", "wav", "ogg", "aac"]).optional(),
+    input_audio: z.object({
+        data: z.string().min(1).optional(),
+        url: z.string().url().optional(),
+        format: z.enum(["wav", "mp3", "flac", "m4a", "ogg"]).optional(),
+    }).strict().refine((audio) => Boolean(audio.data) !== Boolean(audio.url), {
+        message: "input_audio requires exactly one of data or url",
+    }).optional(),
     provider: ProviderRoutingSchema,
     routing: ProviderRoutingSchema,
     suno: z.object({
@@ -2746,6 +2753,14 @@ export const MusicGenerateSchema = lazySchema(() => z.object({
     echo_upstream_request: z.boolean().optional(),
     debug: DebugOptionsSchema,
     beta: BetaOptionsSchema,
+}).superRefine((body, ctx) => {
+    if (body.input_audio && !["lyria-4", "google/lyria-4"].includes(body.model.toLowerCase())) {
+        ctx.addIssue({
+            code: "custom",
+            path: ["input_audio"],
+            message: "input_audio is only supported by google/lyria-4",
+        });
+    }
 }));
 export type MusicGenerateRequest = z.infer<typeof MusicGenerateSchema>;
 

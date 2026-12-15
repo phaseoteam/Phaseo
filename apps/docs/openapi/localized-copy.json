@@ -193,6 +193,58 @@
 					"ar": "عناصر تحكم تصحيح أخطاء البوابة. لا تُمرر هذه العلامات إلى المزوّد مطلقًا."
 				}
 			},
+			"MusicGenerateRequest": {
+				"/description": {
+					"es": "Genera música con modelos de proveedor compatibles. Google Lyria 4 acepta instrucciones de texto y referencias de audio instrumental opcionales, y devuelve MP3 de forma predeterminada o WAV cuando format es wav. Usa el texto de la instrucción para orientar la duración. La edición en varias rondas y por pistas no está disponible.",
+					"fr": "Générez de la musique avec les modèles fournisseurs pris en charge. Google Lyria 4 accepte des invites textuelles et des références audio instrumentales facultatives, et renvoie du MP3 par défaut ou du WAV lorsque format vaut wav. Guidez la durée avec le texte de l’invite. La retouche en plusieurs tours et l’édition des pistes séparées ne sont pas exposées.",
+					"de": "Erzeugen Sie Musik mit unterstützten Anbietermodellen. Google Lyria 4 akzeptiert Textprompts und optionale instrumentale Audioreferenzen und gibt standardmäßig MP3 oder bei format=wav WAV aus. Steuern Sie die Songlänge über den Prompttext. Mehrstufige Bearbeitung und Stem-Bearbeitung werden nicht angeboten.",
+					"pt-BR": "Gere música com os modelos de provedor compatíveis. O Google Lyria 4 aceita prompts de texto e referências opcionais de áudio instrumental, e retorna MP3 por padrão ou WAV quando format é wav. Use o texto do prompt para orientar a duração. Edição em várias etapas e edição de stems não estão disponíveis.",
+					"hi": "समर्थित प्रदाता मॉडल से संगीत बनाएं। Google Lyria 4 टेक्स्ट प्रॉम्प्ट और वैकल्पिक वाद्य ऑडियो संदर्भ स्वीकार करता है और डिफ़ॉल्ट रूप से MP3 देता है; format को wav करने पर WAV देता है। अवधि तय करने के लिए प्रॉम्प्ट में निर्देश दें। कई चरणों में संपादन और stem संपादन उपलब्ध नहीं हैं।",
+					"ja": "対応するプロバイダーモデルで音楽を生成します。Google Lyria 4 はテキストプロンプトと任意のインストゥルメンタル音声参照を受け付け、既定では MP3、format が wav の場合は WAV を返します。曲の長さはプロンプトで指定してください。複数ターンの編集とステム編集には対応していません。",
+					"zh-Hans": "使用受支持的提供商模型生成音乐。Google Lyria 4 接受文本提示和可选的器乐音频参考，默认返回 MP3；format 为 wav 时返回 WAV。请在提示中指定歌曲时长。目前不支持多轮编辑和分轨编辑。",
+					"ar": "أنشئ الموسيقى باستخدام نماذج المزوّدين المدعومة. يقبل Google Lyria 4 المطالبات النصية ومراجع الصوت الآلي الاختيارية، ويعيد MP3 افتراضيًا أو WAV عند ضبط format على wav. حدّد مدة الأغنية في نص المطالبة. لا تتوفر تعديلات متعددة الجولات أو تعديلات المسارات المنفردة."
+				},
+				"/properties/format/description": {
+					"es": "Google Lyria 4 admite mp3 (predeterminado) y wav. Otros modelos pueden admitir un subconjunto distinto.",
+					"fr": "Google Lyria 4 prend en charge mp3 (par défaut) et wav. D’autres modèles peuvent prendre en charge un sous-ensemble différent.",
+					"de": "Google Lyria 4 unterstützt mp3 (Standard) und wav. Andere Modelle unterstützen möglicherweise eine andere Teilmenge.",
+					"pt-BR": "O Google Lyria 4 oferece suporte a mp3 (padrão) e wav. Outros modelos podem oferecer suporte a um subconjunto diferente.",
+					"hi": "Google Lyria 4 mp3 (डिफ़ॉल्ट) और wav का समर्थन करता है। अन्य मॉडल अलग-अलग प्रारूपों का समर्थन कर सकते हैं।",
+					"ja": "Google Lyria 4 は mp3（既定）と wav に対応しています。他のモデルでは対応形式が異なる場合があります。",
+					"zh-Hans": "Google Lyria 4 支持 mp3（默认）和 wav。其他模型支持的格式可能不同。",
+					"ar": "يدعم Google Lyria 4 تنسيقي mp3 (الافتراضي) وwav. قد تدعم النماذج الأخرى مجموعة مختلفة من التنسيقات."
+				},
+				"/properties/input_audio/description": {
+					"es": "Referencia opcional de audio instrumental para google/lyria-4. Proporciona datos en base64 (o una URL de datos de audio) o una URL de acceso público. Otros proveedores no aceptan este campo.",
+					"fr": "Référence audio instrumentale facultative pour google/lyria-4. Fournissez des données en base64 (ou une URL de données audio) ou une URL accessible publiquement. Les autres fournisseurs n’acceptent pas ce champ.",
+					"de": "Optionale instrumentale Audioreferenz für google/lyria-4. Geben Sie Base64-Daten (oder eine Audio-Daten-URL) oder eine öffentlich erreichbare URL an. Andere Anbieter akzeptieren dieses Feld nicht.",
+					"pt-BR": "Referência opcional de áudio instrumental para google/lyria-4. Forneça dados em base64 (ou uma URL de dados de áudio) ou uma URL acessível publicamente. Outros provedores não aceitam este campo.",
+					"hi": "google/lyria-4 के लिए वैकल्पिक वाद्य ऑडियो संदर्भ। base64 डेटा (या ऑडियो डेटा URL) या सार्वजनिक रूप से उपलब्ध URL दें। अन्य प्रदाता इस फ़ील्ड को स्वीकार नहीं करते।",
+					"ja": "google/lyria-4 用の任意のインストゥルメンタル音声参照です。Base64 データ（または音声データ URL）か、公開アクセス可能な URL を指定します。他のプロバイダーはこのフィールドに対応していません。",
+					"zh-Hans": "google/lyria-4 的可选器乐音频参考。请提供 base64 数据（或音频数据 URL）或可公开访问的 URL。其他提供商不接受此字段。",
+					"ar": "مرجع صوت آلي اختياري لـ google/lyria-4. قدّم بيانات base64 (أو عنوان URL لبيانات صوتية) أو عنوان URL متاحًا للعامة. لا يقبل المزوّدون الآخرون هذا الحقل."
+				},
+				"/properties/input_audio/properties/data/description": {
+					"es": "Audio codificado en base64 o una URL de datos de audio/* codificada en base64.",
+					"fr": "Audio encodé en base64 ou URL de données audio/* encodée en base64.",
+					"de": "Base64-kodiertes Audio oder eine Base64-kodierte audio/*-Daten-URL.",
+					"pt-BR": "Áudio codificado em base64 ou uma URL de dados audio/* codificada em base64.",
+					"hi": "base64-एन्कोड किया गया ऑडियो या audio/* की base64 डेटा URL।",
+					"ja": "Base64 エンコードされた音声、または audio/* の Base64 データ URL です。",
+					"zh-Hans": "base64 编码的音频或 audio/* base64 数据 URL。",
+					"ar": "صوت بترميز base64 أو عنوان URL لبيانات audio/* بترميز base64."
+				},
+				"/properties/input_audio/properties/url/description": {
+					"es": "URL de una referencia de audio instrumental.",
+					"fr": "URL d’une référence audio instrumentale.",
+					"de": "URL einer instrumentalen Audioreferenz.",
+					"pt-BR": "URL de uma referência de áudio instrumental.",
+					"hi": "वाद्य ऑडियो संदर्भ का URL।",
+					"ja": "インストゥルメンタル音声参照の URL です。",
+					"zh-Hans": "器乐音频参考的 URL。",
+					"ar": "عنوان URL لمرجع صوت آلي."
+				}
+			},
 			"MusicGenerateResponse": {
 				"/properties/id/description": {
 					"es": "ID de solicitud estable de Phaseo, que se utiliza con GET /music/generate/{music_id}.",
@@ -223,6 +275,17 @@
 					"ja": "Phaseo によって正規化されたプロバイダー結果のメタデータです。",
 					"zh-Hans": "由 Phaseo 标准化的提供商结果元数据。",
 					"ar": "بيانات وصفية لنتيجة المزوّد بعد توحيدها بواسطة Phaseo."
+				}
+				,
+				"/properties/audio_mime_type/description": {
+					"es": "Tipo MIME del audio generado, cuando lo proporciona el proveedor.",
+					"fr": "Type MIME de l’audio généré, lorsqu’il est fourni par le fournisseur.",
+					"de": "MIME-Typ der generierten Audiodatei, sofern der Anbieter ihn bereitstellt.",
+					"pt-BR": "Tipo MIME do áudio gerado, quando fornecido pelo provedor.",
+					"hi": "जनरेट किए गए ऑडियो का MIME प्रकार, यदि प्रदाता इसे देता है।",
+					"ja": "プロバイダーから提供される場合の、生成音声の MIME タイプです。",
+					"zh-Hans": "提供商返回时，表示生成音频的 MIME 类型。",
+					"ar": "نوع MIME للصوت المُنشأ عند توفيره من المزوّد."
 				}
 			},
 			"DecisionProviderOptions": {

@@ -1,3 +1,6 @@
+/**
+ * Generate music with supported provider models. Google Lyria 4 accepts text prompts and optional instrumental audio references, and can return MP3 by default or WAV when format is wav. Use prompt text to guide song duration. Multi-turn editing and stem editing are not exposed.
+ */
 export interface MusicGenerateRequest {
   debug?: {
     enabled?: boolean;
@@ -20,6 +23,11 @@ export interface MusicGenerateRequest {
     with_timestamps?: boolean;
   };
   format?: "mp3" | "wav" | "ogg" | "aac";
+  input_audio?: {
+    data?: string;
+    format?: "wav" | "mp3" | "flac" | "m4a" | "ogg";
+    url?: string;
+  };
   model: string;
   models?: string[];
   prompt?: string;

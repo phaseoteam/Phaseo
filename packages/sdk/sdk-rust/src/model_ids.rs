@@ -383,6 +383,9 @@ pub mod model_ids {
     /// Model ID: `deepseek/deepseek-v4-pro-0813`.
     /// Model page: https://phaseo.app/models/deepseek/deepseek-v4-pro-0813
     pub const DEEPSEEK_DEEPSEEK_V4_PRO_0813: &str = "deepseek/deepseek-v4-pro-0813";
+    /// Model ID: `deepseek/deepseek-v4.1-flash-1017`.
+    /// Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-1017
+    pub const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017: &str = "deepseek/deepseek-v4.1-flash-1017";
     /// Model ID: `deepseek/deepseek-v4.1-flash-beta`.
     /// Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-beta
     pub const DEEPSEEK_DEEPSEEK_V4_1_FLASH_BETA: &str = "deepseek/deepseek-v4.1-flash-beta";
@@ -536,6 +539,9 @@ pub mod model_ids {
     /// Model ID: `google/lyria-3-pro-preview`.
     /// Model page: https://phaseo.app/models/google/lyria-3-pro-preview
     pub const GOOGLE_LYRIA_3_PRO_PREVIEW: &str = "google/lyria-3-pro-preview";
+    /// Model ID: `google/lyria-4`.
+    /// Model page: https://phaseo.app/models/google/lyria-4
+    pub const GOOGLE_LYRIA_4: &str = "google/lyria-4";
     /// Model ID: `google/veo-3.1`.
     /// Model page: https://phaseo.app/models/google/veo-3.1
     pub const GOOGLE_VEO_3_1: &str = "google/veo-3.1";
@@ -2181,6 +2187,7 @@ pub mod model_ids {
         DEEPSEEK_DEEPSEEK_V4_FLASH_VISION_EXP,
         DEEPSEEK_DEEPSEEK_V4_PRO,
         DEEPSEEK_DEEPSEEK_V4_PRO_0813,
+        DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017,
         DEEPSEEK_DEEPSEEK_V4_1_FLASH_BETA,
         DEEPSEEK_DEEPSEEK_V4_1_FLASH_PREVIEW,
         EARLY_ACCESS_EA_29B_A4B,
@@ -2232,6 +2239,7 @@ pub mod model_ids {
         GOOGLE_IMAGEN_4_0_PREVIEW,
         GOOGLE_LYRIA_3_CLIP_PREVIEW,
         GOOGLE_LYRIA_3_PRO_PREVIEW,
+        GOOGLE_LYRIA_4,
         GOOGLE_VEO_3_1,
         GOOGLE_VEO_3_1_FAST,
         GOOGLE_VEO_3_1_FAST_PREVIEW,

@@ -2524,6 +2524,7 @@ pub struct MusicGenerateRequest {
 	pub echo_upstream_request: Option<bool>,
 	pub elevenlabs: Option<HashMap<String, String>>,
 	pub format: Option<String>,
+	pub input_audio: Option<HashMap<String, String>>,
 	pub model: String,
 	pub models: Option<Vec<String>>,
 	pub prompt: Option<String>,
@@ -2533,6 +2534,7 @@ pub struct MusicGenerateRequest {
 
 pub struct MusicGenerateResponse {
 	pub audio_base64: Option<String>,
+	pub audio_mime_type: Option<String>,
 	pub audio_url: Option<String>,
 	pub id: String,
 	pub model: String,

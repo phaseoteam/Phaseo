@@ -2523,6 +2523,7 @@ struct MusicGenerateRequest {
 	std::optional<bool> echo_upstream_request;
 	std::map<std::string, std::any> elevenlabs;
 	std::any format;
+	std::map<std::string, std::any> input_audio;
 	std::string model;
 	std::vector<std::string> models;
 	std::string prompt;
@@ -2532,6 +2533,7 @@ struct MusicGenerateRequest {
 
 struct MusicGenerateResponse {
 	std::string audio_base64;
+	std::string audio_mime_type;
 	std::string audio_url;
 	std::string id;
 	std::string model;

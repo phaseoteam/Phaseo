@@ -944,6 +944,7 @@ export type IRMusicGenerateRequest = {
 	prompt?: string;
 	duration?: number;
 	format?: "mp3" | "wav" | "ogg" | "aac";
+	inputAudio?: { data?: string; url?: string; format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" };
 	vendor?: Record<string, any>;
 	rawRequest?: any;
 };
@@ -956,6 +957,7 @@ export type IRMusicGenerateResponse = {
 	status?: string;
 	audioUrl?: string;
 	audioBase64?: string;
+	audioMimeType?: string;
 	output?: Array<{
 		index?: number;
 		id?: string | null;
