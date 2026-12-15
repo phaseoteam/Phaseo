@@ -5247,6 +5247,67 @@
     "rate_limits": []
   },
   {
+    "api_model_id": "google/lyria-4",
+    "provider_api_model_id": "google-ai-studio:google/lyria-4",
+    "provider_model_slug": "lyria-4",
+    "internal_model_id": "",
+    "is_active_gateway": true,
+    "quantization_scheme": null,
+    "input_modalities": "text",
+    "output_modalities": "text,audio_music",
+    "context_length": 1048576,
+    "max_output_tokens": 65536,
+    "effective_from": "2026-12-15T00:00:00Z",
+    "effective_to": null,
+    "capabilities": [
+      {
+        "capability_id": "music.generate",
+        "status": "active",
+        "params": [],
+        "reasoning": null,
+        "tool_call": null,
+        "structured_output": null,
+        "temperature": null,
+        "attachment": false,
+        "input_modalities": ["text"],
+        "output_modalities": ["text", "audio_music"],
+        "modes": []
+      }
+    ],
+    "routing_status": "active",
+    "routable": true,
+    "regions": {
+      "execution": null,
+      "data": null
+    },
+    "service_tiers": [],
+    "api": {
+      "formats": ["google.generateContent"],
+      "endpoint": "music.generate",
+      "deployment": null
+    },
+    "sources": [
+      {
+        "kind": "documentation",
+        "url": "https://aistudio.google.com/docs/models/lyria-4",
+        "accessed_at": "2026-12-15T00:00:00Z",
+        "notes": "Google's official model page documents stable model ID lyria-4."
+      },
+      {
+        "kind": "documentation",
+        "url": "https://aistudio.google.com/docs/music-generation",
+        "accessed_at": "2026-12-15T00:00:00Z",
+        "notes": "Google documents generateContent support for Lyria 4 on API version v1beta."
+      }
+    ],
+    "verification": {
+      "status": "verified",
+      "checked_at": "2026-12-15T00:00:00Z",
+      "notes": "Configured through the existing Google AI Studio music.generate executor. Live paid inference was not exercised."
+    },
+    "rate_limits": []
+  },
+  {
     "api_model_id": "google/lyria-3-clip-preview",
     "provider_api_model_id": "google-ai-studio:google/lyria-3-clip-preview",
     "provider_model_slug": "lyria-3-clip-preview",

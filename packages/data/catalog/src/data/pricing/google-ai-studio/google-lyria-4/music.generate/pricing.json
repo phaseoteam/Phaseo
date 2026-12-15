@@ -1,0 +1,37 @@
+{
+  "key": "google-ai-studio:google/lyria-4:music.generate",
+  "api_provider_id": "google-ai-studio",
+  "provider_slug": "google-ai-studio",
+  "api_model_id": "google/lyria-4",
+  "capability_id": "music.generate",
+  "rules": [
+    {
+      "meter": "requests",
+      "unit": "request",
+      "unit_size": 1,
+      "price_per_unit": 0.1,
+      "currency": "USD",
+      "pricing_plan": "standard",
+      "note": "One Lyria 4 song generation or edit turn.",
+      "match": [],
+      "priority": 100,
+      "region": null,
+      "cache_duration_seconds": null,
+      "conditions": [],
+      "source": null
+    }
+  ],
+  "regions": [],
+  "service_tiers": ["standard"],
+  "sources": [
+    {
+      "url": "https://aistudio.google.com/docs/pricing#lyria-4",
+      "accessed_at": "2026-12-15T00:00:00Z"
+    }
+  ],
+  "verification": {
+    "status": "verified",
+    "checked_at": "2026-12-15T00:00:00Z",
+    "notes": "Google documents $0.10 per request, including each editing turn; no free tier is available."
+  }
+}

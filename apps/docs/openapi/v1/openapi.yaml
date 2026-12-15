@@ -1535,6 +1535,10 @@ paths:
       description: >-
         Generates music through one provider-independent endpoint. Phaseo waits
         for synchronous providers and handles provider queue polling internally.
+        Lyria 4 is available through Google AI Studio for text-prompt MP3
+        generation; Phaseo pins Google's required v1beta API version. Image
+        input, WAV output, audio references, and multi-turn editing are not yet
+        exposed by this route.
       requestBody:
         required: true
         content:
@@ -19828,6 +19832,7 @@ components:
         - google/imagen-4.0-preview
         - google/lyria-3-clip-preview
         - google/lyria-3-pro-preview
+        - google/lyria-4
         - google/veo-3.1
         - google/veo-3.1-fast
         - google/veo-3.1-fast-preview

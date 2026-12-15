@@ -8,7 +8,7 @@ import { fetchUpstream } from "@executors/_shared/timing/upstream";
 import { getBindings } from "@/runtime/env";
 import { resolveProviderKey } from "@providers/keys";
 import { googleUsageMetadataToIRUsage } from "@providers/google-ai-studio/usage";
-import { resolveGoogleModelCandidates } from "../shared/model";
+import { normalizeGoogleModelSlug, resolveGoogleModelCandidates } from "../shared/model";
 import { irPartsToGeminiParts } from "../shared/media";
 import type { ProviderExecutor } from "../../types";
 
@@ -188,6 +188,51 @@ function extractRawInputParts(rawRequest: Record<string, any>): IRContentPart[] 
 	return parts;
 }
 
+function hasRawAudioInput(rawRequest: Record<string, any>): boolean {
+	const audioKeys = [
+		"audio",
+		"audio_url",
+		"audio_base64",
+		"audio_reference",
+		"audioReference",
+		"input_audio",
+		"inputAudio",
+	];
+	if (audioKeys.some((key) => rawRequest[key] != null)) return true;
+	const input = rawRequest.input;
+	const inputItems = Array.isArray(input)
+		? input
+		: input && typeof input === "object"
+			? [input]
+			: [];
+	return inputItems.some((item) => {
+		if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+		const record = item as Record<string, unknown>;
+		const type = nonEmptyString(record.type)?.toLowerCase();
+		return type === "audio" || type === "input_audio" || type === "audio_url" ||
+			["audio", "audio_url", "audio_base64", "data"].some((key) => record[key] != null);
+	});
+}
+
+function hasRawImageInput(rawRequest: Record<string, any>): boolean {
+	if (["image", "input_image", "images", "input_images"].some((key) => rawRequest[key] != null)) {
+		return true;
+	}
+	const input = rawRequest.input;
+	const inputItems = Array.isArray(input)
+		? input
+		: input && typeof input === "object"
+			? [input]
+			: [];
+	return inputItems.some((item) => {
+		if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+		const record = item as Record<string, unknown>;
+		const type = nonEmptyString(record.type)?.toLowerCase();
+		return type === "image" || type === "input_image" || type === "image_url" ||
+			["image", "image_url", "url", "uri", "base64", "image_bytes"].some((key) => record[key] != null);
+	});
+}
+
 function resolveResponseModalities(rawRequest: Record<string, any>): string[] {
 	const candidates = [
 		rawRequest.google?.responseModalities,
@@ -209,13 +254,18 @@ function resolveResponseModalities(rawRequest: Record<string, any>): string[] {
 async function buildRequestBody(
 	ir: IRMusicGenerateRequest,
 	upstreamTiming?: ExecutorExecuteArgs["upstreamTiming"],
+	guideDuration = false,
 ): Promise<Record<string, any> | null> {
 	const rawRequest =
 		ir.rawRequest && typeof ir.rawRequest === "object" && !Array.isArray(ir.rawRequest)
 			? (ir.rawRequest as Record<string, any>)
 			: {};
 	const parts: IRContentPart[] = [];
-	const promptPart = toTextPart(ir.prompt ?? rawRequest.prompt);
+	const promptText = nonEmptyString(ir.prompt ?? rawRequest.prompt);
+	const guidedPrompt = guideDuration && promptText && typeof ir.duration === "number" && ir.duration > 0
+		? `${promptText}\nTarget a song duration of approximately ${ir.duration} seconds.`
+		: promptText;
+	const promptPart = toTextPart(guidedPrompt);
 	if (promptPart) parts.push(promptPart);
 	parts.push(...extractRawInputParts(rawRequest));
 
@@ -322,6 +372,23 @@ function invalidRequestResponse(reason: string, message: string): Response {
 	);
 }
 
+function invalidRequestResult(reason: string, message: string): ExecutorResult {
+	return {
+		kind: "completed",
+		ir: undefined,
+		bill: {
+			cost_cents: 0,
+			currency: "USD",
+			usage: undefined as any,
+			upstream_id: undefined,
+			finish_reason: null,
+		},
+		upstream: invalidRequestResponse(reason, message),
+		keySource: "gateway",
+		byokKeyId: null,
+	};
+}
+
 function shouldRetryWithNextModel(upstream: Response, errorJson: any): boolean {
 	if (upstream.status === 404) return true;
 	if (upstream.status !== 400) return false;
@@ -349,25 +416,35 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	const requestedModel = args.providerModelSlug || ir.model || "lyria-3-pro-preview";
 	const modelCandidates = resolveGoogleModelCandidates(requestedModel);
 	const models = modelCandidates.length > 0 ? modelCandidates : [requestedModel];
-	const bodyObject = await buildRequestBody(ir, args.upstreamTiming);
+	const isLyria4 = normalizeGoogleModelSlug(requestedModel) === "lyria-4";
+	const rawRequest =
+		ir.rawRequest && typeof ir.rawRequest === "object" && !Array.isArray(ir.rawRequest)
+			? (ir.rawRequest as Record<string, any>)
+			: {};
+	if (
+		isLyria4 &&
+		(
+			hasRawImageInput(rawRequest) ||
+			hasRawAudioInput(rawRequest)
+		)
+	) {
+		return invalidRequestResult(
+			"unsupported_input_modality",
+			"The Phaseo Google music route currently accepts text prompts for Lyria 4; image inputs and audio-reference inputs are not supported.",
+		);
+	}
+	if (isLyria4 && ir.format && ir.format !== "mp3") {
+		return invalidRequestResult(
+			"unsupported_output_format",
+			"The Phaseo Google music route currently supports MP3 output for Lyria 4.",
+		);
+	}
+	const bodyObject = await buildRequestBody(ir, args.upstreamTiming, isLyria4);
 	if (!bodyObject) {
-		return {
-			kind: "completed",
-			ir: undefined,
-			bill: {
-				cost_cents: 0,
-				currency: "USD",
-				usage: undefined as any,
-				upstream_id: undefined,
-				finish_reason: null,
-			},
-			upstream: invalidRequestResponse(
-				"missing_prompt_or_input",
-				"music.generate for Google requires prompt text or image input.",
-			),
-			keySource: "gateway",
-			byokKeyId: null,
-		};
+		return invalidRequestResult(
+			"missing_prompt_or_input",
+			"music.generate for Google requires prompt text or supported input.",
+		);
 	}
 
 	const requestBody = JSON.stringify(bodyObject);

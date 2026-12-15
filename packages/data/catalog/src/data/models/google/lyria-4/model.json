@@ -1,0 +1,108 @@
+{
+  "model_id": "google/lyria-4",
+  "organisation_id": "google",
+  "name": "Lyria 4",
+  "status": "Available",
+  "previous_model_id": "google/lyria-3.5",
+  "description": "Google's stable music generation and editing model. It generates 48 kHz stereo songs roughly 45 seconds to 5 minutes long, accepts text and purely instrumental audio references, and returns audio with a labeled song plan and lyrics.",
+  "announced_date": null,
+  "release_date": null,
+  "deprecation_date": null,
+  "retirement_date": null,
+  "license": "Proprietary",
+  "input_types": "text,audio",
+  "output_types": "text,audio_music",
+  "api_model_id": "google/lyria-4",
+  "family_id": null,
+  "links": [
+    {
+      "title": "Lyria 4 Gemini API documentation",
+      "kind": "documentation",
+      "url": "https://aistudio.google.com/docs/models/lyria-4"
+    },
+    {
+      "title": "Lyria music generation guide",
+      "kind": "documentation",
+      "url": "https://aistudio.google.com/docs/music-generation"
+    }
+  ],
+  "details": [
+    {
+      "name": "maximum_track_length",
+      "value": "Approximately 5 minutes"
+    },
+    {
+      "name": "audio_reference_requirements",
+      "value": "Purely instrumental WAV or MP3; 3 seconds minimum, up to 307 seconds uploaded, with an approximately 30-second style window."
+    },
+    {
+      "name": "api_version",
+      "value": "v1beta"
+    },
+    {
+      "name": "editing",
+      "value": "Multi-turn song edits and single-stem changes are supported by Google's Interactions API and generateContent API."
+    }
+  ],
+  "benchmarks": [],
+  "page_notice": null,
+  "model_type": "audio",
+  "knowledge_cutoff": null,
+  "limits": {
+    "context": 1048576,
+    "input": 1048576,
+    "output": 65536
+  },
+  "modalities": {
+    "input": [
+      "text",
+      "audio/*"
+    ],
+    "output": [
+      "text",
+      "audio/*"
+    ]
+  },
+  "reasoning": {
+    "supported": null,
+    "options": []
+  },
+  "capabilities": {
+    "attachment": true,
+    "tool_call": false,
+    "structured_output": false,
+    "temperature": null,
+    "streaming": false,
+    "web_search": false
+  },
+  "open_weights": false,
+  "sources": [
+    {
+      "kind": "documentation",
+      "url": "https://aistudio.google.com/docs/models/lyria-4",
+      "accessed_at": "2026-12-15T00:00:00Z",
+      "notes": "Official model page lists the stable model ID, supported modalities, token limits, capabilities, and latest update."
+    },
+    {
+      "kind": "documentation",
+      "url": "https://aistudio.google.com/docs/music-generation",
+      "accessed_at": "2026-12-15T00:00:00Z",
+      "notes": "Official API guide documents the Interactions and generateContent APIs, v1beta requirement, audio reference constraints, editing behavior, and retirement of Lyria RealTime."
+    },
+    {
+      "kind": "pricing",
+      "url": "https://aistudio.google.com/docs/pricing#lyria-4",
+      "accessed_at": "2026-12-15T00:00:00Z",
+      "notes": "Official pricing is $0.10 per full-song request; each editing turn is billed as a request. No free tier."
+    }
+  ],
+  "verification": {
+    "status": "verified",
+    "checked_at": "2026-12-15T00:00:00Z",
+    "notes": "Confirmed in Google's public Gemini API model, music generation, and pricing documentation. Google requires API version v1beta for music endpoints."
+  },
+  "last_updated": "2026-12-15T00:00:00Z",
+  "removal_date": null,
+  "replacement_model_id": null,
+  "license_url": null
+}
