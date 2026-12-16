@@ -74,6 +74,7 @@
 		"validate:workspace-routing-settings": "node scripts/sync-workspace-routing-settings.mjs --check",
 		"validate:theme-tokens": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/sync-theme-tokens.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning --test packages/shared/app-kit/test/theme.test.mjs",
 		"theme:sync-tokens": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/sync-theme-tokens.mjs",
+		"validate:ssrf": "node scripts/sync-ssrf.mjs --check",
 		"data:update-statuses": "tsx scripts/update-database-model-statuses.ts",
 		"data:sync-artificial-analysis": "tsx scripts/sync-artificial-analysis-benchmarks.ts",
 		"data:sync-epoch-eci": "tsx scripts/sync-epoch-eci-benchmarks.ts",
