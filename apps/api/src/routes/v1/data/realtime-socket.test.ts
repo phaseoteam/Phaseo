@@ -1,4 +1,4 @@
-﻿import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { realtimeSocketRoutes } from "./realtime-sessions";
 
 const mocks = vi.hoisted(() => ({

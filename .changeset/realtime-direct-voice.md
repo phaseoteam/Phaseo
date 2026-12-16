@@ -1,4 +1,4 @@
-﻿---
+---
 "@phaseo/gateway-api": minor
 ---
 

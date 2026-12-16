@@ -1,4 +1,4 @@
-﻿import * as z from "zod";
+import * as z from "zod";
 
 // Only PCM16 can pass through the relay's duration meter. Never forward arbitrary
 // session fields, alternate models, hosted tools or embedded media.

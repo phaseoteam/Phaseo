@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { GoogleRealtimeEvents, realtimeControl } from "./realtime-compat";
 
 describe("realtime compatibility", () => {
