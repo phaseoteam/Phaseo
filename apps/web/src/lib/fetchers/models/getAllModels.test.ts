@@ -3,6 +3,19 @@ import type { MonitorModelData } from "@/lib/fetchers/models/table-view/getMonit
 import { mapRawToModelCard, summarizeMonitorRowsForModel } from "./getAllModels";
 
 describe("mapRawToModelCard", () => {
+    it("preserves lifecycle dates from the compact catalogue feed", () => {
+        const model = mapRawToModelCard({
+            model_id: "google/lyria-4",
+            name: "Lyria 4",
+            organisation_id: "google",
+            release_date: "2026-12-15T00:00:00Z",
+            announcement_date: null,
+        });
+
+        expect(model.release_date).toBe("2026-12-15T00:00:00Z");
+        expect(model.primary_date).toBe("2026-12-15T00:00:00Z");
+    });
+
     it("preserves V2 gateway monitor rows for page-level status aggregation", () => {
         const gatewayMonitorRows = [
             {
