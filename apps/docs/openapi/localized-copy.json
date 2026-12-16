@@ -275,8 +275,7 @@
 					"ja": "Phaseo によって正規化されたプロバイダー結果のメタデータです。",
 					"zh-Hans": "由 Phaseo 标准化的提供商结果元数据。",
 					"ar": "بيانات وصفية لنتيجة المزوّد بعد توحيدها بواسطة Phaseo."
-				}
-				,
+				},
 				"/properties/audio_mime_type/description": {
 					"es": "Tipo MIME del audio generado, cuando lo proporciona el proveedor.",
 					"fr": "Type MIME de l’audio généré, lorsqu’il est fourni par le fournisseur.",
@@ -370,6 +369,18 @@
 					"ja": "優先度が下げられたルート（`deranked`）は、他のすべての正常なプロバイダーの後に、最終手段としてのみルーティングされます。`deranked_lvl1`、`deranked_lvl2`、`deranked_lvl3` は返されなくなりました。",
 					"zh-Hans": "降级路由（`deranked`）仅作为最后手段，在所有其他健康的提供商之后才会被路由。不再返回 `deranked_lvl1`、`deranked_lvl2` 和 `deranked_lvl3`。",
 					"ar": "لا يُوجَّه المسار المخفّض الأولوية (`deranked`) إلا كملاذ أخير، بعد جميع المزوّدين السليمين الآخرين. لم تعد القيم `deranked_lvl1` و`deranked_lvl2` و`deranked_lvl3` تُعاد."
+				}
+			},
+			"DecisionInputFile": {
+				"/description": {
+					"es": "Entrada PDF para las rutas Decisions de Google AI Studio. Proporciona exactamente una opción: file_data como URL de datos base64 application/pdf o file_url como URL HTTPS pública. Los datos PDF integrados tienen un límite de 50 MiB por solicitud. No se admiten IDs de archivos cargados.",
+					"fr": "Entrée PDF pour les routes Decisions de Google AI Studio. Fournissez exactement une option : file_data sous forme d’URL de données base64 application/pdf ou file_url sous forme d’URL HTTPS publique. Les données PDF intégrées sont limitées à 50 Mio par requête. Les identifiants de fichiers téléversés ne sont pas pris en charge.",
+					"de": "PDF-Eingabe für Google-AI-Studio-Decisions-Routen. Geben Sie genau eine Option an: file_data als Base64-application/pdf-Daten-URL oder file_url als öffentliche HTTPS-URL. Eingebettete PDF-Daten sind auf 50 MiB pro Anfrage begrenzt. IDs hochgeladener Dateien werden nicht unterstützt.",
+					"pt-BR": "Entrada de PDF para rotas Decisions do Google AI Studio. Forneça exatamente uma opção: file_data como URL de dados base64 application/pdf ou file_url como URL HTTPS pública. Os dados de PDF incorporados têm limite de 50 MiB por solicitação. IDs de arquivos enviados não são aceitos.",
+					"hi": "Google AI Studio Decisions रूट के लिए PDF इनपुट। इनमें से केवल एक विकल्प दें: file_data के रूप में base64 application/pdf डेटा URL, या file_url के रूप में सार्वजनिक HTTPS URL। इनलाइन PDF डेटा की सीमा प्रति अनुरोध 50 MiB है। अपलोड की गई फ़ाइलों के ID समर्थित नहीं हैं।",
+					"ja": "Google AI Studio Decisions ルート用の PDF 入力です。file_data（base64 application/pdf データ URL）または file_url（公開 HTTPS URL）のどちらか一方を指定してください。インライン PDF データはリクエストごとに 50 MiB までです。アップロード済みファイル ID には対応していません。",
+					"zh-Hans": "用于 Google AI Studio Decisions 路由的 PDF 输入。请且仅提供以下一项：作为 base64 application/pdf 数据 URL 的 file_data，或作为公开 HTTPS URL 的 file_url。每个请求的内联 PDF 数据上限为 50 MiB。不支持已上传文件的 ID。",
+					"ar": "إدخال PDF لمسارات Google AI Studio Decisions. قدّم خيارًا واحدًا فقط: file_data كرابط بيانات base64 من نوع application/pdf، أو file_url كرابط HTTPS عام. الحد الأقصى لبيانات PDF المضمنة هو 50 MiB لكل طلب. معرّفات الملفات المرفوعة غير مدعومة."
 				}
 			}
 		}
@@ -536,16 +547,6 @@
 			"ja": "OpenAI 形式を推奨します。従来形式も対応します。回答はリクエスト形式に従います。混在させないでください。",
 			"zh-Hans": "推荐 OpenAI 格式。原有格式仍受支持。回答遵循请求格式，请勿混用。",
 			"ar": "يوصى بتنسيق OpenAI. يظل التنسيق القديم مدعومًا. تتبع الإجابة الطلب؛ لا تخلط التنسيقات."
-		},
-		"Text evidence or user messages containing text and inline images. Audio and video are Phaseo extensions for supporting models; OpenAI Decisions routes do not support these extensions.": {
-			"es": "Texto o mensajes con imágenes integradas. Audio y vídeo son extensiones de Phaseo para modelos compatibles; las rutas de decisiones OpenAI no las admiten.",
-			"fr": "Texte ou messages avec images intégrées. Audio et vidéo sont des extensions Phaseo pour les modèles compatibles ; les routes de décisions OpenAI ne les prennent pas en charge.",
-			"de": "Text oder Nachrichten mit eingebetteten Bildern. Audio und Video sind Phaseo-Erweiterungen für unterstützende Modelle; OpenAI-Entscheidungsrouten unterstützen diese nicht.",
-			"pt-BR": "Texto ou mensagens com imagens incorporadas. Áudio e vídeo são extensões do Phaseo para modelos compatíveis; as rotas de decisões OpenAI não as aceitam.",
-			"hi": "टेक्स्ट या इनलाइन चित्र वाले संदेश। ऑडियो और वीडियो समर्थित मॉडल के लिए Phaseo विस्तार हैं; OpenAI निर्णय रूट ये विस्तार समर्थित नहीं करते।",
-			"ja": "テキストまたはインライン画像付きメッセージ。音声と動画は対応モデル向けの Phaseo 拡張であり、OpenAI の判断ルートでは利用できません。",
-			"zh-Hans": "文本或带内联图片的消息。音频和视频是面向兼容模型的 Phaseo 扩展；OpenAI 决策路由不支持这些扩展。",
-			"ar": "نص أو رسائل مع صور مضمنة. الصوت والفيديو امتدادان من Phaseo للنماذج المتوافقة؛ لا تدعمهما مسارات قرارات OpenAI."
 		},
 		"Opaque end-user identifier. Supported on OpenAI routes only.": {
 			"es": "Identificador opaco del usuario. Solo rutas OpenAI.",
@@ -13446,6 +13447,16 @@
 			"ja": "送信するイベント: response.status_changed、response.completed（incomplete の応答でも送信）、response.failed、response.cancelled。汎用の job.* イベントや、completed のような接頭辞なしのフェーズも指定できます。省略すると、エンドポイントが購読しているイベントが使われます。新しいエンドポイントは response.* イベントを購読していないため、ここで指定するか、エンドポイントに追加してください。",
 			"zh-Hans": "要发送的事件：response.status_changed、response.completed（不完整的响应也会发送）、response.failed 和 response.cancelled。也接受通用的 job.* 事件和 completed 这样不带前缀的阶段。省略时使用端点已订阅的事件；新端点默认不订阅 response.* 事件，因此请在此列出，或将其添加到端点。",
 			"ar": "الأحداث المطلوب إرسالها: response.status_changed وresponse.completed (يُرسل أيضًا للاستجابات غير المكتملة) وresponse.failed وresponse.cancelled. تُقبل أيضًا أحداث job.* العامة والمراحل دون بادئة مثل completed. عند حذفه تُستخدم الأحداث التي تشترك فيها نقطة النهاية؛ ولا تشترك نقاط النهاية الجديدة في أحداث response.*، لذا اذكرها هنا أو أضفها إلى نقطة النهاية."
+		},
+		"Text evidence or user messages containing text, images, audio, video, or PDF files. PDF input is supported by Google AI Studio Decisions routes; use input_file with an inline application/pdf data URL or a public HTTPS URL. OpenAI Decisions routes do not support PDF input.": {
+			"es": "Texto o mensajes de usuario con texto, imágenes, audio, vídeo o archivos PDF. La entrada PDF es compatible con las rutas Decisions de Google AI Studio; usa input_file con una URL de datos application/pdf integrada o una URL HTTPS pública. Las rutas Decisions de OpenAI no admiten archivos PDF.",
+			"fr": "Texte ou messages utilisateur contenant du texte, des images, de l’audio, de la vidéo ou des fichiers PDF. Les routes Decisions de Google AI Studio prennent en charge les PDF ; utilisez input_file avec une URL de données application/pdf intégrée ou une URL HTTPS publique. Les routes Decisions d’OpenAI ne prennent pas en charge les PDF.",
+			"de": "Text oder Nutzernachrichten mit Text, Bildern, Audio, Video oder PDF-Dateien. PDF-Eingaben werden von Google-AI-Studio-Decisions-Routen unterstützt; verwenden Sie input_file mit einer eingebetteten application/pdf-Daten-URL oder einer öffentlichen HTTPS-URL. OpenAI-Decisions-Routen unterstützen keine PDFs.",
+			"pt-BR": "Texto ou mensagens do usuário com texto, imagens, áudio, vídeo ou arquivos PDF. A entrada de PDF é compatível com rotas Decisions do Google AI Studio; use input_file com uma URL de dados application/pdf incorporada ou uma URL HTTPS pública. As rotas Decisions da OpenAI não aceitam entrada de PDF.",
+			"hi": "टेक्स्ट, इमेज, ऑडियो, वीडियो या PDF फ़ाइलों वाला टेक्स्ट या उपयोगकर्ता संदेश। Google AI Studio Decisions रूट PDF इनपुट का समर्थन करते हैं; application/pdf डेटा URL या सार्वजनिक HTTPS URL के साथ input_file का उपयोग करें। OpenAI Decisions रूट PDF इनपुट का समर्थन नहीं करते।",
+			"ja": "テキスト、画像、音声、動画、PDF ファイルを含むテキストまたはユーザーメッセージです。Google AI Studio Decisions ルートは PDF 入力に対応しています。application/pdf のデータ URL または公開 HTTPS URL とともに input_file を使用してください。OpenAI Decisions ルートは PDF 入力に対応していません。",
+			"zh-Hans": "包含文本、图像、音频、视频或 PDF 文件的文本或用户消息。Google AI Studio Decisions 路由支持 PDF 输入；请使用 input_file，并提供内联 application/pdf 数据 URL 或公开 HTTPS URL。OpenAI Decisions 路由不支持 PDF 输入。",
+			"ar": "نص أو رسائل مستخدم تتضمن نصًا أو صورًا أو صوتًا أو فيديو أو ملفات PDF. تدعم مسارات Google AI Studio Decisions إدخال PDF؛ استخدم input_file مع رابط بيانات application/pdf مضمن أو رابط HTTPS عام. لا تدعم مسارات OpenAI Decisions إدخال PDF."
 		}
 	},
 	"GET /apps": {

@@ -15066,7 +15066,7 @@ components:
         models:
           $ref: '#/components/schemas/ModelFallbacks'
         input:
-          description: テキストまたはインライン画像付きメッセージ。音声と動画は対応モデル向けの Phaseo 拡張であり、OpenAI の判断ルートでは利用できません。
+          description: テキスト、画像、音声、動画、PDF ファイルを含むテキストまたはユーザーメッセージです。Google AI Studio Decisions ルートは PDF 入力に対応しています。application/pdf のデータ URL または公開 HTTPS URL とともに input_file を使用してください。OpenAI Decisions ルートは PDF 入力に対応していません。
           oneOf:
             - type: string
               maxLength: 10485760
@@ -15178,6 +15178,7 @@ components:
                   - $ref: '#/components/schemas/DecisionInputImage'
                   - $ref: '#/components/schemas/DecisionInputAudio'
                   - $ref: '#/components/schemas/DecisionInputVideo'
+                  - $ref: '#/components/schemas/DecisionInputFile'
     DecisionInputAudio:
       type: object
       required:
@@ -15245,6 +15246,41 @@ components:
                   type: string
                   maxLength: 25165824
                   pattern: ^(https://|data:video/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/]+={0,2}$)
+    DecisionInputFile:
+      description: Google AI Studio Decisions ルート用の PDF 入力です。file_data（base64 application/pdf データ URL）または file_url（公開 HTTPS URL）のどちらか一方を指定してください。インライン PDF データはリクエストごとに 50 MiB までです。アップロード済みファイル ID には対応していません。
+      oneOf:
+        - $ref: '#/components/schemas/DecisionInputFileData'
+        - $ref: '#/components/schemas/DecisionInputFileUrl'
+    DecisionInputFileData:
+      type: object
+      required:
+        - type
+        - file_data
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - input_file
+        file_data:
+          type: string
+          maxLength: 73400320
+          pattern: ^data:application/pdf;base64,[A-Za-z0-9+/]+={0,2}$
+    DecisionInputFileUrl:
+      type: object
+      required:
+        - type
+        - file_url
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - input_file
+        file_url:
+          type: string
+          maxLength: 4096
+          pattern: ^https://\S+$
     DecisionInputText:
       type: object
       required:
