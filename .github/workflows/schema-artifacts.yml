@@ -1,0 +1,146 @@
+name: Schema PR artifacts
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: schema-artifacts-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    if: github.event.action != 'edited' || github.event.changes.base != null
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    continue-on-error: true
+    permissions:
+      contents: read
+    outputs:
+      state: ${{ steps.report.outputs.state || steps.scope.outputs.state }}
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      PROJECTIONS_REV: 184be8e954129d22844447e62f2a5be1f02f203b
+    steps:
+      - name: Find schema changes against the merge base
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/compare/$BASE_SHA...$HEAD_SHA?per_page=1" > "$RUNNER_TEMP/compare.json"
+          # GitHub caps the file list at 300. Fall back to a full comparison at that limit.
+          jq -er '
+            "base=" + .merge_base_commit.sha,
+            (if (.files | length) >= 300 or any(.files[];
+              (.filename, .previous_filename // "") | test("^supabase/schemas/[^/]+/tables/[^/]+[.]sql$"))
+             then "state=compare" else "state=unchanged" end)
+          ' "$RUNNER_TEMP/compare.json" >> "$GITHUB_OUTPUT"
+
+      # Only trusted base code runs. Fetch PR objects as data, never check them out.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.scope.outputs.state == 'compare'
+        with:
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: .github/projections
+          sparse-checkout-cone-mode: false
+
+      - name: Extract SQL from Git blobs
+        if: steps.scope.outputs.state == 'compare'
+        env:
+          MERGE_BASE: ${{ steps.scope.outputs.base }}
+        run: |
+          node --test .github/projections/supabase-schema/schema.test.mjs
+          git config remote.origin.promisor true
+          git fetch --no-tags --depth=1 --filter=blob:none origin "$MERGE_BASE" "$HEAD_SHA"
+          node .github/projections/supabase-schema/snapshot.mjs "$MERGE_BASE" "$HEAD_SHA" "$RUNNER_TEMP"
+
+      # The released v0.7 CLI predates --pr-artifact. Cache the standalone binary only.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: steps.scope.outputs.state == 'compare'
+        id: binary
+        with:
+          path: ${{ runner.temp }}/projections
+          key: projections-ubuntu24-x64-${{ env.PROJECTIONS_REV }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.scope.outputs.state == 'compare' && steps.binary.outputs.cache-hit != 'true'
+        with:
+          repository: githubnext/projections
+          ref: ${{ env.PROJECTIONS_REV }}
+          persist-credentials: false
+          path: upstream
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: steps.scope.outputs.state == 'compare' && steps.binary.outputs.cache-hit != 'true'
+        with:
+          node-version-file: upstream/.node-version
+          package-manager-cache: false
+
+      - name: Build pinned viewer
+        if: steps.scope.outputs.state == 'compare' && steps.binary.outputs.cache-hit != 'true'
+        working-directory: upstream
+        run: |
+          npm ci --no-audit --no-fund
+          npm run tools -- build packages/host/inspector
+          cargo build --locked --release -p projections-cli
+          install target/release/projections "$RUNNER_TEMP/projections"
+
+      - name: Render changed tables
+        id: report
+        if: steps.scope.outputs.state == 'compare'
+        run: |
+          "$RUNNER_TEMP/projections" compare -p supabase-schema --json \
+            --before-extraction "$RUNNER_TEMP/before.json" --after-extraction "$RUNNER_TEMP/after.json" \
+            --png "$RUNNER_TEMP/schema.png" --theme light,dark \
+            --pr-artifact "$RUNNER_TEMP/schema.html" > "$RUNNER_TEMP/diff.json"
+          jq -er 'if (.comparison.changes | length) > 0 then "state=publish" else "state=unchanged" end' \
+            "$RUNNER_TEMP/diff.json" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.report.outputs.state == 'publish'
+        with:
+          name: schema-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/schema.html
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: render
+    if: needs.render.outputs.state == 'publish' || needs.render.outputs.state == 'unchanged'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.render.outputs.state == 'publish'
+        with:
+          name: schema-${{ github.run_attempt }}
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        env:
+          STATE: ${{ needs.render.outputs.state }}
+        with:
+          script: |
+            const pr = context.payload.pull_request
+            const { data: current } = await github.rest.pulls.get({ ...context.repo, pull_number: pr.number })
+            if (current.state !== 'open' || current.head.sha !== pr.head.sha || current.base.ref !== pr.base.ref) return
+            const route = '/repos/{owner}/{repo}/pulls/{number}/artifacts'
+            const options = { ...context.repo, number: pr.number, headers: { 'X-GitHub-Api-Version': '2026-03-10' } }
+            const name = 'projections.supabase-schema'
+            if (process.env.STATE === 'unchanged') {
+              const { data } = await github.request('GET ' + route, { ...options, commit_oid: 'all' })
+              const old = data.find(a => a.name === name && a.creator?.login === 'github-actions[bot]')
+              if (old) await github.request('DELETE ' + route + '/{id}', { ...options, id: old.number })
+              return
+            }
+            // GitHub rewrites control characters, including Unicode escapes in bundled JS.
+            const body = require('node:fs').readFileSync('schema.html', 'utf8')
+              .replace(/\\u00([01][0-9a-f])/gi, '\\x$1').replaceAll('\x01', '\\x01')
+            await github.request('PUT ' + route + '/{name}', {
+              ...options, name, type: 'embedded_html', body, commit_oid: pr.head.sha
+            })
+            core.info('Published schema for ' + pr.head.sha)
