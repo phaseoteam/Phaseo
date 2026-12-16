@@ -40,6 +40,7 @@ mount("/audio/speech", () => import("./audio-speech").then(m => m.audioSpeechRou
 mount("/audio/transcriptions", () => import("./audio-transcription").then(m => m.audioTranscriptionRoutes));
 mount("/audio/translations", () => import("./audio-translation").then(m => m.audioTranslationRoutes));
 mount("/audio/realtime/sessions", () => import("./realtime-sessions").then(m => m.realtimeSessionsRoutes));
+inferenceRouter.get("/realtime", customerQuotaMiddleware, lazyRouter(null, () => import("./realtime-sessions").then(m => m.realtimeSocketRoutes)));
 mount("/realtime/sessions", () => import("./realtime-sessions").then(m => m.realtimeSessionsRoutes));
 mount("/live/sessions", () => import("./realtime-sessions").then(m => m.liveSessionsRoutes));
 mount("/images/generations", () => import("./images-generations").then(m => m.imagesGenerationsRoutes));

@@ -73,6 +73,38 @@ afterEach(() => {
 });
 
 describe("Realtime relay lifecycle", () => {
+	it("keeps commit behind audio while usage is checkpointed", async () => {
+		const object = relay();
+		object.compatibility = object.providerSetupComplete = true;
+		let release!: () => void;
+		const checkpoint = new Promise<void>(resolve => { release = resolve; });
+		object.checkpointUsage = vi.fn(() => checkpoint);
+		const audio = object.queueClientFrame(JSON.stringify({ type: "input_audio_buffer.append", audio: pcm(100) }));
+		const commit = object.queueClientFrame(JSON.stringify({ type: "input_audio_buffer.commit" }));
+		await vi.waitFor(() => expect(object.checkpointUsage).toHaveBeenCalled());
+		expect(object.sendUpstream).not.toHaveBeenCalled();
+		release();
+		await Promise.all([audio, commit]);
+		expect(upstreamTypes(object)).toEqual(["input_audio_buffer.append", "input_audio_buffer.commit"]);
+	});
+
+	it("meters compatibility audio and restricts control frames to the direct socket", async () => {
+		const object = relay();
+		object.providerSetupComplete = true;
+		const send = (data: unknown) => object.handleClientMessage(JSON.stringify(data));
+		await send({ type: "response.create" });
+		expect(object.sendUpstream).not.toHaveBeenCalled();
+		object.compatibility = true;
+		await send({ type: "input_audio_buffer.append", audio: pcm(100, 24000, 4000) });
+		expect(object.receivedAudioMs).toBe(100);
+		await send({ type: "response.cancel" });
+		await send({ type: "conversation.item.truncate", item_id: "item_1", content_index: 0, audio_end_ms: 40 });
+		expect(upstreamTypes(object)).toEqual(["input_audio_buffer.append", "response.cancel", "conversation.item.truncate"]);
+		await send({ type: "session.update", session: { model: "other" } });
+		expect(object.sendClientRaw).toHaveBeenCalledWith(expect.stringContaining("unsupported_event"));
+		expect(object.sendUpstream).toHaveBeenCalledTimes(3);
+	});
+
 	it.each(["google-ai-studio"])("does not reopen %s billing for microphone silence after a completed turn", async (provider) => {
 		const object = relay(provider);
 		object.providerSetupComplete = true;

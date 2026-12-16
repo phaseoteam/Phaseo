@@ -2,6 +2,7 @@
 // Why: Billing-sensitive realtime sessions must survive client disconnects long enough to drain final provider usage.
 // How: A Durable Object owns one provider WebSocket per session and settles the wallet from provider usage.
 
+import { GoogleRealtimeEvents, realtimeControl } from "./realtime-compat";
 import { configureRuntime } from "@/runtime/env";
 import type { GatewayBindings } from "@/runtime/env.types";
 import { isGoogleLiveThinkingLevel, isGoogleLiveTranslateModel, normalizeGoogleLiveTranslation } from "./google-live-models";
@@ -622,6 +623,12 @@ export class RealtimeRelayDurableObject {
 	private providerEventSeen = false;
 	private providerCompletedResponseSeen = false;
 	private settled = false;
+	private compatibility = false;
+	private googleEvents = new GoogleRealtimeEvents();
+	private keepalive: ReturnType<typeof setInterval> | null = null;
+	private lastSentAt = 0;
+	private clientQueue = Promise.resolve();
+	private queuedFrames = 0;
 	private acceptingAudio = true;
 	private budgetClosing = false;
 	private drainTimer: number | null = null;
@@ -784,6 +791,7 @@ export class RealtimeRelayDurableObject {
 			return new Response(status === 401 ? "realtime session not found or token invalid"
 				: status === 409 ? "realtime relay already connected" : "realtime session expired", { status });
 		}
+		this.compatibility = url.pathname.startsWith("/internal/compat/");
 		this.startClock();
 		this.usage = (await this.state.storage.get<RelayUsageAggregate>(STORAGE_USAGE)) ?? {};
 		this.providerState = (await this.state.storage.get<RelayProviderState>(STORAGE_PROVIDER_STATE)) ?? this.providerState;
@@ -801,7 +809,7 @@ export class RealtimeRelayDurableObject {
 		this.clientGoneHandled = false;
 		server.accept();
 		server.addEventListener("message", (event) => {
-			this.state.waitUntil(this.handleClientMessage(event.data));
+			this.state.waitUntil(this.compatibility ? this.queueClientFrame(event.data) : this.handleClientMessage(event.data));
 		});
 		server.addEventListener("close", (event) => {
 			this.replyToClientClose(server, event);
@@ -833,6 +841,9 @@ export class RealtimeRelayDurableObject {
 			}
 		} catch (error) {
 			await this.settle("failed", "realtime_provider_connection_failed");
+			if (this.compatibility) return Response.json({ error: {
+				code: "provider_unavailable", retryable: true, message: "Realtime connection failed",
+			} }, { status: 502 });
 			throw error;
 		}
 		if (!this.settled) {
@@ -844,6 +855,12 @@ export class RealtimeRelayDurableObject {
 				max_duration_seconds: Math.round((this.deadlineMs - this.claimedAtMs) / 1000),
 				idle_timeout_seconds: this.isPlayground ? REALTIME_IDLE_TIMEOUT_SECONDS : null,
 			});
+			if (this.compatibility) {
+				this.keepalive = setInterval(() => {
+					if (Date.now() - Math.max(this.lastSentAt, this.lastActivityAt) >= 30_000)
+						this.sendClient({ type: "phaseo.keepalive" });
+				}, 30_000);
+			}
 			this.resetIdleTimer();
 			this.resetGoogleIdleWarning();
 			this.scheduleDurationWarnings();
@@ -1536,13 +1553,31 @@ export class RealtimeRelayDurableObject {
 		);
 	}
 
+	// A commit must not pass an append while the latter checkpoints usage.
+	private queueClientFrame(raw: unknown): Promise<void> {
+		if (typeof raw !== "string" || raw.length > RELAY_MAX_MESSAGE_BYTES || this.queuedFrames >= 32) {
+			return this.rejectAudio("realtime_client_backpressure");
+		}
+		this.queuedFrames++;
+		this.clientQueue = this.clientQueue.then(async () => {
+			try {
+				if (!this.settled && !this.clientGoneHandled) await this.handleClientMessage(raw);
+			} catch {
+				await this.settle("failed", "realtime_client_event_failed");
+			} finally {
+				this.queuedFrames--;
+			}
+		});
+		return this.clientQueue;
+	}
+
 	private async handleClientMessage(raw: unknown) {
 		const text = await parseMessageData(raw);
 		if (!text || new TextEncoder().encode(text).byteLength > RELAY_MAX_MESSAGE_BYTES) {
 			await this.rejectAudio("realtime_audio_message_too_large");
 			return;
 		}
-		const message = parseJson(text) as ClientAudioMessage | null;
+		let message = parseJson(text) as ClientAudioMessage | null;
 		this.lastActivityAt = Date.now();
 		const type = message?.type as string | undefined;
 		// client.close is the playground's older name for ending a GPT Live call.
@@ -1555,6 +1590,30 @@ export class RealtimeRelayDurableObject {
 			return;
 		}
 		const provider = this.session ? providerFromSession(this.session) : null;
+		if (this.compatibility && provider) {
+			if (type === "input_audio_buffer.append" && typeof message?.audio === "string" && message.audio) {
+				if (!this.providerSetupComplete) {
+					this.sendClient({ type: "error", event_id: crypto.randomUUID(), error: {
+						type: "invalid_request_error", code: "session_not_ready", retryable: true,
+						message: "Wait for session setup before streaming audio",
+					} });
+					return;
+				}
+				message = { type: "client.audio", audio: message.audio };
+			} else {
+				const control = text.length <= 65536 && realtimeControl(message, provider);
+				if (!control || !this.acceptingAudio || this.upstream?.readyState !== WebSocket.OPEN
+					|| this.upstream.bufferedAmount > RELAY_MAX_BUFFERED_BYTES) {
+					this.sendClient({ type: "error", event_id: crypto.randomUUID(), error: {
+						type: "invalid_request_error", code: control ? "relay_unavailable" : "unsupported_event",
+						retryable: !!control, message: control ? "Relay unavailable" : "Unsupported event or settings",
+					} });
+					return;
+				}
+				this.sendUpstream(control);
+				return;
+			}
+		}
 		if (provider === MISTRAL_REALTIME_PROVIDER && type === "session.update") {
 			// Transcription settings only; the audio format stays what the relay meters.
 			// Mistral fixes the settings at the first audio chunk and errors on later updates.
@@ -2155,6 +2214,10 @@ export class RealtimeRelayDurableObject {
 		const forward = () => {
 			if (forwarded) return;
 			forwarded = true;
+			if (this.compatibility && this.session && providerFromSession(this.session) === "google-ai-studio") {
+				if (event) for (const output of this.googleEvents.translate(event, this.session.session_id)) this.sendClient(output);
+				return;
+			}
 			this.sendClientRaw(text);
 		};
 		// Connection management is handled by the relay: goAway and resumption
@@ -3262,6 +3325,8 @@ export class RealtimeRelayDurableObject {
 	}
 
 	private clearTimers() {
+		if (this.keepalive != null) clearInterval(this.keepalive);
+		this.keepalive = null;
 		if (this.drainTimer != null) {
 			clearTimeout(this.drainTimer);
 			this.drainTimer = null;
@@ -3752,6 +3817,7 @@ export class RealtimeRelayDurableObject {
 			}
 			return;
 		}
+		this.lastSentAt = Date.now();
 		this.client.send(payload);
 	}
 }

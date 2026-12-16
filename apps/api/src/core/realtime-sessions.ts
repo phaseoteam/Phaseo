@@ -44,8 +44,8 @@ import {
 	type GoogleLiveTranslation,
 } from "./google-live-models";
 
-export const REALTIME_INITIAL_HOLD_NANOS = 5_000_000_000;
-export const REALTIME_HOLD_INCREMENT_NANOS = 5_000_000_000;
+export const REALTIME_INITIAL_HOLD_NANOS = 500_000_000;
+export const REALTIME_HOLD_INCREMENT_NANOS = REALTIME_INITIAL_HOLD_NANOS;
 export const REALTIME_EXTEND_THRESHOLD = 0.8;
 export const REALTIME_GRACEFUL_STOP_THRESHOLD = 0.95;
 // Provider session limits are the only time caps on a relayed call. Each is
