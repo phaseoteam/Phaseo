@@ -2516,6 +2516,28 @@ public sealed class DecisionInputAudio
 
 }
 
+public sealed class DecisionInputFile { }
+
+public sealed class DecisionInputFileData
+{
+	[JsonPropertyName("file_data")]
+	public string FileData { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
+
+public sealed class DecisionInputFileUrl
+{
+	[JsonPropertyName("file_url")]
+	public string FileUrl { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
+
 public sealed class DecisionInputImage
 {
 	[JsonPropertyName("detail")]

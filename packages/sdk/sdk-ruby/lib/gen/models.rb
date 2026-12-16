@@ -1495,6 +1495,17 @@ module Phaseo
     # @!attribute [rw] type
     #   @return [String]
     DecisionInputAudio = Struct.new(:input_audio, :type, keyword_init: true)
+    DecisionInputFile = Object
+    # @!attribute [rw] file_data
+    #   @return [String]
+    # @!attribute [rw] type
+    #   @return [String]
+    DecisionInputFileData = Struct.new(:file_data, :type, keyword_init: true)
+    # @!attribute [rw] file_url
+    #   @return [String]
+    # @!attribute [rw] type
+    #   @return [String]
+    DecisionInputFileUrl = Struct.new(:file_url, :type, keyword_init: true)
     # @!attribute [rw] detail
     #   @return [String, nil]
     # @!attribute [rw] image_url

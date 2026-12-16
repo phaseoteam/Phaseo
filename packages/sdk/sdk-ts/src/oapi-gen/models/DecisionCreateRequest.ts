@@ -42,6 +42,14 @@ export type DecisionCreateRequest =
                             url: string;
                           };
                     }
+                  | {
+                      file_data: string;
+                      type: "input_file";
+                    }
+                  | {
+                      file_url: string;
+                      type: "input_file";
+                    }
                 )[];
             role: "user";
             type?: "message";

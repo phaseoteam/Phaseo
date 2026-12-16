@@ -1033,6 +1033,18 @@ pub struct DecisionInputAudio {
 	pub r#type: String,
 }
 
+pub type DecisionInputFile = JsonValue;
+
+pub struct DecisionInputFileData {
+	pub file_data: String,
+	pub r#type: String,
+}
+
+pub struct DecisionInputFileUrl {
+	pub file_url: String,
+	pub r#type: String,
+}
+
 pub struct DecisionInputImage {
 	pub detail: Option<Option<String>>,
 	pub image_url: String,

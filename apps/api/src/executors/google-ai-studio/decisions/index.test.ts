@@ -131,6 +131,28 @@ describe("Google AI Studio Decisions executor", () => {
 		expect(result.bill.usage).toEqual({ requests: 1, input_tokens: 900, output_tokens: 0, output_text_tokens: 0, total_tokens: 900 });
 	});
 
+	it("sends inline and HTTPS PDF inputs as Google document blocks and keeps PDF usage out of the text meter", async () => {
+		const native = decodeDecisionsRequest(DecisionsSchema.parse({
+			model: "google-ai-studio/decisions-prerelease",
+			input: [{ role: "user", content: [
+				{ type: "input_file", file_data: "data:application/pdf;base64,JVBERi0x" },
+				{ type: "input_file", file_url: "https://storage.googleapis.com/gemini-test/invoice.pdf" },
+			] }],
+			questions: [{ type: "predicate", instructions: "Is the invoice paid?" }],
+		}));
+		const { result, mock } = await run(buildArgs(native as unknown as Record<string, unknown>), jsonResponse({
+			answers: { question_0: { type: "noul", noul: 0.8, confidence: 0.9 } },
+			usage: { total_input_tokens: 45, total_output_tokens: 0 },
+		}));
+		expect(mock.calls[0].bodyJson.input).toEqual([
+			{ type: "document", data: "JVBERi0x", mime_type: "application/pdf" },
+			{ type: "document", uri: "https://storage.googleapis.com/gemini-test/invoice.pdf", mime_type: "application/pdf" },
+		]);
+		expect(result.upstream.status).toBe(200);
+		expect(result.bill.usage).toMatchObject({ input_tokens: 45, output_tokens: 0, total_tokens: 45 });
+		expect(result.bill.usage).not.toHaveProperty("input_text_tokens");
+	});
+
 	it("maps native evidence in order and answers the native format", async () => {
 		const native = decodeDecisionsRequest(DecisionsSchema.parse({
 			model: "google-ai-studio/decisions-prerelease",

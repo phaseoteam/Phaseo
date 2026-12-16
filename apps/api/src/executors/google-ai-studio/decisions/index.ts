@@ -1,10 +1,7 @@
 // Purpose: Executor for google-ai-studio / decisions.make (Google's Decisions API).
-// Why: Google is adding `client.decisions.create` (POST /v1beta/decisions) to the Gemini API. It
-// answers typed noul, choice and score questions with calibrated probabilities instead of text.
-// The API is not announced yet; this follows the request and response types in the pre-release
-// SDK pull requests (googleapis/python-genai#3353, js-genai#2181, go-genai#1106, java-genai#1435).
+// Why: It answers typed noul, choice and score questions with calibrated probabilities instead of text.
 // How: Maps the IR to Google's request (a map of named questions over one shared input made of
-// text, image, audio and video blocks), posts it with an x-goog-api-key header, and validates the
+// text, image, audio, video and PDF blocks), posts it with an x-goog-api-key header, and validates the
 // answers through the shared System One path, which already uses the same noul/choice/score shape.
 
 import type { DecisionInput, DecisionInputPart } from "@core/decisions";
@@ -90,6 +87,22 @@ function mediaBlock(kind: "image" | "audio" | "video", value: string, extra: Blo
 	return { type: kind, uri: value, ...extra };
 }
 
+function pdfBlock(value: string): Block {
+	const inline = splitDataUrl(value);
+	if (inline) {
+		if (inline.mime !== "application/pdf" || !inline.data) {
+			throw new DecisionRequestError("A PDF input needs a non-empty application/pdf data URL.");
+		}
+		return { type: "document", data: inline.data, mime_type: "application/pdf" };
+	}
+	let protocol = "";
+	try { protocol = new URL(value).protocol; } catch { /* reported below */ }
+	if (protocol !== "https:") {
+		throw new DecisionRequestError("A PDF input must be an inline application/pdf data URL or a public HTTPS URL.");
+	}
+	return { type: "document", uri: value, mime_type: "application/pdf" };
+}
+
 function nativePartBlock(part: DecisionInputPart): Block {
 	switch (part.type) {
 		case "input_text":
@@ -105,6 +118,8 @@ function nativePartBlock(part: DecisionInputPart): Block {
 		}
 		case "input_video":
 			return mediaBlock("video", typeof part.video_url === "string" ? part.video_url : part.video_url.url);
+		case "input_file":
+			return pdfBlock(part.file_data ?? part.file_url ?? "");
 	}
 }
 
@@ -256,9 +271,11 @@ export const executor: ProviderExecutor = async args => {
 		normalizePayload,
 		{ rejectPayload: payload => blockedInput(args, payload) },
 	);
-	// The shared path labels all input as text unless images are present. Audio and video tokens are
-	// not text, and Google has not published per-modality prices, so keep only the aggregate meters.
-	if ((ir.audio?.length || ir.videos?.length) && result.bill?.usage) {
+	// The shared path labels all input as text unless images are present. Audio, video and PDF tokens
+	// are not text, and Google has not published per-modality prices, so keep only aggregate meters.
+	const hasPdf = Array.isArray(ir.decisionContext?.input) && ir.decisionContext.input.some(message =>
+		typeof message.content !== "string" && message.content.some(part => part.type === "input_file"));
+	if ((ir.audio?.length || ir.videos?.length || hasPdf) && result.bill?.usage) {
 		const { input_text_tokens: _text, ...usage } = result.bill.usage as Record<string, number>;
 		return { ...result, bill: { ...result.bill, usage } } as ExecutorResult;
 	}

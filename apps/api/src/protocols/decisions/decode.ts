@@ -62,6 +62,7 @@ export function decodeDecisionsRequest(req: DecisionsRequest): IRDecisionsReques
 				const index = videos.push(typeof part.video_url === "string" ? part.video_url : part.video_url.url) - 1;
 				return `[Video ${index}]`;
 			}
+			if (part.type === "input_file") return "[PDF]";
 			const index = images.push(part.image_url) - 1;
 			return `[Image ${index}]`;
 		}).join("\n"),
