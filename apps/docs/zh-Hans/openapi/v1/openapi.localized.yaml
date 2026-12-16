@@ -15066,7 +15066,7 @@ components:
         models:
           $ref: '#/components/schemas/ModelFallbacks'
         input:
-          description: 文本或带内联图片的消息。音频和视频是面向兼容模型的 Phaseo 扩展；OpenAI 决策路由不支持这些扩展。
+          description: 包含文本、图像、音频、视频或 PDF 文件的文本或用户消息。Google AI Studio Decisions 路由支持 PDF 输入；请使用 input_file，并提供内联 application/pdf 数据 URL 或公开 HTTPS URL。OpenAI Decisions 路由不支持 PDF 输入。
           oneOf:
             - type: string
               maxLength: 10485760
@@ -15178,6 +15178,7 @@ components:
                   - $ref: '#/components/schemas/DecisionInputImage'
                   - $ref: '#/components/schemas/DecisionInputAudio'
                   - $ref: '#/components/schemas/DecisionInputVideo'
+                  - $ref: '#/components/schemas/DecisionInputFile'
     DecisionInputAudio:
       type: object
       required:
@@ -15245,6 +15246,41 @@ components:
                   type: string
                   maxLength: 25165824
                   pattern: ^(https://|data:video/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/]+={0,2}$)
+    DecisionInputFile:
+      description: 用于 Google AI Studio Decisions 路由的 PDF 输入。请且仅提供以下一项：作为 base64 application/pdf 数据 URL 的 file_data，或作为公开 HTTPS URL 的 file_url。每个请求的内联 PDF 数据上限为 50 MiB。不支持已上传文件的 ID。
+      oneOf:
+        - $ref: '#/components/schemas/DecisionInputFileData'
+        - $ref: '#/components/schemas/DecisionInputFileUrl'
+    DecisionInputFileData:
+      type: object
+      required:
+        - type
+        - file_data
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - input_file
+        file_data:
+          type: string
+          maxLength: 73400320
+          pattern: ^data:application/pdf;base64,[A-Za-z0-9+/]+={0,2}$
+    DecisionInputFileUrl:
+      type: object
+      required:
+        - type
+        - file_url
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - input_file
+        file_url:
+          type: string
+          maxLength: 4096
+          pattern: ^https://\S+$
     DecisionInputText:
       type: object
       required:

@@ -1825,6 +1825,24 @@ class DecisionInputAudio
 	public $type;
 }
 
+class DecisionInputFile { }
+
+class DecisionInputFileData
+{
+	/** @var string */
+	public $file_data;
+	/** @var string */
+	public $type;
+}
+
+class DecisionInputFileUrl
+{
+	/** @var string */
+	public $file_url;
+	/** @var string */
+	public $type;
+}
+
 class DecisionInputImage
 {
 	/** @var string|null */

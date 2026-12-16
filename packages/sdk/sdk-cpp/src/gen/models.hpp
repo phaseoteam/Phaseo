@@ -1032,6 +1032,18 @@ struct DecisionInputAudio {
 	std::any type;
 };
 
+using DecisionInputFile = std::any;
+
+struct DecisionInputFileData {
+	std::string file_data;
+	std::any type;
+};
+
+struct DecisionInputFileUrl {
+	std::string file_url;
+	std::any type;
+};
+
 struct DecisionInputImage {
 	std::optional<std::any> detail;
 	std::string image_url;

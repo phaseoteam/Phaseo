@@ -87,6 +87,8 @@ export function filterDecisionCandidatesByModalities(
 	const requestsLocate = Object.values(ir.questions ?? {}).some(question => question.type === "locate");
 	const requestsLongContext = ir.providerOptions?.typesafe?.long_context === true;
 	const requestsImageUrls = (ir.images ?? []).some(image => typeof image === "string" && !/^data:/i.test(image));
+	const requestsPdf = Array.isArray(ir.decisionContext?.input) && ir.decisionContext.input.some(message =>
+		typeof message.content !== "string" && message.content.some(part => part.type === "input_file"));
 	// Routes that take only inline clips declare params.audio_urls false.
 	const requestsAudioUrls = (ir.audio ?? []).some(clip => clip.source === "url" && !isInlineAudioUrl(clip));
 	const typedFeatures = requiredTypedDecisionFeatures(ir);
@@ -102,6 +104,7 @@ export function filterDecisionCandidatesByModalities(
 		(!requestsBox || (Boolean(ir.images?.length) && candidate.capabilityParams?.box === true)) &&
 		(!requestsLocate || candidate.capabilityParams?.locate === true) &&
 		(!requestsLongContext || (candidate.providerId === "typesafe" && candidate.capabilityParams?.long_context === true)) &&
+		(!requestsPdf || (candidate.providerId === "google-ai-studio" && candidate.capabilityParams?.pdf === true)) &&
 		(!requestsImageUrls || candidate.capabilityParams?.image_urls === true) &&
 		(!requestsAudioUrls || candidate.capabilityParams?.audio_urls !== false) &&
 		routeServesTypedDecisionFeatures(candidate, typedFeatures) &&

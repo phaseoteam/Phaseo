@@ -1038,6 +1038,19 @@ public final class Models {
 		public Object type;
 	}
 
+	public static class DecisionInputFile {
+	}
+
+	public static class DecisionInputFileData {
+		public String file_data;
+		public Object type;
+	}
+
+	public static class DecisionInputFileUrl {
+		public String file_url;
+		public Object type;
+	}
+
 	public static class DecisionInputImage {
 		public Object detail;
 		public String image_url;

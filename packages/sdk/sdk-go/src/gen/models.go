@@ -1716,6 +1716,18 @@ type DecisionInputAudio struct {
 	Type string `json:"type"`
 }
 
+type DecisionInputFile = interface{}
+
+type DecisionInputFileData struct {
+	FileData string `json:"file_data"`
+	Type string `json:"type"`
+}
+
+type DecisionInputFileUrl struct {
+	FileUrl string `json:"file_url"`
+	Type string `json:"type"`
+}
+
 type DecisionInputImage struct {
 	Detail *string `json:"detail,omitempty"`
 	ImageUrl string `json:"image_url"`

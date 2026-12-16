@@ -15066,7 +15066,7 @@ components:
         models:
           $ref: '#/components/schemas/ModelFallbacks'
         input:
-          description: Texto o mensajes con imágenes integradas. Audio y vídeo son extensiones de Phaseo para modelos compatibles; las rutas de decisiones OpenAI no las admiten.
+          description: Texto o mensajes de usuario con texto, imágenes, audio, vídeo o archivos PDF. La entrada PDF es compatible con las rutas Decisions de Google AI Studio; usa input_file con una URL de datos application/pdf integrada o una URL HTTPS pública. Las rutas Decisions de OpenAI no admiten archivos PDF.
           oneOf:
             - type: string
               maxLength: 10485760
@@ -15178,6 +15178,7 @@ components:
                   - $ref: '#/components/schemas/DecisionInputImage'
                   - $ref: '#/components/schemas/DecisionInputAudio'
                   - $ref: '#/components/schemas/DecisionInputVideo'
+                  - $ref: '#/components/schemas/DecisionInputFile'
     DecisionInputAudio:
       type: object
       required:
@@ -15245,6 +15246,41 @@ components:
                   type: string
                   maxLength: 25165824
                   pattern: ^(https://|data:video/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/]+={0,2}$)
+    DecisionInputFile:
+      description: 'Entrada PDF para las rutas Decisions de Google AI Studio. Proporciona exactamente una opción: file_data como URL de datos base64 application/pdf o file_url como URL HTTPS pública. Los datos PDF integrados tienen un límite de 50 MiB por solicitud. No se admiten IDs de archivos cargados.'
+      oneOf:
+        - $ref: '#/components/schemas/DecisionInputFileData'
+        - $ref: '#/components/schemas/DecisionInputFileUrl'
+    DecisionInputFileData:
+      type: object
+      required:
+        - type
+        - file_data
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - input_file
+        file_data:
+          type: string
+          maxLength: 73400320
+          pattern: ^data:application/pdf;base64,[A-Za-z0-9+/]+={0,2}$
+    DecisionInputFileUrl:
+      type: object
+      required:
+        - type
+        - file_url
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - input_file
+        file_url:
+          type: string
+          maxLength: 4096
+          pattern: ^https://\S+$
     DecisionInputText:
       type: object
       required:

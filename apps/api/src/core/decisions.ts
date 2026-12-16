@@ -6,7 +6,8 @@ export type DecisionInputPart =
 	| { type: "input_text"; text: string }
 	| { type: "input_image"; image_url: string; detail?: "low" | "high" | "auto" | "original" | null }
 	| { type: "input_audio"; input_audio: { data?: string; url?: string; format?: "wav" | "mp3" } }
-	| { type: "input_video"; video_url: string | { url: string } };
+	| { type: "input_video"; video_url: string | { url: string } }
+	| { type: "input_file"; file_data?: string; file_url?: string };
 export type DecisionInput = string | Array<{ role: "user"; type?: "message"; content: string | DecisionInputPart[] }>;
 export type NativeDecisionQuestion =
 	| { type: "predicate"; name?: string; instructions: string }
@@ -108,6 +109,13 @@ const instructions = lazySchema(() => z.string().max(1048576));
 // A function: calling .optional() at module load would build `instructions` eagerly.
 const commonQuestion = () => ({ name: instructions.optional(), instructions });
 const value = lazySchema(() => z.union([z.string(), z.boolean()]));
+const pdfDataUrl = lazySchema(() => z.string().max(70 * 1024 * 1024).regex(
+	/^data:application\/pdf;base64,[A-Za-z0-9+/]+={0,2}$/i,
+	"PDF data must be an application/pdf base64 data URL.",
+));
+const pdfUrl = lazySchema(() => z.string().max(4096).url().refine(value => {
+	try { return new URL(value).protocol === "https:"; } catch { return false; }
+}, "PDF URLs must use HTTPS."));
 const mediaUrl = (kind: "audio" | "video" | "image", maxLength = 24 * 1024 * 1024) => z.string().max(maxLength).refine(value => {
 	if (new RegExp(`^data:${kind}/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/]+={0,2}$`, "i").test(value)) return true;
 	try { return new URL(value).protocol === "https:"; } catch { return false; }
@@ -146,6 +154,12 @@ const inputPart = lazySchema(() => z.discriminatedUnion("type", [
 		image_url: mediaUrl("image", 1073741824),
 		detail: z.enum(["low", "high", "auto", "original"]).nullable().optional(),
 	}).strict(),
+	z.object({
+		type: z.literal("input_file"),
+		file_data: pdfDataUrl.optional(),
+		file_url: pdfUrl.optional(),
+	}).strict().refine(file => (file.file_data !== undefined) !== (file.file_url !== undefined),
+		"Supply exactly one of file_data or file_url."),
 ]));
 export const NativeDecisionsBodySchema = lazySchema(() => z.object({
 	model: z.string().min(1).max(1048576),
@@ -171,6 +185,17 @@ export const NativeDecisionsBodySchema = lazySchema(() => z.object({
 	const images = typeof body.input === "string" ? 0 : body.input.reduce((total, message) =>
 		total + (typeof message.content === "string" ? 0 : message.content.filter(part => part.type === "input_image").length), 0);
 	if (images > 128) ctx.addIssue({ code: "custom", path: ["input"], message: "At most 128 images are supported." });
+	const files = typeof body.input === "string" ? [] : body.input.flatMap(message =>
+		typeof message.content === "string" ? [] : message.content.filter(part => part.type === "input_file"));
+	const inlinePdfBytes = files.reduce((total, file) => {
+		if (!file.file_data) return total;
+		const encoded = file.file_data.slice(file.file_data.indexOf(",") + 1);
+		const padding = encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0;
+		return total + Math.floor(encoded.length * 3 / 4) - padding;
+	}, 0);
+	if (inlinePdfBytes > 50 * 1024 * 1024) {
+		ctx.addIssue({ code: "custom", path: ["input"], message: "Inline PDF data must not exceed 50 MiB per request." });
+	}
 	if (typeof body.input !== "string" && body.questions.some(question => question.type === "locate")) {
 		ctx.addIssue({ code: "custom", path: ["input"], message: LOCATE_REQUIRES_TEXT_STATE });
 	}
