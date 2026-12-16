@@ -2,11 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 import { realtimeSocketRoutes, scribeQuery } from "./realtime-sessions";
 
 const mocks = vi.hoisted(() => ({
+	testing: vi.fn(),
 	keys: [] as { id: string; alwaysUse: boolean }[],
 	fallback: false,
 	backup: false,
 	create: vi.fn(async () => ({ session: { session_id: "rt_test" }, clientSecret: "short-lived" })),
 	fetch: vi.fn(async (_url: string, _options: RequestInit) => new Response(null, { status: 204 })),
+}));
+vi.mock("@pipeline/before/testingMode", async importOriginal => ({
+	...await importOriginal<typeof import("@pipeline/before/testingMode")>(), resolveTestingMode: mocks.testing,
 }));
 vi.mock("@core/realtime-sessions", async importOriginal => ({
 	...await importOriginal<typeof import("@core/realtime-sessions")>(), createRealtimeSession: mocks.create,
@@ -27,14 +31,26 @@ vi.mock("@pipeline/before/workspacePolicy", () => ({
 	fetchWorkspacePolicy: async () => null, applyWorkspacePolicy: (args: object) => ({ ...args, ok: true }),
 }));
 
-function connect(query = "", authorization = "Bearer example", upgrade = "websocket") {
+function connect(query = "", authorization = "Bearer example", upgrade = "websocket", testing = "false") {
 	return realtimeSocketRoutes.request("/?model=openai/gpt-realtime-2" + query,
-		{ headers: { authorization, upgrade, "Sec-WebSocket-Protocol": "untrusted" } },
+		{ headers: { authorization, upgrade, "x-phaseo-testing-mode": testing, "Sec-WebSocket-Protocol": "untrusted" } },
 		{ SUPABASE_URL: "https://example.invalid", SUPABASE_SERVICE_ROLE_KEY: "test", REALTIME_RELAY: { idFromName: (id: string) => id, get: () => ({ fetch: mocks.fetch }) } },
 		{ waitUntil: vi.fn() } as any);
 }
 
 describe("direct socket admission", () => {
+	it("requires verified testing access before reserving an internal session", async () => {
+		mocks.create.mockClear();
+		mocks.testing.mockResolvedValueOnce({ enabled: false, reason: "requires_admin" });
+		expect((await connect("", "Bearer example", "websocket", "true")).status).toBeGreaterThanOrEqual(400);
+		expect(mocks.create).not.toHaveBeenCalled();
+		mocks.testing.mockResolvedValueOnce({ enabled: true, reason: "admin" });
+		expect((await connect("", "Bearer example", "websocket", "true")).status).toBe(204);
+		expect(mocks.create).toHaveBeenLastCalledWith(expect.objectContaining({ internalRoute: true }));
+		expect((await connect()).status).toBe(204);
+		expect(mocks.create).toHaveBeenLastCalledWith(expect.objectContaining({ internalRoute: undefined }));
+		expect(mocks.testing).toHaveBeenCalledTimes(2);
+	});
 	it("rejects invalid handshakes before reserving funds", async () => {
 		mocks.create.mockClear();
 		expect((await connect("", "", "")).status).toBe(426);

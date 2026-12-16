@@ -2,6 +2,7 @@
 // Why: Realtime audio needs wallet holds that can extend before final settlement.
 // How: Creates session rows, reserves $5 increments, prices final usage, and settles atomically.
 
+import { resolveTestingMode } from "@pipeline/before/testingMode";
 import { realtimeCharge, realtimeKeyId, realtimeProviderKey } from "./realtime-credentials";
 import { getBindings, getSupabaseAdmin } from "@/runtime/env";
 import { quoteRealtimeRecovery, refreshRealtimeBillingReviews, syncRealtimeBillingReviewSummaries } from "./realtime-billing-review";
@@ -430,7 +431,7 @@ function defaultVoice(provider: RealtimeProvider, requested?: string | null, mod
 		if (model?.endsWith("/realtime-flash-1")) return "en-US-AvaNeural";
 		return model?.endsWith("/azure-realtime") ? "ava" : "alloy";
 	}
-	if (provider === "alibaba-cloud") return "longanlingxin";
+	if (provider === "alibaba-cloud") return "longanqian_v3.1";
 	if (provider === "openai") return "marin";
 	if (provider === "google-ai-studio") return "Puck";
 	if (provider === ELEVENLABS_PROVIDER) return ELEVENLABS_DEFAULT_VOICE;
@@ -1025,8 +1026,8 @@ export function realtimeRequiredPriceMeters(provider: RealtimeProvider, modelId:
 	return realtimeBilledMeters(provider);
 }
 
-async function requireRealtimePriceCard(provider: RealtimeProvider, modelId: string) {
-	const card = await loadPriceCard(realtimeCatalogueProvider(provider), modelId, "audio.realtime");
+async function requireRealtimePriceCard(provider: RealtimeProvider, modelId: string, internalRoute = false) {
+	const card = await loadPriceCard(realtimeCatalogueProvider(provider), modelId, "audio.realtime", undefined, internalRoute);
 	if (!card || !Array.isArray(card.rules) || card.rules.length === 0) {
 		throw new Error("realtime_price_card_missing");
 	}
@@ -1128,7 +1129,14 @@ async function evaluateActiveRealtimePolicy(
 	if (accessReason) return { ok: false, reason: accessReason, spendLimit: false };
 	const live = isLiveModel(session.model_id);
 	const policyModel = live ? liveConfig(session.metadata).backendModel : session.model_id;
+	const internalRoute = session.metadata?.internal_route_session === session.session_id;
+	if (internalRoute) {
+		const access = await resolveTestingMode({ requested: true, workspaceId: session.workspace_id,
+			userId: session.user_id, model: policyModel });
+		if (!access.enabled) return { ok: false, reason: "realtime_provider_not_available", spendLimit: false };
+	}
 	const context = await fetchGatewayContext({
+		...(internalRoute ? { includeTestingMode: true, internalOnly: true } : {}),
 		workspaceId: session.workspace_id,
 		apiKeyId: session.key_id ?? "00000000-0000-0000-0000-000000000000",
 		model: policyModel,
@@ -1177,6 +1185,7 @@ async function evaluateActiveRealtimePolicy(
 }
 
 export async function createRealtimeSession(args: {
+	internalRoute?: boolean;
 	byokKeyId?: string | null;
 	routeModel?: string | null;
 	auth: RealtimeAuthContext;
@@ -1234,7 +1243,7 @@ export async function createRealtimeSession(args: {
 	}
 	if (live && !LIVE_VOICES.includes(voice as typeof LIVE_VOICES[number])) throw new Error("live_voice_not_supported");
 	const liveSettings = live ? await createLiveConfig(modelId, args.liveBackendModel!, args.liveBackendSettings) : null;
-	const priceCard = live ? null : await requireRealtimePriceCard(provider, modelId);
+	const priceCard = live ? null : await requireRealtimePriceCard(provider, modelId, args.internalRoute);
 
 	const supabase = getSupabaseAdmin();
 	const sessionId = `rt_${ulid().toLowerCase()}`;
@@ -1259,6 +1268,7 @@ export async function createRealtimeSession(args: {
 	};
 	const sessionMetadata = {
 		...(args.metadata ?? {}),
+		internal_route_session: args.internalRoute ? sessionId : null,
 		realtime_credential: args.byokKeyId ? { session: sessionId, id: args.byokKeyId } : null,
 		live: liveSettings,
 		...(live ? { live_transport: args.liveTransport ?? "websocket" } : {}),

@@ -3,6 +3,7 @@
 // How: Authenticates gateway keys, creates/extends/finalizes realtime sessions.
 
 import { isElevenLabsScribeRealtimeModel, mergeElevenLabsScribeSessionUpdate, type ElevenLabsScribeSettings } from "@core/elevenlabs-scribe-realtime";
+import { isTestingModeRequested, resolveTestingMode } from "@pipeline/before/testingMode";
 import { Hono } from "hono";
 import * as z from "zod";
 import { getBindings } from "@/runtime/env";
@@ -545,7 +546,15 @@ async function createSessionRequest(req: Request, live = false, socket?: SocketR
 	}
 	const backendModel = "backend_model" in parsed.data ? String(parsed.data.backend_model) : undefined;
 	const liveModel = live ? liveModelId(parsed.data.model) : null;
+	// A staged route needs a verified admin on both admission and policy recheck.
+	const testing = !live && isTestingModeRequested(req, null) ? await resolveTestingMode({
+		requested: true, model: parsed.data.model, workspaceId: auth.value.workspaceId,
+		userId: auth.value.userId,
+	}) : null;
+	if (testing && !testing.enabled) return err("unauthorised", { reason: testing.reason });
 	const context = await guardContext({
+		testingMode: testing?.enabled,
+		internalOnly: testing?.enabled,
 		workspaceId: auth.value.workspaceId,
 		apiKeyId: auth.value.apiKeyId,
 		endpoint: live ? "responses" : "audio.realtime",
@@ -684,6 +693,7 @@ async function createSessionRequest(req: Request, live = false, socket?: SocketR
 				liveBackendModel: backendModel,
 				liveBackendSettings: "backend_settings" in parsed.data ? parsed.data.backend_settings : undefined,
 				provider: selectedProvider,
+				internalRoute: testing?.enabled,
 				byokKeyId: attempt.byokKeyId,
 				routeModel: attempt.routeModel,
 				voice: parsed.data.voice,

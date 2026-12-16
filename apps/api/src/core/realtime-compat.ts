@@ -86,7 +86,7 @@ const controls = z.discriminatedUnion("type", [
 	z.strictObject({ type: z.literal("input_audio_buffer.commit"), event_id }),
 ]);
 
-export function realtimeControl(frame: unknown, provider: string) {
+export function realtimeControl(frame: unknown, provider: string, model?: string) {
 	const result = controls.safeParse(frame);
 	if (!result.success || provider === "google-ai-studio") return null;
 	const event = result.data;
@@ -106,13 +106,13 @@ export function realtimeControl(frame: unknown, provider: string) {
 		max_response_output_tokens: max_output_tokens, turn_detection: input?.turn_detection };
 	if (provider === "azure") {
 		const format = (type?: string) => type === "audio/pcmu" ? "g711_ulaw" : type === "audio/pcma" ? "g711_alaw" : type ? "pcm16" : undefined;
-		return { ...event, session: { ...beta, voice: azureVoice(output?.voice), input_audio_format: format(input?.format?.type),
+		return { ...event, session: { ...beta, voice: azureVoice(output?.voice, model), input_audio_format: format(input?.format?.type),
 			input_audio_sampling_rate: input?.format ? input.format.type === "audio/pcm" ? 24000 : 8000 : undefined,
 			output_audio_format: format(output?.format?.type), input_audio_noise_reduction: input?.noise_reduction } };
 	}
 	if (provider === "alibaba-cloud") return { ...event, session: { ...beta,
-		audio: audio?.output?.voice ? { output: { voice: audio.output.voice } } : undefined,
-		turn_detection: audio?.input?.turn_detection } };
+		voice: output?.voice, modalities: output_modalities?.includes("audio") ? ["audio", "text"] : output_modalities,
+		input_audio_format: input?.format ? "pcm" : undefined, output_audio_format: output?.format ? "pcm" : undefined } };
 	return { ...event, session: { ...beta, voice: output?.voice, input_audio_transcription: input?.transcription } };
 }
 

@@ -155,7 +155,8 @@ const RELAY_OVERDRAFT_LAST_WARNING_NANOS = 250_000_000;
 // 2026-10-22 (OpenAI 10/s in and ~20/s out; Google 29-32/s out). Used only to
 // estimate a turn whose provider usage never arrived because the connection
 // ended mid-turn.
-export const REALTIME_ESTIMATE_AUDIO_TOKENS_PER_SECOND: Record<"openai" | "google-ai-studio", { input: number; output: number }> = {
+export const REALTIME_ESTIMATE_AUDIO_TOKENS_PER_SECOND: Record<"openai" | "google-ai-studio" | "alibaba-cloud", { input: number; output: number }> = {
+	"alibaba-cloud": { input: 12.5, output: 12.5 },
 	openai: { input: 10, output: 20 },
 	"google-ai-studio": { input: 32, output: 32 },
 };
@@ -448,8 +449,10 @@ function getGoogleModalityTokens(details: unknown, modality: string): number {
 	}, 0);
 }
 
-function addOpenAIUsage(current: RelayUsageAggregate, usage: Record<string, unknown>): RelayUsageAggregate {
+export function addOpenAIUsage(current: RelayUsageAggregate, usage: Record<string, unknown>, provider: string): RelayUsageAggregate {
 	const normalized = normalizeRealtimeUsage(usage) as RelayUsageAggregate;
+	// Qwen charges accompanying transcripts only as context on subsequent turns.
+	if (provider === "alibaba-cloud" && toNumber(normalized.output_audio_tokens) > 0) normalized.output_text_tokens = 0;
 	return {
 		...current,
 		input_text_tokens: toNumber(current.input_text_tokens) + toNumber(normalized.input_text_tokens),
@@ -529,18 +532,17 @@ export function googleUsageToAggregate(current: RelayUsageAggregate, usage: Reco
 	return addTokenUsage(current, googleUsageSnapshot(usage));
 }
 
-async function connectWebSocket(url: string, init?: RequestInit, timeoutMs?: number): Promise<WebSocket> {
+export async function connectWebSocket(url: string, init?: RequestInit, timeoutMs?: number): Promise<WebSocket> {
 	// A bounded attempt aborts the upgrade and also stops waiting for it (a fetch that ignores
 	// the signal still can't hold the caller past its budget).
 	const controller = timeoutMs != null ? new AbortController() : null;
 	let timer: ReturnType<typeof setTimeout> | null = null;
+	const headers = new Headers(init?.headers);
+	headers.set("Upgrade", "websocket");
 	const request = fetch(wsUrlToFetchUrl(url), {
 		...(init ?? {}),
 		...(controller ? { signal: controller.signal } : {}),
-		headers: {
-			...(init?.headers ?? {}),
-			Upgrade: "websocket",
-		},
+		headers,
 	});
 	let response: Response;
 	try {
@@ -1428,7 +1430,7 @@ export class RealtimeRelayDurableObject {
 			const connection = voiceConnection(provider, model, key, this.env);
 			this.upstream = await connectWebSocket(connection.url, { headers: connection.headers }, 10_000);
 			this.attachUpstream();
-			this.sendUpstream(voiceSession(provider, voice, instructions));
+			this.sendUpstream(voiceSession(provider, voice, instructions, model));
 			return;
 		}
 		if (provider !== "spacex-ai" && provider !== "x-ai") throw new Error("unsupported_realtime_provider");
@@ -1706,7 +1708,7 @@ export class RealtimeRelayDurableObject {
 				}
 				message = { type: "client.audio", audio: message.audio };
 			} else {
-				const control = text.length <= 65536 && realtimeControl(message, provider);
+				const control = text.length <= 65536 && realtimeControl(message, provider, this.session?.model_id);
 				if (!control || !this.acceptingAudio || this.upstream?.readyState !== WebSocket.OPEN
 					|| this.upstream.bufferedAmount > RELAY_MAX_BUFFERED_BYTES) {
 					this.sendClient({ type: "error", event_id: crypto.randomUUID(), error: {
@@ -2511,7 +2513,7 @@ export class RealtimeRelayDurableObject {
 			const duplicate = Boolean(responseId && this.providerState.seenResponseIds.includes(responseId));
 			if (!duplicate) {
 				if (hasUsage && usage) {
-					this.usage = addOpenAIUsage(this.usage, usage);
+					this.usage = addOpenAIUsage(this.usage, usage, provider);
 					if (provider === "spacex-ai") {
 						const costTicks = toNumber(usage.cost_in_usd_ticks ?? usage.costInUsdTicks);
 						if (costTicks > 0) {
@@ -2853,7 +2855,7 @@ export class RealtimeRelayDurableObject {
 	 */
 	private applyPendingEstimate(basis: string, options: { keepLaterTurn?: boolean } = {}): boolean {
 		if (!this.session || !this.hasPendingBilling()) return false;
-		const provider = providerFromSession(this.session) as "openai" | "google-ai-studio";
+		const provider = providerFromSession(this.session) as keyof typeof REALTIME_ESTIMATE_AUDIO_TOKENS_PER_SECOND;
 		const rates = REALTIME_ESTIMATE_AUDIO_TOKENS_PER_SECOND[provider] ?? REALTIME_ESTIMATE_AUDIO_TOKENS_PER_SECOND.openai;
 		const googleTurn = provider === "google-ai-studio" && this.providerState.googleTurnActive
 			? this.providerState.googleTurnUsage
@@ -2875,11 +2877,12 @@ export class RealtimeRelayDurableObject {
 			inputMs = toNumber(this.usage.pending_input_audio_ms);
 		}
 		const outputMs = toNumber(this.usage.pending_output_audio_ms);
+		const seconds = (ms: number) => provider === "alibaba-cloud" && ms > 0 ? Math.max(1, ms / 1000) : ms / 1000;
 		const estimate: RelayUsageAggregate = {
 			input_text_tokens: toNumber(googleTurn.input_text_tokens),
 			output_text_tokens: toNumber(googleTurn.output_text_tokens),
-			input_audio_tokens: Math.max(toNumber(googleTurn.input_audio_tokens), Math.ceil((inputMs / 1000) * rates.input)),
-			output_audio_tokens: Math.max(toNumber(googleTurn.output_audio_tokens), Math.ceil((outputMs / 1000) * rates.output)),
+			input_audio_tokens: Math.max(toNumber(googleTurn.input_audio_tokens), Math.ceil(seconds(inputMs) * rates.input)),
+			output_audio_tokens: Math.max(toNumber(googleTurn.output_audio_tokens), Math.ceil(seconds(outputMs) * rates.output)),
 		};
 		this.usage = addTokenUsage(this.usage, estimate);
 		this.usage.estimated_input_audio_tokens =

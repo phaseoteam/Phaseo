@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { addOpenAIUsage, connectWebSocket } from "./realtime-relay-durable-object";
 import { canonicalVoiceEvent, voiceConnection, voiceSession } from "./realtime-voice-providers";
 import { elevenLabsScribeProviderModel, isElevenLabsScribeRealtimeModel } from "./elevenlabs-scribe-realtime";
 import { GoogleRealtimeEvents, liveSocketStart, realtimeControl } from "./realtime-compat";
@@ -16,16 +17,37 @@ describe("realtime provider contracts", () => {
 		expect(connection.url).not.toContain("test-secret");
 		expect(connection.headers.get(provider === "azure" ? "api-key" : "authorization"))
 			.toBe(provider === "azure" ? "test-secret" : "Bearer test-secret");
-		expect(() => voiceConnection(provider, "test", "secret", {} as GatewayBindings)).toThrow();
+		if (provider === "azure") expect(() => voiceConnection(provider, "test", "secret", {} as GatewayBindings)).toThrow();
+		else expect(voiceConnection(provider, "test", "secret", {} as GatewayBindings).url)
+			.toBe("wss://dashscope-intl.aliyuncs.com/api-ws/v1/realtime?model=test");
 		expect(() => voiceConnection(provider, "test", "secret", {
 			AZURE_VOICE_RESOURCE: "example.org/", ALIBABA_REALTIME_WORKSPACE: "bad@host",
 		} as GatewayBindings)).toThrow();
 	});
+	it("preserves provider credentials in the actual upgrade request", async () => {
+		const fetcher = vi.fn(async (_url: string, _init: RequestInit) => ({ status: 101, webSocket: { accept: vi.fn() } }));
+		vi.stubGlobal("fetch", fetcher);
+		try {
+			const { url, headers } = voiceConnection("alibaba-cloud", "test", "test-key", env);
+			await connectWebSocket(url, { headers });
+			const sent = new Headers(fetcher.mock.calls[0][1].headers);
+			expect(sent.get("authorization")).toBe("Bearer test-key");
+			expect(sent.get("upgrade")).toBe("websocket");
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+	it("charges text-only turns but excludes Qwen audio transcripts", () => {
+		const text = addOpenAIUsage({}, { output_text_tokens: 4 }, "alibaba-cloud");
+		const mixed = { output_token_details: { text_tokens: 8, audio_tokens: 20 } };
+		expect(addOpenAIUsage(text, mixed, "alibaba-cloud")).toMatchObject({ output_text_tokens: 4, output_audio_tokens: 20 });
+		expect(addOpenAIUsage(text, mixed, "openai")).toMatchObject({ output_text_tokens: 12, output_audio_tokens: 20 });
+	});
 	it("pins the negotiated rates to the relay meter", () => {
-		expect(voiceSession("azure", "ava").session).toMatchObject({ input_audio_sampling_rate: 24000, voice: "ava" });
-		expect(voiceSession("alibaba-cloud").session).toMatchObject({ audio: {
-			input: { format: { sample_rate: 16000 } }, output: { format: { sample_rate: 24000 } },
-		} });
+		expect(voiceSession("azure", "ava", undefined, "azure-realtime").session).toMatchObject({ input_audio_sampling_rate: 24000, voice: { type: "azure-realtime-native", name: "ava" } });
+		expect(voiceSession("alibaba-cloud", "longanqian_v3.1").session).toMatchObject({
+			voice: "longanqian_v3.1", input_audio_format: "pcm", output_audio_format: "pcm",
+		});
 		const update = { type: "session.update", session: { audio: { input: { format: { type: "audio/pcm", rate: 16000 } } } } };
 		expect(realtimeControl(update, "azure")).toBeNull();
 		expect(realtimeControl(update, "alibaba-cloud")).toBeTruthy();

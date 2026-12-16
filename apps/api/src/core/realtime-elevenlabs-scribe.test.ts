@@ -246,7 +246,7 @@ describe("ElevenLabs Scribe Live relay", () => {
 		expect(url.startsWith("https://api.elevenlabs.io/v1/speech-to-text/realtime?")).toBe(true);
 		expect(Object.fromEntries(new URL(url).searchParams)).toMatchObject({ model_id: "scribe_v3_live", audio_format: "pcm_16000",
 			commit_strategy: "vad", language_code: "en", diarize: "true", include_timestamps: "true" });
-		expect((init?.headers as Record<string, string>)["xi-api-key"]).toBe("test");
+		expect(new Headers(init?.headers).get("xi-api-key")).toBe("test");
 		// Held until session_started; nothing billed yet.
 		await vi.advanceTimersByTimeAsync(100);
 		await object.handleClientMessage(JSON.stringify({ type: "client.audio", audio: chunk }));

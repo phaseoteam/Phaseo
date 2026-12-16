@@ -1,5 +1,5 @@
 name = "phaseo-gateway-staging"
-main = "src/index.ts"
+main = "src/staging.ts"
 compatibility_date = "2025-10-01"
 compatibility_flags = ["global_fetch_strictly_public", "nodejs_als"]
 workers_dev = true
@@ -106,12 +106,31 @@ class_name = "ProviderRateLimitDurableObject"
 tag = "v1-provider-rate-limits"
 new_sqlite_classes = ["ProviderRateLimitDurableObject"]
 
+# Historical staging migrations through the last deployed tag. These differ
+# from the regional and production namespaces.
+[[migrations]]
+tag = "v2-workspace-request-state"
+new_sqlite_classes = ["WorkspaceRequestState"]
+
+[[durable_objects.bindings]]
+name = "ROUTING_HEALTH"
+class_name = "RoutingHealthDurableObject"
+
+[[migrations]]
+tag = "v3-routing-health"
+new_sqlite_classes = ["RoutingHealthDurableObject"]
+deleted_classes = ["WorkspaceRequestState"]
+
+[[migrations]]
+tag = "v4-free-model-quota"
+new_sqlite_classes = ["FreeModelQuotaDurableObject"]
+
 [[durable_objects.bindings]]
 name = "CUSTOMER_RATE_LIMITS"
 class_name = "CustomerRateLimitDurableObject"
 
 [[migrations]]
-tag = "v2-customer-rate-limits"
+tag = "v5-customer-rate-limits"
 new_sqlite_classes = ["CustomerRateLimitDurableObject"]
 
 [[durable_objects.bindings]]
@@ -119,7 +138,7 @@ name = "SPEND_LIMITS"
 class_name = "SpendLimitDurableObject"
 
 [[migrations]]
-tag = "v3-spend-limits"
+tag = "v6-spend-limits"
 new_sqlite_classes = ["SpendLimitDurableObject"]
 
 # Staging sockets must never run inside the production relay namespace.
@@ -128,7 +147,7 @@ name = "REALTIME_RELAY"
 class_name = "RealtimeRelayDurableObject"
 
 [[migrations]]
-tag = "v4-realtime-relay"
+tag = "v7-realtime-relay"
 new_sqlite_classes = ["RealtimeRelayDurableObject"]
 
 [[ratelimits]]
