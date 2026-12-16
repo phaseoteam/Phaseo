@@ -184,6 +184,7 @@ type PriceColumnSortOption = `price:${string}`;
 type SortOption = "default" | StaticSortOption | PriceColumnSortOption;
 type SortDirection = "asc" | "desc";
 type ProviderStatusFilter = "routable" | "preview" | "inactive" | "external";
+const PROVIDER_STATUS_FILTERS: ProviderStatusFilter[] = ["routable", "preview", "inactive", "external"];
 type PrivacyFilter = "workspace" | "all" | "zdr" | "no_training";
 type ProviderOffering = {
 	provider: ProviderPricing;
@@ -255,7 +256,6 @@ const DEFAULT_PROVIDER_STATUS_FILTERS: ProviderStatusFilter[] = [
     "routable",
     "preview",
     "inactive",
-    "external",
 ];
 
 function toggleProviderStatusFilter(
@@ -1037,8 +1037,11 @@ export default function ModelPricingClient({
         const fromUrl = queryState.dir;
         return isSortDirection(fromUrl) ? fromUrl : "desc";
     });
+    const defaultProviderStatusFilters = modelId === "deepseek/deepseek-v4.1-flash"
+        ? [...DEFAULT_PROVIDER_STATUS_FILTERS, "external"]
+        : DEFAULT_PROVIDER_STATUS_FILTERS;
     const [providerStatusFilters, setProviderStatusFilters] = useState<ProviderStatusFilter[]>(
-        DEFAULT_PROVIDER_STATUS_FILTERS,
+        defaultProviderStatusFilters,
     );
     const [privacyFilter, setPrivacyFilter] = useState<PrivacyFilter>("workspace");
     const [activeInspectorSelection, setActiveInspectorSelection] =
@@ -1358,7 +1361,9 @@ export default function ModelPricingClient({
         privacyFilter === "workspace" &&
         ignoredProviderCount > 0;
     const activeFilterCount =
-        DEFAULT_PROVIDER_STATUS_FILTERS.filter((filter) => !providerStatusFilters.includes(filter)).length +
+        PROVIDER_STATUS_FILTERS.filter(
+            (filter) => providerStatusFilters.includes(filter) !== defaultProviderStatusFilters.includes(filter),
+        ).length +
         (privacyFilter === "workspace" ? 0 : 1);
     const visibleProviders = filteredProviders;
     const visibleOfferings = useMemo(() => {
@@ -1847,7 +1852,7 @@ export default function ModelPricingClient({
                                         <ListFilter className="size-4 text-muted-foreground" />
                                         <span className="whitespace-nowrap">{tProvider("status")}</span>
                                         <span className="ml-auto text-xs text-muted-foreground">
-                                            {providerStatusFilters.length}/4
+                                            {providerStatusFilters.length}/{PROVIDER_STATUS_FILTERS.length}
                                         </span>
                                     </DropdownMenuSubTrigger>
                                     <DropdownMenuPortal>
@@ -1945,7 +1950,7 @@ export default function ModelPricingClient({
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
                                     onClick={() => {
-                                        setProviderStatusFilters(DEFAULT_PROVIDER_STATUS_FILTERS);
+                                        setProviderStatusFilters(defaultProviderStatusFilters);
                                         setPrivacyFilter("workspace");
                                     }}
                                 >
