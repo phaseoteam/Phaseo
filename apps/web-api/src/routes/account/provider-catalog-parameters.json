@@ -368,6 +368,7 @@
     "echo_upstream_request",
     "elevenlabs",
     "format",
+    "input_audio",
     "suno"
   ]
 }
