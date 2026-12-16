@@ -100,6 +100,7 @@ describe("progressive model catalogue", () => {
 			if (url.includes("get_v2_public_model_weekly_metrics") || url.includes("get_free_router_usage_summary")) throw new Error("usage must not block the catalogue");
 			if (url.includes("get_public_models_page_payload")) return new Response(JSON.stringify([
 				{ model_id: "public/model", name: "Public", popularity_tokens_week: 999 },
+				{ model_id: "google/lyria-4", name: "Lyria 4", primary_date: "2026-12-15T00:00:00Z", release_date: "2026-12-15T00:00:00Z", announcement_date: null },
 			]));
 			if (url.includes("v2_models?")) return new Response(JSON.stringify([
 				{ model_slug: "public/model:free", name: "Free", lab_slug: "public" },
@@ -113,6 +114,7 @@ describe("progressive model catalogue", () => {
 		expect(response.status).toBe(200);
 		const result = await response.json() as { models: Array<Record<string, unknown>> };
 		expect(result.models.find((row) => row.model_id === "public/model")?.popularity_tokens_week).toBeNull();
+		expect(result.models.find((row) => row.model_id === "google/lyria-4")).toMatchObject({ release_date: "2026-12-15T00:00:00Z", announcement_date: null });
 		expect(result.models.find((row) => row.model_id === "phaseo/free")).toMatchObject({ gateway_status: "active", router_requests_30d: null });
 	});
 
