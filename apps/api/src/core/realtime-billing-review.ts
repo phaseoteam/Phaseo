@@ -1,3 +1,4 @@
+import { realtimeCharge, realtimeKeyId } from "./realtime-credentials";
 import { getSupabaseAdmin } from "@/runtime/env";
 import { syncWorkspaceUsageRollupForRequest } from "@core/workspace-usage-rollups";
 import { assertLiveFinalUsage, ingestLiveUsage, isLiveModel, liveConfig, priceLiveUsage, withLiveUsageMeters, type LiveUsage } from "./live-sessions";
@@ -69,7 +70,11 @@ export async function refreshRealtimeBillingReviews(
 				quote = isLiveModel(session.model_id) || !quoteOther
 					? quoteRealtimeRecovery(session.model_id, session.usage, session.metadata)
 					: await quoteOther(session);
-			} catch (cause) { recoveryError = cause instanceof Error ? cause.message : "recovery_evidence_invalid"; }
+				if (isLiveModel(session.model_id) && realtimeKeyId(session)) {
+					const charge = await realtimeCharge(session, { pricing: { lines: quote.lines } }, quote.costNanos);
+					quote = { ...quote, costNanos: charge.totalNanos, lines: charge.pricedUsage.pricing.lines };
+				}
+			} catch (cause) { quote = null; recoveryError = cause instanceof Error ? cause.message : "recovery_evidence_invalid"; }
 			const result = await db.rpc("gateway_realtime_review_evidence", {
 				p_session_id: session.session_id, p_expected_usage: session.usage, p_expected_metadata: session.metadata,
 				p_cost_nanos: quote?.costNanos ?? null, p_pricing_lines: quote?.lines ?? [],

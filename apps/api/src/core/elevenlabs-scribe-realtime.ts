@@ -37,6 +37,7 @@ const MAX_SECONDARY_LANGUAGES = 10;
 
 // Public model id -> ElevenLabs model id.
 const ELEVENLABS_SCRIBE_REALTIME_MODELS: Record<string, string> = {
+	"eleven-labs/scribe-v2-realtime": "scribe_v2_realtime",
 	"eleven-labs/scribe-v3-live": "scribe_v3_live",
 };
 

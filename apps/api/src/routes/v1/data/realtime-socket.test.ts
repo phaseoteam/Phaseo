@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { realtimeSocketRoutes } from "./realtime-sessions";
+import { realtimeSocketRoutes, scribeQuery } from "./realtime-sessions";
 
 const mocks = vi.hoisted(() => ({
+	keys: [] as { id: string; alwaysUse: boolean }[],
+	fallback: false,
+	backup: false,
 	create: vi.fn(async () => ({ session: { session_id: "rt_test" }, clientSecret: "short-lived" })),
 	fetch: vi.fn(async (_url: string, _options: RequestInit) => new Response(null, { status: 204 })),
 }));
@@ -12,7 +15,10 @@ vi.mock("@pipeline/before/guards", () => ({
 	guardAuth: async (req: Request) => req.headers.get("authorization") === "Bearer example"
 		? { ok: true, value: { workspaceId: "ws", apiKeyId: "key", requestId: "req", authMethod: "api_key" } }
 		: { ok: false, response: new Response(null, { status: 401 }) },
-	guardContext: async () => ({ ok: true, value: { providers: [{ providerId: "openai", byokMeta: [] }] } }),
+	guardContext: async () => ({ ok: true, value: { context: { teamSettings: { byokFallbackEnabled: mocks.fallback } }, providers: [{ providerId: "openai", byokMeta: mocks.keys }, ...(mocks.backup ? [{ providerId: "azure", providerModelSlug: "deployment", byokMeta: [] }] : [])] } }),
+}));
+vi.mock("@pipeline/execute/routing", () => ({
+	routeProviders: async (providers: unknown[]) => ({ ranked: providers.map(candidate => ({ candidate })) }),
 }));
 vi.mock("@core/feature-flags", () => ({ isRealtimeVoiceAccessEnabled: async () => true }));
 vi.mock("@core/realtime-maintenance", () => ({ readRealtimeMaintenance: async () => null }));
@@ -37,6 +43,38 @@ describe("direct socket admission", () => {
 		expect((await connect("&provider=invalid")).status).toBe(400);
 		expect((await connect('&provider={"ignore":["openai"]}')).status).toBeGreaterThanOrEqual(400);
 		expect(mocks.create).not.toHaveBeenCalled();
+	});
+	it.each([false, true])("respects managed fallback policy %s after a rejected customer key", async fallback => {
+		mocks.keys = [{ id: "customer", alwaysUse: true }];
+		mocks.fallback = fallback;
+		mocks.create.mockClear();
+		mocks.fetch.mockResolvedValueOnce(new Response(null, { status: 502 }));
+		try {
+			expect((await connect()).status).toBe(fallback ? 204 : 502);
+			expect(mocks.create).toHaveBeenCalledTimes(fallback ? 2 : 1);
+			expect(mocks.create).toHaveBeenNthCalledWith(1, expect.objectContaining({ byokKeyId: "customer" }));
+			if (fallback) expect(mocks.create).toHaveBeenNthCalledWith(2, expect.objectContaining({ byokKeyId: null }));
+		} finally {
+			mocks.keys = [];
+			mocks.fallback = false;
+		}
+	});
+	it.each([502, 504, 403, 500])("only retries failed provider handshakes (%i)", async status => {
+		mocks.backup = true;
+		mocks.create.mockClear();
+		mocks.fetch.mockResolvedValueOnce(new Response(null, { status }));
+		try {
+			const retry = status === 502 || status === 504;
+			expect((await connect()).status).toBe(retry ? 204 : status);
+			expect(mocks.create).toHaveBeenCalledTimes(retry ? 2 : 1);
+			if (retry) expect(mocks.create).toHaveBeenLastCalledWith(expect.objectContaining({ provider: "azure", routeModel: "deployment" }));
+		} finally { mocks.backup = false; }
+	});
+	it("validates native transcription connection options before creating a hold", () => {
+		expect(scribeQuery(new URLSearchParams("audio_format=pcm_16000&language_code=en&commit_strategy=manual")))
+			.toEqual({ language: "en", commit_strategy: "manual" });
+		for (const field of ["keyterms", "token", "enable_logging", "transcript_edit", "audio_format"])
+			expect(scribeQuery(new URLSearchParams(field + "=unsupported"))).toBeNull();
 	});
 	it("uses a fresh secret and never forwards the bearer credential", async () => {
 		expect((await connect()).status).toBe(204);

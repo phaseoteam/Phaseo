@@ -151,9 +151,9 @@ export function applyElevenLabsConversationCost(
 export async function fetchElevenLabsConversationCost(
 	conversationId: string,
 	fetchImpl: typeof fetch = fetch,
+	key = resolveElevenLabsKey(),
 ): Promise<ElevenLabsConversationCost> {
 	if (!/^conv_[A-Za-z0-9]{8,64}$/.test(conversationId)) throw new Error("elevenlabs_conversation_id_invalid");
-	const key = resolveElevenLabsKey();
 	if (!key) throw new Error("elevenlabs_key_missing");
 	const response = await fetchImpl(`${elevenLabsBaseUrl()}/v1/convai/conversations/${encodeURIComponent(conversationId)}`, {
 		headers: { "xi-api-key": key },

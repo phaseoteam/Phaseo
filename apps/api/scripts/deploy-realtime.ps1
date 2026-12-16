@@ -35,7 +35,11 @@ $requiredSecretNames = @(
     "X_AI_API_KEY",
     "ELEVENLABS_API_KEY"
 )
-$optionalSecretNames = @("KEY_PEPPER_ACTIVE", "AXIOM_API_KEY", "AXIOM_DATASET")
+$optionalSecretNames = @(
+    "KEY_PEPPER_ACTIVE", "AXIOM_API_KEY", "AXIOM_DATASET",
+    "BYOK_KMS_KEY_V1_B64", "AZURE_VOICE_RESOURCE", "AZURE_VOICE_API_KEY",
+    "ALIBABA_REALTIME_WORKSPACE", "ALIBABA_CLOUD_API_KEY", "DASHSCOPE_API_KEY"
+)
 # Mistral realtime reads either name (providers/mistral/config.ts); one must be present.
 $mistralSecretNames = @("MISTRAL_API_KEY", "MISTRAL_AI_API_KEY")
 # KV takes up to a minute to reach every location, so a location can still

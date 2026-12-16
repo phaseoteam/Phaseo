@@ -25,16 +25,22 @@ flowchart LR
 
 Open `wss://api.phaseo.app/v1/realtime?model=openai/gpt-realtime-2` with an `Authorization: Bearer <key>` header. Keep the key on your server. For browsers, use the [session secret flow](#start-a-session) below.
 
-This endpoint supports a subset of the OpenAI Realtime event format. Wait for the setup event before streaming base64 mono PCM16 in `input_audio_buffer.append`. The session uses server voice activity detection by default.
+The direct socket accepts OpenAI Realtime events for voice models. Wait for the setup event before sending base64 mono PCM16 in `input_audio_buffer.append`. Voice activity detection ends each turn automatically unless you set `audio.input.turn_detection` to `null`.
 
-| Model family | Setup event | Input | Controls |
+| Model family | Setup event | PCM input | Controls |
 | --- | --- | --- | --- |
 | OpenAI Realtime | `session.updated` | 24 kHz | Session settings, text, function outputs, commit, clear, cancel and truncate |
-| Grok Voice | `session.updated` | 24 kHz | Voice and turn settings translated to xAI fields. Other controls depend on the provider |
-| ElevenLabs Realtime | `session.updated` | 24 kHz | Fixed session settings. The provider handles turn controls |
-| Gemini Live | `session.created` | 16 kHz | Audio only. The relay translates audio, transcripts and interruptions |
+| Grok Voice | `session.updated` | 24 kHz | Voice, tools and turn settings translated to xAI fields |
+| ElevenLabs Realtime | `session.updated` | 24 kHz | Function tools and voice settings. The model stays fixed |
+| Gemini Live | `session.created` | 16 kHz | Initial settings, text, manual turns, tools and automatic interruptions |
+| Azure Voice Live | `session.updated` | 24 kHz | Voice and turn settings, tools and G.711. Output speed is unavailable |
+| Qwen voice | `session.updated` | 16 kHz | Voice, tools and turn settings. Output is 24 kHz |
 
-For GPT Live, translation and streaming transcription, use their dedicated session flows below.
+Availability depends on the model routes enabled in your workspace. The table describes the adapters. A model without an eligible route and a complete price card cannot start a session.
+
+On Gemini, send `session.update` first. Sending a different event locks in the defaults. Wait for `session.updated` after configuring the call. For text, send a user message with `conversation.item.create`, followed by `response.create`. With manual audio turns, `input_audio_buffer.commit` starts the response. Clearing the buffer has no effect once audio has reached Gemini. Declare functions during setup and return each result once using its original `call_id`. Gemini resumes automatically.
+
+For telephony on OpenAI and Azure, request `audio/pcmu` or `audio/pcma` in the input or output format. Wait for confirmation before switching to 8 kHz G.711.
 
 ```python
 import asyncio, json, os
@@ -76,9 +82,20 @@ On OpenAI, declare function tools in `session.update`. Validate the function nam
 
 ### Routing and errors
 
-The optional `provider` query parameter takes URL-encoded JSON. Use `only` or `ignore` to restrict the model's provider. With `allow_fallbacks: false`, `order` also acts as an allowlist. Each model currently has a single route, so ordering and sorting cannot change its destination. This socket uses managed credentials and rejects routes requiring your own key.
+The optional `provider` query parameter takes URL-encoded JSON. Use `only` and `ignore` to filter routes, `order` to set preferences, and `sort` to rank by `price`, `latency` or `throughput`. With `allow_fallbacks: false`, only the listed providers are eligible, or the first ranked provider if you omit `order`.
 
-Ignore `phaseo.keepalive` and unknown event types. An `unsupported_event` error leaves the socket open. Correct the event before sending it again. On `relay_unavailable`, wait for the relay to recover before retrying. A new connection starts a new conversation and reservation.
+Phaseo applies your workspace's key preferences and checks the model and API key restrictions on customer credentials. If a provider handshake fails with 502 or 504, Phaseo can try another eligible credential or route before the socket opens. An active conversation never moves to another provider. A new connection starts a new conversation and reservation.
+
+Ignore `phaseo.keepalive` and unknown event types. A direct socket closes after five minutes without activity. Keepalives do not reset this timer. An `unsupported_event` error leaves the socket open. Correct the event before sending it again. On `relay_unavailable`, wait for the relay to recover before retrying.
+
+### Native socket events
+
+GPT Live and ElevenLabs Scribe use different events on the same direct endpoint.
+
+- For GPT Live, optionally set `backend_model` in the URL. Send `session.start` with a `session` object matching the authorized voice model and backend. Wait for `session.started`, send `session.input_audio.append` and finish with `session.close`.
+- For Scribe, set `audio_format=pcm_16000` and optionally `language_code` and `commit_strategy` in the URL. Send `{"message_type":"input_audio_chunk","audio_base_64":"...","sample_rate":16000}`. Set `commit` to `true` after at least 300 ms of new audio for a manual commit. Paid add-ons and query-string credentials are rejected.
+
+Use the session secret flow for browser clients, translation and Mistral transcription.
 
 ## Start a session
 

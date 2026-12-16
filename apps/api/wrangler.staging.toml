@@ -122,6 +122,15 @@ class_name = "SpendLimitDurableObject"
 tag = "v3-spend-limits"
 new_sqlite_classes = ["SpendLimitDurableObject"]
 
+# Staging sockets must never run inside the production relay namespace.
+[[durable_objects.bindings]]
+name = "REALTIME_RELAY"
+class_name = "RealtimeRelayDurableObject"
+
+[[migrations]]
+tag = "v4-realtime-relay"
+new_sqlite_classes = ["RealtimeRelayDurableObject"]
+
 [[ratelimits]]
 name = "REALTIME_RELAY_RATE_LIMITER"
 namespace_id = "41003"

@@ -114,6 +114,18 @@ How it works:
 - For a manual deploy, `pnpm exec wrangler secret put GATEWAY_PROVIDER_KEYS` replaces
   the whole part, so always submit every key in it.
 
+## Realtime voice deployment
+
+The gateway and relay share the session protocol. Deploy the relay during its maintenance window before rolling out a gateway that issues direct upgrades. Staging uses its own Durable Object namespace and shares the database, so staging calls can incur real charges.
+
+The relay accepts optional settings through `scripts/deploy-realtime.ps1`.
+
+- Customer credentials require `BYOK_KMS_KEY_V1_B64` on the relay. The session stores a workspace credential reference. The relay resolves it for each connection, including Gemini resumption and ElevenLabs reconciliation.
+- Azure Voice Live uses `AZURE_VOICE_RESOURCE` (the resource name) and `AZURE_VOICE_API_KEY` for managed calls. The upstream model slug must match the deployed model.
+- Alibaba Model Studio uses `ALIBABA_REALTIME_WORKSPACE` in Singapore and `ALIBABA_CLOUD_API_KEY` or `DASHSCOPE_API_KEY` for managed calls.
+
+Enable a catalogue route only after checking its upstream model ID, region, input rate, supported voices and usage against the provider's price card. Verify a complete turn and a cancelled turn on staging, including reservation release and key attribution. Keep routes without verified prices disabled.
+
 ## Workspace invite secrets
 
 Workspace invite management requires `INVITE_ENCRYPTION_KEY` and

@@ -73,6 +73,15 @@ afterEach(() => {
 });
 
 describe("Realtime relay lifecycle", () => {
+	it("meters acknowledged G.711 chunks at one byte per 8 kHz sample", async () => {
+		const object = relay();
+		object.compatibility = true;
+		await object.handleUpstreamMessage(JSON.stringify({ type: "session.updated", session: {
+			audio: { input: { format: { type: "audio/pcmu" } } },
+		} }));
+		await object.handleClientMessage(JSON.stringify({ type: "input_audio_buffer.append", audio: Buffer.alloc(800).toString("base64") }));
+		expect(object.receivedAudioMs).toBe(100);
+	});
 	it("keeps commit behind audio while usage is checkpointed", async () => {
 		const object = relay();
 		object.compatibility = object.providerSetupComplete = true;
