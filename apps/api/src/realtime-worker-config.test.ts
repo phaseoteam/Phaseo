@@ -13,6 +13,14 @@ const vars = (toml: string) => {
 describe("phaseo-realtime (the relay Worker)", () => {
 	const realtime = config("wrangler.realtime.toml");
 
+	it("preserves staging migration history before adding the relay", () => {
+		const staging = config("wrangler.staging.toml");
+		expect(staging).toContain('main = "src/staging.ts"');
+		expect(staging).toMatch(/v4-free-model-quota[\s\S]*v5-customer-rate-limits[\s\S]*v6-spend-limits[\s\S]*v7-realtime-relay/);
+		expect(config("src/staging.ts")).toContain("export class FreeModelQuotaDurableObject");
+		expect(staging).toMatch(/crons = \[\]/);
+	});
+
 	it("runs the same relay class as the gateway, and nothing public", async () => {
 		expect(RealtimeRelayDurableObject).toBe(GatewayRelay);
 		expect((await worker.fetch()).status).toBe(404);

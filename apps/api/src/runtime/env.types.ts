@@ -374,6 +374,9 @@ export type GatewayBindings = {
     ZAI_BASE_URL?: string;
     AZURE_OPENAI_API_KEY?: string;
 	AZURE_OPENAI_AUTH_TOKEN?: string;
+    AZURE_VOICE_RESOURCE?: string;
+    AZURE_VOICE_API_KEY?: string;
+    ALIBABA_REALTIME_WORKSPACE?: string;
     AZURE_OPENAI_BASE_URL?: string;
     AZURE_OPENAI_API_VERSION?: string;
     AZURE_OPENAI_DEPLOYMENTS?: string;

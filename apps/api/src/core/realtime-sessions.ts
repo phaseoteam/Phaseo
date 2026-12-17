@@ -2,6 +2,8 @@
 // Why: Realtime audio needs wallet holds that can extend before final settlement.
 // How: Creates session rows, reserves $5 increments, prices final usage, and settles atomically.
 
+import { resolveTestingMode } from "@pipeline/before/testingMode";
+import { realtimeCharge, realtimeKeyId, realtimeProviderKey } from "./realtime-credentials";
 import { getBindings, getSupabaseAdmin } from "@/runtime/env";
 import { quoteRealtimeRecovery, refreshRealtimeBillingReviews, syncRealtimeBillingReviewSummaries } from "./realtime-billing-review";
 import { syncWorkspaceUsageRollupForRequest } from "@core/workspace-usage-rollups";
@@ -21,6 +23,7 @@ import {
 	applyElevenLabsConversationCost,
 	elevenLabsProviderModel,
 	fetchElevenLabsConversationCost,
+	resolveElevenLabsKey,
 } from "./elevenlabs-realtime";
 import {
 	MISTRAL_REALTIME_MAX_DURATION_SECONDS,
@@ -44,8 +47,8 @@ import {
 	type GoogleLiveTranslation,
 } from "./google-live-models";
 
-export const REALTIME_INITIAL_HOLD_NANOS = 5_000_000_000;
-export const REALTIME_HOLD_INCREMENT_NANOS = 5_000_000_000;
+export const REALTIME_INITIAL_HOLD_NANOS = 500_000_000;
+export const REALTIME_HOLD_INCREMENT_NANOS = REALTIME_INITIAL_HOLD_NANOS;
 export const REALTIME_EXTEND_THRESHOLD = 0.8;
 export const REALTIME_GRACEFUL_STOP_THRESHOLD = 0.95;
 // Provider session limits are the only time caps on a relayed call. Each is
@@ -86,7 +89,7 @@ const GOOGLE_LIVE_CONSTRAINED_URL =
 // "elevenlabs-scribe" is internal: Scribe Live sessions are provider "elevenlabs" in the
 // catalogue and on the session row, but use a different protocol and billing from the
 // Eleven Realtime voice models. realtimeCatalogueProvider maps it back.
-export type RealtimeProvider = "openai" | "x-ai" | "spacex-ai" | "google-ai-studio" | "elevenlabs" | "elevenlabs-scribe" | "mistral";
+export type RealtimeProvider = "azure" | "alibaba-cloud" | "openai" | "x-ai" | "spacex-ai" | "google-ai-studio" | "elevenlabs" | "elevenlabs-scribe" | "mistral";
 
 /** Streaming transcription: no voice, no instructions, billed on the audio the relay forwards. */
 export function isRealtimeTranscriptionProvider(provider: string | null | undefined): boolean {
@@ -158,7 +161,7 @@ export function realtimeMaxDurationSeconds(provider: RealtimeProvider, model?: s
 	return OPENAI_REALTIME_MAX_DURATION_SECONDS;
 }
 
-/** API sessions are never ended by the gateway for idleness, spend limits or holds. */
+/** Playground inactivity and spend-limit rules are separate from the direct socket timeout. */
 export function isPlaygroundRealtimeSession(session: Pick<RealtimeSessionRow, "source"> | null | undefined): boolean {
 	return session?.source === "chat";
 }
@@ -373,6 +376,7 @@ function secondsFromDuration(source: any, kind: "input" | "output" | "total"): n
 
 export function providerFromModel(model: string, explicitProvider?: string | null): RealtimeProvider | null {
 	const provider = String(explicitProvider ?? "").trim().toLowerCase();
+	if (provider === "azure" || provider === "alibaba-cloud") return provider;
 	if (provider === "openai") return "openai";
 	if (provider === "xai" || provider === "x-ai" || provider === "spacex-ai") return "spacex-ai";
 	if (provider === "google" || provider === "google-ai-studio") return "google-ai-studio";
@@ -381,6 +385,8 @@ export function providerFromModel(model: string, explicitProvider?: string | nul
 	}
 	if (provider === MISTRAL_REALTIME_PROVIDER || provider === "mistralai") return MISTRAL_REALTIME_PROVIDER;
 	const normalized = model.trim().toLowerCase();
+	if (normalized.startsWith("qwen/") || normalized.startsWith("alibaba-cloud/")) return "alibaba-cloud";
+	if (normalized.startsWith("microsoft/") || normalized.startsWith("azure/")) return "azure";
 	if (normalized.startsWith("openai/")) return "openai";
 	if (/^(x-ai|xai|spacex-ai)\//.test(normalized)) return "spacex-ai";
 	if (normalized.startsWith("google/")) return "google-ai-studio";
@@ -397,6 +403,8 @@ export function canonicalModel(provider: RealtimeProvider, model: string): strin
 	if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) return elevenLabsScribeCanonicalModel(trimmed);
 	if (provider === MISTRAL_REALTIME_PROVIDER) return mistralCanonicalModel(trimmed);
 	if (!trimmed.includes("/")) {
+		if (provider === "azure") return "microsoft/" + trimmed;
+		if (provider === "alibaba-cloud") return "qwen/" + trimmed;
 		if (provider === "openai") return `openai/${trimmed}`;
 		if (provider === "x-ai" || provider === "spacex-ai") return `spacex-ai/${trimmed}`;
 		return `google/${trimmed}`;
@@ -410,14 +418,20 @@ function providerModel(provider: RealtimeProvider, model: string): string {
 	if (provider === ELEVENLABS_PROVIDER) return elevenLabsProviderModel(canonical);
 	if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) return elevenLabsScribeProviderModel(canonical);
 	if (provider === MISTRAL_REALTIME_PROVIDER) return mistralProviderModel(canonical);
+	if (provider === "azure" || provider === "alibaba-cloud") return canonical.slice(canonical.indexOf("/") + 1);
 	if (provider === "openai") return canonical.replace(/^openai\//, "");
 	if (provider === "x-ai" || provider === "spacex-ai") return canonical.replace(/^spacex-ai\//, "");
 	return canonical.replace(/^google\//, "");
 }
 
-function defaultVoice(provider: RealtimeProvider, requested?: string | null): string {
+function defaultVoice(provider: RealtimeProvider, requested?: string | null, model?: string): string {
 	const trimmed = normalizeText(requested);
 	if (trimmed) return trimmed;
+	if (provider === "azure") {
+		if (model?.endsWith("/realtime-flash-1")) return "en-US-AvaNeural";
+		return model?.endsWith("/azure-realtime") ? "ava" : "alloy";
+	}
+	if (provider === "alibaba-cloud") return "longanqian_v3.1";
 	if (provider === "openai") return "marin";
 	if (provider === "google-ai-studio") return "Puck";
 	if (provider === ELEVENLABS_PROVIDER) return ELEVENLABS_DEFAULT_VOICE;
@@ -1012,8 +1026,8 @@ export function realtimeRequiredPriceMeters(provider: RealtimeProvider, modelId:
 	return realtimeBilledMeters(provider);
 }
 
-async function requireRealtimePriceCard(provider: RealtimeProvider, modelId: string) {
-	const card = await loadPriceCard(realtimeCatalogueProvider(provider), modelId, "audio.realtime");
+async function requireRealtimePriceCard(provider: RealtimeProvider, modelId: string, internalRoute = false) {
+	const card = await loadPriceCard(realtimeCatalogueProvider(provider), modelId, "audio.realtime", undefined, internalRoute);
 	if (!card || !Array.isArray(card.rules) || card.rules.length === 0) {
 		throw new Error("realtime_price_card_missing");
 	}
@@ -1115,7 +1129,14 @@ async function evaluateActiveRealtimePolicy(
 	if (accessReason) return { ok: false, reason: accessReason, spendLimit: false };
 	const live = isLiveModel(session.model_id);
 	const policyModel = live ? liveConfig(session.metadata).backendModel : session.model_id;
+	const internalRoute = session.metadata?.internal_route_session === session.session_id;
+	if (internalRoute) {
+		const access = await resolveTestingMode({ requested: true, workspaceId: session.workspace_id,
+			userId: session.user_id, model: policyModel });
+		if (!access.enabled) return { ok: false, reason: "realtime_provider_not_available", spendLimit: false };
+	}
 	const context = await fetchGatewayContext({
+		...(internalRoute ? { includeTestingMode: true, internalOnly: true } : {}),
 		workspaceId: session.workspace_id,
 		apiKeyId: session.key_id ?? "00000000-0000-0000-0000-000000000000",
 		model: policyModel,
@@ -1148,6 +1169,11 @@ async function evaluateActiveRealtimePolicy(
 	if (!provider || !policyResult.providers.some((candidate) => candidate.providerId === realtimeCatalogueProvider(provider))) {
 		return { ok: false, reason: "realtime_provider_not_available", spendLimit: false };
 	}
+	const keyId = realtimeKeyId(session);
+	if (keyId && !policyResult.providers.some(candidate => candidate.providerId === realtimeCatalogueProvider(provider)
+		&& candidate.byokMeta?.some(key => key.id === keyId))) {
+		return { ok: false, reason: "realtime_provider_not_available", spendLimit: false };
+	}
 	if (spendLimitReason) return { ok: false, reason: spendLimitReason, spendLimit: true };
 	for (const bucket of Object.values(context.keyLimit.buckets ?? {})) {
 		if (!bucket || bucket.costLimitNanos <= 0) continue;
@@ -1159,6 +1185,9 @@ async function evaluateActiveRealtimePolicy(
 }
 
 export async function createRealtimeSession(args: {
+	internalRoute?: boolean;
+	byokKeyId?: string | null;
+	routeModel?: string | null;
 	auth: RealtimeAuthContext;
 	model: string;
 	provider?: string | null;
@@ -1185,7 +1214,7 @@ export async function createRealtimeSession(args: {
 	const provider = providerFromModel(args.model, args.provider);
 	if (!provider) throw new Error("realtime_provider_required");
 	const modelId = canonicalModel(provider, args.model);
-	const providerModelId = providerModel(provider, args.model);
+	const providerModelId = args.routeModel || providerModel(provider, args.model);
 	const googleTranslate = provider === "google-ai-studio" && isGoogleLiveTranslateModel(providerModelId);
 	if (args.translation && !googleTranslate) throw new Error("realtime_translation_not_supported");
 	if (googleTranslate && !args.translation) throw new Error("realtime_translation_target_required");
@@ -1205,7 +1234,7 @@ export async function createRealtimeSession(args: {
 		? null
 		: googleTranslate
 			? normalizeText(args.voice)
-			: defaultVoice(provider, args.voice);
+			: defaultVoice(provider, args.voice, modelId);
 	const live = isLiveModel(modelId);
 	// GPT Live runs only through the relay (it owns billing). Playground sessions
 	// also need the signed-in user; API sessions are authorised by the key.
@@ -1214,7 +1243,7 @@ export async function createRealtimeSession(args: {
 	}
 	if (live && !LIVE_VOICES.includes(voice as typeof LIVE_VOICES[number])) throw new Error("live_voice_not_supported");
 	const liveSettings = live ? await createLiveConfig(modelId, args.liveBackendModel!, args.liveBackendSettings) : null;
-	const priceCard = live ? null : await requireRealtimePriceCard(provider, modelId);
+	const priceCard = live ? null : await requireRealtimePriceCard(provider, modelId, args.internalRoute);
 
 	const supabase = getSupabaseAdmin();
 	const sessionId = `rt_${ulid().toLowerCase()}`;
@@ -1223,7 +1252,7 @@ export async function createRealtimeSession(args: {
 
 	const useRelay = args.relay !== false || !args.auth.internal;
 	// ElevenLabs and Mistral are only reachable through the relay: their keys never leave the gateway.
-	if ((provider === ELEVENLABS_PROVIDER || isRealtimeTranscriptionProvider(provider)) && !useRelay) {
+	if ((provider === "azure" || provider === "alibaba-cloud" || provider === ELEVENLABS_PROVIDER || isRealtimeTranscriptionProvider(provider)) && !useRelay) {
 		throw new Error("realtime_relay_required");
 	}
 	const relaySecret = useRelay ? `rtsec_${ulid().toLowerCase()}${ulid().toLowerCase()}` : null;
@@ -1239,6 +1268,8 @@ export async function createRealtimeSession(args: {
 	};
 	const sessionMetadata = {
 		...(args.metadata ?? {}),
+		internal_route_session: args.internalRoute ? sessionId : null,
+		realtime_credential: args.byokKeyId ? { session: sessionId, id: args.byokKeyId } : null,
 		live: liveSettings,
 		...(live ? { live_transport: args.liveTransport ?? "websocket" } : {}),
 		// Rates are fixed for the call, like GPT Live's (see realtimeSessionPriceCard).
@@ -1511,7 +1542,8 @@ export async function updateRealtimeSessionUsage(args: {
 	const pricedUsage = isLiveModel(session.model_id)
 		? priceLiveUsage(normalizedUsage, liveConfig(session.metadata))
 		: priceRealtimeUsage(normalizedUsage, await realtimeSessionPriceCard(provider, session), provider);
-	const pricedNanos = pricedTotalNanos(pricedUsage);
+	const charge = await realtimeCharge(session, pricedUsage, pricedTotalNanos(pricedUsage));
+	const pricedNanos = charge.totalNanos;
 	const estimatedCostNanos = Math.max(
 		Math.max(0, Number(session.estimated_cost_nanos ?? 0) || 0),
 		Math.max(0, Math.round(args.estimatedCostNanos ?? 0)),
@@ -1534,7 +1566,7 @@ export async function updateRealtimeSessionUsage(args: {
 					}
 				: {}),
 			usage: normalizedUsage,
-			pricing_lines: pricingLines(pricedUsage),
+			pricing_lines: pricingLines(charge.pricedUsage),
 			estimated_cost_nanos: estimatedCostNanos,
 			last_event_at: new Date().toISOString(),
 			updated_at: new Date().toISOString(),
@@ -1569,6 +1601,8 @@ export async function updateRealtimeSessionUsage(args: {
  * failures fall back to zero: marking a session for review must not fail.
  */
 export async function realtimeConfirmedCostNanos(args: {
+	session_id?: string;
+	workspace_id?: string;
 	modelId: string;
 	provider: string | null;
 	metadata?: Record<string, unknown> | null;
@@ -1576,7 +1610,8 @@ export async function realtimeConfirmedCostNanos(args: {
 }): Promise<number> {
 	try {
 		if (isLiveModel(args.modelId)) {
-			return quoteRealtimeRecovery(args.modelId, args.usage as LiveUsage, args.metadata ?? {}).costNanos;
+			const quote = quoteRealtimeRecovery(args.modelId, args.usage as LiveUsage, args.metadata ?? {});
+			return (await realtimeCharge(args, { pricing: { lines: quote.lines } }, quote.costNanos)).totalNanos;
 		}
 		const provider = providerFromModel(args.modelId, args.provider);
 		if (!provider) return 0;
@@ -1595,7 +1630,7 @@ export async function realtimeConfirmedCostNanos(args: {
 			await realtimeSessionPriceCard(provider, { model_id: args.modelId, metadata: args.metadata }),
 			provider,
 		);
-		return pricedTotalNanos(priced);
+		return (await realtimeCharge(args, priced, pricedTotalNanos(priced))).totalNanos;
 	} catch (error) {
 		console.error("realtime_confirmed_cost_failed", {
 			modelId: args.modelId,
@@ -1615,6 +1650,8 @@ export async function realtimeConfirmedCostNanos(args: {
  * stale checkpoint, so they stay with an admin.
  */
 export async function quoteRealtimeSessionRecovery(session: {
+	session_id?: string;
+	workspace_id?: string;
 	model_id: string;
 	provider: string | null;
 	usage: Record<string, unknown> | null;
@@ -1634,7 +1671,8 @@ export async function quoteRealtimeSessionRecovery(session: {
 	} catch {
 		complete = false;
 	}
-	return { costNanos, lines: pricingLines(priced), complete, billableUsage: usage };
+	const charge = await realtimeCharge(session, priced, costNanos);
+	return { costNanos: charge.totalNanos, lines: pricingLines(charge.pricedUsage), complete, billableUsage: usage };
 }
 
 export async function markRealtimeSessionBillingUnresolved(args: {
@@ -1648,6 +1686,8 @@ export async function markRealtimeSessionBillingUnresolved(args: {
 	const usage = normalizeRealtimeUsage(args.usage, session?.metadata);
 	const confirmedCostNanos = session
 		? await realtimeConfirmedCostNanos({
+			session_id: args.sessionId,
+			workspace_id: args.auth.workspaceId,
 			modelId: session.model_id,
 			provider: session.provider,
 			metadata: session.metadata ?? null,
@@ -1729,14 +1769,15 @@ export async function settleRealtimeSession(args: {
 		providerCostNanos: args.providerCostNanos,
 		pricedCostNanos: pricedTotalNanos(pricedUsage),
 	});
-	const lines = pricingLines(pricedUsage);
 	const estimated = args.auth.internal === true && args.estimated === true;
 	if (live) assertLiveFinalUsage(normalizedUsage);
 	else assertRealtimeBillingMetersPresent({ provider, usage: normalizedUsage, costNanos, estimated });
+	const charge = await realtimeCharge(session, pricedUsage, costNanos);
+	const lines = pricingLines(charge.pricedUsage);
 	const rpc = await supabase.rpc("gateway_realtime_settle_once", {
 		p_workspace_id: args.auth.workspaceId,
 		p_session_id: args.sessionId,
-		p_final_cost_nanos: costNanos,
+		p_final_cost_nanos: charge.totalNanos,
 		p_usage: normalizedUsage,
 		p_pricing_lines: lines,
 		p_status: args.status ?? "completed",
@@ -1775,7 +1816,7 @@ export async function settleRealtimeSession(args: {
 		await emitRealtimeFinalizationTelemetry(updated as RealtimeSessionRow);
 	}
 
-	return { session: updated as RealtimeSessionRow, settlement, pricedUsage };
+	return { session: updated as RealtimeSessionRow, settlement, pricedUsage: charge.pricedUsage };
 }
 
 async function emitRealtimeFinalizationTelemetry(completed: RealtimeSessionRow) {
@@ -1809,8 +1850,8 @@ async function emitRealtimeFinalizationTelemetry(completed: RealtimeSessionRow) 
 
 async function syncRealtimeGatewayRequestSummary(session: RealtimeSessionRow) {
 	const supabase = getSupabaseAdmin();
-	const { data, error } = await supabase
-		.from("gateway_requests")
+	const requests = supabase.from("gateway_requests");
+	const { data, error } = await (realtimeKeyId(session) ? requests.update({ byok: true }) : requests)
 		.select("id,created_at")
 		.eq("realtime_session_id", session.session_id)
 		.eq("created_at", session.started_at)
@@ -1856,7 +1897,9 @@ export async function reconciledProviderCost(session: RealtimeSessionRow): Promi
 	const usage = session.usage ?? {};
 	const conversationId = typeof usage.provider_conversation_id === "string" ? usage.provider_conversation_id : "";
 	if (providerFromModel(session.model_id, session.provider) !== ELEVENLABS_PROVIDER || !conversationId) return { usage };
-	const cost = await fetchElevenLabsConversationCost(conversationId).catch((error) => {
+	const cost = await (realtimeKeyId(session)
+		? realtimeProviderKey(session, resolveElevenLabsKey).then(key => fetchElevenLabsConversationCost(conversationId, fetch, key))
+		: fetchElevenLabsConversationCost(conversationId)).catch((error) => {
 		console.error("realtime_elevenlabs_cost_fetch_failed", { sessionId: session.session_id, error: error instanceof Error ? error.message : String(error) });
 		return null;
 	});

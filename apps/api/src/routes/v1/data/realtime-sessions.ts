@@ -2,6 +2,8 @@
 // Why: Chat and API clients need the same durable billing/session lifecycle.
 // How: Authenticates gateway keys, creates/extends/finalizes realtime sessions.
 
+import { isElevenLabsScribeRealtimeModel, mergeElevenLabsScribeSessionUpdate, type ElevenLabsScribeSettings } from "@core/elevenlabs-scribe-realtime";
+import { isTestingModeRequested, resolveTestingMode } from "@pipeline/before/testingMode";
 import { Hono } from "hono";
 import * as z from "zod";
 import { getBindings } from "@/runtime/env";
@@ -379,6 +381,8 @@ function normalizedProvider(value: string): string {
 	const provider = value.trim().toLowerCase();
 	if (provider === "xai" || provider === "x-ai") return "spacex-ai";
 	if (provider === "google") return "google-ai-studio";
+	if (provider === "qwen" || provider === "alibaba") return "alibaba-cloud";
+	if (provider === "microsoft") return "azure";
 	if (provider === "eleven-labs") return "elevenlabs";
 	if (provider === "mistralai") return "mistral";
 	return provider;
@@ -387,6 +391,8 @@ function normalizedProvider(value: string): string {
 function providerFromModel(model: string): string | null {
 	const prefix = model.trim().toLowerCase().split("/", 1)[0];
 	if (prefix === "xai" || prefix === "x-ai") return "spacex-ai";
+	if (prefix === "qwen" || prefix === "alibaba-cloud") return "alibaba-cloud";
+	if (prefix === "microsoft" || prefix === "azure") return "azure";
 	if (prefix === "google") return "google-ai-studio";
 	if (prefix === "eleven-labs") return "elevenlabs";
 	if (prefix === "mistralai") return "mistral";
@@ -418,7 +424,68 @@ export async function authorizeRealtimeSource(args: {
 	return metadataUserId;
 }
 
-async function createSessionRequest(req: Request, live = false): Promise<Response> {
+const providerNames = z.array(z.string().trim().min(1).max(80).transform(normalizedProvider)).min(1).max(32);
+export const realtimeRouting = z.strictObject({
+	only: providerNames.optional(),
+	ignore: providerNames.optional(),
+	order: providerNames.optional(),
+	allow_fallbacks: z.boolean().optional(),
+	sort: z.enum(["price", "latency", "throughput"]).optional(),
+});
+
+type SocketRequest = { model: string; routing: z.infer<typeof realtimeRouting>; backend?: string; scribe?: ElevenLabsScribeSettings };
+
+export function scribeQuery(query: URLSearchParams) {
+	const session: Record<string, unknown> = {};
+	for (const [field, value] of query) {
+		if (field === "model" || field === "provider") continue;
+		if (field === "audio_format" && value === "pcm_16000") continue;
+		if (field === "language_code") session.language = value;
+		else if (field === "commit_strategy") session.commit_strategy = value;
+		else if (["include_timestamps", "include_language_detection", "no_verbatim"].includes(field)
+			&& (value === "true" || value === "false")) session[field] = value === "true";
+		else if (["vad_silence_threshold_secs", "vad_threshold", "min_speech_duration_ms", "min_silence_duration_ms"].includes(field)
+			&& value.trim()) session[field] = Number(value);
+		else return null;
+	}
+	if (!Object.keys(session).length) return {};
+	const merged = mergeElevenLabsScribeSessionUpdate({}, { session });
+	return merged.ok ? merged.settings : null;
+}
+
+export function permitsRealtimeProvider(routing: SocketRequest["routing"], provider: string) {
+	return (!routing.only || routing.only.includes(provider))
+		&& !routing.ignore?.includes(provider)
+		&& (routing.allow_fallbacks !== false || !routing.order || routing.order.includes(provider));
+}
+
+export const realtimeSocketRoutes = new Hono<Env>();
+realtimeSocketRoutes.get("/", withRuntime(async (req, context) => {
+	if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") {
+		return new Response("WebSocket upgrade required", { status: 426 });
+	}
+	const query = new URL(req.url).searchParams;
+	const model = query.get("model") ?? "";
+	const live = isLiveModel(model);
+	const scribe = isElevenLabsScribeRealtimeModel(model);
+	const settings = scribe ? scribeQuery(query) : undefined;
+	if (!model || settings === null || [...query.keys()].some(key => query.getAll(key).length !== 1
+		|| (!scribe && key !== "model" && key !== "provider" && !(live && key === "backend_model")))) {
+		return err("validation_error", { reason: "expected_single_realtime_model" });
+	}
+	let routing: SocketRequest["routing"];
+	try {
+		routing = realtimeRouting.parse(JSON.parse(query.get("provider") ?? "{}"));
+	} catch {
+		return err("validation_error", { reason: "invalid_realtime_provider_options" });
+	}
+	const env = getBindings();
+	if (!env.REALTIME_RELAY) return err("gateway_error", { reason: "realtime_relay_not_configured" });
+	if (!(await admitRealtimeRelay(context?.req.raw ?? req, env))) return err("key_limit_exceeded", { reason: "realtime_relay_rate_limit" });
+	return createSessionRequest(req, live, { model, routing, scribe: settings, backend: query.get("backend_model") ?? undefined });
+}));
+
+async function createSessionRequest(req: Request, live = false, socket?: SocketRequest): Promise<Response> {
 	const auth = await guardAuth(req);
 	if (auth.ok !== true) return auth.response;
 	if (auth.value.authMethod === "oauth") {
@@ -433,7 +500,8 @@ async function createSessionRequest(req: Request, live = false): Promise<Respons
 	if (maintenance) {
 		return realtimeMaintenanceResponse(maintenance, { requestId: auth.value.requestId, workspaceId: auth.value.workspaceId });
 	}
-	const body = await guardJson(req, auth.value.workspaceId, auth.value.requestId);
+	const body = !socket ? await guardJson(req, auth.value.workspaceId, auth.value.requestId)
+		: { ok: true as const, value: live ? { model: socket.model, provider: "openai", backend_model: socket.backend } : { model: socket.model } };
 	if (body.ok !== true) return body.response;
 	if (hasRequestModelFallbacksField(body.value)) {
 		// A session binds one model for its lifetime; there is no request to retry.
@@ -478,7 +546,15 @@ async function createSessionRequest(req: Request, live = false): Promise<Respons
 	}
 	const backendModel = "backend_model" in parsed.data ? String(parsed.data.backend_model) : undefined;
 	const liveModel = live ? liveModelId(parsed.data.model) : null;
+	// A staged route needs a verified admin on both admission and policy recheck.
+	const testing = !live && isTestingModeRequested(req, null) ? await resolveTestingMode({
+		requested: true, model: parsed.data.model, workspaceId: auth.value.workspaceId,
+		userId: auth.value.userId,
+	}) : null;
+	if (testing && !testing.enabled) return err("unauthorised", { reason: testing.reason });
 	const context = await guardContext({
+		testingMode: testing?.enabled,
+		internalOnly: testing?.enabled,
 		workspaceId: auth.value.workspaceId,
 		apiKeyId: auth.value.apiKeyId,
 		endpoint: live ? "responses" : "audio.realtime",
@@ -558,69 +634,114 @@ async function createSessionRequest(req: Request, live = false): Promise<Respons
 		body: { model: liveModel, provider: "openai" }, workspacePolicy }).ok) {
 		return err("guardrail_blocked", { reason: "workspace_model_not_allowed" });
 	}
-	const selectedProvider = requestedProvider ?? policyResult.providers[0]?.providerId ?? null;
-	if (!selectedProvider || !policyResult.providers.some((candidate: { providerId?: string }) => candidate.providerId === selectedProvider)) {
-		return err("unsupported_model_or_endpoint", {
-			reason: "realtime_provider_not_available",
-			model: resolvedModel,
-			provider: selectedProvider,
-			endpoint: "audio.realtime",
-			request_id: auth.value.requestId,
-			workspace_id: auth.value.workspaceId,
-		});
-	}
-	if (!live) {
-		const quotaResponse = await guardFreeRouteQuota({
-			workspaceId: auth.value.workspaceId,
-			userId: auth.value.userId,
-			requestId: auth.value.requestId,
-			admissionId: generatePublicId(),
-			pricingCard: policyResult.providers.find(candidate => candidate.providerId === selectedProvider)?.pricingCard,
-			internal: auth.value.internal,
-		});
-		if (quotaResponse) return quotaResponse;
-	}
-	try {
-		const created = await createRealtimeSession({
-			auth: {
-				...toAuthContext(auth.value),
-				userId: trustedUserId,
-			},
-			model: liveModel ?? resolvedModel,
-			liveBackendModel: backendModel,
-			liveBackendSettings: "backend_settings" in parsed.data ? parsed.data.backend_settings : undefined,
-			provider: selectedProvider,
-			voice: parsed.data.voice,
-			instructions: parsed.data.instructions,
-			thinkingLevel: "thinking_level" in parsed.data ? parsed.data.thinking_level : undefined,
-			translation: "translation" in parsed.data && parsed.data.translation
-				? {
-						targetLanguageCode: parsed.data.translation.target_language_code,
-						...(parsed.data.translation.echo_target_language !== undefined
-							? { echoTargetLanguage: parsed.data.translation.echo_target_language }
-							: {}),
-					}
-				: undefined,
-			source,
-			metadata: parsed.data.metadata,
-			otelTraceContext: parseW3cTraceContext(
-				req.headers.get("traceparent"),
-				req.headers.get("tracestate"),
-			),
-			relay: true,
-			...(live ? { liveTransport: webrtc ? "webrtc" as const : "websocket" as const } : {}),
-		});
-		if (webrtc) {
-			const standby: LiveStandbyOptions = {
-				...("wake_policy" in parsed.data && parsed.data.wake_policy ? { wake_policy: parsed.data.wake_policy } : {}),
-				...("idle_timeout_s" in parsed.data && parsed.data.idle_timeout_s != null ? { idle_timeout_s: parsed.data.idle_timeout_s } : {}),
-			};
-			return await startLiveWebRTCSession(created, webrtc.sdp, standby, auth.value.requestId, auth.value.workspaceId);
+	const attempts: { provider: string; byokKeyId?: string | null; routeModel?: string | null }[] = [];
+	if (socket) {
+		const eligible = policyResult.providers.filter(candidate =>
+			["openai", "spacex-ai", "google-ai-studio", "elevenlabs", "azure", "alibaba-cloud"].includes(candidate.providerId)
+			&& (!live || candidate.providerId === "openai")
+			&& permitsRealtimeProvider(socket.routing, candidate.providerId));
+		if (!eligible.length) return err("unsupported_model_or_endpoint", { reason: "realtime_provider_not_available" });
+		const { routeProviders } = await import("@pipeline/execute/routing");
+		const ranked = eligible.length === 1 ? eligible.map(candidate => ({ candidate }))
+			: (await routeProviders(eligible, {
+				endpoint: "audio.realtime", model: resolvedModel, workspaceId: auth.value.workspaceId,
+				requestId: auth.value.requestId, body: { model: resolvedModel, provider: socket.routing },
+			})).ranked;
+		const { buildCredentialAttemptPlan } = await import("@pipeline/execute/credential-plan");
+		const allowed = socket.routing.allow_fallbacks === false && !socket.routing.order ? ranked.slice(0, 1) : ranked;
+		for (const { routed, credential } of buildCredentialAttemptPlan(allowed, {
+			allowManagedFallback: context.value.context?.teamSettings?.byokFallbackEnabled === true,
+		})) {
+			attempts.push({ provider: routed.candidate.providerId, routeModel: live ? null : routed.candidate.providerModelSlug,
+				byokKeyId: credential.kind === "byok" ? credential.key.id : null });
 		}
-		return json(publicRealtimeSessionPayload(created), 201);
-	} catch (error) {
-		return responseForError(error, auth.value.requestId, auth.value.workspaceId);
+	} else {
+		const provider = requestedProvider ?? policyResult.providers[0]?.providerId;
+		if (provider) attempts.push({ provider });
 	}
+	const admissionId = generatePublicId();
+	for (const attempt of attempts) {
+		const selectedProvider = attempt.provider;
+		if (!selectedProvider || !policyResult.providers.some((candidate: { providerId?: string }) => candidate.providerId === selectedProvider)) {
+			return err("unsupported_model_or_endpoint", {
+				reason: "realtime_provider_not_available",
+				model: resolvedModel,
+				provider: selectedProvider,
+				endpoint: "audio.realtime",
+				request_id: auth.value.requestId,
+				workspace_id: auth.value.workspaceId,
+			});
+		}
+		if (!live) {
+			const quotaResponse = await guardFreeRouteQuota({
+				workspaceId: auth.value.workspaceId,
+				userId: auth.value.userId,
+				requestId: auth.value.requestId,
+				admissionId,
+				pricingCard: policyResult.providers.find(candidate => candidate.providerId === selectedProvider)?.pricingCard,
+				internal: auth.value.internal,
+			});
+			if (quotaResponse) return quotaResponse;
+		}
+		try {
+			const created = await createRealtimeSession({
+				auth: {
+					...toAuthContext(auth.value),
+					userId: trustedUserId,
+				},
+				model: liveModel ?? resolvedModel,
+				liveBackendModel: backendModel,
+				liveBackendSettings: "backend_settings" in parsed.data ? parsed.data.backend_settings : undefined,
+				provider: selectedProvider,
+				internalRoute: testing?.enabled,
+				byokKeyId: attempt.byokKeyId,
+				routeModel: attempt.routeModel,
+				voice: parsed.data.voice,
+				instructions: parsed.data.instructions,
+				thinkingLevel: "thinking_level" in parsed.data ? parsed.data.thinking_level : undefined,
+				translation: "translation" in parsed.data && parsed.data.translation
+					? {
+							targetLanguageCode: parsed.data.translation.target_language_code,
+							...(parsed.data.translation.echo_target_language !== undefined
+								? { echoTargetLanguage: parsed.data.translation.echo_target_language }
+								: {}),
+						}
+					: undefined,
+				source,
+				metadata: socket?.scribe ? { scribe_settings: socket.scribe } : parsed.data.metadata,
+				otelTraceContext: parseW3cTraceContext(
+					req.headers.get("traceparent"),
+					req.headers.get("tracestate"),
+				),
+				relay: true,
+				...(live ? { liveTransport: webrtc ? "webrtc" as const : "websocket" as const } : {}),
+			});
+			if (webrtc) {
+				const standby: LiveStandbyOptions = {
+					...("wake_policy" in parsed.data && parsed.data.wake_policy ? { wake_policy: parsed.data.wake_policy } : {}),
+					...("idle_timeout_s" in parsed.data && parsed.data.idle_timeout_s != null ? { idle_timeout_s: parsed.data.idle_timeout_s } : {}),
+				};
+				return await startLiveWebRTCSession(created, webrtc.sdp, standby, auth.value.requestId, auth.value.workspaceId);
+			}
+			if (socket) {
+				const id = created.session.session_id;
+				const stub = liveRelayStub(id);
+				if (!stub || !created.clientSecret) throw new Error("realtime_relay_not_configured");
+				// Never pass the caller's API key or browser subprotocols to the relay.
+				const upgrade = await stub.fetch("https://relay/internal/compat/" + encodeURIComponent(id) + "/relay", {
+					headers: { Upgrade: "websocket", "Sec-WebSocket-Protocol": "rtsec." + created.clientSecret },
+				});
+				// The relay settles a failed handshake before responding. Never
+				// replay a successful upgrade or retry ambiguous network errors.
+				if ((upgrade.status === 502 || upgrade.status === 504) && attempt !== attempts.at(-1)) continue;
+				return upgrade;
+			}
+			return json(publicRealtimeSessionPayload(created), 201);
+		} catch (error) {
+			return responseForError(error, auth.value.requestId, auth.value.workspaceId);
+		}
+	}
+	return err("unsupported_model_or_endpoint", { reason: "realtime_provider_not_available" });
 }
 
 function liveRelayStub(sessionId: string): DurableObjectStub | null {

@@ -21,6 +21,82 @@ flowchart LR
   ended --> closed["Socket closes with 1000"]
 ```
 
+## Connect directly from a server
+
+Open `wss://api.phaseo.app/v1/realtime?model=openai/gpt-realtime-2` with an `Authorization: Bearer <key>` header. Keep the key on your server. For browsers, use the [session secret flow](#start-a-session) below.
+
+The direct socket accepts OpenAI Realtime events for voice models. Wait for the setup event before sending base64 mono PCM16 in `input_audio_buffer.append`. Voice activity detection ends each turn automatically unless you set `audio.input.turn_detection` to `null`.
+
+| Model family | Setup event | PCM input | Controls |
+| --- | --- | --- | --- |
+| OpenAI Realtime | `session.updated` | 24 kHz | Session settings, text, function outputs, commit, clear, cancel and truncate |
+| Grok Voice | `session.updated` | 24 kHz | Voice, tools and turn settings translated to xAI fields |
+| ElevenLabs Realtime | `session.updated` | 24 kHz | Function tools and voice settings. The model stays fixed |
+| Gemini Live | `session.created` | 16 kHz | Initial settings, text, manual turns, tools and automatic interruptions |
+| Azure Voice Live | `session.updated` | 24 kHz | Voice and turn settings, tools and G.711. Output speed is unavailable |
+| Qwen voice | `session.updated` | 16 kHz | Voice, tools and turn settings. Output is 24 kHz |
+
+Availability depends on the model routes enabled in your workspace. The table describes the adapters. A model without an eligible route and a complete price card cannot start a session.
+
+On Gemini, send `session.update` first. Sending a different event locks in the defaults. Wait for `session.updated` after configuring the call. For text, send a user message with `conversation.item.create`, followed by `response.create`. With manual audio turns, `input_audio_buffer.commit` starts the response. Clearing the buffer has no effect once audio has reached Gemini. Declare functions during setup and return each result once using its original `call_id`. Gemini resumes automatically.
+
+For telephony on OpenAI and Azure, request `audio/pcmu` or `audio/pcma` in the input or output format. Wait for confirmation before switching to 8 kHz G.711.
+
+```python
+import asyncio, json, os
+from websockets.asyncio.client import connect
+
+async def main():
+    url = "wss://api.phaseo.app/v1/realtime?model=openai/gpt-realtime-2"
+    headers = {"Authorization": "Bearer " + os.environ["PHASEO_API_KEY"]}
+    async with connect(url, additional_headers=headers) as ws:
+        sent = False
+        async for raw in ws:
+            event = json.loads(raw)
+            if event["type"] == "session.updated" and not sent:
+                sent = True
+                await ws.send(json.dumps({
+                    "type": "conversation.item.create",
+                    "item": {"type": "message", "role": "user",
+                             "content": [{"type": "input_text", "text": "Say hello."}]}
+                }))
+                await ws.send(json.dumps({"type": "response.create"}))
+            elif event["type"] == "response.output_audio.delta":
+                # Decode event["delta"] and play it as 24 kHz PCM16.
+                print("Received audio")
+            elif event["type"] == "response.done":
+                await ws.send(json.dumps({"type": "session.end"}))
+            elif event["type"] == "session.ended":
+                break
+            elif event["type"] == "error":
+                raise RuntimeError(event["error"])
+
+asyncio.run(main())
+```
+
+### Interruptions and tools
+
+When speech interrupts playback, discard queued audio. On OpenAI, send `conversation.item.truncate` with the assistant's `item_id`, `content_index` and the milliseconds actually played in `audio_end_ms`. If automatic interruption is off, send `response.cancel` first. Gemini interrupts automatically and rejects both controls.
+
+On OpenAI, declare function tools in `session.update`. Validate the function name, arguments and user permissions on your server. Return a `conversation.item.create` item with `type: "function_call_output"`, the original `call_id` and a string `output`, then send `response.create`.
+
+### Routing and errors
+
+The optional `provider` query parameter takes URL-encoded JSON. Use `only` and `ignore` to filter routes, `order` to set preferences, and `sort` to rank by `price`, `latency` or `throughput`. With `allow_fallbacks: false`, only the listed providers are eligible, or the first ranked provider if you omit `order`.
+
+Phaseo applies your workspace's key preferences and checks the model and API key restrictions on customer credentials. If a provider handshake fails with 502 or 504, Phaseo can try another eligible credential or route before the socket opens. An active conversation never moves to another provider. A new connection starts a new conversation and reservation.
+
+Ignore `phaseo.keepalive` and unknown event types. A direct socket closes after five minutes without activity. Keepalives do not reset this timer. An `unsupported_event` error leaves the socket open. Correct the event before sending it again. On `relay_unavailable`, wait for the relay to recover before retrying.
+
+### Native socket events
+
+GPT Live and ElevenLabs Scribe use different events on the same direct endpoint.
+
+- For GPT Live, optionally set `backend_model` in the URL. Send `session.start` with a `session` object matching the authorized voice model and backend. Wait for `session.started`, send `session.input_audio.append` and finish with `session.close`.
+- For Scribe, set `audio_format=pcm_16000` and optionally `language_code` and `commit_strategy` in the URL. Send `{"message_type":"input_audio_chunk","audio_base_64":"...","sample_rate":16000}`. Set `commit` to `true` after at least 300 ms of new audio for a manual commit. Paid add-ons and query-string credentials are rejected.
+
+Use the session secret flow for browser clients, translation and Mistral transcription.
+
 ## Start a session
 
 Create the session from your server:
@@ -43,7 +119,7 @@ The relay sends `relay.connected` once the provider is ready. Then send micropho
 | OpenAI, xAI, ElevenLabs Realtime, GPT Live | 24 kHz PCM16 |
 | Google, Mistral, ElevenLabs Scribe v3 Live | 16 kHz PCM16 |
 
-Phaseo holds $5 of credit when the session starts and extends the hold as the call runs.
+Phaseo reserves $0.50 when the session starts and requests another $0.50 when estimated usage reaches 80% of the reservation. Only settled usage is charged.
 
 The [TypeScript and Python SDKs](/v1/sdk-reference/client/audio-realtime) do all of this for you: `client.realtime.connect()` creates the session and opens the socket, and `session.end()` returns `session.ended`. The other SDKs have the same small client; each package README has an example.
 

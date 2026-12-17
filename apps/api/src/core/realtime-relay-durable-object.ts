@@ -2,6 +2,9 @@
 // Why: Billing-sensitive realtime sessions must survive client disconnects long enough to drain final provider usage.
 // How: A Durable Object owns one provider WebSocket per session and settles the wallet from provider usage.
 
+import { canonicalVoiceEvent, usesRealtimeTokenEvents, voiceConnection, voiceSession } from "./realtime-voice-providers";
+import { realtimeKeyId, realtimeProviderKey } from "./realtime-credentials";
+import { GoogleRealtimeEvents, liveSocketStart, realtimeControl } from "./realtime-compat";
 import { configureRuntime } from "@/runtime/env";
 import type { GatewayBindings } from "@/runtime/env.types";
 import { isGoogleLiveThinkingLevel, isGoogleLiveTranslateModel, normalizeGoogleLiveTranslation } from "./google-live-models";
@@ -152,7 +155,8 @@ const RELAY_OVERDRAFT_LAST_WARNING_NANOS = 250_000_000;
 // 2026-10-22 (OpenAI 10/s in and ~20/s out; Google 29-32/s out). Used only to
 // estimate a turn whose provider usage never arrived because the connection
 // ended mid-turn.
-export const REALTIME_ESTIMATE_AUDIO_TOKENS_PER_SECOND: Record<"openai" | "google-ai-studio", { input: number; output: number }> = {
+export const REALTIME_ESTIMATE_AUDIO_TOKENS_PER_SECOND: Record<"openai" | "google-ai-studio" | "alibaba-cloud", { input: number; output: number }> = {
+	"alibaba-cloud": { input: 12.5, output: 12.5 },
 	openai: { input: 10, output: 20 },
 	"google-ai-studio": { input: 32, output: 32 },
 };
@@ -316,6 +320,7 @@ const LIVE_BILLING_EVENT_TYPES = new Set([
 export function validateRealtimeAudioIngress(args: {
 	base64: string;
 	sampleRate: number;
+	g711?: boolean;
 	currentInputMs: number;
 	elapsedMs: number;
 }): { ok: true; durationMs: number } | { ok: false; reason: string } {
@@ -326,10 +331,10 @@ export function validateRealtimeAudioIngress(args: {
 	try { atob(value); } catch { return { ok: false, reason: "realtime_audio_invalid_base64" }; }
 	const padding = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
 	const byteLength = Math.floor((value.length * 3) / 4) - padding;
-	if (byteLength <= 0 || byteLength % 2 !== 0) {
+	if (byteLength <= 0 || (!args.g711 && byteLength % 2 !== 0)) {
 		return { ok: false, reason: "realtime_audio_invalid_pcm16" };
 	}
-	const durationMs = pcm16Base64DurationMs(value, args.sampleRate);
+	const durationMs = args.g711 ? byteLength / 8 : pcm16Base64DurationMs(value, args.sampleRate);
 	if (durationMs < RELAY_MIN_AUDIO_CHUNK_MS || durationMs > RELAY_MAX_AUDIO_CHUNK_MS) {
 		return { ok: false, reason: "realtime_audio_chunk_too_large" };
 	}
@@ -444,8 +449,10 @@ function getGoogleModalityTokens(details: unknown, modality: string): number {
 	}, 0);
 }
 
-function addOpenAIUsage(current: RelayUsageAggregate, usage: Record<string, unknown>): RelayUsageAggregate {
+export function addOpenAIUsage(current: RelayUsageAggregate, usage: Record<string, unknown>, provider: string): RelayUsageAggregate {
 	const normalized = normalizeRealtimeUsage(usage) as RelayUsageAggregate;
+	// Qwen charges accompanying transcripts only as context on subsequent turns.
+	if (provider === "alibaba-cloud" && toNumber(normalized.output_audio_tokens) > 0) normalized.output_text_tokens = 0;
 	return {
 		...current,
 		input_text_tokens: toNumber(current.input_text_tokens) + toNumber(normalized.input_text_tokens),
@@ -525,18 +532,17 @@ export function googleUsageToAggregate(current: RelayUsageAggregate, usage: Reco
 	return addTokenUsage(current, googleUsageSnapshot(usage));
 }
 
-async function connectWebSocket(url: string, init?: RequestInit, timeoutMs?: number): Promise<WebSocket> {
+export async function connectWebSocket(url: string, init?: RequestInit, timeoutMs?: number): Promise<WebSocket> {
 	// A bounded attempt aborts the upgrade and also stops waiting for it (a fetch that ignores
 	// the signal still can't hold the caller past its budget).
 	const controller = timeoutMs != null ? new AbortController() : null;
 	let timer: ReturnType<typeof setTimeout> | null = null;
+	const headers = new Headers(init?.headers);
+	headers.set("Upgrade", "websocket");
 	const request = fetch(wsUrlToFetchUrl(url), {
 		...(init ?? {}),
 		...(controller ? { signal: controller.signal } : {}),
-		headers: {
-			...(init?.headers ?? {}),
-			Upgrade: "websocket",
-		},
+		headers,
 	});
 	let response: Response;
 	try {
@@ -595,7 +601,7 @@ function relayTokenFromRequest(request: Request): { token: string; responseProto
 }
 
 function inputSampleRate(provider: RealtimeProvider): number {
-	if (provider === "google-ai-studio") return GOOGLE_INPUT_SAMPLE_RATE;
+	if (provider === "google-ai-studio" || provider === "alibaba-cloud") return GOOGLE_INPUT_SAMPLE_RATE;
 	if (provider === "spacex-ai") return XAI_INPUT_SAMPLE_RATE;
 	if (provider === MISTRAL_REALTIME_PROVIDER) return MISTRAL_REALTIME_INPUT_SAMPLE_RATE;
 	if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) return ELEVENLABS_SCRIBE_INPUT_SAMPLE_RATE;
@@ -622,6 +628,17 @@ export class RealtimeRelayDurableObject {
 	private providerEventSeen = false;
 	private providerCompletedResponseSeen = false;
 	private settled = false;
+	private compatibility = false;
+	private googleEvents = new GoogleRealtimeEvents();
+	private pendingLiveStart?: ReturnType<typeof liveStartEvent>;
+	private googleSetup?: Record<string, unknown>;
+	private googleReady?: (ready: boolean) => void;
+	private keepalive: ReturnType<typeof setInterval> | null = null;
+	private lastSentAt = 0;
+	private g711Input = false;
+	private g711Output = false;
+	private clientQueue = Promise.resolve();
+	private queuedFrames = 0;
 	private acceptingAudio = true;
 	private budgetClosing = false;
 	private drainTimer: number | null = null;
@@ -784,6 +801,7 @@ export class RealtimeRelayDurableObject {
 			return new Response(status === 401 ? "realtime session not found or token invalid"
 				: status === 409 ? "realtime relay already connected" : "realtime session expired", { status });
 		}
+		this.compatibility = url.pathname.startsWith("/internal/compat/");
 		this.startClock();
 		this.usage = (await this.state.storage.get<RelayUsageAggregate>(STORAGE_USAGE)) ?? {};
 		this.providerState = (await this.state.storage.get<RelayProviderState>(STORAGE_PROVIDER_STATE)) ?? this.providerState;
@@ -801,7 +819,7 @@ export class RealtimeRelayDurableObject {
 		this.clientGoneHandled = false;
 		server.accept();
 		server.addEventListener("message", (event) => {
-			this.state.waitUntil(this.handleClientMessage(event.data));
+			this.state.waitUntil(this.compatibility ? this.queueClientFrame(event.data) : this.handleClientMessage(event.data));
 		});
 		server.addEventListener("close", (event) => {
 			this.replyToClientClose(server, event);
@@ -816,8 +834,10 @@ export class RealtimeRelayDurableObject {
 			this.state.waitUntil(this.handleClientGoneOnce(server, "client_socket_error"));
 		});
 
+		let connected = false;
 		try {
 			await this.connectProvider();
+			connected = true;
 			if (this.client !== server || this.clientGoneHandled) {
 				// The client may have settled the session while the upstream handshake
 				// was still in flight. Always close the socket that just connected;
@@ -832,7 +852,13 @@ export class RealtimeRelayDurableObject {
 				});
 			}
 		} catch (error) {
-			await this.settle("failed", "realtime_provider_connection_failed");
+			const released = await this.settle("failed", "realtime_provider_connection_failed");
+			if (this.compatibility) {
+				const retryable = !connected && released;
+				return Response.json({ error: {
+					code: retryable ? "provider_unavailable" : "relay_error", retryable, message: "Realtime connection failed",
+				} }, { status: retryable ? 502 : 500 });
+			}
 			throw error;
 		}
 		if (!this.settled) {
@@ -842,8 +868,18 @@ export class RealtimeRelayDurableObject {
 				provider: this.session.provider,
 				expires_at: new Date(this.deadlineMs).toISOString(),
 				max_duration_seconds: Math.round((this.deadlineMs - this.claimedAtMs) / 1000),
-				idle_timeout_seconds: this.isPlayground ? REALTIME_IDLE_TIMEOUT_SECONDS : null,
+				idle_timeout_seconds: this.isPlayground ? REALTIME_IDLE_TIMEOUT_SECONDS : this.compatibility ? 300 : null,
 			});
+			if (this.compatibility) {
+				this.lastActivityAt = Date.now();
+				this.keepalive = setInterval(() => {
+					if (Date.now() - this.lastActivityAt >= 300_000) {
+						this.acceptingAudio = false;
+						this.state.waitUntil(this.forceAuthoritativeUsage("expired", "realtime_idle_timeout"));
+					} else if (Date.now() - Math.max(this.lastSentAt, this.lastActivityAt) >= 30_000)
+						this.sendClient({ type: "phaseo.keepalive" });
+				}, 30_000);
+			}
 			this.resetIdleTimer();
 			this.resetGoogleIdleWarning();
 			this.scheduleDurationWarnings();
@@ -1280,7 +1316,7 @@ export class RealtimeRelayDurableObject {
 				: undefined;
 
 		if (provider === "openai") {
-			const key = resolveOpenAIKey();
+			const key = await realtimeProviderKey(this.session, resolveOpenAIKey);
 			if (!key) throw new Error("openai_key_missing");
 			if (this.isLive) {
 				const start = liveStartEvent(liveConfig(this.session.metadata), voice ?? "marin", instructions, this.session.model_id);
@@ -1288,6 +1324,10 @@ export class RealtimeRelayDurableObject {
 					{ headers: await openAIRealtimeHeaders(key, this.session) });
 				if (this.settled || this.clientGoneHandled) { this.closeUpstream("client_gone_before_live_start"); return; }
 				this.attachUpstream();
+				if (this.compatibility) {
+					this.pendingLiveStart = start;
+					return;
+				}
 				// Once start is sent, missing final usage must retain the hold, even if setup times out.
 				this.usage.live_started = true;
 				await this.checkpointUsage(true);
@@ -1336,7 +1376,7 @@ export class RealtimeRelayDurableObject {
 		if (provider === ELEVENLABS_PROVIDER) {
 			// Header auth from the relay: the key never reaches the client, and
 			// minting a client secret would only add a round trip here.
-			const key = resolveElevenLabsKey();
+			const key = await realtimeProviderKey(this.session, resolveElevenLabsKey);
 			if (!key) throw new Error("elevenlabs_key_missing");
 			this.upstream = await connectWebSocket(elevenLabsRealtimeUrl(model), { headers: { "xi-api-key": key } });
 			// ElevenLabs bills connected minutes pro rata from here.
@@ -1358,7 +1398,10 @@ export class RealtimeRelayDurableObject {
 			// ElevenLabs fixes the settings in the socket URL and closes a socket that
 			// gets no audio for 15 s, so the socket opens at the client's first audio
 			// chunk, after any session.update. Until then the relay is ready on its own.
-			if (!resolveElevenLabsKey()) throw new Error("elevenlabs_key_missing");
+			if (this.compatibility) {
+				this.scribeSettings = (metadataRecord(this.session).scribe_settings ?? {}) as ElevenLabsScribeSettings;
+				if (!await this.openScribeSocket()) throw new Error("realtime_provider_connection_failed");
+			} else if (!resolveElevenLabsKey()) throw new Error("elevenlabs_key_missing");
 			this.providerSetupComplete = true;
 			return;
 		}
@@ -1380,7 +1423,18 @@ export class RealtimeRelayDurableObject {
 			return;
 		}
 
-		const key = resolveXAIKey();
+		if (provider === "azure" || provider === "alibaba-cloud") {
+			const key = await realtimeProviderKey(this.session, () => provider === "azure"
+				? this.env.AZURE_VOICE_API_KEY ?? ""
+				: this.env.ALIBABA_CLOUD_API_KEY || this.env.DASHSCOPE_API_KEY || "");
+			const connection = voiceConnection(provider, model, key, this.env);
+			this.upstream = await connectWebSocket(connection.url, { headers: connection.headers }, 10_000);
+			this.attachUpstream();
+			this.sendUpstream(voiceSession(provider, voice, instructions, model));
+			return;
+		}
+		if (provider !== "spacex-ai" && provider !== "x-ai") throw new Error("unsupported_realtime_provider");
+		const key = await realtimeProviderKey(this.session, resolveXAIKey);
 		if (!key) throw new Error("xai_key_missing");
 		this.upstream = await connectWebSocket(
 			`wss://api.x.ai/v1/realtime?model=${encodeURIComponent(model)}`,
@@ -1411,7 +1465,7 @@ export class RealtimeRelayDurableObject {
 	 */
 	private async openGoogleSocket(handle: string | null): Promise<WebSocket> {
 		if (!this.session) throw new Error("realtime_relay_session_missing");
-		const key = resolveGoogleKey();
+		const key = await realtimeProviderKey(this.session, resolveGoogleKey);
 		if (!key) throw new Error("google_ai_studio_key_missing");
 		const metadata = metadataRecord(this.session);
 		const thinkingLevel = metadata.thinking_level;
@@ -1420,16 +1474,21 @@ export class RealtimeRelayDurableObject {
 		if (handle === null) this.upstream = socket;
 		else this.resumeSocket = socket;
 		this.attachUpstream(socket);
-		socket.send(JSON.stringify({
-			setup: buildGoogleBidiGenerateContentSetup({
+		const setup = buildGoogleBidiGenerateContentSetup({
 				model: this.session.provider_model_id ?? this.session.model_id.split("/").pop() ?? this.session.model_id,
 				voice: this.session.voice ?? undefined,
 				instructions: typeof metadata.instructions === "string" ? metadata.instructions : undefined,
 				thinkingLevel: isGoogleLiveThinkingLevel(thinkingLevel) ? thinkingLevel : null,
 				translation: normalizeGoogleLiveTranslation(metadata.translation),
 				resumptionHandle: handle,
-			}),
-		}));
+			});
+		if (this.compatibility && handle === null) {
+			this.googleSetup = setup;
+			this.sendClient({ type: "session.created", event_id: crypto.randomUUID(),
+				session: { id: this.session.session_id, type: "realtime", model: this.session.model_id } });
+		} else {
+			socket.send(JSON.stringify({ setup: this.compatibility ? this.googleEvents.setup(setup) : setup }));
+		}
 		return socket;
 	}
 
@@ -1536,18 +1595,57 @@ export class RealtimeRelayDurableObject {
 		);
 	}
 
+	// A commit must not pass an append while the latter checkpoints usage.
+	private queueClientFrame(raw: unknown): Promise<void> {
+		if (typeof raw !== "string" || raw.length > RELAY_MAX_MESSAGE_BYTES || this.queuedFrames >= 32) {
+			return this.rejectAudio("realtime_client_backpressure");
+		}
+		this.queuedFrames++;
+		this.clientQueue = this.clientQueue.then(async () => {
+			try {
+				if (!this.settled && !this.clientGoneHandled) await this.handleClientMessage(raw);
+			} catch {
+				await this.settle("failed", "realtime_client_event_failed");
+			} finally {
+				this.queuedFrames--;
+			}
+		});
+		return this.clientQueue;
+	}
+
 	private async handleClientMessage(raw: unknown) {
 		const text = await parseMessageData(raw);
 		if (!text || new TextEncoder().encode(text).byteLength > RELAY_MAX_MESSAGE_BYTES) {
 			await this.rejectAudio("realtime_audio_message_too_large");
 			return;
 		}
-		const message = parseJson(text) as ClientAudioMessage | null;
+		let message = parseJson(text) as ClientAudioMessage | null;
 		this.lastActivityAt = Date.now();
 		const type = message?.type as string | undefined;
 		// client.close is the playground's older name for ending a GPT Live call.
-		if (type === "session.end" || (this.isLive && type === "client.close")) {
+		if (type === "session.end" || (this.isLive && (type === "client.close" || (this.compatibility && type === "session.close")))) {
 			await this.handleClientEnd(message as unknown as ClientEndMessage);
+			return;
+		}
+		if (this.compatibility && this.isLive && (this.pendingLiveStart || type === "session.start")) {
+			const start = this.pendingLiveStart;
+			const parsed = liveSocketStart.safeParse(message);
+			const settings = parsed.success ? parsed.data.session : null;
+			const backend = settings?.delegation?.responses;
+			if (!start || !settings || (settings.model && settings.model !== start.session.model)
+				|| (backend?.model && backend.model !== start.session.delegation.responses.model)) {
+				this.sendClient({ type: "error", error: { code: "invalid_session", message: "Expected session.start matching the authorized models" } });
+				return;
+			}
+			this.pendingLiveStart = undefined;
+			this.usage.live_started = true;
+			await this.checkpointUsage(true);
+			if (this.clientGoneHandled || this.liveClosing || this.settled) return;
+			this.sendUpstream({ type: "session.start", session: { ...start.session,
+				instructions: settings.instructions ?? start.session.instructions,
+				audio: { ...start.session.audio, output: settings.audio?.output ?? start.session.audio.output },
+				delegation: { type: "responses", responses: { ...start.session.delegation.responses, ...backend } },
+			} });
 			return;
 		}
 		if (this.isLive && (type === "response.item.create" || type === "response.create")) {
@@ -1555,6 +1653,74 @@ export class RealtimeRelayDurableObject {
 			return;
 		}
 		const provider = this.session ? providerFromSession(this.session) : null;
+		if (this.compatibility && provider === "google-ai-studio") {
+			const reject = (code: string) => this.sendClient({ type: "error", event_id: crypto.randomUUID(),
+				error: { type: "invalid_request_error", code, message: code, retryable: false } });
+			if (this.googleSetup) {
+				const failure = this.googleEvents.configure(type === "session.update" ? message : undefined);
+				if (failure) return reject(failure);
+				const setup = this.googleEvents.setup(this.googleSetup);
+				this.googleSetup = undefined;
+				// Hold subsequent frames in the bounded client queue until setupComplete.
+				const ready = await new Promise<boolean>(resolve => {
+					const timeout = setTimeout(() => resolve(false), 10_000);
+					this.googleReady = ok => { clearTimeout(timeout); resolve(ok); };
+					this.sendUpstream({ setup });
+				});
+				this.googleReady = undefined;
+				if (!ready) {
+					if (!this.settled) await this.settle("failed", "provider_session_setup_failed");
+					return;
+				}
+				if (type === "session.update") return;
+			}
+			if (type === "session.update") return reject("session_already_configured");
+			if (type !== "input_audio_buffer.append") {
+				if (!this.acceptingAudio || this.googleResuming || this.upstream?.readyState !== WebSocket.OPEN
+					|| this.upstream.bufferedAmount > RELAY_MAX_BUFFERED_BYTES) return reject("relay_unavailable");
+				const commands = this.googleEvents.control(message);
+				if (!commands) return reject("unsupported_event");
+				for (const command of commands) this.sendUpstream(command);
+				return;
+			}
+		}
+		let commitScribe = false;
+		if (this.compatibility && this.isScribe) {
+			const chunk = message as unknown as Record<string, unknown> | null;
+			if (chunk?.message_type !== "input_audio_chunk" || typeof chunk.audio_base_64 !== "string"
+				|| (chunk.sample_rate != null && chunk.sample_rate !== 16000)) {
+				this.sendClient({ message_type: "input_error", error: "Expected 16 kHz input_audio_chunk" });
+				return;
+			}
+			commitScribe = chunk.commit === true;
+			if (!chunk.audio_base_64 && commitScribe) return this.handleScribeClientEvent({}, "input_audio.commit");
+			message = { type: "client.audio", audio: chunk.audio_base_64 };
+		} else if (this.compatibility && this.isLive && type === "session.input_audio.append" && typeof message?.audio === "string") {
+			message = { type: "client.audio", audio: message.audio };
+		} else if (this.compatibility && provider) {
+			if (type === "input_audio_buffer.append" && typeof message?.audio === "string" && message.audio) {
+				if (!this.providerSetupComplete) {
+					this.sendClient({ type: "error", event_id: crypto.randomUUID(), error: {
+						type: "invalid_request_error", code: "session_not_ready", retryable: true,
+						message: "Wait for session setup before streaming audio",
+					} });
+					return;
+				}
+				message = { type: "client.audio", audio: message.audio };
+			} else {
+				const control = text.length <= 65536 && realtimeControl(message, provider, this.session?.model_id);
+				if (!control || !this.acceptingAudio || this.upstream?.readyState !== WebSocket.OPEN
+					|| this.upstream.bufferedAmount > RELAY_MAX_BUFFERED_BYTES) {
+					this.sendClient({ type: "error", event_id: crypto.randomUUID(), error: {
+						type: "invalid_request_error", code: control ? "relay_unavailable" : "unsupported_event",
+						retryable: !!control, message: control ? "Relay unavailable" : "Unsupported event or settings",
+					} });
+					return;
+				}
+				this.sendUpstream(control);
+				return;
+			}
+		}
 		if (provider === MISTRAL_REALTIME_PROVIDER && type === "session.update") {
 			// Transcription settings only; the audio format stays what the relay meters.
 			// Mistral fixes the settings at the first audio chunk and errors on later updates.
@@ -1573,6 +1739,7 @@ export class RealtimeRelayDurableObject {
 		const validated = validateRealtimeAudioIngress({
 			base64: message.audio,
 			sampleRate: inputSampleRate(provider),
+			g711: this.g711Input,
 			currentInputMs: this.receivedAudioMs,
 			elapsedMs: Date.now() - this.audioStartedAt,
 		});
@@ -1595,6 +1762,7 @@ export class RealtimeRelayDurableObject {
 		this.receivedAudioMs += validated.durationMs;
 		if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) {
 			await this.forwardScribeAudio(message.audio, validated.durationMs);
+			if (commitScribe) this.handleScribeClientEvent({}, "input_audio.commit");
 			return;
 		}
 		if (this.isLive) {
@@ -1618,7 +1786,7 @@ export class RealtimeRelayDurableObject {
 				squares += sample * sample;
 			}
 			const speech = Math.sqrt(squares / (pcm.length / 2)) >= GOOGLE_SPEECH_RMS_THRESHOLD;
-			if (speech) {
+			if (speech || (this.compatibility && this.googleEvents.manual)) {
 				this.googleAudioActive = true;
 				this.googleSilenceMs = 0;
 			} else {
@@ -1637,7 +1805,7 @@ export class RealtimeRelayDurableObject {
 			this.usage.resume_dropped_audio_ms = toNumber(this.usage.resume_dropped_audio_ms) + validated.durationMs;
 			return;
 		}
-		if (provider === "openai") {
+		if (usesRealtimeTokenEvents(provider)) {
 			// Raw microphone duration is diagnostic; OpenAI bills committed tokens.
 			this.usage.received_audio_ms = this.receivedAudioMs;
 		} else {
@@ -1664,6 +1832,7 @@ export class RealtimeRelayDurableObject {
 		await this.checkpointUsage(!pendingBefore && this.inputSinceLastResponse);
 		void this.maybePersistUsage();
 		if (provider === "google-ai-studio") {
+			if (this.compatibility && this.googleEvents.startAudio()) this.sendUpstream({ realtimeInput: { activityStart: {} } });
 			this.sendGoogleAudio(message.audio, validated.durationMs);
 			return;
 		}
@@ -1831,7 +2000,9 @@ export class RealtimeRelayDurableObject {
 		}
 		for (const delay of this.endedSent ? [0] : this.elevenLabsQuickRetryMs) {
 			if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
-			const cost = await fetchElevenLabsConversationCost(conversationId).catch((error) => {
+			const cost = await (this.session && realtimeKeyId(this.session)
+				? realtimeProviderKey(this.session, resolveElevenLabsKey).then(key => fetchElevenLabsConversationCost(conversationId, fetch, key))
+				: fetchElevenLabsConversationCost(conversationId)).catch((error) => {
 				console.warn("realtime_relay_elevenlabs_cost_fetch_failed", {
 					sessionId: this.session?.session_id,
 					error: error instanceof Error ? error.message : String(error),
@@ -1946,7 +2117,7 @@ export class RealtimeRelayDurableObject {
 			await this.settle("failed", reason);
 			return false;
 		};
-		const key = resolveElevenLabsKey();
+		const key = await realtimeProviderKey(this.session, resolveElevenLabsKey);
 		if (!key) return fail("realtime_provider_connection_failed", "elevenlabs_key_missing");
 		const model = this.session.provider_model_id ?? elevenLabsScribeProviderModel(this.session.model_id);
 		this.scribeTranscript = new ElevenLabsScribeTranscript(this.scribeSettings);
@@ -2004,7 +2175,10 @@ export class RealtimeRelayDurableObject {
 		// The relay's own final commit can be refused when VAD already committed
 		// the audio; ElevenLabs then closes the socket, which ends the session.
 		const ownCommitRefused = kind === "error" && this.scribeFinishing && event.message_type === "commit_throttled";
-		if (!ownCommitRefused) for (const translated of events) this.sendClient(translated);
+		if (!ownCommitRefused) {
+			if (this.compatibility) this.sendClient(event);
+			else for (const translated of events) this.sendClient(translated);
+		}
 		if (!this.providerCompletedResponseSeen && (kind === "committed" || (kind === "partial" && transcript.pendingText))) {
 			this.markProviderResponseCompleted();
 			await this.checkpointUsage(true);
@@ -2131,7 +2305,9 @@ export class RealtimeRelayDurableObject {
 		if (this.webrtc && socket && socket === this.upstream) await this.noteSidebandSeen();
 		// Bounds the billed duration of an xAI session if this object is evicted.
 		if (this.upstream && this.usage.provider_connected_at_ms) this.usage.provider_last_seen_ms = this.lastActivityAt;
-		const event = parseJson(text);
+		const native = parseJson(text);
+		const event = native && (this.compatibility || this.session?.provider === "azure" || this.session?.provider === "alibaba-cloud")
+			? canonicalVoiceEvent(native) : native;
 		if (this.webrtc && event) {
 			// The sideband reflects the call's audio (never needed here) and replays its last 3 s
 			// on every attach; replayed events keep their event_id and are ingested once.
@@ -2155,7 +2331,11 @@ export class RealtimeRelayDurableObject {
 		const forward = () => {
 			if (forwarded) return;
 			forwarded = true;
-			this.sendClientRaw(text);
+			if (this.compatibility && this.session && providerFromSession(this.session) === "google-ai-studio") {
+				if (event) for (const output of this.googleEvents.translate(event, this.session.session_id)) this.sendClient(output);
+				return;
+			}
+			this.sendClientRaw(this.compatibility && event !== native ? JSON.stringify(event) : text);
 		};
 		// Connection management is handled by the relay: goAway and resumption
 		// handles are never forwarded (a handle resumes our provider session).
@@ -2241,6 +2421,17 @@ export class RealtimeRelayDurableObject {
 			return;
 		}
 		if (type === "session.updated" || event.setupComplete) this.providerSetupComplete = true;
+		// Trust the format the upstream applied, even if it refused a client update.
+		if (this.compatibility && type === "session.updated" && (provider === "openai" || provider === "azure")) {
+			const settings = getRecordField(event, "session") ?? {};
+			const audio = getRecordField(settings, "audio") ?? {};
+			const format = (side: "input" | "output") => getRecordField(getRecordField(audio, side) ?? {}, "format")?.type
+				?? settings[side + "_audio_format"];
+			const compressed = (value: unknown) => ["g711_ulaw", "g711_alaw", "audio/pcmu", "audio/pcma"].includes(String(value));
+			if (format("input")) this.g711Input = compressed(format("input"));
+			if (format("output")) this.g711Output = compressed(format("output"));
+		}
+		if (event.setupComplete || event.error) this.googleReady?.(!!event.setupComplete);
 		if (provider === ELEVENLABS_PROVIDER && await this.handleElevenLabsSetupEvent(event, type)) return;
 		if (provider === MISTRAL_REALTIME_PROVIDER && await this.handleMistralEvent(event, type, forward)) return;
 		if (event.error && !this.providerSetupComplete) {
@@ -2254,7 +2445,7 @@ export class RealtimeRelayDurableObject {
 		let translateUsageAdded = false;
 		let inputCleared = false;
 
-		if (provider === "openai") {
+		if (usesRealtimeTokenEvents(provider)) {
 			if (type === "input_audio_buffer.speech_started") {
 				this.openAISpeechActive = true;
 				const start = event.audio_start_ms;
@@ -2292,7 +2483,8 @@ export class RealtimeRelayDurableObject {
 			}
 			if (type === "response.output_audio.delta") {
 				this.usage.pending_output_audio_ms = toNumber(this.usage.pending_output_audio_ms)
-					+ pcm16Base64DurationMs(getStringField(event, "delta"), OPENAI_OUTPUT_SAMPLE_RATE);
+					+ (this.g711Output ? atob(getStringField(event, "delta")).length / 8
+							: pcm16Base64DurationMs(getStringField(event, "delta"), OPENAI_OUTPUT_SAMPLE_RATE));
 			}
 		}
 
@@ -2321,7 +2513,7 @@ export class RealtimeRelayDurableObject {
 			const duplicate = Boolean(responseId && this.providerState.seenResponseIds.includes(responseId));
 			if (!duplicate) {
 				if (hasUsage && usage) {
-					this.usage = addOpenAIUsage(this.usage, usage);
+					this.usage = addOpenAIUsage(this.usage, usage, provider);
 					if (provider === "spacex-ai") {
 						const costTicks = toNumber(usage.cost_in_usd_ticks ?? usage.costInUsdTicks);
 						if (costTicks > 0) {
@@ -2332,7 +2524,7 @@ export class RealtimeRelayDurableObject {
 							);
 						}
 					}
-				} else if (provider === "openai") {
+				} else if (usesRealtimeTokenEvents(provider)) {
 					// A terminal event without usage still ends the turn: settle it
 					// from metered audio instead of leaving it in flight forever.
 					this.applyPendingEstimate("openai_response_usage_missing", { keepLaterTurn: true });
@@ -2663,7 +2855,7 @@ export class RealtimeRelayDurableObject {
 	 */
 	private applyPendingEstimate(basis: string, options: { keepLaterTurn?: boolean } = {}): boolean {
 		if (!this.session || !this.hasPendingBilling()) return false;
-		const provider = providerFromSession(this.session) as "openai" | "google-ai-studio";
+		const provider = providerFromSession(this.session) as keyof typeof REALTIME_ESTIMATE_AUDIO_TOKENS_PER_SECOND;
 		const rates = REALTIME_ESTIMATE_AUDIO_TOKENS_PER_SECOND[provider] ?? REALTIME_ESTIMATE_AUDIO_TOKENS_PER_SECOND.openai;
 		const googleTurn = provider === "google-ai-studio" && this.providerState.googleTurnActive
 			? this.providerState.googleTurnUsage
@@ -2671,11 +2863,11 @@ export class RealtimeRelayDurableObject {
 		let inputMs = 0;
 		// A turn committed after this response was created gets its own response
 		// and usage: estimate only the input this response was created from.
-		const keepLaterTurn = provider === "openai" && options.keepLaterTurn === true && this.openAIInputCommitted;
+		const keepLaterTurn = usesRealtimeTokenEvents(provider) && options.keepLaterTurn === true && this.openAIInputCommitted;
 		if (keepLaterTurn) {
 			const vadMs = toNumber(this.usage.response_vad_input_audio_ms);
 			inputMs = vadMs > 0 ? vadMs : toNumber(this.usage.response_input_audio_ms);
-		} else if (provider === "openai") {
+		} else if (usesRealtimeTokenEvents(provider)) {
 			const vadMs = toNumber(this.usage.pending_vad_input_audio_ms);
 			if (this.inputSinceLastResponse || this.responseInFlight) {
 				inputMs = vadMs > 0 ? vadMs : toNumber(this.usage.pending_input_audio_ms);
@@ -2685,11 +2877,12 @@ export class RealtimeRelayDurableObject {
 			inputMs = toNumber(this.usage.pending_input_audio_ms);
 		}
 		const outputMs = toNumber(this.usage.pending_output_audio_ms);
+		const seconds = (ms: number) => provider === "alibaba-cloud" && ms > 0 ? Math.max(1, ms / 1000) : ms / 1000;
 		const estimate: RelayUsageAggregate = {
 			input_text_tokens: toNumber(googleTurn.input_text_tokens),
 			output_text_tokens: toNumber(googleTurn.output_text_tokens),
-			input_audio_tokens: Math.max(toNumber(googleTurn.input_audio_tokens), Math.ceil((inputMs / 1000) * rates.input)),
-			output_audio_tokens: Math.max(toNumber(googleTurn.output_audio_tokens), Math.ceil((outputMs / 1000) * rates.output)),
+			input_audio_tokens: Math.max(toNumber(googleTurn.input_audio_tokens), Math.ceil(seconds(inputMs) * rates.input)),
+			output_audio_tokens: Math.max(toNumber(googleTurn.output_audio_tokens), Math.ceil(seconds(outputMs) * rates.output)),
 		};
 		this.usage = addTokenUsage(this.usage, estimate);
 		this.usage.estimated_input_audio_tokens =
@@ -2805,7 +2998,7 @@ export class RealtimeRelayDurableObject {
 	private clearUncommittedInput() {
 		const provider = this.session ? providerFromSession(this.session) : null;
 		if (this.upstream?.readyState !== WebSocket.OPEN) return;
-		if (provider === "openai" && this.receivedAudioMs > 0) {
+		if (usesRealtimeTokenEvents(provider) && this.receivedAudioMs > 0) {
 			// The acknowledgement orders any commit the provider already made
 			// ahead of the settlement.
 			this.waitingForOpenAIInputClear = true;
@@ -2878,7 +3071,7 @@ export class RealtimeRelayDurableObject {
 			return;
 		}
 
-		if (provider === "openai") {
+		if (usesRealtimeTokenEvents(provider)) {
 			if (this.responseInFlight) this.sendUpstream({ type: "response.cancel" });
 		} else if (provider === "google-ai-studio") {
 			this.sendUpstream({ realtimeInput: { audioStreamEnd: true } });
@@ -3262,6 +3455,9 @@ export class RealtimeRelayDurableObject {
 	}
 
 	private clearTimers() {
+		this.googleReady?.(false);
+		if (this.keepalive != null) clearInterval(this.keepalive);
+		this.keepalive = null;
 		if (this.drainTimer != null) {
 			clearTimeout(this.drainTimer);
 			this.drainTimer = null;
@@ -3752,6 +3948,7 @@ export class RealtimeRelayDurableObject {
 			}
 			return;
 		}
+		this.lastSentAt = Date.now();
 		this.client.send(payload);
 	}
 }

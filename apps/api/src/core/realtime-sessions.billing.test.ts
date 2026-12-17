@@ -190,6 +190,8 @@ describe("realtime voice billing simulation", () => {
 	});
 
 	it("requests realtime hold extension before the reserved budget is exhausted", () => {
+		expect(decideRealtimeRelayBudget({ reservedNanos: 500_000_000, estimatedCostNanos: 400_000_000 }))
+			.toMatchObject({ action: "extend", targetReservedNanos: 1_000_000_000 });
 		expect(decideRealtimeRelayBudget({
 			reservedNanos: 5_000_000_000,
 			estimatedCostNanos: 3_900_000_000,
@@ -199,7 +201,7 @@ describe("realtime voice billing simulation", () => {
 			estimatedCostNanos: 4_000_000_000,
 		})).toMatchObject({
 			action: "extend",
-			targetReservedNanos: 10_000_000_000,
+			targetReservedNanos: 5_500_000_000,
 		});
 	});
 
