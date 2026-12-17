@@ -17,7 +17,7 @@ const MARKDOWN_SUFFIX = ".md";
 
 // Paths that are not pages, or that answer Markdown themselves.
 const EXCLUDED_PREFIXES = [
-	"/api/", "/_serverFn", "/_server", "/assets/", "/_content/", "/_messages/", "/_canary/", "/__markdown", "/.well-known/", "/og/",
+	"/api/", "/_serverFn", "/_server", "/assets/", "/_content/", "/_messages/", "/__markdown", "/.well-known/", "/og/",
 	"/ingest/", "/docs", "/auth/", "/oauth/", "/logos/",
 ];
 const STATIC_FILE = /\.(?:avif|bmp|css|eot|gif|ico|jpe?g|js|json|map|mjs|mp3|mp4|ogg|otf|pdf|png|svg|ttf|txt|wasm|webmanifest|webp|woff2?|xml|zip)$/i;

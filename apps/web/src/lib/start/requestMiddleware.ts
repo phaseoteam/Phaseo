@@ -1,3 +1,4 @@
+import { fetchWebApi } from "@/lib/web-api/service";
 // Global request middleware. In order: site redirects (siteRules.ts), proxied
 // paths (web API, docs, analytics), then the page rules (write-method guard,
 // markdown negotiation, legacy redirects, blog gates, locale negotiation, the
@@ -140,10 +141,11 @@ function redirectResponse(location: string, status: number): Response {
 	return new Response(null, { status, headers: { location } });
 }
 
-async function proxyTo(request: Request, target: string, init: { headers?: Headers } = {}): Promise<Response> {
+async function proxyTo(request: Request, target: string, init: { headers?: Headers; webApi?: boolean } = {}): Promise<Response> {
 	const headers = new Headers(init.headers ?? request.headers);
 	headers.delete("host");
-	const upstream = await fetch(target, {
+	const send = init.webApi ? fetchWebApi : fetch;
+	const upstream = await send(target, {
 		method: request.method,
 		headers,
 		body: request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer(),
@@ -202,10 +204,10 @@ async function handle(request: Request, next: () => Promise<Response>): Promise<
 	// 2. External rewrites (on phaseo.app Cloudflare routes the web API first).
 	if (WEB_API_PREFIXES.some((prefix) => pathname.startsWith(prefix)) || pathname === "/api/_web") {
 		const origin = (process.env.WEB_API_ORIGIN ?? "https://phaseo.app").replace(/\/+$/, "");
-		if (pathname.startsWith("/api/_web")) return proxyTo(request, `${origin}${pathname}${url.search}`, { headers: (() => { const h = new Headers(request.headers); h.delete("cookie"); return h; })() });
+		if (pathname.startsWith("/api/_web")) return proxyTo(request, `${origin}${pathname}${url.search}`, { webApi: true, headers: (() => { const h = new Headers(request.headers); h.delete("cookie"); return h; })() });
 		const { refreshSession } = await import("./session");
 		const session = await refreshSession(request);
-		const response = await proxyTo(request, `${origin}${pathname}${url.search}`, { headers: session.forwardedHeaders });
+		const response = await proxyTo(request, `${origin}${pathname}${url.search}`, { webApi: true, headers: session.forwardedHeaders });
 		return withCookies(response, session.cookies.map((c) => serializeCookie(c.name, c.value, c.options as never)));
 	}
 	if (pathname === "/docs" || pathname.startsWith("/docs/")) return proxyTo(request, `${MINTLIFY_ORIGIN}${pathname}${url.search}`);

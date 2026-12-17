@@ -4,7 +4,7 @@ declare module "virtual:phaseo-announcement-mdx" {
 }
 
 declare module "cloudflare:workers" {
-	export const env: Record<string, unknown> & { ASSETS: { fetch(request: Request): Promise<Response> } };
+	export const env: Record<string, unknown> & { WEB_API?: { fetch(url: string, init: RequestInit): Promise<Response> }; ASSETS: { fetch(request: Request): Promise<Response> } };
 	export function waitUntil(promise: Promise<unknown>): void;
 }
 

@@ -1,3 +1,4 @@
+import { fetchWebApi } from "@/lib/web-api/service";
 import { sdkExportStore, sdkRequestFromChat } from "@/lib/chat/sdkExport";
 import { isPublicLocale } from "@/i18n/locales";
 import { anySignal, timeoutSignal } from "@/lib/abortSignals";
@@ -105,7 +106,7 @@ async function fetchPublicWebApiUncached<T>(
 	// Bound both fetching and reading the body so a slow upstream lets the page
 	// reach its fallback instead of hanging.
 	const deadline = timeoutSignal(PUBLIC_WEB_API_TIMEOUT_MS);
-	const response = await fetch(`${getWebApiOrigin()}${path}`, {
+	const response = await fetchWebApi(`${getWebApiOrigin()}${path}`, {
 		headers: { Accept: "application/json" },
 		signal: options.signal
 			? anySignal([options.signal, deadline])
@@ -214,7 +215,7 @@ export async function fetchAccountWebApi<T>(
 	accessToken?: string | null,
 	init: RequestInit = {},
 ): Promise<T> {
-	const response = await fetch(`${getWebApiOrigin()}${path}`, {
+	const response = await fetchWebApi(`${getWebApiOrigin()}${path}`, {
 		...init,
 		headers: {
 			Accept: "application/json",
@@ -248,7 +249,7 @@ export async function fetchInternalWebApi<T>(
 	accessToken: string | null,
 	init: RequestInit = {},
 ): Promise<T> {
-	const response = await fetch(`${getWebApiOrigin()}${path}`, {
+	const response = await fetchWebApi(`${getWebApiOrigin()}${path}`, {
 		...init,
 		headers: { Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
 		cache: "no-store",
@@ -263,7 +264,7 @@ export async function fetchInternalWebApiResponse(
 	accessToken: string | null,
 	init: RequestInit = {},
 ): Promise<Response> {
-	return fetch(`${getWebApiOrigin()}${path}`, {
+	return fetchWebApi(`${getWebApiOrigin()}${path}`, {
 		...init,
 		headers: { Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
 		cache: "no-store",
@@ -276,7 +277,7 @@ export async function fetchChatWebApi(path: `/api/chat/${string}`, init: Request
 	if (sdkRequest) sdkExportStore.set(sdkRequest);
 	const { getBrowserAccessToken } = await import("@/lib/fetchers/internal/accountAuthClient");
 	const accessToken = await getBrowserAccessToken();
-	const response = await fetch(`${getWebApiOrigin()}${path}`, {
+	const response = await fetchWebApi(`${getWebApiOrigin()}${path}`, {
 		...init,
 		headers: { ...init.headers, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
 		cache: "no-store",
