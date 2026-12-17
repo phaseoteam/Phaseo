@@ -2,6 +2,7 @@
 // Why: Billing-sensitive realtime sessions must survive client disconnects long enough to drain final provider usage.
 // How: A Durable Object owns one provider WebSocket per session and settles the wallet from provider usage.
 
+import { museAudio, museHandshake, museServerEvent } from "./meta-realtime";
 import { configureRuntime } from "@/runtime/env";
 import type { GatewayBindings } from "@/runtime/env.types";
 import { isGoogleLiveThinkingLevel, isGoogleLiveTranslateModel, normalizeGoogleLiveTranslation } from "./google-live-models";
@@ -617,7 +618,7 @@ export class RealtimeRelayDurableObject {
 	};
 	private responseInFlight = false;
 	private providerSetupComplete = false;
-	private mistralSetupWaiter: ((ready: boolean) => void) | null = null;
+	private sessionCreatedWaiter: ((ready: boolean) => void) | null = null;
 	private upstreamEvents: Promise<void> = Promise.resolve();
 	private providerEventSeen = false;
 	private providerCompletedResponseSeen = false;
@@ -1269,6 +1270,18 @@ export class RealtimeRelayDurableObject {
 			+ realtimeMaxDurationSeconds(providerFromSession(this.session), this.session.model_id) * 1000;
 	}
 
+	private async waitForSessionCreated(timeoutMs: number, failure: string, handshake?: unknown) {
+		const ready = new Promise<boolean>((resolve) => {
+			const timer = setTimeout(() => resolve(false), timeoutMs);
+			this.sessionCreatedWaiter = (ok) => { clearTimeout(timer); resolve(ok); };
+		});
+		this.attachUpstream();
+		if (handshake) this.sendUpstream(handshake);
+		const setUp = await ready;
+		this.sessionCreatedWaiter = null;
+		if (!setUp) throw new Error(failure);
+	}
+
 	private async connectProvider() {
 		if (!this.session) throw new Error("realtime_relay_session_missing");
 		const provider = providerFromSession(this.session);
@@ -1369,14 +1382,14 @@ export class RealtimeRelayDurableObject {
 			const key = resolveMistralRealtimeKey();
 			if (!key) throw new Error("mistral_key_missing");
 			this.upstream = await connectWebSocket(mistralRealtimeUrl(model), { headers: { Authorization: `Bearer ${key}` } });
-			const ready = new Promise<boolean>((resolve) => {
-				const timer = setTimeout(() => resolve(false), MISTRAL_REALTIME_SETUP_TIMEOUT_MS);
-				this.mistralSetupWaiter = (ok) => { clearTimeout(timer); resolve(ok); };
-			});
-			this.attachUpstream();
-			const setUp = await ready;
-			this.mistralSetupWaiter = null;
-			if (!setUp && !this.providerSetupComplete) throw new Error("mistral_setup_timeout");
+			await this.waitForSessionCreated(MISTRAL_REALTIME_SETUP_TIMEOUT_MS, "mistral_setup_timeout");
+			return;
+		}
+
+		if (provider === "meta") {
+			const handshake = museHandshake(this.env.MODEL_API_KEY?.trim() || this.env.META_MODEL_API_KEY, model, voice, instructions);
+			this.upstream = await connectWebSocket("wss://api.meta.ai/v1/voice/realtime", undefined, 10_000);
+			await this.waitForSessionCreated(10_000, "meta_realtime_setup_failed", handshake);
 			return;
 		}
 
@@ -1439,9 +1452,9 @@ export class RealtimeRelayDurableObject {
 			this.queueUpstreamEvent(() => this.handleUpstreamMessage(event.data, upstream));
 		});
 		upstream.addEventListener("close", (event) => {
-			// A Mistral or Scribe socket that closes during setup ends the wait at once.
+			// A provider socket that closes during setup ends the wait at once.
 			if (upstream === this.upstream) {
-				this.mistralSetupWaiter?.(false);
+				this.sessionCreatedWaiter?.(false);
 				this.scribeSetupWaiter?.(false);
 			}
 			this.queueUpstreamEvent(() => this.handleUpstreamClose(event, upstream));
@@ -1665,6 +1678,10 @@ export class RealtimeRelayDurableObject {
 		void this.maybePersistUsage();
 		if (provider === "google-ai-studio") {
 			this.sendGoogleAudio(message.audio, validated.durationMs);
+			return;
+		}
+		if (provider === "meta") {
+			this.sendUpstream(museAudio(message.audio));
 			return;
 		}
 		this.sendUpstream({
@@ -2083,7 +2100,7 @@ export class RealtimeRelayDurableObject {
 	private async handleMistralEvent(event: Record<string, unknown>, type: string, forward: () => void): Promise<boolean> {
 		if (type === "session.created") {
 			this.providerSetupComplete = true;
-			this.mistralSetupWaiter?.(true);
+			this.sessionCreatedWaiter?.(true);
 			return false;
 		}
 		if (type === "transcription.text.delta" || type === "transcription.segment") {
@@ -2124,8 +2141,23 @@ export class RealtimeRelayDurableObject {
 	}
 
 	private async handleUpstreamMessage(raw: unknown, socket?: WebSocket) {
-		const text = await parseMessageData(raw);
+		let text = await parseMessageData(raw);
 		if (!text) return;
+		if (this.session && providerFromSession(this.session) === "meta") {
+			if (socket && socket !== this.upstream) return;
+			const frame = museServerEvent(parseJson(text));
+			if (!this.providerSetupComplete) {
+				if (frame.type !== "session.created") {
+					this.sessionCreatedWaiter?.(false);
+					return;
+				}
+				this.usage.provider_connected_at_ms = Date.now();
+				await this.checkpointUsage(true);
+				this.providerSetupComplete = true;
+				this.sessionCreatedWaiter?.(true);
+			}
+			text = JSON.stringify(frame);
+		}
 		this.lastActivityAt = Date.now();
 		// Any sideband frame (reflected audio included) shows it is still attached.
 		if (this.webrtc && socket && socket === this.upstream) await this.noteSidebandSeen();

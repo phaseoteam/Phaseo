@@ -86,7 +86,7 @@ const GOOGLE_LIVE_CONSTRAINED_URL =
 // "elevenlabs-scribe" is internal: Scribe Live sessions are provider "elevenlabs" in the
 // catalogue and on the session row, but use a different protocol and billing from the
 // Eleven Realtime voice models. realtimeCatalogueProvider maps it back.
-export type RealtimeProvider = "openai" | "x-ai" | "spacex-ai" | "google-ai-studio" | "elevenlabs" | "elevenlabs-scribe" | "mistral";
+export type RealtimeProvider = "meta" | "openai" | "x-ai" | "spacex-ai" | "google-ai-studio" | "elevenlabs" | "elevenlabs-scribe" | "mistral";
 
 /** Streaming transcription: no voice, no instructions, billed on the audio the relay forwards. */
 export function isRealtimeTranscriptionProvider(provider: string | null | undefined): boolean {
@@ -103,7 +103,7 @@ export function realtimeCatalogueProvider(provider: RealtimeProvider): string {
  * per-turn usage events, so the relay meters the connection's wall clock.
  */
 export function isDurationBilledRealtimeProvider(provider: string | null | undefined): boolean {
-	return provider === "x-ai" || provider === "spacex-ai" || provider === ELEVENLABS_PROVIDER;
+	return provider === "meta" || provider === "x-ai" || provider === "spacex-ai" || provider === ELEVENLABS_PROVIDER;
 }
 
 /**
@@ -149,6 +149,7 @@ export function realtimeOtelContext(
 }
 
 export function realtimeMaxDurationSeconds(provider: RealtimeProvider, model?: string | null): number {
+	if (provider === "meta") return 60 * 60;
 	if (provider === "google-ai-studio") return GOOGLE_REALTIME_MAX_DURATION_SECONDS;
 	if (provider === "x-ai" || provider === "spacex-ai") return XAI_REALTIME_MAX_DURATION_SECONDS;
 	if (provider === ELEVENLABS_PROVIDER) return ELEVENLABS_REALTIME_MAX_DURATION_SECONDS;
@@ -373,6 +374,9 @@ function secondsFromDuration(source: any, kind: "input" | "output" | "total"): n
 
 export function providerFromModel(model: string, explicitProvider?: string | null): RealtimeProvider | null {
 	const provider = String(explicitProvider ?? "").trim().toLowerCase();
+	if (provider === "meta" || (!provider && model.trim() === "meta/muse-realtime-voice-1.0")) {
+		return /^(meta\/)?muse-realtime-voice-1\.0$/.test(model.trim()) ? "meta" : null;
+	}
 	if (provider === "openai") return "openai";
 	if (provider === "xai" || provider === "x-ai" || provider === "spacex-ai") return "spacex-ai";
 	if (provider === "google" || provider === "google-ai-studio") return "google-ai-studio";
@@ -397,6 +401,7 @@ export function canonicalModel(provider: RealtimeProvider, model: string): strin
 	if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) return elevenLabsScribeCanonicalModel(trimmed);
 	if (provider === MISTRAL_REALTIME_PROVIDER) return mistralCanonicalModel(trimmed);
 	if (!trimmed.includes("/")) {
+		if (provider === "meta") return `meta/${trimmed}`;
 		if (provider === "openai") return `openai/${trimmed}`;
 		if (provider === "x-ai" || provider === "spacex-ai") return `spacex-ai/${trimmed}`;
 		return `google/${trimmed}`;
@@ -410,6 +415,7 @@ function providerModel(provider: RealtimeProvider, model: string): string {
 	if (provider === ELEVENLABS_PROVIDER) return elevenLabsProviderModel(canonical);
 	if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) return elevenLabsScribeProviderModel(canonical);
 	if (provider === MISTRAL_REALTIME_PROVIDER) return mistralProviderModel(canonical);
+	if (provider === "meta") return canonical.slice("meta/".length);
 	if (provider === "openai") return canonical.replace(/^openai\//, "");
 	if (provider === "x-ai" || provider === "spacex-ai") return canonical.replace(/^spacex-ai\//, "");
 	return canonical.replace(/^google\//, "");
@@ -418,6 +424,7 @@ function providerModel(provider: RealtimeProvider, model: string): string {
 function defaultVoice(provider: RealtimeProvider, requested?: string | null): string {
 	const trimmed = normalizeText(requested);
 	if (trimmed) return trimmed;
+	if (provider === "meta") return "jade";
 	if (provider === "openai") return "marin";
 	if (provider === "google-ai-studio") return "Puck";
 	if (provider === ELEVENLABS_PROVIDER) return ELEVENLABS_DEFAULT_VOICE;
@@ -1222,8 +1229,8 @@ export async function createRealtimeSession(args: {
 	const expiresAt = new Date(Date.now() + realtimeMaxDurationSeconds(provider, modelId) * 1000).toISOString();
 
 	const useRelay = args.relay !== false || !args.auth.internal;
-	// ElevenLabs and Mistral are only reachable through the relay: their keys never leave the gateway.
-	if ((provider === ELEVENLABS_PROVIDER || isRealtimeTranscriptionProvider(provider)) && !useRelay) {
+	// Meta, ElevenLabs and Mistral are only reachable through the relay: their keys never leave the gateway.
+	if ((provider === "meta" || provider === ELEVENLABS_PROVIDER || isRealtimeTranscriptionProvider(provider)) && !useRelay) {
 		throw new Error("realtime_relay_required");
 	}
 	const relaySecret = useRelay ? `rtsec_${ulid().toLowerCase()}${ulid().toLowerCase()}` : null;
