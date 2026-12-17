@@ -10,6 +10,8 @@
   "preview_urls": false,
   "upload_source_maps": false,
   "observability": { "enabled": true },
+  // Same-zone fetch would reach the legacy origin instead of the API Worker.
+  "services": [{ "binding": "WEB_API", "service": "phaseo-web-api" }],
   "vars": {
     "WEB_API_ORIGIN": "https://phaseo.app",
     "PHASEO_ENV": "production",
