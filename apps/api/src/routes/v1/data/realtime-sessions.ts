@@ -390,7 +390,7 @@ function providerFromModel(model: string): string | null {
 	if (prefix === "google") return "google-ai-studio";
 	if (prefix === "eleven-labs") return "elevenlabs";
 	if (prefix === "mistralai") return "mistral";
-	return ["openai", "spacex-ai", "google-ai-studio", "elevenlabs", "mistral"].includes(prefix) ? prefix : null;
+	return ["meta", "openai", "spacex-ai", "google-ai-studio", "elevenlabs", "mistral"].includes(prefix) ? prefix : null;
 }
 
 export async function authorizeRealtimeSource(args: {
