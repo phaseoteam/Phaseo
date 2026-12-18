@@ -28,6 +28,7 @@ const inheritedContractByProvider: Record<string, string> = {
     lg: "openai",
     modelscope: "openai",
     reflection: "openai", // Chat wire contract; Reflection-specific controls have executor tests.
+    "google-vertex-us": "google-vertex", // Same text executor and wire format, with a US location.
     "mistral-eu": "mistral",
     "io-net": "openai",
     streamlake: "openai",
