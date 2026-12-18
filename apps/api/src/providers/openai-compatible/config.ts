@@ -26,6 +26,7 @@ import { empirioLabsModelSupportsResponses } from "../empiriolabs/config";
 import { MOONSHOT_API_KEY_ENVS } from "../moonshotai/config";
 import { normalizeProviderId } from "@/lib/config/providerAliases";
 import { deepInfraMediaUrl } from "../deepinfra/config";
+import { META_API_KEY_ENVS } from "../meta/config";
 
 function normalizeCompatProviderId(providerId: string): string {
 	const normalized = normalizeProviderId(providerId);
@@ -306,7 +307,7 @@ export function resolveOpenAICompatKey(args: Pick<ProviderExecuteArgs, "provider
 		}, { allowEmptyFallback: !hosted });
 	}
 	if (providerId === "meta") {
-		return resolveProviderKey(normalizedArgs, () => readFirstBinding(["MODEL_API_KEY", "META_MODEL_API_KEY"]));
+		return resolveProviderKey(normalizedArgs, () => readFirstBinding(META_API_KEY_ENVS));
 	}
 
 	const config = resolveOpenAICompatConfig(providerId);

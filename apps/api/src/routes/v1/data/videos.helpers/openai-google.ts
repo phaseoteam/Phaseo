@@ -4,6 +4,7 @@ import {
 	openAICompatUrl,
 	resolveOpenAICompatConfig,
 } from "@providers/openai-compatible/config";
+import { META_API_KEY_ENVS } from "@providers/meta/config";
 import { loadByokKey } from "@providers/byok";
 import {
 	resolveGoogleCloudStorageMediaUrl,
@@ -171,7 +172,8 @@ export async function proxyOpenAIVideoRequest(
 ) {
 	const bindings = getBindings() as unknown as Record<string, string | undefined>;
 	const config = resolveOpenAICompatConfig(providerId);
-	let key = bindings[config.apiKeyEnv ?? "OPENAI_API_KEY"];
+	const keyEnvNames = providerId === "meta" ? META_API_KEY_ENVS : [config.apiKeyEnv ?? "OPENAI_API_KEY"];
+	let key = keyEnvNames.map((envName) => bindings[envName]).find((value) => typeof value === "string" && value.trim().length > 0);
 	const videoMeta = options?.videoMeta;
 	if (videoMeta?.keySource === "byok" && videoMeta.byokKeyId) {
 		const byok = await loadByokKey({

@@ -312,7 +312,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	let reservedNanos: number | null = null;
 	let reservationGateError: { status: number; type: string; message: string } | null = null;
 	let mappedRequest: string | undefined;
-	const invalidParameter = (param: "seconds" | "size" | "duration" | "ratio" | "resolution" | "input_reference", value: string, allowedValues: string[]): ExecutorResult => ({
+	const invalidParameter = (param: "seconds" | "size" | "duration" | "ratio" | "resolution" | "input_reference" | "sample_count" | "previous_video", value: string, allowedValues: string[]): ExecutorResult => ({
 		kind: "completed",
 		bill: {
 			cost_cents: 0,
@@ -343,6 +343,8 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	const inputVideoReferenceCount = Array.isArray(metaProviderParams.reference_videos)
 		? metaProviderParams.reference_videos.length
 		: ir.inputReferences?.filter((reference) => reference.type === "video").length ?? 0;
+	const previousVideo = metaProviderParams.previous_video;
+	const billedInputVideoCount = inputVideoReferenceCount + (isMeta && previousVideo != null ? 1 : 0);
 	if (isMeta && typeof Blob !== "undefined" && inputReference instanceof Blob) {
 		return invalidParameter("input_reference", "uploaded file", ["URL-based reference_images"]);
 	}
@@ -354,6 +356,13 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	}
 	if (isMeta && metaRatio != null && !META_VIDEO_RATIOS.has(String(metaRatio))) {
 		return invalidParameter("ratio", String(metaRatio), [...META_VIDEO_RATIOS]);
+	}
+	const outputCount = ir.sampleCount ?? ir.numberOfVideos ?? 1;
+	if (isMeta && outputCount !== 1) {
+		return invalidParameter("sample_count", String(outputCount), ["1"]);
+	}
+	if (isMeta && previousVideo != null && keyInfo.source === "gateway") {
+		return invalidParameter("previous_video", "shared gateway credentials", ["BYOK credentials"]);
 	}
 	if (isMeta && inputVideoReferenceCount > 0 && !(Number(ir.inputVideoDurationSeconds) > 0)) {
 		return invalidParameter("duration", "input_video_duration is required when reference_videos are used", ["a positive input_video_duration"]);
@@ -447,7 +456,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 				quality,
 				aspect_ratio: metaRatio,
 				input_image_count: inputImageCount,
-				input_video_count: inputVideoReferenceCount,
+				input_video_count: billedInputVideoCount,
 				input_video_seconds: ir.inputVideoDurationSeconds,
 				input_audio_seconds: ir.inputAudioDurationSeconds,
 			}),
@@ -492,7 +501,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 		byokKeyId: keyInfo.byokId,
 		...(isMeta ? {
 			inputImageCount,
-			inputVideoCount: inputVideoReferenceCount,
+			inputVideoCount: billedInputVideoCount,
 			inputVideoSeconds: ir.inputVideoDurationSeconds,
 			inputAudioSeconds: ir.inputAudioDurationSeconds,
 		} : {}),
@@ -678,7 +687,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 				...(isMeta ? {
 					aspectRatio: typeof metaRatio === "string" ? metaRatio : null,
 					inputImageCount,
-					inputVideoCount: inputVideoReferenceCount,
+					inputVideoCount: billedInputVideoCount,
 					inputVideoSeconds: ir.inputVideoDurationSeconds ?? null,
 					inputAudioSeconds: ir.inputAudioDurationSeconds ?? null,
 				} : {}),
