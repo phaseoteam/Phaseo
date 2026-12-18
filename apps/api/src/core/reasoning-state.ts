@@ -207,6 +207,7 @@ export function reasoningFormatForRoute(
 		case "amazon-bedrock":
 			return claude ? ANTHROPIC_REASONING_FORMAT : null;
 		case "google-vertex":
+		case "google-vertex-us":
 		case "google-vertex-eu":
 			if (claude) return ANTHROPIC_REASONING_FORMAT;
 			return isGeminiModelId(model) ? GOOGLE_REASONING_FORMAT : null;
@@ -252,7 +253,7 @@ function anthropicAccount(providerId: string | null | undefined): string {
 	const id = normalizeProviderId(String(providerId ?? ""));
 	if (id === "anthropic-us") return "anthropic";
 	if (id === "anthropic-aws-us") return "anthropic-aws";
-	if (id === "google-vertex-eu") return "google-vertex";
+	if (id === "google-vertex-eu" || id === "google-vertex-us") return "google-vertex";
 	return id;
 }
 

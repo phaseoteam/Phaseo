@@ -7,7 +7,7 @@ import type { PipelineTiming } from "./index";
 import { readProviderCatalogTier, readRequestedServiceTier, normalizeTextServiceTier } from "@core/serviceTiers";
 
 export function googleFlexMinimumHeadersTimeoutMs(providerId: string, capabilityParams: Record<string, unknown> | undefined, body: unknown): number | undefined {
-    const isGoogle = providerId === "google-ai-studio" || providerId === "google-vertex" || providerId === "google-vertex-eu";
+    const isGoogle = providerId === "google-ai-studio" || providerId === "google-vertex" || providerId === "google-vertex-eu" || providerId === "google-vertex-us";
     const tier = readProviderCatalogTier(capabilityParams)?.name ?? normalizeTextServiceTier(readRequestedServiceTier(body).value);
     return isGoogle && tier === "flex" ? 600_000 : undefined;
 }
@@ -20,7 +20,7 @@ export function googleFlexMinimumHeadersTimeoutMs(providerId: string, capability
  * GATEWAY_UPSTREAM_HEADERS_TIMEOUT_MS.
  */
 export function longThinkingMinimumHeadersTimeoutMs(providerId: string, model: string | null | undefined): number | undefined {
-    const isGoogle = providerId === "google-ai-studio" || providerId === "google-vertex" || providerId === "google-vertex-eu";
+    const isGoogle = providerId === "google-ai-studio" || providerId === "google-vertex" || providerId === "google-vertex-eu" || providerId === "google-vertex-us";
     const slug = String(model ?? "").trim().toLowerCase().split("/").pop() ?? "";
     return isGoogle && /^gemini-4-(?:argon|carbon)(?:$|[-_@:])/.test(slug) ? 1_200_000 : undefined;
 }
