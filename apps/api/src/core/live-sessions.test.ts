@@ -252,8 +252,8 @@ describe("Live voice pricing from the catalogue", () => {
 		expect(liveStartEvent(config, "marin").session.model).toBe("gpt-live-1");
 		expect(() => liveStartEvent(config, "marin", undefined, "openai/gpt-realtime-2.1")).toThrow("live_model_not_supported");
 	});
-	it("accepts both Live models on /v1/live/sessions and nothing else", () => {
-		for (const model of ["openai/gpt-live-1", "gpt-live-1", "openai/gpt-live-1.1", "gpt-live-1.1"]) {
+	it("accepts supported Live models on /v1/live/sessions and nothing else", () => {
+		for (const model of ["openai/gpt-live-1", "gpt-live-1", "openai/gpt-live-1.1", "gpt-live-1.1", "openai/gpt-live-1.2", "gpt-live-1.2"]) {
 			expect(createLiveSessionSchema.safeParse({ model, provider: "openai" }).success).toBe(true);
 		}
 		for (const model of ["openai/gpt-live-1-mini", "openai/gpt-live-2", "openai/gpt-realtime-2.1"]) {

@@ -273,7 +273,13 @@ export const GPT_LIVE_1_1_MODEL: RealtimeModel = {
 	model: "openai/gpt-live-1.1", releaseDate: "2026-10-15T00:00:00",
 };
 
-export const GPT_LIVE_MODEL_IDS = new Set([GPT_LIVE_MODEL.id, GPT_LIVE_1_1_MODEL.id]);
+export const GPT_LIVE_1_2_MODEL: RealtimeModel = {
+	...GPT_LIVE_MODEL, id: "openai:gpt-live-1.2", label: "OpenAI GPT Live 1.2",
+	model: "openai/gpt-live-1.2", releaseDate: "2026-12-18T00:00:00",
+};
+
+const liveUpdates = [GPT_LIVE_1_1_MODEL, GPT_LIVE_1_2_MODEL];
+export const GPT_LIVE_MODEL_IDS = new Set([GPT_LIVE_MODEL, ...liveUpdates].map(({ id }) => id));
 
 export const isGptLiveModel = (model: Pick<RealtimeModel, "id"> | null | undefined) => Boolean(model && GPT_LIVE_MODEL_IDS.has(model.id));
 
@@ -464,7 +470,8 @@ export function buildRealtimeModels(
 		seen.add(model.id);
 		return true;
 	});
-	const isLiveListing = (model: RealtimeModel) => /(^|\/)gpt-live-1(\.1)?$/.test(model.model);
-	const liveModels = [GPT_LIVE_MODEL, ...(deduped.some((model) => model.model.endsWith("gpt-live-1.1")) ? [GPT_LIVE_1_1_MODEL] : [])];
+	const listed = new Set(deduped.map(({ model }) => model.replace(/^openai\//, "")));
+	const isLiveListing = ({ model }: RealtimeModel) => GPT_LIVE_MODEL_IDS.has("openai:" + model.replace(/^openai\//, ""));
+	const liveModels = [GPT_LIVE_MODEL, ...liveUpdates.filter(({ model }) => listed.has(model.replace(/^openai\//, "")))];
 	return [...liveModels, ...deduped.filter((model) => !isLiveListing(model))].sort(compareRealtimeModelsByRelease);
 }

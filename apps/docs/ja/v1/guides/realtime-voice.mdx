@@ -71,7 +71,7 @@ Google は約 10 分ごとに接続も入れ替えます。リレーは Google �
 
 ### GPT Live セッション
 
-GPT Live（`openai/gpt-live-1`、`openai/gpt-live-1.1`）は音声を担当し、推論を Responses のバックエンドモデルに渡します。`POST /v1/live/sessions` で作成します。
+GPT Live（`openai/gpt-live-1`、`openai/gpt-live-1.1`、`openai/gpt-live-1.2`）は音声を担当し、推論を Responses のバックエンドモデルに渡します。Phaseo は音声のみに対応しています。WebRTC オファーにはカメラや画面共有のトラック、無効な動画トランシーバーを含めないでください。`POST /v1/live/sessions` で作成します。
 
 ```bash
 curl https://api.phaseo.app/v1/live/sessions \

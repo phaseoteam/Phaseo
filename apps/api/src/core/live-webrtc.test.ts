@@ -179,6 +179,7 @@ describe("GPT Live WebRTC requests", () => {
 
 	it("checks the SDP offer's shape and size", () => {
 		expect(liveSdpOfferError(OFFER)).toBeNull();
+		expect(liveSdpOfferError(OFFER + "\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n")).toBe("live_webrtc_video_unsupported");
 		expect(liveSdpOfferError("hello")).toBe("live_webrtc_sdp_invalid");
 		expect(liveSdpOfferError("v=0\r\nm=video 9 UDP 96\r\n")).toBe("live_webrtc_sdp_audio_missing");
 		expect(liveSdpOfferError(`${OFFER}a=x:\u0000\r\n`)).toBe("live_webrtc_sdp_invalid");
