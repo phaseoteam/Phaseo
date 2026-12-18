@@ -601,6 +601,7 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 		"image.generate": nonTextAdapterExecutor,
 		"image.edit": nonTextAdapterExecutor,
 		"audio.transcription": nonTextAdapterExecutor,
+		"video.generate": openaiVideo,
 	},
 	ovhcloud: {
 		"text.generate": ovhcloudText,

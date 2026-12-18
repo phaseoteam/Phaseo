@@ -11,6 +11,7 @@ import {
 	resolveOpenAICompatConfig,
 } from "@providers/openai-compatible/config";
 import { loadByokKey } from "@providers/byok";
+import { META_API_KEY_ENVS } from "@providers/meta/config";
 import {
 	decodeGoogleAiStudioOperationId,
 	decodeGoogleVertexOperationId,
@@ -220,10 +221,18 @@ async function resolveProviderPollingKey(args: {
 	job: VideoJobRecord;
 	providerId: string;
 	defaultEnvKey: string;
+	additionalEnvKeys?: readonly string[];
 }): Promise<string | null> {
-	const { job, providerId, defaultEnvKey } = args;
+	const { job, providerId, defaultEnvKey, additionalEnvKeys = [] } = args;
 	const bindings = getBindings() as unknown as Record<string, string | undefined>;
-	let key = bindings[defaultEnvKey] ?? null;
+	let key: string | null = null;
+	for (const envKey of [defaultEnvKey, ...additionalEnvKeys]) {
+		const candidate = bindings[envKey];
+		if (typeof candidate === "string" && candidate.trim().length > 0) {
+			key = candidate;
+			break;
+		}
+	}
 	if (job.meta?.keySource === "byok" && job.meta.byokKeyId) {
 		const byok = await loadByokKey({
 			workspaceId: job.workspaceId,
@@ -263,6 +272,7 @@ async function fetchOpenAiVideoStatus(
 		job,
 		providerId,
 		defaultEnvKey: config.apiKeyEnv ?? "OPENAI_API_KEY",
+		additionalEnvKeys: providerId === "meta" ? META_API_KEY_ENVS.filter((envKey) => envKey !== config.apiKeyEnv) : [],
 	});
 	if (!key) return null;
 	const nativeId =
