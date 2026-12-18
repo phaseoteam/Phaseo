@@ -465,7 +465,9 @@ async function createSessionRequest(req: Request, live = false): Promise<Respons
 		const sdpError = liveSdpOfferError(webrtc.sdp);
 		if (sdpError) {
 			return err("validation_error", { reason: sdpError,
-				message: "transport.sdp must be the browser's SDP offer with an audio track (at most 64 KB).",
+				message: sdpError === "live_webrtc_video_unsupported"
+					? "Live video input is unavailable. Create a new offer without a video track."
+					: "transport.sdp must be the browser's SDP offer with an audio track (at most 64 KB).",
 				request_id: auth.value.requestId, workspace_id: auth.value.workspaceId });
 		}
 		// Function tools work too: their outputs come back through

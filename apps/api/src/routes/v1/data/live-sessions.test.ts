@@ -88,10 +88,10 @@ it.each(["openai/gpt-live-1", "gpt-live-1.1", "openai/gpt-live-1.1"])("points %s
 	expect(mocks.create).not.toHaveBeenCalled();
 });
 
-it.each(["gpt-live-1.1", "openai/gpt-live-1.1"])("creates GPT Live 1.1 sessions from %s", async (model) => {
+it.each(["gpt-live-1.1", "openai/gpt-live-1.1", "gpt-live-1.2", "openai/gpt-live-1.2"])("creates GPT Live sessions from %s", async (model) => {
 	mocks.auth.apiKeyKid = "ordinary-key";
 	expect((await post({ model, provider: "openai" })).status).toBe(201);
-	expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ model: "openai/gpt-live-1.1", liveBackendModel: "openai/gpt-5.6-luna" }));
+	expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ model: "openai/" + model.replace(/^openai\//, ""), liveBackendModel: "openai/gpt-5.6-luna" }));
 });
 
 it("explains a Live model with no published price", async () => {
@@ -212,6 +212,7 @@ describe("GPT Live over WebRTC", () => {
 		[{ ...webrtcRequest, transport: { type: "websocket" } }, "validation_error"],
 		[{ model: "openai/gpt-live-1", provider: "openai", idle_timeout_s: 30 }, "validation_error"],
 		[{ ...webrtcRequest, transport: { type: "webrtc", sdp: "not sdp" } }, "live_webrtc_sdp_invalid"],
+		[{ ...webrtcRequest, model: "openai/gpt-live-1.2", transport: { type: "webrtc", sdp: OFFER + "\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n" } }, "live_webrtc_video_unsupported"],
 	])("rejects %j before reserving credit", async (body, reason) => {
 		const response = await post(body);
 		expect(response.status).toBe(400);

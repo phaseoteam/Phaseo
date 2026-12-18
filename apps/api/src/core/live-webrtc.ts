@@ -38,9 +38,11 @@ export function liveSdpOfferError(sdp: string): string | null {
 	if (new TextEncoder().encode(sdp).byteLength > LIVE_WEBRTC_MAX_SDP_BYTES) return "live_webrtc_sdp_too_large";
 	// SDP is line-based ASCII (RFC 8866): v=0 first, then <type>=<value> lines.
 	if (!/^v=0\r?\n/.test(sdp) || /[^\x20-\x7E\r\n\t]/.test(sdp)) return "live_webrtc_sdp_invalid";
-	const lines = sdp.split(/\r?\n/).filter(Boolean);
+	const lines = sdp.split(/[\r\n]+/).filter(Boolean);
 	if (lines.some((line) => !/^[a-z]=/.test(line))) return "live_webrtc_sdp_invalid";
 	if (!lines.some((line) => line.startsWith("m=audio "))) return "live_webrtc_sdp_audio_missing";
+	// OpenAI bills sharing separately but sideband usage only reports audio duration.
+	if (lines.some((line) => /^m=\s*video\b/i.test(line))) return "live_webrtc_video_unsupported";
 	return null;
 }
 

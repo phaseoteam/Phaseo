@@ -10,7 +10,7 @@ import { liveBackendSettingsSchema, type LiveBackendSettings } from "./live-sett
 export { LIVE_VOICES, LIVE_MAX_OUTPUT_TOKENS } from "./live-settings";
 
 export const LIVE_MODEL = "openai/gpt-live-1";
-export const LIVE_MODELS = [LIVE_MODEL, "openai/gpt-live-1.1"] as const;
+export const LIVE_MODELS = [LIVE_MODEL, "openai/gpt-live-1.1", "openai/gpt-live-1.2"] as const;
 export type LiveModel = typeof LIVE_MODELS[number];
 export const LIVE_BACKENDS = ["openai/gpt-5.6-luna", "openai/gpt-5.6-terra"] as const;
 // A function result returned by the client: on the relay (within its 96 KB message cap) or, on
