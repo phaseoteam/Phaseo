@@ -112,6 +112,25 @@ describe("google thinking level support", () => {
 		expect(resolveGoogleThinkingLevelForEffort("gemini-4-neon", "max")).toBe("XHIGH");
 	});
 
+	it("gives Gemini Helium all five thinking levels and defaults to high", () => {
+		for (const model of ["gemini-helium", "google/gemini-helium"]) {
+			expect(getSupportedGoogleThinkingLevels(model)).toEqual([
+				"MINIMAL",
+				"LOW",
+				"MEDIUM",
+				"HIGH",
+				"XHIGH",
+			]);
+			expect(getDefaultGoogleThinkingLevel(model)).toBe("HIGH");
+			expect(getLowestGoogleThinkingLevel(model)).toBe("MINIMAL");
+			expect(resolveGoogleThinkingLevelForEffort(model, "minimal")).toBe("MINIMAL");
+			expect(resolveGoogleThinkingLevelForEffort(model, "low")).toBe("LOW");
+			expect(resolveGoogleThinkingLevelForEffort(model, "medium")).toBe("MEDIUM");
+			expect(resolveGoogleThinkingLevelForEffort(model, "high")).toBe("HIGH");
+			expect(resolveGoogleThinkingLevelForEffort(model, "xhigh")).toBe("XHIGH");
+		}
+	});
+
 	it("keeps xhigh and max at HIGH on models without an XHIGH level", () => {
 		for (const model of ["gemini-4-argon", "gemini-4-carbon", "gemini-3.7-flash", "gemini-3.1-pro-preview", "gemma-4-31b-it"]) {
 			expect(resolveGoogleThinkingLevelForEffort(model, "xhigh")).toBe("HIGH");

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { geminiToIR, irToGemini, resolveVertexModelRoute, resolveVertexApiBase } from "../index";
+import { withNormalizedReasoning } from "@executors/google/text-generate/normalize-reasoning";
 import type { IRChatRequest } from "@core/ir";
 import type { ExecutorExecuteArgs } from "@executors/types";
 import { execute } from "../index";
@@ -37,6 +38,19 @@ function buildExecuteArgs(): ExecutorExecuteArgs {
 }
 
 describe("google-vertex route resolution", () => {
+	it("preserves Helium's explicit reasoning token limit when effort is also set", async () => {
+		const normalized = withNormalizedReasoning({
+			model: "google/gemini-4-helium",
+			stream: false,
+			reasoning: { enabled: true, effort: "low", maxTokens: 1024 },
+			messages: [{ role: "user", content: [{ type: "text", text: "hello" }] }],
+		} as any, null, "gemini-helium");
+		const request = await irToGemini(normalized, "gemini-helium");
+
+		expect(request.generationConfig?.thinkingConfig).toMatchObject({ thinkingBudget: 1024 });
+		expect(request.generationConfig?.thinkingConfig).not.toHaveProperty("thinkingLevel");
+	});
+
 	it.each(["openai.chat.completions", "openai.responses", "anthropic.messages"] as const)("preserves typed tool calls and authoritative usage on %s", async (protocol) => {
 		const functionCalls = [
 			{ id: "vertex-call", name: "lookup", willContinue: true },
