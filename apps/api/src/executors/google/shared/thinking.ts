@@ -13,6 +13,14 @@ const GOOGLE_DEFAULT_GEMINI3_LEVELS: GoogleThinkingLevel[] = [
 	"HIGH",
 ];
 
+const GOOGLE_GEMINI_HELIUM_LEVELS: GoogleThinkingLevel[] = [
+	"MINIMAL",
+	"LOW",
+	"MEDIUM",
+	"HIGH",
+	"XHIGH",
+];
+
 const GOOGLE_GEMMA4_LEVELS: GoogleThinkingLevel[] = ["MINIMAL", "HIGH"];
 
 // No MINIMAL: Google returns a validation error for it on these models.
@@ -57,6 +65,9 @@ const GOOGLE_THINKING_LEVEL_SUPPORT: Record<string, GoogleThinkingLevel[]> = {
 	// xhigh; minimal returns an error. A live Vertex probe on 2026-11-18 matched: LOW to XHIGH work,
 	// MINIMAL and any thinkingBudget return HTTP 400.
 	"gemini-4-neon": GOOGLE_LOW_TO_XHIGH_LEVELS,
+	// https://aistudio.google.com/docs/whats-new-gemini-helium: Helium supports all five levels,
+	// with HIGH as the default and XHIGH as the deepest level.
+	"gemini-helium": GOOGLE_GEMINI_HELIUM_LEVELS,
 	// https://aistudio.google.com/docs/changelog (2026-12-08): Nano Banana 3 thinking levels are
 	// minimal, medium (default) and high; there is no LOW.
 	"gemini-nano-banana-3": ["MINIMAL", "MEDIUM", "HIGH"],
@@ -113,7 +124,9 @@ export function getLowestGoogleThinkingLevel(model: string): GoogleThinkingLevel
 
 export function getDefaultGoogleThinkingLevel(model: string): GoogleThinkingLevel | undefined {
 	const normalized = normalizeModelName(model).replace(/-it$/i, "");
-	return GOOGLE_GEMMA4_MODELS.has(normalized) ? "MINIMAL" : undefined;
+	if (GOOGLE_GEMMA4_MODELS.has(normalized)) return "MINIMAL";
+	if (normalized === "gemini-helium") return "HIGH";
+	return undefined;
 }
 
 function effortToThinkingLevel(effort: string): GoogleThinkingLevel | undefined {
