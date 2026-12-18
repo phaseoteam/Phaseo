@@ -1,5 +1,3 @@
-// Voice picker for the realtime room. Gemini 4 Live models also offer Google's
-// 2,000+ preset voices, loaded on demand with search and a language filter.
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Check, ChevronDown, Search, Volume2 } from "lucide-react";
@@ -16,6 +14,8 @@ import {
 	libraryLanguages,
 	loadGoogleVoiceLibrary,
 	type LibraryVoice,
+	type VoiceLibrary,
+	MUSE_VOICES,
 } from "./realtimeVoiceLibrary";
 
 // Rendering every one of 2,000+ rows at once makes the popover slow to open.
@@ -23,7 +23,7 @@ const LIBRARY_RESULT_LIMIT = 150;
 const ALL_LANGUAGES = "__all__";
 
 export function RealtimeVoiceSelector({
-	voices,
+	voices: options,
 	selectedVoiceId,
 	onSelectVoice,
 	disabled,
@@ -34,11 +34,12 @@ export function RealtimeVoiceSelector({
 	selectedVoiceId: string;
 	onSelectVoice: (voiceId: string) => void;
 	disabled: boolean;
-	/** Offer Google's full preset voice library. */
-	library?: boolean;
+	library?: VoiceLibrary | false;
 	/** Live Translate: an empty selection keeps the speaker's own voice. */
 	allowSpeakerVoice?: boolean;
 }) {
+	// Muse presets all carry searchable metadata, including the default.
+	const voices = useMemo(() => library === "muse" ? [] : options, [library, options]);
 	const tCopy = useTranslations("SettingsUI.chatGaps");
 	const t = useTranslations("Product.chatRooms");
 	const locale = useLocale();
@@ -57,7 +58,16 @@ export function RealtimeVoiceSelector({
 		gender === "female" ? tCopy("feminine") : gender === "male" ? tCopy("masculine") : gender === "neutral" ? tCopy("voiceNeutral") : null;
 
 	const [open, setOpen] = useState(false);
-	const [libraryVoices, setLibraryVoices] = useState<LibraryVoice[] | null>(null);
+	const [googleVoices, setGoogleVoices] = useState<LibraryVoice[] | null>(null);
+	const tTrait = useTranslations("Product.chatRooms.museVoiceTraits");
+	const libraryVoices = useMemo(() => {
+		if (library !== "muse") return googleVoices;
+		const list = new Intl.ListFormat(locale, { type: "unit", style: "short" });
+		return MUSE_VOICES.map(({ traits, ...voice }) => ({
+			...voice,
+			style: list.format(traits.map((trait) => tTrait(trait))),
+		}));
+	}, [library, googleVoices, locale, tTrait]);
 	const [libraryFailed, setLibraryFailed] = useState(false);
 	const [query, setQuery] = useState("");
 	const [language, setLanguage] = useState<string>(ALL_LANGUAGES);
@@ -69,11 +79,11 @@ export function RealtimeVoiceSelector({
 	// Loaded when the picker opens (or a library voice is already selected, to show its name).
 	const libraryVoiceSelected = library && selectedVoiceId !== "" && !voices.some((voice) => voice.id === selectedVoiceId);
 	useEffect(() => {
-		if (!library || libraryVoices || (!open && !libraryVoiceSelected)) return;
+		if (library !== "google" || libraryVoices || (!open && !libraryVoiceSelected)) return;
 		let cancelled = false;
 		setLibraryFailed(false);
 		loadGoogleVoiceLibrary()
-			.then((loaded) => { if (!cancelled) setLibraryVoices(loaded); })
+			.then((loaded) => { if (!cancelled) setGoogleVoices(loaded); })
 			.catch(() => { if (!cancelled) setLibraryFailed(true); });
 		return () => { cancelled = true; };
 	}, [library, libraryVoices, open, libraryVoiceSelected]);
@@ -157,7 +167,7 @@ export function RealtimeVoiceSelector({
 		);
 	});
 
-	const shownLibrary = matches.slice(0, LIBRARY_RESULT_LIMIT);
+	const shownLibrary = library === "muse" ? matches : matches.slice(0, LIBRARY_RESULT_LIMIT);
 	const libraryRows = shownLibrary.map((voice) => {
 		const details = [
 			liveTranslateLanguageName(voice.language, locale),
@@ -184,7 +194,7 @@ export function RealtimeVoiceSelector({
 						{matches.length === 0 && classicRows.length === 0 ? (
 							<p className="px-3 py-2 text-xs text-muted-foreground">{tCopy("noVoicesMatch")}</p>
 						) : null}
-						{matches.length > LIBRARY_RESULT_LIMIT ? (
+						{matches.length > shownLibrary.length ? (
 							<p className="px-3 py-2 text-xs text-muted-foreground">
 								{tCopy("moreVoicesHint", { count: LIBRARY_RESULT_LIMIT })}
 							</p>
@@ -195,7 +205,7 @@ export function RealtimeVoiceSelector({
 		</div>
 	);
 
-	const scrollable = library || allowSpeakerVoice || voices.length > 8;
+	const scrollable = Boolean(library) || allowSpeakerVoice || voices.length > 8;
 
 	return (
 		<Popover open={open} onOpenChange={setOpen}>

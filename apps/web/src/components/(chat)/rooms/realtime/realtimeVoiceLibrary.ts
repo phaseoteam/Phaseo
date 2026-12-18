@@ -1,5 +1,6 @@
-// Google's preset voice library for Gemini 4 Live models, loaded on demand from a
-// static file (scripts/sync-google-live-voices.mjs refreshes it).
+import { museVoices } from "./museVoices";
+
+export type VoiceLibrary = "google" | "muse";
 
 export type LibraryVoice = {
 	id: string;
@@ -11,6 +12,14 @@ export type LibraryVoice = {
 	description?: string;
 };
 
+// https://dev.meta.ai/docs/muse-realtime-voice#voices (December 2026)
+// The default is listed first in the picker.
+export const MUSE_DEFAULT_VOICE = museVoices[0][0];
+export const MUSE_VOICES = museVoices.map(([id, language, gender, ...traits]) => ({
+	id, language, gender, traits, name: id.charAt(0).toUpperCase() + id.slice(1),
+}));
+
+// Google's larger library is loaded on demand.
 const LIBRARY_URL = "/realtime/google-live-voices.json";
 let libraryPromise: Promise<LibraryVoice[]> | null = null;
 

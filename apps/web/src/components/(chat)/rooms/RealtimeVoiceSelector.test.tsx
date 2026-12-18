@@ -6,10 +6,14 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 vi.mock("@/i18n/react", () => ({
-	useTranslations: () => (key: string) => key,
+	useTranslations: (namespace: string) => (key: string) => namespace === "Product.chatRooms.museVoiceTraits"
+		? ({ high: "Aguda", relaxed: "Relajada" } as Record<string, string>)[key] ?? key
+		: key,
 	useLocale: () => "en-GB",
 }));
 
+import { buildRealtimeModels, MUSE_MODEL } from "./realtime/realtimeCatalog";
+import type { GatewaySupportedModel } from "@/lib/fetchers/gateway/getGatewaySupportedModelIds";
 import { RealtimeVoiceSelector } from "./RealtimeRoom";
 
 let root: Root;
@@ -28,6 +32,43 @@ afterEach(() => {
 });
 
 describe("RealtimeVoiceSelector", () => {
+	it("offers Muse with Jade selected and filters all 289 voices by locale", async () => {
+		const models = buildRealtimeModels([{
+			modelId: MUSE_MODEL, selectorModelId: MUSE_MODEL, providerId: "meta",
+			modelName: "Muse Realtime Voice 1.0", capabilities: ["audio.realtime"],
+		} as GatewaySupportedModel], (key) => key);
+		const muse = models.find((model) => model.id === "meta:" + MUSE_MODEL)!;
+		expect(muse.defaultVoice).toBe("jade");
+		expect(new Set(muse.voices.map((voice) => voice.id)).size).toBe(289);
+		const onSelectVoice = vi.fn();
+		act(() => root.render(<RealtimeVoiceSelector voices={muse.voices} selectedVoiceId={muse.defaultVoice}
+			onSelectVoice={onSelectVoice} disabled={false} library="muse" />));
+		await act(async () => container.querySelector<HTMLButtonElement>("button[aria-label=selectRealtimeVoice]")!.click());
+		expect(document.querySelectorAll("button[aria-pressed]")).toHaveLength(289);
+		expect(document.querySelector("button[aria-pressed=true]")?.textContent).toContain("Jade");
+		const search = document.querySelector<HTMLInputElement>("input[aria-label=searchVoices]")!;
+		const setQuery = (query: string) => act(() => {
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, query);
+			search.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		setQuery("jade female");
+		expect(document.querySelectorAll("button[aria-pressed]")).toHaveLength(1);
+		expect(document.querySelector("button[aria-pressed=true]")?.textContent).toContain("Jade");
+		setQuery("");
+		const language = document.querySelector<HTMLSelectElement>("select[aria-label=allLanguages]")!;
+		act(() => {
+			language.value = "es-ES";
+			language.dispatchEvent(new Event("change", { bubbles: true }));
+		});
+		const buttons = [...document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")];
+		expect(buttons.some((button) => button.textContent?.includes("Jade"))).toBe(false);
+		const sunshine = buttons.find((button) => button.textContent?.includes("Sunshine"))!;
+		expect(sunshine.textContent).toContain("Aguda");
+		expect(sunshine.textContent).toContain("Relajada");
+		act(() => sunshine.click());
+		expect(onSelectVoice).toHaveBeenCalledWith("sunshine");
+	});
+
 	it("marks only the chosen voice as pressed", () => {
 		act(() =>
 			root.render(
@@ -70,7 +111,7 @@ describe("RealtimeVoiceSelector", () => {
 					selectedVoiceId="Kore"
 					onSelectVoice={onSelectVoice}
 					disabled={false}
-					library
+					library="google"
 				/>,
 			),
 		);
@@ -95,7 +136,7 @@ describe("RealtimeVoiceSelector", () => {
 		});
 		act(() => root.render(<RealtimeVoiceSelector voices={[{ id: "alloy", label: "Alloy" }]} selectedVoiceId="alloy" onSelectVoice={onSelectVoice} disabled={false} />));
 		expect(names()).toEqual(["Alloy"]);
-		act(() => root.render(<RealtimeVoiceSelector voices={[{ id: "Kore", label: "Kore" }]} selectedVoiceId="Kore" onSelectVoice={onSelectVoice} disabled={false} library />));
+		act(() => root.render(<RealtimeVoiceSelector voices={[{ id: "Kore", label: "Kore" }]} selectedVoiceId="Kore" onSelectVoice={onSelectVoice} disabled={false} library="google" />));
 		act(() => {
 			const restoredLanguage = document.querySelector<HTMLSelectElement>("select[aria-label=allLanguages]")!;
 			restoredLanguage.value = "__all__";
