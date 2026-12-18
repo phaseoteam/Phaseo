@@ -5,7 +5,7 @@ import { resolveLogo } from "@/lib/logos";
 export async function loadOgLogo(logoId?: string): Promise<string | undefined> {
 	if (!logoId) return;
 	const { src } = resolveLogo(logoId, { variant: "auto", theme: "light", fallbackToColor: true });
-	if (!src?.startsWith("/logos/")) return;
+	if (!src?.startsWith("/") || src.startsWith("//") || src.includes("\\")) return;
 
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), 1000);
