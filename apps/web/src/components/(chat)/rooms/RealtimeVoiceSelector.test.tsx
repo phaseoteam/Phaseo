@@ -46,6 +46,15 @@ describe("RealtimeVoiceSelector", () => {
 		await act(async () => container.querySelector<HTMLButtonElement>("button[aria-label=selectRealtimeVoice]")!.click());
 		expect(document.querySelectorAll("button[aria-pressed]")).toHaveLength(289);
 		expect(document.querySelector("button[aria-pressed=true]")?.textContent).toContain("Jade");
+		const search = document.querySelector<HTMLInputElement>("input[aria-label=searchVoices]")!;
+		const setQuery = (query: string) => act(() => {
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, query);
+			search.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		setQuery("jade female");
+		expect(document.querySelectorAll("button[aria-pressed]")).toHaveLength(1);
+		expect(document.querySelector("button[aria-pressed=true]")?.textContent).toContain("Jade");
+		setQuery("");
 		const language = document.querySelector<HTMLSelectElement>("select[aria-label=allLanguages]")!;
 		act(() => {
 			language.value = "es-ES";

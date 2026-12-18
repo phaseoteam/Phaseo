@@ -13,7 +13,8 @@ export type LibraryVoice = {
 };
 
 // https://dev.meta.ai/docs/muse-realtime-voice#voices (December 2026)
-export const MUSE_DEFAULT_VOICE = "jade";
+// The default is listed first in the picker.
+export const MUSE_DEFAULT_VOICE = museVoices[0][0];
 export const MUSE_VOICES = museVoices.map(([id, language, gender, ...traits]) => ({
 	id, language, gender, traits, name: id.charAt(0).toUpperCase() + id.slice(1),
 }));

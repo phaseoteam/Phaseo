@@ -1,5 +1,6 @@
 // Voice ID, locale, gender and two message keys for pitch and tone.
 export const museVoices = [
+	["jade","en-US","female","rounded","smooth"],
 	["album","en-US","female","midRange","pleasant"],
 	["almanac","en-US","male","midLow","wise"],
 	["amber","en-US","male","nasal","warm"],
@@ -89,7 +90,6 @@ export const museVoices = [
 	["iron","en-US","male","deep","serious"],
 	["island","en-US","female","midRange","curious"],
 	["ivy","en-US","male","midLow","wry"],
-	["jade","en-US","female","rounded","smooth"],
 	["jazz","en-US","male","deep","nasal"],
 	["kettle","en-US","male","midRange","warm"],
 	["ladder","en-US","male","midRange","clear"],

@@ -15,7 +15,6 @@ import {
 	loadGoogleVoiceLibrary,
 	type LibraryVoice,
 	type VoiceLibrary,
-	MUSE_DEFAULT_VOICE,
 	MUSE_VOICES,
 } from "./realtimeVoiceLibrary";
 
@@ -39,11 +38,8 @@ export function RealtimeVoiceSelector({
 	/** Live Translate: an empty selection keeps the speaker's own voice. */
 	allowSpeakerVoice?: boolean;
 }) {
-	// Pin the default above the searchable presets, as with Google?s classic voices.
-	const voices = useMemo(
-		() => library === "muse" ? options.filter((voice) => voice.id === MUSE_DEFAULT_VOICE) : options,
-		[library, options],
-	);
+	// Muse presets all carry searchable metadata, including the default.
+	const voices = useMemo(() => library === "muse" ? [] : options, [library, options]);
 	const tCopy = useTranslations("SettingsUI.chatGaps");
 	const t = useTranslations("Product.chatRooms");
 	const locale = useLocale();
