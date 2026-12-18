@@ -82,8 +82,8 @@ jobs:
         working-directory: apps/desktop
         shell: bash
         run: |
-          pnpm run build
           node -e "const p=require('./package.json'); p.productName='Phaseo Nightly'; p.version=process.env.NIGHTLY_VERSION; require('fs').writeFileSync('package.json',JSON.stringify(p))"
+          PHASEO_BUILD_COMMIT="$GITHUB_SHA" pnpm run build
           pnpm exec electron-forge make
           mkdir -p ../../artifacts
           case "$RUNNER_OS" in

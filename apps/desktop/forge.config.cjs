@@ -20,6 +20,7 @@ async function copyRuntimePackage(name, from, destination, copied = new Set()) {
 
 const nightly = process.env.APP_VARIANT === "nightly";
 const buildNumber = Number(process.env.GITHUB_RUN_NUMBER ?? 1);
+const windowsVersion = `1.${Math.floor(buildNumber / 65536)}.${buildNumber % 65536}.0`;
 const iconName = nightly ? "icon-development" : "icon-production";
 
 /** @type {import('@electron-forge/shared-types').ForgeConfig} */
@@ -43,6 +44,8 @@ module.exports = {
 		},
 	},
 	packagerConfig: {
+		// Windows executable resources require numeric components, unlike package.json.
+		...(nightly && process.platform === "win32" && { appVersion: windowsVersion }),
 		icon: path.join(__dirname, "assets", iconName),
 		prune: false,
 		asar: { unpack: "**/node_modules/{node-pty,@cursor/sdk-*}/**" },
@@ -66,7 +69,7 @@ module.exports = {
 					identityName: nightly ? "Phaseo.Desktop.Nightly" : "Phaseo.Desktop",
 					...(nightly && {
 						packageIdentity: "Phaseo.Desktop.Nightly",
-						packageVersion: `1.${Math.floor(buildNumber / 65536)}.${buildNumber % 65536}.0`,
+						packageVersion: windowsVersion,
 						appDisplayName: "Phaseo Nightly",
 					}),
 				},
