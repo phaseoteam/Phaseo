@@ -39,8 +39,9 @@ directly. The response exposes no capability version. Keep the source field,
 configuration ID, model URL and fetch time separately from Intelligence Index
 versions. Review any methodology change before comparing across releases.
 
-With `--write`, the job publishes the core snapshot first, then upserts the
-six standalone boards in batches. Rerun after a partial failure. A null
+With `--write`, the snapshot RPC publishes the core and capability boards in one
+transaction. The shared publication lock and snapshot timestamp reject delayed
+writes even after the last score on a board is withdrawn. A null
 score withdraws that configuration's previous score for the affected board.
 Unmatched sources keep previous results. Missing fields across the entire
 feed skip capability publication. Partial schemas fail before writes.

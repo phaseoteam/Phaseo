@@ -43,8 +43,15 @@ it("renders an accessible comparison explorer with inspectable configuration sco
 	expect(html).toContain("$20.00");
 });
 
-it("renders a truthful empty state without invented cost values", () => {
+it("falls back to intelligence when no scores have a matching cost", () => {
 	const html = render(<ArtificialAnalysisExplorer points={[{ id: "one", model_id: "lab/model", model_name: "Model", organisation_id: null, organisation_name: null, variant: null, intelligence: 50 }]} />);
+	expect(html).toMatch(/aria-pressed="true"[^>]*>Intelligence</);
+	expect(html).not.toContain("No results available for this metric.");
+	expect(html).not.toContain("$0.00");
+});
+
+it("renders a truthful empty state when no metrics are available", () => {
+	const html = render(<ArtificialAnalysisExplorer points={[]} />);
 	expect(html).toContain("No results available for this metric.");
 	expect(html).not.toContain("$0.00");
 });

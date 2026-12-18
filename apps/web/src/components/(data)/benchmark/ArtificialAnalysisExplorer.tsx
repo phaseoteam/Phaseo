@@ -147,7 +147,7 @@ export default function ArtificialAnalysisExplorer({ points, initialView = "cost
 
 		<div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
 		<div className="min-w-0">
-		{!plotted.length ? <div role="status" className="flex min-h-80 items-center justify-center border-y text-sm text-muted-foreground">{logExcluded ? <Button variant="outline" onClick={() => void setFilters({ aaScale: "linear" })}>{tx("Catalogue.compare.linearScale")}</Button> : selected.size ? tx("Common.ui.benchmarkChartCopy.noResultsAvailableForThisMetric") : tx("Common.ui.benchmarkChartCopy.selectModelsToCompare")}</div> : <figure>
+		{!plotted.length ? <div role="status" className="flex min-h-80 items-center justify-center border-y text-sm text-muted-foreground">{logExcluded ? <Button variant="outline" onClick={() => void setFilters({ aaScale: "linear" })}>{tx("Catalogue.compare.linearScale")}</Button> : selected.size || !models.length ? tx("Common.ui.benchmarkChartCopy.noResultsAvailableForThisMetric") : tx("Common.ui.benchmarkChartCopy.selectModelsToCompare")}</div> : <figure>
 			<div className="h-[340px] sm:h-[460px]" role="img" aria-label={viewLabel(activeView)}>
 				<ResponsiveContainer width="100%" height="100%">
 					<ComposedChart accessibilityLayer={false} margin={{ top: 12, right: 16, bottom: 28, left: 4 }}>

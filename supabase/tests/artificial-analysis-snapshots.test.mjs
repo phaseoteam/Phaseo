@@ -38,6 +38,8 @@ try {
   const expectedFunctions = await functionState();
   const guardName = (await readdir(new URL('../migrations/', import.meta.url))).find(name => name.endsWith('_artificial_analysis_publication_guards.sql'));
   await db.exec(`begin; ${await read(`../migrations/${guardName}`)} commit;`);
+  const capabilityMigration = (await readdir(new URL('../migrations/', import.meta.url))).find(name => name.endsWith('_publish_aa_capability_indexes.sql'));
+  await db.exec(await read(`../migrations/${capabilityMigration}`));
   assert.deepEqual(await functionState(), expectedFunctions, 'generated guard migration matches authored function bodies and security settings');
   await db.exec(`insert into public.v2_benchmarks(benchmark_id,name) values ('aa-intelligence-index-v4','Current'),('aa-intelligence-index-v5','Future');
     insert into public.v2_benchmark_results(result_id,model_slug,benchmark_id,score_numeric,other_info) values
@@ -122,7 +124,42 @@ try {
   await rejects(publish(snapshot(6)), /stale/);
   assert.deepEqual(await v4State(), lastV4, 'v4 cannot be republished once v5 exists');
   assert.equal(await count('artificial_analysis_snapshots'), 4);
-  const future = { ...snapshot(5, 5), fetched_at: new Date(Date.now() + 1000).toISOString() };
+  const capabilities = n => {
+    const payload = snapshot(n, 5);
+    for (const key of ['finance-and-accounting', 'strategy-and-ops', 'legal', 'healthcare-and-medical', 'engineering', 'economics']) {
+      payload.benchmarks.push({ benchmark_id: `aa-capability-${key}-index`, name: key, total_models: 0, ascending_order: true });
+    }
+    return payload;
+  };
+  const scored = capabilities(5);
+  const legal = { ...scored.results[0], result_id: id(902), benchmark_id: 'aa-capability-legal-index',
+    result_key: 'lab/one:aa-capability-legal-index:source-0', other_info: 'Example; Artificial Analysis ID source-0; artificial_analysis_legal_index' };
+  scored.results.push(legal);
+  scored.benchmarks[6].total_models = 1;
+  const active = async () => (await db.query("select score_numeric from public.v2_benchmark_results where benchmark_id='aa-capability-legal-index' and effective_to is null")).rows;
+  await publish(scored);
+  assert.equal((await active()).length, 1);
+  const partial = capabilities(6);
+  partial.benchmarks.pop();
+  await rejects(publish(partial), /invalid results/);
+  const brokenCapability = capabilities(6);
+  brokenCapability.results.push({ ...legal, result_id: id(901), model_slug: 'missing', result_key: 'missing:aa-capability-legal-index:source-0' });
+  brokenCapability.model_slugs.push('missing');
+  brokenCapability.source_owners['source-0'] = 'missing';
+  brokenCapability.results.shift();
+  await rejects(publish(brokenCapability), /foreign key/);
+  assert.equal(await count('artificial_analysis_snapshots'), 5, 'failed capability projection rolls back core publication');
+  await publish(snapshot(6, 5));
+  assert.equal((await active()).length, 1, 'legacy feed preserves capability boards');
+  const withdrawn = capabilities(8);
+  await publish(withdrawn);
+  assert.deepEqual(await active(), []);
+  const delayed = capabilities(7);
+  delayed.results.push(legal);
+  await rejects(publish(delayed), /stale/);
+  await publish(scored);
+  assert.deepEqual(await active(), [], 'neither delayed writes nor retries restore withdrawn scores');
+  const future = { ...snapshot(9, 5), fetched_at: new Date(Date.now() + 1000).toISOString() };
   await publish(future);
   assert.equal(Number((await db.query("select count(*) as n from public.v2_benchmark_results where benchmark_id='aa-intelligence-index-v5' and (effective_to is null or effective_to > now())")).rows[0].n), 2, 'clock-skewed fetch retires old results immediately');
   console.log('AA snapshots: atomic rollback, retry identity, freshness, history, permissions, coverage and publication gating passed');

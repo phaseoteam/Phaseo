@@ -1,4 +1,4 @@
-import { capabilityBoards, capabilityMethodology, supersededCapabilityIds } from "./artificial-analysis/capability-indexes";
+import { capabilityBoards, capabilityMethodology } from "./artificial-analysis/capability-indexes";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -33,38 +33,6 @@ function stableUuid(value: string) {
 	hash[16] = ((Number.parseInt(hash[16], 16) & 0x3) | 0x8).toString(16);
 	const s = hash.join("");
 	return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`;
-}
-
-async function publishCapabilities(db: AdminClient, boards: ReturnType<typeof capabilityBoards>, owners: Map<string, string>, updated_at: string, tag: { source_id?: string }) {
-	for (const board of boards) {
-		const active: Array<{ result_id: string; result_key: string | null; model_slug: string }> = [];
-		for (let offset = 0; ; offset += 500) {
-			const { data, error } = await db.from("v2_benchmark_results").select("result_id,result_key,model_slug,updated_at")
-				.eq("benchmark_id", board.id).is("effective_to", null).order("result_id").range(offset, offset + 499);
-			if (error) throw error;
-			if (data?.some((row) => Date.parse(row.updated_at) > Date.parse(updated_at))) throw new Error("Newer capability results already published for " + board.id);
-			active.push(...(data ?? []));
-			if ((data ?? []).length < 500) break;
-		}
-		const stale = supersededCapabilityIds(active, board, owners);
-		const { error } = await db.from("v2_benchmarks").upsert({
-			benchmark_id: board.id, name: board.name, category: "general", ascending_order: true,
-			benchmark_type: "numerical", link: capabilityMethodology, total_models: board.total, ...tag, updated_at,
-		}, { onConflict: "benchmark_id" });
-		if (error) throw error;
-		const results = board.rows.map((row, occur_idx) => ({
-			...row, result_id: stableUuid("benchmark-result:" + row.result_key), occur_idx, effective_to: null, updated_at,
-		}));
-		for (let i = 0; i < results.length; i += 250) {
-			const { error } = await db.from("v2_benchmark_results").upsert(results.slice(i, i + 250), { onConflict: "result_id" });
-			if (error) throw error;
-		}
-		for (let i = 0; i < stale.length; i += 100) {
-			const { error } = await db.from("v2_benchmark_results").update({ effective_to: updated_at, updated_at })
-				.eq("benchmark_id", board.id).is("effective_to", null).in("result_id", stale.slice(i, i + 100));
-			if (error) throw error;
-		}
-	}
 }
 
 async function main() {
@@ -138,8 +106,19 @@ async function main() {
 	const snapshot = {
 		snapshot_id: stableUuid(`aa-snapshot:${methodologyVersion}:${updated_at}`),
 		major_version: Math.floor(source.version), methodology_version: methodologyVersion, fetched_at: updated_at,
-		benchmarks: metadata.map(({ benchmark_name, type, ...rest }) => ({ ...rest, name: benchmark_name, benchmark_type: type })),
-		results,
+		benchmarks: [
+			...metadata.map(({ benchmark_name, type, ...rest }) => ({ ...rest, name: benchmark_name, benchmark_type: type })),
+			...boards.map(({ id, name, total }) => ({
+				benchmark_id: id, name, category: "general", ascending_order: true,
+				benchmark_type: "numerical", link: capabilityMethodology, total_models: total,
+			})),
+		],
+		results: [
+			...results,
+			...boards.flatMap(({ rows }) => rows.map((row, occur_idx) => ({
+				...row, result_id: stableUuid("benchmark-result:" + row.result_key), occur_idx,
+			}))),
+		],
 		model_slugs: plan.filter((entry) => entry.match.source && dbIds.has(entry.model.model_id)).map((entry) => entry.model.model_id),
 		source_owners: Object.fromEntries(owners),
 	};
@@ -149,11 +128,10 @@ async function main() {
 	// pages. The snapshot function leaves source_id alone, so a new major version arrives untagged.
 	const tag = await registeredSource(db, ARTIFICIAL_ANALYSIS_SOURCE_ID);
 	if (tag.source_id) {
-		const { error: tagError } = await db.from("v2_benchmarks").update(tag).in("benchmark_id", activeBenchmarkIds).is("source_id", null);
+		const { error: tagError } = await db.from("v2_benchmarks").update(tag).in("benchmark_id", snapshot.benchmarks.map((board) => board.benchmark_id)).is("source_id", null);
 		if (tagError) throw tagError;
 	}
 
-	await publishCapabilities(db, boards, owners, updated_at, tag);
 	console.log("Synchronized matched database models. Public caches expire under their normal TTLs.");
 }
 main().catch((error) => { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; });

@@ -30,17 +30,3 @@ export function capabilityBoards(models: SourceModel[], owners: ReadonlyMap<stri
 		return { id, name, field, total: scored.length, rows };
 	});
 }
-
-export function supersededCapabilityIds(
-	active: Array<{ result_id: string; result_key: string | null; model_slug: string }>,
-	board: ReturnType<typeof capabilityBoards>[number],
-	owners: ReadonlyMap<string, string>,
-) {
-	const incoming = new Set(board.rows.map((row) => row.result_key));
-	return active.flatMap(({ result_id, result_key, model_slug }) => {
-		const prefix = `${model_slug}:${board.id}:`;
-		if (!result_key?.startsWith(prefix) || incoming.has(result_key)) return [];
-		// Only a known owner can replace a configuration or withdraw a now-null score.
-		return owners.has(result_key.slice(prefix.length)) ? [result_id] : [];
-	});
-}

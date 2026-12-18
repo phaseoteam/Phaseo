@@ -1,4 +1,4 @@
-import { capabilityBoards, supersededCapabilityIds } from "./capability-indexes";
+import { capabilityBoards } from "./capability-indexes";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { databaseModelMappings, fetchModels, matchModel, matchModels, matchModelsWithConflicts, mergeResults, methodologyVersionFromHtml, reasoningVariant, reassignedArtificialAnalysisResultIds, resultsFor, resultsForConfigurations, type SourceModel } from "./core";
@@ -328,8 +328,6 @@ test("ranks configurations against all scored sources, preserving ties, zero and
 	const board = capabilityBoards(models, owners)[2];
 	assert.equal(board.total, 4);
 	assert.deepEqual(board.rows.map(row => [row.rank, row.score_numeric, row.variant]), [[2, 60.25, "high"], [2, 60.25, "low"], [4, 0, "low"]]);
-	const old = (id: string, slug = model.model_id) => ({ result_id: id, result_key: `${slug}:${board.id}:${id}`, model_slug: slug });
-	assert.deepEqual(supersededCapabilityIds([old("0"), old("1"), old("2", "previous/model"), old("4"), { ...old("3"), result_key: null }], board, owners), ["2", "4"]);
 });
 
 test("skips older feeds and rejects partial or invalid capability schemas before publication", () => {
