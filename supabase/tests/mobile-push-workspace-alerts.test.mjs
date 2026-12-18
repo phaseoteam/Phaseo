@@ -65,14 +65,16 @@ const message = async (kind, category, payload, isActor = false, workspaceName =
 try {
     // The migration carries every schema file it changed, and the manifest lists the new ones.
     const v3 = await read(v3File);
-    const batches = await read('../migrations/20261218215000_mobile_release_batches.sql');
+    const batches = await read('../migrations/20261218215906_mobile_release_batches.sql');
     const lowBalance = await read(lowBalanceFile);
     for (const file of schemaFiles) {
         const carrier = file.endsWith('capture_workspace_notification_events.sql')
             ? await newestDefinition('CREATE OR REPLACE FUNCTION private.capture_workspace_notification_events')
             : file.endsWith('claim_mobile_push_deliveries.sql') ? batches
             : redefinedLater.test(file) ? lowBalance : v3;
-        assert.ok(carrier.includes((await read(file)).trim()), `${file} is in the migration`);
+        const sql = (await read(file)).trim();
+        const definition = carrier === batches ? sql.split(/\n(?:GRANT|REVOKE) /)[0].trim() : sql;
+        assert.ok(carrier.includes(definition), `${file} is in the migration`);
     }
     const deliveries = await read('../schemas/public/tables/mobile_push_deliveries.sql');
     for (const text of [

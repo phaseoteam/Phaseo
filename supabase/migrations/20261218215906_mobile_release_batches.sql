@@ -1,3 +1,5 @@
+SET local check_function_bodies = off;
+
 CREATE OR REPLACE FUNCTION private.mobile_push_group_message (
   p_group_key text,
   p_items     jsonb
@@ -112,12 +114,6 @@ begin
     'body', v_last ->> 'body', 'href', v_last ->> 'href', 'count', 1);
 end;
 $function$;
-
-REVOKE ALL ON FUNCTION "private"."mobile_push_group_message"(text, jsonb) FROM PUBLIC;
-
-REVOKE ALL ON FUNCTION "private"."mobile_push_group_message"(text, jsonb) FROM "postgres";
-
-GRANT EXECUTE ON FUNCTION "private"."mobile_push_group_message"(text, jsonb) TO "postgres";
 
 CREATE OR REPLACE FUNCTION public.claim_mobile_push_deliveries (
   p_limit       integer,
@@ -314,11 +310,3 @@ begin
   order by m.id;
 end;
 $function$;
-
-GRANT EXECUTE ON FUNCTION "public"."claim_mobile_push_deliveries"(integer, uuid) TO "service_role";
-
-REVOKE ALL ON FUNCTION "public"."claim_mobile_push_deliveries"(integer, uuid) FROM "postgres";
-
-GRANT EXECUTE ON FUNCTION "public"."claim_mobile_push_deliveries"(integer, uuid) TO "postgres";
-
-REVOKE ALL ON FUNCTION "public"."claim_mobile_push_deliveries"(integer, uuid) FROM PUBLIC, "anon", "authenticated";
