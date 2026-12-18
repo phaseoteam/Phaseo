@@ -63,7 +63,15 @@ export function RealtimeVoiceSelector({
 
 	const [open, setOpen] = useState(false);
 	const [googleVoices, setGoogleVoices] = useState<LibraryVoice[] | null>(null);
-	const libraryVoices = library === "muse" ? MUSE_VOICES : googleVoices;
+	const tTrait = useTranslations("Product.chatRooms.museVoiceTraits");
+	const libraryVoices = useMemo(() => {
+		if (library !== "muse") return googleVoices;
+		const list = new Intl.ListFormat(locale, { type: "unit", style: "short" });
+		return MUSE_VOICES.map(({ traits, ...voice }) => ({
+			...voice,
+			style: list.format(traits.map((trait) => tTrait(trait))),
+		}));
+	}, [library, googleVoices, locale, tTrait]);
 	const [libraryFailed, setLibraryFailed] = useState(false);
 	const [query, setQuery] = useState("");
 	const [language, setLanguage] = useState<string>(ALL_LANGUAGES);

@@ -1,4 +1,4 @@
-import museVoices from "./museVoices.json";
+import { museVoices } from "./museVoices";
 
 export type VoiceLibrary = "google" | "muse";
 
@@ -14,8 +14,8 @@ export type LibraryVoice = {
 
 // https://dev.meta.ai/docs/muse-realtime-voice#voices (December 2026)
 export const MUSE_DEFAULT_VOICE = "jade";
-export const MUSE_VOICES: LibraryVoice[] = museVoices.map(([id, language, gender, style]) => ({
-	id, language, gender, style, name: id.charAt(0).toUpperCase() + id.slice(1),
+export const MUSE_VOICES = museVoices.map(([id, language, gender, ...traits]) => ({
+	id, language, gender, traits, name: id.charAt(0).toUpperCase() + id.slice(1),
 }));
 
 // Google's larger library is loaded on demand.

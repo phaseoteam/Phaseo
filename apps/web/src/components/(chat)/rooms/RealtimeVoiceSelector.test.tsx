@@ -6,7 +6,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 vi.mock("@/i18n/react", () => ({
-	useTranslations: () => (key: string) => key,
+	useTranslations: (namespace: string) => (key: string) => namespace === "Product.chatRooms.museVoiceTraits"
+		? ({ high: "Aguda", relaxed: "Relajada" } as Record<string, string>)[key] ?? key
+		: key,
 	useLocale: () => "en-GB",
 }));
 
@@ -51,7 +53,10 @@ describe("RealtimeVoiceSelector", () => {
 		});
 		const buttons = [...document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")];
 		expect(buttons.some((button) => button.textContent?.includes("Jade"))).toBe(false);
-		act(() => buttons.find((button) => button.textContent?.includes("Sunshine"))!.click());
+		const sunshine = buttons.find((button) => button.textContent?.includes("Sunshine"))!;
+		expect(sunshine.textContent).toContain("Aguda");
+		expect(sunshine.textContent).toContain("Relajada");
+		act(() => sunshine.click());
 		expect(onSelectVoice).toHaveBeenCalledWith("sunshine");
 	});
 
