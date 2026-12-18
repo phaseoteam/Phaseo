@@ -2600,6 +2600,14 @@
 		"noMetricResults": "لا توجد نتائج لهذا المقياس بعد.",
 		"allEvaluationResults": "جميع النتائج وتفاصيل التقييم",
 		"resultCount": "النتائج: {count}",
+		"capabilityMetrics": {
+			"financeAndAccounting": "المالية والمحاسبة",
+			"strategyAndOps": "الاستراتيجية والعمليات",
+			"legal": "القانون",
+			"healthcareAndMedical": "الرعاية الصحية والطب",
+			"engineering": "الهندسة",
+			"economics": "الاقتصاد"
+		},
 		"benchmarkMetrics": {
 			"intelligence": "الذكاء",
 			"coding": "البرمجة",

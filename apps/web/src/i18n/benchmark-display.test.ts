@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { artificialAnalysisMetrics, formatArtificialAnalysisScore } from "@/lib/benchmarks/artificialAnalysis";
-import { ARTIFICIAL_ANALYSIS_METRIC_KEYS, BENCHMARK_CONFIGURATION_KEYS, localizedArtificialAnalysisMetric, localizedBenchmarkConfiguration } from "./benchmark-display";
+import { CAPABILITY_METRICS, ARTIFICIAL_ANALYSIS_METRIC_KEYS, BENCHMARK_CONFIGURATION_KEYS, localizedArtificialAnalysisMetric, localizedBenchmarkConfiguration } from "./benchmark-display";
 import { formatBenchmarkScore } from "@/lib/benchmarks/scoreFormat";
 
 describe("localized benchmark display", () => {
@@ -17,6 +17,7 @@ describe("localized benchmark display", () => {
 			return value as string;
 		};
 		for (const code of Object.keys(BENCHMARK_CONFIGURATION_KEYS)) expect(localizedBenchmarkConfiguration(code, t)).toBeTruthy();
+		for (const { key } of CAPABILITY_METRICS) expect(t(("Catalogue.rankings.capabilityMetrics." + key) as never)).toBeTruthy();
 		for (const metric of artificialAnalysisMetrics) {
 			const display = localizedArtificialAnalysisMetric(metric, t);
 			expect(display.id).toBe(metric.id);

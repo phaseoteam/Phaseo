@@ -1,3 +1,4 @@
+import { CAPABILITY_METRICS } from "@/i18n/benchmark-display";
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { IntelligenceValueComparison } from "./IntelligenceValueComparison";
@@ -15,10 +16,10 @@ const indexMetrics = [...artificialAnalysisMetrics, { key: "value", id: "aa-inte
 export function BenchmarkRankingsSection({ benchmarks, intelligenceValue }: { benchmarks: PublicBenchmarkRanking[]; intelligenceValue?: PublicIntelligenceValue }) {
   const locale = useLocale();
   const t = useTranslations("Catalogue.rankings");
-  const capabilities = benchmarks.filter((item) => item.benchmark_id.startsWith("aa-capability-") && item.entries.length);
+  const capabilities = CAPABILITY_METRICS.filter(({ id }) => benchmarks.some((item) => item.benchmark_id === id && item.entries.length));
   const metrics = [
     ...indexMetrics.map(({ key }) => ({ key, label: key === "value" ? t("intelligenceValue.metricTitle") : t(`benchmarkMetrics.${key}`) })),
-    ...capabilities.map(({ benchmark_id, name }) => ({ key: benchmark_id, label: name.replace(/^Artificial Analysis /, "").replace(/ Index$/, "") })),
+    ...capabilities.map(({ id, key }) => ({ key: id, label: t(`capabilityMetrics.${key}`) })),
   ];
   const [selection, setSelectedMetric] = useState<string>("intelligence");
   const metric = metrics.find((item) => item.key === selection) ?? metrics[0];

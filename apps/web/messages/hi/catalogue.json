@@ -2600,6 +2600,14 @@
 		"noMetricResults": "इस मापदंड के लिए अभी कोई परिणाम उपलब्ध नहीं है।",
 		"allEvaluationResults": "सभी परिणाम और मूल्यांकन विवरण",
 		"resultCount": "{count} परिणाम",
+		"capabilityMetrics": {
+			"financeAndAccounting": "वित्त और लेखांकन",
+			"strategyAndOps": "रणनीति और संचालन",
+			"legal": "कानून",
+			"healthcareAndMedical": "स्वास्थ्य सेवा और चिकित्सा",
+			"engineering": "इंजीनियरिंग",
+			"economics": "अर्थशास्त्र"
+		},
 		"benchmarkMetrics": {
 			"intelligence": "बुद्धिमत्ता",
 			"coding": "प्रोग्रामिंग",

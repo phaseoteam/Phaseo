@@ -2600,6 +2600,14 @@
 		"noMetricResults": "No results available for this metric yet.",
 		"allEvaluationResults": "All results and evaluation details",
 		"resultCount": "{count} results",
+		"capabilityMetrics": {
+			"financeAndAccounting": "Finance & Accounting",
+			"strategyAndOps": "Strategy & Ops",
+			"legal": "Legal",
+			"healthcareAndMedical": "Healthcare & Medical",
+			"engineering": "Engineering",
+			"economics": "Economics"
+		},
 		"benchmarkMetrics": {
 			"intelligence": "Intelligence",
 			"coding": "Coding",
