@@ -1,3 +1,4 @@
+import { capabilityBoards, supersededCapabilityIds } from "./capability-indexes";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { databaseModelMappings, fetchModels, matchModel, matchModels, matchModelsWithConflicts, mergeResults, methodologyVersionFromHtml, reasoningVariant, reassignedArtificialAnalysisResultIds, resultsFor, resultsForConfigurations, type SourceModel } from "./core";
@@ -281,4 +282,58 @@ test("rejects a major-version transition partway through the API pages", async (
 	await assert.rejects(() => fetchModels("key", async () => ++request === 1
 		? page([source()], 1, true, 4.3)
 		: page([source({ id: "aa-next" })], 2, false, 5)), /inconsistent/);
+});
+
+test("v5.1 accepts retired fields as null or absent and keeps capability scores separate", async () => {
+	assert.equal(methodologyVersionFromHtml("<strong>Current version: v5.1.</strong>", 5.1), "5.1");
+	for (const retired of [{}, { artificial_analysis_coding_index: null, artificial_analysis_agentic_index: null }] as Record<string, null>[]) {
+		const model = source({ evaluations: { ...retired, artificial_analysis_intelligence_index: 0, artificial_analysis_engineering_index: 84 } });
+		const snapshot = await fetchModels("key", async () => page([model], 1, false, 5.1));
+		assert.deepEqual(resultsFor(model, snapshot.version, snapshot.models).map(row => [row.benchmark_id, row.score]), [
+			["aa-intelligence-index-v5", 0], ["aa-intelligence-index-cost-v5", 12.34],
+		]);
+	}
+	await assert.rejects(fetchModels("key", async () => page([source({ evaluations: {} })], 1, false, 5.1)), /Invalid artificial_analysis_intelligence_index/);
+});
+
+const capabilityScores = {
+	artificial_analysis_finance_and_accounting_index: 42,
+	artificial_analysis_strategy_and_ops_index: 47,
+	artificial_analysis_legal_index: 36,
+	artificial_analysis_healthcare_and_medical_index: 39,
+	artificial_analysis_engineering_index: 38,
+	artificial_analysis_economics_index: 39,
+};
+
+test("maps all six capability scores independently of Intelligence Index and cost", () => {
+	const boards = capabilityBoards([source({ evaluations: capabilityScores })], new Map([["aa-1", model.model_id]]));
+	assert.deepEqual(boards.map(({ id, rows }) => [id, rows[0].score_numeric]), [
+		["aa-capability-finance-and-accounting-index", 42],
+		["aa-capability-strategy-and-ops-index", 47],
+		["aa-capability-legal-index", 36],
+		["aa-capability-healthcare-and-medical-index", 39],
+		["aa-capability-engineering-index", 38],
+		["aa-capability-economics-index", 39],
+	]);
+	assert.equal(new Set(boards.map(({ rows }) => rows[0].result_key)).size, 6);
+	assert.ok(boards.every(({ rows }) => !rows[0].other_info.includes("Intelligence Index")));
+});
+
+test("ranks configurations against all scored sources, preserving ties, zero and null coverage", () => {
+	const models = [73, 60.25, 60.25, 0, null].map((score, i) => source({
+		id: String(i), name: i === 1 ? "Example (High)" : "Example (Low)",
+		evaluations: { ...capabilityScores, artificial_analysis_legal_index: score },
+	}));
+	const owners = new Map(["1", "2", "3", "4"].map(id => [id, model.model_id]));
+	const board = capabilityBoards(models, owners)[2];
+	assert.equal(board.total, 4);
+	assert.deepEqual(board.rows.map(row => [row.rank, row.score_numeric, row.variant]), [[2, 60.25, "high"], [2, 60.25, "low"], [4, 0, "low"]]);
+	const old = (id: string, slug = model.model_id) => ({ result_id: id, result_key: `${slug}:${board.id}:${id}`, model_slug: slug });
+	assert.deepEqual(supersededCapabilityIds([old("0"), old("1"), old("2", "previous/model"), old("4"), { ...old("3"), result_key: null }], board, owners), ["2", "4"]);
+});
+
+test("skips older feeds and rejects partial or invalid capability schemas before publication", () => {
+	assert.deepEqual(capabilityBoards([source()], new Map()), []);
+	assert.throws(() => capabilityBoards([source({ evaluations: { artificial_analysis_legal_index: 1 } })], new Map()), /Invalid artificial_analysis_finance/);
+	assert.throws(() => capabilityBoards([source({ evaluations: { ...capabilityScores, artificial_analysis_legal_index: NaN } })], new Map()), /Invalid artificial_analysis_legal/);
 });

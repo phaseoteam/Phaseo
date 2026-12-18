@@ -10,18 +10,24 @@ import { Button } from "@/components/ui/button";
 import { artificialAnalysisMetricKey, artificialAnalysisMetrics, artificialAnalysisVersion, formatArtificialAnalysisScore } from "@/lib/benchmarks/artificialAnalysis";
 import type { PublicBenchmarkRanking, PublicIntelligenceValue } from "@/lib/fetchers/frontend/fetchPublicCatalog";
 
-const metrics = [...artificialAnalysisMetrics, { key: "value", id: "aa-intelligence-index-v4" }] as const;
+const indexMetrics = [...artificialAnalysisMetrics, { key: "value", id: "aa-intelligence-index-v4" }] as const;
 
 export function BenchmarkRankingsSection({ benchmarks, intelligenceValue }: { benchmarks: PublicBenchmarkRanking[]; intelligenceValue?: PublicIntelligenceValue }) {
   const locale = useLocale();
   const t = useTranslations("Catalogue.rankings");
-  const metricLabel = (key: (typeof metrics)[number]["key"]) => key === "value" ? t("intelligenceValue.metricTitle") : t(`benchmarkMetrics.${key}`);
-  const [selectedMetric, setSelectedMetric] = useState<(typeof metrics)[number]["key"]>(metrics[0].key);
+  const capabilities = benchmarks.filter((item) => item.benchmark_id.startsWith("aa-capability-") && item.entries.length);
+  const metrics = [
+    ...indexMetrics.map(({ key }) => ({ key, label: key === "value" ? t("intelligenceValue.metricTitle") : t(`benchmarkMetrics.${key}`) })),
+    ...capabilities.map(({ benchmark_id, name }) => ({ key: benchmark_id, label: name.replace(/^Artificial Analysis /, "").replace(/ Index$/, "") })),
+  ];
+  const [selection, setSelectedMetric] = useState<string>("intelligence");
+  const metric = metrics.find((item) => item.key === selection) ?? metrics[0];
+  const selectedMetric = metric.key;
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(20);
-  const benchmark = benchmarks.find((item) => artificialAnalysisMetricKey(item.benchmark_id) === selectedMetric);
+  const benchmark = benchmarks.find((item) => item.benchmark_id === selectedMetric || artificialAnalysisMetricKey(item.benchmark_id) === selectedMetric);
   const selected = benchmark?.benchmark_id ?? intelligenceValue?.benchmark_id ?? "aa-intelligence-index-v4";
-  const metric = metrics.find((item) => item.key === selectedMetric)!;
+  const isCapability = selectedMetric.startsWith("aa-capability-");
   const entries = selectedMetric === "value" ? intelligenceValue?.entries ?? [] : benchmark?.entries ?? [];
   const valueEntries = (intelligenceValue?.entries ?? []).filter((entry) => `${entry.model_name} ${entry.organisation_name ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const filtered = entries.filter((entry) => `${entry.model_name} ${entry.organisation_name ?? ""}`.toLowerCase().includes(search.toLowerCase()));
@@ -30,14 +36,14 @@ export function BenchmarkRankingsSection({ benchmarks, intelligenceValue }: { be
   return <section id="benchmarks" className="scroll-mt-32 space-y-5 border-t pt-12">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3"><ArtificialAnalysisLogo size={32} /><div><h2 className="text-2xl font-semibold">{t("benchmarkRankings")}</h2><p className="text-sm text-muted-foreground">{t("independentEvaluations")}</p></div></div>
-      <a href="https://artificialanalysis.ai/models" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">{t("viewBenchmarkMethodology")} <ArrowUpRight className="size-4" /></a>
+      <a href={isCapability ? "https://artificialanalysis.ai/methodology/capability-indexes" : "https://artificialanalysis.ai/models"} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">{t("viewBenchmarkMethodology")} <ArrowUpRight className="size-4" /></a>
     </div>
     <div>
       <div className="flex gap-6 overflow-x-auto border-b" role="group" aria-label={t("benchmarkMetric")}>
-        {metrics.map((item) => <button key={item.key} type="button" aria-pressed={selectedMetric === item.key} onClick={() => { setSelectedMetric(item.key); setLimit(20); }} className={`shrink-0 border-b-2 py-3 text-sm transition-colors hover:text-foreground ${selectedMetric === item.key ? "border-foreground font-semibold" : "border-transparent text-muted-foreground"}`}>{metricLabel(item.key)}</button>)}
+        {metrics.map((item) => <button key={item.key} type="button" aria-pressed={selectedMetric === item.key} onClick={() => { setSelectedMetric(item.key); setLimit(20); }} className={`shrink-0 border-b-2 py-3 text-sm transition-colors hover:text-foreground ${selectedMetric === item.key ? "border-foreground font-semibold" : "border-transparent text-muted-foreground"}`}>{item.label}</button>)}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b py-5">
-        <div><h3 className="font-semibold">{metricLabel(metric.key)}</h3><p className="mt-1 text-xs text-muted-foreground">{t(selectedMetric === "value" ? "intelligenceValue.matchedConfigurations" : "matchedPhaseoModels", { count: new Intl.NumberFormat(locale).format(entries.length) })} · {selectedMetric === "value" ? t("intelligenceValue.valueExplanation") : selectedMetric === "cost" ? `${t("lowerCostIsBetter")} · USD` : t("higherIsBetter")}{versions.length ? ` · ${t("indexVersion", { versions: versions.join(" / v") })}` : ""}</p></div>
+        <div><h3 className="font-semibold">{metric.label}</h3><p className="mt-1 text-xs text-muted-foreground">{t(selectedMetric === "value" ? "intelligenceValue.matchedConfigurations" : "matchedPhaseoModels", { count: new Intl.NumberFormat(locale).format(entries.length) })} · {selectedMetric === "value" ? t("intelligenceValue.valueExplanation") : selectedMetric === "cost" ? `${t("lowerCostIsBetter")} · USD` : t("higherIsBetter")}{versions.length ? ` · ${t("indexVersion", { versions: versions.join(" / v") })}` : ""}</p></div>
         <div className="relative w-full sm:w-64"><Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" /><Input aria-label={t("searchRankedModels")} placeholder={t("searchModels")} value={search} onChange={(e) => { setSearch(e.target.value); setLimit(20); }} className="pl-9" /></div>
       </div>
       {selectedMetric === "value" && valueEntries.length > 0 ? <IntelligenceValueComparison entries={valueEntries} total={entries.length} limit={limit} onShowMore={() => setLimit((value) => value + 20)} /> : null}

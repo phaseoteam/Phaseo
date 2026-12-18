@@ -7,6 +7,14 @@ export const METRICS = [
 	{ id: "aa-intelligence-index-cost", name: "Artificial Analysis Evaluation Cost (USD)", field: "total_cost", higherBetter: false },
 ] as const;
 
+// The publisher still requires all four board definitions, including empty boards.
+// AA retired the standalone Coding and Agentic scores. Keep historical imports intact.
+export function scoredMetrics(version: number): ReadonlyArray<typeof METRICS[number]> {
+	return version >= 5.1 ? METRICS.filter(({ field }) =>
+		field === "artificial_analysis_intelligence_index" || field === "total_cost"
+	) : METRICS;
+}
+
 const supportedMajorVersions = new Set([4, 5]);
 export function methodologyVersionFromHtml(html: string, apiVersion: number) {
 	const version = html.match(/Current version:\s*v(\d+\.\d+(?:\.\d+)?)/)?.[1];
@@ -99,7 +107,7 @@ export async function fetchModels(apiKey: string, fetcher: typeof fetch = fetch)
 		for (const model of body.data) {
 			if (!model || typeof model.id !== "string" || !model.id || typeof model.name !== "string" || typeof model.slug !== "string" || !/^[a-zA-Z0-9._-]+$/.test(model.slug) || typeof model.model_creator?.name !== "string" || typeof model.model_creator?.id !== "string" || ids.has(model.id)) throw new Error("Invalid or duplicate Artificial Analysis model; no data was written.");
 			if (!Object.hasOwn(model, "evaluations") || !Object.hasOwn(model, "artificial_analysis_intelligence_index_cost")) throw new Error(`Missing benchmark fields for ${model.id}.`);
-			for (const metric of METRICS) {
+			for (const metric of scoredMetrics(body.intelligence_index_version)) {
 				const container = metric.field === "total_cost" ? model.artificial_analysis_intelligence_index_cost : model.evaluations;
 				const score = container === null ? null : container?.[metric.field];
 				if (score !== null && !finite(score)) throw new Error(`Invalid ${metric.field} for ${model.id}.`);
@@ -223,7 +231,7 @@ export function matchModels(models: CatalogModel[], sources: SourceModel[], conf
 }
 
 export function resultsFor(source: SourceModel, version: number, allSources: SourceModel[], updated_at = new Date().toISOString(), methodologyVersion = String(version)) {
-	return METRICS.flatMap((metric) => {
+	return scoredMetrics(version).flatMap((metric) => {
 		const score = metricValue(source, metric);
 		if (score === null) return [];
 		const scores = allSources.map((entry) => metricValue(entry, metric)).filter(finite);

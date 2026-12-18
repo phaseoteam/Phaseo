@@ -1,9 +1,10 @@
+import { capabilityBoards, capabilityMethodology, supersededCapabilityIds } from "./artificial-analysis/capability-indexes";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { loadEnvFile } from "node:process";
 import { createAdminClient } from "../apps/web/src/utils/supabase/admin";
-import { METRICS, benchmarkId, databaseModelMappings, fetchModels, matchModelsWithConflicts, mergeResults, metricValue, methodologyVersionFromHtml, resultsForConfigurations, type CatalogModel, type MappingConfig } from "./artificial-analysis/core";
+import { METRICS, scoredMetrics, benchmarkId, databaseModelMappings, fetchModels, matchModelsWithConflicts, mergeResults, metricValue, methodologyVersionFromHtml, resultsForConfigurations, type CatalogModel, type MappingConfig } from "./artificial-analysis/core";
 import { warnAboutConflicts, warnAboutMissingMappings } from "./benchmark-source-ids";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -32,6 +33,38 @@ function stableUuid(value: string) {
 	hash[16] = ((Number.parseInt(hash[16], 16) & 0x3) | 0x8).toString(16);
 	const s = hash.join("");
 	return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`;
+}
+
+async function publishCapabilities(db: AdminClient, boards: ReturnType<typeof capabilityBoards>, owners: Map<string, string>, updated_at: string, tag: { source_id?: string }) {
+	for (const board of boards) {
+		const active: Array<{ result_id: string; result_key: string | null; model_slug: string }> = [];
+		for (let offset = 0; ; offset += 500) {
+			const { data, error } = await db.from("v2_benchmark_results").select("result_id,result_key,model_slug,updated_at")
+				.eq("benchmark_id", board.id).is("effective_to", null).order("result_id").range(offset, offset + 499);
+			if (error) throw error;
+			if (data?.some((row) => Date.parse(row.updated_at) > Date.parse(updated_at))) throw new Error("Newer capability results already published for " + board.id);
+			active.push(...(data ?? []));
+			if ((data ?? []).length < 500) break;
+		}
+		const stale = supersededCapabilityIds(active, board, owners);
+		const { error } = await db.from("v2_benchmarks").upsert({
+			benchmark_id: board.id, name: board.name, category: "general", ascending_order: true,
+			benchmark_type: "numerical", link: capabilityMethodology, total_models: board.total, ...tag, updated_at,
+		}, { onConflict: "benchmark_id" });
+		if (error) throw error;
+		const results = board.rows.map((row, occur_idx) => ({
+			...row, result_id: stableUuid("benchmark-result:" + row.result_key), occur_idx, effective_to: null, updated_at,
+		}));
+		for (let i = 0; i < results.length; i += 250) {
+			const { error } = await db.from("v2_benchmark_results").upsert(results.slice(i, i + 250), { onConflict: "result_id" });
+			if (error) throw error;
+		}
+		for (let i = 0; i < stale.length; i += 100) {
+			const { error } = await db.from("v2_benchmark_results").update({ effective_to: updated_at, updated_at })
+				.eq("benchmark_id", board.id).is("effective_to", null).in("result_id", stale.slice(i, i + 100));
+			if (error) throw error;
+		}
+	}
 }
 
 async function main() {
@@ -63,7 +96,11 @@ async function main() {
 	const methodologyVersion = methodologyVersionFromHtml(await versionResponse.text(), source.version);
 	const { matches, conflicts, missingMappings } = matchModelsWithConflicts(entries.map((entry) => entry.model), source.models, config);
 	const plan = entries.map((entry, index) => ({ ...entry, match: matches[index] }));
-	const report = { version: source.version, methodologyVersion, conflicts, missingMappings, sourceModels: source.models.length,
+	const owners = new Map(plan.flatMap((entry) => (entry.match.sources ?? []).map((source) => [source.id, entry.model.model_id] as const)));
+	const boards = capabilityBoards(source.models, owners);
+	const capabilities = boards.map(({ id, total, rows }) => ({ id, scored: total, matched: rows.length, unmatched: total - rows.length }));
+	for (const board of capabilities) console.log(`${board.id}: ${board.matched}/${board.scored} scored configurations matched.`);
+	const report = { capabilities, version: source.version, methodologyVersion, conflicts, missingMappings, sourceModels: source.models.length,
 		matched: plan.filter((entry) => entry.match.status === "matched").length,
 		models: plan.map((entry) => ({ model_id: entry.model.model_id, status: entry.match.status, source_id: entry.match.source?.id, source_name: entry.match.source?.name, sources: (entry.match.sources ?? []).map(({ id, name, slug }) => ({ id, name, slug })), candidates: entry.match.candidates.map(({ id, name, slug }) => ({ id, name, slug })) })),
 		unmappedSources: source.models.filter((model) => !plan.some((entry) => entry.match.sources?.some((match) => match.id === model.id))).map(({ id, name, slug }) => ({ id, name, slug })),
@@ -77,7 +114,8 @@ async function main() {
 	if (!report.matched) throw new Error("No models matched; no benchmark data was written.");
 	if (!write) { console.log("Dry run complete. Use --write to update the database catalog."); return; }
 	const activeBenchmarkIds = METRICS.map((metric) => benchmarkId(metric, source.version));
-	const metadata = METRICS.map((metric) => ({ benchmark_id: benchmarkId(metric, source.version), benchmark_name: metric.name, category: metric.field === "total_cost" ? "cost" : metric.field === "artificial_analysis_coding_index" ? "coding" : metric.field === "artificial_analysis_agentic_index" ? "agentic" : "general", ascending_order: metric.higherBetter, type: "numerical", link: "https://artificialanalysis.ai/data-api/docs", total_models: source.models.filter((model) => metricValue(model, metric) !== null).length }));
+	const scored = scoredMetrics(source.version);
+	const metadata = METRICS.map((metric) => ({ benchmark_id: benchmarkId(metric, source.version), benchmark_name: metric.name, category: metric.field === "total_cost" ? "cost" : metric.field === "artificial_analysis_coding_index" ? "coding" : metric.field === "artificial_analysis_agentic_index" ? "agentic" : "general", ascending_order: metric.higherBetter, type: "numerical", link: "https://artificialanalysis.ai/data-api/docs", total_models: scored.includes(metric) ? source.models.filter((model) => metricValue(model, metric) !== null).length : 0 }));
 	// Metadata is published to the database below, never to the retired JSON source.
 	for (const entry of plan) {
 		// Retain unmatched models' previous results and provenance until explicitly mapped.
@@ -103,7 +141,7 @@ async function main() {
 		benchmarks: metadata.map(({ benchmark_name, type, ...rest }) => ({ ...rest, name: benchmark_name, benchmark_type: type })),
 		results,
 		model_slugs: plan.filter((entry) => entry.match.source && dbIds.has(entry.model.model_id)).map((entry) => entry.model.model_id),
-		source_owners: Object.fromEntries(plan.flatMap((entry) => (entry.match.sources ?? []).map((source) => [source.id, entry.model.model_id]))),
+		source_owners: Object.fromEntries(owners),
 	};
 	const { error } = await db.rpc("publish_artificial_analysis_snapshot", { p_snapshot: snapshot });
 	if (error) throw error;
@@ -115,6 +153,7 @@ async function main() {
 		if (tagError) throw tagError;
 	}
 
+	await publishCapabilities(db, boards, owners, updated_at, tag);
 	console.log("Synchronized matched database models. Public caches expire under their normal TTLs.");
 }
 main().catch((error) => { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; });

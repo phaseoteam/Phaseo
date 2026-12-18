@@ -25,6 +25,28 @@ Output files are created exclusively. Invalid identities, duplicates, broken
 manifests, authentication failures in the data envelope, and changed schemas
 abort extraction. Corrupt or partial data is not published.
 
+## Capability Indexes
+
+The regular `data:sync-artificial-analysis` job reads Finance & Accounting,
+Strategy & Ops, Legal, Healthcare & Medical, Engineering and Economics from
+the free model-list endpoint. The dry-run report includes scored, matched and
+unmatched configuration counts per board. See the [API](https://artificialanalysis.ai/data-api/docs)
+and [methodology](https://artificialanalysis.ai/methodology/capability-indexes)
+reviewed on 18 December 2026.
+
+These are independent numerical scores, higher is better. Use AA's values
+directly. The response exposes no capability version. Keep the source field,
+configuration ID, model URL and fetch time separately from Intelligence Index
+versions. Review any methodology change before comparing across releases.
+
+With `--write`, the job publishes the core snapshot first, then upserts the
+six standalone boards in batches. Rerun after a partial failure. A null
+score withdraws that configuration's previous score for the affected board.
+Unmatched sources keep previous results. Missing fields across the entire
+feed skip capability publication. Partial schemas fail before writes.
+Stored ranks count all scored configurations with ties. Public rankings
+use each visible model's best configuration and retain its other scores.
+
 ## Progress Index v1
 
 `pnpm data:sync-aa-progress-index [--write]` reads AA's IRT-based Progress Index
