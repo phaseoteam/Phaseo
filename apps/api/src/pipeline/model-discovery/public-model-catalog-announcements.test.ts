@@ -136,6 +136,10 @@ describe("runPublicModelAnnouncementCheck", () => {
 	beforeEach(() => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(NOW);
+		vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+			if (url.endsWith("claude-pending")) throw new Error("timeout");
+			return new Response("card", { headers: { "Content-Type": "image/png" } });
+		}));
 		mocks.bindings = {};
 		mocks.getSupabaseAdmin.mockReset();
 		mocks.buildPublicModelAnnouncementPayload.mockReset();
@@ -146,6 +150,7 @@ describe("runPublicModelAnnouncementCheck", () => {
 	});
 
 	afterEach(() => {
+		vi.unstubAllGlobals();
 		vi.useRealTimers();
 	});
 
@@ -363,6 +368,8 @@ describe("runPublicModelAnnouncementCheck", () => {
 		};
 		expect(buildRoleId).toBe("role-model-updates");
 		expect(buildOptions.includeMentions).toBe(true);
+		const images = mocks.sendDiscordWebhookPayload.mock.calls[0]?.[2] as Map<string, Blob>;
+		expect([...images.keys()]).toEqual(["https://phaseo.app/og/models/openai/gpt-new"]);
 		const payload = mocks.sendDiscordWebhookPayload.mock.calls[0]?.[1] as { embeds: Array<{ image: { url: string } }> };
 		expect(payload.embeds.map((embed) => embed.image.url)).toEqual([
 			"https://phaseo.app/og/models/openai/gpt-new",

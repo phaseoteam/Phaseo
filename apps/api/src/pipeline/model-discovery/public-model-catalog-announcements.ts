@@ -242,6 +242,24 @@ function modelUrl(modelSlug: string): string {
 	return `${PUBLIC_MODELS_URL}/${modelPath(modelSlug)}`;
 }
 
+async function fetchModelCards(urls: string[]): Promise<Map<string, Blob>> {
+	const images = new Map<string, Blob>();
+	await Promise.all(urls.map(async (url) => {
+		try {
+			const response = await fetch(url, { signal: AbortSignal.timeout(8_000), redirect: "error" });
+			if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== "image/png") {
+				await response.body?.cancel();
+				return;
+			}
+			const image = await response.blob();
+			if (image.size > 0 && image.size <= 512 * 1024) images.set(url, image);
+		} catch {
+			// Keep the original embed URL if the card is temporarily unavailable.
+		}
+	}));
+	return images;
+}
+
 function modelImageUrl(modelSlug: string): string {
 	return `https://phaseo.app/og/models/${modelPath(modelSlug)}`;
 }
@@ -640,6 +658,7 @@ export async function runPublicModelAnnouncementCheck(args: {
 		for (let index = 0; index < claimedModels.length; index += PUBLIC_ANNOUNCEMENT_BATCH_SIZE) {
 			let batch = claimedModels.slice(index, index + PUBLIC_ANNOUNCEMENT_BATCH_SIZE);
 			try {
+				const images = await fetchModelCards(batch.map((model) => model.imageUrl));
 				// Recheck the authoritative public-catalog policy immediately before disclosure.
 				const visibility = await Promise.all(batch.map(async model => {
 					const { data, error } = await getSupabaseAdmin().rpc("catalog_model_is_public", { p_model_slug: model.modelSlug });
@@ -678,7 +697,7 @@ export async function runPublicModelAnnouncementCheck(args: {
 						maxModelEmbeds: PUBLIC_ANNOUNCEMENT_BATCH_SIZE,
 					},
 				);
-				await sendDiscordWebhookPayload(webhookUrl, payload);
+				await sendDiscordWebhookPayload(webhookUrl, payload, images);
 				await markAnnounced(args.runId, batch, new Date().toISOString());
 				summary.notified += batch.length;
 			} catch (error) {
