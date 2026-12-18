@@ -7,7 +7,7 @@ import type { ExecutorExecuteArgs, ExecutorResult, ExecutorUpstreamTiming } from
 import { fetchVideoSubmission as fetchUpstream, configureVideoSubmission, canReleaseVideoSubmission } from "@executors/_shared/video-submission";
 import { getBindings } from "@/runtime/env";
 import { resolveProviderKey } from "@providers/keys";
-import { openAICompatHeaders, openAICompatUrl } from "@providers/openai-compatible/config";
+import { openAICompatHeaders, openAICompatUrl, resolveOpenAICompatKey } from "@providers/openai-compatible/config";
 import { upstreamTestHeaders } from "@providers/shared/testing";
 import { saveVideoJobMeta } from "@core/video-jobs";
 import { getBatchFileMeta } from "@core/batch-jobs";
@@ -135,6 +135,48 @@ function buildOpenAiVideoJsonRequest(args: {
 	return request;
 }
 
+const META_VIDEO_RATIOS = new Set(["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]);
+
+function buildMetaVideoJsonRequest(args: {
+	ir: IRVideoGenerationRequest;
+	model: string;
+	seconds: string;
+	size: string;
+}): Record<string, unknown> {
+	const { ir, model, seconds, size } = args;
+	const raw = ir.rawRequest && typeof ir.rawRequest === "object" ? ir.rawRequest as Record<string, any> : {};
+	const providerParams = ir.providerParams ?? raw.provider_params ?? raw.providerParams ?? {};
+	const references = Array.isArray(ir.inputReferences) ? ir.inputReferences : [];
+	const mapReferences = (type: "image" | "video" | "audio", key: string, wireKey: string) => {
+		const supplied = providerParams[key];
+		if (Array.isArray(supplied)) return supplied;
+		return references
+			.filter((reference) => reference.type === type && typeof reference.url === "string")
+			.map((reference) => ({ [wireKey]: reference.url }));
+	};
+	const request: Record<string, unknown> = {
+		model,
+		prompt: ir.prompt,
+		duration: Number(seconds),
+		resolution: size,
+	};
+	const ratio = ir.aspectRatio ?? ir.ratio ?? raw.ratio ?? raw.aspect_ratio;
+	if (typeof ratio === "string" && ratio.trim()) request.ratio = ratio.trim();
+	let referenceImages = mapReferences("image", "reference_images", "image_url");
+	const referenceVideos = mapReferences("video", "reference_videos", "video_url");
+	const referenceAudios = mapReferences("audio", "reference_audios", "audio_url");
+	if (referenceImages.length === 0 && ir.inputReference) {
+		if (typeof ir.inputReference === "string") referenceImages = [{ image_url: ir.inputReference }];
+		else if (typeof ir.inputReference === "object" && !(ir.inputReference instanceof Blob)) referenceImages = [ir.inputReference];
+	}
+	if (referenceImages.length) request.reference_images = referenceImages;
+	if (referenceVideos.length) request.reference_videos = referenceVideos;
+	if (referenceAudios.length) request.reference_audios = referenceAudios;
+	if (providerParams.previous_video != null) request.previous_video = providerParams.previous_video;
+	if (providerParams.safety_identifier != null) request.safety_identifier = providerParams.safety_identifier;
+	return request;
+}
+
 async function resolveInputReferenceBlob(
 	refValue: string | Blob,
 	mimeTypeHint?: string,
@@ -245,14 +287,21 @@ function openAiVideoToIR(
 
 export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult> {
 	const ir = args.ir as IRVideoGenerationRequest;
-	const model = args.providerModelSlug || ir.model || "sora-2";
+	const isMeta = args.providerId === "meta";
+	const rawVideoRequest = ir.rawRequest && typeof ir.rawRequest === "object" ? ir.rawRequest as Record<string, any> : {};
+	const metaProviderParams = ir.providerParams ?? rawVideoRequest.provider_params ?? rawVideoRequest.providerParams ?? {};
+	const model = args.providerModelSlug || ir.model || (isMeta ? "muse-video-2.0" : "sora-2");
 	const bindings = getBindings() as unknown as Record<string, string | undefined>;
-	const keyInfo = resolveProviderKey(
-		{ providerId: args.providerId, byokMeta: args.byokMeta, forceGatewayKey: args.meta.forceGatewayKey },
-		() => bindings.OPENAI_API_KEY,
-	);
-	const seconds = parseDurationSeconds(ir) ?? OPENAI_VIDEO_DEFAULT_SECONDS;
-	const size = resolveVideoSize({ size: ir.size, resolution: ir.resolution }) ?? OPENAI_VIDEO_DEFAULT_SIZE;
+	const keyInfo = isMeta
+		? resolveOpenAICompatKey({ providerId: args.providerId, byokMeta: args.byokMeta, forceGatewayKey: args.meta.forceGatewayKey })
+		: resolveProviderKey(
+			{ providerId: args.providerId, byokMeta: args.byokMeta, forceGatewayKey: args.meta.forceGatewayKey },
+			() => bindings.OPENAI_API_KEY,
+		);
+	const seconds = isMeta ? parseDurationSeconds(ir) ?? "10" : parseDurationSeconds(ir) ?? OPENAI_VIDEO_DEFAULT_SECONDS;
+	const size = isMeta
+		? ir.resolution ?? ir.size ?? "720p"
+		: resolveVideoSize({ size: ir.size, resolution: ir.resolution }) ?? OPENAI_VIDEO_DEFAULT_SIZE;
 	const quality = ir.quality ?? ((ir.rawRequest as any)?.quality ?? null);
 	const inputReference = resolveInputReferenceValue(ir);
 	const inputReferenceFileId = extractInputReferenceFileId(inputReference);
@@ -263,7 +312,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	let reservedNanos: number | null = null;
 	let reservationGateError: { status: number; type: string; message: string } | null = null;
 	let mappedRequest: string | undefined;
-	const invalidParameter = (param: "seconds" | "size", value: string, allowedValues: string[]): ExecutorResult => ({
+	const invalidParameter = (param: "seconds" | "size" | "duration" | "ratio" | "resolution", value: string, allowedValues: string[]): ExecutorResult => ({
 		kind: "completed",
 		bill: {
 			cost_cents: 0,
@@ -277,7 +326,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 				error: {
 					type: "invalid_request_error",
 					param,
-					message: `Unsupported OpenAI video ${param} value '${value}'. Supported values: ${allowedValues.join(", ")}.`,
+					message: `Unsupported ${isMeta ? "Meta" : "OpenAI"} video ${param} value '${value}'. Supported values: ${allowedValues.join(", ")}.`,
 				},
 			}),
 			{ status: 400, headers: { "Content-Type": "application/json" } },
@@ -287,14 +336,30 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 		mappedRequest,
 	});
 
-	if (seconds != null && !OPENAI_VIDEO_SECONDS.has(seconds)) {
+	const metaRatio = ir.aspectRatio ?? ir.ratio ?? rawVideoRequest.ratio ?? rawVideoRequest.aspect_ratio;
+	const inputVideoReferenceCount = Array.isArray(metaProviderParams.reference_videos)
+		? metaProviderParams.reference_videos.length
+		: ir.inputReferences?.filter((reference) => reference.type === "video").length ?? 0;
+	if (isMeta && (Number(seconds) < 4 || Number(seconds) > 30 || !Number.isInteger(Number(seconds)))) {
+		return invalidParameter("duration", seconds, ["4-30 whole seconds"]);
+	}
+	if (isMeta && size !== "720p") {
+		return invalidParameter("resolution", String(size), ["720p"]);
+	}
+	if (isMeta && metaRatio != null && !META_VIDEO_RATIOS.has(String(metaRatio))) {
+		return invalidParameter("ratio", String(metaRatio), [...META_VIDEO_RATIOS]);
+	}
+	if (isMeta && inputVideoReferenceCount > 0 && !(Number(ir.inputVideoDurationSeconds) > 0)) {
+		return invalidParameter("duration", "input_video_duration is required when reference_videos are used", ["a positive input_video_duration"]);
+	}
+	if (!isMeta && seconds != null && !OPENAI_VIDEO_SECONDS.has(seconds)) {
 		return invalidParameter("seconds", seconds, [...OPENAI_VIDEO_SECONDS]);
 	}
-	if (size != null && !OPENAI_VIDEO_SIZES.has(size)) {
+	if (!isMeta && size != null && !OPENAI_VIDEO_SIZES.has(size)) {
 		return invalidParameter("size", size, [...OPENAI_VIDEO_SIZES]);
 	}
 
-	if (inputReferenceFileId && keyInfo.source === "gateway") {
+	if (!isMeta && inputReferenceFileId && keyInfo.source === "gateway") {
 		let ownedFile;
 		try {
 			ownedFile = await getBatchFileMeta(args.workspaceId, inputReferenceFileId);
@@ -374,6 +439,13 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 				size,
 				resolution: ir.resolution,
 				quality,
+				aspect_ratio: metaRatio,
+				input_image_count: Array.isArray(metaProviderParams.reference_images)
+					? metaProviderParams.reference_images.length
+					: Math.max(ir.inputReferences?.filter((reference) => reference.type === "image").length ?? 0, inputReference ? 1 : 0),
+				input_video_count: inputVideoReferenceCount,
+				input_video_seconds: ir.inputVideoDurationSeconds,
+				input_audio_seconds: ir.inputAudioDurationSeconds,
 			}),
 			isByok: keyInfo.source === "byok",
 		});
@@ -480,20 +552,20 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 		};
 	}
 
-	let headers = openAICompatHeaders("openai", keyInfo.key, {
-		"Idempotency-Key": args.requestId,
+	let headers = openAICompatHeaders(isMeta ? args.providerId : "openai", keyInfo.key, {
+		...(!isMeta ? { "Idempotency-Key": args.requestId } : {}),
 		...upstreamTestHeaders(args.meta),
 	});
 	let requestBody: BodyInit;
-	const jsonBody = buildOpenAiVideoJsonRequest({
-		ir,
-		model,
-		seconds,
-		size,
-	});
+	const jsonBody = isMeta
+		? buildMetaVideoJsonRequest({ ir, model, seconds, size })
+		: buildOpenAiVideoJsonRequest({ ir, model, seconds, size });
 
 	try {
-		if (inputReference && typeof inputReference === "object" && !(inputReference instanceof Blob)) {
+		if (isMeta) {
+			requestBody = JSON.stringify(jsonBody);
+			if (mappedRequestEnabled) mappedRequest = requestBody;
+		} else if (inputReference && typeof inputReference === "object" && !(inputReference instanceof Blob)) {
 			requestBody = JSON.stringify({ ...jsonBody, input_reference: inputReference });
 			if (mappedRequestEnabled) mappedRequest = requestBody;
 		} else {
@@ -519,7 +591,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 
 	let res: Response;
 	try {
-		res = await fetchUpstream(args, openAICompatUrl("openai", "/videos"), {
+		res = await fetchUpstream(args, openAICompatUrl(isMeta ? args.providerId : "openai", "/videos"), {
 			method: "POST",
 			headers,
 			body: requestBody,

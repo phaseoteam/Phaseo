@@ -470,4 +470,43 @@ describe("openai video executor", () => {
 		expect(state.releaseCalls).toEqual([]);
 		expect(mock.calls).toEqual([]);
 	});
+
+	it("submits Muse Video 2 as JSON to the Meta Model API", async () => {
+		let requestBody: any;
+		const mock = installFetchMock([{
+			match: (url) => url === "https://api.meta.ai/v1/videos",
+			response: jsonResponse({ id: "video_meta_1", status: "queued", model: "muse-video-2.0" }),
+			onRequest: (call) => { requestBody = call.bodyJson; },
+		}]);
+
+		const result = await execute(buildArgs({
+			model: "meta/muse-video-2.0",
+			prompt: "A moonlit lighthouse above a calm sea",
+			seconds: 8,
+			aspectRatio: "9:16",
+			providerParams: {
+				reference_images: [{ file_id: "file_character" }],
+				reference_audios: [{ audio_url: "https://example.com/voice.wav" }],
+				safety_identifier: "user_hash",
+			},
+		}, {
+			providerId: "meta",
+			providerModelSlug: "muse-video-2.0",
+		}));
+
+		mock.restore();
+
+		expect(result.upstream?.status).toBe(200);
+		expect(mock.calls[0]?.headers.Authorization).toBe("Bearer test-meta-key");
+		expect(requestBody).toEqual({
+			model: "muse-video-2.0",
+			prompt: "A moonlit lighthouse above a calm sea",
+			duration: 8,
+			resolution: "720p",
+			ratio: "9:16",
+			reference_images: [{ file_id: "file_character" }],
+			reference_audios: [{ audio_url: "https://example.com/voice.wav" }],
+			safety_identifier: "user_hash",
+		});
+	});
 });

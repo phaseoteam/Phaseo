@@ -54,6 +54,7 @@ export function setupTestRuntime() {
         SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
         GATEWAY_CACHE: createMemoryKv(),
         OPENAI_API_KEY: "test-openai-key",
+        MODEL_API_KEY: "test-meta-key",
         GOOGLE_AI_STUDIO_API_KEY: "test-google-key",
         GOOGLE_AI_STUDIO_BASE_URL: "https://api.google-ai-studio.example",
         GOOGLE_BASE_URL: "https://api.google.example",
