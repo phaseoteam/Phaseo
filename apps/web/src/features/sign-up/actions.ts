@@ -5,6 +5,7 @@ import { createClient } from '@/utils/supabase/server'
 import { resolveAuthCallbackUrl } from '@/lib/auth/authOrigin'
 import { sanitizeReturnUrl } from '@/lib/auth/return-url'
 import { finalizePostLogin } from '@/lib/auth/post-login'
+import { isBlockedEmailDomainError } from '@/lib/auth/errorMessage'
 import { sendConfirmationEmail } from '@/lib/server/confirmationEmail'
 import { emailCodeGuard, type EmailCodeGuardResult } from '@/lib/server/emailCodeGuard'
 import { lookupMailProviders } from '@/lib/server/mailProviderLookup'
@@ -109,6 +110,11 @@ export const handleEmailSignup = createServerFn({ method: "POST" })
 						returnUrl: safeReturnUrl,
 					})
 				)
+			}
+			// The before-user-created hook refused a blocklisted domain: say so, not "try again".
+			if (isBlockedEmailDomainError(error.message)) {
+				if (inDialog) return { error: 'email-not-allowed' as const }
+				redirect(buildLocalizedAuthPath(locale, '/error', { code: 'email-not-allowed' }))
 			}
 			redirect(buildLocalizedAuthPath(locale, '/error', { code: 'default' }))
 		}
