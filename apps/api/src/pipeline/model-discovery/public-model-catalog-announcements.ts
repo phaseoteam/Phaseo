@@ -242,6 +242,40 @@ function modelUrl(modelSlug: string): string {
 	return `${PUBLIC_MODELS_URL}/${modelPath(modelSlug)}`;
 }
 
+const MAX_CARD_BYTES = 512 * 1024;
+
+async function fetchModelCards(urls: string[]): Promise<Map<string, Blob>> {
+	const images = new Map<string, Blob>();
+	await Promise.all(urls.map(async (url) => {
+		try {
+			const response = await fetch(url, { signal: AbortSignal.timeout(8_000), redirect: "error" });
+			if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== "image/png"
+				|| Number(response.headers.get("content-length")) > MAX_CARD_BYTES) {
+				await response.body?.cancel();
+				return;
+			}
+			if (!response.body) return;
+			const reader = response.body.getReader();
+			const chunks: BlobPart[] = [];
+			let size = 0;
+			while (true) {
+				const { value, done } = await reader.read();
+				if (done) break;
+				size += value.byteLength;
+				if (size > MAX_CARD_BYTES) {
+					await reader.cancel();
+					return;
+				}
+				chunks.push(value.slice());
+			}
+			if (size) images.set(url, new Blob(chunks, { type: "image/png" }));
+		} catch {
+			// Keep the original embed URL if the card is temporarily unavailable.
+		}
+	}));
+	return images;
+}
+
 function modelImageUrl(modelSlug: string): string {
 	return `https://phaseo.app/og/models/${modelPath(modelSlug)}`;
 }
@@ -634,12 +668,15 @@ export async function runPublicModelAnnouncementCheck(args: {
 			return summary;
 		}
 
-		const claimedModels = await markPendingRun(args.runId, pendingModels, new Date().toISOString(), ensureRun);
-		if (claimedModels.length === 0) return summary;
 		let recheckSkipped = 0;
-		for (let index = 0; index < claimedModels.length; index += PUBLIC_ANNOUNCEMENT_BATCH_SIZE) {
-			let batch = claimedModels.slice(index, index + PUBLIC_ANNOUNCEMENT_BATCH_SIZE);
+		for (let index = 0; index < pendingModels.length; index += PUBLIC_ANNOUNCEMENT_BATCH_SIZE) {
+			// Start each lease only when this batch is ready to download and send.
+			const candidates = pendingModels.slice(index, index + PUBLIC_ANNOUNCEMENT_BATCH_SIZE);
+			const claimedModels = await markPendingRun(args.runId, candidates, new Date().toISOString(), ensureRun);
+			if (!claimedModels.length) continue;
+			let batch = claimedModels;
 			try {
+				const images = await fetchModelCards(batch.map((model) => model.imageUrl));
 				// Recheck the authoritative public-catalog policy immediately before disclosure.
 				const visibility = await Promise.all(batch.map(async model => {
 					const { data, error } = await getSupabaseAdmin().rpc("catalog_model_is_public", { p_model_slug: model.modelSlug });
@@ -678,7 +715,7 @@ export async function runPublicModelAnnouncementCheck(args: {
 						maxModelEmbeds: PUBLIC_ANNOUNCEMENT_BATCH_SIZE,
 					},
 				);
-				await sendDiscordWebhookPayload(webhookUrl, payload);
+				await sendDiscordWebhookPayload(webhookUrl, payload, images);
 				await markAnnounced(args.runId, batch, new Date().toISOString());
 				summary.notified += batch.length;
 			} catch (error) {
@@ -686,7 +723,7 @@ export async function runPublicModelAnnouncementCheck(args: {
 				summary.error = reason;
 				await markAttemptFailed(
 					args.runId,
-					claimedModels.slice(index),
+					claimedModels,
 					reason,
 					new Date().toISOString(),
 				);

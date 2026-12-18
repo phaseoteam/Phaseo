@@ -136,6 +136,10 @@ describe("runPublicModelAnnouncementCheck", () => {
 	beforeEach(() => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(NOW);
+		vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+			if (url.endsWith("claude-pending")) throw new Error("timeout");
+			return new Response("card", { headers: { "Content-Type": "image/png" } });
+		}));
 		mocks.bindings = {};
 		mocks.getSupabaseAdmin.mockReset();
 		mocks.buildPublicModelAnnouncementPayload.mockReset();
@@ -146,6 +150,7 @@ describe("runPublicModelAnnouncementCheck", () => {
 	});
 
 	afterEach(() => {
+		vi.unstubAllGlobals();
 		vi.useRealTimers();
 	});
 
@@ -258,6 +263,48 @@ describe("runPublicModelAnnouncementCheck", () => {
 		expect(mocks.deliverPrivateModelDiscoveryMessage).not.toHaveBeenCalled();
 	});
 
+	it("claims the next batch only after the previous webhook completes", async () => {
+		const models = Array.from({ length: 11 }, (_, index) => ({
+			model_slug: `lab/model-${index}`, name: `Model ${index}`, lab_slug: "lab", hidden: false, status: "active", catalogue_status: "available",
+		}));
+		const supabase = buildClient(models, [{ model_slug: "openai/existing", status: "baseline", attempt_count: 0 }],
+			models.map((model) => ({ model_slug: model.model_slug, status: "pending", attempt_count: 0 })));
+		mocks.getSupabaseAdmin.mockReturnValue(supabase.client);
+		mocks.bindings.DISCORD_WEBHOOK_NEW_MODELS_PUBLIC = "https://discord.test/webhook";
+
+		mocks.sendDiscordWebhookPayload.mockImplementationOnce(async () => {
+			vi.setSystemTime(new Date(NOW.getTime() + 310_000));
+		});
+		expect(await runPublicModelAnnouncementCheck({ runId: "long-run", notify: true })).toMatchObject({ notified: 11 });
+		const claims = supabase.client.rpc.mock.calls.filter(([name]) => name === "claim_model_discovery_public_announcements");
+		expect(claims).toEqual([
+			[expect.any(String), expect.objectContaining({ p_now: NOW.toISOString(), p_model_slugs: models.slice(0, 10).map(m => m.model_slug) })],
+			[expect.any(String), expect.objectContaining({ p_now: new Date().toISOString(), p_model_slugs: ["lab/model-10"] })],
+		]);
+	});
+
+	it("cancels an oversized card without buffering the rest or losing the announcement", async () => {
+		const models = Array.from({ length: 1 }, (_, index) => ({
+			model_slug: `lab/model-${index}`, name: `Model ${index}`, lab_slug: "lab", hidden: false, status: "active", catalogue_status: "available",
+		}));
+		const supabase = buildClient(models, [{ model_slug: "openai/existing", status: "baseline", attempt_count: 0 }],
+			models.map((model) => ({ model_slug: model.model_slug, status: "pending", attempt_count: 0 })));
+		mocks.getSupabaseAdmin.mockReturnValue(supabase.client);
+		mocks.bindings.DISCORD_WEBHOOK_NEW_MODELS_PUBLIC = "https://discord.test/webhook";
+
+		const cancel = vi.fn();
+		vi.stubGlobal("fetch", async () => new Response(new ReadableStream({
+			start(controller) {
+				for (let i = 0; i < 6; i++) controller.enqueue(new Uint8Array(128 * 1024));
+				controller.close();
+			},
+			cancel,
+		}), { headers: { "content-type": "image/png" } }));
+		expect(await runPublicModelAnnouncementCheck({ runId: "large-card", notify: true })).toMatchObject({ notified: 1 });
+		expect(cancel).toHaveBeenCalledOnce();
+		expect(mocks.sendDiscordWebhookPayload.mock.calls[0][2].size).toBe(0);
+	});
+
 	describe("isTooOldToAnnounce", () => {
 		const nowMs = NOW.getTime();
 		const window = 30 * 24 * 60 * 60_000;
@@ -363,6 +410,8 @@ describe("runPublicModelAnnouncementCheck", () => {
 		};
 		expect(buildRoleId).toBe("role-model-updates");
 		expect(buildOptions.includeMentions).toBe(true);
+		const images = mocks.sendDiscordWebhookPayload.mock.calls[0]?.[2] as Map<string, Blob>;
+		expect([...images.keys()]).toEqual(["https://phaseo.app/og/models/openai/gpt-new"]);
 		const payload = mocks.sendDiscordWebhookPayload.mock.calls[0]?.[1] as { embeds: Array<{ image: { url: string } }> };
 		expect(payload.embeds.map((embed) => embed.image.url)).toEqual([
 			"https://phaseo.app/og/models/openai/gpt-new",
