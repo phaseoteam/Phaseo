@@ -1,6 +1,7 @@
 // Realtime voice models: the built-in list, voices, labels and conversion from gateway models.
 import type { GatewaySupportedModel } from "@/lib/fetchers/gateway/getGatewaySupportedModelIds";
 import { filterModelsForRoom } from "@/lib/chat/rooms";
+import { MUSE_DEFAULT_VOICE, MUSE_VOICES } from "./realtimeVoiceLibrary";
 import { LIVE_VOICE_OPTIONS } from "../LiveSettings";
 import {
 	normalizeParameterSpecs,
@@ -13,6 +14,8 @@ import type {
 	RealtimeVoiceOption,
 	RealtimeModel,
 } from "./realtimeTypes";
+
+export const MUSE_MODEL = "meta/muse-realtime-voice-1.0";
 
 export const GOOGLE_LIVE_VOICES: RealtimeVoiceOption[] = [
 	{ id: "Zephyr", label: "Zephyr", description: "Bright" },
@@ -405,7 +408,10 @@ export function gatewayModelToRealtimeModel(
 	const provider = providerFromGatewayModel(model);
 	if (!provider) return null;
 	const params = realtimeCapabilityParams(model);
-	const voices = readRealtimeVoiceOptions(params, provider);
+	const muse = model.modelId === MUSE_MODEL && provider === "meta";
+	const voices = muse
+		? MUSE_VOICES.map(({ id, name }) => ({ id, label: name }))
+		: readRealtimeVoiceOptions(params, provider);
 	const labelBase = model.modelName?.trim() || titleCaseModelId(model.selectorModelId || model.modelId);
 	const modelKey = model.selectorModelId || model.modelId;
 	const label = providerLabel(provider, model.providerName);
@@ -424,7 +430,7 @@ export function gatewayModelToRealtimeModel(
 			: model.organisationId || provider,
 		model: modelKey,
 		releaseDate: releaseDateOverride ?? model.releaseDate ?? model.announcementDate ?? null,
-		defaultVoice: readRealtimeDefaultVoice(params, voices, provider),
+		defaultVoice: muse ? MUSE_DEFAULT_VOICE : readRealtimeDefaultVoice(params, voices, provider),
 		voices,
 		transport: "WebSocket",
 		billing: billingLabel(provider, label, translate),

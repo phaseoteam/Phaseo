@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { RoomSdkExport } from "@/components/(chat)/RoomSdkExport";
 import type { RealtimeVoiceOption, RealtimeModel, SetState } from "./realtimeTypes";
 import { RealtimeModelSelector } from "./RealtimeModelSelector";
+import type { VoiceLibrary } from "./realtimeVoiceLibrary";
 import { RealtimeVoiceSelector } from "./RealtimeVoiceSelector";
 import { RealtimeTranslateLanguageSelector } from "./RealtimeTranslateLanguageSelector";
 
@@ -21,8 +22,7 @@ type RealtimeRoomHeaderProps = {
 	selectedVoiceId: string;
 	setSelectedVoiceId: SetState<string>;
 	setSettingsOpen: SetState<boolean>;
-	/** Offer Google's full preset voice library (Gemini 4 Live models). */
-	voiceLibrary: boolean;
+	voiceLibrary: VoiceLibrary | false;
 	/** Live Translate models: the language being spoken. */
 	translation: { targetLanguage: string } | null;
 	onTargetLanguageChange: (targetLanguage: string) => void;
@@ -86,6 +86,7 @@ export function RealtimeRoomHeader({
 						/>
 					) : null}
 					<RealtimeVoiceSelector
+						key={selectedModel?.id}
 						voices={selectedVoiceOptions}
 						selectedVoiceId={selectedVoice?.id ?? selectedVoiceId}
 						onSelectVoice={setSelectedVoiceId}

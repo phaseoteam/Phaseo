@@ -23,6 +23,7 @@ import {
 	isGptLiveModel,
 	getDefaultRealtimeSystemPrompt,
 	buildRealtimeModels,
+	MUSE_MODEL,
 } from "./realtime/realtimeCatalog";
 import { XAI_AUDIO_PRICE_PER_MINUTE, XAI_TEXT_MESSAGE_PRICE } from "./realtime/realtimeBilling";
 import { RealtimeSettingsDialog } from "./realtime/RealtimeSettingsDialog";
@@ -64,6 +65,7 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 	const suggestedModels = useMemo(() => {
 		const ids = [
 			"openai:gpt-live-1",
+			`meta:${MUSE_MODEL}`,
 			"openai:gpt-realtime-2.1",
 			"xai:grok-voice-latest",
 			"google:gemini-3.1-flash-live-preview",
@@ -174,8 +176,8 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 				? [{ id: selectedModel.defaultVoice }]
 				: [];
 	const selectedGoogleModel = selectedModel?.provider === "google" ? selectedModel.model : null;
-	// Gemini 4 Live models take any of Google's 2,000+ preset voices, not only the listed ones.
-	const voiceLibrary = usesGoogleVoiceLibrary(selectedGoogleModel);
+	const voiceLibrary = selectedModel?.model === MUSE_MODEL ? "muse"
+		: usesGoogleVoiceLibrary(selectedGoogleModel) ? "google" : false;
 	// Live Translate keeps the speaker's own voice unless a preset is picked.
 	const googleTranslate = isGoogleLiveTranslateModel(selectedGoogleModel);
 	const selectedVoice: RealtimeVoiceOption | null =
