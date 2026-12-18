@@ -312,7 +312,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	let reservedNanos: number | null = null;
 	let reservationGateError: { status: number; type: string; message: string } | null = null;
 	let mappedRequest: string | undefined;
-	const invalidParameter = (param: "seconds" | "size" | "duration" | "ratio" | "resolution", value: string, allowedValues: string[]): ExecutorResult => ({
+	const invalidParameter = (param: "seconds" | "size" | "duration" | "ratio" | "resolution" | "input_reference", value: string, allowedValues: string[]): ExecutorResult => ({
 		kind: "completed",
 		bill: {
 			cost_cents: 0,
@@ -337,9 +337,15 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	});
 
 	const metaRatio = ir.aspectRatio ?? ir.ratio ?? rawVideoRequest.ratio ?? rawVideoRequest.aspect_ratio;
+	const inputImageCount = Array.isArray(metaProviderParams.reference_images)
+		? metaProviderParams.reference_images.length
+		: Math.max(ir.inputReferences?.filter((reference) => reference.type === "image").length ?? 0, inputReference ? 1 : 0);
 	const inputVideoReferenceCount = Array.isArray(metaProviderParams.reference_videos)
 		? metaProviderParams.reference_videos.length
 		: ir.inputReferences?.filter((reference) => reference.type === "video").length ?? 0;
+	if (isMeta && typeof Blob !== "undefined" && inputReference instanceof Blob) {
+		return invalidParameter("input_reference", "uploaded file", ["URL-based reference_images"]);
+	}
 	if (isMeta && (Number(seconds) < 4 || Number(seconds) > 30 || !Number.isInteger(Number(seconds)))) {
 		return invalidParameter("duration", seconds, ["4-30 whole seconds"]);
 	}
@@ -440,9 +446,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 				resolution: ir.resolution,
 				quality,
 				aspect_ratio: metaRatio,
-				input_image_count: Array.isArray(metaProviderParams.reference_images)
-					? metaProviderParams.reference_images.length
-					: Math.max(ir.inputReferences?.filter((reference) => reference.type === "image").length ?? 0, inputReference ? 1 : 0),
+				input_image_count: inputImageCount,
 				input_video_count: inputVideoReferenceCount,
 				input_video_seconds: ir.inputVideoDurationSeconds,
 				input_audio_seconds: ir.inputAudioDurationSeconds,
@@ -479,7 +483,20 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 		};
 	}
 
-	configureVideoSubmission(args, { model, reservationId, reservedNanos, reservationStatus, keySource: keyInfo.source, byokKeyId: keyInfo.byokId });
+	configureVideoSubmission(args, {
+		model,
+		reservationId,
+		reservedNanos,
+		reservationStatus,
+		keySource: keyInfo.source,
+		byokKeyId: keyInfo.byokId,
+		...(isMeta ? {
+			inputImageCount,
+			inputVideoCount: inputVideoReferenceCount,
+			inputVideoSeconds: ir.inputVideoDurationSeconds,
+			inputAudioSeconds: ir.inputAudioDurationSeconds,
+		} : {}),
+	});
 	const releaseReservationOnFailure = async () => {
 		if (!canReleaseVideoSubmission(args)) return;
 		if (!reservationId) return;
@@ -658,6 +675,13 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 				model,
 				seconds: Number.isFinite(secondsForMeta) ? secondsForMeta : null,
 				resolution: size ?? null,
+				...(isMeta ? {
+					aspectRatio: typeof metaRatio === "string" ? metaRatio : null,
+					inputImageCount,
+					inputVideoCount: inputVideoReferenceCount,
+					inputVideoSeconds: ir.inputVideoDurationSeconds ?? null,
+					inputAudioSeconds: ir.inputAudioDurationSeconds ?? null,
+				} : {}),
 				quality,
 				outputAccess: ir.outputAccess ?? "both",
 				webhook: ir.webhook as Record<string, unknown> | null,
