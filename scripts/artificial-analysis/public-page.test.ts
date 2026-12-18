@@ -102,6 +102,13 @@ test("keeps full-dataset rows that omit evaluation and token fields", () => {
 	// The page-selection path still ignores rows without those fields.
 	assert.equal(extractPublicModels(html(`a:${JSON.stringify([model, unscored])}\n`), source, null).models.length, 1);
 });
+test("ignores past versions in raw and escaped release summaries but requires independent version evidence", () => {
+	const release = { summary: "Intelligence Index v5.0.2 \u2192 v5.1: FrontierPhysics replaces CritPt" };
+	const page = html("a:" + JSON.stringify([model]) + "\nb:" + JSON.stringify(release) + "\n").replace("v4.3.2", "v5.1");
+	assert.deepEqual(extractPublicModels(page + JSON.stringify(release), source, null).methodologyVersions, ["5.1"]);
+	assert.deepEqual(extractPublicModels(page.replace("<title>Intelligence Index v5.1</title>", ""), source, null).methodologyVersions, []);
+});
+
 test("ignores past index versions named in embedded article titles", () => {
 	const articles = [{ slug: "artificial-analysis-intelligence-index-v4-3", title: "Announcing the Artificial Analysis Intelligence Index v4.3", created: "2026-09-07" }, { slug: "v4-1", title: "Artificial Analysis Intelligence Index v4.1: a shift toward agentic workloads" }];
 	const page = html(`a:${JSON.stringify([model])}\nb:${JSON.stringify({ articles })}\n`).replace("v4.3.2", "v5.0.2") + `<p>Intelligence Index v5.0.2 incorporates 9 evaluations</p>`;
