@@ -27,9 +27,9 @@ CREATE OR REPLACE FUNCTION public.claim_mobile_push_deliveries (
 -- Claims up to p_limit due pushes under the caller's token, skipping rows another run holds.
 -- A device's rows that share a group key go out as one push, once at least one is due and none
 -- is still settling (due within the next five minutes), or once the oldest has been due for ten
--- minutes; rows waiting for quiet hours to end, or for a later retry, stay behind. A grouped push
--- also counts what the device was sent for that group since midnight UTC, and its tag (the group
--- key and the UTC date) makes it replace that earlier notification. Each push is returned under
+-- minutes; rows waiting for quiet hours to end, or for a later retry, stay behind. Release alerts count only this
+-- batch. Price and provider alerts also count earlier sends since midnight UTC. The daily
+-- group tag still replaces the earlier notification. Each push is returned under
 -- its oldest row's id; the other rows point at it through merged_into. Workspace alerts carry
 -- their own message and workspace, have no group key, and so always go alone.
 -- Before claiming, rows over two days old, for a device that is no longer active, for a user who
@@ -136,7 +136,8 @@ begin
         'providerName', coalesce(nullif(btrim(e.payload ->> 'providerName'), ''), e.provider_slug),
         'title', e.title, 'body', e.body, 'href', e.href
       ) as item
-    from (select distinct m.device_id, m.unit, m.group_key from members m where m.group_key is not null) g
+    from (select distinct m.device_id, m.unit, m.group_key from members m where m.group_key is not null
+          and m.group_key not like 'release:%') g
     join public.mobile_push_deliveries x
       on x.device_id = g.device_id and x.group_key = g.group_key and x.status = 'sent'
       and x.sent_at >= v_day_start and x.created_at > now() - interval '2 days'
