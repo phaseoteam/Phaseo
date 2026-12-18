@@ -546,6 +546,7 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	"amazon-bedrock": { "text.generate": amazonBedrockText },
 	"google-vertex": { "text.generate": googleVertexText, embeddings: googleVertexEmbeddings, "video.generate": googleVertexVideo, "audio.transcription": googleVertexTranscription },
 	"google-vertex-eu": { "text.generate": googleVertexText },
+	"google-vertex-us": { "text.generate": googleVertexText },
 	deepinfra: {
 		"text.generate": deepinfraText,
 		embeddings: openaiEmbeddings,

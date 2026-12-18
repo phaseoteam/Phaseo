@@ -98,6 +98,14 @@ const PROVIDER_RESIDENCY_DEFAULTS: Record<string, ProviderResidencyMetadata> = {
 		residencySourceUrl:
 			"https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/data-residency",
 	},
+	"google-vertex-us": {
+		residencyMode: "provider_managed",
+		executionRegions: ["us"],
+		dataRegions: ["us"],
+		zeroDataRetention: false,
+		residencyNotes: "Vertex AI processes inference in the US multi-region.",
+		residencySourceUrl: "https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/data-residency",
+	},
 	"google-vertex-eu": {
 		residencyMode: "provider_managed",
 		executionRegions: ["eu"],

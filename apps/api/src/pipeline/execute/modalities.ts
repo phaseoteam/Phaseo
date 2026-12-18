@@ -305,7 +305,7 @@ function collectFileRequirements(messages: IRMessage[]): FileRequirements {
 const FILE_INPUT_PROVIDERS = new Set([
 	"openai", "openai-eu", "azure",
 	"anthropic", "anthropic-us", "anthropic-aws", "anthropic-aws-us",
-	"google-ai-studio", "google-vertex", "google-vertex-eu", "amazon-bedrock",
+	"google-ai-studio", "google-vertex", "google-vertex-eu", "google-vertex-us", "amazon-bedrock",
 	"spacex-ai", "x-ai", "xai",
 	"mistral", "mistral-eu",
 	"deepinfra", "ambient", "io-net", "morpheus", "nebius-token-factory",

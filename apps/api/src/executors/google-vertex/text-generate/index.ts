@@ -445,6 +445,7 @@ export function resolveVertexModelRoute(model: string): VertexModelRoute {
 
 /** The only Vertex location some models are served in, whatever location is configured. */
 export function vertexRequiredLocation(providerId?: string, family?: VertexModelRoute["family"], model?: string): string | undefined {
+	if (providerId === "google-vertex-us") return "us";
 	return providerId === "google-vertex-eu" && family === "anthropic" ? "eu"
 		// Served only on global and the us/eu multi-regions, no single region
 		// (https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-1-flash-lite).
@@ -572,7 +573,7 @@ export function resolveVertexApiBase(bindings: Record<string, any>, providerId?:
 	if (rawBase && (requiredLocation || providerId === "google-vertex-eu")) {
 		const url = new URL(rawBase);
 		const expectedHost = location === "global" ? "aiplatform.googleapis.com"
-			: location === "eu" ? "aiplatform.eu.rep.googleapis.com" : `${location}-aiplatform.googleapis.com`;
+			: location === "eu" || location === "us" ? `aiplatform.${location}.rep.googleapis.com` : `${location}-aiplatform.googleapis.com`;
 		const pathLocation = url.pathname.match(/\/locations\/([^/]+)/)?.[1];
 		if (url.protocol !== "https:" || url.hostname !== expectedHost || (!scoped && pathLocation && pathLocation !== location)) {
 			throw vertexError("google-vertex_endpoint_region_mismatch");
