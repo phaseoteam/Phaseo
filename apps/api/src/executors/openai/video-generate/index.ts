@@ -137,6 +137,20 @@ function buildOpenAiVideoJsonRequest(args: {
 
 const META_VIDEO_RATIOS = new Set(["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]);
 
+function isNativeMetaReference(reference: unknown): boolean {
+	if (typeof reference === "string") {
+		return !/^https?:\/\//i.test(reference) && !/^data:[^,]+,/i.test(reference);
+	}
+	if (!reference || typeof reference !== "object" || Array.isArray(reference)) return true;
+	const record = reference as Record<string, any>;
+	if (["id", "file_id", "fileId", "video_id", "videoId", "asset_id", "assetId"].some((key) => record[key] != null)) {
+		return true;
+	}
+	const media = record.url ?? record.image_url ?? record.video_url ?? record.audio_url;
+	const url = typeof media === "string" ? media : media && typeof media.url === "string" ? media.url : "";
+	return !/^https?:\/\//i.test(url) && !/^data:[^,]+,/i.test(url);
+}
+
 function buildMetaVideoJsonRequest(args: {
 	ir: IRVideoGenerationRequest;
 	model: string;
@@ -312,7 +326,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	let reservedNanos: number | null = null;
 	let reservationGateError: { status: number; type: string; message: string } | null = null;
 	let mappedRequest: string | undefined;
-	const invalidParameter = (param: "seconds" | "size" | "duration" | "ratio" | "resolution" | "input_reference" | "sample_count" | "previous_video", value: string, allowedValues: string[]): ExecutorResult => ({
+	const invalidParameter = (param: "seconds" | "size" | "duration" | "ratio" | "resolution" | "input_reference" | "reference_images" | "reference_videos" | "reference_audios" | "sample_count" | "previous_video", value: string, allowedValues: string[]): ExecutorResult => ({
 		kind: "completed",
 		bill: {
 			cost_cents: 0,
@@ -363,6 +377,19 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	}
 	if (isMeta && previousVideo != null && keyInfo.source === "gateway") {
 		return invalidParameter("previous_video", "shared gateway credentials", ["BYOK credentials"]);
+	}
+	if (isMeta && keyInfo.source === "gateway") {
+		const nativeReferenceField = ([
+			["reference_images", metaProviderParams.reference_images],
+			["reference_videos", metaProviderParams.reference_videos],
+			["reference_audios", metaProviderParams.reference_audios],
+		] as const).find(([, references]) => Array.isArray(references) && references.some(isNativeMetaReference))?.[0];
+		const nativeInputReference = inputReference
+			&& !(typeof Blob !== "undefined" && inputReference instanceof Blob)
+			&& isNativeMetaReference(inputReference);
+		if (nativeReferenceField || nativeInputReference) {
+			return invalidParameter(nativeReferenceField ?? "input_reference", "native Meta media ID", ["URL-based references or BYOK credentials"]);
+		}
 	}
 	if (isMeta && inputVideoReferenceCount > 0 && !(Number(ir.inputVideoDurationSeconds) > 0)) {
 		return invalidParameter("duration", "input_video_duration is required when reference_videos are used", ["a positive input_video_duration"]);

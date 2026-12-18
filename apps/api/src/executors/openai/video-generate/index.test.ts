@@ -485,7 +485,7 @@ describe("openai video executor", () => {
 			seconds: 8,
 			aspectRatio: "9:16",
 			providerParams: {
-				reference_images: [{ file_id: "file_character" }],
+				reference_images: [{ image_url: "https://example.com/character.png" }],
 				reference_audios: [{ audio_url: "https://example.com/voice.wav" }],
 				safety_identifier: "user_hash",
 			},
@@ -504,7 +504,7 @@ describe("openai video executor", () => {
 			duration: 8,
 			resolution: "720p",
 			ratio: "9:16",
-			reference_images: [{ file_id: "file_character" }],
+			reference_images: [{ image_url: "https://example.com/character.png" }],
 			reference_audios: [{ audio_url: "https://example.com/voice.wav" }],
 			safety_identifier: "user_hash",
 		});
