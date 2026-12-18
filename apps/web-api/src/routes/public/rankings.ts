@@ -1,3 +1,4 @@
+import { capabilityIndexes } from "@/benchmarks/capabilityIndexes";
 import { Hono } from "hono";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
@@ -13,13 +14,14 @@ const META_CACHE = { edgeTtlSeconds: 60 * 60, staleWhileRevalidateSeconds: 24 * 
 const RANKING_BENCHMARK_FAMILIES = ["aa-intelligence-index-v", "aa-coding-index-v", "aa-agentic-index-v", "aa-intelligence-index-cost-v"] as const;
 /** AA's version-independent capability scale; listed after the four index metrics. */
 const PROGRESS_INDEX_ID = "aa-progress-index-v1";
-const RANKING_BENCHMARK_IDS = [...RANKING_BENCHMARK_FAMILIES.flatMap((family) => [`${family}5`, `${family}4`]), PROGRESS_INDEX_ID];
+const standaloneIds = [PROGRESS_INDEX_ID, ...capabilityIndexes.map(({ id }) => id)];
+const RANKING_BENCHMARK_IDS = [...RANKING_BENCHMARK_FAMILIES.flatMap((family) => [`${family}5`, `${family}4`]), ...standaloneIds];
 
 function activeRankingBenchmarkIds(scores: Array<{ benchmark_id: string }>) {
 	const withScores = new Set(scores.map((row) => row.benchmark_id));
 	return [...RANKING_BENCHMARK_FAMILIES.map((family) =>
 		RANKING_BENCHMARK_IDS.find((id) => id.startsWith(family) && withScores.has(id)) ?? `${family}4`,
-	), ...(withScores.has(PROGRESS_INDEX_ID) ? [PROGRESS_INDEX_ID] : [])];
+	), ...standaloneIds.filter((id) => withScores.has(id))];
 }
 
 function bounded(value: string | undefined, fallback: number, max: number) {

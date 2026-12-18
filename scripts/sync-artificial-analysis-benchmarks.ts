@@ -1,9 +1,10 @@
+import { capabilityBoards, capabilityMethodology } from "./artificial-analysis/capability-indexes";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { loadEnvFile } from "node:process";
 import { createAdminClient } from "../apps/web/src/utils/supabase/admin";
-import { METRICS, benchmarkId, databaseModelMappings, fetchModels, matchModelsWithConflicts, mergeResults, metricValue, methodologyVersionFromHtml, resultsForConfigurations, type CatalogModel, type MappingConfig } from "./artificial-analysis/core";
+import { METRICS, scoredMetrics, benchmarkId, databaseModelMappings, fetchModels, matchModelsWithConflicts, mergeResults, metricValue, methodologyVersionFromHtml, resultsForConfigurations, type CatalogModel, type MappingConfig } from "./artificial-analysis/core";
 import { warnAboutConflicts, warnAboutMissingMappings } from "./benchmark-source-ids";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -63,7 +64,11 @@ async function main() {
 	const methodologyVersion = methodologyVersionFromHtml(await versionResponse.text(), source.version);
 	const { matches, conflicts, missingMappings } = matchModelsWithConflicts(entries.map((entry) => entry.model), source.models, config);
 	const plan = entries.map((entry, index) => ({ ...entry, match: matches[index] }));
-	const report = { version: source.version, methodologyVersion, conflicts, missingMappings, sourceModels: source.models.length,
+	const owners = new Map(plan.flatMap((entry) => (entry.match.sources ?? []).map((source) => [source.id, entry.model.model_id] as const)));
+	const boards = capabilityBoards(source.models, owners);
+	const capabilities = boards.map(({ id, total, rows }) => ({ id, scored: total, matched: rows.length, unmatched: total - rows.length }));
+	for (const board of capabilities) console.log(`${board.id}: ${board.matched}/${board.scored} scored configurations matched.`);
+	const report = { capabilities, version: source.version, methodologyVersion, conflicts, missingMappings, sourceModels: source.models.length,
 		matched: plan.filter((entry) => entry.match.status === "matched").length,
 		models: plan.map((entry) => ({ model_id: entry.model.model_id, status: entry.match.status, source_id: entry.match.source?.id, source_name: entry.match.source?.name, sources: (entry.match.sources ?? []).map(({ id, name, slug }) => ({ id, name, slug })), candidates: entry.match.candidates.map(({ id, name, slug }) => ({ id, name, slug })) })),
 		unmappedSources: source.models.filter((model) => !plan.some((entry) => entry.match.sources?.some((match) => match.id === model.id))).map(({ id, name, slug }) => ({ id, name, slug })),
@@ -77,7 +82,8 @@ async function main() {
 	if (!report.matched) throw new Error("No models matched; no benchmark data was written.");
 	if (!write) { console.log("Dry run complete. Use --write to update the database catalog."); return; }
 	const activeBenchmarkIds = METRICS.map((metric) => benchmarkId(metric, source.version));
-	const metadata = METRICS.map((metric) => ({ benchmark_id: benchmarkId(metric, source.version), benchmark_name: metric.name, category: metric.field === "total_cost" ? "cost" : metric.field === "artificial_analysis_coding_index" ? "coding" : metric.field === "artificial_analysis_agentic_index" ? "agentic" : "general", ascending_order: metric.higherBetter, type: "numerical", link: "https://artificialanalysis.ai/data-api/docs", total_models: source.models.filter((model) => metricValue(model, metric) !== null).length }));
+	const scored = scoredMetrics(source.version);
+	const metadata = METRICS.map((metric) => ({ benchmark_id: benchmarkId(metric, source.version), benchmark_name: metric.name, category: metric.field === "total_cost" ? "cost" : metric.field === "artificial_analysis_coding_index" ? "coding" : metric.field === "artificial_analysis_agentic_index" ? "agentic" : "general", ascending_order: metric.higherBetter, type: "numerical", link: "https://artificialanalysis.ai/data-api/docs", total_models: scored.includes(metric) ? source.models.filter((model) => metricValue(model, metric) !== null).length : 0 }));
 	// Metadata is published to the database below, never to the retired JSON source.
 	for (const entry of plan) {
 		// Retain unmatched models' previous results and provenance until explicitly mapped.
@@ -100,10 +106,21 @@ async function main() {
 	const snapshot = {
 		snapshot_id: stableUuid(`aa-snapshot:${methodologyVersion}:${updated_at}`),
 		major_version: Math.floor(source.version), methodology_version: methodologyVersion, fetched_at: updated_at,
-		benchmarks: metadata.map(({ benchmark_name, type, ...rest }) => ({ ...rest, name: benchmark_name, benchmark_type: type })),
-		results,
+		benchmarks: [
+			...metadata.map(({ benchmark_name, type, ...rest }) => ({ ...rest, name: benchmark_name, benchmark_type: type })),
+			...boards.map(({ id, name, total }) => ({
+				benchmark_id: id, name, category: "general", ascending_order: true,
+				benchmark_type: "numerical", link: capabilityMethodology, total_models: total,
+			})),
+		],
+		results: [
+			...results,
+			...boards.flatMap(({ rows }) => rows.map((row, occur_idx) => ({
+				...row, result_id: stableUuid("benchmark-result:" + row.result_key), occur_idx,
+			}))),
+		],
 		model_slugs: plan.filter((entry) => entry.match.source && dbIds.has(entry.model.model_id)).map((entry) => entry.model.model_id),
-		source_owners: Object.fromEntries(plan.flatMap((entry) => (entry.match.sources ?? []).map((source) => [source.id, entry.model.model_id]))),
+		source_owners: Object.fromEntries(owners),
 	};
 	const { error } = await db.rpc("publish_artificial_analysis_snapshot", { p_snapshot: snapshot });
 	if (error) throw error;
@@ -111,7 +128,7 @@ async function main() {
 	// pages. The snapshot function leaves source_id alone, so a new major version arrives untagged.
 	const tag = await registeredSource(db, ARTIFICIAL_ANALYSIS_SOURCE_ID);
 	if (tag.source_id) {
-		const { error: tagError } = await db.from("v2_benchmarks").update(tag).in("benchmark_id", activeBenchmarkIds).is("source_id", null);
+		const { error: tagError } = await db.from("v2_benchmarks").update(tag).in("benchmark_id", snapshot.benchmarks.map((board) => board.benchmark_id)).is("source_id", null);
 		if (tagError) throw tagError;
 	}
 

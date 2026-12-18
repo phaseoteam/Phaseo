@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { buildArtificialAnalysisExplorer } from "./artificialAnalysisExplorer";
+import { availableExplorerMetrics, buildArtificialAnalysisExplorer } from "./artificialAnalysisExplorer";
 import { buildArtificialAnalysisRanking } from "./artificialAnalysis";
 import type { BenchmarkPage } from "@/lib/fetchers/benchmarks/types";
 
@@ -35,4 +35,11 @@ it("rejects conflicting duplicate metrics and does not join unidentified legacy 
 	const cost = ranking("intelligence-index-cost", 20);
 	for (const entry of [...first.entries, ...cost.entries]) entry.configurations![0].other_info = "Intelligence Index v4.3.2";
 	expect(buildArtificialAnalysisExplorer([first, cost])).toHaveLength(2);
+});
+
+it("hides retired metrics while retaining historical zero scores", () => {
+	const current = [ranking("intelligence-index", 50), ranking("intelligence-index-cost", 0)];
+	expect(availableExplorerMetrics(buildArtificialAnalysisExplorer(current))).toEqual(["intelligence", "cost"]);
+	expect(availableExplorerMetrics(buildArtificialAnalysisExplorer([...current, ranking("coding-index", 0), ranking("agentic-index", 1)])))
+		.toEqual(["intelligence", "coding", "agentic", "cost"]);
 });

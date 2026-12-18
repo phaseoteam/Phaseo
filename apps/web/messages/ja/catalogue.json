@@ -2600,6 +2600,14 @@
 		"noMetricResults": "この指標の結果はまだありません。",
 		"allEvaluationResults": "すべての結果と評価の詳細",
 		"resultCount": "{count}件の結果",
+		"capabilityMetrics": {
+			"financeAndAccounting": "金融・会計",
+			"strategyAndOps": "戦略・業務運営",
+			"legal": "法務",
+			"healthcareAndMedical": "医療・ヘルスケア",
+			"engineering": "工学",
+			"economics": "経済学"
+		},
 		"benchmarkMetrics": {
 			"intelligence": "知能",
 			"coding": "コーディング",

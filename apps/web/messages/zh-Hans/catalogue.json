@@ -2600,6 +2600,14 @@
 		"noMetricResults": "此指标暂无结果。",
 		"allEvaluationResults": "所有结果和评估详情",
 		"resultCount": "{count} 个结果",
+		"capabilityMetrics": {
+			"financeAndAccounting": "金融与会计",
+			"strategyAndOps": "战略与运营",
+			"legal": "法律",
+			"healthcareAndMedical": "医疗健康",
+			"engineering": "工程",
+			"economics": "经济学"
+		},
 		"benchmarkMetrics": {
 			"intelligence": "智能",
 			"coding": "编程",
