@@ -1,0 +1,56 @@
+name: App nightlies
+on:
+  schedule:
+    - cron: "8,38 * * * *"
+  workflow_dispatch:
+    inputs:
+      app:
+        type: choice
+        options: [both, desktop, android]
+        default: both
+        description: Force a nightly from main
+  pull_request:
+    paths:
+      - .github/workflows/app-nightlies.yml
+      - .github/workflows/build-nightly.yml
+      - .github/scripts/nightly*.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node --test .github/scripts/nightly.test.mjs
+
+  preview:
+    needs: test
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [desktop, android]
+    uses: ./.github/workflows/build-nightly.yml
+    with:
+      app: ${{ matrix.app }}
+
+  release:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository_owner == 'phaseoteam' && vars.PAUSE_NIGHTLY != 'true'
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(inputs.app == 'android' && '["android"]' || inputs.app == 'desktop' && '["desktop"]' || '["desktop","android"]') }}
+    uses: ./.github/workflows/build-nightly.yml
+    with:
+      app: ${{ matrix.app }}
+    secrets:
+      android_key: ${{ secrets.ANDROID_NIGHTLY_SIGNING }}
+      supabase_url: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL }}
+      supabase_key: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}

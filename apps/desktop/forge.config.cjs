@@ -18,6 +18,10 @@ async function copyRuntimePackage(name, from, destination, copied = new Set()) {
 	for (const dependency of Object.keys(manifest.dependencies ?? {})) await copyRuntimePackage(dependency, source, destination, copied);
 }
 
+const nightly = process.env.APP_VARIANT === "nightly";
+const buildNumber = Number(process.env.GITHUB_RUN_NUMBER ?? 1);
+const iconName = nightly ? "icon-development" : "icon-production";
+
 /** @type {import('@electron-forge/shared-types').ForgeConfig} */
 module.exports = {
 	// node-pty ships N-API prebuilds for supported desktop platforms.
@@ -39,12 +43,12 @@ module.exports = {
 		},
 	},
 	packagerConfig: {
-		icon: path.join(__dirname, "assets", "icon-production"),
+		icon: path.join(__dirname, "assets", iconName),
 		prune: false,
 		asar: { unpack: "**/node_modules/{node-pty,@cursor/sdk-*}/**" },
-		appBundleId: "app.phaseo.desktop",
+		appBundleId: nightly ? "app.phaseo.desktop.nightly" : "app.phaseo.desktop",
 		appCategoryType: "public.app-category.developer-tools",
-		name: "Phaseo",
+		name: nightly ? "Phaseo Nightly" : "Phaseo",
 		ignore: [
 			/^\/node_modules(?:\/|$)/,
 			/^\/(?:release|scripts|src)(?:\/|$)/,
@@ -59,7 +63,12 @@ module.exports = {
 				manifestVariables: {
 					publisher: "CN=Phaseo",
 					publisherDisplayName: "Phaseo",
-					identityName: "Phaseo.Desktop",
+					identityName: nightly ? "Phaseo.Desktop.Nightly" : "Phaseo.Desktop",
+					...(nightly && {
+						packageIdentity: "Phaseo.Desktop.Nightly",
+						packageVersion: `1.${Math.floor(buildNumber / 65536)}.${buildNumber % 65536}.0`,
+						appDisplayName: "Phaseo Nightly",
+					}),
 				},
 			},
 		},
@@ -68,7 +77,7 @@ module.exports = {
 		{
 			name: "@electron-forge/maker-deb",
 			platforms: ["linux"],
-			config: { options: { maintainer: "Phaseo", homepage: "https://phaseo.app", categories: ["Development"], icon: path.join(__dirname, "assets", "icon-production.png") } },
+			config: { options: { ...(nightly && { name: "phaseo-nightly", bin: "Phaseo Nightly" }), maintainer: "Phaseo", homepage: "https://phaseo.app", categories: ["Development"], icon: path.join(__dirname, "assets", iconName + ".png") } },
 		},
 	],
 };

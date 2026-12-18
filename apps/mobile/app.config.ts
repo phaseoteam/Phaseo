@@ -45,6 +45,7 @@ const hasGoogleServices = fs.existsSync(path.resolve(__dirname, googleServicesFi
  * chat stand-in) are bundled only when `EXPO_PUBLIC_PERF_TOOLS=1`, so normal builds leave them out.
  * See "Load tests" in README.md.
  */
+const nightly = process.env.APP_VARIANT === "nightly";
 const perf = process.env.APP_VARIANT === "perf";
 if (perf !== (process.env.EXPO_PUBLIC_PERF_TOOLS === "1")) {
   throw new Error("Set APP_VARIANT=perf and EXPO_PUBLIC_PERF_TOOLS=1 together for the perf build, and neither for a normal build.");
@@ -101,7 +102,9 @@ const build = buildInfo();
  * Android installs only replace a build with the same or a higher versionCode. android/ is generated, so prebuild
  * again after committing for the number to move on (see "Build number" in README.md).
  */
-const buildNumber = build.buildNumber ?? expo.android?.versionCode ?? 1;
+const buildNumber = nightly && process.env.GITHUB_RUN_NUMBER
+  ? Number(process.env.GITHUB_RUN_NUMBER)
+  : build.buildNumber ?? expo.android?.versionCode ?? 1;
 const base: ExpoConfig = withNativeMath({
   ...expo,
   ios: {
@@ -111,7 +114,7 @@ const base: ExpoConfig = withNativeMath({
   android: {
     ...expo.android,
     versionCode: buildNumber,
-    ...(hasGoogleServices && !perf ? { googleServicesFile } : {}),
+    ...(hasGoogleServices && !perf && !nightly ? { googleServicesFile } : {}),
   },
   extra: {
     ...expo.extra,
@@ -132,4 +135,16 @@ export default perf
     ios: { ...base.ios, bundleIdentifier: "app.phaseo.client.perf" },
     android: { ...base.android, package: "app.phaseo.client.perf" },
   })
-  : withCleartextTraffic(base);
+  : nightly
+    ? withCleartextTraffic({
+      ...base,
+      name: "Phaseo Nightly",
+      scheme: "phaseo-nightly",
+      version: process.env.NIGHTLY_VERSION ?? base.version,
+      android: {
+        ...base.android,
+        package: "app.phaseo.client.nightly",
+        adaptiveIcon: { ...base.android?.adaptiveIcon, backgroundColor: "#a5b4fc" },
+      },
+    })
+    : withCleartextTraffic(base);

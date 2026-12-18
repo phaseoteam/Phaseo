@@ -1668,7 +1668,8 @@ ipcMain.handle("desktop:open-external", async (event, url: unknown) => {
 	return true;
 });
 
-app.setAppUserModelId(developmentUrl ? "app.phaseo.desktop.dev" : "app.phaseo.desktop");
+const desktopId = app.getName() === "Phaseo Nightly" ? "app.phaseo.desktop.nightly" : "app.phaseo.desktop";
+app.setAppUserModelId(developmentUrl ? "app.phaseo.desktop.dev" : desktopId);
 const primaryInstance = app.requestSingleInstanceLock();
 if (!primaryInstance) app.quit();
 // Opening Phaseo again brings the app window forward, not a popped-out chat's.
