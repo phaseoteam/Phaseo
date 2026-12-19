@@ -91,11 +91,18 @@ jobs:
             macOS) formats="dmg zip" ;;
             Linux) formats="deb" ;;
           esac
+          arch=$(echo "$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]')
           for ext in $formats; do
             file=$(find out/make -type f -name "*.$ext" -print -quit)
             test -s "$file"
-            cp "$file" "../../artifacts/Phaseo-Nightly-$NIGHTLY_VERSION-$RUNNER_OS-$RUNNER_ARCH.$ext"
+            cp "$file" "../../artifacts/Phaseo-Nightly-$RUNNER_OS-$arch.$ext"
           done
+      - name: Build and test the Windows setup executable
+        if: inputs.app == 'desktop' && runner.os == 'Windows'
+        shell: pwsh
+        env:
+          HOSTED_RUNNER: ${{ runner.environment }}
+        run: ./apps/desktop/scripts/build-nightly-installer.ps1
       - if: inputs.app == 'android'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
@@ -152,7 +159,6 @@ jobs:
         if: inputs.app == 'android'
         env:
           SIGNING: ${{ secrets.android_key }}
-          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           umask 077
           key="$RUNNER_TEMP/nightly.p12"
@@ -160,7 +166,7 @@ jobs:
           jq -er .keystore <<< "$SIGNING" | base64 -d > "$key"
           export STORE_PASS="$(jq -er .password <<< "$SIGNING")"
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          apk="artifacts/Phaseo-Nightly-$VERSION.apk"
+          apk="artifacts/Phaseo-Nightly-Android.apk"
           "$signer" sign --ks "$key" --ks-pass env:STORE_PASS --v4-signing-enabled false --out "$apk" artifacts/preview.apk
           "$signer" verify "$apk"
           rm artifacts/preview.apk
@@ -174,7 +180,7 @@ jobs:
           sha256sum * > SHA256SUMS
           notes="Experimental build from $GITHUB_SHA. Install separately from stable Phaseo."
           if [[ "$APP" == desktop ]]; then
-            notes+=" Desktop builds are unsigned. Use the ZIP on Windows. The MSIX requires signing before installation."
+            notes+=" Desktop builds are unsigned. On Windows, run Phaseo-Nightly-Windows-x64-Setup.exe or extract the portable ZIP. The MSIX requires signing before installation."
           else
             notes+=" Enable notifications separately in Phaseo Nightly. Rules are shared across installations."
           fi

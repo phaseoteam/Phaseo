@@ -6,7 +6,7 @@ In Actions, choose **App nightlies > Run workflow** on main to force desktop, An
 
 Find builds under GitHub Releases by the `desktop-v` or `android-v` prefix and `-nightly.YYYYMMDD.RUN` suffix. Each prerelease includes SHA256SUMS. Nightlies install separately from stable. They do not update automatically.
 
-- Windows x64 ships a ZIP and MSIX. Use the ZIP for unsigned builds. The MSIX requires signing before normal installation.
+- Windows x64 ships a per-user installer (Phaseo-Nightly-Windows-x64-Setup.exe), portable ZIP and MSIX. The installer adds a Start menu shortcut and supports removal in Windows Settings. Run a newer installer to update. Windows may warn that the publisher is unknown. The MSIX requires signing before normal installation.
 - macOS Apple silicon ships an unsigned DMG and ZIP. Gatekeeper may block them.
 - Linux x64 ships a Debian package.
 - Android ships a standalone APK for arm64 and x86_64. Install the signed release APK for updates. CI preview APKs use a debug key and must be uninstalled before switching. Firebase and Expo have separate Android app registrations for `app.phaseo.client.nightly` and `app.phaseo.client` using the same FCM project. Enable notifications in each installation independently. Rules and quiet hours apply to the account.
