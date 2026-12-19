@@ -948,8 +948,9 @@ function ModelCardImpl({
 			setCopied(false);
 		}
 	};
+	// Keep the creator hue, but lift dark marks above the dark card background on hover.
 	const rowStyle: CSSProperties & Record<string, string | undefined> = {
-		"--provider-accent": model.organisation_colour ?? undefined,
+		"--creator-accent": model.organisation_colour ?? undefined,
 	};
 	const handleRowClick = (event: MouseEvent<HTMLDivElement>) => {
 		const target = event.target;
@@ -1078,7 +1079,7 @@ function ModelCardImpl({
 								className={cn(
 									"h-4 w-4 text-muted-foreground transition-colors",
 									model.organisation_colour
-										? "group-hover:text-[var(--provider-accent)]"
+										? "group-hover:text-[var(--creator-accent)] dark:group-hover:text-[color:oklch(from_var(--creator-accent)_max(l,0.65)_c_h)]"
 										: "group-hover:text-primary",
 								)}
 							/>
