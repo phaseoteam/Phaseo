@@ -161,7 +161,8 @@ const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const preloadPath = path.join(currentDirectory, "../preload/index.cjs");
 const rendererPath = path.join(currentDirectory, "../renderer/index.html");
 const developmentUrl = app.isPackaged ? undefined : process.env.PHASEO_DESKTOP_DEV_URL;
-const applicationIcon = path.join(app.getAppPath(), "assets", `icon-${developmentUrl ? "development" : "production"}.png`);
+const nightly = app.isPackaged && app.getName() === "Phaseo Nightly";
+const applicationIcon = path.join(app.getAppPath(), "assets", `icon-${developmentUrl || nightly ? "development" : "production"}.png`);
 const updateFeedUrl = resolveUpdateFeedUrl(app.isPackaged, process.env);
 let workspaceRuntime: WorkspaceRuntime;
 let appAnalytics: ReturnType<typeof createDesktopAnalytics> | undefined;
@@ -1668,7 +1669,8 @@ ipcMain.handle("desktop:open-external", async (event, url: unknown) => {
 	return true;
 });
 
-app.setAppUserModelId(developmentUrl ? "app.phaseo.desktop.dev" : "app.phaseo.desktop");
+const desktopId = nightly ? "app.phaseo.desktop.nightly" : "app.phaseo.desktop";
+app.setAppUserModelId(developmentUrl ? "app.phaseo.desktop.dev" : desktopId);
 const primaryInstance = app.requestSingleInstanceLock();
 if (!primaryInstance) app.quit();
 // Opening Phaseo again brings the app window forward, not a popped-out chat's.
