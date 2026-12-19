@@ -11,19 +11,22 @@ const git = (...args) => run("git", args);
 function plain(value) {
   return value.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/[*_]{2}/g, "").replace(/\s+/g, " ").trim()
-    .replace(/&/g, "&amp;").replace(/@/g, "&#64;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/[\\[\]*_|\x60]/g, "\\$&");
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/[\\[\]*_|\x60]/g, "\\$&")
+    .replace(/:(?=\/\/)/g, "\\:").replace(/\bwww\./gi, "www\\.")
+    // GitHub links references after Markdown unescaping. Break the token, not its appearance.
+    .replace(/@|#(?=\d)/g, "$&\u200b");
 }
 
 export function change(app, pr, files) {
   const pkg = app === "desktop" ? "@phaseo/desktop" : "@phaseo/mobile";
   const notes = [];
-  let bump;
+  const bumps = new Set();
   for (const file of files) {
     const parts = file.split(/^---\s*$/m);
     const match = parts[1]?.match(new RegExp("^\\s*[\"']?" + pkg + "[\"']?\\s*:\\s*(major|minor|patch)\\b", "m"));
     if (!match) continue;
-    bump = match[1];
+    bumps.add(match[1]);
     notes.push(...parts.slice(2).join("\n").trim().split(/\n\s*(?:[-*] |\n)/));
   }
   const body = (pr.body ?? "").replace(/<!--[\s\S]*?-->/g, "");
@@ -34,11 +37,14 @@ export function change(app, pr, files) {
   const lines = notes.length ? notes : [bullet || title];
   const text = lines.map(line => plain(line.replace(/^\s*[-*]\s+/, ""))).filter(Boolean).join(" ") || plain(title);
   const type = pr.title.match(conventional);
-  const label = sections.find(name => pr.labels?.nodes.some(l => l.name.toLowerCase() === name.toLowerCase()));
-  const category = bump === "major" || type?.[2] || /^BREAKING CHANGE:/m.test(body) ? "Breaking changes" :
+  const labels = new Set(pr.labels?.nodes.map(l => l.name.toLowerCase()));
+  const label = sections.find(name => labels.has(name.toLowerCase()));
+  const breaking = bumps.has("major") || type?.[2] || labels.has("impact: breaking") ||
+    /^BREAKING CHANGE:|^\s*-\s*\[x\]\s*Breaking change\b/im.test(body);
+  const category = breaking ? "Breaking changes" :
     label ?? ({ feat: "New features", fix: "Bug fixes", perf: "Performance", docs: "Documentation",
       security: "Security", design: "Design", style: "Design" })[type?.[1].toLowerCase()] ??
-    (bump === "minor" || /- \[x\] New feature/i.test(body) ? "New features" :
+    (bumps.has("minor") || /- \[x\] New feature/i.test(body) ? "New features" :
       /- \[x\] Bug fix/i.test(body) ? "Bug fixes" : "Improvements");
   const brief = text.length > 480 ? text.slice(0, 477).replace(/\s+\S*$/, "") + "..." : text;
   return { category, text: brief.replace(/^[a-z]/, letter => letter.toUpperCase()) };

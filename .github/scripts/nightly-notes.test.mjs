@@ -36,6 +36,27 @@ test("uses only matching Changesets then scoped PR bullets then titles", () => {
   assert.doesNotMatch(untrusted.text, /@group|<img|evil\.invalid/);
 });
 
+test("keeps URLs, mentions and issue references in prose out of GitHub autolinks", () => {
+  const { text } = change("desktop", { title: "fix: visit https://example.org www.example.org #123 team/repo#42 @person" }, []);
+  assert.equal(text, "Visit https\\://example.org www\\.example.org #\u200b123 team/repo#\u200b42 @\u200bperson");
+});
+
+test("the strongest app-specific bump survives either Changeset order", () => {
+  const file = bump => '---\n"@phaseo/desktop": ' + bump + '\n---\nChange storage.';
+  for (const [bump, expected] of [["major", "Breaking changes"], ["minor", "New features"]]) {
+    const files = [file(bump), file("patch")];
+    for (const order of [files, [...files].reverse()]) {
+      assert.equal(change("desktop", { title: "Update storage" }, order).category, expected);
+    }
+  }
+});
+
+test("a checked template box or impact label takes precedence over a feature title", () => {
+  assert.equal(change("desktop", { ...pr, body: "- [X] Breaking change" }, []).category, "Breaking changes");
+  assert.equal(change("desktop", { ...pr, labels: { nodes: [{ name: "Impact: Breaking" }] } }, []).category, "Breaking changes");
+  assert.equal(change("desktop", { ...pr, body: "- [ ] Breaking change" }, []).category, "New features");
+});
+
 test("credits each GitHub identity once, excluding automation and unlinked emails", () => {
   const authors = ["alex", "lee", "dependabot", "claude", "ci[bot]"].map(login => ({ user: { login } }));
   assert.deepEqual(contributors(pr, [...authors, { user: null }]), ["alex", "lee"]);
