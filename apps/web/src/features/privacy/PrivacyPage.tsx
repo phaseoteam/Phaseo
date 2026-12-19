@@ -27,12 +27,13 @@ export function PrivacyPage() {
 	const lastUpdatedDate = new Intl.DateTimeFormat(locale, {
 		dateStyle: "long",
 		timeZone: "UTC",
-	}).format(new Date("2026-11-16T00:00:00Z"));
+	}).format(new Date("2026-12-09T00:00:00Z"));
 	const appliesItems = t.raw("privacyBody.appliesItems") as string[];
 	const dataItems = t.raw("privacyBody.dataItems") as Array<{ label: string; text: string }>;
 	const gatewayStorageItems = t.raw("privacyBody.gatewayStorageItems") as string[];
 	const telemetryItems = t.raw("privacyBody.telemetryItems") as Array<{ label: string; text: string }>;
 	const assistantItems = t.raw("privacyBody.assistantItems") as string[];
+	const desktopExtensionItems = t.raw("privacyBody.desktopExtensionItems") as string[];
 	const cookieItems = t.raw("privacyBody.cookieItems") as Array<{ label: string; text: string }>;
 	const legalBasesItems = t.raw("privacyBody.legalBasesItems") as Array<{ label: string; text: string; basis: string }>;
 	const sharingItems = t.raw("privacyBody.sharingItems") as Array<{ label: string; text: string }>;
@@ -175,6 +176,18 @@ export function PrivacyPage() {
 						),
 					})}
 				</p>
+
+				<h3 id="privacy-desktop-extension" className="mt-4 text-lg font-semibold text-foreground/80">
+					{t("privacyHeadings.desktopExtension")}
+				</h3>
+				<p className="mt-1 text-foreground/80">{t("privacyBody.desktopExtensionIntro")}</p>
+				<ul className="mt-2 list-disc space-y-1 pl-5 text-foreground/80">
+					{desktopExtensionItems.map((item) => (
+						<li key={item}>{item}</li>
+					))}
+				</ul>
+				<p className="mt-2 text-foreground/80">{t("privacyBody.desktopExtensionModels")}</p>
+				<p className="mt-2 text-foreground/80">{t("privacyBody.desktopExtensionUse")}</p>
 			</section>
 
 			<section aria-labelledby="privacy-how-we-use">

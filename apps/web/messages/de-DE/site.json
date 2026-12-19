@@ -2217,7 +2217,8 @@
 			"thirdParties": "10. Websites und Dienste Dritter",
 			"changes": "11. Änderungen dieser Datenschutzerklärung",
 			"contact": "12. Kontakt und Beschwerden",
-			"advertising": "2.7 Werbung"
+			"advertising": "2.7 Werbung",
+			"desktopExtension": "2.8 Phaseo Desktop und die Browsererweiterung"
 		},
 		"termsHeadings": {
 			"serviceOverview": "1. Überblick über den Dienst",
@@ -2255,6 +2256,7 @@
 				"ein Phaseo-Konto erstellst und nutzt;",
 				"Phaseo Gateway verwendest, um Anfragen an Modellanbieter von Drittanbietern weiterzuleiten;",
 				"Phaseo mit ChatGPT, Codex oder einem anderen MCP-kompatiblen Client verbindest;",
+				"Phaseo Desktop oder die Phaseo-Browsererweiterung nutzt;",
 				"per E-Mail, über Supportkanäle oder auf anderem Weg mit uns kommunizierst."
 			],
 			"providerRoles": "Modellanbieter von Drittanbietern haben eigene Datenschutz- und Datenverarbeitungspraktiken. Wird ein Anbieter mit von Phaseo verwalteten Zugangsdaten genutzt, soll er bei der Inferenz als unser Unterauftragsverarbeiter handeln, sofern der geltende Vertrag diese Rolle vorsieht. Bei Nutzung mit deinen Zugangsdaten oder auf Grundlage einer direkten Vereinbarung ist er normalerweise ein vom Kunden bestimmter Empfänger oder dein Auftragsverarbeiter. Ein Anbieter kann außerdem eigenständig Verantwortlicher sein, wenn er Daten für eigene Zwecke verarbeitet, etwa zum Modelltraining, soweit seine Bedingungen dies erlauben. Unsere aktuelle Prüfung dieser Rollen ist in der Unterauftragsverarbeiterliste von Phaseo veröffentlicht.",
@@ -2484,7 +2486,16 @@
 			"advertisingIntro": "Einige Phaseo-Websites, einschließlich Websites auf Subdomains von phaseo.app, zeigen Anzeigen, die von Google AdSense ausgeliefert werden. Im Gateway, in der API und in deinem Konto-Dashboard zeigen wir keine Anzeigen, und wir nutzen deine Prompts, Outputs oder Kontodaten nicht für die Ausrichtung von Anzeigen.",
 			"advertisingDetails": "Drittanbieter, einschließlich Google, verwenden Cookies, um Anzeigen auf Grundlage deiner früheren Besuche auf unseren Websites oder anderen Websites auszuliefern. Durch die Verwendung von Werbe-Cookies können Google und seine Partner dir Anzeigen auf Grundlage deiner Besuche auf unseren Websites und/oder anderen Websites im Internet präsentieren.",
 			"advertisingConsent": "Wenn du dich im Vereinigten Königreich, im EWR oder in der Schweiz befindest, bitten wir dich über eine Einwilligungsmeldung um deine Zustimmung, bevor Werbe-Cookies zur Personalisierung von Anzeigen verwendet werden. Wenn du nicht einwilligst, kann Google weiterhin nicht personalisierte Anzeigen zeigen, die Cookies oder ähnliche Technologien nur für Zwecke wie Frequency Capping, aggregierte Berichte und Betrugsprävention verwenden. Du kannst deine Auswahl jederzeit über den Link zur Einwilligungsmeldung auf diesen Seiten ändern.",
-			"advertisingOptOut": "Du kannst personalisierte Werbung in den <adsSettings>Google-Anzeigeneinstellungen</adsSettings> deaktivieren oder der Verwendung von Cookies für personalisierte Werbung durch einige Drittanbieter unter <aboutAds>aboutads.info</aboutAds> oder <yourChoices>youronlinechoices.eu</yourChoices> widersprechen. Wie Google diese Daten verwendet, erklärt Google unter <partnerSites>Wie Google Daten von Websites oder Apps verwendet, die Google-Dienste nutzen</partnerSites>."
+			"advertisingOptOut": "Du kannst personalisierte Werbung in den <adsSettings>Google-Anzeigeneinstellungen</adsSettings> deaktivieren oder der Verwendung von Cookies für personalisierte Werbung durch einige Drittanbieter unter <aboutAds>aboutads.info</aboutAds> oder <yourChoices>youronlinechoices.eu</yourChoices> widersprechen. Wie Google diese Daten verwendet, erklärt Google unter <partnerSites>Wie Google Daten von Websites oder Apps verwendet, die Google-Dienste nutzen</partnerSites>.",
+			"desktopExtensionIntro": "Phaseo Desktop ist eine App, mit der du auf deinem Computer mit KI-Agenten arbeitest. Mit der optionalen Browsererweiterung für Chrome, Edge und Brave können diese Agenten deinen Browser nutzen, angemeldet als du. Die Erweiterung:",
+			"desktopExtensionItems": [
+				"handelt nur in Tabs, die ein Agent geöffnet hat, und in Tabs, die du ihr über die Schaltfläche in der Symbolleiste überlässt, und liest nie deine anderen Tabs;",
+				"liest in diesen Tabs Seiteninhalte wie Text, Links und Formularfelder und führt die Klicks, Eingaben und Navigation aus, um die der Agent bittet. Die Seitenabbilder, die Phaseo erstellt, lassen die Werte von Passwortfeldern weg, und Teile von Seitenadressen, die wie Geheimnisse aussehen, maskiert Phaseo;",
+				"sendet, was sie liest, nur an Phaseo Desktop auf demselben Computer, über eine lokale Verbindung (127.0.0.1), die ein Schlüssel aus einem einmaligen Kopplungscode schützt. Die Erweiterung selbst sendet nichts an die Server von Phaseo oder an Dritte und enthält keinen Analyse- oder Werbecode;",
+				"speichert den Kopplungsschlüssel und ihre Liste der Agenten-Tabs und überlassenen Tabs im Erweiterungsspeicher deines Browsers. Wenn du die Erweiterung entfernst, werden sie gelöscht."
+			],
+			"desktopExtensionModels": "Seiteninhalte, die ein Agent liest, werden Teil des jeweiligen Chats. Phaseo Desktop sendet den Chat an das KI-Modell oder den Coding-Agenten, den du dafür gewählt hast: über das Phaseo Gateway, wie in Abschnitt 2.2 beschrieben, oder direkt an einen Anbieter oder ein Tool, das du verbunden hast, gemäß dessen eigenen Bedingungen.",
+			"desktopExtensionUse": "Daten, die die Erweiterung verarbeitet, verwenden wir nur, um auszuführen, worum du den Agenten bittest. Wir verkaufen sie nicht und nutzen sie weder für Werbung noch zur Beurteilung der Kreditwürdigkeit oder für die Kreditvergabe."
 		},
 		"termsBody": {
 			"operator": "Der Dienst wird von <person>Daniel Butler</person> unter dem Namen <brand>Phaseo</brand> betrieben („Phaseo“, „wir“, „uns“ oder „unser“).",
