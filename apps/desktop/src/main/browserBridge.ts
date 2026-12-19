@@ -18,7 +18,11 @@ export const extensionId = "hakpcacofdnnhhfjnlggfagnfijleend";
  * The extension's ids: the one its manifest key gives (loaded unpacked from the app) and, once published, the stores'
  * (a store gives an extension its own id and drops the key). Only these origins may connect.
  */
-export const extensionIds: readonly string[] = [extensionId];
+export const extensionIds: readonly string[] = [
+	extensionId,
+	// Edge Add-ons (Partner Center product 4bb2056c-9cd5-4aeb-a72f-c24eb8814159).
+	"ojegiifhmpflgdoedgoggbkdimlpnmkp",
+];
 export const bridgePorts = [47819, 47820, 47821, 47822, 47823] as const;
 export const pairingLifetimeMs = 10 * 60_000;
 const codeAlphabet = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
