@@ -84,3 +84,12 @@ test("renders a linked comparison, contributor credits and no empty categories",
   assert.match(empty, /First Phaseo Desktop nightly/);
   assert.doesNotMatch(empty, /compare\/|## Contributors/);
 });
+
+test("template comments cannot supply metadata or join Markdown fragments", () => {
+  const body = "## What changed\n<!--\n- Desktop: Example\n- [x] Breaking change\n-->\n" +
+    "- Desk<!-- hidden -->top: Ignore\n- Desktop: Show <<!-- hidden -->!-- details\n" +
+    "<!-- unfinished\n- [x] Breaking change";
+  assert.deepEqual(change("desktop", { title: "feat: fallback", body }, []), {
+    category: "New features", text: "Show &lt; !-- details",
+  });
+});

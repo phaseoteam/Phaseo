@@ -29,7 +29,8 @@ export function change(app, pr, files) {
     bumps.add(match[1]);
     notes.push(...parts.slice(2).join("\n").trim().split(/\n\s*(?:[-*] |\n)/));
   }
-  const body = (pr.body ?? "").replace(/<!--[\s\S]*?-->/g, "");
+  // Hide template examples without joining fragments across a comment.
+  const body = (pr.body ?? "").replace(/<!--[\s\S]*?(?:-->|$)/g, " ");
   const summary = body.split(/^## What changed\s*$/im)[1]?.split(/^## /m)[0];
   const audience = app === "desktop" ? "Desktop" : "(?:Android|Mobile)";
   const bullet = summary?.match(new RegExp("^[-*] " + audience + ":\\s*(.+)$", "im"))?.[1];
