@@ -13,6 +13,10 @@ export const inputs = {
   android: [...shared, "apps/mobile/"],
 };
 
+export function parseReleasePages(output) {
+  return output.split("\n").filter(line => line.trim()).flatMap(line => JSON.parse(line));
+}
+
 export function previousRelease(app, releases) {
   return releases.filter(r => r.prerelease && !r.draft && r.tag_name.startsWith(app + "-v") && r.tag_name.includes("-nightly."))
     .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0];
@@ -31,8 +35,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const app = process.argv[2];
   const env = process.env;
   const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
-  const releases = run("gh", ["api", "--paginate", "repos/{owner}/{repo}/releases?per_page=100",
-    "--jq", "map({tag_name,published_at,prerelease,draft}) | @json"]).split("\n").flatMap(line => JSON.parse(line));
+  const releases = parseReleasePages(run("gh", ["api", "--paginate", "repos/{owner}/{repo}/releases?per_page=100",
+    "--jq", "map({tag_name,published_at,prerelease,draft}) | @json"]));
   const previous = previousRelease(app, releases)?.tag_name ?? "";
   const reason = env.GITHUB_EVENT_NAME !== "schedule" ? "manual or test" : decide(app, releases,
     Date.now(), tag => run("git", ["diff", "--no-renames", "--name-only", "-z", "refs/tags/" + tag, "HEAD", "--"]).split("\0"));

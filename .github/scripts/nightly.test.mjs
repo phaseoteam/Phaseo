@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { decide } from "./nightly.mjs";
+import { decide, parseReleasePages } from "./nightly.mjs";
+
+test("parses paginated gh output with blank lines and a final newline", () => {
+  const pages = '[{"tag_name":"first"}]\r\n  \n[{"tag_name":"second"}]\n';
+  assert.deepEqual(parseReleasePages(pages), [{ tag_name: "first" }, { tag_name: "second" }]);
+  assert.deepEqual(parseReleasePages("[]\n"), []);
+  assert.throws(() => parseReleasePages("[broken\n"), SyntaxError);
+});
 
 const published = Date.parse("2026-12-18T08:00:00Z");
 const due = published + 6 * 3600_000;
