@@ -9,7 +9,7 @@ const shared = [
   ".github/scripts/nightly.mjs",
 ];
 const inputs = {
-  desktop: [...shared, "apps/desktop/", "packages/shared/ui/", "packages/sdk/agent-sdk-ts/", "packages/sdk/sdk-ts/"],
+  desktop: [...shared, "apps/desktop/", "apps/web/public/logos/", "apps/web/src/lib/og/assets/", "packages/shared/ui/", "packages/sdk/agent-sdk-ts/", "packages/sdk/sdk-ts/"],
   android: [...shared, "apps/mobile/"],
 };
 

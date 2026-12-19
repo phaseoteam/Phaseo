@@ -26,6 +26,9 @@ test("skip unrelated changes and rebuild consumers of shared inputs", () => {
     const last = { ...release, tag_name: release.tag_name.replace("desktop", app) };
     const check = (...paths) => decide(app, [last], due, () => paths);
     assert.equal(check("apps/web/index.ts", "apps/desktop/README.md", "supabase/migrations/test.sql"), "unchanged");
+    for (const asset of ["apps/web/public/logos/codex.svg", "apps/web/src/lib/og/assets/Montserrat-Regular.ttf"]) {
+      assert.equal(check(asset), app === "desktop" ? "changes" : "unchanged");
+    }
     assert.equal(check("packages/shared/phone-protocol/src/direct.ts"), "changes");
     assert.equal(check("apps/mobile/app.json"), app === "android" ? "changes" : "unchanged");
     assert.equal(check("packages/sdk/agent-sdk-ts/src/index.ts"), app === "desktop" ? "changes" : "unchanged");
