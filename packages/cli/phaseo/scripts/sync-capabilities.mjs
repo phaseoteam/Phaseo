@@ -19,3 +19,13 @@ export const CLI_VERSION = ${JSON.stringify(packageJson.version)};
 await mkdir(path.dirname(targetPath), { recursive: true });
 await writeFile(targetPath, output, "utf8");
 await writeFile(metaTargetPath, metaOutput, "utf8");
+
+const wordmark = await readFile(path.resolve(__dirname, "../../../../apps/web/public/wordmark_light.svg"), "utf8");
+const paths = Array.from(wordmark.matchAll(/<path d="([^"]+)"/g), ([, d]) => d);
+if (!paths.length) throw new Error("Missing Phaseo wordmark paths");
+await writeFile(
+	path.resolve(__dirname, "../src/generated/wordmark.ts"),
+	`// Generated from apps/web/public/wordmark_light.svg
+export const wordmarkPaths = ${JSON.stringify(paths, null, "\t")};
+`,
+);
