@@ -21,6 +21,8 @@ jobs:
   plan:
     permissions:
       contents: read
+      pull-requests: read
+      issues: read
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.plan.outputs.build }}
@@ -42,6 +44,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APP: ${{ inputs.app }}
         run: node .github/scripts/nightly.mjs "$APP"
+      - name: Prepare release notes from merged changes
+        if: steps.plan.outputs.build == 'true'
+        env:
+          APP: ${{ inputs.app }}
+          PREVIOUS: ${{ steps.plan.outputs.previous }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node .github/scripts/nightly-notes.mjs > changes.md
+          cat changes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.plan.outputs.build == 'true'
+        with:
+          name: release-notes-${{ inputs.app }}
+          path: changes.md
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
 
   build:
     permissions:
@@ -125,6 +144,12 @@ jobs:
           ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --max-workers=2
           mkdir -p ../../../artifacts
           cp app/build/outputs/apk/release/app-release.apk ../../../artifacts/preview.apk
+      # Both apps build on Linux. Keep one copy with the binaries for publish retries.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: runner.os == 'Linux'
+        with:
+          name: release-notes-${{ inputs.app }}
+          path: artifacts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: nightly-${{ inputs.app }}-${{ runner.os }}
@@ -155,6 +180,11 @@ jobs:
           pattern: nightly-${{ inputs.app }}-*
           merge-multiple: true
           path: artifacts
+      - name: Separate release notes from downloadable files
+        run: |
+          test -s artifacts/changes.md
+          mkdir -p notes
+          mv artifacts/changes.md notes/changes.md
       - name: Sign APK with persistent nightly key
         if: inputs.app == 'android'
         env:
@@ -178,10 +208,39 @@ jobs:
         run: |
           cd artifacts
           sha256sum * > SHA256SUMS
-          notes="Experimental build from $GITHUB_SHA. Install separately from stable Phaseo."
-          if [[ "$APP" == desktop ]]; then
-            notes+=" Desktop builds are unsigned. On Windows, run Phaseo-Nightly-Windows-x64-Setup.exe or extract the portable ZIP. The MSIX requires signing before installation."
-          else
-            notes+=" Enable notifications separately in Phaseo Nightly. Rules are shared across installations."
-          fi
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Phaseo $TAG" --notes "$notes" ./*
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"
+          product=Android
+          if [[ "$APP" == desktop ]]; then product=Desktop; fi
+          {
+            echo "Experimental build from [${GITHUB_SHA:0:7}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA). Installs alongside stable Phaseo."
+            echo
+            echo "## Downloads"
+            echo
+            echo "| Platform | Download | Size |"
+            echo "| --- | --- | ---: |"
+            for file in Phaseo-Nightly-*; do
+              case "$file" in
+                *Windows*-Setup.exe) platform="Windows x64"; label="Installer (.exe)" ;;
+                *Windows*.zip) platform="Windows x64"; label="Portable ZIP" ;;
+                *Windows*.msix) platform="Windows x64"; label="MSIX (requires signing)" ;;
+                *macOS-arm64.dmg) platform="macOS Apple silicon"; label="Disk image (.dmg)" ;;
+                *macOS-arm64.zip) platform="macOS Apple silicon"; label="ZIP" ;;
+                *Linux-x64.deb) platform="Linux x64"; label="Debian package" ;;
+                *Android.apk) platform="Android"; label="Install APK" ;;
+                *) echo "Unexpected release asset $file" >&2; exit 1 ;;
+              esac
+              size=$(wc -c < "$file" | awk '{printf "%.1f MiB", $1 / 1048576}')
+              echo "| $platform | [$label]($url/$file) | $size |"
+            done
+            echo
+            echo "[SHA-256 checksums]($url/SHA256SUMS)"
+            echo
+            if [[ "$APP" == desktop ]]; then
+              echo "Desktop builds are unsigned. Windows and macOS may warn about the publisher."
+            else
+              echo "Enable notifications separately in Phaseo Nightly. Rules are shared across installations."
+            fi
+            echo
+            cat ../notes/changes.md
+          } > ../notes/release.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Phaseo $product ${TAG#*-}" --notes-file ../notes/release.md ./*

@@ -17,6 +17,8 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
+  issues: read
 
 jobs:
   test:
@@ -25,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: node --test .github/scripts/nightly.test.mjs
+      - run: node --test .github/scripts/nightly*.test.mjs
 
   preview:
     needs: test
@@ -43,6 +45,8 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository_owner == 'phaseoteam' && vars.PAUSE_NIGHTLY != 'true'
     permissions:
       contents: write
+      pull-requests: read
+      issues: read
     strategy:
       fail-fast: false
       matrix:

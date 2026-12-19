@@ -15,4 +15,14 @@ Before Android distribution, allow exactly `phaseo-nightly://auth/callback` alon
 
 The Android build uses the existing public Supabase URL and anonymous key. Only the publishing job reads `ANDROID_NIGHTLY_SIGNING`, a JSON object with a `keystore` (base64 PKCS12 with a single private key) and `password` (same for store and key). Keep the original key backed up. Replacing it would prevent in-place updates. Never commit the signing material.
 
-Run `node --test .github/scripts/nightly.test.mjs` to check the scheduling policy.
+## Release notes
+
+Each planning job previews merged changes in its Actions summary. A PR preview uses the base commit so unpublished work stays out. The publisher adds download links, sizes and checksums from the final files, including the signed APK.
+
+The comparison starts at the previous published nightly for that app. A first release shows up to 15 recent changes. Later releases show up to 60, with a link to the full comparison. Changes to shared app components appear in both products. Lockfile and SDK-only changes can trigger builds without filling the notes with unrelated updates.
+
+For each merged change, the generator prefers a new Changeset for `@phaseo/desktop` or `@phaseo/mobile`. Without one, use a bullet under **What changed** starting with `- Desktop:` or `- Android:` for a product-specific summary. Otherwise the PR title or commit subject is used. Conventional commit prefixes, Changeset bumps, PR checkboxes and category labels determine headings. Use the label `Known issues` for an outstanding limitation.
+
+GitHub provides linked PRs, closing issues, authors and commit co-authors. The first contribution badge marks the author's first merged PR in the repository. If history cannot be verified, the generator omits the badge.
+
+Run `node --test .github/scripts/nightly*.test.mjs` to check the scheduling and notes policies.
