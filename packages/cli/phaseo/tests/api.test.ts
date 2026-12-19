@@ -272,16 +272,18 @@ test("ignores callback hits until an authorization code is present", () => {
 	});
 });
 
-test("renders branded callback states without external assets", () => {
-	const success = renderCallbackPage("success");
-	assert.doesNotMatch(success, /Authorization received/i);
-	assert.match(success, /Return to your terminal/);
-	assert.match(success, /Secure local callback from Phaseo CLI/);
-	assert.match(success, /<svg viewBox="0 0 64 64"/);
-	assert.doesNotMatch(success, /https?:\/\//);
-
-	assert.match(renderCallbackPage("pending"), /Waiting for authorization/);
-	assert.match(renderCallbackPage("error"), /Authorization not completed/);
+test("renders self-contained CLI approval pages without claiming token exchange succeeded", () => {
+	for (const state of ["success", "pending", "cancelled", "error"] as const) {
+		const page = renderCallbackPage(state);
+		assert.match(page, /aria-label="Phaseo"/);
+		assert.match(page, /data:font\/woff2;base64,d09GMg/);
+		assert.doesNotMatch(page, /https?:\/\/|<script|<form|<link/i);
+	}
+	assert.match(renderCallbackPage("success"), /Sign-in approved/);
+	assert.match(renderCallbackPage("success"), /return to your terminal/);
+	assert.match(renderCallbackPage("pending"), /Waiting for approval/);
+	assert.match(renderCallbackPage("cancelled"), /Sign-in cancelled/);
+	assert.match(renderCallbackPage("error"), /Check your terminal/);
 });
 
 test("removes terminal control characters from human-readable errors", () => {
