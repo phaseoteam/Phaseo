@@ -9,7 +9,7 @@ Find builds under GitHub Releases by the `desktop-v` or `android-v` prefix and `
 - Windows x64 ships a ZIP and MSIX. Use the ZIP for unsigned builds. The MSIX requires signing before normal installation.
 - macOS Apple silicon ships an unsigned DMG and ZIP. Gatekeeper may block them.
 - Linux x64 ships a Debian package.
-- Android ships a standalone APK for arm64 and x86_64. Install the signed release APK for updates. CI preview APKs use a debug key and must be uninstalled before switching. Firebase push requires a separate registration for `app.phaseo.client.nightly` and is currently disabled.
+- Android ships a standalone APK for arm64 and x86_64. Install the signed release APK for updates. CI preview APKs use a debug key and must be uninstalled before switching. Firebase and Expo have separate Android app registrations for `app.phaseo.client.nightly` and `app.phaseo.client` using the same FCM project. Enable notifications in each installation independently. Rules and quiet hours apply to the account.
 
 Before Android distribution, allow exactly `phaseo-nightly://auth/callback` alongside `phaseo://auth/callback` in Supabase Authentication > URL Configuration. Verify that signing in through a browser returns to the nightly app. To pair a computer, scan its QR code inside Nightly or paste the pairing link there. Opening a `phaseo://pair` link externally targets the stable app.
 

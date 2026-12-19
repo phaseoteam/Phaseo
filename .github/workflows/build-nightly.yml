@@ -176,6 +176,6 @@ jobs:
           if [[ "$APP" == desktop ]]; then
             notes+=" Desktop builds are unsigned. Use the ZIP on Windows. The MSIX requires signing before installation."
           else
-            notes+=" Android push notifications are unavailable in this build."
+            notes+=" Enable notifications separately in Phaseo Nightly. Rules are shared across installations."
           fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Phaseo $TAG" --notes "$notes" ./*

@@ -114,7 +114,7 @@ const base: ExpoConfig = withNativeMath({
   android: {
     ...expo.android,
     versionCode: buildNumber,
-    ...(hasGoogleServices && !perf && !nightly ? { googleServicesFile } : {}),
+    ...(hasGoogleServices && !perf ? { googleServicesFile } : {}),
   },
   extra: {
     ...expo.extra,
