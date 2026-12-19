@@ -21,6 +21,7 @@ import { duellab } from "./duellab";
 import { epochFurniture, epochTasks, frontierMath } from "./epoch";
 import { eqbench } from "./eqbench";
 import { gamefeel } from "./gamefeel";
+import { gobench } from "./gobench";
 import { hearingbench } from "./hearingbench";
 import { khalilbench } from "./khalilbench";
 import { livebench } from "./livebench";
@@ -67,6 +68,7 @@ export const SOURCES: BenchmarkSource[] = [
 	chessLlmBenchmark,
 	chessbench,
 	duellab,
+	gobench,
 	minebench,
 	voxelbench,
 	threejsEval,
