@@ -17,6 +17,8 @@ The Android build uses the existing public Supabase URL and anonymous key. Only 
 
 ## Release notes
 
+Each release links to the other platform’s nightly releases below the downloads. The links use GitHub’s release search so they stay current when the apps publish independently.
+
 Each planning job previews merged changes in its Actions summary. A PR preview uses the base commit so unpublished work stays out. The publisher adds download links, sizes and checksums from the final files, including the signed APK.
 
 The comparison starts at the previous published nightly for that app. A first release shows up to 15 recent changes. Later releases show up to 60, with a link to the full comparison. Changes to shared app components appear in both products. Lockfile and SDK-only changes can trigger builds without filling the notes with unrelated updates.

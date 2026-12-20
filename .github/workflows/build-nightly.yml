@@ -241,6 +241,14 @@ jobs:
               echo "Enable notifications separately in Phaseo Nightly. Rules are shared across installations."
             fi
             echo
+            echo "## Looking for another platform?"
+            echo
+            if [[ "$APP" == desktop ]]; then
+              echo "[Android Nightly — APK downloads]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases?q=%22Phaseo+Android%22+nightly)"
+            else
+              echo "[Desktop Nightly — Windows, macOS and Linux downloads]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases?q=%22Phaseo+Desktop%22+nightly)"
+            fi
+            echo
             cat ../notes/changes.md
           } > ../notes/release.md
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Phaseo $product ${TAG#*-}" --notes-file ../notes/release.md ./*
