@@ -15,8 +15,8 @@ function invalid(param: string, message = "Unsupported MOSS audio parameter."): 
 
 // An HTTP 200 can still contain a synthesis failure. Only finalize usage
 // after both the MOSS completion event and a clean end of stream.
-function validateSpeechEvents(source: ReadableStream<Uint8Array>, fallback: number) {
-	const parser = new SseParser();
+function validateSpeech(source: ReadableStream<Uint8Array>, fallback: number, sse: boolean) {
+	const parser = sse ? new SseParser() : null;
 	let characters: number | undefined;
 	let complete = false;
 	function inspect(frames: SseFrame[]) {
@@ -33,18 +33,48 @@ function validateSpeechEvents(source: ReadableStream<Uint8Array>, fallback: numb
 			}
 		}
 	}
-	const stream = source.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+	const validated = source.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
 		transform(chunk, controller) {
-			inspect(parser.pushBytes(chunk));
+			if (parser) inspect(parser.pushBytes(chunk));
+			else if (chunk.byteLength > 0) characters = fallback;
 			controller.enqueue(chunk);
 		},
 		flush() {
-			inspect(parser.flush());
+			if (parser) inspect(parser.flush());
 			if (characters == null) throw new Error("moss_speech_incomplete");
 			complete = true;
 		},
 	}));
-	return { stream, usage: () => complete ? { input_characters: characters } : null };
+	// Keep backpressure during delivery. After a disconnect, drain only for
+	// settlement and bound the wait if the provider never closes.
+	const reader = validated.getReader();
+	const usage = reader.closed.then(
+		() => complete && characters != null ? { input_characters: characters } : null,
+		() => null,
+	);
+	let cancelled = false;
+	const stream = new ReadableStream<Uint8Array>({
+		async pull(controller) {
+			const chunk = await reader.read();
+			if (cancelled) return;
+			if (chunk.done) controller.close();
+			else controller.enqueue(chunk.value);
+		},
+		async cancel() {
+			cancelled = true;
+			const timeout = setTimeout(() => void reader.cancel().catch(() => {}), 25_000);
+			try {
+				while (!(await reader.read()).done) {
+					// Drop bytes once the client has disconnected.
+				}
+			} catch {
+				// reader.closed already suppresses failed synthesis usage.
+			} finally {
+				clearTimeout(timeout);
+			}
+		},
+	});
+	return { stream, usage };
 }
 
 const singleSpeaker = new Set([
@@ -111,19 +141,14 @@ export async function speech(args: ProviderExecuteArgs): Promise<AdapterResult> 
 		await upstream.body?.cancel();
 		return { kind: "completed", upstream: Response.json({ error: { message: "Expected MOSS audio." } }, { status: 502 }), bill, ...auth };
 	}
-	const usage = { input_characters: Array.from(text).length };
-	if (body.stream_format === "sse") {
-		const events = validateSpeechEvents(upstream.body, usage.input_characters);
-		return {
-			kind: "stream", upstream, stream: events.stream, bill, ...auth,
-			usageFinalizer: async () => {
-				const finalUsage = events.usage();
-				return finalUsage ? { ...bill, usage: finalUsage } : null;
-			},
-		};
-	}
-	const charged = { ...bill, usage };
-	return { kind: "stream", upstream, stream: upstream.body, bill: charged, usageFinalizer: async () => charged, ...auth };
+	const audio = validateSpeech(upstream.body, Array.from(text).length, body.stream_format === "sse");
+	return {
+		kind: "stream", upstream, stream: audio.stream, bill, ...auth,
+		usageFinalizer: async () => {
+			const usage = await audio.usage;
+			return usage ? { ...bill, usage } : null;
+		},
+	};
 }
 
 // https://platform.moss.cn/en/docs/reference/transcriptions

@@ -32,7 +32,10 @@ it.each([pro, "moss-tts-2.0-flash-preview", "moss-tts-1.5-flash", "moss-tts-1.0-
 	expect(calls[0].headers.Authorization).toBe("Bearer test-key");
 	expect(calls[0].bodyJson).toEqual({ model, voice_id: "voice123", input: "Hi\u{1F600}", response_format: "mp3" });
 	expect(result.kind).toBe("stream");
-	expect(result.bill.usage?.input_characters).toBe(3);
+	if (result.kind !== "stream") throw new Error("expected stream");
+	expect(result.bill.usage).toBeUndefined();
+	expect(await new Response(result.stream).text()).toBe("sound");
+	expect((await result.usageFinalizer())?.usage?.input_characters).toBe(3);
 });
 
 it("uses raw PCM for low-latency speech and forwards language", async () => {
@@ -49,7 +52,10 @@ it("reuses dialogue speakers and bills only the submitted lines", async () => {
 	expect(calls[0].headers.Platform).toBe("moss-platform");
 	expect(calls[0].bodyJson.speakers).toHaveLength(2);
 	expect(calls[0].bodyJson.segments[2]).toEqual({ speaker: "speaker1", text: "C" });
-	expect(result.bill.usage?.input_characters).toBe(3);
+	if (result.kind !== "stream") throw new Error("expected stream");
+	expect(result.bill.usage).toBeUndefined();
+	expect(await new Response(result.stream).text()).toBe("sound");
+	expect((await result.usageFinalizer())?.usage?.input_characters).toBe(3);
 });
 
 it.each([{ voice: "" }, { speed: 2 }, { streamFormat: "sse" }, { rawRequest: { config: { mosi: { webhook_url: "invalid" } } } }])("rejects unsupported speech inputs before dispatch", async extra => {
@@ -143,4 +149,32 @@ it("uses final MOSS character usage across chunk boundaries", async () => {
 	if (result.kind !== "stream") throw new Error("expected stream");
 	expect(await new Response(result.stream).text()).toBe(chunks.join(""));
 	expect((await result.usageFinalizer())?.usage?.input_characters).toBe(9);
+});
+
+it("rejects empty HTTP 200 audio without charging", async () => {
+	mock(new Response(new Uint8Array(), { headers: { "content-type": "audio/mpeg" } }));
+	const result = await run(pro, { voice: "v", input: "Hello" });
+	if (result.kind !== "stream") throw new Error("expected stream");
+	await expect(new Response(result.stream).arrayBuffer()).rejects.toThrow("moss_speech_incomplete");
+	expect(result.bill.usage).toBeUndefined();
+	expect(await result.usageFinalizer()).toBeNull();
+});
+
+it.each([true, false])("settles on disconnect using upstream completion (%s)", async success => {
+	let source!: ReadableStreamDefaultController<Uint8Array>;
+	const body = new ReadableStream<Uint8Array>({ start(controller) { source = controller; } });
+	mock(new Response(body, { headers: { "content-type": "text/event-stream" } }));
+	const result = await run(pro, { input: "Hi", voice: "v", streamFormat: "sse", responseFormat: "pcm" });
+	if (result.kind !== "stream") throw new Error("expected stream");
+	const reader = result.stream.getReader();
+	source.enqueue(new TextEncoder().encode('data: {"type":"speech.audio.delta","audio":"AAAA"}\n\n'));
+	await reader.read();
+	const usage = result.usageFinalizer();
+	const cancelled = reader.cancel();
+	source.enqueue(new TextEncoder().encode(success
+		? 'data: {"type":"speech.audio.done","usage":{"input_characters":7}}\n\n'
+		: 'data: {"type":"error"}\n\n'));
+	source.close();
+	await cancelled;
+	expect((await usage)?.usage?.input_characters).toBe(success ? 7 : undefined);
 });

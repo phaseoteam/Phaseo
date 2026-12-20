@@ -49,6 +49,7 @@ const providersWithDedicatedNativeContractTests = new Set([
     "elevenlabs",
     "fal",
     "fish-audio", // audio only; executors/fish-audio tests cover the TTS and /v1/asr wire contracts.
+    "mosi", // providers/mosi/audio.test.ts exercises speech, dialogue and transcription through the registry.
     "nace", // decisions only; executors/nace/decisions tests cover the System One wire contract.
     "parallel",
     "private-model",

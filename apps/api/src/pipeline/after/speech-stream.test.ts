@@ -132,6 +132,19 @@ beforeEach(() => {
 });
 
 describe("text-to-speech stream finalisation", () => {
+	it("preserves PCM playback parameters without exposing private headers", async () => {
+		const response = await finalize(speechResult({
+			stream: byteStream([new Uint8Array([1, 2])]), billUsage: speechUsage,
+			headers: { "content-type": "audio/pcm", "x-sample-rate": "24000", "x-channels": "1", "x-bit-depth": "16" },
+		}), { response_format: "pcm" });
+		expect(response.headers.get("x-sample-rate")).toBe("24000");
+		expect(response.headers.get("x-channels")).toBe("1");
+		expect(response.headers.get("x-bit-depth")).toBe("16");
+		expect(response.headers.get("set-cookie")).toBeNull();
+		await response.arrayBuffer();
+		await settle();
+	});
+
 	it("forwards the audio and charges the provider-reported usage once", async () => {
 		const audio = [new Uint8Array([0x49, 0x44, 0x33]), new Uint8Array([0x55, 0x55])];
 		const response = await finalize(speechResult({ stream: byteStream(audio), billUsage: speechUsage }));
