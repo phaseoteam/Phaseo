@@ -51,6 +51,7 @@ import { MODELSCOPE_OPENAI_COMPAT_CONFIGS } from "../modelscope/config";
 import { MORPHEUS_OPENAI_COMPAT_CONFIGS } from "../morpheus/config";
 import { NOVITA_OPENAI_COMPAT_CONFIGS } from "../novita/config";
 import { NVIDIA_OPENAI_COMPAT_CONFIGS } from "../nvidia/config";
+import { MOSI_OPENAI_COMPAT_CONFIGS } from "../mosi/config";
 import { STEPFUN_OPENAI_COMPAT_CONFIGS } from "../stepfun/config";
 import { VENICE_OPENAI_COMPAT_CONFIGS } from "../venice/config";
 import { CRUSOE_OPENAI_COMPAT_CONFIGS } from "../crusoe/config";
@@ -151,6 +152,7 @@ export const OPENAI_COMPAT_CONFIG = {
 	...MORPHEUS_OPENAI_COMPAT_CONFIGS,
 	...NOVITA_OPENAI_COMPAT_CONFIGS,
 	...NVIDIA_OPENAI_COMPAT_CONFIGS,
+	...MOSI_OPENAI_COMPAT_CONFIGS,
 	...STEPFUN_OPENAI_COMPAT_CONFIGS,
 	...VENICE_OPENAI_COMPAT_CONFIGS,
 	...CRUSOE_OPENAI_COMPAT_CONFIGS,

@@ -280,6 +280,7 @@ export const BINDING_KEYS: Array<keyof GatewayBindings> = [
     "NEXTBIT_API_KEY",
     "NVIDIA_API_KEY",
     "NVIDIA_BASE_URL",
+    "MOSS_API_KEY",
     "STEPFUN_API_KEY",
     "STEPFUN_BASE_URL",
     "TENSORIX_API_KEY",

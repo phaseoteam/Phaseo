@@ -61,6 +61,7 @@ import * as xAiImagesEdit from "@providers/x-ai/endpoints/images-edit";
 import * as metaAudioTranscription from "@providers/meta/endpoints/audio-transcription";
 import * as deepinfraAudioSpeech from "@providers/deepinfra/endpoints/audio-speech";
 import * as friendliAudioTranscription from "@providers/friendli/audio-transcription";
+import * as moss from "@providers/mosi/audio";
 import * as stepfunAudioSpeech from "@providers/stepfun/audio-speech";
 import * as stepfunImages from "@providers/stepfun/images";
 import * as fireworksImages from "@providers/fireworks/images";
@@ -282,6 +283,7 @@ function irToAdapterBody(endpoint: NonTextEndpoint, ir: ExecutorExecuteArgs["ir"
 				config: {
 					deepinfra: raw.config?.deepinfra,
 					stepfun: raw.config?.stepfun,
+					mosi: raw.config?.mosi,
 					elevenlabs: (request.vendor as any)?.elevenlabs,
 					minimax: (request.vendor as any)?.minimax ?? raw.config?.minimax,
 					// xAI language (config.xai.language, also spelled config["x-ai"]).
@@ -688,6 +690,7 @@ async function executeProviderEndpoint(
 			}
 			return openaiImagesEdits.exec(providerArgs);
 		case "audio.speech":
+			if (providerId === "mosi") return moss.speech(providerArgs);
 			if (providerId === "stepfun") return stepfunAudioSpeech.exec(providerArgs);
 			if (providerId === "deepinfra") {
 				return deepinfraAudioSpeech.exec(providerArgs);
@@ -713,6 +716,7 @@ async function executeProviderEndpoint(
 			return openaiAudioSpeech.exec(providerArgs);
 		case "audio.transcription":
 			if (providerId === "friendli") return friendliAudioTranscription.exec(providerArgs);
+			if (providerId === "mosi") return moss.transcribe(providerArgs);
 			if (providerId === "stepfun") return stepfunAudioTranscription.exec(providerArgs);
 			if (providerId === "cohere") return cohereAudioTranscription.exec(providerArgs);
 			if (providerId === "meta") {
