@@ -1,3 +1,4 @@
+import { SseParser, type SseFrame } from "@core/sse-parser";
 import * as z from "zod";
 import { AudioSpeechSchema, AudioTranscriptionSchema } from "@core/schemas";
 import { resolveOpenAITransport } from "../shared/openai-transport";
@@ -10,6 +11,40 @@ function invalid(param: string, message = "Unsupported MOSS audio parameter."): 
 		upstream: Response.json({ error: { type: "invalid_request_error", param, message } }, { status: 400 }),
 		bill: { cost_cents: 0, currency: "USD" },
 	};
+}
+
+// An HTTP 200 can still contain a synthesis failure. Only finalize usage
+// after both the MOSS completion event and a clean end of stream.
+function validateSpeechEvents(source: ReadableStream<Uint8Array>, fallback: number) {
+	const parser = new SseParser();
+	let characters: number | undefined;
+	let complete = false;
+	function inspect(frames: SseFrame[]) {
+		for (const frame of frames) {
+			if (frame.event === "error") throw new Error("moss_speech_error");
+			if (!frame.dataLines || frame.data.trim() === "[DONE]") continue;
+			const event = JSON.parse(frame.data);
+			if (event.error || event.type === "error" || event.type === "speech.audio.error") {
+				throw new Error("moss_speech_error");
+			}
+			if (event.type === "speech.audio.done" || frame.event === "speech.audio.done") {
+				const count = event.usage?.input_characters;
+				characters = Number.isSafeInteger(count) && count >= 0 ? count : fallback;
+			}
+		}
+	}
+	const stream = source.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+		transform(chunk, controller) {
+			inspect(parser.pushBytes(chunk));
+			controller.enqueue(chunk);
+		},
+		flush() {
+			inspect(parser.flush());
+			if (characters == null) throw new Error("moss_speech_incomplete");
+			complete = true;
+		},
+	}));
+	return { stream, usage: () => complete ? { input_characters: characters } : null };
 }
 
 const singleSpeaker = new Set([
@@ -77,6 +112,16 @@ export async function speech(args: ProviderExecuteArgs): Promise<AdapterResult> 
 		return { kind: "completed", upstream: Response.json({ error: { message: "Expected MOSS audio." } }, { status: 502 }), bill, ...auth };
 	}
 	const usage = { input_characters: Array.from(text).length };
+	if (body.stream_format === "sse") {
+		const events = validateSpeechEvents(upstream.body, usage.input_characters);
+		return {
+			kind: "stream", upstream, stream: events.stream, bill, ...auth,
+			usageFinalizer: async () => {
+				const finalUsage = events.usage();
+				return finalUsage ? { ...bill, usage: finalUsage } : null;
+			},
+		};
+	}
 	const charged = { ...bill, usage };
 	return { kind: "stream", upstream, stream: upstream.body, bill: charged, usageFinalizer: async () => charged, ...auth };
 }

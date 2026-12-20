@@ -113,3 +113,34 @@ it("rejects too many keyterms before uploading", async () => {
 	expect(result.upstream.status).toBe(400);
 	expect(calls).toHaveLength(0);
 });
+
+it.each([
+	'event: error\r\ndata: {"message":"failed"}\r\n\r\n',
+	'data: {"type":"error"}\n\n',
+	'data: {"error":{"code":"failed"}}\n\n',
+	'data: [DONE]\n\n',
+	'',
+])("suppresses usage on failed or truncated SSE %s", async tail => {
+	const events = 'data: {"type":"speech.audio.delta","audio":"AAAA"}\n\n' + tail;
+	mock(new Response(events, { headers: { "content-type": "text/event-stream" } }));
+	const result = await run(pro, { input: "Hello", voice: "v", streamFormat: "sse", responseFormat: "pcm" });
+	if (result.kind !== "stream") throw new Error("expected stream");
+	await expect(new Response(result.stream).text()).rejects.toThrow(/moss_speech/);
+	expect(result.bill.usage).toBeUndefined();
+	expect(await result.usageFinalizer()).toBeNull();
+});
+
+it("uses final MOSS character usage across chunk boundaries", async () => {
+	const chunks = ['data: {"type":"speech.audio.', 'done","usage":{"input_characters":9}}\r', '\n\r\n'];
+	const source = new ReadableStream({
+		start(controller) {
+			for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+			controller.close();
+		},
+	});
+	mock(new Response(source, { headers: { "content-type": "text/event-stream" } }));
+	const result = await run(pro, { input: "Hello", voice: "v", streamFormat: "sse", responseFormat: "pcm" });
+	if (result.kind !== "stream") throw new Error("expected stream");
+	expect(await new Response(result.stream).text()).toBe(chunks.join(""));
+	expect((await result.usageFinalizer())?.usage?.input_characters).toBe(9);
+});
