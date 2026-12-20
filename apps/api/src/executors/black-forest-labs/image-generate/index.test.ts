@@ -235,3 +235,28 @@ describe("black-forest-labs image executor", () => {
 		expect(body.input_image_8).toBe(images[7]);
 	});
 });
+
+it("sends FLUX 3.1 images and mask and settles provider credits", async () => {
+	const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ id: "job", cost: 2.5, polling_url: "https://api.bfl.ai/v1/get_result?id=job" }))
+		.mockResolvedValueOnce(Response.json({ status: "Ready", result: { sample: "https://example.com/out.png" } }));
+	globalThis.fetch = fetchMock;
+	const model = "flux-3.1-image";
+	const result = await execute(baseArgs({ providerModelSlug: model, capability: "image.edit", endpoint: "images.edits",
+		ir: { model, prompt: "Edit", image: ["first", "second"], mask: "mask", quality: "low", size: "1024x1024" } }));
+	expect(fetchMock.mock.calls[0][0]).toBe("https://api.bfl.ai/v1/flux-3.1-image");
+	expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ prompt: "Edit", images: ["first", "second"], mask: "mask", mode: "fast", width: 1024, height: 1024 });
+	expect(result.bill.usage?.bfl_credits).toBe(2.5);
+});
+
+it.each([
+	{ size: "256x256" },
+	{ rawRequest: { resolution: "match_first_image" } },
+	{ rawRequest: { seed: 41 } },
+	{ image: Array(10).fill("image"), mask: "mask" },
+])("rejects invalid FLUX 3.1 inputs before submission: %s", async extra => {
+	globalThis.fetch = vi.fn();
+	const model = "flux-3.1-image";
+	const result = await execute(baseArgs({ providerModelSlug: model, ir: { model, prompt: "Edit", ...extra } }));
+	expect(result.upstream.status).toBe(400);
+	expect(globalThis.fetch).not.toHaveBeenCalled();
+});

@@ -148,6 +148,14 @@ function buildBflPayload(ir: IRImageGenerationRequest, modelSlug: string): Recor
 		? ir.image.filter((entry) => typeof entry === "string" && entry.trim().length > 0)
 		: (typeof ir.image === "string" && ir.image.trim().length > 0 ? [ir.image] : []);
 
+	if (modelSlug === "flux-3.1-image") {
+		payload.mode = ir.quality === "fast" || ir.quality === "low" ? "fast" : "quality";
+		if (raw.resolution != null) payload.resolution = raw.resolution;
+		if (inputImages.length) payload.images = inputImages;
+		if (ir.mask) payload.mask = ir.mask;
+		return payload;
+	}
+
 	for (const [index, image] of inputImages.slice(0, 8).entries()) {
 		payload[index === 0 ? "input_image" : `input_image_${index + 1}`] = image;
 	}
@@ -243,11 +251,12 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 
 	const requestedCount = Number.isFinite(ir.n) && (ir.n ?? 0) > 0 ? Math.min(Number(ir.n), 10) : 1;
 	const modelSlug = normalizeModelSlug(args.providerModelSlug || ir.model);
-	const inputLimit = modelSlug.includes("klein") ? 4 : modelSlug.includes("kontext") ? 1 : 8;
+	const flux31 = modelSlug === "flux-3.1-image";
+	const inputLimit = flux31 ? (ir.mask ? 9 : 10) : modelSlug.includes("klein") ? 4 : modelSlug.includes("kontext") ? 1 : 8;
 	const invalid = (message: string): ExecutorResult => ({ kind: "completed", ir: undefined,
 		upstream: createGatewayErrorResponse(400, "invalid_request", message), bill: { cost_cents: 0, currency: "USD" }, keySource: keyInfo.source, byokKeyId: keyInfo.byokId });
 	if (ir.n != null && ir.n !== 1) return invalid("Black Forest Labs supports one image per gateway request.");
-	if (ir.stream || ir.partialImages != null || ir.quality != null || ir.style != null || ir.background != null || ir.moderation != null || ir.inputFidelity != null || ir.outputCompression != null) return invalid("Unsupported Black Forest Labs image control.");
+	if (ir.stream || ir.partialImages != null || (!flux31 && ir.quality != null) || ir.style != null || ir.background != null || ir.moderation != null || ir.inputFidelity != null || ir.outputCompression != null) return invalid("Unsupported Black Forest Labs image control.");
 	if (ir.size && !parseSizeToWidthHeight(ir.size)) return invalid("Black Forest Labs size must use WIDTHxHEIGHT.");
 	if (ir.responseFormat && !["url", "b64_json"].includes(ir.responseFormat)) return invalid("Unsupported image response format.");
 	if (ir.image instanceof Blob || (Array.isArray(ir.image) && ir.image.some((image) => typeof image !== "string"))) return invalid("Black Forest Labs requires image URLs or base64 strings.");
@@ -272,7 +281,25 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 			byokKeyId: keyInfo.byokId,
 		};
 	}
-	if (isImageEdit && typeof ir.mask === "string" && ir.mask.trim().length > 0) {
+	if (flux31) {
+		const raw = ir.rawRequest ?? {};
+		if (raw.resolution && !["1MP", "2MP", "4MP", "8MP", "12MP", "16MP", "1k", "2k", "4k", "hd", "fhd", "qhd", "uhd", "auto", "match_first_image"].includes(raw.resolution)) return invalid("Unsupported FLUX 3.1 image resolution.");
+		if (raw.aspect_ratio && !["21:9", "2:1", "16:9", "3:2", "7:5", "4:3", "5:4", "1:1", "4:5", "3:4", "5:7", "2:3", "9:16", "1:2", "9:21", "auto", "match_first_image"].includes(raw.aspect_ratio)) return invalid("Unsupported FLUX 3.1 image aspect ratio.");
+		if (!hasInputImage && [raw.resolution, raw.aspect_ratio].includes("match_first_image")) return invalid("Matching the first image requires an input image.");
+		if (ir.quality && !["fast", "quality", "low", "high", "standard", "auto"].includes(ir.quality)) return invalid("Unsupported FLUX 3.1 quality.");
+		if (ir.outputFormat && !["jpeg", "png"].includes(ir.outputFormat)) return invalid("FLUX 3.1 supports jpeg or png.");
+		if (ir.mask && (!hasInputImage || typeof ir.mask !== "string")) return invalid("FLUX 3.1 masks require an image and a URL or base64 mask.");
+		if (["seed", "steps", "guidance", "raw", "prompt_upsampling"].some(key => raw[key] != null)) return invalid("Unsupported FLUX 3.1 image control.");
+		if (raw.safety_tolerance != null && (!Number.isInteger(raw.safety_tolerance) || raw.safety_tolerance < 0 || raw.safety_tolerance > 6)) return invalid("Invalid FLUX 3.1 safety tolerance.");
+		const size = parseSizeToWidthHeight(ir.size);
+		const width = raw.width ?? size?.width;
+		const height = raw.height ?? size?.height;
+		if (width != null || height != null) {
+			if (raw.resolution || raw.aspect_ratio) return invalid("Use explicit dimensions or resolution and aspect ratio for FLUX 3.1.");
+			if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0 || width * height < 250000 || width * height > 16822272 || Math.max(width, height) > 8 * Math.min(width, height)) return invalid("Invalid FLUX 3.1 image dimensions.");
+		}
+	}
+	if (!flux31 && isImageEdit && typeof ir.mask === "string" && ir.mask.trim().length > 0) {
 		return {
 			kind: "completed",
 			ir: undefined,

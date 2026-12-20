@@ -2227,7 +2227,7 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
     const model = body.model.split("/").pop()?.toLowerCase() ?? "";
     const isMistralTranscription = body.model.toLowerCase().startsWith("mistral/") || model.startsWith("voxtral-");
     const isGptTranscribe = model === "gpt-transcribe";
-    const isStepTranscription = ["stepaudio-2.5-asr", "stepaudio-2-asr-pro", "step-asr-1.1-stream"].includes(model);
+    const isStepTranscription = ["stepaudio-3-asr-max", "stepaudio-2.5-asr", "stepaudio-2-asr-pro", "step-asr-1.1-stream"].includes(model);
     const isDiarize = model === "gpt-4o-transcribe-diarize";
     const isMorpheusTranscription = body.model.toLowerCase().startsWith("morpheus/");
 	// Voxtral 3 changed context_bias: phrases with spaces and no fixed count.

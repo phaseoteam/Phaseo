@@ -21,9 +21,10 @@ function failure(status: number, message: string): ExecutorResult {
 export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult> {
 	const ir = args.ir as IRVideoGenerationRequest;
 	const model = args.providerModelSlug || ir.model;
-	if (!["flux-3-video", "black-forest-labs/flux-3-video"].includes(model)) return failure(400, "Unsupported Black Forest Labs video model.");
+	const slug = model.replace(/^black-forest-labs\//, "");
+	if (slug !== "flux-3-video" && slug !== "flux-3.1-video") return failure(400, "Unsupported Black Forest Labs video model.");
 	let mapped: ReturnType<typeof mapBflVideo>;
-	try { mapped = mapBflVideo(ir); } catch (error) { return failure(400, (error as Error).message); }
+	try { mapped = mapBflVideo(ir, slug); } catch (error) { return failure(400, (error as Error).message); }
 	const { seconds, resolution: size, mode, draft, body } = mapped;
 	const bindings = getBindings() as unknown as Record<string, string | undefined>;
 	const key = resolveProviderKey({ providerId: args.providerId, byokMeta: args.byokMeta, forceGatewayKey: args.meta.forceGatewayKey }, () => bindings.BLACK_FOREST_LABS_API_KEY || bindings.BFL_API_KEY);
@@ -38,7 +39,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 		return failure(reservation.status.startsWith("insufficient") ? 402 : 503, "Unable to secure priced video credits before submission.");
 	}
 	const meta = { provider: args.providerId, requestId: args.requestId, model, seconds, resolution: size,
-		audio: body.generate_audio, aspectRatio: body.aspect_ratio, bflMode: mode, bflDraft: draft, reservationId: reservation.reservationId,
+		audio: "generate_audio" in body ? body.generate_audio : true, aspectRatio: body.aspect_ratio, bflMode: mode, bflDraft: draft, reservationId: reservation.reservationId,
 		reservedNanos: reservation.amountNanos, reservationStatus: reservation.status,
 		keySource: key.source, byokKeyId: key.byokId, webhook: ir.webhook as Record<string, unknown> | null,
 		outputAccess: ir.outputAccess ?? "both" as const };
@@ -50,7 +51,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	}
 	let response: Response;
 	try {
-		response = await fetchUpstream(args, "https://api.bfl.ai/v1/flux-3-video", {
+		response = await fetchUpstream(args, "https://api.bfl.ai/v1/" + slug, {
 			method: "POST", headers: { "x-key": key.key, "Content-Type": "application/json" }, body: JSON.stringify(body),
 		});
 	} catch (error) {

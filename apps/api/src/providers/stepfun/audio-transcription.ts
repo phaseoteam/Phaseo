@@ -44,7 +44,7 @@ async function finalTranscript(stream: ReadableStream<Uint8Array>): Promise<any>
 export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {
     const model = args.providerModelSlug || args.model;
     if (model === "step-asr") return legacyTranscription({ ...args, body: { ...args.body, response_format: args.body.response_format ?? "json" } });
-    if (!["stepaudio-2.5-asr", "stepaudio-2-asr-pro", "step-asr-1.1-stream"].includes(model)) {
+    if (!["stepaudio-3-asr-max", "stepaudio-2.5-asr", "stepaudio-2-asr-pro", "step-asr-1.1-stream"].includes(model)) {
         return { kind: "completed", upstream: Response.json({ error: { type: "invalid_request_error", message: "This StepFun model requires the asynchronous file-recognition API." } }, { status: 400 }), bill: { cost_cents: 0, currency: "USD" } };
     }
     const body = AudioTranscriptionSchema.parse(args.body);
