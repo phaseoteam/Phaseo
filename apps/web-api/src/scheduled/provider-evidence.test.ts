@@ -21,3 +21,16 @@ it("flags expiring or unapproved sources and probes only fixed URLs once", async
 	expect(fetcher).toHaveBeenCalledTimes(1);
 	expect(fetcher).toHaveBeenCalledWith(claim.source, expect.objectContaining({ method: "HEAD", redirect: "manual" }));
 });
+
+it("flags a future review date even when it falls inside the lookahead", async () => {
+	rows.mockResolvedValue({ data: [{ provider_slug: "future", claims: [{
+		name: "ISO 27001", kind: "certification", evidence: "provider", scope: "Platform",
+		source: "https://fireworks.ai/security", checked_at: "2026-12-22",
+	}] }] });
+	const fetcher = vi.fn();
+	vi.stubGlobal("fetch", fetcher);
+	const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+	expect(await reviewProviderEvidence({} as Env, Date.parse("2026-12-21"))).toBe(1);
+	expect(warn).toHaveBeenCalledWith("provider_evidence_review_due", ["future"]);
+	expect(fetcher).not.toHaveBeenCalled();
+});

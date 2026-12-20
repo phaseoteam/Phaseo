@@ -1,9 +1,11 @@
 import { ExternalLink, ShieldCheck } from "lucide-react";
+import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { useTranslations } from "@/i18n/react";
 import type { APIProviderHeader } from "@/lib/fetchers/api-providers/types";
 
 export default function ProviderTrust({ header }: { header: APIProviderHeader }) {
 	const t = useTranslations("Catalogue.providers");
+	const { calendarDate } = useDisplayFormatters();
 	const claims = header.claims ?? [];
 	const keys = ["website", "documentation", "statusPage", "privacyPolicy", "termsOfService", "trainingSource", "retentionSource", "residencySource"] as const;
 	const links = keys.filter(key => header.links?.[key]);
@@ -32,7 +34,7 @@ export default function ProviderTrust({ header }: { header: APIProviderHeader })
 						<p className="mt-1 text-xs text-muted-foreground">{claim.scope}</p>
 					</div>
 					<a className="inline-flex items-center gap-1 text-xs underline underline-offset-4" href={claim.source} target="_blank" rel="noopener noreferrer">
-						{t("providerSource")} · {claim.checked_at}<ExternalLink className="size-3" />
+						{t("providerSource")} · {calendarDate(claim.checked_at)}<ExternalLink className="size-3" />
 					</a>
 				</div>)}
 			</div>

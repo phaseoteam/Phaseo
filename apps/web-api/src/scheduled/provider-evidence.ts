@@ -26,7 +26,8 @@ export async function reviewProviderEvidence(env: Env, now: number) {
 	const evaluations: Promise<void>[] = [];
 	for (const row of result.data ?? []) {
 		const current = publicClaims(row.claims, now);
-		if (!Array.isArray(row.claims) || publicClaims(row.claims, now + 30 * 86400000).length !== row.claims.length) {
+		if (!Array.isArray(row.claims) || current.length !== row.claims.length
+			|| publicClaims(current, now + 30 * 86400000).length !== current.length) {
 			due.add(row.provider_slug);
 		}
 		for (const { source } of current) {
