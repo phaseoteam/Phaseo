@@ -1,3 +1,4 @@
+import ProviderTrust from "./ProviderTrust";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, EmptyContent, EmptyMedia } from "@/components/ui/empty";
 import type { UseSuspenseQueryOptions } from "@tanstack/react-query";
 import { ReactNode } from "react";
@@ -137,6 +138,7 @@ export default function APIProviderDetailShell({
 						<APIProviderEditButton apiProviderId={apiProviderId} />
 					</div>
 				</div>
+				<ProviderTrust header={header} />
 				<div className="mt-6 min-h-full">{tocItems.length ? <div className="flex flex-col gap-6 lg:flex-row lg:items-start"><ModelPageToc items={tocItems} className="lg:h-full lg:w-40 lg:shrink-0 xl:w-44" /><div className="min-w-0 flex-1">{children}</div></div> : children}</div>
 			</div>
 		</div>

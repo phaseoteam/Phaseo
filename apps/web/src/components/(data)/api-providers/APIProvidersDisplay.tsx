@@ -331,6 +331,26 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 		{ value: "inactive", label: t("inactiveProvidersFilter"), count: providers.filter((provider) => matchesProviderCoverage(provider, "inactive")).length, icon: CircleOff },
 	], [providers, t]);
 
+	const trustOptions = useMemo(() => {
+		const options = new Map<string, FilterOption>();
+		for (const provider of providers) {
+			for (const claim of provider.claims ?? []) {
+				const value = ["claim", claim.kind, claim.name].join(":");
+				options.set(value, { value, label: claim.name + " \u00b7 " + t(claim.kind), count: 0 });
+			}
+		}
+		return [...options.values()].map(option => ({ ...option,
+			count: providers.filter(provider => matchesProviderPolicy(provider, option.value)).length,
+		})).sort((a, b) => a.label.localeCompare(b.label));
+	}, [providers, t]);
+	const residencyOptions = useMemo(() => {
+		const regions = new Set(providers.flatMap(provider => (provider.default_data_regions ?? []).map(region => region.toLowerCase())));
+		return [...regions].sort().map(region => ({
+			value: "residency:" + region, label: datacenterLabel(region),
+			count: providers.filter(provider => matchesProviderPolicy(provider, "residency:" + region)).length,
+		}));
+	}, [providers, datacenterLabel]);
+
 	const policyOptions = useMemo<FilterOption[]>(() => [
 		{ value: "byok", label: t("byokAvailable"), count: providers.filter((provider) => matchesProviderPolicy(provider, "byok")).length, icon: KeyRound },
 		{ value: "privacy", label: t("privacyPolicy"), count: providers.filter((provider) => matchesProviderPolicy(provider, "privacy")).length, icon: ShieldCheck },
@@ -426,6 +446,11 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 				<AccordionTrigger className="px-2 py-3 text-sm no-underline hover:no-underline"><span className="flex items-center gap-2"><Layers3 className="size-4 text-muted-foreground" />{t("filterModalities")}</span></AccordionTrigger>
 				<AccordionContent className="pt-1" disableAnimation><ProviderFilterList options={modalityOptions} selected={modalities} onToggle={(value) => void setModalities(toggleValue(modalities, value))} /></AccordionContent>
 			</AccordionItem>
+			{([{ key: "trust", options: trustOptions }, { key: "residency", options: residencyOptions }] as const).map(({ key, options }) =>
+				options.length > 0 ? <AccordionItem key={key} value={key} className="border-border/70">
+					<AccordionTrigger className="px-2 py-3 text-sm no-underline hover:no-underline"><span className="flex items-center gap-2"><ShieldCheck className="size-4 text-muted-foreground" />{t(key)}{key === "trust" && <span className="sr-only">{t("statements")}</span>}</span></AccordionTrigger>
+					<AccordionContent className="pt-1" disableAnimation><ProviderFilterList options={options} selected={policies} onToggle={value => void setPolicies(toggleValue(policies, value))} /></AccordionContent>
+				</AccordionItem> : null)}
 			<AccordionItem value="policies" className="border-border/70">
 				<AccordionTrigger className="px-2 py-3 text-sm no-underline hover:no-underline"><span className="flex items-center gap-2"><ShieldCheck className="size-4 text-muted-foreground" />{t("filterPolicies")}</span></AccordionTrigger>
 				<AccordionContent className="pt-1" disableAnimation><ProviderFilterList options={policyOptions} selected={policies} onToggle={(value) => void setPolicies(toggleValue(policies, value))} /></AccordionContent>
@@ -612,6 +637,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 						</span>
 						<span className="flex min-w-0 items-center gap-1.5">
 							<span className="truncate">{provider.api_provider_name}</span>
+							{provider.provider_status === "not_ready" && <span className="text-xs text-muted-foreground">{t("comingSoon")}</span>}
 							{isExternal ? (
 								<span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-300">
 									<ArrowUpRight className="size-3" />
@@ -674,7 +700,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 			case "data_policy":
 				return policyLabel(provider.data_policy_tier, dataPolicyLabels, t("unknown"));
 			case "zdr":
-				return policyLabel(String(provider.zero_data_retention), zdrLabels, t("unknown"));
+				return policyLabel(provider.zero_data_retention == null ? "unknown" : String(provider.zero_data_retention), zdrLabels, t("unknown"));
 			case "privacy":
 				return provider.privacy_policy_url ? (
 					<a

@@ -1,4 +1,5 @@
 import { fetchRelatedPlans, sharedSubscriptionCatalogue } from "@/models/subscriptions";
+import { profileLinks, publicClaims } from "./provider-trust";
 import { Hono } from "hono";
 import { PUBLIC_LIVE_DATA_CACHE } from "@/cache/publicLiveData";
 import { sharedPayload } from "@/cache/sharedPayload";
@@ -429,6 +430,12 @@ publicReferenceDataRouter.get("/api-providers/:providerId/header", async (c) => 
 			? retirement.successor_provider_slug : null;
 		return withPublicCache(c.json({ provider: {
 			api_provider_id: data.provider_slug,
+			coming_soon: data.status === "not_ready" && data.metadata?.directory_listing === true,
+			links: profileLinks(data.metadata ?? {}),
+			formats: Array.isArray(data.metadata?.api_formats)
+				? [...new Set(data.metadata.api_formats.filter((value: unknown) => typeof value === "string" && /^[a-z0-9._-]{1,80}$/i.test(value)))]
+				: [],
+			claims: publicClaims(data.metadata?.trust_claims),
 			api_provider_name: data.name,
 			country_code: data.country_code,
 			subdivision_code: data.subdivision_code,

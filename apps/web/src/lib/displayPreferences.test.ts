@@ -83,6 +83,7 @@ describe("display preferences", () => {
 			dateStyle: "long" as const,
 			timeZone: "America/Los_Angeles",
 		};
+		expect(formatDisplayCalendarDate("2026-12-20", preferences)).toBe("December 20, 2026");
 		expect(formatDisplayCalendarDate("2026-01-01T00:00:00Z", preferences))
 			.toBe("January 1, 2026");
 	});

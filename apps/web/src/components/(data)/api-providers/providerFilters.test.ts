@@ -111,3 +111,14 @@ describe("matchesProviderDatacenter", () => {
 		expect(matchesProviderDatacenter(makeProvider(), "unknown")).toBe(true);
 	});
 });
+
+it("distinguishes provider alignment from certification and residency from execution", () => {
+	const provider = makeProvider({ default_data_regions: ["EU"], default_execution_regions: ["US"],
+		claims: [{ kind: "alignment", name: "ISO 27001", evidence: "provider", scope: "Platform",
+			source: "https://example.com/", checked_at: "2026-12-01", expires_at: null }] });
+	expect(matchesProviderPolicy(provider, "claim:certification:ISO 27001")).toBe(false);
+	expect(matchesProviderPolicy(provider, "claim:alignment:ISO 27001")).toBe(true);
+	expect(matchesProviderPolicy(provider, "residency:eu")).toBe(true);
+	expect(matchesProviderPolicy(provider, "residency:us")).toBe(false);
+	expect(matchesProviderPolicy(makeProvider(), "claim:attestation:SOC 2 Type II")).toBe(false);
+});

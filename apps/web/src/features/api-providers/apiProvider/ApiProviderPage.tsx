@@ -95,7 +95,7 @@ export default function ApiProviderPage() {
 	const t = useTranslations("Catalogue.providers");
 	const tNav = useTranslations("Common.nav");
 	const isPreviewOnlyProvider = !publicHeader && initialProviderPreviews.length > 0 && models.length === 0;
-	const providerTocItems = isPreviewOnlyProvider
+	const providerTocItems = isPreviewOnlyProvider || header.coming_soon
 		? [{ id: "models", label: t("models") }]
 		: [{ id: "performance", label: t("performance") }, { id: "token-usage", label: t("tokenUsage") }, { id: "top-models", label: t("topModels") }, { id: "top-apps", label: t("topApps") }, { id: "models", label: t("models") }];
 
@@ -154,7 +154,7 @@ export default function ApiProviderPage() {
 			)}
 			<APIProviderDetailShell apiProviderId={apiProvider} prefetchedHeader={header} tocItems={providerTocItems}>
 				<div className="flex flex-col gap-10 w-full">
-					{isPreviewOnlyProvider ? (
+					{header.coming_soon ? null : isPreviewOnlyProvider ? (
 						<Callout tone="info" title={t("internalPreview")}>
 							{t("internalPreviewDescription")}
 						</Callout>
