@@ -887,10 +887,7 @@ async function fetchTargetedModelOverview(
 	if (planned.error) throw planned.error;
 	const lab = labResult.data as Record<string, unknown> | null;
 	const catalogueStatus = String(model.catalogue_status ?? model.status ?? "unknown").toLowerCase();
-	let gatewayStatus = "not_active";
-	if (catalogueStatus === "retired" || catalogueStatus === "deprecated") gatewayStatus = catalogueStatus;
-	else if (routable.data === true) gatewayStatus = "active";
-	else if (planned.data?.length) gatewayStatus = "coming_soon";
+	const gatewayStatus = routable.data === true ? "active" : planned.data?.length ? "coming_soon" : "not_active";
 
 	return {
 		model_id: model.model_slug,

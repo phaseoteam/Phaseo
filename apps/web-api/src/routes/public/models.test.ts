@@ -1701,7 +1701,7 @@ describe("public model routes", () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			if (!String(input).includes("/rpc/get_v2_model_pricing")) return Response.json([]);
 			const tier = JSON.parse(String(init?.body)).p_service_tier;
-			return Response.json(["default", "standard", "batch"].filter((id) => !tier || tier === id).map((id) => ({
+			return Response.json(["standard", "default", "batch"].filter((id) => tier === id).map((id) => ({
 				provider: { api_provider_id: id, status: "active" },
 				provider_models: [{
 					id, api_provider_id: id, model_id: "thenlper/gte-base", endpoint: "text.embed",
@@ -1711,7 +1711,27 @@ describe("public model routes", () => {
 		}));
 		const response = await app.request("https://phaseo.app/api/_web/models/thenlper%2Fgte-base/gateway-metadata-source", {}, env);
 		await expect(response.json()).resolves.toMatchObject({
-			source: { providerModels: [{ provider_id: "default" }, { provider_id: "standard" }] },
+			source: { providerModels: [{ provider_id: "standard" }, { provider_id: "default" }] },
+		});
+	});
+
+	it.each(["standard", "default"])("keeps the active %s route and its parameters across tiers", async (activeTier) => {
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (!String(input).includes("/rpc/get_v2_model_pricing")) return Response.json([]);
+			const tier = JSON.parse(String(init?.body)).p_service_tier;
+			const active = tier === activeTier;
+			return Response.json([{
+				provider: { api_provider_id: "test", status: "active" },
+				provider_models: [{
+					id: "test:lab/model", api_provider_id: "test", model_id: "lab/model", endpoint: "text.embed",
+					service_tier: tier, is_active_gateway: active, execution_region: active ? "us" : null,
+					params: active ? { input: true } : {},
+				}],
+			}]);
+		}));
+		const response = await app.request("https://phaseo.app/api/_web/models/lab%2Fmodel/gateway-metadata-source", {}, env);
+		await expect(response.json()).resolves.toMatchObject({
+			source: { providerModels: [{ is_active_gateway: true }], caps: [{ params: { input: true } }] },
 		});
 	});
 
@@ -2032,10 +2052,13 @@ describe("public model routes", () => {
 	);
 
 	it.each([
-		[false, true, "coming_soon"],
-		[true, true, "active"],
-		[false, false, "not_active"],
-	] as const)("separates released model status from routing (live %s, planned %s)", async (live, planned, expected) => {
+		[false, true, "coming_soon", "Available"],
+		[true, false, "active", "Retired"],
+		[false, false, "not_active", "Retired"],
+		[true, false, "active", "Deprecated"],
+		[true, true, "active", "Available"],
+		[false, false, "not_active", "Available"],
+	] as const)("reports live %s, planned %s as %s for %s models", async (live, planned, expected, lifecycle) => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
 			if (url.includes("/rpc/v2_model_has_routable_route")) return Response.json(live);
@@ -2046,7 +2069,7 @@ describe("public model routes", () => {
 				description: "A test model",
 				lab_slug: "openai",
 				status: "active",
-				catalogue_status: "available",
+				catalogue_status: lifecycle.toLowerCase(),
 				released_at: "2026-07-01T00:00:00Z",
 				announced_at: "2026-06-01T00:00:00Z",
 				input_modalities: ["text"],
@@ -2069,7 +2092,7 @@ describe("public model routes", () => {
 		await expect(response.json()).resolves.toMatchObject({
 			model: {
 				model_id: "openai/gpt-test",
-				status: "Available",
+				status: lifecycle,
 				gateway_status: expected,
 				announcement_date: "2026-06-01T00:00:00Z",
 				release_date: "2026-07-01T00:00:00Z",
@@ -2081,7 +2104,7 @@ describe("public model routes", () => {
 		});
 		const header = await app.request("https://phaseo.app/api/_web/models/openai%2Fgpt-test/header", {}, env);
 		await expect(header.json()).resolves.toMatchObject({
-			header: { status: "Available", gateway_status: expected },
+			header: { status: lifecycle, gateway_status: expected },
 		});
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_v2_model_overview"))).toBe(false);
 	});

@@ -155,7 +155,11 @@ function availabilityReason(row: Row, capability: Row, provider: Row | null, now
 
 export async function fetchGatewayMetadataSource(env: Env, modelId: string): Promise<GatewayMetadataSource | null> {
 	const client = getDataClient(env);
-	const v2Pricing = await sharedModelPricingRows(env, modelId, null, null)
+	// Filter before the pricing RPC applies provider-level stealth redaction.
+	const v2Pricing = await Promise.all([
+		sharedModelPricingRows(env, modelId, null, "standard"),
+		sharedModelPricingRows(env, modelId, null, "default"),
+	]).then((tiers) => tiers.flat())
 		.then((data) => ({ data, error: null }), (error: unknown) => ({ data: null, error }));
 	if (!v2Pricing.error && Array.isArray(v2Pricing.data)) {
 		const routeStatusResult = await client
@@ -204,7 +208,15 @@ export async function fetchGatewayMetadataSource(env: Env, modelId: string): Pro
 					effective_to: explicitStatuses?.effective_to ?? item.effective_to ?? null,
 					credential_mode: explicitStatuses?.credential_mode === "byok_only" ? "byok_only" : "managed_and_byok",
 				};
-				if (!providerModels.has(key) || item.execution_region == null) providerModels.set(key, normalized);
+				// Keep the route and its capability together. Prefer a live offer,
+				// then the global variant when availability is tied.
+				const previous = providerModels.get(key);
+				if (previous) {
+					const wasActive = previous.is_active_gateway === true;
+					const active = item.is_active_gateway === true;
+					if (wasActive !== active ? wasActive : item.execution_region != null) continue;
+				}
+				providerModels.set(key, normalized);
 				caps.set(key, {
 					provider_api_model_id: providerModelId,
 					capability_id: endpoint,
