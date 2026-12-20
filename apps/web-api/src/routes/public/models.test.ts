@@ -1697,6 +1697,24 @@ describe("public model routes", () => {
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_v2_model_availability"))).toBe(true);
 	});
 
+	it("includes default and standard gateway routes without promoting batch-only offers", async () => {
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (!String(input).includes("/rpc/get_v2_model_pricing")) return Response.json([]);
+			const tier = JSON.parse(String(init?.body)).p_service_tier;
+			return Response.json(["default", "standard", "batch"].filter((id) => !tier || tier === id).map((id) => ({
+				provider: { api_provider_id: id, status: "active" },
+				provider_models: [{
+					id, api_provider_id: id, model_id: "thenlper/gte-base", endpoint: "text.embed",
+					service_tier: id, is_active_gateway: true,
+				}],
+			})));
+		}));
+		const response = await app.request("https://phaseo.app/api/_web/models/thenlper%2Fgte-base/gateway-metadata-source", {}, env);
+		await expect(response.json()).resolves.toMatchObject({
+			source: { providerModels: [{ provider_id: "default" }, { provider_id: "standard" }] },
+		});
+	});
+
 	it("preserves each service tier availability without dropping alternate pricing plans", async () => {
 		const fetchMock = vi.fn(async (
 			input: RequestInfo | URL,

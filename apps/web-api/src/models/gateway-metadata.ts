@@ -155,7 +155,7 @@ function availabilityReason(row: Row, capability: Row, provider: Row | null, now
 
 export async function fetchGatewayMetadataSource(env: Env, modelId: string): Promise<GatewayMetadataSource | null> {
 	const client = getDataClient(env);
-	const v2Pricing = await sharedModelPricingRows(env, modelId, null, "standard")
+	const v2Pricing = await sharedModelPricingRows(env, modelId, null, null)
 		.then((data) => ({ data, error: null }), (error: unknown) => ({ data: null, error }));
 	if (!v2Pricing.error && Array.isArray(v2Pricing.data)) {
 		const routeStatusResult = await client
@@ -173,8 +173,13 @@ export async function fetchGatewayMetadataSource(env: Env, modelId: string): Pro
 		const providers: Row[] = [];
 		for (const payload of v2Pricing.data as Row[]) {
 			const provider = asRow(payload.provider);
+			// Providers use either standard or default for ordinary requests.
+			const ordinary = rows(payload.provider_models).filter((item) =>
+				["standard", "default"].includes(String(item.service_tier ?? "standard")),
+			);
+			if (ordinary.length === 0) continue;
 			if (provider) providers.push(publicProviderPayload(provider));
-			for (const item of rows(payload.provider_models)) {
+			for (const item of ordinary) {
 				const providerModelId = id(item.id);
 				const endpoint = id(item.endpoint) ?? "unmapped";
 				if (!providerModelId) continue;
