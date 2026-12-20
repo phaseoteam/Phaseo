@@ -1702,7 +1702,7 @@ export const ImagesEditSchema = lazySchema(() => z.object({
     size: z.string().optional(),
     resolution: z.string().min(1).optional(),
     n: ImageEditOptionalInteger(1, 10),
-    quality: z.enum(["standard", "low", "medium", "high", "xhigh", "max", "auto"]).optional(),
+    quality: z.enum(["standard", "low", "medium", "high", "xhigh", "max", "auto", "fast", "quality"]).optional(),
     stream: ImageEditOptionalBoolean,
     partial_images: ImageEditOptionalInteger(0, 3),
     response_format: z.enum(["url", "b64_json"]).optional(),
@@ -1736,6 +1736,9 @@ export const ImagesEditSchema = lazySchema(() => z.object({
 }).superRefine((body, ctx) => {
     validateMiniMaxImageRequest(body, ctx, { allowSubjectReference: true });
     const model = body.model.split("/").pop()?.toLowerCase();
+    if ((body.quality === "fast" || body.quality === "quality") && model !== "flux-3.1-image") {
+        ctx.addIssue({ code: "custom", path: ["quality"], message: "fast and quality require FLUX 3.1 Image" });
+    }
     const isDallE2 = model === "dall-e-2";
     const isGptImage = model?.startsWith("gpt-image-") || model === "chatgpt-image-latest";
     const isGptImage25 = isGptImage25Model(model);
@@ -2227,7 +2230,7 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
     const model = body.model.split("/").pop()?.toLowerCase() ?? "";
     const isMistralTranscription = body.model.toLowerCase().startsWith("mistral/") || model.startsWith("voxtral-");
     const isGptTranscribe = model === "gpt-transcribe";
-    const isStepTranscription = ["stepaudio-2.5-asr", "stepaudio-2-asr-pro", "step-asr-1.1-stream"].includes(model);
+    const isStepTranscription = ["stepaudio-3-asr-max", "stepaudio-2.5-asr", "stepaudio-2-asr-pro", "step-asr-1.1-stream"].includes(model);
     const isDiarize = model === "gpt-4o-transcribe-diarize";
     const isMorpheusTranscription = body.model.toLowerCase().startsWith("morpheus/");
 	// Voxtral 3 changed context_bias: phrases with spaces and no fixed count.

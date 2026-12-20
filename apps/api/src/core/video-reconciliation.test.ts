@@ -456,15 +456,18 @@ describe("video-reconciliation provider polling", () => {
 			}),
 		);
 	});
-	it("polls BFL and restores continuation draft pricing after a restart", async () => {
+	it.each([
+		["flux-3-video", "v2v", true],
+		["flux-3.1-video", "fast_reference", false],
+	] as const)("restores %s pricing after a restart", async (model, mode, draft) => {
 		getBindingsMock.mockReturnValue({ BFL_API_KEY: "test-bfl-key" });
 		const fetchMock = vi.fn().mockResolvedValue(Response.json({ status: "Ready", result: { sample: "https://example.com/video.mp4", duration: 10 } }));
 		vi.stubGlobal("fetch", fetchMock);
-		const result = await fetchVideoProviderStatus(makeBaseJob({ provider: "black-forest-labs", model: "black-forest-labs/flux-3-video", nativeId: "native", meta: {
-			provider: "black-forest-labs", bflPollingUrl: "https://api.eu.bfl.ai/v1/get_result?id=native", bflMode: "v2v", bflDraft: true, seconds: 10, resolution: "hd",
+		const result = await fetchVideoProviderStatus(makeBaseJob({ provider: "black-forest-labs", model: "black-forest-labs/" + model, nativeId: "native", meta: {
+			provider: "black-forest-labs", bflPollingUrl: "https://api.eu.bfl.ai/v1/get_result?id=native", bflMode: mode, bflDraft: draft, seconds: 10, resolution: "hd",
 		} }));
 		expect(fetchMock).toHaveBeenCalledWith("https://api.eu.bfl.ai/v1/get_result?id=native", expect.objectContaining({ headers: { "x-key": "test-bfl-key" }, redirect: "error" }));
-		expect(result).toMatchObject({ status: "completed", seconds: 10, metaPatch: { downloadUrl: "https://example.com/video.mp4" }, requestOptions: { video_params: { resolution: "hd", mode: "v2v", draft: true } } });
+		expect(result).toMatchObject({ status: "completed", seconds: 10, metaPatch: { downloadUrl: "https://example.com/video.mp4" }, requestOptions: { video_params: { resolution: "hd", mode, draft } } });
 	});
 
 	it("polls atlascloud prediction endpoint with result fallback support", async () => {

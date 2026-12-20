@@ -82,3 +82,34 @@ describe("Black Forest Labs native video", () => {
 		expect(mocks.release).toHaveBeenCalled();
 	});
 });
+
+describe("FLUX 3.1 video", () => {
+	const model = "black-forest-labs/flux-3.1-video";
+	it.each(["key_test", "oauth_test"])("forwards reservation identity for %s", async apiKeyRef => {
+		const request = args({ model });
+		request.apiKeyId = "identity";
+		request.meta.apiKeyRef = apiKeyRef;
+		mocks.fetch.mockResolvedValue(Response.json({ id: "native", polling_url: "https://api.bfl.ai/v1/get_result?id=native" }));
+		await execute(request);
+		expect(mocks.reserve).toHaveBeenCalledWith(expect.objectContaining({ keyId: "identity", apiKeyRef }));
+	});
+	it.each([
+		[{ inputReference: { image_url: "https://example.com/start.jpg" } }, "quality", { start_frame: "https://example.com/start.jpg" }],
+		[{ providerParams: { mode: "fast" }, inputReferences: [{ type: "video", url: "https://example.com/a.mp4" }] }, "fast_reference", { references: [{ type: "video", url: "https://example.com/a.mp4" }] }],
+	] as const)("uses the same rate at reservation and settlement for %s", async (extra, mode, media) => {
+		mocks.fetch.mockResolvedValue(Response.json({ id: "native", polling_url: "https://api.bfl.ai/v1/get_result?id=native" }));
+		await execute(args({ model, ...extra }));
+		expect(mocks.fetch.mock.calls[0][1]).toBe("https://api.bfl.ai/v1/flux-3.1-video");
+		expect(JSON.parse(mocks.fetch.mock.calls[0][2].body)).toEqual({
+			prompt: "A landscape", duration: 5, resolution: "hd", aspect_ratio: "auto", mode: mode.split("_")[0], ...media,
+		});
+		expect(mocks.reserve.mock.calls[0][0].requestOptions.video_params.mode).toBe(mode);
+		expect(mocks.save.mock.calls[0][2].bflMode).toBe(mode);
+	});
+	it.each([{ generateAudio: false }, { providerParams: { draft: true } }, { providerParams: { safety_tolerance: 7 } },
+		{ inputReference: "start", inputReferences: [{ type: "audio", url: "https://example.com/a.mp3" }] },
+	])("rejects incompatible controls before reserving credits: %s", async extra => {
+		expect((await execute(args({ model, ...extra }))).upstream?.status).toBe(400);
+		expect(mocks.reserve).not.toHaveBeenCalled();
+	});
+});
