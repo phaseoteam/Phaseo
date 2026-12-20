@@ -1993,18 +1993,24 @@ describe("public model routes", () => {
 		});
 	});
 
-	it("uses a targeted model lookup without calling the wide overview RPC", async () => {
+	it.each([
+		[false, true, "coming_soon"],
+		[true, true, "active"],
+		[false, false, "not_active"],
+	] as const)("separates released model status from routing (live %s, planned %s)", async (live, planned, expected) => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
+			if (url.includes("/rpc/v2_model_has_routable_route")) return Response.json(live);
+			if (url.includes("/v2_model_provider_routes?")) return Response.json(planned ? [{ provider_model_id: "p:test" }] : []);
 			if (url.includes("/v2_models?")) return new Response(JSON.stringify([{
 				model_slug: "openai/gpt-test",
 				name: "GPT Test",
 				description: "A test model",
 				lab_slug: "openai",
 				status: "active",
-				catalogue_status: "active",
+				catalogue_status: "available",
 				released_at: "2026-07-01T00:00:00Z",
-				announced_at: null,
+				announced_at: "2026-06-01T00:00:00Z",
 				input_modalities: ["text"],
 				output_modalities: ["text"],
 				metadata: { limits: { context: 128000 } },
@@ -2025,11 +2031,19 @@ describe("public model routes", () => {
 		await expect(response.json()).resolves.toMatchObject({
 			model: {
 				model_id: "openai/gpt-test",
+				status: "Available",
+				gateway_status: expected,
+				announcement_date: "2026-06-01T00:00:00Z",
+				release_date: "2026-07-01T00:00:00Z",
 				name: "GPT Test",
 				description: "A test model",
 				organisation: { name: "OpenAI" },
 				model_details: [{ detail_name: "input_context_length", detail_value: 128000 }],
 			},
+		});
+		const header = await app.request("https://phaseo.app/api/_web/models/openai%2Fgpt-test/header", {}, env);
+		await expect(header.json()).resolves.toMatchObject({
+			header: { status: "Available", gateway_status: expected },
 		});
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_v2_model_overview"))).toBe(false);
 	});
