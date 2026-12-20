@@ -7,6 +7,40 @@ const env = { ENV: "development" as const, SUPABASE_URL: "https://example.supaba
 afterEach(() => vi.unstubAllGlobals());
 
 describe("public provider routes", () => {
+	it("bounds long filters and reads later route and meter pages", async () => {
+		const rows = Array.from({ length: 1001 }, (_, n) => ({
+			provider_model_id: "large:lab/model-" + n + "-regional-variant",
+			model_slug: "lab/model-" + n, status: "active", routing_enabled: false,
+			provider_availability_status: "available", phaseo_status: "planned", access_scope: "public",
+		}));
+		const last = rows[1000];
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = new URL(input instanceof Request ? input.url : String(input));
+			expect(url.href.length).toBeLessThan(7000);
+			const from = Number(url.searchParams.get("offset"));
+			const limit = Number(url.searchParams.get("limit"));
+			if (url.pathname.endsWith("v2_model_provider_routes")) return Response.json(rows.slice(from, from + limit));
+			if (url.pathname.endsWith("v2_models")) {
+				const filter = url.searchParams.get("model_slug") ?? "";
+				return Response.json(filter.slice(4, -1).split(",").map(model_slug => ({ model_slug, name: model_slug })));
+			}
+			if (url.pathname.endsWith("v2_pricing_skus") && url.searchParams.get("provider_model_id")?.includes(last.provider_model_id)) {
+				return Response.json([{ sku_id: "last", provider_model_id: last.provider_model_id, status: "active" }]);
+			}
+			if (url.pathname.endsWith("v2_pricing_sku_meters")) return Response.json(from === 0
+				? Array.from({ length: 500 }, () => ({ sku_id: "last", meter_key: "input_text_tokens", unit: "token", unit_quantity: 1000000, price_nanos: 200000000 }))
+				: [{ sku_id: "last", meter_key: "output_text_tokens", unit: "token", unit_quantity: 1000000, price_nanos: 700000000 }]);
+			return Response.json([]);
+		}));
+		const response = await app.request("https://phaseo.app/api/_web/api-providers/large/models", {}, env);
+		expect(response.status).toBe(200);
+		const { models } = await response.json() as { models: { model_id: string }[] };
+		expect(models).toHaveLength(rows.length);
+		expect(models.find(row => row.model_id === last.model_slug)).toMatchObject({
+			availability_status: "coming_soon", output_price_per_1m_usd: 0.7,
+		});
+	});
+
 	it("shows a published feed model with its parameters and prices, while omitting a hidden model", async () => {
 		const [published, hidden] = sampleCatalog.data;
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
