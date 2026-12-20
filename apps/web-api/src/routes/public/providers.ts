@@ -1,3 +1,4 @@
+import { publicClaims, publicLink } from "./provider-trust";
 import { Hono } from "hono";
 import { PUBLIC_LIVE_DATA_CACHE } from "@/cache/publicLiveData";
 import { getDataClient } from "@/data/supabase";
@@ -97,7 +98,32 @@ function providerCards(variants: Variant[]) {
 }
 
 async function providerIndex(env: Env) {
-	return (await providerIndexWithMembers(env)).map(({ member_ids: _memberIds, member_policies: _memberPolicies, ...card }) => card);
+	// The coverage RPC intentionally excludes providers with no visible routes.
+	// Only explicitly published, non-routable profiles can supplement it.
+	const [cards, profiles] = await Promise.all([
+		providerIndexWithMembers(env),
+		getDataClient(env).from("v2_providers")
+			.select("provider_slug,name,country_code,status,routable,routing_enabled,listing:metadata->directory_listing,claims:metadata->trust_claims,privacy:metadata->>privacy_policy_url,terms:metadata->>terms_of_service_url")
+			.or("metadata->>directory_listing.eq.true,metadata->trust_claims.not.is.null"),
+	]);
+	if (profiles.error) console.warn("provider_profiles_unavailable", profiles.error.code);
+	const byId = new Map((profiles.data ?? []).map(row => [row.provider_slug, row]));
+	const covered = new Set(cards.flatMap(card => card.member_ids));
+	const indexed = cards.map(({ member_ids: _ids, member_policies: _policies, ...card }) => ({
+		...card, claims: publicClaims(byId.get(card.api_provider_id)?.claims),
+	}));
+	const planned = (profiles.data ?? []).filter(row => row.listing === true && row.status === "not_ready"
+		&& row.routing_enabled === false && row.routable === false && !covered.has(row.provider_slug))
+		.map(row => ({
+			api_provider_id: row.provider_slug, api_provider_name: row.name, provider_status: row.status,
+			country_code: row.country_code === "xx" ? "" : row.country_code, claims: publicClaims(row.claims),
+			privacy_policy_url: publicLink(row.privacy), terms_of_service_url: publicLink(row.terms),
+			default_execution_regions: [], default_data_regions: [], is_gateway_provider: false, byok_available: false,
+			prompt_training_policy: null, data_policy_tier: null, zero_data_retention: null, data_retention_days: null,
+			total_models: 0, active_models: 0, free_models: 0, total_daily_tokens: 0, total_monthly_tokens: 0, daily_share_pct: 0,
+			modality_support: Object.fromEntries(MODALITIES.map(name => [name, { input: 0, output: 0 }])),
+		}));
+	return [...indexed, ...planned];
 }
 
 /**

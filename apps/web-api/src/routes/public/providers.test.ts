@@ -61,7 +61,19 @@ describe("public provider routes", () => {
 		await expect(response.json()).resolves.toMatchObject({ providers: [{ api_provider_id: "openai", api_provider_name: "OpenAI", provider_status: "active", byok_available: true, country_code: "US", subdivision_code: "US-CA", default_execution_regions: ["US", "EU"], default_data_regions: ["US", "EU"], prompt_training_policy: "no_train", zero_data_retention: true, data_retention_days: 0, privacy_policy_url: "https://openai.com/policies/privacy-policy/", terms_of_service_url: "https://openai.com/policies/services-agreement/", total_models: 1, active_models: 1, free_models: 1, total_daily_tokens: 100, total_monthly_tokens: 100, modality_support: { text: { input: 1, output: 1 }, image: { input: 1, output: 0 } } }] });
 	});
 
-	it("loads the provider index through one aggregate RPC without raw catalogue reads", async () => {
+	it("only publishes explicitly listed, non-routable planned profiles", async () => {
+		const row = { provider_slug: "planned", name: "Planned", listing: true, status: "not_ready", routing_enabled: false, routable: false };
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = input instanceof Request ? input.url : String(input);
+			return Response.json(url.includes("v2_providers") ? [row, { ...row, listing: false },
+				{ ...row, status: "external" }, { ...row, routable: true }, { ...row, routing_enabled: true }] : []);
+		}));
+		const response = await app.request("https://phaseo.app/api/_web/api-providers", {}, env);
+		expect(await response.json()).toMatchObject({ providers: [{ api_provider_id: "planned", is_gateway_provider: false,
+			active_models: 0, zero_data_retention: null, modality_support: { video: { output: 0 } } }] });
+	});
+
+	it("loads the provider index through the coverage RPC and a narrow profile projection", async () => {
 		const requestedUrls: string[] = [];
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = input instanceof Request ? input.url : String(input);
@@ -71,8 +83,10 @@ describe("public provider routes", () => {
 
 		const response = await app.request("https://phaseo.app/api/_web/api-providers", {}, env);
 		expect(response.status).toBe(200);
+		const profileUrl = requestedUrls.find(url => url.includes("v2_providers"));
+		expect(new URL(profileUrl!).searchParams.get("select")?.split(",")).not.toContain("metadata");
 		expect(requestedUrls.filter((url) => url.includes("get_public_provider_index"))).toHaveLength(1);
-		expect(requestedUrls.some((url) => url.includes("v2_model_provider_routes") || url.includes("v2_models") || url.includes("v2_providers"))).toBe(false);
+		expect(requestedUrls.some((url) => url.includes("v2_model_provider_routes") || url.includes("v2_models"))).toBe(false);
 	});
 
 	it("keeps a stealth-only provider addressable without exposing its routes or telemetry", async () => {

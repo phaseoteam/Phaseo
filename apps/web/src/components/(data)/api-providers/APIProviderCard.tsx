@@ -115,6 +115,7 @@ export default function APIProviderCard({ api_provider }: Props) {
 					<div className="min-w-0 space-y-0.5 self-center">
 						<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 							<Link href={href} prefetch={false} data-no-entity-card className="line-clamp-1 text-sm font-semibold leading-[1.1] text-foreground transition-colors hover:underline underline-offset-4">{name}</Link>
+							{api_provider.provider_status === "not_ready" && <span className="shrink-0 rounded border px-1.5 py-0.5 text-xs text-muted-foreground">{t("comingSoon")}</span>}
 							{isExternal ? <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-violet-700 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-300"><ArrowUpRight className="size-3" />{t("external")}</span> : null}
 						</div>
 						<div className="truncate font-mono text-xs leading-[1.15] text-muted-foreground">{id}</div>

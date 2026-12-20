@@ -60,6 +60,12 @@ export function matchesProviderPolicy(
 	provider: APIProviderCard,
 	filter: string,
 ): boolean {
+	if (filter.startsWith("claim:")) {
+		return provider.claims?.some(claim => filter === ["claim", claim.kind, claim.name].join(":")) ?? false;
+	}
+	if (filter.startsWith("residency:")) {
+		return (provider.default_data_regions ?? []).some(region => filter === "residency:" + region.toLowerCase());
+	}
 	switch (filter as ProviderPolicyFilter) {
 		case "byok":
 			return provider.byok_available === true;

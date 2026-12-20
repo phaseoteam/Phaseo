@@ -83,6 +83,19 @@ describe("public reference-data routes", () => {
 		expect(scoreQueries[0].searchParams.get("results.or")).toContain("effective_to.is.null");
 	});
 
+	it("limits planned provider information to public links and supported formats", async () => {
+		vi.stubGlobal("fetch", vi.fn(async () => Response.json([{
+			provider_slug: "planned", name: "Planned", status: "not_ready",
+			metadata: { directory_listing: true, api_formats: ["openai.responses", 1], auth_env: "PRIVATE",
+				link: "javascript:unsafe", docs_url: "https://example.org/docs" },
+		}])));
+		const response = await app.request("https://phaseo.app/api/_web/api-providers/planned/header", {}, env);
+		const body = await response.json();
+		expect(body).toMatchObject({ provider: { coming_soon: true, formats: ["openai.responses"],
+			links: { website: null, documentation: "https://example.org/docs" } } });
+		expect(JSON.stringify(body)).not.toContain("PRIVATE");
+	});
+
 	it("keeps retired provider pages addressable and links their successor", async () => {
 		vi.stubGlobal("fetch", vi.fn(async () => Response.json([{
 			provider_slug: "pioneer", name: "Pioneer", status: "deprecated", country_code: "US", subdivision_code: null,
