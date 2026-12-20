@@ -176,8 +176,9 @@ export async function transcribe(args: ProviderExecuteArgs): Promise<AdapterResu
 	const auth = { keySource: keyInfo.source, byokKeyId: keyInfo.byokId };
 	const bill = { cost_cents: 0, currency: "USD", upstream_id: upstream.headers.get("x-request-id") };
 	if (!upstream.ok) return { kind: "completed", upstream, bill, ...auth };
-	const result = await upstream.clone().json<{ text?: string; duration?: number; usage?: { input_audio_seconds?: number; seconds?: number } }>().catch(() => null);
-	const seconds = result?.usage?.input_audio_seconds ?? result?.duration ?? result?.usage?.seconds;
+	const result = await upstream.clone().json<{ text?: string; duration?: number; usage?: { input_audio_seconds?: number } }>().catch(() => null);
+	// MOSS rounds usage.seconds up, so it cannot be used for per-second billing.
+	const seconds = result?.usage?.input_audio_seconds ?? result?.duration;
 	if (typeof result?.text !== "string" || typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) {
 		return { kind: "completed", upstream: Response.json({ error: { message: "Missing MOSS transcript or duration." } }, { status: 502 }), bill, ...auth };
 	}

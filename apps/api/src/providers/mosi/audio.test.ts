@@ -178,3 +178,16 @@ it.each([true, false])("settles on disconnect using upstream completion (%s)", a
 	await cancelled;
 	expect((await usage)?.usage?.input_characters).toBe(success ? 7 : undefined);
 });
+
+it("never bills rounded MOSS usage.seconds when exact duration is absent", async () => {
+	mock(jsonResponse({ text: "Hi", usage: { seconds: 3 } }));
+	const result = await run(asr, { file: upload() });
+	expect(result.upstream.status).toBe(502);
+	expect(result.bill.usage).toBeUndefined();
+});
+
+it("uses precise diarized duration when fractional usage is omitted", async () => {
+	mock(jsonResponse({ text: "Hi", duration: 2.35, usage: { seconds: 3 } }));
+	const result = await run(asr, { file: upload(), diarize: true });
+	expect(result.bill.usage?.input_audio_seconds).toBe(2.35);
+});
