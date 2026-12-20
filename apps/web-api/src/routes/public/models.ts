@@ -847,7 +847,7 @@ function modelContextLengths(metadata: unknown): number[] {
 /**
  * The catalogue RPC intentionally composes a wide page projection. Keep the
  * model detail page available if that projection is slow or unavailable by
- * reading only the requested model and its lab.
+ * reading only the requested model, its lab and routing state.
  */
 async function fetchTargetedModelOverview(
 	env: Env,
@@ -865,24 +865,29 @@ async function fetchTargetedModelOverview(
 	const model = modelResult.data as Record<string, unknown> | null;
 	if (!model) return null;
 
-	const labResult = await client
-		.from("v2_labs")
-		.select("lab_slug,name,country_code")
-		.eq("lab_slug", String(model.lab_slug ?? ""))
-		.maybeSingle();
+	const slug = String(model.model_slug);
+	const [labResult, routable, planned] = await Promise.all([
+		client.from("v2_labs")
+			.select("lab_slug,name,country_code")
+			.eq("lab_slug", String(model.lab_slug ?? ""))
+			.maybeSingle(),
+		client.rpc("v2_model_has_routable_route", { p_model_slug: slug }),
+		client.from("v2_model_provider_routes")
+			.select("provider_model_id")
+			.eq("model_slug", slug)
+			.eq("access_scope", "public")
+			.eq("is_stealth", false)
+			.neq("status", "retired")
+			.in("phaseo_status", ["planned", "implementing", "testing"])
+			.or("effective_to.is.null,effective_to.gt." + new Date().toISOString())
+			.limit(1),
+	]);
 	if (labResult.error) throw labResult.error;
+	if (routable.error) throw routable.error;
+	if (planned.error) throw planned.error;
 	const lab = labResult.data as Record<string, unknown> | null;
-	const catalogueStatus = String(model.catalogue_status ?? model.status ?? "unknown");
-	const normalizedCatalogueStatus = catalogueStatus.toLowerCase();
-	const gatewayStatus = normalizedCatalogueStatus === "retired"
-		? "retired"
-		: normalizedCatalogueStatus === "deprecated"
-			? "deprecated"
-			: ["draft", "announced"].includes(normalizedCatalogueStatus)
-				? "coming_soon"
-				: ["active", "available"].includes(normalizedCatalogueStatus)
-					? "active"
-					: "not_active";
+	const catalogueStatus = String(model.catalogue_status ?? model.status ?? "unknown").toLowerCase();
+	const gatewayStatus = routable.data === true ? "active" : planned.data?.length ? "coming_soon" : "not_active";
 
 	return {
 		model_id: model.model_slug,
@@ -890,7 +895,9 @@ async function fetchTargetedModelOverview(
 		description: model.description,
 		organisation_id: model.lab_slug,
 		organisation_name: lab?.name ?? model.lab_slug,
-		primary_date: model.released_at ?? model.announced_at ?? null,
+		catalogue_status: catalogueStatus,
+		released_at: model.released_at,
+		announced_at: model.announced_at,
 		gateway_status: gatewayStatus,
 		gateway_input_modalities: Array.isArray(model.input_modalities) ? model.input_modalities : [],
 		gateway_output_modalities: Array.isArray(model.output_modalities) ? model.output_modalities : [],
@@ -942,10 +949,11 @@ function v2ModelPageShape(
 		base_model_id: identity.base_model_slug ?? row.base_model_slug ?? null,
 		organisation_id: identity.lab_slug ?? row.organisation_id,
 		description: row.description ?? null,
-		status: v2ModelStatus(identity.catalogue_status ?? identity.status ?? row.gateway_status),
+		status: v2ModelStatus(identity.catalogue_status ?? row.catalogue_status ?? identity.status),
+		gateway_status: row.gateway_status,
 		previous_model_id: identity.previous_model_slug ?? null,
-		announcement_date: identity.announced_at ?? null,
-		release_date: identity.released_at ?? row.primary_date ?? null,
+		announcement_date: identity.announced_at ?? row.announced_at ?? null,
+		release_date: identity.released_at ?? row.released_at ?? null,
 		deprecation_date: identity.deprecated_at ?? null,
 		retirement_date: identity.retired_at ?? null,
 		license: identity.license ?? row.license ?? null,
@@ -1417,6 +1425,7 @@ publicModelsRouter.get("/:modelId/header", async (c) => {
 				aliases: model.aliases,
 				family_id: model.family_id ?? undefined,
 				status: model.status,
+				gateway_status: model.gateway_status,
 				hidden: false,
 			} }), sectionPolicy("overview", modelId));
 		}

@@ -1697,6 +1697,44 @@ describe("public model routes", () => {
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_v2_model_availability"))).toBe(true);
 	});
 
+	it("includes default and standard gateway routes without promoting batch-only offers", async () => {
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (!String(input).includes("/rpc/get_v2_model_pricing")) return Response.json([]);
+			const tier = JSON.parse(String(init?.body)).p_service_tier;
+			return Response.json(["standard", "default", "batch"].filter((id) => tier === id).map((id) => ({
+				provider: { api_provider_id: id, status: "active" },
+				provider_models: [{
+					id, api_provider_id: id, model_id: "thenlper/gte-base", endpoint: "text.embed",
+					service_tier: id, is_active_gateway: true,
+				}],
+			})));
+		}));
+		const response = await app.request("https://phaseo.app/api/_web/models/thenlper%2Fgte-base/gateway-metadata-source", {}, env);
+		await expect(response.json()).resolves.toMatchObject({
+			source: { providerModels: [{ provider_id: "standard" }, { provider_id: "default" }] },
+		});
+	});
+
+	it.each(["standard", "default"])("keeps the active %s route and its parameters across tiers", async (activeTier) => {
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (!String(input).includes("/rpc/get_v2_model_pricing")) return Response.json([]);
+			const tier = JSON.parse(String(init?.body)).p_service_tier;
+			const active = tier === activeTier;
+			return Response.json([{
+				provider: { api_provider_id: "test", status: "active" },
+				provider_models: [{
+					id: "test:lab/model", api_provider_id: "test", model_id: "lab/model", endpoint: "text.embed",
+					service_tier: tier, is_active_gateway: active, execution_region: active ? "us" : null,
+					params: active ? { input: true } : {},
+				}],
+			}]);
+		}));
+		const response = await app.request("https://phaseo.app/api/_web/models/lab%2Fmodel/gateway-metadata-source", {}, env);
+		await expect(response.json()).resolves.toMatchObject({
+			source: { providerModels: [{ is_active_gateway: true }], caps: [{ params: { input: true } }] },
+		});
+	});
+
 	it("preserves each service tier availability without dropping alternate pricing plans", async () => {
 		const fetchMock = vi.fn(async (
 			input: RequestInfo | URL,
@@ -1993,18 +2031,47 @@ describe("public model routes", () => {
 		});
 	});
 
-	it("uses a targeted model lookup without calling the wide overview RPC", async () => {
+	it.each(["/rpc/v2_model_has_routable_route", "/v2_model_provider_routes?"])(
+		"returns 503 for model and header when %s fails",
+		async (failedLookup) => {
+			vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+				const url = String(input);
+				if (url.includes(failedLookup)) return Response.json({ message: "statement timeout" }, { status: 500 });
+				if (url.includes("/v2_models?")) return Response.json([{
+					model_slug: "lab/test", lab_slug: "lab", catalogue_status: "available",
+				}]);
+				if (url.includes("/rpc/v2_model_has_routable_route")) return Response.json(false);
+				return Response.json([]);
+			}));
+			for (const suffix of ["", "/header"]) {
+				const response = await app.request("https://phaseo.app/api/_web/models/lab%2Ftest" + suffix, {}, env);
+				expect(response.status).toBe(503);
+				expect(response.headers.get("cloudflare-cdn-cache-control")).toBeNull();
+			}
+		},
+	);
+
+	it.each([
+		[false, true, "coming_soon", "Available"],
+		[true, false, "active", "Retired"],
+		[false, false, "not_active", "Retired"],
+		[true, false, "active", "Deprecated"],
+		[true, true, "active", "Available"],
+		[false, false, "not_active", "Available"],
+	] as const)("reports live %s, planned %s as %s for %s models", async (live, planned, expected, lifecycle) => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
+			if (url.includes("/rpc/v2_model_has_routable_route")) return Response.json(live);
+			if (url.includes("/v2_model_provider_routes?")) return Response.json(planned ? [{ provider_model_id: "p:test" }] : []);
 			if (url.includes("/v2_models?")) return new Response(JSON.stringify([{
 				model_slug: "openai/gpt-test",
 				name: "GPT Test",
 				description: "A test model",
 				lab_slug: "openai",
 				status: "active",
-				catalogue_status: "active",
+				catalogue_status: lifecycle.toLowerCase(),
 				released_at: "2026-07-01T00:00:00Z",
-				announced_at: null,
+				announced_at: "2026-06-01T00:00:00Z",
 				input_modalities: ["text"],
 				output_modalities: ["text"],
 				metadata: { limits: { context: 128000 } },
@@ -2025,11 +2092,19 @@ describe("public model routes", () => {
 		await expect(response.json()).resolves.toMatchObject({
 			model: {
 				model_id: "openai/gpt-test",
+				status: lifecycle,
+				gateway_status: expected,
+				announcement_date: "2026-06-01T00:00:00Z",
+				release_date: "2026-07-01T00:00:00Z",
 				name: "GPT Test",
 				description: "A test model",
 				organisation: { name: "OpenAI" },
 				model_details: [{ detail_name: "input_context_length", detail_value: 128000 }],
 			},
+		});
+		const header = await app.request("https://phaseo.app/api/_web/models/openai%2Fgpt-test/header", {}, env);
+		await expect(header.json()).resolves.toMatchObject({
+			header: { status: lifecycle, gateway_status: expected },
 		});
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_v2_model_overview"))).toBe(false);
 	});

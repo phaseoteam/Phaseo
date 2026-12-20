@@ -60,12 +60,16 @@ describe("DeepInfra IR media coverage", () => {
 		} finally { mock.restore(); }
 	});
 
-	it("accepts provider-native voices and preserves binary speech", async () => {
+	it.each([
+		["hexgrad/Kokoro-82M", "af_bella"],
+		["canopylabs/orpheus-3b-0.1-ft", "tara"],
+		["sesame/csm-1b", "none"],
+	])("preserves native voices and binary speech for %s", async (model, voice) => {
 		const mock = installFetchMock([{ match: (url) => url.endsWith("/v1/audio/speech"), response: new Response("audio-bytes", { headers: { "Content-Type": "audio/wav" } }) }]);
 		try {
-			const executor = resolveProviderExecutor("deepinfra", "audio.generate")!;
-			const result = await executor(args("audio.speech", { model: "hexgrad/Kokoro-82M", input: "Hello", voice: "af_bella", responseFormat: "wav", speed: 1.25 }));
-			expect(mock.calls[0].bodyJson).toMatchObject({ voice: "af_bella", response_format: "wav", speed: 1.25 });
+			const executor = resolveProviderExecutor("deepinfra", "audio.speech")!;
+			const result = await executor(args("audio.speech", { model, input: "Hello", voice, responseFormat: "wav", speed: 1.25 }));
+			expect(mock.calls[0].bodyJson).toMatchObject({ model, voice, response_format: "wav", speed: 1.25 });
 			expect(result.kind).toBe("stream");
 			if (result.kind === "stream") expect(await new Response(result.stream).text()).toBe("audio-bytes");
 			expect(result.bill.usage?.input_characters).toBe(5);
