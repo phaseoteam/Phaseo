@@ -29,6 +29,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	const bindings = getBindings() as unknown as Record<string, string | undefined>;
 	const key = resolveProviderKey({ providerId: args.providerId, byokMeta: args.byokMeta, forceGatewayKey: args.meta.forceGatewayKey }, () => bindings.BLACK_FOREST_LABS_API_KEY || bindings.BFL_API_KEY);
 	const reservation = await reserveVideoGenerationCredits({ workspaceId: args.workspaceId, videoId: args.requestId,
+		keyId: args.apiKeyId, apiKeyRef: args.meta.apiKeyRef,
 		providerId: args.providerId, model, seconds, pricingCard: args.pricingCard, isByok: key.source === "byok",
 		requestOptions: bflVideoPricingOptions(size, mode, draft) });
 	// No matching price row (e.g. a resolution not priced yet): refuse rather than run unbilled.

@@ -1,3 +1,4 @@
+import { ImagesEditSchema } from "@core/schemas";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { execute } from "./index";
 import type { ExecutorExecuteArgs } from "@executors/types";
@@ -236,19 +237,27 @@ describe("black-forest-labs image executor", () => {
 	});
 });
 
-it("sends FLUX 3.1 images and mask and settles provider credits", async () => {
+it.each([
+	["fast", "fast", "1024", "768"],
+	["quality", "quality", 1024, 768],
+	["low", "fast", "", ""],
+	["high", "quality", undefined, undefined],
+] as const)("sends FLUX 3.1 edits with %s and settles provider credits", async (quality, mode, width, height) => {
 	const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ id: "job", cost: 2.5, polling_url: "https://api.bfl.ai/v1/get_result?id=job" }))
 		.mockResolvedValueOnce(Response.json({ status: "Ready", result: { sample: "https://example.com/out.png" } }));
 	globalThis.fetch = fetchMock;
 	const model = "flux-3.1-image";
+	const rawRequest = { model, prompt: "Edit", image: ["first", "second"], mask: "mask", quality, width, height, size: "1024x1024" };
+	const parsed = ImagesEditSchema.parse(rawRequest);
 	const result = await execute(baseArgs({ providerModelSlug: model, capability: "image.edit", endpoint: "images.edits",
-		ir: { model, prompt: "Edit", image: ["first", "second"], mask: "mask", quality: "low", size: "1024x1024" } }));
+		ir: { ...parsed, rawRequest } }));
 	expect(fetchMock.mock.calls[0][0]).toBe("https://api.bfl.ai/v1/flux-3.1-image");
-	expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ prompt: "Edit", images: ["first", "second"], mask: "mask", mode: "fast", width: 1024, height: 1024 });
+	expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ prompt: "Edit", images: ["first", "second"], mask: "mask", mode, width: 1024, height: height ? 768 : 1024 });
 	expect(result.bill.usage?.bfl_credits).toBe(2.5);
 });
 
 it.each([
+	{ rawRequest: { width: "bad", height: "768" } },
 	{ size: "256x256" },
 	{ rawRequest: { resolution: "match_first_image" } },
 	{ rawRequest: { seed: 41 } },

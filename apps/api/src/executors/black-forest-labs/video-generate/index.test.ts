@@ -85,6 +85,14 @@ describe("Black Forest Labs native video", () => {
 
 describe("FLUX 3.1 video", () => {
 	const model = "black-forest-labs/flux-3.1-video";
+	it.each(["key_test", "oauth_test"])("forwards reservation identity for %s", async apiKeyRef => {
+		const request = args({ model });
+		request.apiKeyId = "identity";
+		request.meta.apiKeyRef = apiKeyRef;
+		mocks.fetch.mockResolvedValue(Response.json({ id: "native", polling_url: "https://api.bfl.ai/v1/get_result?id=native" }));
+		await execute(request);
+		expect(mocks.reserve).toHaveBeenCalledWith(expect.objectContaining({ keyId: "identity", apiKeyRef }));
+	});
 	it.each([
 		[{ inputReference: { image_url: "https://example.com/start.jpg" } }, "quality", { start_frame: "https://example.com/start.jpg" }],
 		[{ providerParams: { mode: "fast" }, inputReferences: [{ type: "video", url: "https://example.com/a.mp4" }] }, "fast_reference", { references: [{ type: "video", url: "https://example.com/a.mp4" }] }],

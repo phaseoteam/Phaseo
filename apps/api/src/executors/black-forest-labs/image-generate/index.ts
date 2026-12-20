@@ -242,7 +242,7 @@ async function imageUrlToBase64(url: string, upstreamTiming?: ExecutorUpstreamTi
 }
 
 export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult> {
-	const ir = args.ir as IRImageGenerationRequest;
+	let ir = args.ir as IRImageGenerationRequest;
 	const bindings = getBindings() as unknown as Record<string, string | undefined>;
 	const keyInfo = resolveProviderKey(
 		{ providerId: args.providerId, byokMeta: args.byokMeta, forceGatewayKey: args.meta.forceGatewayKey },
@@ -252,6 +252,15 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	const requestedCount = Number.isFinite(ir.n) && (ir.n ?? 0) > 0 ? Math.min(Number(ir.n), 10) : 1;
 	const modelSlug = normalizeModelSlug(args.providerModelSlug || ir.model);
 	const flux31 = modelSlug === "flux-3.1-image";
+	// Multipart edits retain the original string fields alongside the parsed request.
+	if (flux31 && ir.rawRequest) {
+		const raw = { ...ir.rawRequest };
+		for (const key of ["width", "height"] as const) {
+			const value = raw[key];
+			if (typeof value === "string") raw[key] = value.trim() ? Number(value) : undefined;
+		}
+		ir = { ...ir, rawRequest: raw };
+	}
 	const inputLimit = flux31 ? (ir.mask ? 9 : 10) : modelSlug.includes("klein") ? 4 : modelSlug.includes("kontext") ? 1 : 8;
 	const invalid = (message: string): ExecutorResult => ({ kind: "completed", ir: undefined,
 		upstream: createGatewayErrorResponse(400, "invalid_request", message), bill: { cost_cents: 0, currency: "USD" }, keySource: keyInfo.source, byokKeyId: keyInfo.byokId });
