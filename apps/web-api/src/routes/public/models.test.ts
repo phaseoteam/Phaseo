@@ -2011,6 +2011,26 @@ describe("public model routes", () => {
 		});
 	});
 
+	it.each(["/rpc/v2_model_has_routable_route", "/v2_model_provider_routes?"])(
+		"returns 503 for model and header when %s fails",
+		async (failedLookup) => {
+			vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+				const url = String(input);
+				if (url.includes(failedLookup)) return Response.json({ message: "statement timeout" }, { status: 500 });
+				if (url.includes("/v2_models?")) return Response.json([{
+					model_slug: "lab/test", lab_slug: "lab", catalogue_status: "available",
+				}]);
+				if (url.includes("/rpc/v2_model_has_routable_route")) return Response.json(false);
+				return Response.json([]);
+			}));
+			for (const suffix of ["", "/header"]) {
+				const response = await app.request("https://phaseo.app/api/_web/models/lab%2Ftest" + suffix, {}, env);
+				expect(response.status).toBe(503);
+				expect(response.headers.get("cloudflare-cdn-cache-control")).toBeNull();
+			}
+		},
+	);
+
 	it.each([
 		[false, true, "coming_soon"],
 		[true, true, "active"],

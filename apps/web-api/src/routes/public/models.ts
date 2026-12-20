@@ -883,6 +883,8 @@ async function fetchTargetedModelOverview(
 			.limit(1),
 	]);
 	if (labResult.error) throw labResult.error;
+	if (routable.error) throw routable.error;
+	if (planned.error) throw planned.error;
 	const lab = labResult.data as Record<string, unknown> | null;
 	const catalogueStatus = String(model.catalogue_status ?? model.status ?? "unknown").toLowerCase();
 	let gatewayStatus = "not_active";
