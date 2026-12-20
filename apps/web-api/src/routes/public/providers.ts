@@ -596,36 +596,65 @@ publicProvidersRouter.get("/:providerId/app-token-timeseries", async (c) => {
 	catch (error) { console.error("[web-api/providers] app series failed", { providerId, error }); return c.json({ error: "provider_app_series_unavailable" }, 503); }
 });
 
+// Limit both PostgREST URL size and result rows. A single SKU can have many meters.
+async function cataloguePages<T>(query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+	const rows: T[] = [];
+	const size = 500;
+	for (;;) {
+		const { data, error } = await query(rows.length, rows.length + size - 1);
+		if (error) throw error;
+		if (!data?.length) break;
+		rows.push(...data);
+		if (data.length < size) break;
+	}
+	return rows;
+}
+
+async function catalogueByIds<T>(ids: string[], query: (ids: string[], from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+	const batches: string[][] = [];
+	let length = 0;
+	for (const id of ids) {
+		const width = encodeURIComponent(id).length + 9;
+		if (!batches.length || length + width > 6000) {
+			batches.push([]);
+			length = 0;
+		}
+		batches[batches.length - 1].push(id);
+		length += width;
+	}
+	const results: T[] = [];
+	for (let i = 0; i < batches.length; i += 3) {
+		const group = await Promise.all(batches.slice(i, i + 3).map(batch =>
+			cataloguePages((from, to) => query(batch, from, to))));
+		for (const rows of group) results.push(...rows);
+	}
+	return results;
+}
+
 publicProvidersRouter.get("/:providerId/models", async (c) => {
 	const providerId = c.req.param("providerId");
 	if (["inception", "inceptron", "nextbit"].includes(providerId.toLowerCase())) return withPublicCache(c.json({ models: [] }), providerPolicy(UPDATES_CACHE, providerId));
 	try {
 		const client = getDataClient(c.env);
-		const providerResult = await client.from("v2_model_provider_routes")
+		const providerRows = await cataloguePages((from, to) => client.from("v2_model_provider_routes")
 			.select("provider_model_id,provider_model_slug,model_slug,routing_enabled,status,provider_availability_status,phaseo_status,access_scope,effective_from,effective_to,input_modalities,output_modalities,created_at")
 			.eq("provider_slug", providerId)
 			.eq("is_stealth", false)
 			.in("status", ["active", "degraded"])
-			.order("created_at", { ascending: false });
-		if (providerResult.error) throw providerResult.error;
-		const providerRows = providerResult.data ?? [];
+			.order("created_at", { ascending: false }).order("provider_model_id").range(from, to));
 		const providerModelIds = providerRows.map((row) => row.provider_model_id).filter((id): id is string => Boolean(id));
 		const modelIds = Array.from(new Set(providerRows.map((row) => row.model_slug).filter((id): id is string => Boolean(id))));
-		const [capsResult, modelsResult, skusResult] = await Promise.all([
-			providerModelIds.length ? client.from("v2_route_capabilities").select("provider_model_id,capability_id,params,status").in("provider_model_id", providerModelIds) : Promise.resolve({ data: [], error: null }),
-			modelIds.length ? client.from("v2_models").select("model_slug,name,released_at,announced_at,hidden").in("model_slug", modelIds).eq("hidden", false).neq("status", "disabled") : Promise.resolve({ data: [], error: null }),
-			providerModelIds.length ? client.from("v2_pricing_skus").select("sku_id,provider_model_id,service_tier_slug,status,effective_from,effective_to").in("provider_model_id", providerModelIds) : Promise.resolve({ data: [], error: null }),
+		const [capRows, modelRows, skuRows] = await Promise.all([
+			catalogueByIds(providerModelIds, (ids, from, to) => client.from("v2_route_capabilities").select("provider_model_id,capability_id,params,status").in("provider_model_id", ids).order("provider_model_id").order("capability_id").range(from, to)),
+			catalogueByIds(modelIds, (ids, from, to) => client.from("v2_models").select("model_slug,name,released_at,announced_at,hidden").in("model_slug", ids).eq("hidden", false).neq("status", "disabled").order("model_slug").range(from, to)),
+			catalogueByIds(providerModelIds, (ids, from, to) => client.from("v2_pricing_skus").select("sku_id,provider_model_id,service_tier_slug,status,effective_from,effective_to").in("provider_model_id", ids).order("sku_id").range(from, to)),
 		]);
-		if (capsResult.error || modelsResult.error || skusResult.error) throw capsResult.error ?? modelsResult.error ?? skusResult.error;
-		const skuIds = (skusResult.data ?? []).map((row) => row.sku_id).filter((id): id is string => Boolean(id));
-		const metersResult = skuIds.length
-			? await client.from("v2_pricing_sku_meters").select("sku_id,meter_key,unit,unit_quantity,price_nanos,meter_order").in("sku_id", skuIds)
-			: { data: [], error: null };
-		if (metersResult.error) throw metersResult.error;
-		const visible = new Set((modelsResult.data ?? []).map((row) => row.model_slug)); const modelMeta = new Map((modelsResult.data ?? []).map((row) => [row.model_slug, row]));
+		const skuIds = skuRows.map(row => row.sku_id);
+		const meterRows = await catalogueByIds(skuIds, (ids, from, to) => client.from("v2_pricing_sku_meters").select("sku_id,meter_key,unit,unit_quantity,price_nanos,meter_order").in("sku_id", ids).order("sku_meter_id").range(from, to));
+		const visible = new Set(modelRows.map((row) => row.model_slug)); const modelMeta = new Map(modelRows.map((row) => [row.model_slug, row]));
 		const capabilities = new Map<string, string[]>(); const params = new Map<string, string[]>();
 		const capabilityStatuses = new Map<string, string[]>();
-		for (const cap of capsResult.data ?? []) {
+		for (const cap of capRows) {
 			if (cap.provider_model_id && cap.status) capabilityStatuses.set(cap.provider_model_id, [...(capabilityStatuses.get(cap.provider_model_id) ?? []), cap.status]);
 			if (cap.status === "disabled" || !cap.provider_model_id || !cap.capability_id) continue;
 			capabilities.set(cap.provider_model_id, unique(capabilities.get(cap.provider_model_id) ?? [], [cap.capability_id]));
@@ -664,9 +693,9 @@ publicProvidersRouter.get("/:providerId/models", async (c) => {
 				existing.availability_reason = routeAvailabilityReason(row, routeStatuses, now);
 			}
 		}
-		const skuById = new Map((skusResult.data ?? []).map((row) => [row.sku_id, row]));
+		const skuById = new Map(skuRows.map((row) => [row.sku_id, row]));
 		const rulesByRoute = new Map<string, PricingRule[]>();
-		for (const meter of metersResult.data ?? []) {
+		for (const meter of meterRows) {
 			const sku = skuById.get(meter.sku_id);
 			if (!sku || sku.status === "disabled") continue;
 			const nanos = Number(meter.price_nanos); const quantity = Number(meter.unit_quantity ?? 1);
