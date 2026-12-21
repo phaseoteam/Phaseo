@@ -435,7 +435,7 @@ describe("runPublicModelAnnouncementCheck", () => {
 		]);
 	});
 
-	it.each(["available", "preview"])("promotes a baseline model when it becomes %s", async (catalogueStatus) => {
+	it.each(["available", "preview", "limited_access"])("promotes a baseline model when it becomes %s", async (catalogueStatus) => {
 		const supabase = buildClient(
 			[
 				{ model_slug: "openai/gpt-promoted", name: "GPT Promoted", lab_slug: "openai", hidden: false, status: "active", catalogue_status: catalogueStatus },
@@ -471,16 +471,16 @@ describe("runPublicModelAnnouncementCheck", () => {
 		expect(await runPublicModelAnnouncementCheck({ runId: "recover-run", notify: true })).toMatchObject({ detected: 1, notified: 1, pending: 0 });
 	});
 
-	it("preserves previews from the original baseline", async () => {
+	it.each(["preview", "limited_access"])("preserves %s models from the original baseline", async (catalogueStatus) => {
 		const supabase = buildClient([
-			{ model_slug: "mistral/existing", name: "Existing", lab_slug: "mistral", hidden: false, status: "active", catalogue_status: "preview" },
-		], [{ model_slug: "mistral/existing", status: "baseline", attempt_count: 0, first_seen_at: "2026-09-17T00:00:00Z", catalogue_status_snapshot: "preview", public_visibility_snapshot: true }]);
+			{ model_slug: "mistral/existing", name: "Existing", lab_slug: "mistral", hidden: false, status: "active", catalogue_status: catalogueStatus },
+		], [{ model_slug: "mistral/existing", status: "baseline", attempt_count: 0, first_seen_at: "2026-09-17T00:00:00Z", catalogue_status_snapshot: catalogueStatus, public_visibility_snapshot: true }]);
 		mocks.getSupabaseAdmin.mockReturnValue(supabase.client);
 		expect(await runPublicModelAnnouncementCheck({ runId: "baseline-run", notify: true })).toMatchObject({ detected: 0, notified: 0, pending: 0 });
 	});
 
-	it.each(["new", "pending"])("announces a %s preview release", async (state) => {
-		const model = { model_slug: "mistral/mistral-large-4.0", name: "Mistral Large 4", lab_slug: "mistral", hidden: false, status: "active", catalogue_status: "preview", lab: { name: "Mistral AI", metadata: { colour: "#e97a35" } } };
+	it.each([["new", "preview"], ["pending", "preview"], ["new", "limited_access"], ["pending", "limited_access"]])("announces a %s %s release", async (state, catalogueStatus) => {
+		const model = { model_slug: "mistral/mistral-large-4.0", name: "Mistral Large 4", lab_slug: "mistral", hidden: false, status: "active", catalogue_status: catalogueStatus, lab: { name: "Mistral AI", metadata: { colour: "#e97a35" } } };
 		const supabase = buildClient([model], [
 			{ model_slug: "openai/existing", status: "baseline", attempt_count: 0 },
 			...(state === "pending" ? [{ model_slug: model.model_slug, status: "pending", attempt_count: 0 }] : []),
@@ -488,7 +488,10 @@ describe("runPublicModelAnnouncementCheck", () => {
 		mocks.getSupabaseAdmin.mockReturnValue(supabase.client);
 		mocks.bindings.DISCORD_WEBHOOK_NEW_MODELS_PUBLIC = "https://discord.test/webhook";
 		expect(await runPublicModelAnnouncementCheck({ runId: "preview-run", notify: true })).toMatchObject({ notified: 1, pending: 0, error: null });
-		expect(supabase.updates.at(-1)?.values).toMatchObject({ status: "announced", catalogue_status_snapshot: "preview" });
+		expect(supabase.updates.at(-1)?.values).toMatchObject({ status: "announced", catalogue_status_snapshot: catalogueStatus });
+		if (catalogueStatus === "limited_access") {
+			expect(mocks.buildPublicModelAnnouncementPayload.mock.calls[0]?.[0][0].changeSummaryLines).toEqual(["Limited access"]);
+		}
 		expect(mocks.buildPublicModelAnnouncementPayload.mock.calls[0]?.[0]).toEqual([
 			expect.objectContaining({ creatorName: "Mistral AI", creatorColor: "#e97a35" }),
 		]);

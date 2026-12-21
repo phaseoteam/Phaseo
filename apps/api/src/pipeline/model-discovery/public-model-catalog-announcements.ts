@@ -118,8 +118,10 @@ function isPublicModel(row: PublicModelRow): boolean {
 	return !status || !["draft", "disabled", "retired"].includes(status);
 }
 
+const RELEASED_CATALOGUE_STATUSES = ["available", "preview", "limited_access"];
+
 function isReleasedCatalogueStatus(value: string | null | undefined): boolean {
-	return ["available", "preview"].includes(value?.trim().toLowerCase() ?? "");
+	return RELEASED_CATALOGUE_STATUSES.includes(value?.trim().toLowerCase() ?? "");
 }
 
 function isNewlyAvailable(
@@ -473,7 +475,7 @@ async function markAnnounced(
 ): Promise<void> {
 	if (models.length === 0) return;
 	const supabase = getSupabaseAdmin();
-	for (const catalogueStatus of ["available", "preview"]) {
+	for (const catalogueStatus of RELEASED_CATALOGUE_STATUSES) {
 		const modelSlugs = models.filter((model) => model.catalogueStatus === catalogueStatus).map((model) => model.modelSlug);
 		if (modelSlugs.length === 0) continue;
 		const { error } = await supabase
@@ -705,6 +707,7 @@ export async function runPublicModelAnnouncementCheck(args: {
 						creatorId: model.labSlug,
 						creatorName: model.creatorName,
 						creatorColor: model.creatorColor,
+						...(model.catalogueStatus === "limited_access" ? { changeSummaryLines: ["Limited access"] } : {}),
 					})),
 					readBindingEnv(["DISCORD_ROLE_ID"]),
 					{
