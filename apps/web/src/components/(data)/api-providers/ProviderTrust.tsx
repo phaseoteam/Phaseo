@@ -32,7 +32,7 @@ export function ProviderPreview({ provider }: { provider: Profile }) {
 					{claims.length > 1 && <span>+{claims.length - 1}</span>}
 				</button>
 			</PopoverTrigger>
-			<PopoverContent aria-label={provider.api_provider_name} className="max-h-[min(70vh,var(--radix-popover-content-available-height))] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto">
+			<PopoverContent aria-label={provider.api_provider_name} className="max-h-[min(70vh,var(--available-height,70vh))] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto">
 				<p className="font-semibold">{provider.api_provider_name}</p>
 				<ProviderTrust header={provider} compact />
 			</PopoverContent>

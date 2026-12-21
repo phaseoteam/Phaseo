@@ -80,7 +80,6 @@ export default function APIProviderCard({ api_provider }: Props) {
 					const counts = modalitySupport[key];
 					return <ProviderModalityBadge key={`${label}-${key}`} label={modalityLabel} modality={key} icon={Icon} inputCount={counts?.input ?? 0} outputCount={counts?.output ?? 0} />;
 				}) : <span className="text-[11px] text-muted-foreground">—</span>}
-				<ProviderPreview provider={api_provider} />
 			</div>
 		</div>
 	);
