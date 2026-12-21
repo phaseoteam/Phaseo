@@ -37,7 +37,7 @@ it("omits empty sections and keeps policy links under security", () => {
 
 it("shows scope and dated sources inline and in the directory preview", async () => {
 	const profile: APIProviderHeader = {
-		...header, links: { website: "https://example.org" }, formats: ["chat"],
+		...header, links: { website: "https://example.org", documentation: "https://example.org/docs" }, formats: ["chat"],
 		claims: [{ name: "ISO 27001", kind: "certification", source: "https://example.org/security",
 			scope: "Hosted services", evidence: "provider", checked_at: "2026-12-20", expires_at: null }],
 	};
@@ -48,9 +48,13 @@ it("shows scope and dated sources inline and in the directory preview", async ()
 	expect(container.querySelector("#links a")).toBeTruthy();
 	await act(async () => root.render(<ProviderPreview provider={profile} />));
 	const badge = container.querySelector("button")!;
-	expect(badge.textContent).toBe("ISO 27001");
+	expect(badge.textContent).toContain("ISO 27001");
+	expect(badge.textContent).toContain("links");
 	expect(document.body.textContent).not.toContain("Hosted services");
 	await act(async () => badge.click());
+	const preview = document.querySelector('[role="dialog"]');
+	expect(preview?.querySelector('a[href="https://example.org"]')).toBeTruthy();
+	expect(preview?.querySelector('a[href="https://example.org/docs"]')).toBeTruthy();
 	expect(document.body.textContent).toContain("ISO 27001 · certification");
 	expect(document.body.textContent).toContain("Hosted services");
 	expect(document.querySelector('a[href="https://example.org/security"]')?.textContent).toBe("providerSource · 20 Dec 2026");

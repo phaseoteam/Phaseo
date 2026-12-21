@@ -30,6 +30,11 @@ export function ProviderPreview({ provider }: { provider: Profile }) {
 					<Icon aria-hidden className="size-3.5 shrink-0" />
 					<span className="truncate">{claims[0]?.name ?? (hasTrust ? t("trust") : sections("links"))}</span>
 					{claims.length > 1 && <span>+{claims.length - 1}</span>}
+					{hasLinks && hasTrust && (
+						<span className="inline-flex shrink-0 items-center gap-1 border-l pl-1.5">
+							<Link2 aria-hidden className="size-3.5" />{sections("links")}
+						</span>
+					)}
 				</button>
 			</PopoverTrigger>
 			<PopoverContent aria-label={provider.api_provider_name} className="max-h-[min(70vh,var(--available-height,70vh))] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto">
