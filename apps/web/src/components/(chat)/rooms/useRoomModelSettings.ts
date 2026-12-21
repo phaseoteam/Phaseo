@@ -1,3 +1,4 @@
+import { useSearchParams } from "@/lib/navigation";
 import { chatLocalStorage } from "@/lib/chat/userStorage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -99,6 +100,7 @@ export function useRoomModelSettings<TParams extends Record<string, unknown>>({
 	onModelChange,
 	getDefaultParams,
 }: UseRoomModelSettingsArgs<TParams>): UseRoomModelSettingsResult<TParams> {
+	const requestedModel = useSearchParams().get("model")?.trim();
 	const [modelSettingsOpen, setModelSettingsOpen] = useState(false);
 	const [modelSettingsTargetModelId, setModelSettingsTargetModelId] = useState<
 		string | null
@@ -151,7 +153,7 @@ export function useRoomModelSettings<TParams extends Record<string, unknown>>({
 	}, [selectedModelId, selectedModelStorageKey]);
 
 	useEffect(() => {
-		if (hasAppliedStoredModelSelection) return;
+		if (hasAppliedStoredModelSelection || requestedModel) return;
 		if (typeof window === "undefined") return;
 		if (models.length === 0) return;
 
@@ -172,6 +174,7 @@ export function useRoomModelSettings<TParams extends Record<string, unknown>>({
 		setHasAppliedStoredModelSelection(true);
 	}, [
 		hasAppliedStoredModelSelection,
+		requestedModel,
 		models,
 		onModelChange,
 		selectedModelId,

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fetchChatWebApi } from "@/lib/web-api/client";
 import { modelTryCode, modelTryExamples } from "./modelTryCode";
 import { modelTryRequest } from "./modelTryRequest";
+import { runTry } from "./modelTryRun";
 import { streamReply } from "./modelTryStream";
 
 vi.mock("@/lib/web-api/client", () => ({ fetchChatWebApi: vi.fn() }));
@@ -55,6 +56,42 @@ describe("model try", () => {
 		vi.mocked(fetchChatWebApi).mockResolvedValueOnce(response);
 		return streamReply("test", [...history], new AbortController().signal, onDelta, "Request failed");
 	};
+	it("uses local copy for backend errors", async () => {
+		expect(await read(Response.json({ message: "Internal provider detail" }, { status: 503 })))
+			.toMatchObject({ error: { message: "Request failed" } });
+	});
+
+	it("reads text blocks and falls back from blank markdown", () => {
+		expect(ocrText({ pages: [{ markdown: { content: " " }, text: "Title" }, { blocks: [
+			{ type: "text", text: { content: "Invoice" } }, { text: "Total" },
+		] }] })).toBe("Title\n\nInvoice\n\nTotal");
+	});
+
+	it("requires a file for Whisper and accepts URLs for supported transcription models", () => {
+		const audio = "https://example.org/speech.wav";
+		expect(() => buildInput("audio.transcription", "openai/whisper-1", { audio })).toThrow();
+		expect(buildInput("audio.transcription", "mistral/voxtral-mini", { audio })).toMatchObject({ file_url: audio });
+	});
+
+	const batch = () => runTry("batch", {}, new AbortController().signal, vi.fn(), undefined, key => key);
+
+	it("preserves an uncertain submission ID without retrying", async () => {
+		vi.mocked(fetchChatWebApi).mockResolvedValueOnce(Response.json({ error: { batch_id: "batch_123" } }, { status: 502 }));
+		await expect(batch()).rejects.toMatchObject({ batchId: "batch_123", status: 502 });
+	});
+
+	it.each(["failed", "expired", "cancelled"])("retrieves available results for a %s batch", async status => {
+		vi.mocked(fetchChatWebApi).mockResolvedValueOnce(Response.json({ status, id: "batch_1", results_url: "/results" }))
+			.mockResolvedValueOnce(Response.json({ custom_id: "first" }));
+		await expect(batch()).resolves.toMatchObject({ partial: true, raw: { results: { custom_id: "first" } } });
+		expect(vi.mocked(fetchChatWebApi).mock.lastCall?.[0]).toBe("/api/chat/batches/batch_1?results=1");
+	});
+
+	it("does not report success for a batch without results", async () => {
+		vi.mocked(fetchChatWebApi).mockResolvedValueOnce(Response.json({ status: "completed", id: "batch_1" }));
+		await expect(batch()).rejects.toMatchObject({ batchId: "batch_1" });
+	});
+
 	const delta = 'data: {"type":"response.output_text.delta","delta":"Hi"}\n\n';
 
 	it("requires a completed response even after text arrived", async () => {
@@ -76,7 +113,8 @@ describe("model try", () => {
 
 	it("accepts a non-streaming JSON fallback", async () => {
 		const append = vi.fn();
-		await read(Response.json({ output_text: "Hi" }), append);
+		const reply = await read(Response.json({ output_text: "Hi", id: "req1", meta: { provider: "test", latency_ms: 42 } }), append);
+		expect(reply).toMatchObject({ meta: { request_id: "req1", provider: "test", latency_ms: 42 } });
 		expect(append).toHaveBeenCalledWith("Hi");
 	});
 });

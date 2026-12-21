@@ -7,7 +7,7 @@ export const RealtimePersona = dynamic(
 	() => import("@/components/ai-elements/persona").then((mod) => mod.Persona),
 	{
 		ssr: false,
-		loading: () => <PersonaLoadingPlaceholder className="h-56 w-56" />,
+		loading: () => <PersonaLoadingPlaceholder className="size-full" />,
 	},
 );
 

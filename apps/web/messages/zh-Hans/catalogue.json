@@ -117,7 +117,7 @@
 		"validUrl": "请选择文件或输入有效网址。",
 		"two": "请至少输入两个不同选项。",
 		"names": "最多输入 64 个不含空格的名称，用英文逗号分隔。",
-		"processing": "处理位置",
+		"processing": "处理中",
 		"queued": "排队中",
 		"running": "运行中",
 		"completed": "已完成",

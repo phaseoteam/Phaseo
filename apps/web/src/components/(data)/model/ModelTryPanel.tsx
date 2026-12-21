@@ -1,4 +1,5 @@
-import { useTranslations } from "@/i18n/react";
+import { localizeHref } from "@/i18n/navigation";
+import { useLocale, useTranslations } from "@/i18n/react";
 // Model playground (PHA-615). Text keeps its conversation and Chat handoff. Other
 // capabilities load their form or realtime session on demand in the same dock or sheet.
 import * as React from "react";
@@ -17,8 +18,9 @@ import { streamReply, type SendError } from "./modelTryStream";
 import { resolveMetaProviderId } from "@/components/(chat)/chatPlayground/chatResponseReaders";
 import { AssistantMessageFooter, UserMessageFooter } from "@/components/(chat)/ChatMessageFooters";
 import { upsertChat, type ChatMessage, type ChatThread } from "@/lib/indexeddb/chats";
-import { DEFAULT_SETTINGS, STORAGE_KEYS, buildDefaultSystemPrompt, nowIso } from "@/components/(chat)/playground/chat-playground-core";
-import { chatLocalStorage, initializeChatStorage } from "@/lib/chat/userStorage";
+import { DEFAULT_SETTINGS, buildDefaultSystemPrompt, nowIso } from "@/components/(chat)/playground/chat-playground-core";
+import { saveModelTryDraft, takeModelTryDraft } from "@/lib/chat/modelTryDraft";
+import { initializeChatStorage } from "@/lib/chat/userStorage";
 import { createClient } from "@/utils/supabase/client";
 
 import { modes, type TryOption } from "./modelTryModes";
@@ -35,12 +37,11 @@ const id = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.ran
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Writes the conversation as a normal Chat thread, makes it the active one, and opens Chat. */
-async function openInChat(model: string, modelName: string, turns: Turn[]) {
+async function openInChat(model: string, modelName: string, turns: Turn[], locale: string) {
 	// Chat's storage is scoped to the signed-in account; open the same scope Chat will use.
 	const { data } = await createClient().auth.getSession();
 	if (!initializeChatStorage(data.session?.user.id ?? null)) {
-		window.location.assign(`/chat?model=${encodeURIComponent(model)}`);
-		return;
+		throw new Error("Chat storage unavailable");
 	}
 	const createdAt = nowIso();
 	const messages: ChatMessage[] = turns.map((turn) => ({
@@ -63,8 +64,7 @@ async function openInChat(model: string, modelName: string, turns: Turn[]) {
 		settings: { ...DEFAULT_SETTINGS, systemPrompt: buildDefaultSystemPrompt(model) },
 	};
 	await upsertChat(thread, "text");
-	chatLocalStorage.setItem(STORAGE_KEYS.activeChatId, thread.id);
-	window.location.assign("/chat");
+	window.location.assign(localizeHref(`/chat?thread=${encodeURIComponent(thread.id)}`, locale));
 }
 
 type TryState = {
@@ -86,7 +86,6 @@ export function useModelTry() {
 
 const integrationGroups = [...new Set(modelTryExamples.map((item) => item.group))];
 const DOCK_TOP = "calc(var(--site-notice-height, 0px) + var(--site-header-height, 3.75rem))";
-const draftKey = (model: string) => "phaseo:model-try-draft:" + model;
 const MIN_WIDTH = 320;
 const DEFAULT_WIDTH = MIN_WIDTH;
 const MAX_WIDTH = 720;
@@ -132,6 +131,7 @@ function readSavedWidth() {
  */
 export function ModelTryLayout({ model, modelName, enabled, options, children }: { model: string; modelName: string; enabled: boolean; options: TryOption[]; children: React.ReactNode }) {
 	const t = useTranslations("Catalogue.modelTry");
+	const locale = useLocale();
 	const [selected, select] = React.useState(options[0]?.mode);
 	const option = options.find(item => item.mode === selected) ?? options[0];
 	const [open, updateOpen] = React.useState(false);
@@ -151,18 +151,24 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 	});
 	React.useEffect(() => {
 		if (!enabled) return;
-		try {
-			const key = draftKey(model);
-			const saved = window.sessionStorage.getItem(key);
+		let cancelled = false;
+		void createClient().auth.getSession().then(({ data }) => {
+			if (cancelled) return;
+			window.sessionStorage.removeItem("phaseo:model-try-draft:" + model);
+			const owner = data.session?.user.id;
+			if (!owner || !initializeChatStorage(owner)) return;
+			const url = new URL(window.location.href);
+			const token = url.searchParams.get("tryReturn");
+			const saved = takeModelTryDraft(model, token);
 			if (!saved) return;
-
-			const frame = requestAnimationFrame(() => {
-				session.save({ draft: saved, turns: [] });
-				setOpen(true);
-				try { window.sessionStorage.removeItem(key); } catch { /* Already restored. */ }
-			});
-			return () => cancelAnimationFrame(frame);
-		} catch { /* Session storage may be disabled. */ }
+			if (token) {
+				url.searchParams.delete("tryReturn");
+				window.history.replaceState(window.history.state, "", url);
+			}
+			session.save({ draft: saved, turns: [] });
+			setOpen(true);
+		}).catch(() => { /* Storage unavailable or identity changed. */ });
+		return () => { cancelled = true; };
 	}, [enabled, model, setOpen, session]);
 	React.useEffect(() => {
 		if (open) captureProductEvent("model_try_opened", { model_id: model });
@@ -245,7 +251,7 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 				<SelectTrigger aria-label={t("capability")} size="sm" className="min-w-0 flex-1"><SelectValue>{label}</SelectValue></SelectTrigger>
 				<SelectContent>{options.map(item => <SelectItem key={item.mode} value={item.mode}>{t(modes[item.mode][0])}</SelectItem>)}</SelectContent>
 			</Select> : <span className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{label}</span>}
-			{mode !== "text.generate" && room ? <Button asChild size="icon-sm" variant="ghost"><a href={`/chat/${room}?model=${encodeURIComponent(target)}`} target="_blank" rel="noopener noreferrer" aria-label={t("openChat")} title={t("openChat")}><ArrowUpRight /></a></Button> : null}
+			{mode !== "text.generate" && room ? <Button asChild size="icon-sm" variant="ghost"><a href={localizeHref(`/chat/${room}?model=${encodeURIComponent(target)}`, locale)} target="_blank" rel="noopener noreferrer" aria-label={t("openChat")} title={t("openChat")}><ArrowUpRight /></a></Button> : null}
 			{mode !== "text.generate" ? <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={close}><X /></Button> : null}
 		</div> : null}
 		<React.Suspense fallback={<p role="status" className="p-4 text-sm">{t("loading", { label })}</p>}>
@@ -355,6 +361,7 @@ function costLabelFor(usage: Record<string, unknown> | null | undefined) {
 // replies are the most expensive thing on screen).
 const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, session }: { session: { read: () => TrySession; save: (next: TrySession) => void }; model: string; modelName: string; onClose?: () => void }) {
 	const t = useTranslations("Catalogue.modelTry");
+	const locale = useLocale();
 	const active = React.useRef<AbortController | null>(null);
 	const [sending, setSending] = React.useState(false);
 	const [turns, setTurns] = React.useState(() => session.read().turns);
@@ -362,8 +369,17 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, sessi
 	React.useLayoutEffect(() => {
 		if (!sending) session.save({ draft, turns });
 	}, [draft, turns, sending, session]);
-	const saveDraft = () => {
-		try { window.sessionStorage.setItem(draftKey(model), draft); } catch { /* Keep navigation available. */ }
+	const [signInToken] = React.useState(() => crypto.randomUUID());
+	const anonymous = React.useRef(false);
+	React.useEffect(() => {
+		void createClient().auth.getSession().then(({ data, error }) => {
+			anonymous.current = !error && !data.session;
+		}).catch(() => { anonymous.current = false; });
+	}, []);
+	const signInReturn = () => {
+		const url = new URL(window.location.href);
+		url.searchParams.set("tryReturn", signInToken);
+		return url.pathname + url.search;
 	};
 
 	const [error, setError] = React.useState<SendError | null>(null);
@@ -445,7 +461,7 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, sessi
 		}
 	};
 
-	const openChat = (upTo: Turn[]) => void openInChat(model, modelName, upTo).catch(() => setError({ kind: "other", message: t("error") }));
+	const openChat = (upTo: Turn[]) => void openInChat(model, modelName, upTo, locale).catch(() => setError({ kind: "other", message: t("error") }));
 	const code = showCode ? modelTryCode(example, modelTryRequest(model, turns)) : "";
 	const languages = modelTryExamples.filter((item) => item.group === example.group);
 	const [copyResult, setCopyResult] = React.useState<{ code: string; ok: boolean } | null>(null);
@@ -487,7 +503,7 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, sessi
 				<pre className={wrap ? "whitespace-pre-wrap [overflow-wrap:anywhere] p-3 font-mono text-xs leading-relaxed" : "w-max p-3 font-mono text-xs leading-relaxed"}>{code}</pre>
 			</ScrollArea>
 			<div className="flex items-center justify-between gap-2">
-				<Button asChild size="sm" variant="outline"><a href="/settings/keys" onClick={() => {
+				<Button asChild size="sm" variant="outline"><a href={localizeHref("/settings/keys", locale)} onClick={() => {
 					captureProductEvent("quickstart_api_key_clicked", { model_id: model });
 					rememberModelTryAttribution(model);
 				}}>{t("apiKey")}</a></Button>
@@ -556,8 +572,8 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, sessi
 				</div>
 			</ScrollArea>
 			{error ? <div role="alert" className="mx-4 mb-2 rounded-md border border-l-4 px-3 py-2 text-xs">
-				{error.kind === "signed_out" ? <>{t("loginHint")} <a className="underline" onClick={saveDraft} href={`/sign-in?returnUrl=${encodeURIComponent(window.location.pathname)}`}>{t("login")}</a></>
-					: error.kind === "no_credits" ? <>{t("creditsHint")} <a className="underline" onClick={saveDraft} href="/settings/credits">{t("topUp")}</a> {t("allowance")}</>
+				{error.kind === "signed_out" ? <>{t("loginHint")} <a className="underline" onClick={() => { if (anonymous.current) saveModelTryDraft(model, draft, signInToken); }} href={localizeHref(`/sign-in?returnUrl=${encodeURIComponent(signInReturn())}`, locale)}>{t("login")}</a></>
+					: error.kind === "no_credits" ? <>{t("creditsHint")} <a className="underline" onClick={() => saveModelTryDraft(model, draft)} href={localizeHref("/settings/credits", locale)}>{t("topUp")}</a> {t("allowance")}</>
 					: error.message}
 			</div> : null}
 			<form className="mx-3 mb-3 flex items-end gap-2 rounded-md border p-2" onSubmit={(event) => { event.preventDefault(); send(); }}>

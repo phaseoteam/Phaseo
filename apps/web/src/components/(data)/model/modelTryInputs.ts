@@ -36,10 +36,18 @@ export const fields: Record<FormMode, Field[]> = {
 
 const lines = (value: string) => value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
 
+// Match the gateway's file_url exemptions in AudioTranscriptionSchema.
+export function acceptsAudioUrl(model: string) {
+	const id = model.toLowerCase();
+	const name = id.split("/").at(-1) ?? "";
+	return /^(mistral|morpheus|eleven-labs|assemblyai|fish-audio)\//.test(id)
+		|| /^(voxtral-|scribe-|universal-\d|transcribe-(?:\d|stream-\d))/.test(name);
+}
+
 export function buildInput(mode: FormMode, model: string, values: Record<string, string>, file?: File, batchMode?: Mode, t: (key: Label) => string = key => key): Record<string, unknown> {
 	if (mode === "audio.transcription" || mode === "audio.translations") {
 		if (file) return { model, file };
-		if (mode === "audio.transcription" && /^https?:\/\//i.test(values.audio?.trim())) return { model, file_url: values.audio.trim() };
+		if (mode === "audio.transcription" && acceptsAudioUrl(model) && /^https?:\/\//i.test(values.audio?.trim())) return { model, file_url: values.audio.trim() };
 		throw new Error(t("audio") + " · " + t("required"));
 	}
 	const body: Record<string, unknown> = { model };

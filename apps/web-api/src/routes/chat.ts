@@ -1,3 +1,4 @@
+import { bodyLimit } from "hono/body-limit";
 import { Hono } from "hono";
 import { Phaseo } from "@phaseo/sdk";
 import {
@@ -7,6 +8,7 @@ import {
 	CANONICAL_CHAT_APP_HEADERS,
 	sanitizeAppHeaders,
 	type ChatProxyEnvelope,
+	type GatewayKeys,
 } from "@/chat/proxy";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -25,7 +27,7 @@ const POST_PATHS = {
 	moderation: "/moderations", decisions: "/decisions", ocr: "/ocr", rerank: "/rerank",
 	extractions: "/extractions", parse: "/parse", batches: "/batches",
 } as const;
-export const chatRouter = new Hono<{ Bindings: Env }>();
+export const chatRouter = new Hono<{ Bindings: Env; Variables: { uploadAuth?: GatewayKeys } }>();
 
 // Chat is the person's own browser (web, desktop and mobile use their sessions). Every route here, GETs
 // included, can create the person's managed chat key in the workspace chat resolves, so a token issued to an
@@ -131,8 +133,16 @@ chatRouter.post("/sdk-test", async (c) => {
 	}
 });
 
-chatRouter.post("/audio", async (c) => {
-	if (c.req.header("content-type")?.toLowerCase().startsWith("multipart/form-data")) {
+const limitAudioUpload = bodyLimit({ maxSize: 25 * 1024 * 1024 + 64 * 1024 });
+chatRouter.post("/audio", async (c, next) => {
+	if (!c.req.header("content-type")?.toLowerCase().startsWith("multipart/form-data")) return next();
+	const auth = await resolveGatewayKeys(c.req.raw, c.env, waitUntil(c));
+	if (!("apiKey" in auth)) return c.json({ error: auth.message, code: auth.code }, auth.status, PRIVATE_NO_STORE_HEADERS);
+	c.set("uploadAuth", auth);
+	return limitAudioUpload(c, next);
+}, async (c) => {
+	const uploadAuth = c.get("uploadAuth");
+	if (uploadAuth) {
 		const form = await c.req.raw.formData().catch(() => null);
 		const file = form?.get("file");
 		const model = form?.get("model");
@@ -141,7 +151,7 @@ chatRouter.post("/audio", async (c) => {
 			|| (action !== "translation" && action !== "transcription")) {
 			return c.json({ error: "Invalid audio upload, model or action." }, 400, PRIVATE_NO_STORE_HEADERS);
 		}
-		return proxyGateway(c.req.raw, c.env, waitUntil(c), { path: AUDIO_PATHS[action], requestBody: { model }, audioFile: file });
+		return proxyGateway(c.req.raw, c.env, waitUntil(c), { path: AUDIO_PATHS[action], requestBody: { model }, audioFile: file, uploadAuth });
 	}
 	const body = await envelope(c.req.raw);
 	const action: AudioAction = Object.hasOwn(AUDIO_PATHS, body.action) ? body.action : "speech";

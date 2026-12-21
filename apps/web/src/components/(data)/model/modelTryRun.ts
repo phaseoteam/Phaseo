@@ -1,7 +1,7 @@
 import { fetchChatWebApi } from "@/lib/web-api/client";
 import { extractGenerationUrls } from "@/lib/chat/roomRequestBuilders";
 import { normalizeMediaGenerationStatus } from "@/lib/chat/mediaGenerationStatus";
-import { extractAudioFromPayload, extractMusicErrorMessage, extractMusicResourceId, extractMusicStatus } from "@/lib/chat/audioResults";
+import { extractAudioFromPayload, extractMusicResourceId, extractMusicStatus } from "@/lib/chat/audioResults";
 import { modes } from "./modelTryModes";
 import type { FormMode } from "./modelTryInputs";
 
@@ -11,6 +11,7 @@ export type TryResult = {
 	media: string[];
 	blob?: Blob;
 	job?: string;
+	partial?: boolean;
 };
 
 export function record(value: unknown): Record<string, unknown> {
@@ -18,7 +19,7 @@ export function record(value: unknown): Record<string, unknown> {
 }
 
 export class TryRequestError extends Error {
-	constructor(message: string, readonly status: number) { super(message); }
+	constructor(message: string, readonly status: number, readonly batchId?: string) { super(message); }
 }
 
 type Translate = (key: "mediaError" | "failed" | "still" | "processing" | "queued" | "running" | "pending" | "completed") => string;
@@ -28,14 +29,17 @@ async function read(response: Response, t: Translate): Promise<TryResult> {
 	const type = response.headers.get("content-type") ?? "";
 	if (response.ok && /^(audio|video|image)\/|^application\/octet-stream/.test(type)) {
 		const blob = await response.blob();
-		if (!blob.size) throw new Error(t("mediaError"));
+		if (!blob.size) throw new TryRequestError(t("mediaError"), 502);
 		return { requestId, raw: {}, media: [], blob };
 	}
 	const text = await response.text();
 	let value: unknown;
 	try { value = JSON.parse(text); } catch { value = { text }; }
 	const raw = Array.isArray(value) ? { data: value } : record(value);
-	if (!response.ok || raw.error) throw new TryRequestError(String(raw.message || extractMusicErrorMessage(raw) || raw.text || t("failed") + " (" + response.status + ")"), response.status);
+	if (!response.ok || (raw.error && !raw.results_url)) {
+		const batchId = record(raw.error).batch_id ?? raw.batch_id;
+		throw new TryRequestError(t("failed"), response.status, typeof batchId === "string" ? batchId : undefined);
+	}
 	if (!Object.keys(raw).length || raw.text === "") throw new Error(t("failed"));
 	return { raw, requestId, media: [] };
 }
@@ -74,7 +78,7 @@ export async function runTry(mode: FormMode, body: Record<string, unknown>, sign
 		const nested = record(raw.video ?? raw.data);
 		const status = music ? extractMusicStatus(raw) : raw.lifecycle_status ?? raw.status ?? raw.state ?? nested.status;
 		const state = normalizeMediaGenerationStatus(status);
-		if (state === "failed") throw new Error(extractMusicErrorMessage(raw) || t("failed"));
+		if (state === "failed" && !batch) throw new TryRequestError(t("failed"), 502);
 		if (music || mode === "audio.speech") {
 			const audio = extractAudioFromPayload(raw) ?? extractAudioFromPayload({ data: raw.text });
 			if (audio && /^(https?:\/\/|data:audio\/|blob:)/i.test(audio)) result.media = [audio];
@@ -83,7 +87,7 @@ export async function runTry(mode: FormMode, body: Record<string, unknown>, sign
 		}
 		if (!video && !music && !batch) {
 			if (["image", "image-edit"].includes(route) || mode === "audio.speech") {
-				if (!result.media.length) throw new Error(t("mediaError"));
+				if (!result.media.length) throw new TryRequestError(t("mediaError"), 502);
 			}
 			return result;
 		}
@@ -95,25 +99,25 @@ export async function runTry(mode: FormMode, body: Record<string, unknown>, sign
 		// attach it, so retrieve the bytes through the authenticated Chat proxy.
 		const protectedVideo = video && result.media.some(src => /^https?:\/\/[^/]+\/v1\/(?:videos|video\/generations)\/[^/]+\/content(?:[?#]|$)/i.test(src));
 		if (result.media.length && state !== "pending" && !protectedVideo) return result;
-		if (!job) throw new Error(t("mediaError"));
+		if (!job) throw new TryRequestError(t("mediaError"), 502);
 		const label = status === "queued" || status === "running" || status === "pending" || status === "completed" ? status : "processing";
 		progress(t(label) + (typeof raw.progress === "number" ? " · " + raw.progress + "%" : ""), job);
-		if (state === "completed") {
+		if (state === "completed" || (batch && state === "failed")) {
 			if (batch) {
-				if (!raw.results_url) return result;
+				if (!raw.results_url) throw new TryRequestError(t("failed"), 502, job);
 				const output = await get(`${pollPath(job)}?results=1`);
-				return { ...result, raw: { ...raw, results: output.raw } };
+				return { ...result, partial: state === "failed", raw: { ...raw, results: output.raw } };
 			}
 			if (video) {
 				const content = await get(`${pollPath(job)}&content=1`);
 				const media = extractGenerationUrls(content.raw);
-				if (!content.blob && !media.length) throw new Error(t("mediaError"));
+				if (!content.blob && !media.length) throw new TryRequestError(t("mediaError"), 502);
 				return { ...result, blob: content.blob, media };
 			}
-			if (!result.media.length) throw new Error(t("mediaError"));
+			if (!result.media.length) throw new TryRequestError(t("mediaError"), 502);
 			return result;
 		}
-		if (attempt >= 90) throw new Error(t("still"));
+		if (attempt >= 90) throw new TryRequestError(t("still"), 408);
 		await new Promise<void>((resolve, reject) => {
 			const abort = () => { clearTimeout(timer); reject(signal.reason); };
 			const timer = setTimeout(() => { signal.removeEventListener("abort", abort); resolve(); }, Math.min(10000, 2000 + attempt * 500));

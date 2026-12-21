@@ -9,8 +9,13 @@ export function ocrText(value: unknown): string {
 	if (!Array.isArray(result.pages)) return "";
 	return result.pages.map((page) => {
 		if (!page || typeof page !== "object") return "";
-		if (page.markdown && typeof page.markdown === "object" && typeof page.markdown.content === "string") return page.markdown.content;
-		return typeof page.markdown === "string" && page.markdown.trim() ? page.markdown : typeof page.text === "string" ? page.text : "";
+		if (page.markdown && typeof page.markdown === "object" && typeof page.markdown.content === "string" && page.markdown.content.trim()) return page.markdown.content;
+		if (typeof page.markdown === "string" && page.markdown.trim()) return page.markdown;
+		if (typeof page.text === "string" && page.text.trim()) return page.text;
+		if (!Array.isArray(page.blocks)) return "";
+		return page.blocks.map((block: { text?: string | { content?: string } } | null) =>
+			typeof block?.text === "string" ? block.text : block?.text?.content
+		).filter((text: unknown) => typeof text === "string" && text.trim()).join("\n\n");
 	}).filter(Boolean).join("\n\n");
 }
 

@@ -1,6 +1,6 @@
 import { fetchChatWebApi } from "@/lib/web-api/client";
 import { extractResponseText } from "@/components/(chat)/chatPayload";
-import { extractChatPayloadMeta, parseChatSseFrame } from "@/components/(chat)/chatPlayground/chatResponseReaders";
+import { resolvePayloadProviderId, extractChatPayloadMeta, parseChatSseFrame } from "@/components/(chat)/chatPlayground/chatResponseReaders";
 import { modelTryRequest } from "./modelTryRequest";
 
 type TurnMeta = Record<string, unknown>;
@@ -22,9 +22,9 @@ export async function streamReply(model: string, turns: Turn[], signal: AbortSig
 	if (!response.ok) {
 		const payload = (await response.json().catch(() => null)) as { message?: string; error?: string; code?: string } | null;
 		const detail = payload?.message || payload?.error;
-		const message = typeof detail === "string" ? detail : `${failure} (${response.status})`;
+		const message = failure;
 		if (response.status === 401) return { error: { kind: "signed_out", message } };
-		if (response.status === 402 || /credit|balance|insufficient/i.test(message)) return { error: { kind: "no_credits", message } };
+		if (response.status === 402 || /credit|balance|insufficient/i.test(typeof detail === "string" ? detail : "")) return { error: { kind: "no_credits", message } };
 		return { error: { kind: "other", message } };
 	}
 	let meta: TurnMeta = { request_id: response.headers.get("x-request-id") ?? undefined };
@@ -38,6 +38,9 @@ export async function streamReply(model: string, turns: Turn[], signal: AbortSig
 		if (!text || payload?.error || payload?.status === "incomplete") return interrupted;
 		noteFirstToken();
 		onDelta(text);
+		if (typeof payload.id === "string") meta.request_id = payload.id;
+		meta = { ...meta, ...extractChatPayloadMeta(payload, "responses") };
+		meta.provider ??= resolvePayloadProviderId(payload);
 		usage = isRecord(payload) && isRecord(payload.usage) ? payload.usage : null;
 	} else {
 		if (!response.body) return interrupted;

@@ -23,7 +23,7 @@ function RawResponse({ value }: { value: unknown }) {
 	return <>
 		<Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => setOpen(true)}><Braces className="size-3.5" />{t("raw")}</Button>
 		{open && <Dialog open onOpenChange={setOpen}>
-			<DialogContent className="ph-mask min-w-0 sm:max-w-2xl">
+			<DialogContent closeLabel={t("close")} className="ph-mask min-w-0 sm:max-w-2xl">
 				<DialogTitle>{t("raw")}</DialogTitle>
 				<pre className="max-h-[65dvh] min-w-0 overflow-auto rounded-md bg-muted p-3 font-mono text-xs">{JSON.stringify(value, null, 2)}</pre>
 			</DialogContent>
@@ -93,13 +93,18 @@ function BatchItem({ body }: { body: Payload }) {
 	return <Fallback />;
 }
 
+function JobStatus({ value }: { value: string }) {
+	const t = useTranslations("Catalogue.modelTry");
+	return value === "completed" || value === "queued" || value === "running" || value === "pending" || value === "processing" ? t(value) : value;
+}
+
 function Batch({ raw }: { raw: Payload }) {
 	const t = useTranslations("Catalogue.modelTry");
 	const results = record(raw.results);
 	const rows = typeof results.text === "string" ? results.text.trim().split(/\r?\n/).map(line => {
 		try { return JSON.parse(line); } catch { return { text: line }; }
 	}) : Array.isArray(results.data) ? results.data : raw.results ? [results] : [];
-	if (!rows.length) return <p>{t("status")} · {String(raw.status ?? t("unknown"))}</p>;
+	if (!rows.length) return <p>{t("status")} · <JobStatus value={String(raw.status ?? t("unknown"))} /></p>;
 	return <ol className="divide-y">{rows.map((row, i) => {
 		const item = record(row);
 		const body = record(record(item.response).body ?? item.response_body ?? item.body ?? item);
@@ -153,6 +158,7 @@ export function TryOutput({ mode, result, request }: { mode: FormMode; result: T
 	const ranked = mode === "text.rerank" ? rankedDocuments(raw, request.documents as string[]) : [];
 	return <section aria-label={t("result")} className="space-y-3 border-t pt-3 [overflow-wrap:anywhere]">
 		<div className="flex flex-wrap items-center gap-2"><strong className="mr-auto">{t("result")}</strong>{typeof cost === "number" || typeof cost === "string" ? <span>{formatUsdCost(String(cost))}</span> : null}{Object.keys(raw).length > 0 && <RawResponse value={raw} />}</div>
+		{result.partial && <p role="alert">{t("status")} · <JobStatus value={String(raw.status ?? raw.lifecycle_status)} /></p>}
 		{media.map((src, i) => <div key={i} className="space-y-1">
 			{/* The generation endpoints return media without timed caption tracks. */}
 			{mode === "video.generate" ? (
@@ -181,7 +187,7 @@ export function TryOutput({ mode, result, request }: { mode: FormMode; result: T
 		{(requestId || result.job || blob || raw.provider || raw.status || raw.id) ? (
 		<details><summary className="cursor-pointer text-xs text-muted-foreground">{t("details")}</summary>
 			{typeof raw.provider === "string" && <p className="text-xs">{t("provider")} · {raw.provider}</p>}
-			{typeof raw.status === "string" && <p className="text-xs">{t("status")} · {raw.status}</p>}
+			{typeof raw.status === "string" && <p className="text-xs">{t("status")} · <JobStatus value={raw.status} /></p>}
 			{!result.job && typeof raw.id === "string" && <p className="select-all text-xs">{t("request")} · {raw.id}</p>}
 			{typeof requestId === "string" ? <a className="text-xs underline" target="_blank" rel="noopener noreferrer" href={buildChatRequestLogHref(requestId)}>{t("log")}</a> : null}
 			{result.job ? <p className="select-all text-xs">{t("job")} {result.job}</p> : null}
