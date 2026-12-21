@@ -400,7 +400,7 @@ export function sanitizeAppHeaders(input: unknown): Record<string, string> {
 	}));
 }
 
-export async function proxyGateway(request: Request, env: Env, waitUntil: (promise: Promise<unknown>) => void, args: { path: string; method?: "GET" | "POST"; requestBody?: Record<string, unknown>; appHeaders?: unknown; debug?: boolean; stream?: boolean; baseUrl?: string }): Promise<Response> {
+export async function proxyGateway(request: Request, env: Env, waitUntil: (promise: Promise<unknown>) => void, args: { path: string; method?: "GET" | "POST"; requestBody?: Record<string, unknown>; audioFile?: File; appHeaders?: unknown; debug?: boolean; stream?: boolean; baseUrl?: string }): Promise<Response> {
 	const auth = await resolveGatewayKeys(request, env, waitUntil);
 	if (!("apiKey" in auth)) return jsonError(auth.status, auth.code, auth.message);
 	const baseUrl = resolveGatewayBaseUrlForEnvironment({ configuredBaseUrl: env.AI_STATS_GATEWAY_URL ?? env.PHASEO_GATEWAY_URL, stagingBaseUrl: env.STAGING_GATEWAY_BASE_URL, requestedBaseUrl: args.baseUrl, environment: env.ENV });
@@ -414,11 +414,18 @@ export async function proxyGateway(request: Request, env: Env, waitUntil: (promi
 	const parent = traceContext(request.headers.get("traceparent"));
 	const traceHeaders = parent ? { traceparent: `00-${parent.traceId}-${parent.parentSpanId}-${parent.traceFlags.toString(16).padStart(2, "0")}` } : {};
 	const debug = args.debug && !previewAccess.preview;
+	const upload = args.audioFile ? new FormData() : null;
+	if (upload && args.audioFile) {
+		upload.set("file", args.audioFile);
+		for (const [key, value] of Object.entries(requestBody ?? {})) {
+			upload.set(key, typeof value === "string" ? value : JSON.stringify(value));
+		}
+	}
 	try {
 		const upstream = await fetch(`${baseUrl}${args.path}`, {
 			method: args.method ?? "POST",
-			headers: { ...(args.method === "GET" ? {} : { "Content-Type": "application/json" }), ...CANONICAL_CHAT_APP_HEADERS, ...sanitizeAppHeaders(args.appHeaders), ...previewHeaders, ...traceHeaders, Authorization: `Bearer ${auth.apiKey}`, ...(debug ? { "x-gateway-debug": "true" } : {}), ...(args.stream ? { Accept: "text/event-stream" } : {}) },
-			...(args.method === "GET" ? {} : { body: JSON.stringify(requestBody ?? {}) }),
+			headers: { ...(args.method === "GET" || upload ? {} : { "Content-Type": "application/json" }), ...CANONICAL_CHAT_APP_HEADERS, ...sanitizeAppHeaders(args.appHeaders), ...previewHeaders, ...traceHeaders, Authorization: `Bearer ${auth.apiKey}`, ...(debug ? { "x-gateway-debug": "true" } : {}), ...(args.stream ? { Accept: "text/event-stream" } : {}) },
+			...(args.method === "GET" ? {} : { body: upload ?? JSON.stringify(requestBody ?? {}) }),
 		});
 		return privateResponse(upstream);
 	} catch {

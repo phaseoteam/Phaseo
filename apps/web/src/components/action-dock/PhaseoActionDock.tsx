@@ -574,6 +574,7 @@ export function PhaseoActionDock({ userId, userRole, providerMode = false }: Act
 			data-phaseo-action-dock
 			className={cn(
 				"fixed z-[70] size-10",
+				!dragPoint && corner.endsWith("right") && "[body:has([data-model-try-open])_&]:left-4! [body:has([data-model-try-open])_&]:right-auto!",
 				dragPoint && "cursor-grabbing",
 			)}
 			style={dockStyle}

@@ -9,6 +9,7 @@ export function ocrText(value: unknown): string {
 	if (!Array.isArray(result.pages)) return "";
 	return result.pages.map((page) => {
 		if (!page || typeof page !== "object") return "";
+		if (page.markdown && typeof page.markdown === "object" && typeof page.markdown.content === "string") return page.markdown.content;
 		return typeof page.markdown === "string" && page.markdown.trim() ? page.markdown : typeof page.text === "string" ? page.text : "";
 	}).filter(Boolean).join("\n\n");
 }

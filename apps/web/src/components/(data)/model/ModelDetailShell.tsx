@@ -1,3 +1,5 @@
+import { shellDataQuery } from "@/components/header/shellData";
+import { tryOptions } from "./modelTryModes";
 import { ModelTryButton, ModelTryLayout } from "@/components/(data)/model/ModelTryPanel";
 import { ReactNode, Suspense } from "react";
 import { useSuspenseQueries, useSuspenseQuery, type UseSuspenseQueryOptions } from "@tanstack/react-query";
@@ -141,6 +143,7 @@ export default function ModelDetailShell({
 	const t = useTranslations("Catalogue.models");
 	const tx = useTranslations();
 	const locale = useLocale();
+	const { data: shell } = useSuspenseQuery(shellDataQuery(locale));
 	const isFreeRouter = isFreeRouterModelId(modelId);
 	// One hook call for every shell query so they load in parallel. Free
 	// Router and prefetched props skip the matching fetch.
@@ -211,10 +214,15 @@ export default function ModelDetailShell({
 		redirect(`/models/${modelId}`);
 	}
 
-	const offersTry = canChat && supportsText && !isDecisionsModel;
+	const options = tryOptions(isFreeRouter
+		? [{ endpoint: "text.generate", model_id: chatModelId ?? modelId }]
+		: gatewayMetadata?.activeProviders ?? [], chatModelId ?? modelId)
+		.filter(({ mode }) => (mode !== "video.generate" || shell.capabilities.video)
+			&& (mode !== "audio.realtime" || shell.capabilities.realtime));
+	const offersTry = canChat && options.length > 0;
 
 	return (
-		<ModelTryLayout model={chatModelId ?? modelId} modelName={header.name} enabled={offersTry}>
+		<ModelTryLayout key={modelId} model={chatModelId ?? modelId} modelName={header.name} enabled={offersTry} options={options}>
 		<div className="flex flex-col">
 			<Suspense fallback={null}>
 				<ModelStickyHeaderContent modelId={modelId} chatModelId={chatModelId} organisationId={header.organisation_id} organisationName={header.organisation.name} modelName={header.name} canChat={canChat} canCompare={canCompare} organisationHref={organisationHref} gatewayMetadata={gatewayMetadata} showUnreleased={showUnreleased} isDecisionsModel={isDecisionsModel} />

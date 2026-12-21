@@ -1,4 +1,5 @@
 import { chatLocalStorage } from "@/lib/chat/userStorage";
+import { useSearchParams } from "@/lib/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "@/i18n/react";
 import type { PersonaState } from "@/components/ai-elements/persona";
@@ -52,14 +53,16 @@ export { RealtimeVoiceSelector } from "./realtime/RealtimeVoiceSelector";
 
 type RealtimeRoomProps = {
 	models?: GatewaySupportedModel[];
+	pinnedModel?: string;
 };
 
-export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
+export function RealtimeRoom({ models = [], pinnedModel }: RealtimeRoomProps) {
 	const tCopy = useTranslations("SettingsUI.chatGaps");
 	const t = useTranslations("Product.chatRooms");
 	const realtimeModels = useMemo(
-		() => buildRealtimeModels(models, (key, values) => t(key as never, values as never)),
-		[models, t],
+		() => buildRealtimeModels(models, (key, values) => t(key as never, values as never))
+			.filter(item => !pinnedModel || item.model === pinnedModel || item.provider + "/" + item.model === pinnedModel),
+		[models, t, pinnedModel],
 	);
 	const suggestedModels = useMemo(() => {
 		const ids = [
@@ -72,7 +75,11 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 			.map((id) => realtimeModels.find((model) => model.id === id))
 			.filter((model): model is RealtimeModel => Boolean(model));
 	}, [realtimeModels]);
-	const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
+	const requestedModel = useSearchParams().get("model");
+	const [selectedModelId, setSelectedModelId] = useState<string | null>(() => {
+		if (pinnedModel) return realtimeModels[0]?.id ?? null;
+		return realtimeModels.find(item => item.model === requestedModel || item.provider + "/" + item.model === requestedModel)?.id ?? null;
+	});
 	const [selectedVoiceId, setSelectedVoiceId] = useState("");
 	const [liveBackendModel, setLiveBackendModel] = useState("openai/gpt-5.6-luna");
 	const [liveSettings, setLiveSettings] = useState<LiveSettingsValue>(DEFAULT_LIVE_SETTINGS);
@@ -394,9 +401,11 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 		status === "connected" || status === "connecting" || isFinishing;
 	const canStartSession = Boolean(selectedModel) && !sessionActive;
 
+	if (pinnedModel && !realtimeModels.length) return <p role="alert" className="p-3 text-sm">This model is unavailable for realtime sessions.</p>;
 	return (
-		<div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+		<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
 			<RealtimeRoomHeader
+				embedded={Boolean(pinnedModel)}
 				realtimeModels={realtimeModels}
 				selectedModel={selectedModel}
 				setSelectedModelId={setSelectedModelId}
@@ -422,12 +431,15 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 				/>
 			)}
 
-			<section className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,1fr)_360px]">
+			<section className={pinnedModel
+				? "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,min(390px,65%))_minmax(0,1fr)] overflow-hidden"
+				: "grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,1fr)_360px]"}>
 				<div className="flex min-h-0 min-w-0 flex-col border-b border-border lg:border-b-0 lg:border-r">
 					<ScrollArea className="min-h-0 flex-1" viewportClassName="overscroll-contain" viewportProps={{ role: "region", "aria-label": tCopy("sessionOverview"), tabIndex: 0 }}>
-					<div className="flex min-h-full flex-col items-center px-4 py-6">
+					<div className={pinnedModel ? "flex min-h-full flex-col items-center px-3 py-2" : "flex min-h-full flex-col items-center px-4 py-6"}>
 						{selectedModel ? (
 							<RealtimeSessionOverview
+								compact={Boolean(pinnedModel)}
 								selectedModel={selectedModel}
 								selectedVoice={selectedVoice}
 								elapsedMs={elapsedMs}
@@ -473,6 +485,7 @@ export function RealtimeRoom({ models = [] }: RealtimeRoomProps) {
 				</div>
 
 				<RealtimeTranscriptPanel
+					compact={Boolean(pinnedModel)}
 					transcript={transcript}
 					transcriptEndRef={transcriptEndRef}
 					diagnosticLogs={diagnosticLogs}

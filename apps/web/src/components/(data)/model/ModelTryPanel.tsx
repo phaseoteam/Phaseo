@@ -1,116 +1,37 @@
-// PROTOTYPE (PHA-615): "Try it" side chat on the model page. Chats with the model through the
-// same /api/chat/text proxy Chat uses, shows the conversation as code, and hands the conversation
-// to full Chat as a normal thread. On wide screens it docks beside the page and squeezes the
-// content over; on phones it is a bottom sheet. English-only copy while we decide on the design.
+// Model playground (PHA-615). Text keeps its conversation and Chat handoff. Other
+// capabilities load their form or realtime session on demand in the same dock or sheet.
 import * as React from "react";
-import { MessageSquare, ArrowUpRight, Code2, Loader2, Send, X } from "lucide-react";
+import { MessageSquare, ArrowUpRight, Code2, Loader2, Send, Square, WrapText, X } from "lucide-react";
 import { formatLatency, formatUsdCost } from "@phaseo/app-kit/format";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { fetchChatWebApi } from "@/lib/web-api/client";
-import { extractResponseText } from "@/components/(chat)/chatPayload";
-import { extractChatPayloadMeta, resolveMetaProviderId } from "@/components/(chat)/chatPlayground/chatResponseReaders";
+import { captureProductEvent, rememberModelTryAttribution } from "@/lib/productAnalytics";
+import { writeClipboardText } from "@/lib/clipboard";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { modelTryRequest } from "./modelTryRequest";
+import { modelTryCode, modelTryExamples } from "./modelTryCode";
+import { streamReply, type SendError } from "./modelTryStream";
+import { resolveMetaProviderId } from "@/components/(chat)/chatPlayground/chatResponseReaders";
 import { AssistantMessageFooter, UserMessageFooter } from "@/components/(chat)/ChatMessageFooters";
 import { upsertChat, type ChatMessage, type ChatThread } from "@/lib/indexeddb/chats";
 import { DEFAULT_SETTINGS, STORAGE_KEYS, buildDefaultSystemPrompt, nowIso } from "@/components/(chat)/playground/chat-playground-core";
 import { chatLocalStorage, initializeChatStorage } from "@/lib/chat/userStorage";
 import { createClient } from "@/utils/supabase/client";
 
+import { modes, type TryOption } from "./modelTryModes";
+const TryForm = React.lazy(() => import("./ModelTryForm"));
+const TryRealtime = React.lazy(() => import("./ModelTryRealtime"));
+
 /** The gateway's response meta (provider, timings), the same shape Chat stores on a message. */
 type TurnMeta = Record<string, unknown>;
 type Turn = { role: "user" | "assistant"; content: string; usage?: Record<string, unknown> | null; meta?: TurnMeta | null };
-type SendError = { kind: "signed_out" | "no_credits" | "other"; message: string };
-type SendResult = { error: SendError } | { usage: Record<string, unknown> | null; meta: TurnMeta };
-
 // Chat's Markdown renderer, loaded only once someone opens the panel and gets a reply.
-const AnswerMarkdown = React.lazy(() => import("@/components/(chat)/openui/ChatAnswerContent").then((module) => ({ default: module.ChatAnswerMarkdown })));
+const AnswerMarkdown = React.memo(React.lazy(() => import("@/components/(chat)/openui/ChatAnswerContent").then((module) => ({ default: module.ChatAnswerMarkdown }))));
 
 const id = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** Streams one Responses call with the whole conversation as input. */
-async function streamReply(model: string, turns: Turn[], onDelta: (delta: string) => void): Promise<SendResult> {
-	const startedAt = performance.now();
-	const response = await fetchChatWebApi("/api/chat/text", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ requestBody: { model, input: turns.map((turn) => ({ role: turn.role, content: turn.content })), stream: true, meta: true } }),
-	}).catch(() => null);
-	if (!response) return { error: { kind: "other", message: "Couldn't reach Phaseo. Try again." } };
-	if (!response.ok) {
-		const payload = (await response.json().catch(() => null)) as { message?: string; error?: string; code?: string } | null;
-		const message = payload?.message || payload?.error || `Request failed (${response.status}).`;
-		if (response.status === 401) return { error: { kind: "signed_out", message } };
-		if (response.status === 402 || /credit|balance|insufficient/i.test(message)) return { error: { kind: "no_credits", message } };
-		return { error: { kind: "other", message } };
-	}
-	let meta: TurnMeta = { request_id: response.headers.get("x-request-id") ?? undefined };
-	let usage: Record<string, unknown> | null = null;
-	let firstTokenAt: number | null = null;
-	const noteFirstToken = () => { if (firstTokenAt === null) firstTokenAt = performance.now(); };
-	if (!response.body) {
-		const payload = await response.json().catch(() => null);
-		const text = extractResponseText(payload);
-		if (text) { noteFirstToken(); onDelta(text); }
-		usage = isRecord(payload) && isRecord(payload.usage) ? payload.usage : null;
-	} else {
-		const reader = response.body.getReader();
-		const decoder = new TextDecoder();
-		let buffer = "";
-		let text = "";
-		const consume = (frame: string) => {
-			const data = frame.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("").trim();
-			if (!data || data === "[DONE]") return;
-			try {
-				const parsed = JSON.parse(data);
-				if (parsed?.type === "response.reasoning_text.delta") noteFirstToken();
-				if (parsed?.type === "response.output_text.delta" && typeof parsed.delta === "string") {
-					noteFirstToken();
-					text += parsed.delta;
-					onDelta(parsed.delta);
-				} else if (parsed?.type === "response.completed") {
-					const completed = parsed.response ?? parsed;
-					const done = extractResponseText(completed);
-					if (done.length > text.length) { onDelta(done.slice(text.length)); text = done; }
-					if (isRecord(completed?.usage)) usage = completed.usage;
-					if (typeof completed?.id === "string") meta.request_id = completed.id;
-					// Asked for with `meta: true`, as Chat does: provider, routing and gateway timings.
-					const gatewayMeta = extractChatPayloadMeta(parsed, "responses");
-					if (gatewayMeta) meta = { ...meta, ...gatewayMeta };
-				}
-			} catch { /* ignore partial frames */ }
-		};
-		for (;;) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			buffer += decoder.decode(value, { stream: true });
-			const frames = buffer.split(/\r?\n\r?\n/);
-			buffer = frames.pop() ?? "";
-			for (const frame of frames) consume(frame);
-		}
-		if (buffer) consume(buffer);
-	}
-	// Browser-measured timings only fill in what the gateway didn't send.
-	const finishedAt = performance.now();
-	meta.end_to_end_ms ??= Math.round(finishedAt - startedAt);
-	if (firstTokenAt !== null) {
-		meta.latency_ms ??= Math.round(firstTokenAt - startedAt);
-		meta.generation_ms ??= Math.round(finishedAt - firstTokenAt);
-	}
-	return { usage, meta };
-}
-
-function curlFor(model: string, turns: Turn[]): string {
-	const messages = turns.length ? turns.map(({ role, content }) => ({ role, content })) : [{ role: "user" as const, content: "Hello!" }];
-	const body = JSON.stringify({ model, messages }, null, 2).replace(/'/g, "'\\''");
-	return `curl https://api.phaseo.app/v1/chat/completions \\\n  -H "Authorization: Bearer $PHASEO_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '${body}'`;
-}
-
-function typescriptFor(model: string, turns: Turn[]): string {
-	const messages = turns.length ? turns.map(({ role, content }) => ({ role, content })) : [{ role: "user", content: "Hello!" }];
-	return `import OpenAI from "openai";\n\nconst client = new OpenAI({\n  baseURL: "https://api.phaseo.app/v1",\n  apiKey: process.env.PHASEO_API_KEY,\n});\n\nconst completion = await client.chat.completions.create({\n  model: ${JSON.stringify(model)},\n  messages: ${JSON.stringify(messages, null, 2).replace(/\n/g, "\n  ")},\n});\nconsole.log(completion.choices[0].message.content);`;
-}
 
 /** Writes the conversation as a normal Chat thread, makes it the active one, and opens Chat. */
 async function openInChat(model: string, modelName: string, turns: Turn[]) {
@@ -162,11 +83,14 @@ export function useModelTry() {
 	return React.useContext(TryContext);
 }
 
+const integrationGroups = [...new Set(modelTryExamples.map((item) => item.group))];
 const DOCK_TOP = "calc(var(--site-notice-height, 0px) + var(--site-header-height, 3.75rem))";
-const DEFAULT_WIDTH = 416;
+const draftKey = (model: string) => "phaseo:model-try-draft:" + model;
 const MIN_WIDTH = 320;
+const DEFAULT_WIDTH = MIN_WIDTH;
 const MAX_WIDTH = 720;
-const WIDTH_KEY = "phaseo:model-try-width";
+// Start existing users at the new compact default once, then remember future resizes.
+const WIDTH_KEY = "phaseo:model-try-width-v2";
 // The dock's width animates and the page narrows with it frame by frame, so the page edge and the
 // panel edge move as one. That only stays smooth because nothing on the model page re-renders when
 // its width changes (see ModelPricingClient's scrollbar). Strong ease-out: quick to respond, gentle
@@ -205,56 +129,79 @@ function readSavedWidth() {
  * Wraps the model page. When the side chat is open on a wide screen, the page content shrinks to
  * make room for it instead of being covered.
  */
-export function ModelTryLayout({ model, modelName, enabled, children }: { model: string; modelName: string; enabled: boolean; children: React.ReactNode }) {
-	const [open, setOpen] = React.useState(false);
+export function ModelTryLayout({ model, modelName, enabled, options, children }: { model: string; modelName: string; enabled: boolean; options: TryOption[]; children: React.ReactNode }) {
+	const [selected, select] = React.useState(options[0]?.mode);
+	const option = options.find(item => item.mode === selected) ?? options[0];
+	const [open, updateOpen] = React.useState(false);
+	const [mounted, setMounted] = React.useState(false);
+	const [shown, setShown] = React.useState(false);
+	const setOpen = React.useCallback((next: boolean) => {
+		if (next) setMounted(true);
+		else setShown(false);
+		updateOpen(next);
+	}, []);
+	const [session] = React.useState(() => {
+		let snapshot: TrySession = { draft: "", turns: [] };
+		return {
+			read: () => snapshot,
+			save: (next: TrySession) => { snapshot = next; },
+		};
+	});
+	React.useEffect(() => {
+		if (!enabled) return;
+		try {
+			const key = draftKey(model);
+			const saved = window.sessionStorage.getItem(key);
+			if (!saved) return;
+
+			const frame = requestAnimationFrame(() => {
+				session.save({ draft: saved, turns: [] });
+				setOpen(true);
+				try { window.sessionStorage.removeItem(key); } catch { /* Already restored. */ }
+			});
+			return () => cancelAnimationFrame(frame);
+		} catch { /* Session storage may be disabled. */ }
+	}, [enabled, model, setOpen, session]);
+	React.useEffect(() => {
+		if (open) captureProductEvent("model_try_opened", { model_id: model });
+	}, [open, model]);
 	const docked = useMediaQuery("(min-width: 1024px)");
 	const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 	const [width, setWidth] = React.useState(DEFAULT_WIDTH);
-	// `mounted` renders the panel (and keeps it, hidden, after the first open so reopening doesn't
-	// rebuild the conversation mid-slide); `shown` is the dock's target width. Opening mounts at zero
-	// width and grows on the next frame.
-	const [mounted, setMounted] = React.useState(false);
-	const [shown, setShown] = React.useState(false);
 	const [resizing, setResizing] = React.useState(false);
-	React.useEffect(() => { setWidth(clampWidth(readSavedWidth())); }, []);
+	React.useEffect(() => {
+		const resize = () => setWidth(clampWidth(readSavedWidth()));
+		resize();
+		window.addEventListener("resize", resize);
+		return () => window.removeEventListener("resize", resize);
+	}, []);
 
 	React.useEffect(() => {
-		if (!open) { setShown(false); return; }
-		setMounted(true);
-		if (reducedMotion) { setShown(true); return; }
+		if (!open || reducedMotion) return;
 		let second = 0;
 		const first = requestAnimationFrame(() => { second = requestAnimationFrame(() => setShown(true)); });
 		return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
 	}, [open, reducedMotion]);
 
-	// While the dock is moving, sections scrolled out of view skip layout and paint, so each frame
-	// only re-lays out what is on screen. Only during motion, so jump links to sections stay exact.
-	const [sliding, setSliding] = React.useState(false);
-	React.useEffect(() => {
-		if (!mounted || reducedMotion) return;
-		setSliding(true);
-		const timer = window.setTimeout(() => setSliding(false), SLIDE_MS + 60);
-		return () => window.clearTimeout(timer);
-	}, [shown, mounted, reducedMotion]);
-
-	const close = React.useCallback(() => setOpen(false), []);
-	const dockWidth = enabled && docked && shown ? width : 0;
+	const close = React.useCallback(() => setOpen(false), [setOpen]);
+	const visible = open && (shown || reducedMotion);
+	const dockWidth = enabled && docked && visible ? width : 0;
 	const still = reducedMotion || resizing;
 
 	// Passed down rather than set as a CSS variable on <html>: changing a variable there restyles
 	// the whole page (~150 ms on a model page). The sticky header follows the dock's edge with the
 	// same timing.
 	const value = React.useMemo<TryState>(() => ({
-		model, modelName, open, setOpen, toggle: () => setOpen((current) => !current),
+		model, modelName, open, setOpen, toggle: () => setOpen(!open),
 		dock: { width: dockWidth, transition: still ? "right 0s" : `right ${SLIDE_MS}ms ${SLIDE_EASE}` },
-	}), [model, modelName, open, dockWidth, still]);
+	}), [model, modelName, open, dockWidth, still, setOpen]);
 
 	React.useEffect(() => {
 		if (!open || !docked) return;
-		const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+		const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('[role="listbox"]')) setOpen(false); };
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [open, docked]);
+	}, [open, docked, setOpen]);
 
 	const saveWidth = (next: number) => {
 		const clamped = clampWidth(next);
@@ -271,8 +218,7 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 		setResizing(true);
 		const onMove = (move: PointerEvent) => {
 			latest = clampWidth(startWidth + (startX - move.clientX));
-			cancelAnimationFrame(frame);
-			frame = requestAnimationFrame(() => setWidth(latest));
+			if (!frame) frame = requestAnimationFrame(() => { frame = 0; setWidth(latest); });
 		};
 		const onUp = () => {
 			cancelAnimationFrame(frame);
@@ -280,12 +226,31 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 			setResizing(false);
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
+			window.removeEventListener("pointercancel", onUp);
 		};
 		window.addEventListener("pointermove", onMove);
 		window.addEventListener("pointerup", onUp);
+			window.addEventListener("pointercancel", onUp);
 	};
 
-	if (!enabled) return <>{children}</>;
+	if (!enabled || !option) return <>{children}</>;
+	const { mode, model: target } = option;
+	const [label, , , room] = modes[mode];
+	const panel = <div className="ph-mask flex min-h-0 flex-1 flex-col">
+		{options.length > 1 || mode !== "text.generate" ? <div className="flex items-center gap-1 border-b px-2 py-1.5">
+			{options.length > 1 ? <Select value={mode} onValueChange={value => select(value as TryOption["mode"])}>
+				<SelectTrigger aria-label="Model capability" size="sm" className="min-w-0 flex-1"><SelectValue>{label}</SelectValue></SelectTrigger>
+				<SelectContent>{options.map(item => <SelectItem key={item.mode} value={item.mode}>{modes[item.mode][0]}</SelectItem>)}</SelectContent>
+			</Select> : <span className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{label}</span>}
+			{mode !== "text.generate" && room ? <Button asChild size="icon-sm" variant="ghost"><a href={`/chat/${room}?model=${encodeURIComponent(target)}`} target="_blank" rel="noopener noreferrer" aria-label="Open in Chat" title="Open in Chat"><ArrowUpRight /></a></Button> : null}
+			{mode !== "text.generate" ? <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={close}><X /></Button> : null}
+		</div> : null}
+		<React.Suspense fallback={<p role="status" className="p-4 text-sm">Loading {label}…</p>}>
+			{mode === "text.generate" ? <TryPanel key={target} session={session} model={target} modelName={modelName} onClose={close} />
+				: mode === "audio.realtime" ? (open ? <TryRealtime model={target} /> : null)
+				: <TryForm key={mode + target} mode={mode} model={target} batchMode={options.find(item => item.mode !== "batch")?.mode} />}
+		</React.Suspense>
+	</div>;
 
 	return <TryContext.Provider value={value}>
 		<div className="flex items-start overflow-x-clip">
@@ -293,12 +258,12 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 			    without restyling the page (a class on this wrapper restyles every element in it). */}
 			{resizing ? <div aria-hidden className="fixed inset-0 z-50 cursor-col-resize" /> : null}
 			<div
-				data-try-sliding={sliding || resizing ? "" : undefined}
-				className="min-w-0 flex-1 [&[data-try-sliding]_section]:[content-visibility:auto] [&[data-try-sliding]_section]:[contain-intrinsic-size:auto_700px]"
+				className="min-w-0 flex-1 [&_section]:[content-visibility:auto] [&_section]:[contain-intrinsic-size:auto_700px]"
 			>
 				{children}
 			</div>
 			{docked ? <aside
+				data-model-try-open={open || undefined}
 				aria-label={`Try ${modelName}`}
 				aria-hidden={!open}
 				inert={!open}
@@ -316,8 +281,8 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 					className="absolute inset-y-0 left-0 flex flex-col border-l bg-background"
 					style={{
 						width,
-						visibility: shown ? "visible" : "hidden",
-						transition: shown || still ? "none" : `visibility 0s linear ${SLIDE_MS}ms`,
+						visibility: visible ? "visible" : "hidden",
+						transition: visible || still ? "none" : `visibility 0s linear ${SLIDE_MS}ms`,
 					}}
 				>
 					<div
@@ -335,19 +300,19 @@ export function ModelTryLayout({ model, modelName, enabled, children }: { model:
 							if (event.key === "ArrowLeft") { event.preventDefault(); saveWidth(width + 32); }
 							if (event.key === "ArrowRight") { event.preventDefault(); saveWidth(width - 32); }
 						}}
-						className="group absolute inset-y-0 left-0 z-10 w-2 cursor-col-resize focus-visible:outline-none"
+						className="group absolute inset-y-0 left-0 z-10 w-2 touch-none cursor-col-resize focus-visible:outline-none"
 					>
 						<span className={`absolute inset-y-0 left-0 w-0.5 transition-colors group-hover:bg-primary group-focus-visible:bg-primary ${resizing ? "bg-primary" : "bg-transparent"}`} />
 					</div>
-					<TryPanel model={model} modelName={modelName} onClose={close} />
+					{panel}
 				</div> : null}
 			</aside> : <Sheet open={open} onOpenChange={setOpen}>
-				<SheetContent side="bottom" className="z-[70] flex h-[80dvh] flex-col gap-0 rounded-t-md p-0">
+				<SheetContent showCloseButton={false} side="bottom" className="flex data-[side=bottom]:h-[80dvh] flex-col gap-0 rounded-t-md p-0">
 					<SheetHeader className="sr-only">
 						<SheetTitle>Try {modelName}</SheetTitle>
 						<SheetDescription>Chat with {modelName}.</SheetDescription>
 					</SheetHeader>
-					<TryPanel model={model} modelName={modelName} />
+					{panel}
 				</SheetContent>
 			</Sheet>}
 		</div>
@@ -371,9 +336,8 @@ const STARTER_PROMPTS = [
 	"Give me five names for a weekend side project about plants.",
 ];
 
-// Conversations live at module level per model, so closing the panel or switching between the
-// docked panel and the bottom sheet keeps them.
-const conversations = new Map<string, Turn[]>();
+// Survives sheet dismissal and viewport changes, but ends when leaving the model.
+type TrySession = { draft: string; turns: Turn[] };
 
 /** Same display rule as Chat: capitalise each part of the provider id. */
 function providerLabel(providerId: string | null) {
@@ -391,50 +355,81 @@ function costLabelFor(usage: Record<string, unknown> | null | undefined) {
 
 // Memoised so the slide, the dock width and resizing don't re-render the conversation (formatted
 // replies are the most expensive thing on screen).
-const TryPanel = React.memo(function TryPanel({ model, modelName, onClose }: { model: string; modelName: string; onClose?: () => void }) {
-	const [turns, setTurnsState] = React.useState<Turn[]>(() => conversations.get(model) ?? []);
-	const setTurns = React.useCallback((update: Turn[] | ((current: Turn[]) => Turn[])) => setTurnsState((current) => {
-		const next = typeof update === "function" ? update(current) : update;
-		conversations.set(model, next);
-		return next;
-	}), [model]);
-	const [draft, setDraft] = React.useState("");
+const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, session }: { session: { read: () => TrySession; save: (next: TrySession) => void }; model: string; modelName: string; onClose?: () => void }) {
+	const active = React.useRef<AbortController | null>(null);
 	const [sending, setSending] = React.useState(false);
+	const [turns, setTurns] = React.useState(() => session.read().turns);
+	const [draft, setDraft] = React.useState(() => session.read().draft);
+	React.useLayoutEffect(() => {
+		if (!sending) session.save({ draft, turns });
+	}, [draft, turns, sending, session]);
+	const saveDraft = () => {
+		try { window.sessionStorage.setItem(draftKey(model), draft); } catch { /* Keep navigation available. */ }
+	};
+
 	const [error, setError] = React.useState<SendError | null>(null);
 	const [showCode, setShowCode] = React.useState(false);
-	const [lang, setLang] = React.useState<"curl" | "ts">("curl");
+	const [wrap, setWrap] = React.useState(true);
+	const [example, setExample] = React.useState(modelTryExamples[0]);
 	const [copiedIndex, setCopiedIndex] = React.useState<number | null>(null);
 	const [metadataIndex, setMetadataIndex] = React.useState<number | null>(null);
-	const endRef = React.useRef<HTMLDivElement>(null);
+	const scrollRef = React.useRef<HTMLDivElement>(null);
+	const follow = React.useRef(true);
 	const inputRef = React.useRef<HTMLTextAreaElement>(null);
 
-	React.useEffect(() => { endRef.current?.scrollIntoView({ block: "nearest" }); }, [turns]);
+	React.useEffect(() => () => active.current?.abort(), []);
+	React.useLayoutEffect(() => {
+		const list = scrollRef.current;
+		if (list && follow.current) list.scrollTop = list.scrollHeight;
+	}, [turns, showCode]);
 
-	/** Sends `history` (ending in the user's message) and streams the reply after it. */
 	const run = async (history: Turn[]) => {
-		if (sending) return;
+		if (active.current) return;
+		const controller = new AbortController();
+		active.current = controller;
+		follow.current = true;
 		const last = history[history.length - 1];
-		setTurns([...history, { role: "assistant", content: "" }]);
+		session.save({ draft: last.content, turns: history.slice(0, -1) });
+		let content = "";
+		let frame = 0;
+		const publish = () => {
+			frame = 0;
+			if (controller.signal.aborted) return;
+			setTurns([...history, { role: "assistant", content }]);
+		};
+		publish();
 		setError(null);
 		setSending(true);
-		const result = await streamReply(model, history, (delta) => setTurns((current) => {
-			const next = current.slice();
-			const tail = next[next.length - 1];
-			next[next.length - 1] = { ...tail, content: tail.content + delta };
-			return next;
-		}));
-		setSending(false);
-		if ("error" in result) {
-			setError(result.error);
+		const fail = (failure: SendError) => {
+			if (controller.signal.aborted) return;
+			setError(failure);
 			setTurns(history.slice(0, -1));
 			setDraft(last.content);
-			return;
+		};
+		try {
+			const result = await streamReply(model, history, controller.signal, (delta) => {
+				content += delta;
+				if (!frame) frame = requestAnimationFrame(publish);
+			});
+			if (controller.signal.aborted) return;
+			if ("error" in result) return fail(result.error);
+			setTurns([...history, { role: "assistant", content, usage: result.usage, meta: result.meta }]);
+			captureProductEvent("model_try_succeeded", { model_id: model });
+		} catch {
+			fail({ kind: "other", message: "The reply was interrupted. Try again." });
+		} finally {
+			cancelAnimationFrame(frame);
+			controller.abort();
+			active.current = null;
+			setSending(false);
 		}
-		setTurns((current) => {
-			const next = current.slice();
-			next[next.length - 1] = { ...next[next.length - 1], usage: result.usage, meta: result.meta };
-			return next;
-		});
+	};
+
+	const stop = () => {
+		active.current?.abort();
+		const previous = session.read();
+		setTurns(previous.turns);
+		setDraft(previous.draft);
 	};
 
 	const send = (input?: string) => {
@@ -445,15 +440,24 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose }: { m
 	};
 
 	const copy = async (index: number) => {
-		try {
-			await navigator.clipboard.writeText(turns[index].content);
+		if (await writeClipboardText(turns[index].content)) {
 			setCopiedIndex(index);
 			window.setTimeout(() => setCopiedIndex((current) => (current === index ? null : current)), 1500);
-		} catch { /* clipboard blocked; nothing to show */ }
+		}
 	};
 
 	const openChat = (upTo: Turn[]) => void openInChat(model, modelName, upTo).catch((cause) => setError({ kind: "other", message: `Couldn't open Chat: ${cause instanceof Error ? cause.message : String(cause)}` }));
-	const sent = turns.filter((turn) => turn.content);
+	const code = showCode ? modelTryCode(example, modelTryRequest(model, turns)) : "";
+	const languages = modelTryExamples.filter((item) => item.group === example.group);
+	const [copyResult, setCopyResult] = React.useState<{ code: string; ok: boolean } | null>(null);
+	const copyStatus = copyResult?.code === code ? (copyResult.ok ? "Copied" : "Try again") : "Copy";
+	const copyCode = async () => {
+		const ok = await writeClipboardText(code);
+		setCopyResult({ code, ok });
+		if (ok) captureProductEvent("quickstart_code_copied", {
+			model_id: model, language: example.id, endpoint: example.group === "Anthropic SDK" ? "messages" : "responses", code_kind: "request",
+		});
+	};
 
 	return <>
 		<div className="flex items-center justify-end gap-1 border-b px-2 py-1.5">
@@ -465,16 +469,39 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose }: { m
 			</Button>
 			{onClose ? <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}><X className="h-4 w-4" /></Button> : null}
 		</div>
-		{showCode ? <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
-			<p className="text-xs text-muted-foreground">{sent.length ? "This conversation as an API request." : "A starter request. Send a message and it updates to match."}</p>
-			<div className="flex gap-1">
-				<Button type="button" size="sm" variant={lang === "curl" ? "secondary" : "ghost"} onClick={() => setLang("curl")}>curl</Button>
-				<Button type="button" size="sm" variant={lang === "ts" ? "secondary" : "ghost"} onClick={() => setLang("ts")}>TypeScript</Button>
+		{showCode ? <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
+			<div className="flex gap-2">
+				<Select value={example.group} onValueChange={(group) => {
+					const options = modelTryExamples.filter((item) => item.group === group);
+					setExample(options.find((item) => item.title === example.title) ?? options[0]);
+				}}>
+					<SelectTrigger size="sm" aria-label="Integration" className="min-w-0 flex-1 px-2"><SelectValue /></SelectTrigger>
+					<SelectContent>{integrationGroups.map((group) => <SelectItem key={group} value={group}>{group}</SelectItem>)}</SelectContent>
+				</Select>
+				<Select value={example.title} onValueChange={(title) => setExample(languages.find((item) => item.title === title) ?? example)}>
+					<SelectTrigger size="sm" aria-label="Language" className="w-28 px-2"><SelectValue /></SelectTrigger>
+					<SelectContent>{languages.map(({ title }) => <SelectItem key={title} value={title}>{title}</SelectItem>)}</SelectContent>
+				</Select>
 			</div>
-			<pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed">{lang === "curl" ? curlFor(model, sent) : typescriptFor(model, sent)}</pre>
-			<Button asChild size="sm" className="self-start"><a href="/settings/keys">Create an API key</a></Button>
+			{example.group === "Phaseo Agent SDK" ? <p className="text-xs text-muted-foreground">Starts a new run with the latest prompt.</p> : null}
+			<ScrollArea key={example.id} wrapContent scrollBarOrientation={wrap ? "vertical" : "both"} className="min-h-0 flex-1 rounded-md bg-muted" viewportClassName="overscroll-contain">
+				<pre className={wrap ? "whitespace-pre-wrap [overflow-wrap:anywhere] p-3 font-mono text-xs leading-relaxed" : "w-max p-3 font-mono text-xs leading-relaxed"}>{code}</pre>
+			</ScrollArea>
+			<div className="flex items-center justify-between gap-2">
+				<Button asChild size="sm" variant="outline"><a href="/settings/keys" onClick={() => {
+					captureProductEvent("quickstart_api_key_clicked", { model_id: model });
+					rememberModelTryAttribution(model);
+				}}>Create an API key</a></Button>
+				<Button type="button" size="icon-sm" className="ml-auto" aria-label="Wrap lines" title="Wrap lines" aria-pressed={wrap} variant={wrap ? "secondary" : "ghost"} onClick={() => setWrap(!wrap)}>
+					<WrapText className="size-4" />
+				</Button>
+				<Button type="button" size="sm" onClick={copyCode} aria-live="polite">{copyStatus}</Button>
+			</div>
 		</div> : <>
-			<div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 text-sm">
+			<ScrollArea wrapContent viewportRef={scrollRef} viewportProps={{ onScroll: ({ currentTarget: list }) => {
+				follow.current = list.scrollHeight - list.scrollTop - list.clientHeight < 48;
+			} }} className="min-h-0 flex-1" viewportClassName="overscroll-contain">
+				<div className="space-y-4 px-4 py-3 text-sm [overflow-wrap:anywhere]">
 				{turns.length === 0 ? <div className="flex flex-col gap-2 pt-2">
 					<p className="text-xs text-muted-foreground">Try a prompt</p>
 					{STARTER_PROMPTS.map((prompt) => <button key={prompt} type="button" disabled={sending} onClick={() => send(prompt)}
@@ -494,8 +521,8 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose }: { m
 					const providerId = resolveMetaProviderId(meta);
 					const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 					return <div key={index} className="group/message flex min-w-0 flex-col gap-1">
-						<div className="min-w-0 leading-relaxed [&_pre]:overflow-x-auto">{turn.content
-							? <React.Suspense fallback={<div className="whitespace-pre-wrap">{turn.content}</div>}><AnswerMarkdown content={turn.content} /></React.Suspense>
+						<div className="min-w-0 leading-relaxed [&_pre]:overflow-visible! [&_pre]:whitespace-pre-wrap! [&_code]:break-words [&_table]:table-fixed [&_table]:w-full">{turn.content
+							? pending ? <div className="whitespace-pre-wrap">{turn.content}</div> : <React.Suspense fallback={<div className="whitespace-pre-wrap">{turn.content}</div>}><AnswerMarkdown content={turn.content} /></React.Suspense>
 							: pending ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : null}</div>
 						<AssistantMessageFooter
 							activeVariantIndex={0}
@@ -526,18 +553,23 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose }: { m
 						/>
 					</div>;
 				})}
-				<div ref={endRef} />
-			</div>
+
+				</div>
+			</ScrollArea>
 			{error ? <div role="alert" className="mx-4 mb-2 rounded-md border border-l-4 px-3 py-2 text-xs">
-				{error.kind === "signed_out" ? <>Sign in to try this model. <a className="underline" href={`/sign-in?next=${encodeURIComponent(window.location.pathname)}`}>Sign in</a></>
-					: error.kind === "no_credits" ? <>This model needs credits. <a className="underline" href="/settings/credits">Add $5 of credits</a>, and your free-model allowance rises to 1,500 a day too.</>
+				{error.kind === "signed_out" ? <>Sign in to try this model. <a className="underline" onClick={saveDraft} href={`/sign-in?returnUrl=${encodeURIComponent(window.location.pathname)}`}>Sign in</a></>
+					: error.kind === "no_credits" ? <>This model needs credits. <a className="underline" onClick={saveDraft} href="/settings/credits">Add $5 of credits</a>, and your free-model allowance rises to 1,500 a day too.</>
 					: error.message}
 			</div> : null}
 			<form className="mx-3 mb-3 flex items-end gap-2 rounded-md border p-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
-				<Textarea ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} placeholder={turns.length ? "Ask a follow-up" : `Message ${modelName}`}
-					className="min-h-0 flex-1 resize-none border-0 p-1 shadow-none focus-visible:ring-0"
-					onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} />
-				<Button type="submit" size="icon-sm" aria-label="Send" disabled={sending || !draft.trim()}>{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
+				<ScrollArea wrapContent className="min-w-0 flex-1" viewportClassName="max-h-[24dvh] overscroll-contain">
+				<Textarea readOnly={sending} ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} placeholder={turns.length ? "Ask a follow-up" : `Try ${modelName}?`}
+					className="min-h-0 resize-none overflow-hidden [scrollbar-width:none] border-0 p-1 shadow-none focus-visible:ring-0"
+					onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); } }} />
+				</ScrollArea>
+				{sending
+					? <Button type="button" size="icon-sm" aria-label="Stop generating" onClick={stop}><Square className="h-3 w-3 fill-current" /></Button>
+					: <Button type="submit" size="icon-sm" aria-label="Send" disabled={!draft.trim()}><Send className="h-4 w-4" /></Button>}
 			</form>
 		</>}
 	</>;

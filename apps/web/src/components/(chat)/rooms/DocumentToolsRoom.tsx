@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useRequestedRoomModel } from "@/lib/chat/useRequestedRoomModel";
 import { useSidebar } from "@/components/ui/sidebar";
 import { writeClipboardText } from "@/lib/clipboard";
 
@@ -21,7 +22,7 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 	const locale = useLocale();
 	const { toggleSidebar } = useSidebar();
 	const available = useMemo(() => filterModelsForRoom(models, room).filter((model) => model.isAvailable), [models, room]);
-	const [selected, setSelected] = useState("");
+	const [selected, setSelected] = useState(useRequestedRoomModel(available));
 	const modelId = available.some((model) => model.modelId === selected) ? selected : available[0]?.modelId ?? "";
 	const [imageUrl, setImageUrl] = useState("");
 	const [file, setFile] = useState<File | null>(null);

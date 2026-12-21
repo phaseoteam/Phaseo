@@ -32,7 +32,7 @@ import {
 } from "@/lib/gateway/secretReveal";
 import { SecretRevealActions } from "./SecretRevealActions";
 import { KeyStorageLocationPicker } from "./KeyStorageLocationPicker";
-import { captureProductEvent } from "@/lib/productAnalytics";
+import { captureProductEvent, takeModelTryAttribution } from "@/lib/productAnalytics";
 import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 export default function CreateKeyDialog({
@@ -87,6 +87,7 @@ export default function CreateKeyDialog({
 			setPlainKey(res?.plaintext ?? null);
 			void invalidateSettings();
 			captureProductEvent("api_key_created", {
+				...takeModelTryAttribution(),
 				preset: selectedPresetId,
 				surface: "settings",
 			});

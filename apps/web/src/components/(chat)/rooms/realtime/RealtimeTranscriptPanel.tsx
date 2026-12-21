@@ -6,24 +6,27 @@ import type { RefObject } from "react";
 import type { TranscriptLine, RealtimeDiagnosticLog } from "./realtimeTypes";
 
 type RealtimeTranscriptPanelProps = {
+	compact?: boolean;
 	transcript: TranscriptLine[];
 	transcriptEndRef: RefObject<HTMLDivElement | null>;
 	diagnosticLogs: RealtimeDiagnosticLog[];
 };
 
 export function RealtimeTranscriptPanel({
+	compact,
 	transcript,
 	transcriptEndRef,
 	diagnosticLogs,
 }: RealtimeTranscriptPanelProps) {
 	const t = useTranslations("Product.chatRooms");
+	const Diagnostics = compact ? "details" : "div";
 	return (
 		<aside className="flex min-h-0 flex-col bg-muted/10">
 			<div className="border-b border-border px-4 py-3">
 				<p className="text-sm font-medium">{t("liveTranscript")}</p>
-				<p className="mt-1 text-xs text-muted-foreground">
+				{!compact && <p className="mt-1 text-xs text-muted-foreground">
 					{t("transcriptHelp")}
-				</p>
+				</p>}
 			</div>
 			<div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
 				{transcript.length === 0 ? (
@@ -53,13 +56,14 @@ export function RealtimeTranscriptPanel({
 				)}
 				<div ref={transcriptEndRef} aria-hidden="true" />
 			</div>
-			<div className="border-t border-border">
+			<Diagnostics className="max-h-full overflow-auto border-t border-border">
+				{compact ? <summary className="cursor-pointer px-4 py-3 text-xs text-muted-foreground">{t("realtimeDiagnostics")}</summary> : (
 				<div className="border-b border-border px-4 py-3">
 					<p className="text-sm font-medium">{t("realtimeDiagnostics")}</p>
 					<p className="mt-1 text-xs text-muted-foreground">
 						{t("recentProviderEvents")}
 					</p>
-				</div>
+				</div>)}
 				<div className="max-h-64 space-y-2 overflow-y-auto px-4 py-3">
 					{diagnosticLogs.length === 0 ? (
 						<p className="text-xs text-muted-foreground">
@@ -93,7 +97,7 @@ export function RealtimeTranscriptPanel({
 						))
 					)}
 				</div>
-			</div>
+			</Diagnostics>
 		</aside>
 	);
 }

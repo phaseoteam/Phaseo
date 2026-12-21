@@ -158,6 +158,19 @@ export type NormalizedModerationResult = {
 	raw: unknown;
 };
 
+export function formatCategoryLabel(category: string): string {
+	const toTitleCase = (value: string) =>
+		value
+			.split(/[\s_-]+/)
+			.filter(Boolean)
+			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+			.join(" ");
+	return category
+		.split("/")
+		.map((segment) => toTitleCase(segment.trim()))
+		.join(" / ");
+}
+
 export function normalizeModerationResult(
 	payload: any,
 ): NormalizedModerationResult | null {

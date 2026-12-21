@@ -59,6 +59,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { RoomModelSelector } from "@/components/(chat)/RoomModelSelector";
 import { RoomSdkExport } from "@/components/(chat)/RoomSdkExport";
+import { useRequestedRoomModel } from "@/lib/chat/useRequestedRoomModel";
 import { useSidebar } from "@/components/ui/sidebar";
 import {
 	Tooltip,
@@ -931,8 +932,9 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 		(modelId: string, providerId?: string | null) => capabilityParamsFor("image.generate", modelId, providerId),
 		[capabilityParamsFor],
 	);
-	const [selectedModelIds, setSelectedModelIds] = useState<string[]>([]);
-	const [activeModelId, setActiveModelId] = useState("");
+	const requested = useRequestedRoomModel(filteredModels);
+	const [selectedModelIds, setSelectedModelIds] = useState<string[]>(() => requested ? [requested] : []);
+	const [activeModelId, setActiveModelId] = useState(requested);
 	const [temporaryMode, setTemporaryMode] = useState(false);
 	const [prompt, setPrompt] = useState("");
 	const [activeRequestCount, setActiveRequestCount] = useState(0);
