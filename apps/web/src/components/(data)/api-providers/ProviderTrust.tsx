@@ -56,11 +56,11 @@ export default function ProviderTrust({ header }: { header: APIProviderHeader })
 										</button>
 									</PopoverTrigger>
 									<PopoverContent aria-label={claim.name} className="w-72 max-w-[calc(100vw-2rem)] gap-2 text-sm wrap-anywhere">
-										<p className="font-medium">{claim.name} &middot; {t(claim.kind)}</p>
+										<p className="font-medium">{claim.name} · {t(claim.kind)}</p>
 										<p className="text-muted-foreground">{claim.scope}</p>
 										<a href={claim.source} target="_blank" rel="noopener noreferrer"
 											className="inline-flex items-center gap-1 text-xs underline underline-offset-4">
-											{t("providerSource")} &middot; {calendarDate(claim.checked_at)}
+											{t("providerSource")} · {calendarDate(claim.checked_at)}
 											<ExternalLink aria-hidden className="size-3 shrink-0" />
 										</a>
 									</PopoverContent>
