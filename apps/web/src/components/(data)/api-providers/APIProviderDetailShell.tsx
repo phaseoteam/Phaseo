@@ -120,8 +120,11 @@ export default function APIProviderDetailShell({
 							<h1 className="truncate text-3xl font-bold tracking-tight">
 								{header.api_provider_name}
 							</h1>
+							{header.coming_soon && (
+								<span className="mt-1.5 inline-flex rounded-md border px-2 py-1 text-xs">{t("comingSoon")}</span>
+							)}
 							{location ? header.country_code ? (
-								<Link href={`/countries/${header.country_code.toLowerCase()}`} className="mt-1.5 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline hover:underline-offset-4">
+								<Link href={`/countries/${header.country_code.toLowerCase()}`} className="mt-1.5 flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline hover:underline-offset-4">
 									<MapPin className="size-3.5" />
 									{location}
 								</Link>
@@ -138,8 +141,13 @@ export default function APIProviderDetailShell({
 						<APIProviderEditButton apiProviderId={apiProviderId} />
 					</div>
 				</div>
-				<ProviderTrust header={header} />
-				<div className="mt-6 min-h-full">{tocItems.length ? <div className="flex flex-col gap-6 lg:flex-row lg:items-start"><ModelPageToc items={tocItems} className="lg:h-full lg:w-40 lg:shrink-0 xl:w-44" /><div className="min-w-0 flex-1">{children}</div></div> : children}</div>
+				<div className="flex flex-col gap-6 lg:flex-row lg:items-start xl:gap-8">
+					<ProviderTrust header={header} />
+					{tocItems.length > 0 && (
+						<ModelPageToc items={tocItems} className="lg:w-36 lg:shrink-0 xl:w-44" />
+					)}
+					<div className="min-w-0 flex-1">{children}</div>
+				</div>
 			</div>
 		</div>
 	);

@@ -1,0 +1,53 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { APIProviderHeader } from "@/lib/fetchers/api-providers/types";
+import ProviderTrust from "./ProviderTrust";
+
+vi.mock("@/i18n/react", () => ({ useTranslations: () => (key: string) => key }));
+vi.mock("@/components/providers/DisplayPreferencesProvider", () => ({
+	useDisplayFormatters: () => ({ calendarDate: () => "20 Dec 2026" }),
+}));
+
+const header: APIProviderHeader = {
+	api_provider_id: "example", api_provider_name: "Example", country_code: null, subdivision_code: null,
+};
+let container: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+beforeEach(() => {
+	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+	vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+	container = document.body.appendChild(document.createElement("div"));
+	root = createRoot(container);
+});
+afterEach(() => {
+	act(() => root.unmount());
+	container.remove();
+	vi.unstubAllGlobals();
+});
+
+it("omits empty sections and keeps policy links under security", () => {
+	act(() => root.render(<ProviderTrust header={{ ...header, coming_soon: true }} />));
+	expect(container.childElementCount).toBe(0);
+	act(() => root.render(<ProviderTrust header={{ ...header, links: { retentionSource: "https://example.org/retention" } }} />));
+	expect(container.querySelector("h2")?.textContent).toBe("trust");
+	expect(container.querySelector("a")?.href).toBe("https://example.org/retention");
+});
+
+it("shows claims immediately and opens the scope and dated source on click", async () => {
+	await act(async () => root.render(<ProviderTrust header={{
+		...header, links: { website: "https://example.org" }, formats: ["chat"],
+		claims: [{ name: "ISO 27001", kind: "certification", source: "https://example.org/security",
+			scope: "Hosted services", evidence: "provider", checked_at: "2026-12-20", expires_at: null }],
+	}} />));
+	expect(container.querySelectorAll("section")).toHaveLength(2);
+	expect(container.querySelector("details")?.textContent).toContain("chat");
+	const badge = container.querySelector("button")!;
+	expect(badge.textContent).toBe("ISO 27001");
+	expect(document.body.textContent).not.toContain("Hosted services");
+	await act(async () => badge.click());
+	expect(document.body.textContent).toContain("ISO 27001 · certification");
+	expect(document.body.textContent).toContain("Hosted services");
+	expect(document.querySelector('a[href="https://example.org/security"]')?.textContent).toBe("providerSource · 20 Dec 2026");
+});
