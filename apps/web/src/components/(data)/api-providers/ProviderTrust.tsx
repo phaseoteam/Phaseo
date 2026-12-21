@@ -1,6 +1,7 @@
 import { BookOpen, Globe, ExternalLink, Link2, ShieldCheck } from "lucide-react";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useTranslations } from "@/i18n/react";
 import type { APIProviderHeader } from "@/lib/fetchers/api-providers/types";
 
@@ -106,9 +107,13 @@ export function ProviderPreview({ provider }: { provider: Profile }) {
 
 function PreviewContent({ provider, securityOnly }: { provider: Profile; securityOnly?: boolean }) {
 	return (
-		<PopoverContent aria-label={provider.api_provider_name} className="max-h-[min(70vh,var(--available-height,70vh))] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto">
-			<p className="font-semibold">{provider.api_provider_name}</p>
-			<ProviderTrust header={provider} compact securityOnly={securityOnly} />
+		<PopoverContent aria-label={provider.api_provider_name} className="w-96 max-w-[calc(100vw-2rem)] p-0">
+			<ScrollArea wrapContent viewportClassName="max-h-[min(70vh,var(--available-height,70vh))] overscroll-contain">
+				<div className="flex flex-col gap-4 p-4">
+					<p className="font-semibold">{provider.api_provider_name}</p>
+					<ProviderTrust header={provider} compact securityOnly={securityOnly} />
+				</div>
+			</ScrollArea>
 		</PopoverContent>
 	);
 }

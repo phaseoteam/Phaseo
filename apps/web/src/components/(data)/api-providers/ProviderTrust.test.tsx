@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { APIProviderHeader } from "@/lib/fetchers/api-providers/types";
 import ProviderTrust, { ProviderCardFooter, ProviderPreview } from "./ProviderTrust";
 
@@ -13,6 +13,12 @@ vi.mock("@/components/providers/DisplayPreferencesProvider", () => ({
 const header: APIProviderHeader = {
 	api_provider_id: "example", api_provider_name: "Example", country_code: null, subdivision_code: null,
 };
+// jsdom lacks the Web Animations API used by the Base UI scroll viewport.
+if (!Element.prototype.getAnimations) {
+	Object.defineProperty(Element.prototype, "getAnimations", { configurable: true, value: () => [] });
+	afterAll(() => { Reflect.deleteProperty(Element.prototype, "getAnimations"); });
+}
+
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
@@ -97,7 +103,9 @@ it("opens evidence directly from the card badge without the resource list", asyn
 	await act(async () => root.render(<ProviderCardFooter provider={provider} />));
 	await act(async () => container.querySelector<HTMLButtonElement>("button[title=trust]")!.click());
 	const dialog = document.querySelector('[role="dialog"]');
-	expect(dialog?.querySelector("h2")?.textContent).toBe("trust");
+	const viewport = dialog?.querySelector('[data-slot="scroll-area-viewport"]');
+	expect(viewport?.querySelector("h2")?.textContent).toBe("trust");
+	expect(viewport?.querySelector('a[href="https://example.org/security"]')).toBeTruthy();
 	expect(dialog?.textContent).toContain("Hosted services");
 	expect(dialog?.textContent).toContain("trainingSource");
 	expect(dialog?.textContent).not.toContain("websiteLabel");
