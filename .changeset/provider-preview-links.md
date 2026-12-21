@@ -2,4 +2,4 @@
 "@phaseo/web": patch
 ---
 
-Show a Links label alongside security statements in provider directory previews.
+Redesign provider cards around model coverage, usage, security statements and direct resource links. Show links alongside compliance in the table preview.

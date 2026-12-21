@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { APIProviderHeader } from "@/lib/fetchers/api-providers/types";
-import ProviderTrust, { ProviderPreview } from "./ProviderTrust";
+import ProviderTrust, { ProviderCardFooter, ProviderPreview } from "./ProviderTrust";
 
 vi.mock("@/i18n/react", () => ({ useTranslations: () => (key: string) => key }));
 vi.mock("@/components/providers/DisplayPreferencesProvider", () => ({
@@ -58,4 +58,32 @@ it("shows scope and dated sources inline and in the directory preview", async ()
 	expect(document.body.textContent).toContain("ISO 27001 · certification");
 	expect(document.body.textContent).toContain("Hosted services");
 	expect(document.querySelector('a[href="https://example.org/security"]')?.textContent).toBe("providerSource · 20 Dec 2026");
+});
+
+it("shows distinct claim types and exposes direct card links", async () => {
+	const claim = { scope: "Hosted", evidence: "provider" as const, source: "https://example.org/security", checked_at: "2026-12-20", expires_at: null };
+	const profile: APIProviderHeader = {
+		...header,
+		links: { website: "https://example.org", documentation: "https://example.org/docs", statusPage: "https://example.org/status" },
+		claims: [
+			{ ...claim, name: "ISO 27001", kind: "certification" },
+			{ ...claim, name: "ISO 27017", kind: "certification" },
+			{ ...claim, name: "SOC 2 Type II", kind: "alignment" },
+		],
+	};
+	await act(async () => root.render(<ProviderCardFooter provider={profile} />));
+	expect(container.textContent).toBe("ISO 27001SOC 2 Type II+1");
+	expect(container.querySelector("a[aria-label=websiteLabel]")?.getAttribute("href")).toBe(profile.links?.website);
+	expect(container.querySelector("a[aria-label=documentation]")?.getAttribute("href")).toBe(profile.links?.documentation);
+	await act(async () => container.querySelector<HTMLButtonElement>("button[aria-label=links]")!.click());
+	expect(document.querySelector('[role="dialog"] a[href="https://example.org/status"]')).toBeTruthy();
+	expect(document.querySelector('[role="dialog"]')?.textContent).toContain("ISO 27017");
+});
+
+it("omits the card footer for empty profiles and hides unavailable shortcuts", () => {
+	act(() => root.render(<ProviderCardFooter provider={header} />));
+	expect(container.childElementCount).toBe(0);
+	act(() => root.render(<ProviderCardFooter provider={{ ...header, links: { website: "https://example.org" } }} />));
+	expect(container.querySelectorAll("a")).toHaveLength(1);
+	expect(container.querySelector("button")).toBeNull();
 });

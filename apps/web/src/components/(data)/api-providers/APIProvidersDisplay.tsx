@@ -476,8 +476,6 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 		</Accordion>
 	);
 
-	const mdFillers = (2 - (filteredProviders.length % 2)) % 2;
-	const twoXlFillers = (3 - (filteredProviders.length % 3)) % 3;
 	const toolbarRef = useRef<HTMLDivElement | null>(null);
 	const tableContainerRef = useRef<HTMLDivElement | null>(null);
 	const tableHeaderTrackRef = useRef<HTMLDivElement | null>(null);
@@ -804,7 +802,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 				</div>
 
 					<div className="w-full px-4 pt-1 pb-5 lg:px-8 lg:pt-1 lg:pb-6">
-						<div className={cn(isTable ? "bg-background" : "overflow-hidden bg-border/70")}>
+						<div className="bg-background">
 							{filteredProviders.length && isTable ? (
 								<div className="relative">
 									<div className="sticky z-30 w-full overflow-hidden bg-background" style={{ top: `${stickyOffsets.tableHeaderTop}px` }}>
@@ -859,10 +857,8 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 										</Table>
 									</ScrollArea>
 							</div>
-						) : filteredProviders.length ? <div className="grid grid-cols-1 gap-px md:grid-cols-2 2xl:grid-cols-3">
+						) : filteredProviders.length ? <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
 							{filteredProviders.map((provider) => <APIProviderCard key={provider.api_provider_id} api_provider={provider} />)}
-							{Array.from({ length: mdFillers }).map((_, index) => <div key={`md-filler-${index}`} aria-hidden className="hidden bg-background md:block 2xl:hidden" />)}
-							{Array.from({ length: twoXlFillers }).map((_, index) => <div key={`2xl-filler-${index}`} aria-hidden className="hidden bg-background 2xl:block" />)}
 						</div> : <div className="flex min-h-64 flex-col items-center justify-center gap-2 bg-background px-4 text-center"><Search className="size-5 text-muted-foreground" /><p className="text-sm font-medium">{t("noResults")}</p><p className="text-xs text-muted-foreground">{t("tryDifferent")}</p>{activeFilterCount ? <Button variant="outline" size="sm" className="mt-2 rounded-md" onClick={resetFilters}>{t("reset")}</Button> : null}</div>}
 					</div>
 				</div>
