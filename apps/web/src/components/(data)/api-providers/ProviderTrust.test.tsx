@@ -47,6 +47,7 @@ it("shows claims immediately and opens the scope and dated source on click", asy
 	expect(badge.textContent).toBe("ISO 27001");
 	expect(document.body.textContent).not.toContain("Hosted services");
 	await act(async () => badge.click());
+	expect(document.body.textContent).toContain("ISO 27001 · certification");
 	expect(document.body.textContent).toContain("Hosted services");
-	expect(document.querySelector('a[href="https://example.org/security"]')?.textContent).toContain("20 Dec 2026");
+	expect(document.querySelector('a[href="https://example.org/security"]')?.textContent).toBe("providerSource · 20 Dec 2026");
 });
