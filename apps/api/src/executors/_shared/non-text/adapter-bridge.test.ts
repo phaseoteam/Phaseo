@@ -71,7 +71,7 @@ describe("non-text adapter bridge", () => {
 		}
 	});
 
-	it("routes Mistral speech through its native adapter and returns decoded audio bytes", async () => {
+	it.each(["mistral", "mistral-zdr"])("routes %s speech through its native adapter and returns decoded audio bytes", async (providerId) => {
 		const audio = Buffer.from([9, 8, 7, 6]);
 		let sent: Record<string, unknown> | undefined;
 		const mock = installFetchMock([{
@@ -90,13 +90,13 @@ describe("non-text adapter bridge", () => {
 			},
 			requestId: "req_mistral_speech_1",
 			workspaceId: "team_test",
-			providerId: "mistral",
+			providerId,
 			endpoint: "audio.speech",
 			providerModelSlug: "voxtral-mini-tts-3-0",
 			byokMeta: [],
 			pricingCard: {
 				...PRICING_CARD,
-				provider: "mistral",
+				provider: providerId,
 				endpoint: "audio.speech",
 				rules: [{ ...PRICING_CARD.rules[0], meter: "input_characters", unit: "character", unit_size: 1000, price_per_unit: 0.016 }],
 			},
@@ -182,7 +182,7 @@ describe("non-text adapter bridge", () => {
 		expect(capturedForm?.getAll("known_speaker_references[]")).toEqual(["data:audio/wav;base64,AQID"]);
 	});
 
-	it("routes Mistral transcription through its native IR bridge and preserves segments", async () => {
+	it.each(["mistral", "mistral-zdr"])("routes %s transcription through its native IR bridge and preserves segments", async (providerId) => {
 		let capturedForm: FormData | undefined;
 		const mock = installFetchMock([{
 			match: (url, init) => {
@@ -208,13 +208,13 @@ describe("non-text adapter bridge", () => {
 			},
 			requestId: "req_mistral_transcription_1",
 			workspaceId: "team_test",
-			providerId: "mistral",
+			providerId,
 			endpoint: "audio.transcription",
 			providerModelSlug: "voxtral-mini-2602",
 			byokMeta: [],
 			pricingCard: {
 				...PRICING_CARD,
-				provider: "mistral",
+				provider: providerId,
 				endpoint: "audio.transcription",
 				rules: [{ ...PRICING_CARD.rules[0], meter: "input_audio_minutes", unit: "minute", price_per_unit: 0.003 }],
 			},

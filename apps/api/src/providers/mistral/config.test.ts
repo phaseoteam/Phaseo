@@ -16,19 +16,21 @@ describe("Mistral account isolation", () => {
 		});
 		expect(managed("mistral")).toBe("standard");
 		expect(managed("mistral-eu")).toBe("standard");
-		expect(resolveMistralRealtimeKey()).toBe("standard");
+		expect(resolveMistralRealtimeKey("mistral")).toBe("standard");
 		expect(managed("mistral-zdr")).toBe("private");
+		expect(resolveMistralRealtimeKey("mistral-zdr")).toBe("private");
 	});
 
 	it("never falls back to logged credentials for ZDR", () => {
 		setupRuntimeFromEnv({ MISTRAL_AI_API_KEY: "legacy" });
 		expect(managed("mistral")).toBe("legacy");
+		expect(resolveMistralRealtimeKey("mistral-zdr")).toBe("");
 		expect(() => managed("mistral-zdr")).toThrow("mistral-zdr_key_missing");
 	});
 
 	it("never uses a ZDR credential for standard requests", () => {
 		setupRuntimeFromEnv({ MISTRAL_ZDR_API_KEY: "private" });
 		expect(() => managed("mistral")).toThrow("mistral_key_missing");
-		expect(resolveMistralRealtimeKey()).toBe("");
+		expect(resolveMistralRealtimeKey("mistral")).toBe("");
 	});
 });

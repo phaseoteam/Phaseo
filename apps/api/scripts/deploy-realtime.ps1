@@ -33,7 +33,8 @@ $requiredSecretNames = @(
     "OPENAI_API_KEY",
     "GOOGLE_AI_STUDIO_API_KEY",
     "X_AI_API_KEY",
-    "ELEVENLABS_API_KEY"
+    "ELEVENLABS_API_KEY",
+    "MISTRAL_ZDR_API_KEY"
 )
 $optionalSecretNames = @("MODEL_API_KEY", "META_MODEL_API_KEY", "KEY_PEPPER_ACTIVE", "AXIOM_API_KEY", "AXIOM_DATASET")
 # Mistral realtime reads either name (providers/mistral/config.ts); one must be present.

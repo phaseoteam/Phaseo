@@ -57,7 +57,7 @@ import {
 } from "./elevenlabs-realtime";
 import {
 	MISTRAL_REALTIME_INPUT_SAMPLE_RATE,
-	MISTRAL_REALTIME_PROVIDER,
+	isMistralRealtimeProvider,
 	MISTRAL_REALTIME_SETUP_TIMEOUT_MS,
 	applyMistralTranscriptionUsage,
 	mistralRealtimeUrl,
@@ -598,7 +598,7 @@ function relayTokenFromRequest(request: Request): { token: string; responseProto
 function inputSampleRate(provider: RealtimeProvider): number {
 	if (provider === "google-ai-studio") return GOOGLE_INPUT_SAMPLE_RATE;
 	if (provider === "spacex-ai") return XAI_INPUT_SAMPLE_RATE;
-	if (provider === MISTRAL_REALTIME_PROVIDER) return MISTRAL_REALTIME_INPUT_SAMPLE_RATE;
+	if (isMistralRealtimeProvider(provider)) return MISTRAL_REALTIME_INPUT_SAMPLE_RATE;
 	if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) return ELEVENLABS_SCRIBE_INPUT_SAMPLE_RATE;
 	return OPENAI_INPUT_SAMPLE_RATE;
 }
@@ -1376,12 +1376,12 @@ export class RealtimeRelayDurableObject {
 			return;
 		}
 
-		if (provider === MISTRAL_REALTIME_PROVIDER) {
+		if (isMistralRealtimeProvider(provider)) {
 			// Header auth from the relay. Audio is only accepted after Mistral's
 			// session.created, so wait for it before the client hears relay.connected.
-			const key = resolveMistralRealtimeKey();
+			const key = resolveMistralRealtimeKey(provider);
 			if (!key) throw new Error("mistral_key_missing");
-			this.upstream = await connectWebSocket(mistralRealtimeUrl(model), { headers: { Authorization: `Bearer ${key}` } });
+			this.upstream = await connectWebSocket(mistralRealtimeUrl(model, provider), { headers: { Authorization: `Bearer ${key}` } });
 			await this.waitForSessionCreated(MISTRAL_REALTIME_SETUP_TIMEOUT_MS, "mistral_setup_timeout");
 			return;
 		}
@@ -1568,7 +1568,7 @@ export class RealtimeRelayDurableObject {
 			return;
 		}
 		const provider = this.session ? providerFromSession(this.session) : null;
-		if (provider === MISTRAL_REALTIME_PROVIDER && type === "session.update") {
+		if (isMistralRealtimeProvider(provider) && type === "session.update") {
 			// Transcription settings only; the audio format stays what the relay meters.
 			// Mistral fixes the settings at the first audio chunk and errors on later updates.
 			const update = sanitizeMistralSessionUpdate(message as unknown as Record<string, unknown>, this.session?.provider_model_id);
@@ -1685,7 +1685,7 @@ export class RealtimeRelayDurableObject {
 			return;
 		}
 		this.sendUpstream({
-			type: provider === MISTRAL_REALTIME_PROVIDER ? "input_audio.append" : "input_audio_buffer.append",
+			type: isMistralRealtimeProvider(provider) ? "input_audio.append" : "input_audio_buffer.append",
 			audio: message.audio,
 		});
 	}
@@ -2136,7 +2136,7 @@ export class RealtimeRelayDurableObject {
 		if (provider === "google-ai-studio") {
 			return Boolean(event.usageMetadata || event.serverContent);
 		}
-		if (provider === MISTRAL_REALTIME_PROVIDER) return type === "transcription.done";
+		if (isMistralRealtimeProvider(provider)) return type === "transcription.done";
 		return OPENAI_BILLING_EVENT_TYPES.has(type);
 	}
 
@@ -2274,7 +2274,7 @@ export class RealtimeRelayDurableObject {
 		}
 		if (type === "session.updated" || event.setupComplete) this.providerSetupComplete = true;
 		if (provider === ELEVENLABS_PROVIDER && await this.handleElevenLabsSetupEvent(event, type)) return;
-		if (provider === MISTRAL_REALTIME_PROVIDER && await this.handleMistralEvent(event, type, forward)) return;
+		if (isMistralRealtimeProvider(provider) && await this.handleMistralEvent(event, type, forward)) return;
 		if (event.error && !this.providerSetupComplete) {
 			forward();
 			await this.settle("failed", "provider_session_setup_failed");
@@ -2914,7 +2914,7 @@ export class RealtimeRelayDurableObject {
 			if (this.responseInFlight) this.sendUpstream({ type: "response.cancel" });
 		} else if (provider === "google-ai-studio") {
 			this.sendUpstream({ realtimeInput: { audioStreamEnd: true } });
-		} else if (provider === MISTRAL_REALTIME_PROVIDER) {
+		} else if (isMistralRealtimeProvider(provider)) {
 			this.sendUpstream({ type: "input_audio.flush" });
 			this.sendUpstream({ type: "input_audio.end" });
 		}
