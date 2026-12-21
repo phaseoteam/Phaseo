@@ -293,6 +293,7 @@ export type GatewayBindings = {
     NEXTBIT_API_KEY?: string;
     NVIDIA_API_KEY?: string;
     NVIDIA_BASE_URL?: string;
+    MOSS_API_KEY?: string;
     STEPFUN_API_KEY?: string;
     STEPFUN_BASE_URL?: string;
     TENSORIX_API_KEY?: string;

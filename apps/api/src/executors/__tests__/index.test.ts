@@ -54,9 +54,11 @@ describe("resolveProviderExecutor", () => {
 
 	it("registers every configured OpenAI-wire text provider explicitly", () => {
 		for (const providerId of Object.keys(OPENAI_COMPAT_CONFIG)) {
-			// Voyage uses the shared transport configuration for its native
-			// embeddings and rerank APIs, but does not expose text generation.
-			if (providerId === "voyage" || providerId === "voyageai") continue;
+			// These providers use shared transport only for non-text endpoints.
+			if (["voyage", "voyageai", "mosi"].includes(providerId)) {
+				expect(resolveProviderExecutor(providerId, "text.generate")).toBeNull();
+				continue;
+			}
 			expect(
 				EXECUTORS_BY_PROVIDER[providerId]?.["text.generate"],
 				`${providerId} must have a provider-owned text executor`,
@@ -406,7 +408,7 @@ describe("resolveProviderExecutor", () => {
 		]) {
 			expect(resolveProviderExecutor("xiaomi", capability)).toBeNull();
 		}
-		expect(resolveProviderExecutor("novita", "images.generations")).toBeNull();
+		expect(resolveProviderExecutor("novita", "images.generations")).toBeTypeOf("function");
 		expect(resolveProviderExecutor("novita", "audio.transcription")).toBeNull();
 		expect(resolveProviderExecutor("novita", "video.generation")).toBeTypeOf("function");
 		expect(resolveProviderExecutor("atlascloud", "images.generations")).toBeNull();

@@ -1048,6 +1048,10 @@ const PROVIDER_PROFILES: ProviderProfile[] = [
 		},
 	},
 	{
+		id: "mosi",
+		adapterBackedOverrides: { "audio.speech": true, "audio.transcription": true },
+	},
+	{
 		id: "stepfun",
 		adapterBackedOverrides: {
 			"image.generate": true,

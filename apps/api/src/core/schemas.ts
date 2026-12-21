@@ -2292,7 +2292,7 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
     if (body.languages && !isGptTranscribe && !isAssemblyAITranscription) {
         ctx.addIssue({ code: "custom", path: ["languages"], message: "languages is only supported by gpt-transcribe and AssemblyAI transcription" });
     }
-	if (body.keywords && !isGptTranscribe && !isXAiTranscription && !isElevenLabsTranscription && !isMetaTranscription && !isStepTranscription && !isAssemblyAITranscription && !isFishTranscription && !isGeminiTranscription) {
+	if (body.keywords && model !== "moss-transcribe-diarize-pro" && !isGptTranscribe && !isXAiTranscription && !isElevenLabsTranscription && !isMetaTranscription && !isStepTranscription && !isAssemblyAITranscription && !isFishTranscription && !isGeminiTranscription) {
         ctx.addIssue({ code: "custom", path: ["keywords"], message: "keywords is not supported by this transcription model" });
     }
     if (body.transcript_mode && !(body.model.toLowerCase().startsWith("cohere/") || model.startsWith("cohere-transcribe"))) {

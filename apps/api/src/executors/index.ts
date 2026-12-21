@@ -576,6 +576,7 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 		"text.generate": siliconflowText,
 		"decisions.make": siliconflowDecisions,
 	},
+	mosi: { "audio.speech": nonTextAdapterExecutor, "audio.transcription": nonTextAdapterExecutor },
 	stepfun: { "text.generate": stepfunText, "audio.speech": nonTextAdapterExecutor, "audio.transcription": nonTextAdapterExecutor, "image.generate": nonTextAdapterExecutor, "image.edit": nonTextAdapterExecutor },
 	together: {
 		"text.generate": togetherText,
