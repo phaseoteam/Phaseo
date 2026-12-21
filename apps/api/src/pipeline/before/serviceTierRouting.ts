@@ -180,7 +180,7 @@ function supportsRequestedTier(
     // catalog-only price metadata cannot make a model routable on that tier.
     if (
         requestedPlan === "priority" &&
-        (candidate.providerId === "mistral" || candidate.providerId === "mistral-eu") &&
+        (candidate.providerId === "mistral" || candidate.providerId === "mistral-eu" || candidate.providerId === "mistral-zdr") &&
         !("service_tier" in (candidate.capabilityParams ?? {}) || "serviceTier" in (candidate.capabilityParams ?? {}))
     ) {
         return false;

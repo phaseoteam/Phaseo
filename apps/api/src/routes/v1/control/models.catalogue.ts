@@ -179,7 +179,7 @@ export function deriveOfferServiceTiers(args: {
     }
 
     const providerId = String(args.providerId ?? "").trim().toLowerCase();
-    if ((providerId === "mistral" || providerId === "mistral-eu") && !("service_tier" in params || "serviceTier" in params)) {
+    if ((providerId === "mistral" || providerId === "mistral-eu" || providerId === "mistral-zdr") && !("service_tier" in params || "serviceTier" in params)) {
         tiers.delete("priority");
     }
     return Array.from(tiers).sort((a, b) => a.localeCompare(b));

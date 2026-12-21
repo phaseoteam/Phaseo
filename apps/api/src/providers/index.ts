@@ -68,6 +68,7 @@ const ADAPTERS: Record<string, ProviderAdapter> = {
     byteplus: createOpenAICompatibleAdapter("byteplus"),
     mistral: createOpenAICompatibleAdapter("mistral"),
     "mistral-eu": createOpenAICompatibleAdapter("mistral-eu"),
+    "mistral-zdr": createOpenAICompatibleAdapter("mistral-zdr"),
     sakana: createOpenAICompatibleAdapter("sakana"),
     elevenlabs: ElevenLabsAdapter,
     suno: SunoAdapter,

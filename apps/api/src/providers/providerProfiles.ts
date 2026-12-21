@@ -386,6 +386,7 @@ const PROVIDER_PROFILES: ProviderProfile[] = [
 	},
 	{
 		id: "mistral",
+		aliases: ["mistral-zdr"],
 		text: {
 			paramPolicy: {
 				// Sampling fields from Mistral's chat API spec; seed is sent as random_seed.

@@ -339,7 +339,7 @@ export function irToOpenAIChat(
 			request.mcp_servers = [...clarifaiOptions.mcp_servers];
 		}
 	}
-	if (providerId === "mistral" || providerId === "mistral-eu") {
+	if (isMistralProvider(providerId)) {
 		const mistralOptions = (ir.vendor as any)?.mistral;
 		for (const field of ["n", "prediction", "safe_prompt", "prompt_mode", "guardrails"] as const) {
 			if (mistralOptions?.[field] !== undefined) request[field] = mistralOptions[field];
@@ -411,7 +411,7 @@ const MESSAGE_NAME_PROVIDERS = new Set([
 // OpenAI's schema. Others take a string.
 const TOOL_CONTENT_PARTS_PROVIDERS = new Set([
 	"openai", "openai-eu", "azure", "akashml", "ambient", "baseten", "cerebras", "deepinfra",
-	"deepseek", "groq", "inception", "io-net", "meta", "mistral", "mistral-eu", "moonshot-ai", "moonshotai",
+	"deepseek", "groq", "inception", "io-net", "meta", "mistral", "mistral-eu", "mistral-zdr", "moonshot-ai", "moonshotai",
 	"nebius-token-factory", "nebius-token-factory-eu-north-1", "nebius-token-factory-us-central-1",
 	"ovhcloud", "perplexity", "reka", "sail-research", "sambanova",
 ]);
@@ -499,7 +499,7 @@ function mapIRContentToOpenAI(content: IRContentPart[], providerId?: string): an
 		}
 
 		if (part.type === "file") {
-			if (providerId === "mistral" || providerId === "mistral-eu") return [mapFilePartToMistral(part)];
+			if (isMistralProvider(providerId)) return [mapFilePartToMistral(part)];
 			const mapped = mapFilePartToOpenAIChat(part);
 			// Chat Completions has no file-by-URL field. Dropping the document would let the model
 			// answer without it, so fail this attempt instead: routing then tries a provider that can

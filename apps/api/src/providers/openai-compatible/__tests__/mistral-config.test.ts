@@ -22,10 +22,10 @@ describe("Mistral OpenAI-compatible config", () => {
 		);
 	});
 
-	it("prefers the official MISTRAL_API_KEY and retains the legacy fallback", () => {
+	it("prefers the standard account and retains the legacy fallback", () => {
 		teardownTestRuntime();
 		setupRuntimeFromEnv({
-			MISTRAL_API_KEY: "official-key",
+			MISTRAL_NON_ZDR_API_KEY: "official-key",
 			MISTRAL_AI_API_KEY: "legacy-key",
 		} as any);
 		expect(resolveOpenAICompatKey({ providerId: "mistral", byokMeta: [] } as any).key).toBe("official-key");

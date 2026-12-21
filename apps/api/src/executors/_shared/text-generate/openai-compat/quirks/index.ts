@@ -75,6 +75,7 @@ const PROVIDER_QUIRKS: Record<string, ProviderQuirks> = {
 	reflection: reflectionQuirks,
 	mistral: mistralQuirks,
 	"mistral-eu": mistralQuirks,
+	"mistral-zdr": mistralQuirks,
 	"moonshot-ai": moonshotQuirks,
 	moonshotai: moonshotQuirks,
 	"moonshot-ai-turbo": moonshotQuirks,

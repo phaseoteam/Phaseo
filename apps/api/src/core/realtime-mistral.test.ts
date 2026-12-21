@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => ({
 	markRealtimeSessionBillingUnresolved: vi.fn(async () => ({})),
 }));
 
-vi.mock("@/runtime/env", () => ({ configureRuntime: vi.fn(), getBindings: () => ({ MISTRAL_API_KEY: "test" }) }));
+vi.mock("@/runtime/env", () => ({ configureRuntime: vi.fn(), getBindings: () => ({ MISTRAL_NON_ZDR_API_KEY: "test" }) }));
 vi.mock("@observability/otlp-export", () => ({ enqueueAsyncGenAiOtlpExport: vi.fn(async () => undefined) }));
 vi.mock("@core/realtime-sessions", async (importOriginal) => ({
 	...(await importOriginal<typeof import("./realtime-sessions")>()),

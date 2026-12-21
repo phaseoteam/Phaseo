@@ -37,7 +37,7 @@ $requiredSecretNames = @(
 )
 $optionalSecretNames = @("MODEL_API_KEY", "META_MODEL_API_KEY", "KEY_PEPPER_ACTIVE", "AXIOM_API_KEY", "AXIOM_DATASET")
 # Mistral realtime reads either name (providers/mistral/config.ts); one must be present.
-$mistralSecretNames = @("MISTRAL_API_KEY", "MISTRAL_AI_API_KEY")
+$mistralSecretNames = @("MISTRAL_NON_ZDR_API_KEY", "MISTRAL_AI_API_KEY")
 # KV takes up to a minute to reach every location, so a location can still
 # start calls just after the switch is turned on. The live-session count is
 # only final once the switch has been on for longer than that.
@@ -114,7 +114,7 @@ try {
             }
         }
         if (-not ($mistralSecretNames | Where-Object { $secrets.ContainsKey($_) })) {
-            throw "Missing a Mistral key in the environment: set MISTRAL_API_KEY or MISTRAL_AI_API_KEY"
+            throw "Missing a Mistral key in the environment: set MISTRAL_NON_ZDR_API_KEY or MISTRAL_AI_API_KEY"
         }
         $temporarySecretsFile = Join-Path ([IO.Path]::GetTempPath()) ("phaseo-realtime-secrets-$([Guid]::NewGuid()).json")
         $secrets | ConvertTo-Json -Compress | Set-Content -LiteralPath $temporarySecretsFile -Encoding utf8NoBOM
