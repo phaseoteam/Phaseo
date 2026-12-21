@@ -1,43 +1,84 @@
-import { ExternalLink, ShieldCheck } from "lucide-react";
+import { ExternalLink, Link2, ShieldCheck } from "lucide-react";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useTranslations } from "@/i18n/react";
 import type { APIProviderHeader } from "@/lib/fetchers/api-providers/types";
 
+const resources = ["website", "documentation", "statusPage", "privacyPolicy", "termsOfService"] as const;
+const policies = ["trainingSource", "retentionSource", "residencySource"] as const;
+
 export default function ProviderTrust({ header }: { header: APIProviderHeader }) {
 	const t = useTranslations("Catalogue.providers");
+	const sections = useTranslations("Catalogue.models.detail.sections");
 	const { calendarDate } = useDisplayFormatters();
 	const claims = header.claims ?? [];
-	const keys = ["website", "documentation", "statusPage", "privacyPolicy", "termsOfService", "trainingSource", "retentionSource", "residencySource"] as const;
-	const links = keys.filter(key => header.links?.[key]);
-	if (!links.length && !claims.length && !header.coming_soon && !header.formats?.length) return null;
+	const formats = header.formats ?? [];
 
-	return <section className="mt-5 space-y-3 text-sm">
-		<div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-			{header.coming_soon && <span className="rounded-md border px-2 py-1 text-xs">{t("comingSoon")}</span>}
-			{links.map(key => <a key={key} className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
-				href={header.links?.[key] ?? undefined} target="_blank" rel="noopener noreferrer">
-				{t(key === "website" ? "websiteLabel" : key)}<ExternalLink className="size-3" />
-			</a>)}
-		</div>
-		{Boolean(header.formats?.length) && <details className="text-xs text-muted-foreground">
-			<summary className="cursor-pointer">{t("formats")} ({header.formats?.length})</summary>
-			<div className="mt-2 flex flex-wrap gap-2">{header.formats?.map(format => <code key={format} className="break-all rounded bg-muted px-2 py-1">{format}</code>)}</div>
-		</details>}
-		{claims.length > 0 && <details className="rounded-xl border bg-card">
-			<summary className="cursor-pointer px-4 py-3 font-medium">
-				<ShieldCheck className="mx-2 inline size-4" />{t("trust")} · {t("statements")} ({claims.length})
-			</summary>
-			<div className="divide-y border-t px-4">
-				{claims.map(claim => <div key={[claim.kind, claim.name, claim.source].join(":")} className="flex flex-wrap items-start justify-between gap-2 py-3">
-					<div className="min-w-0 flex-1 basis-64">
-						<strong>{claim.name}</strong> · {t(claim.kind)}
-						<p className="mt-1 text-xs text-muted-foreground">{claim.scope}</p>
+	function renderLink(key: typeof resources[number] | typeof policies[number]) {
+		const href = header.links?.[key];
+		if (!href) return null;
+		return (
+			<a key={key} href={href} target="_blank" rel="noopener noreferrer"
+				className="flex items-center justify-between gap-2 py-1.5 text-muted-foreground hover:text-foreground hover:underline hover:underline-offset-4">
+				{t(key === "website" ? "websiteLabel" : key)}
+				<ExternalLink aria-hidden className="size-3.5 shrink-0" />
+			</a>
+		);
+	}
+
+	const links = resources.map(renderLink).filter(Boolean);
+	const policyLinks = policies.map(renderLink).filter(Boolean);
+	const hasTrust = claims.length > 0 || policyLinks.length > 0;
+	if (!links.length && !hasTrust && !formats.length) return null;
+
+	return (
+		<aside className="min-w-0 divide-y rounded-xl border bg-card px-4 text-sm lg:order-last lg:w-60 lg:shrink-0 xl:w-72">
+			{links.length > 0 && (
+				<section className="py-4">
+					<h2 className="mb-2 flex items-center gap-2 font-semibold">
+						<Link2 aria-hidden className="size-4 shrink-0" />{sections("links")}
+					</h2>
+					{links}
+				</section>
+			)}
+			{hasTrust && (
+				<section className="space-y-3 py-4">
+					<h2 className="flex items-center gap-2 font-semibold">
+						<ShieldCheck aria-hidden className="size-4 shrink-0" />{t("trust")}
+					</h2>
+					{claims.length > 0 && (
+						<div className="flex flex-wrap gap-1.5" role="group" aria-label={t("statements")}>
+							{claims.map(claim => (
+								<Popover key={[claim.kind, claim.name, claim.source, claim.scope].join(":")}>
+									<PopoverTrigger asChild>
+										<button type="button" className="max-w-full rounded-md border bg-muted/40 px-2 py-1 text-left text-xs font-medium wrap-anywhere hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted">
+											{claim.name}
+										</button>
+									</PopoverTrigger>
+									<PopoverContent aria-label={claim.name} className="w-72 max-w-[calc(100vw-2rem)] gap-2 text-sm wrap-anywhere">
+										<p className="font-medium">{claim.name} ? {t(claim.kind)}</p>
+										<p className="text-muted-foreground">{claim.scope}</p>
+										<a href={claim.source} target="_blank" rel="noopener noreferrer"
+											className="inline-flex items-center gap-1 text-xs underline underline-offset-4">
+											{t("providerSource")} ? {calendarDate(claim.checked_at)}
+											<ExternalLink aria-hidden className="size-3 shrink-0" />
+										</a>
+									</PopoverContent>
+								</Popover>
+							))}
+						</div>
+					)}
+					{policyLinks.length > 0 && <div>{policyLinks}</div>}
+				</section>
+			)}
+			{formats.length > 0 && (
+				<details className="py-4 text-xs text-muted-foreground">
+					<summary className="cursor-pointer">{t("formats")} ({formats.length})</summary>
+					<div className="mt-2 flex flex-wrap gap-2">
+						{formats.map(format => <code key={format} className="break-all rounded bg-muted px-2 py-1">{format}</code>)}
 					</div>
-					<a className="inline-flex items-center gap-1 text-xs underline underline-offset-4" href={claim.source} target="_blank" rel="noopener noreferrer">
-						{t("providerSource")} · {calendarDate(claim.checked_at)}<ExternalLink className="size-3" />
-					</a>
-				</div>)}
-			</div>
-		</details>}
-	</section>;
+				</details>
+			)}
+		</aside>
+	);
 }
