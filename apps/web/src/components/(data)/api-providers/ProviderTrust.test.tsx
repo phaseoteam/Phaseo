@@ -87,3 +87,25 @@ it("omits the card footer for empty profiles and hides unavailable shortcuts", (
 	expect(container.querySelectorAll("a")).toHaveLength(1);
 	expect(container.querySelector("button")).toBeNull();
 });
+
+it("opens evidence directly from the card badge without the resource list", async () => {
+	const provider: APIProviderHeader = {
+		...header, links: { website: "https://example.org", trainingSource: "https://example.org/training" },
+		claims: [{ name: "ISO 27001", kind: "certification", source: "https://example.org/security",
+			scope: "Hosted services", evidence: "provider", checked_at: "2026-12-20", expires_at: null }],
+	};
+	await act(async () => root.render(<ProviderCardFooter provider={provider} />));
+	await act(async () => container.querySelector<HTMLButtonElement>("button[title=trust]")!.click());
+	const dialog = document.querySelector('[role="dialog"]');
+	expect(dialog?.querySelector("h2")?.textContent).toBe("trust");
+	expect(dialog?.textContent).toContain("Hosted services");
+	expect(dialog?.textContent).toContain("trainingSource");
+	expect(dialog?.textContent).not.toContain("websiteLabel");
+});
+
+it("keeps policy-only sources under Links without a generic card badge", async () => {
+	await act(async () => root.render(<ProviderCardFooter provider={{ ...header, links: { retentionSource: "https://example.org/retention" } }} />));
+	expect(container.querySelector("button[title=trust]")).toBeNull();
+	await act(async () => container.querySelector<HTMLButtonElement>("button[aria-label=links]")!.click());
+	expect(document.querySelector('[role="dialog"] a')?.getAttribute("href")).toBe("https://example.org/retention");
+});

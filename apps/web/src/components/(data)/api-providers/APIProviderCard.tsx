@@ -115,7 +115,7 @@ export default function APIProviderCard({ api_provider }: Props) {
 				</div>
 				<div className="flex items-center justify-between gap-3 rounded-xl bg-muted/60 p-3">
 					<div className="shrink-0">
-						<div className="text-3xl font-semibold tracking-tight tabular-nums">{totalModels.toLocaleString()}</div>
+						<div className="text-xl font-semibold tracking-tight tabular-nums">{totalModels.toLocaleString()}</div>
 						<div className="text-[11px] text-muted-foreground">{t("models")}</div>
 						{freeModels > 0 && <div className="text-[11px] text-emerald-700 dark:text-emerald-400">{freeModels} {t("free")}</div>}
 					</div>
@@ -125,8 +125,8 @@ export default function APIProviderCard({ api_provider }: Props) {
 					</div>
 				</div>
 				<div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
-					<span><b className="text-base font-semibold tabular-nums text-foreground">{formatTokens(dailyTokens)}</b> {t("dailyTokens")}</span>
-					<span><b className="text-base font-semibold tabular-nums text-foreground">{formatTokens(monthlyTokens)}</b> {t("monthlyTokens")}</span>
+					<span><b className="text-sm font-medium tabular-nums text-foreground">{formatTokens(dailyTokens)}</b> {t("dailyTokens")}</span>
+					<span><b className="text-sm font-medium tabular-nums text-foreground">{formatTokens(monthlyTokens)}</b> {t("monthlyTokens")}</span>
 				</div>
 				<ProviderCardFooter provider={api_provider} />
 			</div>
