@@ -8,6 +8,7 @@ import {
 	Video,
 	type LucideIcon,
 } from "lucide-react";
+import { ProviderPreview } from "./ProviderTrust";
 import Link from "@/components/link";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { useRouter } from "@/lib/navigation";
@@ -68,7 +69,7 @@ export default function APIProviderCard({ api_provider }: Props) {
 	const href = `/api-providers/${id}`;
 	const handleCardClick = (event: MouseEvent<HTMLDivElement>) => {
 		const target = event.target;
-		if (target instanceof HTMLElement && target.closest("a,button,[role='button']")) return;
+		if (!(target instanceof Element) || !event.currentTarget.contains(target) || target.closest("a,button,[role='button']")) return;
 		router.push(href, { scroll: true });
 	};
 	const renderModalityRow = (label: string, items: typeof supportedModalities) => (
@@ -135,6 +136,7 @@ export default function APIProviderCard({ api_provider }: Props) {
 					<div><div className="text-[10px] tracking-wide text-muted-foreground">{t("dailyTokens")}</div><div className="text-sm font-medium tabular-nums text-foreground/80">{formatTokens(dailyTokens)}</div></div>
 					<div><div className="text-[10px] tracking-wide text-muted-foreground">{t("monthlyTokens")}</div><div className="text-sm font-medium tabular-nums text-foreground/80">{formatTokens(monthlyTokens)}</div></div>
 				</div>
+				<ProviderPreview provider={api_provider} />
 			</div>
 		</div>
 	);

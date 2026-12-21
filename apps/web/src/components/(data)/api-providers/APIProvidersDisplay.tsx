@@ -1,5 +1,6 @@
 import Image from "@/components/image";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
+import { ProviderPreview } from "./ProviderTrust";
 import Link from "@/components/link";
 import { usePathname } from "@/lib/navigation";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -104,6 +105,7 @@ const PROVIDER_TABLE_COLUMNS = [
 	{ id: "monthly_tokens", label: "Monthly Tokens", width: 130, numeric: true },
 	{ id: "data_policy", label: "Data policy", width: 160 },
 	{ id: "zdr", label: "ZDR", width: 150 },
+	{ id: "resources", label: "Links", width: 210 },
 	{ id: "privacy", label: "Privacy", width: 110 },
 	{ id: "terms", label: "Terms", width: 110 },
 ] as const satisfies readonly (TableColumnDefinition & { width: number })[];
@@ -217,7 +219,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 			models: t("models"), free_models: t("freeModels"),
 			modalities: t("filterModalities"), daily_tokens: t("dailyTokens"),
 			monthly_tokens: t("monthlyTokens"), data_policy: t("filterDataPolicy"),
-			zdr: "ZDR", privacy: t("privacyPolicy"), terms: t("termsOfService"),
+			resources: t("trust"), zdr: "ZDR", privacy: t("privacyPolicy"), terms: t("termsOfService"),
 		};
 		return PROVIDER_TABLE_COLUMNS.map((column) => ({ ...column, label: labels[column.id] }));
 	}, [t]);
@@ -583,7 +585,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 			<TableRow className="bg-background hover:bg-background">
 				{visibleProviderTableColumns.map(({ definition }, index) => {
 					const align = definition.numeric ? "center" : "left";
-					const sortable = definition.id !== "privacy" && definition.id !== "terms";
+					const sortable = normalizeTableSortField(definition.id) !== null;
 					return (
 						<TableHead
 							key={definition.id}
@@ -701,6 +703,8 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 				return policyLabel(provider.data_policy_tier, dataPolicyLabels, t("unknown"));
 			case "zdr":
 				return policyLabel(provider.zero_data_retention == null ? "unknown" : String(provider.zero_data_retention), zdrLabels, t("unknown"));
+			case "resources":
+				return <ProviderPreview provider={provider} />;
 			case "privacy":
 				return provider.privacy_policy_url ? (
 					<a

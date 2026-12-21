@@ -7,7 +7,40 @@ import type { APIProviderHeader } from "@/lib/fetchers/api-providers/types";
 const resources = ["website", "documentation", "statusPage", "privacyPolicy", "termsOfService"] as const;
 const policies = ["trainingSource", "retentionSource", "residencySource"] as const;
 
-export default function ProviderTrust({ header }: { header: APIProviderHeader }) {
+type Profile = Pick<APIProviderHeader, "claims" | "links" | "formats" | "api_provider_name" | "coming_soon">;
+
+export function trustSections(profile: Profile) {
+	return {
+		hasLinks: resources.some(key => profile.links?.[key]),
+		hasTrust: Boolean(profile.claims?.length || policies.some(key => profile.links?.[key])),
+	};
+}
+
+export function ProviderPreview({ provider }: { provider: Profile }) {
+	const t = useTranslations("Catalogue.providers");
+	const sections = useTranslations("Catalogue.models.detail.sections");
+	const { hasLinks, hasTrust } = trustSections(provider);
+	if (!hasLinks && !hasTrust) return null;
+	const claims = provider.claims ?? [];
+	const Icon = hasTrust ? ShieldCheck : Link2;
+	return (
+		<Popover>
+			<PopoverTrigger asChild>
+				<button type="button" className="inline-flex max-w-full items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-foreground hover:underline">
+					<Icon aria-hidden className="size-3.5 shrink-0" />
+					<span className="truncate">{claims[0]?.name ?? (hasTrust ? t("trust") : sections("links"))}</span>
+					{claims.length > 1 && <span>+{claims.length - 1}</span>}
+				</button>
+			</PopoverTrigger>
+			<PopoverContent aria-label={provider.api_provider_name} className="max-h-[min(70vh,var(--available-height,70vh))] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto">
+				<p className="font-semibold">{provider.api_provider_name}</p>
+				<ProviderTrust header={provider} compact />
+			</PopoverContent>
+		</Popover>
+	);
+}
+
+export default function ProviderTrust({ header, compact = false }: { header: Profile; compact?: boolean }) {
 	const t = useTranslations("Catalogue.providers");
 	const sections = useTranslations("Catalogue.models.detail.sections");
 	const { calendarDate } = useDisplayFormatters();
@@ -32,43 +65,39 @@ export default function ProviderTrust({ header }: { header: APIProviderHeader })
 	if (!links.length && !hasTrust && !formats.length) return null;
 
 	return (
-		<aside className="min-w-0 divide-y rounded-xl border bg-card px-4 text-sm lg:order-last lg:w-60 lg:shrink-0 xl:w-72">
+		<div className={compact ? "divide-y text-sm" : "mt-10 divide-y border-t text-sm"}>
 			{links.length > 0 && (
-				<section className="py-4">
+				<section id={compact ? undefined : "links"} className="scroll-mt-28 py-5">
 					<h2 className="mb-2 flex items-center gap-2 font-semibold">
 						<Link2 aria-hidden className="size-4 shrink-0" />{sections("links")}
 					</h2>
-					{links}
+					<div className="flex flex-wrap gap-x-5">{links}</div>
 				</section>
 			)}
 			{hasTrust && (
-				<section className="space-y-3 py-4">
+				<section id={compact ? undefined : "security"} className="scroll-mt-28 space-y-3 py-5">
 					<h2 className="flex items-center gap-2 font-semibold">
 						<ShieldCheck aria-hidden className="size-4 shrink-0" />{t("trust")}
 					</h2>
 					{claims.length > 0 && (
-						<div className="flex flex-wrap gap-1.5" role="group" aria-label={t("statements")}>
+						<ul className="divide-y" aria-label={t("statements")}>
 							{claims.map(claim => (
-								<Popover key={[claim.kind, claim.name, claim.source, claim.scope].join(":")}>
-									<PopoverTrigger asChild>
-										<button type="button" className="max-w-full rounded-md border bg-muted/40 px-2 py-1 text-left text-xs font-medium wrap-anywhere hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted">
-											{claim.name}
-										</button>
-									</PopoverTrigger>
-									<PopoverContent aria-label={claim.name} className="w-72 max-w-[calc(100vw-2rem)] gap-2 text-sm wrap-anywhere">
+								<li key={[claim.kind, claim.name, claim.source, claim.scope].join(":")}
+									className="flex flex-wrap items-center justify-between gap-2 py-3 wrap-anywhere">
+									<div className="min-w-0 flex-auto basis-80">
 										<p className="font-medium">{claim.name} · {t(claim.kind)}</p>
 										<p className="text-muted-foreground">{claim.scope}</p>
-										<a href={claim.source} target="_blank" rel="noopener noreferrer"
-											className="inline-flex items-center gap-1 text-xs underline underline-offset-4">
-											{t("providerSource")} · {calendarDate(claim.checked_at)}
-											<ExternalLink aria-hidden className="size-3 shrink-0" />
-										</a>
-									</PopoverContent>
-								</Popover>
+									</div>
+									<a href={claim.source} target="_blank" rel="noopener noreferrer"
+										className="inline-flex items-center gap-1 text-xs underline underline-offset-4">
+										{t("providerSource")} · {calendarDate(claim.checked_at)}
+										<ExternalLink aria-hidden className="size-3 shrink-0" />
+									</a>
+								</li>
 							))}
-						</div>
+						</ul>
 					)}
-					{policyLinks.length > 0 && <div>{policyLinks}</div>}
+					{policyLinks.length > 0 && <div className="flex flex-wrap gap-x-5">{policyLinks}</div>}
 				</section>
 			)}
 			{formats.length > 0 && (
@@ -79,6 +108,6 @@ export default function ProviderTrust({ header }: { header: APIProviderHeader })
 					</div>
 				</details>
 			)}
-		</aside>
+		</div>
 	);
 }

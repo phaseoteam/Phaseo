@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { APIProviderHeader } from "@/lib/fetchers/api-providers/types";
-import ProviderTrust from "./ProviderTrust";
+import ProviderTrust, { ProviderPreview } from "./ProviderTrust";
 
 vi.mock("@/i18n/react", () => ({ useTranslations: () => (key: string) => key }));
 vi.mock("@/components/providers/DisplayPreferencesProvider", () => ({
@@ -35,14 +35,18 @@ it("omits empty sections and keeps policy links under security", () => {
 	expect(container.querySelector("a")?.href).toBe("https://example.org/retention");
 });
 
-it("shows claims immediately and opens the scope and dated source on click", async () => {
-	await act(async () => root.render(<ProviderTrust header={{
+it("shows scope and dated sources inline and in the directory preview", async () => {
+	const profile: APIProviderHeader = {
 		...header, links: { website: "https://example.org" }, formats: ["chat"],
 		claims: [{ name: "ISO 27001", kind: "certification", source: "https://example.org/security",
 			scope: "Hosted services", evidence: "provider", checked_at: "2026-12-20", expires_at: null }],
-	}} />));
+	};
+	await act(async () => root.render(<ProviderTrust header={profile} />));
 	expect(container.querySelectorAll("section")).toHaveLength(2);
 	expect(container.querySelector("details")?.textContent).toContain("chat");
+	expect(container.querySelector("#security")?.textContent).toContain("Hosted services");
+	expect(container.querySelector("#links a")).toBeTruthy();
+	await act(async () => root.render(<ProviderPreview provider={profile} />));
 	const badge = container.querySelector("button")!;
 	expect(badge.textContent).toBe("ISO 27001");
 	expect(document.body.textContent).not.toContain("Hosted services");
