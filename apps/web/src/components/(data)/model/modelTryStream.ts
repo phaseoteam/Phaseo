@@ -10,7 +10,7 @@ export type SendError = { kind: "signed_out" | "no_credits" | "other"; message: 
 type SendResult = { error: SendError } | { usage: Record<string, unknown> | null; meta: TurnMeta };
 
 /** Streams one Responses call with the whole conversation as input. */
-export async function streamReply(model: string, turns: Turn[], signal: AbortSignal, onDelta: (delta: string) => void): Promise<SendResult> {
+export async function streamReply(model: string, turns: Turn[], signal: AbortSignal, onDelta: (delta: string) => void, failure: string): Promise<SendResult> {
 	const startedAt = performance.now();
 	const response = await fetchChatWebApi("/api/chat/text", {
 		method: "POST",
@@ -18,11 +18,11 @@ export async function streamReply(model: string, turns: Turn[], signal: AbortSig
 		signal,
 		body: JSON.stringify({ requestBody: modelTryRequest(model, turns) }),
 	}).catch(() => null);
-	if (!response) return { error: { kind: "other", message: "Couldn't reach Phaseo. Try again." } };
+	if (!response) return { error: { kind: "other", message: failure } };
 	if (!response.ok) {
 		const payload = (await response.json().catch(() => null)) as { message?: string; error?: string; code?: string } | null;
 		const detail = payload?.message || payload?.error;
-		const message = typeof detail === "string" ? detail : `Request failed (${response.status}).`;
+		const message = typeof detail === "string" ? detail : `${failure} (${response.status})`;
 		if (response.status === 401) return { error: { kind: "signed_out", message } };
 		if (response.status === 402 || /credit|balance|insufficient/i.test(message)) return { error: { kind: "no_credits", message } };
 		return { error: { kind: "other", message } };
@@ -31,7 +31,7 @@ export async function streamReply(model: string, turns: Turn[], signal: AbortSig
 	let usage: Record<string, unknown> | null = null;
 	let firstTokenAt: number | null = null;
 	const noteFirstToken = () => { if (firstTokenAt === null) firstTokenAt = performance.now(); };
-	const interrupted = { error: { kind: "other", message: "The reply was interrupted. Try again." } } as const;
+	const interrupted = { error: { kind: "other", message: failure } } as const;
 	if (response.headers.get("content-type")?.includes("application/json")) {
 		const payload = await response.json().catch(() => null);
 		const text = extractResponseText(payload);
@@ -52,7 +52,7 @@ export async function streamReply(model: string, turns: Turn[], signal: AbortSig
 			const parsed = JSON.parse(data);
 			const type = parsed.type ?? frameEventType;
 			if (type === "error" || type === "response.failed" || type === "response.incomplete" || parsed.error) {
-				throw new Error("Response failed");
+				throw new Error(failure);
 			}
 			if (type === "response.reasoning_text.delta") noteFirstToken();
 			if (type === "response.output_text.delta" && typeof parsed.delta === "string") {

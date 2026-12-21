@@ -53,7 +53,7 @@ describe("model try", () => {
 
 	const read = (response: Response, onDelta = vi.fn()) => {
 		vi.mocked(fetchChatWebApi).mockResolvedValueOnce(response);
-		return streamReply("test", [...history], new AbortController().signal, onDelta);
+		return streamReply("test", [...history], new AbortController().signal, onDelta, "Request failed");
 	};
 	const delta = 'data: {"type":"response.output_text.delta","delta":"Hi"}\n\n';
 

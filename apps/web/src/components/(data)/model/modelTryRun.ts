@@ -21,25 +21,27 @@ export class TryRequestError extends Error {
 	constructor(message: string, readonly status: number) { super(message); }
 }
 
-async function read(response: Response): Promise<TryResult> {
+type Translate = (key: "mediaError" | "failed" | "still" | "processing" | "queued" | "running" | "pending" | "completed") => string;
+
+async function read(response: Response, t: Translate): Promise<TryResult> {
 	const requestId = response.headers.get("x-request-id") ?? response.headers.get("x-phaseo-request-id");
 	const type = response.headers.get("content-type") ?? "";
 	if (response.ok && /^(audio|video|image)\/|^application\/octet-stream/.test(type)) {
 		const blob = await response.blob();
-		if (!blob.size) throw new Error("The provider returned empty media.");
+		if (!blob.size) throw new Error(t("mediaError"));
 		return { requestId, raw: {}, media: [], blob };
 	}
 	const text = await response.text();
 	let value: unknown;
 	try { value = JSON.parse(text); } catch { value = { text }; }
 	const raw = Array.isArray(value) ? { data: value } : record(value);
-	if (!response.ok || raw.error) throw new TryRequestError(String(raw.message || extractMusicErrorMessage(raw) || raw.text || "Request failed (" + response.status + ")"), response.status);
-	if (!Object.keys(raw).length || raw.text === "") throw new Error("The provider returned an empty response.");
+	if (!response.ok || raw.error) throw new TryRequestError(String(raw.message || extractMusicErrorMessage(raw) || raw.text || t("failed") + " (" + response.status + ")"), response.status);
+	if (!Object.keys(raw).length || raw.text === "") throw new Error(t("failed"));
 	return { raw, requestId, media: [] };
 }
 
 export async function runTry(mode: FormMode, body: Record<string, unknown>, signal: AbortSignal,
-	progress: (message: string, job: string) => void, resume?: string): Promise<TryResult> {
+	progress: (message: string, job: string) => void, resume: string | undefined, t: Translate): Promise<TryResult> {
 	const [, route] = modes[mode];
 	const music = mode === "music.generate";
 	const batch = mode === "batch";
@@ -50,7 +52,7 @@ export async function runTry(mode: FormMode, body: Record<string, unknown>, sign
 		if (batch) return `/api/chat/batches/${key}`;
 		return music ? `/api/chat/audio?action=music&resourceId=${key}` : `/api/chat/video?resourceId=${key}`;
 	};
-	const get = async (path: `/api/chat/${string}`) => read(await fetchChatWebApi(path, { signal }));
+	const get = async (path: `/api/chat/${string}`) => read(await fetchChatWebApi(path, { signal }), t);
 	const upload = new FormData();
 	if (body.file instanceof File) {
 		upload.set("file", body.file);
@@ -62,7 +64,7 @@ export async function runTry(mode: FormMode, body: Record<string, unknown>, sign
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ requestBody: body, ...(route === "audio" ? { action } : {}) }),
 		}),
-	}));
+	}), t);
 	const requestId = result.requestId;
 	let job = resume;
 	for (let attempt = 0; ; attempt++) {
@@ -72,7 +74,7 @@ export async function runTry(mode: FormMode, body: Record<string, unknown>, sign
 		const nested = record(raw.video ?? raw.data);
 		const status = music ? extractMusicStatus(raw) : raw.lifecycle_status ?? raw.status ?? raw.state ?? nested.status;
 		const state = normalizeMediaGenerationStatus(status);
-		if (state === "failed") throw new Error(extractMusicErrorMessage(raw) || "Job " + status);
+		if (state === "failed") throw new Error(extractMusicErrorMessage(raw) || t("failed"));
 		if (music || mode === "audio.speech") {
 			const audio = extractAudioFromPayload(raw) ?? extractAudioFromPayload({ data: raw.text });
 			if (audio && /^(https?:\/\/|data:audio\/|blob:)/i.test(audio)) result.media = [audio];
@@ -81,7 +83,7 @@ export async function runTry(mode: FormMode, body: Record<string, unknown>, sign
 		}
 		if (!video && !music && !batch) {
 			if (["image", "image-edit"].includes(route) || mode === "audio.speech") {
-				if (!result.media.length) throw new Error("No playable media was returned.");
+				if (!result.media.length) throw new Error(t("mediaError"));
 			}
 			return result;
 		}
@@ -93,8 +95,9 @@ export async function runTry(mode: FormMode, body: Record<string, unknown>, sign
 		// attach it, so retrieve the bytes through the authenticated Chat proxy.
 		const protectedVideo = video && result.media.some(src => /^https?:\/\/[^/]+\/v1\/(?:videos|video\/generations)\/[^/]+\/content(?:[?#]|$)/i.test(src));
 		if (result.media.length && state !== "pending" && !protectedVideo) return result;
-		if (!job) throw new Error("The provider returned no job ID or media.");
-		progress(String(status ?? "Processing") + (typeof raw.progress === "number" ? " · " + raw.progress + "%" : ""), job);
+		if (!job) throw new Error(t("mediaError"));
+		const label = status === "queued" || status === "running" || status === "pending" || status === "completed" ? status : "processing";
+		progress(t(label) + (typeof raw.progress === "number" ? " · " + raw.progress + "%" : ""), job);
 		if (state === "completed") {
 			if (batch) {
 				if (!raw.results_url) return result;
@@ -104,13 +107,13 @@ export async function runTry(mode: FormMode, body: Record<string, unknown>, sign
 			if (video) {
 				const content = await get(`${pollPath(job)}&content=1`);
 				const media = extractGenerationUrls(content.raw);
-				if (!content.blob && !media.length) throw new Error("No video content was returned.");
+				if (!content.blob && !media.length) throw new Error(t("mediaError"));
 				return { ...result, blob: content.blob, media };
 			}
-			if (!result.media.length) throw new Error("No audio was returned.");
+			if (!result.media.length) throw new Error(t("mediaError"));
 			return result;
 		}
-		if (attempt >= 90) throw new Error("Still processing. Check the job again later.");
+		if (attempt >= 90) throw new Error(t("still"));
 		await new Promise<void>((resolve, reject) => {
 			const abort = () => { clearTimeout(timer); reject(signal.reason); };
 			const timer = setTimeout(() => { signal.removeEventListener("abort", abort); resolve(); }, Math.min(10000, 2000 + attempt * 500));

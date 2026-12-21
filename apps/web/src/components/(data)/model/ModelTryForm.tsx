@@ -1,3 +1,4 @@
+import { useTranslations } from "@/i18n/react";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,34 +14,36 @@ import { TryOutput } from "./ModelTryOutput";
 type RequestBody = Record<string, unknown>;
 
 function Upload({ kind, onChange, fileOnly, setFile }: { kind: "image" | "audio"; onChange: (value: string) => void; fileOnly: boolean; setFile: (file?: File) => void }) {
+	const t = useTranslations("Catalogue.modelTry");
 	const [name, setName] = React.useState("");
 	const [error, setError] = React.useState("");
 	const reader = React.useRef<FileReader | null>(null);
 	React.useEffect(() => () => reader.current?.abort(), []);
 	return <>
-		<Input id={"try-" + kind} type="file" accept={kind + "/*"} aria-label={"Upload " + kind} onChange={event => {
+		<Input id={"try-" + kind} type="file" accept={kind + "/*"} aria-label={t(kind)} onChange={event => {
 			setFile(undefined);
 			const file = event.target.files?.[0];
 			reader.current?.abort();
 			setError(""); setName(""); onChange("");
 			if (!file) return;
 			if (!file.type.startsWith(kind + "/") || file.size > 10 * 1024 * 1024) {
-				setError("Choose a " + kind + " file up to 10 MB."); return;
+				setError(t("fileError")); return;
 			}
 			setName(file.name);
 			if (kind === "audio") { setFile(file); return; }
 			const next = new FileReader();
 			reader.current = next;
 			next.onload = () => onChange(String(next.result));
-			next.onerror = () => setError("Could not read this file.");
+			next.onerror = () => setError(t("readError"));
 			next.readAsDataURL(file);
 		}} />
 		{error ? <span role="alert" className="text-destructive">{error}</span> : null}
-		{!fileOnly && !name ? <Input type="url" aria-label={kind + " URL"} placeholder="Or paste a URL" onChange={event => onChange(event.target.value)} /> : null}
+		{!fileOnly && !name ? <Input type="url" aria-label={t(kind === "image" ? "image" : "audioUrl")} placeholder={t("url")} onChange={event => onChange(event.target.value)} /> : null}
 	</>;
 }
 
 export default function ModelTryForm({ mode, model, batchMode }: { mode: FormMode; model: string; batchMode?: Mode }) {
+	const t = useTranslations("Catalogue.modelTry");
 	const [values, setValues] = React.useState<Record<string, string>>({});
 	const [request, setRequest] = React.useState<RequestBody>();
 	const [file, setFile] = React.useState<File>();
@@ -71,7 +74,7 @@ export default function ModelTryForm({ mode, model, batchMode }: { mode: FormMod
 		setErrorStatus(0);
 		setError("");
 		try {
-			const body = buildInput(mode, model, values, file, batchMode);
+			const body = buildInput(mode, model, values, file, batchMode, t);
 			setRequest(body); setCopy("");
 			return body;
 		} catch (cause) { setError(String(cause instanceof Error ? cause.message : cause)); }
@@ -80,11 +83,11 @@ export default function ModelTryForm({ mode, model, batchMode }: { mode: FormMod
 		if (!body || active.current) return;
 		const controller = new AbortController();
 		active.current = controller;
-		setError(""); setErrorStatus(0); setResult(undefined); setJob(resume ?? ""); setStatus(resume ? "Checking job" : "Submitting");
+		setError(""); setErrorStatus(0); setResult(undefined); setJob(resume ?? ""); setStatus(t("processing"));
 		try {
 			const output = await runTry(mode, body, controller.signal, (message, id) => {
 				setJob(id); setStatus(message);
-			}, resume);
+			}, resume, t);
 			if (!controller.signal.aborted) {
 				if (output.blob) output.media = [URL.createObjectURL(output.blob)];
 				setResult(output); setJob("");
@@ -92,7 +95,7 @@ export default function ModelTryForm({ mode, model, batchMode }: { mode: FormMod
 			}
 		} catch (cause) {
 			if (cause instanceof TryRequestError) setErrorStatus(cause.status);
-			if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Request failed.");
+			if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : t("failed"));
 		} finally {
 			active.current = null;
 			setStatus("");
@@ -107,51 +110,51 @@ export default function ModelTryForm({ mode, model, batchMode }: { mode: FormMod
 						setRequest(undefined); setResult(undefined); setError(""); setJob("");
 					};
 					return <div key={field.name} className="grid min-w-0 gap-1.5">
-						<label htmlFor={"try-" + field.name} className="font-medium">{field.label}{field.optional ? <span className="font-normal text-muted-foreground"> (optional)</span> : null}</label>
+						<label htmlFor={"try-" + field.name} className="font-medium">{t(field.label)}{field.optional ? <span className="font-normal text-muted-foreground"> ({t("optional")})</span> : null}</label>
 						{field.choices ? <select id={"try-" + field.name} className="h-9 w-full rounded-md border bg-background px-2" onChange={event => change(event.target.value)}>
-							{field.choices.map(choice => <option key={choice}>{choice}</option>)}
+							{field.choices.map(choice => <option key={choice} value={choice}>{choice === "choose" || choice === "rank" || choice === "optimize" ? t(choice) : choice}</option>)}
 						</select> : field.kind === "image" || field.kind === "audio" ? <Upload kind={field.kind} onChange={change} setFile={setFile} fileOnly={mode === "audio.translations"} />
-							: field.kind === "lines" ? <Textarea id={"try-" + field.name} rows={3} placeholder={field.hint} onChange={event => change(event.target.value)} />
-							: <Input id={"try-" + field.name} type={field.kind === "number" ? "number" : "text"} min={1} placeholder={field.hint} onChange={event => change(event.target.value)} />}
+							: field.kind === "lines" ? <Textarea id={"try-" + field.name} rows={3} placeholder={field.hintKey ? t(field.hintKey) : field.hint} onChange={event => change(event.target.value)} />
+							: <Input id={"try-" + field.name} type={field.kind === "number" ? "number" : "text"} min={1} placeholder={field.hintKey ? t(field.hintKey) : field.hint} onChange={event => change(event.target.value)} />}
 					</div>;
 				})}
-				{mode === "batch" ? <p className="text-xs text-muted-foreground">Each line submits a separate request. Jobs continue after you close the panel.</p> : null}
+				{mode === "batch" ? <p className="text-xs text-muted-foreground">{t("batchHint")}</p> : null}
 				<div className="flex flex-wrap gap-2">
-					<Button size="sm" type="submit">{result ? "Run again" : job ? "Submit new job" : error ? "Retry" : "Run"}</Button>
-					<Button size="sm" type="button" variant="outline" onClick={() => { if (prepare()) setCopy("Copy cURL"); }}>Code</Button>
-					{job ? <Button size="sm" type="button" variant="outline" onClick={() => void run(request, job)}>Check job</Button> : null}
+					<Button size="sm" type="submit">{result ? t("runAgain") : job ? t("newJob") : error ? t("retry") : t("run")}</Button>
+					<Button size="sm" type="button" variant="outline" onClick={() => { if (prepare()) setCopy(t("copyCurl")); }}>{t("code")}</Button>
+					{job ? <Button size="sm" type="button" variant="outline" onClick={() => void run(request, job)}>{t("check")}</Button> : null}
 				</div>
 			</fieldset>
 		</form>
-		{busy ? <div className="flex items-center justify-between gap-2"><span role="status">{status}…</span><Button size="sm" variant="outline" onClick={() => active.current?.abort()}>{job ? "Stop checking" : "Stop waiting"}</Button></div> : null}
-		{job ? <p className="select-all text-xs text-muted-foreground">Job {job}</p> : null}
+		{busy ? <div className="flex items-center justify-between gap-2"><span role="status">{status}…</span><Button size="sm" variant="outline" onClick={() => active.current?.abort()}>{t("stop")}</Button></div> : null}
+		{job ? <p className="select-all text-xs text-muted-foreground">{t("job")} {job}</p> : null}
 		{error ? <div role="alert"><p className="text-destructive">{error}</p>
-			{errorStatus === 401 ? <a className="underline" href={`/sign-in?next=${encodeURIComponent(window.location.pathname)}`}>Sign in</a>
-				: errorStatus === 402 ? <a className="underline" href="/settings/credits">Add credits</a> : null}
+			{errorStatus === 401 ? <a className="underline" href={`/sign-in?next=${encodeURIComponent(window.location.pathname)}`}>{t("login")}</a>
+				: errorStatus === 402 ? <a className="underline" href="/settings/credits">{t("credits")}</a> : null}
 		</div> : null}
 		{["video.generate", "music.generate", "batch"].includes(mode) ? <details>
-			<summary className="cursor-pointer text-xs text-muted-foreground">Check an existing job</summary>
+			<summary className="cursor-pointer text-xs text-muted-foreground">{t("existing")}</summary>
 			<form className="mt-2 flex gap-2" onSubmit={event => {
 				event.preventDefault();
 				setRequest({ model }); setCopy("");
 				void run({ model }, lookup.trim());
 			}}>
-				<Input aria-label="Job ID" placeholder="Job ID" required pattern="[a-zA-Z0-9_][a-zA-Z0-9_.\-]*" value={lookup} onChange={event => setLookup(event.target.value)} />
-				<Button disabled={busy || !lookup.trim()} size="sm">Check</Button>
+				<Input aria-label={t("jobId")} placeholder={t("jobId")} required pattern="[a-zA-Z0-9_][a-zA-Z0-9_.\-]*" value={lookup} onChange={event => setLookup(event.target.value)} />
+				<Button disabled={busy || !lookup.trim()} size="sm">{t("check")}</Button>
 			</form>
 		</details> : null}
 		{copy && code ? <div className="space-y-2">
 			<pre className="max-h-56 overflow-auto rounded-md bg-muted p-2 text-xs">{code}</pre>
 			<Button size="sm" variant="outline" onClick={async () => {
 				const ok = await writeClipboardText(code);
-				setCopy(ok ? "Copied" : "Try copying again");
+				setCopy(ok ? t("copied") : t("retryCopy"));
 				if (ok) captureProductEvent("quickstart_code_copied", { model_id: model, language: "curl", endpoint: path, code_kind: "request" });
 			}}>{copy}</Button>
-			<Button size="sm" variant="ghost" onClick={() => setCopy("")}>Hide code</Button>
+			<Button size="sm" variant="ghost" onClick={() => setCopy("")}>{t("hide")}</Button>
 			<a className="block text-xs underline" href="/settings/keys" onClick={() => {
 				captureProductEvent("quickstart_api_key_clicked", { model_id: model });
 				rememberModelTryAttribution(model);
-			}}>Create an API key</a>
+			}}>{t("apiKey")}</a>
 		</div> : null}
 		{result && request ? <TryOutput mode={mode} result={result} request={request} /> : null}
 	</div>;

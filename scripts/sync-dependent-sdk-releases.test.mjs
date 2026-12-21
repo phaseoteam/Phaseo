@@ -24,7 +24,7 @@ test("release synchronization updates real manifests, dependencies, attribution 
   for (const relative of [
     "packages/sdk", "apps/docs/v1", "apps/docs/de/v1", "apps/docs/openapi/v1/openapi.yaml",
     "apps/docs/translation-status.json", "apps/docs/scripts/translation-freshness.mjs",
-    "apps/web/src/lib/chat/sdkExport.ts", "apps/web/src/components/(chat)/RoomSdkExport.tsx",
+    "apps/web/src/lib/chat/sdkExport.ts", "apps/web/src/lib/chat/sdkIntegrations.ts",
     "scripts/update-sdk-language-manifest-versions.ts", "scripts/update-pyproject-version.ts", "scripts/sync-dependent-sdk-releases.mjs",
     "scripts/sdk/generate-model-id-constants.mjs",
   ]) {
@@ -82,7 +82,7 @@ test("release synchronization updates real manifests, dependencies, attribution 
     "packages/sdk/sdk-go/realtime/realtime.go", "packages/sdk/sdk-go/README.md",
     "apps/docs/v1/quickstart.mdx", "apps/docs/de/v1/quickstart.mdx",
     "apps/docs/v1/sdk-reference/agent/installation.mdx", "apps/docs/de/v1/sdk-reference/agent/installation.mdx",
-    "apps/web/src/lib/chat/sdkExport.ts", "apps/web/src/components/(chat)/RoomSdkExport.tsx",
+    "apps/web/src/lib/chat/sdkExport.ts", "apps/web/src/lib/chat/sdkIntegrations.ts",
   ]) {
     const content = await read(file);
     assert.match(content, /sdk-go\/v4/, file);

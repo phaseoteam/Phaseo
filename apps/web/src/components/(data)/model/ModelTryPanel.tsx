@@ -1,3 +1,4 @@
+import { useTranslations } from "@/i18n/react";
 // Model playground (PHA-615). Text keeps its conversation and Chat handoff. Other
 // capabilities load their form or realtime session on demand in the same dock or sheet.
 import * as React from "react";
@@ -130,6 +131,7 @@ function readSavedWidth() {
  * make room for it instead of being covered.
  */
 export function ModelTryLayout({ model, modelName, enabled, options, children }: { model: string; modelName: string; enabled: boolean; options: TryOption[]; children: React.ReactNode }) {
+	const t = useTranslations("Catalogue.modelTry");
 	const [selected, select] = React.useState(options[0]?.mode);
 	const option = options.find(item => item.mode === selected) ?? options[0];
 	const [open, updateOpen] = React.useState(false);
@@ -235,17 +237,18 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 
 	if (!enabled || !option) return <>{children}</>;
 	const { mode, model: target } = option;
-	const [label, , , room] = modes[mode];
+	const [labelKey, , , room] = modes[mode];
+	const label = t(labelKey);
 	const panel = <div className="ph-mask flex min-h-0 flex-1 flex-col">
 		{options.length > 1 || mode !== "text.generate" ? <div className="flex items-center gap-1 border-b px-2 py-1.5">
 			{options.length > 1 ? <Select value={mode} onValueChange={value => select(value as TryOption["mode"])}>
-				<SelectTrigger aria-label="Model capability" size="sm" className="min-w-0 flex-1"><SelectValue>{label}</SelectValue></SelectTrigger>
-				<SelectContent>{options.map(item => <SelectItem key={item.mode} value={item.mode}>{modes[item.mode][0]}</SelectItem>)}</SelectContent>
+				<SelectTrigger aria-label={t("capability")} size="sm" className="min-w-0 flex-1"><SelectValue>{label}</SelectValue></SelectTrigger>
+				<SelectContent>{options.map(item => <SelectItem key={item.mode} value={item.mode}>{t(modes[item.mode][0])}</SelectItem>)}</SelectContent>
 			</Select> : <span className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{label}</span>}
-			{mode !== "text.generate" && room ? <Button asChild size="icon-sm" variant="ghost"><a href={`/chat/${room}?model=${encodeURIComponent(target)}`} target="_blank" rel="noopener noreferrer" aria-label="Open in Chat" title="Open in Chat"><ArrowUpRight /></a></Button> : null}
-			{mode !== "text.generate" ? <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={close}><X /></Button> : null}
+			{mode !== "text.generate" && room ? <Button asChild size="icon-sm" variant="ghost"><a href={`/chat/${room}?model=${encodeURIComponent(target)}`} target="_blank" rel="noopener noreferrer" aria-label={t("openChat")} title={t("openChat")}><ArrowUpRight /></a></Button> : null}
+			{mode !== "text.generate" ? <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={close}><X /></Button> : null}
 		</div> : null}
-		<React.Suspense fallback={<p role="status" className="p-4 text-sm">Loading {label}…</p>}>
+		<React.Suspense fallback={<p role="status" className="p-4 text-sm">{t("loading", { label })}</p>}>
 			{mode === "text.generate" ? <TryPanel key={target} session={session} model={target} modelName={modelName} onClose={close} />
 				: mode === "audio.realtime" ? (open ? <TryRealtime model={target} /> : null)
 				: <TryForm key={mode + target} mode={mode} model={target} batchMode={options.find(item => item.mode !== "batch")?.mode} />}
@@ -264,7 +267,7 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 			</div>
 			{docked ? <aside
 				data-model-try-open={open || undefined}
-				aria-label={`Try ${modelName}`}
+				aria-label={t("tryModel", { model: modelName })}
 				aria-hidden={!open}
 				inert={!open}
 				className="sticky z-40 shrink-0 overflow-hidden"
@@ -288,12 +291,12 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 					<div
 						role="separator"
 						aria-orientation="vertical"
-						aria-label="Resize panel"
+						aria-label={t("resize")}
 						aria-valuemin={MIN_WIDTH}
 						aria-valuemax={MAX_WIDTH}
 						aria-valuenow={width}
 						tabIndex={0}
-						title="Drag to resize. Double-click to reset."
+						title={t("drag")}
 						onPointerDown={startResize}
 						onDoubleClick={() => saveWidth(DEFAULT_WIDTH)}
 						onKeyDown={(event) => {
@@ -309,8 +312,8 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 			</aside> : <Sheet open={open} onOpenChange={setOpen}>
 				<SheetContent showCloseButton={false} side="bottom" className="flex data-[side=bottom]:h-[80dvh] flex-col gap-0 rounded-t-md p-0">
 					<SheetHeader className="sr-only">
-						<SheetTitle>Try {modelName}</SheetTitle>
-						<SheetDescription>Chat with {modelName}.</SheetDescription>
+						<SheetTitle>{t("tryModel", { model: modelName })}</SheetTitle>
+						<SheetDescription>{t("chat", { model: modelName })}</SheetDescription>
 					</SheetHeader>
 					{panel}
 				</SheetContent>
@@ -320,21 +323,16 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 }
 
 export function ModelTryButton({ className, compact = false }: { className?: string; compact?: boolean }) {
+	const t = useTranslations("Catalogue.modelTry");
 	const state = useModelTry();
 	if (!state) return null;
-	return <Button type="button" variant={state.open ? "secondary" : "outline"} size={compact ? "icon-sm" : "sm"} className={className} aria-pressed={state.open} aria-label={compact ? `Try ${state.modelName}` : undefined} onClick={state.toggle}>
+	return <Button type="button" variant={state.open ? "secondary" : "outline"} size={compact ? "icon-sm" : "sm"} className={className} aria-pressed={state.open} aria-label={compact ? t("tryModel", { model: state.modelName }) : undefined} onClick={state.toggle}>
 		<MessageSquare className="h-4 w-4" />
-		{compact ? null : "Try it"}
+		{compact ? null : t("tryIt")}
 	</Button>;
 }
 
-// Short, cheap prompts that show different strengths. Clicking one sends it straight away.
-const STARTER_PROMPTS = [
-	"Explain how a transformer works in three sentences.",
-	"Write a TypeScript function that retries a fetch with backoff.",
-	"Rewrite this to sound friendlier: \"Your request has been denied.\"",
-	"Give me five names for a weekend side project about plants.",
-];
+
 
 // Survives sheet dismissal and viewport changes, but ends when leaving the model.
 type TrySession = { draft: string; turns: Turn[] };
@@ -356,6 +354,7 @@ function costLabelFor(usage: Record<string, unknown> | null | undefined) {
 // Memoised so the slide, the dock width and resizing don't re-render the conversation (formatted
 // replies are the most expensive thing on screen).
 const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, session }: { session: { read: () => TrySession; save: (next: TrySession) => void }; model: string; modelName: string; onClose?: () => void }) {
+	const t = useTranslations("Catalogue.modelTry");
 	const active = React.useRef<AbortController | null>(null);
 	const [sending, setSending] = React.useState(false);
 	const [turns, setTurns] = React.useState(() => session.read().turns);
@@ -410,13 +409,13 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, sessi
 			const result = await streamReply(model, history, controller.signal, (delta) => {
 				content += delta;
 				if (!frame) frame = requestAnimationFrame(publish);
-			});
+			}, t("error"));
 			if (controller.signal.aborted) return;
 			if ("error" in result) return fail(result.error);
 			setTurns([...history, { role: "assistant", content, usage: result.usage, meta: result.meta }]);
 			captureProductEvent("model_try_succeeded", { model_id: model });
 		} catch {
-			fail({ kind: "other", message: "The reply was interrupted. Try again." });
+			fail({ kind: "other", message: t("error") });
 		} finally {
 			cancelAnimationFrame(frame);
 			controller.abort();
@@ -446,11 +445,11 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, sessi
 		}
 	};
 
-	const openChat = (upTo: Turn[]) => void openInChat(model, modelName, upTo).catch((cause) => setError({ kind: "other", message: `Couldn't open Chat: ${cause instanceof Error ? cause.message : String(cause)}` }));
+	const openChat = (upTo: Turn[]) => void openInChat(model, modelName, upTo).catch(() => setError({ kind: "other", message: t("error") }));
 	const code = showCode ? modelTryCode(example, modelTryRequest(model, turns)) : "";
 	const languages = modelTryExamples.filter((item) => item.group === example.group);
 	const [copyResult, setCopyResult] = React.useState<{ code: string; ok: boolean } | null>(null);
-	const copyStatus = copyResult?.code === code ? (copyResult.ok ? "Copied" : "Try again") : "Copy";
+	const copyStatus = copyResult?.code === code ? (copyResult.ok ? t("copied") : t("retryCopy")) : t("copy");
 	const copyCode = async () => {
 		const ok = await writeClipboardText(code);
 		setCopyResult({ code, ok });
@@ -462,12 +461,12 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, sessi
 	return <>
 		<div className="flex items-center justify-end gap-1 border-b px-2 py-1.5">
 			<Button type="button" variant={showCode ? "secondary" : "ghost"} size="sm" className="h-8 px-2" aria-pressed={showCode} onClick={() => setShowCode((current) => !current)}>
-				<Code2 className="h-4 w-4" />Code
+				<Code2 className="h-4 w-4" />{t("code")}
 			</Button>
 			<Button type="button" variant="ghost" size="sm" className="h-8 px-2" disabled={turns.length === 0 || sending} onClick={() => openChat(turns)}>
-				<ArrowUpRight className="h-4 w-4" />Open in Chat
+				<ArrowUpRight className="h-4 w-4" />{t("openChat")}
 			</Button>
-			{onClose ? <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}><X className="h-4 w-4" /></Button> : null}
+			{onClose ? <Button type="button" variant="ghost" size="icon-sm" aria-label={t("close")} onClick={onClose}><X className="h-4 w-4" /></Button> : null}
 		</div>
 		{showCode ? <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
 			<div className="flex gap-2">
@@ -475,15 +474,15 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, sessi
 					const options = modelTryExamples.filter((item) => item.group === group);
 					setExample(options.find((item) => item.title === example.title) ?? options[0]);
 				}}>
-					<SelectTrigger size="sm" aria-label="Integration" className="min-w-0 flex-1 px-2"><SelectValue /></SelectTrigger>
+					<SelectTrigger size="sm" aria-label={t("integration")} className="min-w-0 flex-1 px-2"><SelectValue /></SelectTrigger>
 					<SelectContent>{integrationGroups.map((group) => <SelectItem key={group} value={group}>{group}</SelectItem>)}</SelectContent>
 				</Select>
 				<Select value={example.title} onValueChange={(title) => setExample(languages.find((item) => item.title === title) ?? example)}>
-					<SelectTrigger size="sm" aria-label="Language" className="w-28 px-2"><SelectValue /></SelectTrigger>
+					<SelectTrigger size="sm" aria-label={t("language")} className="w-28 px-2"><SelectValue /></SelectTrigger>
 					<SelectContent>{languages.map(({ title }) => <SelectItem key={title} value={title}>{title}</SelectItem>)}</SelectContent>
 				</Select>
 			</div>
-			{example.group === "Phaseo Agent SDK" ? <p className="text-xs text-muted-foreground">Starts a new run with the latest prompt.</p> : null}
+			{example.group === "Phaseo Agent SDK" ? <p className="text-xs text-muted-foreground">{t("agent")}</p> : null}
 			<ScrollArea key={example.id} wrapContent scrollBarOrientation={wrap ? "vertical" : "both"} className="min-h-0 flex-1 rounded-md bg-muted" viewportClassName="overscroll-contain">
 				<pre className={wrap ? "whitespace-pre-wrap [overflow-wrap:anywhere] p-3 font-mono text-xs leading-relaxed" : "w-max p-3 font-mono text-xs leading-relaxed"}>{code}</pre>
 			</ScrollArea>
@@ -491,8 +490,8 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, sessi
 				<Button asChild size="sm" variant="outline"><a href="/settings/keys" onClick={() => {
 					captureProductEvent("quickstart_api_key_clicked", { model_id: model });
 					rememberModelTryAttribution(model);
-				}}>Create an API key</a></Button>
-				<Button type="button" size="icon-sm" className="ml-auto" aria-label="Wrap lines" title="Wrap lines" aria-pressed={wrap} variant={wrap ? "secondary" : "ghost"} onClick={() => setWrap(!wrap)}>
+				}}>{t("apiKey")}</a></Button>
+				<Button type="button" size="icon-sm" className="ml-auto" aria-label={t("wrap")} title={t("wrap")} aria-pressed={wrap} variant={wrap ? "secondary" : "ghost"} onClick={() => setWrap(!wrap)}>
 					<WrapText className="size-4" />
 				</Button>
 				<Button type="button" size="sm" onClick={copyCode} aria-live="polite">{copyStatus}</Button>
@@ -503,8 +502,8 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, sessi
 			} }} className="min-h-0 flex-1" viewportClassName="overscroll-contain">
 				<div className="space-y-4 px-4 py-3 text-sm [overflow-wrap:anywhere]">
 				{turns.length === 0 ? <div className="flex flex-col gap-2 pt-2">
-					<p className="text-xs text-muted-foreground">Try a prompt</p>
-					{STARTER_PROMPTS.map((prompt) => <button key={prompt} type="button" disabled={sending} onClick={() => send(prompt)}
+					<p className="text-xs text-muted-foreground">{t("tryPrompt")}</p>
+					{[t("transformer"), t("typescript"), t("rewrite"), t("plants")].map((prompt) => <button key={prompt} type="button" disabled={sending} onClick={() => send(prompt)}
 						className="rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-muted active:scale-[0.99] disabled:opacity-50">
 						{prompt}
 					</button>)}
@@ -557,19 +556,19 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, sessi
 				</div>
 			</ScrollArea>
 			{error ? <div role="alert" className="mx-4 mb-2 rounded-md border border-l-4 px-3 py-2 text-xs">
-				{error.kind === "signed_out" ? <>Sign in to try this model. <a className="underline" onClick={saveDraft} href={`/sign-in?returnUrl=${encodeURIComponent(window.location.pathname)}`}>Sign in</a></>
-					: error.kind === "no_credits" ? <>This model needs credits. <a className="underline" onClick={saveDraft} href="/settings/credits">Add $5 of credits</a>, and your free-model allowance rises to 1,500 a day too.</>
+				{error.kind === "signed_out" ? <>{t("loginHint")} <a className="underline" onClick={saveDraft} href={`/sign-in?returnUrl=${encodeURIComponent(window.location.pathname)}`}>{t("login")}</a></>
+					: error.kind === "no_credits" ? <>{t("creditsHint")} <a className="underline" onClick={saveDraft} href="/settings/credits">{t("topUp")}</a> {t("allowance")}</>
 					: error.message}
 			</div> : null}
 			<form className="mx-3 mb-3 flex items-end gap-2 rounded-md border p-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
 				<ScrollArea wrapContent className="min-w-0 flex-1" viewportClassName="max-h-[24dvh] overscroll-contain">
-				<Textarea readOnly={sending} ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} placeholder={turns.length ? "Ask a follow-up" : `Try ${modelName}?`}
+				<Textarea readOnly={sending} ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} placeholder={turns.length ? t("follow") : t("placeholder", { model: modelName })}
 					className="min-h-0 resize-none overflow-hidden [scrollbar-width:none] border-0 p-1 shadow-none focus-visible:ring-0"
 					onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); } }} />
 				</ScrollArea>
 				{sending
-					? <Button type="button" size="icon-sm" aria-label="Stop generating" onClick={stop}><Square className="h-3 w-3 fill-current" /></Button>
-					: <Button type="submit" size="icon-sm" aria-label="Send" disabled={!draft.trim()}><Send className="h-4 w-4" /></Button>}
+					? <Button type="button" size="icon-sm" aria-label={t("stop")} onClick={stop}><Square className="h-3 w-3 fill-current" /></Button>
+					: <Button type="submit" size="icon-sm" aria-label={t("send")} disabled={!draft.trim()}><Send className="h-4 w-4" /></Button>}
 			</form>
 		</>}
 	</>;
