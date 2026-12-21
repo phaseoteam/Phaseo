@@ -1703,6 +1703,12 @@
 			}
 		},
 		"media": {
+			"play": "Abspielen",
+			"pause": "Pause",
+			"mute": "Stummschalten",
+			"unmute": "Ton einschalten",
+			"seekAudio": "Wiedergabeposition",
+			"realtimeUnavailable": "Dieses Modell ist für Echtzeitsitzungen nicht verfügbar.",
 			"pictureInPicture": "Bild im Bild",
 			"playbackSpeed": "Wiedergabegeschwindigkeit",
 			"disableLoop": "Wiederholung deaktivieren",

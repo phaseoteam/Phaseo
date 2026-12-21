@@ -182,7 +182,7 @@ export function TryOutput({ mode, result, request }: { mode: FormMode; result: T
 		<details><summary className="cursor-pointer text-xs text-muted-foreground">{t("details")}</summary>
 			{typeof raw.provider === "string" && <p className="text-xs">{t("provider")} · {raw.provider}</p>}
 			{typeof raw.status === "string" && <p className="text-xs">{t("status")} · {raw.status}</p>}
-			{!result.job && typeof raw.id === "string" && <p className="select-all text-xs">ID · {raw.id}</p>}
+			{!result.job && typeof raw.id === "string" && <p className="select-all text-xs">{t("request")} · {raw.id}</p>}
 			{typeof requestId === "string" ? <a className="text-xs underline" target="_blank" rel="noopener noreferrer" href={buildChatRequestLogHref(requestId)}>{t("log")}</a> : null}
 			{result.job ? <p className="select-all text-xs">{t("job")} {result.job}</p> : null}
 			{blob && <p className="text-xs">{blob.type} · {blob.size.toLocaleString()} {t("bytes")}</p>}

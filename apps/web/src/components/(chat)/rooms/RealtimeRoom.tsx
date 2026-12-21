@@ -58,6 +58,7 @@ type RealtimeRoomProps = {
 
 export function RealtimeRoom({ models = [], pinnedModel }: RealtimeRoomProps) {
 	const tCopy = useTranslations("SettingsUI.chatGaps");
+	const tMedia = useTranslations("Common.ui.media");
 	const t = useTranslations("Product.chatRooms");
 	const realtimeModels = useMemo(
 		() => buildRealtimeModels(models, (key, values) => t(key as never, values as never))
@@ -401,7 +402,7 @@ export function RealtimeRoom({ models = [], pinnedModel }: RealtimeRoomProps) {
 		status === "connected" || status === "connecting" || isFinishing;
 	const canStartSession = Boolean(selectedModel) && !sessionActive;
 
-	if (pinnedModel && !realtimeModels.length) return <p role="alert" className="p-3 text-sm">This model is unavailable for realtime sessions.</p>;
+	if (pinnedModel && !realtimeModels.length) return <p role="alert" className="p-3 text-sm">{tMedia("realtimeUnavailable")}</p>;
 	return (
 		<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
 			<RealtimeRoomHeader
