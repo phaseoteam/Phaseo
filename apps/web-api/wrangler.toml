@@ -67,6 +67,11 @@ binding = "SLACK_AGENT"
 service = "phaseo-slack-agent"
 entrypoint = "SlackAgentAdmin"
 
+[[durable_objects.bindings]]
+name = "PROVIDER_EXPERIMENTS"
+class_name = "ProviderExperimentDurableObject"
+script_name = "phaseo-gateway"
+
 # PR previews deploy this separately named Worker to the account's workers.dev
 # subdomain. It deliberately has no phaseo.app route, so it cannot intercept
 # production traffic.
@@ -145,3 +150,8 @@ zone_name = "phaseo.app"
 # traces through its own OTLP export (src/observability.ts).
 [observability]
 enabled = false
+
+[[env.staging.durable_objects.bindings]]
+name = "PROVIDER_EXPERIMENTS"
+class_name = "ProviderExperimentDurableObject"
+script_name = "phaseo-gateway-staging"

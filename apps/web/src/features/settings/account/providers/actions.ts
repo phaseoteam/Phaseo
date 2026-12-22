@@ -1,3 +1,4 @@
+import type { ExperimentEdit, ExperimentReport, Rates } from "@/features/settings/provider/section/providerSimulation";
 import { createServerFn } from "@tanstack/react-start";
 import { serverAction, serverMutation } from "@/lib/serverFn/actionMiddleware";
 import { getServerAccountContext } from "@/lib/fetchers/internal/serverAccountContext";
@@ -225,3 +226,30 @@ export const rotateProviderCatalogWebhookAction = createServerFn({ method: "POST
 			{ method: "POST", body: JSON.stringify({ providerSlug }) },
 		);
 	});
+
+function hubPath(slug: string, resource: "pricing" | "experiment") {
+	if (!/^[a-z0-9][a-z0-9._-]{1,63}$/.test(slug)) throw new Error("invalid_provider_slug");
+	return `/api/account/settings/provider-onboarding/catalog/${slug}/hub/${resource}` as const;
+}
+
+export const publishProviderRates = createServerFn({ method: "POST" })
+	.middleware([serverMutation])
+	.validator((input: { slug: string; model: string; tier: string; version: string; before: Rates; after: Rates }) => input)
+	.handler(async ({ data: { slug, ...change } }) => {
+		try {
+			const result = await fetchAccountWebApi<{ status: "applied" | "pending" }>(hubPath(slug, "pricing"), await accessToken(), {
+				method: "POST", body: JSON.stringify(change),
+			});
+			return result.status;
+		} catch (error) {
+			if (error instanceof WebApiError && error.status === 409) return "conflict" as const;
+			if (error instanceof WebApiError && error.status === 422) return "unsupported" as const;
+			throw error;
+		}
+	});
+
+export const changeProviderExperiment = createServerFn({ method: "POST" })
+	.middleware([serverMutation])
+	.validator((input: { slug: string; edit: ExperimentEdit }) => input)
+	.handler(async ({ data: { slug, edit } }) =>
+		fetchAccountWebApi<ExperimentReport>(hubPath(slug, "experiment"), await accessToken(), { method: "POST", body: JSON.stringify(edit) }));

@@ -18,6 +18,8 @@ export type GatewayBindings = {
     SUPABASE_SERVICE_ROLE_KEY: string;
 	GATEWAY_ROUTING_REGION?: "eu" | "us";
     GATEWAY_CACHE: KVNamespace;
+    PROVIDER_EXPERIMENTS?: DurableObjectNamespace;
+    PROVIDER_EXPERIMENT_PAIRS?: string;
     ROUTING_HEALTH?: DurableObjectNamespace<import("@core/routing-health-durable-object").RoutingHealthDurableObject>;
 	GATEWAY_IO_LOGS_BUCKET?: R2Bucket;
 	GATEWAY_ROUTING_ARCHIVES_BUCKET?: R2Bucket;

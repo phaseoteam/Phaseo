@@ -1,3 +1,4 @@
+import { ProviderExperiment } from "./ProviderExperiment";
 import { useState } from "react";
 import { parseAsString, useQueryStates } from "nuqs";
 import { Link } from "@/i18n/navigation";
@@ -6,7 +7,7 @@ import { PrivateSettingsQuery } from "@/components/(gateway)/settings/PrivateSet
 import SettingsPageHeader from "@/components/(gateway)/settings/SettingsPageHeader";
 import type { SettingsProviderOnboardingInitialData } from "@/lib/fetchers/internal/settingsTypes";
 import { PricingSimulator } from "./PricingSimulator";
-import { trafficTotals, type HubReport, type Tier } from "./providerSimulation";
+import { trafficTotals, type HubReport, type Offer, type Tier } from "./providerSimulation";
 
 function Picker({ label, value, options, onChange }: {
 	label: string; value: string; options: { id: string; name?: string }[]; onChange: (id: string) => void;
@@ -54,7 +55,7 @@ export function ProviderHub({ data }: { data: SettingsProviderOnboardingInitialD
 							<PrivateSettingsQuery<HubReport> key={model} workspace={false} path={`${path}?model=${encodeURIComponent(model)}`}>{report => {
 								const tier = report.tiers.find(row => row.tier === filters.tier) ?? report.tiers.find(row => row.tier === "standard") ?? report.tiers[0];
 								if (!tier) return <p id="pricing-simulator">{t("providerDashboard.hub.empty")}</p>;
-								return <HubDashboard key={tier.tier + report.asOf} report={report} tier={tier} onTier={tier => void set({ tier })} />;
+								return <HubDashboard offer={{ slug, model }} key={tier.tier + report.asOf} report={report} tier={tier} onTier={tier => void set({ tier })} />;
 							}}</PrivateSettingsQuery>
 						</div>
 					</>;
@@ -64,7 +65,7 @@ export function ProviderHub({ data }: { data: SettingsProviderOnboardingInitialD
 	</div>;
 }
 
-export function HubDashboard({ report, tier, onTier }: { report: HubReport; tier: Tier; onTier: (tier: string) => void }) {
+export function HubDashboard({ report, tier, onTier, offer }: { report: HubReport; offer?: Offer; tier: Tier; onTier: (tier: string) => void }) {
 	const t = useTranslations("SettingsUI.providerDashboard.hub");
 	const catalog = useTranslations("SettingsUI.providerCatalogCopy");
 	const locale = useLocale();
@@ -94,7 +95,8 @@ export function HubDashboard({ report, tier, onTier }: { report: HubReport; tier
 			</div>)}
 		</dl>
 		<Traffic tier={tier} />
-		<PricingSimulator tier={tier} />
+		<PricingSimulator tier={tier} publication={offer && report.publication ? { ...offer, ...report.publication } : undefined} />
+		{offer && tier.tier === "standard" && <ProviderExperiment offer={offer} initial={report.experiment} />}
 	</div>;
 }
 

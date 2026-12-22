@@ -1,3 +1,6 @@
+import { experimentSchema } from "./provider-hub-experiment-schema";
+import { editExperiment, experimentRequest } from "./provider-hub-experiments";
+import { publishPrices, publishSchema } from "./provider-hub-pricing";
 import { readProviderHub } from "./provider-hub";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -29,7 +32,7 @@ const rateLimitsBodySchema = z.object({
 }).strict();
 const EMPTY_WORKSPACE_ID = "00000000-0000-0000-0000-000000000000";
 
-type CatalogAccess = { isAdmin: boolean; workspaceId: string | null; linkStatus: string | null; linkedBy: string | null };
+type CatalogAccess = { canRunExperiments?: boolean; isAdmin: boolean; workspaceId: string | null; linkStatus: string | null; linkedBy: string | null };
 
 const MODEL_METADATA_FIELDS = ["name", "description", "input_modalities", "output_modalities", "context_length", "max_output_tokens", "available_from", "deprecated_at", "shutdown_at"] as const;
 const MODEL_METADATA_OVERRIDE_FIELDS = new Set(["name", "description", "inputModalities", "outputModalities", "contextLength", "maxOutputTokens", "availableFrom", "deprecatedAt", "shutdownAt"]);
@@ -98,7 +101,7 @@ async function providerAccess(client: any, userId: string, providerSlug: string)
 		.limit(1)
 		.maybeSingle();
 	if (link.error) throw new Error("provider_link_unavailable");
-	return link.data ? { isAdmin: false, workspaceId: String(link.data.workspace_id), linkStatus: String(link.data.status), linkedBy: link.data.linked_by ? String(link.data.linked_by) : null } : null;
+	return link.data ? { canRunExperiments: ["admin", "owner"].includes(String(link.data.role)), isAdmin: false, workspaceId: String(link.data.workspace_id), linkStatus: String(link.data.status), linkedBy: link.data.linked_by ? String(link.data.linked_by) : null } : null;
 }
 
 function pricingDocument(value: unknown): Record<string, unknown>[] {
@@ -277,9 +280,57 @@ accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:provider
 			status: access.linkStatus, linkedBy: access.linkedBy,
 		})))) return errorResponse(c, "forbidden", 403);
 		const report = await readProviderHub(c.env, slug.data, query.data.model);
-		return report ? c.json(report, 200, PRIVATE_NO_STORE_HEADERS) : errorResponse(c, "model_not_found", 404);
+		if (!report) return errorResponse(c, "model_not_found", 404);
+		if (query.data.model && (access.isAdmin || access.canRunExperiments)) {
+			const experiment = await experimentRequest(c.env, slug.data, query.data.model, { action: "read" }).catch(() => null);
+			if (experiment && !("conflict" in experiment)) return c.json({ ...report, experiment }, 200, PRIVATE_NO_STORE_HEADERS);
+		}
+		return c.json(report, 200, PRIVATE_NO_STORE_HEADERS);
 	} catch {
 		return errorResponse(c, "provider_hub_unavailable", 503);
+	}
+});
+
+accountSettingsProviderCatalogRouter.post("/provider-onboarding/catalog/:providerSlug/hub/experiment", async (c) => {
+	const user = await requireUser(c.req.raw, c.env);
+	if (!user) return errorResponse(c, "unauthorized", 401);
+	const slug = providerSlugSchema.safeParse(c.req.param("providerSlug"));
+	const edit = experimentSchema.safeParse(await readLimitedText(c.req.raw, 2048).then(JSON.parse).catch(() => null));
+	if (!slug.success || !edit.success) return errorResponse(c, "invalid_experiment", 400);
+	const client = getDataClient(c.env);
+	try {
+		const access = await providerAccess(client, user.id, slug.data);
+		if (!access || (!access.isAdmin && (!access.canRunExperiments || access.linkStatus !== "active")) ||
+			await catalogEditsBlocked(client, slug.data, access, user.id)) return errorResponse(c, "forbidden", 403);
+		const experiment = await editExperiment(c.env, slug.data, user.id, edit.data);
+		if (!experiment) return errorResponse(c, "experiment_conflict", 409);
+		return c.json(experiment, 200, PRIVATE_NO_STORE_HEADERS);
+	} catch {
+		return errorResponse(c, "experiment_unavailable", 503);
+	}
+});
+
+accountSettingsProviderCatalogRouter.post("/provider-onboarding/catalog/:providerSlug/hub/pricing", async (c) => {
+	const user = await requireUser(c.req.raw, c.env);
+	if (!user) return errorResponse(c, "unauthorized", 401);
+	const slug = providerSlugSchema.safeParse(c.req.param("providerSlug"));
+	const change = publishSchema.safeParse(await readLimitedText(c.req.raw, 4096).then(JSON.parse).catch(() => null));
+	if (!slug.success || !change.success) return errorResponse(c, "invalid_price_change", 400);
+	if (c.env.PROVIDER_HUB_PUBLISH_ENABLED !== "true") return errorResponse(c, "publication_disabled", 403);
+	const client = getDataClient(c.env);
+	try {
+		const access = await providerAccess(client, user.id, slug.data);
+		if (!access || (!access.isAdmin && access.linkStatus !== "active") || await catalogEditsBlocked(client, slug.data, access, user.id)) {
+			return errorResponse(c, "forbidden", 403);
+		}
+		const catalog = await readProviderCatalog(client, slug.data, access.isAdmin);
+		if (!catalog) return errorResponse(c, "catalog_not_found", 404);
+		const status = await publishPrices(c.env, c.executionCtx, slug.data, user.id, access.isAdmin, catalog, change.data);
+		if (status === "conflict") return errorResponse(c, status, 409);
+		if (status === "invalid") return errorResponse(c, status, 422);
+		return c.json({ status }, 200, PRIVATE_NO_STORE_HEADERS);
+	} catch {
+		return errorResponse(c, "publication_unavailable", 503);
 	}
 });
 

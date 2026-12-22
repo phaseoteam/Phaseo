@@ -1,9 +1,16 @@
 import { computeRoutingCosts, DEFAULT_OUTPUT_TOKENS, DEFAULT_PROMPT_TOKENS } from "../../../../../../api/src/pipeline/execute/routing-cost-model";
-import type { HubReport } from "../../../../../../web-api/src/routes/account/provider-hub-report";
+import type { ExperimentReport, ExperimentEdit } from "../../../../../../web-api/src/routes/account/provider-hub-experiment-schema";
+import type { HubReport as TrafficReport } from "../../../../../../web-api/src/routes/account/provider-hub-report";
 
-export type { HubReport };
+export type { ExperimentReport, ExperimentEdit };
+export type HubReport = TrafficReport & {
+	publication?: { version: string; remote: boolean } | null;
+	experiment?: ExperimentReport;
+};
+export type Offer = { slug: string; model: string };
+export type Publication = Offer & NonNullable<HubReport["publication"]>;
 export type Tier = HubReport["tiers"][number];
-type Rates = NonNullable<Tier["rates"]>;
+export type Rates = NonNullable<Tier["rates"]>;
 type Workload = { prompt: number; output: number; hit: number };
 export type Draft = Record<"input" | "output" | "cache" | "prompt" | "completion" | "hit" | "speed" | "ttft", string>;
 

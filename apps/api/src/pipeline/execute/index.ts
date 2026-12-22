@@ -128,6 +128,7 @@ import { chargeRateLimitPolicyTokens, guardRateLimitPolicies } from "@core/rate-
 import { applySpendRuleBlocks } from "@core/spend-blocks";
 import { shouldRecordLastUsed } from "@core/last-used-throttle";
 import { applyUpstreamPromptCacheKey, resolveUpstreamPromptCacheKey } from "./prompt-cache-key";
+import { assignDeployment, type Exposure } from "./provider-experiment";
 import { resolveSessionAffinityPreference } from "./sticky-routing";
 import {
 	chargeManagedProvider,
@@ -1053,6 +1054,15 @@ async function attemptProviderWithIR(
 		) || undefined,
 	});
 	let providerRateLimitReservation: ProviderQuotaCharge | null = null;
+	let exposure: Exposure | null = null;
+	function finishExperiment(ok: boolean, status: number, tokens: number) {
+		const assigned = exposure;
+		if (!assigned) return;
+		exposure = null;
+		const duration = performance.now() - experimentStart;
+		dispatchProviderHealthBackground(() => assigned.finish(ok, status, duration, tokens));
+	}
+	let experimentStart = 0;
 	try {
 		timing.timer.mark("adapter_start");
 		if (!timing.internal.adapterMarked) {
@@ -1170,6 +1180,11 @@ async function attemptProviderWithIR(
 			: normalizedCapability === "decisions.make"
 				? decisionIrForRoute(tieredIr as IRDecisionsRequest, candidate)
 				: tieredIr;
+		if (callKind === "initial" && credential.kind !== "byok" && !isProbe && isTextGenerate) {
+			exposure = await assignDeployment(ctx, candidate, candidateApiModelId ?? baseModel, catalogTier?.name ?? "standard", pricingCard);
+			if (exposure) experimentStart = performance.now();
+		}
+		const deployment = exposure?.upstream ?? providerModelSlug;
 		const buildExecutorArgs = () =>
 			({
 				ir: executorIr,
@@ -1181,7 +1196,7 @@ async function attemptProviderWithIR(
 				endpoint: ctx.endpoint,
 				protocol: ctx.protocol as any,
 				capability: ctx.capability,
-				providerModelSlug,
+				providerModelSlug: deployment,
 				privateEndpoint: candidate.privateEndpoint ?? null,
 				capabilityParams: candidate.capabilityParams,
 				maxInputTokens: candidate.maxInputTokens,
@@ -1437,6 +1452,7 @@ async function attemptProviderWithIR(
 				credentialSource: executorResult.keySource ?? credentialLog.key_source,
 				finishReason: (executorResult.ir as any)?.choices?.[0]?.finishReason ?? executorResult.bill?.finish_reason ?? null,
 			});
+			finishExperiment(executorResult.upstream.ok && healthImpact === "success", executorResult.upstream.status, tokensOut);
 			dispatchProviderHealthBackground(async () => {
 				const healthUpdate = await onCallEnd(ctx.endpoint, {
 					...healthObservation,
@@ -1652,6 +1668,7 @@ async function attemptProviderWithIR(
 
 		return { ok: true, result };
 	} catch (err) {
+		finishExperiment(false, 0, 0);
 		// Only release when the shared tracker proves no upstream request was dispatched.
 		// Dispatched failures can still consume provider tokens even when no usage is returned.
 		if (providerRateLimitReservation && upstreamTracker.snapshot().upstreamRequestCount === 0) {

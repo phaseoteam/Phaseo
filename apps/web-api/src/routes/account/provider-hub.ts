@@ -16,11 +16,14 @@ export async function readProviderHub(env: Env, slug: string, model?: string) {
 	if (!model) return { models };
 	if (!models.includes(model)) return null;
 	const now = Date.now();
-	const [pricing, health, attempts] = await Promise.all([
+	const [pricing, health, attempts, source] = await Promise.all([
 		sharedModelPricingRows(env, model, null, null),
 		client.rpc("get_v2_model_provider_tier_health_metrics", { p_model_slug: model, p_window_days: 3, p_percentile: 0.5 }),
 		sharedProviderAttemptHealthRows(env, model, 3),
+		client.from("provider_catalog_sources").select("management_mode,catalog_updated_at,managed_updated_at,updated_at").eq("provider_slug", slug).maybeSingle(),
 	]);
 	if (health.error || !Array.isArray(health.data) || !Array.isArray(attempts)) throw new Error("provider_metrics_unavailable");
-	return hubReport(slug, pricing, health.data, attempts, now);
+	const remote = source.data?.management_mode === "remote";
+	const version = source.error || env.PROVIDER_HUB_PUBLISH_ENABLED !== "true" ? null : (remote ? source.data?.catalog_updated_at : source.data?.managed_updated_at) ?? source.data?.updated_at;
+	return { ...hubReport(slug, pricing, health.data, attempts, now), publication: version ? { version, remote } : null };
 }

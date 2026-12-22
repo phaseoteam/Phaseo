@@ -1,20 +1,21 @@
+import { PublishRates } from "./PublishRates";
 import { useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLocale, useTranslations } from "@/i18n/react";
-import { initialDraft, simulate, type Draft, type Tier } from "./providerSimulation";
+import { initialDraft, simulate, type Draft, type Publication, type Tier } from "./providerSimulation";
 
-export function PricingSimulator({ tier }: { tier: Tier }) {
+export function PricingSimulator({ tier, publication }: { tier: Tier; publication?: Publication }) {
 	const t = useTranslations("SettingsUI.providerDashboard.hub");
 	return <section id="pricing-simulator" className="scroll-mt-20 space-y-4 border-t pt-6 [overflow-wrap:anywhere]">
 		<h2 className="text-lg font-semibold">{t("simulator")}</h2>
-		{tier.rates ? <Scenario tier={tier} initial={initialDraft(tier, tier.rates)} />
+		{tier.rates ? <Scenario publication={publication} tier={tier} initial={initialDraft(tier, tier.rates)} />
 			: <p className="text-sm text-muted-foreground">{t("noRates")}</p>}
 	</section>;
 }
 
-function Scenario({ tier, initial }: { tier: Tier; initial: Draft }) {
+function Scenario({ tier, initial, publication }: { tier: Tier; initial: Draft; publication?: Publication }) {
 	const t = useTranslations("SettingsUI.providerDashboard.hub");
 	const catalog = useTranslations("SettingsUI.providerCatalogCopy");
 	const locale = useLocale();
@@ -56,7 +57,11 @@ function Scenario({ tier, initial }: { tier: Tier; initial: Draft }) {
 			</fieldset>
 			{tier.signal && tier.textActive && tier.peers.length > 0 && tier.peers.length + 1 === tier.poolSize &&
 				<div className="grid grid-cols-2 gap-2">{field("ttft", t("ttft"))}{field("speed", t("speed"))}</div>}
-			<Button type="button" size="sm" variant="outline" onClick={() => setDraft(initial)}><RotateCcw className="size-3.5" />{t("reset")}</Button>
+			<div className="flex flex-wrap gap-2">
+				<Button type="button" size="sm" variant="outline" onClick={() => setDraft(initial)}><RotateCcw className="size-3.5" />{t("reset")}</Button>
+				{publication && tier.rates && <PublishRates publication={publication} tier={tier.tier} before={tier.rates}
+					after={result ? { input: Number(draft.input), output: Number(draft.output), cache: draft.cache === "" ? null : Number(draft.cache) } : null} />}
+			</div>
 		</div>
 		<div className="min-w-0 space-y-4 rounded-xl border bg-muted/25 p-4 sm:p-5">
 			<div aria-live="polite" className="space-y-4">

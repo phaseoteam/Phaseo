@@ -15,6 +15,7 @@ describe("provider catalog management API", () => {
 
 	function stubEditorRead(options: {
 		role?: string;
+		linkRole?: string;
 		providerMetadata?: Record<string, unknown>;
 		applicationStatus?: string;
 		applicationType?: "new" | "claim";
@@ -37,7 +38,7 @@ describe("provider catalog management API", () => {
 			if (url.includes("/rest/v1/users")) return new Response(JSON.stringify([{ role }]), { status: 200 });
 			if (url.includes("/rest/v1/workspace_members")) return new Response(JSON.stringify([{ workspace_id: "workspace-1" }]), { status: 200 });
 			if (url.includes("/rest/v1/workspaces")) return new Response(JSON.stringify([]), { status: 200 });
-			if (url.includes("/rest/v1/provider_account_links")) return new Response(JSON.stringify([{ provider_slug: "synthetic", workspace_id: "workspace-1", role: "editor", status: linkStatus, linked_by: linkedBy }]), { status: 200 });
+			if (url.includes("/rest/v1/provider_account_links")) return new Response(JSON.stringify([{ provider_slug: "synthetic", workspace_id: "workspace-1", role: options.linkRole ?? "editor", status: linkStatus, linked_by: linkedBy }]), { status: 200 });
 			if (url.includes("/rest/v1/v2_providers")) return new Response(JSON.stringify([{ provider_slug: "synthetic", name: "Synthetic", status: "disabled", metadata: providerMetadata }]), { status: 200 });
 			if (url.includes("/rest/v1/provider_onboarding_submissions")) return new Response(JSON.stringify(applicationStatus ? [{ application_type: applicationType, submitted_by: submittedBy, provider_review_status: applicationStatus }] : []), { status: 200 });
 			if (url.includes("/rest/v1/provider_catalog_sources")) return new Response(JSON.stringify([{ provider_slug: "synthetic", catalog_url: "https://provider.example/catalog.json", management_mode: "managed", managed_catalog: { data: [{ id: "synthetic/model-a", name: "Model A", provider_model_slug: "model-a", input_modalities: ["text"], output_modalities: ["text"], availability: "not_ready", capabilities: [{ id: "chat.completions", parameters: [] }], pricing: [] }] }, managed_updated_at: "2026-09-10T12:00:00Z", updated_at: "2026-09-10T12:00:00Z", last_success_at: "2026-09-10T12:00:00Z", last_error: null, last_polled_at: null }]), { status: 200 });
@@ -94,10 +95,64 @@ describe("provider catalog management API", () => {
 		const report = await result.json();
 		expect(report).toMatchObject({ tiers: [{ tier: "standard", completed: 5, share: 1 }] });
 		expect(JSON.stringify(report)).not.toContain("secret");
+		expect(report).toMatchObject({ publication: null });
+		const enabled = await app.request(path, auth, { ...env, PROVIDER_HUB_PUBLISH_ENABLED: "true" });
+		expect(await enabled.json()).toMatchObject({ publication: { version: "2026-09-10T12:00:00Z", remote: false } });
 		unavailable = true;
 		const failure = await app.request(path, auth, env);
 		expect(failure.status).toBe(503);
 		expect(await failure.text()).not.toContain("private error");
+	});
+
+	it("requires an active link for publishing, owner access for experiments and rejects price overrides on arms", async () => {
+		const path = "https://phaseo.app/api/account/settings/provider-onboarding/catalog/synthetic/hub/";
+		const post = (resource: string, data: object, enabled = true) => app.request(path + resource, {
+			method: "POST", body: JSON.stringify(data), headers: { authorization: "Bearer session-token" },
+		}, { ...env, PROVIDER_HUB_PUBLISH_ENABLED: String(enabled) });
+		const experiment = { model: "lab/model", action: "start", pct: 10, revision: "new" };
+		const rates = { input: 1, output: 2, cache: null };
+		const price = { model: experiment.model, tier: "standard", before: rates, after: { ...rates, input: 2 }, version: "2026-01-01T00:00:00Z" };
+		expect((await app.request(path + "pricing", { method: "POST" }, env)).status).toBe(401);
+		stubEditorRead({ linkStatus: "pending" });
+		expect((await post("pricing", price)).status).toBe(403);
+		stubEditorRead();
+		expect((await post("experiment", experiment)).status).toBe(403);
+		stubEditorRead({ role: "admin" });
+		expect((await post("pricing", price, false)).status).toBe(403);
+		expect((await post("experiment", { ...experiment, rates })).status).toBe(400);
+		expect((await post("experiment", { ...experiment, challenger: "another-model" })).status).toBe(400);
+		expect((await post("pricing", { ...price, arm: "B" })).status).toBe(400);
+		expect((await post("experiment", experiment)).status).toBe(409);
+	});
+
+	it("only starts the verified active standard route for a linked owner", async () => {
+		stubEditorRead({ linkRole: "owner" });
+		const fallback = vi.mocked(fetch).getMockImplementation()!;
+		let control = "old";
+		vi.mocked(fetch).mockImplementation(async (input, init) => {
+			const url = new URL(input instanceof Request ? input.url : String(input));
+			if (url.pathname.endsWith("/get_v2_model_pricing")) return Response.json([{
+				provider: { api_provider_id: "synthetic" }, provider_models: [{ provider_model_slug: control,
+					is_active_gateway: true, endpoint: "text.generate", capability_status: "active", service_tier: "standard" }],
+			}]);
+			return fallback(input, init);
+		});
+		const commands: unknown[] = [];
+		const binding = { idFromName: String, get: () => ({ fetch: async (_url: string, init: RequestInit) => {
+			const { command } = JSON.parse(String(init.body));
+			commands.push(command);
+			return Response.json({ control: "a", challenger: "b", revision: "v1:new", status: command.action === "start" ? "running" : "ready" });
+		} }) };
+		const edit = { model: "lab/model", action: "start", pct: 5, revision: "v1:new" };
+		const launch = () => app.request("https://phaseo.app/api/account/settings/provider-onboarding/catalog/synthetic/hub/experiment", {
+			method: "POST", body: JSON.stringify(edit), headers: { authorization: "Bearer session-token" },
+		}, { ...env, PROVIDER_EXPERIMENTS: binding });
+		expect((await launch()).status).toBe(409);
+		control = "a";
+		const result = await launch();
+		expect(result.status).toBe(200);
+		expect(result.headers.get("cache-control")).toContain("no-store");
+		expect(commands).toEqual([{ action: "read" }, { action: "read" }, { ...edit, actor: "provider-user" }]);
 	});
 
 	it("does not expose a provider catalog to signed-out callers", async () => {

@@ -139,3 +139,12 @@ namespace_id = "41004"
 [ratelimits.simple]
 limit = 200
 period = 60
+
+# Inert unless operations registers reviewed same-model aliases in PROVIDER_EXPERIMENT_PAIRS.
+[[durable_objects.bindings]]
+name = "PROVIDER_EXPERIMENTS"
+class_name = "ProviderExperimentDurableObject"
+
+[[migrations]]
+tag = "v4-provider-experiments"
+new_sqlite_classes = ["ProviderExperimentDurableObject"]
