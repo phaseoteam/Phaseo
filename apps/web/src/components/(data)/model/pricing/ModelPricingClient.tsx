@@ -1,6 +1,7 @@
 import { formatLatency, formatTps } from "@phaseo/app-kit/format";
 import { currentCatalogDataPolicy, resolveRouteContract } from "@/lib/providers/catalogDataPolicy";
 import { GroupedInputPrice } from "./GroupedInputPrice";
+import { ModelRoutingShare } from "./ModelRoutingShare";
 
 import React, {
     useCallback,
@@ -941,19 +942,20 @@ export default function ModelPricingClient({
         (provider) =>
             provider.provider_models.length > 0 || provider.pricing_rules.length > 0
     );
+    // Refresh against the same source IDs as SSR, before the table merges sibling offers.
     const providerIds = useMemo(
-        () => displayProviders.map((provider) => provider.provider.api_provider_id),
-        [displayProviders],
+        () => providers.map((provider) => provider.provider.api_provider_id),
+        [providers],
     );
     const modelAliases = useMemo(
         () =>
-            displayProviders.flatMap((provider) =>
+            providers.flatMap((provider) =>
                 provider.provider_models.flatMap((providerModel) => [
                     providerModel.model_id,
                     providerModel.provider_model_slug ?? "",
                 ]),
             ),
-        [displayProviders],
+        [providers],
     );
 	const successfulPercentileRef = useRef<ModelPercentile>(
 		DEFAULT_MODEL_PERCENTILE,
@@ -1806,6 +1808,14 @@ export default function ModelPricingClient({
 
     return (
         <div className="space-y-6">
+            {refreshPricing && !internalOnly && hasApiProviders ? (
+                <ModelRoutingShare
+                    key={modelId}
+                    providers={providers}
+                    stats={liveRuntimeStats}
+                    unavailable={runtimeStatsQuery.isError}
+                />
+            ) : null}
             <div className={cn(
                 "flex flex-wrap items-center justify-between gap-3",
                 !showHeader && "-mt-3 justify-end",

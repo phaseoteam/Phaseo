@@ -1187,6 +1187,20 @@
 		"blockedByWorkspaceTitle": "As regras do seu workspace (guardrails ou configurações de privacidade) não permitem este modelo."
 	},
 	"modelDetail": {
+		"routingShare": {
+			"observed": "Tráfego observado",
+			"balanced": "Roteamento equilibrado de texto",
+			"changes": "Adaptação a mudanças",
+			"title": "Distribuição do tráfego",
+			"window": "Solicitações bem-sucedidas com dados públicos · Últimos 3 dias",
+			"all": "Todos os níveis",
+			"empty": "Dados públicos insuficientes para mostrar a distribuição.",
+			"unavailable": "Os dados de roteamento estão temporariamente indisponíveis.",
+			"how": "Como a Phaseo escolhe um provedor?",
+			"scope": "Cada solicitação conta uma vez para o provedor que a atendeu. As parcelas incluem escolhas explícitas e rotas alternativas. O histórico pode diferir das probabilidades da sua próxima solicitação.",
+			"cost": "No roteamento equilibrado de texto, a Phaseo compara o custo estimado dos tokens e o tempo de espera dos provedores elegíveis. Erros e limites de taxa reduzem a chance de seleção. Provedores com pontuações semelhantes dividem o tráfego.",
+			"adapt": "A Phaseo combina a velocidade e o tempo até o primeiro token em intervalos de 10 segundos, 1 minuto e 10 minutos. Lentidão recorrente redistribui o tráfego rapidamente. Com poucos dados, o histórico mais longo tem mais peso."
+		},
 		"providerTable": {
 			"heading": "Provedores",
 			"filterButton": "Filtros",

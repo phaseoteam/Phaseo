@@ -1187,6 +1187,20 @@
 		"blockedByWorkspaceTitle": "Die Regeln deines Workspace (Guardrails oder Datenschutzeinstellungen) erlauben dieses Modell nicht."
 	},
 	"modelDetail": {
+		"routingShare": {
+			"observed": "Bisheriger Datenverkehr",
+			"balanced": "Ausgewogenes Text-Routing",
+			"changes": "Reaktion auf Änderungen",
+			"title": "Routing-Anteil",
+			"window": "Erfolgreiche Anfragen mit öffentlichen Daten · Letzte 3 Tage",
+			"all": "Alle Tarife",
+			"empty": "Zu wenige öffentliche Daten für die Verteilung.",
+			"unavailable": "Routing-Daten sind vorübergehend nicht verfügbar.",
+			"how": "Wie wählt Phaseo einen Anbieter aus?",
+			"scope": "Jede Anfrage zählt einmal bei dem Anbieter, der sie bearbeitet hat. Die Anteile enthalten auch direkte Auswahl und Ausweichrouten. Die Verteilung kann bei der nächsten Anfrage anders sein.",
+			"cost": "Beim ausgewogenen Text-Routing vergleicht Phaseo die geschätzten Tokenkosten und Wartezeiten der verfügbaren Anbieter. Fehler und Ratenlimits senken die Auswahlchance. Anbieter mit ähnlichen Werten teilen sich die Anfragen.",
+			"adapt": "Phaseo kombiniert Geschwindigkeit und Zeit bis zum ersten Token über 10 Sekunden, 1 Minute und 10 Minuten. Wiederholte Verzögerungen verschieben Anfragen schnell. Bei wenigen Messungen zählt der längere Verlauf stärker."
+		},
 		"providerTable": {
 			"heading": "Anbieter",
 			"filterButton": "Filter",
