@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ProviderHealth } from "./health";
-import { ageHealth, TOKEN_MIX_TAU_MS } from "./health-evidence";
+import { reduceHealth, ageHealth, TOKEN_MIX_TAU_MS } from "./health-evidence";
 import {
+    adaptiveHealth,
+    providerPerformance,
     computeRoutingCosts,
     DEFAULT_OUTPUT_TOKENS,
     DEFAULT_PROMPT_TOKENS,
@@ -158,8 +160,10 @@ describe("resolveRoutingAlgorithm", () => {
     const HOUR = 60 * 60 * 1000;
     const day0 = Date.UTC(2026, 10, 2);
 
-    it("defaults to the routing cost and honours an explicit v8", () => {
-        expect(resolveRoutingAlgorithm(undefined)).toBe("routing-cost-v9");
+    it("defaults to v11 and honours explicit rollbacks", () => {
+        expect(resolveRoutingAlgorithm(undefined)).toBe("routing-cost-v11");
+        expect(resolveRoutingAlgorithm("  ")).toBe("routing-cost-v11");
+        expect(resolveRoutingAlgorithm("routing-cost-v9")).toBe("routing-cost-v9");
         expect(resolveRoutingAlgorithm("v9")).toBe("routing-cost-v9");
         expect(resolveRoutingAlgorithm("v8")).toBe("provider-score-v8");
     });
@@ -171,5 +175,91 @@ describe("resolveRoutingAlgorithm", () => {
         expect(resolveRoutingAlgorithm("switchback", day0 + 25 * HOUR)).not.toBe(first);
         const perDay = Array.from({ length: 8 }, (_, block) => resolveRoutingAlgorithm("switchback", day0 + (block * 3 + 1) * HOUR));
         expect(perDay.filter((version) => version === "routing-cost-v9")).toHaveLength(4);
+    });
+});
+
+describe("adaptive performance", () => {
+    it("selects v11 explicitly and preserves the v8/v9 switchback", () => {
+        expect(resolveRoutingAlgorithm("v11")).toBe("routing-cost-v11");
+        expect(resolveRoutingAlgorithm("routing-cost-v11")).toBe("routing-cost-v11");
+        expect(resolveRoutingAlgorithm("switchback", 0)).toBe("routing-cost-v9");
+    });
+
+    it("keeps old snapshots usable and separates uncertainty from the prediction", () => {
+        const old = health({ last_success_ms: 1000 });
+        expect(providerPerformance(old)).toEqual(old);
+        const sparse = { ...old, longTps: { value: 50, weight: 6 }, tpsWeight: 2,
+            fastTps: 200, fastTpsWeight: 1, rec_ok_ew_60s: 2, last_ts_60s: 1000 };
+        expect(providerPerformance(sparse).tp_ewma_60s).toBeCloseTo(62.5);
+        expect(providerPerformance(ageHealth(sparse, 601000)).tp_ewma_60s).toBeCloseTo(62.5);
+        expect(sparse.tp_ewma_60s).toBe(100);
+    });
+
+    it("reacts to sustained changes and discounts out-of-order observations", () => {
+        const event = { endpoint: "chat.completions", provider: "p", model: "m", id: "1", ok: true,
+            limited: false, probe: false, startedAt: 1, observedAt: 20000, tps: 100, latencyMs: 100 } as const;
+        const early = { ...event, id: "2", observedAt: 10000, latencyMs: 900, tps: 20 };
+        const late = reduceHealth(reduceHealth(undefined, event), early);
+        const ordered = reduceHealth(reduceHealth(undefined, early), event);
+        expect(late.fastLatency?.value).toBeCloseTo(ordered.fastLatency!.value);
+        expect(late.longTps?.value).toBeCloseTo(ordered.longTps!.value);
+        expect(late.longLatency?.value).toBeCloseTo(ordered.longLatency!.value);
+        const failed = reduceHealth(late, { ...event, id: "3", ok: false, tps: null });
+        expect(failed.longTps).toEqual(late.longTps);
+        expect(failed.fastLatency).toEqual(late.fastLatency);
+        let h = ordered;
+        for (let i = 1; i <= 80; i++) {
+            h = reduceHealth(h, { ...event, id: String(3 + i), observedAt: 20000 + i * 1000,
+                tps: i > 60 ? 20 : 100, latencyMs: i > 60 ? 900 : 100 });
+        }
+        const prediction = providerPerformance(h);
+        expect(prediction.tp_ewma_60s).toBeLessThan(h.tp_ewma_60s);
+        expect(prediction.lat_ewma_60s).toBeGreaterThan(h.lat_ewma_60s);
+    });
+
+    it("narrows shares only when the premium and evidence justify it", () => {
+        const weight = (price: number, successes: number, v11 = true, errorRate = 0) => {
+            const entries = [entry("a", { input: 1, output: 1 }),
+                entry("b", { input: price, output: price, errorRate, health: { rec_ok_ew_60s: successes } })];
+            return computeRoutingCosts(entries, v11 ? "routing-cost-v11" : "routing-cost-v9").get("b")!.shareWeight;
+        };
+        expect(weight(1.2, 60)).toBeCloseTo(weight(1.2, 60, false));
+        expect(weight(1.8, 0)).toBeCloseTo(weight(1.8, 0, false));
+        expect(weight(1.8, 60)).toBeLessThan(weight(1.8, 60, false));
+        expect(weight(1.8, 60)).toBeGreaterThanOrEqual(MIN_SHARE_WEIGHT);
+        expect(weight(1.2, 60, true, 0.02)).toBeCloseTo(weight(1.2, 60, false, 0.02));
+    });
+
+    it("requires explicit v10 selection", () => {
+        expect(resolveRoutingAlgorithm("v10")).toBe("routing-cost-v10");
+        expect(resolveRoutingAlgorithm("routing-cost-v10")).toBe("routing-cost-v10");
+        expect(resolveRoutingAlgorithm("unknown")).toBe("routing-cost-v9");
+    });
+
+    it("weights concurrent and late completions without changing the stable signal", () => {
+        const event = { endpoint: "chat.completions", model: "m", provider: "p", id: "1", observedAt: 20000,
+            startedAt: 1, latencyMs: 300, tps: 100, ok: true, limited: false, probe: false } as const;
+        const first = reduceHealth(undefined, event);
+        const second = reduceHealth(first, { ...event, id: "2", tps: 20 });
+        expect(second.fastTps).toBeCloseTo(60);
+        const late = reduceHealth(second, { ...event, id: "3", observedAt: 10000, tps: 20 });
+        expect(late.fastTps).toBeCloseTo((120 + 20 / Math.E) / (2 + 1 / Math.E));
+        expect(late.tp_ewma_60s).toBeCloseTo((120 + 20 * Math.exp(-1/6)) / (2 + Math.exp(-1/6)));
+    });
+
+    it("preserves old snapshots and resists one noisy observation", () => {
+        const h = health({ last_success_ms: 1000 });
+        const adapt = adaptiveHealth([h], 1000);
+        expect(adapt(h)).toEqual(h);
+        expect(adapt({ ...h, fastTps: 20, fastTpsWeight: 1 }).tp_ewma_60s).toBe(100);
+        expect(adapt({ ...h, fastTps: 20, fastTpsWeight: 5 }).tp_ewma_60s).toBeCloseTo(28);
+        expect(h.tp_ewma_60s).toBe(100);
+    });
+
+    it("uses fresh peers only when aging stale readings", () => {
+        const stale = health({ last_success_ms: 1000, tp_ewma_60s: 10 });
+        const peer = health({ last_success_ms: 121000 });
+        expect(adaptiveHealth([stale, peer], 121000)(stale).tp_ewma_60s).toBeCloseTo(100 - 90 / Math.E);
+        expect(adaptiveHealth([stale], 121000)(stale)).toEqual(stale);
     });
 });

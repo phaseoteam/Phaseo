@@ -26,6 +26,8 @@ import { isRecoveryProbeRequest } from "./health.config";
 import { ageHealth } from "./health-evidence";
 import {
     computeRoutingCosts,
+    adaptiveHealth,
+    providerPerformance,
     resolveRoutingAlgorithm,
     type RoutingAlgorithm,
     type RoutingCostBreakdown,
@@ -673,7 +675,7 @@ export type RoutingScoreTrace = {
         reliabilityMultiplier: number;
         finalScore: number;
     };
-    /** Present when the routing cost (v9) ranked the pool. */
+    /** Present when the routing cost ranked the pool. */
     routingCost?: RoutingCostBreakdown;
 };
 
@@ -1093,7 +1095,7 @@ export async function routeProviders(
     const routingAlgorithm: RoutingAlgorithm = mode === "balanced" && TEXT_ENDPOINTS.has(ctx.endpoint) && !orderedHints.length
         ? resolveRoutingAlgorithm(routingAlgorithmSetting())
         : "provider-score-v8";
-    const useRoutingCost = routingAlgorithm === "routing-cost-v9";
+    const useRoutingCost = routingAlgorithm !== "provider-score-v8";
     const routingSeed = hashSeed(`${ctx.requestId ?? ""}:${ctx.workspaceId}:${ctx.model}`);
     let poolBounds: RoutingDiagnostics["algorithm"]["poolBounds"] = null;
     const buildDiagnostics = (
@@ -1541,6 +1543,8 @@ export async function routeProviders(
     const defaultPriceWeights = mode === "balanced" && !useRoutingCost
         ? computeInverseSquarePriceWeights(candidatePriceCosts, pool.map((p) => p.candidate))
         : new Map<string, number>();
+    const adapt = routingAlgorithm === "routing-cost-v11" ? providerPerformance
+        : routingAlgorithm === "routing-cost-v10" ? adaptiveHealth(pool.map(entry => entry.h), now) : null;
     const routingCosts = useRoutingCost
         ? computeRoutingCosts(pool.map((entry) => {
             const meters = extractMeterPrices(entry.candidate.pricingCard ?? null);
@@ -1557,11 +1561,11 @@ export async function routeProviders(
                     cachedRead: meters.get("cached_read_text_tokens") ?? meters.get("implicit_cached_input_text_tokens") ?? null,
                     output: meters.get("output_text_tokens") ?? null,
                 },
-                health: entry.h,
+                health: adapt ? adapt(entry.h) : entry.h,
                 errorRate,
                 rateLimitedShare: errorRate * limitedFraction,
             };
-        }))
+        }), routingAlgorithm)
         : null;
     const stickyExactRouteAvailable = Boolean(
         stickyHint?.providerModelSlug &&

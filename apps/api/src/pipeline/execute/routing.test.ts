@@ -1012,7 +1012,7 @@ describe("routeProviders testing mode", () => {
 		const fast = result.ranked.find(entry => entry.candidate.providerId === "fast")!;
 		const slow = result.ranked.find(entry => entry.candidate.providerId === "slow")!;
 		expect(fast.score).toBeGreaterThan(slow.score);
-		expect(result.diagnostics.algorithm.version).toBe("routing-cost-v9");
+		expect(result.diagnostics.algorithm.version).toBe("routing-cost-v11");
 		expect(fast.scoreTrace.calculation.formula).toBe("routing_cost");
 		expect(fast.scoreTrace.routingCost).toEqual(expect.objectContaining({
 			promptTokens: 4000,
@@ -1042,6 +1042,29 @@ describe("routeProviders testing mode", () => {
 		expect(limited.scoreTrace.routingCost!.rateLimitedShare).toBeGreaterThan(0);
 		expect(erroring.scoreTrace.routingCost!.providerErrorRate).toBeGreaterThan(0);
 		expect(limited.score).toBeGreaterThan(erroring.score);
+	});
+
+	it("exposes v11 cost estimates while keeping raw provider observations intact", async () => {
+		routingAlgorithmSetting = "v11";
+		try {
+			readHealthManyMock.mockImplementation(() => ({
+				a: { ...health("a", { tp_ewma_60s: 100 }), last_success_ms: Date.now(),
+					tpsWeight: 10, fastTps: 20, fastTpsWeight: 6, longTps: { value: 100, weight: 100 } },
+				b: health("b", { tp_ewma_60s: 70 }),
+			}));
+			const pool = ["a", "b"].map(providerId => candidate({ providerId, pricingCard: textPricingCard(0.00001, 0.000005) }));
+			const ctx = { endpoint: "responses" as const, model: "m", workspaceId: "t", body: {} };
+			const result = await routeProviders(pool, ctx);
+			const a = result.ranked.find(r => r.candidate.providerId === "a")!;
+			expect(result.diagnostics.algorithm.version).toBe("routing-cost-v11");
+			expect(a.health.tp_ewma_60s).toBe(100);
+			expect(a.scoreTrace.routingCost?.throughputTps).toBeCloseTo(28);
+			const ordered = await routeProviders(pool, { ...ctx, body: { provider: { order: ["a"] } } });
+			expect(ordered.diagnostics.algorithm.version).toBe("provider-score-v8");
+			expect(ordered.ranked[0].candidate.providerId).toBe("a");
+		} finally {
+			routingAlgorithmSetting = undefined;
+		}
 	});
 
 	it("keeps explicit sorts and non-text endpoints off the routing cost", async () => {
