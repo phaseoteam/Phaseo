@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { DisplayNumber } from "@/components/display/DisplayValue";
 
 type ProviderModalityBadgeProps = {
-	compact?: boolean;
+	showLabel?: boolean;
 	label: string;
 	modality: string;
 	icon: LucideIcon;
@@ -15,7 +15,7 @@ type ProviderModalityBadgeProps = {
 };
 
 export function ProviderModalityBadge({
-	compact = false,
+	showLabel = false,
 	label,
 	modality,
 	icon: Icon,
@@ -33,11 +33,13 @@ export function ProviderModalityBadge({
 					type="button"
 					aria-label={label}
 					className={cn(
-						"inline-flex size-6 cursor-default items-center justify-center rounded-md p-0 outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-						compact ? "size-4 text-foreground/80" : tone.badgeClassName,
+						"inline-flex cursor-default items-center justify-center rounded-md outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+						showLabel ? "gap-1 px-1.5 py-0.5 text-[11px] font-medium" : "size-6 p-0",
+						tone.badgeClassName,
 					)}
 				>
-					<Icon className={cn("size-3.5", !compact && tone.iconClassName)} />
+					<Icon className={cn(showLabel ? "size-3" : "size-3.5", tone.iconClassName)} />
+					{showLabel && label}
 				</button>
 			</HoverCardTrigger>
 			<HoverCardContent className="w-56 space-y-2.5">

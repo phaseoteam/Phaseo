@@ -857,8 +857,16 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 										</Table>
 									</ScrollArea>
 							</div>
-						) : filteredProviders.length ? <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
-							{filteredProviders.map((provider) => <APIProviderCard key={provider.api_provider_id} api_provider={provider} />)}
+						) : filteredProviders.length ? <div className="grid grid-cols-1 gap-px bg-border/70 md:grid-cols-2 2xl:grid-cols-3">
+							{filteredProviders.map((provider) => (
+								<div key={provider.api_provider_id} className="min-w-0 bg-background">
+									<APIProviderCard api_provider={provider} />
+								</div>
+							))}
+							{filteredProviders.length % 2 !== 0 && <div aria-hidden className="hidden bg-background md:block 2xl:hidden" />}
+							{filteredProviders.length % 3 !== 0 && (
+								<div aria-hidden className={cn("hidden bg-background 2xl:block", filteredProviders.length % 3 === 1 && "col-span-2")} />
+							)}
 						</div> : <div className="flex min-h-64 flex-col items-center justify-center gap-2 bg-background px-4 text-center"><Search className="size-5 text-muted-foreground" /><p className="text-sm font-medium">{t("noResults")}</p><p className="text-xs text-muted-foreground">{t("tryDifferent")}</p>{activeFilterCount ? <Button variant="outline" size="sm" className="mt-2 rounded-md" onClick={resetFilters}>{t("reset")}</Button> : null}</div>}
 					</div>
 				</div>

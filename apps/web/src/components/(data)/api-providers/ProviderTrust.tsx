@@ -35,7 +35,7 @@ export function ProviderCardFooter({ provider }: { provider: Profile }) {
 		|| policies.some(key => links?.[key]);
 
 	return (
-		<div className="mt-auto flex flex-wrap items-center gap-1.5 border-t pt-3">
+		<div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
 			{names.length > 0 && (
 				<Popover>
 					<PopoverTrigger asChild>

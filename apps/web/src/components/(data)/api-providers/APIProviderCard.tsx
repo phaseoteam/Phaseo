@@ -35,14 +35,14 @@ type ModalityMeta = {
 	Icon: LucideIcon;
 };
 
-const MODALITIES: ModalityMeta[] = [
-	{ key: "text", label: "Text", Icon: Type },
-	{ key: "image", label: "Image", Icon: ImageIcon },
-	{ key: "video", label: "Video", Icon: Video },
-	{ key: "audio", label: "Audio", Icon: AudioLines },
-	{ key: "moderation", label: "Moderation", Icon: BadgeAlert },
-	{ key: "embedding", label: "Embedding", Icon: Binary },
-];
+const MODALITIES = [
+	{ key: "text", label: "modalityText", Icon: Type },
+	{ key: "image", label: "modalityImage", Icon: ImageIcon },
+	{ key: "video", label: "modalityVideo", Icon: Video },
+	{ key: "audio", label: "modalityAudio", Icon: AudioLines },
+	{ key: "moderation", label: "modalityModeration", Icon: BadgeAlert },
+	{ key: "embedding", label: "modalityEmbeddings", Icon: Binary },
+] as const satisfies readonly ModalityMeta[];
 
 export default function APIProviderCard({ api_provider }: Props) {
 	const formatTokens = useDisplayFormatters().count;
@@ -75,11 +75,11 @@ export default function APIProviderCard({ api_provider }: Props) {
 	};
 	const renderModalityRow = (label: string, items: typeof supportedModalities) => (
 		<div className="flex min-w-0 items-center gap-2">
-			<span className="min-w-10 shrink-0 text-[11px] text-muted-foreground">{label}</span>
+			<span className="w-11 shrink-0 text-[11px] text-muted-foreground">{label}</span>
 			<div className="flex min-w-0 flex-wrap gap-1">
 				{items.length ? items.map(({ key, label: modalityLabel, Icon }) => {
 					const counts = modalitySupport[key];
-					return <ProviderModalityBadge compact key={`${label}-${key}`} label={modalityLabel} modality={key} icon={Icon} inputCount={counts?.input ?? 0} outputCount={counts?.output ?? 0} />;
+					return <ProviderModalityBadge showLabel key={`${label}-${key}`} label={t(modalityLabel)} modality={key} icon={Icon} inputCount={counts?.input ?? 0} outputCount={counts?.output ?? 0} />;
 				}) : <span className="text-[11px] text-muted-foreground">—</span>}
 			</div>
 		</div>
@@ -89,18 +89,18 @@ export default function APIProviderCard({ api_provider }: Props) {
 		// The whole card is a mouse shortcut to the provider page; the provider link inside is the keyboard path.
 		// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
 		<div
-			className="group h-full min-w-0 cursor-pointer rounded-2xl border bg-card p-4 transition-colors hover:border-foreground/25"
+			className="group h-full min-w-0 cursor-pointer bg-background py-4 transition-colors hover:bg-muted/20 md:py-5"
 			style={rowStyle}
 			onClick={handleCardClick}
 		>
-			<div className="flex h-full flex-col gap-4">
-				<div className="flex items-center gap-2.5">
-					<Link href={href} prefetch={false} data-no-entity-card className="relative size-8 shrink-0">
-						<Logo id={id} alt={name} className="object-contain" fill />
+			<div className="flex h-full flex-col gap-4 px-4 md:px-3">
+				<div className="flex items-center gap-3">
+					<Link href={href} prefetch={false} data-no-entity-card className="ml-1 flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background md:ml-0">
+						<span className="relative size-6"><Logo id={id} alt={name} className="object-contain" fill /></span>
 					</Link>
-					<div className="min-w-0 flex-1">
-						<Link href={href} prefetch={false} data-no-entity-card className="block truncate font-semibold tracking-tight hover:underline underline-offset-4">{name}</Link>
-						{location && <div className="truncate text-[11px] text-muted-foreground">{location}</div>}
+					<div className="min-w-0 flex-1 space-y-0.5">
+						<Link href={href} prefetch={false} data-no-entity-card className="line-clamp-1 text-sm font-semibold leading-[1.1] text-foreground hover:underline underline-offset-4">{name}</Link>
+						{location && <div className="truncate text-xs text-muted-foreground">{location}</div>}
 					</div>
 					{api_provider.provider_status === "not_ready" ? (
 						<span className="text-xs text-muted-foreground">{t("comingSoon")}</span>
@@ -113,20 +113,25 @@ export default function APIProviderCard({ api_provider }: Props) {
 					) : null}
 					<Button asChild size="icon" variant="ghost" className="h-8 w-8 shrink-0"><Link href={href} prefetch={false} data-no-entity-card aria-label={t("openPage", { name })} className="group/open"><ArrowUpRight className={cn("h-4 w-4 text-muted-foreground transition-colors", api_provider.colour ? "group-hover:text-[var(--provider-accent)]" : "group-hover:text-primary")} /></Link></Button>
 				</div>
-				<div className="flex items-center justify-between gap-3 rounded-xl bg-muted/60 p-3">
-					<div className="shrink-0">
-						<div className="text-xl font-semibold tracking-tight tabular-nums">{totalModels.toLocaleString()}</div>
-						<div className="text-[11px] text-muted-foreground">{t("models")}</div>
-						{freeModels > 0 && <div className="text-[11px] text-emerald-700 dark:text-emerald-400">{freeModels} {t("free")}</div>}
-					</div>
-					<div className="min-w-0 space-y-1.5">
-						{renderModalityRow(t("input"), inputModalities)}
-						{renderModalityRow(t("output"), outputModalities)}
-					</div>
+				<div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+					<span className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/30 px-2 py-1">
+						<span className="text-muted-foreground">{t("models")}</span>
+						<span className="font-medium tabular-nums">{totalModels.toLocaleString()}</span>
+					</span>
+					{freeModels > 0 && (
+						<span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/5 px-2 py-1">
+							<span className="text-muted-foreground">{t("free")}</span>
+							<span className="font-medium tabular-nums">{freeModels.toLocaleString()}</span>
+						</span>
+					)}
 				</div>
-				<div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
-					<span><b className="text-sm font-medium tabular-nums text-foreground">{formatTokens(dailyTokens)}</b> {t("dailyTokens")}</span>
-					<span><b className="text-sm font-medium tabular-nums text-foreground">{formatTokens(monthlyTokens)}</b> {t("monthlyTokens")}</span>
+				<div className="min-w-0 space-y-1">
+					{renderModalityRow(t("input"), inputModalities)}
+					{renderModalityRow(t("output"), outputModalities)}
+				</div>
+				<div className="mt-auto flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
+					<span><b className="font-medium tabular-nums text-foreground">{formatTokens(dailyTokens)}</b> {t("dailyTokens")}</span>
+					<span><b className="font-medium tabular-nums text-foreground">{formatTokens(monthlyTokens)}</b> {t("monthlyTokens")}</span>
 				</div>
 				<ProviderCardFooter provider={api_provider} />
 			</div>
