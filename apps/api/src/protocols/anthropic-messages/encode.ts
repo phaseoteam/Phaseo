@@ -135,7 +135,7 @@ export function encodeAnthropicMessagesResponse(ir: IRChatResponse): AnthropicMe
 		}
 	}
 
-	if (content.length === 0 && !hasToolCalls && reasoningCount === 0) {
+	if (mainChoice.finishDetail !== "schema_enforcement_failed" && content.length === 0 && !hasToolCalls && reasoningCount === 0) {
 		content.push({ type: "text", text: "", citations: null });
 	}
 

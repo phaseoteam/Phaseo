@@ -16,6 +16,7 @@ export type NormalizedFinish = {
 
 /** Anthropic Messages stop reasons (https://docs.anthropic.com/en/api/messages). */
 export type AnthropicStopReason =
+	| "schema_enforcement_failed"
 	| "end_turn"
 	| "max_tokens"
 	| "stop_sequence"
@@ -76,6 +77,8 @@ export function normalizeFinishReason(raw: string | null | undefined): Normalize
 			return { finishReason: "tool_calls" };
 		case "content_filter":
 			return { finishReason: "content_filter" };
+		case "schema_enforcement_failed":
+			return { finishReason: "error", finishDetail: "schema_enforcement_failed" };
 		case "error":
 		case "failed":
 			return { finishReason: "error" };
@@ -95,6 +98,7 @@ export function anthropicStopReasonFor(
 	finishReason: IRChoice["finishReason"] | undefined,
 	finishDetail?: IRChoice["finishDetail"],
 ): AnthropicStopReason | null {
+	if (finishDetail === "schema_enforcement_failed") return finishDetail;
 	if (finishDetail === "refusal") return "refusal";
 	switch (finishReason) {
 		case "length":
@@ -137,7 +141,7 @@ export function readGatewayStop(response: any): GatewayStop | null {
 	const value = response && typeof response === "object" ? response[GATEWAY_STOP_KEY] : null;
 	if (!value || typeof value !== "object") return null;
 	const reason = value.reason;
-	if (reason !== "stop_sequence" && reason !== "pause_turn" && reason !== "refusal") return null;
+	if (reason !== "schema_enforcement_failed" && reason !== "stop_sequence" && reason !== "pause_turn" && reason !== "refusal") return null;
 	return {
 		reason,
 		...(typeof value.sequence === "string" ? { sequence: value.sequence } : {}),

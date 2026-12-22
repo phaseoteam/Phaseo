@@ -5,6 +5,10 @@ export function normalizeClaudeModelId(model: string | null | undefined): string
 	return typeof model === "string" ? model.trim().toLowerCase() : "";
 }
 
+export function isClaude56(model: string | null | undefined): boolean {
+	return /(?:^|[/.])claude-(?:opus|sonnet)-5[.-]6(?:$|[-:@])/.test(normalizeClaudeModelId(model));
+}
+
 export function isClaudeOpus55(model: string | null | undefined): boolean {
 	return /(?:^|[/.])claude-opus-5[.-]5$/.test(normalizeClaudeModelId(model));
 }
@@ -18,7 +22,7 @@ export function isClaudeOpus55(model: string | null | undefined): boolean {
  */
 export function claudeModelWithoutForcedToolChoice(model: string | null | undefined): string | null {
 	const normalized = normalizeClaudeModelId(model);
-	const match = /claude-(opus|sonnet)-5[.-](5)(?:$|[^0-9])/.exec(normalized) ?? /claude-(fable|mythos)-5[.-]([12])(?:$|[^0-9])/.exec(normalized);
+	const match = /claude-(opus|sonnet)-5[.-]([56])(?:$|[^0-9])/.exec(normalized) ?? /claude-(fable|mythos)-5[.-]([12])(?:$|[^0-9])/.exec(normalized);
 	if (!match) return null;
 	const family = match[1].charAt(0).toUpperCase() + match[1].slice(1);
 	return `${family} 5.${match[2]}`;
@@ -56,7 +60,7 @@ export function supportsAnthropicMidConversationSystemMessages(model: string | n
 		normalized.includes("claude-opus-5") ||
 		normalized.includes("claude-opus-4-8") ||
 		normalized.includes("claude-opus-4.8") ||
-		/claude-sonnet-5[.-]5(?:$|[^0-9])/.test(normalized) ||
+		/claude-sonnet-5[.-][56](?:$|[^0-9])/.test(normalized) ||
 		/claude-haiku-5[.-]5(?:$|[^0-9])/.test(normalized)
 	);
 }
@@ -125,6 +129,7 @@ export function supportsAnthropicInferenceGeo(model: string | null | undefined):
 export function anthropicThinkingOffType(model: string | null | undefined): "disabled" | "between_tools" | null {
 	const normalized = normalizeClaudeModelId(model);
 	if (!normalized) return null;
+	if (isClaude56(model)) return null;
 	// Check the 5.5 releases first: their ids contain the 5-series ids.
 	if (/claude-sonnet-5[.-]5(?:$|[^0-9])/.test(normalized)) return "between_tools";
 	if (/claude-opus-5[.-]5(?:$|[^0-9])/.test(normalized)) return null;
@@ -161,6 +166,7 @@ function claudeFamilyVersion(model: string | null | undefined): string | null {
 //   and Opus 5.5 are listed on both.
 // Microsoft Foundry (`azure`) is left out until a live request confirms it there.
 const PER_MESSAGE_EFFORT_CLAUDE_API = new Set([
+	"opus-5.6", "sonnet-5.6",
 	"fable-5.2", "mythos-5.2", "fable-5.1", "mythos-5.1", "opus-5.5", "opus-5", "sonnet-5.5", "haiku-5.5",
 ]);
 const PER_MESSAGE_EFFORT_BY_PROVIDER: Record<string, ReadonlySet<string>> = {
@@ -188,5 +194,5 @@ export function supportsAnthropicPerMessageEffort(model: string | null | undefin
  */
 export function claudeDefaultEffort(model: string | null | undefined): "medium" | "high" {
 	const familyVersion = claudeFamilyVersion(model);
-	return familyVersion === "opus-5.5" || familyVersion === "haiku-5.5" ? "medium" : "high";
+	return isClaude56(model) || familyVersion === "opus-5.5" || familyVersion === "haiku-5.5" ? "medium" : "high";
 }

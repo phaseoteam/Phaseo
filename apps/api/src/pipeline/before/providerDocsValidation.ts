@@ -4,7 +4,7 @@
 
 import type { Endpoint } from "@core/types";
 import type { ProviderCandidate } from "./types";
-import { isClaudeOpus55, claudeModelWithoutForcedToolChoice } from "@core/claudeModelCapabilities";
+import { isClaude56, isClaudeOpus55, claudeModelWithoutForcedToolChoice } from "@core/claudeModelCapabilities";
 import { claudeRequestIssues } from "@core/claudeRequestValidation";
 import { decodeProtocol } from "@protocols/index";
 import { dropVerbatimResponsesItems } from "@pipeline/execute/responsesItems";
@@ -24,6 +24,12 @@ export function validateProviderDocsCompliance(args: {
 	providers: ProviderCandidate[];
 	requestedParams: string[];
 }): ValidationResult {
+	if (args.endpoint === "messages" && args.body?.mcp_servers != null && !isClaude56(args.model)) {
+		return { ok: false, response: err("validation_error", {
+			description: "MCP servers require a direct Claude Opus 5.6 or Sonnet 5.6 route.",
+			request_id: args.requestId, workspace_id: args.workspaceId,
+		}) };
+	}
 	if ((isClaudeOpus55(args.model) || claudeModelWithoutForcedToolChoice(args.model)) && ["messages", "responses", "chat.completions"].includes(args.endpoint)) {
 		const protocol = args.endpoint === "messages" ? "anthropic.messages" : args.endpoint === "responses" ? "openai.responses" : "openai.chat.completions";
 		const ir = decodeProtocol(protocol, args.body);

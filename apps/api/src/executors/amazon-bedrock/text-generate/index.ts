@@ -177,6 +177,7 @@ async function executeBedrockMessages(
 		const nativeMessages = isClaudeOpus55(model) && args.protocol === "anthropic.messages";
 		const responsesStream = nativeMessages ? null : sseBody.pipeThrough(
 			createAnthropicToResponsesStreamTransformer(args.requestId, model, {
+				request: args.ir,
 				accounting,
 				providerId: args.providerId,
 				effortRecord: anthropicEffortRecordForClient(anthropicRequest, args.protocol),
@@ -218,7 +219,7 @@ async function executeBedrockMessages(
 
 	const json: any = await res.json().catch(() => null);
 	const providerId = args.providerId || "amazon-bedrock";
-	const ir = anthropicMessagesToIR(json ?? {}, args.requestId, model, providerId);
+	const ir = anthropicMessagesToIR(json ?? {}, args.requestId, model, providerId, args.ir);
 	attachEffortRecord(ir, anthropicEffortRecordForClient(anthropicRequest, args.protocol));
 	const usageMeters = normalizeTextUsageForPricing(json?.usage ?? ir.usage, ANTHROPIC_CACHE_USAGE_SEMANTICS);
 	if (usageMeters) {

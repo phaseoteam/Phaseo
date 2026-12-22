@@ -321,6 +321,8 @@ const TEXT_ENDPOINT_REGISTRY: Record<TextEndpoint, EndpointParamRegistry> = {
 			// Anthropic's effort and structured-output object; the decoder splits it into the
 			// IR reasoning effort and response format, so it has no single canonical param.
 			"output_config",
+			"mcp_servers",
+			"output_format",
 			// Documented Messages field; the decoder maps it to the IR geo. (Anthropic's
 			// `speed` stays rejected: service_tier "fast" is the public fast-mode control.)
 			"inference_geo",

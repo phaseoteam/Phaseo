@@ -44,6 +44,8 @@ export type AnthropicMessagesRequest = {
 		budget_tokens?: number;
 		display?: "summarized" | "omitted";
 	};
+	mcp_servers?: IRChatRequest["anthropicMcpServers"];
+	output_format?: { type: "json_schema"; schema: Record<string, any> };
 	output_config?: {
 		effort?: "low" | "medium" | "high" | "xhigh" | "max";
 		format?: { type: "json_schema"; schema: Record<string, any> } | null;
@@ -159,6 +161,7 @@ export type AnthropicToolChoice = (
  * @returns IR chat request
  */
 export function decodeAnthropicMessagesRequest(req: AnthropicMessagesRequest): IRChatRequest {
+	const format = req.output_config?.format ?? req.output_format;
 	const messages: IRMessage[] = [];
 
 	// Handle system message (can be string or content blocks)
@@ -332,10 +335,10 @@ export function decodeAnthropicMessagesRequest(req: AnthropicMessagesRequest): I
 
 		// Reasoning
 		reasoning: resolveRequestedReasoning(req),
-		responseFormat: req.output_config?.format?.type === "json_schema"
+		responseFormat: format?.type === "json_schema"
 			? {
 				type: "json_schema",
-				schema: req.output_config.format.schema,
+				schema: format.schema,
 				strict: true,
 			}
 			: undefined,
@@ -345,6 +348,8 @@ export function decodeAnthropicMessagesRequest(req: AnthropicMessagesRequest): I
 		metadata: req.metadata,
 		// As on Chat; Claude routes send it as metadata.user_id unless metadata sets one.
 		userId: typeof req.user === "string" && req.user.length > 0 ? req.user : undefined,
+		...(req.mcp_servers ? { anthropicMcpServers: req.mcp_servers } : {}),
+		...(req.thinking?.display ? { anthropicThinkingDisplay: req.thinking.display } : {}),
 		anthropicContextManagement:
 			req.context_management && typeof req.context_management === "object" && !Array.isArray(req.context_management)
 				? { ...req.context_management }

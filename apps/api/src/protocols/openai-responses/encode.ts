@@ -324,6 +324,7 @@ export function encodeOpenAIResponsesResponse(
 		usage: encodeUsage(ir.usage),
 		...(ir.usage?.serviceTier || ir.serviceTier ? { service_tier: ir.usage?.serviceTier ?? ir.serviceTier } : {}),
 		status,
+		...(mainChoice?.finishDetail === "schema_enforcement_failed" ? { error: { code: mainChoice.finishDetail, message: "Claude could not satisfy the requested schema." } } : {}),
 		...(incompleteDetails ? { incomplete_details: incompleteDetails } : {}),
 		...(ir.citations ? { citations: ir.citations } : {}),
 		...(ir.searchResults ? { search_results: ir.searchResults } : {}),

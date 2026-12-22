@@ -213,7 +213,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 					return res.body!.pipeThrough(createAnthropicPassthroughStreamTransformer(accounting));
 				}
 				const responsesStream = res.body!.pipeThrough(
-					createAnthropicToResponsesStreamTransformer(args.requestId, model, { accounting, providerId: args.providerId, effortRecord }),
+					createAnthropicToResponsesStreamTransformer(args.requestId, model, { request: args.ir, accounting, providerId: args.providerId, effortRecord }),
 				);
 				return resolveStreamForProtocol(
 					new Response(responsesStream, {
@@ -254,7 +254,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 		}
 		if (route.family === "anthropic" && isClaudeOpus55(model)) {
 			const { message, firstFrameMs, totalMs } = await bufferAnthropicStreamToMessage(res, selectedDispatchAtMs);
-			const ir = anthropicMessagesToIR(message, args.requestId, model, args.providerId);
+			const ir = anthropicMessagesToIR(message, args.requestId, model, args.providerId, args.ir);
 			attachEffortRecord(ir, effortRecord);
 			bill.usage = normalizeTextUsageForPricing(message.usage, ANTHROPIC_CACHE_USAGE_SEMANTICS) ?? undefined;
 			bill.finish_reason = ir.choices[0]?.finishReason ?? null;
@@ -275,7 +275,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 				return res.body!;
 			}
 			return res.body!.pipeThrough(
-				createAnthropicToResponsesStreamTransformer(args.requestId, model, { providerId: args.providerId, effortRecord }),
+				createAnthropicToResponsesStreamTransformer(args.requestId, model, { request: args.ir, providerId: args.providerId, effortRecord }),
 			);
 		})();
 		const routeForBuffer = route.family === "anthropic" ? "responses" : "chat";
@@ -326,7 +326,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	const json = await res.json();
 	let ir: IRChatResponse;
 	if (route.family === "anthropic") {
-		ir = anthropicMessagesToIR(json, args.requestId, model, args.providerId);
+		ir = anthropicMessagesToIR(json, args.requestId, model, args.providerId, args.ir);
 		attachEffortRecord(ir, effortRecord);
 	} else if (route.family === "gemini") {
 		ir = geminiToIR(json, args.requestId, model, args.providerId);
