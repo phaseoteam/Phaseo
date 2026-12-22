@@ -345,6 +345,7 @@ const PROVIDER_SECTIONS: SettingsSection[] = [
 			{
 				scope: "provider",
 				items: [
+					{ href: "/settings/provider/hub", label: "Provider Hub", labelKey: "providerHub", icon: ChartColumn },
 					{ href: "/settings/provider/models", label: "Your models", labelKey: "yourModels", icon: Boxes, match: ["/settings/account/providers"] },
 					{ href: "/settings/provider/review", label: "Provider profile", labelKey: "providerProfile", icon: ClipboardCheck },
 					{ href: "/settings/provider/integrations", label: "Integrations", labelKey: "integrations", icon: Webhook },

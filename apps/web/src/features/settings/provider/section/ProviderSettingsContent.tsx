@@ -1,8 +1,8 @@
+import { ProviderHub } from "./ProviderHub";
 import { PrivateSettingsQuery } from "@/components/(gateway)/settings/PrivateSettingsQuery";
 import type { SettingsProviderOnboardingInitialData } from "@/lib/fetchers/internal/settingsTypes";
 import { redirect } from "@/i18n/navigation";
 import { useTranslations } from "@/i18n/react";
-import { notFound } from "@/lib/navigation";
 import SettingsPageHeader from "@/components/(gateway)/settings/SettingsPageHeader";
 import { useLocale } from "@/i18n/react";
 import ProviderCatalogManager from "@/components/(gateway)/settings/account/ProviderCatalogManager";
@@ -16,9 +16,9 @@ function ProviderSettingsView({ section, data }: { section: string; data: Settin
 	const td = useTranslations("SettingsUI.providerDashboard");
  const locale = useLocale();
  const translatedStatus = (group: string, value: string) => { const key = `identity.${group}.${value}`; return t.has(key as never) ? t(key as never) : t(`identity.${group}.other` as never); };
-	if (!["models", "review", "integrations"].includes(section)) notFound();
 	if (!data.signedIn) redirect({ href: "/sign-in", locale });
 	if (!data.catalogProviders.length) redirect({ href: "/settings/account/providers", locale });
+	if (section === "hub") return <ProviderHub data={data} />;
 	const title = section === "models" ? t("internalMainCopy.yourModels") : section === "review" ? td("profile") : t("internalMainCopy.integrations");
 	return <div className={section === "models" ? "space-y-8" : "w-full max-w-4xl space-y-8"}>
 		<SettingsPageHeader title={title} />

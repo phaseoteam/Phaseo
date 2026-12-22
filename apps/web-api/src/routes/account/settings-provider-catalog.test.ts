@@ -45,6 +45,61 @@ describe("provider catalog management API", () => {
 			return new Response(JSON.stringify([]), { status: 200 });
 		}));
 	}
+	it("gates hub metrics by active provider membership, approval and public model ownership", async () => {
+		const path = "https://phaseo.app/api/account/settings/provider-onboarding/catalog/synthetic/hub";
+		const auth = { headers: { authorization: "Bearer session-token" } };
+		expect((await app.request(path, {}, env)).status).toBe(401);
+		stubEditorRead({ linkStatus: "pending" });
+		expect((await app.request(path, auth, env)).status).toBe(403);
+		stubEditorRead({ applicationStatus: "rejected" });
+		expect((await app.request(path, auth, env)).status).toBe(403);
+		stubEditorRead();
+		expect((await app.request(path + "?model=", auth, env)).status).toBe(400);
+		const response = await app.request(path + "?model=other%2Fprivate", auth, env);
+		expect(response.status).toBe(404);
+		expect(response.headers.get("cache-control")).toContain("no-store");
+		const urls = vi.mocked(fetch).mock.calls.map(([input]) => new URL(input instanceof Request ? input.url : String(input)));
+		const route = urls.find(url => url.pathname.endsWith("/v2_model_provider_routes"))!;
+		expect(route.searchParams.get("provider_slug")).toBe("eq.synthetic");
+		expect(route.searchParams.get("access_scope")).toBe("eq.public");
+		expect(route.searchParams.get("is_stealth")).toBe("eq.false");
+		expect(route.searchParams.get("v2_models.hidden")).toBe("eq.false");
+		expect(urls.some(url => url.pathname.includes("/rpc/"))).toBe(false);
+		const list = await app.request(path, auth, env);
+		expect(await list.json()).toEqual({ models: [] });
+		expect(list.headers.get("cache-control")).toContain("no-store");
+	});
+
+	it("serves an authenticated report with public aggregates only, and fails closed on query errors", async () => {
+		const path = "https://phaseo.app/api/account/settings/provider-onboarding/catalog/synthetic/hub?model=lab%2Fmodel";
+		const auth = { headers: { authorization: "Bearer session-token" } };
+		stubEditorRead();
+		const fallback = vi.mocked(fetch).getMockImplementation()!;
+		let unavailable = false;
+		vi.mocked(fetch).mockImplementation(async (input, init) => {
+			const url = new URL(input instanceof Request ? input.url : String(input));
+			if (url.pathname.endsWith("/v2_model_provider_routes")) return Response.json([{ model_slug: "lab/model" }]);
+			if (url.pathname.endsWith("/get_v2_model_pricing")) return Response.json([{
+				provider: { api_provider_id: "synthetic" }, provider_models: [{ service_tier: "standard" }], pricing_rules: [],
+			}]);
+			if (url.pathname.endsWith("/get_v2_model_provider_tier_health_metrics")) {
+				if (unavailable) return Response.json({ message: "private error" }, { status: 400 });
+				return Response.json([{ provider_id: "synthetic", service_tier: "standard", success_requests: 5, error_code_counts: { secret: 1 } }]);
+			}
+			return fallback(input, init);
+		});
+		const result = await app.request(path, auth, env);
+		expect(result.status).toBe(200);
+		expect(result.headers.get("cache-control")).toContain("no-store");
+		const report = await result.json();
+		expect(report).toMatchObject({ tiers: [{ tier: "standard", completed: 5, share: 1 }] });
+		expect(JSON.stringify(report)).not.toContain("secret");
+		unavailable = true;
+		const failure = await app.request(path, auth, env);
+		expect(failure.status).toBe(503);
+		expect(await failure.text()).not.toContain("private error");
+	});
+
 	it("does not expose a provider catalog to signed-out callers", async () => {
 		const response = await app.request("https://phaseo.app/api/account/settings/provider-onboarding/catalog/synthetic", {}, env);
 

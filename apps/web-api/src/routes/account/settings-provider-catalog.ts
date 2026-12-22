@@ -1,3 +1,4 @@
+import { readProviderHub } from "./provider-hub";
 import { Hono } from "hono";
 import { z } from "zod";
 import { requireUser } from "@/auth/requireUser";
@@ -261,6 +262,25 @@ accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:provider
 		if (!result.data) return errorResponse(c, "catalog_event_not_found", 404);
 		return c.json({ ok: true, ...result.data }, 200, PRIVATE_NO_STORE_HEADERS);
 	} catch { return errorResponse(c, "provider_catalog_activity_unavailable", 503); }
+});
+
+accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:providerSlug/hub", async (c) => {
+	const user = await requireUser(c.req.raw, c.env);
+	if (!user) return errorResponse(c, "unauthorized", 401);
+	const slug = providerSlugSchema.safeParse(c.req.param("providerSlug"));
+	const query = z.object({ model: z.string().trim().min(1).max(500).optional() }).strict().safeParse(c.req.query());
+	if (!slug.success || !query.success) return errorResponse(c, "invalid_hub_query", 400);
+	try {
+		const client = getDataClient(c.env);
+		const access = await providerAccess(client, user.id, slug.data);
+		if (!access || (!access.isAdmin && (access.linkStatus !== "active" || await isProviderCatalogBlockedByReview(client, slug.data, {
+			status: access.linkStatus, linkedBy: access.linkedBy,
+		})))) return errorResponse(c, "forbidden", 403);
+		const report = await readProviderHub(c.env, slug.data, query.data.model);
+		return report ? c.json(report, 200, PRIVATE_NO_STORE_HEADERS) : errorResponse(c, "model_not_found", 404);
+	} catch {
+		return errorResponse(c, "provider_hub_unavailable", 503);
+	}
 });
 
 accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:providerSlug/version", async (c) => {

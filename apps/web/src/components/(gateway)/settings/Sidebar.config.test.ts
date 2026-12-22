@@ -36,6 +36,8 @@ describe("settings menu", () => {
 		const sections = getSettingsSections({ providerMode: true });
 		expect(sections.map((section) => section.id)).toEqual(["you", "provider"]);
 		expect(hrefs({ providerMode: true })).not.toContain("/settings/credits");
+		expect(active("/settings/provider/hub", { providerMode: true })?.item.label).toBe("Provider Hub");
+		expect(hrefs()).not.toContain("/settings/provider/hub");
 		expect(active("/settings/provider/models", { providerMode: true })?.section.id).toBe("provider");
 		expect(active("/settings/provider/review", { providerMode: true })?.item.label).toBe("Provider profile");
 		expect(active("/settings/account/providers", { providerMode: true })?.item.label).toBe("Your models");

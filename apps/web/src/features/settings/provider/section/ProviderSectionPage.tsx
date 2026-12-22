@@ -8,6 +8,6 @@ export async function getProviderSectionMetadata() {
 }
 export default function ProviderSectionPage() {
 	const { section } = useParams({ from: "/{-$locale}/_dashboard/settings/provider/$section/" });
-	if (!["models", "review", "integrations"].includes(section)) notFound();
+	if (!["hub", "models", "review", "integrations"].includes(section)) notFound();
 	return <ProviderSettingsContent section={section} />;
 }
