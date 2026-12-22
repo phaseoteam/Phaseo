@@ -7,7 +7,7 @@
 
 import type { IRChatResponse, IRUsage, IRContentPart } from "@core/ir";
 import { irUsageToOpenAIStyle, openAICacheWriteTtlDetails } from "@core/cache-usage";
-import { responsesStatusFor } from "@core/finish-reason";
+import { responsesStatusFor, schemaEnforcementError } from "@core/finish-reason";
 import {
 	encodeResponsesEffortItem,
 	encodeResponsesReasoningItem,
@@ -324,6 +324,7 @@ export function encodeOpenAIResponsesResponse(
 		usage: encodeUsage(ir.usage),
 		...(ir.usage?.serviceTier || ir.serviceTier ? { service_tier: ir.usage?.serviceTier ?? ir.serviceTier } : {}),
 		status,
+		...(mainChoice?.finishDetail === "schema_enforcement_failed" ? { error: schemaEnforcementError } : {}),
 		...(incompleteDetails ? { incomplete_details: incompleteDetails } : {}),
 		...(ir.citations ? { citations: ir.citations } : {}),
 		...(ir.searchResults ? { search_results: ir.searchResults } : {}),

@@ -1,3 +1,4 @@
+import { acceptedBlocks, normalizeClaudeSchema, schemaPolicy } from "./schemaPolicy";
 ﻿// Purpose: Executor for anthropic / text-generate.
 // Why: Isolates provider-specific behavior per capability.
 // How: Transforms IR and calls the provider API for this capability.
@@ -21,6 +22,7 @@ import { normaliseAnthropicCacheBreakpoints } from "./breakpoints";
 import {
 	ANTHROPIC_CACHE_USAGE_SEMANTICS,
 	createAnthropicStreamAccounting,
+	createClaude56MessagesStream,
 	createAnthropicToResponsesStreamTransformer,
 } from "./stream-transformer";
 import { SseParser } from "@core/sse-parser";
@@ -36,6 +38,7 @@ import {
 	supportsAnthropicMidConversationSystemMessages,
 	supportsAnthropicPerMessageEffort,
 	isAnthropicSystemMessagePlacementValid,
+	isClaude56,
 	anthropicThinkingOffType,
 	clampClaudeEffort,
 	isClaude46,
@@ -265,6 +268,7 @@ export async function executeAnthropic(args: ExecutorExecuteArgs): Promise<Execu
 		const requestPayloadJson = JSON.stringify(requestBody);
 		const mappedRequest = (args.meta.echoUpstreamRequest || args.meta.returnUpstreamRequest) ? requestPayloadJson : undefined;
 	const anthropicBetas = [
+		requestPayload.mcp_servers ? "mcp-client-2026-11-21" : null,
 		requestBody.speed === "fast" ? ANTHROPIC_FAST_MODE_BETA : null,
 		usesAnthropicNativeWebFetch(requestBody) ? "web-fetch-2026-02-09" : null,
 		usesAnthropicNativeAdvisor(requestBody) ? ANTHROPIC_ADVISOR_BETA : null,
@@ -338,15 +342,19 @@ export async function executeAnthropic(args: ExecutorExecuteArgs): Promise<Execu
 						const accounting = createAnthropicStreamAccounting();
 
                         const model = args.providerModelSlug || args.ir.model;
-						const responsesStream = res.body.pipeThrough(
+						const nativeMessages = isClaude56(model) && args.protocol === "anthropic.messages";
+						const responsesStream = nativeMessages ? null : res.body.pipeThrough(
                                 createAnthropicToResponsesStreamTransformer(args.requestId, model, {
+									request: args.ir,
 									accounting,
 									providerId: args.providerId,
 									keepContextManagement: args.protocol === "anthropic.messages",
 									effortRecord: anthropicEffortRecordForClient(requestPayload, args.protocol),
 								}),
                         );
-                        const normalized = resolveStreamForProtocol(
+                        const normalized = nativeMessages
+							? res.body.pipeThrough(createClaude56MessagesStream(accounting, model, args.ir))
+							: resolveStreamForProtocol(
                                 new Response(responsesStream, {
                                         status: res.status,
                                         headers: res.headers,
@@ -386,10 +394,11 @@ export async function executeAnthropic(args: ExecutorExecuteArgs): Promise<Execu
 						const { message, firstFrameMs, totalMs } = await bufferAnthropicStreamToMessage(
 							res,
 							selectedDispatchAtMs,
+							isClaude56(args.providerModelSlug || args.ir.model),
 						);
 
                         // CRITICAL: Convert to IR with proper tool_use extraction
-                        const ir = anthropicMessagesToIR(message, args.requestId, args.ir.model, args.providerId);
+                        const ir = anthropicMessagesToIR(message, args.requestId, args.ir.model, args.providerId, args.ir);
 						attachEffortRecord(ir, anthropicEffortRecordForClient(requestPayload, args.protocol));
 
 			// Calculate pricing
@@ -443,10 +452,11 @@ export function mapAnthropicStopReason(stopReason: string | null): Bill["finish_
 	if (stopReason === "max_tokens" || stopReason === "model_context_window_exceeded") return "length";
 	if (stopReason === "tool_use") return "tool_calls";
 	if (stopReason === "refusal") return "content_filter";
+	if (stopReason === "schema_enforcement_failed") return "error";
 	return stopReason ? "stop" : null;
 }
 
-export async function bufferAnthropicStreamToMessage(res: Response, upstreamStartMs: number): Promise<{ message: any; firstFrameMs: number | null; totalMs: number | null }> {
+export async function bufferAnthropicStreamToMessage(res: Response, upstreamStartMs: number, requireCompletion = false): Promise<{ message: any; firstFrameMs: number | null; totalMs: number | null }> {
 	if (!res.body) throw new Error("anthropic_stream_missing_body");
 	const reader = res.body.getReader();
 	const parser = new SseParser();
@@ -511,6 +521,10 @@ export async function bufferAnthropicStreamToMessage(res: Response, upstreamStar
 			const type = payload?.type;
 			if (!type) continue;
 
+			if (type === "error") {
+				await reader.cancel().catch(() => {});
+				throw new Error("anthropic_stream_error");
+			}
 			if (type === "message_start") {
 				const started = payload?.message ?? {};
 				message.id = started.id ?? message.id;
@@ -543,7 +557,7 @@ export async function bufferAnthropicStreamToMessage(res: Response, upstreamStar
 					block.type = block.type ?? "text";
 					block.text = `${block.text ?? ""}${delta.text}`;
 				} else if (delta?.type === "input_json_delta" && typeof delta?.partial_json === "string") {
-					block.type = "tool_use";
+					if (block.type !== "server_tool_use" && block.type !== "mcp_tool_use") block.type = "tool_use";
 					block._partialInputJson = `${block._partialInputJson ?? ""}${delta.partial_json}`;
 				} else if (delta?.type === "thinking_delta" && typeof delta?.thinking === "string") {
 					block.type = "thinking";
@@ -557,7 +571,7 @@ export async function bufferAnthropicStreamToMessage(res: Response, upstreamStar
 			if (type === "content_block_stop") {
 				const index = Number(payload?.index ?? 0);
 				const block = getBlock(index);
-				if (block?.type === "tool_use" && typeof block._partialInputJson === "string") {
+				if (typeof block?._partialInputJson === "string") {
 					const parsed = parsePartialJson(block._partialInputJson);
 					if (parsed !== undefined) {
 						block.input = parsed;
@@ -602,18 +616,20 @@ export async function bufferAnthropicStreamToMessage(res: Response, upstreamStar
 				// Some variants emit a full message object directly.
 				const whole = payload?.message ?? payload;
 				Object.assign(message, whole);
+				finished = true;
 				if (!Array.isArray(message.content)) message.content = [];
 				applyUsage(whole?.usage);
 			}
 		}
 	}
 
+	if (requireCompletion && (!finished || !message.stop_reason)) throw new Error("anthropic_stream_missing_completion");
 	if (!finished && !message.id && (!Array.isArray(message.content) || message.content.length === 0)) {
 		throw new Error("anthropic_stream_missing_completion");
 	}
 
 	for (const block of message.content ?? []) {
-		if (block?.type === "tool_use" && block?._partialInputJson && block?.input == null) {
+		if (block?._partialInputJson && block?.input == null) {
 			const parsed = parsePartialJson(block._partialInputJson);
 			block.input = parsed ?? {};
 		}
@@ -796,6 +812,8 @@ export function irToAnthropicMessages(
 		messages,
 		system: system || undefined,
 		max_tokens: maxTokens,
+		...(isClaude56(resolvedModel) && ir.anthropicMcpServers && (options?.providerId === "anthropic" || options?.providerId === "anthropic-us")
+			? { mcp_servers: ir.anthropicMcpServers } : {}),
 	};
 	// Older models reject `inference_geo`. "global" is their default, so it is left out; "us"
 	// is still sent, so a US-only request fails rather than running outside the US.
@@ -820,6 +838,8 @@ export function irToAnthropicMessages(
 		request.tools = ir.tools.map((t) => {
 			const cacheControl = normalizeAnthropicCacheControlValue(t.cacheControl ?? t.raw?.cache_control);
 			if (isIRNativeToolDefinition(t)) {
+				if (isClaude56(resolvedModel) && t.type === "mcp_toolset") return { ...t.raw, type: t.type };
+				if (isClaude56(resolvedModel) && t.type === "computer_toolset_20260801") return { type: t.type };
 				return {
 					...(t.raw ?? {}),
 					type: t.type,
@@ -829,8 +849,8 @@ export function irToAnthropicMessages(
 			return {
 				name: t.name,
 				description: t.description,
-				input_schema: t.parameters,
-				...(ir.stream && options?.eagerInputStreaming ? { eager_input_streaming: true } : {}),
+				input_schema: isClaude56(resolvedModel) && t.strict ? normalizeClaudeSchema(t.parameters) : t.parameters,
+				...(ir.stream && !t.strict && options?.eagerInputStreaming ? { eager_input_streaming: true } : {}),
 				...(typeof t.strict === "boolean" ? { strict: t.strict } : {}),
 				...(cacheControl ? { cache_control: cacheControl } : {}),
 			};
@@ -876,7 +896,7 @@ export function irToAnthropicMessages(
 		} else {
 			request.thinking = {
 				type: "adaptive",
-				display: "summarized",
+				display: ir.anthropicThinkingDisplay ?? "summarized",
 			};
 			if (!reasoningDisabled) {
 				// With a plan, the top level keeps the conversation's base effort and
@@ -943,7 +963,7 @@ export function irToAnthropicMessages(
 			...(request.output_config ?? {}),
 			format: {
 				type: "json_schema",
-				schema: ir.responseFormat.schema,
+				schema: isClaude56(resolvedModel) ? normalizeClaudeSchema(ir.responseFormat.schema) : ir.responseFormat.schema,
 			},
 		};
 	}
@@ -1382,13 +1402,14 @@ export function anthropicMessagesToIR(
 	requestId: string,
 	model: string,
 	provider: string,
+	request?: IRChatRequest,
 ): IRChatResponse {
 	const toolCalls: IRToolCall[] = [];
 	const contentParts: IRContentPart[] = [];
 	const unanchored: Array<Extract<IRContentPart, { type: "reasoning_text" }>> = [];
 
 	// Extract content blocks
-	for (const block of json.content || []) {
+	for (const block of acceptedBlocks(json.content ?? [], json.stop_reason, schemaPolicy(model, request))) {
 		if (block.type === "text") {
 			if (block.text.length > 0) {
 				const annotations = toIRAnnotations(block.citations);
@@ -1415,7 +1436,9 @@ export function anthropicMessagesToIR(
 
 	// Determine finish reason
 	let finishReason: IRChoice["finishReason"] = "stop";
-	if (json.stop_reason === "max_tokens" || json.stop_reason === "model_context_window_exceeded") {
+	if (json.stop_reason === "schema_enforcement_failed") {
+		finishReason = "error";
+	} else if (json.stop_reason === "max_tokens" || json.stop_reason === "model_context_window_exceeded") {
 		finishReason = "length";
 	} else if (json.stop_reason === "tool_use" || toolCalls.length > 0) {
 		finishReason = "tool_calls";
@@ -1434,7 +1457,7 @@ export function anthropicMessagesToIR(
 		},
 		finishReason,
 		// stop_sequence, pause_turn and refusal, for Messages clients
-		...(finishReason !== "tool_calls" && (json.stop_reason === "stop_sequence" || json.stop_reason === "pause_turn" || json.stop_reason === "refusal")
+		...(finishReason !== "tool_calls" && (json.stop_reason === "schema_enforcement_failed" || json.stop_reason === "stop_sequence" || json.stop_reason === "pause_turn" || json.stop_reason === "refusal")
 			? { finishDetail: json.stop_reason }
 			: {}),
 		// Preserve which stop sequence triggered (Anthropic-specific)

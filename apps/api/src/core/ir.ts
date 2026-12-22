@@ -394,6 +394,8 @@ export type IRChatRequest = {
 		compact_threshold?: number;
 	}>;
 	/** Anthropic Messages `context_management` ({ edits: [...] }), sent unchanged to Anthropic. */
+	anthropicMcpServers?: Array<{ type: "url"; name: string; url: string }>;
+	anthropicThinkingDisplay?: "omitted" | "summarized";
 	anthropicContextManagement?: Record<string, any>;
 	anthropicCacheControl?: IRCacheControl & {
 		scope?: "all_text" | "last_user_message" | "agent" | "conversation" | "none" | string;
@@ -1017,7 +1019,7 @@ export type IRChoice = {
 	// "content_filter", or "stop" for OpenAI-style refusal text). Messages clients get
 	// it as stop_reason; Chat and Responses clients get the closest documented value.
 	// See core/finish-reason.ts.
-	finishDetail?: "stop_sequence" | "pause_turn" | "refusal" | "reasoning_deadline_exceeded";
+	finishDetail?: "schema_enforcement_failed" | "stop_sequence" | "pause_turn" | "refusal" | "reasoning_deadline_exceeded";
 
 	// Which stop sequence triggered (if finishReason is "stop")
 	// Useful for debugging and understanding model behavior

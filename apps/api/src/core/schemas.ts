@@ -1286,6 +1286,12 @@ export const AnthropicMessagesSchema = lazySchema(() => z.object({
 	]).optional(),
 	// https://platform.claude.com/docs/en/api/messages/create
 	inference_geo: z.string().nullable().optional(),
+	mcp_servers: z.array(z.object({
+		type: z.literal("url"),
+		name: z.string().regex(/^[a-zA-Z0-9_-]+$/),
+		url: z.string().url().regex(/^https:\/\//i),
+	}).strict()).min(1).optional(),
+	output_format: z.object({ type: z.literal("json_schema"), schema: z.record(z.string(), z.any()) }).optional(),
 	output_config: z.object({
 		effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
 		format: z.object({

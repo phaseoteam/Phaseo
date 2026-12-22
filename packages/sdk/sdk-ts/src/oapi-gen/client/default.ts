@@ -1427,6 +1427,11 @@ export type CreateAnthropicMessageParams = {
     };
     echo_upstream_request?: boolean;
     max_tokens: number;
+    mcp_servers?: {
+      name: string;
+      type: "url";
+      url: string;
+    }[];
     messages: (
       | {
           content:
@@ -1479,6 +1484,21 @@ export type CreateAnthropicMessageParams = {
     };
     model: string;
     models?: string[];
+    output_config?: {
+      effort?: "low" | "medium" | "high" | "xhigh" | "max";
+      format?: {
+        schema: {
+          [key: string]: unknown;
+        };
+        type: "json_schema";
+      } | null;
+    };
+    output_format?: {
+      schema: {
+        [key: string]: unknown;
+      };
+      type: "json_schema";
+    };
     plugins?: (
       | {
           enabled?: boolean;

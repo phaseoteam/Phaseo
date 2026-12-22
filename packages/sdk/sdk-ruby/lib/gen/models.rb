@@ -81,6 +81,8 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] max_tokens
     #   @return [Integer]
+    # @!attribute [rw] mcp_servers
+    #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] messages
     #   @return [Array<Hash{String => Object}>]
     # @!attribute [rw] meta
@@ -91,6 +93,10 @@ module Phaseo
     #   @return [String]
     # @!attribute [rw] models
     #   @return [Array<String>, nil]
+    # @!attribute [rw] output_config
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] output_format
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] plugins
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] prompt
@@ -127,7 +133,7 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] user
     #   @return [String, nil]
-    AnthropicMessagesRequest = Struct.new(:cache_control, :context_management, :debug, :echo_upstream_request, :max_tokens, :messages, :meta, :metadata, :model, :models, :plugins, :prompt, :prompt_cache_key, :provider, :provider_options, :reasoning, :service_tier, :session_id, :stop_sequences, :stream, :system, :temperature, :tool_choice, :tools, :top_k, :top_p, :usage, :user, keyword_init: true)
+    AnthropicMessagesRequest = Struct.new(:cache_control, :context_management, :debug, :echo_upstream_request, :max_tokens, :mcp_servers, :messages, :meta, :metadata, :model, :models, :output_config, :output_format, :plugins, :prompt, :prompt_cache_key, :provider, :provider_options, :reasoning, :service_tier, :session_id, :stop_sequences, :stream, :system, :temperature, :tool_choice, :tools, :top_k, :top_p, :usage, :user, keyword_init: true)
     # @!attribute [rw] content
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] context_management

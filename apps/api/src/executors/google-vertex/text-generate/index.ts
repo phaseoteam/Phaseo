@@ -11,7 +11,7 @@ import { createSyntheticResponsesStreamFromIR } from "@executors/_shared/text-ge
 import { irToAnthropicMessages, anthropicMessagesToIR, anthropicEffortRecordForClient, attachEffortRecord, usesAnthropicPerMessageEffort, anthropicUsageForPricing, anthropicUnsupportedMediaResult, bufferAnthropicStreamToMessage, mapAnthropicStopReason } from "@executors/anthropic/text-generate";
 import { ANTHROPIC_CACHE_USAGE_SEMANTICS, createAnthropicToResponsesStreamTransformer, createAnthropicStreamAccounting, createAnthropicPassthroughStreamTransformer } from "@executors/anthropic/text-generate/stream-transformer";
 import { inlineClaudeMediaForBase64OnlyPlatform } from "@executors/anthropic/text-generate/inline-media";
-import { ANTHROPIC_PER_MESSAGE_EFFORT_BETA, isClaudeOpus55 } from "@core/claudeModelCapabilities";
+import { ANTHROPIC_PER_MESSAGE_EFFORT_BETA, isClaude56, isClaudeOpus55 } from "@core/claudeModelCapabilities";
 import { assertClaudeRequestSupported } from "@core/claudeRequestValidation";
 import { irToOpenAIChat, openAIChatToIR } from "@executors/_shared/text-generate/openai-compat/transform-chat";
 import {
@@ -213,7 +213,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 					return res.body!.pipeThrough(createAnthropicPassthroughStreamTransformer(accounting));
 				}
 				const responsesStream = res.body!.pipeThrough(
-					createAnthropicToResponsesStreamTransformer(args.requestId, model, { accounting, providerId: args.providerId, effortRecord }),
+					createAnthropicToResponsesStreamTransformer(args.requestId, model, { request: args.ir, accounting, providerId: args.providerId, effortRecord }),
 				);
 				return resolveStreamForProtocol(
 					new Response(responsesStream, {
@@ -252,9 +252,9 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 				},
 			};
 		}
-		if (route.family === "anthropic" && isClaudeOpus55(model)) {
-			const { message, firstFrameMs, totalMs } = await bufferAnthropicStreamToMessage(res, selectedDispatchAtMs);
-			const ir = anthropicMessagesToIR(message, args.requestId, model, args.providerId);
+		if (route.family === "anthropic" && (isClaudeOpus55(model) || isClaude56(model))) {
+			const { message, firstFrameMs, totalMs } = await bufferAnthropicStreamToMessage(res, selectedDispatchAtMs, isClaude56(model));
+			const ir = anthropicMessagesToIR(message, args.requestId, model, args.providerId, args.ir);
 			attachEffortRecord(ir, effortRecord);
 			bill.usage = normalizeTextUsageForPricing(message.usage, ANTHROPIC_CACHE_USAGE_SEMANTICS) ?? undefined;
 			bill.finish_reason = ir.choices[0]?.finishReason ?? null;
@@ -275,7 +275,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 				return res.body!;
 			}
 			return res.body!.pipeThrough(
-				createAnthropicToResponsesStreamTransformer(args.requestId, model, { providerId: args.providerId, effortRecord }),
+				createAnthropicToResponsesStreamTransformer(args.requestId, model, { request: args.ir, providerId: args.providerId, effortRecord }),
 			);
 		})();
 		const routeForBuffer = route.family === "anthropic" ? "responses" : "chat";
@@ -326,7 +326,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	const json = await res.json();
 	let ir: IRChatResponse;
 	if (route.family === "anthropic") {
-		ir = anthropicMessagesToIR(json, args.requestId, model, args.providerId);
+		ir = anthropicMessagesToIR(json, args.requestId, model, args.providerId, args.ir);
 		attachEffortRecord(ir, effortRecord);
 	} else if (route.family === "gemini") {
 		ir = geminiToIR(json, args.requestId, model, args.providerId);

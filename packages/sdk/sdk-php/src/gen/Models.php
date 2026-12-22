@@ -107,6 +107,8 @@ class AnthropicMessagesRequest
 	public $echo_upstream_request;
 	/** @var int */
 	public $max_tokens;
+	/** @var array|null */
+	public $mcp_servers;
 	/** @var array */
 	public $messages;
 	/** @var bool|null */
@@ -117,6 +119,10 @@ class AnthropicMessagesRequest
 	public $model;
 	/** @var array|null */
 	public $models;
+	/** @var array<string, mixed>|null */
+	public $output_config;
+	/** @var array<string, mixed>|null */
+	public $output_format;
 	/** @var array|null */
 	public $plugins;
 	/** @var array<string, mixed>|null */

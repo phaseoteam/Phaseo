@@ -44,7 +44,7 @@ export function toolRoundTrip(protocol: Protocol): any {
 }
 
 // Documented Anthropic SSE grammar, deliberately fragmented at byte boundaries.
-export function opusStream(thinking = ""): Response {
+export function opusStream(thinking = "", stopReason = "tool_use"): Response {
 	const events: any[] = [{ type: "message_start", message: { ...opusMessage, content: [], stop_reason: null, usage: { ...opusMessage.usage, output_tokens: 0 } } }];
 	opusMessage.content.forEach((block, index) => {
 		events.push({ type: "content_block_start", index, content_block: block.type === "tool_use" ? { ...block, input: {} } : block.type === "text" ? { ...block, text: "" } : { type: "thinking", thinking: "", signature: "" } });
@@ -56,7 +56,7 @@ export function opusStream(thinking = ""): Response {
 		if (block.type === "tool_use") events.push({ type: "content_block_delta", index, delta: { type: "input_json_delta", partial_json: JSON.stringify(block.input) } });
 		events.push({ type: "content_block_stop", index });
 	});
-	events.push({ type: "message_delta", delta: { stop_reason: "tool_use" }, usage: { output_tokens: 7 } }, { type: "message_stop" });
+	events.push({ type: "message_delta", delta: { stop_reason: stopReason }, usage: { output_tokens: 7 } }, { type: "message_stop" });
 	const bytes = new TextEncoder().encode(events.map(e => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(""));
 	return new Response(new ReadableStream<Uint8Array>({ start(controller) {
 		for (let i = 0; i < bytes.length; i += 31) controller.enqueue(bytes.slice(i, i + 31));

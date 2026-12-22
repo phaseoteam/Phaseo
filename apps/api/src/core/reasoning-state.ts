@@ -248,7 +248,7 @@ export function reasoningModelKey(model: string | null | undefined): string {
 // Thinking blocks from these Claude models are tied to the account that
 // produced them, so they only go back to the same gateway provider.
 // https://platform.claude.com/docs/en/build-with-claude/thinking#thinking-encryption
-const ACCOUNT_BOUND_CLAUDE = /^claude-(?:sonnet|haiku)-5-5(?:$|-)/;
+const ACCOUNT_BOUND_CLAUDE = /^claude-(?:(?:sonnet|haiku)-5-5|(?:opus|sonnet)-5-6)(?:$|-)/;
 
 function anthropicAccount(providerId: string | null | undefined): string {
 	const id = normalizeProviderId(String(providerId ?? ""));

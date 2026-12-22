@@ -146,6 +146,7 @@ export function extractRequestedParams(endpoint: Endpoint, rawBody: any): string
 		params.push("response_format");
 	}
 	// Anthropic's output_config carries reasoning effort and structured output; route on both.
+	if (endpoint === "messages" && isPlainObject(rawBody.output_format)) params.push("response_format");
 	if (endpoint === "messages" && isPlainObject(rawBody.output_config)) {
 		if (rawBody.output_config.effort != null) params.push("reasoning.effort");
 		if (rawBody.output_config.format != null) params.push("response_format");
@@ -267,7 +268,7 @@ export type JsonOutputType = "json_schema" | "json_object";
  * Plain text output returns null.
  */
 export function requestedJsonOutputType(body: any): JsonOutputType | null {
-	const formats = [body?.response_format, body?.text?.format, body?.output_config?.format];
+	const formats = [body?.response_format, body?.text?.format, body?.output_config?.format, body?.output_format];
 	for (const format of formats) {
 		const type = isPlainObject(format) ? format.type : null;
 		if (type === "json_schema" || type === "json_object") return type;

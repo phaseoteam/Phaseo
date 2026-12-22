@@ -65,11 +65,14 @@ struct AnthropicMessagesRequest {
 	std::map<std::string, std::any> debug;
 	std::optional<bool> echo_upstream_request;
 	int max_tokens;
+	std::vector<std::map<std::string, std::any>> mcp_servers;
 	std::vector<std::any> messages;
 	std::optional<bool> meta;
 	std::map<std::string, std::any> metadata;
 	std::string model;
 	std::vector<std::string> models;
+	std::map<std::string, std::any> output_config;
+	std::map<std::string, std::any> output_format;
 	std::vector<std::any> plugins;
 	std::map<std::string, std::any> prompt;
 	std::optional<std::string> prompt_cache_key;
