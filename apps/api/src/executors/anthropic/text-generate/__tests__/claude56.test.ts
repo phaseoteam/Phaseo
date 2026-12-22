@@ -1,3 +1,4 @@
+import { enrichSuccessPayload } from "@pipeline/after/payload";
 import { describe, expect, it } from "vitest";
 import { claudeRequestIssues } from "@core/claudeRequestValidation";
 import { claudeDefaultEffort, supportsAnthropicPerMessageEffort } from "@core/claudeModelCapabilities";
@@ -39,6 +40,21 @@ describe.each(["opus", "sonnet"])("Claude %s 5.6", family => {
 		const issues = claudeRequestIssues({ ...request, reasoning: { enabled: false, maxTokens: 2048 },
 			temperature: 1, topP: 1, topK: 3, toolChoice: "required", messages: [{ role: "assistant", content: [] }] }, model);
 		expect(issues.map(i => i.field)).toEqual(["temperature", "top_p", "top_k", "thinking", "thinking", "tool_choice", "messages"]);
+	});
+	it("preserves schema errors in the final HTTP Responses payload", async () => {
+		const ir = convert("schema_enforcement_failed", [invalid, tool]);
+		const payload = await enrichSuccessPayload(
+			{ endpoint: "responses", requestId: "request", model, body: {}, meta: {} } as any,
+			{ provider: "anthropic", ir, rawResponse: { stop_reason: "schema_enforcement_failed" } } as any,
+		);
+		expect(payload).toMatchObject({ status: "failed", error: { code: "schema_enforcement_failed" }, output: [] });
+	});
+	it("accounts for unterminated usage before rejecting an interrupted stream", async () => {
+		const accounting = createAnthropicStreamAccounting();
+		const input = new Response('data: {"type":"message_delta","usage":{"output_tokens":13}}');
+		const stream = input.body!.pipeThrough(createAnthropicToResponsesStreamTransformer("r", upstream, { accounting, request }));
+		await expect(new Response(stream).text()).rejects.toThrow("missing_completion");
+		expect(accounting.snapshot().usage.output_tokens).toBe(13);
 	});
 	it("reports failure on all surfaces without returning rejected content", () => {
 		expect(mapAnthropicStopReason("schema_enforcement_failed")).toBe("error");

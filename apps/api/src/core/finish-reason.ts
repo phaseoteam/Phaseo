@@ -6,6 +6,11 @@
 
 import type { IRChoice } from "./ir";
 
+export const schemaEnforcementError = {
+	code: "schema_enforcement_failed",
+	message: "Claude could not satisfy the requested schema.",
+} as const;
+
 export type IRFinishReason = NonNullable<IRChoice["finishReason"]>;
 export type IRFinishDetail = NonNullable<IRChoice["finishDetail"]>;
 

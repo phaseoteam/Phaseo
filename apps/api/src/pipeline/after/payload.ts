@@ -3,6 +3,7 @@
 // Why: Keeps post-execution side-effects consistent.
 // How: Encodes IR into protocol-specific client responses.
 
+import { schemaEnforcementError } from "@core/finish-reason";
 import type { PipelineContext } from "../before/types";
 import type { RequestResult } from "../execute";
 import type { GatewayCompletionsChoice } from "@core/types";
@@ -162,7 +163,7 @@ function buildResponsesPayload(ctx: PipelineContext, result: RequestResult): Any
         status,
         finish_reason: raw?.finish_reason ?? ir?.choices?.[0]?.finishReason ?? null,
         completed_at: raw?.completed_at ?? (status === "completed" ? now : null),
-        error: raw?.error ?? null,
+        error: raw?.error ?? (ir?.choices[0]?.finishDetail === "schema_enforcement_failed" ? schemaEnforcementError : null),
         incomplete_details: raw?.incomplete_details ?? null,
         instructions: raw?.instructions ?? request.instructions ?? null,
         max_output_tokens: raw?.max_output_tokens ?? request.max_output_tokens ?? null,

@@ -22,6 +22,26 @@ function args(protocol: Protocol, stream = false, extra: Record<string, unknown>
 	} as unknown as ExecutorExecuteArgs;
 }
 
+describe.each(["opus", "sonnet"])("managed Vertex Claude %s 5.6", family => {
+	it.each(protocols)("preserves schema failure and usage on %s", async protocol => {
+		const model = "anthropic/claude-" + family + "-5.6";
+		const request = args(protocol, false, { model });
+		request.providerModelSlug = "claude-" + family + "-5-6";
+		request.ir.responseFormat = { type: "json_schema", schema: { type: "object" } };
+		const mock = installFetchMock([{
+			match: url => url.includes(":streamRawPredict"),
+			response: opusStream("", "schema_enforcement_failed"),
+		}]);
+		try {
+			const result = await executor(request);
+			if (result.kind !== "completed") throw new Error("expected buffered response");
+			expect(result.ir?.choices[0]).toMatchObject({ finishReason: "error", finishDetail: "schema_enforcement_failed", message: { content: [] } });
+			expect(result.bill.finish_reason).toBe("error");
+			expect(result.ir?.usage?.outputTokens).toBe(7);
+		} finally { mock.restore(); }
+	});
+});
+
 describe("managed Vertex Opus 5.5", () => {
 	it.each(protocols)("accepts documented default sampling on %s without upstream overrides", async protocol => {
 		const sampling = protocol === "openai.chat.completions" ? { temperature: 1 } : { top_p: protocol === "openai.responses" ? 0.99 : 1 };

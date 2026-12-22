@@ -945,6 +945,17 @@ describe("validateCapabilities", () => {
 		}
 	});
 
+	it.each(["response_format", "structured_outputs"])("requires %s for legacy Messages schemas", param => {
+		const body = { model: "anthropic/claude-sonnet-5.6", max_tokens: 256, messages: [{ role: "user", content: "test" }],
+			output_format: { type: "json_schema", schema: { type: "object" } } };
+		const check = (supported: boolean) => validateCapabilities({
+			endpoint: "messages", body, rawBody: body, model: body.model, requestId: "req_schema", workspaceId: "team_test",
+			providers: [provider("anthropic", { response_format: {}, structured_outputs: {}, [param]: { supported } }, 4096)],
+		});
+		expect(check(false).ok).toBe(false);
+		expect(check(true).ok).toBe(true);
+	});
+
 	describe("max_tokens against route output limits", () => {
 		const messagesRequest = (providers: any[]) => {
 			const body = {

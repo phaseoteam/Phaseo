@@ -1,3 +1,4 @@
+import { schemaEnforcementError } from "@core/finish-reason";
 import { isClaude56 } from "@core/claudeModelCapabilities";
 import type { IRChatRequest } from "@core/ir";
 import { schemaEventGate, schemaPolicy } from "./schemaPolicy";
@@ -522,7 +523,7 @@ export function createAnthropicToResponsesStreamTransformer(
 				} else if (payload.type === "message_stop" && stopReason === "schema_enforcement_failed") {
 					emitEvent(controller, "response.failed", { response: {
 						id: requestId, object: "response", created_at: createdAt, model, status: "failed",
-						error: { code: stopReason, message: "Claude could not satisfy the requested schema." },
+						error: schemaEnforcementError,
 						output: [], usage: anthropicUsageToResponsesUsage(usage), nativeResponseId: messageId,
 					} });
 				} else if (payload.type === "message_stop") {
@@ -614,20 +615,19 @@ export function createAnthropicToResponsesStreamTransformer(
 		},
 
 		flush() {
-			if (isClaude56(model) && !terminal) throw new Error("anthropic_stream_missing_completion");
 			// A trailing frame without its blank line is not emitted downstream
 			// (all complete events have been processed), but it still counts for
 			// usage accounting, matching the former tee()-based collector.
-			if (!accounting) return;
 			for (const frame of parser.flush()) {
 				const data = frame.data.trim();
 				if (!data || data === "[DONE]") continue;
 				try {
-					accounting.observe(JSON.parse(data));
+					accounting?.observe(JSON.parse(data));
 				} catch {
 					// ignore malformed trailing data
 				}
 			}
+			if (isClaude56(model) && !terminal) throw new Error("anthropic_stream_missing_completion");
 		},
 	});
 }

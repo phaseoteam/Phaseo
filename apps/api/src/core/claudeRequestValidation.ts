@@ -43,8 +43,9 @@ export function claudeRequestIssues(ir: IRChatRequest, model: string, providerId
 		if (ir.anthropicMcpServers && providerId !== "anthropic" && providerId !== "anthropic-us") {
 			add("mcp_servers", "MCP servers require the direct Claude API.");
 		}
+		const serverNames = new Set(ir.anthropicMcpServers?.map(server => server.name));
 		for (const tool of ir.tools ?? []) {
-			if (tool.type === "mcp_toolset" && !ir.anthropicMcpServers?.some(server => server.name === tool.raw?.mcp_server_name)) {
+			if (tool.type === "mcp_toolset" && !serverNames.has(tool.raw?.mcp_server_name)) {
 				add("tools", "each MCP toolset must reference a declared MCP server.");
 			}
 			if (/^computer_\d+$/.test(tool.type ?? "")) {
