@@ -1,3 +1,4 @@
+import { providerLogoAliases } from "../providerOffers";
 import { logoManifest } from "./manifest";
 
 type Manifest = typeof logoManifest;
@@ -139,8 +140,7 @@ export const logoAliases: Record<string, KnownLogoId> = {
 	"cogito-ai": "cogito",
 	"inference-net": "inference",
 	"io-net": "ionet",
-	"anthropic-aws": "aws",
-	"anthropic-aws-us": "aws",
+	...providerLogoAliases,
 	"azure-cognitive-services": "azure",
 	"cloudflare-workers-ai": "cloudflare",
 	"fireworks-ai": "fireworks",
