@@ -50,6 +50,22 @@ afterAll(() => {
 });
 
 describe("openai text executor HTTP mode", () => {
+	it("requires an eligible customer key and routes GPT-6.2 Cyber through Responses", async () => {
+		const args = buildArgs({ model: "openai/gpt-6.2-cyber" });
+		args.protocol = "openai.chat.completions";
+		args.providerModelSlug = "gpt-6.2-cyber";
+		const mock = installFetchMock([{
+			match: url => url === "https://api.openai.com/v1/responses",
+			response: jsonResponse({ id: "resp_cyber", status: "completed", output: [] }),
+		}]);
+		try {
+			expect((await executor(args)).upstream.status).toBe(403);
+			expect(mock.calls).toHaveLength(0);
+			args.byokMeta = [{ key: "customer-key", id: "test" } as any];
+			await executor(args);
+			expect(mock.calls[0].bodyJson).toMatchObject({ model: "gpt-6.2-cyber", access_programs: { cyber: "daybreak_red" } });
+		} finally { mock.restore(); }
+	});
 	it("uses HTTP responses endpoint for OpenAI even when websocket beta flag is set", async () => {
 		const mock = installFetchMock([{
 			match: (url) => url === "https://api.openai.com/v1/responses",
