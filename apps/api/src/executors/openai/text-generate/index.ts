@@ -863,7 +863,15 @@ async function executeOpenAIProvider(args: ExecutorExecuteArgs): Promise<Executo
 	const normalizedRoutingModel = normalizeOpenAIProModelSlug(requestedRoutingModel);
 	const modelForRouting = normalizedRoutingModel.model ?? requestedRoutingModel;
 	const normalizedModel = normalizeModelName(modelForRouting).toLowerCase();
-	const requiresResponsesRoute = normalizedModel === "gpt-6.1-sol" ||
+	const isCyber62 = isOpenAIProviderOffer(args.providerId) && normalizedModel === "gpt-6.2-cyber";
+	if (isCyber62 && (keyInfo.source !== "byok" || args.meta.forceGatewayKey)) {
+		return {
+			kind: "completed", terminal: true, localClientError: true,
+			upstream: Response.json({ error: { type: "invalid_request_error", code: "byok_required", message: "GPT-6.2 Cyber requires your own OpenAI key with Daybreak Red access." } }, { status: 403 }),
+			bill: { cost_cents: 0, currency: "USD" },
+		};
+	}
+	const requiresResponsesRoute = isCyber62 || normalizedModel === "gpt-6.1-sol" ||
 		OPENAI_RESPONSES_ONLY_MODELS.test(normalizedModel) ||
 		(normalizedModel === "gpt-6-astra" && (args.ir as IRChatRequest).serviceTier === "ultrafast");
 	// GPT-6 Astra takes tools only on Responses. GPT-6 Sol and Luna take function tools on
@@ -905,6 +913,8 @@ async function executeOpenAIProvider(args: ExecutorExecuteArgs): Promise<Executo
 	const requestPayload = route === "responses"
 		? irToOpenAIResponses(irWithRequestMetadata, modelForRouting, args.providerId, args.capabilityParams)
 		: irToOpenAIChat(irWithRequestMetadata, modelForRouting, args.providerId, args.capabilityParams);
+
+	if (isCyber62) requestPayload.access_programs = { cyber: "daybreak_red" };
 
 	if (route === "responses" && isOpenAIProviderOffer(args.providerId) && args.protocol === "openai.chat.completions") {
 		// Chat requests rerouted to /v1/responses (Responses-only models, reasoning) can carry
