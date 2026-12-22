@@ -283,7 +283,8 @@ function ChatPlaygroundContent({
 				chatLocalStorage.getItem(STORAGE_KEYS.apiTarget),
 				storedBase,
 			);
-			const storedActive = chatLocalStorage.getItem(
+			const requestedThread = new URLSearchParams(window.location.search).get("thread");
+			const storedActive = requestedThread || chatLocalStorage.getItem(
 				STORAGE_KEYS.activeChatId,
 			);
 			const storedPersonalName =

@@ -1703,6 +1703,12 @@
 			}
 		},
 		"media": {
+			"play": "播放",
+			"pause": "暂停",
+			"mute": "静音",
+			"unmute": "取消静音",
+			"seekAudio": "调整播放位置",
+			"realtimeUnavailable": "此模型不支持实时会话。",
 			"pictureInPicture": "画中画",
 			"playbackSpeed": "播放速度",
 			"disableLoop": "关闭循环",

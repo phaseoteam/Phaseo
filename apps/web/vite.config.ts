@@ -14,6 +14,10 @@ export default defineConfig(({ mode }) => {
 	// Inline PUBLIC_* settings (process.env.PUBLIC_X) into client and server code at build time.
 	const env = loadEnv(mode, root, "PUBLIC_");
 	const define: Record<string, string> = Object.fromEntries(Object.entries(env).map(([key, value]) => [`process.env.${key}`, JSON.stringify(value)]));
+	// The local Workers runtime otherwise uses the deployed origin in wrangler.jsonc.
+	if (mode === "development" && process.env.WEB_API_ORIGIN) {
+		define["process.env.WEB_API_ORIGIN"] = JSON.stringify(process.env.WEB_API_ORIGIN);
+	}
 	define.__PHASEO_BUILD_ID__ = JSON.stringify(process.env.PHASEO_BUILD_ID ?? new Date().toISOString().replace(/[^0-9]/g, ""));
 
 	return {

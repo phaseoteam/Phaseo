@@ -1703,6 +1703,12 @@
 			}
 		},
 		"media": {
+			"play": "再生",
+			"pause": "一時停止",
+			"mute": "ミュート",
+			"unmute": "ミュート解除",
+			"seekAudio": "再生位置",
+			"realtimeUnavailable": "このモデルはリアルタイムセッションで利用できません。",
 			"pictureInPicture": "ピクチャーインピクチャー",
 			"playbackSpeed": "再生速度",
 			"disableLoop": "ループを無効にする",

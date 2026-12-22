@@ -1509,8 +1509,6 @@ export default function ModelPricingClient({
 	}, [visibleOfferings, pricingTimeMs, tProvider]);
 	const providerTableMinWidth = 696 + visiblePriceColumns.length * 112;
     const providerTableViewportRef = useRef<HTMLDivElement>(null);
-    const [providerTableOverflows, setProviderTableOverflows] = useState<boolean | null>(null);
-    const [providerTableThumbWidth, setProviderTableThumbWidth] = useState<number | null>(null);
 
     useLayoutEffect(() => {
         const viewport = providerTableViewportRef.current;
@@ -1523,12 +1521,12 @@ export default function ModelPricingClient({
                 next && viewport.scrollWidth > 0
                     ? Math.max(40, (viewport.clientWidth * viewport.clientWidth) / viewport.scrollWidth)
                     : null;
-            setProviderTableOverflows((current) =>
-                current === next ? current : next
-            );
-            setProviderTableThumbWidth((current) =>
-                current === nextThumbWidth ? current : nextThumbWidth
-            );
+            // Written straight to the scroll area, not held in state: both change as the page
+            // resizes, and re-rendering this component re-renders every provider row.
+            const scrollArea = viewport.closest<HTMLElement>("[data-slot=\"scroll-area\"]");
+            if (scrollArea) scrollArea.dataset.overflows = String(next);
+            if (nextThumbWidth) scrollArea?.style.setProperty("--provider-table-scrollbar-thumb-width", `${nextThumbWidth}px`);
+            else scrollArea?.style.removeProperty("--provider-table-scrollbar-thumb-width");
         };
         const measure = () => {
             if (frame) window.cancelAnimationFrame(frame);
@@ -1971,21 +1969,9 @@ export default function ModelPricingClient({
                         <div className="overflow-hidden rounded-md border border-zinc-200/80 bg-background dark:border-zinc-800">
                             <ScrollArea
                                 className={cn(
-                                    "w-full",
-                                    providerTableOverflows === true
-                                        ? "[&_[data-orientation=horizontal]]:h-2 [&_[data-orientation=horizontal]]:border-t-0 [&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:min-w-[var(--provider-table-scrollbar-thumb-width,2.5rem)] [&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/70 [&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:transition-colors hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 focus-within:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 dark:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 dark:hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/90 dark:focus-within:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/90"
-                                        : "[&_[data-orientation=horizontal]]:hidden"
-                                )}
+                                    "w-full", "data-[overflows=true]:[&_[data-orientation=horizontal]]:h-2 data-[overflows=true]:[&_[data-orientation=horizontal]]:border-t-0 data-[overflows=true]:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:min-w-[var(--provider-table-scrollbar-thumb-width,2.5rem)] data-[overflows=true]:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/70 data-[overflows=true]:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:transition-colors data-[overflows=true]:hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 data-[overflows=true]:focus-within:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 data-[overflows=true]:dark:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 data-[overflows=true]:dark:hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/90 data-[overflows=true]:dark:focus-within:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/90 data-[overflows=true]:[&_[data-slot=scroll-area-viewport]]:pb-1.5 not-data-[overflows=true]:[&_[data-orientation=horizontal]]:hidden")}
                                 keepScrollbarMounted
                                 scrollBarOrientation="horizontal"
-                                style={
-                                    providerTableThumbWidth
-                                        ? ({
-                                              "--provider-table-scrollbar-thumb-width": `${providerTableThumbWidth}px`,
-                                          } as React.CSSProperties)
-                                        : undefined
-                                }
-                                viewportClassName={providerTableOverflows === true ? "pb-1.5" : undefined}
                                 viewportRef={providerTableViewportRef}
                             >
 								<Table

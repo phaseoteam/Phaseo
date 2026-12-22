@@ -1703,6 +1703,12 @@
 			}
 		},
 		"media": {
+			"play": "चलाएँ",
+			"pause": "रोकें",
+			"mute": "म्यूट करें",
+			"unmute": "आवाज़ चालू करें",
+			"seekAudio": "ऑडियो की स्थिति बदलें",
+			"realtimeUnavailable": "यह मॉडल रीयलटाइम सत्रों के लिए उपलब्ध नहीं है।",
 			"pictureInPicture": "पिक्चर-इन-पिक्चर",
 			"playbackSpeed": "प्लेबैक गति",
 			"disableLoop": "लूप बंद करें",

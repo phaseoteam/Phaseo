@@ -38,6 +38,7 @@ import {
 import { RoomModelSelector } from "@/components/(chat)/RoomModelSelector";
 import { RoomSdkExport } from "@/components/(chat)/RoomSdkExport";
 import { RoomSearchDialog } from "@/components/(chat)/RoomSearchDialog";
+import { useRequestedRoomModel } from "@/lib/chat/useRequestedRoomModel";
 import { useSidebar } from "@/components/ui/sidebar";
 import { ROOM_SIDEBAR_SLOT_ID } from "@/components/(chat)/RoomScaffold";
 import {
@@ -351,7 +352,7 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 			),
 		[models],
 	);
-	const [modelId, setModelId] = useState("");
+	const [modelId, setModelId] = useState(useRequestedRoomModel(filteredModels));
 	const [temporaryMode, setTemporaryMode] = useState(false);
 	const [textInput, setTextInput] = useState("");
 	const [imageUrl, setImageUrl] = useState("");

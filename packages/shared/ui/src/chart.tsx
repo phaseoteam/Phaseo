@@ -117,8 +117,11 @@ function ChartContainer({
         {...props}
       >
         <ChartStyle id={chartId} config={config} />
+        {/* Recharts throttles resize callbacks. Bound redraws during sustained drags
+            and keep the trailing update so charts reach their final dimensions. */}
         <RechartsPrimitive.ResponsiveContainer
           initialDimension={initialDimension}
+          debounce={150}
         >
           {namedChildren}
         </RechartsPrimitive.ResponsiveContainer>

@@ -1,3 +1,4 @@
+import { bodyLimit } from "hono/body-limit";
 import { Hono } from "hono";
 import { Phaseo } from "@phaseo/sdk";
 import {
@@ -7,6 +8,7 @@ import {
 	CANONICAL_CHAT_APP_HEADERS,
 	sanitizeAppHeaders,
 	type ChatProxyEnvelope,
+	type GatewayKeys,
 } from "@/chat/proxy";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -19,8 +21,13 @@ const LIVE_PLAYGROUND_IDLE_TIMEOUT_S = 30;
 
 type AudioAction = "speech" | "transcription" | "translation" | "music";
 const AUDIO_PATHS: Record<AudioAction, string> = { speech: "/audio/speech", transcription: "/audio/transcriptions", translation: "/audio/translations", music: "/music/generations" };
-const POST_PATHS = { text: "/responses", playground: "/responses", "chat-completions": "/chat/completions", messages: "/messages", embeddings: "/embeddings", image: "/images/generations", moderation: "/moderations", decisions: "/decisions", ocr: "/ocr", rerank: "/rerank" } as const;
-export const chatRouter = new Hono<{ Bindings: Env }>();
+const POST_PATHS = {
+	text: "/responses", playground: "/responses", "chat-completions": "/chat/completions", messages: "/messages",
+	embeddings: "/embeddings", image: "/images/generations", "image-edit": "/images/edits",
+	moderation: "/moderations", decisions: "/decisions", ocr: "/ocr", rerank: "/rerank",
+	extractions: "/extractions", parse: "/parse", batches: "/batches",
+} as const;
+export const chatRouter = new Hono<{ Bindings: Env; Variables: { uploadAuth?: GatewayKeys } }>();
 
 // Chat is the person's own browser (web, desktop and mobile use their sessions). Every route here, GETs
 // included, can create the person's managed chat key in the workspace chat resolves, so a token issued to an
@@ -79,6 +86,13 @@ for (const [route, path] of Object.entries(POST_PATHS)) {
 	});
 }
 
+chatRouter.get("/batches/:id", async (c) => {
+	const id = c.req.param("id");
+	if (!/^[\w.-]+$/.test(id) || id === "." || id === "..") return c.json({ error: "Invalid batch ID" }, 400);
+	const suffix = c.req.query("results") === "1" ? "/results" : "";
+	return proxyGateway(c.req.raw, c.env, waitUntil(c), { method: "GET", path: `/batches/${id}${suffix}` });
+});
+
 chatRouter.post("/sdk-test", async (c) => {
 	const body = await envelope(c.req.raw);
 	const endpoint = String(body.endpoint ?? "responses");
@@ -119,7 +133,26 @@ chatRouter.post("/sdk-test", async (c) => {
 	}
 });
 
-chatRouter.post("/audio", async (c) => {
+const limitAudioUpload = bodyLimit({ maxSize: 25 * 1024 * 1024 + 64 * 1024 });
+chatRouter.post("/audio", async (c, next) => {
+	if (!c.req.header("content-type")?.toLowerCase().startsWith("multipart/form-data")) return next();
+	const auth = await resolveGatewayKeys(c.req.raw, c.env, waitUntil(c));
+	if (!("apiKey" in auth)) return c.json({ error: auth.message, code: auth.code }, auth.status, PRIVATE_NO_STORE_HEADERS);
+	c.set("uploadAuth", auth);
+	return limitAudioUpload(c, next);
+}, async (c) => {
+	const uploadAuth = c.get("uploadAuth");
+	if (uploadAuth) {
+		const form = await c.req.raw.formData().catch(() => null);
+		const file = form?.get("file");
+		const model = form?.get("model");
+		const action = form?.get("action");
+		if (!(file instanceof File) || !file.size || file.size > 25 * 1024 * 1024 || typeof model !== "string" || !model.trim()
+			|| (action !== "translation" && action !== "transcription")) {
+			return c.json({ error: "Invalid audio upload, model or action." }, 400, PRIVATE_NO_STORE_HEADERS);
+		}
+		return proxyGateway(c.req.raw, c.env, waitUntil(c), { path: AUDIO_PATHS[action], requestBody: { model }, audioFile: file, uploadAuth });
+	}
 	const body = await envelope(c.req.raw);
 	const action: AudioAction = Object.hasOwn(AUDIO_PATHS, body.action) ? body.action : "speech";
 	return proxyGateway(c.req.raw, c.env, waitUntil(c), { path: AUDIO_PATHS[action], requestBody: body.requestBody ?? {}, appHeaders: body.appHeaders, debug: body.debug, baseUrl: body.baseUrl });

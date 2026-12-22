@@ -1703,6 +1703,12 @@
 			}
 		},
 		"media": {
+			"play": "تشغيل",
+			"pause": "إيقاف مؤقت",
+			"mute": "كتم الصوت",
+			"unmute": "إلغاء الكتم",
+			"seekAudio": "موضع التشغيل",
+			"realtimeUnavailable": "هذا النموذج غير متاح للجلسات المباشرة.",
 			"pictureInPicture": "صورة داخل صورة",
 			"playbackSpeed": "سرعة التشغيل",
 			"disableLoop": "تعطيل التكرار",

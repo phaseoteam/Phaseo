@@ -1703,6 +1703,12 @@
 			}
 		},
 		"media": {
+			"play": "Reproducir",
+			"pause": "Pausar",
+			"mute": "Silenciar",
+			"unmute": "Activar sonido",
+			"seekAudio": "Posición de reproducción",
+			"realtimeUnavailable": "Este modelo no está disponible para sesiones en tiempo real.",
 			"pictureInPicture": "Imagen sobre imagen",
 			"playbackSpeed": "Velocidad de reproducción",
 			"disableLoop": "Desactivar repetición",

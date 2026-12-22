@@ -13,6 +13,7 @@ import { RealtimeVoiceSelector } from "./RealtimeVoiceSelector";
 import { RealtimeTranslateLanguageSelector } from "./RealtimeTranslateLanguageSelector";
 
 type RealtimeRoomHeaderProps = {
+	embedded?: boolean;
 	realtimeModels: RealtimeModel[];
 	selectedModel: RealtimeModel | null;
 	setSelectedModelId: SetState<string | null>;
@@ -29,6 +30,7 @@ type RealtimeRoomHeaderProps = {
 };
 
 export function RealtimeRoomHeader({
+	embedded,
 	realtimeModels,
 	selectedModel,
 	setSelectedModelId,
@@ -45,10 +47,10 @@ export function RealtimeRoomHeader({
 	const t = useTranslations("Product.chatRooms");
 	const { toggleSidebar, state: sidebarState } = useSidebar();
 	return (
-		<header className="border-b border-border px-3 py-3 md:px-5">
+		<header className={embedded ? "border-b px-2 py-1" : "border-b border-border px-3 py-3 md:px-5"}>
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<div className="flex min-w-0 items-center gap-1">
-					<Tooltip>
+				<div className="flex min-w-0 flex-wrap items-center gap-1">
+					{!embedded ? <Tooltip>
 						<TooltipTrigger asChild>
 							<Button
 								variant="ghost"
@@ -71,13 +73,13 @@ export function RealtimeRoomHeader({
 						>
 							{t("toggleSidebar")}
 						</TooltipContent>
-					</Tooltip>
-					<RealtimeModelSelector
+					</Tooltip> : null}
+					{!embedded ? <RealtimeModelSelector
 						models={realtimeModels}
 						selectedModel={selectedModel}
 						onSelectModel={setSelectedModelId}
 						disabled={sessionActive}
-					/>
+					/> : null}
 					{translation ? (
 						<RealtimeTranslateLanguageSelector
 							value={translation.targetLanguage}
@@ -94,9 +96,9 @@ export function RealtimeRoomHeader({
 						library={voiceLibrary}
 						allowSpeakerVoice={translation != null}
 					/>
-					<Badge variant="outline" className="hidden text-[10px] uppercase sm:inline-flex">
+					{!embedded && <Badge variant="outline" className="hidden text-[10px] uppercase sm:inline-flex">
 						{t("voiceBeta")}
-					</Badge>
+					</Badge>}
 				</div>
 				<div className="flex items-center gap-1">
 					<RoomSdkExport />

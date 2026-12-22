@@ -1703,6 +1703,12 @@
 			}
 		},
 		"media": {
+			"play": "Play",
+			"pause": "Pause",
+			"mute": "Mute",
+			"unmute": "Unmute",
+			"seekAudio": "Seek audio",
+			"realtimeUnavailable": "This model is unavailable for realtime sessions.",
 			"pictureInPicture": "Picture in picture",
 			"playbackSpeed": "Playback speed",
 			"disableLoop": "Disable loop",

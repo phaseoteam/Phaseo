@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { APP_HEADERS } from "@/components/(chat)/playground/chat-playground-core";
 import {
 	buildModerationInput,
+	formatCategoryLabel,
 	normalizeModerationResult,
 	type NormalizedModerationResult,
 } from "@/lib/chat/roomRequestBuilders";
@@ -28,6 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RoomModelSelector } from "@/components/(chat)/RoomModelSelector";
 import { RoomSdkExport } from "@/components/(chat)/RoomSdkExport";
 import { RoomSearchDialog } from "@/components/(chat)/RoomSearchDialog";
+import { useRequestedRoomModel } from "@/lib/chat/useRequestedRoomModel";
 import { useSidebar } from "@/components/ui/sidebar";
 import { ROOM_SIDEBAR_SLOT_ID } from "@/components/(chat)/RoomScaffold";
 import {
@@ -379,19 +381,6 @@ function isEntryFlagged(entry: ModerationEntry) {
 	return scores.some((score) => Number(score) >= threshold);
 }
 
-function formatCategoryLabel(category: string): string {
-	const toTitleCase = (value: string) =>
-		value
-			.split(/[\s_-]+/)
-			.filter(Boolean)
-			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-			.join(" ");
-	return category
-		.split("/")
-		.map((segment) => toTitleCase(segment.trim()))
-		.join(" / ");
-}
-
 function formatAppliedInputTypes(
 	types: Array<"text" | "image">,
 	labels: { text: string; image: string; both: string; unknown: string },
@@ -475,7 +464,7 @@ export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) 
 			),
 		[models],
 	);
-	const [modelId, setModelId] = useState("");
+	const [modelId, setModelId] = useState(useRequestedRoomModel(filteredModels));
 	const [temporaryMode, setTemporaryMode] = useState(false);
 	const [text, setText] = useState("");
 	const [imageUrl, setImageUrl] = useState("");

@@ -20,6 +20,25 @@ afterEach(() => {
 	else Reflect.deleteProperty(globalThis, "window");
 });
 
+it("isolates Try drafts across same-tab account switches and consumes guest returns once", async () => {
+	Object.defineProperty(window, "sessionStorage", { value: window.localStorage });
+	const alice = await newDocument();
+	alice.initializeChatStorage("alice");
+	const first = await import("./modelTryDraft");
+	first.saveModelTryDraft("model", "private");
+	const bob = await newDocument();
+	bob.initializeChatStorage("bob");
+	const second = await import("./modelTryDraft");
+	expect(second.takeModelTryDraft("model", null)).toBeNull();
+	second.saveModelTryDraft("model", "billing");
+	expect(second.takeModelTryDraft("model", null)).toBe("billing");
+	second.saveModelTryDraft("model", "guest", "nonce");
+	expect(second.takeModelTryDraft("model", "wrong")).toBeNull();
+	second.saveModelTryDraft("model", "guest", "nonce");
+	expect(second.takeModelTryDraft("model", "nonce")).toBe("guest");
+	expect(second.takeModelTryDraft("model", "nonce")).toBeNull();
+});
+
 it("does not read or write before session initialization", async () => {
 	const storage = await newDocument();
 	values.set("notes", "legacy private notes");

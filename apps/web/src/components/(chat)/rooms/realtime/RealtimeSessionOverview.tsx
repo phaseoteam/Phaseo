@@ -23,6 +23,7 @@ import { isGptLiveModel } from "./realtimeCatalog";
 import { formatDuration } from "./realtimeSessionUtils";
 
 type RealtimeSessionOverviewProps = {
+	compact?: boolean;
 	selectedModel: RealtimeModel;
 	selectedVoice: RealtimeVoiceOption | null;
 	elapsedMs: number;
@@ -50,6 +51,7 @@ type RealtimeSessionOverviewProps = {
 };
 
 export function RealtimeSessionOverview({
+	compact,
 	selectedModel,
 	selectedVoice,
 	elapsedMs,
@@ -83,23 +85,23 @@ export function RealtimeSessionOverview({
 		budgetState,
 	} = billing;
 	return (
-		<div className="my-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-5">
+		<div className={compact ? "my-auto flex w-full flex-col items-center gap-2" : "my-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-5"}>
 			<div className="flex flex-col items-center gap-3">
 				{showOrb ? (
-					<div className="relative flex h-56 w-56 items-center justify-center">
+					<div className={compact ? "relative flex size-24 items-center justify-center" : "relative flex h-56 w-56 items-center justify-center"}>
 						{showSimpleOrb ? (
 							<LightweightRealtimeOrb
 								state={personaState}
-								className="h-44 w-44"
+								className={compact ? "size-24" : "h-44 w-44"}
 							/>
 						) : personaMountReady ? (
 							<RealtimePersona
 								variant="mana"
 								state={personaState}
-								className="h-56 w-56"
+								className={compact ? "size-24" : "h-56 w-56"}
 							/>
 						) : (
-							<PersonaLoadingPlaceholder className="h-56 w-56" />
+							<PersonaLoadingPlaceholder className={compact ? "size-24" : "h-56 w-56"} />
 						)}
 					</div>
 				) : (
@@ -119,12 +121,15 @@ export function RealtimeSessionOverview({
 				)}
 				<div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
 					<span className="font-medium text-foreground">{personaLabel}</span>
-					<span>{selectedModel.label}</span>
-					<span>{t("voice")}: {selectedVoice?.label ?? selectedVoice?.id}</span>
+					{!compact && <span>{selectedModel.label}</span>}
+					{!compact && <span>{t("voice")}: {selectedVoice?.label ?? selectedVoice?.id}</span>}
 				</div>
 			</div>
 
-			<div className="grid w-full gap-3 sm:grid-cols-2">
+			{compact ? <div className="flex w-full justify-between rounded-md bg-muted/60 px-3 py-2 text-xs tabular-nums">
+				<span>{t("realtimeTime")} · {formatDuration(elapsedMs)}</span>
+				<span>{costLabel} · {format.number(displayedCostUsd, { style: "currency", currency: "USD", maximumFractionDigits: 6 })}</span>
+			</div> : <div className="grid w-full gap-3 sm:grid-cols-2">
 				<StatCard icon={<Clock3 className="h-3.5 w-3.5" />} label={t("realtimeTime")}>
 					<span className="tabular-nums">{formatDuration(elapsedMs)}</span>
 					<span className="ml-2 text-sm font-normal text-muted-foreground">
@@ -146,7 +151,7 @@ export function RealtimeSessionOverview({
 						}}
 					/>
 				</StatCard>
-			</div>
+			</div>}
 
 			{isGptLiveModel(selectedModel) && <p className="text-sm text-muted-foreground">
 				{tCopy("livePrice", { voice: new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD", minimumFractionDigits: 4, maximumFractionDigits: 4 }).format((ledger?.pricing_lines?.filter((line) => line.component === "voice").reduce((sum, line) => sum + (line.line_nanos ?? 0), 0) ?? liveUsage?.voice_nanos ?? 0) / 1e9), backend: new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD", minimumFractionDigits: 4, maximumFractionDigits: 4 }).format((ledger?.pricing_lines?.filter((line) => line.component === "backend").reduce((sum, line) => sum + (line.line_nanos ?? 0), 0) ?? liveUsage?.backend_nanos ?? 0) / 1e9), tools: new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD", minimumFractionDigits: 4, maximumFractionDigits: 4 }).format((ledger?.pricing_lines?.filter((line) => line.component === "tool").reduce((sum, line) => sum + (line.line_nanos ?? 0), 0) ?? liveUsage?.tool_nanos ?? 0) / 1e9) })}
