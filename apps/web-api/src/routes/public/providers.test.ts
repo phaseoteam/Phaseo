@@ -96,14 +96,15 @@ describe("public provider routes", () => {
 	});
 
 	it("only publishes explicitly listed, non-routable planned profiles", async () => {
-		const row = { website_url: "https://example.org", docs_url: "javascript:alert(1)", provider_slug: "planned", name: "Planned", listing: true, status: "not_ready", routing_enabled: false, routable: false };
+		const centers = { countries: ["US"], source: "https://openrouter.ai/api/v1/providers", checked_at: new Date().toISOString().slice(0, 10) };
+		const row = { centers, website_url: "https://example.org", docs_url: "javascript:alert(1)", provider_slug: "planned", name: "Planned", listing: true, status: "not_ready", routing_enabled: false, routable: false };
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = input instanceof Request ? input.url : String(input);
 			return Response.json(url.includes("v2_providers") ? [row, { ...row, listing: false },
 				{ ...row, status: "external" }, { ...row, routable: true }, { ...row, routing_enabled: true }] : []);
 		}));
 		const response = await app.request("https://phaseo.app/api/_web/api-providers", {}, env);
-		expect(await response.json()).toMatchObject({ providers: [{ api_provider_id: "planned", links: { website: "https://example.org/", documentation: null }, is_gateway_provider: false,
+		expect(await response.json()).toMatchObject({ providers: [{ api_provider_id: "planned", reported_datacenters: centers, default_execution_regions: [], default_data_regions: [], links: { website: "https://example.org/", documentation: null }, is_gateway_provider: false,
 			active_models: 0, zero_data_retention: null, modality_support: { video: { output: 0 } } }] });
 	});
 

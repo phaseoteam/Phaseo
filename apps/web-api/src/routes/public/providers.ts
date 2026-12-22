@@ -1,4 +1,4 @@
-import { publicClaims, profileLinks } from "./provider-trust";
+import { publicClaims, profileLinks, reportedDatacenters } from "./provider-trust";
 import { Hono } from "hono";
 import { PUBLIC_LIVE_DATA_CACHE } from "@/cache/publicLiveData";
 import { getDataClient } from "@/data/supabase";
@@ -103,13 +103,14 @@ async function providerIndex(env: Env) {
 	const [cards, profiles] = await Promise.all([
 		providerIndexWithMembers(env),
 		getDataClient(env).from("v2_providers")
-			.select("provider_slug,name,country_code,status,routable,routing_enabled,listing:metadata->directory_listing,claims:metadata->trust_claims,website_url:metadata->>website_url,link:metadata->>link,docs_url:metadata->>docs_url,documentation_url:metadata->>documentation_url,prompt_training_source_url:metadata->>prompt_training_source_url,data_retention_source_url:metadata->>data_retention_source_url,residency_source_url:metadata->>residency_source_url,status_page_url:metadata->>status_page_url,privacy_policy_url:metadata->>privacy_policy_url,terms_of_service_url:metadata->>terms_of_service_url"),
+			.select("provider_slug,name,country_code,status,routable,routing_enabled,listing:metadata->directory_listing,claims:metadata->trust_claims,centers:metadata->openrouter_datacenters,website_url:metadata->>website_url,link:metadata->>link,docs_url:metadata->>docs_url,documentation_url:metadata->>documentation_url,prompt_training_source_url:metadata->>prompt_training_source_url,data_retention_source_url:metadata->>data_retention_source_url,residency_source_url:metadata->>residency_source_url,status_page_url:metadata->>status_page_url,privacy_policy_url:metadata->>privacy_policy_url,terms_of_service_url:metadata->>terms_of_service_url"),
 	]);
 	if (profiles.error) console.warn("provider_profiles_unavailable", profiles.error.code);
 	const byId = new Map((profiles.data ?? []).map(row => [row.provider_slug, row]));
 	const covered = new Set(cards.flatMap(card => card.member_ids));
 	const indexed = cards.map(({ member_ids: _ids, member_policies: _policies, ...card }) => ({
-		...card, links: profileLinks(byId.get(card.api_provider_id) ?? {}), claims: publicClaims(byId.get(card.api_provider_id)?.claims),
+		...card, reported_datacenters: reportedDatacenters(byId.get(card.api_provider_id)?.centers),
+		links: profileLinks(byId.get(card.api_provider_id) ?? {}), claims: publicClaims(byId.get(card.api_provider_id)?.claims),
 	}));
 	const planned = (profiles.data ?? []).filter(row => row.listing === true && row.status === "not_ready"
 		&& row.routing_enabled === false && row.routable === false && !covered.has(row.provider_slug))
@@ -117,6 +118,7 @@ async function providerIndex(env: Env) {
 		.map(({ links, ...row }) => ({
 			api_provider_id: row.provider_slug, api_provider_name: row.name, provider_status: row.status,
 			country_code: row.country_code === "xx" ? "" : row.country_code, claims: publicClaims(row.claims),
+			reported_datacenters: reportedDatacenters(row.centers),
 			links, privacy_policy_url: links.privacyPolicy, terms_of_service_url: links.termsOfService,
 			default_execution_regions: [], default_data_regions: [], is_gateway_provider: false, byok_available: false,
 			prompt_training_policy: null, data_policy_tier: null, zero_data_retention: null, data_retention_days: null,

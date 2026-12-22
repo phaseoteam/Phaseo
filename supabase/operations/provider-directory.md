@@ -33,3 +33,13 @@ preserving unrelated keys. To withdraw an unlaunched directory listing, remove
 directory_listing. Verify the public directory and provider header again after
 cache expiry. Do not change billing, credentials, routing or retention policy
 when correcting descriptive information.
+
+## Reported data centres
+
+Store OpenRouter country lists only in the matched provider’s
+`metadata.openrouter_datacenters` with `countries` (uppercase ISO country codes),
+`provider_slug` (upstream ID), `source` (https://openrouter.ai/api/v1/providers)
+and `checked_at` (YYYY-MM-DD). Recheck the provider identity and list before
+renewing the date. The weekly evidence job flags reports due within 30 days.
+The public API hides reports after 180 days. Keep Phaseo execution regions,
+storage regions, eligibility and routing independent of this third-party data.

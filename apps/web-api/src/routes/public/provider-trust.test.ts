@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { profileLinks, publicClaims } from "./provider-trust";
+import { profileLinks, publicClaims, reportedDatacenters } from "./provider-trust";
 
 const now = Date.parse("2026-12-20");
 const record = { name: "ISO 27001", evidence: "provider", kind: "certification", scope: "Enterprise",
 	source: "https://example.com/security", checked_at: "2026-12-01", expires_at: null };
 
 describe("public provider evidence", () => {
+	it("keeps dated OpenRouter countries separate and omits invalid reports", () => {
+		const report = { countries: ["US", "CA"], source: "https://openrouter.ai/api/v1/providers", checked_at: "2026-12-01" };
+		expect(reportedDatacenters({ ...report, countries: ["US", "CA", "US"], internal: true }, now)).toEqual(report);
+		for (const patch of [{ countries: ["global"] }, { countries: [] }, { source: "https://example.org" },
+			{ checked_at: "2026-12-21" }, { checked_at: "2025-12-20" }]) {
+			expect(reportedDatacenters({ ...report, ...patch }, now)).toBeNull();
+		}
+	});
 	it("only returns public fields", () => {
 		expect(publicClaims([{ ...record, internal: "secret" }], now)).toEqual([record]);
 		expect(profileLinks({ link: "javascript:alert(1)", docs_url: "https://secret@example.org" }))

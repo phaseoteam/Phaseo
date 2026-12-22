@@ -1,3 +1,4 @@
+import { hasInfrastructure, ProviderInfrastructure } from "./ProviderInfrastructure";
 import ProviderTrust, { trustSections } from "./ProviderTrust";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, EmptyContent, EmptyMedia } from "@/components/ui/empty";
 import type { UseSuspenseQueryOptions } from "@tanstack/react-query";
@@ -91,6 +92,7 @@ export default function APIProviderDetailShell({
 	const { hasLinks, hasTrust } = trustSections(header);
 	const items = [
 		...tocItems,
+		...(hasInfrastructure(header) ? [{ id: "infrastructure", label: t("infrastructure") }] : []),
 		...(hasLinks ? [{ id: "links", label: sections("links") }] : []),
 		...(hasTrust ? [{ id: "security", label: t("trust") }] : []),
 	];
@@ -154,6 +156,7 @@ export default function APIProviderDetailShell({
 					)}
 					<div className="min-w-0 flex-1">
 						{children}
+						<ProviderInfrastructure provider={header} />
 						<ProviderTrust header={header} />
 					</div>
 				</div>

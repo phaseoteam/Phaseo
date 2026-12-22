@@ -35,6 +35,15 @@ function makeProvider(overrides: Partial<APIProviderCard> = {}): APIProviderCard
 	};
 }
 
+it("does not count reported countries as execution or data residency", () => {
+	const provider = makeProvider({ reported_datacenters: {
+		countries: ["US"], source: "https://openrouter.ai/api/v1/providers", checked_at: "2026-12-22",
+	} });
+	expect(matchesProviderPolicy(provider, "reported:US")).toBe(true);
+	expect(matchesProviderDatacenter(provider, "us")).toBe(false);
+	expect(matchesProviderPolicy(provider, "residency:us")).toBe(false);
+});
+
 describe("matchesProviderCoverage", () => {
 	it("matches inactive providers without routable models", () => {
 		expect(matchesProviderCoverage(makeProvider(), "inactive")).toBe(true);

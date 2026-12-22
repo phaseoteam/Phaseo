@@ -1,5 +1,5 @@
 import { fetchRelatedPlans, sharedSubscriptionCatalogue } from "@/models/subscriptions";
-import { profileLinks, publicClaims } from "./provider-trust";
+import { profileLinks, publicClaims, reportedDatacenters } from "./provider-trust";
 import { Hono } from "hono";
 import { PUBLIC_LIVE_DATA_CACHE } from "@/cache/publicLiveData";
 import { sharedPayload } from "@/cache/sharedPayload";
@@ -421,7 +421,7 @@ publicReferenceDataRouter.get("/api-providers/:providerId/header", async (c) => 
 	if (["inception", "inceptron", "nextbit"].includes(providerId.toLowerCase())) return notFound(c, "api_provider");
 	try {
 		const { data, error } = await getDataClient(c.env).from("v2_providers")
-			.select("provider_slug,name,country_code,subdivision_code,status,metadata")
+			.select("provider_slug,name,country_code,subdivision_code,status,metadata,default_execution_regions,default_data_regions,prompt_training_policy,data_retention_days,zero_data_retention")
 			.eq("provider_slug", providerId).maybeSingle();
 		if (error) throw error;
 		if (!data) return notFound(c, "api_provider");
@@ -432,6 +432,12 @@ publicReferenceDataRouter.get("/api-providers/:providerId/header", async (c) => 
 			api_provider_id: data.provider_slug,
 			coming_soon: data.status === "not_ready" && data.metadata?.directory_listing === true,
 			links: profileLinks(data.metadata ?? {}),
+			reported_datacenters: reportedDatacenters(data.metadata?.openrouter_datacenters),
+			default_execution_regions: data.default_execution_regions ?? [],
+			default_data_regions: data.default_data_regions ?? [],
+			prompt_training_policy: data.prompt_training_policy ?? null,
+			data_retention_days: data.data_retention_days ?? null,
+			zero_data_retention: data.status === "not_ready" && !data.zero_data_retention ? null : data.zero_data_retention ?? null,
 			formats: Array.isArray(data.metadata?.api_formats)
 				? [...new Set(data.metadata.api_formats.filter((value: unknown) => typeof value === "string" && /^[a-z0-9._-]{1,80}$/i.test(value)))]
 				: [],

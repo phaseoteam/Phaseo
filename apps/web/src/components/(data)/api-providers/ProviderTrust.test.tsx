@@ -3,9 +3,10 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { APIProviderHeader } from "@/lib/fetchers/api-providers/types";
+import { ProviderLocations, ProviderInfrastructure } from "./ProviderInfrastructure";
 import ProviderTrust, { ProviderCardFooter, ProviderPreview } from "./ProviderTrust";
 
-vi.mock("@/i18n/react", () => ({ useTranslations: () => (key: string) => key }));
+vi.mock("@/i18n/react", () => ({ useLocale: () => "en-GB", useTranslations: () => (key: string) => key }));
 vi.mock("@/components/providers/DisplayPreferencesProvider", () => ({
 	useDisplayFormatters: () => ({ calendarDate: () => "20 Dec 2026" }),
 }));
@@ -116,4 +117,27 @@ it("keeps policy-only sources under Links without a generic card badge", async (
 	expect(container.querySelector("button[title=trust]")).toBeNull();
 	await act(async () => container.querySelector<HTMLButtonElement>("button[aria-label=links]")!.click());
 	expect(document.querySelector('[role="dialog"] a')?.getAttribute("href")).toBe("https://example.org/retention");
+});
+
+it("shows three flags and exposes all reported countries with the source", async () => {
+	const provider = { reported_datacenters: {
+		countries: ["US", "FR", "CA", "JP"], checked_at: "2026-12-22", source: "https://openrouter.ai/api/v1/providers",
+	} };
+	await act(async () => root.render(<ProviderLocations provider={provider} />));
+	expect(container.querySelectorAll("img")).toHaveLength(3);
+	expect(container.textContent).toContain("+1");
+	await act(async () => container.querySelector("button")!.click());
+	const panel = document.querySelector('[role="dialog"] [data-slot="scroll-area-viewport"]');
+	expect(panel?.textContent).toContain("Japan");
+	expect(panel?.textContent).toContain("reportedNote");
+	expect(panel?.querySelector("a")?.href).toBe(provider.reported_datacenters.source);
+});
+
+it("omits empty infrastructure and distinguishes no training from unknown retention", () => {
+	act(() => root.render(<ProviderInfrastructure provider={{ prompt_training_policy: "unknown" }} />));
+	expect(container.childElementCount).toBe(0);
+	act(() => root.render(<ProviderInfrastructure provider={{ prompt_training_policy: "no_train", default_data_regions: ["DE"] }} />));
+	expect(container.textContent).toContain("noTraining");
+	expect(container.textContent).toContain("Germany");
+	expect(container.textContent).toContain("unknown");
 });

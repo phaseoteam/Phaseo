@@ -8,6 +8,7 @@ import {
 	Video,
 	type LucideIcon,
 } from "lucide-react";
+import { ProviderLocations, trainingLabel } from "./ProviderInfrastructure";
 import { ProviderCardFooter } from "./ProviderTrust";
 import Link from "@/components/link";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
@@ -52,6 +53,7 @@ export default function APIProviderCard({ api_provider }: Props) {
 	const name = api_provider.api_provider_name;
 	const location = formatLocation(api_provider.country_code, api_provider.subdivision_code);
 	const isExternal = isExternalProvider(api_provider);
+	const training = trainingLabel(api_provider.prompt_training_policy);
 	const totalModels = Number(api_provider.total_models ?? 0);
 	const freeModels = Number(api_provider.free_models ?? 0);
 	const dailyTokens = Number(api_provider.total_daily_tokens ?? 0);
@@ -100,7 +102,10 @@ export default function APIProviderCard({ api_provider }: Props) {
 					</Link>
 					<div className="min-w-0 flex-1 space-y-0.5">
 						<Link href={href} prefetch={false} data-no-entity-card className="line-clamp-1 text-sm font-semibold leading-[1.1] text-foreground hover:underline underline-offset-4">{name}</Link>
-						{location && <div className="truncate text-xs text-muted-foreground">{location}</div>}
+						<div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+							{location && <span className="truncate">{location}</span>}
+							<ProviderLocations provider={api_provider} />
+						</div>
 					</div>
 					{api_provider.provider_status === "not_ready" ? (
 						<span className="text-xs text-muted-foreground">{t("comingSoon")}</span>
@@ -124,6 +129,8 @@ export default function APIProviderCard({ api_provider }: Props) {
 							<span className="font-medium tabular-nums">{freeModels.toLocaleString()}</span>
 						</span>
 					)}
+					{api_provider.zero_data_retention === true && <span title={t("zeroRetention")} className="rounded-md border px-2 py-1">{t("zdrLabel")}</span>}
+					{training && <span className="rounded-md border px-2 py-1 text-muted-foreground">{t(training)}</span>}
 				</div>
 				<div className="min-w-0 space-y-1">
 					{renderModalityRow(t("input"), inputModalities)}

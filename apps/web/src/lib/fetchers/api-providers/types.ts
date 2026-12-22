@@ -8,7 +8,16 @@ export type ProviderClaim = {
 	evidence: "provider";
 };
 
-export type APIProviderHeader = {
+export type ProviderInfrastructure = {
+	reported_datacenters?: { countries: string[]; source: string; checked_at: string } | null;
+	default_execution_regions?: string[];
+	default_data_regions?: string[];
+	prompt_training_policy?: string | null;
+	data_retention_days?: number | null;
+	zero_data_retention?: boolean | null;
+};
+
+export type APIProviderHeader = ProviderInfrastructure & {
 	coming_soon?: boolean;
 	formats?: string[];
 	claims?: ProviderClaim[];

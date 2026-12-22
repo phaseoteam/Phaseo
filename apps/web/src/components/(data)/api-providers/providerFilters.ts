@@ -60,6 +60,9 @@ export function matchesProviderPolicy(
 	provider: APIProviderCard,
 	filter: string,
 ): boolean {
+	if (filter.startsWith("reported:")) {
+		return provider.reported_datacenters?.countries.includes(filter.slice("reported:".length).toUpperCase()) ?? false;
+	}
 	if (filter.startsWith("claim:")) {
 		return provider.claims?.some(claim => filter === ["claim", claim.kind, claim.name].join(":")) ?? false;
 	}
@@ -74,7 +77,7 @@ export function matchesProviderPolicy(
 		case "terms":
 			return Boolean(provider.terms_of_service_url);
 		case "training:no_train":
-			return provider.prompt_training_policy === "no_train";
+			return provider.prompt_training_policy === "no_train" || provider.prompt_training_policy === "no_training";
 		case "training:may_train":
 			return provider.prompt_training_policy === "may_train";
 		case "training:opt_out_available":

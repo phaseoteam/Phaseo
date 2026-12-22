@@ -1,6 +1,6 @@
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
-import { publicClaims } from "@/routes/public/provider-trust";
+import { publicClaims, reportedDatacenters } from "@/routes/public/provider-trust";
 
 // Never follow arbitrary catalogue URLs from a Worker. A successful HEAD only
 // confirms reachability. A human must read the evidence to renew checked_at.
@@ -19,12 +19,16 @@ const sources = new Set([
 
 export async function reviewProviderEvidence(env: Env, now: number) {
 	const result = await getDataClient(env).from("v2_providers")
-		.select("provider_slug,claims:metadata->trust_claims").not("metadata->trust_claims", "is", null);
+		.select("provider_slug,claims:metadata->trust_claims,centers:metadata->openrouter_datacenters")
+		.or("metadata->trust_claims.not.is.null,metadata->openrouter_datacenters.not.is.null");
 	if (result.error) throw result.error;
 	const due = new Set<string>();
 	const checks = new Map<string, Promise<boolean>>();
 	const evaluations: Promise<void>[] = [];
 	for (const row of result.data ?? []) {
+		if (row.centers != null && (!reportedDatacenters(row.centers, now)
+			|| !reportedDatacenters(row.centers, now + 30 * 86400000))) due.add(row.provider_slug);
+		if (row.claims == null) continue;
 		const current = publicClaims(row.claims, now);
 		if (!Array.isArray(row.claims) || current.length !== row.claims.length
 			|| publicClaims(current, now + 30 * 86400000).length !== current.length) {

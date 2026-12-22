@@ -30,6 +30,16 @@ export function publicClaims(input: unknown, now = Date.now()) {
 	});
 }
 
+// Third-party catalogue evidence only. Never use these countries for routing or residency.
+export function reportedDatacenters(value: unknown, now = Date.now()) {
+	if (!value || typeof value !== "object") return null;
+	const { countries, source, checked_at } = value as Record<string, unknown>;
+	const checked = date(checked_at);
+	if (source !== "https://openrouter.ai/api/v1/providers" || checked == null || checked > now || now - checked >= 180 * 86400000) return null;
+	if (!Array.isArray(countries) || !countries.length || !countries.every(code => typeof code === "string" && /^[A-Z]{2}$/.test(code))) return null;
+	return { countries: [...new Set(countries)], source, checked_at };
+}
+
 export function profileLinks(metadata: Record<string, unknown>) {
 	return {
 		website: publicLink(metadata.website_url) ?? publicLink(metadata.link),
