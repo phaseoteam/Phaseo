@@ -416,7 +416,9 @@ function candidateFileIdAccount(candidate: ProviderCandidate, modelId: string): 
 		case "mistral-eu":
 			return { issuer: "mistral", account: "mistral" };
 		case "mistral-zdr":
-			return { issuer: "mistral", account: "mistral-zdr" };
+			// A provider pin cannot identify the credential that owns an uploaded file.
+			// Keep inline and URL inputs available, but never try an ID on another account.
+			return null;
 		default:
 			return null;
 	}

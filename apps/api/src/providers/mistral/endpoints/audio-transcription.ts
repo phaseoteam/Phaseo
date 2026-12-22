@@ -86,6 +86,7 @@ export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {
 	};
 
 	const unsupported: Array<[string, unknown]> = [
+		["file_id", args.providerId === "mistral-zdr" ? body.file_id : undefined],
 		["response_format", body.response_format],
 		["prompt", body.prompt],
 		["languages", body.languages],
@@ -99,7 +100,9 @@ export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {
 	if (invalid) {
 		return {
 			kind: "completed",
-			upstream: invalidParameterResponse(invalid[0], `${invalid[0]} is not supported by Mistral audio transcriptions.`),
+			upstream: invalidParameterResponse(invalid[0], invalid[0] === "file_id"
+				? "Mistral ZDR requires an audio upload or file_url because file ownership cannot be verified."
+				: `${invalid[0]} is not supported by Mistral audio transcriptions.`),
 			bill: pricedBill(undefined, args, null),
 			keySource: keyInfo.source,
 			byokKeyId: keyInfo.byokId,
