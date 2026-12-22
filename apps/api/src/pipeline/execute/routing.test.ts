@@ -1,3 +1,4 @@
+import { adapterFor } from "@providers/index";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routeProviders } from "./routing";
 import { isRecoveryProbeRequest } from "./health.config";
@@ -406,6 +407,18 @@ describe("routeProviders testing mode", () => {
 			(stage) => stage.stage === "residency_gate",
 		);
 		expect(residencyGate?.afterCount).toBe(1);
+	});
+
+	it("honours ZDR-first OCR order with registered Mistral adapters", async () => {
+		const order = ["mistral-zdr", "mistral"];
+		const providers = ["mistral", "mistral-zdr"].map((providerId) => ({
+			...candidate({ providerId, providerFamilyId: "mistral", zeroDataRetention: providerId === "mistral-zdr" }),
+			adapter: adapterFor(providerId, "ocr")!,
+		}));
+		const result = await routeProviders(providers, {
+			endpoint: "ocr", model: "mistral/ocr-3", workspaceId: "team_123", body: { provider: { order } },
+		});
+		expect(result.ranked.map((entry) => entry.candidate.providerId)).toEqual(order);
 	});
 
 	it.each(["audio.speech", "audio.transcription", "ocr"] as const)("routes %s across eligible accounts without requiring a ZDR opt-in", async (endpoint) => {
