@@ -307,7 +307,7 @@ const FILE_INPUT_PROVIDERS = new Set([
 	"anthropic", "anthropic-us", "anthropic-aws", "anthropic-aws-us",
 	"google-ai-studio", "google-vertex", "google-vertex-eu", "google-vertex-us", "amazon-bedrock",
 	"spacex-ai", "x-ai", "xai",
-	"mistral", "mistral-eu",
+	"mistral", "mistral-eu", "mistral-zdr",
 	"deepinfra", "ambient", "io-net", "morpheus", "nebius-token-factory",
 	"nebius-token-factory-eu-north-1", "nebius-token-factory-us-central-1",
 	"ovhcloud", "sail-research", "scaleway", "venice", "z-ai", "zai",
@@ -415,6 +415,10 @@ function candidateFileIdAccount(candidate: ProviderCandidate, modelId: string): 
 		case "mistral":
 		case "mistral-eu":
 			return { issuer: "mistral", account: "mistral" };
+		case "mistral-zdr":
+			// A provider pin cannot identify the credential that owns an uploaded file.
+			// Keep inline and URL inputs available, but never try an ID on another account.
+			return null;
 		default:
 			return null;
 	}

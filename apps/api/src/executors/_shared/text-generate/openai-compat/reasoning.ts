@@ -114,7 +114,7 @@ export function applyReasoningParams(args: {
 		return;
 	}
 
-	if (args.providerId === "mistral" || args.providerId === "mistral-eu") {
+	if (args.providerId === "mistral" || args.providerId === "mistral-eu" || args.providerId === "mistral-zdr") {
 		const effort = typeof reasoning.effort === "string"
 			? reasoning.effort
 			: reasoning.enabled === false

@@ -1078,9 +1078,9 @@ describe("assertSafeDiscoverySnapshot", () => {
 
 describe("resolveDiscoveryApiKey", () => {
 	it("prefers the provider's configured binding", () => {
-		setupRuntimeFromEnv({ MISTRAL_API_KEY: "primary", MISTRAL_AI_API_KEY: "alias" } as any);
+		setupRuntimeFromEnv({ MISTRAL_NON_ZDR_API_KEY: "primary", MISTRAL_AI_API_KEY: "alias" } as any);
 
-		expect(resolveDiscoveryApiKey({ providerId: "mistral", apiKeyEnv: ["MISTRAL_API_KEY"] })).toBe("primary");
+		expect(resolveDiscoveryApiKey({ providerId: "mistral", apiKeyEnv: ["MISTRAL_NON_ZDR_API_KEY"] })).toBe("primary");
 	});
 
 	it("falls back to the gateway's binding aliases so routable providers stay watched", () => {

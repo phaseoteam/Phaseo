@@ -71,7 +71,7 @@ describe("non-text adapter bridge", () => {
 		}
 	});
 
-	it("routes Mistral speech through its native adapter and returns decoded audio bytes", async () => {
+	it.each(["mistral", "mistral-zdr"])("routes %s speech through its native adapter and returns decoded audio bytes", async (providerId) => {
 		const audio = Buffer.from([9, 8, 7, 6]);
 		let sent: Record<string, unknown> | undefined;
 		const mock = installFetchMock([{
@@ -90,13 +90,13 @@ describe("non-text adapter bridge", () => {
 			},
 			requestId: "req_mistral_speech_1",
 			workspaceId: "team_test",
-			providerId: "mistral",
+			providerId,
 			endpoint: "audio.speech",
 			providerModelSlug: "voxtral-mini-tts-3-0",
 			byokMeta: [],
 			pricingCard: {
 				...PRICING_CARD,
-				provider: "mistral",
+				provider: providerId,
 				endpoint: "audio.speech",
 				rules: [{ ...PRICING_CARD.rules[0], meter: "input_characters", unit: "character", unit_size: 1000, price_per_unit: 0.016 }],
 			},
@@ -104,6 +104,7 @@ describe("non-text adapter bridge", () => {
 		} as any);
 		mock.restore();
 
+		expect(new Headers(mock.calls[0].headers).get("authorization")).toBe(providerId === "mistral-zdr" ? "Bearer test-zdr-key" : "Bearer test-mistral-key");
 		expect(sent).toMatchObject({ model: "voxtral-mini-tts-3-0", input: "hello", voice_id: "preset-voice", response_format: "flac", stream: false });
 		expect(result.kind).toBe("completed");
 		if (result.kind === "completed") {
@@ -182,7 +183,28 @@ describe("non-text adapter bridge", () => {
 		expect(capturedForm?.getAll("known_speaker_references[]")).toEqual(["data:audio/wav;base64,AQID"]);
 	});
 
-	it("routes Mistral transcription through its native IR bridge and preserves segments", async () => {
+	it("rejects an unowned transcription file ID before fetching from Mistral ZDR", async () => {
+		const mock = installFetchMock([]);
+		try {
+			const result = await executeNonTextAdapter({
+				ir: { type: "audio.transcription", model: "mistral/voxtral-mini-transcribe-3-1", fileId: "a128090d-f0c9-4873-bd84-e499777e7417" },
+				requestId: "req_zdr_file",
+				workspaceId: "team_test",
+				providerId: "mistral-zdr",
+				endpoint: "audio.transcription",
+				providerModelSlug: "voxtral-mini-transcribe-3-1",
+				byokMeta: [],
+				pricingCard: { ...PRICING_CARD, provider: "mistral-zdr", endpoint: "audio.transcription" },
+				meta: {},
+			} as any);
+			expect(result).toMatchObject({ kind: "completed", upstream: { status: 400 } });
+			expect(mock.calls).toHaveLength(0);
+		} finally {
+			mock.restore();
+		}
+	});
+
+	it.each(["mistral", "mistral-zdr"])("routes %s transcription through its native IR bridge and preserves segments", async (providerId) => {
 		let capturedForm: FormData | undefined;
 		const mock = installFetchMock([{
 			match: (url, init) => {
@@ -208,13 +230,13 @@ describe("non-text adapter bridge", () => {
 			},
 			requestId: "req_mistral_transcription_1",
 			workspaceId: "team_test",
-			providerId: "mistral",
+			providerId,
 			endpoint: "audio.transcription",
 			providerModelSlug: "voxtral-mini-2602",
 			byokMeta: [],
 			pricingCard: {
 				...PRICING_CARD,
-				provider: "mistral",
+				provider: providerId,
 				endpoint: "audio.transcription",
 				rules: [{ ...PRICING_CARD.rules[0], meter: "input_audio_minutes", unit: "minute", price_per_unit: 0.003 }],
 			},
@@ -222,6 +244,7 @@ describe("non-text adapter bridge", () => {
 		} as any);
 		mock.restore();
 
+		expect(new Headers(mock.calls[0].headers).get("authorization")).toBe(providerId === "mistral-zdr" ? "Bearer test-zdr-key" : "Bearer test-mistral-key");
 		expect(capturedForm?.get("file_url")).toBe("https://example.com/call.mp3");
 		expect(capturedForm?.get("diarize")).toBe("true");
 		expect(capturedForm?.getAll("context_bias")).toEqual(["Phaseo"]);

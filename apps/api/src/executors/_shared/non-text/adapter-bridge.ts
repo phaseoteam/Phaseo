@@ -701,7 +701,7 @@ async function executeProviderEndpoint(
 			if (providerId === "elevenlabs") {
 				return elevenLabsAudioSpeech.exec(providerArgs);
 			}
-			if (providerId === "mistral") {
+			if (providerId === "mistral" || providerId === "mistral-zdr") {
 				return mistralAudioSpeech.exec(providerArgs);
 			}
 			if (providerId === "xiaomi") {
@@ -728,7 +728,7 @@ async function executeProviderEndpoint(
 			if (isXAiProvider(providerId)) {
 				return xAiAudioTranscription.exec(providerArgs);
 			}
-			if (providerId === "mistral") {
+			if (providerId === "mistral" || providerId === "mistral-zdr") {
 				return mistralAudioTranscription.exec(providerArgs);
 			}
 			if (providerId === "elevenlabs") {

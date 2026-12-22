@@ -7,7 +7,7 @@ export async function withScopedPromptCacheKey(
 	args: Pick<ExecutorExecuteArgs, "workspaceId" | "providerId">,
 	keySource: "gateway" | "byok",
 ): Promise<IRChatRequest> {
-	if (!["openai", "openai-eu", "mistral"].includes(args.providerId)) return ir;
+	if (!["openai", "openai-eu", "mistral", "mistral-eu", "mistral-zdr"].includes(args.providerId)) return ir;
 	if (!args.workspaceId) return ir;
 	// Customer-owned credentials already provide the upstream account boundary.
 	if (keySource === "byok" && typeof ir.promptCacheKey === "string") return ir;

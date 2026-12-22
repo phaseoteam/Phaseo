@@ -9,6 +9,9 @@ import { getBindings } from "@/runtime/env";
 import { MISTRAL_API_KEY_ENVS } from "@providers/mistral/config";
 
 export const MISTRAL_REALTIME_PROVIDER = "mistral";
+export function isMistralRealtimeProvider(provider: unknown): provider is "mistral" | "mistral-zdr" {
+	return provider === MISTRAL_REALTIME_PROVIDER || provider === "mistral-zdr";
+}
 // Mistral only accepts pcm_s16le; session.created reports 16 kHz (recorded 2026-10-27).
 export const MISTRAL_REALTIME_INPUT_SAMPLE_RATE = 16_000;
 // Mistral documents no session limit; this is the gateway's cap.
@@ -43,8 +46,9 @@ export function isMistralRealtimeModel(model: string | null | undefined): boolea
 	return /^(mistral|mistralai)\/voxtral-[a-z0-9-]*realtime/i.test(String(model ?? "").trim());
 }
 
-export function resolveMistralRealtimeKey(): string {
-	const bindings = getBindings() as Record<string, unknown>;
+export function resolveMistralRealtimeKey(provider: "mistral" | "mistral-zdr"): string {
+	const bindings = getBindings();
+	if (provider === "mistral-zdr") return bindings.MISTRAL_ZDR_API_KEY?.trim() ?? "";
 	for (const name of MISTRAL_API_KEY_ENVS) {
 		const value = String(bindings[name] ?? "").trim();
 		if (value) return value;
@@ -52,9 +56,9 @@ export function resolveMistralRealtimeKey(): string {
 	return "";
 }
 
-export function mistralRealtimeUrl(providerModel: string): string {
+export function mistralRealtimeUrl(providerModel: string, provider: "mistral" | "mistral-zdr" = "mistral"): string {
 	const bindings = getBindings() as Record<string, unknown>;
-	const base = String(bindings.MISTRAL_BASE_URL || "https://api.mistral.ai").replace(/\/+$/, "").replace(/\/v1$/, "");
+	const base = String((provider === "mistral" && bindings.MISTRAL_BASE_URL) || "https://api.mistral.ai").replace(/\/+$/, "").replace(/\/v1$/, "");
 	return `${base.replace(/^http/, "ws")}/v1/audio/transcriptions/realtime?model=${encodeURIComponent(providerModel)}`;
 }
 

@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = "Stop"
 $config = "wrangler.toml"
 $worker = "phaseo-gateway"
-# Provider keys are not listed here: they reach the Worker in GATEWAY_PROVIDER_KEYS (and _2, _3),
+# Most provider keys reach the Worker in GATEWAY_PROVIDER_KEYS (and _2, _3),
 # built from Infisical /provider-keys by scripts/build-provider-key-bundle.mjs. Listing a key here
 # would upload it as a secret of its own, which costs one of the Worker's 200 bindings.
 $globalSecretNames = @(
@@ -17,6 +17,8 @@ $globalSecretNames = @(
     "CLOUDFLARE_ACCOUNT_ID"
 )
 $optionalGlobalSecretNames = @("PHALA_BASE_URL", "PRIMALABS_BASE_URL", "GATEWAY_PROVIDER_KEYS", "GATEWAY_PROVIDER_KEYS_2", "GATEWAY_PROVIDER_KEYS_3", "LG_EXAONE_PLATFORM", "LG_EXAONE_BASE_URL")
+# Keep Mistral accounts separate without displacing keys from the full global bundle.
+$optionalGlobalSecretNames += @("MISTRAL_NON_ZDR_API_KEY", "MISTRAL_ZDR_API_KEY")
 $temporarySecretsFile = $null
 $deployApiToken = [Environment]::GetEnvironmentVariable("CLOUDFLARE_DEPLOY_API_TOKEN")
 $deployAccountId = [Environment]::GetEnvironmentVariable("CLOUDFLARE_DEPLOY_ACCOUNT_ID")

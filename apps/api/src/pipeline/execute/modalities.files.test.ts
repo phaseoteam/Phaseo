@@ -110,6 +110,16 @@ describe("file and document routing", () => {
 		expect(ids(filtered)).toEqual(["openai", "openai-eu", "azure"]);
 	});
 
+	it.each(["managed", "priority", "fallback"])("rejects unowned file IDs on a pinned Mistral ZDR route (%s)", (mode) => {
+		const keys = mode === "managed" ? [] : [{ id: "key_1", routingMode: mode }];
+		const routes = [candidate("mistral-zdr", ["text", "image"], null, keys)];
+		const request = userRequest("mistral/mistral-5-nano", [
+			{ type: "file", source: "id", data: "a128090d-f0c9-4873-bd84-e499777e7417" },
+		]);
+		expect(filterCandidatesByModalities(routes, request)).toEqual([]);
+		expect(filterCandidatesByModalities(routes, userRequest(request.model, [pdf]))).toEqual(routes);
+	});
+
 	it("tells Anthropic and xAI file ids apart by their documented formats", () => {
 		const routes = [
 			candidate("openai", ["text", "image"]),

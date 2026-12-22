@@ -95,17 +95,21 @@ export const AIMOCK_IMAGE_PROVIDERS = AIMOCK_OPENAI_V1_PROVIDERS.filter((provide
     providerId !== "google-ai-studio" &&
 	providerId !== "minimax");
 
+// Both Mistral accounts use native audio contracts covered by adapter-bridge.test.ts.
+const nativeMistralAudio = new Set(["mistral", "mistral-zdr"]);
+
 export const AIMOCK_SPEECH_PROVIDERS = AIMOCK_OPENAI_V1_PROVIDERS.filter((providerId) =>
     supportsCapability(providerId, "audio.speech") &&
     providerId !== "google-ai-studio" &&
     providerId !== "xiaomi" &&
-	providerId !== "mistral" &&
+	!nativeMistralAudio.has(providerId) &&
 	providerId !== "minimax");
 
 export const AIMOCK_TRANSCRIPTION_PROVIDERS = AIMOCK_OPENAI_V1_PROVIDERS.filter((providerId) =>
     supportsCapability(providerId, "audio.transcription") &&
     providerId !== "google-ai-studio" &&
-	!new Set(["mistral", "scaleway", "spacex-ai"]).has(providerId));
+	!nativeMistralAudio.has(providerId) &&
+	!new Set(["scaleway", "spacex-ai"]).has(providerId));
 
 export const AIMOCK_MODERATION_PROVIDERS = AIMOCK_OPENAI_V1_PROVIDERS.filter((providerId) =>
     supportsCapability(providerId, "moderations") && providerId !== "ovhcloud");

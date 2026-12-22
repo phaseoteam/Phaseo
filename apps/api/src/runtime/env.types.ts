@@ -269,7 +269,8 @@ export type GatewayBindings = {
     MINIMAX_BASE_URL?: string;
     LTX_API_KEY?: string;
     LTX_BASE_URL?: string;
-    MISTRAL_API_KEY?: string;
+    MISTRAL_NON_ZDR_API_KEY?: string;
+    MISTRAL_ZDR_API_KEY?: string;
     MISTRAL_AI_API_KEY?: string;
     MISTRAL_BASE_URL?: string;
     MISTRAL_EU_BASE_URL?: string;

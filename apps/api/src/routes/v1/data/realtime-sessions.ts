@@ -389,8 +389,8 @@ function providerFromModel(model: string): string | null {
 	if (prefix === "xai" || prefix === "x-ai") return "spacex-ai";
 	if (prefix === "google") return "google-ai-studio";
 	if (prefix === "eleven-labs") return "elevenlabs";
-	if (prefix === "mistralai") return "mistral";
-	return ["meta", "openai", "spacex-ai", "google-ai-studio", "elevenlabs", "mistral"].includes(prefix) ? prefix : null;
+	// Mistral model IDs are shared by the logged and ZDR offers. Let policy select the eligible route.
+	return ["meta", "openai", "spacex-ai", "google-ai-studio", "elevenlabs"].includes(prefix) ? prefix : null;
 }
 
 export async function authorizeRealtimeSource(args: {

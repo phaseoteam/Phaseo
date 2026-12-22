@@ -105,6 +105,7 @@ export function setupTestRuntime() {
         ZAI_API_KEY: "test-zai-key",
         ZAI_BASE_URL: "https://api.zai.example",
         MISTRAL_AI_API_KEY: "test-mistral-key",
+        MISTRAL_ZDR_API_KEY: "test-zdr-key",
         MISTRAL_BASE_URL: "https://api.mistral.example",
         ELEVENLABS_API_KEY: "test-elevenlabs-key",
         ELEVENLABS_BASE_URL: "https://api.elevenlabs.example",

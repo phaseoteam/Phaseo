@@ -25,6 +25,7 @@ import {
 import {
 	MISTRAL_REALTIME_MAX_DURATION_SECONDS,
 	MISTRAL_REALTIME_PROVIDER,
+	isMistralRealtimeProvider,
 	isMistralRealtimeModel,
 	mistralCanonicalModel,
 	mistralProviderModel,
@@ -86,11 +87,11 @@ const GOOGLE_LIVE_CONSTRAINED_URL =
 // "elevenlabs-scribe" is internal: Scribe Live sessions are provider "elevenlabs" in the
 // catalogue and on the session row, but use a different protocol and billing from the
 // Eleven Realtime voice models. realtimeCatalogueProvider maps it back.
-export type RealtimeProvider = "meta" | "openai" | "x-ai" | "spacex-ai" | "google-ai-studio" | "elevenlabs" | "elevenlabs-scribe" | "mistral";
+export type RealtimeProvider = "meta" | "openai" | "x-ai" | "spacex-ai" | "google-ai-studio" | "elevenlabs" | "elevenlabs-scribe" | "mistral" | "mistral-zdr";
 
 /** Streaming transcription: no voice, no instructions, billed on the audio the relay forwards. */
 export function isRealtimeTranscriptionProvider(provider: string | null | undefined): boolean {
-	return provider === MISTRAL_REALTIME_PROVIDER || provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER;
+	return isMistralRealtimeProvider(provider) || provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER;
 }
 
 /** The catalogue provider id (routes, prices, workspace policy, session rows). */
@@ -153,7 +154,7 @@ export function realtimeMaxDurationSeconds(provider: RealtimeProvider, model?: s
 	if (provider === "google-ai-studio") return GOOGLE_REALTIME_MAX_DURATION_SECONDS;
 	if (provider === "x-ai" || provider === "spacex-ai") return XAI_REALTIME_MAX_DURATION_SECONDS;
 	if (provider === ELEVENLABS_PROVIDER) return ELEVENLABS_REALTIME_MAX_DURATION_SECONDS;
-	if (provider === MISTRAL_REALTIME_PROVIDER) return MISTRAL_REALTIME_MAX_DURATION_SECONDS;
+	if (isMistralRealtimeProvider(provider)) return MISTRAL_REALTIME_MAX_DURATION_SECONDS;
 	if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) return ELEVENLABS_SCRIBE_MAX_DURATION_SECONDS;
 	if (model && isLiveModel(model)) return LIVE_MAX_DURATION_SECONDS;
 	return OPENAI_REALTIME_MAX_DURATION_SECONDS;
@@ -383,7 +384,8 @@ export function providerFromModel(model: string, explicitProvider?: string | nul
 	if (provider === ELEVENLABS_PROVIDER || provider === "eleven-labs" || provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) {
 		return isElevenLabsScribeRealtimeModel(model) ? ELEVENLABS_SCRIBE_REALTIME_PROVIDER : ELEVENLABS_PROVIDER;
 	}
-	if (provider === MISTRAL_REALTIME_PROVIDER || provider === "mistralai") return MISTRAL_REALTIME_PROVIDER;
+	if (isMistralRealtimeProvider(provider)) return provider;
+	if (provider === "mistralai") return MISTRAL_REALTIME_PROVIDER;
 	const normalized = model.trim().toLowerCase();
 	if (normalized.startsWith("openai/")) return "openai";
 	if (/^(x-ai|xai|spacex-ai)\//.test(normalized)) return "spacex-ai";
@@ -399,7 +401,7 @@ export function canonicalModel(provider: RealtimeProvider, model: string): strin
 	const trimmed = model.trim();
 	if (provider === ELEVENLABS_PROVIDER) return elevenLabsCanonicalModel(trimmed);
 	if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) return elevenLabsScribeCanonicalModel(trimmed);
-	if (provider === MISTRAL_REALTIME_PROVIDER) return mistralCanonicalModel(trimmed);
+	if (isMistralRealtimeProvider(provider)) return mistralCanonicalModel(trimmed);
 	if (!trimmed.includes("/")) {
 		if (provider === "meta") return `meta/${trimmed}`;
 		if (provider === "openai") return `openai/${trimmed}`;
@@ -414,7 +416,7 @@ function providerModel(provider: RealtimeProvider, model: string): string {
 	const canonical = canonicalModel(provider, model);
 	if (provider === ELEVENLABS_PROVIDER) return elevenLabsProviderModel(canonical);
 	if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) return elevenLabsScribeProviderModel(canonical);
-	if (provider === MISTRAL_REALTIME_PROVIDER) return mistralProviderModel(canonical);
+	if (isMistralRealtimeProvider(provider)) return mistralProviderModel(canonical);
 	if (provider === "meta") return canonical.slice("meta/".length);
 	if (provider === "openai") return canonical.replace(/^openai\//, "");
 	if (provider === "x-ai" || provider === "spacex-ai") return canonical.replace(/^spacex-ai\//, "");

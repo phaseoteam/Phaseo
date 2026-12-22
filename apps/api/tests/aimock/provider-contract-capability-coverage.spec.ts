@@ -29,6 +29,7 @@ const inheritedContractByProvider: Record<string, string> = {
     modelscope: "openai",
     reflection: "openai", // Chat wire contract; Reflection-specific controls have executor tests.
     "mistral-eu": "mistral",
+    "mistral-zdr": "mistral",
     "google-vertex-us": "google-vertex",
     "io-net": "openai",
     streamlake: "openai",

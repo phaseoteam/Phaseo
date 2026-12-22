@@ -5,7 +5,7 @@ import { withScopedPromptCacheKey } from "./prompt-cache";
 const request: IRChatRequest = { model: "test", messages: [], stream: false };
 
 describe("scoped prompt cache keys", () => {
-	it.each(["openai", "openai-eu", "mistral"])("supplies a stable opaque default for %s", async (providerId) => {
+	it.each(["openai", "openai-eu", "mistral", "mistral-eu", "mistral-zdr"])("supplies a stable opaque default for %s", async (providerId) => {
 		const args = { workspaceId: "workspace-private", providerId };
 		const first = await withScopedPromptCacheKey(request, args, "gateway");
 		const second = await withScopedPromptCacheKey({ ...request, messages: [{ role: "user", content: [{ type: "text", text: "new turn" }] }] }, args, "gateway");
@@ -15,17 +15,17 @@ describe("scoped prompt cache keys", () => {
 		expect(request.promptCacheKey).toBeUndefined();
 	});
 
-	it("isolates identical caller keys across workspaces sharing gateway credentials", async () => {
+	it.each(["mistral", "mistral-eu", "mistral-zdr"])("isolates caller keys across workspaces on %s", async (providerId) => {
 		const ir = { ...request, promptCacheKey: "session-1" };
-		const first = await withScopedPromptCacheKey(ir, { workspaceId: "a", providerId: "mistral" }, "gateway");
-		const second = await withScopedPromptCacheKey(ir, { workspaceId: "b", providerId: "mistral" }, "gateway");
+		const first = await withScopedPromptCacheKey(ir, { workspaceId: "a", providerId }, "gateway");
+		const second = await withScopedPromptCacheKey(ir, { workspaceId: "b", providerId }, "gateway");
 		expect(first.promptCacheKey).not.toBe(second.promptCacheKey);
 		expect(first.promptCacheKey).not.toContain("session-1");
 	});
 
-	it("preserves customer-managed explicit keys", async () => {
+	it.each(["mistral", "mistral-eu", "mistral-zdr"])("preserves customer-managed explicit keys on %s", async (providerId) => {
 		const ir = { ...request, promptCacheKey: "customer-session" };
-		expect(await withScopedPromptCacheKey(ir, { workspaceId: "a", providerId: "mistral" }, "byok")).toBe(ir);
+		expect(await withScopedPromptCacheKey(ir, { workspaceId: "a", providerId }, "byok")).toBe(ir);
 	});
 
 	it("isolates default BYOK routing keys across workspaces", async () => {

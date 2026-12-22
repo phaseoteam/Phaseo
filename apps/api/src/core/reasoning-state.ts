@@ -223,6 +223,7 @@ export function reasoningFormatForRoute(
 			return GOOGLE_REASONING_FORMAT;
 		case "mistral":
 		case "mistral-eu":
+		case "mistral-zdr":
 			return MISTRAL_REASONING_FORMAT;
 		case "subquadratic":
 			return SUBQUADRATIC_REASONING_FORMAT;
