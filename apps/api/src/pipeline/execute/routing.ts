@@ -1005,7 +1005,10 @@ export async function routeProviders(
     const requiredExecutionRegion = routingHints.requiredExecutionRegion;
     const requiredDataRegion = routingHints.requiredDataRegion;
     const requireZeroDataRetention = routingHints.requireZeroDataRetention;
-    const admitZdrOffers = requireZeroDataRetention === true || ctx.workspaceZdrOnly === true;
+    const zdrRequired = requireZeroDataRetention === true || ctx.workspaceZdrOnly === true;
+    // Speech and batch transcription can use either account. Only a ZDR policy
+    // should displace an otherwise eligible standard sibling.
+    const admitZdrOffers = zdrRequired || ctx.endpoint === "audio.speech" || ctx.endpoint === "audio.transcription";
     const requireTrustedExecution = routingHints.requireTrustedExecution;
     const preferredMinThroughputValue = routingHints.preferredMinThroughput;
     const preferredMaxLatencyValue = routingHints.preferredMaxLatency;
@@ -1266,7 +1269,7 @@ export async function routeProviders(
 		if (requireTrustedExecution === true && candidate.trustedExecution === true) return true;
 		if (isZdrSpecializedOffer(candidate)) return admitZdrOffers;
 		if (
-			admitZdrOffers &&
+			zdrRequired &&
 			candidate.dataPolicyVariant !== "zdr" &&
 			hasZdrSpecializedSibling(beforeOfferScopeGate, candidate)
 		) {
@@ -1290,7 +1293,7 @@ export async function routeProviders(
 			return "zdr_offer_requires_zdr_request";
 		}
 		if (
-			admitZdrOffers &&
+			zdrRequired &&
 			candidate.dataPolicyVariant !== "zdr" &&
 			hasZdrSpecializedSibling(beforeOfferScopeGate, candidate)
 		) {
