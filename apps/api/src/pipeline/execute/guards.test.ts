@@ -629,6 +629,20 @@ describe("guardAllFailed", () => {
 		expect(String(payload.description)).not.toContain("failure_sample");
 	});
 
+	it("returns a client error when no transcription route can use the uploaded file ID", async () => {
+		const result = await guardAllFailed({
+			model: "mistral/voxtral", endpoint: "audio.transcription", requestId: "req_file", attemptErrors: [],
+			routingDiagnostics: { filterStages: [{
+				stage: "capability_status_gate", beforeCount: 1, afterCount: 0,
+				droppedProviders: [{ providerId: "mistral-zdr", reason: "file_id_not_supported" }],
+			}] },
+		} as any, makeTiming());
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.response.status).toBe(400);
+		expect(await result.response.json()).toMatchObject({ error: "unsupported_parameter", param: "file_id" });
+	});
+
 	it("returns a 403 when geographic availability removes every route", async () => {
 		const ctx: any = {
 			model: "openai/gpt-4.1-mini",

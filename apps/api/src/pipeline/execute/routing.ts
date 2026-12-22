@@ -1243,8 +1243,12 @@ export async function routeProviders(
         return "model_routing_status_" + routingStatus;
     });
 
+    // Stored Mistral files are account-bound. The ZDR adapter cannot verify their owner.
+    const rejectsFileId = (candidate: ProviderCandidate) =>
+        ctx.endpoint === "audio.transcription" && Boolean(ctx.body?.file_id) && candidate.providerId === "mistral-zdr";
     const beforeCapabilityStatusGate = poolCandidates;
 	poolCandidates = filterStable(poolCandidates, (candidate) => {
+        if (rejectsFileId(candidate)) return false;
         const capabilityStatus = normalizeCapabilityStatus(candidate.capabilityStatus);
         if (capabilityStatus === "disabled") return false;
         if (capabilityStatus === "coming_soon") return false;
@@ -1252,6 +1256,7 @@ export async function routeProviders(
         return true;
     });
     pushStage("capability_status_gate", beforeCapabilityStatusGate, poolCandidates, (candidate) => {
+        if (rejectsFileId(candidate)) return "file_id_not_supported";
         const capabilityStatus = normalizeCapabilityStatus(candidate.capabilityStatus);
         if (capabilityStatus === "disabled") return "capability_status_disabled";
         if (capabilityStatus === "coming_soon") return "capability_status_coming_soon";
@@ -1259,7 +1264,32 @@ export async function routeProviders(
         return "capability_status_" + capabilityStatus;
     });
 
+    const availability = (candidate: ProviderCandidate) =>
+        routeMeetsAvailabilityPolicy(candidate.availabilityPolicy, ctx.requestCountry, ctx.requestRegionCode);
+    const residency = (candidate: ProviderCandidate) =>
+        providerMeetsResidencyRequirement(
+            {
+                residencyMode: candidate.residencyMode ?? null,
+                executionRegions: candidate.executionRegions ?? null,
+                dataRegions: candidate.dataRegions ?? null,
+                zeroDataRetention: candidate.zeroDataRetention ?? null,
+                trustedExecution: candidate.trustedExecution ?? null,
+                residencyNotes: null,
+                residencySourceUrl: null,
+            },
+            {
+                requiredExecutionRegion,
+                requiredDataRegion,
+                requireZeroDataRetention,
+                requireTrustedExecution,
+            },
+        );
+
     const beforeOfferScopeGate = poolCandidates;
+    // Only a sibling that can serve this request may displace another account.
+    const eligibleZdrOffers = zdrRequired ? poolCandidates.filter((candidate) =>
+        isZdrSpecializedOffer(candidate) && availability(candidate).ok && residency(candidate).ok,
+    ) : [];
 	poolCandidates = filterStable(poolCandidates, (candidate) => {
         if (testingMode) return true;
         const offerScope = normalizeOfferScope(candidate.offerScope);
@@ -1271,7 +1301,7 @@ export async function routeProviders(
 		if (
 			zdrRequired &&
 			candidate.dataPolicyVariant !== "zdr" &&
-			hasZdrSpecializedSibling(beforeOfferScopeGate, candidate)
+			hasZdrSpecializedSibling(eligibleZdrOffers, candidate)
 		) {
 			return false;
 		}
@@ -1295,7 +1325,7 @@ export async function routeProviders(
 		if (
 			zdrRequired &&
 			candidate.dataPolicyVariant !== "zdr" &&
-			hasZdrSpecializedSibling(beforeOfferScopeGate, candidate)
+			hasZdrSpecializedSibling(eligibleZdrOffers, candidate)
 		) {
 			return "standard_offer_replaced_by_zdr_specialized_offer";
 		}
@@ -1316,65 +1346,14 @@ export async function routeProviders(
     });
 
     const beforeGeographicAvailabilityGate = poolCandidates;
-	poolCandidates = filterStable(poolCandidates, (candidate) =>
-		routeMeetsAvailabilityPolicy(
-			candidate.availabilityPolicy,
-			ctx.requestCountry,
-			ctx.requestRegionCode,
-		).ok,
-	);
-    pushStage(
-		"geographic_availability_gate",
-		beforeGeographicAvailabilityGate,
-		poolCandidates,
-		(candidate) => routeMeetsAvailabilityPolicy(
-			candidate.availabilityPolicy,
-			ctx.requestCountry,
-			ctx.requestRegionCode,
-		).reason ?? "geographic_availability_requirement_failed",
-	);
+    poolCandidates = filterStable(poolCandidates, (candidate) => availability(candidate).ok);
+    pushStage("geographic_availability_gate", beforeGeographicAvailabilityGate, poolCandidates,
+        (candidate) => availability(candidate).reason ?? "geographic_availability_requirement_failed");
 
     const beforeResidencyGate = poolCandidates;
-	poolCandidates = filterStable(poolCandidates, (candidate) => {
-        const result = providerMeetsResidencyRequirement(
-            {
-                residencyMode: candidate.residencyMode ?? null,
-                executionRegions: candidate.executionRegions ?? null,
-                dataRegions: candidate.dataRegions ?? null,
-                zeroDataRetention: candidate.zeroDataRetention ?? null,
-                trustedExecution: candidate.trustedExecution ?? null,
-                residencyNotes: null,
-                residencySourceUrl: null,
-            },
-            {
-                requiredExecutionRegion,
-                requiredDataRegion,
-                requireZeroDataRetention,
-                requireTrustedExecution,
-            },
-        );
-        return result.ok;
-    });
-    pushStage("residency_gate", beforeResidencyGate, poolCandidates, (candidate) => {
-        const result = providerMeetsResidencyRequirement(
-            {
-                residencyMode: candidate.residencyMode ?? null,
-                executionRegions: candidate.executionRegions ?? null,
-                dataRegions: candidate.dataRegions ?? null,
-                zeroDataRetention: candidate.zeroDataRetention ?? null,
-                trustedExecution: candidate.trustedExecution ?? null,
-                residencyNotes: null,
-                residencySourceUrl: null,
-            },
-            {
-                requiredExecutionRegion,
-                requiredDataRegion,
-                requireZeroDataRetention,
-                requireTrustedExecution,
-            },
-        );
-        return result.reason ?? "residency_requirement_failed";
-    });
+    poolCandidates = filterStable(poolCandidates, (candidate) => residency(candidate).ok);
+    pushStage("residency_gate", beforeResidencyGate, poolCandidates,
+        (candidate) => residency(candidate).reason ?? "residency_requirement_failed");
 
     if (maxPrice) {
         const beforePricingCapGate = poolCandidates;

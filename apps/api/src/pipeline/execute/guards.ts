@@ -530,6 +530,21 @@ export async function guardAllFailed(
 		if (retryAfter != null) response.headers.set("Retry-After", String(retryAfter));
 		return { ok: false, response };
 	}
+    if (attemptErrors.length === 0 && ctx.endpoint === "audio.transcription" &&
+        routingDiagnostics?.filterStages?.some((stage: any) =>
+            stage.stage === "capability_status_gate" && stage.afterCount === 0 &&
+            stage.droppedProviders?.some((entry: any) => entry.reason === "file_id_not_supported"))) {
+        captureTimingSnapshot(ctx, timing);
+        return {
+            ok: false,
+            response: json({
+                error: "unsupported_parameter",
+                param: "file_id",
+                message: "No eligible transcription route accepts this file ID. Send an audio upload or file_url.",
+                request_id: ctx.requestId,
+            }, 400),
+        };
+    }
     if (geographicAvailabilityStage) {
         captureTimingSnapshot(ctx, timing);
         if (isStealthRequest(ctx)) {
