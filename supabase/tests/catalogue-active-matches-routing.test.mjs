@@ -59,6 +59,32 @@ try {
       select provider_model_id, 'text.generate', 'active' from public.v2_model_provider_routes;
   `);
 
+  await db.exec(`
+    update public.v2_models set input_modalities = '{text,image,video}', output_modalities = '{text}';
+    update public.v2_models set output_modalities = '{text,audio}' where model_slug = 'lab/mixed';
+    update public.v2_model_provider_routes set input_modalities = '{text}', output_modalities = '{text}'
+      where provider_model_id = 'live:mixed';
+    create schema private;
+    create table private.public_models_page_snapshot (valid_until timestamptz);
+    insert into private.public_models_page_snapshot values (now() + interval '1 day');
+  `);
+  await db.exec(await read('../migrations/20261222111500_coming_soon_model_modalities.sql'));
+  const snapshot = await db.query('select valid_until <= now() as expired from private.public_models_page_snapshot');
+  assert.equal(snapshot.rows[0].expired, true);
+  const { rows: cards } = await db.query(
+    'select payload from public.get_v2_public_models_page_rows_without_stealth_redaction(null, null) payload'
+  );
+  const card = id => cards.find(({ payload }) => payload.model_id === id).payload;
+  const preview = card('lab/external-coming');
+  assert.deepEqual(preview.gateway_input_modalities, ['text', 'image', 'video']);
+  assert.deepEqual(preview.gateway_output_modalities, ['text']);
+  assert.equal(preview.gateway_status, 'coming_soon');
+  assert.equal(preview.gateway_active_provider_count, 0);
+  assert.deepEqual(preview.gateway_endpoints, []);
+  assert.deepEqual(card('lab/mixed').gateway_input_modalities, ['text']);
+
+  assert.deepEqual(card('lab/mixed').gateway_output_modalities, ['text']);
+
   const rows = await page();
   // A routable provider stays active; the external one beside it is dropped.
   assert.deepEqual(summary(rows['lab/mixed']), {
