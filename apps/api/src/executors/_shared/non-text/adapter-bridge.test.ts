@@ -71,6 +71,25 @@ describe("non-text adapter bridge", () => {
 		}
 	});
 
+	it.each(["mistral", "mistral-zdr"])("routes %s OCR with the matching account key", async (providerId) => {
+		const mock = installFetchMock([{
+			match: (url) => url.endsWith("/v1/ocr"),
+			response: jsonResponse({ pages: [{ markdown: "Hello" }], usage_info: { pages_processed: 1 } }),
+		}]);
+		try {
+			const result = await executeNonTextAdapter({
+				ir: { model: "mistral/ocr-3", image: "AQIDBA==" },
+				requestId: "req_ocr", workspaceId: "team_test", providerId, endpoint: "ocr",
+				providerModelSlug: "mistral-ocr-2512", byokMeta: [], meta: {},
+				pricingCard: { ...PRICING_CARD, provider: providerId, endpoint: "ocr" },
+			} as any);
+			expect(result).toMatchObject({ kind: "completed", ir: { text: "Hello" } });
+			expect(new Headers(mock.calls[0].headers).get("authorization")).toBe(providerId === "mistral-zdr" ? "Bearer test-zdr-key" : "Bearer test-mistral-key");
+		} finally {
+			mock.restore();
+		}
+	});
+
 	it.each(["mistral", "mistral-zdr"])("routes %s speech through its native adapter and returns decoded audio bytes", async (providerId) => {
 		const audio = Buffer.from([9, 8, 7, 6]);
 		let sent: Record<string, unknown> | undefined;

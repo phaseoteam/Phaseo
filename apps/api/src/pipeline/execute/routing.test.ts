@@ -1,3 +1,4 @@
+import { adapterFor } from "@providers/index";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routeProviders } from "./routing";
 import { isRecoveryProbeRequest } from "./health.config";
@@ -408,7 +409,19 @@ describe("routeProviders testing mode", () => {
 		expect(residencyGate?.afterCount).toBe(1);
 	});
 
-	it.each(["audio.speech", "audio.transcription"] as const)("routes %s across eligible accounts without requiring a ZDR opt-in", async (endpoint) => {
+	it("honours ZDR-first OCR order with registered Mistral adapters", async () => {
+		const order = ["mistral-zdr", "mistral"];
+		const providers = ["mistral", "mistral-zdr"].map((providerId) => ({
+			...candidate({ providerId, providerFamilyId: "mistral", zeroDataRetention: providerId === "mistral-zdr" }),
+			adapter: adapterFor(providerId, "ocr")!,
+		}));
+		const result = await routeProviders(providers, {
+			endpoint: "ocr", model: "mistral/ocr-3", workspaceId: "team_123", body: { provider: { order } },
+		});
+		expect(result.ranked.map((entry) => entry.candidate.providerId)).toEqual(order);
+	});
+
+	it.each(["audio.speech", "audio.transcription", "ocr"] as const)("routes %s across eligible accounts without requiring a ZDR opt-in", async (endpoint) => {
 		const standard = candidate({ providerId: "mistral", providerFamilyId: "mistral", offerScope: "global", dataPolicyVariant: "standard", zeroDataRetention: false });
 		const zdr = candidate({ providerId: "mistral-zdr", providerFamilyId: "mistral", offerScope: "specialized", offerLabel: "ZDR", dataPolicyVariant: "zdr", zeroDataRetention: true });
 		const ctx = { endpoint, model: "mistral/voxtral", workspaceId: "team_123", testingMode: false };
@@ -448,14 +461,17 @@ describe("routeProviders testing mode", () => {
 		expect(blocked.ranked).toEqual([]);
 	});
 
-	it("excludes Mistral ZDR before ranking a transcription file ID, even without fallback", async () => {
+	it.each(["audio.transcription", "ocr"] as const)("excludes Mistral ZDR for %s file IDs even without fallback", async (endpoint) => {
 		const providers = [
 			candidate({ providerId: "mistral", providerFamilyId: "mistral", offerScope: "global", zeroDataRetention: false }),
 			candidate({ providerId: "mistral-zdr", providerFamilyId: "mistral", offerScope: "specialized", dataPolicyVariant: "zdr", zeroDataRetention: true }),
 		];
 		const ctx = {
-			endpoint: "audio.transcription" as const, model: "mistral/voxtral", workspaceId: "team_123",
-			body: { file_id: "upload", provider: { allow_fallbacks: false } },
+			endpoint, model: endpoint === "ocr" ? "mistral/ocr-3" : "mistral/voxtral", workspaceId: "team_123",
+			body: {
+				...(endpoint === "ocr" ? { document: { type: "file", file_id: "upload" } } : { file_id: "upload" }),
+				provider: { allow_fallbacks: false },
+			},
 		};
 		const result = await routeProviders(providers, ctx);
 		expect(result.ranked.map((entry) => entry.candidate.providerId)).toEqual(["mistral"]);
