@@ -408,7 +408,62 @@ describe("routeProviders testing mode", () => {
 		expect(residencyGate?.afterCount).toBe(1);
 	});
 
-	it("uses a distinct ZDR provider variant only when ZDR is required", async () => {
+	it.each(["audio.speech", "audio.transcription"] as const)("routes %s across eligible accounts without requiring a ZDR opt-in", async (endpoint) => {
+		const standard = candidate({ providerId: "mistral", providerFamilyId: "mistral", offerScope: "global", dataPolicyVariant: "standard", zeroDataRetention: false });
+		const zdr = candidate({ providerId: "mistral-zdr", providerFamilyId: "mistral", offerScope: "specialized", offerLabel: "ZDR", dataPolicyVariant: "zdr", zeroDataRetention: true });
+		const ctx = { endpoint, model: "mistral/voxtral", workspaceId: "team_123", testingMode: false };
+		const providers = [standard, zdr];
+		const normal = await routeProviders(providers, ctx);
+		expect(normal.ranked.map((entry) => entry.candidate.providerId).sort()).toEqual(["mistral", "mistral-zdr"]);
+		const onlyLive = await routeProviders([zdr], ctx);
+		expect(onlyLive.ranked.map((entry) => entry.candidate.providerId)).toEqual(["mistral-zdr"]);
+		const strict = await routeProviders(providers, { ...ctx, body: { routing: { zdr: true } } });
+		expect(strict.ranked.map((entry) => entry.candidate.providerId)).toEqual(["mistral-zdr"]);
+		const workspace = await routeProviders(providers, { ...ctx, workspaceZdrOnly: true });
+		expect(workspace.ranked.map((entry) => entry.candidate.providerId)).toEqual(["mistral-zdr"]);
+		const pinned = await routeProviders(providers, { ...ctx, body: { provider: { only: ["mistral"] } } });
+		expect(pinned.ranked.map((entry) => entry.candidate.providerId)).toEqual(["mistral"]);
+	});
+
+	it.each(["region", "country"])("keeps a compliant standard sibling when the ZDR offer fails the %s gate", async (gate) => {
+		const standard = candidate({
+			providerId: "example", providerFamilyId: "example", offerScope: "global",
+			zeroDataRetention: true, executionRegions: ["eu"],
+		});
+		const zdr = candidate({
+			providerId: "example-zdr", providerFamilyId: "example", offerScope: "specialized",
+			dataPolicyVariant: "zdr", zeroDataRetention: true,
+			executionRegions: gate === "region" ? ["us"] : ["eu"],
+			availabilityPolicy: gate === "country" ? {
+				mode: "allowlist", countries: ["US"], countrySource: "request_origin", unknownCountry: "deny",
+			} : null,
+		});
+		const ctx = {
+			endpoint: "audio.speech" as const, model: "example/model", workspaceId: "team_123", requestCountry: "FR",
+			body: { provider: { required_execution_region: "eu", require_zero_data_retention: true } },
+		};
+		const result = await routeProviders([standard, zdr], ctx);
+		expect(result.ranked.map((entry) => entry.candidate.providerId)).toEqual(["example"]);
+		const blocked = await routeProviders([{ ...standard, zeroDataRetention: false }, zdr], ctx);
+		expect(blocked.ranked).toEqual([]);
+	});
+
+	it("excludes Mistral ZDR before ranking a transcription file ID, even without fallback", async () => {
+		const providers = [
+			candidate({ providerId: "mistral", providerFamilyId: "mistral", offerScope: "global", zeroDataRetention: false }),
+			candidate({ providerId: "mistral-zdr", providerFamilyId: "mistral", offerScope: "specialized", dataPolicyVariant: "zdr", zeroDataRetention: true }),
+		];
+		const ctx = {
+			endpoint: "audio.transcription" as const, model: "mistral/voxtral", workspaceId: "team_123",
+			body: { file_id: "upload", provider: { allow_fallbacks: false } },
+		};
+		const result = await routeProviders(providers, ctx);
+		expect(result.ranked.map((entry) => entry.candidate.providerId)).toEqual(["mistral"]);
+		const strict = await routeProviders(providers, { ...ctx, body: { ...ctx.body, routing: { zdr: true } } });
+		expect(strict.ranked).toEqual([]);
+	});
+
+	it("uses a distinct ZDR provider variant for responses only when ZDR is required", async () => {
 		const providers = [
 			candidate({
 				providerId: "example",
