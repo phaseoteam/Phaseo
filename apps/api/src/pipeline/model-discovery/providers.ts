@@ -2,6 +2,7 @@ import {
 	OPENAI_COMPAT_CONFIG,
 	type OpenAICompatConfig,
 } from "@providers/openai-compatible/config";
+import { documentationProviders } from "./first-party-models";
 
 export type ProviderAuthStyle =
 	| "bearer"
@@ -194,7 +195,8 @@ const PROVIDER_OVERRIDES: Record<string, ProviderOverride> = {
 	wafer: { providerName: "Wafer" },
 	venice: { providerName: "Venice" },
 	"venice-e2ee": { providerName: "Venice E2EE" },
-	voyage: { providerName: "Voyage", disabled: true },
+	nvidia: { authStyle: "optional_bearer" },
+	morpheus: { authStyle: "optional_bearer" },
 	"weights-and-biases": {
 		providerName: "Weights & Biases",
 		modelsEndpoint: "https://trace.wandb.ai/inference/modelsdev/models",
@@ -241,6 +243,7 @@ function buildProviderFromOpenAICompatConfig(config: OpenAICompatConfig): Provid
 }
 
 const NATIVE_DISCOVERY_PROVIDERS: ProviderConfig[] = [
+	...documentationProviders,
 	{
 		// Lists the TTS models of the OpenAI-shaped speech route; public. Sync STT models are not listed.
 		providerId: "assemblyai",
@@ -314,14 +317,14 @@ const NATIVE_DISCOVERY_PROVIDERS: ProviderConfig[] = [
 		providerId: "anthropic",
 		providerName: "Anthropic",
 		modelsEndpoint: "https://api.anthropic.com/v1/models",
-		apiKeyEnv: ["ANTHROPIC_API_KEY"],
+		apiKeyEnv: ["ANTHROPIC_API_KEY", "ANTHROPIC_TEAM_API_KEY"],
 		authStyle: "anthropic",
 	},
 	{
 		providerId: "anthropic-us",
 		providerName: "Anthropic US",
 		modelsEndpoint: "https://api.anthropic.com/v1/models",
-		apiKeyEnv: ["ANTHROPIC_API_KEY"],
+		apiKeyEnv: ["ANTHROPIC_API_KEY", "ANTHROPIC_TEAM_API_KEY"],
 		authStyle: "anthropic",
 	},
 	{

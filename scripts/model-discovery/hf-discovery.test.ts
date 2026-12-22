@@ -7,6 +7,14 @@ import { testingExports } from "./hf-discovery";
 function main(): void {
     checkParseNextLink();
     checkReadState();
+    const orgs = testingExports.parseArgs(["--hf-orgs", "Qwen,ResembleAI"]).hfOrgs;
+    assert.deepEqual(orgs, ["Qwen", "ResembleAI"]);
+    const snapshot = { fetchedAt: "2026-12-22T00:00:00Z", modelIds: ["Qwen/new"] };
+    assert.deepEqual(testingExports.diffHfOrgAdditions(
+        { Qwen: { ...snapshot, modelIds: [] } },
+        { Qwen: snapshot, ResembleAI: { ...snapshot, modelIds: ["ResembleAI/old"] } },
+        new Set(orgs), orgs
+    ), [{ org: "Qwen", addedModelIds: ["Qwen/new"] }]);
 }
 
 function checkParseNextLink(): void {

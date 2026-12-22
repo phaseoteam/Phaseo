@@ -47,3 +47,11 @@ Venice's `/models` list only shows that a model has gone, and its `created` time
 - Its lines go out as separate private messages after the main alert, split on lines (an over-long line wraps onto continuation lines) and never capped or truncated, so every entry saved as seen was named in a delivered message. At least one destination (Discord or Slack) must receive every part; otherwise the run defers saving and the entries are reported again.
 - The main alert is split the same way, so a change past the first 1,900 characters is still delivered before its pricing-page state is saved. The duplicate-alert fingerprint hashes the full alert content plus the Venice lines.
 - It never writes routes, prices or end dates. Like pricing-page state, the row is saved only after the alert is delivered.
+
+## Discovery coverage
+
+Sourceful, LTX, Black Forest Labs, Inworld and Voyage use provider-owned sitemaps, API schemas or documentation. These are release signals and may lag availability. They cannot prove a route is missing. Each required page must yield entries before a snapshot is accepted. Initial checks seed a baseline silently.
+
+Monday's 09:00 UTC full scheduled sweep sends a private coverage report with errors, skipped providers, active providers without a dedicated watcher, and samples of upstream IDs without a catalogue match. IDs may be aliases or documentation slugs. No route is created or enabled automatically. The report uses the existing private destinations and stays out of public announcements and T3 change automation.
+
+The separate Hugging Face workflow uses case-sensitive author handles. A new handle seeds on its first successful fetch. Failed or incomplete fetches keep the prior snapshot and produce a workflow warning.

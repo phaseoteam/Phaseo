@@ -1,3 +1,4 @@
+import { documentationProviders, fetchDocumentationIds } from "./first-party-models";
 import { getBindings, getSupabaseAdmin } from "@/runtime/env";
 import { resolveVertexAccessToken } from "@providers/google-vertex/auth";
 import { isOpenAICompatProvider, resolveOpenAICompatKey } from "@providers/openai-compatible/config";
@@ -1068,6 +1069,10 @@ export async function fetchProviderModelsPayload(provider: ProviderConfig, apiKe
 	const timeout = setTimeout(() => controller.abort(), DISCOVERY_TIMEOUT_MS);
 
 	try {
+		if (documentationProviders.some((entry) => entry.providerId === provider.providerId)) {
+			const ids = await fetchDocumentationIds(provider.providerId, controller.signal);
+			return { fingerprint: null, payload: () => ({ data: ids.map((id) => ({ id })) }) };
+		}
 		if (provider.authStyle === "google_vertex") {
 			if (!apiKey) throw new Error(`${provider.providerId} api key missing`);
 			const accessToken = await resolveVertexAccessToken(apiKey);
@@ -1160,8 +1165,23 @@ export async function fetchProviderModelsPayload(provider: ProviderConfig, apiKe
 				break;
 		}
 
-		const response = await fetch(url, { method: "GET", headers, signal: controller.signal });
+		const anthropic = provider.authStyle === "anthropic" && url === "https://api.anthropic.com/v1/models";
+		const request = () => fetch(url, {
+			method: "GET", headers: { ...headers }, signal: controller.signal,
+			...(anthropic ? { redirect: "error" as const } : {}),
+		});
+		let response = await request();
+		if (anthropic && response.status === 401) {
+			const teamKey = readBindingEnv(["ANTHROPIC_TEAM_API_KEY"]);
+			if (teamKey && teamKey !== apiKey) {
+				await response.body?.cancel();
+				headers["x-api-key"] = teamKey;
+				response = await request();
+			}
+		}
 		if (!response.ok) {
+			// Authentication errors can echo credentials into persisted health alerts.
+			if ([401, 403].includes(response.status)) throw new Error("HTTP " + response.status);
 			const body = await response.text().catch(() => "");
 			throw new Error(`HTTP ${response.status}${body ? `: ${body.slice(0, 200)}` : ""}`);
 		}
@@ -1331,6 +1351,11 @@ export function assertSafeDiscoverySnapshot(
 		throw new Error(`${providerId} returned zero models; refusing to replace the previous snapshot`);
 	}
 	if (previousIds.length < 5) return;
+	// AssemblyAI consolidated language-specific IDs. Pending removals may coexist with the new IDs.
+	if (providerId === "assemblyai" && currentIds.length === 2 &&
+		currentIds.includes("assemblyai-tts-1") && currentIds.includes("assemblyai-tts-1-1") &&
+		previousIds.every((id) => currentIds.includes(id) ||
+			/^assemblyai-tts-(af|ar|ca|da|de|en|es|fi|fr|he|hi|it|ja|ko|nl|no|pt|ro|ru|sv|tr|ur|vi|yue|zh)$/.test(id))) return;
 	const retainedRatio = currentIds.length / previousIds.length;
 	if (retainedRatio < minimumRetainedRatio) {
 		throw new Error(
@@ -1619,6 +1644,7 @@ export async function loadConfiguredProviderModelIds(providerIds: string[]): Pro
 			.from("v2_model_provider_routes")
 			.select("provider_slug,provider_model_slug,model_slug")
 			.in("provider_slug", lookupProviderIds)
+			.order("provider_model_id")
 			.range(from, to);
 		if (error) {
 			throw new Error(error.message || "Failed to load configured provider models");

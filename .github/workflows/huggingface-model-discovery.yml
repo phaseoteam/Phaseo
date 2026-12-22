@@ -67,7 +67,7 @@ jobs:
                   --discord-user-id "${DISCORD_USER_ID}"
                   --hf-discord-avatar-url "https://phaseo.app/png_logo_dark.png"
                   --hf-token "${HF_TOKEN}"
-                  --hf-orgs "primeintellect,voyageai,arcee-ai,apple,baidu,suno,perplexity-ai,moonshotai,elevenlabs,cohere,anthropic,amazon,ai21labs,phaseo,ibm-granite,nousresearch,bytedance-seed,minimaxai,microsoft,xai-org,zai-org,lgai-exaone,mistralai,meta-llama,nvidia,google,openai,deepseek-ai,qwen"
+                  --hf-orgs "ResembleAI,black-forest-labs,Lightricks,PrimeIntellect,voyageai,arcee-ai,apple,baidu,suno,perplexity-ai,moonshotai,elevenlabs,Cohere,CohereLabs,Anthropic,amazon,ai21labs,phaseo,ibm-granite,NousResearch,ByteDance-Seed,MiniMaxAI,microsoft,xai-org,zai-org,LGAI-EXAONE,mistralai,meta-llama,nvidia,google,openai,deepseek-ai,Qwen"
 
             - name: Save Hugging Face discovery state cache
               if: always()

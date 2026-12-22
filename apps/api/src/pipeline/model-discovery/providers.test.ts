@@ -35,6 +35,7 @@ describe("MODEL_DISCOVERY_PROVIDERS", () => {
 	it("uses native discovery entries for vertex regions", () => {
 		const providerIds = new Set(MODEL_DISCOVERY_PROVIDERS.map((provider) => provider.providerId));
 
+		expect(providerIds.has("voyage")).toBe(true);
 		expect(providerIds.has("google-vertex")).toBe(true);
 		expect(providerIds.has("google-vertex-eu")).toBe(true);
 	});
@@ -47,7 +48,6 @@ describe("MODEL_DISCOVERY_PROVIDERS", () => {
 		expect(providerIds.has("liquid")).toBe(false);
 		expect(providerIds.has("moonshot-ai")).toBe(false);
 		expect(providerIds.has("novitaai")).toBe(false);
-		expect(providerIds.has("voyage")).toBe(false);
 		expect(providerIds.has("voyageai")).toBe(false);
 		expect(providerIds.has("x-ai")).toBe(false);
 		expect(providerIds.has("xai")).toBe(false);

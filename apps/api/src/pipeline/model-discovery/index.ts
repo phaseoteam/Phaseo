@@ -62,6 +62,8 @@ import {
 	type SeenModelWritePolicy,
 	type StoredSeenModel,
 } from "./seen-model-writes";
+import { documentationProviders } from "./first-party-models";
+import { activeRouteProviders, weeklyCoverage, weeklySlot } from "./weekly-coverage";
 import { MODEL_DISCOVERY_PROVIDERS, type ProviderConfig } from "./providers";
 import {
 	loadProviderStatuses,
@@ -1414,15 +1416,20 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 			(total, providerChange) => total + providerChange.updates,
 			0
 		);
+		let weeklyConfigured: Map<string, Set<string>> | null = null;
+		// Documentation lists are partial. Never infer missing API routes from them.
+		const apiListings = new Map(discoveredModelIdsByProvider);
+		for (const provider of documentationProviders) apiListings.delete(provider.providerId);
 		if (discoveredModelIdsByProvider.size > 0) {
 			configuredModelCoverageMonitor.executed = true;
-			configuredModelCoverageMonitor.providersChecked = discoveredModelIdsByProvider.size;
+			configuredModelCoverageMonitor.providersChecked = apiListings.size;
 			try {
 				const configuredModelIdsByProvider = await loadConfiguredProviderModelIds(
 					Array.from(discoveredModelIdsByProvider.keys())
 				);
+				weeklyConfigured = configuredModelIdsByProvider;
 				const providerChanges = summarizeMissingConfiguredProviderModels({
-					discoveredModelIdsByProvider,
+					discoveredModelIdsByProvider: apiListings,
 					configuredModelIdsByProvider,
 				});
 				configuredModelCoverageMonitor.providerChanges = providerChanges;
@@ -1560,11 +1567,16 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 		// Independent of model-change delivery: a provider can fail for hours with nothing else changing.
 		let providerHealth: ProviderHealthSummary = { checked: 0, failing: 0, alertsSent: 0 };
 		try {
+			const outcomes = results.map((result) => toProviderCheckOutcome(result, !persistenceDeferredReason));
+			const weekly = shouldNotify && args.trigger === "scheduled" && providers.length === PROVIDERS.length &&
+				weeklySlot(args.scheduledAtIso);
 			providerHealth = await runProviderHealthCheck({
+				weeklyReport: weekly ? weeklyCoverage(outcomes, discoveredModelIdsByProvider, weeklyConfigured,
+					await activeRouteProviders().catch(() => null)) : undefined,
 				runId,
 				source: args.source,
 				deliveredTexts: deliveredHealthTexts,
-				outcomes: results.map((result) => toProviderCheckOutcome(result, !persistenceDeferredReason)),
+				outcomes,
 				notify: shouldNotify,
 				coversAllProviders: providers.length === PROVIDERS.length,
 				previousById: previousProviderStatuses ?? undefined,
