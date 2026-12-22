@@ -145,6 +145,9 @@ public sealed class AnthropicMessagesRequest
 	[JsonPropertyName("max_tokens")]
 	public long MaxTokens { get; set; }
 
+	[JsonPropertyName("mcp_servers")]
+	public List<Dictionary<string, object>>? McpServers { get; set; }
+
 	[JsonPropertyName("messages")]
 	public List<object> Messages { get; set; }
 
@@ -159,6 +162,12 @@ public sealed class AnthropicMessagesRequest
 
 	[JsonPropertyName("models")]
 	public List<string>? Models { get; set; }
+
+	[JsonPropertyName("output_config")]
+	public Dictionary<string, object>? OutputConfig { get; set; }
+
+	[JsonPropertyName("output_format")]
+	public Dictionary<string, object>? OutputFormat { get; set; }
 
 	[JsonPropertyName("plugins")]
 	public List<object>? Plugins { get; set; }

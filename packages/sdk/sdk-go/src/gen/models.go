@@ -59,11 +59,14 @@ type AnthropicMessagesRequest struct {
 	Debug *map[string]interface{} `json:"debug,omitempty"`
 	EchoUpstreamRequest *bool `json:"echo_upstream_request,omitempty"`
 	MaxTokens int `json:"max_tokens"`
+	McpServers *[]map[string]interface{} `json:"mcp_servers,omitempty"`
 	Messages []interface{} `json:"messages"`
 	Meta *bool `json:"meta,omitempty"`
 	Metadata *map[string]interface{} `json:"metadata,omitempty"`
 	Model string `json:"model"`
 	Models *[]string `json:"models,omitempty"`
+	OutputConfig *map[string]interface{} `json:"output_config,omitempty"`
+	OutputFormat *map[string]interface{} `json:"output_format,omitempty"`
 	Plugins *[]interface{} `json:"plugins,omitempty"`
 	Prompt *map[string]interface{} `json:"prompt,omitempty"`
 	PromptCacheKey *string `json:"prompt_cache_key,omitempty"`

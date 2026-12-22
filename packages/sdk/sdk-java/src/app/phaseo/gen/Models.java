@@ -62,11 +62,14 @@ public final class Models {
 		public Object debug;
 		public Boolean echo_upstream_request;
 		public Integer max_tokens;
+		public java.util.List<Object> mcp_servers;
 		public java.util.List<Object> messages;
 		public Boolean meta;
 		public Object metadata;
 		public String model;
 		public java.util.List<String> models;
+		public Object output_config;
+		public Object output_format;
 		public java.util.List<Object> plugins;
 		public Object prompt;
 		public String prompt_cache_key;

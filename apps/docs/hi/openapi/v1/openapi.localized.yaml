@@ -13529,6 +13529,69 @@ components:
                 user: '#/components/schemas/AnthropicMessage'
                 assistant: '#/components/schemas/AnthropicMessage'
                 system: '#/components/schemas/AnthropicSystemMessage'
+        mcp_servers:
+          type: array
+          description: Claude Opus 5.6 और Sonnet 5.6 के सीधे अनुरोधों के लिए बिना क्रेडेंशियल वाले HTTPS MCP सर्वर।
+          minItems: 1
+          items:
+            type: object
+            required:
+              - type
+              - name
+              - url
+            properties:
+              type:
+                type: string
+                enum:
+                  - url
+              name:
+                type: string
+                pattern: ^[a-zA-Z0-9_-]+$
+              url:
+                type: string
+                format: uri
+                pattern: ^[Hh][Tt][Tt][Pp][Ss]://
+            additionalProperties: false
+        output_format:
+          type: object
+          description: पुराना JSON स्कीमा फ़ॉर्मैट। output_config.format का उपयोग करें।
+          required:
+            - type
+            - schema
+          properties:
+            type:
+              type: string
+              enum:
+                - json_schema
+            schema:
+              type: object
+              additionalProperties: true
+        output_config:
+          type: object
+          description: उत्तर के लिए तर्क का स्तर और JSON स्कीमा।
+          properties:
+            effort:
+              type: string
+              enum:
+                - low
+                - medium
+                - high
+                - xhigh
+                - max
+            format:
+              type: object
+              nullable: true
+              required:
+                - type
+                - schema
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - json_schema
+                schema:
+                  type: object
+                  additionalProperties: true
         max_tokens:
           type: integer
           minimum: 1

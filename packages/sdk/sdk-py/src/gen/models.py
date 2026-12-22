@@ -55,11 +55,14 @@ class AnthropicMessagesRequest(TypedDict):
 	debug: NotRequired[DebugOptions]
 	echo_upstream_request: NotRequired[bool]
 	max_tokens: int
+	mcp_servers: NotRequired[List[Dict[str, Any]]]
 	messages: List[Union[AnthropicMessage, AnthropicSystemMessage]]
 	meta: NotRequired[bool]
 	metadata: NotRequired[OcrResponse]
 	model: str
 	models: NotRequired[List[str]]
+	output_config: NotRequired[Dict[str, Any]]
+	output_format: NotRequired[Dict[str, Any]]
 	plugins: NotRequired[List[Union[WebSearchPlugin, WebFetchPlugin, ResponseHealingPlugin]]]
 	prompt: NotRequired[PromptTemplateReference]
 	prompt_cache_key: NotRequired[Optional[str]]

@@ -13457,6 +13457,36 @@
 			"ja": "テキスト、画像、音声、動画、PDF ファイルを含むテキストまたはユーザーメッセージです。Google AI Studio Decisions ルートは PDF 入力に対応しています。application/pdf のデータ URL または公開 HTTPS URL とともに input_file を使用してください。OpenAI Decisions ルートは PDF 入力に対応していません。",
 			"zh-Hans": "包含文本、图像、音频、视频或 PDF 文件的文本或用户消息。Google AI Studio Decisions 路由支持 PDF 输入；请使用 input_file，并提供内联 application/pdf 数据 URL 或公开 HTTPS URL。OpenAI Decisions 路由不支持 PDF 输入。",
 			"ar": "نص أو رسائل مستخدم تتضمن نصًا أو صورًا أو صوتًا أو فيديو أو ملفات PDF. تدعم مسارات Google AI Studio Decisions إدخال PDF؛ استخدم input_file مع رابط بيانات application/pdf مضمن أو رابط HTTPS عام. لا تدعم مسارات OpenAI Decisions إدخال PDF."
+		},
+		"HTTPS MCP servers without credentials for direct Claude Opus 5.6 and Sonnet 5.6 requests.": {
+			"es": "Servidores MCP HTTPS sin credenciales para solicitudes directas a Claude Opus 5.6 y Sonnet 5.6.",
+			"fr": "Serveurs MCP HTTPS sans identifiants pour les requêtes directes à Claude Opus 5.6 et Sonnet 5.6.",
+			"de": "HTTPS-MCP-Server ohne Anmeldedaten für direkte Anfragen an Claude Opus 5.6 und Sonnet 5.6.",
+			"pt-BR": "Servidores MCP HTTPS sem credenciais para solicitações diretas ao Claude Opus 5.6 e Sonnet 5.6.",
+			"hi": "Claude Opus 5.6 और Sonnet 5.6 के सीधे अनुरोधों के लिए बिना क्रेडेंशियल वाले HTTPS MCP सर्वर।",
+			"ja": "Claude Opus 5.6 と Sonnet 5.6 への直接リクエストで使用する、認証情報が不要な HTTPS MCP サーバー。",
+			"zh-Hans": "直接请求 Claude Opus 5.6 和 Sonnet 5.6 时使用的无需凭据的 HTTPS MCP 服务器。",
+			"ar": "خوادم MCP عبر HTTPS دون بيانات اعتماد للطلبات المباشرة إلى Claude Opus 5.6 وSonnet 5.6."
+		},
+		"Legacy JSON schema format. Prefer output_config.format.": {
+			"es": "Formato de esquema JSON anterior. Usa output_config.format.",
+			"fr": "Ancien format de schéma JSON. Privilégiez output_config.format.",
+			"de": "Älteres JSON-Schemaformat. Verwenden Sie bevorzugt output_config.format.",
+			"pt-BR": "Formato legado de esquema JSON. Prefira output_config.format.",
+			"hi": "पुराना JSON स्कीमा फ़ॉर्मैट। output_config.format का उपयोग करें।",
+			"ja": "従来の JSON スキーマ形式です。output_config.format を推奨します。",
+			"zh-Hans": "旧版 JSON 架构格式。建议使用 output_config.format。",
+			"ar": "تنسيق مخطط JSON القديم. يُفضّل استخدام output_config.format."
+		},
+		"Reasoning effort and JSON schema for the response.": {
+			"es": "Nivel de razonamiento y esquema JSON de la respuesta.",
+			"fr": "Effort de raisonnement et schéma JSON de la réponse.",
+			"de": "Denkaufwand und JSON-Schema der Antwort.",
+			"pt-BR": "Esforço de raciocínio e esquema JSON da resposta.",
+			"hi": "उत्तर के लिए तर्क का स्तर और JSON स्कीमा।",
+			"ja": "応答の推論レベルと JSON スキーマ。",
+			"zh-Hans": "响应的推理强度和 JSON 架构。",
+			"ar": "مستوى الاستدلال ومخطط JSON للاستجابة."
 		}
 	},
 	"GET /apps": {
