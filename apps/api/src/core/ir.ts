@@ -393,9 +393,9 @@ export type IRChatRequest = {
 		type: "compaction";
 		compact_threshold?: number;
 	}>;
-	/** Anthropic Messages `context_management` ({ edits: [...] }), sent unchanged to Anthropic. */
-	anthropicMcpServers?: Array<{ type: "url"; name: string; url: string }>;
-	anthropicThinkingDisplay?: "omitted" | "summarized";
+	anthropicMcpServers?: Array<{ type: "url"; name: string; url: string; authorization_token?: string }>;
+	anthropicThinkingDisplay?: "omitted" | "summarized" | "titles";
+	/** Anthropic Messages context edits, sent unchanged to Anthropic. */
 	anthropicContextManagement?: Record<string, any>;
 	anthropicCacheControl?: IRCacheControl & {
 		scope?: "all_text" | "last_user_message" | "agent" | "conversation" | "none" | string;
@@ -1103,6 +1103,7 @@ export function readAsyncResponseStatus(json: unknown): IRAsyncResponseStatus | 
 }
 
 export type IRChatResponse = {
+	anthropicStopDetails?: Record<string, unknown>;
 	// Identifiers
 	id: string; // Gateway request ID
 	nativeId?: string; // Provider's response ID

@@ -266,8 +266,13 @@ export async function executeAnthropic(args: ExecutorExecuteArgs): Promise<Execu
 			requestBody.service_tier = "auto";
 		}
 		const requestPayloadJson = JSON.stringify(requestBody);
-		const mappedRequest = (args.meta.echoUpstreamRequest || args.meta.returnUpstreamRequest) ? requestPayloadJson : undefined;
+		const mappedRequest = (args.meta.echoUpstreamRequest || args.meta.returnUpstreamRequest) ? (requestBody.mcp_servers
+			? JSON.stringify(requestBody, (key, value) => key === "authorization_token" ? "[REDACTED]" : value)
+			: requestPayloadJson) : undefined;
 	const anthropicBetas = [
+		requestPayload.thinking?.display === "titles" ? "thinking-display-titles-2026-12-01" : null,
+		requestPayload.messages.some((m: any) => m.role === "system" && Array.isArray(m.content) &&
+			m.content.some((b: any) => b.type === "tool_addition" || b.type === "tool_removal")) ? "inline-tools-2026-09-15" : null,
 		requestPayload.mcp_servers ? "mcp-client-2026-11-21" : null,
 		requestBody.speed === "fast" ? ANTHROPIC_FAST_MODE_BETA : null,
 		usesAnthropicNativeWebFetch(requestBody) ? "web-fetch-2026-02-09" : null,
@@ -531,6 +536,7 @@ export async function bufferAnthropicStreamToMessage(res: Response, upstreamStar
 				message.type = started.type ?? "message";
 				message.role = started.role ?? "assistant";
 				message.model = started.model ?? message.model;
+				if (isPlainObject(started.stop_details)) message.stop_details = started.stop_details;
 				message.stop_reason = started.stop_reason ?? message.stop_reason;
 				message.stop_sequence = started.stop_sequence ?? message.stop_sequence;
 				message.content = Array.isArray(started.content) ? [...started.content] : [];
@@ -587,6 +593,7 @@ export async function bufferAnthropicStreamToMessage(res: Response, upstreamStar
 				if (typeof delta?.stop_reason === "string" || delta?.stop_reason === null) {
 					message.stop_reason = delta.stop_reason;
 				}
+				if (isPlainObject(delta?.stop_details)) message.stop_details = delta.stop_details;
 				if (typeof delta?.stop_sequence === "string" || delta?.stop_sequence === null) {
 					message.stop_sequence = delta.stop_sequence;
 				}
@@ -1201,10 +1208,11 @@ function buildAnthropicStructuredOutputInstruction(ir: IRChatRequest): string | 
 
 function mapSystemContentToAnthropic(content: any[]): string | any[] | undefined {
 	const textBlocks = content
-		.filter((part) => part?.type === "text")
+		.filter((part) => part?.type === "text" || (part?.type === "provider_block" &&
+			(part.block?.type === "tool_addition" || part.block?.type === "tool_removal")))
 		.map(mapIRContentToAnthropic);
 	if (textBlocks.length === 0) return undefined;
-	const hasStructuredMetadata = textBlocks.some((block) => block?.cache_control);
+	const hasStructuredMetadata = textBlocks.some((block) => block?.type !== "text" || block?.cache_control);
 	if (hasStructuredMetadata) return textBlocks;
 	return textBlocks.map((block) => block.text ?? "").join("");
 }
@@ -1498,6 +1506,7 @@ export function anthropicMessagesToIR(
 			}
 			: undefined,
 		serviceTier,
+		...(isPlainObject(json.stop_details) ? { anthropicStopDetails: json.stop_details } : {}),
 		...(contextManagement ? { anthropicContextManagement: contextManagement } : {}),
 	};
 }

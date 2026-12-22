@@ -30,11 +30,13 @@ curl https://api.phaseo.app/v1/messages \
   }'
 ```
 
-系统消息可以是字符串或文本块。它必须紧跟在用户轮次之后（或紧跟在以服务器工具结果结尾的助手轮次之后），并且必须是最后一条消息，或者后面紧跟一个助手轮次。放在其他位置会返回 `400`。不支持 `clear_at`、`output_config` 以及 `tool_addition` 或 `tool_removal` 块。
+系统消息可以是字符串或文本块。它必须紧跟在用户轮次之后（或紧跟在以服务器工具结果结尾的助手轮次之后），并且必须是最后一条消息，或者后面紧跟一个助手轮次。放在其他位置会返回 `400`。
+
+直接调用 Claude Opus 5.6 和 Sonnet 5.6 时，请保留先前的对话、工具和已签名的思考块。在后续系统消息中使用 `tool_addition` 和 `tool_removal`。如需在流式传输中显示进度，请将 `thinking.display` 设为 `"titles"`。如果 `stop_reason` 为 `schema_enforcement_failed`，请丢弃输出。
 
 | 模型 | 如何接收系统消息 |
 | --- | --- |
-| Claude Fable 5 和 5.1、Mythos 5 和 5.1、Opus 4.8、Opus 5 和 5.5、Sonnet 5.5、Haiku 5.5 | 保留在原位置 |
+| Claude Fable 5 和 5.1、Mythos 5 和 5.1、Opus 4.8、Opus 5 和 5.5、Sonnet 5.5, Opus 5.6, Sonnet 5.6、Haiku 5.5 | 保留在原位置 |
 | 其他 Claude 模型（包括 Sonnet 5），以及 Microsoft Foundry 上的所有 Claude 模型 | 合并到顶层系统提示中 |
 | 其他提供商的模型 | 作为系统消息，与发送到 Chat Completions 的系统消息相同 |
 

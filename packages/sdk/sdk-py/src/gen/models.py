@@ -36,14 +36,19 @@ class AnalyticsResponse(TypedDict):
 
 class AnthropicContentBlock(TypedDict):
 	cache_control: NotRequired[CacheControl]
-	content: NotRequired[str]
+	content: NotRequired[Union[str, List[OcrResponse], OcrResponse]]
+	data: NotRequired[str]
 	id: NotRequired[str]
 	input: NotRequired[Dict[str, Any]]
+	mcp_server_name: NotRequired[str]
 	name: NotRequired[str]
+	signature: NotRequired[str]
 	source: NotRequired[Dict[str, Any]]
 	text: NotRequired[str]
+	thinking: NotRequired[str]
 	tool_use_id: NotRequired[str]
-	type: NotRequired[Literal["text", "image", "tool_use", "tool_result"]]
+	tools: NotRequired[List[AnthropicTool]]
+	type: NotRequired[Literal["text", "image", "tool_use", "tool_result", "thinking", "redacted_thinking", "server_tool_use", "mcp_tool_listing", "mcp_tool_use", "mcp_tool_result", "advisor_tool_result", "advisor_redacted_result", "code_execution_tool_result", "document"]]
 
 class AnthropicMessage(TypedDict):
 	content: Union[str, List[AnthropicContentBlock]]
@@ -75,8 +80,9 @@ class AnthropicMessagesRequest(TypedDict):
 	stream: NotRequired[bool]
 	system: NotRequired[Union[str, List[Dict[str, Any]]]]
 	temperature: NotRequired[float]
+	thinking: NotRequired[Dict[str, Any]]
 	tool_choice: NotRequired[Union[Dict[str, Any], str]]
-	tools: NotRequired[List[Union[AnthropicTool, GatewayDatetimeToolDefinition, GatewayWebSearchToolDefinition, GatewayWebFetchToolDefinition, SubagentToolDefinition, FusionToolDefinition, SearchModelsToolDefinition]]]
+	tools: NotRequired[List[Union[AnthropicTool, Dict[str, Any], GatewayDatetimeToolDefinition, GatewayWebSearchToolDefinition, GatewayWebFetchToolDefinition, SubagentToolDefinition, FusionToolDefinition, SearchModelsToolDefinition]]]
 	top_k: NotRequired[int]
 	top_p: NotRequired[float]
 	usage: NotRequired[bool]
@@ -88,13 +94,14 @@ class AnthropicMessagesResponse(TypedDict):
 	id: NotRequired[str]
 	model: NotRequired[str]
 	role: NotRequired[Literal["assistant"]]
+	stop_details: NotRequired[OcrResponse]
 	stop_reason: NotRequired[str]
 	stop_sequence: NotRequired[str]
 	type: NotRequired[str]
 	usage: NotRequired[AnthropicUsage]
 
 class AnthropicSystemMessage(TypedDict):
-	content: Union[str, List[AnthropicSystemTextBlock]]
+	content: Union[str, List[Union[AnthropicSystemTextBlock, Dict[str, Any]]]]
 	output_config: NotRequired[Dict[str, Any]]
 	role: Literal["system"]
 
@@ -106,8 +113,9 @@ class AnthropicSystemTextBlock(TypedDict):
 AnthropicTool = TypedDict("AnthropicTool", {
 	"async": NotRequired[bool],
 	"description": NotRequired[str],
-	"input_schema": NotRequired[Dict[str, Any]],
+	"input_schema": NotRequired["OcrResponse"],
 	"name": str,
+	"strict": NotRequired[bool],
 })
 
 class AnthropicUsage(TypedDict):

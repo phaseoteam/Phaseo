@@ -93,7 +93,10 @@ public sealed class AnthropicContentBlock
 	public Dictionary<string, object>? CacheControl { get; set; }
 
 	[JsonPropertyName("content")]
-	public string? Content { get; set; }
+	public object? Content { get; set; }
+
+	[JsonPropertyName("data")]
+	public string? Data { get; set; }
 
 	[JsonPropertyName("id")]
 	public string? Id { get; set; }
@@ -101,8 +104,14 @@ public sealed class AnthropicContentBlock
 	[JsonPropertyName("input")]
 	public Dictionary<string, object>? Input { get; set; }
 
+	[JsonPropertyName("mcp_server_name")]
+	public string? McpServerName { get; set; }
+
 	[JsonPropertyName("name")]
 	public string? Name { get; set; }
+
+	[JsonPropertyName("signature")]
+	public string? Signature { get; set; }
 
 	[JsonPropertyName("source")]
 	public Dictionary<string, object>? Source { get; set; }
@@ -110,8 +119,14 @@ public sealed class AnthropicContentBlock
 	[JsonPropertyName("text")]
 	public string? Text { get; set; }
 
+	[JsonPropertyName("thinking")]
+	public string? Thinking { get; set; }
+
 	[JsonPropertyName("tool_use_id")]
 	public string? ToolUseId { get; set; }
+
+	[JsonPropertyName("tools")]
+	public List<Dictionary<string, object>>? Tools { get; set; }
 
 	[JsonPropertyName("type")]
 	public string? Type { get; set; }
@@ -205,6 +220,9 @@ public sealed class AnthropicMessagesRequest
 	[JsonPropertyName("temperature")]
 	public double? Temperature { get; set; }
 
+	[JsonPropertyName("thinking")]
+	public Dictionary<string, object>? Thinking { get; set; }
+
 	[JsonPropertyName("tool_choice")]
 	public object? ToolChoice { get; set; }
 
@@ -241,6 +259,9 @@ public sealed class AnthropicMessagesResponse
 
 	[JsonPropertyName("role")]
 	public string? Role { get; set; }
+
+	[JsonPropertyName("stop_details")]
+	public Dictionary<string, object>? StopDetails { get; set; }
 
 	[JsonPropertyName("stop_reason")]
 	public string? StopReason { get; set; }
@@ -295,6 +316,9 @@ public sealed class AnthropicTool
 
 	[JsonPropertyName("name")]
 	public string Name { get; set; }
+
+	[JsonPropertyName("strict")]
+	public bool? Strict { get; set; }
 
 }
 

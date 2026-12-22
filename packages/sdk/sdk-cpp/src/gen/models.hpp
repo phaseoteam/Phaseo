@@ -44,13 +44,18 @@ struct AnalyticsResponse {
 
 struct AnthropicContentBlock {
 	std::map<std::string, std::any> cache_control;
-	std::string content;
+	std::any content;
+	std::string data;
 	std::string id;
 	std::map<std::string, std::any> input;
+	std::string mcp_server_name;
 	std::string name;
+	std::string signature;
 	std::map<std::string, std::any> source;
 	std::string text;
+	std::string thinking;
 	std::string tool_use_id;
+	std::vector<std::map<std::string, std::any>> tools;
 	std::any type;
 };
 
@@ -85,6 +90,7 @@ struct AnthropicMessagesRequest {
 	std::optional<bool> stream;
 	std::any system;
 	std::optional<double> temperature;
+	std::map<std::string, std::any> thinking;
 	std::any tool_choice;
 	std::vector<std::any> tools;
 	std::optional<int> top_k;
@@ -99,6 +105,7 @@ struct AnthropicMessagesResponse {
 	std::string id;
 	std::string model;
 	std::any role;
+	std::map<std::string, std::any> stop_details;
 	std::string stop_reason;
 	std::string stop_sequence;
 	std::string type;
@@ -122,6 +129,7 @@ struct AnthropicTool {
 	std::string description;
 	std::map<std::string, std::any> input_schema;
 	std::string name;
+	std::optional<bool> strict;
 };
 
 struct AnthropicUsage {

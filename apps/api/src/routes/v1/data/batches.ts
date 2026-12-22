@@ -75,6 +75,7 @@ import {
 	XIAOMI_BATCH_PROVIDER_ID,
 } from "@core/batch-provider-adapters";
 import { releaseWalletReservation } from "@core/wallet-reservations";
+import { isClaude56 } from "@core/claudeModelCapabilities";
 import { anthropicUserProfileHeaders } from "@core/anthropic-user-profiles";
 import { getBatchApiFeatureGateName, isBatchApiAccessEnabled } from "@core/feature-flags";
 import { getWebhookEndpointSigningConfig } from "@core/webhook-endpoints";
@@ -504,6 +505,16 @@ function normalizeRequestBodyForProvider(
 	const model = rowModel ?? inheritedModel;
 	if (!model) throw new Error("missing_model");
 	validateBatchBodyForEndpoint(endpoint, record);
+	if (providerId === ANTHROPIC_PROVIDER_ID && isClaude56(model)) {
+		const limit = record.max_tokens ?? record.max_output_tokens;
+		if (limit != null && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 128000)) {
+			throw new Error("anthropic_batch_max_tokens_invalid");
+		}
+		// Batch requests are stored for reconciliation. Never persist connector credentials.
+		if (record.mcp_servers != null || record.fallbacks != null || record.speed === "fast") {
+			throw new Error("anthropic_batch_option_unsupported");
+		}
+	}
 	if (providerId === MOONSHOT_PROVIDER_ID) {
 		const {
 			temperature: _temperature,

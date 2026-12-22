@@ -50,6 +50,11 @@ export function schemaEventGate(policy: ReturnType<typeof schemaPolicy>) {
 export function normalizeClaudeSchema(schema: any): any {
 	if (!schema || typeof schema !== "object" || Array.isArray(schema)) return schema;
 	const { nullable, ...result } = schema;
+	// Vendor annotations are not JSON Schema validation keywords. Only remove
+	// them here, never from the map of property names or example values.
+	for (const key of Object.keys(result)) {
+		if (key.startsWith("x-")) delete result[key];
+	}
 	for (const key of ["properties", "patternProperties", "$defs", "definitions", "dependentSchemas"]) {
 		if (result[key] && typeof result[key] === "object") {
 			result[key] = Object.fromEntries(Object.entries(result[key]).map(([name, value]) => [name, normalizeClaudeSchema(value)]));

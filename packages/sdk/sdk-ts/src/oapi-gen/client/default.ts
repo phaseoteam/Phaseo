@@ -1428,6 +1428,7 @@ export type CreateAnthropicMessageParams = {
     echo_upstream_request?: boolean;
     max_tokens: number;
     mcp_servers?: {
+      authorization_token?: string;
       name: string;
       type: "url";
       url: string;
@@ -1443,10 +1444,20 @@ export type CreateAnthropicMessageParams = {
                   type?: string;
                   [key: string]: unknown;
                 };
-                content?: string;
+                content?:
+                  | string
+                  | {
+                      [key: string]: unknown;
+                    }[]
+                  | {
+                      [key: string]: unknown;
+                    };
+                data?: string;
                 id?: string;
                 input?: {};
+                mcp_server_name?: string;
                 name?: string;
+                signature?: string;
                 source?: {
                   data?: string;
                   media_type?: string;
@@ -1454,24 +1465,61 @@ export type CreateAnthropicMessageParams = {
                   url?: string;
                 };
                 text?: string;
+                thinking?: string;
                 tool_use_id?: string;
-                type?: "text" | "image" | "tool_use" | "tool_result";
+                tools?: {
+                  async?: boolean;
+                  description?: string;
+                  input_schema?: {
+                    [key: string]: unknown;
+                  };
+                  name: string;
+                  strict?: boolean;
+                }[];
+                type?:
+                  | "text"
+                  | "image"
+                  | "tool_use"
+                  | "tool_result"
+                  | "thinking"
+                  | "redacted_thinking"
+                  | "server_tool_use"
+                  | "mcp_tool_listing"
+                  | "mcp_tool_use"
+                  | "mcp_tool_result"
+                  | "advisor_tool_result"
+                  | "advisor_redacted_result"
+                  | "code_execution_tool_result"
+                  | "document";
+                [key: string]: unknown;
               }[];
           role: "user" | "assistant";
         }
       | {
           content:
             | string
-            | {
-                cache_control?: {
-                  scope?: string;
-                  ttl?: string;
-                  type?: string;
-                  [key: string]: unknown;
-                };
-                text: string;
-                type: "text";
-              }[];
+            | (
+                | {
+                    cache_control?: {
+                      scope?: string;
+                      ttl?: string;
+                      type?: string;
+                      [key: string]: unknown;
+                    };
+                    text: string;
+                    type: "text";
+                  }
+                | {
+                    tool: {
+                      definition?: {
+                        [key: string]: unknown;
+                      };
+                      name?: string;
+                      type: "tool_reference" | "tool_definition";
+                    };
+                    type: "tool_addition" | "tool_removal";
+                  }
+              )[];
           output_config?: {
             effort: "low" | "medium" | "high" | "xhigh" | "max";
           };
@@ -1660,13 +1708,42 @@ export type CreateAnthropicMessageParams = {
           type?: "text";
         }[];
     temperature?: number;
+    thinking?: {
+      budget_tokens?: number;
+      display?: "summarized" | "omitted" | "titles";
+      type: "adaptive" | "enabled" | "disabled" | "between_tools";
+    };
     tool_choice?: {} | string;
     tools?: (
       | {
           async?: boolean;
           description?: string;
-          input_schema?: {};
+          input_schema?: {
+            [key: string]: unknown;
+          };
           name: string;
+          strict?: boolean;
+        }
+      | {
+          mcp_server_name?: string;
+          model?: string;
+          name?: string;
+          tools?: {
+            async?: boolean;
+            description?: string;
+            input_schema?: {
+              [key: string]: unknown;
+            };
+            name: string;
+            strict?: boolean;
+          }[];
+          type:
+            | "computer_toolset_20260801"
+            | "text_editor_20250728"
+            | "code_execution_20260521"
+            | "advisor_20260301"
+            | "mcp_toolset";
+          [key: string]: unknown;
         }
       | {
           parameters?: {
@@ -1759,10 +1836,20 @@ export async function createAnthropicMessage(
       type?: string;
       [key: string]: unknown;
     };
-    content?: string;
+    content?:
+      | string
+      | {
+          [key: string]: unknown;
+        }[]
+      | {
+          [key: string]: unknown;
+        };
+    data?: string;
     id?: string;
     input?: {};
+    mcp_server_name?: string;
     name?: string;
+    signature?: string;
     source?: {
       data?: string;
       media_type?: string;
@@ -1770,8 +1857,33 @@ export async function createAnthropicMessage(
       url?: string;
     };
     text?: string;
+    thinking?: string;
     tool_use_id?: string;
-    type?: "text" | "image" | "tool_use" | "tool_result";
+    tools?: {
+      async?: boolean;
+      description?: string;
+      input_schema?: {
+        [key: string]: unknown;
+      };
+      name: string;
+      strict?: boolean;
+    }[];
+    type?:
+      | "text"
+      | "image"
+      | "tool_use"
+      | "tool_result"
+      | "thinking"
+      | "redacted_thinking"
+      | "server_tool_use"
+      | "mcp_tool_listing"
+      | "mcp_tool_use"
+      | "mcp_tool_result"
+      | "advisor_tool_result"
+      | "advisor_redacted_result"
+      | "code_execution_tool_result"
+      | "document";
+    [key: string]: unknown;
   }[];
   context_management?: {
     applied_edits?: {
@@ -1781,6 +1893,9 @@ export async function createAnthropicMessage(
   id?: string;
   model?: string;
   role?: "assistant";
+  stop_details?: {
+    [key: string]: unknown;
+  };
   stop_reason?: string;
   stop_sequence?: string;
   type?: string;
@@ -1809,10 +1924,20 @@ export async function createAnthropicMessage(
         type?: string;
         [key: string]: unknown;
       };
-      content?: string;
+      content?:
+        | string
+        | {
+            [key: string]: unknown;
+          }[]
+        | {
+            [key: string]: unknown;
+          };
+      data?: string;
       id?: string;
       input?: {};
+      mcp_server_name?: string;
       name?: string;
+      signature?: string;
       source?: {
         data?: string;
         media_type?: string;
@@ -1820,8 +1945,33 @@ export async function createAnthropicMessage(
         url?: string;
       };
       text?: string;
+      thinking?: string;
       tool_use_id?: string;
-      type?: "text" | "image" | "tool_use" | "tool_result";
+      tools?: {
+        async?: boolean;
+        description?: string;
+        input_schema?: {
+          [key: string]: unknown;
+        };
+        name: string;
+        strict?: boolean;
+      }[];
+      type?:
+        | "text"
+        | "image"
+        | "tool_use"
+        | "tool_result"
+        | "thinking"
+        | "redacted_thinking"
+        | "server_tool_use"
+        | "mcp_tool_listing"
+        | "mcp_tool_use"
+        | "mcp_tool_result"
+        | "advisor_tool_result"
+        | "advisor_redacted_result"
+        | "code_execution_tool_result"
+        | "document";
+      [key: string]: unknown;
     }[];
     context_management?: {
       applied_edits?: {
@@ -1831,6 +1981,9 @@ export async function createAnthropicMessage(
     id?: string;
     model?: string;
     role?: "assistant";
+    stop_details?: {
+      [key: string]: unknown;
+    };
     stop_reason?: string;
     stop_sequence?: string;
     type?: string;

@@ -40,7 +40,13 @@ export function claudeRequestIssues(ir: IRChatRequest, model: string, providerId
 		add("messages", "assistant prefill is not supported; end the conversation with a user message or tool result.");
 	}
 	if (modern) {
-		if (ir.anthropicMcpServers && providerId !== "anthropic" && providerId !== "anthropic-us") {
+		const direct = providerId === "anthropic" || providerId === "anthropic-us";
+		if (!direct && ir.anthropicThinkingDisplay === "titles") add("thinking", "thinking titles require the direct Claude API.");
+		if (!direct && ir.messages.some(m => m.role === "system" && m.content.some(part => part.type === "provider_block" &&
+			(part.block.type === "tool_addition" || part.block.type === "tool_removal")))) {
+			add("messages", "inline tool changes require the direct Claude API.");
+		}
+		if (ir.anthropicMcpServers && !direct) {
 			add("mcp_servers", "MCP servers require the direct Claude API.");
 		}
 		const serverNames = new Set(ir.anthropicMcpServers?.map(server => server.name));
@@ -67,7 +73,7 @@ export function claudeRequestIssues(ir: IRChatRequest, model: string, providerId
 	if (modern && ir.maxTokens !== undefined && ir.maxTokens > 128000) {
 		add("max_tokens", "the maximum output is 128000 tokens.");
 	}
-	if (modern && (ir.serviceTier === "fast" || ir.serviceTier === "priority") && providerId === "anthropic") {
+	if (modern && (ir.serviceTier === "fast" || ir.serviceTier === "priority") && (providerId === "anthropic" || providerId === "anthropic-us")) {
 		add("service_tier", "fast mode is unavailable on the direct Claude API.");
 	}
 	if (!modern && providerId === "amazon-bedrock") {

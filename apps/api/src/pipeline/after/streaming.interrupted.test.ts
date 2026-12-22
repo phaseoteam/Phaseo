@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { passthroughWithPricing } from "./streaming";
 
 // An upstream that ends with no stop and no final snapshot (a provider disconnect
@@ -41,6 +41,28 @@ async function run(protocol: string, upstream: Response, provider = "groq") {
 	});
 	return { blocks: parseBlocks(await response.text()), usageInfo };
 }
+
+it("keeps a quiet Claude 5.6 stream alive without producing model output", async () => {
+	vi.useFakeTimers();
+	const source = new TransformStream<Uint8Array, Uint8Array>();
+	const writer = source.writable.getWriter();
+	try {
+		const response = await passthroughWithPricing({
+			upstream: new Response(source.readable, { headers: { "Content-Type": "text/event-stream" } }),
+			ctx: { ...baseCtx("openai.responses"), model: "anthropic/claude-opus-5.6" },
+			provider: "anthropic", priceCard: null, onFinalUsage: () => {},
+		});
+		const text = response.text();
+		await vi.advanceTimersByTimeAsync(31000);
+		await writer.close();
+		const result = await text;
+		expect(result.match(/: keep-alive/g)).toHaveLength(2);
+		expect(result).toContain("response.failed");
+		expect(result).not.toContain("response.output_text.delta");
+	} finally {
+		vi.useRealTimers();
+	}
+});
 
 const partialChat: SourceFrame[] = [
 	{ data: { id: "c", object: "chat.completion.chunk", choices: [{ index: 0, delta: { content: "Hel" }, finish_reason: null }] } },

@@ -46,12 +46,17 @@ pub struct AnalyticsResponse {
 pub struct AnthropicContentBlock {
 	pub cache_control: Option<HashMap<String, String>>,
 	pub content: Option<String>,
+	pub data: Option<String>,
 	pub id: Option<String>,
 	pub input: Option<HashMap<String, String>>,
+	pub mcp_server_name: Option<String>,
 	pub name: Option<String>,
+	pub signature: Option<String>,
 	pub source: Option<HashMap<String, String>>,
 	pub text: Option<String>,
+	pub thinking: Option<String>,
 	pub tool_use_id: Option<String>,
+	pub tools: Option<Vec<HashMap<String, String>>>,
 	pub r#type: Option<String>,
 }
 
@@ -86,6 +91,7 @@ pub struct AnthropicMessagesRequest {
 	pub stream: Option<bool>,
 	pub system: Option<String>,
 	pub temperature: Option<f64>,
+	pub thinking: Option<HashMap<String, String>>,
 	pub tool_choice: Option<String>,
 	pub tools: Option<Vec<String>>,
 	pub top_k: Option<i64>,
@@ -100,6 +106,7 @@ pub struct AnthropicMessagesResponse {
 	pub id: Option<String>,
 	pub model: Option<String>,
 	pub role: Option<String>,
+	pub stop_details: Option<HashMap<String, String>>,
 	pub stop_reason: Option<String>,
 	pub stop_sequence: Option<String>,
 	pub r#type: Option<String>,
@@ -123,6 +130,7 @@ pub struct AnthropicTool {
 	pub description: Option<String>,
 	pub input_schema: Option<HashMap<String, String>>,
 	pub name: String,
+	pub strict: Option<bool>,
 }
 
 pub struct AnthropicUsage {

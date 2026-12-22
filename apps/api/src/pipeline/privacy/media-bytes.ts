@@ -66,7 +66,7 @@ function stripSerializedJson(value: string, depth: number): string | null {
 	return serialized === JSON.stringify(parsed) ? value : serialized;
 }
 
-/** A JSON-safe copy of `value` with every media byte string replaced by a placeholder. */
+/** A JSON-safe copy of `value` with media bytes and MCP authorization tokens redacted. */
 export function stripMediaBytes(value: unknown, depth = 0): unknown {
 	if (typeof value === "string") return stripSerializedJson(value, depth) ?? redactMediaString(value);
 	if (!value || typeof value !== "object") return value;
@@ -77,6 +77,7 @@ export function stripMediaBytes(value: unknown, depth = 0): unknown {
 	return Object.fromEntries(
 		Object.entries(record).map(([key, entry]) => [
 			key,
+			key === "authorization_token" && typeof entry === "string" ? "[REDACTED]" :
 			typeof entry === "string" && entry
 				? isMediaBytesField(key, record)
 					? REDACTED_BASE64
