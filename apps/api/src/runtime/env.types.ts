@@ -124,6 +124,7 @@ export type GatewayBindings = {
     GOOGLE_VIDEO_OAUTH_BEARER_TOKEN?: string;
     GOOGLE_AI_STUDIO_BASE_URL?: string;
     GOOGLE_BASE_URL?: string;
+	ANTHROPIC_TEAM_API_KEY?: string;
 	ANTHROPIC_API_KEY?: string;
 	ANTHROPIC_AWS_API_KEY?: string;
 	ANTHROPIC_AWS_BASE_URL?: string;

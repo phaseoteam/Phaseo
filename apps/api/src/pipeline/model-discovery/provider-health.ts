@@ -296,6 +296,7 @@ export async function providerHealthBatchFingerprint(alerts: {
 export async function runProviderHealthCheck(args: {
 	runId: string;
 	outcomes: ProviderCheckOutcome[];
+	weeklyReport?: string;
 	notify: boolean;
 	/** True when the sweep covered every watched provider, so rows for removed providers can go. */
 	coversAllProviders: boolean;
@@ -350,6 +351,16 @@ export async function runProviderHealthCheck(args: {
 				deliveryError = error instanceof Error ? error.message : String(error);
 				break;
 			}
+		}
+	}
+
+	if (args.notify && args.weeklyReport) {
+		try {
+			const delivery = await deliverPrivateModelDiscoveryMessage(args.weeklyReport);
+			if (delivery.delivered) deliveredTexts.push(args.weeklyReport);
+			else deliveryError ??= delivery.error ?? "Weekly report not delivered";
+		} catch {
+			deliveryError ??= "Weekly report delivery failed";
 		}
 	}
 
