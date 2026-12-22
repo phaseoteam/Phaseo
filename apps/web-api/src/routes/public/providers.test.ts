@@ -97,7 +97,7 @@ describe("public provider routes", () => {
 
 	it("only publishes explicitly listed, non-routable planned profiles", async () => {
 		const centers = { countries: ["US"], source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const, checked_at: new Date().toISOString().slice(0, 10) };
-		const row = { centers, website_url: "https://example.org", docs_url: "javascript:alert(1)", provider_slug: "planned", name: "Planned", listing: true, status: "not_ready", routing_enabled: false, routable: false };
+		const row = { centers, data_retention_days: 0, prompt_training_policy: "no_train", zero_data_retention: true, website_url: "https://example.org", docs_url: "javascript:alert(1)", provider_slug: "planned", name: "Planned", listing: true, status: "not_ready", routing_enabled: false, routable: false };
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = input instanceof Request ? input.url : String(input);
 			return Response.json(url.includes("v2_providers") ? [row, { ...row, listing: false },
@@ -105,7 +105,7 @@ describe("public provider routes", () => {
 		}));
 		const response = await app.request("https://phaseo.app/api/_web/api-providers", {}, env);
 		expect(await response.json()).toMatchObject({ providers: [{ api_provider_id: "planned", reported_datacenters: centers, default_execution_regions: [], default_data_regions: [], links: { website: "https://example.org/", documentation: null }, is_gateway_provider: false,
-			active_models: 0, zero_data_retention: null, modality_support: { video: { output: 0 } } }] });
+			active_models: 0, data_retention_days: 0, prompt_training_policy: "no_train", zero_data_retention: true, modality_support: { video: { output: 0 } } }] });
 	});
 
 	it("loads the provider index through the coverage RPC and a narrow profile projection", async () => {

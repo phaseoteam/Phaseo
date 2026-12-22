@@ -128,6 +128,8 @@ it("shows three flags and exposes all reported countries with the source", async
 	expect(container.textContent).toContain("+1");
 	await act(async () => container.querySelector("button")!.click());
 	const panel = document.querySelector('[role="dialog"] [data-slot="scroll-area-viewport"]');
+	expect(panel?.textContent).toContain("Canada");
+	expect(panel?.querySelector("dl")).toBeNull();
 	expect(panel?.textContent).toContain("Japan");
 	expect(panel?.textContent).toContain("Hosted inference");
 	expect(panel?.textContent).toContain("reportedNote");
@@ -140,5 +142,13 @@ it("omits empty infrastructure and distinguishes no training from unknown retent
 	act(() => root.render(<ProviderInfrastructure provider={{ prompt_training_policy: "no_train", default_data_regions: ["DE"] }} />));
 	expect(container.textContent).toContain("noTraining");
 	expect(container.textContent).toContain("Germany");
-	expect(container.textContent).toContain("unknown");
+	expect(container.textContent).not.toContain("unknown");
+	expect(container.querySelectorAll("dt")).toHaveLength(2);
+});
+
+it("keeps zero days and an explicit retention guarantee visible", () => {
+	act(() => root.render(<ProviderInfrastructure provider={{ data_retention_days: 0, zero_data_retention: true }} />));
+	expect(container.querySelectorAll("dt")).toHaveLength(2);
+	expect(container.textContent).toContain("retentionDays");
+	expect(container.textContent).toContain("yes");
 });

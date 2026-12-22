@@ -49,18 +49,18 @@ export function ProviderInfrastructure({ provider, compact = false }: Props & { 
 		[t("retention"), provider.data_retention_days == null ? null : t("retentionDays", { days: provider.data_retention_days })],
 		[t("zeroRetention"), provider.zero_data_retention == null ? null : t(provider.zero_data_retention ? "yes" : "notGuaranteed")],
 		[t("trainingSource"), training && t(training)],
-	];
+	].filter(([, value]) => Boolean(value));
 	return (
 		<section id={compact ? undefined : "infrastructure"} className={compact ? "space-y-3 text-sm" : "mt-10 scroll-mt-28 space-y-4 border-t pt-5 text-sm"}>
 			<h2 className="flex items-center gap-2 font-semibold"><Server aria-hidden className="size-4" />{t("infrastructure")}</h2>
-			<dl className={compact ? "space-y-2" : "grid grid-cols-2 gap-4 lg:grid-cols-3"}>
+			{rows.length > 0 && <dl className={compact ? "space-y-2" : "grid grid-cols-2 gap-4 lg:grid-cols-3"}>
 				{rows.map(([label, value]) => (
 					<div key={label} className="min-w-0 wrap-anywhere">
 						<dt className="text-xs text-muted-foreground">{label}</dt>
-						<dd>{value || t("unknown")}</dd>
+						<dd>{value}</dd>
 					</div>
 				))}
-			</dl>
+			</dl>}
 			{report && (
 				<div className="space-y-2 border-t pt-3">
 					<h3 className="font-medium">{t("reportedCentres")}</h3>
