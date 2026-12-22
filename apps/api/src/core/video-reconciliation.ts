@@ -1092,6 +1092,13 @@ async function fetchBflVideoStatus(job: VideoJobRecord): Promise<VideoProviderSt
 	const nativeStatus = String(json?.status ?? "").toLowerCase();
 	const status = nativeStatus === "ready" ? "completed" : ["error", "request moderated", "content moderated"].includes(nativeStatus) ? "failed" : "in_progress";
 	const downloadUrl = toNonEmptyString(json?.result?.sample);
+	if (job.meta?.bflMode === "upscale" && status === "completed") {
+		const credits = toPositiveNumber(json?.cost);
+		if (!credits || !downloadUrl) return null;
+		return { status, providerId: "black-forest-labs", model: job.model ?? undefined,
+			seconds: toPositiveNumber(json?.result?.duration),
+			metaPatch: { downloadUrl, bflCredits: credits }, raw: json };
+	}
 	return { status, providerId: "black-forest-labs", model: job.model ?? undefined,
 		seconds: toPositiveNumber(json?.result?.duration) ?? toPositiveNumber(job.meta?.seconds),
 		requestOptions: bflVideoPricingOptions(job.meta?.resolution ?? "hd", job.meta?.bflMode ?? "t2v", job.meta?.bflDraft ?? false),

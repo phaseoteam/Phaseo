@@ -20,6 +20,7 @@ export type VideoJobMeta = {
 	provider: string;
 	providerTaskId?: string | null;
 	bflPollingUrl?: string | null;
+	bflCredits?: number;
 	bflMode?: string | null;
 	bflDraft?: boolean | null;
 	deepinfraCallbackHash?: string | null;
@@ -144,6 +145,7 @@ function parseVideoJobMeta(value: unknown): VideoJobMeta | null {
 	const out: VideoJobMeta = { provider };
 	if (typeof source.providerTaskId === "string") out.providerTaskId = source.providerTaskId;
 	if (typeof source.bflPollingUrl === "string") out.bflPollingUrl = source.bflPollingUrl;
+	if (typeof source.bflCredits === "number" && Number.isFinite(source.bflCredits) && source.bflCredits > 0) out.bflCredits = source.bflCredits;
 	if (typeof source.bflMode === "string") out.bflMode = source.bflMode;
 	if (typeof source.bflDraft === "boolean") out.bflDraft = source.bflDraft;
 	if (typeof source.deepinfraCallbackHash === "string") out.deepinfraCallbackHash = source.deepinfraCallbackHash;

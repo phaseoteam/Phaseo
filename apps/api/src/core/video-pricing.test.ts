@@ -29,6 +29,19 @@ function loadLtxCard(model: string): PriceCard {
 }
 
 describe("video primary pricing coverage", () => {
+	it("charges only the authenticated BFL credits for upscaling", () => {
+		const card = makeCard([{ meter: "bfl_credits", unit: "credit", unit_size: 1, price_per_unit: "0.01", currency: "USD", pricing_plan: "standard", match: [] }]);
+		const priced = computeVideoPricedUsage({ card, model: "black-forest-labs/flux-video-upscale-v2", seconds: 0,
+			requestOptions: { bfl_credits: 1 }, providerUsageMeters: { bfl_credits: 12.5 } });
+		expect(priced.pricing).toMatchObject({ total_nanos: 125000000 });
+	});
+	it.each([[0, "eq", "4.70", 470000000], [4, "gt", "2.80", 280000000]])("prices Flash with %i reference seconds", (input_video_seconds, op, price_per_unit, total_nanos) => {
+		const card = makeCard([{ meter: "total_tokens", unit: "token", unit_size: 1000000, price_per_unit, currency: "USD", pricing_plan: "standard",
+			match: [{ path: "resolution", op: "eq", value: "720p" }, { path: "input_video_seconds", op, value: 0 }] }]);
+		const priced = computeVideoPricedUsage({ card, model: "bytedance/seedance-2.6-flash", seconds: 5,
+			requestOptions: { resolution: "720p", input_video_seconds, total_tokens: 100000 } });
+		expect(priced.pricing).toMatchObject({ total_nanos });
+	});
 	const imageRule = { meter: "input_image", unit: "image", unit_size: 1, price_per_unit: "0.01", currency: "USD", pricing_plan: "standard", match: [] };
 	it("does not settle just the reference image when the output resolution has no price", () => {
 		const card = makeCard([imageRule, {

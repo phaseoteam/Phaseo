@@ -4,6 +4,30 @@
 //      checked 2026-11-05), then build the body and the pricing inputs together.
 import type { IRVideoGenerationRequest } from "@core/ir";
 
+export const UPSCALE_V2 = "flux-tools/video-upscale-v2";
+
+export function mapBflUpscale(ir: IRVideoGenerationRequest) {
+	const options = ir.providerParams ?? {};
+	if (Object.keys(options).some(key => !["upscale_factor", "creativity", "safety_tolerance"].includes(key))) throw new Error("Unsupported upscale option.");
+	const refs = ir.inputReferences ?? [];
+	const input = refs[0]?.url ?? ir.inputVideo;
+	if (refs.length > 1 || refs.some(ref => ref.type !== "video") || typeof input !== "string" || !/^https:\/\//i.test(input) || ir.inputImage || ir.lastFrame || ir.inputReference) {
+		throw new Error("Provide one HTTPS source video.");
+	}
+	if ([ir.seconds, ir.duration, ir.durationSeconds, ir.size, ir.resolution, ir.aspectRatio, ir.ratio,
+		ir.quality, ir.seed, ir.negativePrompt, ir.fps, ir.frameRate, ir.generateAudio, ir.cameraFixed, ir.enhancePrompt, ir.compressionQuality, ir.personGeneration, ir.resizeMode].some(value => value != null)
+		|| (ir.sampleCount ?? ir.numberOfVideos ?? 1) !== 1) throw new Error("Upscaling preserves source timing and aspect ratio. Use upscale_factor to control size.");
+	const { creativity = 1, upscale_factor = 2, safety_tolerance } = options;
+	if (creativity !== 0 && creativity !== 1) throw new Error("creativity must be 0 or 1.");
+	if (!Number.isFinite(upscale_factor) || upscale_factor < 1 || upscale_factor > (creativity ? 5 : 3)) throw new Error("upscale_factor must be 1-3 for precise or 1-5 for creative mode.");
+	if (safety_tolerance !== undefined && (!Number.isInteger(safety_tolerance) || safety_tolerance < 0 || safety_tolerance > 6)) throw new Error("Invalid safety_tolerance.");
+	// Remote dimensions and duration are unknown until BFL processes the clip.
+	// Hold the documented maximum (13.75 MP x 60 s) and settle only BFL's reported credits.
+	return { seconds: 60, resolution: "auto", mode: "upscale", draft: false,
+		creditCeiling: 13.75 * 60 * (creativity ? 5 : 3.5),
+		body: { input_video: input, prompt: ir.prompt ?? "", creativity, upscale_factor, safety_tolerance } };
+}
+
 const RESOLUTIONS = ["hd", "fhd", "qhd", "uhd"];
 const ASPECT_RATIOS = ["auto", "21:9", "2:1", "16:9", "4:3", "1:1", "3:4", "9:16", "9:21"];
 

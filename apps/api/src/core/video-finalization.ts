@@ -470,7 +470,7 @@ async function computeVideoCompletionPricing(args: {
 	isByok?: boolean;
 }): Promise<VideoCompletionPricing> {
 	const { workspaceId, videoId, providerId, model, seconds, requestOptions, isByok = false } = args;
-	if (!videoId || !model || !Number.isFinite(seconds) || seconds <= 0) {
+	if (!videoId || !model || !Number.isFinite(seconds) || (seconds <= 0 && !args.providerUsageMeters?.bfl_credits)) {
 		return { charged: false, reason: "invalid_billing_inputs" };
 	}
 
@@ -737,7 +737,10 @@ export async function finalizeVideoJob(args: FinalizeVideoJobArgs): Promise<Fina
 	}
 
 	const model = resolveBillingModel(args.providerId, videoMeta, args.model);
-	const seconds = resolveVideoUsageSeconds(videoMeta, args.seconds);
+	// Credit-priced upscales can settle without a duration. Keep the audit duration unset.
+	const upscale = args.providerId === "black-forest-labs" && videoMeta?.bflMode === "upscale";
+	const usageMeters = upscale ? { bfl_credits: videoMeta.bflCredits ?? 0 } : videoMeta?.googleUsageMeters ?? null;
+	const seconds = resolveVideoUsageSeconds(videoMeta, args.seconds) ?? (upscale ? 0 : undefined);
 	const billableOutputSeconds = seconds == null ? null : seconds * outputCount;
 	const requestOptions = {
 		...buildVideoPricingRequestOptions({
@@ -815,7 +818,7 @@ export async function finalizeVideoJob(args: FinalizeVideoJobArgs): Promise<Fina
 				seconds: billableOutputSeconds,
 				requestOptions,
 				// Saved on the job from the provider's own response, never from the request.
-				providerUsageMeters: videoMeta?.googleUsageMeters ?? null,
+				providerUsageMeters: usageMeters,
 				isByok: args.isByok ?? (videoMeta?.keySource === "byok"),
 			})
 			: null;
@@ -1270,7 +1273,7 @@ export async function finalizeVideoJob(args: FinalizeVideoJobArgs): Promise<Fina
 		seconds,
 		requestOptions,
 		// Saved on the job from the provider's own response, never from the request.
-		providerUsageMeters: videoMeta?.googleUsageMeters ?? null,
+		providerUsageMeters: usageMeters,
 		isByok: args.isByok ?? (videoMeta?.keySource === "byok"),
 	});
 	const fallbackCostNanos = extractPricedTotalNanos(charge.pricedUsage);

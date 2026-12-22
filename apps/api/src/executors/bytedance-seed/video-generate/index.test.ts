@@ -82,6 +82,18 @@ afterAll(() => {
 });
 
 describe("bytedance seed video executor", () => {
+	it("uses Flash defaults consistently for BytePlus submission and pricing", async () => {
+		const request = buildArgs({ model: "bytedance/seedance-2.6-flash", prompt: "waves", inputReferences: [{ type: "video", url: "https://example.com/v.mp4" }], inputVideoDurationSeconds: 4 });
+		request.providerId = "byteplus";
+		request.providerModelSlug = "dreamina-seedance-2-6-flash-261215";
+		const mock = installFetchMock([{ match: url => url.endsWith("/api/v3/contents/generations/tasks"), response: jsonResponse({ id: "flash", status: "queued" }) }]);
+		try {
+			await execute(request);
+			expect(mock.calls[0].bodyJson).toMatchObject({ model: request.providerModelSlug, duration: 5, resolution: "720p" });
+			expect(mock.calls[0].bodyJson.content[1].role).toBe("reference_video");
+			expect(state.reservationCalls[0]).toMatchObject({ seconds: 5, requestOptions: { resolution: "720p", input_video_seconds: 30 } });
+		} finally { mock.restore(); }
+	});
 	it.each([
 		["1280x720", "720p"], ["720x1280", "720p"], ["720P", "720p"],
 		["1920x1080", "1080p"], ["1080x1920", "1080p"], [" 1080P ", "1080p"],
