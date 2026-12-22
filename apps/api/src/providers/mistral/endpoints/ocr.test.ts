@@ -51,6 +51,19 @@ function buildArgs(body: Record<string, unknown>, providerId = "mistral", pricin
 }
 
 describe("Mistral OCR endpoint", () => {
+	it("rejects stored files on ZDR before sending anything upstream", async () => {
+		const mock = installFetchMock([]);
+		try {
+			const result = await exec(buildArgs({
+				model: "mistral/ocr-4.1", document: { type: "file", file_id: crypto.randomUUID() },
+			}, "mistral-zdr"));
+			expect(result.upstream.status).toBe(400);
+			expect(mock.calls).toHaveLength(0);
+		} finally {
+			mock.restore();
+		}
+	});
+
 	it("forwards the current document, extraction, confidence, and annotation contract", async () => {
 		let capturedBody: Record<string, any> | undefined;
 		const mock = installFetchMock([{

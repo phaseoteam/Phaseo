@@ -1006,9 +1006,9 @@ export async function routeProviders(
     const requiredDataRegion = routingHints.requiredDataRegion;
     const requireZeroDataRetention = routingHints.requireZeroDataRetention;
     const zdrRequired = requireZeroDataRetention === true || ctx.workspaceZdrOnly === true;
-    // Speech and batch transcription can use either account. Only a ZDR policy
+    // Speech, batch transcription and stateless OCR can use either account. Only a ZDR policy
     // should displace an otherwise eligible standard sibling.
-    const admitZdrOffers = zdrRequired || ctx.endpoint === "audio.speech" || ctx.endpoint === "audio.transcription";
+    const admitZdrOffers = zdrRequired || ctx.endpoint === "audio.speech" || ctx.endpoint === "audio.transcription" || ctx.endpoint === "ocr";
     const requireTrustedExecution = routingHints.requireTrustedExecution;
     const preferredMinThroughputValue = routingHints.preferredMinThroughput;
     const preferredMaxLatencyValue = routingHints.preferredMaxLatency;
@@ -1245,7 +1245,10 @@ export async function routeProviders(
 
     // Stored Mistral files are account-bound. The ZDR adapter cannot verify their owner.
     const rejectsFileId = (candidate: ProviderCandidate) =>
-        ctx.endpoint === "audio.transcription" && Boolean(ctx.body?.file_id) && candidate.providerId === "mistral-zdr";
+        candidate.providerId === "mistral-zdr" && (
+            (ctx.endpoint === "audio.transcription" && Boolean(ctx.body?.file_id)) ||
+            (ctx.endpoint === "ocr" && Boolean(ctx.body?.document?.file_id))
+        );
     const beforeCapabilityStatusGate = poolCandidates;
 	poolCandidates = filterStable(poolCandidates, (candidate) => {
         if (rejectsFileId(candidate)) return false;

@@ -170,6 +170,7 @@ const ADAPTERS: Record<string, ProviderAdapter> = {
 const ADAPTERS_BY_CAPABILITY: Partial<Record<Endpoint, Record<string, ProviderAdapter>>> = {
     ocr: {
         mistral: MistralAdapter,
+        "mistral-zdr": MistralAdapter,
     },
 };
 

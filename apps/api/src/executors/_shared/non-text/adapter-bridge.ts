@@ -749,7 +749,7 @@ async function executeProviderEndpoint(
 			}
 			return openaiVideo.exec(providerArgs);
 		case "ocr":
-			if (providerId !== "mistral") {
+			if (providerId !== "mistral" && providerId !== "mistral-zdr") {
 				throw new Error(`non_text_provider_not_supported_${providerId}_${endpoint}`);
 			}
 			return mistralOcr.exec(providerArgs);
