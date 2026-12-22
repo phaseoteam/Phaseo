@@ -432,7 +432,7 @@ publicReferenceDataRouter.get("/api-providers/:providerId/header", async (c) => 
 			api_provider_id: data.provider_slug,
 			coming_soon: data.status === "not_ready" && data.metadata?.directory_listing === true,
 			links: profileLinks(data.metadata ?? {}),
-			reported_datacenters: reportedDatacenters(data.metadata?.openrouter_datacenters),
+			reported_datacenters: reportedDatacenters(data.metadata?.verified_datacenters),
 			default_execution_regions: data.default_execution_regions ?? [],
 			default_data_regions: data.default_data_regions ?? [],
 			prompt_training_policy: data.prompt_training_policy ?? null,

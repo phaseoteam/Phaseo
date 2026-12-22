@@ -36,7 +36,7 @@ it("flags a future review date even when it falls inside the lookahead", async (
 });
 
 it("reviews expiring country reports without requiring certification claims", async () => {
-	const centers = { countries: ["US"], source: "https://openrouter.ai/api/v1/providers", checked_at: "2026-12-01" };
+	const centers = { countries: ["US"], source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const, checked_at: "2026-12-01" };
 	rows.mockResolvedValue({ data: [
 		{ provider_slug: "fresh", centers },
 		{ provider_slug: "due", centers: { ...centers, checked_at: "2026-07-15" } },

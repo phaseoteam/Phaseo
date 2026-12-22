@@ -37,7 +37,7 @@ function makeProvider(overrides: Partial<APIProviderCard> = {}): APIProviderCard
 
 it("does not count reported countries as execution or data residency", () => {
 	const provider = makeProvider({ reported_datacenters: {
-		countries: ["US"], source: "https://openrouter.ai/api/v1/providers", checked_at: "2026-12-22",
+		countries: ["US"], source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const, checked_at: "2026-12-22",
 	} });
 	expect(matchesProviderPolicy(provider, "reported:US")).toBe(true);
 	expect(matchesProviderDatacenter(provider, "us")).toBe(false);

@@ -96,7 +96,7 @@ describe("public provider routes", () => {
 	});
 
 	it("only publishes explicitly listed, non-routable planned profiles", async () => {
-		const centers = { countries: ["US"], source: "https://openrouter.ai/api/v1/providers", checked_at: new Date().toISOString().slice(0, 10) };
+		const centers = { countries: ["US"], source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const, checked_at: new Date().toISOString().slice(0, 10) };
 		const row = { centers, website_url: "https://example.org", docs_url: "javascript:alert(1)", provider_slug: "planned", name: "Planned", listing: true, status: "not_ready", routing_enabled: false, routable: false };
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = input instanceof Request ? input.url : String(input);

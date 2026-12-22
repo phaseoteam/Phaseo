@@ -3,4 +3,4 @@
 "@phaseo/web-api": patch
 ---
 
-Show provider infrastructure, privacy policies and sourced OpenRouter data centre countries separately from Phaseo execution and data residency.
+Show provider infrastructure, privacy policies and verified provider locations separately from Phaseo execution and data residency.

@@ -34,12 +34,14 @@ directory_listing. Verify the public directory and provider header again after
 cache expiry. Do not change billing, credentials, routing or retention policy
 when correcting descriptive information.
 
-## Reported data centres
+## Verified provider locations
 
-Store OpenRouter country lists only in the matched provider’s
-`metadata.openrouter_datacenters` with `countries` (uppercase ISO country codes),
-`provider_slug` (upstream ID), `source` (https://openrouter.ai/api/v1/providers)
-and `checked_at` (YYYY-MM-DD). Recheck the provider identity and list before
-renewing the date. The weekly evidence job flags reports due within 30 days.
-The public API hides reports after 180 days. Keep Phaseo execution regions,
-storage regions, eligibility and routing independent of this third-party data.
+Publish only first-party disclosures reviewed against the provider and service.
+Use metadata.verified_datacenters with countries (uppercase ISO codes), scope
+(the specific service and any restrictions), evidence set to provider, source
+(the exact HTTPS disclosure) and checked_at (YYYY-MM-DD). Keep imported leads
+private. Never infer hosting from a company address, an access endpoint, a
+privacy transfer clause or a broad region. A country list need not be exhaustive.
+Recheck the disclosure before renewing it. The weekly evidence job warns 30 days
+before expiry. Reports are hidden after 180 days. This field has no bearing on
+routing, eligibility, inference or storage policy.

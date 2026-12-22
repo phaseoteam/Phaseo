@@ -67,6 +67,7 @@ export function ProviderInfrastructure({ provider, compact = false }: Props & { 
 					<ul className="flex flex-wrap gap-x-4 gap-y-1.5">
 						{report.countries.map(code => <li key={code} className="flex items-center gap-1.5"><Flag code={code} />{region(code)}</li>)}
 					</ul>
+					<p>{report.scope}</p>
 					<p className="text-xs text-muted-foreground">{t("reportedNote")}</p>
 					<a className="inline-block text-xs underline underline-offset-4" href={report.source} target="_blank" rel="noopener noreferrer">
 						{t("reportChecked", { date: calendarDate(report.checked_at) })}
@@ -91,7 +92,6 @@ export function ProviderLocations({ provider }: Props) {
 				<button type="button" title={description} aria-label={description} className="inline-flex max-w-full items-center gap-1 rounded py-0.5 text-[11px] text-muted-foreground hover:text-foreground">
 					<Server aria-hidden className="size-3.5 shrink-0" />
 					{countries.length ? <>
-						{reported && <span>{t("reportOrigin")}</span>}
 						{countries.slice(0, 3).map(code => <Flag key={code} code={code} />)}
 						{countries.length > 3 && <span>+{countries.length - 3}</span>}
 					</> : <span className="truncate">{regions.map(code => code.toLowerCase() === "global" ? t("regionGlobal") : code.toUpperCase()).join(", ")}</span>}

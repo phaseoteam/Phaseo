@@ -84,9 +84,9 @@ describe("public reference-data routes", () => {
 	});
 
 	it("keeps reported locations separate from inference and storage on provider headers", async () => {
-		const report = { countries: ["US"], source: "https://openrouter.ai/api/v1/providers", checked_at: new Date().toISOString().slice(0, 10) };
+		const report = { countries: ["US"], source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const, checked_at: new Date().toISOString().slice(0, 10) };
 		vi.stubGlobal("fetch", vi.fn(async () => Response.json([{
-			provider_slug: "example", status: "active", metadata: { openrouter_datacenters: report },
+			provider_slug: "example", status: "active", metadata: { verified_datacenters: report },
 			default_execution_regions: ["eu"], default_data_regions: ["DE"], data_retention_days: 0,
 			zero_data_retention: true, prompt_training_policy: "no_train",
 		}])));

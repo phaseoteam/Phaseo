@@ -1,3 +1,5 @@
+import { ISO_COUNTRY_CODE_SET } from "@/lib/countryCodes";
+
 const kinds = new Set(["certification", "attestation", "alignment", "contract", "control"]);
 
 export function publicLink(value: unknown) {
@@ -30,14 +32,16 @@ export function publicClaims(input: unknown, now = Date.now()) {
 	});
 }
 
-// Third-party catalogue evidence only. Never use these countries for routing or residency.
+// Only manually reviewed provider disclosures are eligible. Never use these countries for routing or residency.
 export function reportedDatacenters(value: unknown, now = Date.now()) {
 	if (!value || typeof value !== "object") return null;
-	const { countries, source, checked_at } = value as Record<string, unknown>;
+	const { countries, source, checked_at, scope, evidence } = value as Record<string, unknown>;
 	const checked = date(checked_at);
-	if (source !== "https://openrouter.ai/api/v1/providers" || checked == null || checked > now || now - checked >= 180 * 86400000) return null;
-	if (!Array.isArray(countries) || !countries.length || !countries.every(code => typeof code === "string" && /^[A-Z]{2}$/.test(code))) return null;
-	return { countries: [...new Set(countries)], source, checked_at };
+	const url = publicLink(source);
+	if (evidence !== "provider" || !url || typeof scope !== "string" || !scope.trim()) return null;
+	if (checked == null || checked > now || now - checked >= 180 * 86400000) return null;
+	if (!Array.isArray(countries) || !countries.length || !countries.every(code => typeof code === "string" && ISO_COUNTRY_CODE_SET.has(code))) return null;
+	return { countries: [...new Set(countries)], source: url, checked_at, scope: scope.trim(), evidence };
 }
 
 export function profileLinks(metadata: Record<string, unknown>) {

@@ -6,10 +6,10 @@ const record = { name: "ISO 27001", evidence: "provider", kind: "certification",
 	source: "https://example.com/security", checked_at: "2026-12-01", expires_at: null };
 
 describe("public provider evidence", () => {
-	it("keeps dated OpenRouter countries separate and omits invalid reports", () => {
-		const report = { countries: ["US", "CA"], source: "https://openrouter.ai/api/v1/providers", checked_at: "2026-12-01" };
+	it("keeps dated provider disclosures separate and omits invalid reports", () => {
+		const report = { countries: ["US", "CA"], source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const, checked_at: "2026-12-01" };
 		expect(reportedDatacenters({ ...report, countries: ["US", "CA", "US"], internal: true }, now)).toEqual(report);
-		for (const patch of [{ countries: ["global"] }, { countries: [] }, { source: "https://example.org" },
+		for (const patch of [{ countries: ["global"] }, { countries: ["QQ"] }, { countries: ["US", "QQ"] }, { countries: [] }, { source: "javascript:void(0)" }, { evidence: "directory" }, { evidence: undefined }, { scope: "" },
 			{ checked_at: "2026-12-21" }, { checked_at: "2025-12-20" }]) {
 			expect(reportedDatacenters({ ...report, ...patch }, now)).toBeNull();
 		}

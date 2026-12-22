@@ -19,8 +19,8 @@ const sources = new Set([
 
 export async function reviewProviderEvidence(env: Env, now: number) {
 	const result = await getDataClient(env).from("v2_providers")
-		.select("provider_slug,claims:metadata->trust_claims,centers:metadata->openrouter_datacenters")
-		.or("metadata->trust_claims.not.is.null,metadata->openrouter_datacenters.not.is.null");
+		.select("provider_slug,claims:metadata->trust_claims,centers:metadata->verified_datacenters")
+		.or("metadata->trust_claims.not.is.null,metadata->verified_datacenters.not.is.null");
 	if (result.error) throw result.error;
 	const due = new Set<string>();
 	const checks = new Map<string, Promise<boolean>>();

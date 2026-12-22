@@ -103,7 +103,7 @@ async function providerIndex(env: Env) {
 	const [cards, profiles] = await Promise.all([
 		providerIndexWithMembers(env),
 		getDataClient(env).from("v2_providers")
-			.select("provider_slug,name,country_code,status,routable,routing_enabled,listing:metadata->directory_listing,claims:metadata->trust_claims,centers:metadata->openrouter_datacenters,website_url:metadata->>website_url,link:metadata->>link,docs_url:metadata->>docs_url,documentation_url:metadata->>documentation_url,prompt_training_source_url:metadata->>prompt_training_source_url,data_retention_source_url:metadata->>data_retention_source_url,residency_source_url:metadata->>residency_source_url,status_page_url:metadata->>status_page_url,privacy_policy_url:metadata->>privacy_policy_url,terms_of_service_url:metadata->>terms_of_service_url"),
+			.select("provider_slug,name,country_code,status,routable,routing_enabled,listing:metadata->directory_listing,claims:metadata->trust_claims,centers:metadata->verified_datacenters,website_url:metadata->>website_url,link:metadata->>link,docs_url:metadata->>docs_url,documentation_url:metadata->>documentation_url,prompt_training_source_url:metadata->>prompt_training_source_url,data_retention_source_url:metadata->>data_retention_source_url,residency_source_url:metadata->>residency_source_url,status_page_url:metadata->>status_page_url,privacy_policy_url:metadata->>privacy_policy_url,terms_of_service_url:metadata->>terms_of_service_url"),
 	]);
 	if (profiles.error) console.warn("provider_profiles_unavailable", profiles.error.code);
 	const byId = new Map((profiles.data ?? []).map(row => [row.provider_slug, row]));

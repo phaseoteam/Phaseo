@@ -121,7 +121,7 @@ it("keeps policy-only sources under Links without a generic card badge", async (
 
 it("shows three flags and exposes all reported countries with the source", async () => {
 	const provider = { reported_datacenters: {
-		countries: ["US", "FR", "CA", "JP"], checked_at: "2026-12-22", source: "https://openrouter.ai/api/v1/providers",
+		countries: ["US", "FR", "CA", "JP"], checked_at: "2026-12-22", source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const,
 	} };
 	await act(async () => root.render(<ProviderLocations provider={provider} />));
 	expect(container.querySelectorAll("img")).toHaveLength(3);
@@ -129,6 +129,7 @@ it("shows three flags and exposes all reported countries with the source", async
 	await act(async () => container.querySelector("button")!.click());
 	const panel = document.querySelector('[role="dialog"] [data-slot="scroll-area-viewport"]');
 	expect(panel?.textContent).toContain("Japan");
+	expect(panel?.textContent).toContain("Hosted inference");
 	expect(panel?.textContent).toContain("reportedNote");
 	expect(panel?.querySelector("a")?.href).toBe(provider.reported_datacenters.source);
 });
