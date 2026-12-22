@@ -189,8 +189,8 @@ export function supportsAnthropicPerMessageEffort(model: string | null | undefin
 }
 
 /**
- * The effort a Claude model runs at when the request sends none: `medium` on Opus 5.5
- * and Haiku 5.5, `high` elsewhere (https://platform.claude.com/docs/en/build-with-claude/effort).
+ * Default effort is `medium` on Opus 5.5, Haiku 5.5, Opus 5.6 and Sonnet 5.6,
+ * `high` elsewhere (https://platform.claude.com/docs/en/build-with-claude/effort).
  */
 export function claudeDefaultEffort(model: string | null | undefined): "medium" | "high" {
 	const familyVersion = claudeFamilyVersion(model);

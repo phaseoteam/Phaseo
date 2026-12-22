@@ -13531,7 +13531,7 @@ components:
                 system: '#/components/schemas/AnthropicSystemMessage'
         mcp_servers:
           type: array
-          description: 直接请求 Claude Opus 5.6 和 Sonnet 5.6 时使用的无需凭据的 HTTPS MCP 服务器。
+          description: 直接请求 Claude Opus 5.6 和 Sonnet 5.6 时使用的 HTTPS MCP 服务器。
           minItems: 1
           items:
             type: object
@@ -13551,7 +13551,32 @@ components:
                 type: string
                 format: uri
                 pattern: ^[Hh][Tt][Tt][Pp][Ss]://
+              authorization_token:
+                type: string
+                minLength: 1
+                writeOnly: true
             additionalProperties: false
+        thinking:
+          type: object
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              enum:
+                - adaptive
+                - enabled
+                - disabled
+                - between_tools
+            display:
+              type: string
+              enum:
+                - summarized
+                - omitted
+                - titles
+            budget_tokens:
+              type: integer
+              minimum: 1024
         output_format:
           type: object
           description: 旧版 JSON 架构格式。建议使用 output_config.format。
@@ -13623,8 +13648,31 @@ components:
           type: array
           description: 兼容 Anthropic 的工具，以及由网关管理的服务器工具。
           items:
-            oneOf:
+            anyOf:
               - $ref: '#/components/schemas/AnthropicTool'
+              - type: object
+                required:
+                  - type
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - computer_toolset_20260801
+                      - text_editor_20250728
+                      - code_execution_20260521
+                      - advisor_20260301
+                      - mcp_toolset
+                  name:
+                    type: string
+                  model:
+                    type: string
+                  mcp_server_name:
+                    type: string
+                  tools:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AnthropicTool'
+                additionalProperties: true
               - $ref: '#/components/schemas/GatewayDatetimeToolDefinition'
               - $ref: '#/components/schemas/GatewayWebSearchToolDefinition'
               - $ref: '#/components/schemas/GatewayWebFetchToolDefinition'
@@ -13709,6 +13757,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AnthropicContentBlock'
+        stop_details:
+          type: object
+          additionalProperties: true
         stop_reason:
           type: string
         stop_sequence:
@@ -13757,7 +13808,33 @@ components:
             - type: string
             - type: array
               items:
-                $ref: '#/components/schemas/AnthropicSystemTextBlock'
+                oneOf:
+                  - $ref: '#/components/schemas/AnthropicSystemTextBlock'
+                  - type: object
+                    required:
+                      - type
+                      - tool
+                    properties:
+                      type:
+                        type: string
+                        enum:
+                          - tool_addition
+                          - tool_removal
+                      tool:
+                        type: object
+                        required:
+                          - type
+                        properties:
+                          type:
+                            type: string
+                            enum:
+                              - tool_reference
+                              - tool_definition
+                          name:
+                            type: string
+                          definition:
+                            type: object
+                            additionalProperties: true
         output_config:
           type: object
           description: 在不重启提示词缓存的情况下，更改 Claude 在后续轮次中的强度级别。在已发送的消息之后发送，将 `content` 留空，并在后续请求中把它保留在原位；插入到更早的位置会改变已缓存的前缀。不支持逐消息强度的路由会改为把当前生效的级别作为顶层强度，这样不会保留缓存。
@@ -13798,6 +13875,28 @@ components:
             - image
             - tool_use
             - tool_result
+            - thinking
+            - redacted_thinking
+            - server_tool_use
+            - mcp_tool_listing
+            - mcp_tool_use
+            - mcp_tool_result
+            - advisor_tool_result
+            - advisor_redacted_result
+            - code_execution_tool_result
+            - document
+        thinking:
+          type: string
+        signature:
+          type: string
+        data:
+          type: string
+        mcp_server_name:
+          type: string
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnthropicTool'
         text:
           type: string
         cache_control:
@@ -13822,7 +13921,15 @@ components:
         tool_use_id:
           type: string
         content:
-          type: string
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
+            - type: object
+              additionalProperties: true
+      additionalProperties: true
     AnthropicTool:
       type: object
       required:
@@ -13835,8 +13942,11 @@ components:
           description: 允许受支持的 OpenAI 模型在调用方执行此工具时继续处理。路由至其他提供商时会忽略此设置。
         description:
           type: string
+        strict:
+          type: boolean
         input_schema:
           type: object
+          additionalProperties: true
     AnthropicUsage:
       type: object
       properties:

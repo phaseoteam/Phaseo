@@ -41,13 +41,18 @@ public final class Models {
 
 	public static class AnthropicContentBlock {
 		public Object cache_control;
-		public String content;
+		public Object content;
+		public String data;
 		public String id;
 		public Object input;
+		public String mcp_server_name;
 		public String name;
+		public String signature;
 		public Object source;
 		public String text;
+		public String thinking;
 		public String tool_use_id;
+		public java.util.List<Object> tools;
 		public Object type;
 	}
 
@@ -82,6 +87,7 @@ public final class Models {
 		public Boolean stream;
 		public Object system;
 		public Double temperature;
+		public Object thinking;
 		public Object tool_choice;
 		public java.util.List<Object> tools;
 		public Integer top_k;
@@ -96,6 +102,7 @@ public final class Models {
 		public String id;
 		public String model;
 		public Object role;
+		public Object stop_details;
 		public String stop_reason;
 		public String stop_sequence;
 		public String type;
@@ -119,6 +126,7 @@ public final class Models {
 		public String description;
 		public Object input_schema;
 		public String name;
+		public Boolean strict;
 	}
 
 	public static class AnthropicUsage {

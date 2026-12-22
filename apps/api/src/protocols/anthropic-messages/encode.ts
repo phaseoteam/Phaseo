@@ -28,6 +28,7 @@ export type AnthropicMessagesResponse = {
 	content: AnthropicResponseContent[];
 	model: string;
 	stop_reason: AnthropicStopReason | null;
+	stop_details?: Record<string, unknown>;
 	stop_sequence: string | null;
 	usage: {
 		cache_creation: any | null;
@@ -153,6 +154,7 @@ export function encodeAnthropicMessagesResponse(ir: IRChatResponse): AnthropicMe
 		content,
 		model: ir.model,
 		stop_reason: stopReason,
+		...(ir.anthropicStopDetails ? { stop_details: ir.anthropicStopDetails } : {}),
 		stop_sequence: mainChoice.stopSequence ?? null,
 		usage: encodeUsage(ir.usage, ir.serviceTier),
 		...contextManagementEntry(ir),

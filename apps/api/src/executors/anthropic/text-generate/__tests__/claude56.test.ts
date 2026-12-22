@@ -1,4 +1,7 @@
 import { enrichSuccessPayload } from "@pipeline/after/payload";
+import { ANTHROPIC_REASONING_FORMAT, canReplayReasoning } from "@core/reasoning-state";
+import { normalizeClaudeSchema } from "../schemaPolicy";
+import { AnthropicMessagesSchema } from "@core/schemas";
 import { describe, expect, it } from "vitest";
 import { claudeRequestIssues } from "@core/claudeRequestValidation";
 import { claudeDefaultEffort, supportsAnthropicPerMessageEffort } from "@core/claudeModelCapabilities";
@@ -19,6 +22,13 @@ describe.each(["opus", "sonnet"])("Claude %s 5.6", family => {
 		thinking: { type: "adaptive", display: "omitted" },
 		tools: [{ name: "lookup", input_schema: schema, strict: true }],
 	});
+	it("rejects provider-managed fallbacks instead of silently dropping them", () => {
+		const result = AnthropicMessagesSchema.safeParse({
+			model, max_tokens: 128, messages: [{ role: "user", content: "Hello" }], fallbacks: [{ model: upstream }],
+		});
+		expect(result.error?.issues.map(issue => issue.path)).toContainEqual(["fallbacks"]);
+	});
+
 	const invalid = { type: "text", text: "discard-me" };
 	const tool = { type: "tool_use", id: "tool_1", name: "lookup", input: { key: "unsafe" } };
 	const valid = { type: "text", text: '{"nullable":null}' };
@@ -88,9 +98,51 @@ describe.each(["opus", "sonnet"])("Claude %s 5.6", family => {
 		await expect(bufferAnthropicStreamToMessage(new Response(start), Date.now(), true)).rejects.toThrow("missing_completion");
 		await expect(bufferAnthropicStreamToMessage(new Response(start + 'data: {"type":"error"}\n\n'), Date.now(), true)).rejects.toThrow("stream_error");
 	});
+	it("preserves image inputs and the provider token count", () => {
+		const image = { type: "image" as const, source: { type: "url" as const, url: "https://example.com/screen.png" } };
+		const ir = decodeAnthropicMessagesRequest({ model, max_tokens: 512, messages: [{ role: "user", content: [image] }] });
+		expect(irToAnthropicMessages(ir, 512, upstream).messages[0].content[0]).toMatchObject(image);
+		const response = anthropicMessagesToIR({ id: "img", content: [{ type: "text", text: "[2450,1000]" }],
+			stop_reason: "end_turn", usage: { input_tokens: 4784, output_tokens: 8 } }, "r", model, "anthropic", ir);
+		expect(response.usage?.inputTokens).toBe(4784);
+		expect(response.choices[0].message.content[0]).toMatchObject({ text: "[2450,1000]" });
+	});
+	it("does not replay signed 5.6 thinking across models or providers", () => {
+		const origin = { format: ANTHROPIC_REASONING_FORMAT, provider: "anthropic", model };
+		expect(canReplayReasoning(origin, { model: upstream, providerId: "anthropic" })).toBe(true);
+		expect(canReplayReasoning(origin, { model: upstream, providerId: "google-vertex" })).toBe(false);
+		expect(canReplayReasoning(origin, { model: upstream.replace("-6", "-5"), providerId: "anthropic" })).toBe(false);
+	});
+	it("removes vendor annotations only at schema positions", () => {
+		expect(normalizeClaudeSchema({ "x-note": "skip", properties: { "x-data": { type: "string", "x-note": "skip" } } }))
+			.toEqual({ properties: { "x-data": { type: "string" } } });
+	});
+	it("keeps inline tool edits in order and requests streaming titles", () => {
+		const edits = [
+			{ type: "tool_removal", tool: { type: "tool_reference", name: "old" } },
+			{ type: "tool_addition", tool: { type: "tool_definition", definition: { name: "new", input_schema: { type: "object" } } } },
+		];
+		const raw = { model, max_tokens: 1024, stream: true, thinking: { type: "adaptive", display: "titles" },
+			messages: [{ role: "user", content: "Hi" }, { role: "system", content: edits }] };
+		const parsed = AnthropicMessagesSchema.parse(raw);
+		const ir = decodeAnthropicMessagesRequest(parsed as any);
+		const body = irToAnthropicMessages(ir, 1024, upstream, { providerId: "anthropic" });
+		expect(body.messages[1]).toMatchObject({ role: "system", content: edits });
+		expect(body.thinking.display).toBe("titles");
+		expect(claudeRequestIssues(ir, model, "google-vertex").map(i => i.field)).toEqual(["thinking", "messages"]);
+		expect(AnthropicMessagesSchema.safeParse({ ...raw, stream: false }).success).toBe(false);
+	});
+	it("preserves refusal categories in buffered Messages", async () => {
+		const stop_details = { type: "refusal", category: "general_harms" };
+		const events = [{ type: "message_start", message: { id: "m" } },
+			{ type: "message_delta", delta: { stop_reason: "refusal", stop_details } }, { type: "message_stop" }];
+		const { message } = await bufferAnthropicStreamToMessage(new Response(events.map(e => "data: " + JSON.stringify(e) + "\n\n").join("")), Date.now(), true);
+		const ir = anthropicMessagesToIR(message, "r", model, "anthropic", request);
+		expect(encodeAnthropicMessagesResponse(ir)).toMatchObject({ stop_reason: "refusal", stop_details });
+	});
 	it("keeps MCP toolset names and routes servers only to Anthropic", () => {
-		const server = { type: "url" as const, name: "demo", url: "https://example.com/mcp" };
-		const tool = { type: "mcp_toolset", mcp_server_name: server.name };
+		const server = { type: "url" as const, name: "demo", url: "https://example.com/mcp", authorization_token: "test-only" };
+		const tool = { type: "mcp_toolset", mcp_server_name: server.name, tools: [{ name: "lookup", input_schema: { type: "object" } }] };
 		const ir = decodeAnthropicMessagesRequest({
 			model, messages: [{ role: "user", content: "Hello" }], max_tokens: 1024,
 			mcp_servers: [server], tools: [tool],

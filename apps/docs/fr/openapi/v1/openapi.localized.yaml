@@ -13531,7 +13531,7 @@ components:
                 system: '#/components/schemas/AnthropicSystemMessage'
         mcp_servers:
           type: array
-          description: Serveurs MCP HTTPS sans identifiants pour les requêtes directes à Claude Opus 5.6 et Sonnet 5.6.
+          description: Serveurs MCP HTTPS pour les requêtes directes à Claude Opus 5.6 et Sonnet 5.6.
           minItems: 1
           items:
             type: object
@@ -13551,7 +13551,32 @@ components:
                 type: string
                 format: uri
                 pattern: ^[Hh][Tt][Tt][Pp][Ss]://
+              authorization_token:
+                type: string
+                minLength: 1
+                writeOnly: true
             additionalProperties: false
+        thinking:
+          type: object
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              enum:
+                - adaptive
+                - enabled
+                - disabled
+                - between_tools
+            display:
+              type: string
+              enum:
+                - summarized
+                - omitted
+                - titles
+            budget_tokens:
+              type: integer
+              minimum: 1024
         output_format:
           type: object
           description: Ancien format de schéma JSON. Privilégiez output_config.format.
@@ -13623,8 +13648,31 @@ components:
           type: array
           description: Outils compatibles avec Anthropic, ainsi que des outils serveur gérés par la passerelle.
           items:
-            oneOf:
+            anyOf:
               - $ref: '#/components/schemas/AnthropicTool'
+              - type: object
+                required:
+                  - type
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - computer_toolset_20260801
+                      - text_editor_20250728
+                      - code_execution_20260521
+                      - advisor_20260301
+                      - mcp_toolset
+                  name:
+                    type: string
+                  model:
+                    type: string
+                  mcp_server_name:
+                    type: string
+                  tools:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AnthropicTool'
+                additionalProperties: true
               - $ref: '#/components/schemas/GatewayDatetimeToolDefinition'
               - $ref: '#/components/schemas/GatewayWebSearchToolDefinition'
               - $ref: '#/components/schemas/GatewayWebFetchToolDefinition'
@@ -13709,6 +13757,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AnthropicContentBlock'
+        stop_details:
+          type: object
+          additionalProperties: true
         stop_reason:
           type: string
         stop_sequence:
@@ -13757,7 +13808,33 @@ components:
             - type: string
             - type: array
               items:
-                $ref: '#/components/schemas/AnthropicSystemTextBlock'
+                oneOf:
+                  - $ref: '#/components/schemas/AnthropicSystemTextBlock'
+                  - type: object
+                    required:
+                      - type
+                      - tool
+                    properties:
+                      type:
+                        type: string
+                        enum:
+                          - tool_addition
+                          - tool_removal
+                      tool:
+                        type: object
+                        required:
+                          - type
+                        properties:
+                          type:
+                            type: string
+                            enum:
+                              - tool_reference
+                              - tool_definition
+                          name:
+                            type: string
+                          definition:
+                            type: object
+                            additionalProperties: true
         output_config:
           type: object
           description: Change le niveau d’effort de Claude pour les tours suivants sans redémarrer le cache de prompts. Envoyez-le avec un `content` vide après les messages déjà envoyés, et laissez-le en place dans les requêtes suivantes ; l’insérer plus tôt modifie le préfixe mis en cache. Les routes sans effort par message reçoivent à la place le niveau en vigueur comme effort de premier niveau, ce qui ne conserve pas le cache.
@@ -13798,6 +13875,28 @@ components:
             - image
             - tool_use
             - tool_result
+            - thinking
+            - redacted_thinking
+            - server_tool_use
+            - mcp_tool_listing
+            - mcp_tool_use
+            - mcp_tool_result
+            - advisor_tool_result
+            - advisor_redacted_result
+            - code_execution_tool_result
+            - document
+        thinking:
+          type: string
+        signature:
+          type: string
+        data:
+          type: string
+        mcp_server_name:
+          type: string
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnthropicTool'
         text:
           type: string
         cache_control:
@@ -13822,7 +13921,15 @@ components:
         tool_use_id:
           type: string
         content:
-          type: string
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
+            - type: object
+              additionalProperties: true
+      additionalProperties: true
     AnthropicTool:
       type: object
       required:
@@ -13835,8 +13942,11 @@ components:
           description: Permet aux modèles OpenAI pris en charge de continuer pendant que l’appelant exécute cet outil. Ignoré lors du routage vers d’autres fournisseurs.
         description:
           type: string
+        strict:
+          type: boolean
         input_schema:
           type: object
+          additionalProperties: true
     AnthropicUsage:
       type: object
       properties:

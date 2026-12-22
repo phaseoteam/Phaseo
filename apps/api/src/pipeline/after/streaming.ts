@@ -3,6 +3,7 @@
 // Why: Keeps post-execution side-effects consistent.
 // How: Parses SSE frames and accumulates usage.
 
+import { isClaude56 } from "@core/claudeModelCapabilities";
 import type { PipelineContext } from "../before/types";
 import type { PriceCard } from "../pricing";
 import {
@@ -370,11 +371,28 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
             await writeJson(frameOut, outbound.eventName ?? null);
         };
 
+        // Claude can defer all summary text until thinking ends. Keep the
+        // connection alive without inventing output events or metered tokens.
+        const keepAlive = isClaude56(ctx.model);
+        const readChunk = async () => {
+            if (!keepAlive || downstreamClosed) return reader.read();
+            const timer = setInterval(() => {
+                if (!downstreamClosed && (writer.desiredSize ?? 0) > 0) {
+                    void writer.write(enc.encode(": keep-alive\n\n")).catch(noteDownstreamClosed);
+                }
+            }, 15000);
+            try {
+                return await reader.read();
+            } finally {
+                clearInterval(timer);
+            }
+        };
+
         // A body that errors (connection reset) ends the stream like an early EOF.
         let readError: unknown = null;
         try {
             while (true) {
-                const { value, done } = await reader.read();
+                const { value, done } = await readChunk();
                 if (done) break;
                 const chunkReceivedAt = performance.now();
 

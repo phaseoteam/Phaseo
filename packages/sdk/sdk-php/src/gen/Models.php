@@ -69,20 +69,30 @@ class AnthropicContentBlock
 {
 	/** @var array<string, mixed>|null */
 	public $cache_control;
-	/** @var string|null */
+	/** @var string|array|array<string, mixed>|null */
 	public $content;
+	/** @var string|null */
+	public $data;
 	/** @var string|null */
 	public $id;
 	/** @var array<string, mixed>|null */
 	public $input;
 	/** @var string|null */
+	public $mcp_server_name;
+	/** @var string|null */
 	public $name;
+	/** @var string|null */
+	public $signature;
 	/** @var array<string, mixed>|null */
 	public $source;
 	/** @var string|null */
 	public $text;
 	/** @var string|null */
+	public $thinking;
+	/** @var string|null */
 	public $tool_use_id;
+	/** @var array|null */
+	public $tools;
 	/** @var string|null */
 	public $type;
 }
@@ -147,6 +157,8 @@ class AnthropicMessagesRequest
 	public $system;
 	/** @var float|null */
 	public $temperature;
+	/** @var array<string, mixed>|null */
+	public $thinking;
 	/** @var array<string, mixed>|string|null */
 	public $tool_choice;
 	/** @var array|null */
@@ -173,6 +185,8 @@ class AnthropicMessagesResponse
 	public $model;
 	/** @var string|null */
 	public $role;
+	/** @var array<string, mixed>|null */
+	public $stop_details;
 	/** @var string|null */
 	public $stop_reason;
 	/** @var string|null */
@@ -213,6 +227,8 @@ class AnthropicTool
 	public $input_schema;
 	/** @var string */
 	public $name;
+	/** @var bool|null */
+	public $strict;
 }
 
 class AnthropicUsage

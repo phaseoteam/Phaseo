@@ -38,13 +38,18 @@ type AnalyticsResponse struct {
 
 type AnthropicContentBlock struct {
 	CacheControl *map[string]interface{} `json:"cache_control,omitempty"`
-	Content *string `json:"content,omitempty"`
+	Content interface{} `json:"content,omitempty"`
+	Data *string `json:"data,omitempty"`
 	Id *string `json:"id,omitempty"`
 	Input *map[string]interface{} `json:"input,omitempty"`
+	McpServerName *string `json:"mcp_server_name,omitempty"`
 	Name *string `json:"name,omitempty"`
+	Signature *string `json:"signature,omitempty"`
 	Source *map[string]interface{} `json:"source,omitempty"`
 	Text *string `json:"text,omitempty"`
+	Thinking *string `json:"thinking,omitempty"`
 	ToolUseId *string `json:"tool_use_id,omitempty"`
+	Tools *[]map[string]interface{} `json:"tools,omitempty"`
 	Type *string `json:"type,omitempty"`
 }
 
@@ -79,6 +84,7 @@ type AnthropicMessagesRequest struct {
 	Stream *bool `json:"stream,omitempty"`
 	System interface{} `json:"system,omitempty"`
 	Temperature *float64 `json:"temperature,omitempty"`
+	Thinking *map[string]interface{} `json:"thinking,omitempty"`
 	ToolChoice interface{} `json:"tool_choice,omitempty"`
 	Tools *[]interface{} `json:"tools,omitempty"`
 	TopK *int `json:"top_k,omitempty"`
@@ -93,6 +99,7 @@ type AnthropicMessagesResponse struct {
 	Id *string `json:"id,omitempty"`
 	Model *string `json:"model,omitempty"`
 	Role *string `json:"role,omitempty"`
+	StopDetails *map[string]interface{} `json:"stop_details,omitempty"`
 	StopReason *string `json:"stop_reason,omitempty"`
 	StopSequence *string `json:"stop_sequence,omitempty"`
 	Type *string `json:"type,omitempty"`
@@ -116,6 +123,7 @@ type AnthropicTool struct {
 	Description *string `json:"description,omitempty"`
 	InputSchema *map[string]interface{} `json:"input_schema,omitempty"`
 	Name string `json:"name"`
+	Strict *bool `json:"strict,omitempty"`
 }
 
 type AnthropicUsage struct {

@@ -42,7 +42,7 @@ export type AnthropicMessagesRequest = {
 	thinking?: {
 		type: "enabled" | "disabled" | "adaptive" | "between_tools";
 		budget_tokens?: number;
-		display?: "summarized" | "omitted";
+		display?: "summarized" | "omitted" | "titles";
 	};
 	mcp_servers?: IRChatRequest["anthropicMcpServers"];
 	output_format?: { type: "json_schema"; schema: Record<string, any> };
@@ -84,7 +84,7 @@ export type AnthropicMessage =
 		// Mid-conversation system message: a string or text blocks. With
 		// `output_config.effort` and empty content it is an effort-only message.
 		role: "system";
-		content: string | Array<Extract<AnthropicContentBlock, { type: "text" }>>;
+		content: string | Array<Extract<AnthropicContentBlock, { type: "text" | "tool_addition" | "tool_removal" }>>;
 		output_config?: { effort?: "low" | "medium" | "high" | "xhigh" | "max" };
 	};
 
@@ -96,6 +96,7 @@ export type AnthropicCacheControl = {
 };
 
 export type AnthropicContentBlock =
+	| { type: "tool_addition" | "tool_removal"; tool: Record<string, unknown> }
 	| { type: "text"; text: string; cache_control?: AnthropicCacheControl }
 	| { type: "image"; cache_control?: AnthropicCacheControl; source: { type: "base64" | "url" | "file"; data?: string; url?: string; media_type?: string; file_id?: string } }
 	| { type: "tool_use"; id: string; name: string; input: Record<string, any> }

@@ -4,6 +4,8 @@ const ANTHROPIC_PUBLIC_TO_NATIVE: Record<string, string> = {
 	"claude-opus-4.5": "claude-opus-4-5",
 	"claude-sonnet-4.5": "claude-sonnet-4-5-20250929",
 	"claude-sonnet-4.6": "claude-sonnet-4-6",
+	"claude-opus-5.6": "claude-opus-5-6",
+	"claude-sonnet-5.6": "claude-sonnet-5-6",
 };
 
 const MISTRAL_PUBLIC_TO_NATIVE: Record<string, string> = {

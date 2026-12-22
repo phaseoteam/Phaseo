@@ -14,7 +14,7 @@ import {
 	ANTHROPIC_NATIVE_WEB_SEARCH_TOOL_TYPES,
 	OPENAI_NATIVE_WEB_SEARCH_TOOL_TYPES,
 } from "./nativeTools";
-import { isAnthropicSystemMessagePlacementValid } from "./claudeModelCapabilities";
+import { isClaude56, isAnthropicSystemMessagePlacementValid } from "./claudeModelCapabilities";
 
 const ProviderRoutingSchema = lazySchema(() => z.object({
     // Existing gateway routing hints
@@ -1188,13 +1188,24 @@ const AnthropicToolChoiceSchema = lazySchema(() => z.union([
 // Mid-conversation system message
 // (https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages).
 // Strict, so the beta-only `clear_at` is refused rather than dropped;
-// `tool_addition` and `tool_removal` blocks fail the text schema.
+// Tool changes require a native 5.6 route and the inline tools beta.
 // With `output_config.effort` and empty content it is an effort-only message
 // (https://platform.claude.com/docs/en/build-with-claude/effort-per-message);
 // the gateway adds the beta header itself.
+const ClaudeToolReference = z.object({ type: z.literal("tool_reference"), name: z.string().min(1) }).strict();
+const ClaudeToolChange = z.discriminatedUnion("type", [
+	z.object({ type: z.literal("tool_removal"), tool: ClaudeToolReference }).strict(),
+	z.object({
+		type: z.literal("tool_addition"),
+		tool: z.union([ClaudeToolReference, z.object({
+			type: z.literal("tool_definition"),
+			definition: z.object({ name: z.string().min(1), input_schema: z.record(z.string(), z.any()) }).passthrough(),
+		}).strict()]),
+	}).strict(),
+]);
 const AnthropicSystemMessageSchema = lazySchema(() => z.object({
     role: z.literal("system"),
-    content: z.union([z.string(), z.array(AnthropicTextContentSchema)]),
+    content: z.union([z.string(), z.array(z.union([AnthropicTextContentSchema, ClaudeToolChange]))]),
     output_config: z.object({
         effort: z.enum(["low", "medium", "high", "xhigh", "max"]),
     }).strict().optional(),
@@ -1281,7 +1292,7 @@ export const AnthropicMessagesSchema = lazySchema(() => z.object({
 		z.object({ type: z.literal("between_tools") }).passthrough(),
 		z.object({
 			type: z.literal("adaptive"),
-			display: z.enum(["summarized", "omitted"]).optional(),
+			display: z.enum(["summarized", "omitted", "titles"]).optional(),
 		}).passthrough(),
 	]).optional(),
 	// https://platform.claude.com/docs/en/api/messages/create
@@ -1289,6 +1300,7 @@ export const AnthropicMessagesSchema = lazySchema(() => z.object({
 	mcp_servers: z.array(z.object({
 		type: z.literal("url"),
 		name: z.string().regex(/^[a-zA-Z0-9_-]+$/),
+		authorization_token: z.string().min(1).optional(),
 		url: z.string().url().regex(/^https:\/\//i),
 	}).strict()).min(1).optional(),
 	output_format: z.object({ type: z.literal("json_schema"), schema: z.record(z.string(), z.any()) }).optional(),
@@ -1334,7 +1346,18 @@ export const AnthropicMessagesSchema = lazySchema(() => z.object({
     beta: BetaOptionsSchema,
     provider: ProviderRoutingSchema,
     routing: ProviderRoutingSchema,
-}).passthrough());
+}).passthrough().superRefine((body, ctx) => {
+	const modern = isClaude56(body.model);
+	if (modern && body.fallbacks !== undefined) {
+		ctx.addIssue({ code: "custom", path: ["fallbacks"], message: "Provider-managed fallbacks are unavailable on Phaseo." });
+	}
+	if (body.thinking?.type === "adaptive" && body.thinking.display === "titles" && (!modern || !body.stream)) {
+		ctx.addIssue({ code: "custom", path: ["thinking", "display"], message: "Thinking titles require a streaming Claude 5.6 request." });
+	}
+	if (!modern && body.messages.some(m => m.role === "system" && Array.isArray(m.content) && m.content.some(b => b.type !== "text"))) {
+		ctx.addIssue({ code: "custom", path: ["messages"], message: "Inline tool changes require Claude 5.6." });
+	}
+}));
 
 export type AnthropicMessagesRequest = z.infer<typeof AnthropicMessagesSchema>;
 

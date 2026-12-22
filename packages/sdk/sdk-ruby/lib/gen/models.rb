@@ -50,22 +50,32 @@ module Phaseo
     # @!attribute [rw] cache_control
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] content
+    #   @return [String, Array<Hash{String => Object}>, Hash{String => Object}, nil]
+    # @!attribute [rw] data
     #   @return [String, nil]
     # @!attribute [rw] id
     #   @return [String, nil]
     # @!attribute [rw] input
     #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] mcp_server_name
+    #   @return [String, nil]
     # @!attribute [rw] name
+    #   @return [String, nil]
+    # @!attribute [rw] signature
     #   @return [String, nil]
     # @!attribute [rw] source
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] text
     #   @return [String, nil]
+    # @!attribute [rw] thinking
+    #   @return [String, nil]
     # @!attribute [rw] tool_use_id
     #   @return [String, nil]
+    # @!attribute [rw] tools
+    #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] type
     #   @return [String, nil]
-    AnthropicContentBlock = Struct.new(:cache_control, :content, :id, :input, :name, :source, :text, :tool_use_id, :type, keyword_init: true)
+    AnthropicContentBlock = Struct.new(:cache_control, :content, :data, :id, :input, :mcp_server_name, :name, :signature, :source, :text, :thinking, :tool_use_id, :tools, :type, keyword_init: true)
     # @!attribute [rw] content
     #   @return [String, Array<Hash{String => Object}>]
     # @!attribute [rw] role
@@ -121,6 +131,8 @@ module Phaseo
     #   @return [String, Array<Hash{String => Object}>, nil]
     # @!attribute [rw] temperature
     #   @return [Float, nil]
+    # @!attribute [rw] thinking
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] tool_choice
     #   @return [Hash{String => Object}, String, nil]
     # @!attribute [rw] tools
@@ -133,7 +145,7 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] user
     #   @return [String, nil]
-    AnthropicMessagesRequest = Struct.new(:cache_control, :context_management, :debug, :echo_upstream_request, :max_tokens, :mcp_servers, :messages, :meta, :metadata, :model, :models, :output_config, :output_format, :plugins, :prompt, :prompt_cache_key, :provider, :provider_options, :reasoning, :service_tier, :session_id, :stop_sequences, :stream, :system, :temperature, :tool_choice, :tools, :top_k, :top_p, :usage, :user, keyword_init: true)
+    AnthropicMessagesRequest = Struct.new(:cache_control, :context_management, :debug, :echo_upstream_request, :max_tokens, :mcp_servers, :messages, :meta, :metadata, :model, :models, :output_config, :output_format, :plugins, :prompt, :prompt_cache_key, :provider, :provider_options, :reasoning, :service_tier, :session_id, :stop_sequences, :stream, :system, :temperature, :thinking, :tool_choice, :tools, :top_k, :top_p, :usage, :user, keyword_init: true)
     # @!attribute [rw] content
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] context_management
@@ -144,6 +156,8 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] role
     #   @return [String, nil]
+    # @!attribute [rw] stop_details
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] stop_reason
     #   @return [String, nil]
     # @!attribute [rw] stop_sequence
@@ -152,7 +166,7 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] usage
     #   @return [Hash{String => Object}, nil]
-    AnthropicMessagesResponse = Struct.new(:content, :context_management, :id, :model, :role, :stop_reason, :stop_sequence, :type, :usage, keyword_init: true)
+    AnthropicMessagesResponse = Struct.new(:content, :context_management, :id, :model, :role, :stop_details, :stop_reason, :stop_sequence, :type, :usage, keyword_init: true)
     # @!attribute [rw] content
     #   @return [String, Array<Hash{String => Object}>]
     # @!attribute [rw] output_config
@@ -175,7 +189,9 @@ module Phaseo
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] name
     #   @return [String]
-    AnthropicTool = Struct.new(:async, :description, :input_schema, :name, keyword_init: true)
+    # @!attribute [rw] strict
+    #   @return [Boolean, nil]
+    AnthropicTool = Struct.new(:async, :description, :input_schema, :name, :strict, keyword_init: true)
     # @!attribute [rw] cache_creation
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] cache_creation_input_tokens

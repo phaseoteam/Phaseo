@@ -13531,7 +13531,7 @@ components:
                 system: '#/components/schemas/AnthropicSystemMessage'
         mcp_servers:
           type: array
-          description: خوادم MCP عبر HTTPS دون بيانات اعتماد للطلبات المباشرة إلى Claude Opus 5.6 وSonnet 5.6.
+          description: خوادم MCP عبر HTTPS للطلبات المباشرة إلى Claude Opus 5.6 وSonnet 5.6.
           minItems: 1
           items:
             type: object
@@ -13551,7 +13551,32 @@ components:
                 type: string
                 format: uri
                 pattern: ^[Hh][Tt][Tt][Pp][Ss]://
+              authorization_token:
+                type: string
+                minLength: 1
+                writeOnly: true
             additionalProperties: false
+        thinking:
+          type: object
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              enum:
+                - adaptive
+                - enabled
+                - disabled
+                - between_tools
+            display:
+              type: string
+              enum:
+                - summarized
+                - omitted
+                - titles
+            budget_tokens:
+              type: integer
+              minimum: 1024
         output_format:
           type: object
           description: تنسيق مخطط JSON القديم. يُفضّل استخدام output_config.format.
@@ -13623,8 +13648,31 @@ components:
           type: array
           description: أدوات متوافقة مع Anthropic، بالإضافة إلى أدوات خادم تديرها البوابة.
           items:
-            oneOf:
+            anyOf:
               - $ref: '#/components/schemas/AnthropicTool'
+              - type: object
+                required:
+                  - type
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - computer_toolset_20260801
+                      - text_editor_20250728
+                      - code_execution_20260521
+                      - advisor_20260301
+                      - mcp_toolset
+                  name:
+                    type: string
+                  model:
+                    type: string
+                  mcp_server_name:
+                    type: string
+                  tools:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AnthropicTool'
+                additionalProperties: true
               - $ref: '#/components/schemas/GatewayDatetimeToolDefinition'
               - $ref: '#/components/schemas/GatewayWebSearchToolDefinition'
               - $ref: '#/components/schemas/GatewayWebFetchToolDefinition'
@@ -13709,6 +13757,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AnthropicContentBlock'
+        stop_details:
+          type: object
+          additionalProperties: true
         stop_reason:
           type: string
         stop_sequence:
@@ -13757,7 +13808,33 @@ components:
             - type: string
             - type: array
               items:
-                $ref: '#/components/schemas/AnthropicSystemTextBlock'
+                oneOf:
+                  - $ref: '#/components/schemas/AnthropicSystemTextBlock'
+                  - type: object
+                    required:
+                      - type
+                      - tool
+                    properties:
+                      type:
+                        type: string
+                        enum:
+                          - tool_addition
+                          - tool_removal
+                      tool:
+                        type: object
+                        required:
+                          - type
+                        properties:
+                          type:
+                            type: string
+                            enum:
+                              - tool_reference
+                              - tool_definition
+                          name:
+                            type: string
+                          definition:
+                            type: object
+                            additionalProperties: true
         output_config:
           type: object
           description: يغيّر مستوى جهد Claude للأدوار اللاحقة دون إعادة تشغيل الذاكرة المؤقتة للموجّهات. أرسله بقيمة `content` فارغة بعد الرسائل المُرسلة سابقًا، وأبقِه في مكانه في الطلبات اللاحقة؛ فإدراجه في موضع أسبق يغيّر البادئة المخزّنة مؤقتًا. تتلقى المسارات التي لا تدعم الجهد لكل رسالة بدلًا من ذلك المستوى الساري بوصفه الجهد في المستوى الأعلى، وهذا لا يحافظ على الذاكرة المؤقتة.
@@ -13798,6 +13875,28 @@ components:
             - image
             - tool_use
             - tool_result
+            - thinking
+            - redacted_thinking
+            - server_tool_use
+            - mcp_tool_listing
+            - mcp_tool_use
+            - mcp_tool_result
+            - advisor_tool_result
+            - advisor_redacted_result
+            - code_execution_tool_result
+            - document
+        thinking:
+          type: string
+        signature:
+          type: string
+        data:
+          type: string
+        mcp_server_name:
+          type: string
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnthropicTool'
         text:
           type: string
         cache_control:
@@ -13822,7 +13921,15 @@ components:
         tool_use_id:
           type: string
         content:
-          type: string
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
+            - type: object
+              additionalProperties: true
+      additionalProperties: true
     AnthropicTool:
       type: object
       required:
@@ -13835,8 +13942,11 @@ components:
           description: يسمح لنماذج OpenAI المدعومة بالاستمرار أثناء تنفيذ المستدعي لهذه الأداة. يُتجاهل عند التوجيه إلى مزودين آخرين.
         description:
           type: string
+        strict:
+          type: boolean
         input_schema:
           type: object
+          additionalProperties: true
     AnthropicUsage:
       type: object
       properties:

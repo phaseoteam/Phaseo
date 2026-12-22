@@ -1486,7 +1486,23 @@ describe("batchRoutes", () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
-	it("routes requests batches from row-level models without requiring a top-level model", async () => {
+	it.each(["opus", "sonnet"])("rejects Claude %s 5.6 batch output over 128K before dispatch", async family => {
+		const { batchRoutes } = await import("./batches");
+		const response = await batchRoutes.request("https://example.com/", {
+			method: "POST", headers: { "content-type": "application/json" },
+			body: JSON.stringify({ requests: [{ custom_id: "too-large", body: {
+				model: "anthropic/claude-" + family + "-5.6", max_tokens: 128001,
+				messages: [{ role: "user", content: "Hello" }],
+			} }] }),
+		});
+		expect(response.status).toBe(400);
+		expect(state.fetchCalls).toHaveLength(0);
+	});
+	it.each([
+		["anthropic/claude-haiku-4.5", "claude-haiku-4-5-20251001"],
+		["anthropic/claude-opus-5.6", "claude-opus-5-6"],
+		["anthropic/claude-sonnet-5.6", "claude-sonnet-5-6"],
+	])("routes requests batches from row-level model %s without requiring a top-level model", async (model, native) => {
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -1522,7 +1538,7 @@ describe("batchRoutes", () => {
 					{
 						custom_id: "anthropic-row-1",
 						body: {
-							model: "anthropic/claude-haiku-4.5",
+							model,
 							max_tokens: 8,
 							messages: [{ role: "user", content: "Reply OK." }],
 						},
@@ -1545,7 +1561,7 @@ describe("batchRoutes", () => {
 				{
 					custom_id: "anthropic-row-1",
 					params: {
-						model: "claude-haiku-4-5-20251001",
+						model: native,
 					},
 				},
 			],
