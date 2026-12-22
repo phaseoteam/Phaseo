@@ -1193,11 +1193,9 @@
 			"changes": "Adaptation aux changements",
 			"title": "Répartition du trafic",
 			"window": "Requêtes réussies avec données publiques · 3 derniers jours",
-			"all": "Tous les niveaux",
-			"empty": "Données publiques insuffisantes pour afficher la répartition.",
-			"unavailable": "Les données de routage sont temporairement indisponibles.",
+			"column": "Part · 3 j",
 			"how": "Comment Phaseo choisit-il un fournisseur ?",
-			"scope": "Chaque requête compte une seule fois pour le fournisseur qui y a répondu. Les choix explicites et les solutions de repli sont inclus. Les parts passées peuvent différer des probabilités pour votre prochaine requête.",
+			"scope": "Part des requêtes réussies de ce modèle servies par ce fournisseur et ce niveau, parmi les données publiques. Les filtres ne changent pas le total. Les choix explicites et les solutions de repli comptent. Un tiret indique une absence de données publiques.",
 			"cost": "Pour le routage équilibré du texte, Phaseo compare le coût estimé des jetons et le temps d’attente des fournisseurs éligibles. Les erreurs et les limites de débit réduisent les chances de sélection. Les fournisseurs aux scores proches se partagent le trafic.",
 			"adapt": "Phaseo combine la vitesse et le délai avant le premier jeton sur 10 secondes, 1 minute et 10 minutes. Les ralentissements répétés redistribuent vite le trafic. Si les mesures sont rares, l’historique long pèse davantage."
 		},
