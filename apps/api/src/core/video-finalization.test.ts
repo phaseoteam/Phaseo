@@ -58,6 +58,18 @@ vi.mock("@core/workspace-usage-rollups", () => ({
 import { finalizeVideoJob } from "./video-finalization";
 
 describe("video-finalization", () => {
+	it("settles an upscale from stored BFL credits without guessing the clip duration", async () => {
+		const { computeBill } = await vi.importActual<typeof import("@pipeline/pricing/engine")>("@pipeline/pricing/engine");
+		getVideoJobMetaMock.mockResolvedValue({ model: "black-forest-labs/flux-video-upscale-v2", bflMode: "upscale", bflCredits: 12.5,
+			keySource: "gateway", reservationId: "video_hold:upscale", reservedNanos: 41_250_000_000 });
+		loadPriceCardMock.mockResolvedValue({ currency: "USD", rules: [{ meter: "bfl_credits", unit: "credit", unit_size: 1, price_per_unit: "0.01", currency: "USD", pricing_plan: "standard", match: [] }] });
+		computeBillMock.mockImplementation(computeBill);
+		applyByokServiceFeeMock.mockImplementation(async ({ baseCostNanos, pricedUsage }) => ({ totalNanos: baseCostNanos, pricedUsage }));
+		settleWalletReservationMock.mockResolvedValue({ applied: true, status: "captured", amountNanos: 125_000_000 });
+		const result = await finalizeVideoJob({ workspaceId: "ws_test", videoId: "upscale", providerId: "black-forest-labs", status: "completed" });
+		expect(result.charged).toBe(true);
+		expect(applyByokServiceFeeMock).toHaveBeenCalledWith(expect.objectContaining({ baseCostNanos: 125_000_000 }));
+	});
 	it.each([undefined, { mode: "text-to-video" }])("settles LTX audio using the stored endpoint with polling options %j", async (requestOptions) => {
 		const { computeBill } = await vi.importActual<typeof import("@pipeline/pricing/engine")>("@pipeline/pricing/engine");
 		const { ltxLtx23ProCard: catalog } = await import("./__fixtures__/video-price-cards");

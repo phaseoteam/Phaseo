@@ -456,6 +456,15 @@ describe("video-reconciliation provider polling", () => {
 			}),
 		);
 	});
+	it.each([undefined, 17.5])("requires settled BFL upscale credits (%s)", async cost => {
+		getBindingsMock.mockReturnValue({ BFL_API_KEY: "test-key" });
+		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ status: "Ready", cost, result: { sample: "https://example.com/out.mp4" } })));
+		const result = await fetchVideoProviderStatus(makeBaseJob({ provider: "black-forest-labs", model: "black-forest-labs/flux-video-upscale-v2", meta: {
+			provider: "black-forest-labs", bflPollingUrl: "https://api.bfl.ai/v1/get_result?id=native", bflMode: "upscale",
+		} }));
+		if (cost === undefined) expect(result).toBeNull();
+		else expect(result).toMatchObject({ status: "completed", metaPatch: { bflCredits: cost } });
+	});
 	it.each([
 		["flux-3-video", "v2v", true],
 		["flux-3.1-video", "fast_reference", false],

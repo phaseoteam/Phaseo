@@ -337,6 +337,11 @@ export function computeVideoPricedUsage(args: {
 	requestOptions?: Record<string, unknown>;
 	providerUsageMeters?: Record<string, number> | null;
 }): Record<string, unknown> {
+	const credits = args.providerUsageMeters?.bfl_credits;
+	if (credits != null) {
+		if (!Number.isFinite(credits) || credits <= 0 || !hasMeter(args.card, "bfl_credits")) throw new Error("invalid_bfl_video_credits");
+		return computeBill({ bfl_credits: credits }, args.card, { model: args.model });
+	}
 	const hasTotalTokensMeter = hasMeter(args.card, "total_tokens");
 	const estimatedTotalTokens = hasTotalTokensMeter
 		? resolveEstimatedTotalTokens({
