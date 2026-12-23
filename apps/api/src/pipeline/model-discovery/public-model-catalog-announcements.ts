@@ -250,7 +250,7 @@ async function fetchModelCards(urls: string[]): Promise<Map<string, Blob>> {
 	const images = new Map<string, Blob>();
 	await Promise.all(urls.map(async (url) => {
 		try {
-			const response = await fetch(url, { signal: AbortSignal.timeout(8_000), redirect: "error" });
+			const response = await fetch(url, { signal: AbortSignal.timeout(8_000), redirect: "manual" });
 			if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== "image/png"
 				|| Number(response.headers.get("content-length")) > MAX_CARD_BYTES) {
 				await response.body?.cancel();
