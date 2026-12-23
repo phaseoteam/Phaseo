@@ -30,6 +30,7 @@ it("switches between Text and image generation without a portalled listbox on th
 		));
 		await act(async () => container.querySelector("button")!.click());
 		const screen = document.querySelector<HTMLElement>('[role="dialog"]')!;
+		expect(screen.hasAttribute("data-model-try-screen")).toBe(true);
 		expect(screen.querySelector("header")?.textContent).toContain("Example");
 		expect(screen.style.height).toBe("800px");
 		viewport.height = 430;

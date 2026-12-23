@@ -104,6 +104,16 @@
 	}
 }
 
+/* Keep page notices and the floating dock behind mobile Try it. Raising the
+   dialog itself would cover its nested menus and response dialogs. */
+body:has([data-model-try-screen]) #dashboard-shell {
+	isolation: isolate;
+}
+
+body:has([data-model-try-screen]) [data-phaseo-action-dock] {
+	visibility: hidden;
+}
+
 /*
   The default border color has changed to `currentcolor` in Tailwind CSS v4,
   so we've added these compatibility styles to make sure everything still
