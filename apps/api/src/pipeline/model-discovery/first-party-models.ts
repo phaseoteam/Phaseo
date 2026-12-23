@@ -80,7 +80,7 @@ const sources: Record<string, { name: string; pages: Page[] }> = {
 		pattern: /\x60([\w./-]+)\x60 \(Copy \1\)/g,
 	}] },
 	"scaleway-docs": { name: "Scaleway docs", pages: [{
-		url: "https://www.scaleway.com/en/docs/generative-apis/model-capabilities/supported-models.md",
+		url: "https://raw.githubusercontent.com/scaleway/docs-content/main/pages/generative-apis/model-capabilities/supported-models.mdx",
 		pattern: /^\| *\[([\w.-]+)\]\(#/gm,
 	}] },
 	"tensorix-docs": { name: "TensorX decision models", pages: [{
