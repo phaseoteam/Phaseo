@@ -245,9 +245,19 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 	const { mode, model: target } = option;
 	const [labelKey, , , room] = modes[mode];
 	const label = t(labelKey);
-	const panel = <div className="ph-mask flex min-h-0 flex-1 flex-col">
+	const panel = <div className="ph-mask flex min-h-0 min-w-0 flex-1 flex-col">
 		{options.length > 1 || mode !== "text.generate" ? <div className="flex items-center gap-1 border-b px-2 py-1.5">
-			{options.length > 1 ? <Select value={mode} onValueChange={value => select(value as TryOption["mode"])}>
+			{options.length > 1 && !docked ? (
+				// Keep the menu outside the sheet's layout on mobile, even with long translated labels.
+				<select
+					aria-label={t("capability")}
+					value={mode}
+					onChange={event => select(event.currentTarget.value as TryOption["mode"])}
+					className="h-10 w-0 min-w-0 flex-1 truncate rounded-md border bg-background px-2 text-base"
+				>
+					{options.map(item => <option key={item.mode} value={item.mode}>{t(modes[item.mode][0])}</option>)}
+				</select>
+			) : options.length > 1 ? <Select value={mode} onValueChange={value => select(value as TryOption["mode"])}>
 				<SelectTrigger aria-label={t("capability")} size="sm" className="min-w-0 flex-1"><SelectValue>{label}</SelectValue></SelectTrigger>
 				<SelectContent>{options.map(item => <SelectItem key={item.mode} value={item.mode}>{t(modes[item.mode][0])}</SelectItem>)}</SelectContent>
 			</Select> : <span className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{label}</span>}
@@ -316,7 +326,7 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 					{panel}
 				</div> : null}
 			</aside> : <Sheet open={open} onOpenChange={setOpen}>
-				<SheetContent showCloseButton={false} side="bottom" className="flex data-[side=bottom]:h-[80dvh] flex-col gap-0 rounded-t-md p-0">
+				<SheetContent showCloseButton={false} side="bottom" className="flex w-full max-w-full overflow-x-clip data-[side=bottom]:h-[80dvh] flex-col gap-0 rounded-t-md p-0">
 					<SheetHeader className="sr-only">
 						<SheetTitle>{t("tryModel", { model: modelName })}</SheetTitle>
 						<SheetDescription>{t("chat", { model: modelName })}</SheetDescription>
