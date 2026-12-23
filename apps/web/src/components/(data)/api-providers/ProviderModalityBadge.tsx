@@ -7,6 +7,7 @@ import { DisplayNumber } from "@/components/display/DisplayValue";
 
 type ProviderModalityBadgeProps = {
 	showLabel?: boolean;
+	count?: number;
 	label: string;
 	modality: string;
 	icon: LucideIcon;
@@ -16,6 +17,7 @@ type ProviderModalityBadgeProps = {
 
 export function ProviderModalityBadge({
 	showLabel = false,
+	count,
 	label,
 	modality,
 	icon: Icon,
@@ -40,6 +42,7 @@ export function ProviderModalityBadge({
 				>
 					<Icon className={cn(showLabel ? "size-3" : "size-3.5", tone.iconClassName)} />
 					{showLabel && label}
+					{showLabel && count != null && <DisplayNumber value={count} />}
 				</button>
 			</HoverCardTrigger>
 			<HoverCardContent className="w-56 space-y-2.5">

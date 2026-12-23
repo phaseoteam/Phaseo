@@ -46,3 +46,19 @@ it("reviews expiring country reports without requiring certification claims", as
 	expect(await reviewProviderEvidence({} as Env, Date.parse("2026-12-22"))).toBe(1);
 	expect(warn).toHaveBeenCalledWith("provider_evidence_review_due", ["due"]);
 });
+
+it("checks bare origins and flags expiring policy evidence without fetching external reports", async () => {
+	const claim = { name: "SOC 2", kind: "attestation", evidence: "provider", scope: "API",
+		source: "https://smallest.ai", checked_at: "2026-12-01" };
+	rows.mockResolvedValue({ data: [
+		{ provider_slug: "smallest", claims: [claim] },
+		{ provider_slug: "partner", privacy: [{ verification: "third_party", scope: "Partner only",
+			retention: "zero", source: "https://example.org/report", checked_at: "2026-07-01" }] },
+	] });
+	const fetcher = vi.fn(async () => new Response(null));
+	vi.stubGlobal("fetch", fetcher);
+	vi.spyOn(console, "warn").mockImplementation(() => {});
+	expect(await reviewProviderEvidence({} as Env, Date.parse("2026-12-20"))).toBe(1);
+	expect(fetcher).toHaveBeenCalledTimes(1);
+	expect(fetcher).toHaveBeenCalledWith("https://smallest.ai/", expect.objectContaining({ method: "HEAD" }));
+});

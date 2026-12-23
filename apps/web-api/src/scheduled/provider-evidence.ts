@@ -1,6 +1,6 @@
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
-import { publicClaims, reportedDatacenters } from "@/routes/public/provider-trust";
+import { publicPrivacyEvidence, publicClaims, reportedDatacenters } from "@/routes/public/provider-trust";
 
 // Never follow arbitrary catalogue URLs from a Worker. A successful HEAD only
 // confirms reachability. A human must read the evidence to renew checked_at.
@@ -36,12 +36,12 @@ const sources = new Set([
   "https://www.recraft.ai/docs/trust-and-security/compliance-and-certifications",
   "https://www.requesty.ai/security",
   "https://www.rime.ai/",
-]);
+].map(source => new URL(source).href));
 
 export async function reviewProviderEvidence(env: Env, now: number) {
 	const result = await getDataClient(env).from("v2_providers")
-		.select("provider_slug,claims:metadata->trust_claims,centers:metadata->verified_datacenters")
-		.or("metadata->trust_claims.not.is.null,metadata->verified_datacenters.not.is.null");
+		.select("provider_slug,privacy:metadata->privacy_evidence,claims:metadata->trust_claims,centers:metadata->verified_datacenters")
+		.or("metadata->privacy_evidence.not.is.null,metadata->trust_claims.not.is.null,metadata->verified_datacenters.not.is.null");
 	if (result.error) throw result.error;
 	const due = new Set<string>();
 	const checks = new Map<string, Promise<boolean>>();
@@ -49,6 +49,11 @@ export async function reviewProviderEvidence(env: Env, now: number) {
 	for (const row of result.data ?? []) {
 		if (row.centers != null && (!reportedDatacenters(row.centers, now)
 			|| !reportedDatacenters(row.centers, now + 30 * 86400000))) due.add(row.provider_slug);
+		if (row.privacy != null && (!Array.isArray(row.privacy)
+			|| publicPrivacyEvidence(row.privacy, now).length !== row.privacy.length
+			|| publicPrivacyEvidence(row.privacy, now + 30 * 86400000).length !== row.privacy.length)) {
+			due.add(row.provider_slug);
+		}
 		if (row.claims == null) continue;
 		const current = publicClaims(row.claims, now);
 		if (!Array.isArray(row.claims) || current.length !== row.claims.length

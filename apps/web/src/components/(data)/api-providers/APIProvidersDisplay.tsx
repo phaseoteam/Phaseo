@@ -1,6 +1,7 @@
 import Image from "@/components/image";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
-import { ProviderLocations, trainingLabel } from "./ProviderInfrastructure";
+import { verificationLabels, trainingLabels, retentionLabels } from "./directoryPrivacy";
+import { ProviderLocations, trainingLabel, retentionLabel, verificationLabel } from "./ProviderInfrastructure";
 import { ProviderPreview } from "./ProviderTrust";
 import Link from "@/components/link";
 import { usePathname } from "@/lib/navigation";
@@ -63,7 +64,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
 import { ProviderModalityBadge } from "./ProviderModalityBadge";
-import { matchesProviderCoverage, matchesProviderDatacenter, matchesProviderPolicy, toggleProviderCoverage } from "./providerFilters";
+import { matchesSelectedPolicies, matchesProviderCoverage, matchesProviderDatacenter, matchesProviderPolicy, toggleProviderCoverage } from "./providerFilters";
 import TableSettings from "@/components/(gateway)/usage/TableSettings";
 import { useTablePreferences } from "@/components/(gateway)/usage/useTablePreferences";
 import type { TableColumnDefinition } from "@/components/(gateway)/usage/tablePreferences";
@@ -106,8 +107,9 @@ const PROVIDER_TABLE_COLUMNS = [
 	{ id: "monthly_tokens", label: "Monthly Tokens", width: 130, numeric: true },
 	{ id: "centres", label: "Datacentres", width: 205 },
 	{ id: "residency", label: "Data residency", width: 160 },
-	{ id: "retention", label: "Retention", width: 110 },
+	{ id: "retention", label: "Retention", width: 190 },
 	{ id: "training", label: "Training policy", width: 190 },
+	{ id: "verification", label: "Policy verification", width: 230 },
 	{ id: "certifications", label: "Certifications", width: 210 },
 	{ id: "data_policy", label: "Data policy", width: 160 },
 	{ id: "zdr", label: "ZDR", width: 150 },
@@ -226,7 +228,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 			modalities: t("filterModalities"), daily_tokens: t("dailyTokens"),
 			monthly_tokens: t("monthlyTokens"), data_policy: t("filterDataPolicy"),
 			centres: t("filterDatacentres"), residency: t("residencySource"), retention: t("retention"),
-			training: t("trainingSource"), certifications: t("certifications"),
+			training: t("trainingSource"), verification: t("policyVerification"), certifications: t("certifications"),
 			resources: t("trust"), zdr: "ZDR", privacy: t("privacyPolicy"), terms: t("termsOfService"),
 		};
 		return PROVIDER_TABLE_COLUMNS.map((column) => ({ ...column, label: labels[column.id] }));
@@ -354,6 +356,16 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 			count: providers.filter(provider => matchesProviderPolicy(provider, option.value)).length,
 		})).sort((a, b) => a.label.localeCompare(b.label));
 	}, [providers, t]);
+	const privacyGroups = useMemo(() => ([
+		["trainingSource", "training", trainingLabels],
+		["retention", "retention", retentionLabels],
+		["policyVerification", "verification", verificationLabels],
+	] as const).map(([key, prefix, labels]) => ({
+		key, options: Object.entries(labels).map(([id, label]) => {
+			const value = prefix + ":" + id;
+			return { value, label: t(label), count: providers.filter(p => matchesProviderPolicy(p, value)).length };
+		}).filter(option => option.count > 0),
+	})), [providers, t]);
 	const reportedOptions = useMemo(() => {
 		const counts = new Map<string, number>();
 		for (const provider of providers) {
@@ -397,7 +409,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 			.filter((provider) => countries.length === 0 || countries.includes(provider.country_code?.trim().toLowerCase() || "unknown"))
 			.filter((provider) => coverage.length === 0 || coverage.every((value) => matchesProviderCoverage(provider, value)))
 			.filter((provider) => datacenters.length === 0 || datacenters.every((value) => matchesProviderDatacenter(provider, value)))
-			.filter((provider) => policies.length === 0 || policies.every((value) => matchesProviderPolicy(provider, value)))
+			.filter((provider) => policies.length === 0 || matchesSelectedPolicies(provider, policies))
 			.filter((provider) => dataPolicy.length === 0 || dataPolicy.some((value) => matchesProviderPolicy(provider, value)))
 			.filter((provider) => zdr.length === 0 || zdr.some((value) => matchesProviderPolicy(provider, value)))
 			.sort((a, b) => {
@@ -465,7 +477,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 				<AccordionTrigger className="px-2 py-3 text-sm no-underline hover:no-underline"><span className="flex items-center gap-2"><Layers3 className="size-4 text-muted-foreground" />{t("filterModalities")}</span></AccordionTrigger>
 				<AccordionContent className="pt-1" disableAnimation><ProviderFilterList options={modalityOptions} selected={modalities} onToggle={(value) => void setModalities(toggleValue(modalities, value))} /></AccordionContent>
 			</AccordionItem>
-			{([{ key: "trust", options: trustOptions }, { key: "reportedCentres", options: reportedOptions }, { key: "residency", options: residencyOptions }] as const).map(({ key, options }) =>
+			{([...privacyGroups, { key: "trust", options: trustOptions }, { key: "reportedCentres", options: reportedOptions }, { key: "residency", options: residencyOptions }] as const).map(({ key, options }) =>
 				options.length > 0 ? <AccordionItem key={key} value={key} className="border-border/70">
 					<AccordionTrigger className="px-2 py-3 text-sm no-underline hover:no-underline"><span className="flex items-center gap-2"><ShieldCheck className="size-4 text-muted-foreground" />{t(key)}{key === "trust" && <span className="sr-only">{t("statements")}</span>}</span></AccordionTrigger>
 					<AccordionContent className="pt-1" disableAnimation><ProviderFilterList options={options} selected={policies} onToggle={value => void setPolicies(toggleValue(policies, value))} /></AccordionContent>
@@ -724,9 +736,11 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 			case "residency":
 				return <span className="whitespace-normal wrap-anywhere">{provider.default_data_regions.map(datacenterLabel).join(", ") || t("unknown")}</span>;
 			case "retention":
-				return provider.data_retention_days == null ? t("unknown") : t("retentionDays", { days: provider.data_retention_days });
+				return retentionLabel(provider, t);
 			case "training":
-				return t(trainingLabel(provider.prompt_training_policy) ?? "unknown");
+				return t(trainingLabel(provider) ?? "unknown");
+			case "verification":
+				return <span className="whitespace-normal">{verificationLabel(provider, t)}</span>;
 			case "certifications": {
 				const claims = provider.claims?.filter(claim => claim.kind === "certification");
 				return claims?.length ? <ProviderPreview provider={{ api_provider_name: provider.api_provider_name, claims }} /> : t("unknown");

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { ISO_COUNTRY_CODE_SET } from "@/lib/countryCodes";
 
 const kinds = new Set(["certification", "attestation", "alignment", "contract", "control"]);
@@ -68,4 +69,34 @@ export function profileLinks(metadata: Record<string, unknown>) {
 		privacyPolicy: publicLink(metadata.privacy_policy_url),
 		termsOfService: publicLink(metadata.terms_of_service_url),
 	};
+}
+
+// Display evidence only. Routing reads the independently verified gateway policy.
+const privacyStatement = z.object({
+	scope: z.string().trim().min(1).max(400),
+	verification: z.enum(["provider", "contract", "third_party", "provisional", "unverified"]),
+	training: z.enum(["no_train", "may_train", "opt_in", "opt_out_available", "enterprise_no_train", "provider_dependent", "deployment_dependent", "unknown"]).optional(),
+	retention: z.enum(["zero", "safety", "limited", "retained", "configurable", "provider_dependent", "deployment_dependent", "unknown"]).optional(),
+	days: z.number().int().positive().optional(),
+	source: z.string().transform(publicLink),
+	checked_at: z.string(),
+	summary: z.boolean().default(false),
+});
+
+export function publicPrivacyEvidence(input: unknown, now = Date.now()) {
+	if (!Array.isArray(input)) return [];
+	const statements = input.flatMap(raw => {
+		const result = privacyStatement.safeParse(raw);
+		if (!result.success) return [];
+		const item = result.data;
+		const checked = date(item.checked_at);
+		if (!item.source || checked == null || checked > now || now - checked >= 180 * 86400000) return [];
+		if (!item.training && !item.retention) return [];
+		if ((item.retention === "limited") !== (item.days != null)) return [];
+		if (item.summary && item.verification !== "provider" && item.verification !== "contract") return [];
+		return [{ ...item, source: item.source }];
+	});
+	// Ambiguous summaries cannot replace the provider's existing labels.
+	const summaries = statements.filter(row => row.summary).length;
+	return statements.filter(item => !item.summary || summaries === 1);
 }

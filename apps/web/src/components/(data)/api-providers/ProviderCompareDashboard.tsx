@@ -1,4 +1,4 @@
-import { trainingLabel } from "./ProviderInfrastructure";
+import { trainingLabel, retentionLabel, verificationLabel } from "./ProviderInfrastructure";
 import Link from "@/components/link";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { useMemo, useState } from "react";
@@ -72,8 +72,9 @@ export default function ProviderCompareDashboard({ providers }: { providers: API
 				[t("statements"), (p: APIProviderCard) => p.claims?.map(claim => claim.name + " (" + t(claim.kind) + ")").join(", ") || t("unknown")],
 				[t("execution"), (p: APIProviderCard) => p.default_execution_regions?.join(", ") || t("unknown")],
 				[t("reportedCentres"), (p: APIProviderCard) => p.reported_datacenters?.countries.join(", ") || t("unknown")],
-				[t("trainingSource"), (p: APIProviderCard) => t(trainingLabel(p.prompt_training_policy) ?? "unknown")],
-				[t("retention"), (p: APIProviderCard) => p.data_retention_days == null ? t("unknown") : t("retentionDays", { days: p.data_retention_days })],
+				[t("trainingSource"), (p: APIProviderCard) => t(trainingLabel(p) ?? "unknown")],
+				[t("policyVerification"), (p: APIProviderCard) => verificationLabel(p, t)],
+				[t("retention"), (p: APIProviderCard) => retentionLabel(p, t)],
 				[t("residency"), (p: APIProviderCard) => p.default_data_regions?.join(", ") || t("unknown")],
 				["ZDR", (p: APIProviderCard) => p.zero_data_retention == null ? t("unknown") : t(p.zero_data_retention ? "yes" : "no")],
 				[t("gatewayModels"), (p: APIProviderCard) => t("activeTotalModels", { active: number(p.active_models), total: number(p.total_models) })], [t("freeModels"), (p: APIProviderCard) => p.free_models ? number(p.free_models) : t("none")], [t("headquarters"), (p: APIProviderCard) => formatLocation(p.country_code, p.subdivision_code, locale) ?? country(p.country_code, locale, t("notAvailable"))], [t("dailyTokens"), (p: APIProviderCard) => compact(p.total_daily_tokens, locale)], [t("monthlyTokens"), (p: APIProviderCard) => compact(p.total_monthly_tokens, locale)], [t("dailyShare"), (p: APIProviderCard) => p.daily_share_pct > 0 ? `${p.daily_share_pct.toLocaleString(locale, { maximumFractionDigits: 2 })}%` : t("notAvailable")], [t("inputModalities"), (p: APIProviderCard) => MODALITIES.filter((key) => p.modality_support[key]?.input > 0).map((key) => modalityLabels[key]).join(", ") || t("none")], [t("outputModalities"), (p: APIProviderCard) => MODALITIES.filter((key) => p.modality_support[key]?.output > 0).map((key) => modalityLabels[key]).join(", ") || t("none")],

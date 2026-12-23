@@ -1,4 +1,4 @@
-import { publicClaims, profileLinks, reportedDatacenters } from "./provider-trust";
+import { publicClaims, profileLinks, reportedDatacenters, publicPrivacyEvidence } from "./provider-trust";
 import { Hono } from "hono";
 import { PUBLIC_LIVE_DATA_CACHE } from "@/cache/publicLiveData";
 import { getDataClient } from "@/data/supabase";
@@ -103,7 +103,7 @@ async function providerIndex(env: Env) {
 	const [cards, profiles] = await Promise.all([
 		providerIndexWithMembers(env),
 		getDataClient(env).from("v2_providers")
-			.select("provider_slug,name,country_code,status,routable,routing_enabled,default_execution_regions,default_data_regions,prompt_training_policy,zero_data_retention,data_retention_days,listing:metadata->directory_listing,claims:metadata->trust_claims,centers:metadata->verified_datacenters,website_url:metadata->>website_url,link:metadata->>link,docs_url:metadata->>docs_url,documentation_url:metadata->>documentation_url,prompt_training_source_url:metadata->>prompt_training_source_url,data_retention_source_url:metadata->>data_retention_source_url,residency_source_url:metadata->>residency_source_url,status_page_url:metadata->>status_page_url,privacy_policy_url:metadata->>privacy_policy_url,terms_of_service_url:metadata->>terms_of_service_url"),
+			.select("provider_slug,name,country_code,status,routable,routing_enabled,default_execution_regions,default_data_regions,prompt_training_policy,zero_data_retention,data_retention_days,listing:metadata->directory_listing,claims:metadata->trust_claims,privacy_evidence:metadata->privacy_evidence,centers:metadata->verified_datacenters,website_url:metadata->>website_url,link:metadata->>link,docs_url:metadata->>docs_url,documentation_url:metadata->>documentation_url,prompt_training_source_url:metadata->>prompt_training_source_url,data_retention_source_url:metadata->>data_retention_source_url,residency_source_url:metadata->>residency_source_url,status_page_url:metadata->>status_page_url,privacy_policy_url:metadata->>privacy_policy_url,terms_of_service_url:metadata->>terms_of_service_url"),
 	]);
 	if (profiles.error) console.warn("provider_profiles_unavailable", profiles.error.code);
 	const byId = new Map((profiles.data ?? []).map(row => [row.provider_slug, row]));
@@ -111,6 +111,7 @@ async function providerIndex(env: Env) {
 	const indexed = cards.map(({ member_ids: _ids, member_policies: _policies, ...card }) => ({
 		...card,
 		zero_data_retention: card.provider_status === "not_ready" && !card.zero_data_retention ? null : card.zero_data_retention,
+		privacy_evidence: publicPrivacyEvidence(byId.get(card.api_provider_id)?.privacy_evidence),
 		reported_datacenters: reportedDatacenters(byId.get(card.api_provider_id)?.centers),
 		links: profileLinks(byId.get(card.api_provider_id) ?? {}), claims: publicClaims(byId.get(card.api_provider_id)?.claims),
 	}));
@@ -120,6 +121,7 @@ async function providerIndex(env: Env) {
 		.map(({ links, ...row }) => ({
 			api_provider_id: row.provider_slug, api_provider_name: row.name, provider_status: row.status,
 			country_code: row.country_code === "xx" ? "" : row.country_code, claims: publicClaims(row.claims),
+			privacy_evidence: publicPrivacyEvidence(row.privacy_evidence),
 			reported_datacenters: reportedDatacenters(row.centers),
 			links, privacy_policy_url: links.privacyPolicy, terms_of_service_url: links.termsOfService,
 			default_execution_regions: row.default_execution_regions ?? [], default_data_regions: row.default_data_regions ?? [], is_gateway_provider: false, byok_available: false,

@@ -7,23 +7,28 @@ import { useLocale, useTranslations } from "@/i18n/react";
 import { normaliseCountryCode } from "@/lib/countryCodes";
 import type { ProviderInfrastructure as Profile } from "@/lib/fetchers/api-providers/types";
 
+import { directoryPrivacy, trainingLabels, retentionLabels, verificationLabels } from "./directoryPrivacy";
+
 type Props = { provider: Profile };
 
-export function trainingLabel(policy?: string | null) {
-	switch (policy) {
-		case "no_train":
-		case "no_training": return "noTraining";
-		case "may_train": return "mayTrain";
-		case "opt_out":
-		case "opt_out_available": return "trainingOptOut";
-		case "enterprise_no_train": return "enterpriseNoTraining";
-		default: return null;
-	}
+export function verificationLabel(p: Profile, t: ReturnType<typeof useTranslations>) {
+	const labels = p.privacy_evidence?.map(item => t(verificationLabels[item.verification]));
+	return labels?.length ? [...new Set(labels)].join(" · ") : t("unverifiedPolicy");
+}
+
+export function trainingLabel(p: Profile) {
+	const key = directoryPrivacy(p).training;
+	return key === "unknown" ? null : trainingLabels[key];
+}
+
+export function retentionLabel(p: Profile, t: ReturnType<typeof useTranslations>) {
+	const { retention, days } = directoryPrivacy(p);
+	return retention === "limited" && days ? t("retentionDays", { days }) : t(retentionLabels[retention]);
 }
 
 export function hasInfrastructure(p: Profile) {
 	return Boolean(p.reported_datacenters || p.default_execution_regions?.length || p.default_data_regions?.length ||
-		p.data_retention_days != null || trainingLabel(p.prompt_training_policy) || p.zero_data_retention === true);
+		p.data_retention_days != null || p.privacy_evidence?.length || trainingLabel(p) || directoryPrivacy(p).retention !== "unknown" || p.zero_data_retention === true);
 }
 
 function Flag({ code }: { code: string }) {
@@ -37,7 +42,10 @@ export function ProviderInfrastructure({ provider, compact = false }: Props & { 
 	if (!hasInfrastructure(provider)) return null;
 	const report = provider.reported_datacenters;
 	const names = new Intl.DisplayNames([locale], { type: "region" });
-	const training = trainingLabel(provider.prompt_training_policy);
+	const training = trainingLabel(provider);
+	const { retention, days } = directoryPrivacy(provider);
+	const showRetention = retention !== "unknown" || provider.privacy_evidence?.length;
+	const duration = days === 0 && retention === "zero" ? t("retentionDays", { days: 0 }) : retentionLabel(provider, t);
 	const region = (code: string) => {
 		if (code.toLowerCase() === "global") return t("regionGlobal");
 		if (/^[a-z]{2}$/i.test(code)) return names.of(code.toUpperCase()) ?? code;
@@ -46,9 +54,9 @@ export function ProviderInfrastructure({ provider, compact = false }: Props & { 
 	const rows = [
 		[t("execution"), provider.default_execution_regions?.map(region).join(", ")],
 		[t("residencySource"), provider.default_data_regions?.map(region).join(", ")],
-		[t("retention"), provider.data_retention_days == null ? null : t("retentionDays", { days: provider.data_retention_days })],
+		[t("retention"), showRetention ? duration : null],
 		[t("zeroRetention"), provider.zero_data_retention == null ? null : t(provider.zero_data_retention ? "yes" : "notGuaranteed")],
-		[t("trainingSource"), training && t(training)],
+		[t("trainingSource"), training || provider.privacy_evidence?.length ? t(training ?? "unknown") : null],
 	].filter(([, value]) => Boolean(value));
 	return (
 		<section id={compact ? undefined : "infrastructure"} className={compact ? "space-y-3 text-sm" : "mt-10 scroll-mt-28 space-y-4 border-t pt-5 text-sm"}>
@@ -61,6 +69,20 @@ export function ProviderInfrastructure({ provider, compact = false }: Props & { 
 					</div>
 				))}
 			</dl>}
+			{provider.privacy_evidence?.map((item, index) => (
+				<div key={index} className="space-y-1 border-t pt-3 text-sm">
+					<p className="font-medium">{t(verificationLabels[item.verification])}</p>
+					<p>{item.scope}</p>
+					{!item.summary && <p className="text-muted-foreground">
+						{[item.training && t(trainingLabel({ prompt_training_policy: item.training }) ?? "unknown"),
+							item.retention && (item.days ? t("retentionDays", { days: item.days }) : t(retentionLabels[item.retention as keyof typeof retentionLabels] ?? "unknown"))]
+							.filter(Boolean).join(" · ")}
+					</p>}
+					<a href={item.source} target="_blank" rel="noopener noreferrer" className="text-xs underline underline-offset-4">
+						{t("reportChecked", { date: calendarDate(item.checked_at) })}
+					</a>
+				</div>
+			))}
 			{report && (
 				<div className="space-y-2 border-t pt-3">
 					<h3 className="font-medium">{t("reportedCentres")}</h3>
@@ -92,9 +114,9 @@ export function ProviderLocations({ provider }: Props) {
 	const reported = provider.reported_datacenters?.countries;
 	const regions = provider.default_execution_regions ?? [];
 	const countries = reported ?? (regions.every(code => normaliseCountryCode(code)) ? regions : []);
-	if (!countries.length && !regions.length) return null;
-	const label = reported ? t("reportedCentres") : t("execution");
-	const description = label + " · " + (reported ?? regions).join(", ");
+	if (!countries.length && !regions.length && !provider.privacy_evidence?.length) return null;
+	const label = !regions.length && !countries.length ? t("policyVerification") : reported ? t("reportedCentres") : t("execution");
+	const description = [label, (reported ?? regions).join(", ")].filter(Boolean).join(" · ");
 	return (
 		<Popover>
 			<PopoverTrigger asChild>
@@ -103,7 +125,7 @@ export function ProviderLocations({ provider }: Props) {
 					{countries.length ? <>
 						{countries.slice(0, 3).map(code => <Flag key={code} code={code} />)}
 						{countries.length > 3 && <span>+{countries.length - 3}</span>}
-					</> : <span className="truncate">{regions.map(code => code.toLowerCase() === "global" ? t("regionGlobal") : code.toUpperCase()).join(", ")}</span>}
+					</> : <span className="truncate">{!regions.length ? label : regions.map(code => code.toLowerCase() === "global" ? t("regionGlobal") : code.toUpperCase()).join(", ")}</span>}
 				</button>
 			</PopoverTrigger>
 			<PopoverContent aria-label={label} className="w-96 max-w-[calc(100vw-2rem)] p-0">

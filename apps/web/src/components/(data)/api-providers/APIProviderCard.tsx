@@ -53,7 +53,7 @@ export default function APIProviderCard({ api_provider }: Props) {
 	const name = api_provider.api_provider_name;
 	const location = formatLocation(api_provider.country_code, api_provider.subdivision_code);
 	const isExternal = isExternalProvider(api_provider);
-	const training = trainingLabel(api_provider.prompt_training_policy);
+	const training = trainingLabel(api_provider);
 	const totalModels = Number(api_provider.total_models ?? 0);
 	const freeModels = Number(api_provider.free_models ?? 0);
 	const dailyTokens = Number(api_provider.total_daily_tokens ?? 0);
@@ -75,13 +75,13 @@ export default function APIProviderCard({ api_provider }: Props) {
 		if (!(target instanceof Element) || !event.currentTarget.contains(target) || target.closest("a,button,[role='button']")) return;
 		router.push(href, { scroll: true });
 	};
-	const renderModalityRow = (label: string, items: typeof supportedModalities) => (
+	const renderModalityRow = (direction: "input" | "output", items: typeof supportedModalities) => (
 		<div className="flex min-w-0 items-center gap-2">
-			<span className="w-11 shrink-0 text-[11px] text-muted-foreground">{label}</span>
+			<span className="w-11 shrink-0 text-[11px] text-muted-foreground">{t(direction)}</span>
 			<div className="flex min-w-0 flex-wrap gap-1">
 				{items.length ? items.map(({ key, label: modalityLabel, Icon }) => {
 					const counts = modalitySupport[key];
-					return <ProviderModalityBadge showLabel key={`${label}-${key}`} label={t(modalityLabel)} modality={key} icon={Icon} inputCount={counts?.input ?? 0} outputCount={counts?.output ?? 0} />;
+					return <ProviderModalityBadge showLabel count={counts?.[direction]} key={`${direction}-${key}`} label={t(modalityLabel)} modality={key} icon={Icon} inputCount={counts?.input ?? 0} outputCount={counts?.output ?? 0} />;
 				}) : <span className="text-[11px] text-muted-foreground">—</span>}
 			</div>
 		</div>
@@ -133,8 +133,8 @@ export default function APIProviderCard({ api_provider }: Props) {
 					{training && <span className="rounded-md border px-2 py-1 text-muted-foreground">{t(training)}</span>}
 				</div>
 				<div className="min-w-0 space-y-1">
-					{renderModalityRow(t("input"), inputModalities)}
-					{renderModalityRow(t("output"), outputModalities)}
+					{renderModalityRow("input", inputModalities)}
+					{renderModalityRow("output", outputModalities)}
 				</div>
 				<div className="mt-auto flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
 					<span><b className="font-medium tabular-nums text-foreground">{formatTokens(dailyTokens)}</b> {t("dailyTokens")}</span>

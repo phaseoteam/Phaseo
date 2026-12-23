@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { profileLinks, publicClaims, reportedDatacenters } from "./provider-trust";
+import { publicPrivacyEvidence, profileLinks, publicClaims, reportedDatacenters } from "./provider-trust";
 
 const now = Date.parse("2026-12-20");
 const record = { name: "ISO 27001", evidence: "provider", kind: "certification", scope: "Enterprise",
@@ -28,4 +28,18 @@ describe("public provider evidence", () => {
 	("withholds invalid or stale claims %j", patch => {
 		expect(publicClaims([{ ...record, ...patch }], now)).toEqual([]);
 	});
+});
+
+it("keeps scoped evidence separate from provider summaries and rejects unsafe or stale claims", () => {
+	const item = { scope: "Partner credentials", source: "https://example.org", checked_at: "2026-12-01",
+		training: "no_train", verification: "third_party", private_notes: "secret" };
+	const claims = publicPrivacyEvidence([item, { ...item, summary: true }, { ...item, source: "javascript:alert(1)" },
+		{ ...item, checked_at: "2026-01-01" }, { ...item, checked_at: "2027-01-01" },
+		{ ...item, retention: "limited" }, { ...item, verification: "invalid" }], now);
+	expect(claims).toHaveLength(1);
+	expect(claims[0]).toMatchObject({ summary: false, source: "https://example.org/" });
+	expect(claims[0]).not.toHaveProperty("private_notes");
+	const summary = { ...item, summary: true, verification: "provider", retention: "limited", days: 7 };
+	expect(publicPrivacyEvidence([summary], now)[0]?.days).toBe(7);
+	expect(publicPrivacyEvidence([summary, summary], now)).toEqual([]);
 });

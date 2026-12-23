@@ -152,3 +152,13 @@ it("keeps zero days and an explicit retention guarantee visible", () => {
 	expect(container.textContent).toContain("retentionDays");
 	expect(container.textContent).toContain("yes");
 });
+
+it("displays the applicable deployment beside the evidence source", () => {
+	act(() => root.render(<ProviderInfrastructure provider={{ privacy_evidence: [{
+		scope: "Private endpoint only", verification: "provider", retention: "zero", summary: false,
+		source: "https://example.org/private", checked_at: "2026-12-01",
+	}] }} />));
+	expect(container.textContent).toContain("Private endpoint only");
+	expect(container.textContent).toContain("providerDocumented");
+	expect(container.querySelector("a")?.href).toBe("https://example.org/private");
+});
