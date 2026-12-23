@@ -1,6 +1,7 @@
-import { ExternalLink, Link2, ShieldCheck } from "lucide-react";
+import { BookOpen, Globe, ExternalLink, Link2, ShieldCheck } from "lucide-react";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useTranslations } from "@/i18n/react";
 import type { APIProviderHeader } from "@/lib/fetchers/api-providers/types";
 
@@ -14,6 +15,68 @@ export function trustSections(profile: Profile) {
 		hasLinks: resources.some(key => profile.links?.[key]),
 		hasTrust: Boolean(profile.claims?.length || policies.some(key => profile.links?.[key])),
 	};
+}
+
+export function ProviderCardFooter({ provider }: { provider: Profile }) {
+	const t = useTranslations("Catalogue.providers");
+	const sections = useTranslations("Catalogue.models.detail.sections");
+	const { hasLinks, hasTrust } = trustSections(provider);
+	if (!hasLinks && !hasTrust) return null;
+
+	const links = provider.links;
+	const claims = provider.claims ?? [];
+	const certification = claims.find(claim => claim.kind === "certification");
+	const second = claims.find(claim => claim.kind === "attestation")
+		?? claims.find(claim => claim.kind !== "certification");
+	const names = [...new Set([certification, second, ...claims].flatMap(claim => claim ? [claim.name] : []))].slice(0, 2);
+	const iconClass = "inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground";
+	const badgeClass = "max-w-full truncate rounded-md border px-1.5 py-1 text-[11px] font-medium";
+	const extraLinks = links?.statusPage || links?.privacyPolicy || links?.termsOfService
+		|| policies.some(key => links?.[key]);
+
+	return (
+		<div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+			{names.length > 0 && (
+				<Popover>
+					<PopoverTrigger asChild>
+						<button type="button" title={t("trust")} className="flex min-w-0 flex-wrap items-center gap-1 text-left hover:text-primary">
+							{names.map((name, index) => (
+								<span key={name} className={badgeClass}>
+									{index === 0 && <ShieldCheck aria-hidden className="mr-1 inline size-3.5" />}{name}
+								</span>
+							))}
+							{claims.length > names.length && <span className={badgeClass}>+{claims.length - names.length}</span>}
+						</button>
+					</PopoverTrigger>
+					<PreviewContent provider={provider} securityOnly />
+				</Popover>
+			)}
+			{(hasLinks || extraLinks) && (
+				<div className="ml-auto flex items-center">
+					{links?.website && (
+						<a href={links.website} target="_blank" rel="noopener noreferrer" className={iconClass} aria-label={t("websiteLabel")} title={t("websiteLabel")}>
+							<Globe aria-hidden className="size-4" />
+						</a>
+					)}
+					{links?.documentation && (
+						<a href={links.documentation} target="_blank" rel="noopener noreferrer" className={iconClass} aria-label={t("documentation")} title={t("documentation")}>
+							<BookOpen aria-hidden className="size-4" />
+						</a>
+					)}
+					{extraLinks && (
+						<Popover>
+							<PopoverTrigger asChild>
+								<button type="button" className={iconClass} aria-label={sections("links")} title={sections("links")}>
+									<Link2 aria-hidden className="size-4" />
+								</button>
+							</PopoverTrigger>
+							<PreviewContent provider={provider} />
+						</Popover>
+					)}
+				</div>
+			)}
+		</div>
+	);
 }
 
 export function ProviderPreview({ provider }: { provider: Profile }) {
@@ -30,17 +93,32 @@ export function ProviderPreview({ provider }: { provider: Profile }) {
 					<Icon aria-hidden className="size-3.5 shrink-0" />
 					<span className="truncate">{claims[0]?.name ?? (hasTrust ? t("trust") : sections("links"))}</span>
 					{claims.length > 1 && <span>+{claims.length - 1}</span>}
+					{hasLinks && hasTrust && (
+						<span className="inline-flex shrink-0 items-center gap-1 border-l pl-1.5">
+							<Link2 aria-hidden className="size-3.5" />{sections("links")}
+						</span>
+					)}
 				</button>
 			</PopoverTrigger>
-			<PopoverContent aria-label={provider.api_provider_name} className="max-h-[min(70vh,var(--available-height,70vh))] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto">
-				<p className="font-semibold">{provider.api_provider_name}</p>
-				<ProviderTrust header={provider} compact />
-			</PopoverContent>
+			<PreviewContent provider={provider} />
 		</Popover>
 	);
 }
 
-export default function ProviderTrust({ header, compact = false }: { header: Profile; compact?: boolean }) {
+function PreviewContent({ provider, securityOnly }: { provider: Profile; securityOnly?: boolean }) {
+	return (
+		<PopoverContent aria-label={provider.api_provider_name} className="w-96 max-w-[calc(100vw-2rem)] p-0">
+			<ScrollArea wrapContent viewportClassName="max-h-[min(70vh,var(--available-height,70vh))] overscroll-contain">
+				<div className="flex flex-col gap-4 p-4">
+					<p className="font-semibold">{provider.api_provider_name}</p>
+					<ProviderTrust header={provider} compact securityOnly={securityOnly} />
+				</div>
+			</ScrollArea>
+		</PopoverContent>
+	);
+}
+
+export default function ProviderTrust({ header, compact = false, securityOnly = false }: { header: Profile; compact?: boolean; securityOnly?: boolean }) {
 	const t = useTranslations("Catalogue.providers");
 	const sections = useTranslations("Catalogue.models.detail.sections");
 	const { calendarDate } = useDisplayFormatters();
@@ -59,7 +137,7 @@ export default function ProviderTrust({ header, compact = false }: { header: Pro
 		);
 	}
 
-	const links = resources.map(renderLink).filter(Boolean);
+	const links = securityOnly ? [] : resources.map(renderLink).filter(Boolean);
 	const policyLinks = policies.map(renderLink).filter(Boolean);
 	const hasTrust = claims.length > 0 || policyLinks.length > 0;
 	if (!links.length && !hasTrust && !formats.length) return null;

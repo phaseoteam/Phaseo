@@ -1,3 +1,4 @@
+import { directoryPrivacy, type verificationLabels, type trainingLabels, type retentionLabels } from "./directoryPrivacy";
 import type { APIProviderCard } from "@/lib/fetchers/api-providers/providerDataTypes";
 
 export type ProviderCoverageFilter = "active" | "free" | "inactive";
@@ -6,11 +7,9 @@ export type ProviderPolicyFilter =
 	| "byok"
 	| "privacy"
 	| "terms"
-	| "training:no_train"
-	| "training:may_train"
-	| "training:opt_out_available"
-	| "training:enterprise_no_train"
-	| "training:unknown"
+	| `training:${keyof typeof trainingLabels}`
+	| `retention:${keyof typeof retentionLabels}`
+	| `verification:${keyof typeof verificationLabels}`
 	| "data_policy:private"
 	| "data_policy:safety"
 	| "data_policy:logs"
@@ -60,11 +59,20 @@ export function matchesProviderPolicy(
 	provider: APIProviderCard,
 	filter: string,
 ): boolean {
+	if (filter.startsWith("reported:")) {
+		return provider.reported_datacenters?.countries.includes(filter.slice("reported:".length).toUpperCase()) ?? false;
+	}
 	if (filter.startsWith("claim:")) {
 		return provider.claims?.some(claim => filter === ["claim", claim.kind, claim.name].join(":")) ?? false;
 	}
 	if (filter.startsWith("residency:")) {
 		return (provider.default_data_regions ?? []).some(region => filter === "residency:" + region.toLowerCase());
+	}
+	if (filter.startsWith("training:")) return filter === "training:" + directoryPrivacy(provider).training;
+	if (filter.startsWith("verification:")) {
+		return provider.privacy_evidence?.length
+			? provider.privacy_evidence.some(item => filter === "verification:" + item.verification)
+			: filter === "verification:unverified";
 	}
 	switch (filter as ProviderPolicyFilter) {
 		case "byok":
@@ -73,16 +81,6 @@ export function matchesProviderPolicy(
 			return Boolean(provider.privacy_policy_url);
 		case "terms":
 			return Boolean(provider.terms_of_service_url);
-		case "training:no_train":
-			return provider.prompt_training_policy === "no_train";
-		case "training:may_train":
-			return provider.prompt_training_policy === "may_train";
-		case "training:opt_out_available":
-			return provider.prompt_training_policy === "opt_out_available" || provider.prompt_training_policy === "opt_out";
-		case "training:enterprise_no_train":
-			return provider.prompt_training_policy === "enterprise_no_train";
-		case "training:unknown":
-			return !provider.prompt_training_policy || provider.prompt_training_policy === "unknown";
 		case "data_policy:private":
 			return provider.data_policy_tier === "private";
 		case "data_policy:safety":
@@ -103,10 +101,8 @@ export function matchesProviderPolicy(
 			return typeof provider.data_retention_days === "number" && provider.data_retention_days > 0;
 		case "retention:zdr":
 			return provider.zero_data_retention === true;
-		case "retention:unknown":
-			return provider.data_retention_days == null;
 		default:
-			return false;
+			return filter.startsWith("retention:") && filter === "retention:" + directoryPrivacy(provider).retention;
 	}
 }
 
@@ -118,4 +114,12 @@ export function matchesProviderDatacenter(
 		.map((region) => region.trim().toLowerCase())
 		.filter(Boolean);
 	return filter === "unknown" ? regions.length === 0 : regions.includes(filter.trim().toLowerCase());
+}
+
+export function matchesSelectedPolicies(provider: APIProviderCard, filters: string[]) {
+	return filters.every(filter => {
+		const group = filter.split(":")[0];
+		if (!["verification", "training", "retention"].includes(group)) return matchesProviderPolicy(provider, filter);
+		return filters.some(value => value.startsWith(group + ":") && matchesProviderPolicy(provider, value));
+	});
 }

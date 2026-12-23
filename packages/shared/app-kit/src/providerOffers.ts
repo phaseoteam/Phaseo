@@ -13,14 +13,23 @@ const KNOWN_PROVIDER_DISPLAY_NAME_OVERRIDES = new Map<string, string>([
     ["anthropic-aws-us", "Claude Platform for AWS"],
 	["private-model", "Private endpoint"],
 ]);
-const KNOWN_PROVIDER_LOGO_ID_OVERRIDES = new Map<string, string>([
-    ["anthropic-aws", "aws"],
-    ["anthropic-aws-us", "aws"],
-    ["mistral-eu", "mistral"],
-    ["moonshotai-turbo", "moonshotai"],
-    ["wafer-zdr", "wafer"],
-    ["wafer-us", "wafer"],
-]);
+export const providerLogoAliases = {
+    "anthropic-aws": "aws",
+    "anthropic-aws-us": "aws",
+    "amazon-bedrock-au": "amazon-bedrock",
+    "amazon-bedrock-eu": "amazon-bedrock",
+    "amazon-bedrock-global": "amazon-bedrock",
+    "amazon-bedrock-jp": "amazon-bedrock",
+    "amazon-bedrock-us": "amazon-bedrock",
+    "google-vertex-us": "google-vertex",
+    "mistral-eu": "mistral",
+    "mistral-zdr": "mistral",
+    "moonshotai-turbo": "moonshotai",
+    "wafer-zdr": "wafer",
+    "wafer-us": "wafer",
+} as const;
+
+const KNOWN_PROVIDER_LOGO_ID_OVERRIDES = new Map<string, string>(Object.entries(providerLogoAliases));
 
 function toTitleCase(value: string): string {
     return value.replace(/\b([a-z])/g, (match) => match.toUpperCase());

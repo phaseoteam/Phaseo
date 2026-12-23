@@ -1,5 +1,7 @@
 import Image from "@/components/image";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
+import { verificationLabels, trainingLabels, retentionLabels } from "./directoryPrivacy";
+import { ProviderLocations, trainingLabel, retentionLabel, verificationLabel } from "./ProviderInfrastructure";
 import { ProviderPreview } from "./ProviderTrust";
 import Link from "@/components/link";
 import { usePathname } from "@/lib/navigation";
@@ -62,7 +64,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
 import { ProviderModalityBadge } from "./ProviderModalityBadge";
-import { matchesProviderCoverage, matchesProviderDatacenter, matchesProviderPolicy, toggleProviderCoverage } from "./providerFilters";
+import { matchesSelectedPolicies, matchesProviderCoverage, matchesProviderDatacenter, matchesProviderPolicy, toggleProviderCoverage } from "./providerFilters";
 import TableSettings from "@/components/(gateway)/usage/TableSettings";
 import { useTablePreferences } from "@/components/(gateway)/usage/useTablePreferences";
 import type { TableColumnDefinition } from "@/components/(gateway)/usage/tablePreferences";
@@ -103,6 +105,12 @@ const PROVIDER_TABLE_COLUMNS = [
 	{ id: "modalities", label: "Modalities", width: 220 },
 	{ id: "daily_tokens", label: "Daily Tokens", width: 120, numeric: true },
 	{ id: "monthly_tokens", label: "Monthly Tokens", width: 130, numeric: true },
+	{ id: "centres", label: "Datacentres", width: 205 },
+	{ id: "residency", label: "Data residency", width: 160 },
+	{ id: "retention", label: "Retention", width: 190 },
+	{ id: "training", label: "Training policy", width: 190 },
+	{ id: "verification", label: "Policy verification", width: 230 },
+	{ id: "certifications", label: "Certifications", width: 210 },
 	{ id: "data_policy", label: "Data policy", width: 160 },
 	{ id: "zdr", label: "ZDR", width: 150 },
 	{ id: "resources", label: "Links", width: 210 },
@@ -219,6 +227,8 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 			models: t("models"), free_models: t("freeModels"),
 			modalities: t("filterModalities"), daily_tokens: t("dailyTokens"),
 			monthly_tokens: t("monthlyTokens"), data_policy: t("filterDataPolicy"),
+			centres: t("filterDatacentres"), residency: t("residencySource"), retention: t("retention"),
+			training: t("trainingSource"), verification: t("policyVerification"), certifications: t("certifications"),
 			resources: t("trust"), zdr: "ZDR", privacy: t("privacyPolicy"), terms: t("termsOfService"),
 		};
 		return PROVIDER_TABLE_COLUMNS.map((column) => ({ ...column, label: labels[column.id] }));
@@ -239,6 +249,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 	}), [t]);
 	const dataPolicyLabels = useMemo<Record<string, string>>(() => ({
 		private: t("dataPolicyPrivate"),
+		safety: t("dataPolicySafety"),
 		logs: t("dataPolicyLogs"),
 		trains: t("dataPolicyTrains"),
 		unknown: t("unknown"),
@@ -261,7 +272,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 		const normalized = normalizeRegion(value);
 		if (normalized === "global") return t("regionGlobal");
 		if (["us", "eu", "uk", "apac"].includes(normalized)) return normalized.toUpperCase();
-		if (["au", "ca", "jp", "kr", "sg"].includes(normalized)) return countryLabel(normalized);
+		if (/^[a-z]{2}$/.test(normalized)) return countryLabel(normalized);
 		return value.trim().replace(/[-_]+/g, " ").replace(/\b\w/g, (character) => character.toUpperCase());
 	}, [countryLabel, t]);
 	const pathname = usePathname();
@@ -345,6 +356,24 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 			count: providers.filter(provider => matchesProviderPolicy(provider, option.value)).length,
 		})).sort((a, b) => a.label.localeCompare(b.label));
 	}, [providers, t]);
+	const privacyGroups = useMemo(() => ([
+		["trainingSource", "training", trainingLabels],
+		["retention", "retention", retentionLabels],
+		["policyVerification", "verification", verificationLabels],
+	] as const).map(([key, prefix, labels]) => ({
+		key, options: Object.entries(labels).map(([id, label]) => {
+			const value = prefix + ":" + id;
+			return { value, label: t(label), count: providers.filter(p => matchesProviderPolicy(p, value)).length };
+		}).filter(option => option.count > 0),
+	})), [providers, t]);
+	const reportedOptions = useMemo(() => {
+		const counts = new Map<string, number>();
+		for (const provider of providers) {
+			for (const code of provider.reported_datacenters?.countries ?? []) counts.set(code, (counts.get(code) ?? 0) + 1);
+		}
+		return Array.from(counts, ([code, count]) => ({ value: "reported:" + code, label: countryLabel(code), count }))
+			.sort((a, b) => a.label.localeCompare(b.label));
+	}, [countryLabel, providers]);
 	const residencyOptions = useMemo(() => {
 		const regions = new Set(providers.flatMap(provider => (provider.default_data_regions ?? []).map(region => region.toLowerCase())));
 		return [...regions].sort().map(region => ({
@@ -380,7 +409,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 			.filter((provider) => countries.length === 0 || countries.includes(provider.country_code?.trim().toLowerCase() || "unknown"))
 			.filter((provider) => coverage.length === 0 || coverage.every((value) => matchesProviderCoverage(provider, value)))
 			.filter((provider) => datacenters.length === 0 || datacenters.every((value) => matchesProviderDatacenter(provider, value)))
-			.filter((provider) => policies.length === 0 || policies.every((value) => matchesProviderPolicy(provider, value)))
+			.filter((provider) => policies.length === 0 || matchesSelectedPolicies(provider, policies))
 			.filter((provider) => dataPolicy.length === 0 || dataPolicy.some((value) => matchesProviderPolicy(provider, value)))
 			.filter((provider) => zdr.length === 0 || zdr.some((value) => matchesProviderPolicy(provider, value)))
 			.sort((a, b) => {
@@ -448,7 +477,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 				<AccordionTrigger className="px-2 py-3 text-sm no-underline hover:no-underline"><span className="flex items-center gap-2"><Layers3 className="size-4 text-muted-foreground" />{t("filterModalities")}</span></AccordionTrigger>
 				<AccordionContent className="pt-1" disableAnimation><ProviderFilterList options={modalityOptions} selected={modalities} onToggle={(value) => void setModalities(toggleValue(modalities, value))} /></AccordionContent>
 			</AccordionItem>
-			{([{ key: "trust", options: trustOptions }, { key: "residency", options: residencyOptions }] as const).map(({ key, options }) =>
+			{([...privacyGroups, { key: "trust", options: trustOptions }, { key: "reportedCentres", options: reportedOptions }, { key: "residency", options: residencyOptions }] as const).map(({ key, options }) =>
 				options.length > 0 ? <AccordionItem key={key} value={key} className="border-border/70">
 					<AccordionTrigger className="px-2 py-3 text-sm no-underline hover:no-underline"><span className="flex items-center gap-2"><ShieldCheck className="size-4 text-muted-foreground" />{t(key)}{key === "trust" && <span className="sr-only">{t("statements")}</span>}</span></AccordionTrigger>
 					<AccordionContent className="pt-1" disableAnimation><ProviderFilterList options={options} selected={policies} onToggle={value => void setPolicies(toggleValue(policies, value))} /></AccordionContent>
@@ -470,14 +499,12 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 				<AccordionContent className="pt-1" disableAnimation><ProviderFilterList options={countryOptions} selected={countries} onToggle={(value) => void setCountries(toggleValue(countries, value))} showFlags /></AccordionContent>
 			</AccordionItem>
 			<AccordionItem value="datacenters" className="border-border/70">
-				<AccordionTrigger className="px-2 py-3 text-sm no-underline hover:no-underline"><span className="flex items-center gap-2"><Server className="size-4 text-muted-foreground" />{t("filterDatacentres")}</span></AccordionTrigger>
+				<AccordionTrigger className="px-2 py-3 text-sm no-underline hover:no-underline"><span className="flex items-center gap-2"><Server className="size-4 text-muted-foreground" />{t("execution")}</span></AccordionTrigger>
 				<AccordionContent className="pt-1" disableAnimation><ProviderFilterList options={datacenterOptions} selected={datacenters} onToggle={(value) => void setDatacenters(toggleValue(datacenters, value))} /></AccordionContent>
 			</AccordionItem>
 		</Accordion>
 	);
 
-	const mdFillers = (2 - (filteredProviders.length % 2)) % 2;
-	const twoXlFillers = (3 - (filteredProviders.length % 3)) % 3;
 	const toolbarRef = useRef<HTMLDivElement | null>(null);
 	const tableContainerRef = useRef<HTMLDivElement | null>(null);
 	const tableHeaderTrackRef = useRef<HTMLDivElement | null>(null);
@@ -703,6 +730,21 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 				return policyLabel(provider.data_policy_tier, dataPolicyLabels, t("unknown"));
 			case "zdr":
 				return policyLabel(provider.zero_data_retention == null ? "unknown" : String(provider.zero_data_retention), zdrLabels, t("unknown"));
+			case "centres":
+				return provider.reported_datacenters || provider.default_execution_regions.length
+					? <ProviderLocations provider={provider} /> : t("unknown");
+			case "residency":
+				return <span className="whitespace-normal wrap-anywhere">{provider.default_data_regions.map(datacenterLabel).join(", ") || t("unknown")}</span>;
+			case "retention":
+				return retentionLabel(provider, t);
+			case "training":
+				return t(trainingLabel(provider) ?? "unknown");
+			case "verification":
+				return <span className="whitespace-normal">{verificationLabel(provider, t)}</span>;
+			case "certifications": {
+				const claims = provider.claims?.filter(claim => claim.kind === "certification");
+				return claims?.length ? <ProviderPreview provider={{ api_provider_name: provider.api_provider_name, claims }} /> : t("unknown");
+			}
 			case "resources":
 				return <ProviderPreview provider={provider} />;
 			case "privacy":
@@ -804,7 +846,7 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 				</div>
 
 					<div className="w-full px-4 pt-1 pb-5 lg:px-8 lg:pt-1 lg:pb-6">
-						<div className={cn(isTable ? "bg-background" : "overflow-hidden bg-border/70")}>
+						<div className="bg-background">
 							{filteredProviders.length && isTable ? (
 								<div className="relative">
 									<div className="sticky z-30 w-full overflow-hidden bg-background" style={{ top: `${stickyOffsets.tableHeaderTop}px` }}>
@@ -859,10 +901,16 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 										</Table>
 									</ScrollArea>
 							</div>
-						) : filteredProviders.length ? <div className="grid grid-cols-1 gap-px md:grid-cols-2 2xl:grid-cols-3">
-							{filteredProviders.map((provider) => <APIProviderCard key={provider.api_provider_id} api_provider={provider} />)}
-							{Array.from({ length: mdFillers }).map((_, index) => <div key={`md-filler-${index}`} aria-hidden className="hidden bg-background md:block 2xl:hidden" />)}
-							{Array.from({ length: twoXlFillers }).map((_, index) => <div key={`2xl-filler-${index}`} aria-hidden className="hidden bg-background 2xl:block" />)}
+						) : filteredProviders.length ? <div className="grid grid-cols-1 gap-px bg-border/70 md:grid-cols-2 2xl:grid-cols-3">
+							{filteredProviders.map((provider) => (
+								<div key={provider.api_provider_id} className="min-w-0 bg-background">
+									<APIProviderCard api_provider={provider} />
+								</div>
+							))}
+							{filteredProviders.length % 2 !== 0 && <div aria-hidden className="hidden bg-background md:block 2xl:hidden" />}
+							{filteredProviders.length % 3 !== 0 && (
+								<div aria-hidden className={cn("hidden bg-background 2xl:block", filteredProviders.length % 3 === 1 && "col-span-2")} />
+							)}
 						</div> : <div className="flex min-h-64 flex-col items-center justify-center gap-2 bg-background px-4 text-center"><Search className="size-5 text-muted-foreground" /><p className="text-sm font-medium">{t("noResults")}</p><p className="text-xs text-muted-foreground">{t("tryDifferent")}</p>{activeFilterCount ? <Button variant="outline" size="sm" className="mt-2 rounded-md" onClick={resetFilters}>{t("reset")}</Button> : null}</div>}
 					</div>
 				</div>

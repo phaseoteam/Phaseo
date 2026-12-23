@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchesProviderCoverage, matchesProviderDatacenter, matchesProviderPolicy, toggleProviderCoverage } from "./providerFilters";
+import { matchesSelectedPolicies, matchesProviderCoverage, matchesProviderDatacenter, matchesProviderPolicy, toggleProviderCoverage } from "./providerFilters";
 import type { APIProviderCard } from "@/lib/fetchers/api-providers/providerDataTypes";
 
 function makeProvider(overrides: Partial<APIProviderCard> = {}): APIProviderCard {
@@ -34,6 +34,15 @@ function makeProvider(overrides: Partial<APIProviderCard> = {}): APIProviderCard
 		...overrides,
 	};
 }
+
+it("does not count reported countries as execution or data residency", () => {
+	const provider = makeProvider({ reported_datacenters: {
+		countries: ["US"], source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const, checked_at: "2026-12-22",
+	} });
+	expect(matchesProviderPolicy(provider, "reported:US")).toBe(true);
+	expect(matchesProviderDatacenter(provider, "us")).toBe(false);
+	expect(matchesProviderPolicy(provider, "residency:us")).toBe(false);
+});
 
 describe("matchesProviderCoverage", () => {
 	it("matches inactive providers without routable models", () => {
@@ -121,4 +130,17 @@ it("distinguishes provider alignment from certification and residency from execu
 	expect(matchesProviderPolicy(provider, "residency:eu")).toBe(true);
 	expect(matchesProviderPolicy(provider, "residency:us")).toBe(false);
 	expect(matchesProviderPolicy(makeProvider(), "claim:attestation:SOC 2 Type II")).toBe(false);
+});
+
+it("filters scoped reports without inheriting partner guarantees", () => {
+	const report = { summary: false, scope: "Partner only", verification: "third_party" as const,
+		training: "no_train", retention: "zero", checked_at: "2026-12-01", source: "https://example.org" };
+	const provider = makeProvider({ privacy_evidence: [report, {
+		...report, verification: "provider", summary: true, training: "provider_dependent", retention: "configurable",
+	}] });
+	expect(matchesSelectedPolicies(provider, ["training:opt_in", "training:provider_dependent", "verification:third_party", "retention:configurable"])).toBe(true);
+	expect(matchesProviderPolicy(provider, "training:no_train")).toBe(false);
+	expect(matchesProviderPolicy(provider, "retention:zero")).toBe(false);
+	expect(matchesProviderPolicy(makeProvider({ privacy_evidence: [report] }), "training:unknown")).toBe(true);
+	expect(matchesProviderPolicy(makeProvider({ data_policy_tier: "safety" }), "retention:safety")).toBe(true);
 });

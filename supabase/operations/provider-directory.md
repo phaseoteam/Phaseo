@@ -33,3 +33,18 @@ preserving unrelated keys. To withdraw an unlaunched directory listing, remove
 directory_listing. Verify the public directory and provider header again after
 cache expiry. Do not change billing, credentials, routing or retention policy
 when correcting descriptive information.
+
+## Verified provider locations
+
+Publish only first-party disclosures reviewed against the provider and service.
+Use metadata.verified_datacenters with countries (an array of uppercase
+ISO 3166-1 alpha-2 codes such as `["US", "CA"]`), scope
+(the specific service and any restrictions), evidence set to provider, source
+(the exact HTTPS disclosure) and checked_at (YYYY-MM-DD). Keep imported leads
+private. Never infer hosting from a company address, an access endpoint, a
+privacy transfer clause or a broad region. A country list need not be exhaustive.
+When disclosures are split across pages, use `country_sources` to map listed
+country codes to their HTTPS sources. The primary source covers the remaining
+countries. Recheck the disclosures before renewal. The weekly evidence job
+warns when a report is within 30 days of expiry. Reports are hidden after
+180 days. This field has no bearing on routing, eligibility, inference or storage policy.

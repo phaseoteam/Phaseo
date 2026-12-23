@@ -50,6 +50,7 @@ describe("providerOffers", () => {
 
     test.each([
         ["mistral-eu", "mistral"],
+        ["mistral-zdr", "mistral"],
         ["moonshotai-turbo", "moonshotai"],
         ["wafer-zdr", "wafer"],
     ])("uses the %s brand logo", (providerId, logoId) => {

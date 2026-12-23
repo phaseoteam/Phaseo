@@ -8,7 +8,29 @@ export type ProviderClaim = {
 	evidence: "provider";
 };
 
-export type APIProviderHeader = {
+export type PrivacyStatement = {
+	scope: string;
+	verification: "provider" | "contract" | "third_party" | "provisional" | "unverified";
+	training?: string;
+	retention?: string;
+	days?: number;
+	source: string;
+	checked_at: string;
+	summary: boolean;
+};
+
+export type ProviderInfrastructure = {
+	privacy_evidence?: PrivacyStatement[];
+	data_policy_tier?: string | null;
+	reported_datacenters?: { countries: string[]; source: string; country_sources?: Record<string, string>; checked_at: string; scope: string; evidence: "provider" } | null;
+	default_execution_regions?: string[];
+	default_data_regions?: string[];
+	prompt_training_policy?: string | null;
+	data_retention_days?: number | null;
+	zero_data_retention?: boolean | null;
+};
+
+export type APIProviderHeader = ProviderInfrastructure & {
 	coming_soon?: boolean;
 	formats?: string[];
 	claims?: ProviderClaim[];

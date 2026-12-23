@@ -83,6 +83,20 @@ describe("public reference-data routes", () => {
 		expect(scoreQueries[0].searchParams.get("results.or")).toContain("effective_to.is.null");
 	});
 
+	it("keeps reported locations separate from inference and storage on provider headers", async () => {
+		const report = { countries: ["US"], source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const, checked_at: new Date().toISOString().slice(0, 10) };
+		vi.stubGlobal("fetch", vi.fn(async () => Response.json([{
+			provider_slug: "example", status: "active", metadata: { verified_datacenters: report },
+			default_execution_regions: ["eu"], default_data_regions: ["DE"], data_retention_days: 0,
+			zero_data_retention: true, prompt_training_policy: "no_train",
+		}])));
+		const response = await app.request("https://phaseo.app/api/_web/api-providers/example/header", {}, env);
+		expect(await response.json()).toMatchObject({ provider: {
+			reported_datacenters: report, default_execution_regions: ["eu"], default_data_regions: ["DE"],
+			data_retention_days: 0, zero_data_retention: true, prompt_training_policy: "no_train",
+		} });
+	});
+
 	it("limits planned provider information to public links and supported formats", async () => {
 		vi.stubGlobal("fetch", vi.fn(async () => Response.json([{
 			provider_slug: "planned", name: "Planned", status: "not_ready",
