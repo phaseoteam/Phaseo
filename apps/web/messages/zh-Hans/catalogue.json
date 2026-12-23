@@ -1837,7 +1837,7 @@
 		"zdrLabel": "ZDR",
 		"reportedCentres": "提供商站点",
 		"reportedNote": "站点因服务而异。请分别确认推理和存储区域。",
-		"reportChecked": "提供商来源已核实 · {date}",
+		"reportChecked": "来源已核实 · {date}",
 		"certifications": "认证",
 		"retention": "保留期限",
 		"retentionDays": "{days, plural, other {# 天}}",

@@ -1837,7 +1837,7 @@
 		"zdrLabel": "ZDR",
 		"reportedCentres": "Anbieterstandorte",
 		"reportedNote": "Standorte variieren je nach Dienst. Prüfe Inferenz- und Speicherregionen getrennt.",
-		"reportChecked": "Anbieterquelle geprüft · {date}",
+		"reportChecked": "Quelle geprüft · {date}",
 		"certifications": "Zertifizierungen",
 		"retention": "Aufbewahrung",
 		"retentionDays": "{days, plural, one {# Tag} other {# Tage}}",

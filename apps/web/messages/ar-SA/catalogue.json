@@ -1837,7 +1837,7 @@
 		"zdrLabel": "ZDR",
 		"reportedCentres": "مواقع المزوّد",
 		"reportedNote": "تختلف المواقع حسب الخدمة. تحقّق من مناطق الاستدلال والتخزين بشكل منفصل.",
-		"reportChecked": "تم التحقق من مصدر المزوّد · {date}",
+		"reportChecked": "تم التحقق من المصدر · {date}",
 		"certifications": "الشهادات",
 		"retention": "مدة الاحتفاظ",
 		"retentionDays": "{days, plural, zero {# يوم} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}}",

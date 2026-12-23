@@ -1837,7 +1837,7 @@
 		"zdrLabel": "ZDR",
 		"reportedCentres": "プロバイダーの拠点",
 		"reportedNote": "拠点はサービスによって異なります。推論と保存のリージョンを別々に確認してください。",
-		"reportChecked": "プロバイダーの情報源を確認 · {date}",
+		"reportChecked": "情報源を確認 · {date}",
 		"certifications": "認証",
 		"retention": "保持期間",
 		"retentionDays": "{days, plural, other {# 日}}",

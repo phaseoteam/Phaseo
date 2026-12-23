@@ -1837,7 +1837,7 @@
 		"zdrLabel": "ZDR",
 		"reportedCentres": "Sites du fournisseur",
 		"reportedNote": "Les sites varient selon le service. Vérifiez séparément les régions d’inférence et de stockage.",
-		"reportChecked": "Source du fournisseur vérifiée · {date}",
+		"reportChecked": "Source vérifiée · {date}",
 		"certifications": "Certifications",
 		"retention": "Conservation",
 		"retentionDays": "{days, plural, one {# jour} other {# jours}}",

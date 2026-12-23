@@ -1837,7 +1837,7 @@
 		"zdrLabel": "ZDR",
 		"reportedCentres": "प्रदाता के स्थान",
 		"reportedNote": "स्थान सेवा के अनुसार बदलते हैं। इन्फ़रेंस और स्टोरेज क्षेत्रों की अलग-अलग जाँच करें।",
-		"reportChecked": "प्रदाता के स्रोत की जाँच की गई · {date}",
+		"reportChecked": "स्रोत की जाँच की गई · {date}",
 		"certifications": "प्रमाणपत्र",
 		"retention": "डेटा रखने की अवधि",
 		"retentionDays": "{days, plural, one {# दिन} other {# दिन}}",

@@ -1837,7 +1837,7 @@
 		"zdrLabel": "ZDR",
 		"reportedCentres": "Provider locations",
 		"reportedNote": "Locations vary by service. Check inference and storage regions separately.",
-		"reportChecked": "Provider source checked · {date}",
+		"reportChecked": "Source checked · {date}",
 		"certifications": "Certifications",
 		"retention": "Retention",
 		"retentionDays": "{days, plural, one {# day} other {# days}}",
