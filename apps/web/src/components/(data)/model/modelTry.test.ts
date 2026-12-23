@@ -5,10 +5,18 @@ import { describe, expect, it, vi } from "vitest";
 import { fetchChatWebApi } from "@/lib/web-api/client";
 import { modelTryCode, modelTryExamples } from "./modelTryCode";
 import { modelTryRequest } from "./modelTryRequest";
+import { tryOptions } from "./modelTryModes";
 import { runTry } from "./modelTryRun";
 import { streamReply } from "./modelTryStream";
 
 vi.mock("@/lib/web-api/client", () => ({ fetchChatWebApi: vi.fn() }));
+
+it("omits batch endpoints from Try it even when they are the only capability", () => {
+	const batches = ["batch", "batch.create", "/v1/batches"].map(endpoint => ({ endpoint, model_id: "test" }));
+	expect(tryOptions(batches, "test")).toEqual([]);
+	expect(tryOptions([...batches, { endpoint: "text.generate", model_id: "test" }], "test"))
+		.toEqual([{ mode: "text.generate", model: "test" }]);
+});
 
 const history = [
 	{ role: "user", content: "What's new?" },

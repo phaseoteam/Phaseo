@@ -28,7 +28,7 @@ export function tryOptions(providers: readonly { endpoint: string; model_id: str
 	for (const provider of providers) {
 		const capability = modelCapability(provider.endpoint === "audio.music" ? "music.generate" : provider.endpoint);
 		const mode = capability === "rerank.create" ? "text.rerank" : capability as Mode;
-		if (!Object.hasOwn(modes, mode)) continue;
+		if (mode === "batch" || !Object.hasOwn(modes, mode)) continue;
 		if (!available.has(mode) || provider.model_id === preferred) available.set(mode, provider.model_id || preferred);
 	}
 	return (Object.keys(modes) as Mode[]).flatMap(mode => {
