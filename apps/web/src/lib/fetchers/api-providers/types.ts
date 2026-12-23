@@ -9,7 +9,7 @@ export type ProviderClaim = {
 };
 
 export type ProviderInfrastructure = {
-	reported_datacenters?: { countries: string[]; source: string; checked_at: string; scope: string; evidence: "provider" } | null;
+	reported_datacenters?: { countries: string[]; source: string; country_sources?: Record<string, string>; checked_at: string; scope: string; evidence: "provider" } | null;
 	default_execution_regions?: string[];
 	default_data_regions?: string[];
 	prompt_training_policy?: string | null;

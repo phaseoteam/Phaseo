@@ -121,14 +121,14 @@ it("keeps policy-only sources under Links without a generic card badge", async (
 
 it("shows three flags and exposes all reported countries with the source", async () => {
 	const provider = { reported_datacenters: {
-		countries: ["US", "FR", "CA", "JP"], checked_at: "2026-12-22", source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const,
+		country_sources: { CA: "https://example.org/canada" }, countries: ["US", "FR", "CA", "JP"], checked_at: "2026-12-22", source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const,
 	} };
 	await act(async () => root.render(<ProviderLocations provider={provider} />));
 	expect(container.querySelectorAll("img")).toHaveLength(3);
 	expect(container.textContent).toContain("+1");
 	await act(async () => container.querySelector("button")!.click());
 	const panel = document.querySelector('[role="dialog"] [data-slot="scroll-area-viewport"]');
-	expect(panel?.textContent).toContain("Canada");
+	expect(panel?.querySelector('a[href="https://example.org/canada"]')?.textContent).toBe("Canada");
 	expect(panel?.querySelector("dl")).toBeNull();
 	expect(panel?.textContent).toContain("Japan");
 	expect(panel?.textContent).toContain("Hosted inference");

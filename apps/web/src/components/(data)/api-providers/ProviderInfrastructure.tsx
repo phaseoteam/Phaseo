@@ -65,7 +65,16 @@ export function ProviderInfrastructure({ provider, compact = false }: Props & { 
 				<div className="space-y-2 border-t pt-3">
 					<h3 className="font-medium">{t("reportedCentres")}</h3>
 					<ul className="flex flex-wrap gap-x-4 gap-y-1.5">
-						{report.countries.map(code => <li key={code} className="flex items-center gap-1.5"><Flag code={code} />{region(code)}</li>)}
+						{report.countries.map(code => (
+							<li key={code} className="flex items-center gap-1.5">
+								<Flag code={code} />
+								{report.country_sources ? (
+									<a className="underline underline-offset-4" href={report.country_sources[code] ?? report.source} target="_blank" rel="noopener noreferrer">
+										{region(code)}
+									</a>
+								) : region(code)}
+							</li>
+						))}
 					</ul>
 					<p>{report.scope}</p>
 					<p className="text-xs text-muted-foreground">{t("reportedNote")}</p>

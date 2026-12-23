@@ -41,7 +41,20 @@ export function reportedDatacenters(value: unknown, now = Date.now()) {
 	if (evidence !== "provider" || !url || typeof scope !== "string" || !scope.trim()) return null;
 	if (checked == null || checked > now || now - checked >= 180 * 86400000) return null;
 	if (!Array.isArray(countries) || !countries.length || !countries.every(code => typeof code === "string" && ISO_COUNTRY_CODE_SET.has(code))) return null;
-	return { countries: [...new Set(countries)], source: url, checked_at, scope: scope.trim(), evidence };
+	const overrides = (value as Record<string, unknown>).country_sources;
+	const sources: Record<string, string> = {};
+	if (overrides != null) {
+		if (typeof overrides !== "object" || Array.isArray(overrides)) return null;
+		for (const [code, link] of Object.entries(overrides)) {
+			const href = publicLink(link);
+			if (!countries.includes(code) || !href) return null;
+			sources[code] = href;
+		}
+	}
+	return {
+		countries: [...new Set(countries)], source: url, checked_at, scope: scope.trim(), evidence,
+		...(Object.keys(sources).length ? { country_sources: sources } : {}),
+	};
 }
 
 export function profileLinks(metadata: Record<string, unknown>) {
