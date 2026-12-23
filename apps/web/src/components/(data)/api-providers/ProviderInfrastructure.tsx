@@ -77,7 +77,7 @@ export function ProviderInfrastructure({ provider, previewHref }: Props & { prev
 					</div>
 				))}
 			</dl>}
-			<a href={previewHref} className="flex items-center justify-between gap-2 border-t pt-2 hover:underline">
+			<a href={previewHref} data-no-entity-card className="flex items-center justify-between gap-2 border-t pt-2 hover:underline">
 				{t("infrastructure")}<ArrowRight aria-hidden className="size-3.5 shrink-0" />
 			</a>
 		</div>

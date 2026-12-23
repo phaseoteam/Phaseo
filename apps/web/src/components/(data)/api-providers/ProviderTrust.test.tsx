@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { entityLinkFromTarget } from "@/lib/entityCards/entityLink";
 import type { APIProviderHeader } from "@/lib/fetchers/api-providers/types";
 import { ProviderLocations, ProviderInfrastructure } from "./ProviderInfrastructure";
 import ProviderTrust, { ProviderCardFooter, ProviderPreview } from "./ProviderTrust";
@@ -131,7 +132,9 @@ it("shows three flags and exposes all reported countries with the source", async
 	expect(panel?.textContent).toContain("Canada");
 	expect(panel?.textContent).toContain("Japan");
 	expect(panel?.textContent).not.toContain("Hosted inference");
-	expect(panel?.querySelector("a")?.getAttribute("href")).toBe("/api-providers/example#infrastructure");
+	const details = panel!.querySelector("a")!;
+	expect(details.getAttribute("href")).toBe("/api-providers/example#infrastructure");
+	expect(entityLinkFromTarget(details, "/api-providers")).toBeNull();
 	await act(async () => root.render(<ProviderInfrastructure provider={provider} />));
 	expect(container.querySelector('a[href="https://example.org/canada"]')?.textContent).toBe("Canada");
 	expect(container.textContent).toContain("Hosted inference");
