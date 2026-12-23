@@ -110,15 +110,15 @@ function ProfileResultRow({ item, name, showSource = true, showRank = true }: { 
 	const source = showSource ? citationLabel(item.primary.publisher ?? item.primary.sourceName, sourceHref) : null;
 	const interval = item.primary.score == null ? null : formatInterval(item.primary.ciLow, item.primary.ciHigh, item.scale, locale);
 	return (
-		<li className={cn("border-b py-3", inContext && "md:col-span-2")}>
-			<div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_6rem_11rem]">
+		<li className={cn("@container border-b py-3", inContext && "md:col-span-2")}>
+			<div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 @lg:grid-cols-[minmax(0,1fr)_6rem_11rem]">
 				<div className="min-w-0">
 					<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-						<Link href={`/benchmarks/${item.benchmarkId}`} title={name && name !== item.name ? item.name : undefined} className="truncate text-sm font-medium hover:underline">{name ?? item.name}</Link>
+						<Link href={`/benchmarks/${item.benchmarkId}`} title={name && name !== item.name ? item.name : undefined} className="[overflow-wrap:anywhere] text-sm font-medium hover:underline">{name ?? item.name}</Link>
 						{item.primary.selfReported ? <SelfReportedBadge /> : null}
 					</div>
 					{primaryConfig || source ? (
-						<p className="mt-0.5 truncate text-xs text-muted-foreground">
+						<p className="mt-0.5 [overflow-wrap:anywhere] text-xs text-muted-foreground">
 							{primaryConfig}
 							{primaryConfig && source ? ", " : ""}
 							{source ? (sourceHref ? <a href={sourceHref} target="_blank" rel="noopener noreferrer" className="hover:text-foreground hover:underline">{source}</a> : source) : null}
@@ -130,8 +130,8 @@ function ProfileResultRow({ item, name, showSource = true, showRank = true }: { 
 					<span className="text-sm font-semibold tabular-nums">{item.primary.score == null ? item.primary.scoreText ?? "—" : formatBenchmarkValue(item.primary.score, item.scale, locale)}</span>
 					{interval ? <span className="block text-[11px] tabular-nums text-muted-foreground">{interval}</span> : null}
 				</div>
-				<div className="col-span-2 flex items-start gap-1 text-xs sm:col-span-1 sm:justify-end">
-					<span className="flex-1 sm:flex-none">{showRank ? <RankText rank={item.rank} total={item.rankedModels} /> : null}</span>
+				<div className="col-span-2 flex items-start gap-1 text-xs @lg:col-span-1 @lg:justify-end">
+					<span className="flex-1 @lg:flex-none">{showRank ? <RankText rank={item.rank} total={item.rankedModels} /> : null}</span>
 					{canCompare ? (
 						<button type="button" aria-expanded={inContext} aria-label={inContext ? t("context.hide", { benchmark: name ?? item.name }) : t("context.show", { benchmark: name ?? item.name })} title={inContext ? t("context.hide", { benchmark: name ?? item.name }) : t("context.show", { benchmark: name ?? item.name })} onClick={() => setInContext((value) => !value)} className={cn("-mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", inContext && "bg-muted text-foreground")}>
 							<ChartBarBig className="size-3.5" />
