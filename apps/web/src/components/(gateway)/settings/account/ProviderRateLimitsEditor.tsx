@@ -1,3 +1,4 @@
+import { useDemo } from "@/features/settings/provider/section/fakeProvider";
 import * as React from "react";
 import { useTranslations } from "@/i18n/react";
 import { Plus, Save, Trash2 } from "lucide-react";
@@ -78,6 +79,7 @@ export default function ProviderRateLimitsEditor({ providerSlug, rateLimits, mod
 	onDirtyChange?: (dirty: boolean) => void;
 }) {
 	const t = useTranslations("SettingsUI.providerRateLimits");
+	const demo = useDemo();
 	// The saved limits the drafts were derived from. Saves are checked against this version, so
 	// a draft started before limits changed elsewhere (for example a feed sync) is refused.
 	const [base, setBase] = React.useState(rateLimits);
@@ -121,7 +123,7 @@ export default function ProviderRateLimitsEditor({ providerSlug, rateLimits, mod
 		if ("error" in prepared) return void toast.error(prepared.error === "emptyModel" ? t("emptyModel", { model: prepared.model }) : t("invalidNumber"));
 		setSaving(true);
 		try {
-			const result = await updateProviderRateLimitsAction({ data: { providerSlug, limits: prepared.limits, expectedVersion: base.version } });
+			const result = demo ? { ok: true as const, rateLimits: demo.apply({ kind: "limits", limits: prepared.limits }).catalog.rate_limits! } : await updateProviderRateLimitsAction({ data: { providerSlug, limits: prepared.limits, expectedVersion: base.version } });
 			if (!result.ok) {
 				setIssues(result.issues);
 				if (result.conflict) { setConflict(true); toast.error(t("stale")); }

@@ -1,3 +1,7 @@
+import { DeploymentReadiness } from "@/features/settings/provider/section/DeploymentReadiness";
+import { AddProviderModel } from "@/features/settings/provider/section/AddProviderModel";
+import { useDemo } from "@/features/settings/provider/section/fakeProvider";
+import { catalogDocument } from "@/features/settings/provider/section/providerDraft";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import * as React from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -25,6 +29,7 @@ import {
 	fetchProviderCatalogAction,
 	fetchProviderCatalogVersionAction,
 	updateProviderCatalogAction,
+	validateProviderDraft,
 	type ProviderManagedCatalog,
 	type ProviderManagedCatalogModel,
 } from "@/features/settings/account/providers/actions";
@@ -66,15 +71,6 @@ function releaseInstant(value: string, timeZone: string, previous: string | null
 	return instant ?? previous;
 }
 
-function newModel(index: number): EditableModel {
-	return {
-		id: `provider/model-${index}`, name: `provider/model-${index}`, description: null,
-		provider_model_slug: `model-${index}`, input_modalities: ["text"], output_modalities: ["text"],
-		context_length: null, max_output_tokens: null, availability: "not_ready", available_from: null,
-		deprecated_at: null, shutdown_at: null, capabilities: [{ id: "chat.completions", parameters: [] }], pricing: [],
-	};
-}
-
 function newPrice(direction: "input" | "output" | null, t: CatalogTranslator): Price {
 	return {
 		meter_key: direction ? `${direction}_text_tokens` : "",
@@ -101,13 +97,15 @@ function Section({ title, description, children }: { title: string; description?
 	return <section className="grid gap-5 border-t border-border/70 py-6 lg:grid-cols-[170px_minmax(0,1fr)]"><div><h3 className="text-sm font-medium">{title}</h3>{description ? <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p> : null}</div><div className="min-w-0">{children}</div></section>;
 }
 
-export default function ProviderCatalogManager({ providers, onDirtyChange }: { providers: ProviderLink[]; onDirtyChange?: (dirty: boolean) => void }) {
+export default function ProviderCatalogManager({ providers, onDirtyChange, initial }: { initial?: { provider?: string | null; model?: string | null; tier?: string | null; add?: string | null }; providers: ProviderLink[]; onDirtyChange?: (dirty: boolean) => void }) {
 	const t = useTranslations("SettingsUI");
 	const locale = useLocale();
 	const queryClient = useQueryClient();
+	const demo = useDemo();
+	const requested = React.useRef(initial);
 	const availableProviders = providers.filter((provider) => provider.status === "active" || provider.status === "pending");
 	const manageableProviders = availableProviders.filter((provider) => provider.canManageCatalog !== false);
-	const [providerSlug, setProviderSlug] = React.useState(manageableProviders[0]?.provider_slug ?? "");
+	const [providerSlug, setProviderSlug] = React.useState(manageableProviders.find(p => p.provider_slug === initial?.provider)?.provider_slug ?? manageableProviders[0]?.provider_slug ?? "");
 	const [models, setModels] = React.useState<EditableModel[]>([]);
 	const [selectedIndex, setSelectedIndex] = React.useState(0);
 	const [activeTier, setActiveTier] = React.useState("standard");
@@ -151,11 +149,15 @@ export default function ProviderCatalogManager({ providers, onDirtyChange }: { p
 		setLoading(true);
 		setLoadError(null);
 		try {
-			const result = await fetchProviderCatalogAction({ data: slug });
+			const result = demo?.state.catalog ?? await fetchProviderCatalogAction({ data: slug });
 			if (request !== requestVersion.current) return;
 			setValidationIssues([]);
 			setModels(result.models ?? []);
-			setSelectedIndex((current) => Math.min(current, Math.max((result.models?.length ?? 1) - 1, 0)));
+			const focus = requested.current;
+			const index = result.models.findIndex(model => model.id === focus?.model);
+			setSelectedIndex(current => index >= 0 ? index : Math.min(current, Math.max(result.models.length - 1, 0)));
+			if (index >= 0) setActiveTier(focus?.tier ?? "standard");
+			requested.current = undefined;
 			setSource(result.source);
 			setCatalogInfo(result);
 			setLatestRun(result.latest_run);
@@ -179,7 +181,7 @@ export default function ProviderCatalogManager({ providers, onDirtyChange }: { p
 	}, [providerSlug]);
 
 	React.useEffect(() => {
-		if (!catalogVersion || !providerSlug) return;
+		if (demo || !catalogVersion || !providerSlug) return;
 		let cancelled = false;
 		const checkVersion = async () => {
 			if (document.visibilityState !== "visible") return;
@@ -192,7 +194,7 @@ export default function ProviderCatalogManager({ providers, onDirtyChange }: { p
 		const onFocus = () => void checkVersion();
 		window.addEventListener("focus", onFocus);
 		return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener("focus", onFocus); };
-	}, [providerSlug, catalogVersion]);
+	}, [providerSlug, catalogVersion, demo]);
 
 	function editModel(patch: Partial<EditableModel>) {
 		setModels((current) => current.map((model, index) => {
@@ -220,15 +222,15 @@ export default function ProviderCatalogManager({ providers, onDirtyChange }: { p
 		editModel({ pricing: selected.pricing.filter((_, index) => index !== priceIndex) });
 	}
 
-	function addModel() {
-		setModels((current) => {
-			const used = new Set(current.map((model) => model.provider_model_slug));
-			let next = 1;
-			while (used.has(`model-${next}`)) next += 1;
-			return [...current, newModel(next)];
-		});
+	const [adding, setAdding] = React.useState<string | null>(initial?.add && (initial.provider === providerSlug || demo) ? initial.add : null);
+	function addModel(model: EditableModel) {
+		setModels(current => [...current,model]);
 		setSelectedIndex(models.length);
+		setActiveTier("standard");
+		setActivePanel("details");
+		setShowModelList(false);
 		setDirty(true);
+		setAdding(null);
 	}
 
 	function removeModel() {
@@ -238,7 +240,7 @@ export default function ProviderCatalogManager({ providers, onDirtyChange }: { p
 		setDirty(true);
 	}
 
-	async function saveCatalog() {
+	async function saveCatalog(validateOnly = false) {
 		if (!source || loading || saving || loadError || stale) return;
 		if (!zoneValid) return toast.error(t("providerCatalogCopy.zoneRequired"));
 		setSaving(true);
@@ -261,13 +263,23 @@ export default function ProviderCatalogManager({ providers, onDirtyChange }: { p
 				input_modalities: inputDraft === undefined ? model.input_modalities : inputDraft.split(",").map((value) => value.trim()).filter(Boolean),
 				output_modalities: outputDraft === undefined ? model.output_modalities : outputDraft.split(",").map((value) => value.trim()).filter(Boolean),
 			}));
-			const document = documentModels.some((model) => model.service_tiers?.length) ? { schema_version: "1.1" as const, data: documentModels.map(({ pricing, provider_model_slug, ...model }) => ({
-				...model, service_tiers: model.service_tiers?.length ? model.service_tiers : [{ service_tier: "standard", provider_model_slug, pricing }],
-			})) } : { data: documentModels };
-			const result = await updateProviderCatalogAction({ data: { providerSlug, catalog: document, expectedUpdatedAt: source.catalog_version } });
+			const document = catalogDocument(documentModels, catalogInfo?.catalog.schema_version);
+			if (validateOnly) {
+				if (demo) {
+					if (!models.length || new Set(models.map(m=>m.id)).size !== models.length || documentModels.some(m=>!m.id || !m.provider_model_slug || !m.capabilities.length || !m.pricing.length)) return toast.error(td("hub.invalid"));
+				} else {
+					const check = await validateProviderDraft({data:{providerSlug,catalog:document}});
+					setValidationIssues(check.issues);
+					if (!check.ok) return;
+				}
+				toast.success(td("hub.validated"));
+				return;
+			}
+			const result = demo ? { ...demo.apply({ kind: "catalog", models: documentModels }).catalog, ok: true as const, sync_warning: null }
+				: await updateProviderCatalogAction({ data: { providerSlug, catalog: document, expectedUpdatedAt: source.catalog_version } });
 			if (!result.ok) { setValidationIssues([...result.issues]); return; }
 			setValidationIssues([]);
-			await invalidateAccountQueries(queryClient);
+			if (!demo) await invalidateAccountQueries(queryClient);
 			setModels(result.models ?? []);
 			setSource(result.source);
 			setCatalogInfo(result);
@@ -283,7 +295,7 @@ export default function ProviderCatalogManager({ providers, onDirtyChange }: { p
 	}
 
 	async function revertField(field: string, modelId = selectedBase?.id) {
-		if (!source || !modelId || dirty || saving) return;
+		if (demo || !source || !modelId || dirty || saving) return;
 		setSaving(true);
 		try {
 			const result = await updateProviderCatalogAction({ data: { providerSlug, catalog: { revert: { modelId, field } }, expectedUpdatedAt: source.catalog_version } });
@@ -294,7 +306,7 @@ export default function ProviderCatalogManager({ providers, onDirtyChange }: { p
 	}
 
 	async function switchToRemote() {
-		if (!source?.catalog_url || !window.confirm(t("providerCatalogCopy.remoteConfirm"))) return;
+		if (demo || !source?.catalog_url || !window.confirm(t("providerCatalogCopy.remoteConfirm"))) return;
 		setSaving(true);
 		try {
 			const result = await updateProviderCatalogAction({ data: { providerSlug, catalog: { mode: "remote" }, expectedUpdatedAt: source.catalog_version } });
@@ -327,12 +339,14 @@ export default function ProviderCatalogManager({ providers, onDirtyChange }: { p
 		{validationIssues.length ? <ul role="alert" className="space-y-1 text-sm text-destructive">{validationIssues.map((issue,index) => <li key={index}><code>{issue.path}</code>: {issue.message}</li>)}</ul> : null}
 		{!source && !loadError ? <p className="py-10 text-sm text-muted-foreground">{t("providerCatalogCopy.loading")}</p> : null}
 		{source ? <>
+			{adding != null && <AddProviderModel initial={adding} slug={providerSlug} models={models} options={catalogInfo?.capability_options ?? {}} close={() => setAdding(null)} add={addModel} />}
 			{source.refresh_requested ? <Callout tone="warning" role="status">{td("pendingSync")}</Callout> : null}
 			<div className="flex flex-wrap items-end justify-between gap-4 text-xs text-muted-foreground"><div>{source.management_mode === "managed" ? t("providerCatalogCopy.managedInPhaseo") : t("providerCatalogCopy.remoteImported")}{latestRun ? ` · ${reviewStatusLabel(latestRun.review_status)}` : ""}{source.last_error ? <span className="ml-2 text-amber-600">{t("providerCatalogCopy.lastSync", {error: localizedProviderCatalogMessage(source.last_error, t)})}</span> : null}</div>{source.management_mode === "managed" && source.catalog_url ? <Button size="sm" variant="ghost" onClick={() => void switchToRemote()} disabled={saving}>{t("providerCatalogCopy.useRemote")}</Button> : null}</div>
-			<div className="flex items-center justify-between gap-3 border-y border-border/70 py-2"><button type="button" aria-expanded={showModelList} onClick={() => setShowModelList((current) => !current)} className="flex items-center gap-2 text-sm font-medium hover:text-primary">{t("providerCatalogCopy.models")} <span className="text-muted-foreground">{models.length}</span><ChevronDown className={`size-4 text-muted-foreground transition-transform ${showModelList ? "rotate-180" : ""}`} /></button><Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => { addModel(); setShowModelList(false); }}><Plus className="mr-1.5 size-3.5" />{t("providerCatalogCopy.addModel")}</Button></div>
-			{showModelList ? <div className="space-y-3"><Input aria-label={td("searchModels")} placeholder={td("searchModels")} value={modelSearch} onChange={(event) => setModelSearch(event.target.value)} /><div className="max-h-80 overflow-auto rounded-lg border"><Table wrapInContainer={false} className="w-full text-left text-sm"><TableHeader className="sticky top-0 bg-muted"><TableRow className="hover:bg-transparent dark:hover:bg-transparent"><TableHead className="px-3 py-2">{t("providerCatalogCopy.models")}</TableHead><TableHead className="px-3 py-2">{t("providerCatalogCopy.availability")}</TableHead><TableHead className="px-3 py-2">{td("tiers")}</TableHead><TableHead className="px-3 py-2">{t("providerCatalogCopy.pricing")}</TableHead><TableHead className="px-3 py-2">{t("providerCatalogCopy.route")}</TableHead><TableHead className="px-3 py-2">{td("source")}</TableHead></TableRow></TableHeader><TableBody>{models.map((model, index) => ({ model, index })).filter(({model}) => (model.name + " " + model.id).toLowerCase().includes(modelSearch.toLowerCase())).map(({ model, index }) => <TableRow key={index} className={selectedIndex === index ? "bg-primary/5" : undefined}><TableCell className="px-3 py-3"><button type="button" className="text-left hover:text-primary" aria-pressed={selectedIndex === index} onClick={() => setSelectedIndex(index)}><span className="block font-medium">{model.name}</span><span className="block font-mono text-xs text-muted-foreground">{model.id}</span><span className="block text-xs text-muted-foreground">{model.provider_model_slug}</span></button></TableCell><TableCell className="px-3 py-3">{availabilityLabel(model.availability)}</TableCell><TableCell className="px-3 py-3"><code>{model.service_tiers?.map(tier => tier.service_tier).join(", ") || "standard"}</code></TableCell><TableCell className="px-3 py-3 text-xs">{model.pricing.slice(0, 2).map((price,index) => <span key={index} className="block whitespace-nowrap">{price.display_label} · $ {nanosToUsd(price.price_nanos)} / {price.display_unit}</span>)}</TableCell><TableCell className="px-3 py-3"><span className="block">{routeStatusLabel(catalogInfo?.model_states?.[model.id]?.route_projection_status)}</span>{catalogInfo?.model_states?.[model.id]?.route_projection_error === "provider_route_blocked" ? <span className="mt-1 block max-w-72 text-xs text-destructive">{td("routeBlocked")}</span> : catalogInfo?.model_states?.[model.id]?.decision_reason && catalogInfo.model_states[model.id].decision !== "approved" ? <span className="mt-1 block max-w-72 text-xs text-destructive">{localizedProviderCatalogMessage(catalogInfo.model_states[model.id].decision_reason!, t)}</span> : null}</TableCell><TableCell className="px-3 py-3">{Object.keys(catalogInfo?.overrides?.[model.id] ?? {}).length ? td("overrides") : source.management_mode === "remote" ? td("feed") : td("manual")}</TableCell></TableRow>)}</TableBody></Table></div></div> : null}
+			<div className="flex items-center justify-between gap-3 border-y border-border/70 py-2"><button type="button" aria-expanded={showModelList} onClick={() => setShowModelList((current) => !current)} className="flex items-center gap-2 text-sm font-medium hover:text-primary">{t("providerCatalogCopy.models")} <span className="text-muted-foreground">{models.length}</span><ChevronDown className={`size-4 text-muted-foreground transition-transform ${showModelList ? "rotate-180" : ""}`} /></button><Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => setAdding("")}><Plus className="mr-1.5 size-3.5" />{t("providerCatalogCopy.addModel")}</Button></div>
+			{showModelList ? <div className="space-y-3"><Input aria-label={td("searchModels")} placeholder={td("searchModels")} value={modelSearch} onChange={(event) => setModelSearch(event.target.value)} /><div className="max-h-80 overflow-auto rounded-lg border"><Table wrapInContainer={false} className="w-full text-left text-sm"><TableHeader className="sticky top-0 bg-muted"><TableRow className="hover:bg-transparent dark:hover:bg-transparent"><TableHead className="px-3 py-2">{t("providerCatalogCopy.models")}</TableHead><TableHead className="px-3 py-2">{t("providerCatalogCopy.availability")}</TableHead><TableHead className="px-3 py-2">{td("tiers")}</TableHead><TableHead className="px-3 py-2">{t("providerCatalogCopy.pricing")}</TableHead><TableHead className="px-3 py-2">{t("providerCatalogCopy.route")}</TableHead><TableHead className="px-3 py-2">{td("source")}</TableHead></TableRow></TableHeader><TableBody>{models.map((model, index) => ({ model, index })).filter(({model}) => (model.name + " " + model.id + " " + model.provider_model_slug).toLowerCase().includes(modelSearch.toLowerCase())).map(({ model, index }) => <TableRow key={index} className={selectedIndex === index ? "bg-primary/5" : undefined}><TableCell className="px-3 py-3"><button type="button" className="text-left hover:text-primary" aria-pressed={selectedIndex === index} onClick={() => { setActiveTier("standard"); setSelectedIndex(index); }}><span className="block font-medium">{model.name}</span><span className="block font-mono text-xs text-muted-foreground">{model.id}</span><span className="block text-xs text-muted-foreground">{model.provider_model_slug}</span></button></TableCell><TableCell className="px-3 py-3">{availabilityLabel(model.availability)}</TableCell><TableCell className="px-3 py-3"><code>{model.service_tiers?.map(tier => tier.service_tier).join(", ") || "standard"}</code></TableCell><TableCell className="px-3 py-3 text-xs">{model.pricing.slice(0, 2).map((price,index) => <span key={index} className="block whitespace-nowrap">{price.display_label} · $ {nanosToUsd(price.price_nanos)} / {price.display_unit}</span>)}</TableCell><TableCell className="px-3 py-3"><span className="block">{routeStatusLabel(catalogInfo?.model_states?.[model.id]?.route_projection_status)}</span>{catalogInfo?.model_states?.[model.id]?.route_projection_error === "provider_route_blocked" ? <span className="mt-1 block max-w-72 text-xs text-destructive">{td("routeBlocked")}</span> : catalogInfo?.model_states?.[model.id]?.decision_reason && catalogInfo.model_states[model.id].decision !== "approved" ? <span className="mt-1 block max-w-72 text-xs text-destructive">{localizedProviderCatalogMessage(catalogInfo.model_states[model.id].decision_reason!, t)}</span> : null}</TableCell><TableCell className="px-3 py-3">{Object.keys(catalogInfo?.overrides?.[model.id] ?? {}).length ? td("overrides") : source.management_mode === "remote" ? td("feed") : td("manual")}</TableCell></TableRow>)}</TableBody></Table></div></div> : null}
 			{selectedBase && <ProviderCatalogTierControls model={selectedBase} activeTier={selectedTier?.service_tier ?? 'standard'} onSelect={setActiveTier} onChange={(service_tiers) => editModel({ service_tiers })} />}
-			{catalogInfo ? <ProviderCatalogChanges catalog={catalogInfo} modelId={selectedBase?.id ?? ""} disabled={dirty || saving || stale} onRevert={(field, modelId) => void revertField(field, modelId)} /> : null}
+			{catalogInfo && selected && !dirty && <DeploymentReadiness provider={providerSlug} model={selected} tier={selectedTier?.service_tier ?? "standard"} status={catalogInfo.model_states?.[selected.id]} />}
+			{catalogInfo && !demo ? <ProviderCatalogChanges catalog={catalogInfo} modelId={selectedBase?.id ?? ""} disabled={dirty || saving || stale} onRevert={(field, modelId) => void revertField(field, modelId)} /> : null}
 			{selected ? <div className="pt-2"><div className="flex items-center justify-between gap-3 pb-4"><div className="min-w-0"><h3 className="truncate text-lg font-semibold">{selected.name || t("providerCatalogCopy.untitled")}</h3><p className="truncate font-mono text-xs text-muted-foreground">{selected.id}</p></div><Button type="button" variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={removeModel}><Trash2 className="mr-1.5 size-3.5" />{t("providerCatalogCopy.remove")}</Button></div>
 				<div role="tablist" aria-label={t("providerCatalogCopy.editor")} className="flex gap-6 border-b border-border/70">{(["details", "pricing", "release"] as const).map((panel) => <button key={panel} type="button" role="tab" aria-selected={activePanel === panel} onClick={() => setActivePanel(panel)} className={`-mb-px border-b-2 py-3 text-sm capitalize transition-colors ${activePanel === panel ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{t(panel === "details" ? "strings.Details" : panel === "pricing" ? "providerCatalogCopy.pricing" : "providerCatalogCopy.release")}</button>)}</div>
 				{activePanel === "details" ? <><Section title={t("providerCatalogCopy.identity")}><div className="grid gap-4 sm:grid-cols-2"><Field label={t("providerCatalogCopy.modelName")} htmlFor="catalog-model-name"><Input id="catalog-model-name" readOnly={!catalogInfo?.permissions?.can_edit_model_metadata} value={selected.name} onChange={(event) => editModel({ name: event.target.value })} /></Field><Field label={t("providerCatalogCopy.availability")} htmlFor="catalog-model-availability"><Select value={selected.availability} onValueChange={(value) => editModel({ availability: value as EditableModel["availability"] })}><SelectTrigger id="catalog-model-availability" className="w-full"><SelectValue>{availabilityLabel(selected.availability)}</SelectValue></SelectTrigger><SelectContent><SelectItem value="ready">{t("providerCatalogCopy.ready")}</SelectItem><SelectItem value="not_ready">{t("providerCatalogCopy.notReady")}</SelectItem><SelectItem value="degraded">{t("providerCatalogCopy.degraded")}</SelectItem><SelectItem value="deprecated">{t("providerCatalogCopy.deprecated")}</SelectItem><SelectItem value="retired">{t("providerCatalogCopy.retired")}</SelectItem></SelectContent></Select></Field><Field label={t("providerCatalogCopy.canonicalId")} htmlFor="catalog-model-id"><Input id="catalog-model-id" readOnly={!catalogInfo?.permissions?.can_edit_model_metadata && Boolean(catalogInfo?.models.some((model) => model.id === selected.id))} className="font-mono" value={selected.id} onChange={(event) => editModel({ id: event.target.value, ...(!catalogInfo?.permissions?.can_edit_model_metadata && !catalogInfo?.models.some((model) => model.id === selected.id) ? { name: event.target.value } : {}) })} placeholder="publisher/model" /></Field><Field label={t("providerCatalogCopy.providerModelID")} htmlFor="catalog-provider-model-id"><Input id="catalog-provider-model-id" className="font-mono" value={selected.provider_model_slug} onChange={(event) => editModel({ provider_model_slug: event.target.value })} /></Field><Field label={t("providerCatalogCopy.description")} htmlFor="catalog-model-description" className="sm:col-span-2"><Textarea id="catalog-model-description" readOnly={!catalogInfo?.permissions?.can_edit_model_metadata} value={selected.description ?? ""} onChange={(event) => editModel({ description: event.target.value || null })} /></Field></div></Section>
@@ -341,7 +355,7 @@ export default function ProviderCatalogManager({ providers, onDirtyChange }: { p
 				{activePanel === "release" ? <Section title={t("providerCatalogCopy.release")} description={t("providerCatalogCopy.zoneDescription")}><div className="grid gap-4 sm:grid-cols-2"><Field label={t("providerCatalogCopy.timezone")} htmlFor="catalog-timezone"><SearchableSelect id="catalog-timezone" label={t("providerCatalogCopy.timezone")} value={chosenZone} options={Array.from(new Set([browserZone, ...TIME_ZONES, ...(chosenZone ? [chosenZone] : [])])).map((value) => ({ value, label: value }))} onValueChange={setTimeZone} allowCustom triggerClassName={`min-h-8${zoneValid ? "" : " border-destructive"}`} />{!zoneValid ? <p className="text-xs text-destructive">{t("providerCatalogCopy.zoneInvalid")}</p> : null}</Field><Field label={t("providerCatalogCopy.availableFrom")} htmlFor="catalog-model-release"><Input id="catalog-model-release" readOnly={!catalogInfo?.permissions?.can_edit_model_metadata} type="datetime-local" value={localDateTime(selected.available_from, zone)} onChange={(event) => editModel({ available_from: releaseInstant(event.target.value, zone, selected.available_from, t) })} />{selected.available_from ? <p className="text-xs text-muted-foreground">{new Date(selected.available_from).toLocaleString(locale, { timeZone: zone })} · {selected.available_from} UTC</p> : null}</Field><Field label={t("providerCatalogCopy.deprecatedAt")} htmlFor="catalog-model-deprecated"><Input id="catalog-model-deprecated" readOnly={!catalogInfo?.permissions?.can_edit_model_metadata} type="datetime-local" value={localDateTime(selected.deprecated_at, zone)} onChange={(event) => editModel({ deprecated_at: releaseInstant(event.target.value, zone, selected.deprecated_at, t) })} /></Field><Field label={t("providerCatalogCopy.shutdownAt")} htmlFor="catalog-model-shutdown"><Input id="catalog-model-shutdown" readOnly={!catalogInfo?.permissions?.can_edit_model_metadata} type="datetime-local" value={localDateTime(selected.shutdown_at, zone)} onChange={(event) => editModel({ shutdown_at: releaseInstant(event.target.value, zone, selected.shutdown_at, t) })} /></Field></div></Section> : null}
 				{activePanel === "pricing" ? <Section title={t("providerCatalogCopy.pricing")} description={t("providerCatalogCopy.pricingDescription")}><div className="space-y-6">{selected.pricing.map((price, priceIndex) => <div key={priceIndex} className="border-b border-border/70 pb-5 last:border-0 last:pb-0"><div className="mb-3 flex items-center justify-between gap-3"><h4 className="text-sm font-medium">{moneyLabel(price, t)} <span className="font-normal text-muted-foreground">· {t("providerCatalogCopy.perUnit", {unit: price.display_unit || (price.unit === "token" ? t("providerCatalogCopy.tokens", {count: price.unit_quantity}) : `${price.unit_quantity} ${price.unit}`)})}</span></h4><Button type="button" variant="ghost" size="sm" onClick={() => removePrice(priceIndex)} aria-label={t("providerCatalogCopy.removePrice", {label: moneyLabel(price, t)})}><Trash2 className="size-3.5" /></Button></div><div className="grid gap-4 sm:grid-cols-2"><Field label={t("providerCatalogCopy.priceUsd")} htmlFor={`price-amount-${priceIndex}`}><div className="relative"><span className="pointer-events-none absolute left-3 top-2 text-sm text-muted-foreground">$</span><Input id={`price-amount-${priceIndex}`} className="pl-7 tabular-nums" inputMode="decimal" value={price.amountDraft ?? nanosToUsd(price.price_nanos)} onChange={(event) => editPrice(priceIndex, { amountDraft: event.target.value })} placeholder="0.10" /></div></Field><Field label={t("providerCatalogCopy.meter")} htmlFor={`price-meter-${priceIndex}`}><Input id={`price-meter-${priceIndex}`} className="font-mono" value={price.meter_key} onChange={(event) => editPrice(priceIndex, { meter_key: event.target.value })} placeholder="input_text_tokens" /></Field></div><Collapsible className="mt-3"><CollapsibleTrigger className="group flex w-full cursor-pointer items-center gap-1 text-left text-xs text-muted-foreground hover:text-foreground">{t("providerCatalogCopy.meterDetails")}<ChevronDown className="size-3.5 transition-transform group-data-[panel-open]:rotate-180" /></CollapsibleTrigger><CollapsibleContent hiddenUntilFound className="mt-4 grid gap-4 sm:grid-cols-2"><Field label={t("providerCatalogCopy.direction")} htmlFor={`price-direction-${priceIndex}`}><Select value={price.direction ?? "other"} onValueChange={(value) => editPrice(priceIndex, { direction: value === "other" ? null : value })}><SelectTrigger id={`price-direction-${priceIndex}`} className="w-full"><SelectValue>{price.direction === "input" ? t("providerCatalogCopy.input") : price.direction === "output" ? t("providerCatalogCopy.output") : t("providerCatalogCopy.other")}</SelectValue></SelectTrigger><SelectContent><SelectItem value="other">{t("providerCatalogCopy.other")}</SelectItem><SelectItem value="input">{t("providerCatalogCopy.input")}</SelectItem><SelectItem value="output">{t("providerCatalogCopy.output")}</SelectItem></SelectContent></Select></Field><Field label={t("providerCatalogCopy.modality")} htmlFor={`price-modality-${priceIndex}`}><Input id={`price-modality-${priceIndex}`} value={price.modality} onChange={(event) => editPrice(priceIndex, { modality: event.target.value })} /></Field><Field label={t("providerCatalogCopy.unit")} htmlFor={`price-unit-${priceIndex}`}><Input id={`price-unit-${priceIndex}`} value={price.unit} onChange={(event) => editPrice(priceIndex, { unit: event.target.value })} /></Field><Field label={t("providerCatalogCopy.quantity")} htmlFor={`price-quantity-${priceIndex}`}><Input id={`price-quantity-${priceIndex}`} type="number" min="0.000001" value={price.quantityDraft ?? String(price.unit_quantity)} onChange={(event) => editPrice(priceIndex, { quantityDraft: event.target.value })} /></Field><Field label={t("providerCatalogCopy.displayName")} htmlFor={`price-label-${priceIndex}`}><Input id={`price-label-${priceIndex}`} value={price.display_label} onChange={(event) => editPrice(priceIndex, { display_label: event.target.value })} /></Field><Field label={t("providerCatalogCopy.displayUnit")} htmlFor={`price-display-unit-${priceIndex}`}><Input id={`price-display-unit-${priceIndex}`} value={price.display_unit} onChange={(event) => editPrice(priceIndex, { display_unit: event.target.value })} /></Field></CollapsibleContent></Collapsible></div>)}<div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => addPrice("input")}><Plus className="mr-1 size-3.5" />{t("providerCatalogCopy.inputPrice")}</Button><Button type="button" variant="outline" size="sm" onClick={() => addPrice("output")}><Plus className="mr-1 size-3.5" />{t("providerCatalogCopy.outputPrice")}</Button><Button type="button" variant="ghost" size="sm" onClick={() => addPrice(null)}>{t("providerCatalogCopy.customMeter")}</Button></div></div></Section> : null}
 			</div> : null}
-			<div className="sticky bottom-0 z-10 -mx-1 flex items-center justify-between gap-3 border-t border-border bg-background/95 px-1 py-3 backdrop-blur-sm"><span className="text-xs text-muted-foreground">{stale ? t("providerCatalogCopy.reloadBeforeSaving") : dirty ? t("providerCatalogCopy.unsavedChanges") : t("providerCatalogCopy.saved")}</span><Button type="button" disabled={loading || saving || !dirty || stale} onClick={() => void saveCatalog()}><Save className="mr-1.5 size-3.5" />{saving ? t("providerCatalogCopy.saving") : t("providerCatalogCopy.saveCatalog")}</Button></div>
+			<div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/95 px-1 py-3 backdrop-blur-sm"><span className="text-xs text-muted-foreground">{stale ? t("providerCatalogCopy.reloadBeforeSaving") : dirty ? t("providerCatalogCopy.unsavedChanges") : t("providerCatalogCopy.saved")}</span><Button type="button" variant="outline" disabled={loading || saving || stale} onClick={()=>void saveCatalog(true)}>{td("hub.validate")}</Button><Button type="button" disabled={loading || saving || !dirty || stale} onClick={() => void saveCatalog()}><Save className="mr-1.5 size-3.5" />{saving ? t("providerCatalogCopy.saving") : t("providerCatalogCopy.saveCatalog")}</Button></div>
 			{/* Only the selected provider's own limits: a failed switch keeps the previous catalog loaded. */}
 			{catalogInfo?.rate_limits && catalogInfo.provider.provider_slug === providerSlug ? <ProviderRateLimitsEditor
 				key={`${providerSlug}:${catalogLoads}`}

@@ -1,3 +1,4 @@
+import { useDemo } from "./fakeProvider";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -16,6 +17,7 @@ export function ProviderExperiment({ offer, initial }: { offer: Offer; initial?:
 	const t = useTranslations("SettingsUI.providerDashboard.hub");
 	const dashboard = useTranslations("SettingsUI.providerDashboard");
 	const locale = useLocale();
+	const demo = useDemo();
 	const invalidate = useInvalidatePrivateSettings();
 	const [report, setReport] = useState(initial);
 	const [pct, setPct] = useState<typeof splits[number]>(5);
@@ -30,10 +32,10 @@ export function ProviderExperiment({ offer, initial }: { offer: Offer; initial?:
 		const base = { model: offer.model, revision: report.revision };
 		const edit: ExperimentEdit = action === "start" ? { ...base, action, pct } : { ...base, action };
 		try {
-			const updated = await changeProviderExperiment({ data: { slug: offer.slug, edit } });
+			const updated = demo ? demo.apply({ kind: "experiment", edit }).experiments[offer.model] : await changeProviderExperiment({ data: { slug: offer.slug, edit } });
 			setReport(updated);
 			setConfirm(null);
-			void invalidate();
+			if (!demo) void invalidate();
 		} catch {
 			toast.error(t("failed"));
 		} finally { setBusy(false); }
@@ -51,7 +53,7 @@ export function ProviderExperiment({ offer, initial }: { offer: Offer; initial?:
 		["p95", (row: ExperimentReport["a"]) => row.p95?.toLocaleString(locale) ?? "—"],
 		["speed", (row: ExperimentReport["a"]) => row.speed?.toLocaleString(locale, { maximumFractionDigits: 1 }) ?? "—"],
 	] as const;
-	return <section className="min-w-0 space-y-5 rounded-xl border p-4 sm:p-5">
+	return <section id="provider-experiments" className="scroll-mt-20 min-w-0 space-y-5 rounded-xl border p-4 sm:p-5">
 		<div className="flex flex-wrap items-center justify-between gap-2">
 			<h2 className="font-semibold">{t("experiments")}</h2>
 			{report && <Badge role="status" variant={report.status === "safety" ? "destructive" : active ? "secondary" : "outline"}>{t(report.status)}</Badge>}
@@ -79,7 +81,7 @@ export function ProviderExperiment({ offer, initial }: { offer: Offer; initial?:
 			{report.started && <>
 				<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
 					<span>{new Date(report.started).toLocaleString(locale)} · B {report.pct}%</span>
-					<Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void invalidate()}>{dashboard("refreshNow")}</Button>
+					<Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => demo ? demo.apply({ kind: "advance" }) : void invalidate()}>{dashboard("refreshNow")}</Button>
 				</div>
 				<Table className="table-fixed tabular-nums [overflow-wrap:anywhere]">
 					<TableHeader><TableRow><TableHead scope="col" className="w-[48%] text-start">{t("results")}</TableHead><TableHead scope="col" className="text-end">A</TableHead><TableHead scope="col" className="text-end">B</TableHead></TableRow></TableHeader>

@@ -1,0 +1,150 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, expect, it, vi } from "vitest";
+import { AppIntlProvider } from "@/i18n/react";
+import messages from "../../../../../messages/en-GB/settings-ui.json";
+import ProviderSettingsContent from "@/features/settings/provider/section/ProviderSettingsContent";
+
+const { live, account } = vi.hoisted(() => ({
+	live: vi.fn(() => {
+		throw Error("live action");
+	}),
+	account: { signedIn: true, isAdmin: true, catalogProviders: [] },
+}));
+vi.mock("nuqs", () => ({ parseAsString: {}, useQueryState: () => ["fake"], useQueryStates: () => [{}] }));
+vi.mock("@/components/(gateway)/settings/PrivateSettingsQuery", () => ({
+	PrivateSettingsQuery: ({ children }: any) => children(account),
+	useInvalidatePrivateSettings: () => live,
+}));
+vi.mock("@/features/settings/account/providers/actions", () => ({
+	rotateProviderCatalogWebhookAction: live,
+	providerOptions: live,
+	fetchProviderCatalogAction: live,
+	fetchProviderCatalogVersionAction: live,
+	validateProviderDraft: live,
+	updateProviderCatalogAction: live,
+	updateProviderRateLimitsAction: live,
+	changeProviderExperiment: live,
+	publishProviderRates: live,
+	scheduleProviderRates: live,
+}));
+vi.mock("@/i18n/navigation", () => ({ Link: "a", redirect: live }));
+vi.mock("@/components/ui/dialog", () => ({
+	Dialog: ({ open, children }: any) => (open ? children : null),
+	DialogContent: "div",
+	DialogDescription: "p",
+	DialogTitle: "h2",
+	DialogHeader: "header",
+	DialogFooter: "footer",
+}));
+const {
+	providerDashboard,
+	providerCatalogCopy,
+	providerRateLimits,
+	providerWebhookCopy,
+	identity,
+	strings,
+	internalMainCopy,
+} = messages;
+async function render(admin: boolean) {
+	account.isAdmin = admin;
+	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+	const container = document.createElement("div");
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	await act(async () =>
+		root.render(
+			<QueryClientProvider client={new QueryClient()}>
+				<AppIntlProvider
+					locale="en-GB"
+					messages={{
+						SettingsUI: {
+							providerDashboard,
+							providerCatalogCopy,
+							providerRateLimits,
+							providerWebhookCopy,
+							identity,
+							strings,
+							internalMainCopy,
+						},
+					}}
+				>
+					<ProviderSettingsContent section="hub" />
+				</AppIntlProvider>
+			</QueryClientProvider>,
+		),
+	);
+	const click = async (name: string) => {
+		const button = [...container.querySelectorAll("button")].find((el) => el.textContent === name);
+		expect(button, name).toBeDefined();
+		await act(async () => button!.click());
+	};
+	return { container, click, root };
+}
+afterEach(() => {
+	document.body.replaceChildren();
+	vi.unstubAllGlobals();
+	expect(live).not.toHaveBeenCalled();
+});
+it("denies a forged demo URL for a non-admin", async () => {
+	const { container, root } = await render(false);
+	expect(container.textContent).toBe(providerDashboard.hub.access);
+	act(() => root.unmount());
+});
+it("allows an admin with no provider to test the hub, pricing, incidents, experiments and catalogue offline", async () => {
+	const { container, click, root } = await render(true);
+	expect(container.querySelector("a")?.getAttribute("href")).toBe("/settings/provider/hub");
+	await click("-20%");
+	await click("Review price change");
+	await click("Publish prices");
+	expect((container.querySelector("#pricing-simulator input") as HTMLInputElement).value).toBe("1.6");
+	await click("-20%");
+	await click("Review price change");
+	await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+	await click("+ 1 h → + 2 h");
+	await click("Schedule pricing");
+	await click("+ 1 h");
+	expect(container.textContent).toContain(providerDashboard.hub.restoring);
+	await click("+ 1 h");
+	expect((container.querySelector("#pricing-simulator input") as HTMLInputElement).value).toBe("1.6");
+	await click("Start test");
+	await click("Confirm traffic change");
+	await click("Simulate incident");
+	expect(container.textContent).toContain(providerDashboard.hub.warning);
+	await click("Recover");
+	await click(providerCatalogCopy.models);
+	await click(providerCatalogCopy.addModel);
+	await click("lab/prism");
+	await click(providerCatalogCopy.review);
+	expect(container.textContent).toContain(providerDashboard.hub.invalidPrice);
+	await click(providerCatalogCopy.editor);
+	const enter = (field: HTMLInputElement, value: string) =>
+		act(() => {
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+			field.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+	const prices = container.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]');
+	enter(prices[0], "2");
+	enter(prices[1], "4");
+	await click(providerCatalogCopy.review);
+	const buttons = [...container.querySelectorAll("button")].filter(
+		(b) => b.textContent === providerCatalogCopy.addModel,
+	);
+	await act(async () => buttons.at(-1)!.click());
+	await click(providerCatalogCopy.saveCatalog);
+	expect(container.textContent).toContain("lab/prism");
+	await click(providerDashboard.hub.validate);
+	enter(container.querySelector<HTMLInputElement>('[aria-labelledby="provider-rate-limits-title"] input')!, "500");
+	await click(providerRateLimits.save);
+	await click(providerDashboard.hub.title);
+	await click("Integrations");
+	await click(providerDashboard.refreshNow);
+	await click(providerDashboard.webhook);
+	await click("Generate secret");
+	expect(container.textContent).toContain("example-only-1");
+	await click("Reset");
+	expect((container.querySelector("#pricing-simulator input") as HTMLInputElement).value).toBe("2");
+	act(() => root.unmount());
+});

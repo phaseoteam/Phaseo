@@ -8,7 +8,7 @@ import {
 	syncProviderCatalog,
 	verifyProviderCatalogWebhookSignature,
 } from "./account/provider-catalog-sync";
-import { providerCatalogJsonSchema, providerCatalogV11JsonSchema, providerCatalogV12JsonSchema } from "./account/provider-catalog";
+import { normalizeProviderCatalog, validateProviderCatalogPricingMeters, providerCatalogJsonSchema, providerCatalogV11JsonSchema, providerCatalogV12JsonSchema } from "./account/provider-catalog";
 
 const MAX_WEBHOOK_BODY_BYTES = 64 * 1024;
 const PROVIDER_SLUG = /^[a-z0-9][a-z0-9._-]*$/;
@@ -39,10 +39,10 @@ providerCatalogWebhookRouter.get("/provider-catalog/openapi", (c) => c.json({
 		},
 		"/api/internal/provider-catalog/{providerSlug}": {
 			post: {
-				summary: "Notify Phaseo that a provider catalog changed",
+				summary: "Notify Phaseo of a catalog change or validate a draft without syncing",
 				parameters: [{ name: "providerSlug", in: "path", required: true, schema: { type: "string" } }, { name: "x-phaseo-timestamp", in: "header", required: true, schema: { type: "string" } }, { name: "x-phaseo-signature", in: "header", required: true, schema: { type: "string", description: "v1=<hex HMAC-SHA256 of timestamp.rawBody>" } }, { name: "x-phaseo-event-id", in: "header", required: true, schema: { type: "string" } }],
-				requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["event_id"], properties: { event_id: { type: "string" } } } } } },
-				responses: { "202": { description: "Catalog refresh accepted. Models, prices and any declared rate_limits are applied from the fetched document." }, "401": { description: "Invalid signature" } },
+				requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["event_id"], properties: { event_id: { type: "string" }, action: { type:"string",enum:["sync","validate"],default:"sync" }, catalog: { type:"object",description:"Required for validate. Validation never fetches, saves or activates a catalog." } } } } } },
+				responses: { "200": { description:"Valid draft" }, "422": { description:"Draft validation issues" }, "202": { description: "Catalog refresh accepted. Models, prices and any declared rate_limits are applied from the fetched document." }, "401": { description: "Invalid signature" } },
 			},
 		},
 	},
@@ -83,7 +83,7 @@ providerCatalogWebhookRouter.post("/provider-catalog/:providerSlug", async (c) =
 	}
 	if (String(sourceResult.data.status) !== "active") return c.json({ error: "provider_sync_paused" }, 409, PRIVATE_NO_STORE_HEADERS);
 
-	let payload: { event_id?: unknown };
+	let payload: { event_id?: unknown; action?: unknown; catalog?:unknown };
 	try {
 		const parsed: unknown = JSON.parse(body);
 		payload = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as { event_id?: unknown } : {};
@@ -93,6 +93,12 @@ providerCatalogWebhookRouter.post("/provider-catalog/:providerSlug", async (c) =
 	const eventId = typeof payload.event_id === "string" ? payload.event_id.trim() : "";
 	if (!EVENT_ID.test(eventId)) return c.json({ error: "event_id_required" }, 400, PRIVATE_NO_STORE_HEADERS);
 	if (c.req.header("x-phaseo-event-id") && c.req.header("x-phaseo-event-id") !== eventId) return c.json({ error: "event_id_mismatch" }, 400, PRIVATE_NO_STORE_HEADERS);
+
+	if (payload.action === "validate") {
+		const result = await validateProviderCatalogPricingMeters(client,normalizeProviderCatalog(payload.catalog));
+		return c.json({ valid:result.valid, modelCount:result.modelCount, issues:result.issues.slice(0,50) }, result.valid ? 200 : 422, PRIVATE_NO_STORE_HEADERS);
+	}
+	if (payload.catalog !== undefined || (payload.action !== undefined && payload.action !== "sync")) return c.json({ error:"invalid_action" },400,PRIVATE_NO_STORE_HEADERS);
 
 	const sync = syncProviderCatalog(c.env, providerSlug, "webhook", eventId, c.executionCtx).catch((error) => {
 		console.error("provider_catalog_webhook_sync_failed", { errorType: error instanceof Error ? error.name : "UnknownError" });

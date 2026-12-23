@@ -2,6 +2,7 @@ import type { SlackAgentAdminBinding } from "@/lib/slack-agent-admin";
 
 export type Env = {
 	PROVIDER_EXPERIMENTS?: DurableObjectNamespace;
+	PROVIDER_SCHEDULES?: DurableObjectNamespace;
 	PROVIDER_HUB_PUBLISH_ENABLED?: string;
 	PLATFORM_TELEMETRY_ENABLED?: string;
 	GRAFANA_OTLP_ENDPOINT?: string;

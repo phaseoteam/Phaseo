@@ -23,7 +23,7 @@ const hours = Array.from({ length: 48 }, (_, i) => ({
 	unreachable: 0, capacity: 1, errors: 1, limited: 0,
 }));
 const tier: Tier = {
-	tier: "standard", active: true, textActive: true, rates, signal, hours, mix: null, cachePct1h: null,
+	tier: "standard", recent:null, demand: 125, inputTokens: 160000, outputTokens: 38000, cachedTokens: 40000, p95: 920, active: true, textActive: true, rates, signal, hours, mix: null, cachePct1h: null,
 	speed: 50, ttft: 500, share: 0.8, completed: 100, peers: [{ ...signal, rates }], poolSize: 2,
 };
 
@@ -52,7 +52,7 @@ it("compares complete hours and updates a price locally, then restores the basel
 	expect(container.querySelectorAll("button[aria-label*=UTC]")).toHaveLength(6);
 	const estimate = container.querySelector("[aria-live]")!;
 	expect(estimate.textContent).toContain("50%");
-	const input = container.querySelector("input")!;
+	const input = container.querySelector("#pricing-simulator input")!;
 	act(() => {
 		Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "12");
 		input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -70,7 +70,7 @@ it("withholds missing observations and prevents simulating an unpriced route", (
 	const { container, root } = render({ ...tier, rates: null, signal: null, share: null });
 	expect(container.textContent).toContain("—");
 	expect(container.textContent).toContain(messages.providerDashboard.hub.noRates);
-	expect(container.querySelector("input")).toBeNull();
+	expect(container.querySelector("#pricing-simulator input")).toBeNull();
 	act(() => root.unmount());
 });
 

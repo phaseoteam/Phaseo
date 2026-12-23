@@ -6,9 +6,10 @@ export type { ExperimentReport, ExperimentEdit };
 export type HubReport = TrafficReport & {
 	publication?: { version: string; remote: boolean } | null;
 	experiment?: ExperimentReport;
+	schedules?: import("./providerDraft").Schedule[];
 };
 export type Offer = { slug: string; model: string };
-export type Publication = Offer & NonNullable<HubReport["publication"]>;
+export type Publication = Offer & Pick<HubReport,"schedules"> & NonNullable<HubReport["publication"]>;
 export type Tier = HubReport["tiers"][number];
 export type Rates = NonNullable<Tier["rates"]>;
 type Workload = { prompt: number; output: number; hit: number };

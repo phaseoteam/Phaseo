@@ -4,7 +4,7 @@ import { initialDraft, simulate, trafficTotals, type Tier } from "./providerSimu
 const rates = { input: 2, output: 4, cache: 0.5 };
 const signal = { speed: 50, ttft: 500, failure: 0, capacity: 0 };
 const tier: Tier = {
-	tier: "standard", active: true, textActive: true, rates, signal, mix: null, cachePct1h: null,
+	tier: "standard", recent:null, demand: 125, inputTokens: 160000, outputTokens: 38000, cachedTokens: 40000, p95: 920, active: true, textActive: true, rates, signal, mix: null, cachePct1h: null,
 	speed: 50, ttft: 500, share: 0.8, completed: 100, hours: [], peers: [{ ...signal, rates }], poolSize: 2,
 };
 const draft = initialDraft(tier, rates);

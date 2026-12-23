@@ -1,3 +1,14 @@
+export type AttemptSample = {attempt_number:number;success:boolean;v2_request_facts:{ service_tier_slug:string|null }};
+export function attemptSummary(rows:AttemptSample[],tier:string) {
+	const sample=rows.filter(row=>(row.v2_request_facts.service_tier_slug ?? "standard")===tier);
+	if (sample.length<10) return null;
+	const first=sample.filter(row=>row.attempt_number===1);
+	const retries=sample.filter(row=>row.attempt_number>1);
+	return { first:first.length, firstOk:first.filter(row=>row.success).length,
+		retries:retries.length, retryOk:retries.filter(row=>row.success).length };
+}
+
+
 type Row = Record<string, unknown>;
 const rows = (value: unknown): Row[] => Array.isArray(value) ? value.filter(item => item && typeof item === "object") : [];
 const count = (value: unknown) => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : 0;
@@ -63,7 +74,7 @@ function signal(health?: Row, attempts?: Row) {
 	return { ttft, speed, failure: (n - ok) / n, capacity: Math.min(n - ok, count(attempts?.capacity_failures)) / n };
 }
 
-export function hubReport(slug: string, pricing: Row[], health: Row[], attempts: Row[], now: number) {
+export function hubReport(slug: string, pricing: Row[], health: Row[], attempts: Row[], now: number, sample:AttemptSample[]=[]) {
 	const end = Math.floor(now / hour) * hour;
 	const offers = pricing.map(row => ({
 		id: String((row.provider as Row)?.api_provider_id ?? ""),
@@ -93,10 +104,14 @@ export function hubReport(slug: string, pricing: Row[], health: Row[], attempts:
 		const cachedHour = count(h?.cached_read_tokens_1h);
 		return {
 			tier, active: models(own).some(active), textActive: pool.includes(own),
+			recent: attemptSummary(sample,tier), demand: total, inputTokens: h?.input_tokens == null ? null : count(h.input_tokens),
+			outputTokens: h?.output_tokens == null ? null : count(h.output_tokens),
+			cachedTokens: h?.cached_read_tokens == null ? null : count(h.cached_read_tokens),
+			p95: positive(h?.p95_latency_ms),
 			completed, share: total ? completed / total : null,
 			ttft: positive(h?.percentile_latency_ms), speed: positive(h?.percentile_throughput),
 			hours: hourly(h, a, end), signal: signal(h, a),
-			cachePct1h: inputHour && cachedHour <= inputHour ? Math.round(1000 * cachedHour / inputHour) / 10 : null,
+			cachePct1h: inputHour && h?.cached_read_tokens_1h != null && cachedHour <= inputHour ? Math.round(1000 * cachedHour / inputHour) / 10 : null,
 			rates: textRates(own.rules, tier, now), peers, poolSize: pool.length,
 			mix: completed && count(h?.input_tokens) && count(h?.output_tokens) && count(h?.requests)
 				? { prompt: Math.max(1, Math.round(count(h?.input_tokens) / count(h?.requests))), output: Math.max(1, Math.round(count(h?.output_tokens) / count(h?.requests))) } : null,

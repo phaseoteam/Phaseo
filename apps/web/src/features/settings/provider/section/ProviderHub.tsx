@@ -1,3 +1,6 @@
+import { ProviderSchedules } from "./ProviderSchedules";
+import { Opportunities } from "./Opportunities";
+import { Diagnostics } from "./Diagnostics";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -13,7 +16,7 @@ import type { SettingsProviderOnboardingInitialData } from "@/lib/fetchers/inter
 import { PricingSimulator } from "./PricingSimulator";
 import { trafficTotals, type HubReport, type Offer, type Tier } from "./providerSimulation";
 
-function Picker({ label, value, options, onChange }: {
+export function Picker({ label, value, options, onChange }: {
 	label: string; value: string; options: { id: string; name?: string }[]; onChange: (id: string) => void;
 }) {
 	return <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -34,8 +37,9 @@ export function ProviderHub({ data }: { data: SettingsProviderOnboardingInitialD
 	const path = `/api/account/settings/provider-onboarding/catalog/${encodeURIComponent(slug)}/hub` as const;
 	return <div className="w-full max-w-6xl space-y-8">
 		<SettingsPageHeader title={t("providerDashboard.hub.title")} actions={<nav className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-muted-foreground">
+			{data.isAdmin && <Link className="text-primary hover:underline" href="/settings/provider/hub?demo=fake">Fake Provider</Link>}
 			{slug && <a className="text-primary underline-offset-4 hover:underline" href="#pricing-simulator">{t("providerDashboard.hub.simulator")}</a>}
-			<Link className="hover:underline" href="/settings/provider/models">{t("internalMainCopy.yourModels")}</Link>
+			<Link className="hover:underline" href={"/settings/provider/models?" + new URLSearchParams({ provider: slug ?? "", model: filters.model ?? "", tier: filters.tier ?? "" })}>{t("internalMainCopy.yourModels")}</Link>
 			<Link className="hover:underline" href="/settings/provider/integrations">{t("internalMainCopy.integrations")}</Link>
 			<Link className="hover:underline" href="/settings/provider/review">{t("providerDashboard.profile")}</Link>
 		</nav>} />
@@ -49,7 +53,7 @@ export function ProviderHub({ data }: { data: SettingsProviderOnboardingInitialD
 					onChange={provider => void set({ provider, model: null, tier: null })} />
 				<PrivateSettingsQuery<{ models: string[] }> key={slug} workspace={false} path={path}>{({ models }) => {
 					const model = filters.model && models.includes(filters.model) ? filters.model : models[0];
-					if (!model) return <p id="pricing-simulator" className="self-end text-sm text-muted-foreground">{t("providerDashboard.hub.empty")}</p>;
+					if (!model) return <div><Opportunities slug={slug} existing={models} /><p id="pricing-simulator" className="self-end text-sm text-muted-foreground">{t("providerDashboard.hub.empty")}</p></div>;
 					return <>
 						<Picker label={t("providerDashboard.hub.model")} value={model} options={models.map(id => ({ id }))}
 							onChange={model => void set({ model, tier: null })} />
@@ -59,6 +63,7 @@ export function ProviderHub({ data }: { data: SettingsProviderOnboardingInitialD
 								if (!tier) return <p id="pricing-simulator">{t("providerDashboard.hub.empty")}</p>;
 								return <HubDashboard offer={{ slug, model }} key={tier.tier + report.asOf} report={report} tier={tier} onTier={tier => void set({ tier })} />;
 							}}</PrivateSettingsQuery>
+							<Opportunities slug={slug} existing={models} />
 						</div>
 					</>;
 				}}</PrivateSettingsQuery>
@@ -88,6 +93,7 @@ export function HubDashboard({ report, tier, onTier, offer }: { report: HubRepor
 					{tier.active ? t("active") : t("paused")}
 				</Badge>
 			</div>
+			<nav className="flex flex-wrap gap-3 text-xs font-medium text-primary"><a href="#provider-metrics">{t("benchmarks")}</a><a href="#pricing-simulator">{t("simulator")}</a>{offer && tier.tier==="standard" && <a href="#provider-experiments">{t("experiments")}</a>}</nav>
 			<span className="text-xs text-muted-foreground">{t("window")} · {date.format(report.asOf)} UTC</span>
 		</div>
 		<dl className="grid grid-cols-2 gap-5 border-y py-5 [overflow-wrap:anywhere] lg:grid-cols-4">
@@ -97,7 +103,9 @@ export function HubDashboard({ report, tier, onTier, offer }: { report: HubRepor
 			</div>)}
 		</dl>
 		<Traffic tier={tier} />
-		<PricingSimulator tier={tier} publication={offer && report.publication ? { ...offer, ...report.publication } : undefined} />
+		<Diagnostics tier={tier} offer={offer} />
+		{offer && !!report.schedules?.length && <ProviderSchedules slug={offer.slug} schedules={report.schedules} />}
+		<PricingSimulator tier={tier} publication={offer && report.publication ? { ...offer, ...report.publication, schedules:report.schedules } : undefined} />
 		{offer && tier.tier === "standard" && <ProviderExperiment offer={offer} initial={report.experiment} />}
 	</div>;
 }

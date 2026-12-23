@@ -46,6 +46,34 @@ describe("provider catalog management API", () => {
 			return new Response(JSON.stringify([]), { status: 200 });
 		}));
 	}
+	it("validates a managed draft without saving it or triggering a sync",async()=>{
+		stubEditorRead();
+		const path="https://phaseo.app/api/account/settings/provider-onboarding/catalog/synthetic";
+		const check=(catalog:unknown)=>app.request(path,{
+			method:"PUT",headers:{authorization:"Bearer session-token","content-type":"application/json"},
+			body:JSON.stringify({catalog,validateOnly:true}),
+		},env);
+		const result=await check({data:[{id:"synthetic/new",name:"synthetic/new",provider_model_slug:"new",availability:"not_ready",
+			input_modalities:["text"],output_modalities:["text"],capabilities:[{id:"text.generate",parameters:[]}],pricing:[]}]});
+		expect(await result.json()).toMatchObject({ok:true,issues:[]});
+		expect((await check({mode:"remote"})).status).toBe(400);
+		expect((await check({refresh:true})).status).toBe(400);
+		expect(vi.mocked(fetch).mock.calls.some(([input])=>String(input instanceof Request ? input.url:input).includes("/rpc/save"))).toBe(false);
+	});
+	it("filters model search and prevents disabled scheduling",async()=>{
+		stubEditorRead();
+		const path="https://phaseo.app/api/account/settings/provider-onboarding/catalog/synthetic/hub/";
+		const headers={authorization:"Bearer session-token"};
+		const result=await app.request(path+"options?q=lab%2Fmodel",{headers},env);
+		expect(result.status).toBe(200);
+		const urls=vi.mocked(fetch).mock.calls.map(([input])=>new URL(input instanceof Request?input.url:String(input)));
+		const query=urls.find(url=>url.pathname.endsWith("/v2_models"))!.searchParams;
+		expect(query.get("hidden")).toBe("eq.false");
+		expect(query.get("catalogue_status")).toBe("in.(available,preview,limited_access)");
+		expect(query.get("retired_at")).toBe("is.null");
+		expect((await app.request(path+"schedule",{headers,method:"POST",body:JSON.stringify({cancel:crypto.randomUUID()})},env)).status).toBe(403);
+	});
+
 	it("gates hub metrics by active provider membership, approval and public model ownership", async () => {
 		const path = "https://phaseo.app/api/account/settings/provider-onboarding/catalog/synthetic/hub";
 		const auth = { headers: { authorization: "Bearer session-token" } };

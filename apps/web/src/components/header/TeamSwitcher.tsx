@@ -255,6 +255,11 @@ export default function TeamSwitcher({
 							<span>{tNav("settings")}</span>
 						</Link>
 					</DropdownMenuItem>
+					{user?.id && userRole?.toLowerCase() === "admin" && (
+						<DropdownMenuItem asChild className="cursor-pointer rounded-lg">
+							<Link href="/settings/provider/hub?demo=fake"><PanelBottom className="size-4" />Fake Provider</Link>
+						</DropdownMenuItem>
+					)}
 					{user?.id && canUseActionDock && !actionDockEnabled ? (
 						<DropdownMenuItem
 							className="cursor-pointer rounded-lg"

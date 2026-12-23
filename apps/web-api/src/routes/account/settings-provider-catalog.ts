@@ -1,6 +1,7 @@
+import { scheduleRequest, scheduleSchema } from "./provider-hub-schedule";
 import { experimentSchema } from "./provider-hub-experiment-schema";
 import { editExperiment, experimentRequest } from "./provider-hub-experiments";
-import { publishPrices, publishSchema } from "./provider-hub-pricing";
+import { patchPrices, publishPrices, publishSchema } from "./provider-hub-pricing";
 import { readProviderHub } from "./provider-hub";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -86,7 +87,7 @@ async function workspaceIds(client: any, userId: string): Promise<string[]> {
 	])];
 }
 
-async function providerAccess(client: any, userId: string, providerSlug: string): Promise<CatalogAccess | null> {
+export async function providerAccess(client: any, userId: string, providerSlug: string): Promise<CatalogAccess | null> {
 	const role = await client.from("users").select("role").eq("user_id", userId).maybeSingle();
 	if (role.error) throw new Error("user_role_unavailable");
 	if (String(role.data?.role ?? "").toLowerCase() === "admin") return { isAdmin: true, workspaceId: null, linkStatus: null, linkedBy: null };
@@ -160,7 +161,7 @@ function catalogDocument(data: Record<string, any>[]) {
 	})) };
 }
 
-async function readProviderCatalog(client: any, providerSlug: string, canEditDescription = false) {
+export async function readProviderCatalog(client: any, providerSlug: string, canEditDescription = false) {
 	const [providerResult, sourceResult, modelsResult, capabilitiesResult, runResult, eventsResult, rateLimitsResult] = await Promise.all([
 		client.from("v2_providers").select("provider_slug,name,status,routable,routing_enabled").eq("provider_slug", providerSlug).maybeSingle(),
 		client.from("provider_catalog_sources").select("provider_slug,catalog_url,management_mode,managed_catalog,managed_updated_at,updated_at,last_success_at,last_error,last_polled_at,feed_models,catalog_overrides,overrides_updated_at,catalog_updated_at,refresh_requested,rate_limits_updated_at").eq("provider_slug", providerSlug).maybeSingle(),
@@ -195,16 +196,29 @@ async function readProviderCatalog(client: any, providerSlug: string, canEditDes
 	const feedModels = sourceResult.data.feed_models ?? normalizeProviderCatalog(observedDocument).allModels;
 	const effectiveDocument = sourceResult.data.management_mode === "remote"
 		? normalizedCatalogDocument(applyCatalogOverrides(feedModels, sourceResult.data.catalog_overrides ?? {})) : null;
-	const routes = await client.from("v2_model_provider_routes").select("model_slug,provider_model_slug,status,routing_enabled,access_scope,phaseo_status,v2_route_capabilities(status,effective_from,effective_to)").eq("provider_slug", providerSlug);
+	const routes = await client.from("v2_model_provider_routes").select("model_slug,provider_model_slug,status,routing_enabled,access_scope,phaseo_status,effective_from,effective_to,metadata,v2_route_variants(service_tier_slug,status,routing_enabled),v2_route_capabilities(capability_id,status,effective_from,effective_to)").eq("provider_slug", providerSlug);
 	const modelStates = Object.fromEntries((statesResult.data ?? []).map((model: any) => [model.model_slug, model])) as Record<string, any>;
-	for (const model of applyCatalogOverrides(feedModels, sourceResult.data.catalog_overrides ?? {})) {
+	const sourceModels = sourceResult.data.management_mode === "managed" && sourceResult.data.managed_catalog
+		? normalizeProviderCatalog(sourceResult.data.managed_catalog).allModels : applyCatalogOverrides(feedModels, sourceResult.data.catalog_overrides ?? {});
+	for (const model of sourceModels) {
 		const slugs = new Set([model.providerModelSlug, ...(model.serviceTiers ?? []).map((tier) => tier.providerModelSlug)]);
 		const current = modelStates[model.id] ?? {};
 		const offers = (routes.data ?? []).filter((route: any) => slugs.has(route.provider_model_slug) && [model.id, current.canonical_model_slug].includes(route.model_slug));
 		const now = Date.now();
-		const live = providerResult.data.routable && providerResult.data.routing_enabled && offers.some((route: any) => route.access_scope === "public" && route.routing_enabled && ["active", "degraded"].includes(route.status) && route.v2_route_capabilities?.some((capability: any) => ["active", "degraded"].includes(capability.status) && (!capability.effective_from || Date.parse(capability.effective_from) <= now) && (!capability.effective_to || Date.parse(capability.effective_to) > now)));
+		const enabled = (row:any) => ["active","degraded"].includes(row.status)
+			&& (!row.effective_from || Date.parse(row.effective_from)<=now) && (!row.effective_to || Date.parse(row.effective_to)>now);
+		const deployments = (model.serviceTiers ?? [{serviceTier:"standard",providerModelSlug:model.providerModelSlug}]).map(tier=>{
+			const matching = offers.filter((route:any) => route.provider_model_slug===tier.providerModelSlug
+				&& (route.v2_route_variants?.length ? route.v2_route_variants.some((v:any)=>v.service_tier_slug===tier.serviceTier && v.routing_enabled && enabled(v))
+					: (route.metadata?.catalog_service_tier ?? "standard")===tier.serviceTier));
+			const active = matching.filter((route:any) => providerResult.data.routable && providerResult.data.routing_enabled && route.access_scope==="public"
+				&& route.phaseo_status!=="blocked" && route.routing_enabled && enabled(route));
+			const capabilities = Array.from(new Set(active.flatMap((r:any)=>r.v2_route_capabilities?.filter(enabled).map((cap:any)=>cap.capability_id) ?? [])));
+			return {tier:tier.serviceTier,upstream:tier.providerModelSlug,capabilities};
+		});
+		const live = deployments.some(d=>d.capabilities.length>0);
 		const blocked = offers.some((route: any) => route.phaseo_status === "blocked");
-		modelStates[model.id] = { ...current, route_projection_status: routes.error ? "unknown" : live ? "enabled" : blocked ? "failed" : "not_projected", route_projection_error: !live && blocked ? "provider_route_blocked" : current.route_projection_error };
+		modelStates[model.id] = { ...current, deployments, route_projection_status: routes.error ? "unknown" : live ? "enabled" : blocked ? "failed" : ["probe_passed","staged","failed"].includes(current.route_projection_status) ? current.route_projection_status : "not_projected", route_projection_error: !live && blocked ? "provider_route_blocked" : current.route_projection_error };
 	}
 	const managedCatalog = sourceResult.data.managed_catalog && typeof sourceResult.data.managed_catalog === "object" && !Array.isArray(sourceResult.data.managed_catalog)
 		? sourceResult.data.managed_catalog
@@ -244,7 +258,7 @@ async function readProviderCatalog(client: any, providerSlug: string, canEditDes
 }
 
 /** Whether a pending or rejected provider application still blocks this editor's catalog changes. */
-function catalogEditsBlocked(client: any, providerSlug: string, access: CatalogAccess, userId: string): Promise<boolean> {
+export function catalogEditsBlocked(client: any, providerSlug: string, access: CatalogAccess, userId: string): Promise<boolean> {
 	if (access.isAdmin) return Promise.resolve(false);
 	return isProviderCatalogBlockedByReview(client, providerSlug, { status: access.linkStatus, linkedBy: access.linkedBy ?? userId });
 }
@@ -267,6 +281,35 @@ accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:provider
 	} catch { return errorResponse(c, "provider_catalog_activity_unavailable", 503); }
 });
 
+accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:providerSlug/hub/options", async c => {
+	const user = await requireUser(c.req.raw, c.env);
+	if (!user) return errorResponse(c, "unauthorized", 401);
+	const slug = providerSlugSchema.safeParse(c.req.param("providerSlug"));
+	const search = z.string().trim().max(120).regex(/^[\w./:+@ -]*$/).safeParse(c.req.query("q") ?? "");
+	if (!slug.success || !search.success) return errorResponse(c, "invalid_query", 400);
+	try {
+		const client = getDataClient(c.env);
+		const access = await providerAccess(client, user.id, slug.data);
+		if (!access || await catalogEditsBlocked(client, slug.data, access, user.id)) return errorResponse(c, "forbidden", 403);
+		const volumes = new Map<string, number>();
+		let query = client.from("v2_models").select("model_slug,name").eq("hidden",false).eq("status","active")
+			.in("catalogue_status",["available","preview","limited_access"]).is("retired_at",null)
+			.or("released_at.is.null,released_at.lte."+new Date().toISOString());
+		if (search.data) query = query.ilike("model_slug", "%" + search.data + "%");
+		else {
+			const ranks = await client.rpc("get_public_model_rankings", { p_time_range:"week", p_metric:"tokens", p_limit:50 });
+			if (ranks.error) throw ranks.error;
+			for (const row of ranks.data ?? []) if (Number(row.total_tokens)>0) volumes.set(String(row.model_id), Number(row.total_tokens));
+			if (!volumes.size) return c.json([],200,PRIVATE_NO_STORE_HEADERS);
+			query = query.in("model_slug",Array.from(volumes.keys()));
+		}
+		const rows = await query.order("model_slug").limit(50);
+		if (rows.error) throw rows.error;
+		const options = (rows.data ?? []).map(row => ({ id:row.model_slug, name:row.name ?? row.model_slug, tokens:volumes.get(row.model_slug) ?? 0 }));
+		return c.json(options.sort((a,b) => b.tokens-a.tokens),200,PRIVATE_NO_STORE_HEADERS);
+	} catch { return errorResponse(c, "options_unavailable", 503); }
+});
+
 accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:providerSlug/hub", async (c) => {
 	const user = await requireUser(c.req.raw, c.env);
 	if (!user) return errorResponse(c, "unauthorized", 401);
@@ -281,6 +324,10 @@ accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:provider
 		})))) return errorResponse(c, "forbidden", 403);
 		const report = await readProviderHub(c.env, slug.data, query.data.model);
 		if (!report) return errorResponse(c, "model_not_found", 404);
+		if (query.data.model && c.env.PROVIDER_SCHEDULES && c.env.PROVIDER_HUB_PUBLISH_ENABLED === "true") {
+			const schedules = await scheduleRequest(c.env,slug.data,user.id).catch(() => null);
+			if (schedules) Object.assign(report,{ schedules });
+		}
 		if (query.data.model && (access.isAdmin || access.canRunExperiments)) {
 			const experiment = await experimentRequest(c.env, slug.data, query.data.model, { action: "read" }).catch(() => null);
 			if (experiment && !("conflict" in experiment)) return c.json({ ...report, experiment }, 200, PRIVATE_NO_STORE_HEADERS);
@@ -308,6 +355,26 @@ accountSettingsProviderCatalogRouter.post("/provider-onboarding/catalog/:provide
 	} catch {
 		return errorResponse(c, "experiment_unavailable", 503);
 	}
+});
+
+accountSettingsProviderCatalogRouter.post("/provider-onboarding/catalog/:providerSlug/hub/schedule", async c => {
+	const user = await requireUser(c.req.raw,c.env);
+	if (!user) return errorResponse(c,"unauthorized",401);
+	const slug = providerSlugSchema.safeParse(c.req.param("providerSlug"));
+	const parsed = scheduleSchema.safeParse(await readLimitedText(c.req.raw,4096).then(JSON.parse).catch(()=>null));
+	if (!slug.success || !parsed.success) return errorResponse(c,"invalid_schedule",400);
+	if (!c.env.PROVIDER_SCHEDULES || c.env.PROVIDER_HUB_PUBLISH_ENABLED !== "true") return errorResponse(c,"publication_disabled",403);
+	try {
+		const client = getDataClient(c.env);
+		const access = await providerAccess(client,user.id,slug.data);
+		if (!access || (!access.isAdmin && access.linkStatus !== "active") || await catalogEditsBlocked(client,slug.data,access,user.id)) return errorResponse(c,"forbidden",403);
+		if (!("cancel" in parsed.data)) {
+			const catalog = await readProviderCatalog(client,slug.data,access.isAdmin);
+			if (!catalog || catalog.source.catalog_version !== parsed.data.version || !patchPrices(catalog.catalog,parsed.data)) return errorResponse(c,"conflict",409);
+		}
+		const schedules = await scheduleRequest(c.env,slug.data,user.id,parsed.data);
+		return schedules ? c.json(schedules,200,PRIVATE_NO_STORE_HEADERS) : errorResponse(c,"conflict",409);
+	} catch { return errorResponse(c,"schedule_unavailable",503); }
 });
 
 accountSettingsProviderCatalogRouter.post("/provider-onboarding/catalog/:providerSlug/hub/pricing", async (c) => {
@@ -394,6 +461,7 @@ accountSettingsProviderCatalogRouter.put("/provider-onboarding/catalog/:provider
 		if (source.error) throw source.error;
 		if (!source.data) return errorResponse(c, "provider_catalog_source_not_found", 404);
 		if (body?.expectedUpdatedAt !== undefined && !z.string().datetime({ offset: true }).safeParse(body.expectedUpdatedAt).success) return errorResponse(c, "invalid_catalog_version", 400);
+		if (body?.validateOnly && (!Array.isArray(body.catalog?.data) || body.mode || body.catalog.mode || body.catalog.refresh || body.catalog.revert || body.revert)) return errorResponse(c,"invalid_preview",400);
 		if (body?.mode === "remote" || body?.catalog?.mode === "remote") {
 			if (!source.data.catalog_url) return errorResponse(c, "No remote catalog URL configured.", 422);
 			const updated = await client.rpc("restore_provider_catalog_feed", { p_provider_slug: parsedSlug.data, p_actor_id: user.id, p_actor_kind: access.isAdmin ? "phaseo" : "provider", p_expected_version: body.expectedUpdatedAt ?? source.data.managed_updated_at ?? source.data.updated_at });
@@ -451,6 +519,7 @@ accountSettingsProviderCatalogRouter.put("/provider-onboarding/catalog/:provider
 				return MODEL_METADATA_FIELDS.some((field) => JSON.stringify(model[field] ?? null) !== JSON.stringify(existing[field] ?? null));
 			})) return errorResponse(c, "forbidden", 403);
 		}
+		if (body?.validateOnly) return c.json({ ok:true, issues:[] },200,PRIVATE_NO_STORE_HEADERS);
 		if (changes) {
 			const saved = await client.rpc("save_provider_catalog_overrides", { p_provider_slug: parsedSlug.data, p_actor_id: user.id, p_actor_kind: access.isAdmin ? "phaseo" : "provider", p_expected_version: body.expectedUpdatedAt ?? null, p_changes: changes, p_feed_models: source.data.feed_models ?? (await readProviderCatalog(client, parsedSlug.data, access.isAdmin))?.feed_models });
 			if (saved.error?.message?.includes("version_conflict")) return errorResponse(c, "Catalog changed. Reload before saving again.", 409);
