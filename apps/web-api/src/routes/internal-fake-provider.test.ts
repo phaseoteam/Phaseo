@@ -49,3 +49,24 @@ it("streams privately to a fixed endpoint without forwarding user credentials or
 	expect((await send()).status).toBe(502);
 	expect(fetcher).toHaveBeenCalledTimes(2);
 });
+
+it("derives the simulation owner from the authenticated account and forwards binary responses", async () => {
+	const bytes = Uint8Array.of(1, 2, 3);
+	const fetcher = vi.fn().mockResolvedValue(new Response(bytes, {
+		headers: { "Content-Type": "audio/mpeg", "x-sample-bytes": "3" },
+	}));
+	vi.stubGlobal("fetch", fetcher);
+	const submit = () => internalRouter.request("/fake-provider/simulate", {
+		method: "POST", headers: { authorization: "Bearer user", "x-simulator-user": "forged" },
+		body: JSON.stringify({ action: "poll", id: crypto.randomUUID() }),
+	}, { GATEWAY_API_ORIGIN: "https://gateway.invalid", GATEWAY_INTERNAL_TEST_TOKEN: token });
+	role.mockResolvedValue({ data: { role: "owner" } });
+	expect((await submit()).status).toBe(403);
+	expect(fetcher).not.toHaveBeenCalled();
+	role.mockResolvedValue({ data: { role: "admin" } });
+	const result = await submit();
+	expect(String(fetcher.mock.calls[0][0])).toBe("https://gateway.invalid/internal/fake-provider/simulate");
+	expect(fetcher.mock.calls[0][1].headers["x-simulator-user"]).toBe("local-user");
+	expect(result.headers.get("x-sample-bytes")).toBe("3");
+	expect(new Uint8Array(await result.arrayBuffer())).toEqual(bytes);
+});

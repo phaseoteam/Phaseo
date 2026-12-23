@@ -29,29 +29,36 @@ export async function readFakeCompletion(response: Response, stream: boolean, pr
 	if (!stream) {
 		accept(await response.text());
 	} else {
-		if (!response.body || !response.headers.get("content-type")?.includes("text/event-stream")) throw Error("invalid_stream");
-		const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-		let buffer = "";
-		let complete = false;
-		try {
-			while (true) {
-				const { value, done } = await reader.read();
-				if (done) break;
-				buffer += value;
-				const events = buffer.split(/\r?\n\r?\n/);
-				buffer = events.pop()!;
-				for (const event of events) {
-					if (!event.startsWith("data:") || complete) throw Error("invalid_stream");
-					const data = event.slice(5).trim();
-					if (data === "[DONE]") complete = true;
-					else accept(data);
-				}
-			}
-			if (!complete || buffer.trim()) throw Error("incomplete_stream");
-		} finally {
-			await reader.cancel().catch(() => {});
-		}
+		await readFakeEvents(response, data => {
+			if (data === "[DONE]") return true;
+			accept(data);
+			return false;
+		});
 	}
 	if (!result.finish || !result.output || !result.chunks) throw Error("missing_result");
 	return result;
+}
+
+export async function readFakeEvents(response: Response, accept: (data: string) => boolean) {
+	if (!response.body || !response.headers.get("content-type")?.includes("text/event-stream")) throw Error("invalid_stream");
+	const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+	let buffer = "";
+	let complete = false;
+	try {
+		while (true) {
+			const { value, done } = await reader.read();
+			if (done) break;
+			buffer += value;
+			const events = buffer.split(/\r?\n\r?\n/);
+			buffer = events.pop()!;
+			for (const event of events) {
+				const data = event.split(/\r?\n/).find(line => line.startsWith("data:"))?.slice(5).trim();
+				if (!data || complete) throw Error("invalid_stream");
+				complete = accept(data);
+			}
+		}
+		if (!complete || buffer.trim()) throw Error("incomplete_stream");
+	} finally {
+		await reader.cancel().catch(() => {});
+	}
 }

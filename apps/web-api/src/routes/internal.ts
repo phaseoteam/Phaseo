@@ -60,9 +60,10 @@ internalRouter.route("/", internalSlackAgentRouter);
 
 // Use the operator-configured gateway only. No catalogue, credentials, routing
 // preferences, user headers or redirects may choose a simulation destination.
-internalRouter.post("/fake-provider/chat/completions", async (c) => {
+internalRouter.on("POST", ["/fake-provider/chat/completions", "/fake-provider/simulate"], async (c) => {
 	const request = c.req.raw;
-	if (isCrossSiteBrowserRequest(request) || !await getAdminUser(request, c.env)) {
+	const admin = isCrossSiteBrowserRequest(request) ? null : await getAdminUser(request, c.env);
+	if (!admin) {
 		return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	}
 	const origin = c.env.GATEWAY_API_ORIGIN?.trim();
@@ -71,10 +72,11 @@ internalRouter.post("/fake-provider/chat/completions", async (c) => {
 	const body = await readLimitedText(request, 32768).catch(() => null);
 	if (body == null) return c.json({ error: "payload_too_large" }, 413, PRIVATE_NO_STORE_HEADERS);
 	try {
-		const upstream = await fetch(new URL("/internal/fake-provider/chat/completions", origin), {
+		const path = c.req.path.endsWith("/simulate") ? "/simulate" : "/chat/completions";
+		const upstream = await fetch(new URL("/internal/fake-provider" + path, origin), {
 			method: "POST",
 			redirect: "manual",
-			headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+			headers: { "Content-Type": "application/json", Authorization: "Bearer " + token, "x-simulator-user": admin.id },
 			body,
 			signal: request.signal,
 		});
@@ -82,7 +84,7 @@ internalRouter.post("/fake-provider/chat/completions", async (c) => {
 			return c.json({ error: "simulation_unavailable" }, 502, PRIVATE_NO_STORE_HEADERS);
 		}
 		const headers = new Headers(PRIVATE_NO_STORE_HEADERS);
-		for (const name of ["content-type", "retry-after"]) {
+		for (const name of ["content-type", "retry-after", "x-sample-bytes"]) {
 			const value = upstream.headers.get(name);
 			if (value) headers.set(name, value);
 		}

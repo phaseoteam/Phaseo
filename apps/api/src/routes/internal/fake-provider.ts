@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import * as z from "zod";
 import type { Env } from "@/runtime/types";
+import { simulateOperation } from "./fake-operation";
 import { authorized } from "./test-auth";
 
 // A terminal, private upstream. Model IDs are labels only. This endpoint never
@@ -23,11 +24,15 @@ const input = z.object({
 
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-fakeProviderRoutes.post("/chat/completions", async (c, next) => {
+fakeProviderRoutes.use("*", async (c, next) => {
 	c.header("Cache-Control", "private, no-store, no-transform");
 	if (!authorized(c)) return c.json({ error: "unauthorized" }, 401);
 	await next();
-}, bodyLimit({ maxSize: 32768 }), async (c) => {
+}, bodyLimit({ maxSize: 32768 }));
+
+fakeProviderRoutes.post("/simulate", simulateOperation);
+
+fakeProviderRoutes.post("/chat/completions", async (c) => {
 	const parsed = input.safeParse(await c.req.json().catch(() => null));
 	if (!parsed.success || (!parsed.data.stream && (parsed.data.scenario === "interrupt" || parsed.data.stream_options))) {
 		return c.json({ error: { message: "Invalid simulation request", type: "invalid_request_error" } }, 400);
