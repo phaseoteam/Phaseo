@@ -1168,7 +1168,7 @@ export async function fetchProviderModelsPayload(provider: ProviderConfig, apiKe
 		const anthropic = provider.authStyle === "anthropic" && url === "https://api.anthropic.com/v1/models";
 		const request = () => fetch(url, {
 			method: "GET", headers: { ...headers }, signal: controller.signal,
-			...(anthropic ? { redirect: "error" as const } : {}),
+			...(anthropic ? { redirect: "manual" as const } : {}),
 		});
 		let response = await request();
 		if (anthropic && response.status === 401) {

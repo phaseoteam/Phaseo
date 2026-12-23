@@ -43,10 +43,21 @@ it("retries Anthropic authentication only at the official model endpoint", async
 	const provider = { providerId: "anthropic", providerName: "Anthropic", authStyle: "anthropic" as const,
 		modelsEndpoint: "https://api.anthropic.com/v1/models" };
 	await fetchProviderModelsPayload(provider, "old");
-	expect(fetcher.mock.calls[1][1]).toMatchObject({ redirect: "error", headers: { "x-api-key": "team" } });
+	expect(fetcher.mock.calls[1][1]).toMatchObject({ redirect: "manual", headers: { "x-api-key": "team" } });
 	await expect(fetchProviderModelsPayload({ ...provider, modelsEndpoint: "https://example.org" }, "old"))
 		.rejects.toThrow(/^HTTP 401$/);
 	expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
+it("rejects Anthropic redirects without retrying or forwarding a key", async () => {
+	const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 302, headers: { Location: "https://example.org" } }));
+	vi.stubGlobal("fetch", fetcher);
+	await expect(fetchProviderModelsPayload({
+		providerId: "anthropic", providerName: "Anthropic", authStyle: "anthropic",
+		modelsEndpoint: "https://api.anthropic.com/v1/models",
+	}, "old")).rejects.toThrow("HTTP 302");
+	expect(fetcher).toHaveBeenCalledTimes(1);
+	expect(fetcher.mock.calls[0][1].redirect).toBe("manual");
 });
 
 it("reports skipped checks and unmatched listings without leaking errors or duplicating aliases", () => {
