@@ -48,6 +48,8 @@ describe("MODEL_DISCOVERY_PROVIDERS", () => {
 		expect(providerIds.has("liquid")).toBe(false);
 		expect(providerIds.has("moonshot-ai")).toBe(false);
 		expect(providerIds.has("novitaai")).toBe(false);
+		expect(providerIds.has("tensorx")).toBe(false);
+		expect(providerIds.has("tensorix")).toBe(true);
 		expect(providerIds.has("voyageai")).toBe(false);
 		expect(providerIds.has("x-ai")).toBe(false);
 		expect(providerIds.has("xai")).toBe(false);

@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from "@/runtime/env";
 import { canonicalCoverageModelId, canonicalProviderId } from "./helpers";
+import { catalogueProviderId } from "./first-party-models";
 import type { ProviderCheckOutcome } from "./provider-health";
 
 export function weeklySlot(iso: string | undefined): boolean {
@@ -34,6 +35,9 @@ export function weeklyCoverage(
 		const ids = outcomes.filter((row) => row.status === status).map((row) => row.providerId).sort();
 		if (ids.length) lines.push(status + " (" + ids.length + "): " + ids.join(", "));
 	}
+	const publicFeeds = outcomes.filter((row) => row.status === "ok" &&
+		catalogueProviderId(row.providerId) !== row.providerId).map((row) => catalogueProviderId(row.providerId));
+	if (publicFeeds.length) lines.push("Independent public feeds: " + publicFeeds.sort().join(", "));
 	if (active) {
 		const missing = [...active].filter((id) => !watched.has(canonicalProviderId(id))).sort();
 		if (missing.length) lines.push("Active providers without a dedicated check (may share a feed): " + missing.join(", "));
@@ -41,7 +45,7 @@ export function weeklyCoverage(
 
 	if (configured) {
 		const gaps = [...discovered].map(([provider, ids]) => {
-			const known = configured.get(canonicalProviderId(provider));
+			const known = configured.get(canonicalProviderId(catalogueProviderId(provider)));
 			const unmatched = ids.filter((id) => !known?.has(canonicalCoverageModelId(id)));
 			return { provider, unmatched };
 		}).filter((row) => row.unmatched.length).sort((a, b) => b.unmatched.length - a.unmatched.length);

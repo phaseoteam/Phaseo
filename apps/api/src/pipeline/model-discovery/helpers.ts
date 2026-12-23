@@ -284,6 +284,7 @@ const PROVIDER_ID_ALIASES: Record<string, string> = {
 	"novitaai": "novita",
 	"xai": "spacex-ai",
 	"atlas-cloud": "atlascloud",
+	"tensorx": "tensorix",
 	"voyageai": "voyage",
 	"zai": "z-ai",
 };

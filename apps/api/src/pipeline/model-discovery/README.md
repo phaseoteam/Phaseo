@@ -52,6 +52,8 @@ Venice's `/models` list only shows that a model has gone, and its `created` time
 
 Sourceful, LTX, Black Forest Labs, Inworld and Voyage use provider-owned sitemaps, API schemas or documentation. These are release signals and may lag availability. They cannot prove a route is missing. Each required page must yield entries before a snapshot is accepted. Initial checks seed a baseline silently.
 
+When a provider also has an authenticated API check, its public catalogue uses a separate -docs snapshot. Public checks use no credentials and cannot clear the API failure streak or remove API models. A shared public listing covers the Anthropic family. Model names, documentation slugs and family IDs may differ from API IDs. Verify each release against its provider before enabling a route. Weekly comparisons use the parent provider's catalogue.
+
 Monday's 09:00 UTC full scheduled sweep sends a private coverage report with errors, skipped providers, active providers without a dedicated watcher, and samples of upstream IDs without a catalogue match. IDs may be aliases or documentation slugs. No route is created or enabled automatically. The report uses the existing private destinations and stays out of public announcements and T3 change automation.
 
 The separate Hugging Face workflow uses case-sensitive author handles. A new handle seeds on its first successful fetch. Failed or incomplete fetches keep the prior snapshot and produce a workflow warning.

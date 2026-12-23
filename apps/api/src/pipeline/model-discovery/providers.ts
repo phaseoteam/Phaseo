@@ -47,6 +47,7 @@ const PROVIDER_ID_ALIASES_TO_SKIP = new Set<string>([
 	"openrouter",
 	"qwen",
 	"relace",
+	"tensorx", // Alias of tensorix with the same endpoint and credential.
 	"voyageai",
 	"x-ai",
 	"xai",
@@ -173,6 +174,7 @@ const PROVIDER_OVERRIDES: Record<string, ProviderOverride> = {
 	openai: { providerName: "OpenAI", apiKeyEnv: ["OPENAI_API_KEY"] },
 	"openai-eu": { providerName: "OpenAI EU", apiKeyEnv: ["OPENAI_API_KEY"] },
 	"perceptron": { providerName: "Perceptron" },
+	hyperbolic: { modelsEndpoint: "https://api.hyperbolic.ai/inference/v1/models" },
 	perplexity: { providerName: "Perplexity" },
 	poolside: { providerName: "Poolside" },
 	reka: { providerName: "Reka", authStyle: "x_api_key" },
