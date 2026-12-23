@@ -276,26 +276,33 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 	const [labelKey, , , room] = modes[mode];
 	const label = t(labelKey);
 	const openRoom = mode !== "text.generate" && room ? <Button asChild size="icon-sm" variant="ghost"><a href={localizeHref(`/chat/${room}?model=${encodeURIComponent(target)}`, locale)} target="_blank" rel="noopener noreferrer" aria-label={t("openChat")} title={t("openChat")}><ArrowUpRight /></a></Button> : null;
+	const picker = options.length > 1 ? (
+		<Select value={mode} onValueChange={select}>
+			<SelectTrigger aria-label={t("capability")} size={docked ? "sm" : "default"}
+				className={docked ? "min-w-0 flex-1" : "min-w-0 max-w-[42%] data-[size=default]:h-10"}>
+				<SelectValue className="min-w-0"><span className="truncate">{label}</span></SelectValue>
+			</SelectTrigger>
+			{/* Keep mobile popup sizing independent of the trigger and the selected item's width. */}
+			<SelectContent align={docked ? "center" : "end"} alignItemWithTrigger={docked}
+				className={docked ? undefined : "w-52 min-w-0 max-w-[calc(100dvw-2rem)]"}>
+				{options.map(item => (
+					<SelectItem key={item.mode} value={item.mode} className={docked ? undefined : "min-h-11"}>
+						<span className="whitespace-normal [overflow-wrap:anywhere]">{t(modes[item.mode][0])}</span>
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
+	) : null;
 	const panel = <div className="ph-mask flex min-h-0 min-w-0 flex-1 flex-col">
 		{!docked ? <header className="flex shrink-0 items-center gap-2 border-b px-2 py-2">
 			<Button type="button" variant="ghost" size="icon" aria-label={back} onClick={close}>
 				<ArrowLeft className="size-5 rtl:rotate-180" />
 			</Button>
 			<Dialog.Title className="min-w-0 flex-1 truncate text-base font-semibold" title={modelName}>{modelName}</Dialog.Title>
-			{options.length > 1 ? <select
-					aria-label={t("capability")}
-					value={mode}
-					onChange={event => select(event.currentTarget.value as TryOption["mode"])}
-					className="h-10 w-auto min-w-0 max-w-[42%] truncate rounded-md border bg-background px-2 text-base"
-				>
-					{options.map(item => <option key={item.mode} value={item.mode}>{t(modes[item.mode][0])}</option>)}
-				</select> : null}
+			{picker}
 			{openRoom}
 		</header> : options.length > 1 || mode !== "text.generate" ? <div className="flex items-center gap-1 border-b px-2 py-1.5">
-			{options.length > 1 ? <Select value={mode} onValueChange={value => select(value as TryOption["mode"])}>
-				<SelectTrigger aria-label={t("capability")} size="sm" className="min-w-0 flex-1"><SelectValue>{label}</SelectValue></SelectTrigger>
-				<SelectContent>{options.map(item => <SelectItem key={item.mode} value={item.mode}>{t(modes[item.mode][0])}</SelectItem>)}</SelectContent>
-			</Select> : <span className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{label}</span>}
+			{picker ?? <span className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{label}</span>}
 			{openRoom}
 			{mode !== "text.generate" ? <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={close}><X /></Button> : null}
 		</div> : null}
