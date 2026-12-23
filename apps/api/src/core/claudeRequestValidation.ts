@@ -6,6 +6,13 @@ export type ClaudeRequestIssue = { field: string; message: string };
 // These constraints are model contracts, independent of the incoming wire format.
 export function claudeRequestIssues(ir: IRChatRequest, model: string, providerId?: string): ClaudeRequestIssue[] {
 	const modern = isClaude56(model);
+	if (!modern && (ir.anthropicTaskBudget || ir.anthropicBlockBinding)) {
+		const budget = Boolean(ir.anthropicTaskBudget);
+		return [{
+			field: budget ? "output_config.task_budget" : "thinking.block_binding",
+			message: "Phaseo supports task budgets and thinking block binding on Claude Opus 5.6 and Sonnet 5.6 routes only.",
+		}];
+	}
 	if (!modern && !isClaudeOpus55(model)) {
 		// Sonnet 5.5 and Fable and Mythos 5.1 and 5.2 share only the forced tool choice rule.
 		const label = claudeModelWithoutForcedToolChoice(model);

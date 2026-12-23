@@ -6,6 +6,22 @@ function candidate(providerId: string): any {
 }
 
 describe("validateProviderDocsCompliance", () => {
+	describe.each(["openai/gpt-5", "anthropic/claude-sonnet-4", "anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.6", "anthropic/claude-opus-5.6"])("Messages controls on %s", model => {
+		it.each([
+			{ output_config: { task_budget: { type: "tokens", total: 20000 } } },
+			{ thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "error" } } },
+		])("rejects unsupported models and filters incompatible providers for %o", controls => {
+			const result = validateProviderDocsCompliance({
+				endpoint: "messages", model, requestId: "req_test", workspaceId: "team_test",
+				body: { model, max_tokens: 100, messages: [{ role: "user", content: "Hello" }], ...controls },
+				providers: [candidate("openai"), candidate("anthropic")], requestedParams: ["max_tokens"],
+			});
+			expect(result.ok).toBe(model.endsWith("5.6"));
+			if (result.ok) expect(result.providers).toEqual([candidate("anthropic")]);
+			else expect(result.response.status).toBe(400);
+		});
+	});
+
 	it("does not reject out-of-range numeric params at preflight (normalized later)", () => {
 		const result = validateProviderDocsCompliance({
 			endpoint: "responses",

@@ -30,7 +30,9 @@ export function validateProviderDocsCompliance(args: {
 			request_id: args.requestId, workspace_id: args.workspaceId,
 		}) };
 	}
-	if ((isClaudeOpus55(args.model) || claudeModelWithoutForcedToolChoice(args.model)) && ["messages", "responses", "chat.completions"].includes(args.endpoint)) {
+	const hasClaudeControls = args.endpoint === "messages" &&
+		(args.body?.output_config?.task_budget != null || args.body?.thinking?.block_binding != null);
+	if ((hasClaudeControls || isClaudeOpus55(args.model) || claudeModelWithoutForcedToolChoice(args.model)) && ["messages", "responses", "chat.completions"].includes(args.endpoint)) {
 		const protocol = args.endpoint === "messages" ? "anthropic.messages" : args.endpoint === "responses" ? "openai.responses" : "openai.chat.completions";
 		const ir = decodeProtocol(protocol, args.body);
 		const failures = args.providers.map(provider => ({

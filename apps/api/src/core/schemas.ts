@@ -1354,6 +1354,9 @@ export const AnthropicMessagesSchema = lazySchema(() => z.object({
     routing: ProviderRoutingSchema,
 }).passthrough().superRefine((body, ctx) => {
 	const modern = isClaude56(body.model);
+	if (body.thinking?.block_binding !== undefined && body.thinking.type !== "adaptive") {
+		ctx.addIssue({ code: "custom", path: ["thinking", "block_binding"], message: "Block binding requires adaptive thinking." });
+	}
 	if (modern && body.fallbacks !== undefined) {
 		ctx.addIssue({ code: "custom", path: ["fallbacks"], message: "Provider-managed fallbacks are unavailable on Phaseo." });
 	}

@@ -36,6 +36,7 @@ describe.each(["opus", "sonnet"])("Claude %s 5.6", family => {
 			thinking: { type: "adaptive" as const, block_binding },
 			output_config: { effort: "high" as const, task_budget, format: { type: "json_schema" as const, schema } } };
 		expect(AnthropicMessagesSchema.safeParse(raw).success).toBe(true);
+		expect(AnthropicMessagesSchema.safeParse({ ...raw, thinking: { type: "disabled", block_binding } }).success).toBe(false);
 		const ir = decodeAnthropicMessagesRequest(raw);
 		expect(irToAnthropicMessages(ir, 512, upstream)).toMatchObject({
 			thinking: { type: "adaptive", block_binding },
