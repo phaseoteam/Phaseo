@@ -44,8 +44,8 @@ export function toolRoundTrip(protocol: Protocol): any {
 }
 
 // Documented Anthropic SSE grammar, deliberately fragmented at byte boundaries.
-export function opusStream(thinking = "", stopReason = "tool_use"): Response {
-	const events: any[] = [{ type: "message_start", message: { ...opusMessage, content: [], stop_reason: null, usage: { ...opusMessage.usage, output_tokens: 0 } } }];
+export function opusStream(thinking = "", stopReason = "tool_use", usage: Record<string, unknown> = {}): Response {
+	const events: any[] = [{ type: "message_start", message: { ...opusMessage, content: [], stop_reason: null, usage: { ...opusMessage.usage, ...usage, output_tokens: 0 } } }];
 	opusMessage.content.forEach((block, index) => {
 		events.push({ type: "content_block_start", index, content_block: block.type === "tool_use" ? { ...block, input: {} } : block.type === "text" ? { ...block, text: "" } : { type: "thinking", thinking: "", signature: "" } });
 		if (block.type === "text") events.push({ type: "content_block_delta", index, delta: { type: "text_delta", text: block.text } });
