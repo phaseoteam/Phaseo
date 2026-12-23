@@ -168,7 +168,7 @@ export default function SettingsSidebar({ workspaceName, ...options }: MenuProps
 				<div className="px-2"><SearchBox value={query} onChange={setQuery} copy={copy} /></div>
 				<ScrollArea className="min-h-0 flex-1">
 					<nav aria-label={copy.title(section)} className="px-2 pb-6 pt-1">
-						<PageList menu={menu} query={query} onNavigate={() => setQuery("")} size="desktop" providerMode={options.providerMode === true} />
+						<PageList menu={menu} query={query} onNavigate={() => setQuery("")} size="desktop" providerMode={Boolean(options.providerMode)} />
 					</nav>
 				</ScrollArea>
 			</aside>
@@ -217,7 +217,7 @@ export function SettingsMobileNav({ workspaceName, ...options }: MenuProps) {
 						<div className="px-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-1">
 							{query.trim() ? null : <SectionHeader menu={menu} workspaceName={workspaceName} className="px-2 pb-1 pt-3" />}
 							<nav aria-label={copy.title(section)}>
-								<PageList menu={menu} query={query} onNavigate={close} size="phone" providerMode={options.providerMode === true} />
+								<PageList menu={menu} query={query} onNavigate={close} size="phone" providerMode={Boolean(options.providerMode)} />
 							</nav>
 						</div>
 					</ScrollArea>

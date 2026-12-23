@@ -43,6 +43,19 @@ describe("settings menu", () => {
 		expect(active("/settings/account/providers", { providerMode: true })?.item.label).toBe("Your models");
 	});
 
+	it("keeps only provider pages in the demo, including search results and the active page", () => {
+		const demo = { providerMode: "fake" } as const;
+		expect(getSettingsSections(demo).map((section) => section.id)).toEqual(["you", "provider"]);
+		const normal = hrefs({ providerMode: true });
+		expect(hrefs(demo)).toEqual(normal.map((href) => href.startsWith("/settings/provider/") ? href + "?demo=fake" : href));
+		for (const page of ["hub", "models", "review", "integrations"]) {
+			const path = "/settings/provider/" + page;
+			expect(active(path, demo)?.item.href).toBe(path + "?demo=fake");
+			expect(active(path, { providerMode: true })?.item.href).toBe(path);
+		}
+		expect(active("/settings/account/providers", demo)?.item.label).toBe("Your models");
+	});
+
 	it("opens the right page for nested and legacy URLs", () => {
 		const cases: Array<[string, string]> = [
 			["/settings/usage", "Overview"],

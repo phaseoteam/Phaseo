@@ -1,7 +1,9 @@
 import ProviderIntegrationSummary from "@/components/(gateway)/settings/account/ProviderIntegrationSummary";
 import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
-import { Link } from "@/i18n/navigation";
+import { useBlocker } from "@tanstack/react-router";
+import { ProviderProfile } from "./ProviderProfile";
+import { Link, useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import ProviderCatalogManager from "@/components/(gateway)/settings/account/ProviderCatalogManager";
 import { createDemo, DemoContext, demoReport, demoTransition, type DemoAction } from "./fakeProvider";
@@ -9,15 +11,17 @@ import { demoSlug } from "./providerDraft";
 import { HubDashboard, Picker } from "./ProviderHub";
 import { Opportunities } from "./Opportunities";
 
-export function FakeProvider() {
+const demoHub = "/settings/provider/hub?demo=fake";
+
+export function FakeProvider({ section, add }: { section: string; add?: string | null }) {
+	const router = useRouter();
 	const [state, setState] = useState(() => createDemo());
 	const current = useRef(state);
 	const [selection, select] = useState("");
 	const [service, setService] = useState("standard");
-	const [integrations, showIntegrations] = useState(false);
+	const integrations = section === "integrations";
 	const general = useTranslations("SettingsUI.internalMainCopy");
-	const [editing, edit] = useState(false);
-	const [adding, add] = useState("");
+	const editing = section === "models";
 	const [dirty, setDirty] = useState(false);
 	const t = useTranslations("SettingsUI.providerDashboard.hub");
 	const c = useTranslations("SettingsUI.providerCatalogCopy");
@@ -27,12 +31,14 @@ export function FakeProvider() {
 		setState(current.current);
 		return current.current;
 	}
+	useBlocker({
+		disabled: !editing || !dirty,
+		shouldBlockFn: () => !window.confirm(c("discardUnsavedChanges")),
+	});
 	function openEditor(id = "") {
-		if (dirty && !window.confirm(c("discardUnsavedChanges"))) return;
-		setDirty(false);
-		showIntegrations(false);
-		add(id);
-		edit(!editing);
+		const params = new URLSearchParams({ demo: "fake" });
+		if (id) params.set("add", id);
+		router.push("/settings/provider/models?" + params);
 	}
 	const models = state.catalog.models;
 	const model = models.find((row) => row.id === selection) ?? models[0];
@@ -50,12 +56,12 @@ export function FakeProvider() {
 					</div>
 					<p className="text-sm">{t("sandbox")}</p>
 					<div className="flex flex-wrap items-center gap-2">
-						<Button size="sm" onClick={() => openEditor()}>
+						<Button size="sm" onClick={() => editing ? router.push(demoHub) : openEditor()}>
 							{editing ? t("title") : c("models")}
 						</Button>
 						{!editing && (
 							<>
-								<Button size="sm" variant="outline" onClick={() => showIntegrations(!integrations)}>
+								<Button size="sm" variant="outline" onClick={() => router.push(integrations ? demoHub : "/settings/provider/integrations?demo=fake")}>
 									{integrations ? t("title") : general("integrations")}
 								</Button>
 								<Button size="sm" variant="outline" onClick={() => apply({ kind: "incident" })}>
@@ -69,7 +75,7 @@ export function FakeProvider() {
 									variant="ghost"
 									onClick={() => {
 										apply({ kind: "reset" });
-										showIntegrations(false);
+										if (section !== "hub") router.push(demoHub);
 										select("");
 										setService("standard");
 									}}
@@ -81,7 +87,18 @@ export function FakeProvider() {
 						<time className="text-xs text-muted-foreground">{new Date(state.now).toLocaleString(locale)}</time>
 					</div>
 				</header>
-				{integrations ? (
+				{section === "review" ? (
+					<ProviderProfile
+						provider={{
+							provider_slug: demoSlug,
+							name: "Fake Provider",
+							provider_approval_status: "approved",
+							website_url: "https://fake-provider.invalid",
+							role: "owner",
+							verified_at: state.catalog.source.last_success_at,
+						}}
+					/>
+				) : integrations ? (
 					<ProviderIntegrationSummary
 						canManage
 						source={{
@@ -104,7 +121,7 @@ export function FakeProvider() {
 				) : editing ? (
 					<ProviderCatalogManager
 						providers={[{ provider_slug: demoSlug, role: "owner", status: "active", canManageCatalog: true }]}
-						initial={{ model: model?.id, tier: service, add: adding }}
+						initial={{ model: model?.id, tier: service, add }}
 						onDirtyChange={setDirty}
 					/>
 				) : (

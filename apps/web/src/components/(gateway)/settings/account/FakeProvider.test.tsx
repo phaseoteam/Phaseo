@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
@@ -7,7 +7,8 @@ import { AppIntlProvider } from "@/i18n/react";
 import messages from "../../../../../messages/en-GB/settings-ui.json";
 import ProviderSettingsContent from "@/features/settings/provider/section/ProviderSettingsContent";
 
-const { live, account } = vi.hoisted(() => ({
+const { live, account, push } = vi.hoisted(() => ({
+	push: vi.fn<(href: string) => void>(),
 	live: vi.fn(() => {
 		throw Error("live action");
 	}),
@@ -30,7 +31,11 @@ vi.mock("@/features/settings/account/providers/actions", () => ({
 	publishProviderRates: live,
 	scheduleProviderRates: live,
 }));
-vi.mock("@/i18n/navigation", () => ({ Link: "a", redirect: live }));
+vi.mock("@/i18n/navigation", () => ({ Link: "a", redirect: live, useRouter: () => ({ push }) }));
+vi.mock("@tanstack/react-router", async (original) => ({
+	...(await original<typeof import("@tanstack/react-router")>()),
+	useBlocker: vi.fn(),
+}));
 vi.mock("@/components/ui/dialog", () => ({
 	Dialog: ({ open, children }: any) => (open ? children : null),
 	DialogContent: "div",
@@ -48,6 +53,16 @@ const {
 	strings,
 	internalMainCopy,
 } = messages;
+function DemoRoute() {
+	const [section, setSection] = useState("hub");
+	push.mockImplementation((href) => {
+		const url = new URL(href, "https://example.invalid");
+		expect(url.searchParams.get("demo")).toBe("fake");
+		setSection(url.pathname.split("/").at(-1)!);
+	});
+	return <ProviderSettingsContent section={section} />;
+}
+
 async function render(admin: boolean) {
 	account.isAdmin = admin;
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -71,7 +86,7 @@ async function render(admin: boolean) {
 						},
 					}}
 				>
-					<ProviderSettingsContent section="hub" />
+					<DemoRoute />
 				</AppIntlProvider>
 			</QueryClientProvider>,
 		),
@@ -99,6 +114,12 @@ it("allows an admin with no provider to test the hub, pricing, incidents, experi
 	await click("-20%");
 	await click("Review price change");
 	await click("Publish prices");
+	expect((container.querySelector("#pricing-simulator input") as HTMLInputElement).value).toBe("1.6");
+	await act(async () => push("/settings/provider/review?demo=fake"));
+	expect(container.textContent).toContain("https://fake-provider.invalid");
+	expect(container.textContent).toContain(identity.reviewStatus.approved);
+	expect(container.querySelector("#pricing-simulator")).toBeNull();
+	await act(async () => push("/settings/provider/hub?demo=fake"));
 	expect((container.querySelector("#pricing-simulator input") as HTMLInputElement).value).toBe("1.6");
 	await click("-20%");
 	await click("Review price change");
