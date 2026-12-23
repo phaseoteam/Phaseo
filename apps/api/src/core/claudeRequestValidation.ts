@@ -73,8 +73,9 @@ export function claudeRequestIssues(ir: IRChatRequest, model: string, providerId
 	if (modern && ir.maxTokens !== undefined && ir.maxTokens > 128000) {
 		add("max_tokens", "the maximum output is 128000 tokens.");
 	}
-	if (modern && (ir.serviceTier === "fast" || ir.serviceTier === "priority") && (providerId === "anthropic" || providerId === "anthropic-us")) {
-		add("service_tier", "fast mode is unavailable on the direct Claude API.");
+	if (modern && (ir.serviceTier === "fast" || ir.serviceTier === "priority") &&
+		(providerId !== "google-vertex" || !model.toLowerCase().includes("claude-opus-"))) {
+		add("service_tier", "Claude 5.6 Fast mode requires Opus on global Google Vertex.");
 	}
 	if (!modern && providerId === "amazon-bedrock") {
 		if ((ir.responseFormat && ir.responseFormat.type !== "text") || ir.rawRequest?.structured_outputs === true) {

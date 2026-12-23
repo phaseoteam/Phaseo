@@ -22,6 +22,13 @@ describe.each(["opus", "sonnet"])("Claude %s 5.6", family => {
 		thinking: { type: "adaptive", display: "omitted" },
 		tools: [{ name: "lookup", input_schema: schema, strict: true }],
 	});
+	it.each(["fast", "priority"] as const)("limits %s to global Vertex Opus", serviceTier => {
+		for (const provider of ["google-vertex", "google-vertex-eu", "anthropic", "anthropic-aws", "amazon-bedrock"]) {
+			const issues = claudeRequestIssues({ ...request, serviceTier }, model, provider);
+			expect(issues.some(issue => issue.field === "service_tier")).toBe(family !== "opus" || provider !== "google-vertex");
+		}
+	});
+
 	it("rejects provider-managed fallbacks instead of silently dropping them", () => {
 		const result = AnthropicMessagesSchema.safeParse({
 			model, max_tokens: 128, messages: [{ role: "user", content: "Hello" }], fallbacks: [{ model: upstream }],

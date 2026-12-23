@@ -9,7 +9,7 @@ import { buildTextExecutor, cherryPickIRParams } from "@executors/_shared/text-g
 import { bufferStreamToIR, resolveStreamForProtocol } from "@executors/_shared/text-generate/openai-compat";
 import { createSyntheticResponsesStreamFromIR } from "@executors/_shared/text-generate/synthetic-responses-stream";
 import { irToAnthropicMessages, anthropicMessagesToIR, anthropicEffortRecordForClient, attachEffortRecord, usesAnthropicPerMessageEffort, anthropicUsageForPricing, anthropicUnsupportedMediaResult, bufferAnthropicStreamToMessage, mapAnthropicStopReason } from "@executors/anthropic/text-generate";
-import { ANTHROPIC_CACHE_USAGE_SEMANTICS, createAnthropicToResponsesStreamTransformer, createAnthropicStreamAccounting, createAnthropicPassthroughStreamTransformer } from "@executors/anthropic/text-generate/stream-transformer";
+import { createAnthropicToResponsesStreamTransformer, createAnthropicStreamAccounting, createAnthropicPassthroughStreamTransformer } from "@executors/anthropic/text-generate/stream-transformer";
 import { inlineClaudeMediaForBase64OnlyPlatform } from "@executors/anthropic/text-generate/inline-media";
 import { ANTHROPIC_PER_MESSAGE_EFFORT_BETA, isClaude56, isClaudeOpus55 } from "@core/claudeModelCapabilities";
 import { assertClaudeRequestSupported } from "@core/claudeRequestValidation";
@@ -118,6 +118,9 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 			providerId: args.providerId || "google-vertex",
 			eagerInputStreaming: irRequest.stream === true,
 		});
+		if (isClaude56(model) && payload.speed === "fast" && !apiBase.endsWith("/locations/global")) {
+			return refuse("claude_fast_requires_global_vertex");
+		}
 		delete payload.model;
 		payload.anthropic_version = "vertex-2023-10-16";
 		payload.stream = true;
@@ -256,7 +259,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 			const { message, firstFrameMs, totalMs } = await bufferAnthropicStreamToMessage(res, selectedDispatchAtMs, isClaude56(model));
 			const ir = anthropicMessagesToIR(message, args.requestId, model, args.providerId, args.ir);
 			attachEffortRecord(ir, effortRecord);
-			bill.usage = normalizeTextUsageForPricing(message.usage, ANTHROPIC_CACHE_USAGE_SEMANTICS) ?? undefined;
+			bill.usage = anthropicUsageForPricing(message.usage) ?? undefined;
 			bill.finish_reason = ir.choices[0]?.finishReason ?? null;
 			return { kind: "completed", ir, bill, upstream: res, keySource: keyInfo.source, byokKeyId: keyInfo.byokId,
 				mappedRequest, rawResponse: message, timing: { latencyMs: firstFrameMs ?? undefined, generationMs: totalMs } };

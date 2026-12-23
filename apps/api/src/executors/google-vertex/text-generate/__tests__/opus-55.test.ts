@@ -22,6 +22,26 @@ function args(protocol: Protocol, stream = false, extra: Record<string, unknown>
 	} as unknown as ExecutorExecuteArgs;
 }
 
+describe.each([false, true])("Opus 5.6 Vertex Fast mode streaming=%s", stream => {
+	it.each(protocols)("sends fast speed and bills the fast plan for %s", async protocol => {
+		const request = args(protocol, stream, { model: "anthropic/claude-opus-5.6", service_tier: "fast" });
+		request.providerModelSlug = "claude-opus-5-6";
+		const mock = installFetchMock([{
+			match: url => url.includes("/locations/global/publishers/anthropic/models/claude-opus-5-6:streamRawPredict"),
+			response: opusStream("", "end_turn", { speed: "fast", service_tier: "standard" }),
+		}]);
+		try {
+			const result = await executor(request);
+			expect(mock.calls[0].bodyJson).toMatchObject({ speed: "fast", stream: true });
+			expect(mock.calls[0].bodyJson).not.toHaveProperty("service_tier");
+			expect(result.kind).toBe(stream ? "stream" : "completed");
+			if (result.kind === "stream") await new Response(result.stream).text();
+			const bill = result.kind === "stream" ? await result.usageFinalizer?.() : result.bill;
+			expect(bill?.usage).toMatchObject({ input_tokens: 10, output_tokens: 7, service_tier: "priority" });
+		} finally { mock.restore(); }
+	});
+});
+
 describe.each(["opus", "sonnet"])("managed Vertex Claude %s 5.6", family => {
 	it.each(protocols)("preserves schema failure and usage on %s", async protocol => {
 		const model = "anthropic/claude-" + family + "-5.6";
