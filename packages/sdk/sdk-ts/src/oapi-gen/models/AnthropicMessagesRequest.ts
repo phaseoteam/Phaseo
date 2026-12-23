@@ -137,6 +137,11 @@ export interface AnthropicMessagesRequest {
       };
       type: "json_schema";
     } | null;
+    task_budget?: {
+      remaining?: number;
+      total: number;
+      type: "tokens";
+    };
   };
   output_format?: {
     schema: {
@@ -306,6 +311,9 @@ export interface AnthropicMessagesRequest {
       }[];
   temperature?: number;
   thinking?: {
+    block_binding?: {
+      prefix_mismatch_behavior: "error" | "drop_block";
+    };
     budget_tokens?: number;
     display?: "summarized" | "omitted" | "titles";
     type: "adaptive" | "enabled" | "disabled" | "between_tools";

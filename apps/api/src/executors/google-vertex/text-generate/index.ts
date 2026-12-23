@@ -9,9 +9,9 @@ import { buildTextExecutor, cherryPickIRParams } from "@executors/_shared/text-g
 import { bufferStreamToIR, resolveStreamForProtocol } from "@executors/_shared/text-generate/openai-compat";
 import { createSyntheticResponsesStreamFromIR } from "@executors/_shared/text-generate/synthetic-responses-stream";
 import { irToAnthropicMessages, anthropicMessagesToIR, anthropicEffortRecordForClient, attachEffortRecord, usesAnthropicPerMessageEffort, anthropicUsageForPricing, anthropicUnsupportedMediaResult, bufferAnthropicStreamToMessage, mapAnthropicStopReason } from "@executors/anthropic/text-generate";
-import { createAnthropicToResponsesStreamTransformer, createAnthropicStreamAccounting, createAnthropicPassthroughStreamTransformer } from "@executors/anthropic/text-generate/stream-transformer";
+import { createClaude56MessagesStream, createAnthropicToResponsesStreamTransformer, createAnthropicStreamAccounting, createAnthropicPassthroughStreamTransformer } from "@executors/anthropic/text-generate/stream-transformer";
 import { inlineClaudeMediaForBase64OnlyPlatform } from "@executors/anthropic/text-generate/inline-media";
-import { ANTHROPIC_PER_MESSAGE_EFFORT_BETA, isClaude56, isClaudeOpus55 } from "@core/claudeModelCapabilities";
+import { claudeControlBetas, ANTHROPIC_PER_MESSAGE_EFFORT_BETA, isClaude56, isClaudeOpus55 } from "@core/claudeModelCapabilities";
 import { assertClaudeRequestSupported } from "@core/claudeRequestValidation";
 import { irToOpenAIChat, openAIChatToIR } from "@executors/_shared/text-generate/openai-compat/transform-chat";
 import {
@@ -140,6 +140,8 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	}
 
 	const requestBody = JSON.stringify(payload);
+	const claudeBetas = route.family === "anthropic" ? claudeControlBetas(payload, true) : [];
+	if (route.family === "anthropic" && usesAnthropicPerMessageEffort(payload)) claudeBetas.push(ANTHROPIC_PER_MESSAGE_EFFORT_BETA);
 	const geminiTier = route.family === "gemini" ? normalizeGoogleServiceTier(irRequest.serviceTier) : undefined;
 	const mappedRequest = (args.meta.echoUpstreamRequest || args.meta.returnUpstreamRequest) ? requestBody : undefined;
 	const accessToken = await resolveVertexAccessToken(keyInfo.key, args.upstreamTiming);
@@ -154,8 +156,8 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 				"X-Vertex-AI-LLM-Shared-Request-Type": geminiTier,
 			} : {}),
 			// Vertex takes Claude betas as the anthropic-beta header.
-			...(route.family === "anthropic" && usesAnthropicPerMessageEffort(payload)
-				? { "anthropic-beta": ANTHROPIC_PER_MESSAGE_EFFORT_BETA }
+			...(claudeBetas.length
+				? { "anthropic-beta": claudeBetas.join(",") }
 				: {}),
 			...upstreamTestHeaders(args.meta),
 		},
@@ -211,6 +213,9 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 						args,
 						"chat",
 					);
+				}
+				if (accounting && isClaude56(model) && args.protocol === "anthropic.messages") {
+					return res.body!.pipeThrough(createClaude56MessagesStream(accounting, model, args.ir));
 				}
 				if (accounting && isClaudeOpus55(model) && args.protocol === "anthropic.messages") {
 					return res.body!.pipeThrough(createAnthropicPassthroughStreamTransformer(accounting));

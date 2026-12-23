@@ -394,6 +394,8 @@ export type IRChatRequest = {
 		compact_threshold?: number;
 	}>;
 	anthropicMcpServers?: Array<{ type: "url"; name: string; url: string; authorization_token?: string }>;
+	anthropicTaskBudget?: { type: "tokens"; total: number; remaining?: number };
+	anthropicBlockBinding?: { prefix_mismatch_behavior: "error" | "drop_block" };
 	anthropicThinkingDisplay?: "omitted" | "summarized" | "titles";
 	/** Anthropic Messages context edits, sent unchanged to Anthropic. */
 	anthropicContextManagement?: Record<string, any>;
@@ -1103,6 +1105,7 @@ export function readAsyncResponseStatus(json: unknown): IRAsyncResponseStatus | 
 }
 
 export type IRChatResponse = {
+	anthropicInputTransformations?: Record<string, unknown>[];
 	anthropicStopDetails?: Record<string, unknown>;
 	// Identifiers
 	id: string; // Gateway request ID

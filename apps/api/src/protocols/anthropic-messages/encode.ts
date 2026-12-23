@@ -28,6 +28,7 @@ export type AnthropicMessagesResponse = {
 	content: AnthropicResponseContent[];
 	model: string;
 	stop_reason: AnthropicStopReason | null;
+	input_transformations?: Record<string, unknown>[];
 	stop_details?: Record<string, unknown>;
 	stop_sequence: string | null;
 	usage: {
@@ -154,6 +155,7 @@ export function encodeAnthropicMessagesResponse(ir: IRChatResponse): AnthropicMe
 		content,
 		model: ir.model,
 		stop_reason: stopReason,
+		...(ir.anthropicInputTransformations ? { input_transformations: ir.anthropicInputTransformations } : {}),
 		...(ir.anthropicStopDetails ? { stop_details: ir.anthropicStopDetails } : {}),
 		stop_sequence: mainChoice.stopSequence ?? null,
 		usage: encodeUsage(ir.usage, ir.serviceTier),

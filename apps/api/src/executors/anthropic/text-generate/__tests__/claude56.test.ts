@@ -29,6 +29,25 @@ describe.each(["opus", "sonnet"])("Claude %s 5.6", family => {
 		}
 	});
 
+	it("keeps the task countdown separate from reasoning and structured output controls", () => {
+		const task_budget = { type: "tokens" as const, total: 20000, remaining: 0 };
+		const block_binding = { prefix_mismatch_behavior: "error" as const };
+		const raw = { model, max_tokens: 512, messages: [{ role: "user" as const, content: "Hi" }],
+			thinking: { type: "adaptive" as const, block_binding },
+			output_config: { effort: "high" as const, task_budget, format: { type: "json_schema" as const, schema } } };
+		expect(AnthropicMessagesSchema.safeParse(raw).success).toBe(true);
+		expect(AnthropicMessagesSchema.safeParse({ ...raw, thinking: { type: "disabled", block_binding } }).success).toBe(false);
+		const ir = decodeAnthropicMessagesRequest(raw);
+		expect(irToAnthropicMessages(ir, 512, upstream)).toMatchObject({
+			thinking: { type: "adaptive", block_binding },
+			output_config: { effort: "high", task_budget, format: { type: "json_schema" } },
+		});
+		expect(claudeRequestIssues(ir, model, "amazon-bedrock").map(issue => issue.field)).toContain("output_config");
+		expect(claudeRequestIssues(ir, model, "google-vertex")).toEqual([]);
+		expect(AnthropicMessagesSchema.safeParse({ ...raw, output_config: { task_budget: { ...task_budget, total: 19999 } } }).success).toBe(false);
+		expect(AnthropicMessagesSchema.safeParse({ ...raw, thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "ignore" } } }).success).toBe(false);
+	});
+
 	it("rejects provider-managed fallbacks instead of silently dropping them", () => {
 		const result = AnthropicMessagesSchema.safeParse({
 			model, max_tokens: 128, messages: [{ role: "user", content: "Hello" }], fallbacks: [{ model: upstream }],
@@ -136,16 +155,17 @@ describe.each(["opus", "sonnet"])("Claude %s 5.6", family => {
 		const body = irToAnthropicMessages(ir, 1024, upstream, { providerId: "anthropic" });
 		expect(body.messages[1]).toMatchObject({ role: "system", content: edits });
 		expect(body.thinking.display).toBe("titles");
-		expect(claudeRequestIssues(ir, model, "google-vertex").map(i => i.field)).toEqual(["thinking", "messages"]);
+		expect(claudeRequestIssues(ir, model, "google-vertex").map(i => i.field)).toEqual(["messages"]);
 		expect(AnthropicMessagesSchema.safeParse({ ...raw, stream: false }).success).toBe(false);
 	});
 	it("preserves refusal categories in buffered Messages", async () => {
 		const stop_details = { type: "refusal", category: "general_harms" };
-		const events = [{ type: "message_start", message: { id: "m" } },
+		const input_transformations = [{ type: "thinking_dropped", path: "messages.1.content.0", reason: "prefix_binding_mismatch" }];
+		const events = [{ type: "message_start", message: { id: "m", input_transformations } },
 			{ type: "message_delta", delta: { stop_reason: "refusal", stop_details } }, { type: "message_stop" }];
 		const { message } = await bufferAnthropicStreamToMessage(new Response(events.map(e => "data: " + JSON.stringify(e) + "\n\n").join("")), Date.now(), true);
 		const ir = anthropicMessagesToIR(message, "r", model, "anthropic", request);
-		expect(encodeAnthropicMessagesResponse(ir)).toMatchObject({ stop_reason: "refusal", stop_details });
+		expect(encodeAnthropicMessagesResponse(ir)).toMatchObject({ stop_reason: "refusal", stop_details, input_transformations });
 	});
 	it("keeps MCP toolset names and routes servers only to Anthropic", () => {
 		const server = { type: "url" as const, name: "demo", url: "https://example.com/mcp", authorization_token: "test-only" };

@@ -848,7 +848,7 @@ export function routeOffersZeroDataRetention(
 		.filter((policy): policy is AutoRouterRouteDataPolicy => policy !== undefined);
 	const chosen = policies.find((policy) => policy.has_params) ?? policies[0];
 	const effective = resolveEffectiveDataPolicy({
-		endpoint,
+		endpoint, model,
 		provider: {
 			zeroDataRetention: provider?.zero_data_retention === true,
 			dataPolicyTier: (provider?.data_policy_tier ?? "unknown") as any,

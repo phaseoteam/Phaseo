@@ -75,7 +75,7 @@ import {
 	XIAOMI_BATCH_PROVIDER_ID,
 } from "@core/batch-provider-adapters";
 import { releaseWalletReservation } from "@core/wallet-reservations";
-import { isClaude56 } from "@core/claudeModelCapabilities";
+import { claudeControlBetas, isClaude56 } from "@core/claudeModelCapabilities";
 import { anthropicUserProfileHeaders } from "@core/anthropic-user-profiles";
 import { getBatchApiFeatureGateName, isBatchApiAccessEnabled } from "@core/feature-flags";
 import { getWebhookEndpointSigningConfig } from "@core/webhook-endpoints";
@@ -924,6 +924,7 @@ async function fetchProviderBatchApi(providerId: string, args: {
 	endpointPath: string;
 	method: string;
 	body?: BodyInit | null;
+	claudeBetas?: string[];
 	contentType?: string | null;
 	idempotencyKey?: string | null;
 	redirect?: RequestRedirect;
@@ -946,6 +947,7 @@ async function fetchProviderBatchApi(providerId: string, args: {
 		const headers = new Headers({
 			"x-api-key": keyInfo.key,
 			"anthropic-version": "2023-06-01",
+			...(args.claudeBetas?.length ? { "anthropic-beta": args.claudeBetas.join(",") } : {}),
 			"Content-Type": args.contentType ?? JSON_BATCH_CONTENT_TYPE,
 		});
 		if (args.idempotencyKey) headers.set("Idempotency-Key", args.idempotencyKey);
@@ -2442,6 +2444,9 @@ async function handleCreate(req: Request) {
 			endpointPath: providerCreate.endpointPath,
 			method: "POST",
 			body: JSON.stringify(providerCreate.body),
+			claudeBetas: providerId === ANTHROPIC_PROVIDER_ID
+				? [...new Set((requestRows ?? []).flatMap(row => claudeControlBetas(row.body)))]
+				: undefined,
 			contentType: JSON_BATCH_CONTENT_TYPE,
 			idempotencyKey: `phaseo:${batchId}`,
 			credential: batchCredential,

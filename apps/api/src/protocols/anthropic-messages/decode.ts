@@ -43,10 +43,12 @@ export type AnthropicMessagesRequest = {
 		type: "enabled" | "disabled" | "adaptive" | "between_tools";
 		budget_tokens?: number;
 		display?: "summarized" | "omitted" | "titles";
+		block_binding?: IRChatRequest["anthropicBlockBinding"];
 	};
 	mcp_servers?: IRChatRequest["anthropicMcpServers"];
 	output_format?: { type: "json_schema"; schema: Record<string, any> };
 	output_config?: {
+		task_budget?: IRChatRequest["anthropicTaskBudget"];
 		effort?: "low" | "medium" | "high" | "xhigh" | "max";
 		format?: { type: "json_schema"; schema: Record<string, any> } | null;
 	};
@@ -350,6 +352,8 @@ export function decodeAnthropicMessagesRequest(req: AnthropicMessagesRequest): I
 		// As on Chat; Claude routes send it as metadata.user_id unless metadata sets one.
 		userId: typeof req.user === "string" && req.user.length > 0 ? req.user : undefined,
 		...(req.mcp_servers ? { anthropicMcpServers: req.mcp_servers } : {}),
+		...(req.output_config?.task_budget ? { anthropicTaskBudget: req.output_config.task_budget } : {}),
+		...(req.thinking?.type === "adaptive" && req.thinking.block_binding ? { anthropicBlockBinding: req.thinking.block_binding } : {}),
 		...(req.thinking?.display ? { anthropicThinkingDisplay: req.thinking.display } : {}),
 		anthropicContextManagement:
 			req.context_management && typeof req.context_management === "object" && !Array.isArray(req.context_management)

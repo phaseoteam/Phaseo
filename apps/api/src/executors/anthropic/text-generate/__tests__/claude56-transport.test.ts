@@ -33,7 +33,8 @@ describe.each(["opus", "sonnet"])("Claude %s 5.6 Messages transport", family => 
 		const listing = { type: "mcp_tool_listing", mcp_server_name: "demo", tools: [pin] };
 		const signed = { type: "thinking", thinking: "", signature: "test-signature" };
 		const ir = decodeAnthropicMessagesRequest({
-			model, stream: true, max_tokens: 512, thinking: { type: "adaptive", display: "titles" },
+			model, stream: true, max_tokens: 512, thinking: { type: "adaptive", display: "titles", block_binding: { prefix_mismatch_behavior: "drop_block" } },
+			output_config: { task_budget: { type: "tokens", total: 64000, remaining: 18000 } },
 			tools: [{ type: "mcp_toolset", mcp_server_name: "demo", tools: [pin] }],
 			mcp_servers: [{ name: "demo", type: "url", url: "https://example.com/mcp", authorization_token: "test-credential" }],
 			messages: [
@@ -50,9 +51,12 @@ describe.each(["opus", "sonnet"])("Claude %s 5.6 Messages transport", family => 
 		} as any);
 		const init = mock.mock.calls[0][1];
 		expect(init.headers["anthropic-beta"].split(",")).toEqual(expect.arrayContaining([
+			"task-budgets-2026-03-13", "thinking-binding-controls-2026-08-01",
 			"inline-tools-2026-09-15", "thinking-display-titles-2026-12-01", "mcp-client-2026-11-21",
 		]));
 		const body = JSON.parse(init.body);
+		expect(body.output_config.task_budget).toEqual({ type: "tokens", total: 64000, remaining: 18000 });
+		expect(body.thinking.block_binding).toEqual({ prefix_mismatch_behavior: "drop_block" });
 		expect(body.messages[1].content.slice(0, 2)).toEqual([listing, signed]);
 		expect(body.tools[0].tools).toEqual([pin]);
 		expect(body.mcp_servers[0].authorization_token).toBe("test-credential");

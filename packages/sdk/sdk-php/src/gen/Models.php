@@ -181,6 +181,8 @@ class AnthropicMessagesResponse
 	public $context_management;
 	/** @var string|null */
 	public $id;
+	/** @var array|null */
+	public $input_transformations;
 	/** @var string|null */
 	public $model;
 	/** @var string|null */

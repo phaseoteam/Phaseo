@@ -6,6 +6,13 @@ export type ClaudeRequestIssue = { field: string; message: string };
 // These constraints are model contracts, independent of the incoming wire format.
 export function claudeRequestIssues(ir: IRChatRequest, model: string, providerId?: string): ClaudeRequestIssue[] {
 	const modern = isClaude56(model);
+	if (!modern && (ir.anthropicTaskBudget || ir.anthropicBlockBinding)) {
+		const budget = Boolean(ir.anthropicTaskBudget);
+		return [{
+			field: budget ? "output_config.task_budget" : "thinking.block_binding",
+			message: "Phaseo supports task budgets and thinking block binding on Claude Opus 5.6 and Sonnet 5.6 routes only.",
+		}];
+	}
 	if (!modern && !isClaudeOpus55(model)) {
 		// Sonnet 5.5 and Fable and Mythos 5.1 and 5.2 share only the forced tool choice rule.
 		const label = claudeModelWithoutForcedToolChoice(model);
@@ -41,10 +48,20 @@ export function claudeRequestIssues(ir: IRChatRequest, model: string, providerId
 	}
 	if (modern) {
 		const direct = providerId === "anthropic" || providerId === "anthropic-us";
-		if (!direct && ir.anthropicThinkingDisplay === "titles") add("thinking", "thinking titles require the direct Claude API.");
-		if (!direct && ir.messages.some(m => m.role === "system" && m.content.some(part => part.type === "provider_block" &&
-			(part.block.type === "tool_addition" || part.block.type === "tool_removal")))) {
-			add("messages", "inline tool changes require the direct Claude API.");
+		const nativeControls = direct || providerId === "anthropic-aws" || providerId === "anthropic-aws-us" ||
+			providerId === "google-vertex" || providerId === "google-vertex-eu" || providerId === "google-vertex-us" || providerId === "azure";
+		if (ir.anthropicTaskBudget && (!nativeControls || (providerId === "azure" && model.toLowerCase().includes("opus")))) {
+			add("output_config", "task budgets require a supported Claude Messages provider.");
+		}
+		const nativeMessages = nativeControls || providerId === "amazon-bedrock";
+		if (!nativeMessages && (ir.anthropicBlockBinding || ir.anthropicThinkingDisplay === "titles")) {
+			add("thinking", "thinking binding controls and titles require a native Claude Messages provider.");
+		}
+		const inlineDefinitions = direct || providerId === "anthropic-aws" || providerId === "anthropic-aws-us" || providerId === "azure";
+		if (!inlineDefinitions && ir.messages.some(m => m.role === "system" && m.content.some(part => part.type === "provider_block" &&
+			(part.block.type === "tool_addition" || part.block.type === "tool_removal") &&
+			(!nativeMessages || part.block.tool?.type !== "tool_reference")))) {
+			add("messages", "this provider cannot apply the requested inline tool change.");
 		}
 		if (ir.anthropicMcpServers && !direct) {
 			add("mcp_servers", "MCP servers require the direct Claude API.");

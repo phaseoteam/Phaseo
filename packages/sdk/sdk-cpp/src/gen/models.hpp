@@ -103,6 +103,7 @@ struct AnthropicMessagesResponse {
 	std::vector<std::map<std::string, std::any>> content;
 	std::map<std::string, std::any> context_management;
 	std::string id;
+	std::vector<std::map<std::string, std::any>> input_transformations;
 	std::string model;
 	std::any role;
 	std::map<std::string, std::any> stop_details;

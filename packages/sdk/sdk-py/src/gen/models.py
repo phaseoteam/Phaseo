@@ -92,6 +92,7 @@ class AnthropicMessagesResponse(TypedDict):
 	content: NotRequired[List[AnthropicContentBlock]]
 	context_management: NotRequired[Dict[str, Any]]
 	id: NotRequired[str]
+	input_transformations: NotRequired[List[Dict[str, Any]]]
 	model: NotRequired[str]
 	role: NotRequired[Literal["assistant"]]
 	stop_details: NotRequired[OcrResponse]

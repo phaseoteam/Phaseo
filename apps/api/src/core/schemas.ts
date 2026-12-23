@@ -1293,6 +1293,7 @@ export const AnthropicMessagesSchema = lazySchema(() => z.object({
 		z.object({
 			type: z.literal("adaptive"),
 			display: z.enum(["summarized", "omitted", "titles"]).optional(),
+			block_binding: z.object({ prefix_mismatch_behavior: z.enum(["error", "drop_block"]) }).strict().optional(),
 		}).passthrough(),
 	]).optional(),
 	// https://platform.claude.com/docs/en/api/messages/create
@@ -1306,6 +1307,11 @@ export const AnthropicMessagesSchema = lazySchema(() => z.object({
 	output_format: z.object({ type: z.literal("json_schema"), schema: z.record(z.string(), z.any()) }).optional(),
 	output_config: z.object({
 		effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
+		task_budget: z.object({
+			type: z.literal("tokens"),
+			total: z.number().int().min(20000),
+			remaining: z.number().int().optional(),
+		}).strict().optional(),
 		format: z.object({
 			type: z.literal("json_schema"),
 			schema: z.record(z.string(), z.any()),
@@ -1348,6 +1354,9 @@ export const AnthropicMessagesSchema = lazySchema(() => z.object({
     routing: ProviderRoutingSchema,
 }).passthrough().superRefine((body, ctx) => {
 	const modern = isClaude56(body.model);
+	if (body.thinking?.block_binding !== undefined && body.thinking.type !== "adaptive") {
+		ctx.addIssue({ code: "custom", path: ["thinking", "block_binding"], message: "Block binding requires adaptive thinking." });
+	}
 	if (modern && body.fallbacks !== undefined) {
 		ctx.addIssue({ code: "custom", path: ["fallbacks"], message: "Provider-managed fallbacks are unavailable on Phaseo." });
 	}

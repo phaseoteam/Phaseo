@@ -1539,6 +1539,7 @@ describe("batchRoutes", () => {
 						custom_id: "anthropic-row-1",
 						body: {
 							model,
+							...(native.endsWith("-5-6") ? { thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "error" } } } : {}),
 							max_tokens: 8,
 							messages: [{ role: "user", content: "Reply OK." }],
 						},
@@ -1556,6 +1557,7 @@ describe("batchRoutes", () => {
 		expect(state.fetchCalls.map((call) => `${call.method} ${call.url}`)).toEqual([
 			"POST https://api.anthropic.com/v1/messages/batches",
 		]);
+		expect(state.fetchCalls[0]?.headers?.["anthropic-beta"]).toBe(native.endsWith("-5-6") ? "thinking-binding-controls-2026-08-01" : undefined);
 		expect(state.fetchCalls[0]?.bodyJson).toMatchObject({
 			requests: [
 				{

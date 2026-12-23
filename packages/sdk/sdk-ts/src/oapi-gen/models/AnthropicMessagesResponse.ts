@@ -61,6 +61,11 @@ export interface AnthropicMessagesResponse {
     }[];
   };
   id?: string;
+  input_transformations?: {
+    path?: string;
+    reason?: string;
+    type?: string;
+  }[];
   model?: string;
   role?: "assistant";
   stop_details?: {

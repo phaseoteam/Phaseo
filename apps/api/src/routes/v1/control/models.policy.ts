@@ -132,6 +132,7 @@ function candidateFor(model: ListedModel, offer: ListedOffer, route: PolicyRoute
     const providerId = offer.provider.id;
     const provider = { ...(providerId === "private-model" ? PRIVATE_MODEL_FACTS : facts.get(providerId) ?? {}), ...route?.facts };
     const effectiveDataPolicy = resolveEffectiveDataPolicy({
+        model: model.id,
         endpoint: "text.generate",
         provider: {
             dataPolicyTier: provider.dataPolicyTier ?? "unknown",

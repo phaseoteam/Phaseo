@@ -1540,6 +1540,11 @@ export type CreateAnthropicMessageParams = {
         };
         type: "json_schema";
       } | null;
+      task_budget?: {
+        remaining?: number;
+        total: number;
+        type: "tokens";
+      };
     };
     output_format?: {
       schema: {
@@ -1709,6 +1714,9 @@ export type CreateAnthropicMessageParams = {
         }[];
     temperature?: number;
     thinking?: {
+      block_binding?: {
+        prefix_mismatch_behavior: "error" | "drop_block";
+      };
       budget_tokens?: number;
       display?: "summarized" | "omitted" | "titles";
       type: "adaptive" | "enabled" | "disabled" | "between_tools";
@@ -1891,6 +1899,11 @@ export async function createAnthropicMessage(
     }[];
   };
   id?: string;
+  input_transformations?: {
+    path?: string;
+    reason?: string;
+    type?: string;
+  }[];
   model?: string;
   role?: "assistant";
   stop_details?: {
@@ -1979,6 +1992,11 @@ export async function createAnthropicMessage(
       }[];
     };
     id?: string;
+    input_transformations?: {
+      path?: string;
+      reason?: string;
+      type?: string;
+    }[];
     model?: string;
     role?: "assistant";
     stop_details?: {
