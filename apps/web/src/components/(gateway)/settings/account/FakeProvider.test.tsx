@@ -111,6 +111,9 @@ it("denies a forged demo URL for a non-admin", async () => {
 it("allows an admin with no provider to test the hub, pricing, incidents, experiments and catalogue offline", async () => {
 	const { container, click, root } = await render(true);
 	expect(container.querySelector("a")?.getAttribute("href")).toBe("/settings/provider/hub");
+	const headerButtons = [...container.querySelectorAll("header button")].map((button) => button.textContent);
+	expect(headerButtons).not.toContain(providerCatalogCopy.models);
+	expect(headerButtons).not.toContain(internalMainCopy.integrations);
 	await click("-20%");
 	await click("Review price change");
 	await click("Publish prices");
@@ -135,7 +138,7 @@ it("allows an admin with no provider to test the hub, pricing, incidents, experi
 	await click("Simulate incident");
 	expect(container.textContent).toContain(providerDashboard.hub.warning);
 	await click("Recover");
-	await click(providerCatalogCopy.models);
+	await act(async () => push("/settings/provider/models?demo=fake"));
 	await click(providerCatalogCopy.addModel);
 	await click("lab/prism");
 	await click(providerCatalogCopy.review);
@@ -159,8 +162,7 @@ it("allows an admin with no provider to test the hub, pricing, incidents, experi
 	await click(providerDashboard.hub.validate);
 	enter(container.querySelector<HTMLInputElement>('[aria-labelledby="provider-rate-limits-title"] input')!, "500");
 	await click(providerRateLimits.save);
-	await click(providerDashboard.hub.title);
-	await click("Integrations");
+	await act(async () => push("/settings/provider/integrations?demo=fake"));
 	await click(providerDashboard.refreshNow);
 	await click(providerDashboard.webhook);
 	await click("Generate secret");

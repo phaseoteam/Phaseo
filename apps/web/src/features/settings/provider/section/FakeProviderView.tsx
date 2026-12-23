@@ -20,7 +20,6 @@ export function FakeProvider({ section, add }: { section: string; add?: string |
 	const [selection, select] = useState("");
 	const [service, setService] = useState("standard");
 	const integrations = section === "integrations";
-	const general = useTranslations("SettingsUI.internalMainCopy");
 	const editing = section === "models";
 	const [dirty, setDirty] = useState(false);
 	const t = useTranslations("SettingsUI.providerDashboard.hub");
@@ -35,9 +34,8 @@ export function FakeProvider({ section, add }: { section: string; add?: string |
 		disabled: !editing || !dirty,
 		shouldBlockFn: () => !window.confirm(c("discardUnsavedChanges")),
 	});
-	function openEditor(id = "") {
-		const params = new URLSearchParams({ demo: "fake" });
-		if (id) params.set("add", id);
+	function openEditor(id: string) {
+		const params = new URLSearchParams({ demo: "fake", add: id });
 		router.push("/settings/provider/models?" + params);
 	}
 	const models = state.catalog.models;
@@ -56,14 +54,8 @@ export function FakeProvider({ section, add }: { section: string; add?: string |
 					</div>
 					<p className="text-sm">{t("sandbox")}</p>
 					<div className="flex flex-wrap items-center gap-2">
-						<Button size="sm" onClick={() => editing ? router.push(demoHub) : openEditor()}>
-							{editing ? t("title") : c("models")}
-						</Button>
 						{!editing && (
 							<>
-								<Button size="sm" variant="outline" onClick={() => router.push(integrations ? demoHub : "/settings/provider/integrations?demo=fake")}>
-									{integrations ? t("title") : general("integrations")}
-								</Button>
 								<Button size="sm" variant="outline" onClick={() => apply({ kind: "incident" })}>
 									{t(state.incident ? "recover" : "incident")}
 								</Button>
