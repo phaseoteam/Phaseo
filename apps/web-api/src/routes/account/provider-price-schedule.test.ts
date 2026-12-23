@@ -113,3 +113,26 @@ it.each([true, false])("restores rates only with the committed version (interven
 	expect(publish).toHaveBeenCalledTimes(edited ? 1 : 2);
 	expect(alarm()).toBeNull();
 });
+
+it("only restores the stored baseline, rechecks permission, and keeps the alarm on rejection", async () => {
+	const { send, read, tick, alarm } = setup();
+	const updated = { source: { catalog_version: new Date(change.at).toISOString() } };
+	catalog.mockResolvedValueOnce({ source: { catalog_version: version } }).mockResolvedValue(updated);
+	await send(change);
+	const restore = { restore: read().id };
+	expect(scheduleSchema.safeParse(restore).success).toBe(true);
+	expect(scheduleSchema.safeParse({ ...restore, after: change.after }).success).toBe(false);
+	expect((await send(restore)).status).toBe(409);
+	await tick();
+	access.mockResolvedValueOnce(null);
+	expect((await send(restore)).status).toBe(409);
+	expect(alarm()).toBe(change.until);
+	expect(read().status).toBe("restoring");
+	publish.mockResolvedValueOnce("pending");
+	expect((await send(restore)).status).toBe(200);
+	expect(publish.mock.calls.at(-1)?.at(-1)).toMatchObject({ before: change.after, after: change.before });
+	expect(read().status).toBe("pending");
+	expect(alarm()).toBeNull();
+	expect((await send(restore)).status).toBe(409);
+	expect(publish).toHaveBeenCalledTimes(2);
+});

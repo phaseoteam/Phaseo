@@ -13,7 +13,7 @@ import type { ExperimentEdit, ExperimentReport, Offer } from "./providerSimulati
 
 const splits = [1, 5, 10, 25, 50] as const;
 
-export function ProviderExperiment({ offer, initial }: { offer: Offer; initial?: ExperimentReport }) {
+export function ProviderExperiment({ offer, initial, unavailable }: { offer: Offer; initial?: ExperimentReport; unavailable?: boolean }) {
 	const t = useTranslations("SettingsUI.providerDashboard.hub");
 	const dashboard = useTranslations("SettingsUI.providerDashboard");
 	const locale = useLocale();
@@ -37,7 +37,9 @@ export function ProviderExperiment({ offer, initial }: { offer: Offer; initial?:
 			setConfirm(null);
 			if (!demo) void invalidate();
 		} catch {
+			setConfirm(null);
 			toast.error(t("failed"));
+			if (!demo) void invalidate();
 		} finally { setBusy(false); }
 	}
 
@@ -58,7 +60,10 @@ export function ProviderExperiment({ offer, initial }: { offer: Offer; initial?:
 			<h2 className="font-semibold">{t("experiments")}</h2>
 			{report && <Badge role="status" variant={report.status === "safety" ? "destructive" : active ? "secondary" : "outline"}>{t(report.status)}</Badge>}
 		</div>
-		{!report ? <p className="text-sm text-muted-foreground">{t("unregistered")}</p> : <>
+		{!report ? <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+			{t(unavailable ? "experimentUnavailable" : "unregistered")}
+			{unavailable && <Button type="button" variant="outline" size="sm" onClick={() => void invalidate()}>{dashboard("refreshNow")}</Button>}
+		</div> : <>
 			<p className="text-sm text-muted-foreground">{t("pilot")}</p>
 			<div className="space-y-3">
 				<div className="flex flex-wrap items-center justify-between gap-2 text-sm">

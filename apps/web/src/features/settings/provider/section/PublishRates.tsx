@@ -45,11 +45,12 @@ export function PublishRates({
 	const now = demo?.state.now ?? openedAt;
 	const invalid =
 		later && (!(at > now) || (until !== undefined && !(until > at)) || (until ?? at) > now + 366 * 86400000);
+	const outstanding = publication.schedules?.some(job => job.status === "scheduled" || job.status === "restoring");
 	const keys = ["input", "cache", "output"] as const;
 	const incompatible = after && (after.cache === null) !== (before.cache === null);
 	const { slug, model, version, remote } = publication;
 	async function publish() {
-		if (!review || busy || invalid) return;
+		if (!review || busy || invalid || outstanding) return;
 		setBusy(true);
 		try {
 			if (later) {
@@ -76,6 +77,8 @@ export function PublishRates({
 			setReview(null);
 			if (status !== "unsupported") void invalidate();
 		} catch {
+			setReview(null);
+			if (!demo) void invalidate();
 			toast.error(t("failed"));
 		} finally {
 			setBusy(false);
@@ -86,7 +89,7 @@ export function PublishRates({
 			<Button
 				size="sm"
 				type="button"
-				disabled={!after || !!incompatible || !keys.some((k) => before[k] !== after[k])}
+				disabled={outstanding || !after || !!incompatible || !keys.some((k) => before[k] !== after[k])}
 				onClick={() => {
 					setOpenedAt(Date.now());
 					setLater(false);
@@ -97,6 +100,7 @@ export function PublishRates({
 			>
 				{t("review")}
 			</Button>
+			{outstanding && <p className="text-xs text-muted-foreground">{t("scheduleBusy")}</p>}
 			{incompatible && <p className="text-xs text-muted-foreground">{t("unsupported")}</p>}
 			<Dialog
 				open={!!review}
@@ -185,7 +189,7 @@ export function PublishRates({
 						<Button type="button" variant="outline" disabled={busy} onClick={() => setReview(null)}>
 							{t("cancel")}
 						</Button>
-						<Button type="button" disabled={busy || invalid} onClick={() => void publish()}>
+						<Button type="button" disabled={busy || invalid || outstanding} onClick={() => void publish()}>
 							{t(later ? "schedule" : "publish")}
 						</Button>
 					</DialogFooter>

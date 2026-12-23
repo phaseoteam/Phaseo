@@ -131,7 +131,9 @@ it("allows an admin with no provider to test the hub, pricing, incidents, experi
 	await click("Schedule pricing");
 	await click("+ 1 h");
 	expect(container.textContent).toContain(providerDashboard.hub.restoring);
-	await click("+ 1 h");
+	expect(container.textContent).toContain(providerDashboard.hub.scheduleBusy);
+	await click(providerDashboard.hub.restoreNow);
+	await click(providerDashboard.hub.publish);
 	expect((container.querySelector("#pricing-simulator input") as HTMLInputElement).value).toBe("1.6");
 	await click("Start test");
 	await click("Confirm traffic change");

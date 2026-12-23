@@ -6,6 +6,7 @@ export type { ExperimentReport, ExperimentEdit };
 export type HubReport = TrafficReport & {
 	publication?: { version: string; remote: boolean } | null;
 	experiment?: ExperimentReport;
+	experimentUnavailable?: boolean;
 	schedules?: import("./providerDraft").Schedule[];
 };
 export type Offer = { slug: string; model: string };
@@ -21,6 +22,20 @@ export function initialDraft(tier: Tier, rates: Rates): Draft {
 		prompt: String(tier.mix?.prompt || DEFAULT_PROMPT_TOKENS), completion: String(tier.mix?.output || DEFAULT_OUTPUT_TOKENS),
 		hit: String(tier.cachePct1h ?? 0), speed: tier.speed == null ? "" : String(tier.speed), ttft: tier.ttft == null ? "" : String(tier.ttft),
 	};
+}
+
+// Scale the original rates, never a previously discounted draft. Work in decimal
+// digits so a binary rounding artefact cannot change the reviewed amount.
+export function adjustRates(initial: Draft, basisPoints: number) {
+	if (!Number.isInteger(basisPoints) || basisPoints < -10000 || basisPoints > 10000) return null;
+	const adjust = (rate: string) => {
+		if (rate === "") return "";
+		const [mantissa, exponent = "0"] = rate.split("e");
+		const [whole, fraction = ""] = mantissa.split(".");
+		const scaled = BigInt(whole + fraction) * BigInt(10000 + basisPoints);
+		return String(Number(String(scaled) + "e" + (Number(exponent) - fraction.length - 4)));
+	};
+	return { input: adjust(initial.input), cache: adjust(initial.cache), output: adjust(initial.output) };
 }
 
 function cost(rates: Rates, mix: Workload) {

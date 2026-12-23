@@ -4,6 +4,14 @@ import type {
 	ProviderManagedCatalogModel as Model,
 } from "@/features/settings/account/providers/actions";
 import type { Rates } from "./providerSimulation";
+import type {
+	PriceEdit,
+	ScheduledPrice,
+	Scheduled as Schedule,
+	Change as ScheduleChange,
+} from "../../../../../../web-api/src/routes/account/provider-hub-price-schema";
+
+export type { PriceEdit, ScheduledPrice, Schedule, ScheduleChange };
 
 export type Service = NonNullable<Model["service_tiers"]>[number];
 export const demoSlug = "fake-provider";
@@ -86,12 +94,6 @@ export function validateDraft(model: Model, existing: Model[], provider: string,
 	return errors;
 }
 
-export type PriceEdit = { model: string; tier: string; before: Rates; after: Rates; version: string };
-export type ScheduledPrice = PriceEdit & { at: number; until?: number };
-export type Schedule = ScheduledPrice & {
-	status: "scheduled" | "restoring" | "applied" | "pending" | "restoreFailed" | "failed" | "cancelled";
-	id: string;
-};
 export type DemoState = {
 	catalog: Catalog;
 	now: number;

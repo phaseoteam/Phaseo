@@ -1,4 +1,5 @@
-import type { ExperimentEdit, ExperimentReport, Rates } from "@/features/settings/provider/section/providerSimulation";
+import type { PriceEdit, Schedule, ScheduleChange } from "@/features/settings/provider/section/providerDraft";
+import type { ExperimentEdit, ExperimentReport } from "@/features/settings/provider/section/providerSimulation";
 import { createServerFn } from "@tanstack/react-start";
 import { serverAction, serverMutation } from "@/lib/serverFn/actionMiddleware";
 import { getServerAccountContext } from "@/lib/fetchers/internal/serverAccountContext";
@@ -248,7 +249,7 @@ function hubPath(slug: string, resource: "pricing" | "experiment" | "options" | 
 
 export const publishProviderRates = createServerFn({ method: "POST" })
 	.middleware([serverMutation])
-	.validator((input: { slug: string; model: string; tier: string; version: string; before: Rates; after: Rates }) => input)
+	.validator((input: PriceEdit & { slug: string }) => input)
 	.handler(async ({ data: { slug, ...change } }) => {
 		try {
 			const result = await fetchAccountWebApi<{ status: "applied" | "pending" }>(hubPath(slug, "pricing"), await accessToken(), {
@@ -274,8 +275,10 @@ export const providerOptions = createServerFn({ method: "POST" })
 	.handler(async ({ data: { slug, q } }) =>
 		fetchAccountWebApi<{ id:string; name:string; tokens:number }[]>(`${hubPath(slug,"options")}?q=${encodeURIComponent(q)}`, await accessToken(), { method: "GET" }));
 
-export const scheduleProviderRates = createServerFn({ method:"POST" })
+export const scheduleProviderRates = createServerFn({ method: "POST" })
 	.middleware([serverMutation])
-	.validator((input: { slug:string; change: import("@/features/settings/provider/section/providerDraft").ScheduledPrice | {cancel:string} })=>input)
-	.handler(async ({ data:{slug,change} }) =>
-		fetchAccountWebApi<import("@/features/settings/provider/section/providerDraft").Schedule[]>(hubPath(slug,"schedule"), await accessToken(), {method:"POST",body:JSON.stringify(change)}));
+	.validator((input: { slug: string; change: ScheduleChange }) => input)
+	.handler(async ({ data: { slug, change } }) =>
+		fetchAccountWebApi<Schedule[]>(hubPath(slug, "schedule"), await accessToken(), {
+			method: "POST", body: JSON.stringify(change),
+		}));

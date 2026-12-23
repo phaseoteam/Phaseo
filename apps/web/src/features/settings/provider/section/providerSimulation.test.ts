@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { initialDraft, simulate, trafficTotals, type Tier } from "./providerSimulation";
+import { adjustRates, initialDraft, simulate, trafficTotals, type Tier } from "./providerSimulation";
 
 const rates = { input: 2, output: 4, cache: 0.5 };
 const signal = { speed: 50, ttft: 500, failure: 0, capacity: 0 };
@@ -32,4 +32,12 @@ it("supports price-only scenarios without complete comparable data", () => {
 		expect(simulate({ ...tier, ...change }, draft)?.scenario).toEqual({ cost: 0.01, share: null });
 	}
 	expect(trafficTotals([]).success).toBeNull();
+});
+
+it("scales flat rates in basis points from the original offer without inventing a cache price", () => {
+	expect(adjustRates(draft, -1250)).toEqual({ input: "1.75", output: "3.5", cache: "0.4375" });
+	expect(adjustRates({ ...draft, input: "0.29", output: "1e-7", cache: "" }, -1000))
+		.toEqual({ input: "0.261", output: "9e-8", cache: "" });
+	expect(adjustRates(draft, -10000)).toEqual({ input: "0", output: "0", cache: "0" });
+	expect(adjustRates(draft, -10001)).toBeNull();
 });

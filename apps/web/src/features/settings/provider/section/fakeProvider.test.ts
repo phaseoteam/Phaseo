@@ -25,6 +25,10 @@ it("runs a temporary promotion locally and restores exact rates", () => {
 	);
 	const active = advance(queued);
 	expect(tier(active).rates).toEqual(change.after);
+	const restored = demoTransition(active, { kind: "restore", id: active.schedules[0].id });
+	expect(tier(restored).rates).toEqual(change.before);
+	expect(restored.schedules[0].status).toBe("applied");
+	expect(() => demoTransition(restored, { kind: "restore", id: active.schedules[0].id })).toThrow();
 	expect(tier(advance(active)).rates).toEqual(change.before);
 	expect(tier().rates).toEqual(change.before);
 	expect(() => demoTransition(active, { kind: "publish", change })).toThrow();

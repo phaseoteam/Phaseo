@@ -79,6 +79,7 @@ export function HubDashboard({ report, tier, onTier, offer }: { report: HubRepor
 	const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 	const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 });
 	const date = new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+	const publication = tier.tier === "standard" && report.experimentUnavailable ? null : report.publication;
 	const metrics = [
 		[t("completed"), number.format(tier.completed)],
 		[t("share"), tier.share == null ? "—" : percent.format(tier.share)],
@@ -105,8 +106,9 @@ export function HubDashboard({ report, tier, onTier, offer }: { report: HubRepor
 		<Traffic tier={tier} />
 		<Diagnostics tier={tier} offer={offer} />
 		{offer && !!report.schedules?.length && <ProviderSchedules slug={offer.slug} schedules={report.schedules} />}
-		<PricingSimulator tier={tier} publication={offer && report.publication ? { ...offer, ...report.publication, schedules:report.schedules } : undefined} />
-		{offer && tier.tier === "standard" && <ProviderExperiment offer={offer} initial={report.experiment} />}
+		{offer && tier.rates && !publication && <p className="text-sm text-muted-foreground">{t("simulationOnly")}</p>}
+		<PricingSimulator tier={tier} publication={offer && publication ? { ...offer, ...publication, schedules: report.schedules } : undefined} />
+		{offer && tier.tier === "standard" && <ProviderExperiment offer={offer} initial={report.experiment} unavailable={report.experimentUnavailable} />}
 	</div>;
 }
 

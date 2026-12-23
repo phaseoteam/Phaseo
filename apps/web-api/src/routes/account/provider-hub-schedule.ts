@@ -1,17 +1,6 @@
-import { z } from "zod";
 import type { Env } from "@/env";
-import { publishSchema } from "./provider-hub-pricing";
-
-const instant = z.number().int().positive().safe();
-export const scheduleSchema = z.union([
-	z.object({ cancel: z.string().uuid() }).strict(),
-	publishSchema.extend({ at: instant, until: instant.optional() }).strict(),
-]);
-export type Change = z.infer<typeof scheduleSchema>;
-export type Scheduled = Exclude<Change, { cancel: string }> & {
-	id: string;
-	status: "scheduled" | "restoring" | "applied" | "pending" | "cancelled" | "failed" | "restoreFailed";
-};
+import type { Change, Scheduled } from "./provider-hub-price-schema";
+export { scheduleSchema, type Change, type Scheduled } from "./provider-hub-price-schema";
 
 export async function scheduleRequest(env: Env, slug: string, actor: string, change?: Change) {
 	const ns = env.PROVIDER_SCHEDULES;

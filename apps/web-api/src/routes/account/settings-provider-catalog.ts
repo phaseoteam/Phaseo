@@ -1,7 +1,9 @@
 import { scheduleRequest, scheduleSchema } from "./provider-hub-schedule";
 import { experimentSchema } from "./provider-hub-experiment-schema";
 import { editExperiment, experimentRequest } from "./provider-hub-experiments";
-import { patchPrices, publishPrices, publishSchema } from "./provider-hub-pricing";
+import { publishPrices } from "./provider-hub-pricing";
+import { patchPrices } from "./provider-hub-price-patch";
+import { publishSchema } from "./provider-hub-price-schema";
 import { readProviderHub } from "./provider-hub";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -326,10 +328,17 @@ accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:provider
 		if (!report) return errorResponse(c, "model_not_found", 404);
 		if (query.data.model && c.env.PROVIDER_SCHEDULES && c.env.PROVIDER_HUB_PUBLISH_ENABLED === "true") {
 			const schedules = await scheduleRequest(c.env,slug.data,user.id).catch(() => null);
-			if (schedules) Object.assign(report,{ schedules });
+			if (schedules) Object.assign(report, { schedules });
+			else Object.assign(report, { publication: null });
+		}
+		if (query.data.model && !c.env.PROVIDER_EXPERIMENTS) {
+			return c.json({ ...report, experimentUnavailable: true }, 200, PRIVATE_NO_STORE_HEADERS);
 		}
 		if (query.data.model && (access.isAdmin || access.canRunExperiments)) {
-			const experiment = await experimentRequest(c.env, slug.data, query.data.model, { action: "read" }).catch(() => null);
+			const experiment = await experimentRequest(c.env, slug.data, query.data.model, { action: "read" }).catch(() => undefined);
+			if (experiment === undefined) {
+				return c.json({ ...report, experimentUnavailable: true }, 200, PRIVATE_NO_STORE_HEADERS);
+			}
 			if (experiment && !("conflict" in experiment)) return c.json({ ...report, experiment }, 200, PRIVATE_NO_STORE_HEADERS);
 		}
 		return c.json(report, 200, PRIVATE_NO_STORE_HEADERS);
@@ -368,7 +377,8 @@ accountSettingsProviderCatalogRouter.post("/provider-onboarding/catalog/:provide
 		const client = getDataClient(c.env);
 		const access = await providerAccess(client,user.id,slug.data);
 		if (!access || (!access.isAdmin && access.linkStatus !== "active") || await catalogEditsBlocked(client,slug.data,access,user.id)) return errorResponse(c,"forbidden",403);
-		if (!("cancel" in parsed.data)) {
+		if ("at" in parsed.data) {
+			if (parsed.data.tier === "standard" && !c.env.PROVIDER_EXPERIMENTS) return errorResponse(c, "publication_unavailable", 503);
 			const catalog = await readProviderCatalog(client,slug.data,access.isAdmin);
 			if (!catalog || catalog.source.catalog_version !== parsed.data.version || !patchPrices(catalog.catalog,parsed.data)) return errorResponse(c,"conflict",409);
 		}
@@ -392,6 +402,12 @@ accountSettingsProviderCatalogRouter.post("/provider-onboarding/catalog/:provide
 		}
 		const catalog = await readProviderCatalog(client, slug.data, access.isAdmin);
 		if (!catalog) return errorResponse(c, "catalog_not_found", 404);
+		if (c.env.PROVIDER_SCHEDULES) {
+			const jobs = await scheduleRequest(c.env, slug.data, user.id);
+			if (!jobs || jobs.some(job => job.status === "scheduled" || job.status === "restoring")) {
+				return errorResponse(c, "schedule_conflict", 409);
+			}
+		}
 		const status = await publishPrices(c.env, c.executionCtx, slug.data, user.id, access.isAdmin, catalog, change.data);
 		if (status === "conflict") return errorResponse(c, status, 409);
 		if (status === "invalid") return errorResponse(c, status, 422);

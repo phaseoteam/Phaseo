@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DatabaseSync } from "node:sqlite";
+import { DeploymentExperiment } from "../../../../api/src/core/provider-experiments";
+import * as sync from "./provider-catalog-sync";
 import app from "@/index";
 import { normalizeProviderCatalog } from "./provider-catalog";
 import { normalizedCatalogDocument } from "./provider-catalog-overrides";
@@ -123,7 +126,7 @@ describe("provider catalog management API", () => {
 		const report = await result.json();
 		expect(report).toMatchObject({ tiers: [{ tier: "standard", completed: 5, share: 1 }] });
 		expect(JSON.stringify(report)).not.toContain("secret");
-		expect(report).toMatchObject({ publication: null });
+		expect(report).toMatchObject({ publication: null, experimentUnavailable: true });
 		const enabled = await app.request(path, auth, { ...env, PROVIDER_HUB_PUBLISH_ENABLED: "true" });
 		expect(await enabled.json()).toMatchObject({ publication: { version: "2026-09-10T12:00:00Z", remote: false } });
 		unavailable = true;
@@ -181,6 +184,85 @@ describe("provider catalog management API", () => {
 		expect(result.status).toBe(200);
 		expect(result.headers.get("cache-control")).toContain("no-store");
 		expect(commands).toEqual([{ action: "read" }, { action: "read" }, { ...edit, actor: "provider-user" }]);
+	});
+
+	it("runs a linked owner's experiment through the gateway controller and stops it on a published discount", async () => {
+		stubEditorRead({ linkRole: "owner" });
+		const model = "lab/model";
+		const pair = { provider: "synthetic", model, control: "atlas-a", challenger: "atlas-b", revision: "v1" };
+		const db = new DatabaseSync(":memory:");
+		const controller = new DeploymentExperiment({ exec(query: string, ...args: string[]) {
+			const rows = db.prepare(query).all(...args);
+			return { toArray: () => rows, one: () => rows[0] };
+		} } as unknown as SqlStorage);
+		const binding = { idFromName: String, get: () => ({ fetch: async (_url: string, init: RequestInit) => {
+			const { provider, model: name, command } = JSON.parse(String(init.body));
+			expect([provider, name]).toEqual([pair.provider, model]);
+			return Response.json(controller.handle(pair, command));
+		} }) };
+		const version = "2026-09-10T12:00:00Z";
+		let current = version;
+		const before = { input: 2, output: 4, cache: 0.5 };
+		const after = { input: 1.75, output: 3.5, cache: 0.4375 };
+		const pricing = Object.entries(before).map(([key, amount]) => ({
+			meter_key: (key === "cache" ? "cached_read" : key) + "_text_tokens", modality: "text",
+			unit: "token", unit_quantity: 1000000, direction: key === "output" ? "output" : "input",
+			price_nanos: amount * 1e9, display_label: key, display_unit: "1M tokens",
+		}));
+		let document = { data: [{ id: model, name: "Atlas", provider_model_slug: pair.control, availability: "ready",
+			input_modalities: ["text"], output_modalities: ["text"], capabilities: [{ id: "text.generate", parameters: [] }], pricing }] };
+		const fallback = vi.mocked(fetch).getMockImplementation()!;
+		vi.mocked(fetch).mockImplementation(async (input, init) => {
+			const { pathname } = new URL(input instanceof Request ? input.url : String(input));
+			if (pathname.endsWith("/provider_catalog_sources")) return Response.json([{
+				provider_slug: pair.provider, management_mode: "managed", managed_catalog: document, managed_updated_at: current,
+			}]);
+			if (pathname.endsWith("/v2_meter_definitions")) return Response.json(pricing);
+			if (pathname.endsWith("/v2_model_provider_routes")) return Response.json([{ model_slug: model }]);
+			if (pathname.endsWith("/get_v2_model_pricing")) return Response.json([{
+				provider: { api_provider_id: pair.provider },
+				provider_models: [{ provider_model_slug: pair.control, is_active_gateway: true, endpoint: "text.generate",
+					capability_status: "active", service_tier: "standard" }],
+				pricing_rules: document.data[0].pricing.map(p => ({ capability_id: "text.generate", meter: p.meter_key,
+					currency: "USD", unit_size: p.unit_quantity, unit: p.unit, price_per_unit: p.price_nanos / 1e9 })),
+			}]);
+			if (pathname.endsWith("/save_provider_managed_catalog")) {
+				const payload = JSON.parse(String(init?.body));
+				expect(payload).toMatchObject({ p_actor_kind: "provider", p_actor_id: "provider-user", p_expected_version: current });
+				document = payload.p_document;
+				current = "2026-09-11T12:00:00Z";
+				return Response.json({});
+			}
+			return fallback(input, init);
+		});
+		const synced = vi.spyOn(sync, "syncProviderCatalog").mockResolvedValue({ status: "applied" });
+		const path = "https://phaseo.app/api/account/settings/provider-onboarding/catalog/synthetic/hub";
+		const headers = { authorization: "Bearer session-token" };
+		const config = { ...env, PROVIDER_EXPERIMENTS: binding, PROVIDER_HUB_PUBLISH_ENABLED: "true" };
+		const post = (route: string, body: unknown) => app.request(path + "/" + route,
+			{ method: "POST", body: JSON.stringify(body), headers }, config, { waitUntil: vi.fn(), passThroughOnException: vi.fn() } as any);
+		const report = async () => (await app.request(path + "?model=lab%2Fmodel", { headers }, config)).json() as Promise<any>;
+		try {
+			const initial = await report();
+			expect(initial).toMatchObject({ experiment: { status: "ready" }, tiers: [{ rates: before }] });
+			const start = { action: "start", model, revision: initial.experiment.revision, pct: 10 };
+			expect(await (await post("experiment", start)).json()).toMatchObject({ status: "running", pct: 10 });
+			expect((await post("experiment", start)).status).toBe(409);
+			const change = { model, tier: "standard", before, after, version: initial.publication.version };
+			const schedules = { idFromName: String, get: () => ({ fetch: async () => Response.json([{ status: "restoring" }]) }) };
+			const blocked = await app.request(path + "/pricing", { method: "POST", body: JSON.stringify(change), headers },
+				{ ...config, PROVIDER_SCHEDULES: schedules });
+			expect(blocked.status).toBe(409);
+			expect((await report()).experiment.status).toBe("running");
+			expect(synced).not.toHaveBeenCalled();
+			expect(await (await post("pricing", change)).json()).toMatchObject({ status: "applied" });
+			expect((await post("pricing", change)).status).toBe(409);
+			expect(synced).toHaveBeenCalledTimes(1);
+			expect(await report()).toMatchObject({ experiment: { status: "repriced" }, tiers: [{ rates: after }] });
+		} finally {
+			synced.mockRestore();
+			db.close();
+		}
 	});
 
 	it("does not expose a provider catalog to signed-out callers", async () => {

@@ -1,3 +1,4 @@
+import { patchPrices } from "../../../../../../web-api/src/routes/account/provider-hub-price-patch";
 import { createContext, useContext } from "react";
 import type {
 	ProviderManagedCatalog as Catalog,
@@ -199,7 +200,7 @@ export type DemoAction =
 	| { kind: "publish"; change: PriceEdit }
 	| { kind: "experiment"; edit: ExperimentEdit }
 	| { kind: "schedule"; change: ScheduledPrice }
-	| { kind: "cancel"; id: string }
+	| { kind: "cancel" | "restore"; id: string }
 	| { kind: "advance" | "incident" | "reset" | "sync" | "webhook" };
 
 export function demoTransition(prev: DemoState, action: DemoAction): DemoState {
@@ -214,30 +215,11 @@ export function demoTransition(prev: DemoState, action: DemoAction): DemoState {
 			Object.assign(run, { revision, status, canPromote: false });
 	};
 	function publish(change: PriceEdit) {
-		const model = catalog.models.find((m) => m.id === change.model);
-		const offer = model && services(model).find((t) => t.service_tier === change.tier);
-		if (
-			!model ||
-			!offer ||
-			(["input", "output", "cache"] as const).some((k) => textPrices(offer)?.[k] !== change.before[k]) ||
-			catalog.source.catalog_version !== change.version
-		)
-			return false;
-		for (const p of offer.pricing) {
-			const key =
-				p.meter_key === "input_text_tokens"
-					? "input"
-					: p.meter_key === "output_text_tokens"
-						? "output"
-						: p.meter_key === "cached_read_text_tokens"
-							? "cache"
-							: null;
-			if (key && change.after[key] != null) {
-				const n = change.after[key] * p.unit_quantity * 1000;
-				if (n < 0 || !Number.isSafeInteger(Math.round(n)) || Math.abs(Math.round(n) - n) > 1e-6) throw Error("invalid");
-				p.price_nanos = Math.round(n);
-			}
-		}
+		if (change.version !== catalog.source.catalog_version) return false;
+		const patched = patchPrices(catalog.catalog, change);
+		if (!patched) return false;
+		catalog.catalog = patched;
+		catalog.models = patched.data;
 		catalog.source.catalog_version = version;
 		if (change.tier === "standard") stop(change.model, "repriced");
 		return true;
@@ -273,7 +255,7 @@ export function demoTransition(prev: DemoState, action: DemoAction): DemoState {
 			if (next.incident) for (const id of Object.keys(next.experiments)) stop(id, "safety");
 			break;
 		case "publish":
-			if (!publish(action.change)) throw Error("stale");
+			if (next.schedules.some((s) => ["scheduled", "restoring"].includes(s.status)) || !publish(action.change)) throw Error("stale");
 			return next;
 		case "experiment": {
 			const edit = action.edit;
@@ -294,16 +276,30 @@ export function demoTransition(prev: DemoState, action: DemoAction): DemoState {
 		case "schedule":
 			if (
 				action.change.version !== catalog.source.catalog_version ||
+				!patchPrices(catalog.catalog, action.change) ||
+				(action.change.until ?? action.change.at) > next.now + 366 * 86400000 ||
 				action.change.at <= next.now ||
 				(action.change.until != null && action.change.until <= action.change.at) ||
 				next.schedules.some((s) => ["scheduled", "restoring"].includes(s.status))
 			)
 				throw Error("conflict");
-			next.schedules.push({ ...action.change, id: revision, status: "scheduled" });
+			next.schedules.unshift({ ...action.change, id: revision, status: "scheduled" });
+			next.schedules.splice(20);
 			break;
-		case "cancel":
-			for (const s of next.schedules) if (s.id === action.id && s.status === "scheduled") s.status = "cancelled";
+		case "restore":
+		case "cancel": {
+			const job = next.schedules.find((s) => s.id === action.id);
+			if (!job) throw Error("conflict");
+			if (action.kind === "restore") {
+				if (job.status !== "restoring" || !publish(job)) throw Error("conflict");
+				job.at = next.now;
+				job.status = "applied";
+			} else {
+				if (job.status !== "scheduled") throw Error("conflict");
+				job.status = "cancelled";
+			}
 			break;
+		}
 		case "advance":
 			next.now += hour;
 			for (const row of next.schedules) {

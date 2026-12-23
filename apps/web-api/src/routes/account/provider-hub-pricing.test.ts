@@ -1,5 +1,6 @@
 import { it, expect } from "vitest";
-import { patchPrices, publishSchema } from "./provider-hub-pricing";
+import { patchPrices } from "./provider-hub-price-patch";
+import { publishSchema } from "./provider-hub-price-schema";
 
 const before = { input: 1.2, output: 4, cache: null };
 const change = { model: "lab/model", tier: "fast", version: "2026-01-01T00:00:00Z", before, after: { ...before, input: 0.29, output: 0 } };
@@ -27,4 +28,10 @@ it("never accepts workload settings, arm-specific prices or a missing version", 
 	for (const extra of [{ speed: 10 }, { arm: "b" }, { version: null }, { after: { ...before, input: -1 } }]) {
 		expect(publishSchema.safeParse({ ...change, ...extra }).success).toBe(false);
 	}
+});
+
+it("rejects an ambiguous tier instead of repricing the first copy", () => {
+	const duplicate = structuredClone(catalog);
+	duplicate.data[0].service_tiers.push(duplicate.data[0].service_tiers[1]);
+	expect(patchPrices(duplicate, change)).toBeNull();
 });
