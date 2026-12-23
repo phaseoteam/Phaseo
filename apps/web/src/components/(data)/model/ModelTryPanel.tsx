@@ -3,10 +3,10 @@ import { useLocale, useTranslations } from "@/i18n/react";
 // Model playground (PHA-615). Text keeps its conversation and Chat handoff. Other
 // capabilities load their form or realtime session on demand in the same dock or sheet.
 import * as React from "react";
-import { MessageSquare, ArrowUpRight, Code2, Loader2, Send, Square, WrapText, X } from "lucide-react";
+import { MessageSquare, ArrowLeft, ArrowUpRight, Code2, Loader2, Send, Square, WrapText, X } from "lucide-react";
 import { formatLatency, formatUsdCost } from "@phaseo/app-kit/format";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog } from "@base-ui/react/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { captureProductEvent, rememberModelTryAttribution } from "@/lib/productAnalytics";
 import { writeClipboardText } from "@/lib/clipboard";
@@ -125,6 +125,34 @@ function readSavedWidth() {
 	}
 }
 
+// The keyboard can pan and shrink the visual viewport without changing 100dvh.
+// Let Dialog handle scroll locking so the model page keeps its position.
+function MobileTryScreen({ children }: { children: React.ReactNode }) {
+	const ref = React.useRef<HTMLDivElement>(null);
+	React.useLayoutEffect(() => {
+		const viewport = window.visualViewport;
+		if (!viewport) return;
+		const sync = () => {
+			if (!ref.current) return;
+			ref.current.style.height = viewport.height + "px";
+			ref.current.style.top = viewport.offsetTop + "px";
+		};
+		sync();
+		viewport.addEventListener("resize", sync);
+		viewport.addEventListener("scroll", sync);
+		return () => {
+			viewport.removeEventListener("resize", sync);
+			viewport.removeEventListener("scroll", sync);
+		};
+	}, []);
+	return <Dialog.Popup
+		ref={ref}
+		className="fixed inset-x-0 top-0 z-50 flex h-dvh min-w-0 flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] outline-none transition-transform duration-300 ease-out data-starting-style:translate-x-full data-ending-style:translate-x-full rtl:data-starting-style:-translate-x-full rtl:data-ending-style:-translate-x-full motion-reduce:transition-none"
+	>
+		{children}
+	</Dialog.Popup>;
+}
+
 /**
  * Wraps the model page. When the side chat is open on a wide screen, the page content shrinks to
  * make room for it instead of being covered.
@@ -174,6 +202,7 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 		if (open) captureProductEvent("model_try_opened", { model_id: model });
 	}, [open, model]);
 	const docked = useMediaQuery("(min-width: 1024px)");
+	const back = useTranslations("Catalogue.common")("back");
 	const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 	const [width, setWidth] = React.useState(DEFAULT_WIDTH);
 	const [resizing, setResizing] = React.useState(false);
@@ -245,27 +274,32 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 	const { mode, model: target } = option;
 	const [labelKey, , , room] = modes[mode];
 	const label = t(labelKey);
+	const openRoom = mode !== "text.generate" && room ? <Button asChild size="icon-sm" variant="ghost"><a href={localizeHref(`/chat/${room}?model=${encodeURIComponent(target)}`, locale)} target="_blank" rel="noopener noreferrer" aria-label={t("openChat")} title={t("openChat")}><ArrowUpRight /></a></Button> : null;
 	const panel = <div className="ph-mask flex min-h-0 min-w-0 flex-1 flex-col">
-		{options.length > 1 || mode !== "text.generate" ? <div className="flex items-center gap-1 border-b px-2 py-1.5">
-			{options.length > 1 && !docked ? (
-				// Keep the menu outside the sheet's layout on mobile, even with long translated labels.
-				<select
+		{!docked ? <header className="flex shrink-0 items-center gap-2 border-b px-2 py-2">
+			<Button type="button" variant="ghost" size="icon" aria-label={back} onClick={close}>
+				<ArrowLeft className="size-5 rtl:rotate-180" />
+			</Button>
+			<Dialog.Title className="min-w-0 flex-1 truncate text-base font-semibold" title={modelName}>{modelName}</Dialog.Title>
+			{options.length > 1 ? <select
 					aria-label={t("capability")}
 					value={mode}
 					onChange={event => select(event.currentTarget.value as TryOption["mode"])}
-					className="h-10 w-0 min-w-0 flex-1 truncate rounded-md border bg-background px-2 text-base"
+					className="h-10 w-auto min-w-0 max-w-[42%] truncate rounded-md border bg-background px-2 text-base"
 				>
 					{options.map(item => <option key={item.mode} value={item.mode}>{t(modes[item.mode][0])}</option>)}
-				</select>
-			) : options.length > 1 ? <Select value={mode} onValueChange={value => select(value as TryOption["mode"])}>
+				</select> : null}
+			{openRoom}
+		</header> : options.length > 1 || mode !== "text.generate" ? <div className="flex items-center gap-1 border-b px-2 py-1.5">
+			{options.length > 1 ? <Select value={mode} onValueChange={value => select(value as TryOption["mode"])}>
 				<SelectTrigger aria-label={t("capability")} size="sm" className="min-w-0 flex-1"><SelectValue>{label}</SelectValue></SelectTrigger>
 				<SelectContent>{options.map(item => <SelectItem key={item.mode} value={item.mode}>{t(modes[item.mode][0])}</SelectItem>)}</SelectContent>
 			</Select> : <span className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{label}</span>}
-			{mode !== "text.generate" && room ? <Button asChild size="icon-sm" variant="ghost"><a href={localizeHref(`/chat/${room}?model=${encodeURIComponent(target)}`, locale)} target="_blank" rel="noopener noreferrer" aria-label={t("openChat")} title={t("openChat")}><ArrowUpRight /></a></Button> : null}
+			{openRoom}
 			{mode !== "text.generate" ? <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={close}><X /></Button> : null}
 		</div> : null}
 		<React.Suspense fallback={<p role="status" className="p-4 text-sm">{t("loading", { label })}</p>}>
-			{mode === "text.generate" ? <TryPanel key={target} session={session} model={target} modelName={modelName} onClose={close} />
+			{mode === "text.generate" ? <TryPanel key={target} session={session} model={target} modelName={modelName} onClose={docked ? close : undefined} />
 				: mode === "audio.realtime" ? (open ? <TryRealtime model={target} /> : null)
 				: <TryForm key={mode + target} mode={mode} model={target} batchMode={options.find(item => item.mode !== "batch")?.mode} />}
 		</React.Suspense>
@@ -325,15 +359,14 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 					</div>
 					{panel}
 				</div> : null}
-			</aside> : <Sheet open={open} onOpenChange={setOpen}>
-				<SheetContent showCloseButton={false} side="bottom" className="flex w-full max-w-full overflow-x-clip data-[side=bottom]:h-[80dvh] flex-col gap-0 rounded-t-md p-0">
-					<SheetHeader className="sr-only">
-						<SheetTitle>{t("tryModel", { model: modelName })}</SheetTitle>
-						<SheetDescription>{t("chat", { model: modelName })}</SheetDescription>
-					</SheetHeader>
-					{panel}
-				</SheetContent>
-			</Sheet>}
+			</aside> : <Dialog.Root open={open} onOpenChange={setOpen}>
+				<Dialog.Portal>
+					<MobileTryScreen>
+						<Dialog.Description className="sr-only">{t("tryModel", { model: modelName })}</Dialog.Description>
+						{panel}
+					</MobileTryScreen>
+				</Dialog.Portal>
+			</Dialog.Root>}
 		</div>
 	</TryContext.Provider>;
 }
@@ -350,7 +383,7 @@ export function ModelTryButton({ className, compact = false }: { className?: str
 
 
 
-// Survives sheet dismissal and viewport changes, but ends when leaving the model.
+// Survives panel dismissal and viewport changes, but ends when leaving the model.
 type TrySession = { draft: string; turns: Turn[] };
 
 /** Same display rule as Chat: capitalise each part of the provider id. */
@@ -586,7 +619,7 @@ const TryPanel = React.memo(function TryPanel({ model, modelName, onClose, sessi
 					: error.kind === "no_credits" ? <>{t("creditsHint")} <a className="underline" onClick={() => saveModelTryDraft(model, draft)} href={localizeHref("/settings/credits", locale)}>{t("topUp")}</a> {t("allowance")}</>
 					: error.message}
 			</div> : null}
-			<form className="mx-3 mb-3 flex items-end gap-2 rounded-md border p-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
+			<form className="mx-3 mb-3 flex shrink-0 items-end gap-2 rounded-md border p-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
 				<ScrollArea wrapContent className="min-w-0 flex-1" viewportClassName="max-h-[24dvh] overscroll-contain">
 				<Textarea readOnly={sending} ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} placeholder={turns.length ? t("follow") : t("placeholder", { model: modelName })}
 					className="min-h-0 resize-none overflow-hidden [scrollbar-width:none] border-0 p-1 shadow-none focus-visible:ring-0"
