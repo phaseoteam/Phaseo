@@ -10,9 +10,9 @@ vi.mock("@/lib/productAnalytics", () => ({ captureProductEvent: vi.fn() }));
 vi.mock("@/utils/supabase/client", () => ({
 	createClient: () => ({ auth: { getSession: async () => ({ data: { session: null } }) } }),
 }));
-vi.mock("./ModelTryForm", () => ({ default: () => <div>Image form</div> }));
+vi.mock("./ModelTryForm", () => ({ default: () => <div>Decisions form</div> }));
 
-it("switches between Text and image generation without a portalled listbox on the mobile screen", async () => {
+it("switches between Text and Decisions with the Phaseo Select on mobile", async () => {
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 	const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
@@ -23,7 +23,7 @@ it("switches between Text and image generation without a portalled listbox on th
 	try {
 		await act(async () => root.render(
 			<AppIntlProvider locale="en-GB" messages={{ Catalogue: catalogue }}>
-				<ModelTryLayout enabled model={model} modelName="Example" options={[{ mode: "text.generate", model }, { mode: "image.generate", model }]}>
+				<ModelTryLayout enabled model={model} modelName="Example" options={[{ mode: "text.generate", model }, { mode: "decisions.make", model }]}>
 					<ModelTryButton />
 				</ModelTryLayout>
 			</AppIntlProvider>,
@@ -38,15 +38,19 @@ it("switches between Text and image generation without a portalled listbox on th
 		viewport.dispatchEvent(new Event("resize"));
 		expect(screen.style.height).toBe("430px");
 		expect(screen.style.top).toBe("12px");
-		const picker = document.querySelector<HTMLSelectElement>('[role="dialog"] select')!;
-		expect(Array.from(picker.options, option => option.text)).toEqual(["Text", "Generate image"]);
-		for (const mode of ["image.generate", "text.generate"]) {
+		expect(screen.querySelector("header select")).toBeNull();
+		const picker = screen.querySelector<HTMLButtonElement>('header [role="combobox"]')!;
+		for (const label of ["Decisions", "Text"]) {
+			await act(async () => picker.click());
+			const options = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'));
+			expect(options.map(option => option.textContent)).toEqual(["Text", "Decisions"]);
+			const option = options.find(item => item.textContent === label)!;
 			await act(async () => {
-				picker.value = mode;
-				picker.dispatchEvent(new Event("change", { bubbles: true }));
+				option.dispatchEvent(Object.assign(new Event("pointerdown", { bubbles: true }), { pointerType: "touch" }));
+				option.click();
 			});
-			expect(document.body.textContent?.includes("Image form")).toBe(mode === "image.generate");
-			expect(document.querySelector('[role="listbox"]')).toBeNull();
+			expect(picker.querySelector('[data-slot="select-value"]')?.textContent).toBe(label);
+			expect(document.body.textContent?.includes("Decisions form")).toBe(label === "Decisions");
 		}
 		const input = screen.querySelector("textarea")!;
 		await act(async () => {
