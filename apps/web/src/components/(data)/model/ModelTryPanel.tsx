@@ -279,14 +279,14 @@ export function ModelTryLayout({ model, modelName, enabled, options, children }:
 	const picker = options.length > 1 ? (
 		<Select value={mode} onValueChange={select}>
 			<SelectTrigger aria-label={t("capability")} size={docked ? "sm" : "default"}
-				className={docked ? "min-w-0 flex-1" : "min-w-0 max-w-[42%] data-[size=default]:h-10"}>
+				className={docked ? "min-w-0 flex-1" : "min-w-0 max-w-[42%] data-[size=default]:h-10!"}>
 				<SelectValue className="min-w-0"><span className="truncate">{label}</span></SelectValue>
 			</SelectTrigger>
 			{/* Keep mobile popup sizing independent of the trigger and the selected item's width. */}
 			<SelectContent align={docked ? "center" : "end"} alignItemWithTrigger={docked}
 				className={docked ? undefined : "w-52 min-w-0 max-w-[calc(100dvw-2rem)]"}>
 				{options.map(item => (
-					<SelectItem key={item.mode} value={item.mode} className={docked ? undefined : "min-h-11"}>
+					<SelectItem key={item.mode} value={item.mode} className={docked ? undefined : "min-h-11!"}>
 						<span className="whitespace-normal [overflow-wrap:anywhere]">{t(modes[item.mode][0])}</span>
 					</SelectItem>
 				))}
