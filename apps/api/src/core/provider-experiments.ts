@@ -24,8 +24,8 @@ export type ExperimentCommand =
 	| { action: "read" }
 	| { action: "start" | "stop" | "promote"; revision: string; pct?: number; actor: string }
 	| { action: "reprice"; actor: string }
-	| { action: "assign"; pair: string; price: string; session: string; pinned: boolean; request: string }
-	| { action: "record"; request: string; run: string; ok: boolean; limited: boolean; ms: number; tokens: number };
+	| { action: "assign"; pair: string; stream: boolean; price: string; session: string; pinned: boolean; request: string }
+	| { action: "record"; request: string; run: string; ok: boolean | null; ttft?: number | null; limited: boolean; ms: number; tokens: number };
 
 // One outcome per independently assigned session, so a long conversation
 // cannot dominate the success comparison. Newcombe interval from Wilson bounds.
@@ -54,20 +54,29 @@ export class DeploymentExperiment {
 	constructor(private sql: SqlStorage) {
 		sql.exec("CREATE TABLE IF NOT EXISTS runs (seq INTEGER PRIMARY KEY, state TEXT NOT NULL)");
 		sql.exec("CREATE TABLE IF NOT EXISTS audit (at INTEGER, actor TEXT, action TEXT, run TEXT)");
-		sql.exec("CREATE TABLE IF NOT EXISTS samples (request TEXT PRIMARY KEY, session TEXT, arm TEXT, ok INTEGER, limited INTEGER, ms INTEGER, tokens INTEGER)");
+		sql.exec("CREATE TABLE IF NOT EXISTS samples (request TEXT PRIMARY KEY, session TEXT, arm TEXT, ok INTEGER, limited INTEGER, ms INTEGER, tokens INTEGER, stream INTEGER DEFAULT 0, cancelled INTEGER DEFAULT 0, ttft INTEGER)");
+		// Preserve assignments in objects created by the original buffered pilot.
+		const columns = sql.exec<{ name: string }>("PRAGMA table_info(samples)").toArray();
+		if (!columns.some(col => col.name === "stream")) sql.exec("ALTER TABLE samples ADD COLUMN stream INTEGER DEFAULT 0");
+		if (!columns.some(col => col.name === "cancelled")) sql.exec("ALTER TABLE samples ADD COLUMN cancelled INTEGER DEFAULT 0");
+		if (!columns.some(col => col.name === "ttft")) sql.exec("ALTER TABLE samples ADD COLUMN ttft INTEGER");
 		sql.exec("CREATE INDEX IF NOT EXISTS sessions ON samples(session)");
 		sql.exec("CREATE INDEX IF NOT EXISTS outcomes ON samples(arm) WHERE ok IS NOT NULL");
 	}
 
 	stats(arm: Arm) {
-		const totals = this.sql.exec<{ sessions: number; assigned: number; completed: number; successes: number; limited: number; speed: number | null }>(
+		const totals = this.sql.exec<{ sessions: number; streams: number; timed: number; cancelled: number; assigned: number; completed: number; successes: number; limited: number; speed: number | null }>(
 			`SELECT count(DISTINCT session) sessions, count(*) assigned, count(ok) completed, coalesce(sum(ok),0) successes,
+			 coalesce(sum(stream),0) streams, count(ttft) timed, coalesce(sum(cancelled),0) cancelled,
 			 coalesce(sum(limited),0) limited, 1000.0 * sum(tokens * ok) / nullif(sum(ms * ok),0) speed FROM samples WHERE arm=?`, arm).one();
 		const p95 = totals.successes ? this.sql.exec<{ ms: number }>(
 			"SELECT ms FROM samples WHERE arm=? AND ok=1 ORDER BY ms LIMIT 1 OFFSET ?", arm, Math.ceil(totals.successes * .95) - 1).one().ms : null;
+		const ttft = totals.timed ? this.sql.exec<{ median: number }>(
+			"SELECT avg(ttft) median FROM (SELECT ttft FROM samples WHERE arm=? AND ttft IS NOT NULL ORDER BY ttft LIMIT ? OFFSET ?)",
+			arm, totals.timed % 2 ? 1 : 2, Math.floor((totals.timed - 1) / 2)).one().median : null;
 		const sessions = this.sql.exec<{ first: number; wins: number }>(
 			"SELECT count(ok) AS first, coalesce(sum(ok),0) AS wins FROM samples WHERE rowid IN (SELECT min(rowid) FROM samples WHERE arm=? GROUP BY session)", arm).one();
-		return { ...totals, ...sessions, p95 };
+		return { ...totals, ...sessions, p95, ttft };
 	}
 
 	// Called by the retention alarm. Keep the final report without the digests.
@@ -116,15 +125,17 @@ export class DeploymentExperiment {
 			}
 			// A fresh random assignment per session. Persist before dispatch, including failures.
 			const arm = prior?.arm ?? (Math.random() * 100 < run.pct ? "B" : "A");
-			this.sql.exec("INSERT OR IGNORE INTO samples(request,session,arm) VALUES (?,?,?)", cmd.request, cmd.session, arm);
+			this.sql.exec("INSERT OR IGNORE INTO samples(request,session,arm,stream) VALUES (?,?,?,?)", cmd.request, cmd.session, arm, Number(cmd.stream === true));
 			return { arm, run: run.id };
 		}
 		if (cmd.action === "record") {
 			if (!run || run.id !== cmd.run || run.status !== "running") return null;
 			const updated = this.sql.exec<{ arm: Arm }>(
-				"UPDATE samples SET ok=?,limited=?,ms=?,tokens=? WHERE request=? AND ok IS NULL RETURNING arm",
-				Number(cmd.ok), Number(cmd.limited), Math.round(cmd.ms), cmd.tokens, cmd.request).toArray()[0];
-			if (updated?.arm === "B") {
+				// A cancelled request reported back but has no provider outcome.
+				"UPDATE samples SET ok=?,limited=?,ms=?,tokens=?,cancelled=?,ttft=CASE WHEN stream=1 THEN ? END WHERE request=? AND ok IS NULL AND cancelled=0 RETURNING arm",
+				cmd.ok === null ? null : Number(cmd.ok), Number(cmd.limited), Math.round(cmd.ms), cmd.tokens,
+				Number(cmd.ok === null), cmd.ok ? cmd.ttft ?? null : null, cmd.request).toArray()[0];
+			if (updated?.arm === "B" && cmd.ok === false) {
 				const { failures } = this.sql.exec<{ failures: number }>(
 					"SELECT count(*)-sum(ok) failures FROM (SELECT ok FROM samples WHERE arm='B' AND ok IS NOT NULL ORDER BY rowid DESC LIMIT 20)").one();
 				if (failures >= 5) save(run, "safety");
@@ -167,7 +178,7 @@ export class DeploymentExperiment {
 	}
 
 	private canPromote(pct: number, a = this.stats("A"), b = this.stats("B")) {
-		return this.balanced(pct, a.sessions, b.sessions) && [a, b].every(row => row.first >= 100 && row.completed >= .99 * row.assigned && row.successes > 0)
+		return this.balanced(pct, a.sessions, b.sessions) && [a, b].every(row => row.first >= 100 && row.completed + row.cancelled >= .99 * row.assigned && row.successes > 0)
 			&& b.wins / b.first >= a.wins / a.first - .01
 			&& b.successes / b.completed >= a.successes / a.completed - .01
 			&& b.p95! <= a.p95! * 1.1;

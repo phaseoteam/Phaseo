@@ -1,5 +1,5 @@
 import { registeredPair, type ExperimentCommand } from "@core/provider-experiments";
-import { getBindingsIfConfigured } from "@/runtime/env";
+import { captureBackgroundDispatcher, getBindingsIfConfigured } from "@/runtime/env";
 import type { PipelineContext, ProviderCandidate } from "../before/types";
 import type { PriceCard } from "../pricing/types";
 import { resolveSessionAffinityPreference } from "./sticky-routing";
@@ -12,14 +12,14 @@ async function digest(value: unknown) {
 
 export type Exposure = {
 	upstream: string;
-	finish: (ok: boolean, status: number, ms: number, tokens: number) => Promise<void>;
+	finish: (ok: boolean | null, status: number, ms: number, tokens: number, ttft?: number | null) => void;
 };
 
 // Only change the executor's upstream selector. Ranking, reservations,
 // rate limits, customer billing and sticky routing all keep the parent offer.
 export async function assignDeployment(ctx: PipelineContext, candidate: ProviderCandidate,
 	model: string, tier: string, price: PriceCard | null): Promise<Exposure | null> {
-	if (ctx.endpoint !== "chat.completions" || ctx.stream || ctx.meta?.stream || ctx.internal || ctx.testingMode || tier !== "standard" || !price?.version
+	if (ctx.endpoint !== "chat.completions" || ctx.internal || ctx.testingMode || tier !== "standard" || !price?.version
 		|| candidate.privateEndpoint || candidate.accessScope !== "public" || candidate.dataPolicyVariant === "zdr"
 		|| ctx.routingDiagnostics?.algorithm?.selectionMethod !== "weighted_order") return null;
 	try {
@@ -30,7 +30,7 @@ export async function assignDeployment(ctx: PipelineContext, candidate: Provider
 		if (!pair || pair.control !== candidate.providerModelSlug) return null;
 		const body = ctx.rawBody as Record<string, unknown>;
 		if (body.model !== model || body.provider || body.providers || body.models || body.previous_response_id ||
-			body.tools || body.tool_choice || body.stream || body.background || body.store ||
+			body.tools || body.tool_choice || (body.stream && !ctx.stream) || body.background || body.store ||
 			(body.service_tier && !["standard", "default"].includes(String(body.service_tier))) ||
 			!resolveSessionAffinityPreference(body)) return null;
 		const key = body.session_id ?? body.sessionId ?? body.prompt_cache_key;
@@ -49,14 +49,17 @@ export async function assignDeployment(ctx: PipelineContext, candidate: Provider
 			digest([ctx.workspaceId, ctx.requestId]),
 			digest([price.version, price.currency, price.effective_from, price.effective_to, price.rules.map(rule => JSON.stringify(rule)).sort()]),
 		]);
-		const assigned = await send({ action: "assign", pair: JSON.stringify(pair), session, request, price: fingerprint,
+		const assigned = await send({ action: "assign", stream: Boolean(ctx.stream), pair: JSON.stringify(pair), session, request, price: fingerprint,
 			pinned: Boolean(ctx.routingDiagnostics?.stickyRouting?.hintedProvider) });
 		if (!assigned || !["A", "B"].includes(assigned.arm)) return null;
+		// The response body can finish after the original request scope has closed.
+		const dispatch = captureBackgroundDispatcher();
 		return {
 			upstream: assigned.arm === "B" ? pair.challenger : pair.control,
-			async finish(ok, status, ms, tokens) {
-				await send({ action: "record", request, run: assigned.run, ok, limited: status === 429,
-					ms: Math.max(0, Math.round(ms)), tokens: Number.isSafeInteger(tokens) && tokens >= 0 ? tokens : 0 });
+			finish(ok, status, ms, tokens, ttft) {
+				dispatch(send({ action: "record", request, run: assigned.run, ok, limited: status === 429,
+					ttft: ttft != null && Number.isFinite(ttft) && ttft >= 0 ? Math.round(ttft) : null,
+					ms: Math.max(0, Math.round(ms)), tokens: Number.isSafeInteger(tokens) && tokens >= 0 ? tokens : 0 }));
 			},
 		};
 	} catch {

@@ -27,14 +27,15 @@ const tier: Tier = {
 	speed: 50, ttft: 500, share: 0.8, completed: 100, peers: [{ ...signal, rates }], poolSize: 2,
 };
 
-function render(row: Tier, controls = false) {
+function render(row: Tier, controls = false, running = false) {
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	const container = document.createElement("div");
 	document.body.appendChild(container);
 	const root = createRoot(container);
-	const stats = { sessions: 0, assigned: 0, completed: 0, successes: 0, limited: 0, speed: null, p95: null };
+	const stats = { streams: 0, ttft: null, cancelled: 0, sessions: 0, assigned: 0, completed: 0, successes: 0, limited: 0, speed: null, p95: null };
 	const report = { publication: { version: "version-1", remote: true },
-		experiment: { status: "ready" as const, control: "first", challenger: "second", revision: "new", started: null, pct: null, a: stats, b: stats, canPromote: false },
+		experiment: { status: running ? "running" as const : "ready" as const, control: "first", challenger: "second", revision: "new", started: running ? 10 : null, pct: running ? 5 : null, a: stats,
+			b: running ? { ...stats, streams: 14, assigned: 18, completed: 15, cancelled: 2, ttft: 175 } : stats, canPromote: false },
 		end: 48 * 3600000, asOf: 48 * 3600000, tiers: [row] };
 	act(() => root.render(<AppIntlProvider locale="en-GB" messages={{ SettingsUI: messages }}>
 		<HubDashboard offer={controls ? { slug: "sample", model: "lab/test" } : undefined} report={report} tier={row} onTier={vi.fn()} />
@@ -102,5 +103,16 @@ it("only submits a versioned allocation after a separate traffic confirmation", 
 	change.mockRejectedValue(new Error("conflict"));
 	await act(async () => button("Confirm traffic change").click());
 	expect(change).toHaveBeenCalledExactlyOnceWith({ data: { slug: "sample", edit: { model: "lab/test", revision: "new", pct: 10, action: "start" } } });
+	act(() => root.unmount());
+});
+
+it("shows stream outcomes, first token latency and coverage without treating cancellations as missing", () => {
+	const { container, root } = render(tier, true, true);
+	const values = (label: string) => [...container.querySelectorAll("tr")].find(row => row.firstChild?.textContent === label);
+	expect(values("Streaming requests")?.lastChild?.textContent).toBe("14");
+	expect(values("Client cancellations")?.lastChild?.textContent).toBe("2");
+	expect(values("Median stream TTFT (ms)")?.lastChild?.textContent).toBe("175");
+	expect(values("Results / assigned requests")?.lastChild?.textContent).toBe("17 / 18");
+	expect(container.querySelector('[role="combobox"]')?.getAttribute("aria-label")).toBeTruthy();
 	act(() => root.unmount());
 });

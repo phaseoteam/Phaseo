@@ -33,6 +33,7 @@ vi.mock("@/runtime/env", () => ({
 	getBindings: () => runtimeBindings.value ?? {},
 	getCache: () => ({ get: async () => null, put: async () => undefined }),
 	getBindingsIfConfigured: () => runtimeBindings.value,
+	captureBackgroundDispatcher: () => (promise: Promise<unknown>) => void promise,
 	dispatchBackground: (promise: Promise<unknown>) => void promise,
 	ensureRuntimeForBackground: () => ensureRuntimeForBackgroundMock(),
     getSupabaseAdmin: () => ({ from: (table: string) => {
@@ -162,11 +163,11 @@ describe("pre-dispatch step timing after the before phase", () => {
 		return { ctx, timing, candidates };
 	}
 
-	it.each(["pinned", "stream", "internal", "unavailable"])("keeps A for %s requests", async mode => {
+	it.each(["pinned", "inconsistent-stream", "internal", "unavailable"])("keeps A for %s requests", async mode => {
 		const { ctx, timing } = setUp({ version: "1", currency: "USD", rules: [] });
 		const model = "lab/model";
 		Object.assign(ctx, { endpoint: "chat.completions", capability: "text.generate", model, internal: mode === "internal",
-			rawBody: { model, session_id: "session", stream: mode === "stream", provider: mode === "pinned" ? { only: ["first"] } : undefined },
+			rawBody: { model, session_id: "session", stream: mode === "inconsistent-stream", provider: mode === "pinned" ? { only: ["first"] } : undefined },
 			routingDiagnostics: { algorithm: { selectionMethod: "weighted_order" } } });
 		const fetch = vi.fn().mockRejectedValue(new Error("unavailable"));
 		runtimeBindings.value = {
@@ -186,12 +187,13 @@ describe("pre-dispatch step timing after the before phase", () => {
 		} finally { runtimeBindings.value = null; }
 	});
 
-	it("selects a verified deployment inside the executor without changing the parent price or provider", async () => {
+	it.each(["buffered", "stream", "rejected"])("selects a verified deployment at the parent price for %s responses", async mode => {
+		const stream = mode !== "buffered";
 		const price = { version: "1", currency: "USD", rules: [{ pricing_plan: "standard", price_per_unit: "1", currency: "USD" }] };
 		const { ctx, timing, candidates } = setUp(price);
 		const model = "lab/model";
 		Object.assign(ctx, { endpoint: "chat.completions", capability: "text.generate", model,
-			rawBody: { model, session_id: "private-session" }, routingDiagnostics: { algorithm: { selectionMethod: "weighted_order" } } });
+			stream, rawBody: { model, stream, session_id: "private-session" }, routingDiagnostics: { algorithm: { selectionMethod: "weighted_order" } } });
 		const commands: any[] = [];
 		runtimeBindings.value = {
 			PROVIDER_EXPERIMENT_PAIRS: JSON.stringify([{ provider: "first", model, control: "model", challenger: "model-b", revision: "v1" }]),
@@ -202,13 +204,24 @@ describe("pre-dispatch step timing after the before phase", () => {
 			} }) },
 		};
 		const executor = vi.fn(async (args: any) => ({
-			kind: "completed", ir: { choices: [] }, upstream: await args.upstreamTiming.fetch("https://provider.test/generate"),
+			kind: stream ? "stream" : "completed", ir: { choices: [] },
+			upstream: mode === "rejected" ? new Response("{}", { status: 429 }) : await args.upstreamTiming.fetch("https://provider.test/generate"),
+			terminal: mode === "rejected",
 			bill: { cost_cents: 1, currency: "USD" }, keySource: "gateway",
 		}));
 		resolveProviderExecutorMock.mockReturnValue(executor);
 		try {
-			const result = await doRequestWithIR(ctx, { model, messages: [] } as any, timing);
-			expect(result.ok).toBe(true);
+			const result = await doRequestWithIR(ctx, { model, stream, messages: [] } as any, timing);
+			expect(result.ok).toBe(mode !== "rejected");
+			expect(commands[0].stream).toBe(stream);
+			if (mode === "stream" && result.ok) {
+				expect(commands).toHaveLength(1);
+				advance(800);
+				result.result.finishExperimentStream!(true, 40, 170);
+				result.result.finishExperimentStream!(false, 0, null);
+				expect(commands[1]).toMatchObject({ ok: true, ms: 800, tokens: 40, ttft: 170 });
+			}
+			if (mode === "rejected") expect(commands[1]).toMatchObject({ ok: false, limited: true });
 			expect(executor.mock.calls[0][0]).toMatchObject({ providerModelSlug: "model-b", pricingCard: price });
 			expect(candidates[0].providerModelSlug).toBe("model");
 			expect(commands.map(c => c.action)).toEqual(["assign", "record"]);

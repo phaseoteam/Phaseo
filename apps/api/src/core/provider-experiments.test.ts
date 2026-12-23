@@ -3,8 +3,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { DeploymentExperiment, registeredPair, type ExperimentCommand } from "./provider-experiments";
 
 const pair = { provider: "compute", model: "lab/atlas", control: "atlas-a", challenger: "atlas-b", revision: "v1" };
-function controller() {
-	const db = new DatabaseSync(":memory:");
+function controller(db = new DatabaseSync(":memory:")) {
 	const sql = { exec(query: string, ...args: string[]) {
 		const rows = db.prepare(query).all(...args);
 		return { toArray: () => rows, one: () => rows[0] };
@@ -13,7 +12,7 @@ function controller() {
 	return Object.assign((command: ExperimentCommand, now = 100, config = pair) => experiment.handle(config, command, now) as any, { experiment, db });
 }
 const start = { action: "start", revision: "v1:new", pct: 10, actor: "owner" } as const;
-const assign = { action: "assign", pair: JSON.stringify(pair), session: "s1", request: "r1", price: "v1", pinned: false } as const;
+const assign = { action: "assign", stream: false, pair: JSON.stringify(pair), session: "s1", request: "r1", price: "v1", pinned: false } as const;
 const read = { action: "read" } as const;
 
 describe("provider experiment controller", () => {
@@ -78,6 +77,28 @@ describe("provider experiment controller", () => {
 		expect(send({ ...assign, price: "v2" })).toBeNull();
 		expect(send(read).status).toBe("repriced");
 		expect(send(assign)).toBeNull();
+	});
+	it("keeps earlier buffered assignments when adding streaming metrics", () => {
+		const db = new DatabaseSync(":memory:");
+		db.exec("CREATE TABLE samples (request TEXT PRIMARY KEY, session TEXT, arm TEXT, ok INTEGER, limited INTEGER, ms INTEGER, tokens INTEGER)");
+		db.exec("INSERT INTO samples VALUES ('req','session','A',1,0,1000,40)");
+		const send = controller(db);
+		expect(send(read).a).toMatchObject({ completed: 1, streams: 0, ttft: null, cancelled: 0 });
+	});
+	it("keeps streaming and buffered turns together and separates cancellations from failures and TTFT", () => {
+		const send = controller();
+		send(start);
+		vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValue(.9);
+		const { run } = send(assign);
+		for (let i = 0; i < 8; i++) {
+			const request = "stream-" + i;
+			expect(send({ ...assign, stream: true, request, pinned: true }).arm).toBe("B");
+			const outcome = { action: "record", request, run, ms: 500, limited: false, tokens: 10, ttft: i * 10 } as const;
+			send({ ...outcome, ok: i < 5 ? null : true });
+			send({ ...outcome, ok: false });
+		}
+		expect(send(read)).toMatchObject({ status: "running", b: { assigned: 9, sessions: 1, streams: 8,
+			cancelled: 5, completed: 3, successes: 3, ttft: 60, speed: 20 } });
 	});
 	it("counts outcomes once and automatically stops after five B failures", () => {
 		const send = controller();

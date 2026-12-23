@@ -8,8 +8,8 @@ import { initialDraft, simulate, type Draft, type Publication, type Tier } from 
 
 export function PricingSimulator({ tier, publication }: { tier: Tier; publication?: Publication }) {
 	const t = useTranslations("SettingsUI.providerDashboard.hub");
-	return <section id="pricing-simulator" className="scroll-mt-20 space-y-4 border-t pt-6 [overflow-wrap:anywhere]">
-		<h2 className="text-lg font-semibold">{t("simulator")}</h2>
+	return <section id="pricing-simulator" className="scroll-mt-20 space-y-5 rounded-xl border p-4 sm:p-5 [overflow-wrap:anywhere]">
+		<h2 className="font-semibold">{t("simulator")}</h2>
 		{tier.rates ? <Scenario publication={publication} tier={tier} initial={initialDraft(tier, tier.rates)} />
 			: <p className="text-sm text-muted-foreground">{t("noRates")}</p>}
 	</section>;
@@ -63,7 +63,7 @@ function Scenario({ tier, initial, publication }: { tier: Tier; initial: Draft; 
 					after={result ? { input: Number(draft.input), output: Number(draft.output), cache: draft.cache === "" ? null : Number(draft.cache) } : null} />}
 			</div>
 		</div>
-		<div className="min-w-0 space-y-4 rounded-xl border bg-muted/25 p-4 sm:p-5">
+		<div className="min-w-0 space-y-4 rounded-lg bg-muted/40 p-4 sm:p-5">
 			<div aria-live="polite" className="space-y-4">
 				{!result ? <p role="alert" className="text-sm text-destructive">{t("invalid")}</p> : <>
 					<h3 className="text-sm font-medium">{t("bill")}</h3>
@@ -81,7 +81,7 @@ function Scenario({ tier, initial, publication }: { tier: Tier; initial: Draft; 
 								<div className="mb-1 flex justify-between text-sm"><span>{i ? t("scenario") : t("current")}</span>
 									<strong className="tabular-nums">{percent.format(share)}</strong></div>
 								<div className="h-2 overflow-hidden rounded-full bg-muted">
-									<div className={i ? "h-full bg-sky-600" : "h-full bg-muted-foreground/60"} style={{ width: share * 100 + "%" }} />
+									<div className={i ? "h-full bg-chart-3" : "h-full bg-muted-foreground/60"} style={{ width: share * 100 + "%" }} />
 								</div>
 							</div>)}
 					</div>

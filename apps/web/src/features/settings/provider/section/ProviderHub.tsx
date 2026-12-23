@@ -1,3 +1,7 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Badge } from "@/components/ui/badge";
 import { ProviderExperiment } from "./ProviderExperiment";
 import { useState } from "react";
 import { parseAsString, useQueryStates } from "nuqs";
@@ -12,13 +16,11 @@ import { trafficTotals, type HubReport, type Offer, type Tier } from "./provider
 function Picker({ label, value, options, onChange }: {
 	label: string; value: string; options: { id: string; name?: string }[]; onChange: (id: string) => void;
 }) {
-	return <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-		{label}
-		<select value={value} onChange={event => onChange(event.target.value)}
-			className="h-9 min-w-0 truncate rounded-md border border-input bg-background px-2 text-sm text-foreground shadow-xs focus-visible:ring-2 focus-visible:ring-ring">
-			{options.map(({ id, name }) => <option key={id} value={id}>{name || id}</option>)}
-		</select>
-	</label>;
+	return <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+		<span className="text-xs font-medium text-muted-foreground">{label}</span>
+		<SearchableSelect value={value} label={label} onValueChange={onChange} triggerClassName="min-h-9"
+			options={options.map(({ id, name }) => ({ value: id, label: name || id }))} />
+	</div>;
 }
 
 export function ProviderHub({ data }: { data: SettingsProviderOnboardingInitialData }) {
@@ -30,9 +32,9 @@ export function ProviderHub({ data }: { data: SettingsProviderOnboardingInitialD
 	const slug = (providers.find(p => p.provider_slug === filters.provider) ?? providers[0])?.provider_slug;
 	const source = data.syncSources.find(item => item.provider_slug === slug);
 	const path = `/api/account/settings/provider-onboarding/catalog/${encodeURIComponent(slug)}/hub` as const;
-	return <div className="max-w-6xl space-y-6">
-		<SettingsPageHeader title={t("providerDashboard.hub.title")} actions={<nav className="flex flex-wrap gap-4 text-sm font-medium">
-			{slug && <a className="text-sky-700 hover:underline dark:text-sky-400" href="#pricing-simulator">{t("providerDashboard.hub.simulator")}</a>}
+	return <div className="w-full max-w-6xl space-y-8">
+		<SettingsPageHeader title={t("providerDashboard.hub.title")} actions={<nav className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-muted-foreground">
+			{slug && <a className="text-primary underline-offset-4 hover:underline" href="#pricing-simulator">{t("providerDashboard.hub.simulator")}</a>}
 			<Link className="hover:underline" href="/settings/provider/models">{t("internalMainCopy.yourModels")}</Link>
 			<Link className="hover:underline" href="/settings/provider/integrations">{t("internalMainCopy.integrations")}</Link>
 			<Link className="hover:underline" href="/settings/provider/review">{t("providerDashboard.profile")}</Link>
@@ -78,13 +80,13 @@ export function HubDashboard({ report, tier, onTier, offer }: { report: HubRepor
 		[t("ttft"), tier.ttft == null ? "—" : number.format(tier.ttft)],
 		[t("speed"), tier.speed == null ? "—" : number.format(tier.speed)],
 	];
-	return <div className="space-y-7">
+	return <div className="space-y-6">
 		<div className="flex flex-wrap items-end justify-between gap-4">
 			<div className="flex w-full max-w-sm items-end gap-3">
 				<Picker label={catalog("serviceTier")} value={tier.tier} options={report.tiers.map(row => ({ id: row.tier }))} onChange={onTier} />
-				<span className="flex min-h-9 items-center gap-1.5 text-sm">
-					<span className={`size-2 rounded-full ${tier.active ? "bg-emerald-500" : "bg-amber-500"}`} />{tier.active ? t("active") : t("paused")}
-				</span>
+				<Badge variant={tier.active ? "secondary" : "outline"} className="mb-1.5">
+					{tier.active ? t("active") : t("paused")}
+				</Badge>
 			</div>
 			<span className="text-xs text-muted-foreground">{t("window")} · {date.format(report.asOf)} UTC</span>
 		</div>
@@ -115,18 +117,18 @@ function Traffic({ tier }: { tier: Tier }) {
 	const index = selected ?? span - 1;
 	const comparison = (i: number) => `${date.format(hours[i].start)} UTC · ${t("completed")} ${hours[i].completed.toLocaleString(locale)} · ${t("previous")} ${previous[i].completed.toLocaleString(locale)}`;
 	const fields = ["completed", "eligible", "success", "unreachable", "capacity", "errors", "limited"] as const;
-	return <section className="space-y-4">
+	return <section className="min-w-0 space-y-5 rounded-xl border p-4 sm:p-5">
 		<div className="flex flex-wrap items-center justify-between gap-3">
-			<h2 className="text-lg font-semibold">{t("traffic")}</h2>
-			<div className="flex rounded-lg bg-muted p-1">
-				{[6, 12, 24].map(n => <button type="button" aria-pressed={n === span} key={n} onClick={() => { setSpan(n); setSelected(null); }}
-					className="rounded-md px-3 py-1 text-xs font-medium aria-pressed:bg-background aria-pressed:shadow-sm">{t("hours", { n })}</button>)}
-			</div>
+			<h2 className="font-semibold">{t("traffic")}</h2>
+			<ToggleGroup type="single" variant="outline" spacing={0} value={String(span)} aria-label={t("traffic")}
+				onValueChange={value => { if (value) { setSpan(Number(value)); setSelected(null); } }}>
+				{[6, 12, 24].map(n => <ToggleGroupItem key={n} value={String(n)}>{t("hours", { n })}</ToggleGroupItem>)}
+			</ToggleGroup>
 		</div>
-		<div className="grid items-center gap-6 xl:grid-cols-2">
+		<div className="grid items-center gap-6 lg:grid-cols-2">
 			<div className="min-w-0">
 				<div className="flex flex-wrap gap-x-4 text-xs">
-					<span><span className="me-1.5 inline-block size-2 rounded-full bg-sky-600" />{t("completed")}</span>
+					<span><span className="me-1.5 inline-block size-2 rounded-full bg-chart-3" />{t("completed")}</span>
 					<span><span className="me-1.5 inline-block size-2 rounded-full bg-muted-foreground/50" />{t("previous")}</span>
 				</div>
 				<div dir="ltr" className="mt-3 flex h-36 items-stretch border-b" onMouseLeave={() => setSelected(null)}>
@@ -134,7 +136,7 @@ function Traffic({ tier }: { tier: Tier }) {
 						onFocus={() => setSelected(i)} onMouseEnter={() => setSelected(i)} onClick={() => setSelected(i)}
 						className="flex min-w-0 flex-1 items-end justify-center gap-px rounded-t hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
 						<span className="w-1/3 rounded-t-sm bg-muted-foreground/40" style={{ height: previous[i].completed / peak * 100 + "%" }} />
-						<span className="w-1/3 rounded-t-sm bg-sky-600" style={{ height: completed / peak * 100 + "%" }} />
+						<span className="w-1/3 rounded-t-sm bg-chart-3" style={{ height: completed / peak * 100 + "%" }} />
 					</button>)}
 				</div>
 				<div dir="ltr" className="mt-2 flex justify-between text-xs text-muted-foreground">
@@ -142,16 +144,16 @@ function Traffic({ tier }: { tier: Tier }) {
 				</div>
 				<p className="mt-3 text-xs tabular-nums">{comparison(index)}</p>
 			</div>
-			<table className="w-full text-sm tabular-nums [overflow-wrap:anywhere]">
-				<thead><tr className="text-muted-foreground"><th className="text-start font-normal">{t("hours", { n: span })}</th>
-					<th className="text-end font-normal">{t("current")}</th><th className="text-end font-normal">{t("previous")}</th></tr></thead>
-				<tbody>{fields.map(key => <tr className="border-t" key={key}>
-					<th scope="row" className="py-1.5 text-start font-normal">{t(key)}</th>
-					{[current, before].map((row, i) => <td key={i} className="text-end last:text-muted-foreground">
+			<Table className="w-full text-sm tabular-nums [overflow-wrap:anywhere]">
+				<TableHeader><TableRow className="text-muted-foreground"><TableHead className="text-start font-normal">{t("hours", { n: span })}</TableHead>
+					<TableHead className="text-end font-normal">{t("current")}</TableHead><TableHead className="text-end font-normal">{t("previous")}</TableHead></TableRow></TableHeader>
+				<TableBody>{fields.map(key => <TableRow key={key}>
+					<TableHead scope="row" className="h-auto py-2 text-start font-normal text-foreground dark:text-foreground">{t(key)}</TableHead>
+					{[current, before].map((row, i) => <TableCell key={i} className="text-end last:text-muted-foreground">
 						{row[key] == null ? "—" : key === "success" ? percent.format(row[key]) : row[key].toLocaleString(locale)}
-					</td>)}
-				</tr>)}</tbody>
-			</table>
+					</TableCell>)}
+				</TableRow>)}</TableBody>
+			</Table>
 		</div>
 		<p className="text-xs leading-relaxed text-muted-foreground">{t("coverage")}</p>
 	</section>;

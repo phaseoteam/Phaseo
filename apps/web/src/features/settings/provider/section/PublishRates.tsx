@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -42,13 +43,13 @@ export function PublishRates({ publication, tier, before, after }: {
 					<DialogTitle>{t("review")}</DialogTitle>
 					<DialogDescription className="break-all">{slug} · {model} · {tier}</DialogDescription>
 				</DialogHeader>
-				{review && <table className="w-full text-sm tabular-nums">
-					<thead><tr><th className="text-start">{t("rates")}</th><th className="text-end">{t("current")}</th><th className="text-end">{t("scenario")}</th></tr></thead>
-					<tbody>{keys.filter(k => before[k] !== review[k]).map(k => <tr key={k} className="border-t">
-						<th scope="row" className="py-2 text-start font-normal">{k === "cache" ? t("cache") : catalog(k)}</th>
-						<td className="text-end">{before[k]}</td><td className="text-end font-semibold">{review[k]}</td>
-					</tr>)}</tbody>
-				</table>}
+				{review && <Table className="tabular-nums [overflow-wrap:anywhere]">
+					<TableHeader><TableRow><TableHead className="text-start">{t("rates")}</TableHead><TableHead className="text-end">{t("current")}</TableHead><TableHead className="text-end">{t("scenario")}</TableHead></TableRow></TableHeader>
+					<TableBody>{keys.filter(k => before[k] !== review[k]).map(k => <TableRow key={k}>
+						<TableHead scope="row" className="py-2 text-start font-normal text-foreground dark:text-foreground">{k === "cache" ? t("cache") : catalog(k)}</TableHead>
+						<TableCell className="text-end">{before[k]}</TableCell><TableCell className="text-end font-semibold">{review[k]}</TableCell>
+					</TableRow>)}</TableBody>
+				</Table>}
 				<p className="text-sm">{t("global")}</p>
 				{remote && <p className="text-sm text-muted-foreground">{t("override")}</p>}
 				<DialogFooter>

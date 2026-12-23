@@ -510,6 +510,8 @@ function recordProviderAttempt(
  * Similar to RequestResult but works with IR
  */
 export type IRRequestResult = {
+	// Hand a single exposure to the existing stream finalizer. null denotes caller cancellation.
+	finishExperimentStream?: (ok: boolean | null, tokens: number, ttft: number | null) => void;
 	healthContext?: { observationId: string; startedAt: number; probe: boolean; isProbe: boolean; provider: string; model: string };
 	kind: "completed" | "stream";
 	allowEmptySuccess?: boolean;
@@ -1055,12 +1057,12 @@ async function attemptProviderWithIR(
 	});
 	let providerRateLimitReservation: ProviderQuotaCharge | null = null;
 	let exposure: Exposure | null = null;
-	function finishExperiment(ok: boolean, status: number, tokens: number) {
+	function finishExperiment(ok: boolean | null, status: number, tokens: number, ttft?: number | null) {
 		const assigned = exposure;
 		if (!assigned) return;
 		exposure = null;
 		const duration = performance.now() - experimentStart;
-		dispatchProviderHealthBackground(() => assigned.finish(ok, status, duration, tokens));
+		assigned.finish(ok, status, duration, tokens, ttft);
 	}
 	let experimentStart = 0;
 	try {
@@ -1452,7 +1454,7 @@ async function attemptProviderWithIR(
 				credentialSource: executorResult.keySource ?? credentialLog.key_source,
 				finishReason: (executorResult.ir as any)?.choices?.[0]?.finishReason ?? executorResult.bill?.finish_reason ?? null,
 			});
-			finishExperiment(executorResult.upstream.ok && healthImpact === "success", executorResult.upstream.status, tokensOut);
+			if (!ctx.stream) finishExperiment(executorResult.upstream.ok && healthImpact === "success", executorResult.upstream.status, tokensOut);
 			dispatchProviderHealthBackground(async () => {
 				const healthUpdate = await onCallEnd(ctx.endpoint, {
 					...healthObservation,
@@ -1475,6 +1477,7 @@ async function attemptProviderWithIR(
 			});
 		}
 		if (!executorResult.upstream.ok) {
+			finishExperiment(false, executorResult.upstream.status, 0);
 			const terminalFailure = "terminal" in executorResult && executorResult.terminal === true;
 			const upstreamFailure = await readUpstreamFailurePayload(executorResult);
 			const payloadUsage = upstreamFailure.payload && typeof upstreamFailure.payload === "object"
@@ -1610,6 +1613,9 @@ async function attemptProviderWithIR(
 			rawResponse: executorResult.rawResponse,
 			providerReceipt: executorResult.providerReceipt,
 		};
+		if (ctx.stream && exposure) {
+			result.finishExperimentStream = (ok, tokens, ttft) => finishExperiment(ok, executorResult.upstream.status, tokens, ttft);
+		}
 		result.healthContext = {
 			...healthObservation,
 			provider: healthProvider,

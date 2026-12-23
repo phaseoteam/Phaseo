@@ -7,7 +7,7 @@ export const experimentSchema = z.discriminatedUnion("action", [
 	z.object({ ...base, action: z.literal("promote") }).strict(),
 ]);
 export type ExperimentEdit = z.infer<typeof experimentSchema>;
-type Stats = { sessions: number; assigned: number; completed: number; successes: number; limited: number; speed: number | null; p95: number | null };
+type Stats = { streams: number; cancelled: number; ttft: number | null; sessions: number; assigned: number; completed: number; successes: number; limited: number; speed: number | null; p95: number | null };
 export type ExperimentReport = {
 	control: string; challenger: string; revision: string; started: number | null; pct: number | null;
 	status: "ready" | "running" | "stopped" | "promoted" | "safety" | "expired" | "repriced" | "reconfigured";
