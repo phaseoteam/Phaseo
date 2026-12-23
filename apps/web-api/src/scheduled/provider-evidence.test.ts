@@ -10,7 +10,7 @@ it("flags expiring or unapproved sources and probes only fixed URLs once", async
 	const claim = { evidence: "provider", scope: "Platform", name: "ISO 27001", kind: "certification",
 		source: "https://fireworks.ai/security", checked_at: "2026-12-01" };
 	rows.mockResolvedValue({ data: [
-		{ provider_slug: "one", claims: [claim, claim] },
+		{ provider_slug: "one", claims: [claim, claim, { ...claim, source: "https://modal.com/docs/guide/security" }] },
 		{ provider_slug: "two", claims: [{ ...claim, source: "https://unknown.example/" }] },
 		{ provider_slug: "three", claims: [{ ...claim, expires_at: "2026-12-30" }] },
 	] });
@@ -18,7 +18,8 @@ it("flags expiring or unapproved sources and probes only fixed URLs once", async
 	vi.stubGlobal("fetch", fetcher);
 	vi.spyOn(console, "warn").mockImplementation(() => {});
 	expect(await reviewProviderEvidence({} as Env, Date.parse("2026-12-20"))).toBe(2);
-	expect(fetcher).toHaveBeenCalledTimes(1);
+	expect(fetcher).toHaveBeenCalledTimes(2);
+	expect(fetcher).toHaveBeenCalledWith("https://modal.com/docs/guide/security", expect.objectContaining({ method: "HEAD", redirect: "manual" }));
 	expect(fetcher).toHaveBeenCalledWith(claim.source, expect.objectContaining({ method: "HEAD", redirect: "manual" }));
 });
 

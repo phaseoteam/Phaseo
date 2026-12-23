@@ -5,16 +5,37 @@ import { publicClaims, reportedDatacenters } from "@/routes/public/provider-trus
 // Never follow arbitrary catalogue URLs from a Worker. A successful HEAD only
 // confirms reachability. A human must read the evidence to renew checked_at.
 const sources = new Set([
-  "https://openai.com/business-data/",
-  "https://fireworks.ai/security",
-  "https://www.cloudflare.com/trust-hub/compliance-resources/",
+  "https://bfl.ai/legal/privacy-policy",
+  "https://canopywave.com/",
   "https://cohere.com/security",
-  "https://www.baseten.co/security/",
+  "https://console.nace.ai/dpa",
+  "https://dev.runway.com/",
+  "https://docs.perplexity.ai/docs/resources/privacy-security",
+  "https://docs.sailresearch.com",
+  "https://fireworks.ai/security",
+  "https://gradium.ai/",
+  "https://huggingface.co/docs/inference-providers/security",
+  "https://inference.net/docs/api/quickstart/",
+  "https://inference.net/models/",
   "https://inworld.ai/security",
+  "https://modal.com/docs/guide/security",
+  "https://neon.com/docs/security/compliance.md",
+  "https://openai.com/business-data/",
+  "https://runware.ai/models",
+  "https://smallest.ai",
+  "https://soniox.com",
+  "https://telnyx.com",
+  "https://tinfoil.sh/privacy",
+  "https://vercel.com/security",
   "https://www.assemblyai.com/security",
+  "https://www.baseten.co/security/",
+  "https://www.bland.ai/",
+  "https://www.cloudflare.com/trust-hub/compliance-resources/",
   "https://www.databricks.com/trust/compliance",
-  "https://www.perplexity.ai/hub/security",
-  "https://vercel.com/security"
+  "https://www.heygen.com",
+  "https://www.recraft.ai/docs/trust-and-security/compliance-and-certifications",
+  "https://www.requesty.ai/security",
+  "https://www.rime.ai/",
 ]);
 
 export async function reviewProviderEvidence(env: Env, now: number) {
