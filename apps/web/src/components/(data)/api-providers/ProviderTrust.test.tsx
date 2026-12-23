@@ -120,7 +120,7 @@ it("keeps policy-only sources under Links without a generic card badge", async (
 });
 
 it("shows three flags and exposes all reported countries with the source", async () => {
-	const provider = { reported_datacenters: {
+	const provider = { api_provider_id: "example", reported_datacenters: {
 		country_sources: { CA: "https://example.org/canada" }, countries: ["US", "FR", "CA", "JP"], checked_at: "2026-12-22", source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const,
 	} };
 	await act(async () => root.render(<ProviderLocations provider={provider} />));
@@ -128,12 +128,14 @@ it("shows three flags and exposes all reported countries with the source", async
 	expect(container.textContent).toContain("+1");
 	await act(async () => container.querySelector("button")!.click());
 	const panel = document.querySelector('[role="dialog"] [data-slot="scroll-area-viewport"]');
-	expect(panel?.querySelector('a[href="https://example.org/canada"]')?.textContent).toBe("Canada");
-	expect(panel?.querySelector("dl")).toBeNull();
+	expect(panel?.textContent).toContain("Canada");
 	expect(panel?.textContent).toContain("Japan");
-	expect(panel?.textContent).toContain("Hosted inference");
-	expect(panel?.textContent).toContain("reportedNote");
-	expect(panel?.querySelector("a")?.href).toBe(provider.reported_datacenters.source);
+	expect(panel?.textContent).not.toContain("Hosted inference");
+	expect(panel?.querySelector("a")?.getAttribute("href")).toBe("/api-providers/example#infrastructure");
+	await act(async () => root.render(<ProviderInfrastructure provider={provider} />));
+	expect(container.querySelector('a[href="https://example.org/canada"]')?.textContent).toBe("Canada");
+	expect(container.textContent).toContain("Hosted inference");
+	expect(container.textContent).toContain("reportedNote");
 });
 
 it("omits empty infrastructure and distinguishes no training from unknown retention", () => {
@@ -151,6 +153,19 @@ it("keeps zero days and an explicit retention guarantee visible", () => {
 	expect(container.querySelectorAll("dt")).toHaveLength(2);
 	expect(container.textContent).toContain("retentionDays");
 	expect(container.textContent).toContain("yes");
+});
+
+it("keeps scoped policy evidence out of the directory summary", async () => {
+	await act(async () => root.render(<ProviderLocations provider={{ api_provider_id: "example", privacy_evidence: [{
+		scope: "Private endpoint only", verification: "third_party", retention: "zero", summary: false,
+		source: "https://example.org/private", checked_at: "2026-12-01",
+	}] }} />));
+	await act(async () => container.querySelector("button")!.click());
+	const panel = document.querySelector('[role="dialog"]');
+	expect(panel?.textContent).toContain("thirdPartyReported");
+	expect(panel?.textContent).not.toContain("Private endpoint only");
+	expect(panel?.textContent).not.toContain("zeroRetention");
+	expect(panel?.querySelectorAll("a")).toHaveLength(1);
 });
 
 it("displays the applicable deployment beside the evidence source", () => {

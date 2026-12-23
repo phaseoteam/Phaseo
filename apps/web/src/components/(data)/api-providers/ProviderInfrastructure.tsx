@@ -1,4 +1,4 @@
-import { Server } from "lucide-react";
+import { ArrowRight, Server } from "lucide-react";
 import Image from "@/components/image";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -35,7 +35,7 @@ function Flag({ code }: { code: string }) {
 	return <Image src={`/flags/${code.toLowerCase()}.svg`} alt="" width={16} height={12} className="h-3 w-4 object-contain" />;
 }
 
-export function ProviderInfrastructure({ provider, compact = false }: Props & { compact?: boolean }) {
+export function ProviderInfrastructure({ provider, previewHref }: Props & { previewHref?: string }) {
 	const t = useTranslations("Catalogue.providers");
 	const locale = useLocale();
 	const { calendarDate } = useDisplayFormatters();
@@ -55,13 +55,37 @@ export function ProviderInfrastructure({ provider, compact = false }: Props & { 
 		[t("execution"), provider.default_execution_regions?.map(region).join(", ")],
 		[t("residencySource"), provider.default_data_regions?.map(region).join(", ")],
 		[t("retention"), showRetention ? duration : null],
-		[t("zeroRetention"), provider.zero_data_retention == null ? null : t(provider.zero_data_retention ? "yes" : "notGuaranteed")],
+		[t("policyVerification"), previewHref && provider.privacy_evidence?.length ? verificationLabel(provider, t) : null],
+		[t("zeroRetention"), previewHref || provider.zero_data_retention == null ? null : t(provider.zero_data_retention ? "yes" : "notGuaranteed")],
 		[t("trainingSource"), training || provider.privacy_evidence?.length ? t(training ?? "unknown") : null],
 	].filter(([, value]) => Boolean(value));
+	if (previewHref) return (
+		<div className="space-y-2.5 p-3 text-xs">
+			{report && <div>
+				<p className="mb-1 text-muted-foreground">{t("reportedCentres")}</p>
+				<ul className="flex flex-wrap gap-x-3 gap-y-1">
+					{report.countries.map(code => (
+						<li key={code} className="flex items-center gap-1"><Flag code={code} />{region(code)}</li>
+					))}
+				</ul>
+			</div>}
+			{rows.length > 0 && <dl className="space-y-1.5">
+				{rows.map(([label, value]) => (
+					<div key={label} className="flex justify-between gap-3 wrap-anywhere">
+						<dt className="text-muted-foreground">{label}</dt>
+						<dd className="text-right font-medium">{value}</dd>
+					</div>
+				))}
+			</dl>}
+			<a href={previewHref} className="flex items-center justify-between gap-2 border-t pt-2 hover:underline">
+				{t("infrastructure")}<ArrowRight aria-hidden className="size-3.5 shrink-0" />
+			</a>
+		</div>
+	);
 	return (
-		<section id={compact ? undefined : "infrastructure"} className={compact ? "space-y-3 text-sm" : "mt-10 scroll-mt-28 space-y-4 border-t pt-5 text-sm"}>
+		<section id="infrastructure" className="mt-10 scroll-mt-28 space-y-4 border-t pt-5 text-sm">
 			<h2 className="flex items-center gap-2 font-semibold"><Server aria-hidden className="size-4" />{t("infrastructure")}</h2>
-			{rows.length > 0 && <dl className={compact ? "space-y-2" : "grid grid-cols-2 gap-4 lg:grid-cols-3"}>
+			{rows.length > 0 && <dl className="grid grid-cols-2 gap-4 lg:grid-cols-3">
 				{rows.map(([label, value]) => (
 					<div key={label} className="min-w-0 wrap-anywhere">
 						<dt className="text-xs text-muted-foreground">{label}</dt>
@@ -109,7 +133,7 @@ export function ProviderInfrastructure({ provider, compact = false }: Props & { 
 	);
 }
 
-export function ProviderLocations({ provider }: Props) {
+export function ProviderLocations({ provider }: { provider: Profile & { api_provider_id: string } }) {
 	const t = useTranslations("Catalogue.providers");
 	const reported = provider.reported_datacenters?.countries;
 	const regions = provider.default_execution_regions ?? [];
@@ -128,9 +152,9 @@ export function ProviderLocations({ provider }: Props) {
 					</> : <span className="truncate">{!regions.length ? label : regions.map(code => code.toLowerCase() === "global" ? t("regionGlobal") : code.toUpperCase()).join(", ")}</span>}
 				</button>
 			</PopoverTrigger>
-			<PopoverContent aria-label={label} className="w-96 max-w-[calc(100vw-2rem)] p-0">
-				<ScrollArea wrapContent viewportClassName="max-h-[min(70vh,var(--available-height,70vh))] overscroll-contain">
-					<div className="p-4"><ProviderInfrastructure provider={provider} compact /></div>
+			<PopoverContent aria-label={label} className="w-72 max-w-[calc(100vw-2rem)] p-0">
+				<ScrollArea wrapContent viewportClassName="max-h-[min(14rem,var(--available-height,70vh))] overscroll-contain">
+					<ProviderInfrastructure provider={provider} previewHref={`/api-providers/${encodeURIComponent(provider.api_provider_id)}#infrastructure`} />
 				</ScrollArea>
 			</PopoverContent>
 		</Popover>
