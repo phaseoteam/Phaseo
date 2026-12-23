@@ -62,7 +62,7 @@ import {
 	type SeenModelWritePolicy,
 	type StoredSeenModel,
 } from "./seen-model-writes";
-import { documentationProviders } from "./first-party-models";
+import { catalogueProviderId, documentationProviders } from "./first-party-models";
 import { activeRouteProviders, weeklyCoverage, weeklySlot } from "./weekly-coverage";
 import { MODEL_DISCOVERY_PROVIDERS, type ProviderConfig } from "./providers";
 import {
@@ -1425,7 +1425,7 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 			configuredModelCoverageMonitor.providersChecked = apiListings.size;
 			try {
 				const configuredModelIdsByProvider = await loadConfiguredProviderModelIds(
-					Array.from(discoveredModelIdsByProvider.keys())
+					Array.from(discoveredModelIdsByProvider.keys(), catalogueProviderId)
 				);
 				weeklyConfigured = configuredModelIdsByProvider;
 				const providerChanges = summarizeMissingConfiguredProviderModels({

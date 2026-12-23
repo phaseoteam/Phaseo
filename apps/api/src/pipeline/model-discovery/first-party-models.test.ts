@@ -7,6 +7,27 @@ vi.mock("@/runtime/env", () => ({ getBindings: () => ({ ANTHROPIC_TEAM_API_KEY: 
 afterEach(() => { vi.unstubAllGlobals(); });
 
 it.each([
+	["baidu-docs", ["<tr>\n<td>ERNIE 5.1</td>\n<td>ernie-5.1</td>"], ["ernie-5.1"]],
+	["longcat-docs", ["<tr><td>LongCat-2.5</td>"], ["LongCat-2.5"]],
+	["darkbloom-docs", ["| EigenLabs/model | $0.01 |"], ["EigenLabs/model"]],
+	["kt-docs", ["[Model](https://tokenfactory.kt.com/models/a/b): ID \x60a/b\x60"], ["a/b"]],
+	["mosi-docs", ["https://www.moss-ai.com/models/moss-live "], ["moss-live"]],
+	["pearl-research-docs", ['aria-label="Copy Qwen/Qwen4"'], ["Qwen/Qwen4"]],
+	["anthropic-docs", ["| Claude API ID | \x60claude-a\x60 | \x60claude-b\x60 |\n| Alias | \x60claude-other\x60 |"], ["claude-a", "claude-b"]],
+	["meta-docs", ["| **Model IDs** | \x60muse-a\x60 | \x60muse-b\x60 |\nExample \x60other\x60"], ["muse-a", "muse-b"]],
+	["lg-docs", ['<section id="main-intro"><section id="k-exaone">'], ["k-exaone"]],
+	["hyperbolic-docs", ['<p class="hosted-model__id">glm-5.3</p>'], ["glm-5.3"]],
+	["reka-docs", ["| \x60glm5.3\x60 | 262k |\n| \x60pricing\x60 | US dollars |"], ["glm5.3"]],
+	["river-docs", ["| \x60Qwen/Qwen4\x60 | 262,144 tokens |"], ["Qwen/Qwen4"]],
+	["stepfun-docs", ["https://platform.stepfun.ai/docs/en/guides/models/step-5.md"], ["step-5"]],
+	["perplexity-docs", ["> | \x60perplexity/sonar\x60 | 0.25 |\n> | \x60other/model\x60 | 0.3 |"], ["perplexity/sonar"]],
+	["canopy-wave-docs", ["<loc>https://canopywave.com/models/glm-53</loc>"], ["glm-53"]],
+	["crusoe-docs", ["| [google/gemma](https://example.org) |"], ["google/gemma"]],
+	["infermatic-docs", ['<h3 class="mx-name">Qwen 3.8 Max</h3>'], ["Qwen 3.8 Max"]],
+	["modal-docs", ["[Model](/library/zai/glm-5-4)"], ["zai/glm-5-4"]],
+	["sail-research-docs", ["\x60Qwen/Qwen4\x60 (Copy Qwen/Qwen4)"], ["Qwen/Qwen4"]],
+	["scaleway-docs", ["| [whisper-large-v3](#whisper-large-v3) |"], ["whisper-large-v3"]],
+	["tensorix-docs", ["| \x60cloudflare/clef\x60 | Text |"], ["cloudflare/clef"]],
 	["sourceful", ["<loc>https://www.riverflow.ai/models/riverflow-2.6-pro</loc><loc>https://www.riverflow.ai/models/other</loc>"], ["riverflow-2.6-pro"]],
 	["ltx", ["[LTX](https://docs.ltx.io/models/ltx-2-5.md)"], ["ltx-2-5"]],
 	["inworld", ["\x60inworld-tts-2\x60 \x60inworld-tts-2\x60", "\x60inworld/inworld-stt-1\x60"], ["inworld-tts-2", "inworld/inworld-stt-1"]],
@@ -18,6 +39,16 @@ it.each([
 	let index = 0;
 	vi.stubGlobal("fetch", vi.fn(async () => new Response(pages[index++])));
 	expect(await fetchDocumentationIds(provider, new AbortController().signal)).toEqual(expected);
+});
+
+it("keeps a failing API visible and compares public IDs against the parent catalogue", () => {
+	const row = { providerName: "Meta", modelCount: null, durationMs: null, reason: null };
+	const text = weeklyCoverage([{ ...row, providerId: "meta", status: "error" },
+		{ ...row, providerId: "meta-docs", status: "ok" }], new Map([["meta-docs", ["muse-a"]]]),
+		new Map([["meta", new Set(["muse-a"])]]), new Set(["meta"]));
+	expect(text).toContain("error (1): meta");
+	expect(text).toContain("Independent public feeds: meta");
+	expect(text).toContain("0 across 0 providers");
 });
 
 it("rejects partial documentation snapshots", async () => {
