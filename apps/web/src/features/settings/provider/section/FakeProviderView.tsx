@@ -4,25 +4,29 @@ import { useLocale, useTranslations } from "@/i18n/react";
 import { useBlocker } from "@tanstack/react-router";
 import { ProviderProfile } from "./ProviderProfile";
 import { Link, useRouter } from "@/i18n/navigation";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import ProviderCatalogManager from "@/components/(gateway)/settings/account/ProviderCatalogManager";
 import { createDemo, DemoContext, demoReport, demoTransition, type DemoAction } from "./fakeProvider";
 import { demoSlug } from "./providerDraft";
 import { HubDashboard, Picker } from "./ProviderHub";
+import { FakeProviderRequest } from "./FakeProviderRequest";
 import { Opportunities } from "./Opportunities";
 
 const demoHub = "/settings/provider/hub?demo=fake";
 
-export function FakeProvider({ section, add }: { section: string; add?: string | null }) {
+export function FakeProvider({ section, add, initialModel }: { section: string; initialModel?: string | null; add?: string | null }) {
 	const router = useRouter();
-	const [state, setState] = useState(() => createDemo());
+	const [state, setState] = useState(() => createDemo(Date.now(), initialModel));
 	const current = useRef(state);
-	const [selection, select] = useState("");
+	const [selection, select] = useState(initialModel ?? "");
 	const [service, setService] = useState("standard");
 	const integrations = section === "integrations";
 	const editing = section === "models";
+	const [reset, setReset] = useState(0);
 	const [dirty, setDirty] = useState(false);
 	const t = useTranslations("SettingsUI.providerDashboard.hub");
+	const test = useTranslations("SettingsUI.providerDashboard.hub.requestTest");
 	const c = useTranslations("SettingsUI.providerCatalogCopy");
 	const locale = useLocale();
 	function apply(action: DemoAction) {
@@ -67,6 +71,7 @@ export function FakeProvider({ section, add }: { section: string; add?: string |
 									variant="ghost"
 									onClick={() => {
 										apply({ kind: "reset" });
+										setReset(n => n + 1);
 										if (section !== "hub") router.push(demoHub);
 										select("");
 										setService("standard");
@@ -120,14 +125,39 @@ export function FakeProvider({ section, add }: { section: string; add?: string |
 					<>
 						{model && tier && report && (
 							<>
-								<Picker
-									label={t("model")}
-									options={models.map((m) => ({ id: m.id }))}
-									value={model.id}
-									onChange={(id) => {
+								<div className="flex flex-wrap items-end gap-3">
+									<Picker
+										label={t("model")}
+										options={models.map((m) => ({ id: m.id }))}
+										value={model.id}
+										onChange={(id) => {
+											select(id);
+											setService("standard");
+										}}
+									/>
+									<form className="flex flex-1 items-end gap-2" onSubmit={(e) => {
+										e.preventDefault();
+										const id = String(new FormData(e.currentTarget).get("model") ?? "").trim();
+										if (!id || id === "__proto__") return;
+										apply({ kind: "simulate", model: id });
 										select(id);
 										setService("standard");
-									}}
+										e.currentTarget.reset();
+									}}>
+										<label className="flex min-w-40 flex-1 flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+											{test("model")}
+											<Input name="model" placeholder="lab/model" maxLength={500} required />
+										</label>
+										<Button variant="outline" type="submit">{test("useModel")}</Button>
+									</form>
+								</div>
+								<FakeProviderRequest
+									key={JSON.stringify([model.id, tier.tier, state.incident, reset])}
+									model={model.id}
+									upstream={model.service_tiers?.find(row => row.service_tier === tier.tier)?.provider_model_slug ?? model.provider_model_slug}
+									tier={tier}
+									incident={state.incident}
+									experiment={tier.tier === "standard" ? report.experiment : undefined}
 								/>
 								<HubDashboard
 									key={[model.id, tier.tier, state.revision].join(":")}

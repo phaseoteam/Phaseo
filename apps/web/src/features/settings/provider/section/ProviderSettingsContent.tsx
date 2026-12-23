@@ -28,7 +28,7 @@ function ProviderSettingsView({ section, data }: { section: string; data: Settin
 	const td = useTranslations("SettingsUI.providerDashboard");
 	const locale = useLocale();
 	if (!data.signedIn) return redirect({ href: "/sign-in", locale });
-	if (demo === "fake") return data.isAdmin ? <FakeProvider section={section} add={initial.add} /> : <p role="alert">{td("hub.access")}</p>;
+	if (demo === "fake") return data.isAdmin ? <FakeProvider section={section} initialModel={initial.model} add={initial.add} /> : <p role="alert">{td("hub.access")}</p>;
 	if (!data.catalogProviders.length && !data.isAdmin) redirect({ href: "/settings/account/providers", locale });
 	if (section === "hub") return <ProviderHub data={data} />;
 	const title = section === "models" ? t("internalMainCopy.yourModels") : section === "review" ? td("profile") : t("internalMainCopy.integrations");

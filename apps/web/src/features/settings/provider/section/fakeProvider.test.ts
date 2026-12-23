@@ -66,3 +66,12 @@ it("validates new namespaces, duplicates and preserves v1.2 tier policy", () => 
 	});
 	expect(catalogDocument([copy], "1.2").schema_version).toBe("1.2");
 });
+
+it("stages a session-only offer for any model without duplicating the demo catalogue", () => {
+	const id = "lab/model+variant:fast";
+	const initial = createDemo(Date.now(), id);
+	const again = demoTransition(initial, { kind: "simulate", model: id });
+	expect(again.catalog.models.filter(row => row.id === id)).toHaveLength(1);
+	expect(again.catalog.model_states[id].route_projection_status).toBe("enabled");
+	expect(demoTransition(again, { kind: "reset" }).catalog.models.some(row => row.id === id)).toBe(false);
+});

@@ -24,7 +24,7 @@ export const fakeModels = [
 	{ id: "lab/ember", name: "Ember", context: 131072, output: 16384, tokens: 21000000 },
 ];
 
-export function createDemo(now = Date.now()): DemoState {
+export function createDemo(now = Date.now(), initialModel?: string | null): DemoState {
 	const version = new Date(now).toISOString();
 	const models = fakeModels.slice(0, 2).map(({ id, name }, index) => {
 		const model = modelOffer(id, name.toLowerCase(), { input: index ? 1 : 2, output: 4, cache: 0.25 });
@@ -78,7 +78,8 @@ export function createDemo(now = Date.now()): DemoState {
 			last_polled_at: null,
 		},
 	};
-	return { catalog, now, revision: 0, incident: false, experiments: {}, schedules: [], webhooks: 0 };
+	const state = { catalog, now, revision: 0, incident: false, experiments: {}, schedules: [], webhooks: 0 };
+	return initialModel ? demoTransition(state, { kind: "simulate", model: initialModel }) : state;
 }
 
 function experiment(control: string, pct = 0, started: number | null = null, incident = false): ExperimentReport {
@@ -189,12 +190,13 @@ export function demoReport(state: DemoState, model: Model): HubReport {
 		tiers,
 		publication: { remote: false, version: state.catalog.source.catalog_version },
 		experiment: tiers.some((t) => t.active && t.tier === "standard")
-			? (state.experiments[model.id] ?? experiment(model.provider_model_slug))
+			? (Object.hasOwn(state.experiments, model.id) ? state.experiments[model.id] : experiment(model.provider_model_slug))
 			: undefined,
 	};
 }
 
 export type DemoAction =
+	| { kind: "simulate"; model: string }
 	| { kind: "catalog"; models: Model[] }
 	| { kind: "limits"; limits: ProviderRateLimit[] }
 	| { kind: "publish"; change: PriceEdit }
@@ -205,6 +207,8 @@ export type DemoAction =
 
 export function demoTransition(prev: DemoState, action: DemoAction): DemoState {
 	if (action.kind === "reset") return createDemo();
+	if (action.kind === "simulate" && (!action.model.trim() || action.model.length > 500 || action.model === "__proto__"
+		|| prev.catalog.models.some(m => m.id === action.model))) return prev;
 	const next = structuredClone(prev);
 	const catalog = next.catalog;
 	const revision = String(++next.revision);
@@ -225,6 +229,14 @@ export function demoTransition(prev: DemoState, action: DemoAction): DemoState {
 		return true;
 	}
 	switch (action.kind) {
+		case "simulate": {
+			const extra = modelOffer(action.model, "simulation", { input: 2, output: 4, cache: 0.25 });
+			extra.availability = "ready";
+			catalog.models.push(extra);
+			catalog.catalog.data = catalog.models;
+			catalog.source.catalog_version = version;
+			break;
+		}
 		case "sync":
 			if (next.incident) throw Error("offline");
 			catalog.source.last_success_at = new Date(next.now).toISOString();
@@ -260,7 +272,7 @@ export function demoTransition(prev: DemoState, action: DemoAction): DemoState {
 		case "experiment": {
 			const edit = action.edit;
 			const model = catalog.models.find((row) => row.id === edit.model)!;
-			const run = next.experiments[edit.model] ?? experiment(model.provider_model_slug);
+			const run = Object.hasOwn(next.experiments, edit.model) ? next.experiments[edit.model] : experiment(model.provider_model_slug);
 			if (
 				(edit.action === "start" && ["running", "promoted"].includes(run.status)) ||
 				run.revision !== edit.revision ||

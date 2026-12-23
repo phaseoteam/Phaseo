@@ -87,6 +87,7 @@ async function render(admin: boolean) {
 							identity,
 							strings,
 							internalMainCopy,
+							searchableSelectCopy: messages.searchableSelectCopy,
 						},
 					}}
 				>
@@ -141,7 +142,7 @@ it("allows an admin with no provider to test the hub, pricing, incidents, experi
 	expect((container.querySelector("#pricing-simulator input") as HTMLInputElement).value).toBe("1.6");
 	await click("-20%");
 	await click("Review price change");
-	await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+	await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]:not([aria-hidden="true"])')!.click());
 	await click("+ 1 h → + 2 h");
 	await click("Schedule pricing");
 	await click("+ 1 h");

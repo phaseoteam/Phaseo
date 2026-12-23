@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
+import { readLimitedText } from "@/http/readLimitedText";
 import { requireUser } from "@/auth/requireUser";
 import { getDataClient } from "@/data/supabase";
 import { validateCompatibility, type CompatibilityTarget } from "@/compatibility/validators";
@@ -56,6 +57,40 @@ internalRouter.route("/", internalRealtimeBillingRouter);
 internalRouter.route("/", internalKeyIncidentsRouter);
 internalRouter.route("/", internalWorkspaceRestrictionsRouter);
 internalRouter.route("/", internalSlackAgentRouter);
+
+// Use the operator-configured gateway only. No catalogue, credentials, routing
+// preferences, user headers or redirects may choose a simulation destination.
+internalRouter.post("/fake-provider/chat/completions", async (c) => {
+	const request = c.req.raw;
+	if (isCrossSiteBrowserRequest(request) || !await getAdminUser(request, c.env)) {
+		return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	}
+	const origin = c.env.GATEWAY_API_ORIGIN?.trim();
+	const token = c.env.GATEWAY_INTERNAL_TEST_TOKEN?.trim();
+	if (!origin || !token || token.length < 32) return c.json({ error: "simulation_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
+	const body = await readLimitedText(request, 32768).catch(() => null);
+	if (body == null) return c.json({ error: "payload_too_large" }, 413, PRIVATE_NO_STORE_HEADERS);
+	try {
+		const upstream = await fetch(new URL("/internal/fake-provider/chat/completions", origin), {
+			method: "POST",
+			redirect: "manual",
+			headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+			body,
+			signal: request.signal,
+		});
+		if (upstream.status >= 300 && upstream.status < 400) {
+			return c.json({ error: "simulation_unavailable" }, 502, PRIVATE_NO_STORE_HEADERS);
+		}
+		const headers = new Headers(PRIVATE_NO_STORE_HEADERS);
+		for (const name of ["content-type", "retry-after"]) {
+			const value = upstream.headers.get(name);
+			if (value) headers.set(name, value);
+		}
+		return new Response(upstream.body, { status: upstream.status, headers });
+	} catch {
+		return c.json({ error: "simulation_unavailable" }, 502, PRIVATE_NO_STORE_HEADERS);
+	}
+});
 
 internalRouter.get("/cache", async (c) => {
 	if (isCrossSiteBrowserRequest(c.req.raw)) {
