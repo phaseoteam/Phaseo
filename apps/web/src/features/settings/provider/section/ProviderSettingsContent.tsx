@@ -1,4 +1,4 @@
-import { parseAsString, useQueryState, useQueryStates } from "nuqs";
+import { useLocation } from "@tanstack/react-router";
 import { ProviderApproval, ProviderProfile } from "./ProviderProfile";
 import { FakeProvider } from "./FakeProviderView";
 import { Link, redirect } from "@/i18n/navigation";
@@ -15,8 +15,16 @@ export default function ProviderSettingsContent({ section }: { section: string }
 
 function ProviderSettingsView({ section, data }: { section: string; data: SettingsProviderOnboardingInitialData }) {
 	const t = useTranslations("SettingsUI");
-	const [initial] = useQueryStates({ provider: parseAsString, model: parseAsString, tier: parseAsString, add: parseAsString });
-	const [demo] = useQueryState("demo", parseAsString);
+	// The editor consumes its initial selection on mount. Read it from the
+	// route being rendered, even on a client-side transition from the Hub.
+	const search = new URLSearchParams(useLocation({ select: (location) => location.searchStr }));
+	const initial = {
+		provider: search.get("provider"),
+		model: search.get("model"),
+		tier: search.get("tier"),
+		add: search.get("add"),
+	};
+	const demo = search.get("demo");
 	const td = useTranslations("SettingsUI.providerDashboard");
 	const locale = useLocale();
 	if (!data.signedIn) return redirect({ href: "/sign-in", locale });

@@ -7,7 +7,8 @@ import { AppIntlProvider } from "@/i18n/react";
 import messages from "../../../../../messages/en-GB/settings-ui.json";
 import ProviderSettingsContent from "@/features/settings/provider/section/ProviderSettingsContent";
 
-const { live, account, push } = vi.hoisted(() => ({
+const { live, account, push, locationSearch } = vi.hoisted(() => ({
+	locationSearch: vi.fn<() => string>(),
 	push: vi.fn<(href: string) => void>(),
 	live: vi.fn(() => {
 		throw Error("live action");
@@ -35,6 +36,7 @@ vi.mock("@/i18n/navigation", () => ({ Link: "a", redirect: live, useRouter: () =
 vi.mock("@tanstack/react-router", async (original) => ({
 	...(await original<typeof import("@tanstack/react-router")>()),
 	useBlocker: vi.fn(),
+	useLocation: locationSearch,
 }));
 vi.mock("@/components/ui/dialog", () => ({
 	Dialog: ({ open, children }: any) => (open ? children : null),
@@ -58,6 +60,7 @@ function DemoRoute() {
 	push.mockImplementation((href) => {
 		const url = new URL(href, "https://example.invalid");
 		expect(url.searchParams.get("demo")).toBe("fake");
+		locationSearch.mockReturnValue(url.search);
 		setSection(url.pathname.split("/").at(-1)!);
 	});
 	return <ProviderSettingsContent section={section} />;
@@ -65,6 +68,7 @@ function DemoRoute() {
 
 async function render(admin: boolean) {
 	account.isAdmin = admin;
+	locationSearch.mockReturnValue("?demo=fake");
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	const container = document.createElement("div");
 	document.body.appendChild(container);
@@ -106,6 +110,17 @@ afterEach(() => {
 it("denies a forged demo URL for a non-admin", async () => {
 	const { container, root } = await render(false);
 	expect(container.textContent).toBe(providerDashboard.hub.access);
+	act(() => root.unmount());
+});
+it("opens the selected model from the Hub and skips the add dialog for a saved model", async () => {
+	const { container, click, root } = await render(true);
+	await click(providerCatalogCopy.addModel);
+	expect(push).toHaveBeenLastCalledWith("/settings/provider/models?demo=fake&add=lab%2Fprism");
+	const modelInput = () => container.querySelector<HTMLInputElement>('input[placeholder="fake-provider/model"]');
+	expect(modelInput()?.value).toBe("lab/prism");
+	await act(async () => push("/settings/provider/hub?demo=fake"));
+	await act(async () => push("/settings/provider/models?demo=fake&add=lab%2Fatlas"));
+	expect(modelInput()).toBeNull();
 	act(() => root.unmount());
 });
 it("allows an admin with no provider to test the hub, pricing, incidents, experiments and catalogue offline", async () => {

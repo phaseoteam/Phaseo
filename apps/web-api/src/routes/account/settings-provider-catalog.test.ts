@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { DeploymentExperiment } from "../../../../api/src/core/provider-experiments";
+import * as shared from "@/models/shared-model-queries";
 import * as sync from "./provider-catalog-sync";
 import app from "@/index";
 import { normalizeProviderCatalog } from "./provider-catalog";
@@ -235,6 +236,8 @@ describe("provider catalog management API", () => {
 			}
 			return fallback(input, init);
 		});
+		// Simulate a stale public cache for the duration of the publication.
+		const cached = vi.spyOn(shared, "sharedModelPricingRows").mockResolvedValue([]);
 		const synced = vi.spyOn(sync, "syncProviderCatalog").mockResolvedValue({ status: "applied" });
 		const path = "https://phaseo.app/api/account/settings/provider-onboarding/catalog/synthetic/hub";
 		const headers = { authorization: "Bearer session-token" };
@@ -260,6 +263,7 @@ describe("provider catalog management API", () => {
 			expect(synced).toHaveBeenCalledTimes(1);
 			expect(await report()).toMatchObject({ experiment: { status: "repriced" }, tiers: [{ rates: after }] });
 		} finally {
+			cached.mockRestore();
 			synced.mockRestore();
 			db.close();
 		}

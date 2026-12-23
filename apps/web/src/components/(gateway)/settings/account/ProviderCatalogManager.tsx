@@ -106,6 +106,7 @@ export default function ProviderCatalogManager({ providers, onDirtyChange, initi
 	const availableProviders = providers.filter((provider) => provider.status === "active" || provider.status === "pending");
 	const manageableProviders = availableProviders.filter((provider) => provider.canManageCatalog !== false);
 	const [providerSlug, setProviderSlug] = React.useState(manageableProviders.find(p => p.provider_slug === initial?.provider)?.provider_slug ?? manageableProviders[0]?.provider_slug ?? "");
+	const [adding, setAdding] = React.useState<string | null>(null);
 	const [models, setModels] = React.useState<EditableModel[]>([]);
 	const [selectedIndex, setSelectedIndex] = React.useState(0);
 	const [activeTier, setActiveTier] = React.useState("standard");
@@ -154,6 +155,9 @@ export default function ProviderCatalogManager({ providers, onDirtyChange, initi
 			setValidationIssues([]);
 			setModels(result.models ?? []);
 			const focus = requested.current;
+			if (focus?.add && (focus.provider === slug || demo) && !result.models.some(model => model.id === focus.add)) {
+				setAdding(focus.add);
+			}
 			const index = result.models.findIndex(model => model.id === focus?.model);
 			setSelectedIndex(current => index >= 0 ? index : Math.min(current, Math.max(result.models.length - 1, 0)));
 			if (index >= 0) setActiveTier(focus?.tier ?? "standard");
@@ -222,7 +226,6 @@ export default function ProviderCatalogManager({ providers, onDirtyChange, initi
 		editModel({ pricing: selected.pricing.filter((_, index) => index !== priceIndex) });
 	}
 
-	const [adding, setAdding] = React.useState<string | null>(initial?.add && (initial.provider === providerSlug || demo) ? initial.add : null);
 	function addModel(model: EditableModel) {
 		setModels(current => [...current,model]);
 		setSelectedIndex(models.length);

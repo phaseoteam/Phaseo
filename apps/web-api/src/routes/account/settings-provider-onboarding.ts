@@ -475,7 +475,7 @@ accountSettingsProviderOnboardingRouter.get("/provider-onboarding", async (c) =>
 				workspace_id: "",
 				role: isAdmin ? "admin" : String((provider as any).role ?? "member"),
 				status: "active" as const,
-				verified_at: null,
+				verified_at: currentLink?.verified_at ?? null,
 			};
 		}),
 		submissions: submissionsWithReview,
