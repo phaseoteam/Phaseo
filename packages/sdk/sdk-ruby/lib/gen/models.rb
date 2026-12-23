@@ -152,6 +152,8 @@ module Phaseo
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] id
     #   @return [String, nil]
+    # @!attribute [rw] input_transformations
+    #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] model
     #   @return [String, nil]
     # @!attribute [rw] role
@@ -166,7 +168,7 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] usage
     #   @return [Hash{String => Object}, nil]
-    AnthropicMessagesResponse = Struct.new(:content, :context_management, :id, :model, :role, :stop_details, :stop_reason, :stop_sequence, :type, :usage, keyword_init: true)
+    AnthropicMessagesResponse = Struct.new(:content, :context_management, :id, :input_transformations, :model, :role, :stop_details, :stop_reason, :stop_sequence, :type, :usage, keyword_init: true)
     # @!attribute [rw] content
     #   @return [String, Array<Hash{String => Object}>]
     # @!attribute [rw] output_config

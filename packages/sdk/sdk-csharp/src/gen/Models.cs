@@ -254,6 +254,9 @@ public sealed class AnthropicMessagesResponse
 	[JsonPropertyName("id")]
 	public string? Id { get; set; }
 
+	[JsonPropertyName("input_transformations")]
+	public List<Dictionary<string, object>>? InputTransformations { get; set; }
+
 	[JsonPropertyName("model")]
 	public string? Model { get; set; }
 

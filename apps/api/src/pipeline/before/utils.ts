@@ -51,7 +51,7 @@ export function buildProviderCandidatesWithDiagnostics(
             });
             continue;
         }
-        const effectiveDataPolicy = resolveEffectiveDataPolicy({ endpoint, provider });
+        const effectiveDataPolicy = resolveEffectiveDataPolicy({ endpoint, provider, model: ctx.resolvedModel ?? provider.apiModelId ?? provider.providerModelSlug });
         candidates.push({
             providerId: provider.providerId,
 			credentialMode: provider.credentialMode ?? "managed_and_byok",

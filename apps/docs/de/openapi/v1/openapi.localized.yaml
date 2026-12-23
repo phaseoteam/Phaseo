@@ -13574,6 +13574,16 @@ components:
                 - summarized
                 - omitted
                 - titles
+            block_binding:
+              type: object
+              required:
+                - prefix_mismatch_behavior
+              properties:
+                prefix_mismatch_behavior:
+                  type: string
+                  enum:
+                    - error
+                    - drop_block
             budget_tokens:
               type: integer
               minimum: 1024
@@ -13603,6 +13613,21 @@ components:
                 - high
                 - xhigh
                 - max
+            task_budget:
+              type: object
+              required:
+                - type
+                - total
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - tokens
+                total:
+                  type: integer
+                  minimum: 20000
+                remaining:
+                  type: integer
             format:
               type: object
               nullable: true
@@ -13757,6 +13782,17 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AnthropicContentBlock'
+        input_transformations:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+              path:
+                type: string
+              reason:
+                type: string
         stop_details:
           type: object
           additionalProperties: true

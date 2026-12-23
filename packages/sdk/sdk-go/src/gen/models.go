@@ -97,6 +97,7 @@ type AnthropicMessagesResponse struct {
 	Content *[]map[string]interface{} `json:"content,omitempty"`
 	ContextManagement *map[string]interface{} `json:"context_management,omitempty"`
 	Id *string `json:"id,omitempty"`
+	InputTransformations *[]map[string]interface{} `json:"input_transformations,omitempty"`
 	Model *string `json:"model,omitempty"`
 	Role *string `json:"role,omitempty"`
 	StopDetails *map[string]interface{} `json:"stop_details,omitempty"`

@@ -105,6 +105,7 @@ function providerRetentionMode(
 export function resolveEffectiveDataPolicy(args: {
     endpoint: string;
 	provider: DataPolicyProvider;
+    model?: string | null;
 }): EffectiveDataPolicy {
     const provider = args.provider;
     const inherited: EffectiveDataPolicy = {
@@ -119,6 +120,22 @@ export function resolveEffectiveDataPolicy(args: {
     };
     const explicit = parseCapabilityOverride(provider.capabilityParams);
     const fallback = STATEFUL_CAPABILITY_DEFAULTS[args.endpoint];
+    // Opus 5.6 is a Covered Model. Provider-wide ZDR cannot establish account
+    // eligibility. Only a current capability guarantee for this route can do so.
+    const covered = /(?:^|[/.])claude-opus-5[.-]6(?:$|[-:@])/i.test(args.model ?? "");
+    if (covered && !fallback && !(explicit?.zdrEligibility === "eligible" && explicit.confidence === "confirmed" &&
+        provider.capabilityParams?.data_policy?.catalogManaged === true)) {
+        return {
+            ...inherited,
+            tier: inherited.tier === "trains" || explicit?.tier === "trains" ? "trains" : "logs",
+            confidence: "confirmed", zdrEligibility: "ineligible",
+            retentionMode: explicit?.retentionMode === "until_deleted" ? "until_deleted" : "fixed",
+            retentionDays: explicit?.retentionMode === "until_deleted" ? null : Math.max(30, explicit?.retentionDays ?? 0),
+            source: "capability_default",
+            reason: "Opus 5.6 requires 30-day retention unless the organization has verified eligibility.",
+            evidenceUrl: "https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#data-retention",
+        };
+    }
     const override = explicit ?? fallback;
     if (!override) return inherited;
 

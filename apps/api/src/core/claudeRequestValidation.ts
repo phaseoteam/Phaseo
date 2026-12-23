@@ -41,10 +41,20 @@ export function claudeRequestIssues(ir: IRChatRequest, model: string, providerId
 	}
 	if (modern) {
 		const direct = providerId === "anthropic" || providerId === "anthropic-us";
-		if (!direct && ir.anthropicThinkingDisplay === "titles") add("thinking", "thinking titles require the direct Claude API.");
-		if (!direct && ir.messages.some(m => m.role === "system" && m.content.some(part => part.type === "provider_block" &&
-			(part.block.type === "tool_addition" || part.block.type === "tool_removal")))) {
-			add("messages", "inline tool changes require the direct Claude API.");
+		const nativeControls = direct || providerId === "anthropic-aws" || providerId === "anthropic-aws-us" ||
+			providerId === "google-vertex" || providerId === "google-vertex-eu" || providerId === "google-vertex-us" || providerId === "azure";
+		if (ir.anthropicTaskBudget && (!nativeControls || (providerId === "azure" && model.toLowerCase().includes("opus")))) {
+			add("output_config", "task budgets require a supported Claude Messages provider.");
+		}
+		const nativeMessages = nativeControls || providerId === "amazon-bedrock";
+		if (!nativeMessages && (ir.anthropicBlockBinding || ir.anthropicThinkingDisplay === "titles")) {
+			add("thinking", "thinking binding controls and titles require a native Claude Messages provider.");
+		}
+		const inlineDefinitions = direct || providerId === "anthropic-aws" || providerId === "anthropic-aws-us" || providerId === "azure";
+		if (!inlineDefinitions && ir.messages.some(m => m.role === "system" && m.content.some(part => part.type === "provider_block" &&
+			(part.block.type === "tool_addition" || part.block.type === "tool_removal") &&
+			(!nativeMessages || part.block.tool?.type !== "tool_reference")))) {
+			add("messages", "this provider cannot apply the requested inline tool change.");
 		}
 		if (ir.anthropicMcpServers && !direct) {
 			add("mcp_servers", "MCP servers require the direct Claude API.");

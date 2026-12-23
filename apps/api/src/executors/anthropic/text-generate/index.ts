@@ -15,6 +15,7 @@ import { routeOutputTokenLimit } from "@core/route-token-limits";
 import { getBindings } from "@/runtime/env";
 import { anthropicUserProfileApplies, anthropicUserProfileHeaders } from "@core/anthropic-user-profiles";
 import { resolveProviderKey } from "@providers/keys";
+import { claudeControlBetas } from "@core/claudeModelCapabilities";
 import { azureAnthropicHeaders, azureAnthropicUrl, resolveAzureConfig, resolveAzureCredential } from "@providers/azure/config";
 import { upstreamTestHeaders } from "@providers/shared/testing";
 import { normalizeTextUsageForPricing } from "@executors/_shared/usage/text";
@@ -270,9 +271,7 @@ export async function executeAnthropic(args: ExecutorExecuteArgs): Promise<Execu
 			? JSON.stringify(requestBody, (key, value) => key === "authorization_token" ? "[REDACTED]" : value)
 			: requestPayloadJson) : undefined;
 	const anthropicBetas = [
-		requestPayload.thinking?.display === "titles" ? "thinking-display-titles-2026-12-01" : null,
-		requestPayload.messages.some((m: any) => m.role === "system" && Array.isArray(m.content) &&
-			m.content.some((b: any) => b.type === "tool_addition" || b.type === "tool_removal")) ? "inline-tools-2026-09-15" : null,
+		...claudeControlBetas(requestPayload),
 		requestPayload.mcp_servers ? "mcp-client-2026-11-21" : null,
 		requestBody.speed === "fast" ? ANTHROPIC_FAST_MODE_BETA : null,
 		usesAnthropicNativeWebFetch(requestBody) ? "web-fetch-2026-02-09" : null,
@@ -536,6 +535,7 @@ export async function bufferAnthropicStreamToMessage(res: Response, upstreamStar
 				message.type = started.type ?? "message";
 				message.role = started.role ?? "assistant";
 				message.model = started.model ?? message.model;
+				if (Array.isArray(started.input_transformations)) message.input_transformations = started.input_transformations;
 				if (isPlainObject(started.stop_details)) message.stop_details = started.stop_details;
 				message.stop_reason = started.stop_reason ?? message.stop_reason;
 				message.stop_sequence = started.stop_sequence ?? message.stop_sequence;
@@ -593,6 +593,7 @@ export async function bufferAnthropicStreamToMessage(res: Response, upstreamStar
 				if (typeof delta?.stop_reason === "string" || delta?.stop_reason === null) {
 					message.stop_reason = delta.stop_reason;
 				}
+				if (Array.isArray(delta?.input_transformations)) message.input_transformations = delta.input_transformations;
 				if (isPlainObject(delta?.stop_details)) message.stop_details = delta.stop_details;
 				if (typeof delta?.stop_sequence === "string" || delta?.stop_sequence === null) {
 					message.stop_sequence = delta.stop_sequence;
@@ -980,6 +981,12 @@ export function irToAnthropicMessages(
 	if (structuredOutputInstruction) {
 		system = appendAnthropicSystemText(system, structuredOutputInstruction);
 		request.system = system;
+	}
+	if (ir.anthropicTaskBudget) {
+		request.output_config = { ...request.output_config, task_budget: ir.anthropicTaskBudget };
+	}
+	if (ir.anthropicBlockBinding) {
+		request.thinking = { ...request.thinking, type: "adaptive", block_binding: ir.anthropicBlockBinding };
 	}
 	enforceManualThinkingTurnStructure(request);
 	applyAnthropicCacheControlDefaults(request, ir.anthropicCacheControl);
@@ -1506,6 +1513,7 @@ export function anthropicMessagesToIR(
 			}
 			: undefined,
 		serviceTier,
+		...(Array.isArray(json.input_transformations) ? { anthropicInputTransformations: json.input_transformations } : {}),
 		...(isPlainObject(json.stop_details) ? { anthropicStopDetails: json.stop_details } : {}),
 		...(contextManagement ? { anthropicContextManagement: contextManagement } : {}),
 	};

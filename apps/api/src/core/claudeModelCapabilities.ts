@@ -1,6 +1,18 @@
 import { normalizeProviderId } from "@/lib/config/providerAliases";
 import { reasoningModelKey } from "@core/reasoning-state";
 
+export function claudeControlBetas(request: Record<string, any>, referencesOnly = false): string[] {
+	const betas: string[] = [];
+	if (request.thinking?.display === "titles") betas.push("thinking-display-titles-2026-12-01");
+	if (Array.isArray(request.messages) && request.messages.some((m: any) => m?.role === "system" && Array.isArray(m.content) &&
+		m.content.some((b: any) => b?.type === "tool_addition" || b?.type === "tool_removal"))) {
+		betas.push(referencesOnly ? "mid-conversation-tool-changes-2026-07-01" : "inline-tools-2026-09-15");
+	}
+	if (request.thinking?.block_binding) betas.push("thinking-binding-controls-2026-08-01");
+	if (request.output_config?.task_budget) betas.push("task-budgets-2026-03-13");
+	return betas;
+}
+
 export function normalizeClaudeModelId(model: string | null | undefined): string {
 	return typeof model === "string" ? model.trim().toLowerCase() : "";
 }

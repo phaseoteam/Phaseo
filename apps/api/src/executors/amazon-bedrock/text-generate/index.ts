@@ -6,7 +6,7 @@
 // Chat/Responses, then protocol shaping is handled by the pipeline.
 
 import type { IRChatRequest } from "@core/ir";
-import { ANTHROPIC_PER_MESSAGE_EFFORT_BETA, isClaudeOpus55, normalizeClaudeModelId } from "@core/claudeModelCapabilities";
+import { claudeControlBetas, isClaude56, ANTHROPIC_PER_MESSAGE_EFFORT_BETA, isClaudeOpus55, normalizeClaudeModelId } from "@core/claudeModelCapabilities";
 import { assertClaudeRequestSupported } from "@core/claudeRequestValidation";
 import type { ExecutorExecuteArgs, ExecutorResult, Bill } from "@executors/types";
 import { fetchUpstream } from "@executors/_shared/timing/upstream";
@@ -18,6 +18,7 @@ import { irToAnthropicMessages, anthropicMessagesToIR, anthropicEffortRecordForC
 import {
 	ANTHROPIC_CACHE_USAGE_SEMANTICS,
 	createAnthropicStreamAccounting,
+	createClaude56MessagesStream,
 	createAnthropicPassthroughStreamTransformer,
 	createAnthropicToResponsesStreamTransformer,
 } from "@executors/anthropic/text-generate/stream-transformer";
@@ -116,6 +117,8 @@ async function executeBedrockMessages(
 	const requestPayload = runtime
 		? bedrockInvokeBody(anthropicRequest, model)
 		: { ...anthropicRequest, model, stream };
+	const messageBetas = claudeControlBetas(anthropicRequest, true);
+	if (usesAnthropicPerMessageEffort(anthropicRequest)) messageBetas.push(ANTHROPIC_PER_MESSAGE_EFFORT_BETA);
 	const requestBody = JSON.stringify(requestPayload);
 	const mappedRequest = (args.meta.echoUpstreamRequest || args.meta.returnUpstreamRequest) ? requestBody : undefined;
 	const res = await sendBedrockRequest(args, auth, runtime
@@ -135,7 +138,7 @@ async function executeBedrockMessages(
 				"Content-Type": "application/json",
 				Accept: stream ? "text/event-stream" : "application/json",
 				"anthropic-version": "2023-06-01",
-				...(usesAnthropicPerMessageEffort(anthropicRequest) ? { "anthropic-beta": ANTHROPIC_PER_MESSAGE_EFFORT_BETA } : {}),
+				...(messageBetas.length ? { "anthropic-beta": messageBetas.join(",") } : {}),
 				...upstreamTestHeaders(args.meta),
 			},
 			apiKeyHeader: "x-api-key",
@@ -174,7 +177,7 @@ async function executeBedrockMessages(
 		// branch buffering the whole response.
 		const accounting = createAnthropicStreamAccounting();
 		const sseBody = runtime ? res.body.pipeThrough(createBedrockInvokeStreamToSseTransformer()) : res.body;
-		const nativeMessages = isClaudeOpus55(model) && args.protocol === "anthropic.messages";
+		const nativeMessages = (isClaudeOpus55(model) || isClaude56(model)) && args.protocol === "anthropic.messages";
 		const responsesStream = nativeMessages ? null : sseBody.pipeThrough(
 			createAnthropicToResponsesStreamTransformer(args.requestId, model, {
 				request: args.ir,
@@ -183,7 +186,9 @@ async function executeBedrockMessages(
 				effortRecord: anthropicEffortRecordForClient(anthropicRequest, args.protocol),
 			}),
 		);
-		const clientStream = nativeMessages ? sseBody.pipeThrough(createAnthropicPassthroughStreamTransformer(accounting)) : resolveStreamForProtocol(
+		const clientStream = nativeMessages ? sseBody.pipeThrough(isClaude56(model)
+			? createClaude56MessagesStream(accounting, model, args.ir)
+			: createAnthropicPassthroughStreamTransformer(accounting)) : resolveStreamForProtocol(
 			new Response(responsesStream!, {
 				status: res.status,
 				headers: res.headers,
@@ -463,7 +468,7 @@ export function bedrockInvokeBody(request: Record<string, any>, model: string): 
 }
 
 function bedrockInvokeBetas(request: Record<string, any>, model: string): string[] {
-	const betas = new Set<string>();
+	const betas = new Set<string>(claudeControlBetas(request, true));
 	const contextManagement = request.context_management;
 	if (contextManagement) {
 		// compact_20260112 edits need compact-2026-01-12 (compaction page); the

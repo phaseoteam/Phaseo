@@ -104,6 +104,7 @@ pub struct AnthropicMessagesResponse {
 	pub content: Option<Vec<HashMap<String, String>>>,
 	pub context_management: Option<HashMap<String, String>>,
 	pub id: Option<String>,
+	pub input_transformations: Option<Vec<HashMap<String, String>>>,
 	pub model: Option<String>,
 	pub role: Option<String>,
 	pub stop_details: Option<HashMap<String, String>>,

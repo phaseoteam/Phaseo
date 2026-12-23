@@ -100,6 +100,7 @@ public final class Models {
 		public java.util.List<Object> content;
 		public Object context_management;
 		public String id;
+		public java.util.List<Object> input_transformations;
 		public String model;
 		public Object role;
 		public Object stop_details;
