@@ -146,6 +146,7 @@ function MobileTryScreen({ children }: { children: React.ReactNode }) {
 		};
 	}, []);
 	return <Dialog.Popup
+		data-model-try-screen=""
 		ref={ref}
 		className="fixed inset-x-0 top-0 z-50 flex h-dvh min-w-0 flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] outline-none transition-transform duration-300 ease-out data-starting-style:translate-x-full data-ending-style:translate-x-full rtl:data-starting-style:-translate-x-full rtl:data-ending-style:-translate-x-full motion-reduce:transition-none"
 	>
