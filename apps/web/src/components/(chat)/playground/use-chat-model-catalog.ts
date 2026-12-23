@@ -1,3 +1,4 @@
+import { useCanSimulateProvider } from "../ChatAuthProvider";
 import { useCallback, useMemo } from "react";
 import {
 	CHAT_DEFAULT_MODEL_IDS,
@@ -21,7 +22,7 @@ import {
 	isModelExpired,
 	type ModelOption,
 } from "@/components/(chat)/playground/chat-playground-core";
-import { buildChatProviderOptions } from "@/components/(chat)/playground/provider-options";
+import { buildChatProviderOptions, FAKE_PROVIDER_ID } from "@/components/(chat)/playground/provider-options";
 
 export const resolveGatewayModelOrgId = (model: GatewaySupportedModel) =>
 	model.organisationId?.trim() || getOrgId(model.modelId);
@@ -45,6 +46,7 @@ export function useChatModelCatalog(args: {
 	modelParam?: string | null;
 }) {
 	const { models, modelParam } = args;
+	const canSimulate = useCanSimulateProvider();
 	const selectableModels = useMemo(
 		() =>
 			filterModelsForRoom(models, "text").filter(
@@ -99,8 +101,11 @@ export function useChatModelCatalog(args: {
 				providerIdsByModelId.set(selectorModelId, existing);
 			}
 		}
+		if (canSimulate) {
+			for (const ids of providerIdsByModelId.values()) ids.push(FAKE_PROVIDER_ID);
+		}
 		return providerIdsByModelId;
-	}, [selectableModels]);
+	}, [selectableModels, canSimulate]);
 	const defaultModelId =
 		CHAT_DEFAULT_MODEL_IDS.find((modelId) =>
 			selectableModels.some(
@@ -271,8 +276,8 @@ export function useChatModelCatalog(args: {
 	}, [modelOptions.active, modelOptions.comingSoon]);
 
 	const providerOptions = useMemo(() => {
-		return buildChatProviderOptions(models);
-	}, [models]);
+		return buildChatProviderOptions(models, canSimulate);
+	}, [models, canSimulate]);
 	const providerNameById = useMemo(
 		() =>
 			new Map(providerOptions.map((provider) => [provider.id, provider.name])),
@@ -331,7 +336,9 @@ export function useChatModelCatalog(args: {
 	}, [selectableModels]);
 	const isProviderSupportedForModel = useCallback(
 		(modelId: string, providerId: string | null | undefined) => {
-			if (!providerId || providerId === "auto") return true;
+			// Keep saved simulation locks on role changes. The server will deny the
+			// request instead of silently switching the thread to paid routing.
+			if (!providerId || providerId === "auto" || providerId === FAKE_PROVIDER_ID) return true;
 			return getSupportedProviderIdsForModel(modelId).includes(providerId);
 		},
 		[getSupportedProviderIdsForModel],

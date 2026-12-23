@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
-import { readLimitedText } from "@/http/readLimitedText";
+import { getAdminUser, isCrossSiteBrowserRequest } from "@/auth/admin";
+import { proxySimulation } from "@/chat/fake-provider";
 import { requireUser } from "@/auth/requireUser";
 import { getDataClient } from "@/data/supabase";
 import { validateCompatibility, type CompatibilityTarget } from "@/compatibility/validators";
@@ -32,22 +33,6 @@ type WorkersCacheContext = {
 	}>;
 };
 
-async function getAdminUser(request: Request, env: Env) {
-	const user = await requireUser(request, env);
-	if (!user) return null;
-	const role = await getDataClient(env)
-		.from("users")
-		.select("role")
-		.eq("user_id", user.id)
-		.maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") return null;
-	return user;
-}
-
-function isCrossSiteBrowserRequest(request: Request) {
-	return request.headers.get("sec-fetch-site")?.toLowerCase() === "cross-site";
-}
-
 export const internalRouter = new Hono<{ Bindings: Env }>();
 
 internalRouter.route("/", providerCatalogWebhookRouter);
@@ -58,41 +43,9 @@ internalRouter.route("/", internalKeyIncidentsRouter);
 internalRouter.route("/", internalWorkspaceRestrictionsRouter);
 internalRouter.route("/", internalSlackAgentRouter);
 
-// Use the operator-configured gateway only. No catalogue, credentials, routing
-// preferences, user headers or redirects may choose a simulation destination.
-internalRouter.on("POST", ["/fake-provider/chat/completions", "/fake-provider/simulate"], async (c) => {
-	const request = c.req.raw;
-	const admin = isCrossSiteBrowserRequest(request) ? null : await getAdminUser(request, c.env);
-	if (!admin) {
-		return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
-	}
-	const origin = c.env.GATEWAY_API_ORIGIN?.trim();
-	const token = c.env.GATEWAY_INTERNAL_TEST_TOKEN?.trim();
-	if (!origin || !token || token.length < 32) return c.json({ error: "simulation_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
-	const body = await readLimitedText(request, 32768).catch(() => null);
-	if (body == null) return c.json({ error: "payload_too_large" }, 413, PRIVATE_NO_STORE_HEADERS);
-	try {
-		const path = c.req.path.endsWith("/simulate") ? "/simulate" : "/chat/completions";
-		const upstream = await fetch(new URL("/internal/fake-provider" + path, origin), {
-			method: "POST",
-			redirect: "manual",
-			headers: { "Content-Type": "application/json", Authorization: "Bearer " + token, "x-simulator-user": admin.id },
-			body,
-			signal: request.signal,
-		});
-		if (upstream.status >= 300 && upstream.status < 400) {
-			return c.json({ error: "simulation_unavailable" }, 502, PRIVATE_NO_STORE_HEADERS);
-		}
-		const headers = new Headers(PRIVATE_NO_STORE_HEADERS);
-		for (const name of ["content-type", "retry-after", "x-sample-bytes"]) {
-			const value = upstream.headers.get(name);
-			if (value) headers.set(name, value);
-		}
-		return new Response(upstream.body, { status: upstream.status, headers });
-	} catch {
-		return c.json({ error: "simulation_unavailable" }, 502, PRIVATE_NO_STORE_HEADERS);
-	}
-});
+internalRouter.on("POST", ["/fake-provider/chat/completions", "/fake-provider/simulate"], (c) =>
+	proxySimulation(c.req.raw, c.env, c.req.path.endsWith("/simulate") ? "/simulate" : "/chat/completions"),
+);
 
 internalRouter.get("/cache", async (c) => {
 	if (isCrossSiteBrowserRequest(c.req.raw)) {

@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import * as z from "zod";
 import type { Env } from "@/runtime/types";
 import { fakeOperations, speechText, supportsFakeStream, type FakeOperation } from "@core/fake-provider-operations";
-import { createSample, sampleStatus } from "./fake-jobs";
+import { createSample, sampleMedia, sampleStatus } from "./fake-jobs";
 import { sampleEvents } from "./fake-events";
 import samples from "./fake-media.json";
 
@@ -13,6 +13,7 @@ const request = z.union([
 		model: z.string().trim().min(1).max(500),
 		deployment: z.string().min(1).max(500).optional(),
 		prompt: z.string().trim().min(1).max(4096),
+		direct: z.boolean().default(false),
 		stream: z.boolean().default(false),
 		scenario: z.enum(["success", "slow", "limit", "outage", "interrupt", "fail"]).default("success"),
 	}).strict(),
@@ -28,7 +29,8 @@ export async function simulateOperation(c: Context<Env>) {
 	if ("action" in input) return sampleStatus(c, scope, input.id, input.action);
 	const { operation, model, prompt, stream, scenario } = input;
 	const format = fakeOperations[operation];
-	if ((stream && !supportsFakeStream(operation)) || (!stream && operation === "audio.realtime") ||
+	if ((input.direct && (scenario !== "success" || (operation !== "video.generation" && operation !== "music.generate"))) ||
+		(stream && !supportsFakeStream(operation)) || (!stream && operation === "audio.realtime") ||
 		(scenario === "interrupt" && !stream) || (scenario === "fail" && format !== "job")) {
 		return c.json({ error: "unsupported_simulation_mode" }, 400);
 	}
@@ -38,6 +40,8 @@ export async function simulateOperation(c: Context<Env>) {
 	}
 	if (scenario === "outage") return c.json({ error: { message: "Simulated outage" } }, 503);
 	await new Promise(resolve => setTimeout(resolve, scenario === "slow" ? 1200 : 120));
+	// Chat consumes the sample directly so a simulated ID never enters its live job poller.
+	if (input.direct) return sampleMedia(c, operation === "video.generation");
 	if (format === "job" || operation.startsWith("files.")) return createSample(c, scope, input);
 	if (format === "events" || format === "audio") return sampleEvents(c, operation, model, prompt, stream, scenario);
 	const meta = { id: crypto.randomUUID(), model, provider: "fake-provider", deployment: input.deployment };
@@ -47,7 +51,7 @@ export async function simulateOperation(c: Context<Env>) {
 		case "images.generations":
 		case "images.edits":
 			return c.json({ ...meta, created: Math.floor(Date.now() / 1000),
-				data: [{ b64_json: operation === "images.edits" ? samples.edit : samples.image, revised_prompt: prompt }] });
+				data: [{ mime_type: "image/webp", b64_json: operation === "images.edits" ? samples.edit : samples.image, revised_prompt: prompt }] });
 		case "audio.transcription":
 			return c.json({ text: speechText, language: "en", duration: 3.9 });
 		case "audio.translations":

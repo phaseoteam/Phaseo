@@ -1,3 +1,4 @@
+import { FAKE_PROVIDER_ID } from "./playground/provider-options";
 import { chatLocalStorage } from "@/lib/chat/userStorage";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "@/i18n/react";
@@ -360,19 +361,15 @@ export function ModelSettingsDialog({
           )
         : providerOptions;
     const providerValue =
-        settings.providerId &&
-        filteredProviderOptions.some(
-            (provider) => provider.id === settings.providerId
-        )
+        settings.providerId === FAKE_PROVIDER_ID ||
+        filteredProviderOptions.some((provider) => provider.id === settings.providerId)
             ? settings.providerId
             : "auto";
     const selectedProvider = filteredProviderOptions.find((provider) => provider.id === providerValue);
     const selectedProviderLabel =
         providerValue === "auto"
             ? tUi("select.autoGateway")
-            : (filteredProviderOptions.find(
-                  (provider) => provider.id === providerValue
-              )?.name ?? tUi("select.autoGateway"));
+            : (selectedProvider?.name ?? "Provider unavailable");
     const reasoningOptions = REASONING_OPTIONS.map((option) => ({
         ...option,
         label: tUi(`requestBuilder.${option.value === "xhigh" ? "extraHigh" : option.value}`),

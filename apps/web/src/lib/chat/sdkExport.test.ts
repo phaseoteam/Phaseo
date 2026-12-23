@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { agentSdkSupportReason, convertTextProtocol, protocolSwitchSupportReason, sdkCode, sdkRequestFromChat } from "./sdkExport";
+import { agentSdkSupportReason, convertTextProtocol, protocolSwitchSupportReason, sdkCode, sdkExportStore, sdkRequestFromChat } from "./sdkExport";
 
 test("exports the submitted body and selected endpoint without proxy credentials", () => {
   const request = sdkRequestFromChat("/api/chat/audio", { method: "POST", headers: { Authorization: "secret" }, body: JSON.stringify({
@@ -339,4 +339,10 @@ test("does not silently convert tool-bearing or multimodal protocol requests", (
     .toThrow("cannot safely convert tool_choice");
   expect(() => convertTextProtocol({ endpoint: "/responses", body: { input: [{ role: "user", content: [{ type: "input_image", image_url: "example" }] }] } }, "messages"))
     .toThrow("requires text-only messages");
+});
+
+test("a simulated request clears the last live SDK export", () => {
+  sdkExportStore.set({ endpoint: "/responses", body: { model: "lab/atlas" } });
+  sdkExportStore.set({ endpoint: "/responses", body: { model: "lab/atlas", provider: { only: ["fake-provider"] } } });
+  expect(sdkExportStore.get()).toBeNull();
 });

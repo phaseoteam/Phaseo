@@ -1,5 +1,14 @@
 import { normalizePlaygroundMediaUrl } from "@/lib/utils/urlSafety";
 
+export function blobToDataUrl(blob: Blob, errorMessage: string): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onerror = () => reject(new Error(errorMessage));
+		reader.onload = () => resolve(String(reader.result ?? ""));
+		reader.readAsDataURL(blob);
+	});
+}
+
 type ModerationInputItem =
 	| {
 			type: "text";

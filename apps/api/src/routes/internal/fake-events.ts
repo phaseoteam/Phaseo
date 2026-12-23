@@ -19,7 +19,7 @@ export function sampleEvents(c: Context<Env>, operation: string, model: string, 
 	} else if (operation === "responses") {
 		const message = { id: "msg_" + id, type: "message", role: "assistant", status: "completed",
 			content: [{ type: "output_text", text: reply, annotations: [] }] };
-		const response = { id: "resp_" + id, object: "response", model, status: "completed", output: [message],
+		const response = { id: "resp_" + id, object: "response", model, provider: "fake-provider", status: "completed", output: [message],
 			usage: { ...usage, total_tokens: usage.input_tokens + usage.output_tokens } };
 		if (!stream) return c.json(response);
 		const index = { item_id: message.id, output_index: 0, content_index: 0 };

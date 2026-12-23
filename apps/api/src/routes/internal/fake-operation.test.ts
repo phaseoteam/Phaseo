@@ -101,3 +101,18 @@ it.each(Object.entries(fakeOperations).filter(([op, format]) => format === "json
 		expect(response.status).toBe(200);
 		expect(await response.json()).not.toHaveProperty("error");
 	});
+
+it.each([["video.generation", "video/mp4"], ["music.generate", "audio/mpeg"]])(
+	"returns direct %s media for chat without creating a job", async (operation, type) => {
+		const sample = await send({ ...input, operation, direct: true });
+		expect(sample.status).toBe(200);
+		expect(sample.headers.get("content-type")).toBe(type);
+		expect((await sample.arrayBuffer()).byteLength).toBeGreaterThan(1000);
+		expect(store.size).toBe(0);
+	},
+);
+
+it("restricts direct downloads to successful video and music samples", async () => {
+	expect((await send({ ...input, operation: "batch", direct: true })).status).toBe(400);
+	expect((await send({ ...input, operation: "music.generate", direct: true, scenario: "fail" })).status).toBe(400);
+});

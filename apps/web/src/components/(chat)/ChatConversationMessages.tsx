@@ -1,3 +1,4 @@
+import { FAKE_PROVIDER_ID } from "./playground/provider-options";
 import {
 	Fragment,
 	useCallback,
@@ -812,6 +813,7 @@ export function ChatConversationMessages({
 			const mappedModelLabel = displayModelId
 				? modelDisplayNameById[displayModelId]?.trim()
 				: "";
+			const simulated = (activeMeta?.provider ?? message.providerId) === FAKE_PROVIDER_ID;
 			const modelLabel =
 				overrideModelLabel ||
 				mappedModelLabel ||
@@ -924,7 +926,7 @@ export function ChatConversationMessages({
 													className="shrink-0 rounded-none"
 												/>
 												<span className="truncate">
-													{modelLabel}
+													{modelLabel}{simulated && " · Fake Provider"}
 												</span>
 											</Link>
 										) : (
@@ -937,7 +939,7 @@ export function ChatConversationMessages({
 													className="shrink-0 rounded-none"
 												/>
 												<span className="truncate">
-													{modelLabel}
+													{modelLabel}{simulated && " · Fake Provider"}
 												</span>
 											</span>
 										)}

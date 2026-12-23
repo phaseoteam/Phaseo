@@ -70,7 +70,10 @@ export async function sampleStatus(c: Context<Env>, scope: string, id: string, a
 			body: { model: job.model, choices: [{ message: { role: "assistant", content: "Sample reply " + i } }] } }, error: null }));
 		return c.body(results.map(row => JSON.stringify(row)).join("\n") + "\n", 200, { "Content-Type": "application/x-ndjson" });
 	}
-	const video = job.object === "video";
+	return sampleMedia(c, job.object === "video");
+}
+
+export function sampleMedia(c: Context<Env>, video: boolean) {
 	const bytes = Uint8Array.from(atob(video ? samples.video : samples.music), ch => ch.charCodeAt(0));
 	return c.body(bytes, 200, { "Content-Type": video ? "video/mp4" : "audio/mpeg" });
 }

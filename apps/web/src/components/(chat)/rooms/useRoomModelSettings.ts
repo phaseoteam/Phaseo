@@ -1,3 +1,4 @@
+import { useCanSimulateProvider } from "../ChatAuthProvider";
 import { useSearchParams } from "@/lib/navigation";
 import { chatLocalStorage } from "@/lib/chat/userStorage";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -8,6 +9,7 @@ import {
 } from "@/components/(chat)/playground/chat-playground-core";
 import {
 	buildChatProviderOptions,
+	FAKE_PROVIDER_ID,
 	type ChatProviderOption,
 } from "@/components/(chat)/playground/provider-options";
 import {
@@ -228,9 +230,10 @@ export function useRoomModelSettings<TParams extends Record<string, unknown>>({
 		return map;
 	}, [getProfileForModel, models]);
 
+	const canSimulate = useCanSimulateProvider();
 	const providerOptions = useMemo(() => {
-		return buildChatProviderOptions(models);
-	}, [models]);
+		return buildChatProviderOptions(models, canSimulate);
+	}, [models, canSimulate]);
 
 	const modelSettingsChoices = useMemo(() => {
 		const map = new Map<string, ModelChoice>();
@@ -262,8 +265,9 @@ export function useRoomModelSettings<TParams extends Record<string, unknown>>({
 					.map((model) => model.providerId),
 			),
 		);
+		if (canSimulate && ids.length) ids.push(FAKE_PROVIDER_ID);
 		return ids.length ? ids : undefined;
-	}, [modelSettingsModelId, models]);
+	}, [modelSettingsModelId, models, canSimulate]);
 
 	const modelSettingsModelLabel = useMemo(() => {
 		if (!modelSettingsModelId) return undefined;

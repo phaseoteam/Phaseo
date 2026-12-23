@@ -1,3 +1,5 @@
+import { blobToDataUrl } from "@/lib/chat/roomRequestBuilders";
+import { FAKE_PROVIDER_ID } from "../playground/provider-options";
 import { chatLocalStorage } from "@/lib/chat/userStorage";
 import Link from "@/components/link";
 import { createPortal } from "react-dom";
@@ -214,15 +216,6 @@ function readFileAsBase64(file: File, errorMessage: string): Promise<string> {
 			resolve(b64);
 		};
 		reader.readAsDataURL(file);
-	});
-}
-
-function blobToDataUrl(blob: Blob, errorMessage: string): Promise<string> {
-	return new Promise((resolve, reject) => {
-		const reader = new FileReader();
-		reader.onerror = () => reject(new Error(errorMessage));
-		reader.onload = () => resolve(String(reader.result ?? ""));
-		reader.readAsDataURL(blob);
 	});
 }
 
@@ -511,7 +504,7 @@ function getModelModeSupport(
 	const relevant = models.filter(
 		(model) =>
 			model.modelId === modelId &&
-			(restrictedProviderId === "auto" || model.providerId === restrictedProviderId),
+			(restrictedProviderId === "auto" || restrictedProviderId === FAKE_PROVIDER_ID || model.providerId === restrictedProviderId),
 	);
 	if (relevant.length === 0) return AUDIO_MODE_SUPPORT_FALLBACK;
 	return mergeAudioModeSupport(
