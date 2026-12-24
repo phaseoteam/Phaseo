@@ -162,7 +162,7 @@ export async function runBatchReconciliationJob(args?: {
 		jobsErrored: 0,
 	};
 
-	const processJob = async (job: BatchJobRecord) => {
+	const processJob = async (job: (typeof jobs)[number]) => {
 		const counts = {
 			jobsPolled: 0,
 			jobsUpdated: 0,
@@ -182,6 +182,7 @@ export async function runBatchReconciliationJob(args?: {
 			if (currentStatus === "submitting" && !job.nativeId && !job.meta?.nativeBatchId) {
 				if (!isStaleSubmission(job)) {
 					await updateBatchJobReconciliation({
+						claim: job,
 						workspaceId: job.workspaceId,
 						batchId: job.batchId,
 						nextReconcileAt: nextIsoFromNow(STALE_SUBMISSION_SECONDS),
@@ -219,6 +220,7 @@ export async function runBatchReconciliationJob(args?: {
 				const recoveredNativeId = String(recovered?.native_batch_id ?? recovered?.id ?? "").trim();
 				if (!recoveredNativeId) {
 					await updateBatchJobReconciliation({
+						claim: job,
 						workspaceId: job.workspaceId,
 						batchId: job.batchId,
 						nextReconcileAt: nextBatchErrorRetryAt(job),
@@ -250,6 +252,7 @@ export async function runBatchReconciliationJob(args?: {
 				if (isBillingBlockedFinalization(finalization)) {
 					counts.jobsErrored += 1;
 					await updateBatchJobReconciliation({
+						claim: job,
 						workspaceId: job.workspaceId,
 						batchId: job.batchId,
 						nextReconcileAt: nextBatchErrorRetryAt(job),
@@ -269,6 +272,7 @@ export async function runBatchReconciliationJob(args?: {
 					if (existingTerminalPhase === "cancelled") counts.jobsCancelled += 1;
 				}
 				await updateBatchJobReconciliation({
+					claim: job,
 					workspaceId: job.workspaceId,
 					batchId: job.batchId,
 					nextReconcileAt: null,
@@ -285,6 +289,7 @@ export async function runBatchReconciliationJob(args?: {
 			const payload = await fetchProviderBatchStatus(providerId, nativeBatchId, credentialContext);
 			if (!payload) {
 				await updateBatchJobReconciliation({
+					claim: job,
 					workspaceId: job.workspaceId,
 					batchId: job.batchId,
 					nextReconcileAt: nextBatchReconcileAt(job.status ?? job.meta?.status),
@@ -317,6 +322,7 @@ export async function runBatchReconciliationJob(args?: {
 				if (finalization && isBillingBlockedFinalization(finalization)) {
 				counts.jobsErrored += 1;
 				await updateBatchJobReconciliation({
+					claim: job,
 					workspaceId: job.workspaceId,
 					batchId: job.batchId,
 					nextReconcileAt: nextBatchErrorRetryAt(job),
@@ -357,6 +363,7 @@ export async function runBatchReconciliationJob(args?: {
 				if (phase === "cancelled") counts.jobsCancelled += 1;
 			}
 			await updateBatchJobReconciliation({
+				claim: job,
 				workspaceId: job.workspaceId,
 				batchId: job.batchId,
 				nextReconcileAt: nextBatchReconcileAt(nextStatus),
@@ -397,6 +404,7 @@ export async function runBatchReconciliationJob(args?: {
 				&& error.status === 404
 				&& Boolean(mapTerminalPhase(currentStatus));
 			await updateBatchJobReconciliation({
+				claim: job,
 				workspaceId: job.workspaceId,
 				batchId: job.batchId,
 				nextReconcileAt: terminalNotFound

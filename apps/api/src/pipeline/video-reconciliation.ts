@@ -135,6 +135,7 @@ export async function runVideoReconciliationJob(args?: {
 					});
 				}
 				await updateVideoJobReconciliation({
+					claim: job,
 					workspaceId: job.workspaceId,
 					videoId: job.videoId,
 					nextReconcileAt: null,
@@ -152,6 +153,7 @@ export async function runVideoReconciliationJob(args?: {
 			const polled = await fetchVideoProviderStatus(job);
 			if (!polled) {
 				await updateVideoJobReconciliation({
+					claim: job,
 					workspaceId: job.workspaceId,
 					videoId: job.videoId,
 					nextReconcileAt: nextVideoReconcileAt(job.status),
@@ -209,6 +211,7 @@ export async function runVideoReconciliationJob(args?: {
 				});
 			}
 			await updateVideoJobReconciliation({
+				claim: job,
 				workspaceId: job.workspaceId,
 				videoId: job.videoId,
 				nextReconcileAt: nextVideoReconcileAt(finalized.status, polled.progress),
@@ -224,6 +227,7 @@ export async function runVideoReconciliationJob(args?: {
 		} catch (error) {
 			counts.jobsErrored += 1;
 			await updateVideoJobReconciliation({
+				claim: job,
 				workspaceId: job.workspaceId,
 				videoId: job.videoId,
 				nextReconcileAt: nextVideoErrorRetryAt(job),

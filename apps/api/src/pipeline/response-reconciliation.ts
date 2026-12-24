@@ -180,6 +180,7 @@ export async function reconcileBackgroundResponseJob(record: AsyncOperationRecor
 		outcome.finalized = Boolean(fresh?.billedAt);
 		// Billed jobs drop out of the claim query; an unbilled terminal job retries with backoff.
 		await updateAsyncOperationReconciliation({
+			claim: record,
 			workspaceId: record.workspaceId,
 			kind: RESPONSE_ASYNC_KIND,
 			internalId: record.internalId,
@@ -189,6 +190,7 @@ export async function reconcileBackgroundResponseJob(record: AsyncOperationRecor
 		return outcome;
 	}
 	await updateAsyncOperationReconciliation({
+		claim: record,
 		workspaceId: record.workspaceId,
 		kind: RESPONSE_ASYNC_KIND,
 		internalId: record.internalId,
@@ -247,6 +249,7 @@ export async function runResponseReconciliationJob(args?: {
 					error: message,
 				});
 				await updateAsyncOperationReconciliation({
+					claim: record,
 					workspaceId: record.workspaceId,
 					kind: RESPONSE_ASYNC_KIND,
 					internalId: record.internalId,
