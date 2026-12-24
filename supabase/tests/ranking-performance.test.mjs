@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pglite');
 
 const read = async path => (await readFile(new URL(path, import.meta.url), 'utf8')).split('GRANT EXECUTE')[0].trim();
-const migration = await read('../migrations/20261224122006_ranking_performance_percentiles.sql');
+const migration = await read('../migrations/20261224203806_ranking_performance_percentiles.sql');
 assert.equal(migration, [
   await read('../schemas/public/functions/get_public_model_performance.sql'),
   await read('../schemas/public/functions/get_public_model_rankings.sql'),
