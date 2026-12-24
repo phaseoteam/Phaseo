@@ -20,4 +20,15 @@ assert_true(
     "expected async jobs resource websocket URL"
 );
 
+$calls = 0;
+$job = new \Phaseo\Sdk\JobHandle('batch', '1', function () use (&$calls) {
+    return ['status' => ++$calls === 1 ? 'queued' : 'completed'];
+}, fn ($value) => $value['status']);
+try {
+    $job->wait(0.03, 0.005);
+    throw new RuntimeException('Expected timeout');
+} catch (RuntimeException $error) {
+    assert_true($error->getMessage() === 'Timed out waiting for Phaseo job', 'expected timeout');
+}
+assert_true($calls === 1, 'unexpected poll after deadline');
 echo "php async jobs tests ok" . PHP_EOL;

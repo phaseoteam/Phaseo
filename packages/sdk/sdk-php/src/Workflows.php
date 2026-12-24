@@ -49,16 +49,19 @@ final class JobHandle
 
     public function wait(float $intervalSeconds = 1.0, ?float $timeoutSeconds = null): array
     {
-        $deadline = $timeoutSeconds === null ? null : microtime(true) + $timeoutSeconds;
+        $deadline = $timeoutSeconds === null ? null : hrtime(true) / 1e9 + $timeoutSeconds;
         while (true) {
+            if ($deadline !== null && hrtime(true) / 1e9 >= $deadline) throw new RuntimeException('Timed out waiting for Phaseo job');
             $value = $this->refresh();
+            $remaining = $deadline === null ? null : $deadline - hrtime(true) / 1e9;
+            if ($remaining !== null && $remaining <= 0) throw new RuntimeException('Timed out waiting for Phaseo job');
             $status = strtolower((string) ($this->status)($value));
             if ($status === 'completed') return $value;
             if (in_array($status, ['failed', 'cancelled', 'canceled', 'expired'], true)) {
                 throw new RuntimeException("{$this->kind} job {$this->id} ended with status {$status}");
             }
-            if ($deadline !== null && microtime(true) >= $deadline) throw new RuntimeException('Timed out waiting for Phaseo job');
-            usleep((int) (max(0.001, $intervalSeconds) * 1_000_000));
+            $delay = max(0.001, $intervalSeconds);
+            usleep((int) (($remaining === null ? $delay : min($delay, $remaining)) * 1_000_000));
         }
     }
 }

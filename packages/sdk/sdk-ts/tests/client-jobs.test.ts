@@ -118,3 +118,44 @@ describe("generation lifecycle conveniences", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("job events", () => {
+  test("awaits onPoll before yielding each snapshot including completion", async () => {
+    vi.useFakeTimers();
+    const { client } = setup([{ status: "queued" }, { status: "completed" }]);
+    const order: string[] = [];
+    const events = client.batches.resume("batch_1").events({
+      intervalMs: 250,
+      async onPoll(job) {
+        await Promise.resolve();
+        order.push(`poll ${job.status}`);
+      },
+    });
+    for (const status of ["queued", "completed"]) {
+      const next = events.next();
+      await vi.advanceTimersByTimeAsync(status === "queued" ? 0 : 250);
+      order.push(`yield ${(await next).value.status}`);
+    }
+    expect(order).toEqual(["poll queued", "yield queued", "poll completed", "yield completed"]);
+    expect((await events.next()).done).toBe(true);
+  });
+
+  test.each(["abort", "timeout"])("preserves the last yield on %s during sleep", async (stop) => {
+    vi.useFakeTimers();
+    const { client, fetchImpl } = setup([{ status: "queued" }]);
+    const controller = new AbortController();
+    const events = client.batches.resume("batch_1").events({ signal: controller.signal, timeoutMs: 40 });
+    const first = await events.next();
+    const pending = events.next();
+    const assertion = expect(pending).rejects.toMatchObject({
+      name: stop === "abort" ? "JobCancelledError" : "JobTimeoutError",
+      lastResponse: first.value,
+      ...(stop === "abort" ? { cause: "stop" } : {}),
+    });
+    await vi.advanceTimersByTimeAsync(1);
+    if (stop === "abort") controller.abort("stop");
+    else await vi.advanceTimersByTimeAsync(39);
+    await assertion;
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});

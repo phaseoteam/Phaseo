@@ -59,6 +59,21 @@ export async function waitForJob<T extends JobSnapshot>(
   initial?: T,
   terminalStatuses: readonly string[] = TERMINAL,
 ): Promise<T> {
+  const polls = pollJob(kind, id, retrieve, options, initial, terminalStatuses);
+  let step = await polls.next();
+  while (!step.done) step = await polls.next();
+  return step.value;
+}
+
+/** Yield pending snapshots and return the terminal snapshot after cleanup. */
+export async function* pollJob<T extends JobSnapshot>(
+  kind: JobKind,
+  id: string,
+  retrieve: (id: string, signal: AbortSignal, timeoutMs: number) => Promise<T>,
+  options: JobWaitOptions<T>,
+  initial?: T,
+  terminalStatuses: readonly string[] = TERMINAL,
+): AsyncGenerator<T, T> {
   validateWaitOptions(options);
   const jobId = id.trim();
   if (!jobId) throw new Error(`${kind} ID is required`);
@@ -90,13 +105,16 @@ export async function waitForJob<T extends JobSnapshot>(
   try {
     while (true) {
       if (options.signal?.aborted) throw new JobCancelledError(kind, jobId, last, options.signal.reason);
-      if (performance.now() >= deadline) throw new JobTimeoutError(kind, jobId, last);
-      last = initial ?? await Promise.race([retrieve(jobId, controller.signal), stopped]);
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) throw new JobTimeoutError(kind, jobId, last);
+      last = initial ?? await Promise.race([retrieve(jobId, controller.signal, remaining), stopped]);
       initial = undefined;
       if (options.onPoll) await Promise.race([Promise.resolve(options.onPoll(last)), stopped]);
       if (options.signal?.aborted) throw new JobCancelledError(kind, jobId, last, options.signal.reason);
       if (performance.now() >= deadline) throw new JobTimeoutError(kind, jobId, last);
       if (terminalStatuses.includes(jobStatus(last))) return last;
+      yield last;
+      if (controller.signal.aborted) throw controller.signal.reason;
       await Promise.race([
         new Promise<void>((resolve) => { sleepTimer = setTimeout(resolve, intervalMs); }),
         stopped,
