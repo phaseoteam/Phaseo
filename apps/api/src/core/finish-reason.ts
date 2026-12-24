@@ -24,6 +24,7 @@ export type AnthropicStopReason =
 	| "schema_enforcement_failed"
 	| "end_turn"
 	| "max_tokens"
+	| "model_context_window_exceeded"
 	| "stop_sequence"
 	| "tool_use"
 	| "pause_turn"
@@ -72,8 +73,9 @@ export function normalizeFinishReason(raw: string | null | undefined): Normalize
 		case "length":
 		case "max_tokens":
 		case "max_output_tokens":
-		case "model_context_window_exceeded":
 			return { finishReason: "length" };
+		case "model_context_window_exceeded":
+			return { finishReason: "length", finishDetail: "model_context_window_exceeded" };
 		case "reasoning_deadline_exceeded":
 			return { finishReason: "length", finishDetail: "reasoning_deadline_exceeded" };
 		case "tool_calls":
@@ -107,7 +109,7 @@ export function anthropicStopReasonFor(
 	if (finishDetail === "refusal") return "refusal";
 	switch (finishReason) {
 		case "length":
-			return "max_tokens";
+			return finishDetail === "model_context_window_exceeded" ? finishDetail : "max_tokens";
 		case "tool_calls":
 			return "tool_use";
 		case "content_filter":
@@ -146,7 +148,7 @@ export function readGatewayStop(response: any): GatewayStop | null {
 	const value = response && typeof response === "object" ? response[GATEWAY_STOP_KEY] : null;
 	if (!value || typeof value !== "object") return null;
 	const reason = value.reason;
-	if (reason !== "schema_enforcement_failed" && reason !== "stop_sequence" && reason !== "pause_turn" && reason !== "refusal") return null;
+	if (reason !== "model_context_window_exceeded" && reason !== "schema_enforcement_failed" && reason !== "stop_sequence" && reason !== "pause_turn" && reason !== "refusal") return null;
 	return {
 		reason,
 		...(typeof value.sequence === "string" ? { sequence: value.sequence } : {}),
