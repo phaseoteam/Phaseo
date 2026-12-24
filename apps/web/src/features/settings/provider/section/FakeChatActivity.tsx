@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { getBrowserAccessToken } from "@/lib/fetchers/internal/accountAuthClient";
@@ -59,11 +60,17 @@ export function FakeChatActivity() {
 	return <section className="min-w-0 space-y-3 rounded-xl border p-4 sm:p-5" aria-label={t("chatActivity")}>
 		<div className="flex flex-wrap items-center gap-2">
 			<h2 className="mr-auto font-semibold">{t("chatActivity")}</h2>
-			{models.length > 1 && <select className="order-last h-8 w-full sm:order-none sm:w-auto max-w-full rounded-md border bg-background px-2 text-sm"
-				aria-label={hub("model")} value={active} onChange={e => setModel(e.target.value)}>
-				<option value="">{t("allModels")}</option>
-				{models.map(id => <option key={id} value={id}>{id}</option>)}
-			</select>}
+			{models.length > 1 && <Select value={active} onValueChange={setModel}>
+				<SelectTrigger aria-label={hub("model")} className="order-last w-full max-w-full sm:order-none sm:w-auto sm:max-w-xs">
+					<SelectValue className="min-w-0"><span className="truncate">{active || t("allModels")}</span></SelectValue>
+				</SelectTrigger>
+				<SelectContent alignItemWithTrigger={false} className="w-max max-w-[calc(100vw-2rem)]">
+					<SelectItem value="">{t("allModels")}</SelectItem>
+					{models.map(id => <SelectItem key={id} value={id}>
+						<span className="whitespace-normal break-all">{id}</span>
+					</SelectItem>)}
+				</SelectContent>
+			</Select>}
 			<Button size="sm" variant="outline" onClick={() => setRefresh(n => n + 1)}>{t("refresh")}</Button>
 		</div>
 		<p className="text-xs text-muted-foreground">{t("privateHistory")}</p>

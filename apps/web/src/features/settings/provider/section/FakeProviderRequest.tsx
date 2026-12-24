@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -37,6 +38,7 @@ export function FakeProviderRequest({ model, tier, upstream, incident, experimen
 }) {
 	const t = useTranslations("SettingsUI.providerDashboard.hub.requestTest");
 	const locale = useLocale();
+	const operationId = useId();
 	const [prompt, setPrompt] = useState(t("example"));
 	const [scenario, setScenario] = useState(incident ? "outage" : "success");
 	const [stream, setStream] = useState(true);
@@ -53,6 +55,7 @@ export function FakeProviderRequest({ model, tier, upstream, incident, experimen
 	const scenarios = ["success", "slow", ...(chat ? ["json", "tool"] : []), "limit", "outage",
 		...(stream ? ["interrupt"] : []), ...(kind === "job" ? ["fail"] : [])];
 	const name = (op: FakeOperation) => t(("operations." + op.replace(".", "_")) as never);
+	const scenarioLabel = (key: string) => t((!chat && key === "success" ? "normal" : key) as never);
 	const noPrompt = ["files.list", "audio.transcription", "audio.translations", "audio.realtime", "batch"].includes(operation);
 	const hint = fixedSample(operation) ? "fixture" : operation.startsWith("files.") ? "fileNote"
 		: isDocument(operation) ? "docHint" : operation === "audio.realtime" ? "replay"
@@ -153,22 +156,30 @@ export function FakeProviderRequest({ model, tier, upstream, incident, experimen
 				<p className="mt-1 text-sm text-muted-foreground">{t("hint")}</p>
 			</div>
 			<form className="space-y-3" onSubmit={event => { event.preventDefault(); void send(); }}>
-				<label className="flex flex-col gap-1.5 text-sm font-medium">
-					{t("operation")}
-					<select className="h-9 w-full rounded-md border bg-background px-3 text-sm sm:max-w-xs"
-						disabled={busy} value={operation} onChange={event => selectOperation(event.target.value as FakeOperation)}>
-						{operations.map(op => <option key={op} value={op}>{name(op)}</option>)}
-					</select>
-				</label>
+				<div className="flex flex-col gap-1.5">
+					<label className="text-sm font-medium" htmlFor={operationId}>{t("operation")}</label>
+					<Select value={operation} disabled={busy} onValueChange={selectOperation}>
+						<SelectTrigger id={operationId} className="w-full sm:max-w-xs">
+							<SelectValue>{name(operation)}</SelectValue>
+						</SelectTrigger>
+						<SelectContent alignItemWithTrigger={false}>
+							{operations.map(op => <SelectItem key={op} value={op}>{name(op)}</SelectItem>)}
+						</SelectContent>
+					</Select>
+				</div>
 				{hint && <p className="text-xs text-muted-foreground">{t(hint)}</p>}
 				{!noPrompt && <Textarea aria-label={t(operation === "files.retrieve" ? "fileId" : operation === "files.upload" ? "fileText" : "prompt")}
 					placeholder={operation === "files.retrieve" ? t("fileId") : undefined}
 					maxLength={4096} value={prompt} disabled={busy} onChange={e => setPrompt(e.target.value)} className="min-h-16" />}
 				<div className="flex flex-wrap items-center gap-3">
-					<select aria-label={t("response")} disabled={busy} value={scenario} onChange={e => setScenario(e.target.value)}
-						className="h-9 max-w-full rounded-md border bg-background px-3 text-sm">
-						{scenarios.map(key => <option key={key} value={key}>{t((!chat && key === "success" ? "normal" : key) as never)}</option>)}
-					</select>
+					<Select value={scenario} disabled={busy} onValueChange={setScenario}>
+						<SelectTrigger aria-label={t("response")} className="max-w-full">
+							<SelectValue>{scenarioLabel(scenario)}</SelectValue>
+						</SelectTrigger>
+						<SelectContent className="w-max max-w-[calc(100vw-2rem)]">
+							{scenarios.map(key => <SelectItem key={key} value={key}>{scenarioLabel(key)}</SelectItem>)}
+						</SelectContent>
+					</Select>
 					{supportsFakeStream(operation) && <label className="flex items-center gap-2 text-sm">
 						<Switch checked={stream} disabled={busy || operation === "audio.realtime"} onCheckedChange={checked => {
 							setStream(checked);

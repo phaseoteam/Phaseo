@@ -113,6 +113,16 @@ it("denies a forged demo URL for a non-admin", async () => {
 	expect(container.textContent).toBe(providerDashboard.hub.access);
 	act(() => root.unmount());
 });
+it("uses the shared dropdowns for simulated request controls", async () => {
+	const { container, root } = await render(true);
+	const copy = providerDashboard.hub.requestTest;
+	const form = container.querySelector(`section[aria-label="${copy.title}"] form`);
+	expect(form).toBeTruthy();
+	expect(form!.querySelector("select")).toBeNull();
+	const controls = form!.querySelectorAll('[data-slot="select-trigger"] [data-slot="select-value"]');
+	expect(Array.from(controls, control => control.textContent)).toEqual([copy.operations.chat_completions, copy.success]);
+	act(() => root.unmount());
+});
 it("opens the selected model from the Hub and skips the add dialog for a saved model", async () => {
 	const { container, click, root } = await render(true);
 	await click(providerCatalogCopy.addModel);

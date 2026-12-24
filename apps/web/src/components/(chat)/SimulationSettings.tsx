@@ -1,16 +1,21 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useTranslations } from "@/i18n/react";
 import { useCanSimulateProvider } from "./ChatAuthProvider";
 import { defaultSimulation, saveSimulation, simulationSettings, type Simulation } from "@/lib/chat/providerLock";
 
+const outcomes = ["success", "error", "limit", "outage"] as const;
+
 export function SimulationSettings({ model, text = false }: { model: string; text?: boolean }) {
+	const responseId = useId();
 	const allowed = useCanSimulateProvider();
 	const t = useTranslations("SettingsUI.providerDashboard.hub.requestTest");
 	const [reset, setReset] = useState(0);
 	const [settings, setSettings] = useState(() => simulationSettings(model));
 	if (!allowed) return null;
+	const options = outcomes.map(value => ({ value, label: t(value === "success" ? "normal" : value) }));
 	function update(change: Partial<Simulation>) {
 		const next = { ...settings, ...change };
 		saveSimulation(model, next);
@@ -40,13 +45,17 @@ export function SimulationSettings({ model, text = false }: { model: string; tex
 			<Button type="button" variant="ghost" size="sm" onClick={() => { update(defaultSimulation); setReset(n => n + 1); }}>{t("resetControls")}</Button>
 		</div>
 		<div className="flex flex-wrap items-end gap-2 [&>label]:min-w-28 [&>label]:flex-1">
-			<label className="grid gap-1 text-xs">{t("response")}
-				<select className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm"
-					value={settings.outcome} onChange={e => update({ outcome: e.target.value })}>
-					{(["success", "error", "limit", "outage"] as const).map(key =>
-						<option key={key} value={key}>{t(key === "success" ? "normal" : key)}</option>)}
-				</select>
-			</label>
+			<div className="grid min-w-44 flex-1 gap-1">
+				<label className="text-xs" htmlFor={responseId}>{t("response")}</label>
+				<Select items={options} value={settings.outcome} onValueChange={outcome => update({ outcome })}>
+					<SelectTrigger id={responseId} className="w-full">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent className="min-w-48">
+						{options.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+					</SelectContent>
+				</Select>
+			</div>
 			{numeric("latencyMs", 0, 10000)}
 			{text && numeric("tokensPerSecond", 2, 250)}
 		</div>
