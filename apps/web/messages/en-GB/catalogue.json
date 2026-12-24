@@ -1187,6 +1187,18 @@
 		"blockedByWorkspaceTitle": "Your workspace's rules (guardrails or privacy settings) don't allow this model."
 	},
 	"modelDetail": {
+		"routingShare": {
+			"observed": "Observed traffic",
+			"balanced": "Balanced text routing",
+			"changes": "Adapting to changes",
+			"title": "Routing share",
+			"window": "Successful requests with public data · Last 3 days",
+			"column": "Share · 3d",
+			"how": "How does Phaseo choose a provider?",
+			"scope": "Share counts successful requests served by this provider and tier across the model’s published traffic. Filters don’t change the total. Explicit choices and fallbacks count. A dash means no public sample.",
+			"cost": "For balanced text routing, Phaseo compares eligible providers on estimated token cost and wait time. Errors and rate limits reduce a provider’s chances. Providers with similar scores share traffic.",
+			"adapt": "Phaseo combines speed and time to first token over 10 seconds, 1 minute and 10 minutes. Repeated slowdowns shift traffic quickly. Sparse data gives longer history more weight."
+		},
 		"providerTable": {
 			"heading": "Providers",
 			"filterButton": "Filters",

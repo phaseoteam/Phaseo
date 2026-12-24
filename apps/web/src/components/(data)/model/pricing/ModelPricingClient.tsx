@@ -1,6 +1,7 @@
 import { formatLatency, formatTps } from "@phaseo/app-kit/format";
 import { currentCatalogDataPolicy, resolveRouteContract } from "@/lib/providers/catalogDataPolicy";
 import { GroupedInputPrice } from "./GroupedInputPrice";
+import { RoutingExplanation, RoutingShareCell, routingShares } from "./ModelRoutingShare";
 
 import React, {
     useCallback,
@@ -173,6 +174,7 @@ export function resolveRuntimeStatsPercentileAfterError(
 
 type StaticSortOption =
     | "provider"
+    | "share"
     | "input"
     | "output"
     | "cache_read"
@@ -201,6 +203,7 @@ type WorkspacePrivacySettings = {
     accountProviderRestrictionProviderIds?: string[];
 };
 const DEFAULT_SORT_DIRECTIONS: Record<StaticSortOption, SortDirection> = {
+    share: "desc",
     provider: "asc",
     input: "asc",
     output: "asc",
@@ -383,6 +386,7 @@ function parseSortOption(value: string | null): SortOption {
     if (value === "throughput") return "throughput";
     if (value === "latency") return "latency";
     if (value === "uptime") return "uptime";
+    if (value === "share") return "share";
     return "default";
 }
 
@@ -689,6 +693,7 @@ function ProviderServiceTierInfoIcons({
 }
 
 function ProviderServiceTierRow({
+	routingShare,
 	provider,
 	plan,
 	pricingTimeMs,
@@ -698,6 +703,7 @@ function ProviderServiceTierRow({
 	runtimeStats,
 	showDisclosureGutter,
 }: {
+	routingShare?: number | null;
 	provider: ProviderPricing;
 	plan: string;
 	pricingTimeMs: number;
@@ -753,7 +759,7 @@ function ProviderServiceTierRow({
 				MOBILE_ROW,
 			)}
 		>
-			<TableCell className={cn("relative min-w-[280px] py-1 pl-3 pr-2", MOBILE_NAME_CELL)}>
+			<TableCell className={cn("relative py-1 pl-3 pr-2", routingShare === undefined ? "min-w-[280px]" : "min-w-60", MOBILE_NAME_CELL)}>
 				{isActive ? <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-primary" /> : null}
 				<div className="flex items-center gap-1.5 whitespace-nowrap">
 					{showDisclosureGutter ? <span aria-hidden="true" className="size-6 shrink-0 max-sm:hidden" /> : null}
@@ -788,6 +794,7 @@ function ProviderServiceTierRow({
 					</span>
 				</div>
 			</TableCell>
+			<RoutingShareCell share={routingShare} />
 			{priceColumns.map((column) => (
 				<TableCell
 					key={column.key}
@@ -856,6 +863,7 @@ export default function ModelPricingClient({
 }) {
 	const tProvider = useTranslations("Catalogue.modelDetail.providerTable");
 	const tSortState = useTranslations("Common.ui.finalSharedCopy");
+	const tShare = useTranslations("Catalogue.modelDetail.routingShare");
 	const tPricingEmpty = useTranslations("Catalogue.modelDetail.emptyStates");
     const pricingTimeMs = usePricingClock(initialPricingTimeMs);
 	const pricingPath = `/api/_web/models/${encodeURIComponent(modelId)}/pricing?include_external=true` as const;
@@ -941,19 +949,20 @@ export default function ModelPricingClient({
         (provider) =>
             provider.provider_models.length > 0 || provider.pricing_rules.length > 0
     );
+    // Refresh against the same source IDs as SSR, before the table merges sibling offers.
     const providerIds = useMemo(
-        () => displayProviders.map((provider) => provider.provider.api_provider_id),
-        [displayProviders],
+        () => providers.map((provider) => provider.provider.api_provider_id),
+        [providers],
     );
     const modelAliases = useMemo(
         () =>
-            displayProviders.flatMap((provider) =>
+            providers.flatMap((provider) =>
                 provider.provider_models.flatMap((providerModel) => [
                     providerModel.model_id,
                     providerModel.provider_model_slug ?? "",
                 ]),
             ),
-        [displayProviders],
+        [providers],
     );
 	const successfulPercentileRef = useRef<ModelPercentile>(
 		DEFAULT_MODEL_PERCENTILE,
@@ -990,6 +999,9 @@ export default function ModelPricingClient({
 			5_000,
 	});
 	const liveRuntimeStats = runtimeStatsQuery.data ?? runtimeStats;
+	const shareFor = useMemo(() => refreshPricing && !internalOnly
+		? routingShares(providers, displayProviders, liveRuntimeStats)
+		: null, [refreshPricing, internalOnly, providers, displayProviders, liveRuntimeStats]);
 	const isLoadingPercentile = runtimeStatsQuery.isFetching;
 	useEffect(() => {
 		if (
@@ -1422,6 +1434,13 @@ export default function ModelPricingClient({
 			if (sort === "provider") {
 				return sortDirection === "asc" ? fallback : -fallback;
 			}
+			if (sort === "share") {
+				return metricCompare(
+					shareFor?.(a.provider.provider.api_provider_id, a.plan) ?? null,
+					shareFor?.(b.provider.provider.api_provider_id, b.plan) ?? null,
+					fallback,
+				);
+			}
 			const aStats = getProviderRuntimeStats(
 				liveRuntimeStats,
 				a.provider.provider.api_provider_id,
@@ -1462,7 +1481,7 @@ export default function ModelPricingClient({
 				fallback,
 			);
 		});
-	}, [liveRuntimeStats, pricingTimeMs, privacyFilter, requestedProviderId, sort, sortDirection, visibleProviders, workspacePrivacySettings]);
+	}, [liveRuntimeStats, pricingTimeMs, privacyFilter, requestedProviderId, shareFor, sort, sortDirection, visibleProviders, workspacePrivacySettings]);
 	const isGroupedProviderView = sort === "default";
 	const { displayedOfferings, firstVariantIndex, firstExternalIndex } = useMemo(() => {
 		const primaryOfferings = new Map(
@@ -1508,6 +1527,7 @@ export default function ModelPricingClient({
 		}));
 	}, [visibleOfferings, pricingTimeMs, tProvider]);
 	const providerTableMinWidth = 696 + visiblePriceColumns.length * 112;
+	const tableColumnCount = visiblePriceColumns.length + (shareFor ? 5 : 4);
     const providerTableViewportRef = useRef<HTMLDivElement>(null);
 
     useLayoutEffect(() => {
@@ -1668,7 +1688,7 @@ export default function ModelPricingClient({
 		const labelNode = (
 			<span
 				className={cn(
-					option === "uptime" &&
+					(option === "uptime" || option === "share") &&
 						"underline decoration-dotted underline-offset-4",
 				)}
 			>
@@ -1686,12 +1706,17 @@ export default function ModelPricingClient({
             <ChevronsUpDown className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
         );
 		const wrapHeader = (button: React.ReactElement) => {
-			if (option !== "uptime") return button;
+			if (option !== "uptime" && option !== "share") return button;
 			return (
 				<HoverCard openDelay={120} closeDelay={80}>
 					<HoverCardTrigger asChild openOnTap={false}>{button}</HoverCardTrigger>
 					<HoverCardContent align="end" className="w-72 space-y-2.5 text-left font-normal">
-						<UptimeHeaderHoverContent />
+						{option === "share" ? (
+							<>
+								<HoverCardHeader title={tShare("window")} />
+								<HoverCardNote>{tShare("scope")}</HoverCardNote>
+							</>
+						) : <UptimeHeaderHoverContent />}
 					</HoverCardContent>
 				</HoverCard>
 			);
@@ -1744,6 +1769,7 @@ export default function ModelPricingClient({
 	// The active metric shows an arrow for the current direction.
 	const mobileSortPriceKeys = getMobilePriceColumnKeys(visiblePriceColumns);
 	const mobileSortOptions: Array<{ option: Exclude<SortOption, "default">; label: string }> = [
+		...(shareFor ? [{ option: "share" as const, label: tShare("title") }] : []),
 		...mobileSortPriceKeys
 			.map((key) => visiblePriceColumns.find((column) => column.key === key))
 			.filter((column): column is (typeof visiblePriceColumns)[number] => Boolean(column))
@@ -1966,6 +1992,7 @@ export default function ModelPricingClient({
             <section className="space-y-4">
                 {visibleOfferings.length > 0 ? (
                     <div className="space-y-2">
+                        {shareFor ? <RoutingExplanation /> : null}
                         <div className="overflow-hidden rounded-md border border-zinc-200/80 bg-background dark:border-zinc-800">
                             <ScrollArea
                                 className={cn(
@@ -1977,13 +2004,16 @@ export default function ModelPricingClient({
 								<Table
 									className={cn(
 										"table-auto sm:min-w-[var(--provider-table-min-width)] lg:min-w-full",
+										// Let the metrics size to their content so Share doesn't push Uptime off screen.
+										shareFor && "sm:[&_:is(th,td):not(:first-child)]:px-1 sm:[&_:is(th,td):last-child]:pr-3 sm:[&_th:not(:first-child)]:min-w-0 sm:[&_:is(col,th):not(:first-child)]:w-auto sm:[&_th_button]:gap-0.5",
 										MOBILE_TABLE_BLOCK,
 									)}
 									style={{ "--provider-table-min-width": `${providerTableMinWidth}px` } as React.CSSProperties}
 									wrapInContainer={false}
 								>
 									<colgroup className="max-sm:hidden">
-										<col className="w-72" />
+										<col className={shareFor ? "w-60" : "w-72"} />
+										{shareFor ? <col className="w-28" /> : null}
 										{visiblePriceColumns.map((column) => (
 											<col key={column.key} className="w-28" />
 										))}
@@ -1993,9 +2023,14 @@ export default function ModelPricingClient({
 									</colgroup>
 									<TableHeader className="max-sm:hidden">
 										<TableRow className="hover:bg-transparent">
-											<TableHead className="h-8 min-w-[280px] px-3 whitespace-nowrap">
+											<TableHead className={cn("h-8 px-3 whitespace-nowrap", shareFor ? "min-w-60" : "min-w-[280px]")}>
 												{renderTableSortHead(tProvider("provider"), "provider", "left")}
 											</TableHead>
+											{shareFor ? (
+												<TableHead className="h-8 w-28 min-w-28 pl-2 pr-4 text-right whitespace-nowrap">
+													{renderTableSortHead(tShare("column"), "share")}
+												</TableHead>
+											) : null}
 											{visiblePriceColumns.map((column) => (
 												<TableHead
 													key={column.key}
@@ -2029,6 +2064,7 @@ export default function ModelPricingClient({
 
                                             const row = !isPrimary ? (
 											<ProviderServiceTierRow
+												routingShare={shareFor?.(providerId, plan)}
 												key={`${providerId}-${plan}`}
 												provider={prov}
 												plan={plan}
@@ -2043,6 +2079,7 @@ export default function ModelPricingClient({
 												/>
 										) : (
 											<ProviderCard
+												routingShare={shareFor?.(providerId, plan)}
 												key={`${providerId}-${plan}`}
 												provider={prov}
 												defaultPlan={plan}
@@ -2071,10 +2108,10 @@ export default function ModelPricingClient({
                                         return (
                                             <React.Fragment key={providerId + "-" + plan}>
                                                 {index === firstVariantIndex ? (
-													<ProviderRouteSeparator colSpan={visiblePriceColumns.length + 4} />
+													<ProviderRouteSeparator colSpan={tableColumnCount} />
                                                 ) : null}
                                                 {index === firstExternalIndex ? (
-													<ProviderRouteSeparator colSpan={visiblePriceColumns.length + 4} kind="external" />
+													<ProviderRouteSeparator colSpan={tableColumnCount} kind="external" />
                                                 ) : null}
                                                 {row}
                                             </React.Fragment>

@@ -36,6 +36,7 @@ import {
 } from "@/components/(data)/model/pricing/ProviderInspectorSheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TableCell, TableRow } from "@/components/ui/table";
+import { RoutingShareCell } from "./ModelRoutingShare";
 import {
 	ImageGenSection,
 	VideoGenSection,
@@ -530,6 +531,7 @@ function parseRuleAudioMode(value: unknown): "with-audio" | "without-audio" | nu
 export { PROVIDER_STATUS_META };
 
 export default function ProviderCard({
+	routingShare,
 	provider,
 	defaultPlan,
 	availablePlans,
@@ -564,6 +566,7 @@ export default function ProviderCard({
 	displayNameOverride?: string | null;
 	variantLabels?: string[] | null;
 	priceColumns: ProviderTablePriceColumn[];
+	routingShare?: number | null;
 	isLastVisible?: boolean;
 	serviceTiersExpanded?: boolean;
 	showServiceTierDisclosureGutter?: boolean;
@@ -1959,7 +1962,7 @@ export default function ProviderCard({
 					MOBILE_ROW,
 				)}
 			>
-				<TableCell className={cn("relative min-w-[280px] py-1 pl-3 pr-2", MOBILE_NAME_CELL)}>
+				<TableCell className={cn("relative py-1 pl-3 pr-2", routingShare === undefined ? "min-w-[280px]" : "min-w-60", MOBILE_NAME_CELL)}>
 					{summaryActive ? (
 						<motion.span
 							aria-hidden="true"
@@ -2078,6 +2081,7 @@ export default function ProviderCard({
 						</div>
 					</div>
 				</TableCell>
+				<RoutingShareCell share={routingShare} />
 				{priceColumns.length > 0 ? (
 					isCustomerManagedPricing ? (
 						<TableCell colSpan={priceColumns.length} className={cn("py-1 pl-2 pr-4 text-right text-xs font-medium text-muted-foreground whitespace-nowrap", MOBILE_FULL_CELL)}>
@@ -2121,7 +2125,7 @@ export default function ProviderCard({
 			</TableRow>
 			<TableRow className={cn("h-0 border-0 hover:bg-transparent", MOBILE_BLOCK_ROW)}>
 				<TableCell
-					colSpan={priceColumns.length + 4}
+					colSpan={priceColumns.length + (routingShare === undefined ? 4 : 5)}
 					className={cn("h-0 border-0 p-0", MOBILE_BLOCK_ROW)}
 				>
 					<ProviderInspectorSheet open={expanded} onOpenChange={handleInspectorOpenChange}>

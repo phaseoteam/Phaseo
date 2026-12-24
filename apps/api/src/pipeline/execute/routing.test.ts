@@ -1060,6 +1060,68 @@ describe("routeProviders testing mode", () => {
 		expect(limited.score).toBeGreaterThan(erroring.score);
 	});
 
+	it("compares the same eligible pool and seed without affecting the live order or reading health twice", async () => {
+		const log = vi.spyOn(console, "info").mockImplementation(() => {});
+		const pool = ["a", "b"].map(providerId => candidate({ providerId, pricingCard: textPricingCard(0.00001, 0.000005) }));
+		readHealthManyMock.mockImplementation(() => ({
+			a: { ...health("a", { tp_ewma_60s: 100 }), last_success_ms: Date.now(),
+				tpsWeight: 10, fastTps: 4, fastTpsWeight: 8, longTps: { value: 100, weight: 100 } },
+			b: health("b", { tp_ewma_60s: 70 }),
+		}));
+		try {
+			let changed = 0;
+			for (let n = 0; n < 24; n++) {
+				const context = { endpoint: "responses" as const, model: "m", workspaceId: "private", requestId: "req-" + n, body: { input: "sensitive" } };
+				routingAlgorithmSetting = "v9";
+				const baseline = await routeProviders(pool, context);
+				routingAlgorithmSetting = "v11";
+				const expected = await routeProviders(pool, context);
+				routingAlgorithmSetting = "v9-shadow-v11";
+				log.mockClear();
+				readHealthManyMock.mockClear();
+				const result = await routeProviders(pool, context);
+				expect(readHealthManyMock).toHaveBeenCalledTimes(1);
+				expect(result.diagnostics.algorithm).toEqual(baseline.diagnostics.algorithm);
+				expect(result.ranked.map(r => [r.candidate.providerId, r.score])).toEqual(baseline.ranked.map(r => [r.candidate.providerId, r.score]));
+				const provider = baseline.ranked[0].candidate.providerId;
+				const shadowProvider = expected.ranked[0].candidate.providerId;
+				if (provider !== shadowProvider) changed++;
+				expect(log).toHaveBeenCalledWith("[gateway] routing shadow", expect.objectContaining({ provider, shadowProvider, changed: provider !== shadowProvider }));
+				expect(JSON.stringify(log.mock.calls)).not.toMatch(/private|sensitive|req-/);
+			}
+			expect(changed).toBeGreaterThan(0);
+			log.mockClear();
+			await routeProviders(pool, { endpoint: "responses", model: "m", workspaceId: "t", body: { provider: { order: ["b"] } } });
+			expect(log).not.toHaveBeenCalled();
+		} finally {
+			log.mockRestore();
+			routingAlgorithmSetting = undefined;
+		}
+	});
+
+	it("exposes v11 cost estimates while keeping raw provider observations intact", async () => {
+		routingAlgorithmSetting = "v11";
+		try {
+			readHealthManyMock.mockImplementation(() => ({
+				a: { ...health("a", { tp_ewma_60s: 100 }), last_success_ms: Date.now(),
+					tpsWeight: 10, fastTps: 20, fastTpsWeight: 6, longTps: { value: 100, weight: 100 } },
+				b: health("b", { tp_ewma_60s: 70 }),
+			}));
+			const pool = ["a", "b"].map(providerId => candidate({ providerId, pricingCard: textPricingCard(0.00001, 0.000005) }));
+			const ctx = { endpoint: "responses" as const, model: "m", workspaceId: "t", body: {} };
+			const result = await routeProviders(pool, ctx);
+			const a = result.ranked.find(r => r.candidate.providerId === "a")!;
+			expect(result.diagnostics.algorithm.version).toBe("routing-cost-v11");
+			expect(a.health.tp_ewma_60s).toBe(100);
+			expect(a.scoreTrace.routingCost?.throughputTps).toBeCloseTo(28);
+			const ordered = await routeProviders(pool, { ...ctx, body: { provider: { order: ["a"] } } });
+			expect(ordered.diagnostics.algorithm.version).toBe("provider-score-v8");
+			expect(ordered.ranked[0].candidate.providerId).toBe("a");
+		} finally {
+			routingAlgorithmSetting = undefined;
+		}
+	});
+
 	it("keeps explicit sorts and non-text endpoints off the routing cost", async () => {
 		const pool = [
 			candidate({ providerId: "a", pricingCard: textPricingCard(0.00001, 0.000005) }),

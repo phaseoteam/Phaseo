@@ -1187,6 +1187,18 @@
 		"blockedByWorkspaceTitle": "Las reglas de tu espacio de trabajo (barreras de protección o ajustes de privacidad) no permiten este modelo."
 	},
 	"modelDetail": {
+		"routingShare": {
+			"observed": "Tráfico observado",
+			"balanced": "Enrutamiento equilibrado de texto",
+			"changes": "Adaptación a los cambios",
+			"title": "Distribución del tráfico",
+			"window": "Solicitudes correctas con datos públicos · Últimos 3 días",
+			"column": "Cuota · 3 d",
+			"how": "¿Cómo elige Phaseo un proveedor?",
+			"scope": "Porcentaje de solicitudes correctas del modelo atendidas por este proveedor y nivel entre los datos públicos. Los filtros no cambian el total. Se incluyen las selecciones explícitas y las rutas alternativas. Un guion indica que no hay datos públicos.",
+			"cost": "Para el enrutamiento equilibrado de texto, Phaseo compara el coste estimado de los tokens y la espera entre proveedores aptos. Los errores y límites de frecuencia reducen la probabilidad de selección. Los proveedores con puntuaciones similares comparten el tráfico.",
+			"adapt": "Phaseo combina la velocidad y el tiempo hasta el primer token en intervalos de 10 segundos, 1 minuto y 10 minutos. Si la lentitud persiste, el tráfico se redistribuye rápidamente. Con pocos datos, el historial más largo pesa más."
+		},
 		"providerTable": {
 			"heading": "Proveedores",
 			"filterButton": "Filtros",

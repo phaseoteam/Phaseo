@@ -46,7 +46,8 @@ export type ProviderRuntimeStats = {
 	}>;
 	requests30m: number;
 	requests3d: number;
-	successful3d: number;
+	/** Successful final requests across all rows mapped to this public provider and tier. */
+	successful3d: number | null;
 	failed3d?: number;
 	neutral3d?: number;
 	rateLimited3d?: number;
@@ -567,11 +568,18 @@ export function mapRpcRuntimeStatsRows(args: {
 		now.getUTCDate(),
 	);
 	const byProviderTier = new Map<string, RpcProviderHealthMetricsRow>();
+	const served = new Map<string, number>();
 	for (const row of args.rows) {
 		const providerId = String(row.provider_id ?? "").trim();
 		const serviceTier = normalizeProviderRuntimeServiceTier(row.service_tier);
 		if (!providerId) continue;
-		byProviderTier.set(providerRuntimeStatsKey(providerId, serviceTier), row);
+		const key = providerRuntimeStatsKey(providerId, serviceTier);
+		byProviderTier.set(key, row);
+		// Stealth providers and tier aliases can collapse into one display row.
+		const successes = toFiniteNumber(row.success_requests);
+		if (successes != null && successes >= 0 && Number.isSafeInteger(successes)) {
+			served.set(key, (served.get(key) ?? 0) + successes);
+		}
 	}
 	const attemptHealthByKey = new Map<string, RpcProviderAttemptHealthRow>();
 	for (const row of args.attemptHealthRows ?? []) {
@@ -747,7 +755,7 @@ export function mapRpcRuntimeStatsRows(args: {
 			).map((point) => ({ ...point, uptimePct: shownUptime(attemptHourlyUptime.get(point.start)) })),
 			requests30m: toInt(row?.requests_30m),
 			requests3d: toInt(row?.requests),
-			successful3d: toInt(row?.success_requests),
+			successful3d: served.get(statsKey) ?? null,
 			failed3d: toInt(row?.failed_requests),
 			neutral3d: toInt(row?.neutral_requests),
 			rateLimited3d: toInt(row?.rate_limited_requests),

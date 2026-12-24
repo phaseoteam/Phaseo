@@ -26,6 +26,8 @@ import { isRecoveryProbeRequest } from "./health.config";
 import { ageHealth } from "./health-evidence";
 import {
     computeRoutingCosts,
+    adaptiveHealth,
+    providerPerformance,
     resolveRoutingAlgorithm,
     type RoutingAlgorithm,
     type RoutingCostBreakdown,
@@ -673,7 +675,7 @@ export type RoutingScoreTrace = {
         reliabilityMultiplier: number;
         finalScore: number;
     };
-    /** Present when the routing cost (v9) ranked the pool. */
+    /** Present when the routing cost ranked the pool. */
     routingCost?: RoutingCostBreakdown;
 };
 
@@ -1090,10 +1092,11 @@ export async function routeProviders(
     });
 
     // Only default text routing has a token mix to price; explicit sorts and orders keep v8.
+    const setting = routingAlgorithmSetting()?.trim().toLowerCase();
     const routingAlgorithm: RoutingAlgorithm = mode === "balanced" && TEXT_ENDPOINTS.has(ctx.endpoint) && !orderedHints.length
-        ? resolveRoutingAlgorithm(routingAlgorithmSetting())
+        ? resolveRoutingAlgorithm(setting)
         : "provider-score-v8";
-    const useRoutingCost = routingAlgorithm === "routing-cost-v9";
+    const useRoutingCost = routingAlgorithm !== "provider-score-v8";
     const routingSeed = hashSeed(`${ctx.requestId ?? ""}:${ctx.workspaceId}:${ctx.model}`);
     let poolBounds: RoutingDiagnostics["algorithm"]["poolBounds"] = null;
     const buildDiagnostics = (
@@ -1539,385 +1542,417 @@ export async function routeProviders(
         comparablePriceMax: finitePriceCosts.length ? roundDiagnosticNumber(Math.max(...finitePriceCosts)) : null,
     };
 
-    const rng = seededRandom(routingSeed);
-    const priceScores = mode !== "balanced" && preset.wPrice > 0 ? computePriceScores(ctx.endpoint, pool.map((p) => p.candidate)) : new Map();
-    const defaultPriceWeights = mode === "balanced" && !useRoutingCost
-        ? computeInverseSquarePriceWeights(candidatePriceCosts, pool.map((p) => p.candidate))
-        : new Map<string, number>();
-    const routingCosts = useRoutingCost
-        ? computeRoutingCosts(pool.map((entry) => {
-            const meters = extractMeterPrices(entry.candidate.pricingCard ?? null);
-            const errorRate = Math.max(entry.h.err_ewma_10s, entry.h.err_ewma_60s) * errorEvidenceConfidence(entry.h);
-            // Rate limits are only counted over 10s; split the error rate by their share of recent failures.
-            const recentFailures = (entry.h.rec_tot_ew_10s ?? 0) - (entry.h.rec_ok_ew_10s ?? 0);
-            const limitedFraction = recentFailures > 0.01
-                ? Math.min(1, (entry.h.rec_rate_limited_ew_10s ?? 0) / recentFailures)
-                : 0;
-            return {
-                key: getRoutingCandidateKey(entry.candidate),
-                prices: {
-                    input: meters.get("input_text_tokens") ?? null,
-                    cachedRead: meters.get("cached_read_text_tokens") ?? meters.get("implicit_cached_input_text_tokens") ?? null,
-                    output: meters.get("output_text_tokens") ?? null,
-                },
-                health: entry.h,
-                errorRate,
-                rateLimitedShare: errorRate * limitedFraction,
-            };
-        }))
-        : null;
-    const stickyExactRouteAvailable = Boolean(
-        stickyHint?.providerModelSlug &&
-        pool.some((entry) =>
-            entry.candidate.providerId === stickyHint!.providerId &&
-            String(entry.candidate.providerModelSlug ?? "").trim() === stickyHint!.providerModelSlug),
-    );
-    const scored = pool.map(v => {
-        const h = v.h;
-        const weight = v.candidate.baseWeight > 0 ? v.candidate.baseWeight : 1;
-        const providerStatus = normalizeProviderStatus(v.candidate.providerStatus);
-        const providerRoutingStatus = normalizeRoutingStatus(v.candidate.providerRoutingStatus);
-        const modelRoutingStatus = normalizeRoutingStatus(v.candidate.modelRoutingStatus);
-        const capabilityStatus = normalizeCapabilityStatus(v.candidate.capabilityStatus);
-        const rolloutMultiplier =
-            providerStatus === "external"
-                ? EXTERNAL_PROVIDER_ROUTING_MULTIPLIER
-                : providerStatus === "beta"
-                ? 0.05
-                : providerStatus === "alpha"
-                    ? 0.03
+    // Reuse the admitted pool, health snapshot and seed. No second admission,
+    // cache read, quota reservation, provider call or write to the live decision.
+    const rankPool = (policy: RoutingAlgorithm) => {
+        const shadow = policy !== routingAlgorithm;
+        const rng = seededRandom(routingSeed);
+        const priceScores = mode !== "balanced" && preset.wPrice > 0 ? computePriceScores(ctx.endpoint, pool.map((p) => p.candidate)) : new Map();
+        const defaultPriceWeights = mode === "balanced" && !useRoutingCost
+            ? computeInverseSquarePriceWeights(candidatePriceCosts, pool.map((p) => p.candidate))
+            : new Map<string, number>();
+        const adapt = policy === "routing-cost-v11" ? providerPerformance
+            : policy === "routing-cost-v10" ? adaptiveHealth(pool.map(entry => entry.h), now) : null;
+        const routingCosts = useRoutingCost
+            ? computeRoutingCosts(pool.map((entry) => {
+                const meters = extractMeterPrices(entry.candidate.pricingCard ?? null);
+                const errorRate = Math.max(entry.h.err_ewma_10s, entry.h.err_ewma_60s) * errorEvidenceConfidence(entry.h);
+                // Rate limits are only counted over 10s; split the error rate by their share of recent failures.
+                const recentFailures = (entry.h.rec_tot_ew_10s ?? 0) - (entry.h.rec_ok_ew_10s ?? 0);
+                const limitedFraction = recentFailures > 0.01
+                    ? Math.min(1, (entry.h.rec_rate_limited_ew_10s ?? 0) / recentFailures)
+                    : 0;
+                return {
+                    key: getRoutingCandidateKey(entry.candidate),
+                    prices: {
+                        input: meters.get("input_text_tokens") ?? null,
+                        cachedRead: meters.get("cached_read_text_tokens") ?? meters.get("implicit_cached_input_text_tokens") ?? null,
+                        output: meters.get("output_text_tokens") ?? null,
+                    },
+                    health: adapt ? adapt(entry.h) : entry.h,
+                    errorRate,
+                    rateLimitedShare: errorRate * limitedFraction,
+                };
+            }), policy)
+            : null;
+        const stickyExactRouteAvailable = Boolean(
+            stickyHint?.providerModelSlug &&
+            pool.some((entry) =>
+                entry.candidate.providerId === stickyHint!.providerId &&
+                String(entry.candidate.providerModelSlug ?? "").trim() === stickyHint!.providerModelSlug),
+        );
+        const scored = pool.map(v => {
+            const h = v.h;
+            const weight = v.candidate.baseWeight > 0 ? v.candidate.baseWeight : 1;
+            const providerStatus = normalizeProviderStatus(v.candidate.providerStatus);
+            const providerRoutingStatus = normalizeRoutingStatus(v.candidate.providerRoutingStatus);
+            const modelRoutingStatus = normalizeRoutingStatus(v.candidate.modelRoutingStatus);
+            const capabilityStatus = normalizeCapabilityStatus(v.candidate.capabilityStatus);
+            const rolloutMultiplier =
+                providerStatus === "external"
+                    ? EXTERNAL_PROVIDER_ROUTING_MULTIPLIER
+                    : providerStatus === "beta"
+                    ? 0.05
+                    : providerStatus === "alpha"
+                        ? 0.03
+                        : 1;
+            const capabilityRoutingMultiplier =
+                capabilityStatus === "internal_testing"
+                    ? (testingMode ? 1 : 0)
+                    : capabilityStatus === "coming_soon"
+                        ? 0
+                        : routingStatusMultiplier(capabilityStatus);
+            const routingStatusMultiplierCombined =
+                routingStatusMultiplier(providerRoutingStatus) *
+                routingStatusMultiplier(modelRoutingStatus) *
+                capabilityRoutingMultiplier;
+            const errorRate = Math.max(h.err_ewma_10s, h.err_ewma_60s);
+            const enoughFailureEvidence = (h.rec_tot_ew_10s ?? 0) >= 8 && errorRate >= 0.25;
+            const stickyMatch = Boolean(
+                stickyHint && stickyRouteMatchesCandidate(stickyHint, v.candidate, stickyExactRouteAvailable),
+            );
+            const cacheRoutingMultiplier =
+                stickyHint &&
+                stickyMatch &&
+                !enoughFailureEvidence &&
+                shouldApplyStickyRoutingBoost(v.candidate, stickyHint, stickyContext?.explicit === true)
+                    ? STICKY_ROUTING_PIN_MULTIPLIER
                     : 1;
-        const capabilityRoutingMultiplier =
-            capabilityStatus === "internal_testing"
-                ? (testingMode ? 1 : 0)
-                : capabilityStatus === "coming_soon"
-                    ? 0
-                    : routingStatusMultiplier(capabilityStatus);
-        const routingStatusMultiplierCombined =
-            routingStatusMultiplier(providerRoutingStatus) *
-            routingStatusMultiplier(modelRoutingStatus) *
-            capabilityRoutingMultiplier;
-        const errorRate = Math.max(h.err_ewma_10s, h.err_ewma_60s);
-        const enoughFailureEvidence = (h.rec_tot_ew_10s ?? 0) >= 8 && errorRate >= 0.25;
-        const stickyMatch = Boolean(
-            stickyHint && stickyRouteMatchesCandidate(stickyHint, v.candidate, stickyExactRouteAvailable),
-        );
-        const cacheRoutingMultiplier =
-            stickyHint &&
-            stickyMatch &&
-            !enoughFailureEvidence &&
-            shouldApplyStickyRoutingBoost(v.candidate, stickyHint, stickyContext?.explicit === true)
-                ? STICKY_ROUTING_PIN_MULTIPLIER
-                : 1;
-        if (cacheRoutingMultiplier > 1) {
-            stickyRoutingApplied = true;
-        }
-        const reliability = sampleProviderReliability(h, mode === "balanced" ? null : rng);
-        const errorConfidence = reliability.effectiveObservations / (8+reliability.effectiveObservations);
-        const succ = 1 - h.err_ewma_60s * errorConfidence;
-        const reliabilityMultiplier = Math.pow(1-errorRate*errorConfidence, 2);
-        const p50Curve = 1 / (1 + (h.lat_ewma_60s / preset.L0));
-        const p50Norm = 1 - normalise(h.lat_ewma_60s, minP50, maxP50);
-        const tailNorm = 1 - normalise(Math.max(h.lat_ewma_300s, h.lat_ewma_60s * 1.6), minTail, maxTail);
-        const tpsNorm = maxTPS > 0 ? normalise(h.tp_ewma_60s, minTPS, maxTPS) : 0;
-        const latencyScore = mode === "balanced" ? p50Curve : 0.5 * p50Curve + 0.5 * p50Norm;
-        const throughputScore = mode === "balanced" ? Math.max(0, h.tp_ewma_60s) / (100 + Math.max(0, h.tp_ewma_60s)) : tpsNorm;
-        const candidateKey = getRoutingCandidateKey(v.candidate);
-        const routingCost = routingCosts?.get(candidateKey);
-        const priceScore = routingCost
-            ? routingCost.shareWeight
-            : mode === "balanced"
-            ? (defaultPriceWeights.get(candidateKey) ?? 0.5)
-            : preset.wPrice > 0
-                ? (priceScores.get(v.candidate.providerId) ?? 0.5)
-                : 0.5;
-        const latencyPreferenceMultiplier = preferenceMultiplierForLatency(
-            h.lat_ewma_60s,
-            preferredMaxLatency,
-        );
-        const throughputPreferenceMultiplier = preferenceMultiplierForThroughput(
-            h.tp_ewma_60s,
-            preferredMinThroughput,
-        );
+            if (!shadow && cacheRoutingMultiplier > 1) {
+                stickyRoutingApplied = true;
+            }
+            const reliability = sampleProviderReliability(h, mode === "balanced" ? null : rng);
+            const errorConfidence = reliability.effectiveObservations / (8+reliability.effectiveObservations);
+            const succ = 1 - h.err_ewma_60s * errorConfidence;
+            const reliabilityMultiplier = Math.pow(1-errorRate*errorConfidence, 2);
+            const p50Curve = 1 / (1 + (h.lat_ewma_60s / preset.L0));
+            const p50Norm = 1 - normalise(h.lat_ewma_60s, minP50, maxP50);
+            const tailNorm = 1 - normalise(Math.max(h.lat_ewma_300s, h.lat_ewma_60s * 1.6), minTail, maxTail);
+            const tpsNorm = maxTPS > 0 ? normalise(h.tp_ewma_60s, minTPS, maxTPS) : 0;
+            const latencyScore = mode === "balanced" ? p50Curve : 0.5 * p50Curve + 0.5 * p50Norm;
+            const throughputScore = mode === "balanced" ? Math.max(0, h.tp_ewma_60s) / (100 + Math.max(0, h.tp_ewma_60s)) : tpsNorm;
+            const candidateKey = getRoutingCandidateKey(v.candidate);
+            const routingCost = routingCosts?.get(candidateKey);
+            const priceScore = routingCost
+                ? routingCost.shareWeight
+                : mode === "balanced"
+                ? (defaultPriceWeights.get(candidateKey) ?? 0.5)
+                : preset.wPrice > 0
+                    ? (priceScores.get(v.candidate.providerId) ?? 0.5)
+                    : 0.5;
+            const latencyPreferenceMultiplier = preferenceMultiplierForLatency(
+                h.lat_ewma_60s,
+                preferredMaxLatency,
+            );
+            const throughputPreferenceMultiplier = preferenceMultiplierForThroughput(
+                h.tp_ewma_60s,
+                preferredMinThroughput,
+            );
 
-        // Token affinity: prefer providers with limits close to requested max_tokens
-        const tokenAffinity = calculateTokenAffinityScore(requestedMaxTokens, v.candidate.maxOutputTokens);
-        const tokenWeight = 0.10; // 10% weight for token affinity
+            // Token affinity: prefer providers with limits close to requested max_tokens
+            const tokenAffinity = calculateTokenAffinityScore(requestedMaxTokens, v.candidate.maxOutputTokens);
+            const tokenWeight = 0.10; // 10% weight for token affinity
 
-        const noiseDraw = mode === "balanced" ? 0 : preset.noise * rng();
-        const contributions: RoutingScoreTrace["contributions"] = routingCost ? {
-            // Price, waiting, failures and rate limits are already one cost per answer.
-            price: priceScore,
-            latency: 0,
-            throughput: 0,
-            tailLatency: 0,
-            tokenAffinity: 0,
-            noise: 0,
-        } : mode === "balanced" ? {
-            // Absolute curves keep small differences small, even in a two-provider pool.
-            price: priceScore,
-            latency: priceScore * 0.1 * latencyScore,
-            throughput: priceScore * 0.1 * throughputScore,
-            tailLatency: 0,
-            tokenAffinity: 0,
-            noise: 0,
-        } : {
-            success: preset.wSucc * succ,
-            latency: preset.wP50 * (0.5 * p50Curve + 0.5 * p50Norm),
-            tailLatency: preset.wTail * tailNorm,
-            throughput: preset.wTPS * tpsNorm,
-            price: preset.wPrice * priceScore,
-            tokenAffinity: tokenWeight * tokenAffinity,
-            noise: noiseDraw,
+            const noiseDraw = mode === "balanced" ? 0 : preset.noise * rng();
+            const contributions: RoutingScoreTrace["contributions"] = routingCost ? {
+                // Price, waiting, failures and rate limits are already one cost per answer.
+                price: priceScore,
+                latency: 0,
+                throughput: 0,
+                tailLatency: 0,
+                tokenAffinity: 0,
+                noise: 0,
+            } : mode === "balanced" ? {
+                // Absolute curves keep small differences small, even in a two-provider pool.
+                price: priceScore,
+                latency: priceScore * 0.1 * latencyScore,
+                throughput: priceScore * 0.1 * throughputScore,
+                tailLatency: 0,
+                tokenAffinity: 0,
+                noise: 0,
+            } : {
+                success: preset.wSucc * succ,
+                latency: preset.wP50 * (0.5 * p50Curve + 0.5 * p50Norm),
+                tailLatency: preset.wTail * tailNorm,
+                throughput: preset.wTPS * tpsNorm,
+                price: preset.wPrice * priceScore,
+                tokenAffinity: tokenWeight * tokenAffinity,
+                noise: noiseDraw,
+            };
+            const baseScore = Object.values(contributions).reduce((sum, value) => sum + value, 0);
+            const recentOutageMultiplier = isRecentOutage(v) ? 1e-9 : 1;
+            const providerQuotaOverage = quotaPressure(v);
+            const providerQuotaMultiplier = providerQuotaOverage > 0 ? PROVIDER_QUOTA_SATURATED_MULTIPLIER : quotaHeadroom(v);
+
+            const score = Math.max(
+                0,
+                baseScore *
+                    Math.max(weight, 0.0001) *
+                    rolloutMultiplier *
+                    routingStatusMultiplierCombined *
+                    cacheRoutingMultiplier *
+                    latencyPreferenceMultiplier *
+                    throughputPreferenceMultiplier *
+                    (routingCost ? 1 : reliabilityMultiplier) *
+                    recentOutageMultiplier *
+                    providerQuotaMultiplier
+            );
+            const scoreFactorValues: RoutingScoreFactorValues = [
+                succ,
+                latencyScore,
+                tailNorm,
+                throughputScore,
+                priceScore,
+                reliability.sample,
+                reliability.effectiveObservations,
+                tokenAffinity,
+                weight,
+                rolloutMultiplier,
+                routingStatusMultiplierCombined,
+                cacheRoutingMultiplier,
+                latencyPreferenceMultiplier,
+                throughputPreferenceMultiplier,
+            ];
+            const formula: RoutingScoreTrace["calculation"]["formula"] = routingCost
+                ? "routing_cost"
+                : mode === "balanced" ? "price_weighted_performance" : "weighted_additive";
+            let cachedTrace: RoutingScoreTrace | undefined;
+            return {
+                candidate: v.candidate,
+                adapter: v.adapter,
+                health: h,
+                score,
+                providerQuotaOverage,
+                recentOutage: isRecentOutage(v),
+                lastResort: providerRoutingStatus === "deranked" || modelRoutingStatus === "deranked" ||
+                    capabilityStatus === "deranked",
+                stickyMatch,
+                stickyFailing: stickyMatch && enoughFailureEvidence,
+                scoreFactorValues,
+                get scoreTrace(): RoutingScoreTrace { return cachedTrace ??= {
+                    inputs: {
+                        latencyEwma60s: roundDiagnosticNumber(h.lat_ewma_60s),
+                        latencyEwma300s: roundDiagnosticNumber(h.lat_ewma_300s),
+                        errorEwma60s: roundDiagnosticNumber(h.err_ewma_60s),
+                        throughputEwma60s: roundDiagnosticNumber(h.tp_ewma_60s),
+                        requestRate60s: roundDiagnosticNumber(h.rate_60s),
+                        comparablePrice: candidatePriceCosts.get(candidateKey) ?? null,
+                        priceMeters,
+                        requestedMaxTokens,
+                        maxOutputTokens: v.candidate.maxOutputTokens ?? null,
+                        healthLastUpdatedMs: h.last_updated,
+                    },
+                    normalized: {
+                        p50Curve: roundDiagnosticNumber(p50Curve),
+                        p50PoolPosition: roundDiagnosticNumber(p50Norm),
+                        latencyScore: roundDiagnosticNumber(latencyScore),
+                        tailLatencyScore: roundDiagnosticNumber(tailNorm),
+                        throughputScore: roundDiagnosticNumber(throughputScore),
+                        priceScore: roundDiagnosticNumber(priceScore),
+                        reliabilitySample: roundDiagnosticNumber(reliability.sample),
+                        tokenAffinity: roundDiagnosticNumber(tokenAffinity),
+                    },
+                    weights: {
+                        ...(mode === "balanced" ? { ...preset, wSucc: 0, wP50: 0.1, wTail: 0, wTPS: 0.1, wPrice: 1 } : preset),
+                        tokenAffinity: mode === "balanced" ? 0 : tokenWeight,
+                    },
+                    contributions: Object.fromEntries(
+                        Object.entries(contributions).map(([key, value]) => [key, roundDiagnosticNumber(value)]),
+                    ) as RoutingScoreTrace["contributions"],
+                    calculation: {
+                        formula,
+                        baseScore: roundDiagnosticNumber(baseScore),
+                        baseWeight: roundDiagnosticNumber(weight),
+                        rolloutMultiplier: roundDiagnosticNumber(rolloutMultiplier),
+                        routingMultiplier: roundDiagnosticNumber(routingStatusMultiplierCombined),
+                        cacheBoostMultiplier: roundDiagnosticNumber(cacheRoutingMultiplier),
+                        latencyPreferenceMultiplier: roundDiagnosticNumber(latencyPreferenceMultiplier),
+                        throughputPreferenceMultiplier: roundDiagnosticNumber(throughputPreferenceMultiplier),
+                        recentOutageMultiplier: roundDiagnosticNumber(recentOutageMultiplier),
+                        providerQuotaMultiplier: roundDiagnosticNumber(providerQuotaMultiplier),
+                        reliabilityMultiplier: roundDiagnosticNumber(routingCost ? 1 : reliabilityMultiplier),
+                        finalScore: roundDiagnosticNumber(score),
+                    },
+                    ...(routingCost ? { routingCost: roundRoutingCost(routingCost) } : {}),
+                }; },
+                diagnostics: collectDetailedDiagnostics ? {
+                    providerId: v.candidate.providerId,
+                    apiModelId: v.candidate.apiModelId ?? null,
+                    providerModelSlug: v.candidate.providerModelSlug ?? null,
+                    score: roundDiagnosticNumber(score),
+                    breaker: h.breaker,
+                    breakerUntilMs:
+                        typeof h.breaker_until_ms === "number" && Number.isFinite(h.breaker_until_ms)
+                            ? h.breaker_until_ms
+                            : null,
+                    scoreFactors: scoreFactorsFromValues(scoreFactorValues),
+                } : null,
+            };
+        });
+        const routableScored = scored.filter((entry) => entry.score > 0);
+        const isExternalProvider = (entry: typeof routableScored[number]) =>
+            normalizeProviderStatus(entry.candidate.providerStatus) === "external";
+        const splitExternalFallback = (entries: typeof routableScored) => ({
+            primary: entries.filter((entry) => !isExternalProvider(entry)),
+            external: entries.filter(isExternalProvider),
+        });
+        // Fallback tiers, each behind the one before: deranked routes (a last resort), candidates at
+        // a managed upstream limit (least over first), then open breakers. Weighted order alone cannot
+        // guarantee this: it floors tiny weights. JSON output evidence orders routes within a tier, so
+        // it never lifts a fallback above a healthy route. The sort is stable, so ties keep their order.
+        const fallbackTier = (entry: typeof routableScored[number]) =>
+            entry.recentOutage ? 3 : entry.providerQuotaOverage > 0 ? 2 : entry.lastResort ? 1 : 0;
+        const fallbacksLast = (entries: typeof routableScored) => {
+            if (!entries.some((entry) => fallbackTier(entry) > 0 || evidenceRankOf(entry) > 0)) return entries;
+            return [...entries].sort((a, b) => fallbackTier(a) - fallbackTier(b) ||
+                evidenceRankOf(a) - evidenceRankOf(b) ||
+                (fallbackTier(a) === 2 ? a.providerQuotaOverage - b.providerQuotaOverage : 0));
         };
-        const baseScore = Object.values(contributions).reduce((sum, value) => sum + value, 0);
-        const recentOutageMultiplier = isRecentOutage(v) ? 1e-9 : 1;
-        const providerQuotaOverage = quotaPressure(v);
-        const providerQuotaMultiplier = providerQuotaOverage > 0 ? PROVIDER_QUOTA_SATURATED_MULTIPLIER : quotaHeadroom(v);
-
-        const score = Math.max(
-            0,
-            baseScore *
-                Math.max(weight, 0.0001) *
-                rolloutMultiplier *
-                routingStatusMultiplierCombined *
-                cacheRoutingMultiplier *
-                latencyPreferenceMultiplier *
-                throughputPreferenceMultiplier *
-                (routingCost ? 1 : reliabilityMultiplier) *
-                recentOutageMultiplier *
-                providerQuotaMultiplier
-        );
-        const scoreFactorValues: RoutingScoreFactorValues = [
-            succ,
-            latencyScore,
-            tailNorm,
-            throughputScore,
-            priceScore,
-            reliability.sample,
-            reliability.effectiveObservations,
-            tokenAffinity,
-            weight,
-            rolloutMultiplier,
-            routingStatusMultiplierCombined,
-            cacheRoutingMultiplier,
-            latencyPreferenceMultiplier,
-            throughputPreferenceMultiplier,
-        ];
-        const formula: RoutingScoreTrace["calculation"]["formula"] = routingCost
-            ? "routing_cost"
-            : mode === "balanced" ? "price_weighted_performance" : "weighted_additive";
-        let cachedTrace: RoutingScoreTrace | undefined;
-        return {
-            candidate: v.candidate,
-            adapter: v.adapter,
-            health: h,
-            score,
-            providerQuotaOverage,
-            recentOutage: isRecentOutage(v),
-            lastResort: providerRoutingStatus === "deranked" || modelRoutingStatus === "deranked" ||
-                capabilityStatus === "deranked",
-            stickyMatch,
-            stickyFailing: stickyMatch && enoughFailureEvidence,
-			scoreFactorValues,
-			get scoreTrace(): RoutingScoreTrace { return cachedTrace ??= {
-                inputs: {
-                    latencyEwma60s: roundDiagnosticNumber(h.lat_ewma_60s),
-                    latencyEwma300s: roundDiagnosticNumber(h.lat_ewma_300s),
-                    errorEwma60s: roundDiagnosticNumber(h.err_ewma_60s),
-                    throughputEwma60s: roundDiagnosticNumber(h.tp_ewma_60s),
-                    requestRate60s: roundDiagnosticNumber(h.rate_60s),
-                    comparablePrice: candidatePriceCosts.get(candidateKey) ?? null,
-                    priceMeters,
-                    requestedMaxTokens,
-                    maxOutputTokens: v.candidate.maxOutputTokens ?? null,
-                    healthLastUpdatedMs: h.last_updated,
-                },
-                normalized: {
-                    p50Curve: roundDiagnosticNumber(p50Curve),
-                    p50PoolPosition: roundDiagnosticNumber(p50Norm),
-                    latencyScore: roundDiagnosticNumber(latencyScore),
-                    tailLatencyScore: roundDiagnosticNumber(tailNorm),
-                    throughputScore: roundDiagnosticNumber(throughputScore),
-                    priceScore: roundDiagnosticNumber(priceScore),
-                    reliabilitySample: roundDiagnosticNumber(reliability.sample),
-                    tokenAffinity: roundDiagnosticNumber(tokenAffinity),
-                },
-                weights: {
-                    ...(mode === "balanced" ? { ...preset, wSucc: 0, wP50: 0.1, wTail: 0, wTPS: 0.1, wPrice: 1 } : preset),
-                    tokenAffinity: mode === "balanced" ? 0 : tokenWeight,
-                },
-                contributions: Object.fromEntries(
-                    Object.entries(contributions).map(([key, value]) => [key, roundDiagnosticNumber(value)]),
-                ) as RoutingScoreTrace["contributions"],
-                calculation: {
-                    formula,
-                    baseScore: roundDiagnosticNumber(baseScore),
-                    baseWeight: roundDiagnosticNumber(weight),
-                    rolloutMultiplier: roundDiagnosticNumber(rolloutMultiplier),
-                    routingMultiplier: roundDiagnosticNumber(routingStatusMultiplierCombined),
-                    cacheBoostMultiplier: roundDiagnosticNumber(cacheRoutingMultiplier),
-                    latencyPreferenceMultiplier: roundDiagnosticNumber(latencyPreferenceMultiplier),
-                    throughputPreferenceMultiplier: roundDiagnosticNumber(throughputPreferenceMultiplier),
-                    recentOutageMultiplier: roundDiagnosticNumber(recentOutageMultiplier),
-                    providerQuotaMultiplier: roundDiagnosticNumber(providerQuotaMultiplier),
-                    reliabilityMultiplier: roundDiagnosticNumber(routingCost ? 1 : reliabilityMultiplier),
-                    finalScore: roundDiagnosticNumber(score),
-                },
-                ...(routingCost ? { routingCost: roundRoutingCost(routingCost) } : {}),
-            }; },
-			diagnostics: collectDetailedDiagnostics ? {
-                providerId: v.candidate.providerId,
-                apiModelId: v.candidate.apiModelId ?? null,
-                providerModelSlug: v.candidate.providerModelSlug ?? null,
-                score: roundDiagnosticNumber(score),
-                breaker: h.breaker,
-                breakerUntilMs:
-                    typeof h.breaker_until_ms === "number" && Number.isFinite(h.breaker_until_ms)
-                        ? h.breaker_until_ms
-                        : null,
-                scoreFactors: scoreFactorsFromValues(scoreFactorValues),
-			} : null,
+        const weightedOrderWithExternalFallback = (entries: typeof routableScored) => {
+            const { primary, external } = splitExternalFallback(entries);
+            return [
+                ...fallbacksLast(weightedOrder(primary, (entry) => entry.score, rng)),
+                ...fallbacksLast(weightedOrder(external, (entry) => entry.score, rng)),
+            ];
         };
-    });
-    const routableScored = scored.filter((entry) => entry.score > 0);
-    const isExternalProvider = (entry: typeof routableScored[number]) =>
-        normalizeProviderStatus(entry.candidate.providerStatus) === "external";
-    const splitExternalFallback = (entries: typeof routableScored) => ({
-        primary: entries.filter((entry) => !isExternalProvider(entry)),
-        external: entries.filter(isExternalProvider),
-    });
-    // Fallback tiers, each behind the one before: deranked routes (a last resort), candidates at
-    // a managed upstream limit (least over first), then open breakers. Weighted order alone cannot
-    // guarantee this: it floors tiny weights. JSON output evidence orders routes within a tier, so
-    // it never lifts a fallback above a healthy route. The sort is stable, so ties keep their order.
-    const fallbackTier = (entry: typeof routableScored[number]) =>
-        entry.recentOutage ? 3 : entry.providerQuotaOverage > 0 ? 2 : entry.lastResort ? 1 : 0;
-    const fallbacksLast = (entries: typeof routableScored) => {
-        if (!entries.some((entry) => fallbackTier(entry) > 0 || evidenceRankOf(entry) > 0)) return entries;
-        return [...entries].sort((a, b) => fallbackTier(a) - fallbackTier(b) ||
-            evidenceRankOf(a) - evidenceRankOf(b) ||
-            (fallbackTier(a) === 2 ? a.providerQuotaOverage - b.providerQuotaOverage : 0));
-    };
-    const weightedOrderWithExternalFallback = (entries: typeof routableScored) => {
-        const { primary, external } = splitExternalFallback(entries);
-        return [
-            ...fallbacksLast(weightedOrder(primary, (entry) => entry.score, rng)),
-            ...fallbacksLast(weightedOrder(external, (entry) => entry.score, rng)),
-        ];
-    };
-    const explorationRequest = Boolean(ctx.requestId && isRecoveryProbeRequest(ctx.workspaceId, ctx.requestId));
-    const selectRecovery = (entries: typeof routableScored) => {
-        if (!explorationRequest) return null;
-        // A pinned turn stays on the provider holding its cache. Probes still run on
-        // the 95% of requests that carry no pin, and a failing pin is not applied.
-        if (stickyRoutingApplied) {
-            stickyRecoveryProbeSkipped = true;
-            return null;
-        }
-        // A last-resort route is a backup only, and a JSON request keeps routes that do not list
-        // the format behind those that do: neither is promoted ahead of the main pool.
-        const mainPool = entries.filter((entry) => !entry.lastResort && evidenceRankOf(entry) === 0);
-        const recoveryPool = mainPool.some((entry) => !isExternalProvider(entry))
-            ? mainPool.filter((entry) => !isExternalProvider(entry))
-            : mainPool;
-        const recovering = recoveryPool.filter(e => e.health.breaker === "half_open" ||
-            (e.health.breaker === "open" && e.health.breaker_until_ms <= now) ||
-            (e.health.breaker === "closed" && Math.max(e.health.err_ewma_10s, e.health.err_ewma_60s) >= 0.1 &&
-                normalizeRoutingStatus(e.candidate.providerRoutingStatus) === "active" &&
-                normalizeRoutingStatus(e.candidate.modelRoutingStatus) === "active"));
-        // A pool-wide budget, independent of scores. Age priority with jitter
-        // prevents starvation without making every edge choose the same probe.
-        return recovering.map(entry => ({ entry, priority: Math.min(300_000, Math.max(0, now - entry.health.last_ts_60s)) + rng() * 60_000 }))
-            .sort((a, b) => b.priority - a.priority)[0]?.entry ?? null;
-    };
-    const promote = (entries: typeof routableScored, selected: typeof routableScored[number]) => [selected, ...entries.filter(e => e !== selected)];
-    const compareScores = (a: typeof routableScored[number], b: typeof routableScored[number]) =>
-        b.score-a.score || seededRandom(hashSeed(b.candidate.providerId)^routingSeed)()-seededRandom(hashSeed(a.candidate.providerId)^routingSeed)();
-    // Record why a pin did not decide the first provider, so demotions are visible in
-    // routing_diagnostics. Only failures and quota exhaustion should appear for explicit pins.
-    const recordStickyOutcome = (entries: typeof routableScored, explicitOrder: boolean) => {
-        if (!stickyHint) return;
-        if (entries[0]?.stickyMatch && entries[0].scoreFactorValues[11] > 1) {
-            stickyDemotionReason = null;
-            return;
-        }
-        const pinned = scored.filter((entry) => entry.stickyMatch);
-        if (!pinned.length || !pinned.some((entry) => entry.score > 0)) {
-            stickyDemotionReason = "pinned_provider_unavailable";
-        } else if (pinned.every((entry) => entry.recentOutage)) {
-            stickyDemotionReason = "pinned_provider_breaker_open";
-        } else if (pinned.every((entry) => entry.stickyFailing || entry.recentOutage)) {
-            stickyDemotionReason = "pinned_provider_failing";
-        } else if (pinned.every((entry) => entry.providerQuotaOverage > 0 || entry.stickyFailing || entry.recentOutage)) {
-            stickyDemotionReason = "pinned_provider_quota_exhausted";
-        } else if (!stickyRoutingApplied) {
-            stickyDemotionReason = "no_cache_discount";
-        } else if (explicitOrder) {
-            stickyDemotionReason = "explicit_provider_order";
-        } else {
-            stickyDemotionReason = "outranked";
-        }
-    };
-	const rankedProviderDiagnostics = (entries: typeof routableScored) =>
-		collectDetailedDiagnostics
-			? entries.map((entry) => entry.diagnostics!)
-			: [];
+        const explorationRequest = Boolean(ctx.requestId && isRecoveryProbeRequest(ctx.workspaceId, ctx.requestId));
+        const selectRecovery = (entries: typeof routableScored) => {
+            if (!explorationRequest) return null;
+            // A pinned turn stays on the provider holding its cache. Probes still run on
+            // the 95% of requests that carry no pin, and a failing pin is not applied.
+            if (stickyRoutingApplied) {
+                if (!shadow) stickyRecoveryProbeSkipped = true;
+                return null;
+            }
+            // A last-resort route is a backup only, and a JSON request keeps routes that do not list
+            // the format behind those that do: neither is promoted ahead of the main pool.
+            const mainPool = entries.filter((entry) => !entry.lastResort && evidenceRankOf(entry) === 0);
+            const recoveryPool = mainPool.some((entry) => !isExternalProvider(entry))
+                ? mainPool.filter((entry) => !isExternalProvider(entry))
+                : mainPool;
+            const recovering = recoveryPool.filter(e => e.health.breaker === "half_open" ||
+                (e.health.breaker === "open" && e.health.breaker_until_ms <= now) ||
+                (e.health.breaker === "closed" && Math.max(e.health.err_ewma_10s, e.health.err_ewma_60s) >= 0.1 &&
+                    normalizeRoutingStatus(e.candidate.providerRoutingStatus) === "active" &&
+                    normalizeRoutingStatus(e.candidate.modelRoutingStatus) === "active"));
+            // A pool-wide budget, independent of scores. Age priority with jitter
+            // prevents starvation without making every edge choose the same probe.
+            return recovering.map(entry => ({ entry, priority: Math.min(300_000, Math.max(0, now - entry.health.last_ts_60s)) + rng() * 60_000 }))
+                .sort((a, b) => b.priority - a.priority)[0]?.entry ?? null;
+        };
+        const promote = (entries: typeof routableScored, selected: typeof routableScored[number]) => [selected, ...entries.filter(e => e !== selected)];
+        const compareScores = (a: typeof routableScored[number], b: typeof routableScored[number]) =>
+            b.score-a.score || seededRandom(hashSeed(b.candidate.providerId)^routingSeed)()-seededRandom(hashSeed(a.candidate.providerId)^routingSeed)();
+        // Record why a pin did not decide the first provider, so demotions are visible in
+        // routing_diagnostics. Only failures and quota exhaustion should appear for explicit pins.
+        const recordStickyOutcome = (entries: typeof routableScored, explicitOrder: boolean) => {
+            if (shadow || !stickyHint) return;
+            if (entries[0]?.stickyMatch && entries[0].scoreFactorValues[11] > 1) {
+                stickyDemotionReason = null;
+                return;
+            }
+            const pinned = scored.filter((entry) => entry.stickyMatch);
+            if (!pinned.length || !pinned.some((entry) => entry.score > 0)) {
+                stickyDemotionReason = "pinned_provider_unavailable";
+            } else if (pinned.every((entry) => entry.recentOutage)) {
+                stickyDemotionReason = "pinned_provider_breaker_open";
+            } else if (pinned.every((entry) => entry.stickyFailing || entry.recentOutage)) {
+                stickyDemotionReason = "pinned_provider_failing";
+            } else if (pinned.every((entry) => entry.providerQuotaOverage > 0 || entry.stickyFailing || entry.recentOutage)) {
+                stickyDemotionReason = "pinned_provider_quota_exhausted";
+            } else if (!stickyRoutingApplied) {
+                stickyDemotionReason = "no_cache_discount";
+            } else if (explicitOrder) {
+                stickyDemotionReason = "explicit_provider_order";
+            } else {
+                stickyDemotionReason = "outranked";
+            }
+        };
+        const rankedProviderDiagnostics = (entries: typeof routableScored) =>
+            collectDetailedDiagnostics
+                ? entries.map((entry) => entry.diagnostics!)
+                : [];
 
-    if (orderedHints.length) {
-        const order = orderedHints;
-        const ordered = order.flatMap((name) =>
-            routableScored.filter((entry) => entry.adapter.name === name)
-        );
-        const orderedSet = new Set(
-            ordered.map((entry) => getRoutingCandidateKey(entry.candidate))
-        );
-        const remaining = routableScored.filter(
-            (entry) => !orderedSet.has(getRoutingCandidateKey(entry.candidate))
-        );
-        if (strict || deterministicRequestSort) {
-            const ranked = [...ordered, ...fallbacksLast(remaining.sort((a, b) => b.score - a.score))];
+        if (orderedHints.length) {
+            const order = orderedHints;
+            const ordered = order.flatMap((name) =>
+                routableScored.filter((entry) => entry.adapter.name === name)
+            );
+            const orderedSet = new Set(
+                ordered.map((entry) => getRoutingCandidateKey(entry.candidate))
+            );
+            const remaining = routableScored.filter(
+                (entry) => !orderedSet.has(getRoutingCandidateKey(entry.candidate))
+            );
+            if (strict || deterministicRequestSort) {
+                const ranked = [...ordered, ...fallbacksLast(remaining.sort((a, b) => b.score - a.score))];
+                recordStickyOutcome(ranked, true);
+                return {
+                    ranked,
+                diagnostics: buildDiagnostics(ranked.length, rankedProviderDiagnostics(ranked), false, "explicit_provider_order"),
+                };
+            }
+            const remainingRanked = weightedOrderWithExternalFallback(remaining);
+            const ranked = [...ordered, ...remainingRanked];
             recordStickyOutcome(ranked, true);
             return {
                 ranked,
-			diagnostics: buildDiagnostics(ranked.length, rankedProviderDiagnostics(ranked), false, "explicit_provider_order"),
+                diagnostics: buildDiagnostics(ranked.length, rankedProviderDiagnostics(ranked), false, "explicit_provider_order"),
             };
         }
-        const remainingRanked = weightedOrderWithExternalFallback(remaining);
-        const ranked = [...ordered, ...remainingRanked];
-        recordStickyOutcome(ranked, true);
+
+        if (strict || deterministicRequestSort) {
+            const { primary, external } = splitExternalFallback(routableScored);
+            const ranked = [
+                ...fallbacksLast(primary.sort(compareScores)),
+                ...fallbacksLast(external.sort(compareScores)),
+            ];
+            const recovery = selectRecovery(ranked);
+            const finalRanked = recovery ? promote(ranked, recovery) : ranked;
+            recordStickyOutcome(finalRanked, false);
+            return {
+                ranked: finalRanked,
+            diagnostics: buildDiagnostics(ranked.length, rankedProviderDiagnostics(finalRanked), false, recovery ? "recovery_probe" : "score_sort"),
+            };
+        }
+
+        // Price determines traffic share; bounded performance terms gently favor faster routes.
+        const ranked = weightedOrderWithExternalFallback(routableScored);
+        const recovery = selectRecovery(ranked);
+        if (recovery) {
+            const recoveredRank = promote(ranked, recovery);
+            recordStickyOutcome(recoveredRank, false);
+            return { ranked: recoveredRank, diagnostics: buildDiagnostics(ranked.length, rankedProviderDiagnostics(recoveredRank), false, "recovery_probe") };
+        }
+        recordStickyOutcome(ranked, false);
         return {
             ranked,
-			diagnostics: buildDiagnostics(ranked.length, rankedProviderDiagnostics(ranked), false, "explicit_provider_order"),
+            diagnostics: buildDiagnostics(ranked.length, rankedProviderDiagnostics(ranked), false, "weighted_order"),
         };
-    }
-
-    if (strict || deterministicRequestSort) {
-        const { primary, external } = splitExternalFallback(routableScored);
-        const ranked = [
-            ...fallbacksLast(primary.sort(compareScores)),
-            ...fallbacksLast(external.sort(compareScores)),
-        ];
-        const recovery = selectRecovery(ranked);
-        const finalRanked = recovery ? promote(ranked, recovery) : ranked;
-        recordStickyOutcome(finalRanked, false);
-        return {
-            ranked: finalRanked,
-		diagnostics: buildDiagnostics(ranked.length, rankedProviderDiagnostics(finalRanked), false, recovery ? "recovery_probe" : "score_sort"),
-        };
-    }
-
-    // Price determines traffic share; bounded performance terms gently favor faster routes.
-    const ranked = weightedOrderWithExternalFallback(routableScored);
-    const recovery = selectRecovery(ranked);
-    if (recovery) {
-        const recoveredRank = promote(ranked, recovery);
-        recordStickyOutcome(recoveredRank, false);
-        return { ranked: recoveredRank, diagnostics: buildDiagnostics(ranked.length, rankedProviderDiagnostics(recoveredRank), false, "recovery_probe") };
-    }
-    recordStickyOutcome(ranked, false);
-    return {
-        ranked,
-		diagnostics: buildDiagnostics(ranked.length, rankedProviderDiagnostics(ranked), false, "weighted_order"),
     };
+    const live = rankPool(routingAlgorithm);
+    if (setting === "v9-shadow-v11" && routingAlgorithm === "routing-cost-v9" &&
+        !testingMode && live.ranked.length > 1) {
+        try {
+            const shadow = rankPool("routing-cost-v11");
+            const first = live.ranked[0];
+            const alternative = shadow.ranked[0];
+            if (alternative) {
+                console.info("[gateway] routing shadow", {
+                    live: routingAlgorithm,
+                    shadow: "routing-cost-v11",
+                    endpoint: ctx.endpoint,
+                    candidates: live.ranked.length,
+                    selection: live.diagnostics.algorithm.selectionMethod,
+                    provider: first.candidate.providerId,
+                    shadowProvider: alternative.candidate.providerId,
+                    changed: getRoutingCandidateKey(first.candidate) !== getRoutingCandidateKey(alternative.candidate),
+                });
+            }
+        } catch {
+            // The observed policy must never prevent a live request.
+            console.warn("[gateway] routing shadow unavailable");
+        }
+    }
+    return live;
 }

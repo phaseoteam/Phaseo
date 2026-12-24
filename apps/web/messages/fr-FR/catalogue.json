@@ -1187,6 +1187,18 @@
 		"blockedByWorkspaceTitle": "Les règles de votre espace de travail (garde-fous ou paramètres de confidentialité) n'autorisent pas ce modèle."
 	},
 	"modelDetail": {
+		"routingShare": {
+			"observed": "Trafic observé",
+			"balanced": "Routage équilibré du texte",
+			"changes": "Adaptation aux changements",
+			"title": "Répartition du trafic",
+			"window": "Requêtes réussies avec données publiques · 3 derniers jours",
+			"column": "Part · 3 j",
+			"how": "Comment Phaseo choisit-il un fournisseur ?",
+			"scope": "Part des requêtes réussies de ce modèle servies par ce fournisseur et ce niveau, parmi les données publiques. Les filtres ne changent pas le total. Les choix explicites et les solutions de repli comptent. Un tiret indique une absence de données publiques.",
+			"cost": "Pour le routage équilibré du texte, Phaseo compare le coût estimé des jetons et le temps d’attente des fournisseurs éligibles. Les erreurs et les limites de débit réduisent les chances de sélection. Les fournisseurs aux scores proches se partagent le trafic.",
+			"adapt": "Phaseo combine la vitesse et le délai avant le premier jeton sur 10 secondes, 1 minute et 10 minutes. Les ralentissements répétés redistribuent vite le trafic. Si les mesures sont rares, l’historique long pèse davantage."
+		},
 		"providerTable": {
 			"heading": "Fournisseurs",
 			"filterButton": "Filtres",

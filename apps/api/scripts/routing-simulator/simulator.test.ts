@@ -40,6 +40,14 @@ describe("offline routing simulator", () => {
     expect(result.finalHealth["provider-a"].inflight).toBe(0);
     expect(result.requests.every(r => r.success)).toBe(true);
   });
+  test("routing throughput includes the provider wait for the first token", async () => {
+    const result = await simulate(scenario({
+      healthBackend: "coordinated",
+      providers: [provider("provider-a", { latencyMs: 400, generationMs: 600, outputTokens: 100 })],
+    }));
+    expect(result.finalHealth["provider-a"].tp_ewma_60s).toBeCloseTo(100);
+    expect(result.finalHealth["provider-a"].lat_ewma_60s).toBeCloseTo(400);
+  });
   test("fallback uses the real ranked snapshot and accounts for failed-attempt time", async () => {
     const result = await simulate(scenario({
       context: { body: { routing: { order: ["provider-a", "provider-b"] } } },

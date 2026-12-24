@@ -1,4 +1,5 @@
 import { installClock } from "./clock";
+import { Experiment, type Feature } from "./experiments";
 import { routeProviders, type RoutedCandidate } from "../../src/pipeline/execute/routing";
 import * as health from "../../src/pipeline/execute/health";
 import { HEALTH_KEYS } from "../../src/pipeline/execute/health.config";
@@ -15,8 +16,8 @@ import { setHealthCoordinator } from "./runtime";
 import { emptyHealth, reduceHealth, healthSnapshotKey, type HealthEvidence } from "../../src/pipeline/execute/health-evidence";
 
 export const EPOCH = Date.UTC(2026, 8, 15);
-export type Attempt = { provider: string; atMs: number; endMs?: number; status?: number; admission: string; healthImpact?: string };
-export type RequestRecord = { id: string; atMs: number; endMs: number; success: boolean; attempts: Attempt[] };
+export type Attempt = { provider: string; atMs: number; endMs?: number; latencyMs?: number; status?: number; admission: string; healthImpact?: string };
+export type RequestRecord = { id: string; atMs: number; endMs: number; success: boolean; attempts: Attempt[]; cap?: number };
 export type Sample = { atMs: number; health: Record<string, string>; inflight: Record<string, number> };
 function draw(value: Distribution, rng: () => number): number {
   if (typeof value === "number") return value;
@@ -41,8 +42,10 @@ export function candidatesFor(s: Scenario): ProviderCandidate[] {
     } as ProviderCandidate["pricingCard"],
   }));
 }
-export async function simulate(input: unknown) {
+export async function simulate(input: unknown, features: readonly Feature[] = []) {
   const scenario = scenarioSchema.parse(input);
+  let experiment = features.length ? new Experiment(features) : undefined;
+  const eligible = scenario.providers.filter(p => p.candidate.providerRoutingStatus !== "disabled");
   const networkStart = networkAttempts.length;
   await flushBackground(); resetRuntime(); health.resetHealthStateForTests(); resetStickyRoutingStateForTests();
   const clock = installClock(EPOCH);
@@ -85,6 +88,7 @@ export async function simulate(input: unknown) {
         ids.add(observation.id);
         const previous = states[observation.provider];
         const next = reduceHealth(previous, observation);
+        experiment?.onBreaker(previous, next, eligible.map(p => states[p.id]), Date.now());
         states[observation.provider] = next;
         if (previous.breaker !== next.breaker) transitions.push({ provider_id: next.provider, breaker_state: next.breaker,
           open_until_ms: next.breaker_until_ms, last_transition_at: new Date(Date.now()).toISOString(), updated_at: new Date(Date.now()).toISOString() });
@@ -94,6 +98,7 @@ export async function simulate(input: unknown) {
       });
     }
     for (const at of scenario.localCacheResetMs) events.add(at, -1, async () => {
+      if (experiment) experiment = new Experiment(features);
       health.resetHealthStateForTests(); resetStickyRoutingStateForTests();
     });
     const requests: RequestRecord[] = [];
@@ -104,6 +109,9 @@ export async function simulate(input: unknown) {
     const samples: Sample[] = [];
     const traces: Array<{ atMs: number; requestId: string; diagnostics: Awaited<ReturnType<typeof routeProviders>>["diagnostics"]; scores: unknown[] }> = [];
     const inflight: Record<string, number> = Object.fromEntries(scenario.providers.map(p => [p.id, 0]));
+    // Client-visible outstanding requests include calls that will be rejected.
+    // The synthetic server's occupied slots must never leak into ranking.
+    const outstanding = { ...inflight };
     let now = 0;
     let sequence = 0;
     let baselineCursor = 0;
@@ -123,7 +131,13 @@ export async function simulate(input: unknown) {
       const entry = ranked[index];
       if (!entry) { complete(record); return; }
       const provider = scenario.providers.find(p => p.id === entry.candidate.providerId)!;
-      const admission = await health.admitThroughBreaker(endpoint, provider.id, baseModel, workspaceId, record.id, entry.health);
+      const normal = await health.admitThroughBreaker(endpoint, provider.id, baseModel, workspaceId, record.id, entry.health);
+      let admission = normal;
+      if (experiment && normal !== "closed") {
+        const current = health.readHealthManyOptimistic(endpoint, baseModel, eligible.map(p => p.id));
+        admission = experiment.admit(normal, current[provider.id].breaker_until_ms,
+          eligible.every(p => current[p.id].breaker !== "closed"), Date.now());
+      }
       const log: Attempt = { provider: provider.id, atMs: now, admission };
       record.attempts.push(log);
       if (admission === "probe") scenario.checks.forEach((c,i) => { if (now >= c.fromMs && now < c.untilMs && (!c.provider || c.provider === provider.id)) probeChecks[i]++; });
@@ -134,6 +148,7 @@ export async function simulate(input: unknown) {
       const rng = random(keyedSeed(`${scenario.seed}:${record.id}:${provider.id}`));
       const behavior = provider.phases.findLast(p => p.atMs <= now)!.behavior;
       const overloaded = behavior.capacity !== undefined && inflight[provider.id] >= behavior.capacity;
+      const concurrent = outstanding[provider.id]++;
       const failed = rng() < behavior.failureRate;
       const status = overloaded ? behavior.overloadStatus : failed ? behavior.failureStatus : 200;
       const latency = draw(behavior.latencyMs, rng);
@@ -146,19 +161,27 @@ export async function simulate(input: unknown) {
       // here would let rejected retries artificially keep the provider full.
       if (!overloaded) inflight[provider.id]++;
       events.add(now + duration, 0, async () => {
+        outstanding[provider.id]--;
         if (!overloaded) inflight[provider.id]--;
         const impact = health.classifyProviderHealthImpact({ upstreamStatus: status, midStreamError: behavior.midStreamError, aborted: behavior.aborted, errorCode: behavior.errorCode });
         log.endMs = now; log.status = status; log.healthImpact = impact;
+        if (impact === "success") log.latencyMs = latency;
         events.add(now + scenario.healthFeedbackDelayMs, 0, async () => {
           const healthUpdate = await health.onCallEnd(endpoint, {
             observationId: `${record.id}:${log.atMs}:${provider.id}`, startedAt: EPOCH + log.atMs, probe: admission === "probe",
             provider: provider.id, model: baseModel, ok: status < 400, healthImpact: impact,
             upstreamStatus: status, errorCode: behavior.errorCode,
             latency_ms: status >= 400 || behavior.midStreamError || behavior.aborted ? duration : latency,
-            generation_ms: status < 400 ? generation : 0,
+            // The gateway measures streaming generation from upstream start.
+            // Scenario generationMs is the time after the first token.
+            generation_ms: status < 400 ? duration : 0,
             tokens_in: status < 400 ? behavior.inputTokens : 0,
             tokens_out: status < 400 ? behavior.outputTokens : 0,
             ...(status < 400 ? { prompt_tokens: behavior.inputTokens + (behavior.cachedReadTokens ?? 0), cached_prompt_tokens: behavior.cachedReadTokens ?? 0 } : {}),
+          });
+          if (impact !== "neutral") experiment?.observe({
+            id: provider.id, now, started: log.atMs, success: impact === "success", limited: healthUpdate.rateLimited,
+            latency, generation, output: behavior.outputTokens, concurrent, cap: record.cap,
           });
           if (admission === "probe" && impact !== "neutral" && !healthUpdate.rateLimited) await health.reportProbeResult(endpoint, provider.id, baseModel, impact === "success");
           else if (impact === "failure" && !healthUpdate.rateLimited) await health.maybeOpenOnRecentErrors(endpoint, provider.id, baseModel);
@@ -187,12 +210,18 @@ export async function simulate(input: unknown) {
         events.add(at, 1, async () => {
           const record: RequestRecord = { id, atMs: now, endMs: now, success: false, attempts: [] };
           if (scenario.retainRequests || (requestSequence - 1) % scenario.traceEvery === 0) requests.push(record);
-          const routed = await routeProviders(candidates, { ...scenario.context, requestId: id, collectDetailedDiagnostics: (requestSequence-1)%scenario.traceEvery === 0 });
+          const cap = scenario.requestCaps.findLast(c => c.atMs <= now)?.maxTokens;
+          if (cap) record.cap = cap;
+          const body = cap ? { ...scenario.context.body, max_output_tokens: cap } : scenario.context.body;
+          const routed = await routeProviders(candidates, { ...scenario.context, body, requestId: id, collectDetailedDiagnostics: (requestSequence-1)%scenario.traceEvery === 0 });
           if ((requestSequence - 1) % scenario.traceEvery === 0) traces.push({
             atMs: now, requestId: id, diagnostics: routed.diagnostics,
             scores: routed.ranked.map(r => ({ provider: r.candidate.providerId, score: r.score, trace: r.scoreTrace })),
           });
           let ranked = routed.ranked;
+          if (experiment && routed.diagnostics.algorithm.selectionMethod === "weighted_order") {
+            ranked = experiment.rank(ranked, now, id, outstanding, cap);
+          }
           if (scenario.strategy === "round_robin" && ranked.length) {
             ranked = [...ranked].sort((a, b) => scenario.providers.findIndex(p => p.id === a.candidate.providerId) - scenario.providers.findIndex(p => p.id === b.candidate.providerId));
             const offset = baselineCursor++ % ranked.length;

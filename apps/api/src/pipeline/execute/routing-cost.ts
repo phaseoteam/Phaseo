@@ -6,6 +6,7 @@
 // beyond that band their share falls off quickly, but never to zero.
 
 import { resolveCacheTokenUsage } from "@core/cache-usage";
+import type { HealthEvidence } from "./health-evidence";
 import type { ProviderHealth } from "./health";
 
 /** Token mix used before a model has measured traffic. */
@@ -101,8 +102,56 @@ function cacheHitRate(h: ProviderHealth): number | null {
     return Math.max(0, Math.min(1, (h.cached_tok_ewma ?? 0) / h.prompt_tok_ewma));
 }
 
+// Adapt only the cost inputs. Preserve raw measurements for diagnostics and breaker decisions.
+export function adaptiveHealth(pool: ProviderHealth[], now: number) {
+    const fresh = pool.filter(h => h.last_success_ms && now - h.last_success_ms < 60_000);
+    const latency = median(fresh.map(h => h.lat_ewma_60s).filter(finitePositive));
+    const tps = median(fresh.filter((h: ProviderHealth & Partial<HealthEvidence>) =>
+        now - (h.lastTpsAt ?? h.last_success_ms ?? 0) < 60_000).map(h => h.tp_ewma_60s).filter(finitePositive));
+
+    function estimate(stable: number, fast: number | undefined, samples: number, at: number | undefined, typical: number | null, higherIsWorse: boolean) {
+        if (!at || !finitePositive(stable)) return stable;
+        // Ramp up over five observations. Trust improvements more cautiously.
+        const confidence = Math.min(1, Math.max(0, samples - 1) / 4);
+        const worse = ((fast ?? stable) > stable) === higherIsWorse;
+        const share = confidence * (worse ? 0.9 : 0.6);
+        const recent = finitePositive(fast) ? stable + share * (fast - stable) : stable;
+        // Give stale routes a chance to earn traffic again after a minute.
+        const freshness = Math.exp(-Math.max(0, now - at - 60_000) / 60_000);
+        return recent + ((typical ?? recent) - recent) * (1 - freshness);
+    }
+
+    return (h: ProviderHealth & Partial<HealthEvidence>): ProviderHealth => ({
+        ...h,
+        tp_ewma_60s: estimate(h.tp_ewma_60s, h.fastTps, h.fastTpsWeight ?? 0, h.lastTpsAt ?? h.last_success_ms, tps, false),
+        lat_ewma_60s: estimate(h.lat_ewma_60s, h.lat_ewma_10s, h.rec_ok_ew_10s ?? 0, h.last_success_ms, latency, true),
+    });
+}
+
+// v11 keeps the provider's own estimate through quiet periods. Only new
+// observations move it. Age affects exploration separately via ageHealth.
+export function providerPerformance(h: ProviderHealth & Partial<HealthEvidence>): ProviderHealth {
+    function estimate(stable: number, count: number, history: HealthEvidence["longTps"],
+        recent: number | undefined, samples: number, higherIsWorse: boolean) {
+        if (!finitePositive(stable) || !history || !finitePositive(history.value)) return stable;
+        // A single observation cannot displace a well-established sparse history.
+        const slowShare = Math.max(0, 1 - count / 8) * Math.min(1, history.weight / 4);
+        const baseline = stable + slowShare * (history.value - stable);
+        if (!finitePositive(recent) || samples <= 1) return baseline;
+        const worsening = (recent > baseline) === higherIsWorse;
+        const confidence = Math.min(1, (samples - 1) / 4);
+        return baseline + (recent - baseline) * confidence * (worsening ? 0.9 : 0.6);
+    }
+    return {
+        ...h,
+        lat_ewma_60s: estimate(h.lat_ewma_60s, h.successWeight ?? 0, h.longLatency,
+            h.fastLatency?.value, h.fastLatency?.weight ?? 0, true),
+        tp_ewma_60s: estimate(h.tp_ewma_60s, h.tpsWeight ?? 0, h.longTps, h.fastTps, h.fastTpsWeight ?? 0, false),
+    };
+}
+
 /** Cost per successful answer for each candidate, and the traffic weight that follows. */
-export function computeRoutingCosts(entries: RoutingCostEntry[]): Map<string, RoutingCostBreakdown> {
+export function computeRoutingCosts(entries: RoutingCostEntry[], algorithm: RoutingAlgorithm = "routing-cost-v11"): Map<string, RoutingCostBreakdown> {
     const out = new Map<string, RoutingCostBreakdown>();
     if (!entries.length) return out;
 
@@ -176,7 +225,16 @@ export function computeRoutingCosts(entries: RoutingCostEntry[]): Map<string, Ro
         let shareWeight = MIN_SHARE_WEIGHT;
         if (cost !== null && minCost !== null) {
             const excess = Math.max(costFloor, cost) / minCost - 1;
-            shareWeight = Math.max(MIN_SHARE_WEIGHT, Math.exp(-((excess / COMPETITIVE_EDGE) ** 2)));
+            // Retain v9 diversity for close competitors and its error penalties
+            // during incidents. Concentrate traffic only for well-observed,
+            // materially more expensive alternatives. Age reduces confidence.
+            let band = COMPETITIVE_EDGE;
+            if (algorithm === "routing-cost-v11" && excess > 0.2 && row.successProbability === 1) {
+                const observations = Math.max(0, row.entry.health.rec_ok_ew_60s ?? 0);
+                const confidence = 1 - 1 / Math.sqrt(1 + observations);
+                band -= 0.14 * confidence * Math.min(1, (excess - 0.2) / 0.1);
+            }
+            shareWeight = Math.max(MIN_SHARE_WEIGHT, Math.exp(-((excess / band) ** 2)));
         }
         out.set(row.entry.key, {
             promptTokens,
@@ -211,7 +269,7 @@ export function promptTokensFromUsage(usage: any): { prompt_tokens?: number; cac
     };
 }
 
-export type RoutingAlgorithm = "provider-score-v8" | "routing-cost-v9";
+export type RoutingAlgorithm = "provider-score-v8" | "routing-cost-v9" | "routing-cost-v10" | "routing-cost-v11";
 const SWITCHBACK_BLOCK_MS = 3 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -222,11 +280,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export function resolveRoutingAlgorithm(setting: string | null | undefined, nowMs = Date.now()): RoutingAlgorithm {
     const value = String(setting ?? "").trim().toLowerCase();
+    if (value === "v11" || value === "routing-cost-v11") return "routing-cost-v11";
+    if (value === "v10" || value === "routing-cost-v10") return "routing-cost-v10";
     if (value === "v8" || value === "provider-score-v8") return "provider-score-v8";
     if (value === "switchback") {
         const block = Math.floor(nowMs / SWITCHBACK_BLOCK_MS);
         const day = Math.floor(nowMs / DAY_MS);
         return (block + day) % 2 === 0 ? "routing-cost-v9" : "provider-score-v8";
     }
+    // Keep explicit v9 pins and unrecognized legacy settings on the previous policy.
     return "routing-cost-v9";
 }
