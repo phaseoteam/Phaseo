@@ -1,12 +1,5 @@
 import type { getDataClient } from "@/data/supabase";
-
-export type TierAttemptCounts = {
-	service_tier: string;
-	first_attempts: number;
-	first_successes: number;
-	retries: number;
-	retry_successes: number;
-};
+import type { TierAttemptCounts } from "./provider-hub-report";
 
 export async function recentAttempts(
 	client: ReturnType<typeof getDataClient>,

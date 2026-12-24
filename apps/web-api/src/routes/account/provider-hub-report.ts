@@ -1,4 +1,10 @@
-import type { TierAttemptCounts } from "./provider-hub-attempts";
+export type TierAttemptCounts = {
+	service_tier: string;
+	first_attempts: number;
+	first_successes: number;
+	retries: number;
+	retry_successes: number;
+};
 
 type Row = Record<string, unknown>;
 const rows = (value: unknown): Row[] => Array.isArray(value) ? value.filter(item => item && typeof item === "object") : [];
