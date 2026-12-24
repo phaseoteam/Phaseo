@@ -160,9 +160,10 @@ describe("resolveRoutingAlgorithm", () => {
     const HOUR = 60 * 60 * 1000;
     const day0 = Date.UTC(2026, 10, 2);
 
-    it("defaults to v11 and honours explicit rollbacks", () => {
-        expect(resolveRoutingAlgorithm(undefined)).toBe("routing-cost-v11");
-        expect(resolveRoutingAlgorithm("  ")).toBe("routing-cost-v11");
+    it("keeps v9 live unless explicitly changed", () => {
+        expect(resolveRoutingAlgorithm(undefined)).toBe("routing-cost-v9");
+        expect(resolveRoutingAlgorithm("  ")).toBe("routing-cost-v9");
+        expect(resolveRoutingAlgorithm("v9-shadow-v11")).toBe("routing-cost-v9");
         expect(resolveRoutingAlgorithm("routing-cost-v9")).toBe("routing-cost-v9");
         expect(resolveRoutingAlgorithm("v9")).toBe("routing-cost-v9");
         expect(resolveRoutingAlgorithm("v8")).toBe("provider-score-v8");
