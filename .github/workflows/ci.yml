@@ -261,6 +261,9 @@ jobs:
             - name: Test the shared app-kit package
               run: pnpm --filter @phaseo/app-kit test
 
+            - name: Run mobile Jest tests
+              run: pnpm --filter @phaseo/mobile test --runInBand
+
     check-paths:
         name: Check changed paths
         runs-on: ubuntu-latest
@@ -445,11 +448,48 @@ jobs:
             - name: Lint OpenAPI spec
               run: pnpm run openapi:lint
 
+    gateway-source:
+        name: Gateway source ${{ matrix.shard }}/4
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [1, 2, 3, 4]
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+            - name: Setup pnpm
+              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+              with:
+                  version: 10.33.0
+                  run_install: false
+                  standalone: true
+
+            - name: Setup Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+              with:
+                  node-version: 24
+
+            - name: Restore lockfile (guard setup-node cache mutation)
+              run: git checkout -- pnpm-lock.yaml
+
+            - name: Install dependencies
+              run: corepack pnpm install --frozen-lockfile
+
+            - name: Run offline gateway tests
+              env:
+                  ROUTING_COST_SIM: "1"
+                  ROUTING_V10_SIM: "1"
+              run: pnpm --filter @phaseo/gateway-api exec vitest run src/ --shard=${{ matrix.shard }}/4 --maxWorkers=2 --reporter=dot
+
     apps:
         name: Apps ${{ matrix.app }}
         runs-on: ubuntu-latest
-        needs: openapi-lint
+        needs: [openapi-lint, gateway-source]
+        # Keep Apps api reporting failures even when a source shard fails.
+        if: ${{ !cancelled() && needs.openapi-lint.result == 'success' }}
         strategy:
+            fail-fast: false
             matrix:
                 app: [api, docs, web, web-api, mcp, slack]
         steps:
@@ -476,9 +516,12 @@ jobs:
               if: matrix.app == 'api'
               run: |
                   pnpm run validate:api
-                  pnpm --filter @phaseo/gateway-api exec vitest run src/executors/_shared/text-generate/openai-compat/__tests__/execute.test.ts
                   pnpm --filter @phaseo/gateway-api simulate:providers:test
                   cd apps/api && pnpm exec tsx scripts/pricing-simulator-cli.ts
+
+            - name: Require all gateway source shards
+              if: matrix.app == 'api' && needs.gateway-source.result != 'success'
+              run: exit 1
 
             - name: Docs validation
               if: matrix.app == 'docs'
