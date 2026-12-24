@@ -58,7 +58,7 @@ export function FakeProvider({ section, add, initialModel }: { section: string; 
 						</Link>
 					</div>
 					<p className="text-sm">{t("sandbox")}</p>
-					<div className="flex flex-wrap items-center gap-2">
+					<div className="flex flex-wrap items-center gap-2 max-sm:[&>button]:min-h-9 max-sm:[&>button]:px-2 max-sm:[&>button]:text-xs">
 						{!editing && (
 							<>
 								<Button size="sm" variant="outline" onClick={() => apply({ kind: "incident" })}>
@@ -82,7 +82,7 @@ export function FakeProvider({ section, add, initialModel }: { section: string; 
 								</Button>
 							</>
 						)}
-						<time className="text-xs text-muted-foreground">{new Date(state.now).toLocaleString(locale)}</time>
+						<time className="w-full text-xs text-muted-foreground sm:w-auto">{new Date(state.now).toLocaleString(locale)}</time>
 					</div>
 				</header>
 				{section === "review" ? (
@@ -127,7 +127,7 @@ export function FakeProvider({ section, add, initialModel }: { section: string; 
 						<FakeChatActivity />
 						{model && tier && report && (
 							<>
-								<div className="flex flex-wrap items-end gap-3">
+								<div className="grid grid-cols-1 items-end gap-4 md:grid-cols-2">
 									<Picker
 										label={t("model")}
 										options={models.map((m) => ({ id: m.id }))}
@@ -137,7 +137,7 @@ export function FakeProvider({ section, add, initialModel }: { section: string; 
 											setService("standard");
 										}}
 									/>
-									<form className="flex flex-1 items-end gap-2" onSubmit={(e) => {
+									<form className="flex min-w-0 items-end gap-2" onSubmit={(e) => {
 										e.preventDefault();
 										const id = String(new FormData(e.currentTarget).get("model") ?? "").trim();
 										if (!id || id === "__proto__") return;
@@ -146,11 +146,11 @@ export function FakeProvider({ section, add, initialModel }: { section: string; 
 										setService("standard");
 										e.currentTarget.reset();
 									}}>
-										<label className="flex min-w-40 flex-1 flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+										<label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-medium text-muted-foreground">
 											{test("model")}
-											<Input name="model" placeholder="lab/model" maxLength={500} required />
+											<Input className="max-sm:min-h-10" name="model" placeholder="lab/model" maxLength={500} required />
 										</label>
-										<Button variant="outline" type="submit">{test("useModel")}</Button>
+										<Button className="max-sm:min-h-10" variant="outline" type="submit">{test("useModel")}</Button>
 									</form>
 								</div>
 								<FakeProviderRequest

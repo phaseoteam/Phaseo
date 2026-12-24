@@ -61,10 +61,10 @@ export function FakeChatActivity() {
 		<div className="flex flex-wrap items-center gap-2">
 			<h2 className="mr-auto font-semibold">{t("chatActivity")}</h2>
 			{models.length > 1 && <Select value={active} onValueChange={setModel}>
-				<SelectTrigger aria-label={hub("model")} className="order-last w-full max-w-full sm:order-none sm:w-auto sm:max-w-xs">
+				<SelectTrigger aria-label={hub("model")} className="order-last min-h-10 w-full max-w-full sm:order-none sm:min-h-0 sm:w-auto sm:max-w-xs">
 					<SelectValue className="min-w-0"><span className="truncate">{active || t("allModels")}</span></SelectValue>
 				</SelectTrigger>
-				<SelectContent alignItemWithTrigger={false} className="w-max max-w-[calc(100vw-2rem)]">
+				<SelectContent alignItemWithTrigger={false} className="max-w-[calc(100vw-2rem)] sm:w-max">
 					<SelectItem value="">{t("allModels")}</SelectItem>
 					{models.map(id => <SelectItem key={id} value={id}>
 						<span className="whitespace-normal break-all">{id}</span>
@@ -83,7 +83,7 @@ export function FakeChatActivity() {
 						<div key={name}><div className="text-xs text-muted-foreground">{name}</div><strong className="tabular-nums">{value}</strong></div>)}
 				</div>
 				<div className="max-h-64 overflow-auto">
-					<Table>
+					<Table className="max-sm:text-xs max-sm:[&_:is(th,td)]:px-1">
 						<TableHeader><TableRow>
 							<TableHead>{t("time")}</TableHead>
 							<TableHead>{hub("model")}</TableHead>

@@ -6,7 +6,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Badge } from "@/components/ui/badge";
 import { ProviderExperiment } from "./ProviderExperiment";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { parseAsString, useQueryStates } from "nuqs";
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -16,12 +16,12 @@ import type { SettingsProviderOnboardingInitialData } from "@/lib/fetchers/inter
 import { PricingSimulator } from "./PricingSimulator";
 import { trafficTotals, type HubReport, type Offer, type Tier } from "./providerSimulation";
 
-export function Picker({ label, value, options, onChange }: {
-	label: string; value: string; options: { id: string; name?: string }[]; onChange: (id: string) => void;
+export function Picker({ label, value, options, onChange, status }: {
+	label: string; status?: ReactNode; value: string; options: { id: string; name?: string }[]; onChange: (id: string) => void;
 }) {
 	return <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-		<span className="text-xs font-medium text-muted-foreground">{label}</span>
-		<SearchableSelect value={value} label={label} onValueChange={onChange} triggerClassName="min-h-9"
+		<div className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-muted-foreground">{label}{status}</div>
+		<SearchableSelect value={value} label={label} onValueChange={onChange} triggerClassName="min-h-10 sm:min-h-9"
 			options={options.map(({ id, name }) => ({ value: id, label: name || id }))} />
 	</div>;
 }
@@ -88,11 +88,9 @@ export function HubDashboard({ report, tier, onTier, offer }: { report: HubRepor
 	];
 	return <div className="space-y-6">
 		<div className="flex flex-wrap items-end justify-between gap-4">
-			<div className="flex w-full max-w-sm items-end gap-3">
-				<Picker label={catalog("serviceTier")} value={tier.tier} options={report.tiers.map(row => ({ id: row.tier }))} onChange={onTier} />
-				<Badge variant={tier.active ? "secondary" : "outline"} className="mb-1.5">
-					{tier.active ? t("active") : t("paused")}
-				</Badge>
+			<div className="w-full sm:max-w-sm">
+				<Picker label={catalog("serviceTier")} value={tier.tier} options={report.tiers.map(row => ({ id: row.tier }))} onChange={onTier}
+					status={<Badge variant={tier.active ? "secondary" : "outline"}>{tier.active ? t("active") : t("paused")}</Badge>} />
 			</div>
 			<nav className="flex flex-wrap gap-3 text-xs font-medium text-primary"><a href="#provider-metrics">{t("benchmarks")}</a><a href="#pricing-simulator">{t("simulator")}</a>{offer && tier.tier==="standard" && <a href="#provider-experiments">{t("experiments")}</a>}</nav>
 			<span className="text-xs text-muted-foreground">{t("window")} · {date.format(report.asOf)} UTC</span>
@@ -135,7 +133,7 @@ function Traffic({ tier }: { tier: Tier }) {
 				{[6, 12, 24].map(n => <ToggleGroupItem key={n} value={String(n)}>{t("hours", { n })}</ToggleGroupItem>)}
 			</ToggleGroup>
 		</div>
-		<div className="grid items-center gap-6 lg:grid-cols-2">
+		<div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-2">
 			<div className="min-w-0">
 				<div className="flex flex-wrap gap-x-4 text-xs">
 					<span><span className="me-1.5 inline-block size-2 rounded-full bg-chart-3" />{t("completed")}</span>
@@ -154,7 +152,7 @@ function Traffic({ tier }: { tier: Tier }) {
 				</div>
 				<p className="mt-3 text-xs tabular-nums">{comparison(index)}</p>
 			</div>
-			<Table className="w-full text-sm tabular-nums [overflow-wrap:anywhere]">
+			<Table className="w-full text-xs tabular-nums sm:text-sm max-sm:[&_:is(th,td)]:px-1 [&_td]:whitespace-nowrap">
 				<TableHeader><TableRow className="text-muted-foreground"><TableHead className="text-start font-normal">{t("hours", { n: span })}</TableHead>
 					<TableHead className="text-end font-normal">{t("current")}</TableHead><TableHead className="text-end font-normal">{t("previous")}</TableHead></TableRow></TableHeader>
 				<TableBody>{fields.map(key => <TableRow key={key}>
