@@ -18,7 +18,7 @@ AS $function$
     FROM generate_series(date_trunc('week', p_as_of) - interval '11 weeks',
                          date_trunc('week', p_as_of), interval '1 week') AS d
   ), people AS (
-    SELECT user_id, created_at FROM public.users WHERE role = 'user'
+    SELECT user_id, created_at FROM public.users WHERE role <> 'admin'
   ), eligible AS (
     SELECT w.id, w.created_at
     FROM public.workspaces w JOIN people p ON p.user_id = w.owner_user_id
