@@ -108,6 +108,13 @@ describe("runVideoReconciliationJob", () => {
 		}
 	});
 
+	it("does not replay completion when a billing retry finds the job already billed", async () => {
+		listPendingVideoJobsMock.mockResolvedValue([makeJob({ status: "completed" })]);
+		finalizeVideoJobMock.mockResolvedValue({ status: "completed", charged: false, reason: "already_billed" });
+		expect(await runVideoReconciliationJob()).toMatchObject({ jobsErrored: 0, jobsCharged: 0 });
+		expect(dispatchVideoWebhookEventInBackgroundMock).not.toHaveBeenCalled();
+	});
+
 	it("finalizes provider-cancelled jobs with the cancelled lifecycle and webhook event", async () => {
 		const operationLog: string[] = [];
 		listPendingVideoJobsMock.mockResolvedValue([makeJob({ videoId: "video_cancel_polled" })]);

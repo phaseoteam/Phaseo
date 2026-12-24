@@ -139,7 +139,7 @@ export async function runVideoReconciliationJob(args?: {
 					},
 				});
 				const eventType = terminalVideoEvent(finalized.status);
-				if (eventType) {
+				if (eventType && !(finalized.status === currentStatus && finalized.reason === "already_billed")) {
 					dispatchVideoWebhookEventInBackground({
 						workspaceId: job.workspaceId,
 						videoId: job.videoId,
