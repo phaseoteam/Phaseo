@@ -52,6 +52,8 @@ export type Env = {
 	FEEDBACK_REWARD_CAP?: string;
 	/** PostHog project API key (the public phc_ key the browser also uses). Feedback answers are sent with it. */
 	POSTHOG_PROJECT_API_KEY?: string;
+	/** Comma-separated test, partner and demo workspace IDs omitted from growth snapshots. */
+	GROWTH_EXCLUDED_WORKSPACE_IDS?: string;
 	/** PostHog ingestion host. Defaults to https://eu.i.posthog.com. */
 	POSTHOG_HOST?: string;
 	DISCORD_BILLING_WEBHOOK_URL?: string;
