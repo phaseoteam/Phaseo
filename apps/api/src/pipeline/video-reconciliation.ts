@@ -75,8 +75,7 @@ function terminalVideoPricingOptions(job: VideoJobRecord) {
 	});
 }
 
-async function finalizeForReconciliation(args: Parameters<typeof finalizeVideoJob>[0]) {
-	const result = await finalizeVideoJob(args);
+function checkVideoPricing(result: Awaited<ReturnType<typeof finalizeVideoJob>>) {
 	// The provider can finish while pricing still leaves the billing marker open.
 	if (result.status === "completed" && !result.charged && result.reason && [
 		"pricing_error", "unexpected_zero_cost", "native_cost_missing", "price_card_missing",
@@ -84,7 +83,6 @@ async function finalizeForReconciliation(args: Parameters<typeof finalizeVideoJo
 	].includes(result.reason)) {
 		throw new Error(result.reason);
 	}
-	return result;
 }
 
 export async function runVideoReconciliationJob(args?: {
@@ -124,7 +122,7 @@ export async function runVideoReconciliationJob(args?: {
 			}
 			const currentStatus = String(job.status ?? "").toLowerCase();
 			if (terminalVideoStatus(currentStatus)) {
-				const finalized = await finalizeForReconciliation({
+				const finalized = await finalizeVideoJob({
 					workspaceId: job.workspaceId,
 					videoId: job.videoId,
 					providerId: String(job.provider ?? job.meta?.provider ?? ""),
@@ -138,6 +136,7 @@ export async function runVideoReconciliationJob(args?: {
 						reconciledFromStatus: currentStatus,
 					},
 				});
+				checkVideoPricing(finalized);
 				const eventType = terminalVideoEvent(finalized.status);
 				if (eventType && !(finalized.status === currentStatus && finalized.reason === "already_billed")) {
 					dispatchVideoWebhookEventInBackground({
@@ -173,7 +172,7 @@ export async function runVideoReconciliationJob(args?: {
 			}
 			counts.jobsPolled += 1;
 			const polledAt = new Date().toISOString();
-			const finalized = await finalizeForReconciliation({
+			const finalized = await finalizeVideoJob({
 				workspaceId: job.workspaceId,
 				videoId: job.videoId,
 				providerId: polled.providerId,
@@ -204,6 +203,8 @@ export async function runVideoReconciliationJob(args?: {
 					deliveryKey: `video.status_changed:${currentStatus || "unknown"}:${nextStatus || "unknown"}`,
 				});
 			}
+			// The transition is already persisted. A billing retry won't see it again.
+			checkVideoPricing(finalized);
 			if (finalized.status === "in_progress" && typeof polled.progress === "number") {
 				dispatchVideoWebhookEventInBackground({
 					workspaceId: job.workspaceId,

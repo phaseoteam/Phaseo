@@ -99,7 +99,15 @@ describe("runVideoReconciliationJob", () => {
 				workspaceId: stuck.workspaceId, videoId: stuck.videoId,
 				nextReconcileAt: new Date(now + delay * 1000).toISOString(), lastError: reason,
 			});
-			expect(dispatchVideoWebhookEventInBackgroundMock).not.toHaveBeenCalled();
+			if (status === "completed") {
+				expect(dispatchVideoWebhookEventInBackgroundMock).not.toHaveBeenCalled();
+			} else {
+				expect(dispatchVideoWebhookEventInBackgroundMock).toHaveBeenCalledExactlyOnceWith({
+					workspaceId: stuck.workspaceId, videoId: stuck.videoId,
+					eventType: "video.status_changed", previousStatus: status, currentStatus: "completed",
+					deliveryKey: "video.status_changed:in_progress:completed",
+				});
+			}
 			expect(await runVideoReconciliationJob({ limit: 1 })).toMatchObject({ jobsCharged: 1, jobsCompleted: 1 });
 			expect(finalizeVideoJobMock.mock.calls.map(([job]) => job.videoId)).toEqual([stuck.videoId, due.videoId]);
 			expect(fetchVideoProviderStatusMock).toHaveBeenCalledTimes(status === "completed" ? 0 : 1);
