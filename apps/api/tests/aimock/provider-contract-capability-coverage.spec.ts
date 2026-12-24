@@ -25,6 +25,8 @@ const inheritedContractByProvider: Record<string, string> = {
     digitalocean: "openai",
     inceptron: "openai",
     modal: "openai",
+    verda: "openai",
+    inworld: "openai",
     lg: "openai",
     modelscope: "openai",
     reflection: "openai", // Chat wire contract; Reflection-specific controls have executor tests.
@@ -50,7 +52,6 @@ const providersWithDedicatedNativeContractTests = new Set([
     "elevenlabs",
     "fal",
     "fish-audio", // audio only; executors/fish-audio tests cover the TTS and /v1/asr wire contracts.
-    "inworld", // Audio only. executors/inworld tests cover JSON synthesis and multipart transcription.
     "mosi", // providers/mosi/audio.test.ts exercises speech, dialogue and transcription through the registry.
     "nace", // decisions only; executors/nace/decisions tests cover the System One wire contract.
     "parallel",
