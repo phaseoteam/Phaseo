@@ -70,6 +70,44 @@ describe("runVideoReconciliationJob", () => {
 		dispatchVideoWebhookEventInBackgroundMock.mockReset();
 	});
 
+	it.each([
+		["completed", "pricing_error", 1, 120],
+		["in_progress", "pricing_error", 20, 1800],
+		["completed", "unexpected_zero_cost", 0, 60],
+		["in_progress", "native_cost_missing", 2, 240],
+	] as const)("backs off %s jobs with %s so the next due job can run", async (status, reason, reconcileAttempts, delay) => {
+		const now = Date.parse("2026-12-24T00:00:00Z");
+		const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+		try {
+			const stuck = makeJob({ status, reconcileAttempts });
+			const due = makeJob({ videoId: "video_due", status: "completed" });
+			const retries = new Map<string, number>();
+			listPendingVideoJobsMock.mockImplementation(async (limit: number) =>
+				[stuck, due].filter(job => (retries.get(job.videoId) ?? 0) <= now).slice(0, limit));
+			updateVideoJobReconciliationMock.mockImplementation(async ({ videoId, nextReconcileAt }) => {
+				if (nextReconcileAt) retries.set(videoId, Date.parse(nextReconcileAt));
+				else retries.delete(videoId);
+			});
+			fetchVideoProviderStatusMock.mockResolvedValue({ providerId: "runway", status: "completed" });
+			finalizeVideoJobMock.mockResolvedValueOnce({ status: "completed", charged: false, reason })
+				.mockResolvedValueOnce({ status: "completed", charged: true });
+
+			expect(await runVideoReconciliationJob({ limit: 1 })).toMatchObject({
+				jobsErrored: 1, jobsCompleted: 0, jobsCharged: 0, jobsUpdated: 0,
+			});
+			expect(updateVideoJobReconciliationMock).toHaveBeenCalledExactlyOnceWith({
+				workspaceId: stuck.workspaceId, videoId: stuck.videoId,
+				nextReconcileAt: new Date(now + delay * 1000).toISOString(), lastError: reason,
+			});
+			expect(dispatchVideoWebhookEventInBackgroundMock).not.toHaveBeenCalled();
+			expect(await runVideoReconciliationJob({ limit: 1 })).toMatchObject({ jobsCharged: 1, jobsCompleted: 1 });
+			expect(finalizeVideoJobMock.mock.calls.map(([job]) => job.videoId)).toEqual([stuck.videoId, due.videoId]);
+			expect(fetchVideoProviderStatusMock).toHaveBeenCalledTimes(status === "completed" ? 0 : 1);
+		} finally {
+			clock.mockRestore();
+		}
+	});
+
 	it("finalizes provider-cancelled jobs with the cancelled lifecycle and webhook event", async () => {
 		const operationLog: string[] = [];
 		listPendingVideoJobsMock.mockResolvedValue([makeJob({ videoId: "video_cancel_polled" })]);

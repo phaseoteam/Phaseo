@@ -75,6 +75,18 @@ function terminalVideoPricingOptions(job: VideoJobRecord) {
 	});
 }
 
+async function finalizeForReconciliation(args: Parameters<typeof finalizeVideoJob>[0]) {
+	const result = await finalizeVideoJob(args);
+	// The provider can finish while pricing still leaves the billing marker open.
+	if (result.status === "completed" && !result.charged && result.reason && [
+		"pricing_error", "unexpected_zero_cost", "native_cost_missing", "price_card_missing",
+		"invalid_billing_inputs", "missing_model", "missing_seconds",
+	].includes(result.reason)) {
+		throw new Error(result.reason);
+	}
+	return result;
+}
+
 export async function runVideoReconciliationJob(args?: {
 	limit?: number;
 	concurrency?: number;
@@ -112,7 +124,7 @@ export async function runVideoReconciliationJob(args?: {
 			}
 			const currentStatus = String(job.status ?? "").toLowerCase();
 			if (terminalVideoStatus(currentStatus)) {
-				const finalized = await finalizeVideoJob({
+				const finalized = await finalizeForReconciliation({
 					workspaceId: job.workspaceId,
 					videoId: job.videoId,
 					providerId: String(job.provider ?? job.meta?.provider ?? ""),
@@ -161,7 +173,7 @@ export async function runVideoReconciliationJob(args?: {
 			}
 			counts.jobsPolled += 1;
 			const polledAt = new Date().toISOString();
-			const finalized = await finalizeVideoJob({
+			const finalized = await finalizeForReconciliation({
 				workspaceId: job.workspaceId,
 				videoId: job.videoId,
 				providerId: polled.providerId,
