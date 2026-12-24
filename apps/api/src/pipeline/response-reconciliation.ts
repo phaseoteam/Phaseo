@@ -24,7 +24,7 @@ import {
 	type ResponseJobMeta,
 } from "@core/background-responses";
 import { buildResponseJobFact, recordAsyncJobFact } from "@core/async-job-facts";
-import { finalizeBackgroundResponse } from "@core/response-finalization";
+import { finalizeBackgroundResponse, syncBackgroundResponseRequest } from "@core/response-finalization";
 import { dispatchBackgroundResponseWebhooks } from "@core/response-user-webhooks";
 import { releaseWalletReservation } from "@core/wallet-reservations";
 
@@ -91,31 +91,25 @@ export function nextResponsePollAt(record: AsyncOperationRecord): string {
 	return isoFromNow(POLL_INTERVAL_SECONDS[windowOf(readResponseJobMeta(record))]!);
 }
 
-/**
- * The provider no longer has the response (404/410): nothing can be billed. Release the hold so the
- * credit is not held forever, record why, and stop reconciling it.
- */
-async function closeMissingResponseJob(record: AsyncOperationRecord, httpStatus: number): Promise<void> {
-	const meta = readResponseJobMeta(record);
-	if (meta?.reservationId) {
-		await releaseWalletReservation({
+async function closeMissingResponseJob(record: AsyncOperationRecord, httpStatus: number, meta: ResponseJobMeta): Promise<void> {
+	if (meta.reservationId) {
+		const release = await releaseWalletReservation({
 			workspaceId: record.workspaceId,
 			reservationId: meta.reservationId,
 			releaseRefId: record.internalId,
 		});
+		if (release.status !== "released" && release.status !== "not_found") throw new Error("release_" + release.status);
 	}
 	const status = isTerminalResponseStatus(record.status) ? record.status : "failed";
 	await saveBackgroundResponseJob(record, {
 		status,
 		meta: { billingReason: `upstream_missing_${httpStatus}`, charged: false, finalizedAt: new Date().toISOString() },
 	});
-	await markAsyncOperationBilled(record.workspaceId, RESPONSE_ASYNC_KIND, record.internalId);
+	if (!await markAsyncOperationBilled(record.workspaceId, RESPONSE_ASYNC_KIND, record.internalId)) throw new Error("mark_billed_failed");
 	// Time to result: the job never produced one (a fact already written for it is kept).
-	if (meta) {
-		await recordAsyncJobFact(buildResponseJobFact({
-			record, meta, status, upstream: null, observedAtMs: Date.now(), outcome: "failed",
-		}));
-	}
+	await recordAsyncJobFact(buildResponseJobFact({
+		record, meta, status, upstream: null, observedAtMs: Date.now(), outcome: "failed",
+	}));
 	// A job the provider lost sends response.failed (it never reached a result).
 	dispatchBackgroundResponseWebhooks({ record, status });
 	console.error("background_response_upstream_missing", {
@@ -153,7 +147,33 @@ export async function reconcileBackgroundResponseJob(record: AsyncOperationRecor
 	if (call.ok === false) throw new Error(`background_response_${call.reason}`);
 	outcome.polled = true;
 	if (call.response.status === 404 || call.response.status === 410) {
-		await closeMissingResponseJob(record, call.response.status);
+		// A concurrent GET may have settled the job during the provider poll.
+		const fresh = await getBackgroundResponseJob(record.workspaceId, record.internalId, { fresh: true });
+		if (!fresh || fresh.billedAt || fresh.reconcileLockedBy !== record.reconcileLockedBy ||
+			fresh.reconcileAttempts !== record.reconcileAttempts) return outcome;
+		const current = readResponseJobMeta(fresh);
+		if (!current) throw new Error("background_response_job_incomplete");
+		// Cost alone is saved before settlement. Only a confirmed charge can resume request sync.
+		if (current.charged === true) {
+			const { costNanos } = current;
+			if (!isTerminalResponseStatus(fresh.status) || typeof costNanos !== "number" || !Number.isSafeInteger(costNanos) || costNanos <= 0) {
+				throw new Error("background_response_charge_incomplete");
+			}
+			const result = await syncBackgroundResponseRequest({
+				workspaceId: fresh.workspaceId,
+				requestId: fresh.requestId ?? fresh.internalId,
+				status: fresh.status,
+				costNanos,
+				chargeRequestId: current.chargeRequestId ?? null,
+				meters: null,
+				pricedUsage: null,
+			});
+			if (result !== "updated") throw new Error("request_sync_" + result);
+			outcome.finalized = await markAsyncOperationBilled(fresh.workspaceId, RESPONSE_ASYNC_KIND, fresh.internalId);
+			if (!outcome.finalized) throw new Error("mark_billed_failed");
+			return outcome;
+		}
+		await closeMissingResponseJob(fresh, call.response.status, current);
 		outcome.closedMissing = true;
 		return outcome;
 	}
