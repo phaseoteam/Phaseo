@@ -1,6 +1,6 @@
 # V11 routing evaluation
 
-V11 is the code default for balanced text routing when GATEWAY_ROUTING_ALGORITHM is unset or blank. Set it to v9 to revert. The switchback still compares v8 and v9. No production setting was changed. The candidate warrants further testing across more models and workloads.
+V9 remains the default for balanced text routing. In an isolated gateway environment set GATEWAY_ROUTING_ALGORITHM=v9-shadow-v11 to compare decisions without sending duplicate traffic. The gateway logs one routing shadow event per eligible multi-route request with the live and candidate provider, route disagreement, endpoint, pool size and selection method. Count changed events divided by total events for disagreement. Compare provider shares on the same events. Changes are predictions and do not measure alternative latency or success. Explicit orders, non-text, single-route and testing requests are excluded. Set v9 to stop comparison. Only an explicit v11 setting activates it. The switchback still compares v8 and v9. No production setting was changed.
 
 ## Policy
 

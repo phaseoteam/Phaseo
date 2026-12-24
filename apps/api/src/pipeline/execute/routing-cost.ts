@@ -280,7 +280,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export function resolveRoutingAlgorithm(setting: string | null | undefined, nowMs = Date.now()): RoutingAlgorithm {
     const value = String(setting ?? "").trim().toLowerCase();
-    if (!value || value === "v11" || value === "routing-cost-v11") return "routing-cost-v11";
+    if (value === "v11" || value === "routing-cost-v11") return "routing-cost-v11";
     if (value === "v10" || value === "routing-cost-v10") return "routing-cost-v10";
     if (value === "v8" || value === "provider-score-v8") return "provider-score-v8";
     if (value === "switchback") {
