@@ -279,6 +279,7 @@ export const BINDING_KEYS: Array<keyof GatewayBindings> = [
     "MORPHEUS_API_KEY",
     "MORPHEUS_BASE_URL",
     "NEBIUS_API_KEY",
+    "NACE_API_KEY",
     "NEBIUS_TOKEN_FACTORY_API_KEY",
     "NEBIUS_BASE_URL",
     "NEBIUS_EU_NORTH_1_BASE_URL",

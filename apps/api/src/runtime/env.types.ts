@@ -292,6 +292,7 @@ export type GatewayBindings = {
     MORPHEUS_API_KEY?: string;
     MORPHEUS_BASE_URL?: string;
     NEBIUS_API_KEY?: string;
+    NACE_API_KEY?: string;
     NEBIUS_TOKEN_FACTORY_API_KEY?: string;
     NEBIUS_BASE_URL?: string;
     NEBIUS_EU_NORTH_1_BASE_URL?: string;
