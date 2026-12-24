@@ -16,7 +16,9 @@ const state = vi.hoisted(() => ({
 	ledgerNetError: null as { message: string } | null,
 	rpcCalls: [] as Array<{ name: string; args: Record<string, unknown> }>,
 	requestRows: [] as Array<Record<string, unknown>>,
-	requestCount: 0,
+	requestCount: 0 as number | null,
+	countError: null as { message: string } | null,
+	cells: [] as { costNanos: number }[] | null,
 }));
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
@@ -35,6 +37,9 @@ function buildCreditsSupabaseMock() {
 			state.rpcCalls.push({ name, args });
 			if (name === "get_workspace_credit_ledger_net") {
 				return { data: state.ledgerNetError ? null : state.ledgerNet, error: state.ledgerNetError };
+			}
+			if (name === "get_private_usage_overview") {
+				return { data: state.cells, error: state.cells ? null : { message: "unavailable" } };
 			}
 			throw new Error(`Unexpected rpc: ${name}`);
 		},
@@ -62,7 +67,7 @@ function buildCreditsSupabaseMock() {
 								eq: () => ({
 									gte: async () => ({
 										count: state.requestCount,
-										error: null,
+										error: state.countError,
 									}),
 								}),
 							};
@@ -121,7 +126,42 @@ describe("management credits and activity routes", () => {
 			},
 		];
 		state.requestCount = 3;
+		state.countError = null;
+		state.cells = [];
 		vi.resetModules();
+	});
+
+	it.each(["creditsRoutes", "activityRoutes"] as const)("rejects failed counts for %s", async (route) => {
+		state.requestCount = null;
+		state.countError = { message: "database unavailable" };
+		const routes = await import("./credits");
+		const response = await routes[route].request("https://example.com/");
+		expect(response.status).toBe(500);
+		expect(response.headers.get("Cache-Control")).toBe("no-store");
+		expect(await response.json()).toEqual({ ok: false, error: "failed", message: "Failed to count requests" });
+	});
+
+	it("keeps genuine zero counts", async () => {
+		state.requestRows = [];
+		state.requestCount = 0;
+		const { creditsRoutes, activityRoutes } = await import("./credits");
+		expect(await (await creditsRoutes.request("/")).json()).toMatchObject({ ok: true, credits: { thirty_day_requests: 0 } });
+		expect(await (await activityRoutes.request("/")).json()).toMatchObject({ ok: true, total: 0, activity: [] });
+	});
+
+	it.each([
+		["top-up", 100, [], 0],
+		["charge", -20, [20], 20],
+		["refund", 5, [], 0],
+		["top-up, charges and refund", 75, [20, 10], 30],
+		["unavailable usage", 100, null, null],
+	] as const)("separates spend from ledger movement for %s", async (_, net, costs, spend) => {
+		state.ledgerNet = net;
+		state.cells = costs?.map((costNanos) => ({ costNanos })) ?? null;
+		const { creditsRoutes } = await import("./credits");
+		expect(await (await creditsRoutes.request("/")).json()).toMatchObject({
+			credits: { thirty_day_usage: net, thirty_day_spend_nanos: spend },
+		});
 	});
 
 	it("requires a management key for credits", async () => {
@@ -152,6 +192,7 @@ describe("management credits and activity routes", () => {
 				reserved_nanos: 500_000_000,
 				available_nanos: 1_500_000_000,
 				thirty_day_usage: 1_000_000_000,
+				thirty_day_spend_nanos: 0,
 				thirty_day_requests: 3,
 			},
 		});
@@ -167,7 +208,10 @@ describe("management credits and activity routes", () => {
 
 		expect(response.status).toBe(200);
 		expect(body.credits.thirty_day_usage).toBe(-1_500_000_000_000);
-		expect(state.rpcCalls).toHaveLength(1);
+		expect(state.rpcCalls[1]).toEqual({
+			name: "get_private_usage_overview",
+			args: { p_workspace_id: "ws_1", p_from: state.rpcCalls[0].args.p_since, p_to: expect.any(String) },
+		});
 		expect(state.rpcCalls[0].name).toBe("get_workspace_credit_ledger_net");
 		expect(state.rpcCalls[0].args.p_workspace_id).toBe("ws_1");
 		const sinceMs = Date.parse(String(state.rpcCalls[0].args.p_since));

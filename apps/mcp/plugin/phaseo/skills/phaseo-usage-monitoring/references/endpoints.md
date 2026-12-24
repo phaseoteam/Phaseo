@@ -42,7 +42,7 @@ The body is discarded on purpose. In application code, keep `usage`, `cost_nanos
 
 `GET /v1/credits` (`credits:read`). Optional `workspace_id` must match the authenticated workspace.
 
-Response `credits`: `balance_nanos`, `reserved_nanos`, `available_nanos`, `remaining`, `thirty_day_usage` (nanos, nullable; the OpenAPI example is negative, so compare magnitudes) and `thirty_day_requests`.
+Response `credits`: `balance_nanos`, `reserved_nanos`, `available_nanos`, `remaining`, `thirty_day_usage` (signed net wallet movement), `thirty_day_spend_nanos` (gateway usage cost, nullable) and `thirty_day_requests`.
 
 ```bash
 curl -sS "https://api.phaseo.app/v1/credits" \
