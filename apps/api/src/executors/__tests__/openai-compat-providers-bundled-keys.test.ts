@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { openAICompatHeaders } from "@providers/openai-compatible/config";
 import type { IRChatRequest } from "@core/ir";
 import type { ExecutorExecuteArgs } from "@executors/types";
 import { resolveProviderExecutor } from "@executors/index";
@@ -7,6 +8,8 @@ import { setupRuntimeFromEnv, teardownTestRuntime } from "../../../tests/helpers
 
 // OpenAI-compatible providers whose keys come from GATEWAY_PROVIDER_KEYS: provider, key name, chat URL, upstream model.
 const PROVIDERS = [
+	["inworld", "INWORLD_API_KEY", "https://api.inworld.ai/v1/chat/completions", "inworld/models/GLM-5.4"],
+	["verda", "VERDA_API_KEY", "https://inference.verda.com/v1/chat/completions", "glm-5-4"],
 	["prime-intellect", "PRIME_INTELLECT_API_KEY", "https://api.pinference.ai/api/v1/chat/completions", "thinkingmachines/inkling-2-mini"],
 	["tenstorrent", "TENSTORRENT_API_KEY", "https://console.tenstorrent.com/v1/chat/completions", "zai-org/GLM-5.3"],
 	["kt", "KT_TOKEN_FACTORY_API_KEY", "https://api.tokenfactory.kt.com/v1/chat/completions", "midm-k-3.0-pro"],
@@ -101,10 +104,14 @@ describe("OpenAI-compatible providers keyed from GATEWAY_PROVIDER_KEYS", () => {
 			} as unknown as ExecutorExecuteArgs);
 			expect(result.kind).toBe("completed");
 			expect(mock.calls).toHaveLength(1);
-			expect(mock.calls[0].headers).toMatchObject({ Authorization: `Bearer test-${providerId}-key` });
+			expect(mock.calls[0].headers).toMatchObject({ Authorization: `${providerId === "inworld" ? "Basic" : "Bearer"} test-${providerId}-key` });
 			expect(mock.calls[0].bodyJson).toMatchObject({ model: upstreamModel, temperature: 0.5 });
 		} finally {
 			mock.restore();
 		}
 	});
+});
+
+it("accepts an already prefixed Inworld Portal key without duplicating Basic", () => {
+	expect(openAICompatHeaders("inworld", "Basic encoded").Authorization).toBe("Basic encoded");
 });

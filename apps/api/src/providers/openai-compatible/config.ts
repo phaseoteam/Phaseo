@@ -238,6 +238,7 @@ export function openAICompatHeaders(
 	const config = resolveOpenAICompatConfig(canonicalProviderId);
 	const headerName = config.apiKeyHeader ?? "Authorization";
 	const prefix = config.apiKeyPrefix ?? "Bearer ";
+	if (canonicalProviderId === "inworld") key = key.trim().replace(/^Basic\s+/i, "");
 	const headerValue = prefix ? `${prefix}${key}` : key;
 	return {
 		...(key ? { [headerName]: headerValue } : {}),

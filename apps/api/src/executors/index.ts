@@ -80,6 +80,7 @@ import { executor as antDigitalText } from "./ant-digital/text-generate";
 import { executor as nearaiText } from "./nearai/text-generate";
 import { executor as digitaloceanText } from "./digitalocean/text-generate";
 import { executor as inceptronText } from "./inceptron/text-generate";
+import { standardChat } from "./_shared/text-generate/standard-chat";
 import { executor as modalText } from "./modal/text-generate";
 import { executor as assemblyaiSpeech } from "./assemblyai/audio-speech";
 import { executor as assemblyaiTranscription } from "./assemblyai/audio-transcription";
@@ -340,7 +341,8 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	speechify: {
 		"audio.speech": speechifySpeech,
 	},
-	inworld: { "audio.speech": inworldSpeech, "audio.transcription": inworldTranscription },
+	verda: { "text.generate": standardChat },
+	inworld: { "text.generate": standardChat, "audio.speech": inworldSpeech, "audio.transcription": inworldTranscription },
 	"fish-audio": {
 		"audio.speech": fishAudioSpeech,
 		"audio.transcription": fishAudioTranscription,
