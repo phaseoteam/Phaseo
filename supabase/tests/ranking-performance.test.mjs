@@ -42,7 +42,9 @@ try {
   `);
   await db.exec(await read('../schemas/public/views/reporting_request_facts.sql'));
   await db.exec(migration);
-  await db.exec(await read('../schemas/public/functions/get_public_fastest_models.sql'));
+  const fastest = await read('../migrations/20261224205107_fastest_models_per_metric.sql');
+  assert.equal(fastest, await read('../schemas/public/functions/get_public_fastest_models.sql'));
+  await db.exec(fastest);
   assert.deepEqual((await db.query('select median_latency_ms, median_throughput from get_public_model_rankings()')).rows,
     [{ median_latency_ms: null, median_throughput: null }]);
   await db.exec('set role anon');
@@ -59,6 +61,23 @@ try {
   await db.exec("reset role; set time zone 'UTC'");
   assert.deepEqual(await rows('select * from get_public_fastest_models(1,100)'), [sample]);
   assert.deepEqual(await rows('select requests from get_public_model_performance(25,4)'), [{ requests: 4 }]);
+  await db.exec(`
+    truncate v2_request_facts;
+    insert into v2_request_facts
+    select i * 10 + j, now()-interval '1 hour', 'busy-' || i, null, 'a', 500, 10
+    from generate_series(1,100) i cross join generate_series(1,4) j;
+    insert into v2_request_facts
+    select id + j, now()-interval '1 hour', slug, null, 'a', latency, speed
+    from (values (1100,'quick',5,null,3), (1200,'fast',null,900,3),
+                 (1300,'small',1,1000,2), (1400,'excluded',1,1000,4),
+                 (1500,'zero',0,0,4)) v(id,slug,latency,speed,n)
+    cross join lateral generate_series(1,n) j;
+  `);
+  for (const limit of [1, 100]) {
+    const ids = (await rows(`select model_id from get_public_fastest_models(1,${limit})`)).map(row => row.model_id);
+    assert.deepEqual(ids.filter(id => !id.startsWith('busy-')), ['fast', 'quick']);
+    assert.equal(ids.length, limit + 1); // The busy runners-up overlap.
+  }
 } finally {
   await db.close();
 }
