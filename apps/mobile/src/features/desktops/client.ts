@@ -129,12 +129,18 @@ export class DesktopClient {
       if (state.status === "refused") { reject(new DesktopRequestError("unauthorized", state.message)); return; }
       if (this.stopped) { reject(new DesktopRequestError("disconnected", "Not connected to the computer.")); return; }
       if (options.live && !(this.ready && this.link)) { reject(new DesktopRequestError("disconnected", "Not connected to the computer, so nothing was sent.")); return; }
-      const held = relayHolds(frame) && this.via === "connect";
       const cancelTimer = (this.options.schedule ?? defaultSchedule)(() => this.timedOut(frame.id), options.timeoutMs ?? this.options.requestTimeoutMs ?? 20_000);
-      this.pending.set(frame.id, { resolve: resolve as (result: unknown) => void, reject, cancelTimer, held });
-      if (this.ready && this.link) this.link.send(frame);
+      this.pending.set(frame.id, { resolve: resolve as (result: unknown) => void, reject, cancelTimer, held: false });
+      if (this.ready && this.link) this.dispatch(this.link, frame);
       else this.waiting.push(frame);
     });
+  }
+
+  private dispatch(link: Link, frame: PhoneRequest) {
+    const entry = this.pending.get(frame.id);
+    if (!entry) return;
+    link.send(frame);
+    entry.held = this.via === "connect" && relayHolds(frame);
   }
 
   private emit(event: ClientEvent) { for (const listener of [...this.listeners]) listener(event); }
@@ -206,12 +212,7 @@ export class DesktopClient {
     if (this.watched.size) link.send({ id: `r${++this.nextId}`, type: "subscribe", chatIds: [...this.watched.keys()] });
     const waiting = this.waiting;
     this.waiting = [];
-    for (const frame of waiting) {
-      // A request queued before the transport was known may be held over Connect.
-      const entry = this.pending.get(frame.id);
-      if (entry) entry.held = relayHolds(frame) && transport.kind === "connect";
-      link.send(frame);
-    }
+    for (const frame of waiting) this.dispatch(link, frame);
     this.emit({ type: "connected", via: transport.kind, reconnect: this.connectedOnce });
     this.connectedOnce = true;
   }

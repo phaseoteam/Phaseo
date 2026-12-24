@@ -1,3 +1,4 @@
+import { chatDraft, sendChatDraft, setChatDraft } from "./chatDraft";
 import { applyEntries, chatItems, firstMessageId, mergeChat, mergeDetail, sortChats } from "./chatState";
 import { DesktopClient, DesktopRequestError, type ClientEvent, type ConnectionState } from "./client";
 import { FakeDesktop } from "./fakeDesktop";
@@ -377,6 +378,68 @@ describe.each(["direct", "connect"] as const)("over %s", (via) => {
     again();
     await client.request("list_chats", {});
     expect(desktop.received.filter((frame) => frame.type === "subscribe").at(-1)).toMatchObject({ chatIds: ["c2"] });
+    client.stop();
+  });
+
+  test("only Connect keeps a dispatched draft when the reply times out", async () => {
+    const { client, clock } = await connected();
+    const send = sendChatDraft(client, via, "c1", "sent", false);
+    clock.run(60_000);
+    await expect(send).rejects.toMatchObject({ code: via === "connect" ? "held" : "timeout" });
+    expect(chatDraft(via, "c1")).toBe(via === "connect" ? "" : "sent");
+    setChatDraft(via, "c1", "");
+    client.stop();
+  });
+
+  test("expires an offline send without replaying it on reconnect", async () => {
+    const { desktop, client, clock } = await connected();
+    desktop.drop();
+    await stateReached(client, "offline");
+    setChatDraft(via, "c1", " expired ");
+    const send = sendChatDraft(client, via, "c1", chatDraft(via, "c1"), false);
+    expect(chatDraft(via, "c1")).toBe("");
+    clock.run(60_000);
+    await expect(send).rejects.toMatchObject({ code: "timeout" });
+    expect(chatDraft(via, "c1")).toBe(" expired ");
+    setChatDraft(via, "c1", "");
+    const ready = nextEvent(client, "connected");
+    clock.run(RETRY_MS);
+    await ready;
+    await client.request("list_chats", {});
+    expect(desktop.received.filter((frame) => frame.type === "send")).toHaveLength(0);
+    client.stop();
+  });
+
+  test("preserves newer edits when an offline steer expires", async () => {
+    const { desktop, client, clock } = await connected();
+    desktop.drop();
+    await stateReached(client, "offline");
+    const send = sendChatDraft(client, via, "c1", "first", true);
+    setChatDraft(via, "c1", "newer");
+    clock.run(60_000);
+    await expect(send).rejects.toMatchObject({ code: "timeout" });
+    expect(chatDraft(via, "c1")).toBe("newer");
+    setChatDraft(via, "c1", "");
+    client.stop();
+  });
+
+  test("dispatches an offline send once when reconnect wins the race", async () => {
+    const { desktop, client, clock } = await connected();
+    desktop.drop();
+    await stateReached(client, "offline");
+    const send = client.request("send", { chatId: "c1", text: "queued" });
+    clock.run(RETRY_MS);
+    await send;
+    clock.run(60_000);
+    desktop.drop();
+    await stateReached(client, "offline");
+    const ready = nextEvent(client, "connected");
+    clock.run(RETRY_MS);
+    await ready;
+    await client.request("list_chats", {});
+    expect(desktop.received.filter((frame) => frame.type === "send")).toEqual([
+      expect.objectContaining({ text: "queued" }),
+    ]);
     client.stop();
   });
 

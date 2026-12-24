@@ -13,7 +13,7 @@ import { ComposerErrorNotice } from "@/features/composer/ComposerNotices";
 import { resolveSendPresentation, type FollowUpAction } from "@/features/composer/sendPresentation";
 import { cn } from "@/lib/cn";
 import { haptic } from "@/lib/haptics";
-import { useChatDraft } from "./chatDraft";
+import { sendChatDraft, useChatDraft } from "./chatDraft";
 import { changesLabel, chatItems, chatStatusLabel, settingsChange, workLogSummary, type ChatItem } from "./chatState";
 import { DesktopRequestError, type DesktopClient } from "./client";
 import { ConnectionNotice } from "./CodeThreadList";
@@ -446,16 +446,13 @@ function DesktopComposer({ client, desktopId, chat, running, label, above, onSto
       return;
     }
     const steer = running && (action ?? presentation.action) === "steer";
-    setDraft("");
     try {
-      await client.request("send", { chatId, text: value, ...(steer ? { steer: true } : {}) });
+      await sendChatDraft(client, desktopId, chatId, draft, steer);
     } catch (problem) {
-      // Not sent (or not known to be): the text comes back so nothing typed is lost.
       if (problem instanceof DesktopRequestError && problem.code === "held") {
         reportFailure("Couldn't send", problem);
       } else {
         haptic("error");
-        setDraft((current) => current || value);
         setError(problemText(problem));
       }
     } finally {
