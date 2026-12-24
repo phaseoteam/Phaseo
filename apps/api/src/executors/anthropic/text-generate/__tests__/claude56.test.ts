@@ -92,6 +92,21 @@ describe.each(["opus", "sonnet"])("Claude %s 5.6", family => {
 		await expect(new Response(stream).text()).rejects.toThrow("missing_completion");
 		expect(accounting.snapshot().usage.output_tokens).toBe(13);
 	});
+	it.each(["model_context_window_exceeded", "max_tokens"])("preserves %s when buffering Messages", async stop_reason => {
+		const events = [
+			{ type: "message_start", message: { id: "m", content: [] } },
+			{ type: "message_delta", delta: { stop_reason }, usage: { output_tokens: 7 } },
+			{ type: "message_stop" },
+		];
+		const response = new Response(events.map(event => "data: " + JSON.stringify(event) + "\n\n").join(""));
+		const { message } = await bufferAnthropicStreamToMessage(response, Date.now(), true);
+		const ir = anthropicMessagesToIR(message, "r", model, "anthropic", request);
+		expect(encodeAnthropicMessagesResponse(ir).stop_reason).toBe(stop_reason);
+		expect(encodeOpenAIChatResponse(ir).choices[0].finish_reason).toBe("length");
+		expect(encodeOpenAIResponsesResponse(ir)).toMatchObject({ status: "incomplete", incomplete_details: { reason: "max_output_tokens" } });
+		expect(mapAnthropicStopReason(stop_reason)).toBe("length");
+	});
+
 	it("reports failure on all surfaces without returning rejected content", () => {
 		expect(mapAnthropicStopReason("schema_enforcement_failed")).toBe("error");
 		const ir = convert("schema_enforcement_failed", [invalid, tool]);

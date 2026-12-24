@@ -21,7 +21,7 @@ describe("normalizeFinishReason", () => {
 		["length", { finishReason: "length" }],
 		["max_tokens", { finishReason: "length" }],
 		["max_output_tokens", { finishReason: "length" }],
-		["model_context_window_exceeded", { finishReason: "length" }],
+		["model_context_window_exceeded", { finishReason: "length", finishDetail: "model_context_window_exceeded" }],
 		["tool_use", { finishReason: "tool_calls" }],
 		["tool_calls", { finishReason: "tool_calls" }],
 		["content_filter", { finishReason: "content_filter" }],
@@ -34,6 +34,11 @@ describe("normalizeFinishReason", () => {
 });
 
 describe("anthropicStopReasonFor", () => {
+	it("retains context exhaustion through the internal Responses stream carrier", () => {
+		const detail = "model_context_window_exceeded";
+		const stop = readGatewayStop(gatewayStopEntry(detail));
+		expect(anthropicStopReasonFor("length", stop?.reason)).toBe(detail);
+	});
 	it.each([
 		["stop", undefined, "end_turn"],
 		["stop", "stop_sequence", "stop_sequence"],

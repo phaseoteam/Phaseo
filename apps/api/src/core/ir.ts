@@ -1021,7 +1021,7 @@ export type IRChoice = {
 	// "content_filter", or "stop" for OpenAI-style refusal text). Messages clients get
 	// it as stop_reason; Chat and Responses clients get the closest documented value.
 	// See core/finish-reason.ts.
-	finishDetail?: "schema_enforcement_failed" | "stop_sequence" | "pause_turn" | "refusal" | "reasoning_deadline_exceeded";
+	finishDetail?: "model_context_window_exceeded" | "schema_enforcement_failed" | "stop_sequence" | "pause_turn" | "refusal" | "reasoning_deadline_exceeded";
 
 	// Which stop sequence triggered (if finishReason is "stop")
 	// Useful for debugging and understanding model behavior

@@ -1173,6 +1173,7 @@ function mapResponsesStatusToAnthropicStopReason(
 		const reason = String(response?.incomplete_details?.reason ?? "").toLowerCase();
 		if (reason.includes("stop_sequence")) return "stop_sequence";
 		if (reason.includes("content")) return "refusal";
+		if (readGatewayStop(response)?.reason === "model_context_window_exceeded") return "model_context_window_exceeded";
 		return "max_tokens";
 	}
 	if (hasToolUse) return "tool_use";
