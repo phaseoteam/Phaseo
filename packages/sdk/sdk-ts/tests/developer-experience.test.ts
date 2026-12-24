@@ -343,3 +343,22 @@ test("model capability lookup rejects ambiguous model IDs before requesting", as
   await expect(client.models.capabilities("author//slug")).rejects.toThrow("author/slug format");
   mock.assertDone();
 });
+
+test.each(["request", "stream"])("a throwing response hook cancels the %s body once", async mode => {
+  const error = new TypeError("hook failed");
+  const onResponse = () => { throw error; };
+  const cancel = vi.fn(() => { throw new Error("cancel failed"); });
+  const client = new Phaseo({
+    apiKey: "test",
+    fetchImpl: async () => new Response(new ReadableStream({ cancel })),
+    onResponse,
+    modelLifecycleChecks: false,
+    maxRetries: 1,
+  });
+  const run = async () => {
+    if (mode === "request") return client.requestWithResponse("GET", "/health", { onResponse });
+    for await (const event of client.streamResponse({ model: "test", input: "hi" })) return event;
+  };
+  await expect(run()).rejects.toBe(error);
+  expect(cancel).toHaveBeenCalledTimes(1);
+});
