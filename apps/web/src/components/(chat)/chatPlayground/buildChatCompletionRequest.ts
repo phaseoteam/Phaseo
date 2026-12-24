@@ -1,3 +1,4 @@
+import { providerLock } from "@/lib/chat/providerLock";
 // Builds the Responses API request body for one Chat completion from the thread, its settings and the composer payload.
 import type { ChatSendPayload } from "@/components/(chat)/ChatConversation";
 import { replayInputPrefix } from "@/components/(chat)/chatLogImport";
@@ -309,9 +310,7 @@ export function buildChatCompletionRequest({
 	}
 
 	if (effectiveProviderId && effectiveProviderId !== "auto") {
-		requestBody.provider = {
-			only: [effectiveProviderId],
-		};
+		Object.assign(requestBody, providerLock(effectiveProviderId, selectedModelId));
 	}
 	if (endpoint === "responses" && effectiveModelSettings.reasoningEnabled) {
 		requestBody.reasoning = {

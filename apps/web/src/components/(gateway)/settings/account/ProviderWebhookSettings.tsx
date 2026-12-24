@@ -1,3 +1,4 @@
+import { useDemo } from "@/features/settings/provider/section/fakeProvider";
 import { useInvalidatePrivateSettings } from "../PrivateSettingsQuery";
 
 import * as React from "react";
@@ -9,6 +10,7 @@ import { rotateProviderCatalogWebhookAction } from "@/features/settings/account/
 
 export default function ProviderWebhookSettings({ providerSlug, webhookUrl, configured }: { providerSlug: string; webhookUrl: string; configured: boolean }) {
 	const t = useTranslations("SettingsUI");
+	const demo = useDemo();
 	const invalidateSettings = useInvalidatePrivateSettings();
 	const [secret, setSecret] = React.useState<string | null>(null);
 	const [saving, setSaving] = React.useState(false);
@@ -18,9 +20,9 @@ export default function ProviderWebhookSettings({ providerSlug, webhookUrl, conf
 		if (hasSecret && !window.confirm(t("providerWebhookCopy.confirm"))) return;
 		setSaving(true);
 		try {
-			const result = await rotateProviderCatalogWebhookAction({ data: providerSlug });
+			const result = demo ? {webhookSecret:"example-only-"+demo.apply({kind:"webhook"}).webhooks} : await rotateProviderCatalogWebhookAction({ data: providerSlug });
 			setSecret(result.webhookSecret);
-			void invalidateSettings();
+			if (!demo) void invalidateSettings();
 			setHasSecret(true);
 			toast.success(t("providerWebhookCopy.ready"));
 		} catch {

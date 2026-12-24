@@ -459,5 +459,57 @@
     "texts": [
       "real-api-pricing"
     ]
+  },
+  {
+    "reason": "Fake Provider is the fixed name of the admin simulator in the provider picker, navigation and message attribution.",
+    "texts": [
+      "Fake Provider",
+      "· Fake Provider"
+    ],
+    "kinds": [
+      "jsx-text",
+      "jsx-expression"
+    ]
+  },
+  {
+    "reason": "Example catalogue slug with literal lab/model syntax.",
+    "files": [
+      "src/features/settings/provider/section/FakeProviderView.tsx"
+    ],
+    "attributes": [
+      "placeholder"
+    ],
+    "texts": [
+      "lab/model"
+    ]
+  },
+  {
+    "reason": "Published catalogue formats and API protocol labels.",
+    "files": [
+      "src/components/(gateway)/settings/account/ProviderIntegrationSummary.tsx"
+    ],
+    "texts": [
+      "JSON Schema 1.2",
+      "OpenAPI",
+      "· API"
+    ]
+  },
+  {
+    "reason": "File format and download icon for a JSON export.",
+    "files": [
+      "src/features/settings/provider/section/Diagnostics.tsx"
+    ],
+    "texts": [
+      "JSON ↓"
+    ]
+  },
+  {
+    "reason": "Kilobyte unit next to the sample size.",
+    "files": [
+      "src/features/settings/provider/section/FakeMediaPreview.tsx"
+    ],
+    "texts": [
+      "KB"
+    ]
   }
 ]

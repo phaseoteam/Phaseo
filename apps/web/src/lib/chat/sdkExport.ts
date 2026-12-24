@@ -342,5 +342,11 @@ const subscribers = new Set<() => void>();
 export const sdkExportStore = {
   get: () => lastRequest,
   subscribe(listener: () => void) { subscribers.add(listener); return () => { subscribers.delete(listener); }; },
-  set(request: SdkRequest | null) { lastRequest = request; subscribers.forEach(listener => listener()); },
+  set(request: SdkRequest | null) {
+    // Internal simulations have no public SDK equivalent. Clear any previous live sample too.
+    const provider = request?.body.provider;
+    const only = provider && typeof provider === "object" && "only" in provider ? provider.only : null;
+    lastRequest = Array.isArray(only) && only.includes("fake-provider") ? null : request;
+    subscribers.forEach(listener => listener());
+  },
 };

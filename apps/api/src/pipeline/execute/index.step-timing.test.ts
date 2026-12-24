@@ -33,6 +33,7 @@ vi.mock("@/runtime/env", () => ({
 	getBindings: () => runtimeBindings.value ?? {},
 	getCache: () => ({ get: async () => null, put: async () => undefined }),
 	getBindingsIfConfigured: () => runtimeBindings.value,
+	captureBackgroundDispatcher: () => (promise: Promise<unknown>) => void promise,
 	dispatchBackground: (promise: Promise<unknown>) => void promise,
 	ensureRuntimeForBackground: () => ensureRuntimeForBackgroundMock(),
     getSupabaseAdmin: () => ({ from: (table: string) => {
@@ -140,7 +141,7 @@ describe("pre-dispatch step timing after the before phase", () => {
 	afterEach(() => { vi.restoreAllMocks(); });
 
 	function setUp(pricingCard: Record<string, unknown>) {
-		const candidates = [{ providerId: "first", pricingCard, byokMeta: [], providerModelSlug: "model", capabilityParams: {} }];
+		const candidates = [{ providerId: "first", accessScope: "public", pricingCard, byokMeta: [], providerModelSlug: "model", capabilityParams: {} }];
 		guardCandidatesMock.mockResolvedValue({ ok: true, value: candidates });
 		rankProvidersMock.mockImplementation(async () => { advance(3); return candidates.map(candidate => ({ candidate, health: {} })); });
 		resolveProviderExecutorMock.mockReturnValue(async (args: any) => {
@@ -159,8 +160,74 @@ describe("pre-dispatch step timing after the before phase", () => {
 		timing.timer.between("before_to_execute", "before_end", "execute_start");
 		// Received 50 ms before execute started: 2 admission + 46 before + 1 hand-over + 1 untimed.
 		const ctx = createCtx({ billingRequestId: "billing-1", meta: { startedAtMs: now - 50 } });
-		return { ctx, timing };
+		return { ctx, timing, candidates };
 	}
+
+	it.each(["pinned", "inconsistent-stream", "internal", "unavailable"])("keeps A for %s requests", async mode => {
+		const { ctx, timing } = setUp({ version: "1", currency: "USD", rules: [] });
+		const model = "lab/model";
+		Object.assign(ctx, { endpoint: "chat.completions", capability: "text.generate", model, internal: mode === "internal",
+			rawBody: { model, session_id: "session", stream: mode === "inconsistent-stream", provider: mode === "pinned" ? { only: ["first"] } : undefined },
+			routingDiagnostics: { algorithm: { selectionMethod: "weighted_order" } } });
+		const fetch = vi.fn().mockRejectedValue(new Error("unavailable"));
+		runtimeBindings.value = {
+			PROVIDER_EXPERIMENT_PAIRS: JSON.stringify([{ provider: "first", model, control: "model", challenger: "model-b", revision: "v1" }]),
+			PROVIDER_EXPERIMENTS: { idFromName: String, get: () => ({ fetch }) },
+		};
+		const executor = vi.fn(async (args: any) => ({
+			kind: "completed", ir: { choices: [] }, upstream: await args.upstreamTiming.fetch("https://provider.test/generate"),
+			bill: { cost_cents: 1, currency: "USD" }, keySource: "gateway",
+		}));
+		resolveProviderExecutorMock.mockReturnValue(executor);
+		try {
+			const result = await doRequestWithIR(ctx, { model, messages: [] } as any, timing);
+			expect(result.ok).toBe(true);
+			expect(executor.mock.calls[0][0].providerModelSlug).toBe("model");
+			expect(fetch).toHaveBeenCalledTimes(mode === "unavailable" ? 1 : 0);
+		} finally { runtimeBindings.value = null; }
+	});
+
+	it.each(["buffered", "stream", "rejected"])("selects a verified deployment at the parent price for %s responses", async mode => {
+		const stream = mode !== "buffered";
+		const price = { version: "1", currency: "USD", rules: [{ pricing_plan: "standard", price_per_unit: "1", currency: "USD" }] };
+		const { ctx, timing, candidates } = setUp(price);
+		const model = "lab/model";
+		Object.assign(ctx, { endpoint: "chat.completions", capability: "text.generate", model,
+			stream, rawBody: { model, stream, session_id: "private-session" }, routingDiagnostics: { algorithm: { selectionMethod: "weighted_order" } } });
+		const commands: any[] = [];
+		runtimeBindings.value = {
+			PROVIDER_EXPERIMENT_PAIRS: JSON.stringify([{ provider: "first", model, control: "model", challenger: "model-b", revision: "v1" }]),
+			PROVIDER_EXPERIMENTS: { idFromName: String, get: () => ({ fetch: async (_url: string, init: RequestInit) => {
+				const { command } = JSON.parse(String(init.body));
+				commands.push(command);
+				return Response.json({ arm: "B", run: "test" });
+			} }) },
+		};
+		const executor = vi.fn(async (args: any) => ({
+			kind: stream ? "stream" : "completed", ir: { choices: [] },
+			upstream: mode === "rejected" ? new Response("{}", { status: 429 }) : await args.upstreamTiming.fetch("https://provider.test/generate"),
+			terminal: mode === "rejected",
+			bill: { cost_cents: 1, currency: "USD" }, keySource: "gateway",
+		}));
+		resolveProviderExecutorMock.mockReturnValue(executor);
+		try {
+			const result = await doRequestWithIR(ctx, { model, stream, messages: [] } as any, timing);
+			expect(result.ok).toBe(mode !== "rejected");
+			expect(commands[0].stream).toBe(stream);
+			if (mode === "stream" && result.ok) {
+				expect(commands).toHaveLength(1);
+				advance(800);
+				result.result.finishExperimentStream!(true, 40, 170);
+				result.result.finishExperimentStream!(false, 0, null);
+				expect(commands[1]).toMatchObject({ ok: true, ms: 800, tokens: 40, ttft: 170 });
+			}
+			if (mode === "rejected") expect(commands[1]).toMatchObject({ ok: false, limited: true });
+			expect(executor.mock.calls[0][0]).toMatchObject({ providerModelSlug: "model-b", pricingCard: price });
+			expect(candidates[0].providerModelSlug).toBe("model");
+			expect(commands.map(c => c.action)).toEqual(["assign", "record"]);
+			expect(JSON.stringify(commands)).not.toContain("private-session");
+		} finally { runtimeBindings.value = null; }
+	});
 
 	it("times every step of a free-model request up to its first fetch, including the free quota's Durable Object", async () => {
 		const { ctx, timing } = setUp({ currency: "USD", rules: [{ pricing_plan: "free", price_per_unit: "0", currency: "USD" }] });

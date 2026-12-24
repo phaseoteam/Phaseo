@@ -94,3 +94,18 @@ it("never assigns unowned legacy data or guest history to a signed-in user", asy
 	expect(alice.chatLocalStorage.getItem("notes")).toBeNull();
 	expect(values.get("notes")).toBe("unowned history");
 });
+
+it("limits fake response settings to the selected model and signed-in account", async () => {
+	const alice = await newDocument();
+	alice.initializeChatStorage("alice");
+	const first = await import("./providerLock");
+	const settings = { outcome: "limit", latencyMs: 200, tokensPerSecond: 12 };
+	first.saveSimulation("lab/atlas", settings);
+	expect(first.providerLock("fake-provider", "lab/atlas").simulation).toEqual(settings);
+	expect(first.providerLock("real", "lab/atlas")).toEqual({ provider: { only: ["real"] } });
+	expect(first.providerLock("fake-provider", "lab/prism").simulation).toEqual(first.defaultSimulation);
+	const bob = await newDocument();
+	bob.initializeChatStorage("bob");
+	const second = await import("./providerLock");
+	expect(second.simulationSettings("lab/atlas")).toEqual(second.defaultSimulation);
+});

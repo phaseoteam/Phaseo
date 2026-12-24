@@ -812,7 +812,10 @@ export async function handleStreamResponse(
 				midStreamError,
 				finishReason: cachedFinishReason ?? result.bill.finish_reason ?? null,
 			});
-			if (info?.aborted || streamFailed || healthImpact === "failure") {
+			const failed = info?.aborted || streamFailed || healthImpact === "failure";
+			const outputTokens = Number(shapedUsage?.output_tokens ?? shapedUsage?.completion_tokens ?? shapedUsage?.output_text_tokens ?? 0);
+			result.finishExperimentStream?.(clientCancelled ? null : !failed && healthImpact === "success", outputTokens, ctx.meta.provider_ttft_ms ?? null);
+			if (failed) {
 				const healthUpdate = await onCallEnd(ctx.endpoint, {
 					observationId: healthContext?.observationId,
 					startedAt: healthContext?.startedAt,
@@ -932,12 +935,7 @@ export async function handleStreamResponse(
                         shapedUsage?.input_text_tokens ??
                         0
                 ),
-                tokens_out: Number(
-                    shapedUsage?.output_tokens ??
-                        shapedUsage?.completion_tokens ??
-                        shapedUsage?.output_text_tokens ??
-                        0
-                ),
+                tokens_out: outputTokens,
                 ...promptTokensFromUsage(shapedUsage),
             });
             if (isProbe && healthImpact !== "neutral") {

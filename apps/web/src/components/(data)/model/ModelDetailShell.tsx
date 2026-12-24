@@ -286,9 +286,9 @@ export default function ModelDetailShell({
 					</div>
 
 					<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-row sm:flex-wrap xl:mt-0 xl:ml-6 xl:w-auto xl:flex-nowrap xl:items-center">
-						{!isFreeRouter && !header.is_private && !header.hidden ? (
-							<Suspense fallback={null}><ModelEditButton modelId={modelId} tab={tab} /></Suspense>
-						) : null}
+						<Suspense fallback={null}>
+							<ModelEditButton modelId={modelId} tab={tab} editable={!isFreeRouter && !header.is_private && !header.hidden} />
+						</Suspense>
 						{offersTry ? (
 							<ModelTryButton className="flex-1 justify-center rounded-lg max-sm:h-10 xl:flex-none" />
 						) : canChat ? (

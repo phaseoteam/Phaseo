@@ -1,3 +1,5 @@
+import { SimulationSettings } from "../../SimulationSettings";
+import { FAKE_PROVIDER_ID } from "../../playground/provider-options";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "@/i18n/react";
 import { Logo } from "@/components/Logo";
@@ -155,7 +157,7 @@ export function RoomModelSettingsShell({
 			? tUi("select.autoGateway")
 			: (filteredProviderOptions.find(
 					(provider) => provider.id === providerValue,
-				)?.name ?? tUi("select.autoGateway"));
+				)?.name ?? (providerValue === FAKE_PROVIDER_ID ? "Provider unavailable" : tUi("select.autoGateway")));
 	const groupedModelChoices = useMemo(() => {
 		const grouped = new Map<string, typeof modelChoices>();
 		for (const choice of modelChoices) {
@@ -397,6 +399,9 @@ export function RoomModelSettingsShell({
 									</SelectContent>
 								</Select>
 							</div>
+							{providerValue === FAKE_PROVIDER_ID && selectedModelId && (
+								<SimulationSettings key={selectedModelId} model={selectedModelId} />
+							)}
 							<div className="flex items-center justify-between rounded-md border border-border px-3 py-2">
 								<div>
 									<p className="text-sm font-medium">{t("enabled")}</p>

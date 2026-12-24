@@ -21,3 +21,8 @@ export function ChatAuthProvider({
 export function useInitialChatAuth() {
 	return useContext(ChatAuthContext);
 }
+
+export function useCanSimulateProvider() {
+	const auth = useInitialChatAuth();
+	return auth?.isLoggedIn === true && auth.userRole === "admin";
+}

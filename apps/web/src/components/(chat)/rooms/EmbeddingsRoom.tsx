@@ -1,3 +1,4 @@
+import { providerLock } from "@/lib/chat/providerLock";
 import { chatLocalStorage } from "@/lib/chat/userStorage";
 import Link from "@/components/link";
 import { createPortal } from "react-dom";
@@ -759,11 +760,7 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 							model: targetModelId,
 							...(selectedProviderId &&
 							selectedProviderId !== "auto"
-								? {
-										provider: {
-											only: [selectedProviderId],
-										},
-									}
+								? providerLock(selectedProviderId, targetModelId)
 								: {}),
 							...buildEmbeddingsRequestOptions(
 								targetModelId,

@@ -1,3 +1,4 @@
+import { providerLock } from "@/lib/chat/providerLock";
 import { chatLocalStorage } from "@/lib/chat/userStorage";
 import Link from "@/components/link";
 import { createPortal } from "react-dom";
@@ -1002,11 +1003,7 @@ export function ModerationRoom({ models }: { models: GatewaySupportedModel[] }) 
 						...(selectedProviderId &&
 						selectedProviderId !== "auto" &&
 						targetModelId === modelId
-							? {
-									provider: {
-										only: [selectedProviderId],
-									},
-								}
+							? providerLock(selectedProviderId, targetModelId)
 							: {}),
 						input,
 						meta: true,

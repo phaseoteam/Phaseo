@@ -5,6 +5,7 @@
 
 import { Hono } from "hono";
 import type { Env } from "@/runtime/types";
+import { fakeProviderRoutes } from "./fake-provider";
 import { internalBatchWebhookRoutes } from "./batch-webhooks";
 import { internalVideoWebhookRoutes } from "./video-webhooks";
 import { internalCacheRoutes } from "./cache";
@@ -16,6 +17,7 @@ import { internalSpendBlockRoutes } from "./spend-blocks";
 
 export const internalRouter = new Hono<Env>();
 
+internalRouter.route("/fake-provider", fakeProviderRoutes);
 internalRouter.route("/batch-webhooks", internalBatchWebhookRoutes);
 internalRouter.route("/cache", internalCacheRoutes);
 internalRouter.route("/io-logs", internalIoLogRoutes);

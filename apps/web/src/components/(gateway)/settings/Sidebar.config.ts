@@ -83,7 +83,7 @@ export type SettingsNavigationOptions = {
 	showAccountSessions?: boolean;
 	showInternal?: boolean;
 	showOAuthApps?: boolean;
-	providerMode?: boolean;
+	providerMode?: boolean | "fake";
 };
 
 type Gate = Exclude<keyof SettingsNavigationOptions, "providerMode">;
@@ -345,6 +345,7 @@ const PROVIDER_SECTIONS: SettingsSection[] = [
 			{
 				scope: "provider",
 				items: [
+					{ href: "/settings/provider/hub", label: "Provider Hub", labelKey: "providerHub", icon: ChartColumn },
 					{ href: "/settings/provider/models", label: "Your models", labelKey: "yourModels", icon: Boxes, match: ["/settings/account/providers"] },
 					{ href: "/settings/provider/review", label: "Provider profile", labelKey: "providerProfile", icon: ClipboardCheck },
 					{ href: "/settings/provider/integrations", label: "Integrations", labelKey: "integrations", icon: Webhook },
@@ -362,11 +363,20 @@ function isVisible(item: NavItem, options?: SettingsNavigationOptions): boolean 
 /** The sections and pages this account can see. Empty groups and sections are dropped. */
 export function getSettingsSections(options?: SettingsNavigationOptions): SettingsSection[] {
 	const sections = options?.providerMode ? PROVIDER_SECTIONS : SECTIONS;
+	function visibleItems(group: NavGroup) {
+		const items = group.items.filter((item) => isVisible(item, options));
+		if (options?.providerMode !== "fake" || group.scope !== "provider") return items;
+		return items.map((item) => ({
+			...item,
+			href: item.href + "?demo=fake",
+			match: [item.href, ...(item.match ?? [])],
+		}));
+	}
 	return sections
 		.map((section) => ({
 			...section,
 			groups: section.groups
-				.map((group) => ({ ...group, items: group.items.filter((item) => isVisible(item, options)) }))
+				.map((group) => ({ ...group, items: visibleItems(group) }))
 				.filter((group) => group.items.length > 0),
 		}))
 		.filter((section) => section.groups.length > 0);

@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
+import { getAdminUser, isCrossSiteBrowserRequest } from "@/auth/admin";
+import { proxySimulation } from "@/chat/fake-provider";
 import { requireUser } from "@/auth/requireUser";
 import { getDataClient } from "@/data/supabase";
 import { validateCompatibility, type CompatibilityTarget } from "@/compatibility/validators";
@@ -31,22 +33,6 @@ type WorkersCacheContext = {
 	}>;
 };
 
-async function getAdminUser(request: Request, env: Env) {
-	const user = await requireUser(request, env);
-	if (!user) return null;
-	const role = await getDataClient(env)
-		.from("users")
-		.select("role")
-		.eq("user_id", user.id)
-		.maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") return null;
-	return user;
-}
-
-function isCrossSiteBrowserRequest(request: Request) {
-	return request.headers.get("sec-fetch-site")?.toLowerCase() === "cross-site";
-}
-
 export const internalRouter = new Hono<{ Bindings: Env }>();
 
 internalRouter.route("/", providerCatalogWebhookRouter);
@@ -56,6 +42,10 @@ internalRouter.route("/", internalRealtimeBillingRouter);
 internalRouter.route("/", internalKeyIncidentsRouter);
 internalRouter.route("/", internalWorkspaceRestrictionsRouter);
 internalRouter.route("/", internalSlackAgentRouter);
+
+internalRouter.on("POST", ["/fake-provider/chat/completions", "/fake-provider/simulate"], (c) =>
+	proxySimulation(c.req.raw, c.env, c.req.path.endsWith("/simulate") ? "/simulate" : "/chat/completions"),
+);
 
 internalRouter.get("/cache", async (c) => {
 	if (isCrossSiteBrowserRequest(c.req.raw)) {

@@ -1,3 +1,8 @@
+import { providerLock } from "@/lib/chat/providerLock";
+import { SimulationSettings } from "../SimulationSettings";
+import { useCanSimulateProvider } from "../ChatAuthProvider";
+import { FAKE_PROVIDER_ID } from "../playground/provider-options";
+import { Switch } from "@/components/ui/switch";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { PanelLeft, Copy, Download, ChevronRight } from "lucide-react";
@@ -22,6 +27,8 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 	const locale = useLocale();
 	const { toggleSidebar } = useSidebar();
 	const available = useMemo(() => filterModelsForRoom(models, room).filter((model) => model.isAvailable), [models, room]);
+	const canSimulate = useCanSimulateProvider();
+	const [simulate, setSimulate] = useState(false);
 	const [selected, setSelected] = useState(useRequestedRoomModel(available));
 	const modelId = available.some((model) => model.modelId === selected) ? selected : available[0]?.modelId ?? "";
 	const [imageUrl, setImageUrl] = useState("");
@@ -66,8 +73,10 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 			const response = await fetchChatWebApi(`/api/chat/${room}`, {
 				method: "POST", signal: requestController.signal,
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ requestBody: isOcr ? { model: modelId, image } : {
-					model: modelId, query: query.trim(), documents: inputDocuments, top_n: Math.min(topN, inputDocuments.length), return_documents: true,
+				body: JSON.stringify({ requestBody: {
+					model: modelId,
+					...(simulate ? providerLock(FAKE_PROVIDER_ID, modelId) : {}),
+					...(isOcr ? { image } : { query: query.trim(), documents: inputDocuments, top_n: Math.min(topN, inputDocuments.length), return_documents: true }),
 				} }),
 			});
 			if (!response.ok) throw new Error(await response.text() || t("newMainCopy.requestStatusFailed", {status: response.status}));
@@ -95,6 +104,9 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 			<Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label={t("newMainCopy.toggleSidebar")}><PanelLeft className="size-4" /></Button>
 			<h1 className="text-sm font-medium">{title}</h1>
 			<RoomModelSelector models={available} selectedModelIds={modelId ? [modelId] : []} onSelectModel={setSelected} />
+			{canSimulate && <label className="flex items-center gap-2 text-xs">
+				<Switch checked={simulate} onCheckedChange={setSimulate} disabled={pending} />Fake Provider
+			</label>}
 			<div className="ml-auto flex items-center">
 				<RoomSdkExport />
 			</div>
@@ -103,6 +115,7 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 			<div className="mx-auto grid w-full max-w-3xl gap-6">
 				<p className="text-sm text-muted-foreground">{isOcr ? t("newMainCopy.ocrDescription") : t("newMainCopy.rerankDescription")}</p>
 				{!available.length && <p role="status" className="rounded-md border border-border p-4 text-sm">{t("newMainCopy.unavailable", {title})}</p>}
+				{simulate && <SimulationSettings key={modelId} model={modelId} />}
 				<form onSubmit={submit} className="grid gap-4">
 					<fieldset disabled={pending} className="grid min-w-0 gap-4">
 						{isOcr ? <>

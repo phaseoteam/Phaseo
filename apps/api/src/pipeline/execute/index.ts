@@ -128,6 +128,7 @@ import { chargeRateLimitPolicyTokens, guardRateLimitPolicies } from "@core/rate-
 import { applySpendRuleBlocks } from "@core/spend-blocks";
 import { shouldRecordLastUsed } from "@core/last-used-throttle";
 import { applyUpstreamPromptCacheKey, resolveUpstreamPromptCacheKey } from "./prompt-cache-key";
+import { assignDeployment, type Exposure } from "./provider-experiment";
 import { resolveSessionAffinityPreference } from "./sticky-routing";
 import {
 	chargeManagedProvider,
@@ -509,6 +510,8 @@ function recordProviderAttempt(
  * Similar to RequestResult but works with IR
  */
 export type IRRequestResult = {
+	// Hand a single exposure to the existing stream finalizer. null denotes caller cancellation.
+	finishExperimentStream?: (ok: boolean | null, tokens: number, ttft: number | null) => void;
 	healthContext?: { observationId: string; startedAt: number; probe: boolean; isProbe: boolean; provider: string; model: string };
 	kind: "completed" | "stream";
 	allowEmptySuccess?: boolean;
@@ -1053,6 +1056,15 @@ async function attemptProviderWithIR(
 		) || undefined,
 	});
 	let providerRateLimitReservation: ProviderQuotaCharge | null = null;
+	let exposure: Exposure | null = null;
+	function finishExperiment(ok: boolean | null, status: number, tokens: number, ttft?: number | null) {
+		const assigned = exposure;
+		if (!assigned) return;
+		exposure = null;
+		const duration = performance.now() - experimentStart;
+		assigned.finish(ok, status, duration, tokens, ttft);
+	}
+	let experimentStart = 0;
 	try {
 		timing.timer.mark("adapter_start");
 		if (!timing.internal.adapterMarked) {
@@ -1170,6 +1182,11 @@ async function attemptProviderWithIR(
 			: normalizedCapability === "decisions.make"
 				? decisionIrForRoute(tieredIr as IRDecisionsRequest, candidate)
 				: tieredIr;
+		if (callKind === "initial" && credential.kind !== "byok" && !isProbe && isTextGenerate) {
+			exposure = await assignDeployment(ctx, candidate, candidateApiModelId ?? baseModel, catalogTier?.name ?? "standard", pricingCard);
+			if (exposure) experimentStart = performance.now();
+		}
+		const deployment = exposure?.upstream ?? providerModelSlug;
 		const buildExecutorArgs = () =>
 			({
 				ir: executorIr,
@@ -1181,7 +1198,7 @@ async function attemptProviderWithIR(
 				endpoint: ctx.endpoint,
 				protocol: ctx.protocol as any,
 				capability: ctx.capability,
-				providerModelSlug,
+				providerModelSlug: deployment,
 				privateEndpoint: candidate.privateEndpoint ?? null,
 				capabilityParams: candidate.capabilityParams,
 				maxInputTokens: candidate.maxInputTokens,
@@ -1437,6 +1454,7 @@ async function attemptProviderWithIR(
 				credentialSource: executorResult.keySource ?? credentialLog.key_source,
 				finishReason: (executorResult.ir as any)?.choices?.[0]?.finishReason ?? executorResult.bill?.finish_reason ?? null,
 			});
+			if (!ctx.stream) finishExperiment(executorResult.upstream.ok && healthImpact === "success", executorResult.upstream.status, tokensOut);
 			dispatchProviderHealthBackground(async () => {
 				const healthUpdate = await onCallEnd(ctx.endpoint, {
 					...healthObservation,
@@ -1459,6 +1477,7 @@ async function attemptProviderWithIR(
 			});
 		}
 		if (!executorResult.upstream.ok) {
+			finishExperiment(false, executorResult.upstream.status, 0);
 			const terminalFailure = "terminal" in executorResult && executorResult.terminal === true;
 			const upstreamFailure = await readUpstreamFailurePayload(executorResult);
 			const payloadUsage = upstreamFailure.payload && typeof upstreamFailure.payload === "object"
@@ -1594,6 +1613,9 @@ async function attemptProviderWithIR(
 			rawResponse: executorResult.rawResponse,
 			providerReceipt: executorResult.providerReceipt,
 		};
+		if (ctx.stream && exposure) {
+			result.finishExperimentStream = (ok, tokens, ttft) => finishExperiment(ok, executorResult.upstream.status, tokens, ttft);
+		}
 		result.healthContext = {
 			...healthObservation,
 			provider: healthProvider,
@@ -1652,6 +1674,7 @@ async function attemptProviderWithIR(
 
 		return { ok: true, result };
 	} catch (err) {
+		finishExperiment(false, 0, 0);
 		// Only release when the shared tracker proves no upstream request was dispatched.
 		// Dispatched failures can still consume provider tokens even when no usage is returned.
 		if (providerRateLimitReservation && upstreamTracker.snapshot().upstreamRequestCount === 0) {

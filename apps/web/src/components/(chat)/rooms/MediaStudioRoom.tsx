@@ -1,3 +1,5 @@
+import { providerLock } from "@/lib/chat/providerLock";
+import { FAKE_PROVIDER_ID } from "../playground/provider-options";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { formatLatency, formatUsdCost } from "@phaseo/app-kit/format";
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
@@ -8,7 +10,7 @@ import type { GatewaySupportedModel } from "@/lib/fetchers/gateway/getGatewaySup
 import { filterModelsForRoom } from "@/lib/chat/rooms";
 import { fetchChatWebApi } from "@/lib/web-api/client";
 import { APP_HEADERS } from "@/components/(chat)/playground/chat-playground-core";
-import { extractGenerationUrls } from "@/lib/chat/roomRequestBuilders";
+import { blobToDataUrl, extractGenerationUrls } from "@/lib/chat/roomRequestBuilders";
 import {
 	normalizeMediaGenerationStatus,
 	toMediaEntryStatus,
@@ -1669,9 +1671,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 							let imageSettings: ImageGenerationSettings | null =
 								pendingEntry.imageSettings ?? null;
 							if (profile.providerId && profile.providerId !== "auto") {
-								requestBody.provider = {
-									only: [profile.providerId],
-								};
+								Object.assign(requestBody, providerLock(profile.providerId, targetModelId));
 							}
 							if (roomId === "image") {
 								const imageParams =
@@ -1722,11 +1722,16 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 							const contentType = response.headers.get("content-type") ?? "";
 							if (!contentType.includes("application/json")) {
 								const blob = await response.blob();
-								const objectUrl = URL.createObjectURL(blob);
+								// The small sample has no remote job to reload after the blob URL expires.
+								const simulated = profile.providerId === FAKE_PROVIDER_ID;
+								const url = simulated
+									? await blobToDataUrl(blob, t("generationFailed"))
+									: URL.createObjectURL(blob);
 								await replaceEntry(pendingEntry.id, [
 									{
 										...pendingEntry,
-										url: objectUrl,
+										url,
+										...(simulated ? { providerId: FAKE_PROVIDER_ID, providerName: "Fake Provider" } : {}),
 										status: "completed",
 										statusLabel: "completed",
 										progressPercent: 100,

@@ -1,3 +1,4 @@
+import { FAKE_PROVIDER_ID } from "./playground/provider-options";
 import { chatLocalStorage } from "@/lib/chat/userStorage";
 import Link from "@/components/link";
 import { useTranslations } from "@/i18n/react";
@@ -1001,6 +1002,8 @@ export function ChatHeader({
 			":",
 		)[0];
 		const label = modelDisplayNameById?.[modelId]?.trim() || baseLabel;
+		const simulated = (activeThread?.settings.modelOverridesById?.[modelId]?.providerId ??
+			activeThread?.settings.providerId) === FAKE_PROVIDER_ID;
 		const modelEnabled = modelEnabledById?.[modelId] !== false;
 		const canRemoveModel = Boolean(onRemoveModel);
 		const canToggleModelEnabled = Boolean(onUpdateModelSettingsForModel);
@@ -1037,6 +1040,7 @@ export function ChatHeader({
 								className="shrink-0 rounded-none"
 							/>
 							<span className="truncate text-xs">{label}</span>
+							{simulated && <span className="shrink-0 rounded bg-muted px-1 text-[11px] text-muted-foreground">Fake Provider</span>}
 						</Button>
 						{canRemoveModel ? (
 							<button
