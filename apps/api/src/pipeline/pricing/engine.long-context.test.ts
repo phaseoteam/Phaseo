@@ -98,6 +98,28 @@ const card: PriceCard = {
 };
 
 describe("computeBillSummary long context thresholds", () => {
+	it.each([
+		[180_000, "0.000001000"],
+		[200_000, "0.000001000"],
+		[200_001, "0.000002000"],
+	] as const)("counts cache writes once at a prompt length of %i", (length, rate) => {
+		const aggregate = { cache_creation_input_tokens: 30_000 };
+		const split = {
+			cache_creation: { ephemeral_5m_input_tokens: 30_000 },
+		};
+		const bill = (writes: typeof aggregate | typeof split) => computeBillSummary(
+			{ input_text_tokens: length - 30_000, ...writes },
+			card,
+			{ cache_ttl: "5m" },
+			"standard",
+		);
+		const expected = bill(aggregate);
+		expect(expected.lines.find(line => line.dimension === "input_text_tokens")?.unit_price_usd).toBe(rate);
+		expect(expected.lines.find(line => line.dimension === "cached_write_text_tokens")?.quantity).toBe(30_000);
+		expect(bill(split)).toEqual(expected);
+		expect(bill({ ...aggregate, ...split })).toEqual(expected);
+	});
+
 	it("prefers a matching conditional rate when imported data omits its priority", () => {
 		const missingPriorityCard: PriceCard = {
 			...card,
