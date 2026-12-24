@@ -115,6 +115,12 @@ describe("provider catalog management API", () => {
 			if (url.pathname.endsWith("/get_v2_model_pricing")) return Response.json([{
 				provider: { api_provider_id: "synthetic" }, provider_models: [{ service_tier: "standard" }], pricing_rules: [],
 			}]);
+			if (url.pathname.endsWith("/get_v2_provider_hub_recent_attempts")) {
+				return Response.json([
+					{ service_tier: "priority", first_attempts: 11, first_successes: 11, retries: 0, retry_successes: 0 },
+					{ service_tier: "standard", first_attempts: 8, first_successes: 4, retries: 4, retry_successes: 2 },
+				]);
+			}
 			if (url.pathname.endsWith("/get_v2_model_provider_tier_health_metrics")) {
 				if (unavailable) return Response.json({ message: "private error" }, { status: 400 });
 				return Response.json([{ provider_id: "synthetic", service_tier: "standard", success_requests: 5, error_code_counts: { secret: 1 } }]);
@@ -125,7 +131,10 @@ describe("provider catalog management API", () => {
 		expect(result.status).toBe(200);
 		expect(result.headers.get("cache-control")).toContain("no-store");
 		const report = await result.json();
-		expect(report).toMatchObject({ tiers: [{ tier: "standard", completed: 5, share: 1 }] });
+		expect(report).toMatchObject({ tiers: [{
+			tier: "standard", completed: 5, share: 1,
+			recent: { first: 8, firstOk: 4, retries: 4, retryOk: 2 },
+		}] });
 		expect(JSON.stringify(report)).not.toContain("secret");
 		expect(report).toMatchObject({ publication: null, experimentUnavailable: true });
 		const enabled = await app.request(path, auth, { ...env, PROVIDER_HUB_PUBLISH_ENABLED: "true" });

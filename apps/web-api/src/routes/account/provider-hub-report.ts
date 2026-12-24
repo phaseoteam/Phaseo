@@ -1,13 +1,4 @@
-export type AttemptSample = {attempt_number:number;success:boolean;v2_request_facts:{ service_tier_slug:string|null }};
-export function attemptSummary(rows:AttemptSample[],tier:string) {
-	const sample=rows.filter(row=>(row.v2_request_facts.service_tier_slug ?? "standard")===tier);
-	if (sample.length<10) return null;
-	const first=sample.filter(row=>row.attempt_number===1);
-	const retries=sample.filter(row=>row.attempt_number>1);
-	return { first:first.length, firstOk:first.filter(row=>row.success).length,
-		retries:retries.length, retryOk:retries.filter(row=>row.success).length };
-}
-
+import type { TierAttemptCounts } from "./provider-hub-attempts";
 
 type Row = Record<string, unknown>;
 const rows = (value: unknown): Row[] => Array.isArray(value) ? value.filter(item => item && typeof item === "object") : [];
@@ -74,7 +65,7 @@ function signal(health?: Row, attempts?: Row) {
 	return { ttft, speed, failure: (n - ok) / n, capacity: Math.min(n - ok, count(attempts?.capacity_failures)) / n };
 }
 
-export function hubReport(slug: string, pricing: Row[], health: Row[], attempts: Row[], now: number, sample:AttemptSample[]=[]) {
+export function hubReport(slug: string, pricing: Row[], health: Row[], attempts: Row[], now: number, recentAttempts: TierAttemptCounts[] = []) {
 	const end = Math.floor(now / hour) * hour;
 	const offers = pricing.map(row => ({
 		id: String((row.provider as Row)?.api_provider_id ?? ""),
@@ -89,6 +80,7 @@ export function hubReport(slug: string, pricing: Row[], health: Row[], attempts:
 		const tries = byProvider(attempts);
 		const h = finals.get(slug);
 		const a = tries.get(slug);
+		const recent = recentAttempts.find(row => row.service_tier === tier);
 		const models = (offer: typeof offers[number]) => offer.models.filter(m => (m.service_tier ?? "standard") === tier);
 		const active = (model: Row) => model.is_active_gateway === true && ["active", "degraded"].includes(String(model.capability_status)) && current(model, now);
 		const pool = offers.filter(offer => models(offer).some(m => active(m) && m.endpoint === "text.generate"));
@@ -104,7 +96,11 @@ export function hubReport(slug: string, pricing: Row[], health: Row[], attempts:
 		const cachedHour = count(h?.cached_read_tokens_1h);
 		return {
 			tier, active: models(own).some(active), textActive: pool.includes(own),
-			recent: attemptSummary(sample,tier), demand: total, inputTokens: h?.input_tokens == null ? null : count(h.input_tokens),
+			recent: recent ? {
+				first: recent.first_attempts, firstOk: recent.first_successes,
+				retries: recent.retries, retryOk: recent.retry_successes,
+			} : null,
+			demand: total, inputTokens: h?.input_tokens == null ? null : count(h.input_tokens),
 			outputTokens: h?.output_tokens == null ? null : count(h.output_tokens),
 			cachedTokens: h?.cached_read_tokens == null ? null : count(h.cached_read_tokens),
 			p95: positive(h?.p95_latency_ms),

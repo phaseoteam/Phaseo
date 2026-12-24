@@ -34,7 +34,7 @@ describe("provider hub", () => {
 		expect(JSON.stringify(report)).not.toMatch(/other-id|secret|stealth|eligible_attempts/);
 	});
 	it("keeps unknown share and low evidence distinct from zero", () => {
-		expect(hubReport("ours", pricing, [], [], now).tiers[0]).toMatchObject({ share: null, signal: null, peers: [] });
+		expect(hubReport("ours", pricing, [], [], now).tiers[0]).toMatchObject({ share: null, signal: null, recent: null, peers: [] });
 		expect(hubReport("ours", pricing, health.slice(1), attempts, now).tiers[0].share).toBe(0);
 		expect(hubReport("absent", pricing, health, attempts, now).tiers).toEqual([]);
 	});
