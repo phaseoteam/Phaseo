@@ -1,0 +1,19 @@
+# Phaseo Growth & Revenue
+
+[Open PostHog](https://eu.posthog.com/project/81404/dashboard/1244904) for the 2027 Q1 subscription target of $100 monthly. Use Supabase to reconcile payments. PostHog collects analytics with a public write key, so its charts should never determine balances or entitlements.
+
+## Refresh
+
+The production web API uses its existing cron at 03:37 UTC. Each run reads the current week and 11 preceding weeks and posts one aggregate `phaseo_growth_weekly` event per Monday. No user or workspace identifiers, prompts, keys or payment references go into the payload. PostHog uses a fixed reporting identity with person processing off. Filter this event out of general user counts.
+
+The dashboard reads the latest snapshot per week with `argMax`. Never sum repeated snapshots. The MRR tile shows the latest refresh timestamp. If older than 26 hours, check the web API logs for `growth_refresh_failed` and confirm PostHog ingestion. The next scheduled refresh recomputes the window. A read failure skips publication, leaving the last known numbers intact.
+
+## Counting rules
+
+- Weeks start Monday 00:00 UTC and end just before the following Monday or the run time. The newest week is partial.
+- Signups count created non-admin user profiles. Workspace measures require a current non-admin owner. Set `GROWTH_EXCLUDED_WORKSPACE_IDS` on the worker to comma-separated workspace UUIDs for additional verified test, demo or partner accounts. Exclusions are retrospective within the refresh window. The signup count is account-based and independent of workspace exclusions.
+- Weekly firsts use the earliest retained standard key (excluding managed Chat and Slack keys), successful gateway request (excluding fake-provider), or settled top-up per workspace. These are occurrence counts. Conversion uses only workspaces created in the same UTC week as the milestone. Late-week signups have less time to convert.
+- Retention counts workspaces with successful usage in consecutive weeks divided by the preceding week's active workspaces. The source is private daily usage, which can lag or omit historical requests. A zero denominator produces a blank percentage.
+- Gross top-ups count positive paid or succeeded Stripe payment intents for one-off and automatic credit purchases. Divide ledger nanos by one billion for USD. Exclude grants and promos. No refund netting. The payer count uses distinct workspaces over the same trailing 30 days.
+- MRR uses active, non-demo add-on subscriptions with provider subscription IDs. Divide quoted monthly cents by 100. Unpriced subscriptions are counted separately and contribute nothing until priced. Never reconstruct historical MRR from current subscription status.
+- Website metrics come from consented phaseo.app browser events. Visitor counts use distinct browser identities. Do not divide server totals by browser totals and treat that as a cohort conversion rate.
