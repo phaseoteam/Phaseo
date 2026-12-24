@@ -1,3 +1,4 @@
+import { chatActivity, observeSample } from "./fake-activity";
 import type { Context } from "hono";
 import * as z from "zod";
 import type { Env } from "@/runtime/types";
@@ -7,12 +8,18 @@ import { sampleEvents } from "./fake-events";
 import samples from "./fake-media.json";
 
 const request = z.union([
+	z.object({ action: z.literal("activity") }).strict(),
 	z.object({ action: z.enum(["poll", "cancel", "content"]), id: z.string().uuid() }).strict(),
 	z.object({
 		operation: z.custom<FakeOperation>(key => typeof key === "string" && Object.hasOwn(fakeOperations, key) && key !== "chat.completions"),
 		model: z.string().trim().min(1).max(500),
 		deployment: z.string().min(1).max(500).optional(),
 		prompt: z.string().trim().min(1).max(4096),
+		chat: z.object({
+			latencyMs: z.number().int().min(0).max(10000).default(120),
+			tokensPerSecond: z.number().int().min(2).max(250).default(20),
+			outcome: z.enum(["success", "error", "limit", "outage"]).default("success"),
+		}).strict().optional(),
 		direct: z.boolean().default(false),
 		stream: z.boolean().default(false),
 		scenario: z.enum(["success", "slow", "limit", "outage", "interrupt", "fail"]).default("success"),
@@ -26,7 +33,15 @@ export async function simulateOperation(c: Context<Env>) {
 	if (!parsed.success) return c.json({ error: "invalid_simulation_request" }, 400);
 	const input = parsed.data;
 	const scope = "internal:fake-provider:" + user + ":";
-	if ("action" in input) return sampleStatus(c, scope, input.id, input.action);
+	if ("action" in input) return input.action === "activity"
+		? chatActivity(c, scope)
+		: sampleStatus(c, scope, input.id, input.action);
+	const started = Date.now();
+	const response = await runSample(c, scope, input);
+	return input.chat ? observeSample(c, scope, response, started, input) : response;
+}
+
+async function runSample(c: Context<Env>, scope: string, input: Exclude<z.infer<typeof request>, { action: string }>) {
 	const { operation, model, prompt, stream, scenario } = input;
 	const format = fakeOperations[operation];
 	if ((input.direct && (scenario !== "success" || (operation !== "video.generation" && operation !== "music.generate"))) ||
@@ -34,16 +49,20 @@ export async function simulateOperation(c: Context<Env>) {
 		(scenario === "interrupt" && !stream) || (scenario === "fail" && format !== "job")) {
 		return c.json({ error: "unsupported_simulation_mode" }, 400);
 	}
-	if (scenario === "limit") {
+	if (input.chat) {
+		await new Promise(resolve => setTimeout(resolve, input.chat!.latencyMs));
+		if (input.chat.outcome === "error") return c.json({ error: { message: "Simulated provider error" } }, 500);
+	}
+	if (scenario === "limit" || input.chat?.outcome === "limit") {
 		c.header("Retry-After", "2");
 		return c.json({ error: { message: "Simulated rate limit" } }, 429);
 	}
-	if (scenario === "outage") return c.json({ error: { message: "Simulated outage" } }, 503);
-	await new Promise(resolve => setTimeout(resolve, scenario === "slow" ? 1200 : 120));
+	if (scenario === "outage" || input.chat?.outcome === "outage") return c.json({ error: { message: "Simulated outage" } }, 503);
+	if (!input.chat) await new Promise(resolve => setTimeout(resolve, scenario === "slow" ? 1200 : 120));
 	// Chat consumes the sample directly so a simulated ID never enters its live job poller.
 	if (input.direct) return sampleMedia(c, operation === "video.generation");
 	if (format === "job" || operation.startsWith("files.")) return createSample(c, scope, input);
-	if (format === "events" || format === "audio") return sampleEvents(c, operation, model, prompt, stream, scenario);
+	if (format === "events" || format === "audio") return sampleEvents(c, operation, model, prompt, stream, scenario, input.chat?.tokensPerSecond);
 	const meta = { id: crypto.randomUUID(), model, provider: "fake-provider", deployment: input.deployment };
 	const tokens = Math.ceil(prompt.length / 4);
 	const usage = { prompt_tokens: tokens, total_tokens: tokens };

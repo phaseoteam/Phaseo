@@ -1,3 +1,4 @@
+import { FakeChatActivity } from "./FakeChatActivity";
 import ProviderIntegrationSummary from "@/components/(gateway)/settings/account/ProviderIntegrationSummary";
 import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -123,6 +124,7 @@ export function FakeProvider({ section, add, initialModel }: { section: string; 
 					/>
 				) : (
 					<>
+						<FakeChatActivity />
 						{model && tier && report && (
 							<>
 								<div className="flex flex-wrap items-end gap-3">

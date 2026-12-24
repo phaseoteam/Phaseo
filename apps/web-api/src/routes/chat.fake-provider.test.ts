@@ -61,7 +61,7 @@ it.each([true, false])("forwards only the last user text and signed-in identity 
 	const [url, options] = fetcher.mock.calls[0];
 	expect(String(url)).toBe("https://gateway.invalid/internal/fake-provider/simulate");
 	expect(options.headers).toEqual({ "Content-Type": "application/json", Authorization: "Bearer " + token, "x-simulator-user": "local-user" });
-	expect(JSON.parse(options.body)).toEqual({ operation: "responses", model: "lab/atlas", prompt: "Test", stream });
+	expect(JSON.parse(options.body)).toEqual({ operation: "responses", chat: {}, model: "lab/atlas", prompt: "Test", stream });
 });
 
 it("never retries a simulation error, mixed provider list or unsupported operation on a live provider", async () => {

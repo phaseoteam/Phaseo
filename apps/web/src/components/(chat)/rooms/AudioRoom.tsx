@@ -1,3 +1,4 @@
+import { providerLock } from "@/lib/chat/providerLock";
 import { blobToDataUrl } from "@/lib/chat/roomRequestBuilders";
 import { FAKE_PROVIDER_ID } from "../playground/provider-options";
 import { chatLocalStorage } from "@/lib/chat/userStorage";
@@ -1209,9 +1210,7 @@ export function AudioRoom({
 				selectedProviderId !== "auto" &&
 				targetModelId === modelId
 			) {
-				requestBody.provider = {
-					only: [selectedProviderId],
-				};
+				Object.assign(requestBody, providerLock(selectedProviderId, targetModelId));
 			}
 			if (targetMode === "speech") {
 				requestBody.input = promptText;

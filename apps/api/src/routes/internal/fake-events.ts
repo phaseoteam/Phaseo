@@ -3,11 +3,14 @@ import type { Env } from "@/runtime/types";
 import { speechText } from "@core/fake-provider-operations";
 import samples from "./fake-media.json";
 
-export function sampleEvents(c: Context<Env>, operation: string, model: string, prompt: string, stream: boolean, scenario: string) {
+export async function sampleEvents(c: Context<Env>, operation: string, model: string, prompt: string, stream: boolean, scenario: string, tokensPerSecond?: number) {
 	const audio = operation === "audio.speech";
 	const id = crypto.randomUUID();
 	const reply = "Simulated reply to “" + prompt.slice(0, 240) + "”.";
-	const words = reply.match(/[\s\S]{1,8}/gu)!;
+	const paced = operation === "responses" && tokensPerSecond;
+	const words = reply.match(paced ? /[\s\S]{1,4}/gu : /[\s\S]{1,8}/gu)!;
+	const interval = paced ? 1000 / paced : 0;
+	if (paced && !stream) await new Promise(resolve => setTimeout(resolve, interval * (words.length - 1)));
 	const usage = { input_tokens: Math.ceil(prompt.length / 4), output_tokens: words.length };
 	const frames: (Uint8Array | { type: string; [key: string]: unknown })[] = [];
 	if (audio) {
@@ -55,7 +58,9 @@ export function sampleEvents(c: Context<Env>, operation: string, model: string, 
 	let cancelled = false;
 	const body = new ReadableStream<Uint8Array>({
 		async pull(controller) {
-			await new Promise(resolve => setTimeout(resolve, scenario === "slow" ? 175 : 55));
+			// Headers, first token and terminal events add no artificial delay.
+			const delay = paced ? (index > 3 && index < 3 + words.length ? interval : 0) : scenario === "slow" ? 175 : 55;
+			if (delay) await new Promise(resolve => setTimeout(resolve, delay));
 			if (cancelled) return;
 			const frame = frames[index++];
 			controller.enqueue(frame instanceof Uint8Array ? frame :

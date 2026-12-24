@@ -1,3 +1,4 @@
+import { providerLock } from "@/lib/chat/providerLock";
 import { FAKE_PROVIDER_ID } from "../playground/provider-options";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { formatLatency, formatUsdCost } from "@phaseo/app-kit/format";
@@ -1670,9 +1671,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 							let imageSettings: ImageGenerationSettings | null =
 								pendingEntry.imageSettings ?? null;
 							if (profile.providerId && profile.providerId !== "auto") {
-								requestBody.provider = {
-									only: [profile.providerId],
-								};
+								Object.assign(requestBody, providerLock(profile.providerId, targetModelId));
 							}
 							if (roomId === "image") {
 								const imageParams =

@@ -32,6 +32,7 @@ export function AddProviderModel({
 	add: (model: Model) => void;
 }) {
 	const t = useTranslations("SettingsUI.providerDashboard.hub");
+	const tier = useTranslations("SettingsUI.rateLimitPolicies.tier.tiers");
 	const c = useTranslations("SettingsUI.providerCatalogCopy");
 	const [id, setId] = useState(initial);
 	const [upstream, setUpstream] = useState(initial.split("/").at(-1) ?? "");
@@ -124,7 +125,7 @@ export function AddProviderModel({
 							{c("providerModelID")}
 							<Input value={upstream} onChange={(e) => setUpstream(e.target.value)} />
 						</label>
-						<p className="text-sm font-medium">standard · {t("rates")}</p>
+						<p className="text-sm font-medium">{tier("standard")} · {t("rates")}</p>
 						<div className="grid grid-cols-2 gap-3 text-sm">
 							<label>
 								{c("input")}

@@ -1,3 +1,4 @@
+import { FAKE_PROVIDER_ID } from "@/lib/chat/providerLock";
 import {
 	formatProviderOfferDisplayName,
 	inferProviderFamilyIdFromSiblings,
@@ -13,7 +14,7 @@ export type ChatProviderOption = {
 	logoId: string;
 };
 
-export const FAKE_PROVIDER_ID = "fake-provider";
+export { FAKE_PROVIDER_ID };
 
 const REGIONAL_PROVIDER_SUFFIXES = [
 	["-eu", "EU"],

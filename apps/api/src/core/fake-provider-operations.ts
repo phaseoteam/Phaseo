@@ -33,3 +33,15 @@ export type FakeOperation = keyof typeof fakeOperations;
 export function supportsFakeStream(op: FakeOperation) {
 	return ["chat", "events", "audio"].includes(fakeOperations[op]);
 }
+
+export type ChatSample = {
+	model: string;
+	operation: string;
+	stream: boolean;
+	status: number;
+	started: number;
+	durationMs: number;
+	firstMs: number | null;
+	outputTokens: number;
+	cancelled: boolean;
+};

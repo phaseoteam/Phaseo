@@ -148,3 +148,35 @@ describe("offline routing simulator", () => {
     await expect(simulate(scenario({ maxRequests: 2 }))).rejects.toThrow("exceeds maxRequests");
   });
 });
+
+test("shadow comparisons preserve served traffic, health, retries and costs through a slowdown", async () => {
+  const workload = scenario({
+    durationMs: 60000, sampleMs: 1000, traffic: [{ untilMs: 60000, rps: 20 }],
+    providers: [
+      { id: "provider-a", phases: [
+        { atMs: 0, behavior: { latencyMs: 80, generationMs: 500 } },
+        { atMs: 18000, behavior: { latencyMs: 950, generationMs: 3500, failureRate: 0.08 } },
+        { atMs: 42000, behavior: { latencyMs: 80, generationMs: 500 } },
+      ] },
+      provider("provider-b", { latencyMs: 120, generationMs: 750 }),
+    ],
+  });
+  const events: boolean[] = [];
+  const logger = vi.spyOn(console, "info").mockImplementation((label, data) => {
+    if (label === "[gateway] routing shadow") events.push(data.changed);
+  });
+  try {
+    vi.stubEnv("ROUTING_SIM_ALGORITHM", "v9");
+    const baseline = await simulate(workload);
+    expect(events).toHaveLength(0);
+    vi.stubEnv("ROUTING_SIM_ALGORITHM", "v9-shadow-v11");
+    const shadow = await simulate(workload);
+    expect(shadow).toEqual(baseline);
+    expect(events).toHaveLength(1200);
+    expect(events).toContain(true);
+    expect(events).toContain(false);
+  } finally {
+    logger.mockRestore();
+    vi.unstubAllEnvs();
+  }
+});

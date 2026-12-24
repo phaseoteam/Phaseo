@@ -1,3 +1,4 @@
+import { SimulationSettings } from "./SimulationSettings";
 import { FAKE_PROVIDER_ID } from "./playground/provider-options";
 import { chatLocalStorage } from "@/lib/chat/userStorage";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -855,6 +856,9 @@ export function ModelSettingsDialog({
                                 </SelectContent>
                             </Select>
                         </div>
+                        {providerValue === FAKE_PROVIDER_ID && selectedModelId && (
+                            <SimulationSettings key={selectedModelId} model={selectedModelId} text />
+                        )}
                         <div className="grid gap-1.5">
                             <Label>{tCopy("copyServiceTier")}</Label>
                             <Select

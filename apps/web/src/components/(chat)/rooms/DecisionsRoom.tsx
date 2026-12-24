@@ -1,3 +1,4 @@
+import { providerLock } from "@/lib/chat/providerLock";
 import { FAKE_PROVIDER_ID } from "../playground/provider-options";
 import { MessageScroller } from "@shadcn/react/message-scroller";
 import { Link } from "@/i18n/navigation";
@@ -597,7 +598,7 @@ export function DecisionsRoom({ models }: { models: GatewaySupportedModel[] }) {
 					requestBody: {
 						...request,
 						...(modelSettings.getProfileForModel(request.model).providerId === FAKE_PROVIDER_ID
-							? { provider: { only: [FAKE_PROVIDER_ID] } }
+							? providerLock(FAKE_PROVIDER_ID, request.model)
 							: {}),
 						meta: true,
 					},

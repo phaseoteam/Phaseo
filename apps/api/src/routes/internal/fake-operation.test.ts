@@ -8,14 +8,14 @@ const env = {
 	GATEWAY_INTERNAL_TEST_TOKEN: token,
 	GATEWAY_CACHE: {
 		put: async (key: string, value: string, options: KVNamespacePutOptions) => {
-			expect(options.expirationTtl).toBe(600);
+			expect(options.expirationTtl).toBe(key.includes(":chat:") ? 86400 : 600);
 			store.set(key, { value, metadata: options.metadata });
 		},
 		get: async (key: string, type?: string) => {
 			const data = store.get(key);
 			return data ? type === "json" ? JSON.parse(data.value) : data.value : null;
 		},
-		list: async ({ prefix }: { prefix: string }) => ({ keys: [...store].filter(([key]) => key.startsWith(prefix)).map(([, row]) => row) }),
+		list: async ({ prefix, limit }: { prefix: string; limit: number }) => ({ keys: [...store].filter(([key]) => key.startsWith(prefix)).slice(0, limit).map(([, row]) => row) }),
 		getWithMetadata: async (key: string) => store.get(key) ?? { value: null },
 	},
 };
@@ -115,4 +115,40 @@ it.each([["video.generation", "video/mp4"], ["music.generate", "audio/mpeg"]])(
 it("restricts direct downloads to successful video and music samples", async () => {
 	expect((await send({ ...input, operation: "batch", direct: true })).status).toBe(400);
 	expect((await send({ ...input, operation: "music.generate", direct: true, scenario: "fail" })).status).toBe(400);
+});
+
+it("records completed streams separately for each admin without retaining request content", async () => {
+	const activity = async (user = "admin") => (await (await send({ action: "activity" }, user)).json<any>()).data;
+	const response = await send({ ...input, operation: "responses", chat: { latencyMs: 15, tokensPerSecond: 200 }, stream: true });
+	const text = await response.text();
+	expect(text).toContain("response.completed");
+	const rows = await activity();
+	expect(rows).toHaveLength(1);
+	expect(rows[0]).toMatchObject({ model: input.model, operation: "responses", stream: true, cancelled: false, status: 200 });
+	expect(rows[0].outputTokens).toBe((text.match(/event: response.output_text.delta/g) ?? []).length);
+	expect(rows[0].durationMs).toBeGreaterThan(rows[0].firstMs);
+	expect(JSON.stringify(rows)).not.toContain("query");
+	expect(await activity("other")).toEqual([]);
+	await (await send({ ...input, operation: "responses" })).text();
+	expect(await activity()).toHaveLength(1);
+});
+
+it.each([["limit", 429], ["outage", 503], ["error", 500]])("captures %s failures without creating media jobs", async (outcome, status) => {
+	const res = await send({ ...input, operation: "video.generation", direct: true, chat: { outcome, latencyMs: 0 } });
+	expect(res.status).toBe(status);
+	await res.text();
+	expect(store.size).toBe(1);
+	expect(Array.from(store.values())[0]).toMatchObject({ metadata: { status } });
+});
+
+it("rejects unsafe pacing, tracks cancellation and never stores an invalid test", async () => {
+	for (const chat of [{ latencyMs: -1 }, { latencyMs: 10001 }, { tokensPerSecond: 0 }, { tokensPerSecond: 251 }, { outcome: "unknown" }]) {
+		expect((await send({ ...input, operation: "responses", chat })).status).toBe(400);
+	}
+	expect(store.size).toBe(0);
+	const response = await send({ ...input, operation: "responses", stream: true, chat: { latencyMs: 0 } });
+	const reader = response.body!.getReader();
+	await reader.read();
+	await reader.cancel();
+	expect(Array.from(store.values())[0].metadata).toMatchObject({ cancelled: true });
 });

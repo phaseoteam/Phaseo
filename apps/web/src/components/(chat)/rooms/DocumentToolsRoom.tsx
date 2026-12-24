@@ -1,3 +1,5 @@
+import { providerLock } from "@/lib/chat/providerLock";
+import { SimulationSettings } from "../SimulationSettings";
 import { useCanSimulateProvider } from "../ChatAuthProvider";
 import { FAKE_PROVIDER_ID } from "../playground/provider-options";
 import { Switch } from "@/components/ui/switch";
@@ -73,7 +75,7 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ requestBody: {
 					model: modelId,
-					...(simulate ? { provider: { only: [FAKE_PROVIDER_ID] } } : {}),
+					...(simulate ? providerLock(FAKE_PROVIDER_ID, modelId) : {}),
 					...(isOcr ? { image } : { query: query.trim(), documents: inputDocuments, top_n: Math.min(topN, inputDocuments.length), return_documents: true }),
 				} }),
 			});
@@ -113,6 +115,7 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 			<div className="mx-auto grid w-full max-w-3xl gap-6">
 				<p className="text-sm text-muted-foreground">{isOcr ? t("newMainCopy.ocrDescription") : t("newMainCopy.rerankDescription")}</p>
 				{!available.length && <p role="status" className="rounded-md border border-border p-4 text-sm">{t("newMainCopy.unavailable", {title})}</p>}
+				{simulate && <SimulationSettings key={modelId} model={modelId} />}
 				<form onSubmit={submit} className="grid gap-4">
 					<fieldset disabled={pending} className="grid min-w-0 gap-4">
 						{isOcr ? <>

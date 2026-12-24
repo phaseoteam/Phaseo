@@ -90,6 +90,7 @@ export function simulateChatRequest(request: Request, env: Env, path: string, bo
 	// Keep chat history, tools, uploads, routing preferences and system instructions out of the sample.
 	return proxySimulation(request, env, "/simulate", JSON.stringify({
 		operation,
+		chat: body.simulation ?? {},
 		model: body.model,
 		prompt: samplePrompt(body, operation),
 		stream: body.stream === true,
