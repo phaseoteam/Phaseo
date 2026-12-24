@@ -1,6 +1,25 @@
 <?php
 declare(strict_types=1);
 
+namespace Phaseo\Sdk;
+
+use RuntimeException;
+
+// Shadow the SDK's clock and sleep only in this standalone test process.
+$elapsedNs = 0;
+function hrtime(bool $asNumber): int
+{
+    global $elapsedNs;
+    return $elapsedNs;
+}
+
+function usleep(int $microseconds): void
+{
+    global $elapsedNs;
+    assert_true($microseconds === 5000 && $elapsedNs === 0, 'expected one sleep capped at the deadline');
+    $elapsedNs += $microseconds * 1000;
+}
+
 require_once __DIR__ . "/../src/index.php";
 
 use Phaseo\Sdk\Phaseo;
@@ -31,4 +50,5 @@ try {
     assert_true($error->getMessage() === 'Timed out waiting for Phaseo job', 'expected timeout');
 }
 assert_true($calls === 1, 'unexpected poll after deadline');
+assert_true($elapsedNs === 5000000, 'expected the deadline to be reached');
 echo "php async jobs tests ok" . PHP_EOL;

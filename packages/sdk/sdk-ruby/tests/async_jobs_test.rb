@@ -16,7 +16,18 @@ class AsyncJobsTest < Minitest::Test
     job = PhaseoSdk::JobHandle.new(kind: "batch", id: "1",
       fetch: ->(_) { calls += 1; calls == 1 ? "queued" : "completed" },
       status: ->(value) { value })
-    error = assert_raises(RuntimeError) { job.wait(interval: 0.03, timeout: 0.005) }
+    elapsed = 0.0
+    advance = lambda do |seconds|
+      assert_equal 0.0, elapsed
+      assert_equal 0.005, seconds
+      elapsed += seconds
+    end
+    error = Process.stub(:clock_gettime, ->(_) { elapsed }) do
+      job.stub(:sleep, advance) do
+        assert_raises(RuntimeError) { job.wait(interval: 0.03, timeout: 0.005) }
+      end
+    end
+    assert_equal 0.005, elapsed
     assert_equal "Timed out waiting for Phaseo job", error.message
     assert_equal 1, calls
   end
