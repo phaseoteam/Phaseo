@@ -29,7 +29,23 @@ function argsFor(overrides: Record<string, unknown> = {}): ExecutorExecuteArgs {
 beforeEach(() => setupRuntimeFromEnv({}));
 afterEach(teardownTestRuntime);
 
-describe("Nace Drex Max v2 decisions", () => {
+describe("Nace Drex Max decisions", () => {
+
+	it("uses the managed key for v2.5 and keeps v2 BYOK-only", async () => {
+		teardownTestRuntime();
+		setupRuntimeFromEnv({ NACE_API_KEY: "managed-test-key" });
+		const model = "drex-max-v2.5";
+		const mock = installFetchMock([{ match: () => true,
+			response: jsonResponse({ model, answers, usage: { input_tokens: 87, output_tokens: 0 } }) }]);
+		try {
+			await expect(executor({ ...argsFor(), byokMeta: [] })).rejects.toThrow("nace_key_missing");
+			const result = await executor({ ...argsFor({ model: "nace/drex-max-v2.5" }), providerModelSlug: model, byokMeta: [] });
+			expect(mock.calls[0].headers.Authorization).toBe("Bearer managed-test-key");
+			expect(mock.calls[0].bodyJson.model).toBe(model);
+			expect(result.keySource).toBe("gateway");
+			expect(result.upstream.status).toBe(200);
+		} finally { mock.restore(); }
+	});
 	it("registers only the decisions executor", () => {
 		expect(resolveProviderExecutor("nace", "decisions.make")).toBe(executor);
 		expect(resolveProviderExecutor("nace", "systemone")).toBe(executor);
