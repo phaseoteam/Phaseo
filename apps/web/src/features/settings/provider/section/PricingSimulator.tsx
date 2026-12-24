@@ -42,25 +42,26 @@ function Scenario({ tier, initial, publication }: { tier: Tier; initial: Draft; 
 					if (key === "input" || key === "output" || key === "cache") setDiscount("");
 					setDraft({ ...draft, [key]: event.target.value });
 				}}
-				className="text-foreground tabular-nums invalid:border-destructive" />
+				className="text-foreground tabular-nums invalid:border-destructive max-sm:min-h-9" />
 		</label>;
 	}
-	return <div className="grid gap-6 xl:grid-cols-2">
+	const fieldGroup = "grid min-w-0 gap-2 sm:grid-cols-3 max-sm:[&>label]:grid max-sm:[&>label]:grid-cols-2 max-sm:[&>label]:items-center";
+	return <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
 		<div className="space-y-5">
-			<fieldset className="grid grid-cols-3 gap-2">
+			<fieldset className={fieldGroup}>
 				<legend className="mb-2 text-sm font-medium">{t("rates")}</legend>
 				{field("input", catalog("input"))}{field("cache", t("cache"))}{field("output", catalog("output"))}
 			</fieldset>
-			<div className="-mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={t("rates")}>
-				<label className="me-2 flex items-center gap-2 text-xs">
+			<div className="grid grid-cols-5 items-center gap-1.5 sm:-mt-2 sm:flex sm:flex-wrap" role="group" aria-label={t("rates")}>
+				<label className="col-span-full grid grid-cols-2 items-center gap-1.5 text-xs sm:me-2 sm:flex">
 					{identity("discount")} %
 					<Input type="number" min={0} max={100} step={0.01} placeholder="0"
-						className="h-8 w-24 tabular-nums" value={discount} aria-invalid={!validDiscount}
+						className="h-9 tabular-nums sm:h-8 sm:w-24" value={discount} aria-invalid={!validDiscount}
 						onChange={event => adjust(event.target.value)} />
 				</label>
 				{[-0.2, -0.1, 0, 0.1, 0.2].map(change => {
 					const label = new Intl.NumberFormat(locale, { style: "percent", signDisplay: "exceptZero" }).format(change);
-					return <Button type="button" key={change} size="sm" variant="outline" className="h-7 px-2 text-xs"
+					return <Button type="button" key={change} size="sm" variant="outline" className="min-w-0 px-1 text-xs max-sm:min-h-9 sm:h-7 sm:px-2"
 						aria-label={t("rates") + " " + label}
 						onClick={() => {
 							setDiscount(change < 0 ? String(-change * 100) : "");
@@ -70,13 +71,13 @@ function Scenario({ tier, initial, publication }: { tier: Tier; initial: Draft; 
 					</Button>;
 				})}
 			</div>
-			<fieldset className="grid grid-cols-3 gap-2">
+			<fieldset className={fieldGroup}>
 				<legend className="mb-2 text-sm font-medium">{t("workload")} · {tier.mix ? t("average") : t("default")}</legend>
 				{field("prompt", catalog("input"))}{field("hit", t("hit") + " · " + (tier.cachePct1h == null ? t("default") : t("hours", { n: 1 })))}{field("completion", catalog("output"))}
 			</fieldset>
 			{tier.signal && tier.textActive && tier.peers.length > 0 && tier.peers.length + 1 === tier.poolSize &&
 				<div className="grid grid-cols-2 gap-2">{field("ttft", t("ttft"))}{field("speed", t("speed"))}</div>}
-			<div className="flex flex-wrap gap-2">
+			<div className="flex flex-wrap gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:min-h-9">
 				<Button type="button" size="sm" variant="outline" onClick={() => { setDiscount(""); setDraft(initial); }}><RotateCcw className="size-3.5" />{t("reset")}</Button>
 				{publication && tier.rates && <PublishRates publication={publication} tier={tier.tier} before={tier.rates}
 					after={result ? { input: Number(draft.input), output: Number(draft.output), cache: draft.cache === "" ? null : Number(draft.cache) } : null} />}

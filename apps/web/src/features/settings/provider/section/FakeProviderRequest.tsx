@@ -39,6 +39,7 @@ export function FakeProviderRequest({ model, tier, upstream, incident, experimen
 	const t = useTranslations("SettingsUI.providerDashboard.hub.requestTest");
 	const locale = useLocale();
 	const operationId = useId();
+	const responseId = useId();
 	const [prompt, setPrompt] = useState(t("example"));
 	const [scenario, setScenario] = useState(incident ? "outage" : "success");
 	const [stream, setStream] = useState(true);
@@ -148,6 +149,7 @@ export function FakeProviderRequest({ model, tier, upstream, incident, experimen
 		}
 	}
 
+	const sendClass = supportsFakeStream(operation) ? "ms-auto" : "ms-auto w-full sm:w-auto";
 	const money = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", maximumFractionDigits: 9 });
 	return (
 		<section className="min-w-0 space-y-4 rounded-xl border p-4 sm:p-5" aria-label={t("title")}>
@@ -159,7 +161,7 @@ export function FakeProviderRequest({ model, tier, upstream, incident, experimen
 				<div className="flex flex-col gap-1.5">
 					<label className="text-sm font-medium" htmlFor={operationId}>{t("operation")}</label>
 					<Select value={operation} disabled={busy} onValueChange={selectOperation}>
-						<SelectTrigger id={operationId} className="w-full sm:max-w-xs">
+						<SelectTrigger id={operationId} className="min-h-10 w-full sm:min-h-0 sm:max-w-xs">
 							<SelectValue>{name(operation)}</SelectValue>
 						</SelectTrigger>
 						<SelectContent alignItemWithTrigger={false}>
@@ -171,15 +173,18 @@ export function FakeProviderRequest({ model, tier, upstream, incident, experimen
 				{!noPrompt && <Textarea aria-label={t(operation === "files.retrieve" ? "fileId" : operation === "files.upload" ? "fileText" : "prompt")}
 					placeholder={operation === "files.retrieve" ? t("fileId") : undefined}
 					maxLength={4096} value={prompt} disabled={busy} onChange={e => setPrompt(e.target.value)} className="min-h-16" />}
-				<div className="flex flex-wrap items-center gap-3">
-					<Select value={scenario} disabled={busy} onValueChange={setScenario}>
-						<SelectTrigger aria-label={t("response")} className="max-w-full">
-							<SelectValue>{scenarioLabel(scenario)}</SelectValue>
-						</SelectTrigger>
-						<SelectContent className="w-max max-w-[calc(100vw-2rem)]">
-							{scenarios.map(key => <SelectItem key={key} value={key}>{scenarioLabel(key)}</SelectItem>)}
-						</SelectContent>
-					</Select>
+				<div className="flex flex-wrap items-center gap-3 max-sm:[&>button]:min-h-10">
+					<div className="flex w-full flex-col gap-1.5 sm:w-auto">
+						<label className="text-sm font-medium sm:sr-only" htmlFor={responseId}>{t("response")}</label>
+						<Select value={scenario} disabled={busy} onValueChange={setScenario}>
+							<SelectTrigger id={responseId} className="w-full max-sm:min-h-10">
+								<SelectValue>{scenarioLabel(scenario)}</SelectValue>
+							</SelectTrigger>
+							<SelectContent className="max-w-[calc(100vw-2rem)] sm:w-max">
+								{scenarios.map(key => <SelectItem key={key} value={key}>{scenarioLabel(key)}</SelectItem>)}
+							</SelectContent>
+						</Select>
+					</div>
 					{supportsFakeStream(operation) && <label className="flex items-center gap-2 text-sm">
 						<Switch checked={stream} disabled={busy || operation === "audio.realtime"} onCheckedChange={checked => {
 							setStream(checked);
@@ -188,8 +193,8 @@ export function FakeProviderRequest({ model, tier, upstream, incident, experimen
 						{t("stream")}
 					</label>}
 					{busy
-						? <Button className="ms-auto" type="button" variant="outline" onClick={event => { event.preventDefault(); request.current?.abort(); }}>{t("cancel")}</Button>
-						: <Button className="ms-auto" type="submit" disabled={!prompt.trim()}>{t("send")}</Button>}
+						? <Button className={sendClass} type="button" variant="outline" onClick={event => { event.preventDefault(); request.current?.abort(); }}>{t("cancel")}</Button>
+						: <Button className={sendClass} type="submit" disabled={!prompt.trim()}>{t("send")}</Button>}
 				</div>
 			</form>
 			{busy && percent != null && <div className="flex items-center gap-3 text-xs text-muted-foreground">

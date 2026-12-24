@@ -22,7 +22,7 @@ export function SimulationSettings({ model, text = false }: { model: string; tex
 		setSettings(next);
 	}
 	function numeric(field: "latencyMs" | "tokensPerSecond", min: number, max: number) {
-		return <label className="grid gap-1 text-xs">
+		return <label className={text ? "grid min-w-0 gap-1 text-xs" : "col-span-full grid min-w-0 gap-1 text-xs"}>
 			{t(field)}
 			<Input type="number" min={min} max={max} key={field + reset} defaultValue={settings[field]}
 				onChange={event => {
@@ -44,14 +44,14 @@ export function SimulationSettings({ model, text = false }: { model: string; tex
 			<span className="text-xs font-medium">Fake Provider</span>
 			<Button type="button" variant="ghost" size="sm" onClick={() => { update(defaultSimulation); setReset(n => n + 1); }}>{t("resetControls")}</Button>
 		</div>
-		<div className="flex flex-wrap items-end gap-2 [&>label]:min-w-28 [&>label]:flex-1">
-			<div className="grid min-w-44 flex-1 gap-1">
+		<div className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:[&>label]:min-w-28 sm:[&>label]:flex-1">
+			<div className="col-span-full grid min-w-0 flex-1 gap-1 sm:min-w-44">
 				<label className="text-xs" htmlFor={responseId}>{t("response")}</label>
 				<Select items={options} value={settings.outcome} onValueChange={outcome => update({ outcome })}>
-					<SelectTrigger id={responseId} className="w-full">
+					<SelectTrigger id={responseId} className="w-full max-sm:min-h-10">
 						<SelectValue />
 					</SelectTrigger>
-					<SelectContent className="min-w-48">
+					<SelectContent className="sm:min-w-48">
 						{options.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
 					</SelectContent>
 				</Select>
