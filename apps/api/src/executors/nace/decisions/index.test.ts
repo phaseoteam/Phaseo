@@ -31,6 +31,19 @@ afterEach(teardownTestRuntime);
 
 describe("Nace Drex Max decisions", () => {
 
+	it("prefers the customer key when both v2.5 credentials are available", async () => {
+		teardownTestRuntime();
+		setupRuntimeFromEnv({ NACE_API_KEY: "managed-test-key" });
+		const model = "drex-max-v2.5";
+		const mock = installFetchMock([{ match: () => true,
+			response: jsonResponse({ model, answers, usage: { input_tokens: 87, output_tokens: 0 } }) }]);
+		try {
+			const result = await executor({ ...argsFor({ model: "nace/drex-max-v2.5" }), providerModelSlug: model });
+			expect(mock.calls[0].headers.Authorization).toBe("Bearer test-nace-key");
+			expect(result.keySource).toBe("byok");
+			expect(result.upstream.status).toBe(200);
+		} finally { mock.restore(); }
+	});
 	it("uses the managed key for v2.5 and keeps v2 BYOK-only", async () => {
 		teardownTestRuntime();
 		setupRuntimeFromEnv({ NACE_API_KEY: "managed-test-key" });
