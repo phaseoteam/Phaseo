@@ -532,8 +532,6 @@ export async function setVideoJobStatus(
 		internalId: videoId,
 		status,
 		metaPatch,
-		// Repeated completion callbacks must not shorten a pricing retry.
-		...(status === "completed" ? {} : { nextReconcileAt: initialVideoReconcileAt(status) }),
 	});
 }
 

@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const setAsyncOperationStatusMock = vi.fn();
 const getAsyncOperationMock = vi.fn();
 const isAsyncOperationBilledMock = vi.fn();
 const markAsyncOperationBilledMock = vi.fn();
 const claimAsyncOperationsForReconciliationMock = vi.fn();
 const updateAsyncOperationReconciliationMock = vi.fn();
 const upsertAsyncOperationMock = vi.fn();
-const setAsyncOperationStatusMock = vi.fn();
 
 vi.mock("@core/async-operations", () => ({
-	setAsyncOperationStatus: (...args: unknown[]) => setAsyncOperationStatusMock(...args),
 	claimAsyncOperationsForReconciliation: (...args: unknown[]) => claimAsyncOperationsForReconciliationMock(...args),
+	setAsyncOperationStatus: (...args: unknown[]) => setAsyncOperationStatusMock(...args),
 	getAsyncOperation: (...args: unknown[]) => getAsyncOperationMock(...args),
 	isAsyncOperationBilled: (...args: unknown[]) => isAsyncOperationBilledMock(...args),
 	markAsyncOperationBilled: (...args: unknown[]) => markAsyncOperationBilledMock(...args),
@@ -18,7 +18,7 @@ vi.mock("@core/async-operations", () => ({
 	upsertAsyncOperation: (...args: unknown[]) => upsertAsyncOperationMock(...args),
 }));
 
-import { getVideoJobMeta, isVideoJobBilled, listPendingVideoJobs, markVideoJobBilled, saveVideoJobMeta, setVideoJobStatus } from "./video-jobs";
+import { setVideoJobStatus, getVideoJobMeta, isVideoJobBilled, listPendingVideoJobs, markVideoJobBilled, saveVideoJobMeta } from "./video-jobs";
 
 describe("video-jobs", () => {
 	beforeEach(() => {

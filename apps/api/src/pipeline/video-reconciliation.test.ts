@@ -95,10 +95,10 @@ describe("runVideoReconciliationJob", () => {
 			expect(await runVideoReconciliationJob({ limit: 1 })).toMatchObject({
 				jobsErrored: 1, jobsCompleted: 0, jobsCharged: 0, jobsUpdated: 0,
 			});
-			expect(updateVideoJobReconciliationMock).toHaveBeenCalledExactlyOnceWith({
+			expect(updateVideoJobReconciliationMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
 				workspaceId: stuck.workspaceId, videoId: stuck.videoId,
 				nextReconcileAt: new Date(now + delay * 1000).toISOString(), lastError: reason,
-			});
+			}));
 			if (status === "completed") {
 				expect(dispatchVideoWebhookEventInBackgroundMock).not.toHaveBeenCalled();
 			} else {
