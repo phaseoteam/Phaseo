@@ -335,7 +335,10 @@ function describeConditions(match: unknown): string | null {
 const CONDITION_OPS = new Set<CompareViewCondition["op"]>(["eq", "ne", "lt", "lte", "gt", "gte", "in"]);
 
 function conditionList(match: unknown): CompareViewCondition[] {
-	return rows(match).flatMap((condition): CompareViewCondition[] => {
+	const parts = rows(match);
+	// A flat list can only represent a conjunction. Never send a partial predicate.
+	if (!Array.isArray(match) || parts.length !== match.length || new Set(parts.map((part) => part.or_group ?? 1)).size > 1) return [];
+	const conditions = parts.flatMap((condition): CompareViewCondition[] => {
 		const field = text(condition.path).split(".").at(-1) ?? "";
 		const op = text(condition.op) as CompareViewCondition["op"];
 		const raw = condition.value;
@@ -344,6 +347,7 @@ function conditionList(match: unknown): CompareViewCondition[] {
 			: typeof raw === "string" || typeof raw === "number" || typeof raw === "boolean" ? raw : null;
 		return field && CONDITION_OPS.has(op) && value !== null ? [{ field, op, value }] : [];
 	});
+	return conditions.length === parts.length ? conditions : [];
 }
 
 function displayLabel(rule: Row): string | null {
@@ -356,7 +360,9 @@ function displayLabel(rule: Row): string | null {
 function tierRows(rules: Row[]): Record<string, CompareViewPriceRow[]> {
 	const tiers: Record<string, CompareViewPriceRow[]> = {};
 	const seen = new Set<string>();
-	for (const rule of rules) {
+	const priorities = new Map<string, number>();
+	// Resolve duplicate predicates by gateway priority before sorting for display.
+	for (const rule of [...rules].sort((a, b) => Number(b.priority) - Number(a.priority))) {
 		const unitPrice = pricePerUnit(rule);
 		if (unitPrice === null) continue;
 		const plan = text(rule.pricing_plan).toLowerCase() || "standard";
@@ -364,9 +370,13 @@ function tierRows(rules: Row[]): Record<string, CompareViewPriceRow[]> {
 		const unit = text(rule.unit).toLowerCase() || "token";
 		const per = displayPer(unit);
 		const condition = hasConditions(rule) ? describeConditions(rule.match) : null;
-		const key = `${plan}|${meter}|${condition ?? ""}`;
-		if (seen.has(key)) continue;
-		seen.add(key);
+		const key = `${plan}|${meter}|${JSON.stringify(rule.match)}`;
+		const priority = Number(rule.priority);
+		if ((priorities.get(key) ?? -Infinity) > priority) continue;
+		priorities.set(key, priority);
+		const priceKey = `${key}|${unitPrice}`;
+		if (seen.has(priceKey)) continue;
+		seen.add(priceKey);
 		(tiers[plan] ??= []).push({
 			meter,
 			kind: priceRowKind(meter),
