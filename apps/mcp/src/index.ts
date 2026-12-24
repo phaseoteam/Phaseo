@@ -552,7 +552,7 @@ const submissionControlOutputSchemas: Record<string, McpZodRawShape> = {
 			reservedNanos: z.number(),
 			availableNanos: z.number(),
 			thirtyDayUsageNanos: z.number().nullable().describe("Signed net wallet movement including top-ups and refunds"),
-			thirtyDaySpendNanos: z.number().nullable().describe("30-day gateway usage cost in USD nanos"),
+			thirtyDaySpendNanos: z.number().nullable().describe("Credits charged in the last 30 days in USD nanos, excluding top-ups and refunds"),
 			thirtyDayRequests: z.number(),
 		}),
 	},

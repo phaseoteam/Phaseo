@@ -22024,9 +22024,15 @@ components:
               type: integer
               example: 14000000000
             thirty_day_usage:
+              description: 钱包余额的净变动额（带正负号，单位为纳美元），包括充值和退款。
               type: integer
               nullable: true
               example: -250000000
+            thirty_day_spend_nanos:
+              type: integer
+              nullable: true
+              description: 过去 30 天内扣除的额度（单位为纳美元），不计充值和退款。数据不可用时为 null。
+              example: 250000000
             thirty_day_requests:
               type: integer
               example: 1250

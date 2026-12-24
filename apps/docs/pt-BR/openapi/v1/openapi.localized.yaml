@@ -22024,9 +22024,15 @@ components:
               type: integer
               example: 14000000000
             thirty_day_usage:
+              description: Variação líquida com sinal do saldo em nanodólares, incluindo recargas e reembolsos.
               type: integer
               nullable: true
               example: -250000000
+            thirty_day_spend_nanos:
+              type: integer
+              nullable: true
+              description: Créditos cobrados nos últimos 30 dias em nanodólares americanos, sem recargas nem reembolsos. O valor é null se indisponível.
+              example: 250000000
             thirty_day_requests:
               type: integer
               example: 1250

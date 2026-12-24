@@ -106,15 +106,12 @@ async function handleCredits(req: Request) {
 
 		if (countError || requestCount == null) throw new Error("Failed to count requests");
 
-		// Sum the same usage cells as workspace spend reports, independent of wallet transfers.
-		const { data: cells, error: spendError } = await supabase.rpc("get_private_usage_overview", {
+		// Use billing's applied wallet charges, including async jobs and realtime sessions.
+		const { data: charged, error: spendError } = await supabase.rpc("get_workspace_recent_credit_spend", {
 			p_workspace_id: workspaceId,
-			p_from: since,
-			p_to: new Date().toISOString(),
+			p_since: since,
 		});
-		const spend = !spendError && Array.isArray(cells)
-			? cells.reduce((sum, cell) => sum + Number(cell?.costNanos ?? 0), 0)
-			: null;
+		const spend = spendError || charged == null ? null : Number(charged);
 
 		const ledgerNetNanos = Number(ledgerNet ?? 0);
 		const thirtyDayUsage = ledgerError || !Number.isFinite(ledgerNetNanos) ? null : ledgerNetNanos;

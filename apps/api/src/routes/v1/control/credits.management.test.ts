@@ -18,7 +18,7 @@ const state = vi.hoisted(() => ({
 	requestRows: [] as Array<Record<string, unknown>>,
 	requestCount: 0 as number | null,
 	countError: null as { message: string } | null,
-	cells: [] as { costNanos: number }[] | null,
+	charged: 0 as number | string | null,
 }));
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
@@ -38,8 +38,8 @@ function buildCreditsSupabaseMock() {
 			if (name === "get_workspace_credit_ledger_net") {
 				return { data: state.ledgerNetError ? null : state.ledgerNet, error: state.ledgerNetError };
 			}
-			if (name === "get_private_usage_overview") {
-				return { data: state.cells, error: state.cells ? null : { message: "unavailable" } };
+			if (name === "get_workspace_recent_credit_spend") {
+				return { data: state.charged, error: state.charged === null ? { message: "unavailable" } : null };
 			}
 			throw new Error(`Unexpected rpc: ${name}`);
 		},
@@ -127,7 +127,7 @@ describe("management credits and activity routes", () => {
 		];
 		state.requestCount = 3;
 		state.countError = null;
-		state.cells = [];
+		state.charged = 0;
 		vi.resetModules();
 	});
 
@@ -150,14 +150,14 @@ describe("management credits and activity routes", () => {
 	});
 
 	it.each([
-		["top-up", 100, [], 0],
-		["charge", -20, [20], 20],
-		["refund", 5, [], 0],
-		["top-up, charges and refund", 75, [20, 10], 30],
+		["top-up", 100, 0, 0],
+		["charge", -20, "20", 20],
+		["refund", 5, 0, 0],
+		["top-up, charges and refund", 75, 30, 30],
 		["unavailable usage", 100, null, null],
-	] as const)("separates spend from ledger movement for %s", async (_, net, costs, spend) => {
+	] as const)("separates spend from ledger movement for %s", async (_, net, charged, spend) => {
 		state.ledgerNet = net;
-		state.cells = costs?.map((costNanos) => ({ costNanos })) ?? null;
+		state.charged = charged;
 		const { creditsRoutes } = await import("./credits");
 		expect(await (await creditsRoutes.request("/")).json()).toMatchObject({
 			credits: { thirty_day_usage: net, thirty_day_spend_nanos: spend },
@@ -209,8 +209,8 @@ describe("management credits and activity routes", () => {
 		expect(response.status).toBe(200);
 		expect(body.credits.thirty_day_usage).toBe(-1_500_000_000_000);
 		expect(state.rpcCalls[1]).toEqual({
-			name: "get_private_usage_overview",
-			args: { p_workspace_id: "ws_1", p_from: state.rpcCalls[0].args.p_since, p_to: expect.any(String) },
+			name: "get_workspace_recent_credit_spend",
+			args: { p_workspace_id: "ws_1", p_since: state.rpcCalls[0].args.p_since },
 		});
 		expect(state.rpcCalls[0].name).toBe("get_workspace_credit_ledger_net");
 		expect(state.rpcCalls[0].args.p_workspace_id).toBe("ws_1");
