@@ -266,6 +266,7 @@ export const BINDING_KEYS: Array<keyof GatewayBindings> = [
     "MISTRAL_EU_BASE_URL",
     "ELEVENLABS_API_KEY",
     "INWORLD_API_KEY",
+    "VERDA_API_KEY",
     "ELEVEN_LABS_API_KEY",
     "ELEVENLABS_BASE_URL",
     "SUNO_API_KEY",

@@ -1,3 +1,4 @@
+import { MODEL_DISCOVERY_PROVIDERS } from "./providers";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import {
 	assertSafeDiscoverySnapshot,
@@ -179,6 +180,24 @@ describe("createSharedProviderModelsFetcher", () => {
 });
 
 describe("fetchProviderModels", () => {
+	it("keeps Inworld discovery on public documentation without forwarding chat credentials", async () => {
+		const providers = MODEL_DISCOVERY_PROVIDERS.filter((entry) => entry.providerId === "inworld");
+		expect(providers).toHaveLength(1);
+		expect(providers[0].authStyle).toBe("none");
+		const mock = installFetchMock([
+			{ match: (url) => url === "https://docs.inworld.ai/tts/tts-models.md", response: new Response("\x60inworld-tts-2\x60") },
+			{ match: (url) => url === "https://docs.inworld.ai/stt/overview.md", response: new Response("\x60inworld/inworld-stt-1\x60") },
+		]);
+		try {
+			const models = await fetchProviderModels(providers[0], "Basic encoded");
+			expect(models.map((model) => model.id)).toContain("inworld-tts-2");
+			expect(mock.calls).toHaveLength(2);
+			for (const call of mock.calls) expect(call.headers.Authorization).toBeUndefined();
+		} finally {
+			mock.restore();
+		}
+	});
+
 	it("fetches MiniMax's OpenAI-compatible model list with bearer auth", async () => {
 		const fetchMock = installFetchMock([{
 			match: (url) => url === "https://api.minimax.io/v1/models",

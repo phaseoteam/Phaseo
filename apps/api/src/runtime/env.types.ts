@@ -279,6 +279,7 @@ export type GatewayBindings = {
     MISTRAL_EU_BASE_URL?: string;
     ELEVENLABS_API_KEY?: string;
     INWORLD_API_KEY?: string;
+    VERDA_API_KEY?: string;
     ELEVEN_LABS_API_KEY?: string;
     ELEVENLABS_BASE_URL?: string;
     SUNO_API_KEY?: string;

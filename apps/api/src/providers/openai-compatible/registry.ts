@@ -17,6 +17,8 @@ import { ANT_DIGITAL_OPENAI_COMPAT_CONFIGS } from "../ant-digital/config";
 import { NEARAI_OPENAI_COMPAT_CONFIGS } from "../nearai/config";
 import { DIGITALOCEAN_OPENAI_COMPAT_CONFIGS } from "../digitalocean/config";
 import { INCEPTRON_OPENAI_COMPAT_CONFIGS } from "../inceptron/config";
+import { INWORLD_OPENAI_COMPAT_CONFIGS } from "../inworld/config";
+import { VERDA_OPENAI_COMPAT_CONFIGS } from "../verda/config";
 import { MODAL_OPENAI_COMPAT_CONFIGS } from "../modal/config";
 import { LG_OPENAI_COMPAT_CONFIGS } from "../lg/config";
 import { AMAZON_BEDROCK_OPENAI_COMPAT_CONFIGS } from "../amazon-bedrock/config";
@@ -119,6 +121,8 @@ export const OPENAI_COMPAT_CONFIG = {
 	...NEARAI_OPENAI_COMPAT_CONFIGS,
 	...DIGITALOCEAN_OPENAI_COMPAT_CONFIGS,
 	...INCEPTRON_OPENAI_COMPAT_CONFIGS,
+	...INWORLD_OPENAI_COMPAT_CONFIGS,
+	...VERDA_OPENAI_COMPAT_CONFIGS,
 	...MODAL_OPENAI_COMPAT_CONFIGS,
 	...LG_OPENAI_COMPAT_CONFIGS,
 	...AMAZON_BEDROCK_OPENAI_COMPAT_CONFIGS,
