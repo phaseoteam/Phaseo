@@ -4,6 +4,8 @@ import { upsertAsyncOperation, markAsyncOperationBilled } from "@core/async-oper
 import { reserveWalletCredits, releaseWalletReservation } from "@core/wallet-reservations";
 import { ThreeDGenerationSchema, type ThreeDRequest } from "@core/three-d-schema";
 import { computeBillSummary } from "@pipeline/pricing/engine";
+import { matchesConditions } from "@pipeline/pricing/conditions";
+import { canonicalPricingPlan, resolveBasePricingPlan } from "@pipeline/pricing/service-tiers";
 import type { PriceCard } from "@pipeline/pricing/types";
 import { submitThreeD } from "@providers/openrouter/three-d";
 
@@ -16,15 +18,28 @@ function reject(status: number, message: string): ExecutorCompletedResult {
 // Use separate meters so an image or extra view cannot fall back to the text price.
 export function quoteThreeD(body: ThreeDRequest, card: PriceCard) {
 	const meters: Record<string, number> = body.image_url ? { image_to_3d: 1 } : { text_to_3d: 1 };
-	// Only charge for views when the route explicitly prices a view or a whole set.
-	if (body.images?.length) {
-		const units = new Set(card.rules.filter(rule => rule.meter === "additional_views").map(rule => rule.unit));
-		if (units.size !== 1 || (!units.has("view") && !units.has("generation"))) return null;
-		meters.additional_views = units.has("view") ? body.images.length : 1;
-	}
 	if (body.face_count !== undefined) meters.custom_face_count = 1;
 	if (body.enable_pbr) meters.pbr_materials = 1;
-	const { lines } = computeBillSummary(meters, card, { face_count: body.face_count, input_type: body.image_url ? "image" : "text" });
+	const options = { face_count: body.face_count, input_type: body.image_url ? "image" : "text" };
+	// Only charge for views when the route explicitly prices a view or a whole set.
+	if (body.images?.length) {
+		const plan = resolveBasePricingPlan(card) ?? "standard";
+		const views = body.images.length;
+		const units = new Set(card.rules.filter(rule =>
+			rule.meter === "additional_views" &&
+			canonicalPricingPlan(rule.pricing_plan) === plan &&
+			matchesConditions(rule.match, {
+				...options, ...meters, additional_views: rule.unit === "generation" ? 1 : views,
+			})
+		).map(rule => rule.unit));
+		if (units.size !== 1 || (!units.has("view") && !units.has("generation"))) return null;
+		meters.additional_views = units.has("view") ? views : 1;
+		// A quantity condition for a different unit must not become eligible after conversion.
+		card = { ...card, rules: card.rules.filter(rule =>
+			rule.meter !== "additional_views" || units.has(rule.unit)
+		) };
+	}
+	const { lines } = computeBillSummary(meters, card, options);
 	const covered = Object.keys(meters).every(key =>
 		lines.some(line => line.dimension === key));
 	const amount = lines.reduce((sum, line) => sum + (line.line_nanos ?? NaN), 0);

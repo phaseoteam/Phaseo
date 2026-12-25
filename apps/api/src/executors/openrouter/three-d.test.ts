@@ -66,6 +66,26 @@ test("distinguishes a flat multi-view fee from a per-view rate", () => {
 	expect(quoteThreeD(request, prices)).toBeNull();
 });
 
+test("only matching view rates determine the unit and price", () => {
+	const request = { model, image_url, images: [view, { ...view, role: "back_view" as const }] };
+	const prices = card("image_to_3d", "additional_views");
+	prices.rules[0].price_per_unit = "1.30";
+	const rate = prices.rules[1];
+	rate.unit = "view";
+	rate.price_per_unit = "0.40";
+	const flat = { ...rate, unit: "generation", price_per_unit: "0.60" };
+	prices.rules.push({ ...flat, pricing_plan: "batch" });
+	expect(quoteThreeD(request, prices)?.amount).toBe(2_100_000_000);
+	prices.rules.push({ ...flat, match: [{ path: "input_type", op: "eq", value: "text", or_group: 1 }] });
+	expect(quoteThreeD(request, prices)?.amount).toBe(2_100_000_000);
+	prices.rules.push({ ...flat, priority: 100, match: [{ path: "additional_views", op: "gt", value: 1, or_group: 1 }] });
+	expect(quoteThreeD(request, prices)?.amount).toBe(2_100_000_000);
+	prices.rules[2].pricing_plan = "standard";
+	expect(quoteThreeD(request, prices)).toBeNull();
+	prices.rules.splice(1, 1);
+	expect(quoteThreeD(request, prices)?.amount).toBe(1_900_000_000);
+});
+
 test("never follows redirects or accepts a different job", async () => {
 	const fetch = vi.fn()
 		.mockResolvedValueOnce(Response.json({ id: "3d-wrong", status: "completed" }))

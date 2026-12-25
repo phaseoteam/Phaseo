@@ -1766,3 +1766,18 @@ test("3D columns show generation prices and exclude optional fees from the headl
 	expect(columns).toEqual([expect.objectContaining({ usage: true, headerUnitLabel: "$/generation" })]);
 	expect(buildProviderTablePriceSummaryForColumn(sections, columns[0]!).primary?.price).toBe(1.3);
 });
+
+test.each([
+	["view", null, "Per view"],
+	["generation", null, "Per generation"],
+	["view", "1 camera angle", "Per camera angle"],
+	["generation", "1 request", "Per request"],
+] as const)("labels 3D %s rates with display unit %s", (unit, display_unit, unitLabel) => {
+	const provider = makeProviderPricing();
+	provider.pricing_rules = [{
+		...provider.pricing_rules[0], model_key: "fal:tencent/hy-3d-3.6:3d.generate",
+		meter: "additional_views", unit, display_unit, unit_size: 1,
+		price_per_unit: 0.4, match: [], modality: "3d", direction: "output",
+	}];
+	expect(buildProviderSections(provider, "standard").requests?.[0]).toMatchObject({ price: 0.4, unitLabel });
+});

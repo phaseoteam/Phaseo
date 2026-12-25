@@ -1538,6 +1538,9 @@ export function buildProviderSections(
         // 5) requests (per call/request)
         if (isThreeDBaseMeter(r.meter) || isThreeDAddon(r.meter) || (unit === "call" && (r.meter || "").toLowerCase().includes("request"))) {
             const label = conciseConditionLabel(conds);
+            const billingUnit = r.unit?.trim().toLowerCase();
+            const displayUnit = r.display_unit?.trim() ||
+                (billingUnit === "view" || billingUnit === "generation" ? billingUnit : null);
             const tier: TokenTier = {
                 per1M: 0, // Not applicable for requests
                 price,
@@ -1545,8 +1548,8 @@ export function buildProviderSections(
                 meter: r.meter ?? null,
                 // Some request meters count another unit (Cohere rerank bills search units of up to
                 // 100 documents); a display unit that names it wins over "per request".
-                unitLabel: r.display_unit && !/request/i.test(r.display_unit)
-                    ? namedRequestUnitLabel(r.display_unit, unitSize)
+                unitLabel: displayUnit && !/request/i.test(displayUnit)
+                    ? namedRequestUnitLabel(displayUnit, unitSize)
                     : requestUnitLabel(unitSize),
                 unitSize,
                 basePer1M: null,
