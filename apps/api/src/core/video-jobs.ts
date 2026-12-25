@@ -532,7 +532,6 @@ export async function setVideoJobStatus(
 		internalId: videoId,
 		status,
 		metaPatch,
-		nextReconcileAt: initialVideoReconcileAt(status),
 	});
 }
 
