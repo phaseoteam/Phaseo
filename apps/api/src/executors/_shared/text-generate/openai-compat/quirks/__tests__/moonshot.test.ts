@@ -63,7 +63,15 @@ describe("Moonshot quirks", () => {
 		expect(request.tool_choice).toBe("auto");
 	});
 
-	it.each(["kimi-k3", "kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"])("normalizes %s reasoning, output limit, video, and fixed parameters", (model) => {
+	it.each(["low", "medium", "high", "xhigh", "max", undefined])("preserves Flash effort %s or leaves the provider default", (effort) => {
+		const request: Record<string, any> = { model: "moonshotai/kimi-k3.2-flash", n: 2 };
+		moonshotQuirks.transformRequest?.({ request, ir: { reasoning: { effort } } as any });
+		expect(request.reasoning_effort).toBe(effort);
+		expect(request.thinking).toBeUndefined();
+		expect(request.n).toBeUndefined();
+	});
+
+	it.each(["kimi-k3", "kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3.2-flash"])("normalizes %s reasoning, output limit, video, and fixed parameters", (model) => {
 		const request: Record<string, any> = {
 			model,
 			service_tier: "priority",
