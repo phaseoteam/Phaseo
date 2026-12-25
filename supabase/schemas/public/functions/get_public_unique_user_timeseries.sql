@@ -14,19 +14,17 @@ CREATE OR REPLACE FUNCTION public.get_public_unique_user_timeseries (
   LANGUAGE plpgsql
   STABLE
   SET search_path TO 'public', 'pg_temp'
+  SET timezone TO 'UTC'
   AS $function$
 #variable_conflict use_column
 declare
-  v_since date;
+  v_days integer := case p_time_range
+    when 'today' then 1 when 'week' then 7 when '4w' then 28
+    when 'month' then 30 when 'year' then 365 end;
 begin
-  case p_time_range
-    when '24h' then v_since := (now() at time zone 'utc')::date - 1;
-    when 'today' then v_since := (now() at time zone 'utc')::date;
-    when 'week' then v_since := (now() at time zone 'utc')::date - 7;
-    when 'month' then v_since := (now() at time zone 'utc')::date - 30;
-    when 'year' then v_since := (now() at time zone 'utc')::date - 365;
-    else v_since := (now() at time zone 'utc')::date - 365;
-  end case;
+  if v_days is null or p_bucket_size is null or p_bucket_size not in ('day', 'week', 'month') then
+    raise exception 'Unsupported ranking period or bucket' using errcode = '22023';
+  end if;
 
   return query
   with actor_rows as (
@@ -41,7 +39,7 @@ begin
       sum(d.requests)::bigint as req_count,
       sum(d.tokens)::bigint as tok_count
     from public.reporting_model_user_usage_daily d
-    where d.day_bucket >= v_since
+    where d.day_bucket between current_date - v_days + 1 and current_date
       and lower(d.model_id) not in ('unknown', 'other')
       -- Decision-only models are ranked on the Decisions page.
       and d.model_id not in (select decision.model_slug from public.public_decision_only_models() decision)

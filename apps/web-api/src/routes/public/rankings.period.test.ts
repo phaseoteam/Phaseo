@@ -52,3 +52,30 @@ describe("ranking period comparisons", () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 });
+
+describe("ranking chart windows", () => {
+	it.each([
+		"unique-users?time_range=week&bucket_size=hour", "unique-users?time_range=24h",
+		"modality-timeseries?time_range=24h", "modality-timeseries?bucket_size=day",
+		"market-share-timeseries?bucket_size=15m", "market-share-timeseries?time_range=year&bucket_size=hour",
+		"unique-users?time_range=all", "market-share-timeseries?time_range=all", "modality-timeseries?time_range=all",
+	])("rejects unsupported %s before querying", async (path) => {
+		const fetchMock = vi.fn();
+		vi.stubGlobal("fetch", fetchMock);
+		expect((await publicRankingsRouter.request(`/rankings/${path}`, {}, env)).status).toBe(400);
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["unique-users", "unique_user"], ["market-share-timeseries", "market_share"],
+		["modality-timeseries", "modality_usage"],
+	])("returns the complete four-week %s chart", async (path, rpc) => {
+		const data = Array.from({ length: 1113 }, (_, tokens) => ({ tokens }));
+		const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify(data)));
+		vi.stubGlobal("fetch", fetchMock);
+		const response = await publicRankingsRouter.request(`/rankings/${path}?time_range=4w`, {}, env);
+		expect(String(fetchMock.mock.calls[0][0])).toContain(`get_public_${rpc}_timeseries_json`);
+		expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({ p_time_range: "4w" });
+		expect(await response.json()).toEqual({ data });
+	});
+});
