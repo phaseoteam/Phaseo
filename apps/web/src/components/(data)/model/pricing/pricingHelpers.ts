@@ -307,6 +307,21 @@ export function formatPricingHistoryUnitLabel(
  * Label for a request meter whose display unit names another unit ("1 search unit", "search units").
  * A billing quantity above one stays in the label, so a bulk price is never read as a single-unit rate.
  */
+export function formatRequestMeterUnit(
+    label: string | null | undefined,
+    translate: (key: `${"unitsSingular" | "units"}.${"request" | "view" | "generation"}`) => string,
+    locale: string,
+): string {
+    if (!label) return "/ " + translate("unitsSingular.request");
+    const match = label.match(/^per\s+(?:([\d,]+)\s+)?(request|view|generation)s?$/i);
+    if (!match) return label.replace(/^per\s+/i, "/ ");
+    const unit = match[2]!.toLowerCase() as "request" | "view" | "generation";
+    if (!match[1]) return "/ " + translate(`unitsSingular.${unit}`);
+    const count = Number(match[1].replace(/,/g, ""));
+    const quantity = count.toLocaleString(locale, { notation: "compact", maximumFractionDigits: 1 });
+    return `/ ${quantity} ${translate(count === 1 ? `unitsSingular.${unit}` : `units.${unit}`)}`;
+}
+
 function namedRequestUnitLabel(displayUnit: string, unitSize?: number | null): string {
     const text = displayUnit.trim();
     if (/^per\s/i.test(text)) return text;

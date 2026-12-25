@@ -1337,6 +1337,8 @@
 				"year": "1J"
 			},
 			"units": {
+				"view": "Ansichten",
+				"generation": "Generierungen",
 				"token": "Tokens",
 				"image": "Bilder",
 				"video": "Videos",
@@ -1350,6 +1352,8 @@
 				"minute": "Minuten"
 			},
 			"unitsSingular": {
+				"view": "Ansicht",
+				"generation": "Generierung",
 				"token": "Token",
 				"image": "Bild",
 				"video": "Video",

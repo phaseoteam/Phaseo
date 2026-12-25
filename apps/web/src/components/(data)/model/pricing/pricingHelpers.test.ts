@@ -2,6 +2,7 @@ import { describe, test, expect } from "vitest";
 import type { ProviderPricing } from "@/lib/fetchers/models/getModelPricing";
 import {
 	buildProviderSections,
+	formatRequestMeterUnit,
 	buildProviderTablePriceColumns,
 	buildProviderTablePriceSummary,
 	buildProviderTablePriceSummaryForColumn,
@@ -12,6 +13,15 @@ import {
 	getUtcPricingScheduleTimes,
 	withoutRegionSurchargeRules,
 } from "./pricingHelpers";
+
+test("localizes 3D billing units and keeps custom labels", () => {
+	const render = (label: string) => formatRequestMeterUnit(label, key => key, "de-DE");
+	expect(render("Per view")).toBe("/ unitsSingular.view");
+	expect(render("Per generation")).toBe("/ unitsSingular.generation");
+	expect(render("Per 2 views")).toBe("/ 2 units.view");
+	expect(render("Per 2 requests")).toBe("/ 2 units.request");
+	expect(render("Per camera angle")).toBe("/ camera angle");
+});
 
 function makeProviderPricing(): ProviderPricing {
 	return {
