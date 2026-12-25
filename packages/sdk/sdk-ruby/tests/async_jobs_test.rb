@@ -22,11 +22,9 @@ class AsyncJobsTest < Minitest::Test
       assert_equal 0.005, seconds
       elapsed += seconds
     end
-    error = Process.stub(:clock_gettime, ->(_) { elapsed }) do
-      job.stub(:sleep, advance) do
-        assert_raises(RuntimeError) { job.wait(interval: 0.03, timeout: 0.005) }
-      end
-    end
+    job.define_singleton_method(:monotonic_time) { elapsed }
+    job.define_singleton_method(:sleep) { |seconds| advance.call(seconds) }
+    error = assert_raises(RuntimeError) { job.wait(interval: 0.03, timeout: 0.005) }
     assert_equal 0.005, elapsed
     assert_equal "Timed out waiting for Phaseo job", error.message
     assert_equal 1, calls
