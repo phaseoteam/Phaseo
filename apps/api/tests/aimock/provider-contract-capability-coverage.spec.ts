@@ -6,6 +6,7 @@ import { EXECUTORS_BY_PROVIDER } from "@executors/index";
 const contractsRoot = path.resolve(import.meta.dirname, "../../../../packages/testing/provider-mock/contracts");
 
 const inheritedContractByProvider: Record<string, string> = {
+    "confidential-ai": "openai",
     ambient: "openai",
     empiriolabs: "openai", // OpenAI text wire; provider-specific Decisions tests cover its native contract.
     scaledown: "openai", // OpenAI chat wire for Summarize/Extract; executor tests cover Decisions.

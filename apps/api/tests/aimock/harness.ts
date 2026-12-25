@@ -23,7 +23,7 @@ const FIXTURES_ROOT = path.join(__dirname, "fixtures");
 
 const AIMOCK_PORT = Number(process.env.AIMOCK_PORT ?? "4010");
 const AIMOCK_HOST = process.env.AIMOCK_HOST ?? "127.0.0.1";
-const AIMOCK_BASE_URL = process.env.AIMOCK_URL ?? `http://${AIMOCK_HOST}:${AIMOCK_PORT}`;
+export const AIMOCK_BASE_URL = process.env.AIMOCK_URL ?? `http://${AIMOCK_HOST}:${AIMOCK_PORT}`;
 const WORKSPACE_ID = "ws_aimock_ci";
 
 type TextProtocol = "openai.chat.completions" | "openai.responses" | "anthropic.messages";

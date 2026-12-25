@@ -118,6 +118,7 @@ export function sessionAffinityHeaders(args: Pick<ExecutorExecuteArgs, "provider
 }
 
 export type OpenAIWirePolicy = {
+	transport?: typeof fetch;
 	forceChat?: boolean;
 	useClientStreamingMode?: boolean;
 	transientRetries?: 0 | 1;
@@ -246,7 +247,7 @@ export async function executeOpenAIWire(
 			...(args.privateEndpoint ? { redirect: "manual" as const } : {}),
 			headers: cloudflareByok ? cloudflareByokHeaders(cloudflareByok, upstreamHeaders) : upstreamHeaders,
 			body: requestBody,
-		});
+		}, "provider", policy.transport);
 
 		return {
 			response,

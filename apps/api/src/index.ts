@@ -19,6 +19,7 @@ export { RealtimeRelayDurableObject } from "@core/realtime-relay-durable-object"
 export { ProviderRateLimitDurableObject } from "@core/provider-rate-limit-durable-object";
 export { CustomerRateLimitDurableObject } from "@core/customer-rate-limit-durable-object";
 export { SpendLimitDurableObject } from "@core/spend-limit-durable-object";
+export { ConfidentialSession } from "@providers/confidential-ai/session";
 export { ProviderExperimentDurableObject } from "@core/provider-experiment-durable-object";
 export { RoutingHealthDurableObject } from "@core/routing-health-durable-object";
 

@@ -344,6 +344,11 @@ export type GatewayBindings = {
     TINYFISH_SEARCH_BASE_URL?: string;
     POOLSIDE_API_KEY?: string;
     POOLSIDE_BASE_URL?: string;
+    CONFIDENTIAL_AI_API_KEY?: string;
+    CONFIDENTIAL_AI_SESSIONS?: DurableObjectNamespace;
+    CONFIDENTIAL_AI_OPERATOR_KEYS?: string;
+    CONFIDENTIAL_AI_TA_IMAGES?: string;
+    CONFIDENTIAL_AI_SESSION_KEY?: string;
     PHALA_API_KEY?: string;
     PHALA_BASE_URL?: string;
     OVH_AI_ENDPOINTS_ACCESS_TOKEN?: string;
