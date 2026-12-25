@@ -13,6 +13,8 @@ on:
       supabase_key:
         required: false
 
+permissions: {}
+
 concurrency:
   group: nightly-${{ inputs.app }}-${{ github.ref }}
   cancel-in-progress: false
@@ -159,6 +161,8 @@ jobs:
           compression-level: 0
 
   publish:
+    permissions:
+      contents: write
     needs: [plan, build]
     if: vars.PAUSE_NIGHTLY != 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
