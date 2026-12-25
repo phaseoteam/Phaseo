@@ -108,7 +108,7 @@ async function priceResponseUsage(args: {
 type GatewayRequestSyncResult = "updated" | "skipped_no_request_id" | "not_found" | "error";
 
 /** Writes the final cost and usage onto the submission's gateway_requests row (it was written at $0). */
-async function syncGatewayRequest(args: {
+export async function syncBackgroundResponseRequest(args: {
 	workspaceId: string;
 	requestId: string | null;
 	costNanos: number;
@@ -269,7 +269,7 @@ async function billTerminalBackgroundResponse(args: {
 					reservationId: meta.reservationId,
 					releaseRefId: args.responseId,
 				});
-				if (!released.applied && !released.alreadyApplied && !["released", "not_found", "reservation_not_found"].includes(released.status)) {
+				if (released.status !== "released" && released.status !== "not_found") {
 					await save({ billingReason: `release_${released.status}`, charged: false });
 					return { status, charged: false, costNanos, reason: `release_${released.status}` };
 				}
@@ -311,7 +311,7 @@ async function billTerminalBackgroundResponse(args: {
 		return { status, charged: false, costNanos, reason: "settlement_failed" };
 	}
 
-	const syncResult = await syncGatewayRequest({
+	const syncResult = await syncBackgroundResponseRequest({
 		workspaceId: args.workspaceId,
 		requestId: record.requestId ?? record.internalId,
 		costNanos,
