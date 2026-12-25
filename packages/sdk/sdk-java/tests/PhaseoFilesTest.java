@@ -7,7 +7,10 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -15,6 +18,33 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class PhaseoFilesTest {
+	@Test
+	void binaryDownloadRetriesAndReportsHooks() throws Exception {
+		byte[] fixture = {0, (byte) 0xff, 10};
+		AtomicInteger attempts = new AtomicInteger();
+		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		server.createContext("/files/test/content", exchange -> {
+			exchange.getResponseHeaders().add("Retry-After", "0");
+			exchange.sendResponseHeaders(attempts.incrementAndGet() == 1 ? 503 : 200, fixture.length);
+			try (OutputStream out = exchange.getResponseBody()) {
+				out.write(fixture);
+			}
+		});
+		server.start();
+		try {
+			Phaseo client = new Phaseo("test", "http://127.0.0.1:" + server.getAddress().getPort(), false, false, null);
+			List<String> hooks = new ArrayList<>();
+			client.rawClient().setMaxRetries(1).setHooks(
+				event -> hooks.add("request"), event -> hooks.add("response"), event -> hooks.add("retry"));
+			assertArrayEquals(fixture, app.phaseo.gen.Operations.retrieveFileContent(
+				client.rawClient(), Map.of("file_id", "test"), null, null, null));
+			assertEquals(2, attempts.get());
+			assertEquals(List.of("request", "retry", "request", "response"), hooks);
+		} finally {
+			server.stop(0);
+		}
+	}
+
 	@Test
 	void speechPreservesBytesAndErrors() throws Exception {
 		byte[] fixture = {0, (byte) 0xff, (byte) 0x80, 10};
