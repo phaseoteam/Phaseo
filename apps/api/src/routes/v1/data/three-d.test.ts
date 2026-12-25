@@ -70,6 +70,15 @@ test("unsettled jobs retry capture before exposing the download", async () => {
 	expect(mocks.mark).toHaveBeenCalledTimes(1);
 });
 
+test("a missing analytics fact keeps the captured job pending for reconciliation", async () => {
+	mocks.read.mockResolvedValue({ ...job, status: "completed" });
+	mocks.sync.mockRejectedValueOnce(new Error("request fact pending"));
+	expect((await read(true)).status).toBe(503);
+	expect(mocks.sync).toHaveBeenCalledWith(expect.objectContaining({ requireFact: true }));
+	expect(mocks.mark).not.toHaveBeenCalled();
+	expect(mocks.download).not.toHaveBeenCalled();
+});
+
 test("stalled jobs release the hold without polling indefinitely", async () => {
 	mocks.read.mockResolvedValueOnce({ ...job, createdAt: new Date(0).toISOString() })
 		.mockResolvedValueOnce({ ...job, status: "failed" });

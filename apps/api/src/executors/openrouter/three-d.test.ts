@@ -73,6 +73,7 @@ test.each([202, 429])("submission with status %i reserves once and never replays
 		expect(mocks.save).toHaveBeenCalledTimes(3);
 	}
 	expect(mocks.reserve).toHaveBeenCalledTimes(1);
+	expect(mocks.reserve).toHaveBeenCalledWith(expect.objectContaining({ reservationId: "3d_hold:r", holdRefId: "r" }));
 	expect(fetch).toHaveBeenCalledTimes(1);
 	expect(mocks.release).toHaveBeenCalledTimes(status === 202 ? 0 : 1);
 	expect(JSON.stringify(mocks.save.mock.calls)).not.toContain(ir.prompt);

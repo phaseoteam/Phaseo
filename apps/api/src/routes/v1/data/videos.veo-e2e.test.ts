@@ -721,6 +721,7 @@ describe("video Veo 3.1 Lite lifecycle end-to-end", () => {
 		]);
 		expect(state.reconciliationUpdates).toEqual([
 			{
+				claim: expect.objectContaining({ videoId: requestId }),
 				workspaceId: "ws_video_e2e",
 				videoId: requestId,
 				nextReconcileAt: null,

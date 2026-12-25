@@ -3,7 +3,7 @@ import { getBindings } from "@/runtime/env";
 import { upsertAsyncOperation, markAsyncOperationBilled } from "@core/async-operations";
 import { reserveWalletCredits, releaseWalletReservation } from "@core/wallet-reservations";
 import { ThreeDGenerationSchema, type ThreeDRequest } from "@core/three-d-schema";
-import { computeBill } from "@pipeline/pricing/engine";
+import { computeBillSummary } from "@pipeline/pricing/engine";
 import type { PriceCard } from "@pipeline/pricing/types";
 import { submitThreeD } from "@providers/openrouter/three-d";
 
@@ -18,11 +18,12 @@ export function quoteThreeD(body: ThreeDRequest, card: PriceCard) {
 	const meters: Record<string, number> = body.image_url ? { image_to_3d: 1 } : { text_to_3d: 1 };
 	if (body.images?.length) meters.additional_views = body.images.length;
 	if (body.enable_pbr) meters.pbr_materials = 1;
-	const { pricing } = computeBill(meters, card, { face_count: body.face_count });
+	const { lines } = computeBillSummary(meters, card, { face_count: body.face_count });
 	const covered = Object.keys(meters).every(key =>
-		pricing.lines.some((line: { dimension: string }) => line.dimension === key));
-	if (!covered || !Number.isSafeInteger(pricing.total_nanos) || pricing.total_nanos <= 0) return null;
-	return { meters, amount: pricing.total_nanos as number, lines: pricing.lines };
+		lines.some(line => line.dimension === key));
+	const amount = lines.reduce((sum, line) => sum + (line.line_nanos ?? NaN), 0);
+	if (!covered || !Number.isSafeInteger(amount) || amount <= 0) return null;
+	return { meters, amount, lines };
 }
 
 export async function executor(args: ExecutorExecuteArgs): Promise<ExecutorCompletedResult> {
@@ -36,7 +37,7 @@ export async function executor(args: ExecutorExecuteArgs): Promise<ExecutorCompl
 	if (!quote) return reject(503, "Pricing is unavailable for these 3D options.");
 	const internalId = "3d_" + crypto.randomUUID();
 	const reservationId = "3d_hold:" + requestId;
-	const hold = await reserveWalletCredits({ workspaceId, keyId, reservationId, amountNanos: quote.amount, holdRefId: internalId });
+	const hold = await reserveWalletCredits({ workspaceId, keyId, reservationId, amountNanos: quote.amount, holdRefId: requestId });
 	if (hold.alreadyApplied) return reject(409, "This generation is already reserved.");
 	if (!hold.applied || hold.status !== "held") return reject(402, "Could not reserve credits for 3D generation.");
 	const record = { workspaceId, internalId, requestId, kind: "3d" as const, provider: args.providerId, model,

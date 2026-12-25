@@ -41,7 +41,7 @@ async function settle(record: AsyncOperationRecord) {
 			.select("id,created_at").maybeSingle();
 		if (error || !data) throw new Error("3d_audit_pending");
 		await syncWorkspaceUsageRollupForRequest({ workspaceId, requestRowId: data.id,
-			requestCreatedAt: data.created_at, context: "3d_finalization" });
+			requestCreatedAt: data.created_at, context: "3d_finalization", requireFact: true });
 	}
 	await markAsyncOperationBilled(workspaceId, "3d", internalId);
 }
@@ -86,7 +86,7 @@ export async function reconcileThreeD() {
 			} catch {
 				lastError = "3d_reconciliation_pending";
 			}
-			await updateAsyncOperationReconciliation({ workspaceId: record.workspaceId, kind: "3d",
+			await updateAsyncOperationReconciliation({ claim: record, workspaceId: record.workspaceId, kind: "3d",
 				internalId: record.internalId, lastError, clearLease: true,
 				nextReconcileAt: new Date(Date.now() + (lastError ? 60000 : 15000)).toISOString() });
 		}));

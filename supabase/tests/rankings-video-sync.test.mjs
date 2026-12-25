@@ -35,5 +35,35 @@ assert.equal((await db.query('select status from v2_analytics_outbox')).rows[0].
 for (const role of ['anon','authenticated']) {
   assert.equal((await db.query(`select has_function_privilege('${role}','upsert_gateway_request_into_workspace_usage_rollup(uuid,timestamptz,uuid)','execute') as allowed`)).rows[0].allowed, false);
 }
+// Apply the current rollup replacement over the existing video sync contract.
+await db.exec(`
+  alter table gateway_requests add column cost_nanos bigint, add column pricing_lines jsonb;
+  alter table v2_request_facts add column cost_nanos bigint default 0;
+  alter table v2_request_usage add column sku_meter_id uuid;
+  create table v2_pricing_sku_meters (sku_meter_id uuid, sku_id uuid, meter_key text);
+  create table v2_request_pricing_lines (request_event_id uuid, sku_id uuid, sku_meter_id uuid,
+    meter_key text, quantity numeric, unit text, unit_price_nanos numeric, charged_nanos bigint);
+  insert into v2_pricing_sku_meters values (md5('meter')::uuid,md5('sku')::uuid,'image_to_3d');
+`);
+await db.exec(await readFile(new URL('../schemas/public/functions/upsert_gateway_request_into_workspace_usage_rollup.sql', import.meta.url), 'utf8'));
+assert.equal(await sync(), true);
+await db.exec(`
+  update gateway_requests set endpoint = '3d.generate', usage = '{"image_to_3d":1,"additional_views":2}',
+    cost_nanos = 750000000, pricing_lines = jsonb_build_array(
+      jsonb_build_object('dimension','image_to_3d','quantity',1,'unit_price_usd','0.5','line_nanos',500000000,'rule_id',md5('meter')::uuid),
+      jsonb_build_object('dimension','additional_views','quantity',2,'unit_price_usd','0.125','line_nanos',250000000));
+  update v2_analytics_outbox set status = 'done';
+  set role service_role;
+`);
+assert.equal(await sync('another-workspace'), false);
+assert.equal(await sync(), true);
+assert.equal(await sync(), true);
+await db.exec('reset role');
+assert.equal(Number((await db.query('select cost_nanos from v2_request_facts')).rows[0].cost_nanos), 750000000);
+assert.deepEqual((await db.query('select meter_key, quantity::int from v2_request_usage order by meter_key')).rows,
+  [{meter_key:'additional_views', quantity:2}, {meter_key:'image_to_3d', quantity:1}]);
+assert.deepEqual((await db.query('select sum(charged_nanos)::int as cost, count(sku_id)::int as linked from v2_request_pricing_lines')).rows,
+  [{cost:750000000, linked:1}]);
+assert.equal((await db.query('select status from v2_analytics_outbox')).rows[0].status, 'pending');
 await db.close();
 console.log('Video sync SQL: late duration, retry idempotency, preserved meters, outbox requeue, and workspace scope passed.');

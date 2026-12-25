@@ -2338,6 +2338,7 @@ describe("batchRoutes", () => {
 		]);
 		expect(state.reconciliationUpdates).toEqual([
 			{
+				claim: expect.objectContaining({ batchId: publicBatchId }),
 				workspaceId: "ws_batch_test",
 				batchId: publicBatchId,
 				nextReconcileAt: null,
