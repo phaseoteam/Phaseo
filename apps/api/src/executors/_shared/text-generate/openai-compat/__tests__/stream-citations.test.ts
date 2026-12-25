@@ -426,3 +426,38 @@ describe("Meta web search billing on native Responses streams", () => {
 		expect(forwarded).toBe(await sse(upstream).text());
 	});
 });
+
+it("recovers missing Chat snapshot citations in a Responses stream", async () => {
+	const citations = ["a", "b"].map((url) => ({ type: "url_citation", url_citation: { url } }));
+	const frames = parseFrames(await clientStream([
+		{ data: { id: "chatcmpl-test", object: "chat.completion.chunk", choices: [{ index: 0, delta: { content: "abc", annotations: citations.slice(0, 1) } }] } },
+		{ data: { id: "chatcmpl-test", object: "chat.completion", choices: [{ index: 0, message: { content: "abc", annotations: citations } }] } },
+		"[DONE]",
+	], "openai.responses", "chat"));
+	expect(frames.filter(({ event }) => event === "response.output_text.annotation.added")
+		.map(({ data }) => data.annotation.url)).toEqual(["a", "b"]);
+});
+
+it("rebases delayed Responses annotations using the cited part's start", async () => {
+	const frames = parseFrames(await clientStream([
+		...["cat ", "dog", "!"].map((delta, content_index) => ({
+			event: "response.output_text.delta", data: { type: "response.output_text.delta", delta, content_index },
+		})),
+		{ event: "response.output_text.annotation.added", data: {
+			type: "response.output_text.annotation.added", content_index: 1,
+			annotation: { type: "url_citation", url: URL_1, start_index: 0, end_index: 3 },
+		} },
+		"[DONE]",
+	], "openai.chat.completions", "responses"));
+	expect(frames.flatMap(({ data }) => data.choices?.[0]?.delta?.annotations ?? []))
+		.toMatchObject([{ url_citation: { start_index: 4, end_index: 7 } }]);
+});
+
+it("rebases IR annotations only when joining parts for Chat", () => {
+	const citation = { type: "url_citation", url: URL_1, start_index: 0, end_index: 3 };
+	const content = ["cat ", "dog"].map((text) => ({ type: "text", text, annotations: [citation] }));
+	const ir = { id: "chatcmpl-test", model: "test", choices: [{ index: 0, message: { role: "assistant", content } }] };
+	const chat = encodeProtocol("openai.chat.completions", ir as any, "req_cite") as any;
+	expect(chat.choices[0].message.annotations[1].url_citation).toMatchObject({ start_index: 4, end_index: 7 });
+	expect(citation.start_index).toBe(0);
+});

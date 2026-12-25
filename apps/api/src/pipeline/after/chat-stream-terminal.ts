@@ -9,7 +9,10 @@
 //      text goes out as both `reasoning_content` and `reasoning`, the two names Chat
 //      clients read it under.
 
+import { annotationKey, missingAnnotations } from "@protocols/shared/citations";
+
 type ChoiceState = {
+	annotations: Set<string>;
 	delivered: Map<string, string | null>;
 	argumentsByCall: Map<number, string | null>;
 	retainedCharacters: number;
@@ -66,7 +69,6 @@ const DELTA_FIELDS = [
 	"reasoning_details",
 	"images",
 	"audios",
-	"annotations",
 ] as const;
 
 // Chunk-level fields copied from the snapshot onto every chunk built from it.
@@ -85,6 +87,10 @@ function hasValue(value: unknown): boolean {
 function messageToDelta(message: any, state: ChoiceState): Record<string, unknown> | null {
 	if (!message || typeof message !== "object") return null;
 	const delta: Record<string, unknown> = {};
+	if (Array.isArray(message.annotations)) {
+		const missing = missingAnnotations(message.annotations, state.annotations);
+		if (missing.length) delta.annotations = missing;
+	}
 	if (Array.isArray(message.tool_calls)) {
 		const calls = missingCalls(message.tool_calls, state);
 		if (calls.length) delta.tool_calls = calls;
@@ -144,7 +150,7 @@ export function createChatStreamTerminal(): ChatStreamTerminal {
 	const stateFor = (index: number): ChoiceState => {
 		let state = choices.get(index);
 		if (!state) {
-			state = { delivered: new Map(), argumentsByCall: new Map(), retainedCharacters: 0, sawFinish: false };
+			state = { annotations: new Set(), delivered: new Map(), argumentsByCall: new Map(), retainedCharacters: 0, sawFinish: false };
 			choices.set(index, state);
 		}
 		return state;
@@ -155,6 +161,9 @@ export function createChatStreamTerminal(): ChatStreamTerminal {
 		for (const choice of Array.isArray(frame.choices) ? frame.choices : []) {
 			const state = stateFor(typeof choice?.index === "number" ? choice.index : 0);
 			const delta = choice?.delta;
+			if (Array.isArray(delta?.annotations)) {
+				for (const value of delta.annotations) state.annotations.add(annotationKey(value));
+			}
 			if (Array.isArray(delta?.tool_calls)) observeCalls(delta.tool_calls, state);
 			for (const field of DELTA_FIELDS) {
 				const value = delta?.[field];

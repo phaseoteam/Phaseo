@@ -143,3 +143,40 @@ export function geminiGroundingToAnnotations(candidate: unknown): UrlCitation[] 
 	}
 	return annotations;
 }
+
+export function annotationKey(value: unknown): string {
+	return JSON.stringify(toIRAnnotation(value) ?? value);
+}
+
+export function missingAnnotations(values: unknown[], seen: Set<string>) {
+	return values.filter((value) => {
+		const key = annotationKey(value);
+		if (seen.has(key)) return false;
+		seen.add(key);
+		return true;
+	});
+}
+
+export function offsetAnnotation(value: any, offset: number): any {
+	if (!offset || !value || typeof value !== "object") return value;
+	if (value.url_citation) return { ...value, url_citation: offsetAnnotation(value.url_citation, offset) };
+	const result = { ...value };
+	// A file citation's index identifies the file, not a position in the text.
+	for (const key of ["start_index", "end_index"]) {
+		if (Number.isFinite(result[key])) result[key] += offset;
+	}
+	return result;
+}
+
+// Count UTF-16 units so the resulting ranges work with String.slice.
+export function joinedTextAnnotations(parts: readonly { text?: string; annotations?: unknown }[]) {
+	const annotations = [];
+	let offset = 0;
+	for (const part of parts) {
+		if (Array.isArray(part.annotations)) {
+			for (const value of part.annotations) annotations.push(offsetAnnotation(value, offset));
+		}
+		offset += part.text?.length ?? 0;
+	}
+	return annotations;
+}
