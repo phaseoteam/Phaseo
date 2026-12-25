@@ -213,19 +213,59 @@ export function tokenPrice(model: CompareViewModel, kind: ComparePriceKind, tier
 
 export type Workload = { inputTokens: number; outputTokens: number; cachedShare: number };
 
-/** USD for one request, with the cached share of input billed at the cache-read rate when there is one. */
+function matchesWorkload({ field, op, value }: CompareViewCondition, workload: Workload): boolean | null {
+	const count = field === "input_tokens" || field === "long_context_input_tokens" ? workload.inputTokens
+		: field === "output_tokens" ? workload.outputTokens : null;
+	if (count == null) return null;
+	const threshold = typeof value === "string" && value.trim() ? Number(value) : value;
+	if (typeof threshold !== "number" || !Number.isFinite(threshold)) return null;
+	switch (op) {
+		case "lt": return count < threshold;
+		case "lte": return count <= threshold;
+		case "gt": return count > threshold;
+		case "gte": return count >= threshold;
+		case "eq": return count === threshold;
+		case "ne": return count !== threshold;
+		default: return null;
+	}
+}
+
+// Display rows collapse context bands. Use the full tier and never infer
+// exact bounds from rounded labels in older responses.
+function workloadRate(rows: CompareViewPriceRow[], kind: ComparePriceKind, workload: Workload): number | null {
+	let specificity = -1;
+	const rates = new Set<number>();
+	for (const row of rows) {
+		if (row.kind !== kind || row.unit !== "token") continue;
+		const conditions = row.conditions ?? [];
+		if (row.conditional && !conditions.length) return null;
+		const matches = conditions.map((condition) => matchesWorkload(condition, workload));
+		if (matches.includes(false)) continue;
+		if (matches.includes(null)) return null;
+		if (conditions.length < specificity) continue;
+		if (conditions.length > specificity) rates.clear();
+		specificity = conditions.length;
+		rates.add(row.price / row.per);
+	}
+	const [rate] = rates;
+	return rates.size === 1 && rate != null && Number.isFinite(rate) && rate >= 0 ? rate : null;
+}
+
 export function requestCost(model: CompareViewModel, workload: Workload, tier = "standard"): number | null {
-	const input = tokenPrice(model, "input", tier);
-	const output = tokenPrice(model, "output", tier);
+	const rows = model.pricing?.tiers[tier] ?? [];
+	const input = workloadRate(rows, "input", workload);
+	const output = workloadRate(rows, "output", workload);
 	if (input == null || output == null) return null;
-	const cacheRead = tokenPrice(model, "cacheRead", tier) ?? input;
-	const share = Math.min(1, Math.max(0, workload.cachedShare));
-	return (
-		(workload.inputTokens * (1 - share) * input +
-			workload.inputTokens * share * cacheRead +
-			workload.outputTokens * output) /
-		1_000_000
-	);
+	const cached = workload.inputTokens * Math.min(1, Math.max(0, workload.cachedShare));
+	// Only fall back to ordinary input when the tier has no cache meter.
+	const cacheRead = cached > 0 && rows.some((row) => row.kind === "cacheRead")
+		? workloadRate(rows, "cacheRead", workload) : input;
+	if (cacheRead == null) return null;
+	return (workload.inputTokens - cached) * input + cached * cacheRead + workload.outputTokens * output;
+}
+
+export function cheapestCosts(costs: Array<number | null>): Set<number> {
+	return costs.includes(null) ? new Set() : bestIndices(costs, "lower");
 }
 
 export const TYPICAL_REQUEST: Workload = { inputTokens: 2000, outputTokens: 500, cachedShare: 0 };
@@ -423,7 +463,8 @@ export function buildVerdicts(
 		sole(eciResults.map((picked) => (picked.kind === "result" ? picked.result.score : null)), "higher", (_, value) => ({ type: "topCapability", value }));
 	}
 	if (sameJob) {
-		sole(models.map((model, index) => requestCost(model, TYPICAL_REQUEST, tiers[index])), "lower", (_, value) => ({ type: "cheapest", value }));
+		const costs = models.map((model, index) => requestCost(model, TYPICAL_REQUEST, tiers[index]));
+		if (!costs.includes(null)) sole(costs, "lower", (_, value) => ({ type: "cheapest", value }));
 	}
 	sole(models.map((model) => model.contextWindow?.tokens), "higher", (_, value) => ({ type: "largestContext", value }));
 	sole(models.map((model) => usage[model.id]?.throughputP50TokPerSec30m), "higher", (_, value) => ({ type: "fastest", value }));
