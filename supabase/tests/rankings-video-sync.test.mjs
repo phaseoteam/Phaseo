@@ -48,6 +48,8 @@ await db.exec(`
 await db.exec(await readFile(new URL('../schemas/public/functions/upsert_gateway_request_into_workspace_usage_rollup.sql', import.meta.url), 'utf8'));
 assert.equal(await sync(), true);
 await db.exec(`
+  insert into v2_request_pricing_lines (request_event_id,meter_key,charged_nanos)
+    values (md5('fact')::uuid,'input_tokens',0);
   update gateway_requests set endpoint = '3d.generate', usage = '{"image_to_3d":1,"additional_views":2}',
     cost_nanos = 750000000, pricing_lines = jsonb_build_array(
       jsonb_build_object('dimension','image_to_3d','quantity',1,'unit_price_usd','0.5','line_nanos',500000000,'rule_id',md5('meter')::uuid),
@@ -60,8 +62,10 @@ assert.equal(await sync(), true);
 assert.equal(await sync(), true);
 await db.exec('reset role');
 assert.equal(Number((await db.query('select cost_nanos from v2_request_facts')).rows[0].cost_nanos), 750000000);
-assert.deepEqual((await db.query('select meter_key, quantity::int from v2_request_usage order by meter_key')).rows,
+assert.deepEqual((await db.query("select meter_key, quantity::int from v2_request_usage where modality = '3d' order by meter_key")).rows,
   [{meter_key:'additional_views', quantity:2}, {meter_key:'image_to_3d', quantity:1}]);
+assert.equal(Number((await db.query("select quantity from v2_request_usage where meter_key = 'input_tokens'")).rows[0].quantity), 17);
+assert.equal((await db.query("select * from v2_request_pricing_lines where meter_key = 'input_tokens'")).rows.length, 1);
 assert.deepEqual((await db.query('select sum(charged_nanos)::int as cost, count(sku_id)::int as linked from v2_request_pricing_lines')).rows,
   [{cost:750000000, linked:1}]);
 assert.equal((await db.query('select status from v2_analytics_outbox')).rows[0].status, 'pending');
