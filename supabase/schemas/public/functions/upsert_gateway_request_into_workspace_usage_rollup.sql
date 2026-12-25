@@ -11,7 +11,7 @@ CREATE OR REPLACE FUNCTION public.upsert_gateway_request_into_workspace_usage_ro
 declare
   v_fact record;
   v_seconds numeric;
-  v_3d_meters constant text[] := array['text_to_3d','image_to_3d','additional_views','pbr_materials'];
+  v_3d_meters constant text[] := array['text_to_3d','image_to_3d','additional_views','pbr_materials','custom_face_count'];
 begin
   select fact.request_event_id, fact.occurred_at, request.endpoint, request.usage, request.cost_nanos, request.pricing_lines
   into v_fact

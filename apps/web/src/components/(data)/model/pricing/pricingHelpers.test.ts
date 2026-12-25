@@ -1749,3 +1749,20 @@ describe("withoutRegionSurchargeRules", () => {
 		expect(withoutRegionSurchargeRules(rules, now).map((rule) => rule.id)).toEqual(["input-old", "input-next", "input-us"]);
 	});
 });
+
+test("3D columns show generation prices and exclude optional fees from the headline", () => {
+	const provider = makeProviderPricing();
+	provider.pricing_rules = [
+		["text_to_3d", 1.4], ["image_to_3d", 1.3], ["additional_views", 0.4],
+		["custom_face_count", 0.7], ["pbr_materials", 0.7],
+	].map(([meter, price]) => ({
+		...provider.pricing_rules[0], id: String(meter), model_key: "fal:tencent/hy-3d-3.6:3d.generate",
+		meter: String(meter), unit: "generation", display_unit: "1 generation", unit_size: 1,
+		price_per_unit: Number(price), match: [], modality: "3d", direction: "output" as const,
+	}));
+	const sections = buildProviderSections(provider, "standard");
+	expect(sections.requests?.map(tier => tier.price)).toEqual([1.3, 1.4, 0.4, 0.7, 0.7]);
+	const columns = buildProviderTablePriceColumns([sections]);
+	expect(columns).toEqual([expect.objectContaining({ usage: true, headerUnitLabel: "$/generation" })]);
+	expect(buildProviderTablePriceSummaryForColumn(sections, columns[0]!).primary?.price).toBe(1.3);
+});

@@ -45,7 +45,7 @@ await db.exec(`
     meter_key text, quantity numeric, unit text, unit_price_nanos numeric, charged_nanos bigint);
   insert into v2_pricing_sku_meters values (md5('meter')::uuid,md5('sku')::uuid,'image_to_3d');
 `);
-await db.exec(await readFile(new URL('../schemas/public/functions/upsert_gateway_request_into_workspace_usage_rollup.sql', import.meta.url), 'utf8'));
+await db.exec(await readFile(new URL('../migrations/20261225172243_record_three_d_face_count.sql', import.meta.url), 'utf8'));
 assert.equal(await sync(), true);
 await db.exec(`
   insert into v2_request_pricing_lines (request_event_id,meter_key,charged_nanos)
@@ -69,5 +69,15 @@ assert.equal((await db.query("select * from v2_request_pricing_lines where meter
 assert.deepEqual((await db.query('select sum(charged_nanos)::int as cost, count(sku_id)::int as linked from v2_request_pricing_lines')).rows,
   [{cost:750000000, linked:1}]);
 assert.equal((await db.query('select status from v2_analytics_outbox')).rows[0].status, 'pending');
+await db.exec(`
+  update gateway_requests set usage = '{"text_to_3d":1,"custom_face_count":1}', cost_nanos = 2100000000,
+    pricing_lines = '[{"dimension":"text_to_3d","quantity":1,"unit_price_usd":1.4,"line_nanos":1400000000},
+                      {"dimension":"custom_face_count","quantity":1,"unit_price_usd":0.7,"line_nanos":700000000}]';
+`);
+assert.equal(await sync(), true);
+assert.equal(await sync(), true);
+assert.deepEqual((await db.query("select meter_key from v2_request_usage where modality = '3d' order by meter_key")).rows,
+  [{meter_key:'custom_face_count'}, {meter_key:'text_to_3d'}]);
+assert.equal(Number((await db.query('select sum(charged_nanos) as total from v2_request_pricing_lines')).rows[0].total), 2100000000);
 await db.close();
 console.log('Video sync SQL: late duration, retry idempotency, preserved meters, outbox requeue, and workspace scope passed.');
