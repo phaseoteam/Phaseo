@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const budgetKB = Number(process.env.ROOT_BUNDLE_BUDGET_KB ?? 800);
@@ -20,14 +20,8 @@ if (!manifestFile) {
 	process.exit(1);
 }
 
-const source = fs.readFileSync(path.join(serverAssets, manifestFile), 'utf8');
-const start = source.indexOf('var tsrStartManifest');
-const end = source.lastIndexOf('//#endregion');
-if (start < 0 || end < start) {
-	console.error(`check-root-bundle: could not read ${manifestFile}; the manifest format may have changed.`);
-	process.exit(1);
-}
-const routes = new Function(`${source.slice(start, end)}; return tsrStartManifest();`)().routes;
+const { tsrStartManifest } = await import(pathToFileURL(path.join(serverAssets, manifestFile)).href);
+const { routes } = tsrStartManifest();
 const preloads = routes.__root__?.preloads ?? [];
 if (preloads.length === 0) {
 	console.error('check-root-bundle: the root route has no preloads; the manifest format may have changed.');

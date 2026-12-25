@@ -21,7 +21,7 @@
 		"clean": "rimraf .mint"
 	},
 	"dependencies": {
-		"mintlify": "4.2.577"
+		"mintlify": "4.2.1210"
 	},
 	"devDependencies": {
 		"typescript": "^6.0.3"

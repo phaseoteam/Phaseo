@@ -158,6 +158,8 @@ jobs:
           retention-days: 3
           compression-level: 0
 
+  # Inherit the caller token. The preview caller cannot grant write access,
+  # even to a job skipped by the condition below.
   publish:
     needs: [plan, build]
     if: vars.PAUSE_NIGHTLY != 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
