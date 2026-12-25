@@ -156,7 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | C# | `Dictionary<string, object>` | `Dictionary<string, object>?` |
 | PHP | 配列 | 配列 |
 | Ruby | ハッシュ（キーワード引数） | ハッシュ |
-| Java | `Map` または Jackson の `JsonNode`。JSON 文字列は先に解析します | `JsonNode` |
+| Java | `Map` または Jackson の `JsonNode`。JSON 文字列は先に解析します | `JsonNode` (JSON), `byte[]` (`createSpeech`) |
 | Rust | `&serde_json::Value` | `status`、`body`、`request_id` を持つ `PhaseoResponse` |
 
 キーがない場合は、クライアントの作成時に失敗します。Python は `ValueError` を送出し、Go の `NewFromEnv()` はエラーを返し、C# と PHP は `Missing API key. Pass apiKey or set PHASEO_API_KEY.` をスローし、Ruby は `ArgumentError: Missing API key. Pass api_key or set PHASEO_API_KEY.` を送出し、Rust の `Phaseo::from_env()` は `PhaseoError` を返します。

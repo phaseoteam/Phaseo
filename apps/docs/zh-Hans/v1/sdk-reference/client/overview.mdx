@@ -156,7 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | C# | `Dictionary<string, object>` | `Dictionary<string, object>?` |
 | PHP | 数组 | 数组 |
 | Ruby | Hash（关键字参数） | Hash |
-| Java | `Map` 或 Jackson `JsonNode`；JSON 字符串需先解析 | `JsonNode` |
+| Java | `Map` 或 Jackson `JsonNode`；JSON 字符串需先解析 | `JsonNode` (JSON), `byte[]` (`createSpeech`) |
 | Rust | `&serde_json::Value` | 带有 `status`、`body` 和 `request_id` 的 `PhaseoResponse` |
 
 缺少密钥时，创建客户端就会失败。Python 抛出 `ValueError`，Go 的 `NewFromEnv()` 返回错误，C# 和 PHP 抛出 `Missing API key. Pass apiKey or set PHASEO_API_KEY.`，Ruby 抛出 `ArgumentError: Missing API key. Pass api_key or set PHASEO_API_KEY.`，Rust 的 `Phaseo::from_env()` 返回 `PhaseoError`。

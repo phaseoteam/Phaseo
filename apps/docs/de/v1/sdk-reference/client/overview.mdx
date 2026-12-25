@@ -156,7 +156,7 @@ Anfrage-Bodys verwenden in jedem SDK die JSON-Feldnamen der API. [Verwendung](./
 | C# | `Dictionary<string, object>` | `Dictionary<string, object>?` |
 | PHP | Arrays | Arrays |
 | Ruby | Hashes (Keyword-Argumente) | Hashes |
-| Java | Eine `Map` oder ein Jackson-`JsonNode`; JSON-Strings vorher parsen | `JsonNode` |
+| Java | Eine `Map` oder ein Jackson-`JsonNode`; JSON-Strings vorher parsen | `JsonNode` (JSON), `byte[]` (`createSpeech`) |
 | Rust | `&serde_json::Value` | `PhaseoResponse` mit `status`, `body` und `request_id` |
 
 Ein fehlender Schlüssel führt schon beim Erstellen des Clients zu einem Fehler. Python löst `ValueError` aus, `NewFromEnv()` in Go gibt einen Fehler zurück, C# und PHP werfen `Missing API key. Pass apiKey or set PHASEO_API_KEY.`, Ruby löst `ArgumentError: Missing API key. Pass api_key or set PHASEO_API_KEY.` aus, und `Phaseo::from_env()` in Rust gibt einen `PhaseoError` zurück.

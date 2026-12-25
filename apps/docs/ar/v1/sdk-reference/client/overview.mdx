@@ -156,7 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | C# | `Dictionary<string, object>` | `Dictionary<string, object>?` |
 | PHP | مصفوفات | مصفوفات |
 | Ruby | Hashes (وسائط الكلمات المفتاحية) | Hashes |
-| Java | `Map` أو `JsonNode` من Jackson؛ حلّل سلاسل JSON أولًا | `JsonNode` |
+| Java | `Map` أو `JsonNode` من Jackson؛ حلّل سلاسل JSON أولًا | `JsonNode` (JSON), `byte[]` (`createSpeech`) |
 | Rust | `&serde_json::Value` | `PhaseoResponse` يحتوي على `status` و`body` و`request_id` |
 
 يفشل إنشاء العميل عند غياب المفتاح. تطلق Python الخطأ `ValueError`، وتعيد `NewFromEnv()` في Go خطأً، وتطلق C# وPHP الخطأ `Missing API key. Pass apiKey or set PHASEO_API_KEY.`، وتطلق Ruby الخطأ `ArgumentError: Missing API key. Pass api_key or set PHASEO_API_KEY.`، وتعيد `Phaseo::from_env()` في Rust قيمة `PhaseoError`.

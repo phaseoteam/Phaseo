@@ -156,7 +156,7 @@ Les corps de requête utilisent les noms de champs JSON de l’API dans tous les
 | C# | `Dictionary<string, object>` | `Dictionary<string, object>?` |
 | PHP | Des tableaux | Des tableaux |
 | Ruby | Des Hash (arguments nommés) | Des Hash |
-| Java | Une `Map` ou un `JsonNode` Jackson ; analysez d’abord les chaînes JSON | `JsonNode` |
+| Java | Une `Map` ou un `JsonNode` Jackson ; analysez d’abord les chaînes JSON | `JsonNode` (JSON), `byte[]` (`createSpeech`) |
 | Rust | `&serde_json::Value` | `PhaseoResponse` avec `status`, `body` et `request_id` |
 
 Une clé manquante provoque une erreur dès la création du client. Python lève `ValueError`, `NewFromEnv()` en Go renvoie une erreur, C# et PHP lèvent `Missing API key. Pass apiKey or set PHASEO_API_KEY.`, Ruby lève `ArgumentError: Missing API key. Pass api_key or set PHASEO_API_KEY.`, et `Phaseo::from_env()` en Rust renvoie une `PhaseoError`.

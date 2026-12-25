@@ -297,8 +297,8 @@ function renderOperations(operations: IROperation[]): string {
 }
 
 function renderOperation(operation: IROperation): string {
-	const success = operation.responses.find(({ status }) => Number(status) >= 200 && Number(status) < 300);
-	const raw = success?.kind === "binary" || success?.contentType === "application/x-ndjson";
+	const successes = operation.responses.filter(({ status }) => Number(status) >= 200 && Number(status) < 300);
+	const raw = successes[0]?.kind === "binary" || successes.some(({ contentType }) => contentType === "application/x-ndjson");
 	const pathParams = operation.params.filter((param) => param.in === "path");
 	const pathTemplate = renderPathTemplate(operation.path, pathParams);
 	return [
