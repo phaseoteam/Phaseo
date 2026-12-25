@@ -33,6 +33,38 @@ test("paid POST is never retried and preserves error context", async () => {
   expect(mock.requests).toHaveLength(1);
 });
 
+test.each(["getHealth", "getModels", "getCredits", "raw", "override"] as const)(
+  "applies constructor hooks exactly once per event on %s", async method => {
+    const events: string[] = [];
+    let calls = 0;
+    const client = new Phaseo({
+      apiKey: "test",
+      baseUrl: "https://example.test/v1",
+      maxRetries: 1,
+      onRequest: event => events.push(`request:${event.attempt}`),
+      onRetry: event => events.push(`retry:${event.attempt}`),
+      onResponse: event => events.push(`response:${event.status}`),
+      fetchImpl: async () => new Response("{}", {
+        status: ++calls === 1 ? 503 : 200,
+        headers: { "content-type": "application/json", "retry-after": "0" },
+      }),
+    });
+    if (method === "override") {
+      await client.requestWithResponse("GET", "/health", {
+        onResponse: event => events.push(`override:${event.status}`),
+      });
+    } else if (method === "raw") {
+      await client.requestWithResponse("GET", "/health");
+    } else {
+      await client[method]();
+    }
+    expect(calls).toBe(2);
+    expect(events).toEqual([
+      "request:0", "retry:1", "request:1", method === "override" ? "override:200" : "response:200",
+    ]);
+  }
+);
+
 test("raw responses, idempotency headers, and transport hooks share one request pipeline", async () => {
   const events: string[] = [];
   const { client, mock } = setup([
