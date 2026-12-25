@@ -1,9 +1,11 @@
 import { Hono } from "hono";
+import { githubSecurityRouter } from "@/security/github";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
 import { getAdminUser, isCrossSiteBrowserRequest } from "@/auth/admin";
 import { proxySimulation } from "@/chat/fake-provider";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { getDataClient } from "@/data/supabase";
 import { validateCompatibility, type CompatibilityTarget } from "@/compatibility/validators";
 import { internalGatewayBenchmarkRouter } from "@/routes/internal-gateway-benchmark";
@@ -35,6 +37,7 @@ type WorkersCacheContext = {
 
 export const internalRouter = new Hono<{ Bindings: Env }>();
 
+internalRouter.route("/", githubSecurityRouter);
 internalRouter.route("/", providerCatalogWebhookRouter);
 internalRouter.route("/", internalProviderCatalogReviewRouter);
 internalRouter.route("/", internalGatewayBenchmarkRouter);
@@ -150,7 +153,7 @@ internalRouter.post("/compatibility/validate", async (c) => {
 	const user = await requireUser(c.req.raw, c.env);
 	if (!user) return c.json({ error: "Unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const role = await getDataClient(c.env).from("users").select("role").eq("user_id", user.id).maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") return c.json({ error: "Unauthorized" }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (role.error || !(await platformAdminAccess(c.env, user, role.data?.role))) return c.json({ error: "Unauthorized" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const body: { target?: unknown; payload?: unknown } = await c.req.json().catch(() => ({}));
 	const target = body.target as CompatibilityTarget;
 	if (!["openai.responses", "openai.chat.completions", "anthropic.messages"].includes(String(target))) return c.json({ error: "Invalid target" }, 400, PRIVATE_NO_STORE_HEADERS);
@@ -185,7 +188,7 @@ internalRouter.post("/revalidate", async (c) => {
 		const user = await requireUser(c.req.raw, c.env);
 		if (user) {
 			const role = await getDataClient(c.env).from("users").select("role").eq("user_id", user.id).maybeSingle();
-			authorized = !role.error && String(role.data?.role ?? "").toLowerCase() === "admin";
+			authorized = !role.error && await platformAdminAccess(c.env, user, role.data?.role);
 		}
 	}
 	if (!authorized) {

@@ -65,6 +65,12 @@ describe("key storage incidents (staff)", () => {
 		Object.assign(mocks.state, { role: "admin", inserted: [], applyError: null, outboxError: null, upsertOptions: null });
 	});
 
+	it("blocks an unenrolled platform admin before a protected read when MFA is required", async () => {
+		const response = await app.request("https://example.com/key-incidents/list", {}, { PLATFORM_ADMIN_REQUIRE_MFA: "true" } as Env);
+		expect(response.status).toBe(403);
+		expect(mocks.state.rpc).not.toHaveBeenCalled();
+	});
+
 	it("is for Phaseo admins only", async () => {
 		mocks.state.role = "member";
 		expect((await post("preview", scope)).status).toBe(403);

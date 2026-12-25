@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { getAuthenticatedDataClient, getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -389,7 +390,7 @@ accountSettingsProviderOnboardingRouter.get("/provider-onboarding", async (c) =>
 		}];
 	}));
 	const linkedSlugs = (links.data ?? []).map((link) => String(link.provider_slug));
-	const isAdmin = String(role.data?.role ?? "").toLowerCase() === "admin";
+	const isAdmin = String(role.data?.role ?? "").toLowerCase() === "admin" && await platformAdminAccess(c.env, user, role.data?.role);
 	const catalogProviderSources = isAdmin
 		? await client.from("provider_catalog_sources").select("provider_slug").order("provider_slug", { ascending: true }).limit(5000)
 		: { data: links.data ?? [], error: null };
@@ -497,7 +498,7 @@ accountSettingsProviderOnboardingRouter.get("/provider-onboarding/catalogue-prev
 	const client = getDataClient(c.env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
 	if (role.error) return c.json({ error: "provider_catalog_preview_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
-	const isAdmin = String(role.data?.role ?? "").toLowerCase() === "admin";
+	const isAdmin = String(role.data?.role ?? "").toLowerCase() === "admin" && await platformAdminAccess(c.env, user, role.data?.role);
 	let providerSlugs: string[] = [];
 	if (isAdmin) {
 		if (requestedProvider) providerSlugs = [String(requestedProvider).trim().toLowerCase()];

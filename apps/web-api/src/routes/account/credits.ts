@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { refuseIfWorkspaceRestricted } from "@/auth/restrictedWorkspace";
 import { authenticatorConfirms, hasVerifiedTotp, stepUpConfirmed } from "@/auth/stepUp";
 import { getAuthenticatedDataClient, getDataClient } from "@/data/supabase";
@@ -93,7 +94,7 @@ creditsRouter.get("/admin/grants", async (c) => {
 	const client = getDataClient(c.env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
 	if (role.error) return c.json({ error: "admin_check_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
-	if (String(role.data?.role ?? "").toLowerCase() !== "admin") return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (!(await platformAdminAccess(c.env, user, role.data?.role))) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const result = await client.from("credit_grants").select("id,code,amount_nanos,max_redemptions,redemptions_count,expires_at,is_active,created_at,disabled_at,note").order("created_at", { ascending: false }).limit(250);
 	if (result.error) return c.json({ error: "credit_grants_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
 	return c.json({ grants: result.data ?? [] }, 200, PRIVATE_NO_STORE_HEADERS);
@@ -105,7 +106,7 @@ creditsRouter.post("/admin/grants", async (c) => {
 	const client = getDataClient(c.env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
 	if (role.error) return c.json({ error: "admin_check_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
-	if (String(role.data?.role ?? "").toLowerCase() !== "admin") return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (!(await platformAdminAccess(c.env, user, role.data?.role))) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
 	const code = String(body.code ?? "").trim().toUpperCase();
 	const amountNanos = Number(body.amount_nanos);
@@ -131,7 +132,7 @@ creditsRouter.put("/admin/grants/:grantId", async (c) => {
 	if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const client = getDataClient(c.env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (role.error || !(await platformAdminAccess(c.env, user, role.data?.role))) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
 	const maxRedemptions = Math.max(1, Math.trunc(Number(body.max_redemptions) || 1));
 	const redemptionsCount = Math.min(Math.max(0, Math.trunc(Number(body.redemptions_count) || 0)), maxRedemptions);
@@ -146,7 +147,7 @@ creditsRouter.post("/admin/grants/:grantId/disable", async (c) => {
 	if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const client = getDataClient(c.env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (role.error || !(await platformAdminAccess(c.env, user, role.data?.role))) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const result = await client.from("credit_grants").update({ is_active: false, disabled_at: new Date().toISOString() }).eq("id", c.req.param("grantId"));
 	if (result.error) return c.json({ error: "credit_grant_write_failed" }, 503, PRIVATE_NO_STORE_HEADERS);
 	return c.json({ ok: true }, 200, PRIVATE_NO_STORE_HEADERS);
@@ -157,7 +158,7 @@ creditsRouter.delete("/admin/grants/:grantId", async (c) => {
 	if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const client = getDataClient(c.env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (role.error || !(await platformAdminAccess(c.env, user, role.data?.role))) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const grantId = c.req.param("grantId");
 	const history = await client.from("credit_grant_redemptions").select("id", { count: "exact", head: true }).eq("grant_id", grantId);
 	if (history.error) return c.json({ error: "credit_grant_write_failed" }, 503, PRIVATE_NO_STORE_HEADERS);

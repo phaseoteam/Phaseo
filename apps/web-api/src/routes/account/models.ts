@@ -3,6 +3,7 @@ import { catalogRegistries, registrySchema } from "./catalogRegistries";
 import { Hono } from "hono";
 import { PUBLIC_MODEL_CATALOGUE_CACHE_TAGS } from "@/cache/catalogue";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -246,7 +247,7 @@ async function requireAdmin(request: Request, env: Env) {
 	if (!user) return null;
 	const client = getDataClient(env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
-	return !role.error && String(role.data?.role ?? "").toLowerCase() === "admin" ? client : null;
+	return !role.error && await platformAdminAccess(env, user, role.data?.role) ? client : null;
 }
 
 async function requireAdminContext(request: Request, env: Env) {
@@ -254,7 +255,7 @@ async function requireAdminContext(request: Request, env: Env) {
 	if (!user) return { status: 401 as const, context: null };
 	const client = getDataClient(env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") {
+	if (role.error || !(await platformAdminAccess(env, user, role.data?.role))) {
 		return { status: 403 as const, context: null };
 	}
 	return { status: 200 as const, context: { user, client } };

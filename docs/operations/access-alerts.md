@@ -1,0 +1,42 @@
+# Admin access and private alerts
+
+The Web API can enforce MFA on staff tools and send alerts to private Discord and Slack webhooks and a single email address. Configure production and staging separately. Deploying the code alone does not turn on delivery or mandatory MFA.
+
+## Rollout
+
+1. Confirm the current platform admins and remove access that is no longer needed through the normal access review. Each remaining admin should enrol an authenticator, verify a fresh sign-in and confirm a recovery path. Keep an independent emergency recovery contact.
+2. Choose restricted destinations. Check channel membership, external guests, mailbox forwarding and notification settings. Set the following **Worker secrets** on the intended Web API environment. Never reuse a public announcement webhook. Never put the values in a PR or log.
+3. Test in staging with a test admin and approved test destinations. Check one shared reference across all three destinations. Open another staff page in the same session and confirm there is no duplicate. Use a new session and confirm a new reference. Check that a non-admin gets denied and produces a separate alert.
+4. Enable production delivery with the approved destinations and verify receipt. Keep MFA enforcement off until every admin has verified enrolment and recovery. Set `PLATFORM_ADMIN_REQUIRE_MFA` to `true` in staging first. Verify that admin access requires both a verified factor and an AAL2 session, that ordinary workspace roles still work and that settings remain reachable for enrolment. Then enable production enforcement with explicit approval. If emergency recovery is required, restore the previous flag through an independently authenticated Cloudflare administrator and record the change.
+5. Separately, the GitHub organisation owner should verify a second sign-in method and offline recovery codes, review members and outside collaborators, then enable organisation-wide two-factor authentication in GitHub's authentication security settings. The Worker flag only controls Phaseo staff access.
+
+| Secret | Purpose |
+| --- | --- |
+| `SECURITY_DISCORD_WEBHOOK` | Private discord.com channel webhook |
+| `SECURITY_SLACK_WEBHOOK` | Private hooks.slack.com incoming webhook |
+| `SECURITY_ALERT_EMAIL` | Single monitored recipient. Requires `RESEND_API_KEY` and a verified sender for security@phaseo.app |
+| `SECURITY_GITHUB_WEBHOOK_SECRET` | Unique high-entropy signing secret for the GitHub organisation webhook |
+
+Omit a destination to disable it. Allow for outstanding retries when changing destinations. Removing a destination prevents new sends to it. Treat webhook URLs as credentials and rotate them if exposed.
+
+## GitHub events
+
+After configuring the signing secret and at least one destination, an owner can create a JSON organisation webhook for phaseoteam at `https://phaseo.app/api/internal/security/github`. Use the matching signing secret and leave TLS verification enabled. Select the supported events available to the organisation.
+
+- Organisation membership, collaborators, team membership and team repository access
+- Deploy keys, branch protection rules and repository rulesets
+- Repository visibility, transfer, deletion and archival
+- Personal access token requests
+
+The receiver verifies the raw body with GitHub's SHA-256 signature. A 202 means queued or deduplicated. A 204 includes pings and ignored actions and does not prove notification delivery. Inspect recent deliveries after setup. Redeliver failed events after restoring service. A signed event with no configured destination receives a 503. Use a controlled membership change in a test repository for an approved end-to-end exercise.
+
+## Responding to an alert
+
+- Compare the time, action and actor with expected activity. For Phaseo, match the account reference against the first 16 lowercase hex characters of SHA-256 of the Supabase user UUID in an authorised internal tool. Review the account's Auth sessions and staff activity. For GitHub, review the organisation audit log and the signed delivery details.
+- For an unexpected change, preserve timestamps and event references, revoke affected sessions and credentials from a trusted device, review subsequent changes and follow the [incident procedure](incident-response.md). Keep account details out of public updates.
+- Each alert is queued in a Durable Object. Failed destinations retry after 30 seconds, two minutes, then five minutes. Check the Web API telemetry event `security.alert.delivery` for failed channels. Alert on terminal failures through a separate monitoring route. Acceptance by a provider cannot prove that someone read the alert.
+- Admin sessions are observed on dashboard layout or staff access, once per session and MFA state per 24 hours. Signed-in non-admin denials and missing session IDs use a 15-minute account window. GitHub redeliveries of the same body are deduplicated for 24 hours. These windows are for delivery control, not long-term audit retention.
+
+## Scope
+
+The guard covers Web API staff checks for internal tools, credits, model administration and provider catalogue overrides. Scheduled price jobs recheck roles separately. This does not change Supabase database policies or workspace permissions. Alerts do not cover every login, anonymous request, session reuse, or changes made directly in provider consoles. Provider account sign-ins and recovery changes require each provider's own security notifications or audit stream. Keep those active independently of Phaseo.
