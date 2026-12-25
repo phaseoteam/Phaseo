@@ -156,7 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | C# | `Dictionary<string, object>` | `Dictionary<string, object>?` |
 | PHP | مصفوفات | مصفوفات |
 | Ruby | Hashes (وسائط الكلمات المفتاحية) | Hashes |
-| Java | `Map` أو `JsonNode` من Jackson؛ حلّل سلاسل JSON أولًا | `JsonNode` |
+| Java | `Map` أو `JsonNode` من Jackson؛ حلّل سلاسل JSON أولًا | `JsonNode` (JSON), `byte[]` (`createSpeech`) |
 | Rust | `&serde_json::Value` | `PhaseoResponse` يحتوي على `status` و`body` و`request_id` |
 
 يفشل إنشاء العميل عند غياب المفتاح. تطلق Python الخطأ `ValueError`، وتعيد `NewFromEnv()` في Go خطأً، وتطلق C# وPHP الخطأ `Missing API key. Pass apiKey or set PHASEO_API_KEY.`، وتطلق Ruby الخطأ `ArgumentError: Missing API key. Pass api_key or set PHASEO_API_KEY.`، وتعيد `Phaseo::from_env()` في Rust قيمة `PhaseoError`.
@@ -175,7 +175,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Anthropic Messages | `generateMessage`، `streamMessages` | `generate_message`، `stream_message` | `CreateAnthropicMessage` | `CreateAnthropicMessage` | `createAnthropicMessage` | `create_anthropic_message` | `createAnthropicMessage` | `post` |
 | [توليد الصور](./images-generations) | `generateImage`، `streamImage` | `generate_image` | `CreateImage` | `GenerateImage` | `generateImage` | `generate_image` | `createImage` | `post` |
 | [تعديل الصور](./images-edits) | `generateImageEdit`، `streamImageEdit` | `generate_image_edit` | `CreateImageEdit` | `CreateImageEdit` | `generateImageEdit` | `generate_image_edit` | `createImageEdit` (JSON فقط) | `post` |
-| [الكلام](./audio-speech) | `generateSpeech` | `generate_speech` | `CreateSpeech` | `CreateSpeech` | `createSpeech` | `generate_speech` | `rawClient().requestBytes` | — |
+| [الكلام](./audio-speech) | `generateSpeech` | `generate_speech` | `CreateSpeech` | `CreateSpeech` | `createSpeech` | `generate_speech` | `createSpeech` | — |
 | [تحويل الكلام إلى نص](./audio-transcriptions) | `generateTranscription` | `generate_transcription` | `CreateTranscription` | `CreateTranscription` | `generateTranscription` | `generate_transcription` | — (بيانات متعددة الأجزاء باستخدام `java.net.http`) | — |
 | [الترجمة](./audio-translations) | `generateTranslation` | `generate_translation` | `CreateTranslation` | `CreateTranslation` | `generateTranslation` | `generate_translation` | — (بيانات متعددة الأجزاء باستخدام `java.net.http`) | — |
 | [الصوت في الوقت الفعلي](./audio-realtime) | `realtime.connect` | `realtime.connect` (على `AsyncPhaseo`) | `realtime.Connect` | `Realtime.ConnectAsync` | `realtime()->connect` | `realtime.connect` | `realtime.connect` | `realtime().connect` |

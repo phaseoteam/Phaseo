@@ -157,7 +157,7 @@ Request bodies use the API's JSON field names in every SDK. [Usage](./usage) has
 | C# | `Dictionary<string, object>` | `Dictionary<string, object>?` |
 | PHP | Arrays | Arrays |
 | Ruby | Hashes (keyword arguments) | Hashes |
-| Java | A `Map` or Jackson `JsonNode`; parse JSON strings first | `JsonNode` |
+| Java | A `Map` or Jackson `JsonNode`; parse JSON strings first | `JsonNode` (JSON), `byte[]` (`createSpeech`) |
 | Rust | `&serde_json::Value` | `PhaseoResponse` with `status`, `body` and `request_id` |
 
 A missing key fails when you create the client. Python raises `ValueError`, Go's `NewFromEnv()` returns an error, C# and PHP throw `Missing API key. Pass apiKey or set PHASEO_API_KEY.`, Ruby raises `ArgumentError: Missing API key. Pass api_key or set PHASEO_API_KEY.`, and Rust's `Phaseo::from_env()` returns a `PhaseoError`.
@@ -175,7 +175,7 @@ A dash means the SDK has no wrapper for that operation. Use the method in the la
 | Anthropic Messages | `generateMessage`, `streamMessages` | `generate_message`, `stream_message` | `CreateAnthropicMessage` | `CreateAnthropicMessage` | `createAnthropicMessage` | `create_anthropic_message` | `createAnthropicMessage` | `post` |
 | [Image generation](./images-generations) | `generateImage`, `streamImage` | `generate_image` | `CreateImage` | `GenerateImage` | `generateImage` | `generate_image` | `createImage` | `post` |
 | [Image edit](./images-edits) | `generateImageEdit`, `streamImageEdit` | `generate_image_edit` | `CreateImageEdit` | `CreateImageEdit` | `generateImageEdit` | `generate_image_edit` | `createImageEdit` (JSON only) | `post` |
-| [Speech](./audio-speech) | `generateSpeech` | `generate_speech` | `CreateSpeech` | `CreateSpeech` | `createSpeech` | `generate_speech` | `rawClient().requestBytes` | — |
+| [Speech](./audio-speech) | `generateSpeech` | `generate_speech` | `CreateSpeech` | `CreateSpeech` | `createSpeech` | `generate_speech` | `createSpeech` | — |
 | [Transcription](./audio-transcriptions) | `generateTranscription` | `generate_transcription` | `CreateTranscription` | `CreateTranscription` | `generateTranscription` | `generate_transcription` | — (multipart with `java.net.http`) | — |
 | [Translation](./audio-translations) | `generateTranslation` | `generate_translation` | `CreateTranslation` | `CreateTranslation` | `generateTranslation` | `generate_translation` | — (multipart with `java.net.http`) | — |
 | [Realtime voice](./audio-realtime) | `realtime.connect` | `realtime.connect` (on `AsyncPhaseo`) | `realtime.Connect` | `Realtime.ConnectAsync` | `realtime()->connect` | `realtime.connect` | `realtime.connect` | `realtime().connect` |

@@ -9,6 +9,34 @@ namespace Phaseo.Sdk.Tests;
 public class FilesTests
 {
     [Fact]
+    public async Task SpeechPreservesBytesAndErrors()
+    {
+        byte[] fixture = { 0, 0xff, 0x80, 10 };
+        const string json = "{\"error\":{\"code\":\"invalid_input\"}}";
+        var handler = new StubHttpHandler(async request =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal("/audio/speech", request.RequestUri?.AbsolutePath);
+            var fail = (await request.Content!.ReadAsStringAsync()).Contains("fail");
+            var response = new HttpResponseMessage(fail ? HttpStatusCode.BadRequest : HttpStatusCode.OK);
+            response.Content = fail ? new StringContent(json, Encoding.UTF8, "application/json") : new ByteArrayContent(fixture);
+            response.Headers.Add("x-request-id", "req_test");
+            return response;
+        });
+        using var http = new HttpClient(handler);
+        var client = new PhaseoSdk.Phaseo(apiKey: "test", basePath: "http://localhost",
+            enableDeprecationWarnings: false, httpClient: http);
+        Assert.Equal(fixture, await global::Phaseo.Gen.Operations.CreateSpeechAsync(client.RawClient, body: new { }));
+        Assert.Equal(fixture, await client.CreateSpeech(new() { ["input"] = "ok" }));
+        var error = await Assert.ThrowsAsync<global::Phaseo.Gen.ApiErrorException>(
+            () => client.CreateSpeech(new() { ["input"] = "fail" }));
+        Assert.Equal(400, error.StatusCode);
+        Assert.Equal(json, error.ResponseBody);
+        Assert.Equal("invalid_input", error.Code);
+        Assert.Equal("req_test", error.RequestId);
+    }
+
+    [Fact]
     public async Task UploadFileReturnsPayload()
     {
         var handler = new StubHttpHandler(async (request) =>

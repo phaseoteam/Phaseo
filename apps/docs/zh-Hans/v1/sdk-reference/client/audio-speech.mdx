@@ -47,7 +47,7 @@ fmt.Printf("%T\n", audio) // 写入文件前先检查具体类型
 ```
 
 ```csharp C#
-var audio = await client.CreateSpeech(new Dictionary<string, object>
+byte[] audio = await client.CreateSpeech(new Dictionary<string, object>
 {
     ["model"] = "openai/gpt-4o-mini-tts",
     ["input"] = "Hello world",
@@ -75,16 +75,12 @@ audio = client.generate_speech(
 ```
 
 ```java Java
-String body = """
-{
-  "model": "openai/gpt-4o-mini-tts",
-  "input": "Hello world",
-  "voice": "alloy",
-  "format": "mp3"
-}
-""";
-
-byte[] audio = client.rawClient().requestBytes("POST", "/audio/speech", null, null, body);
+byte[] audio = client.createSpeech(java.util.Map.of(
+    "model", "openai/gpt-4o-mini-tts",
+    "input", "Hello world",
+    "voice", "alloy",
+    "format", "mp3"
+));
 java.nio.file.Files.write(java.nio.file.Path.of("hello.mp3"), audio);
 ```
 
@@ -97,10 +93,10 @@ java.nio.file.Files.write(java.nio.file.Path.of("hello.mp3"), audio);
 | TypeScript | `client.generateSpeech(request)` | `Blob` |
 | Python | `client.generate_speech(request)` 或 `client.audio.speech.create(request)` | `bytes` |
 | Go | `client.CreateSpeech(ctx, req)` | `interface{}`；写入文件前先检查具体类型 |
-| C# | `client.CreateSpeech(request)` | `object?`；写入文件前先检查具体类型 |
-| PHP | `$client->createSpeech($request)` | 音频；写入文件前先检查值的类型 |
+| C# | `await client.CreateSpeech(request)` | `byte[]` |
+| PHP | `$client->createSpeech($request)` | 二进制字符串 |
 | Ruby | `client.generate_speech(...)`，别名 `create_speech` | 音频；写入文件前先检查值的类 |
-| Java | 没有语音方法。`client.rawClient().requestBytes("POST", "/audio/speech", ...)` 提交 JSON 正文 | `byte[]` |
+| Java | `client.createSpeech(request)` | `byte[]` |
 
 Rust 没有语音方法，而且它的 `post()` 辅助方法会把响应解析为 JSON，因此无法返回音频。
 

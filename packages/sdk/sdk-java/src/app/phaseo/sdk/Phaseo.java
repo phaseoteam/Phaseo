@@ -498,12 +498,12 @@ public class Phaseo {
 		);
 	}
 
-	public JsonNode createSpeech(Object request) throws IOException, InterruptedException {
+	public byte[] createSpeech(Object request) throws IOException, InterruptedException {
 		return withLifecycleAndTelemetry(
 			"audio.speech",
 			request,
 			true,
-			() -> parse(Operations.createSpeech(rawClient, null, null, null, stringify(request)))
+			() -> Operations.createSpeech(rawClient, null, null, null, stringify(request))
 		);
 	}
 

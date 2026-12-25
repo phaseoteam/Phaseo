@@ -156,7 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | C# | `Dictionary<string, object>` | `Dictionary<string, object>?` |
 | PHP | 数组 | 数组 |
 | Ruby | Hash（关键字参数） | Hash |
-| Java | `Map` 或 Jackson `JsonNode`；JSON 字符串需先解析 | `JsonNode` |
+| Java | `Map` 或 Jackson `JsonNode`；JSON 字符串需先解析 | `JsonNode` (JSON), `byte[]` (`createSpeech`) |
 | Rust | `&serde_json::Value` | 带有 `status`、`body` 和 `request_id` 的 `PhaseoResponse` |
 
 缺少密钥时，创建客户端就会失败。Python 抛出 `ValueError`，Go 的 `NewFromEnv()` 返回错误，C# 和 PHP 抛出 `Missing API key. Pass apiKey or set PHASEO_API_KEY.`，Ruby 抛出 `ArgumentError: Missing API key. Pass api_key or set PHASEO_API_KEY.`，Rust 的 `Phaseo::from_env()` 返回 `PhaseoError`。
@@ -175,7 +175,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Anthropic Messages | `generateMessage`、`streamMessages` | `generate_message`、`stream_message` | `CreateAnthropicMessage` | `CreateAnthropicMessage` | `createAnthropicMessage` | `create_anthropic_message` | `createAnthropicMessage` | `post` |
 | [图片生成](./images-generations) | `generateImage`、`streamImage` | `generate_image` | `CreateImage` | `GenerateImage` | `generateImage` | `generate_image` | `createImage` | `post` |
 | [图片编辑](./images-edits) | `generateImageEdit`、`streamImageEdit` | `generate_image_edit` | `CreateImageEdit` | `CreateImageEdit` | `generateImageEdit` | `generate_image_edit` | `createImageEdit`（仅 JSON） | `post` |
-| [语音](./audio-speech) | `generateSpeech` | `generate_speech` | `CreateSpeech` | `CreateSpeech` | `createSpeech` | `generate_speech` | `rawClient().requestBytes` | — |
+| [语音](./audio-speech) | `generateSpeech` | `generate_speech` | `CreateSpeech` | `CreateSpeech` | `createSpeech` | `generate_speech` | `createSpeech` | — |
 | [转写](./audio-transcriptions) | `generateTranscription` | `generate_transcription` | `CreateTranscription` | `CreateTranscription` | `generateTranscription` | `generate_transcription` | —（用 `java.net.http` 发送 multipart） | — |
 | [翻译](./audio-translations) | `generateTranslation` | `generate_translation` | `CreateTranslation` | `CreateTranslation` | `generateTranslation` | `generate_translation` | —（用 `java.net.http` 发送 multipart） | — |
 | [实时语音](./audio-realtime) | `realtime.connect` | `realtime.connect`（在 `AsyncPhaseo` 上） | `realtime.Connect` | `Realtime.ConnectAsync` | `realtime()->connect` | `realtime.connect` | `realtime.connect` | `realtime().connect` |

@@ -47,7 +47,7 @@ fmt.Printf("%T\n", audio) // prüfe den konkreten Typ, bevor du ihn in eine Date
 ```
 
 ```csharp C#
-var audio = await client.CreateSpeech(new Dictionary<string, object>
+byte[] audio = await client.CreateSpeech(new Dictionary<string, object>
 {
     ["model"] = "openai/gpt-4o-mini-tts",
     ["input"] = "Hello world",
@@ -75,16 +75,12 @@ audio = client.generate_speech(
 ```
 
 ```java Java
-String body = """
-{
-  "model": "openai/gpt-4o-mini-tts",
-  "input": "Hello world",
-  "voice": "alloy",
-  "format": "mp3"
-}
-""";
-
-byte[] audio = client.rawClient().requestBytes("POST", "/audio/speech", null, null, body);
+byte[] audio = client.createSpeech(java.util.Map.of(
+    "model", "openai/gpt-4o-mini-tts",
+    "input", "Hello world",
+    "voice", "alloy",
+    "format", "mp3"
+));
 java.nio.file.Files.write(java.nio.file.Path.of("hello.mp3"), audio);
 ```
 
@@ -97,10 +93,10 @@ java.nio.file.Files.write(java.nio.file.Path.of("hello.mp3"), audio);
 | TypeScript | `client.generateSpeech(request)` | Ein `Blob` |
 | Python | `client.generate_speech(request)` oder `client.audio.speech.create(request)` | `bytes` |
 | Go | `client.CreateSpeech(ctx, req)` | `interface{}`; prüfe den konkreten Typ, bevor du ihn in eine Datei schreibst |
-| C# | `client.CreateSpeech(request)` | `object?`; prüfe den konkreten Typ, bevor du ihn in eine Datei schreibst |
-| PHP | `$client->createSpeech($request)` | Das Audio; prüfe den Typ des Werts, bevor du ihn in eine Datei schreibst |
+| C# | `await client.CreateSpeech(request)` | `byte[]` |
+| PHP | `$client->createSpeech($request)` | Binärstring |
 | Ruby | `client.generate_speech(...)`, Alias `create_speech` | Das Audio; prüfe die Klasse des Werts, bevor du ihn in eine Datei schreibst |
-| Java | Keine Speech-Methode. `client.rawClient().requestBytes("POST", "/audio/speech", ...)` sendet den JSON-Body | `byte[]` |
+| Java | `client.createSpeech(request)` | `byte[]` |
 
 Rust hat keine Speech-Methode, und sein Helfer `post()` parst Antworten als JSON, kann also kein Audio zurückgeben.
 

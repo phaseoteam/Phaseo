@@ -47,7 +47,7 @@ fmt.Printf("%T\n", audio) // تحقّق من النوع الفعلي قبل كت
 ```
 
 ```csharp C#
-var audio = await client.CreateSpeech(new Dictionary<string, object>
+byte[] audio = await client.CreateSpeech(new Dictionary<string, object>
 {
     ["model"] = "openai/gpt-4o-mini-tts",
     ["input"] = "Hello world",
@@ -75,16 +75,12 @@ audio = client.generate_speech(
 ```
 
 ```java Java
-String body = """
-{
-  "model": "openai/gpt-4o-mini-tts",
-  "input": "Hello world",
-  "voice": "alloy",
-  "format": "mp3"
-}
-""";
-
-byte[] audio = client.rawClient().requestBytes("POST", "/audio/speech", null, null, body);
+byte[] audio = client.createSpeech(java.util.Map.of(
+    "model", "openai/gpt-4o-mini-tts",
+    "input", "Hello world",
+    "voice", "alloy",
+    "format", "mp3"
+));
 java.nio.file.Files.write(java.nio.file.Path.of("hello.mp3"), audio);
 ```
 
@@ -97,10 +93,10 @@ java.nio.file.Files.write(java.nio.file.Path.of("hello.mp3"), audio);
 | TypeScript | `client.generateSpeech(request)` | كائن `Blob` |
 | Python | `client.generate_speech(request)` أو `client.audio.speech.create(request)` | `bytes` |
 | Go | `client.CreateSpeech(ctx, req)` | `interface{}`؛ تحقّق من النوع الفعلي قبل كتابته في ملف |
-| C# | `client.CreateSpeech(request)` | `object?`؛ تحقّق من النوع الفعلي قبل كتابته في ملف |
-| PHP | `$client->createSpeech($request)` | الصوت؛ تحقّق من نوع القيمة قبل كتابتها في ملف |
+| C# | `await client.CreateSpeech(request)` | `byte[]` |
+| PHP | `$client->createSpeech($request)` | سلسلة ثنائية |
 | Ruby | `client.generate_speech(...)`، والاسم البديل `create_speech` | الصوت؛ تحقّق من صنف القيمة قبل كتابتها في ملف |
-| Java | لا توجد دالة للكلام. ترسل `client.rawClient().requestBytes("POST", "/audio/speech", ...)` جسم JSON | `byte[]` |
+| Java | `client.createSpeech(request)` | `byte[]` |
 
 لا تتضمن Rust دالة للكلام، ودالتها المساعدة `post()` تحلّل الاستجابات بوصفها JSON، لذا لا يمكنها إعادة الصوت.
 
