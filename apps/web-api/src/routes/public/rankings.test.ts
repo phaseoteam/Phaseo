@@ -409,11 +409,21 @@ describe("ranking query validation", () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
-	it.each(["today", "24h", "week", "month", "year", "all"])("still accepts time_range=%s", async (range) => {
-		const fetchMock = vi.fn(async () => new Response("[]"));
-		vi.stubGlobal("fetch", fetchMock);
-		const response = await app.request(`https://phaseo.app/api/_web/rankings/timeseries?time_range=${range}&bucket_size=day`, {}, env);
-		expect(response.status).toBe(200);
-		expect(fetchMock).toHaveBeenCalled();
-	});
+	for (const range of ["today", "24h", "week", "4w", "month", "year", "all"]) {
+		it.each(["15m", "hour", "day", "week", "month"])(`validates ${range}/%s before querying`, async (bucket) => {
+			const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response("[]"));
+			vi.stubGlobal("fetch", fetchMock);
+			const response = await app.request(`https://phaseo.app/api/_web/rankings/timeseries?time_range=${range}&bucket_size=${bucket}&top_n=999`, {}, env);
+			const valid = range !== "all" && bucket !== "15m" &&
+				(bucket !== "hour" || ["today", "24h", "week"].includes(range));
+			expect(response.status).toBe(valid ? 200 : 400);
+			expect(fetchMock).toHaveBeenCalledTimes(valid ? 1 : 0);
+			if (valid) {
+				expect(String(fetchMock.mock.calls[0]?.[0])).toContain("get_public_usage_timeseries_json");
+				expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+					p_time_range: range, p_bucket_size: bucket, p_top_n: 100,
+				});
+			}
+		});
+	}
 });
