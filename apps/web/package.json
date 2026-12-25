@@ -150,7 +150,7 @@
 	"devDependencies": {
 		"@cloudflare/vite-plugin": "^1.65.0",
 		"@formatjs/icu-messageformat-parser": "3.5.21",
-		"@grafana/faro-cli": "0.13.3",
+		"@grafana/faro-cli": "0.14.1",
 		"@mdx-js/mdx": "3.1.1",
 		"@playwright/test": "^1.62.1",
 		"@shikijs/colorized-brackets": "^4.3.1",
