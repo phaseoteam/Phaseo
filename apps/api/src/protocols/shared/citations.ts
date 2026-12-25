@@ -161,7 +161,8 @@ export function offsetAnnotation(value: any, offset: number): any {
 	if (!offset || !value || typeof value !== "object") return value;
 	if (value.url_citation) return { ...value, url_citation: offsetAnnotation(value.url_citation, offset) };
 	const result = { ...value };
-	for (const key of ["start_index", "end_index", "index"]) {
+	// A file citation's index identifies the file, not a position in the text.
+	for (const key of ["start_index", "end_index"]) {
 		if (Number.isFinite(result[key])) result[key] += offset;
 	}
 	return result;
