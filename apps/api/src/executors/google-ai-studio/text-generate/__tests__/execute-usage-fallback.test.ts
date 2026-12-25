@@ -80,6 +80,30 @@ describe.each(["object", "array", "stream"])("Gemini prompt feedback (%s)", (mod
 	});
 });
 
+it.each(["object", "array"])("keeps Gemini part-local grounding in a buffered %s", async mode => {
+	const content = { parts: [{ text: "cat " }, { text: "dog" }] };
+	const groundingMetadata = {
+		groundingChunks: [{ web: { uri: "https://example.org/dog" } }],
+		groundingSupports: [{ segment: { partIndex: 1, startIndex: 0, endIndex: 3 }, groundingChunkIndices: [0] }],
+	};
+	const mock = installFetchMock([{
+		match: url => url.includes("/models/gemma-3-27b-it:"),
+		response: Response.json(mode === "array"
+			? [{ candidates: [{ index: 0, content }] }, { candidates: [{ index: 0, groundingMetadata }] }]
+			: { candidates: [{ index: 0, content, groundingMetadata }] }),
+	}]);
+	try {
+		const result = await executor(buildArgs());
+		if (result.kind !== "completed") throw new Error("Expected buffered output");
+		expect(result.ir?.choices[0].message.content).toMatchObject([
+			{ text: "cat " }, { text: "dog", annotations: [{ start_index: 0, end_index: 3 }] },
+		]);
+		expect(encodeOpenAIChatResponse(result.ir!).choices[0].message).toMatchObject({
+			content: "cat dog", annotations: [{ url_citation: { start_index: 4, end_index: 7 } }],
+		});
+	} finally { mock.restore(); }
+});
+
 describe("google-ai-studio execute usage fallback", () => {
 	it.each([false, true])("forwards native Gemini Priority and preserves its Standard downgrade (stream=%s)", async (stream) => {
 		const payload = {

@@ -51,6 +51,22 @@ function groundedStream(): ReadableStream<Uint8Array> {
 }
 
 describe("google-ai-studio grounding citations", () => {
+	it("rebases late grounding using the cited part within each candidate", async () => {
+		const chunks = [
+			{ candidates: ["cat ", "a "].map((text, index) => ({ index, content: { parts: [{ text }, { text: "dog" }] } })) },
+			{ candidates: [0, 1].map(index => ({ index, finishReason: "STOP", groundingMetadata: {
+				groundingChunks: [{ web: { uri: "https://example.org/dog" } }],
+				groundingSupports: [{ segment: { partIndex: 1, startIndex: 0, endIndex: 3 }, groundingChunkIndices: [0] }],
+			} })) },
+		];
+		const input = new Response(chunks.map(chunk => "data: " + JSON.stringify(chunk) + "\n\n").join("")).body!;
+		const output = await new Response(transformStream(input, args("openai.chat.completions"))).text();
+		const choices = frames(output).flatMap(frame => frame.choices ?? []).filter(choice => choice.delta?.annotations);
+		expect(choices.map(choice => choice.delta.annotations[0].url_citation)).toMatchObject([
+			{ start_index: 4, end_index: 7 }, { start_index: 2, end_index: 5 },
+		]);
+	});
+
 	it("streams grounding as Chat url_citation annotations", async () => {
 		const output = await new Response(transformStream(groundedStream(), args("openai.chat.completions"))).text();
 		const annotations = frames(output).flatMap((chunk) => chunk.choices ?? []).flatMap((choice: any) => choice.delta?.annotations ?? []);
