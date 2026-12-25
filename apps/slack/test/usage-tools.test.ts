@@ -133,6 +133,10 @@ describe("usage tool arguments", () => {
 		// Characters that could change the filter are dropped.
 		expect(modelSearchPattern("claude),id.eq.(x")).toBe("*claude*id.eq.*x*");
 		expect(modelSearchPattern("(*,)")).toBeNull();
+		expect(modelSearchPattern("._:/-")).toBeNull();
+		expect(modelSearchPattern("千问")).toBe("*千问*");
+		expect(modelSearchPattern("Qwen 千问,3")).toBe("*Qwen*千问*3*");
+		expect(modelSearchPattern("٣")).toBe("*٣*");
 		await expect(tool("find_models")({ query: "()" })).rejects.toThrow("query must contain letters or numbers");
 	});
 });
