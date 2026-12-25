@@ -4,10 +4,9 @@ const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pgli
 
 const read = async path => (await readFile(new URL(path, import.meta.url), 'utf8')).split('GRANT EXECUTE')[0].trim();
 const migration = await read('../migrations/20261224203806_ranking_performance_percentiles.sql');
-assert.equal(migration, [
-  await read('../schemas/public/functions/get_public_model_performance.sql'),
-  await read('../schemas/public/functions/get_public_model_rankings.sql'),
-].join('\n\n'));
+assert.ok(migration.endsWith(await read('../schemas/public/functions/get_public_model_rankings.sql')));
+const optimized = await read('../migrations/20261225172002_public_performance_routes.sql');
+assert.equal(optimized, await read('../schemas/public/functions/get_public_model_performance.sql'));
 
 const db = new PGlite();
 try {
@@ -78,6 +77,61 @@ try {
     assert.deepEqual(ids.filter(id => !id.startsWith('busy-')), ['fast', 'quick']);
     assert.equal(ids.length, limit + 1); // The busy runners-up overlap.
   }
+
+  // Compare the historical implementation with the replacement using real visibility rules.
+  await db.exec(`
+    truncate v2_request_facts, v2_model_provider_routes;
+    alter table v2_model_provider_routes
+      add model_slug text default 'sample', add access_scope text default 'public',
+      add phaseo_status text default 'enabled', add routing_enabled boolean default true,
+      add status text default 'active', add is_stealth boolean default false,
+      add provider_availability_status text default 'available',
+      add effective_from timestamptz, add effective_to timestamptz;
+    create table v2_models(model_slug text primary key, hidden boolean default false,
+      status text default 'active', released_at timestamptz);
+    insert into v2_models(model_slug) values ('sample'), ('hidden'), ('future'), ('Other'), ('unknown');
+    update v2_models set hidden = true where model_slug = 'hidden';
+    update v2_models set released_at = now() + interval '1 second' where model_slug = 'future';
+    insert into v2_model_provider_routes(provider_model_id,provider_slug,model_slug) values
+      ('a','one','sample'), ('b','one','sample'), ('c','two','sample'),
+      ('internal','one','sample'), ('stealth','one','sample'), ('expired','one','sample'),
+      ('fake','fake-provider','sample'), ('blank','','sample'), ('hidden','one','hidden'),
+      ('future','one','future'), ('other','one','Other'), ('unknown','one','unknown');
+    update v2_model_provider_routes set access_scope = 'internal' where provider_model_id = 'internal';
+    update v2_model_provider_routes set is_stealth = true where provider_model_id = 'stealth';
+    update v2_model_provider_routes set effective_to = now() where provider_model_id = 'expired';
+    insert into v2_request_facts
+      select 1, now()-interval '1 hour', model_slug, null, provider_model_id, 20, 4
+      from v2_model_provider_routes;
+    insert into v2_request_facts values
+      (2,now()-interval '24 hours','alias','sample','a',100,10),
+      (3,now()-interval '8760 hours','sample',null,'a',200,20),
+      (4,now()-interval '8760 hours 1 microsecond','sample',null,'a',300,30),
+      (5,now(),'sample',null,'a',1,1),
+      (6,now()-interval '1 hour','sample',null,'hidden',1,1),
+      (7,now()-interval '1 hour','sample',null,'a',1,1),
+      (8,now()-interval '1 hour','sample',null,null,1,1);
+    update v2_request_facts set public_reporting_allowed = false where request_event_id = 7;
+    drop view reporting_request_facts;
+    drop function public_reporting_route_is_visible(text,text);
+  `);
+  await db.exec(await read('../schemas/public/functions/public_reporting_route_is_visible.sql'));
+  await db.exec(await read('../schemas/public/views/reporting_request_facts.sql'));
+  await db.exec(migration.split('CREATE OR REPLACE FUNCTION public.get_public_model_rankings')[0]
+    .replace('get_public_model_performance', 'previous_performance'));
+  await db.exec(optimized);
+  await db.exec('set role anon');
+  const current = hours => rows(`select * from get_public_model_performance(${hours})`);
+  const previous = hours => rows(`select * from previous_performance(${hours})`);
+  for (const hours of [1, 24, 720, 8760]) {
+    assert.deepEqual(await current(hours), await previous(hours));
+  }
+  assert.deepEqual((await current(24)).map(r => [r.provider, r.requests]), [['one', 3], ['two', 1]]);
+  assert.deepEqual(await current(2147483647), await previous(8760));
+  assert.deepEqual(await current(0), await previous(1));
+  await db.exec('savepoint privacy');
+  await assert.rejects(rows('select * from v2_request_facts'), /permission denied/);
+  await db.exec('rollback to privacy');
 } finally {
   await db.close();
 }
