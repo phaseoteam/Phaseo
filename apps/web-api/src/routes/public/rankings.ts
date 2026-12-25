@@ -110,7 +110,22 @@ publicRankingsRouter.get("/rankings/market-share", async (c) => {
 
 publicRankingsRouter.get("/rankings/market-share-timeseries", async (c) => {
 	const dimension = c.req.query("dimension") === "provider" ? "provider" : "organization";
-	try { const { data, error } = await getDataClient(c.env).rpc("get_public_market_share_timeseries", { p_dimension: dimension, p_time_range: c.req.query("time_range") || "week", p_bucket_size: c.req.query("bucket_size") || "day", p_top_n: bounded(c.req.query("top_n"), 8, 100) }); if (error) throw error; return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE); }
+	const period = c.req.query("time_range") || "week";
+	const bucket = c.req.query("bucket_size") || "day";
+	if (period === "all") return c.json({ error: "invalid_ranking_period" }, 400);
+	if (bucket === "15m" || (bucket === "hour" && !["today", "24h", "week"].includes(period))) {
+		return c.json({ error: "invalid_ranking_bucket" }, 400);
+	}
+	try {
+		const { data, error } = await getDataClient(c.env).rpc("get_public_market_share_timeseries_json", {
+			p_dimension: dimension,
+			p_time_range: period,
+			p_bucket_size: bucket,
+			p_top_n: bounded(c.req.query("top_n"), 8, 100),
+		});
+		if (error) throw error;
+		return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE);
+	}
 	catch (error) { console.error("[web-api/rankings] market share series failed", error); return c.json({ error: "market_share_timeseries_unavailable" }, 503); }
 });
 
@@ -144,7 +159,21 @@ publicRankingsRouter.get("/rankings/modality-timeseries", async (c) => {
 	if (!["text_tokens", "image_inputs", "image_outputs", "audio_tokens", "audio_seconds", "speech_seconds", "transcription_seconds", "video_tokens", "video_seconds", "cached_tokens", "embedding_tokens", "rerank_quad_tokens", "decision_tokens"].includes(metric)) {
 		return c.json({ error: "invalid_ranking_metric" }, 400);
 	}
-	try { const { data, error } = await getDataClient(c.env).rpc("get_public_modality_usage_timeseries", { p_metric: metric, p_time_range: c.req.query("time_range") || "year", p_top_n: 20 }); if (error) throw error; return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE); }
+	const period = c.req.query("time_range") || "year";
+	const bucket = c.req.query("bucket_size") || "week";
+	if (period === "all" || period === "24h") return c.json({ error: "invalid_ranking_period" }, 400);
+	if (bucket !== "week") {
+		return c.json({ error: "invalid_ranking_bucket" }, 400);
+	}
+	try {
+		const { data, error } = await getDataClient(c.env).rpc("get_public_modality_usage_timeseries_json", {
+			p_metric: metric,
+			p_time_range: period,
+			p_top_n: 20,
+		});
+		if (error) throw error;
+		return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE);
+	}
 	catch (error) { console.error("[web-api/rankings] modality series failed", error); return c.json({ error: "modality_timeseries_unavailable" }, 503); }
 });
 
@@ -177,7 +206,21 @@ publicRankingsRouter.get("/rankings/image-inputs", async (c) => {
 });
 
 publicRankingsRouter.get("/rankings/unique-users", async (c) => {
-	try { const { data, error } = await getDataClient(c.env).rpc("get_public_unique_user_timeseries", { p_time_range: c.req.query("time_range") || "year", p_bucket_size: c.req.query("bucket_size") || "week", p_top_n: bounded(c.req.query("top_n"), 10, 100) }); if (error) throw error; return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE); }
+	const period = c.req.query("time_range") || "year";
+	const bucket = c.req.query("bucket_size") || "week";
+	if (period === "all" || period === "24h") return c.json({ error: "invalid_ranking_period" }, 400);
+	if (!["day", "week", "month"].includes(bucket)) {
+		return c.json({ error: "invalid_ranking_bucket" }, 400);
+	}
+	try {
+		const { data, error } = await getDataClient(c.env).rpc("get_public_unique_user_timeseries_json", {
+			p_time_range: period,
+			p_bucket_size: bucket,
+			p_top_n: bounded(c.req.query("top_n"), 10, 100),
+		});
+		if (error) throw error;
+		return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE);
+	}
 	catch (error) { console.error("[web-api/rankings] unique users failed", error); return c.json({ error: "unique_users_unavailable" }, 503); }
 });
 
