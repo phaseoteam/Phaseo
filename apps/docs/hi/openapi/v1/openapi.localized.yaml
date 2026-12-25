@@ -22180,9 +22180,15 @@ components:
               type: integer
               example: 14000000000
             thirty_day_usage:
+              description: वॉलेट के बैलेंस में चिह्न सहित शुद्ध बदलाव, नैनोडॉलर में। इसमें टॉप-अप और रिफ़ंड शामिल हैं।
               type: integer
               nullable: true
               example: -250000000
+            thirty_day_spend_nanos:
+              type: integer
+              nullable: true
+              description: पिछले 30 दिनों में काटे गए क्रेडिट, नैनो अमेरिकी डॉलर में। टॉप-अप और रिफ़ंड शामिल नहीं हैं। डेटा उपलब्ध न होने पर मान null है।
+              example: 250000000
             thirty_day_requests:
               type: integer
               example: 1250

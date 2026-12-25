@@ -200,7 +200,8 @@ bridge.oncalltool = async ({ name, arguments: args = {} }) => {
       credits: {
         availableNanos: 12_500_000_000,
         reservedNanos: 500_000_000,
-        thirtyDayUsageNanos: 3_750_000_000,
+        thirtyDayUsageNanos: -3_750_000_000,
+        thirtyDaySpendNanos: 3_750_000_000,
         thirtyDayRequests: 42,
       },
     });
@@ -364,6 +365,7 @@ const cardResults: Record<string, Record<string, unknown>> = {
       reservedNanos: 0,
       availableNanos: 5_000_000_000,
       thirtyDayUsageNanos: 0,
+      thirtyDaySpendNanos: 0,
       thirtyDayRequests: 7,
     },
   },

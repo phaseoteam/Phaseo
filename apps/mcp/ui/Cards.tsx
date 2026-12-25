@@ -156,8 +156,8 @@ export function CreditsCard({ credits }: { credits: Credits }) {
   const lines: Array<[string, string]> = [
     ["Requests, last 30 days", new Intl.NumberFormat("en-US").format(credits.thirtyDayRequests)],
   ];
-  if (credits.thirtyDayUsageNanos !== null)
-    lines.push(["Spend, last 30 days", money(credits.thirtyDayUsageNanos / 1e9)]);
+  if (credits.thirtyDaySpendNanos != null)
+    lines.push(["Spend, last 30 days", money(credits.thirtyDaySpendNanos / 1e9)]);
   if (credits.reservedNanos > 0)
     lines.push(["Reserved for running requests", money(credits.reservedNanos / 1e9)]);
   return (
