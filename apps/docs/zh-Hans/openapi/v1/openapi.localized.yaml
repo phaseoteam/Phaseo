@@ -2067,6 +2067,77 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EndpointModelsResponse'
+  /3d:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: createThreeD
+      summary: 生成 3D 资产
+      description: 提交提示词或参考图。轮询任务直至完成，再请求下载链接。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreeDGenerationRequest'
+      responses:
+        '202':
+          description: 已接受生成请求
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDJob'
+  /3d/{job_id}:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getThreeDJob
+      summary: 查询 3D 任务
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 当前任务状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDJob'
+        '404':
+          description: 此工作区无法访问该任务
+      description: 每隔 5 至 10 秒查询一次，直到状态为 completed、failed 或 expired。
+  /3d/{job_id}/content:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getThreeDContent
+      summary: 获取带签名的 GLB 下载链接
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 链接短期有效。下载时请勿发送 Phaseo 密钥。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDContent'
+        '404':
+          description: 此工作区无法访问该任务
+        '409':
+          description: 资产尚未就绪
+        '410':
+          description: 资产已过期
+      description: 链接短期有效。下载时请勿发送 Phaseo 密钥。
   /videos:
     get:
       x-beta: true
@@ -16772,6 +16843,91 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Image'
+    ThreeDView:
+      type: object
+      required:
+        - role
+        - url
+      properties:
+        role:
+          type: string
+          enum:
+            - back_view
+            - left_view
+            - right_view
+        url:
+          type: string
+          description: 公开 HTTPS 地址或 PNG、JPEG 的 base64 数据 URL。
+    ThreeDGenerationRequest:
+      type: object
+      description: prompt 和 image_url 必须二选一。添加其他视角时必须提供 image_url。
+      required:
+        - model
+      properties:
+        model:
+          type: string
+          example: tencent/hy-3d-3.6
+        prompt:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        image_url:
+          type: string
+          description: 公开 HTTPS 地址或 PNG、JPEG 的 base64 数据 URL。 每张图片最多 4 MiB。
+        images:
+          type: array
+          minItems: 1
+          maxItems: 3
+          description: 每个视角最多使用一次。
+          items:
+            $ref: '#/components/schemas/ThreeDView'
+        face_count:
+          type: integer
+          minimum: 3000
+          maximum: 1500000
+        enable_pbr:
+          type: boolean
+        output_format:
+          type: string
+          enum:
+            - glb
+    ThreeDJob:
+      type: object
+      required:
+        - id
+        - model
+        - status
+      properties:
+        id:
+          type: string
+        model:
+          type: string
+        status:
+          type: string
+          enum:
+            - queued
+            - in_progress
+            - completed
+            - failed
+            - expired
+        expires_at:
+          type: string
+          description: 资产到期时间（UTC，如已知）。
+        error:
+          type: string
+    ThreeDContent:
+      type: object
+      required:
+        - url
+        - format
+      properties:
+        url:
+          type: string
+          description: 链接短期有效。下载时请勿发送 Phaseo 密钥。
+        format:
+          type: string
+          enum:
+            - glb
     VideoGenerationRequest:
       type: object
       required:

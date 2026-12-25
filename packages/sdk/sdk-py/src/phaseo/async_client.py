@@ -246,8 +246,8 @@ class AsyncJobs(AsyncResource):
     create_and_wait = generate_and_wait
 
     async def cancel(self, job_id: str) -> APIResponse:
-        if self.kind == "music":
-            raise NotImplementedError("Remote cancellation is not supported for music")
+        if self.kind in ("music", "3d"):
+            raise NotImplementedError(f"Remote cancellation is not supported for {self.kind}")
         return await self.client.request("POST", f"{self.path}/{quote(job_id, safe='')}/cancel")
 
     async def stream_content(self, job_id: str) -> AsyncIterator[bytes]:
@@ -279,6 +279,11 @@ class AsyncJobs(AsyncResource):
                     raise ValueError("Batch result line exceeds size limit")
         if pending.strip():
             yield _batch_line(pending)
+
+
+class AsyncThreeD(AsyncJobs):
+    async def content(self, job_id: str) -> APIResponse:
+        return await self.client.request("GET", f"{self.path}/{quote(job_id, safe='')}/content")
 
 
 class AsyncListableJobs(AsyncJobs):
@@ -337,6 +342,7 @@ class AsyncPhaseo:
         self.extractions = AsyncExtractions(self)
         self.models = AsyncModels(self, "/models")
         self.files = AsyncFiles(self, "/batches/files")
+        self.three_d = AsyncThreeD(self, "/3d", "3d")
         self.music = AsyncJobs(self, "/music/generate", "music")
         self.videos = AsyncListableJobs(self, "/videos", "video")
         self.batches = AsyncListableJobs(self, "/batches", "batch")

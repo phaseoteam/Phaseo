@@ -7,7 +7,7 @@ from threading import Event
 from typing import Any, Callable, Literal
 from typing_extensions import TypedDict, Unpack
 
-JobKind = Literal["music", "video", "batch"]
+JobKind = Literal["3d", "music", "video", "batch"]
 JobResponse = dict[str, Any]
 
 

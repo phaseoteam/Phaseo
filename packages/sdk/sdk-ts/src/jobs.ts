@@ -1,7 +1,7 @@
-import type { BatchResponse, MusicGenerateResponse, VideoStatusResponse } from "./index.js";
+import type { BatchResponse, ThreeDJob, MusicGenerateResponse, VideoStatusResponse } from "./index.js";
 
-export type JobKind = "music" | "video" | "batch";
-type JobResponses = { music: MusicGenerateResponse; video: VideoStatusResponse; batch: BatchResponse };
+export type JobKind = "3d" | "music" | "video" | "batch";
+type JobResponses = { "3d": ThreeDJob; music: MusicGenerateResponse; video: VideoStatusResponse; batch: BatchResponse };
 export type JobSnapshot = { id?: string; status?: string; lifecycle_status?: string };
 export type JobWaitOptions<T> = {
   intervalMs?: number;

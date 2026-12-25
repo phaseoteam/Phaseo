@@ -177,6 +177,12 @@ describe("fail-closed rollout status normalization", () => {
 });
 
 describe("supportsEndpointViaModalities", () => {
+	it.each(["text", "image"])("requires a 3D output for %s to 3D", input => {
+		const args = { endpoint: "3d.generate", inputModalities: new Set([input]) };
+		expect(supportsEndpointViaModalities({ ...args, outputModalities: new Set(["3d"]) })).toBe(true);
+		expect(supportsEndpointViaModalities({ ...args, outputModalities: new Set(["image"]) })).toBe(false);
+	});
+
 	it("treats audio subtypes as audio output for audio.speech", () => {
 		expect(
 			supportsEndpointViaModalities({

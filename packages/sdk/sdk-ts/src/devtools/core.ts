@@ -13,6 +13,7 @@ export type EndpointType =
   | "video.list"
   | "video.retrieve"
   | "video.cancel"
+  | "3d.generate"
   | "music.generations"
   | "music.retrieve"
   | "embeddings"

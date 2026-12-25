@@ -2067,6 +2067,77 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EndpointModelsResponse'
+  /3d:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: createThreeD
+      summary: Générer un objet 3D
+      description: Envoyez une consigne ou une image de référence. Suivez la tâche puis demandez le lien de téléchargement.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreeDGenerationRequest'
+      responses:
+        '202':
+          description: Génération acceptée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDJob'
+  /3d/{job_id}:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getThreeDJob
+      summary: Consulter une tâche 3D
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: État actuel de la tâche
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDJob'
+        '404':
+          description: Tâche indisponible dans cet espace de travail
+      description: Interrogez toutes les 5 à 10 secondes jusqu’à completed, failed ou expired.
+  /3d/{job_id}/content:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getThreeDContent
+      summary: Obtenir un lien signé de téléchargement GLB
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lien temporaire. Téléchargez sans envoyer votre clé Phaseo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDContent'
+        '404':
+          description: Tâche indisponible dans cet espace de travail
+        '409':
+          description: Objet en préparation
+        '410':
+          description: Objet expiré
+      description: Lien temporaire. Téléchargez sans envoyer votre clé Phaseo.
   /videos:
     get:
       x-beta: true
@@ -16772,6 +16843,91 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Image'
+    ThreeDView:
+      type: object
+      required:
+        - role
+        - url
+      properties:
+        role:
+          type: string
+          enum:
+            - back_view
+            - left_view
+            - right_view
+        url:
+          type: string
+          description: URL HTTPS publique ou URL de données PNG ou JPEG en base64.
+    ThreeDGenerationRequest:
+      type: object
+      description: Utilisez soit prompt soit image_url. Les vues supplémentaires exigent image_url.
+      required:
+        - model
+      properties:
+        model:
+          type: string
+          example: tencent/hy-3d-3.6
+        prompt:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        image_url:
+          type: string
+          description: URL HTTPS publique ou URL de données PNG ou JPEG en base64. 4 Mio par image maximum.
+        images:
+          type: array
+          minItems: 1
+          maxItems: 3
+          description: Chaque vue est utilisable une seule fois.
+          items:
+            $ref: '#/components/schemas/ThreeDView'
+        face_count:
+          type: integer
+          minimum: 3000
+          maximum: 1500000
+        enable_pbr:
+          type: boolean
+        output_format:
+          type: string
+          enum:
+            - glb
+    ThreeDJob:
+      type: object
+      required:
+        - id
+        - model
+        - status
+      properties:
+        id:
+          type: string
+        model:
+          type: string
+        status:
+          type: string
+          enum:
+            - queued
+            - in_progress
+            - completed
+            - failed
+            - expired
+        expires_at:
+          type: string
+          description: Expiration en UTC, si connue.
+        error:
+          type: string
+    ThreeDContent:
+      type: object
+      required:
+        - url
+        - format
+      properties:
+        url:
+          type: string
+          description: Lien temporaire. Téléchargez sans envoyer votre clé Phaseo.
+        format:
+          type: string
+          enum:
+            - glb
     VideoGenerationRequest:
       type: object
       required:

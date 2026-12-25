@@ -23,6 +23,7 @@ import { executor as azureDecisions } from "./azure/decisions";
 import { executor as googleAiStudioText } from "./google-ai-studio/text-generate";
 import { executor as googleAiStudioDecisions } from "./google-ai-studio/decisions";
 import { executor as googleAudioSpeech } from "./google/audio-speech";
+import { executor as openrouterThreeD } from "./openrouter/three-d";
 import { executor as googleMusic } from "./google/music-generate";
 import { executor as xAiText } from "./x-ai/text-generate";
 import { executor as deepseekText } from "./deepseek/text-generate";
@@ -219,6 +220,7 @@ type Capability =
 	| "video.edit"
 	| "ocr"
 	| "parse"
+	| "3d.generate"
 	| "music.generate";
 type ProviderCapabilityMap = Partial<Record<Capability, ProviderExecutor>>;
 
@@ -458,7 +460,7 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 		"image.generate": cloudflareImage,
 		"audio.transcription": cloudflareAudioTranscription,
 	},
-	openrouter: { "text.generate": openrouterText },
+	openrouter: { "text.generate": openrouterText, "3d.generate": openrouterThreeD },
 	typesafe: {
 		"decisions.make": typesafeDecisions,
 	},

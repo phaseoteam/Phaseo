@@ -1,0 +1,13 @@
+---
+title: "查询 3D 任务"
+sidebarTitle: "查询 3D 任务"
+description: "每隔 5 至 10 秒查询一次，直到状态为 completed、failed 或 expired。"
+openapi: "/zh-Hans/openapi/v1/openapi.localized.yaml GET /3d/{job_id}"
+---
+
+queued → in_progress → completed | failed | expired
+
+```bash
+curl "https://api.phaseo.app/v1/3d/$JOB_ID" \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```

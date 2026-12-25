@@ -1,0 +1,14 @@
+---
+title: "Obtenir un lien signé de téléchargement GLB"
+sidebarTitle: "Obtenir un lien signé de téléchargement GLB"
+description: "Lien temporaire. Téléchargez sans envoyer votre clé Phaseo."
+openapi: "/fr/openapi/v1/openapi.localized.yaml GET /3d/{job_id}/content"
+---
+
+409 → Objet en préparation. 410 → Objet expiré.
+
+```bash
+url=$(curl -fsS "https://api.phaseo.app/v1/3d/$JOB_ID/content" \
+  -H "Authorization: Bearer $PHASEO_API_KEY" | jq -er '.url')
+curl -f "$url" -o asset.glb
+```

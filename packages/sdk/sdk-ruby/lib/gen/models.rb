@@ -5778,6 +5778,42 @@ module Phaseo
     #   @return [String]
     TextModerationInput = Struct.new(:text, :type, keyword_init: true)
     TextToolChoice = Object
+    # @!attribute [rw] format
+    #   @return [String]
+    # @!attribute [rw] url
+    #   @return [String]
+    ThreeDContent = Struct.new(:format, :url, keyword_init: true)
+    # @!attribute [rw] enable_pbr
+    #   @return [Boolean, nil]
+    # @!attribute [rw] face_count
+    #   @return [Integer, nil]
+    # @!attribute [rw] image_url
+    #   @return [String, nil]
+    # @!attribute [rw] images
+    #   @return [Array<Hash{String => Object}>, nil]
+    # @!attribute [rw] model
+    #   @return [String]
+    # @!attribute [rw] output_format
+    #   @return [String, nil]
+    # @!attribute [rw] prompt
+    #   @return [String, nil]
+    ThreeDGenerationRequest = Struct.new(:enable_pbr, :face_count, :image_url, :images, :model, :output_format, :prompt, keyword_init: true)
+    # @!attribute [rw] error
+    #   @return [String, nil]
+    # @!attribute [rw] expires_at
+    #   @return [String, nil]
+    # @!attribute [rw] id
+    #   @return [String]
+    # @!attribute [rw] model
+    #   @return [String]
+    # @!attribute [rw] status
+    #   @return [String]
+    ThreeDJob = Struct.new(:error, :expires_at, :id, :model, :status, keyword_init: true)
+    # @!attribute [rw] role
+    #   @return [String]
+    # @!attribute [rw] url
+    #   @return [String]
+    ThreeDView = Struct.new(:role, :url, keyword_init: true)
     # @!attribute [rw] function
     #   @return [Hash{String => Object}]
     # @!attribute [rw] id

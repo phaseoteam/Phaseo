@@ -1,0 +1,14 @@
+---
+title: "الحصول على رابط موقّع لتنزيل GLB"
+sidebarTitle: "الحصول على رابط موقّع لتنزيل GLB"
+description: "رابط قصير الصلاحية. نزّل الملف دون إرسال مفتاح Phaseo."
+openapi: "/ar/openapi/v1/openapi.localized.yaml GET /3d/{job_id}/content"
+---
+
+409 → المجسم غير جاهز بعد. 410 → انتهت صلاحية المجسم.
+
+```bash
+url=$(curl -fsS "https://api.phaseo.app/v1/3d/$JOB_ID/content" \
+  -H "Authorization: Bearer $PHASEO_API_KEY" | jq -er '.url')
+curl -f "$url" -o asset.glb
+```

@@ -1,0 +1,14 @@
+---
+title: "Get a 3D job"
+sidebarTitle: "Get a 3D job"
+description: "Poll every 5–10 seconds until completed, failed or expired."
+"og:image": "https://phaseo.app/og/dynamic?title=Get%20a%203D%20job&description=Poll%20every%205%E2%80%9310%20seconds%20until%20completed%2C%20failed%20or%20expired.&pathname=/docs/v1/api-reference/endpoint/three-d-status"
+openapi: "/openapi/v1/openapi.yaml GET /3d/{job_id}"
+---
+
+queued → in_progress → completed | failed | expired
+
+```bash
+curl "https://api.phaseo.app/v1/3d/$JOB_ID" \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```

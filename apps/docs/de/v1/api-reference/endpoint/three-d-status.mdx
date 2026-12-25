@@ -1,0 +1,13 @@
+---
+title: "3D-Auftrag abrufen"
+sidebarTitle: "3D-Auftrag abrufen"
+description: "Frage alle 5–10 Sekunden ab, bis completed, failed oder expired erreicht ist."
+openapi: "/de/openapi/v1/openapi.localized.yaml GET /3d/{job_id}"
+---
+
+queued → in_progress → completed | failed | expired
+
+```bash
+curl "https://api.phaseo.app/v1/3d/$JOB_ID" \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```

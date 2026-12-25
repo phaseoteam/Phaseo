@@ -2,7 +2,7 @@
   "version": 1,
   "locales": {
     "ar": {
-      "@openapi": "a616736000b8f21781226b7535d30b042a1a72d97d0bbdda54af848b4926762d",
+      "@openapi": "680cdb2641ef8b8ab9417dda827f3221feab5b7b30bacfb046a3a2f0855a3ae4",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -213,6 +213,9 @@
       "api-reference/endpoint/successor-replacements-list.mdx": "88213a743f42ea8046c940ca5fa536d62041dc7c77781a5556defa89b74e6cdd",
       "api-reference/endpoint/successor-replacements-remove.mdx": "edcfab0f6ccce0524bf7b07d6b375fbb8fbd0c7d8a60262263f2aa943f43c73f",
       "api-reference/endpoint/successor-replacements-save.mdx": "5c4f303f6995c2df6c9452ae26a70aba3a596ce28f3daad855aea3ade14c4945",
+      "api-reference/endpoint/three-d-content.mdx": "f371e3ea7ecc071539d03905732b3e066cd0de6af86096e38ac5db05be0cc4e3",
+      "api-reference/endpoint/three-d-generate.mdx": "7bcdd9106aa398a17b371b9670cfff867591b2a56e08ec59013c7c49300dfa1f",
+      "api-reference/endpoint/three-d-status.mdx": "bb0bf1fa328ac5ddadededa00bed0e9cccbd869226f1c9c0c7664e498b068c67",
       "api-reference/endpoint/trusted-workloads-create.mdx": "04c4796745ca6015a77d007741927192e04de6d40a7b78870e16afab231a3211",
       "api-reference/endpoint/trusted-workloads-delete.mdx": "74ba5c0f2ba37f6821a78bdd7390a8352a8d6c8dd5f282d041bdaa597d865670",
       "api-reference/endpoint/trusted-workloads-get.mdx": "897c6c056d9de18c5db06ba1547c672e7825661b6fd299d9762cf09876b6aadc",
@@ -507,7 +510,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "de": {
-      "@openapi": "a616736000b8f21781226b7535d30b042a1a72d97d0bbdda54af848b4926762d",
+      "@openapi": "680cdb2641ef8b8ab9417dda827f3221feab5b7b30bacfb046a3a2f0855a3ae4",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -718,6 +721,9 @@
       "api-reference/endpoint/successor-replacements-list.mdx": "88213a743f42ea8046c940ca5fa536d62041dc7c77781a5556defa89b74e6cdd",
       "api-reference/endpoint/successor-replacements-remove.mdx": "edcfab0f6ccce0524bf7b07d6b375fbb8fbd0c7d8a60262263f2aa943f43c73f",
       "api-reference/endpoint/successor-replacements-save.mdx": "5c4f303f6995c2df6c9452ae26a70aba3a596ce28f3daad855aea3ade14c4945",
+      "api-reference/endpoint/three-d-content.mdx": "f371e3ea7ecc071539d03905732b3e066cd0de6af86096e38ac5db05be0cc4e3",
+      "api-reference/endpoint/three-d-generate.mdx": "7bcdd9106aa398a17b371b9670cfff867591b2a56e08ec59013c7c49300dfa1f",
+      "api-reference/endpoint/three-d-status.mdx": "bb0bf1fa328ac5ddadededa00bed0e9cccbd869226f1c9c0c7664e498b068c67",
       "api-reference/endpoint/trusted-workloads-create.mdx": "04c4796745ca6015a77d007741927192e04de6d40a7b78870e16afab231a3211",
       "api-reference/endpoint/trusted-workloads-delete.mdx": "74ba5c0f2ba37f6821a78bdd7390a8352a8d6c8dd5f282d041bdaa597d865670",
       "api-reference/endpoint/trusted-workloads-get.mdx": "897c6c056d9de18c5db06ba1547c672e7825661b6fd299d9762cf09876b6aadc",
@@ -1012,7 +1018,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "es": {
-      "@openapi": "a616736000b8f21781226b7535d30b042a1a72d97d0bbdda54af848b4926762d",
+      "@openapi": "680cdb2641ef8b8ab9417dda827f3221feab5b7b30bacfb046a3a2f0855a3ae4",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -1223,6 +1229,9 @@
       "api-reference/endpoint/successor-replacements-list.mdx": "88213a743f42ea8046c940ca5fa536d62041dc7c77781a5556defa89b74e6cdd",
       "api-reference/endpoint/successor-replacements-remove.mdx": "edcfab0f6ccce0524bf7b07d6b375fbb8fbd0c7d8a60262263f2aa943f43c73f",
       "api-reference/endpoint/successor-replacements-save.mdx": "5c4f303f6995c2df6c9452ae26a70aba3a596ce28f3daad855aea3ade14c4945",
+      "api-reference/endpoint/three-d-content.mdx": "f371e3ea7ecc071539d03905732b3e066cd0de6af86096e38ac5db05be0cc4e3",
+      "api-reference/endpoint/three-d-generate.mdx": "7bcdd9106aa398a17b371b9670cfff867591b2a56e08ec59013c7c49300dfa1f",
+      "api-reference/endpoint/three-d-status.mdx": "bb0bf1fa328ac5ddadededa00bed0e9cccbd869226f1c9c0c7664e498b068c67",
       "api-reference/endpoint/trusted-workloads-create.mdx": "04c4796745ca6015a77d007741927192e04de6d40a7b78870e16afab231a3211",
       "api-reference/endpoint/trusted-workloads-delete.mdx": "74ba5c0f2ba37f6821a78bdd7390a8352a8d6c8dd5f282d041bdaa597d865670",
       "api-reference/endpoint/trusted-workloads-get.mdx": "897c6c056d9de18c5db06ba1547c672e7825661b6fd299d9762cf09876b6aadc",
@@ -1517,7 +1526,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "fr": {
-      "@openapi": "a616736000b8f21781226b7535d30b042a1a72d97d0bbdda54af848b4926762d",
+      "@openapi": "680cdb2641ef8b8ab9417dda827f3221feab5b7b30bacfb046a3a2f0855a3ae4",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -1728,6 +1737,9 @@
       "api-reference/endpoint/successor-replacements-list.mdx": "88213a743f42ea8046c940ca5fa536d62041dc7c77781a5556defa89b74e6cdd",
       "api-reference/endpoint/successor-replacements-remove.mdx": "edcfab0f6ccce0524bf7b07d6b375fbb8fbd0c7d8a60262263f2aa943f43c73f",
       "api-reference/endpoint/successor-replacements-save.mdx": "5c4f303f6995c2df6c9452ae26a70aba3a596ce28f3daad855aea3ade14c4945",
+      "api-reference/endpoint/three-d-content.mdx": "f371e3ea7ecc071539d03905732b3e066cd0de6af86096e38ac5db05be0cc4e3",
+      "api-reference/endpoint/three-d-generate.mdx": "7bcdd9106aa398a17b371b9670cfff867591b2a56e08ec59013c7c49300dfa1f",
+      "api-reference/endpoint/three-d-status.mdx": "bb0bf1fa328ac5ddadededa00bed0e9cccbd869226f1c9c0c7664e498b068c67",
       "api-reference/endpoint/trusted-workloads-create.mdx": "04c4796745ca6015a77d007741927192e04de6d40a7b78870e16afab231a3211",
       "api-reference/endpoint/trusted-workloads-delete.mdx": "74ba5c0f2ba37f6821a78bdd7390a8352a8d6c8dd5f282d041bdaa597d865670",
       "api-reference/endpoint/trusted-workloads-get.mdx": "897c6c056d9de18c5db06ba1547c672e7825661b6fd299d9762cf09876b6aadc",
@@ -2022,7 +2034,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "hi": {
-      "@openapi": "a616736000b8f21781226b7535d30b042a1a72d97d0bbdda54af848b4926762d",
+      "@openapi": "680cdb2641ef8b8ab9417dda827f3221feab5b7b30bacfb046a3a2f0855a3ae4",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -2233,6 +2245,9 @@
       "api-reference/endpoint/successor-replacements-list.mdx": "88213a743f42ea8046c940ca5fa536d62041dc7c77781a5556defa89b74e6cdd",
       "api-reference/endpoint/successor-replacements-remove.mdx": "edcfab0f6ccce0524bf7b07d6b375fbb8fbd0c7d8a60262263f2aa943f43c73f",
       "api-reference/endpoint/successor-replacements-save.mdx": "5c4f303f6995c2df6c9452ae26a70aba3a596ce28f3daad855aea3ade14c4945",
+      "api-reference/endpoint/three-d-content.mdx": "f371e3ea7ecc071539d03905732b3e066cd0de6af86096e38ac5db05be0cc4e3",
+      "api-reference/endpoint/three-d-generate.mdx": "7bcdd9106aa398a17b371b9670cfff867591b2a56e08ec59013c7c49300dfa1f",
+      "api-reference/endpoint/three-d-status.mdx": "bb0bf1fa328ac5ddadededa00bed0e9cccbd869226f1c9c0c7664e498b068c67",
       "api-reference/endpoint/trusted-workloads-create.mdx": "04c4796745ca6015a77d007741927192e04de6d40a7b78870e16afab231a3211",
       "api-reference/endpoint/trusted-workloads-delete.mdx": "74ba5c0f2ba37f6821a78bdd7390a8352a8d6c8dd5f282d041bdaa597d865670",
       "api-reference/endpoint/trusted-workloads-get.mdx": "897c6c056d9de18c5db06ba1547c672e7825661b6fd299d9762cf09876b6aadc",
@@ -2527,7 +2542,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "ja": {
-      "@openapi": "a616736000b8f21781226b7535d30b042a1a72d97d0bbdda54af848b4926762d",
+      "@openapi": "680cdb2641ef8b8ab9417dda827f3221feab5b7b30bacfb046a3a2f0855a3ae4",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -2738,6 +2753,9 @@
       "api-reference/endpoint/successor-replacements-list.mdx": "88213a743f42ea8046c940ca5fa536d62041dc7c77781a5556defa89b74e6cdd",
       "api-reference/endpoint/successor-replacements-remove.mdx": "edcfab0f6ccce0524bf7b07d6b375fbb8fbd0c7d8a60262263f2aa943f43c73f",
       "api-reference/endpoint/successor-replacements-save.mdx": "5c4f303f6995c2df6c9452ae26a70aba3a596ce28f3daad855aea3ade14c4945",
+      "api-reference/endpoint/three-d-content.mdx": "f371e3ea7ecc071539d03905732b3e066cd0de6af86096e38ac5db05be0cc4e3",
+      "api-reference/endpoint/three-d-generate.mdx": "7bcdd9106aa398a17b371b9670cfff867591b2a56e08ec59013c7c49300dfa1f",
+      "api-reference/endpoint/three-d-status.mdx": "bb0bf1fa328ac5ddadededa00bed0e9cccbd869226f1c9c0c7664e498b068c67",
       "api-reference/endpoint/trusted-workloads-create.mdx": "04c4796745ca6015a77d007741927192e04de6d40a7b78870e16afab231a3211",
       "api-reference/endpoint/trusted-workloads-delete.mdx": "74ba5c0f2ba37f6821a78bdd7390a8352a8d6c8dd5f282d041bdaa597d865670",
       "api-reference/endpoint/trusted-workloads-get.mdx": "897c6c056d9de18c5db06ba1547c672e7825661b6fd299d9762cf09876b6aadc",
@@ -3032,7 +3050,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "pt-BR": {
-      "@openapi": "a616736000b8f21781226b7535d30b042a1a72d97d0bbdda54af848b4926762d",
+      "@openapi": "680cdb2641ef8b8ab9417dda827f3221feab5b7b30bacfb046a3a2f0855a3ae4",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -3243,6 +3261,9 @@
       "api-reference/endpoint/successor-replacements-list.mdx": "88213a743f42ea8046c940ca5fa536d62041dc7c77781a5556defa89b74e6cdd",
       "api-reference/endpoint/successor-replacements-remove.mdx": "edcfab0f6ccce0524bf7b07d6b375fbb8fbd0c7d8a60262263f2aa943f43c73f",
       "api-reference/endpoint/successor-replacements-save.mdx": "5c4f303f6995c2df6c9452ae26a70aba3a596ce28f3daad855aea3ade14c4945",
+      "api-reference/endpoint/three-d-content.mdx": "f371e3ea7ecc071539d03905732b3e066cd0de6af86096e38ac5db05be0cc4e3",
+      "api-reference/endpoint/three-d-generate.mdx": "7bcdd9106aa398a17b371b9670cfff867591b2a56e08ec59013c7c49300dfa1f",
+      "api-reference/endpoint/three-d-status.mdx": "bb0bf1fa328ac5ddadededa00bed0e9cccbd869226f1c9c0c7664e498b068c67",
       "api-reference/endpoint/trusted-workloads-create.mdx": "04c4796745ca6015a77d007741927192e04de6d40a7b78870e16afab231a3211",
       "api-reference/endpoint/trusted-workloads-delete.mdx": "74ba5c0f2ba37f6821a78bdd7390a8352a8d6c8dd5f282d041bdaa597d865670",
       "api-reference/endpoint/trusted-workloads-get.mdx": "897c6c056d9de18c5db06ba1547c672e7825661b6fd299d9762cf09876b6aadc",
@@ -3537,7 +3558,7 @@
       "sdk-reference/sdk/tool-calling/index.mdx": "dd949690d4787afcf7d062b98d57bd96e0f020fb873f47cd66b84b16e19a6f9f"
     },
     "zh-Hans": {
-      "@openapi": "a616736000b8f21781226b7535d30b042a1a72d97d0bbdda54af848b4926762d",
+      "@openapi": "680cdb2641ef8b8ab9417dda827f3221feab5b7b30bacfb046a3a2f0855a3ae4",
       "api-reference/authentication.mdx": "829b24a10ffef966d795c4703007154ccd02dfe0592807ea21bf30eb3f5e4a22",
       "api-reference/endpoint/activity.mdx": "0f86bb44664d65fd2e4d9226374a86cb3d8db896330214f4579bb0e1f197ddeb",
       "api-reference/endpoint/analytics-export.mdx": "555606ddf7c893ff04e753c4c0bc08ad736b7e2a20bdaec96f7e758e0312c9c9",
@@ -3748,6 +3769,9 @@
       "api-reference/endpoint/successor-replacements-list.mdx": "88213a743f42ea8046c940ca5fa536d62041dc7c77781a5556defa89b74e6cdd",
       "api-reference/endpoint/successor-replacements-remove.mdx": "edcfab0f6ccce0524bf7b07d6b375fbb8fbd0c7d8a60262263f2aa943f43c73f",
       "api-reference/endpoint/successor-replacements-save.mdx": "5c4f303f6995c2df6c9452ae26a70aba3a596ce28f3daad855aea3ade14c4945",
+      "api-reference/endpoint/three-d-content.mdx": "f371e3ea7ecc071539d03905732b3e066cd0de6af86096e38ac5db05be0cc4e3",
+      "api-reference/endpoint/three-d-generate.mdx": "7bcdd9106aa398a17b371b9670cfff867591b2a56e08ec59013c7c49300dfa1f",
+      "api-reference/endpoint/three-d-status.mdx": "bb0bf1fa328ac5ddadededa00bed0e9cccbd869226f1c9c0c7664e498b068c67",
       "api-reference/endpoint/trusted-workloads-create.mdx": "04c4796745ca6015a77d007741927192e04de6d40a7b78870e16afab231a3211",
       "api-reference/endpoint/trusted-workloads-delete.mdx": "74ba5c0f2ba37f6821a78bdd7390a8352a8d6c8dd5f282d041bdaa597d865670",
       "api-reference/endpoint/trusted-workloads-get.mdx": "897c6c056d9de18c5db06ba1547c672e7825661b6fd299d9762cf09876b6aadc",

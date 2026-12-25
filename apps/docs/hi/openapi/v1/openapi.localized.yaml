@@ -2067,6 +2067,77 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EndpointModelsResponse'
+  /3d:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: createThreeD
+      summary: 3D ऑब्जेक्ट बनाएँ
+      description: प्रॉम्प्ट या संदर्भ चित्र भेजें। जॉब पूरी होने तक स्थिति जाँचें और फिर डाउनलोड लिंक माँगें।
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreeDGenerationRequest'
+      responses:
+        '202':
+          description: अनुरोध स्वीकार हुआ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDJob'
+  /3d/{job_id}:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getThreeDJob
+      summary: 3D जॉब देखें
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: जॉब की वर्तमान स्थिति
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDJob'
+        '404':
+          description: इस कार्यक्षेत्र में जॉब उपलब्ध नहीं है
+      description: completed, failed या expired मिलने तक हर 5–10 सेकंड में जाँचें।
+  /3d/{job_id}/content:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getThreeDContent
+      summary: हस्ताक्षरित GLB डाउनलोड लिंक पाएँ
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: लिंक थोड़ी देर के लिए मान्य है। डाउनलोड करते समय Phaseo कुंजी न भेजें।
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDContent'
+        '404':
+          description: इस कार्यक्षेत्र में जॉब उपलब्ध नहीं है
+        '409':
+          description: ऑब्जेक्ट अभी तैयार नहीं है
+        '410':
+          description: ऑब्जेक्ट की अवधि समाप्त हो गई है
+      description: लिंक थोड़ी देर के लिए मान्य है। डाउनलोड करते समय Phaseo कुंजी न भेजें।
   /videos:
     get:
       x-beta: true
@@ -16772,6 +16843,91 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Image'
+    ThreeDView:
+      type: object
+      required:
+        - role
+        - url
+      properties:
+        role:
+          type: string
+          enum:
+            - back_view
+            - left_view
+            - right_view
+        url:
+          type: string
+          description: सार्वजनिक HTTPS URL या PNG या JPEG का base64 डेटा URL।
+    ThreeDGenerationRequest:
+      type: object
+      description: केवल prompt या image_url दें। अतिरिक्त दृश्यों के लिए image_url ज़रूरी है।
+      required:
+        - model
+      properties:
+        model:
+          type: string
+          example: tencent/hy-3d-3.6
+        prompt:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        image_url:
+          type: string
+          description: सार्वजनिक HTTPS URL या PNG या JPEG का base64 डेटा URL। प्रति चित्र अधिकतम 4 MiB।
+        images:
+          type: array
+          minItems: 1
+          maxItems: 3
+          description: हर दृश्य का उपयोग केवल एक बार करें।
+          items:
+            $ref: '#/components/schemas/ThreeDView'
+        face_count:
+          type: integer
+          minimum: 3000
+          maximum: 1500000
+        enable_pbr:
+          type: boolean
+        output_format:
+          type: string
+          enum:
+            - glb
+    ThreeDJob:
+      type: object
+      required:
+        - id
+        - model
+        - status
+      properties:
+        id:
+          type: string
+        model:
+          type: string
+        status:
+          type: string
+          enum:
+            - queued
+            - in_progress
+            - completed
+            - failed
+            - expired
+        expires_at:
+          type: string
+          description: ज्ञात होने पर समाप्ति समय UTC में।
+        error:
+          type: string
+    ThreeDContent:
+      type: object
+      required:
+        - url
+        - format
+      properties:
+        url:
+          type: string
+          description: लिंक थोड़ी देर के लिए मान्य है। डाउनलोड करते समय Phaseo कुंजी न भेजें।
+        format:
+          type: string
+          enum:
+            - glb
     VideoGenerationRequest:
       type: object
       required:

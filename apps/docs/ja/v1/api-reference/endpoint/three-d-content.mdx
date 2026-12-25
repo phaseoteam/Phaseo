@@ -1,0 +1,14 @@
+---
+title: "署名付き GLB ダウンロードリンクを取得"
+sidebarTitle: "署名付き GLB ダウンロードリンクを取得"
+description: "短時間有効なリンクです。Phaseo キーを送信せずにダウンロードしてください。"
+openapi: "/ja/openapi/v1/openapi.localized.yaml GET /3d/{job_id}/content"
+---
+
+409 → アセットの準備中です. 410 → アセットの期限が切れました.
+
+```bash
+url=$(curl -fsS "https://api.phaseo.app/v1/3d/$JOB_ID/content" \
+  -H "Authorization: Bearer $PHASEO_API_KEY" | jq -er '.url')
+curl -f "$url" -o asset.glb
+```

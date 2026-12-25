@@ -67,7 +67,7 @@ def test_async_raw_response_and_idempotency():
     asyncio.run(run())
 
 
-@pytest.mark.parametrize("kind,path", [("music", "/music/generate"), ("videos", "/videos"), ("batches", "/batches")])
+@pytest.mark.parametrize("kind,path", [("three_d", "/3d"), ("music", "/music/generate"), ("videos", "/videos"), ("batches", "/batches")])
 def test_async_jobs_submit_once_and_resume(kind, path):
     async def run():
         fixtures = MockTransport(job_fixtures("/v1" + path, "job_1"))

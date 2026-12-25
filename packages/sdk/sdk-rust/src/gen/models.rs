@@ -4065,6 +4065,34 @@ pub struct TextModerationInput {
 
 pub type TextToolChoice = JsonValue;
 
+pub struct ThreeDContent {
+	pub format: String,
+	pub url: String,
+}
+
+pub struct ThreeDGenerationRequest {
+	pub enable_pbr: Option<bool>,
+	pub face_count: Option<i64>,
+	pub image_url: Option<String>,
+	pub images: Option<Vec<HashMap<String, String>>>,
+	pub model: String,
+	pub output_format: Option<String>,
+	pub prompt: Option<String>,
+}
+
+pub struct ThreeDJob {
+	pub error: Option<String>,
+	pub expires_at: Option<String>,
+	pub id: String,
+	pub model: String,
+	pub status: String,
+}
+
+pub struct ThreeDView {
+	pub role: String,
+	pub url: String,
+}
+
 pub struct ToolCall {
 	pub function: HashMap<String, String>,
 	pub id: String,

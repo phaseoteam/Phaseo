@@ -87,6 +87,10 @@ export type PricingDimensionKey =
     | "native_code_execution_requests"
     | "native_x_search_posts"
     | "native_x_search_users"
+    | "text_to_3d"
+    | "image_to_3d"
+    | "additional_views"
+    | "pbr_materials"
     | "requests";
 
 export type ConditionOp =

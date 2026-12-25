@@ -3,6 +3,7 @@
 // How: Exposes reusable building blocks for the gateway.
 
 import * as z from "zod";
+import { ThreeDGenerationSchema } from "./three-d-schema";
 import { lazySchema } from "./lazy-schema";
 import type { Endpoint } from "./types";
 import { NativeDecisionsBodySchema, DecisionProviderOptionsSchema, DECISION_QUESTION_CEILING, LOCATE_REQUIRES_TEXT_STATE } from "./decisions";
@@ -2846,6 +2847,7 @@ export function schemaFor(endpoint: Endpoint): z.ZodTypeAny | null {
         case "batch": return BatchSchema;
         case "ocr": return OcrSchema;
         case "parse": return ParseSchema;
+        case "3d.generate": return ThreeDGenerationSchema;
         case "music.generate": return MusicGenerateSchema;
         case "files.upload":
         case "files.list":

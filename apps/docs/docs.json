@@ -468,6 +468,15 @@
                 ]
               },
               {
+                "group": "3D generation",
+                "icon": "cube",
+                "pages": [
+                  "v1/api-reference/endpoint/three-d-generate",
+                  "v1/api-reference/endpoint/three-d-status",
+                  "v1/api-reference/endpoint/three-d-content"
+                ]
+              },
+              {
                 "group": "Music",
                 "icon": "music",
                 "pages": [
@@ -1545,6 +1554,15 @@
                 "icon": "languages",
                 "pages": [
                   "es/v1/api-reference/endpoint/audio-translations"
+                ]
+              },
+              {
+                "group": "Generación 3D",
+                "icon": "cube",
+                "pages": [
+                  "es/v1/api-reference/endpoint/three-d-generate",
+                  "es/v1/api-reference/endpoint/three-d-status",
+                  "es/v1/api-reference/endpoint/three-d-content"
                 ]
               },
               {
@@ -2662,6 +2680,15 @@
                 ]
               },
               {
+                "group": "Génération 3D",
+                "icon": "cube",
+                "pages": [
+                  "fr/v1/api-reference/endpoint/three-d-generate",
+                  "fr/v1/api-reference/endpoint/three-d-status",
+                  "fr/v1/api-reference/endpoint/three-d-content"
+                ]
+              },
+              {
                 "group": "Musique",
                 "icon": "music",
                 "pages": [
@@ -3773,6 +3800,15 @@
                 "icon": "languages",
                 "pages": [
                   "de/v1/api-reference/endpoint/audio-translations"
+                ]
+              },
+              {
+                "group": "3D-Generierung",
+                "icon": "cube",
+                "pages": [
+                  "de/v1/api-reference/endpoint/three-d-generate",
+                  "de/v1/api-reference/endpoint/three-d-status",
+                  "de/v1/api-reference/endpoint/three-d-content"
                 ]
               },
               {
@@ -4890,6 +4926,15 @@
                 ]
               },
               {
+                "group": "Geração 3D",
+                "icon": "cube",
+                "pages": [
+                  "pt-BR/v1/api-reference/endpoint/three-d-generate",
+                  "pt-BR/v1/api-reference/endpoint/three-d-status",
+                  "pt-BR/v1/api-reference/endpoint/three-d-content"
+                ]
+              },
+              {
                 "group": "Música",
                 "icon": "music",
                 "pages": [
@@ -6001,6 +6046,15 @@
                 "icon": "languages",
                 "pages": [
                   "ja/v1/api-reference/endpoint/audio-translations"
+                ]
+              },
+              {
+                "group": "3D 生成",
+                "icon": "cube",
+                "pages": [
+                  "ja/v1/api-reference/endpoint/three-d-generate",
+                  "ja/v1/api-reference/endpoint/three-d-status",
+                  "ja/v1/api-reference/endpoint/three-d-content"
                 ]
               },
               {
@@ -7118,6 +7172,15 @@
                 ]
               },
               {
+                "group": "3D 生成",
+                "icon": "cube",
+                "pages": [
+                  "zh-Hans/v1/api-reference/endpoint/three-d-generate",
+                  "zh-Hans/v1/api-reference/endpoint/three-d-status",
+                  "zh-Hans/v1/api-reference/endpoint/three-d-content"
+                ]
+              },
+              {
                 "group": "音乐",
                 "icon": "music",
                 "pages": [
@@ -8232,6 +8295,15 @@
                 ]
               },
               {
+                "group": "3D जनरेशन",
+                "icon": "cube",
+                "pages": [
+                  "hi/v1/api-reference/endpoint/three-d-generate",
+                  "hi/v1/api-reference/endpoint/three-d-status",
+                  "hi/v1/api-reference/endpoint/three-d-content"
+                ]
+              },
+              {
                 "group": "संगीत",
                 "icon": "music",
                 "pages": [
@@ -9343,6 +9415,15 @@
                 "icon": "languages",
                 "pages": [
                   "ar/v1/api-reference/endpoint/audio-translations"
+                ]
+              },
+              {
+                "group": "التوليد ثلاثي الأبعاد",
+                "icon": "cube",
+                "pages": [
+                  "ar/v1/api-reference/endpoint/three-d-generate",
+                  "ar/v1/api-reference/endpoint/three-d-status",
+                  "ar/v1/api-reference/endpoint/three-d-content"
                 ]
               },
               {
