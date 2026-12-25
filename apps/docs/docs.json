@@ -469,7 +469,7 @@
               },
               {
                 "group": "3D generation",
-                "icon": "cube",
+                "icon": "box",
                 "pages": [
                   "v1/api-reference/endpoint/three-d-generate",
                   "v1/api-reference/endpoint/three-d-status",
@@ -1558,7 +1558,7 @@
               },
               {
                 "group": "Generación 3D",
-                "icon": "cube",
+                "icon": "box",
                 "pages": [
                   "es/v1/api-reference/endpoint/three-d-generate",
                   "es/v1/api-reference/endpoint/three-d-status",
@@ -2681,7 +2681,7 @@
               },
               {
                 "group": "Génération 3D",
-                "icon": "cube",
+                "icon": "box",
                 "pages": [
                   "fr/v1/api-reference/endpoint/three-d-generate",
                   "fr/v1/api-reference/endpoint/three-d-status",
@@ -3804,7 +3804,7 @@
               },
               {
                 "group": "3D-Generierung",
-                "icon": "cube",
+                "icon": "box",
                 "pages": [
                   "de/v1/api-reference/endpoint/three-d-generate",
                   "de/v1/api-reference/endpoint/three-d-status",
@@ -4927,7 +4927,7 @@
               },
               {
                 "group": "Geração 3D",
-                "icon": "cube",
+                "icon": "box",
                 "pages": [
                   "pt-BR/v1/api-reference/endpoint/three-d-generate",
                   "pt-BR/v1/api-reference/endpoint/three-d-status",
@@ -6050,7 +6050,7 @@
               },
               {
                 "group": "3D 生成",
-                "icon": "cube",
+                "icon": "box",
                 "pages": [
                   "ja/v1/api-reference/endpoint/three-d-generate",
                   "ja/v1/api-reference/endpoint/three-d-status",
@@ -7173,7 +7173,7 @@
               },
               {
                 "group": "3D 生成",
-                "icon": "cube",
+                "icon": "box",
                 "pages": [
                   "zh-Hans/v1/api-reference/endpoint/three-d-generate",
                   "zh-Hans/v1/api-reference/endpoint/three-d-status",
@@ -8296,7 +8296,7 @@
               },
               {
                 "group": "3D जनरेशन",
-                "icon": "cube",
+                "icon": "box",
                 "pages": [
                   "hi/v1/api-reference/endpoint/three-d-generate",
                   "hi/v1/api-reference/endpoint/three-d-status",
@@ -9419,7 +9419,7 @@
               },
               {
                 "group": "التوليد ثلاثي الأبعاد",
-                "icon": "cube",
+                "icon": "box",
                 "pages": [
                   "ar/v1/api-reference/endpoint/three-d-generate",
                   "ar/v1/api-reference/endpoint/three-d-status",

@@ -931,8 +931,12 @@ func CreateSpendRuleWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func CreateThreeD(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
+	return CreateThreeDWithContext(context.Background(), client, path, query, headers, body)
+}
+
+func CreateThreeDWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
 	resolvedPath := "/3d"
-	data, err := client.Request("POST", resolvedPath, query, headers, body)
+	data, err := client.RequestWithContext(ctx, "POST", resolvedPath, query, headers, body)
 	if err != nil {
 		var zero map[string]interface{}
 		return zero, err
@@ -2597,9 +2601,13 @@ func GetSpendRuleWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func GetThreeDContent(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
+	return GetThreeDContentWithContext(context.Background(), client, path, query, headers, body)
+}
+
+func GetThreeDContentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
 	if path["job_id"] == "." || path["job_id"] == ".." { var zero map[string]interface{}; return zero, errors.New("Dot segments are not valid path parameters") }
 	resolvedPath := "/3d/" + url.PathEscape(path["job_id"]) + "/content"
-	data, err := client.Request("GET", resolvedPath, query, headers, body)
+	data, err := client.RequestWithContext(ctx, "GET", resolvedPath, query, headers, body)
 	if err != nil {
 		var zero map[string]interface{}
 		return zero, err
@@ -2613,9 +2621,13 @@ func GetThreeDContent(client *Client, path map[string]string, query map[string]s
 }
 
 func GetThreeDJob(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
+	return GetThreeDJobWithContext(context.Background(), client, path, query, headers, body)
+}
+
+func GetThreeDJobWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
 	if path["job_id"] == "." || path["job_id"] == ".." { var zero map[string]interface{}; return zero, errors.New("Dot segments are not valid path parameters") }
 	resolvedPath := "/3d/" + url.PathEscape(path["job_id"])
-	data, err := client.Request("GET", resolvedPath, query, headers, body)
+	data, err := client.RequestWithContext(ctx, "GET", resolvedPath, query, headers, body)
 	if err != nil {
 		var zero map[string]interface{}
 		return zero, err
