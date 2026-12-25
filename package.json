@@ -250,6 +250,7 @@
 			"zod": "4.6.7",
 			"@mintlify/validation>zod": "file:patches/zod-v3",
 			"@mintlify/scraping>zod": "file:patches/zod-v3",
+			"shadcn@4.13.0>zod": "file:patches/zod-v3",
 			"zod-to-json-schema@^3": "3.25.2"
 		},
 		"patchedDependencies": {
