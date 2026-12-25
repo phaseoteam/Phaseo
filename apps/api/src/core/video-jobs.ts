@@ -3,6 +3,7 @@
 // How: Persist metadata and billed markers in the async-operations DB table.
 
 import {
+	type ReconciliationClaim,
 	claimAsyncOperationsForReconciliation,
 	findAsyncOperationByNativeId,
 	getAsyncOperation,
@@ -349,7 +350,6 @@ export async function saveVideoJobMeta(
 			internalId: videoId,
 			status,
 			metaPatch: safeMetaPatch,
-			nextReconcileAt: initialVideoReconcileAt(status),
 		});
 		await patchAsyncOperationIdentity({
 			workspaceId,
@@ -437,7 +437,7 @@ export async function listPendingVideoJobs(
 		shardCount?: number;
 		shardIndex?: number;
 	},
-): Promise<VideoJobRecord[]> {
+): Promise<Array<VideoJobRecord & ReconciliationClaim>> {
 	const records = await claimAsyncOperationsForReconciliation({
 		kind: "video",
 		limit,
@@ -462,6 +462,7 @@ export async function listPendingVideoJobs(
 			meta: mergeDbVideoMeta(record),
 			nextReconcileAt: record.nextReconcileAt,
 			reconcileAttempts: record.reconcileAttempts,
+			reconcileLockedBy: record.reconcileLockedBy,
 			updatedAt: record.updatedAt,
 			createdAt: record.createdAt,
 		}))
@@ -565,6 +566,7 @@ export async function patchVideoJobMeta(
 }
 
 export async function updateVideoJobReconciliation(args: {
+	claim: ReconciliationClaim;
 	workspaceId: string;
 	videoId: string;
 	nextReconcileAt?: string | null;
@@ -572,6 +574,7 @@ export async function updateVideoJobReconciliation(args: {
 }): Promise<void> {
 	if (!args.workspaceId || !args.videoId) return;
 	await updateAsyncOperationReconciliation({
+		claim: args.claim,
 		workspaceId: args.workspaceId,
 		kind: "video",
 		internalId: args.videoId,

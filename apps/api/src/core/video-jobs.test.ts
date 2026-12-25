@@ -46,6 +46,14 @@ describe("video-jobs", () => {
 		expect(jobs[0].meta).toMatchObject({ submissionState: "submitting", reservationId: "hold" });
 	});
 
+	it("preserves a newer retry schedule when a stale poll reports completion", async () => {
+		await setVideoJobStatus("ws", "vid", "completed", { charged: false });
+		expect(setAsyncOperationStatusMock).toHaveBeenCalledWith({
+			workspaceId: "ws", kind: "video", internalId: "vid", status: "completed",
+			metaPatch: { charged: false },
+		});
+	});
+
 	it("reads metadata from DB", async () => {
 		getAsyncOperationMock.mockResolvedValue({
 			workspaceId: "team_1",
@@ -162,6 +170,7 @@ describe("video-jobs", () => {
 			status: "completed",
 			nextReconcileAt: "2026-06-17T10:00:00.000Z",
 			reconcileAttempts: 3,
+			reconcileLockedBy: "worker-1",
 		});
 	});
 });
