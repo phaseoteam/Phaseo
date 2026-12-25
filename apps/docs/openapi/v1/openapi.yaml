@@ -23251,9 +23251,15 @@ components:
               type: integer
               example: 14000000000
             thirty_day_usage:
+              description: Signed net wallet movement in nanos, including top-ups and refunds.
               type: integer
               nullable: true
               example: -250000000
+            thirty_day_spend_nanos:
+              type: integer
+              nullable: true
+              description: Credits charged in the last 30 days in USD nanos, excluding top-ups and refunds. Null if unavailable.
+              example: 250000000
             thirty_day_requests:
               type: integer
               example: 1250

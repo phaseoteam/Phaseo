@@ -382,6 +382,28 @@
 					"zh-Hans": "用于 Google AI Studio Decisions 路由的 PDF 输入。请且仅提供以下一项：作为 base64 application/pdf 数据 URL 的 file_data，或作为公开 HTTPS URL 的 file_url。每个请求的内联 PDF 数据上限为 50 MiB。不支持已上传文件的 ID。",
 					"ar": "إدخال PDF لمسارات Google AI Studio Decisions. قدّم خيارًا واحدًا فقط: file_data كرابط بيانات base64 من نوع application/pdf، أو file_url كرابط HTTPS عام. الحد الأقصى لبيانات PDF المضمنة هو 50 MiB لكل طلب. معرّفات الملفات المرفوعة غير مدعومة."
 				}
+			},
+			"CreditsResponse": {
+				"/properties/credits/properties/thirty_day_usage/description": {
+					"es": "Variación neta con signo del saldo en nanodólares, incluidas las recargas y los reembolsos.",
+					"fr": "Variation nette signée du solde en nanodollars, recharges et remboursements inclus.",
+					"de": "Saldoänderung mit Vorzeichen in Nanodollar, einschließlich Aufladungen und Erstattungen.",
+					"pt-BR": "Variação líquida com sinal do saldo em nanodólares, incluindo recargas e reembolsos.",
+					"hi": "वॉलेट के बैलेंस में चिह्न सहित शुद्ध बदलाव, नैनोडॉलर में। इसमें टॉप-अप और रिफ़ंड शामिल हैं।",
+					"ja": "チャージと返金を含むウォレット残高の純増減額（符号付き、ナノ米ドル単位）。",
+					"zh-Hans": "钱包余额的净变动额（带正负号，单位为纳美元），包括充值和退款。",
+					"ar": "صافي التغيّر في رصيد المحفظة بإشارته بوحدة النانو دولار، بما في ذلك عمليات الشحن واسترداد الأموال."
+				},
+				"/properties/credits/properties/thirty_day_spend_nanos/description": {
+					"es": "Créditos cobrados en los últimos 30 días en nanodólares estadounidenses, sin recargas ni reembolsos. El valor es null si no está disponible.",
+					"fr": "Crédits débités au cours des 30 derniers jours en nanodollars américains, hors recharges et remboursements. Valeur null si indisponible.",
+					"de": "In den letzten 30 Tagen abgebuchtes Guthaben in Nano-US-Dollar, ohne Aufladungen und Erstattungen. Bei fehlenden Daten ist der Wert null.",
+					"pt-BR": "Créditos cobrados nos últimos 30 dias em nanodólares americanos, sem recargas nem reembolsos. O valor é null se indisponível.",
+					"hi": "पिछले 30 दिनों में काटे गए क्रेडिट, नैनो अमेरिकी डॉलर में। टॉप-अप और रिफ़ंड शामिल नहीं हैं। डेटा उपलब्ध न होने पर मान null है।",
+					"ja": "過去30日間に引き落とされたクレジット額（ナノ米ドル単位）。チャージと返金は含みません。取得できない場合は null です。",
+					"zh-Hans": "过去 30 天内扣除的额度（单位为纳美元），不计充值和退款。数据不可用时为 null。",
+					"ar": "الرصيد المخصوم خلال آخر 30 يومًا بوحدة النانو دولار أمريكي، باستثناء عمليات الشحن واسترداد الأموال. تكون القيمة null عند تعذّر الحصول على البيانات."
+				}
 			}
 		}
 	},

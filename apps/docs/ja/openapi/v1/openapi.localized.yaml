@@ -22024,9 +22024,15 @@ components:
               type: integer
               example: 14000000000
             thirty_day_usage:
+              description: チャージと返金を含むウォレット残高の純増減額（符号付き、ナノ米ドル単位）。
               type: integer
               nullable: true
               example: -250000000
+            thirty_day_spend_nanos:
+              type: integer
+              nullable: true
+              description: 過去30日間に引き落とされたクレジット額（ナノ米ドル単位）。チャージと返金は含みません。取得できない場合は null です。
+              example: 250000000
             thirty_day_requests:
               type: integer
               example: 1250
