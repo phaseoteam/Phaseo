@@ -220,8 +220,7 @@ function renderOperations(operations: IROperation[]): string {
 		"#include \"client.hpp\"",
 		"",
 		"namespace phaseo::gen {",
-		"inline std::string path_segment(const std::string& value) {",
-		"\tif (value == \".\" || value == \"..\") throw std::invalid_argument(\"Dot segments are not valid path parameters\");",
+		"inline std::string encode_component(const std::string& value) {",
 		"\tconst char* hex = \"0123456789ABCDEF\";",
 		"\tstd::string encoded;",
 		"\tfor (unsigned char c : value) {",
@@ -229,6 +228,22 @@ function renderOperations(operations: IROperation[]): string {
 		"\t\telse { encoded += '%'; encoded += hex[c >> 4]; encoded += hex[c & 15]; }",
 		"\t}",
 		"\treturn encoded;",
+		"}",
+		"",
+		"inline std::string path_segment(const std::string& value) {",
+		"\tif (value == \".\" || value == \"..\") throw std::invalid_argument(\"Dot segments are not valid path parameters\");",
+		"\treturn encode_component(value);",
+		"}",
+		"",
+		"inline void append_query(std::string& url, const std::map<std::string, std::string>& params, const std::string& name, bool required) {",
+		"\tconst auto it = params.find(name);",
+		"\tif (required && (it == params.end() || it->second.empty())) {",
+		"\t\tthrow std::invalid_argument(\"Missing required query parameter: \" + name);",
+		"\t}",
+		"\tif (it != params.end()) {",
+		"\t\turl += url.find('?') == std::string::npos ? '?' : '&';",
+		"\t\turl += encode_component(name) + \"=\" + encode_component(it->second);",
+		"\t}",
 		"}"
 	];
 	for (const operation of operations) {
@@ -241,10 +256,14 @@ function renderOperations(operations: IROperation[]): string {
 
 function renderOperation(operation: IROperation): string {
 	const pathParams = operation.params.filter((param) => param.in === "path");
+	const queryParams = operation.params.filter((param) => param.in === "query");
 	const pathTemplate = renderPathTemplate(operation.path, pathParams);
 	return [
 		`inline Response ${exportName(operation.operationId)}(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = \"\") {`,
-		`\tconst std::string resolved_path = ${pathTemplate};`,
+		`\t${queryParams.length ? "" : "const "}std::string resolved_path = ${pathTemplate};`,
+		...queryParams.map(({ name, required }) =>
+			`\tappend_query(resolved_path, path, ${JSON.stringify(name)}, ${required});`
+		),
 		`\treturn client.request("${operation.method.toUpperCase()}", resolved_path, body);`,
 		"}"
 	].join("\n");
