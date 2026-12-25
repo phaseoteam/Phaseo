@@ -82,16 +82,23 @@ afterAll(() => {
 });
 
 describe("bytedance seed video executor", () => {
-	it("uses Flash defaults consistently for BytePlus submission and pricing", async () => {
-		const request = buildArgs({ model: "bytedance/seedance-2.6-flash", prompt: "waves", inputReferences: [{ type: "video", url: "https://example.com/v.mp4" }], inputVideoDurationSeconds: 4 });
+	it.each(["480p", "4k"])("rejects unsupported standard Seedance 2.6 resolution %s before billing", async (size) => {
+		const request = buildArgs({ model: "bytedance/seedance-2.6", prompt: "waves", size });
 		request.providerId = "byteplus";
-		request.providerModelSlug = "dreamina-seedance-2-6-flash-261215";
+		request.providerModelSlug = "dreamina-seedance-2-6-261215";
+		expect((await execute(request)).upstream.status).toBe(400);
+		expect(state.reservationCalls).toHaveLength(0);
+	});
+	it.each(["", "-flash"])("uses Seedance 2.6%s defaults for BytePlus submission and pricing", async (suffix) => {
+		const request = buildArgs({ model: `bytedance/seedance-2.6${suffix}`, prompt: "waves", inputReferences: [{ type: "video", url: "https://example.com/v.mp4" }], inputVideoDurationSeconds: 4 });
+		request.providerId = "byteplus";
+		request.providerModelSlug = `dreamina-seedance-2-6${suffix}-261215`;
 		const mock = installFetchMock([{ match: url => url.endsWith("/api/v3/contents/generations/tasks"), response: jsonResponse({ id: "flash", status: "queued" }) }]);
 		try {
 			await execute(request);
 			expect(mock.calls[0].bodyJson).toMatchObject({ model: request.providerModelSlug, duration: 5, resolution: "720p" });
 			expect(mock.calls[0].bodyJson.content[1].role).toBe("reference_video");
-			expect(state.reservationCalls[0]).toMatchObject({ seconds: 5, requestOptions: { resolution: "720p", input_video_seconds: 30 } });
+			expect(state.reservationCalls[0]).toMatchObject({ model: request.ir.model, seconds: 5, requestOptions: { resolution: "720p", input_video_seconds: 30 } });
 		} finally { mock.restore(); }
 	});
 	it.each([
