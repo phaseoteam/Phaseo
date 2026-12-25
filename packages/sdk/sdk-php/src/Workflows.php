@@ -53,9 +53,9 @@ final class JobHandle
         while (true) {
             if ($deadline !== null && hrtime(true) / 1e9 >= $deadline) throw new RuntimeException('Timed out waiting for Phaseo job');
             $value = $this->refresh();
+            $status = strtolower((string) ($this->status)($value));
             $remaining = $deadline === null ? null : $deadline - hrtime(true) / 1e9;
             if ($remaining !== null && $remaining <= 0) throw new RuntimeException('Timed out waiting for Phaseo job');
-            $status = strtolower((string) ($this->status)($value));
             if ($status === 'completed') return $value;
             if (in_array($status, ['failed', 'cancelled', 'canceled', 'expired'], true)) {
                 throw new RuntimeException("{$this->kind} job {$this->id} ended with status {$status}");

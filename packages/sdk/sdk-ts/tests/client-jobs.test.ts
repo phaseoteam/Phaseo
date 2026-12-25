@@ -120,6 +120,25 @@ describe("generation lifecycle conveniences", () => {
 });
 
 describe("job events", () => {
+  test("only releases the deadline timer while paused at a yield", async () => {
+    vi.useFakeTimers();
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    try {
+      const { client } = setup([{ status: "queued" }, { status: "completed" }]);
+      const events = client.batches.resume("batch_1").events({ timeoutMs: 12345, intervalMs: 250 });
+      await events.next();
+      const deadline = timers.mock.results[timers.mock.calls.findIndex(([, ms]) => ms === 12345)].value;
+      expect(deadline.hasRef()).toBe(false);
+      const next = events.next();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(deadline.hasRef()).toBe(true);
+      await vi.advanceTimersByTimeAsync(249);
+      await next;
+    } finally {
+      timers.mockRestore();
+    }
+  });
+
   test("awaits onPoll before yielding each snapshot including completion", async () => {
     vi.useFakeTimers();
     const { client } = setup([{ status: "queued" }, { status: "completed" }]);

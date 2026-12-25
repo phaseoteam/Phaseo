@@ -39,9 +39,9 @@ module PhaseoSdk
       loop do
         raise "Timed out waiting for Phaseo job" if deadline && monotonic_time >= deadline
         value = refresh
+        current = @status.call(value).to_s.downcase
         remaining = deadline && deadline - monotonic_time
         raise "Timed out waiting for Phaseo job" if remaining && remaining <= 0
-        current = @status.call(value).to_s.downcase
         return value if current == "completed"
         raise "#{kind} job #{id} ended with status #{current}" if TERMINAL_FAILURES.include?(current)
         delay = [interval, 0.001].max

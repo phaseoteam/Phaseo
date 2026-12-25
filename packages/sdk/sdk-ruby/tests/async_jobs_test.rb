@@ -2,6 +2,16 @@ require "minitest/autorun"
 require_relative "../lib/index"
 
 class AsyncJobsTest < Minitest::Test
+  def test_status_callback_can_exhaust_deadline
+    elapsed = 0
+    job = PhaseoSdk::JobHandle.new(kind: "batch", id: "1", fetch: ->(_) { "queued" },
+      status: ->(value) { elapsed += 1; value })
+    job.define_singleton_method(:monotonic_time) { elapsed }
+    job.define_singleton_method(:sleep) { |_| raise "unexpected sleep" }
+    error = assert_raises(RuntimeError) { job.wait(timeout: 1) }
+    assert_equal "Timed out waiting for Phaseo job", error.message
+  end
+
   def test_async_jobs_resource_builds_expected_url
     client = PhaseoSdk::Phaseo.new(api_key: "test", enable_deprecation_warnings: false)
 

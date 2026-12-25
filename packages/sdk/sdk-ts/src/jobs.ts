@@ -113,7 +113,11 @@ export async function* pollJob<T extends JobSnapshot>(
       if (options.signal?.aborted) throw new JobCancelledError(kind, jobId, last, options.signal.reason);
       if (performance.now() >= deadline) throw new JobTimeoutError(kind, jobId, last);
       if (terminalStatuses.includes(jobStatus(last))) return last;
+      // A consumer can abandon the iterator here. Only active polling should keep Node alive.
+      const handle = timer as unknown as { unref?: () => void; ref?: () => void };
+      handle.unref?.();
       yield last;
+      handle.ref?.();
       if (controller.signal.aborted) throw controller.signal.reason;
       await Promise.race([
         new Promise<void>((resolve) => { sleepTimer = setTimeout(resolve, intervalMs); }),

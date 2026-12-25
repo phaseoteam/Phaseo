@@ -51,4 +51,14 @@ try {
 }
 assert_true($calls === 1, 'unexpected poll after deadline');
 assert_true($elapsedNs === 5000000, 'expected the deadline to be reached');
+$job = new JobHandle('batch', '2', fn () => ['status' => 'queued'], function ($value) use (&$elapsedNs) {
+    $elapsedNs += 1000000000;
+    return $value['status'];
+});
+try {
+    $job->wait(0.03, 0.5);
+    throw new RuntimeException('Expected timeout after status callback');
+} catch (RuntimeException $error) {
+    assert_true($error->getMessage() === 'Timed out waiting for Phaseo job', 'expected timeout before sleeping');
+}
 echo "php async jobs tests ok" . PHP_EOL;
