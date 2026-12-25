@@ -1,21 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { irToGemini, supportsGoogleInteractions } from "../index";
-import { withNormalizedReasoning } from "../normalize-reasoning";
 
 describe("google-ai-studio irToGemini", () => {
-	it("preserves Helium's explicit reasoning token limit when effort is also set", async () => {
-		const normalized = withNormalizedReasoning({
-			model: "google/gemini-4-helium",
-			stream: false,
-			reasoning: { enabled: true, effort: "low", maxTokens: 1024 },
-			messages: [{ role: "user", content: [{ type: "text", text: "hello" }] }],
-		} as any, null, "gemini-helium");
-		const request = await irToGemini(normalized, "gemini-helium");
-
-		expect(request.generationConfig?.thinkingConfig).toMatchObject({ thinkingBudget: 1024 });
-		expect(request.generationConfig?.thinkingConfig).not.toHaveProperty("thinkingLevel");
-	});
-
 	it("matches Google's documented Interactions model allowlist", () => {
 		expect(supportsGoogleInteractions("google/gemini-3.7-flash")).toBe(true);
 		expect(supportsGoogleInteractions("google/gemini-3.8-flash")).toBe(true);

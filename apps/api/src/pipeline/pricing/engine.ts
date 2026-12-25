@@ -496,16 +496,12 @@ function splitUsage(
         meters.input_text_tokens = Math.max(0, inputTextTokens - cachedTokensInsideInput);
     }
 
-    // Anthropic 1M pricing thresholds are based on input + cache read + cache write tokens.
+    // The canonical write total already includes TTL details. Billing meters can overlap.
     context.long_context_input_tokens =
         (meters.input_text_tokens ?? 0) +
         (meters.implicit_cached_input_text_tokens ?? 0) +
         (meters.cached_read_text_tokens ?? 0) +
-        (meters.cached_write_text_tokens ?? 0) +
-        (meters.cached_write_text_tokens_5m ?? 0) +
-        (meters.cached_write_text_tokens_1h ?? 0) +
-        (meters.cached_write_text_tokens_30m ?? 0) +
-        (meters.cached_write_text_tokens_12h ?? 0);
+        Math.max(0, cache.writeTokens ?? 0);
     // Prompt length for `input_tokens` tier conditions (Claude and Gemini long-context rates,
     // OpenAI's 272k tier): the reported input plus cache reads and writes the usage states
     // are reported outside it (Anthropic: "A request's prompt length counts all of its input

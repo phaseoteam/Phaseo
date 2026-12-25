@@ -2586,7 +2586,7 @@
 		"weeklyProviderShareTrends": "Weekly share trends for provider-routed Gateway traffic.",
 		"whatIsProvider": "What is a provider?",
 		"providerDefinition": "The API service that serves requests for a model, such as OpenAI API, Azure OpenAI, or Together.",
-		"fastestModelsDescription": "Recent production performance across routes with enough public data.",
+		"fastestModelsDescription": "Routes with at least three public requests in the reporting period.",
 		"fastestGeneration": "Fastest generation",
 		"fastestGenerationDescription": "Highest median output throughput over the past 30 days.",
 		"lowestLatency": "Lowest latency",

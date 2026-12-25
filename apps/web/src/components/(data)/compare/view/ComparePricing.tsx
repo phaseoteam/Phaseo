@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CompareGrid, CompareRow, CompareSection, GRID_CLASS, MODEL_COLOURS, useCompareGrid, type CompareCell } from "./CompareGrid";
-import { bestIndices, doSameJob, extraBands, requestCost, tierRows, TYPICAL_REQUEST, visibleOnPhone, type Workload } from "./compareViewMath";
+import { bestIndices, cheapestCosts, doSameJob, extraBands, requestCost, tierRows, TYPICAL_REQUEST, visibleOnPhone, type Workload } from "./compareViewMath";
 import type { ComparePriceKind, CompareViewModel, CompareViewPriceRow } from "./types";
 import { useCompareFormat } from "./useCompareFormat";
 
@@ -176,7 +176,7 @@ export function ComparePricing({ models, tiers }: { models: CompareViewModel[]; 
 	const typicalCosts = models.map((model, index) => requestCost(model, TYPICAL_REQUEST, tiers[index]));
 	const typicalCells = (): CompareCell[] => {
 		const costs = typicalCosts;
-		const best = bestIndices(costs, "lower");
+		const best = cheapestCosts(costs);
 		return costs.map((cost, index) => (cost == null
 			? { content: t("notPriced"), text: "", muted: true }
 			: { content: format.cost(cost), text: String(cost), best: best.has(index) }));
@@ -261,8 +261,11 @@ export function CompareCalculator({ models, tiers }: { models: CompareViewModel[
 	});
 	const monthly = results.map((result) => result.perMonth);
 	const max = Math.max(0, ...monthly.filter((value): value is number => value != null));
-	const best = bestIndices(monthly, "lower");
-	if (results.every((result) => result.perRequest == null)) return null;
+	const best = cheapestCosts(monthly);
+	if (!models.some((model, index) => {
+		const rows = model.pricing?.tiers[tiers[index]!] ?? [];
+		return ["input", "output"].every((kind) => rows.some((row) => row.kind === kind && row.unit === "token"));
+	})) return null;
 
 	return (
 		<CompareSection id="calculator" title={t("calculator")} description={t("calculatorSub")}>

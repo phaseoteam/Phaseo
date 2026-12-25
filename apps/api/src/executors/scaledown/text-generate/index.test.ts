@@ -96,6 +96,7 @@ describe("ScaleDown Summarize and Extract", () => {
 		["summarize-1", { maxToolCalls: 1 }],
 		["compress", {}],
 		["toolcall", {}],
+		["toolcall-fast", {}],
 		["toolcall", { tools: [] }],
 		["toolcall", { tools: [bookTool], toolChoice: "none" }],
 		["toolcall", { tools: [bookTool], parallelToolCalls: true }],
@@ -122,15 +123,15 @@ const toolCallCompletion = () => Response.json({
 });
 
 describe("ScaleDown Toolcall", () => {
-	it("forwards tools and tool_choice and returns the one tool call", async () => {
+	it.each(["toolcall", "toolcall-fast", "toolcall-fast-1"])("forwards tools and tool_choice for %s and returns one tool call", async (slug) => {
 		const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(toolCallCompletion());
-		const result = await executor(argsFor("toolcall", {
+		const result = await executor(argsFor(slug, {
 			tools: [bookTool], toolChoice: "required", temperature: 0.2, parallelToolCalls: false,
 		}));
 		expect(result.upstream.status).toBe(200);
 		expect(fetchMock.mock.calls[0][0]).toBe("https://api.scaledown.ai/v1/chat/completions");
 		const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
-		expect(body).toMatchObject({ model: "toolcall", stream: false, tool_choice: "required" });
+		expect(body).toMatchObject({ model: slug, stream: false, tool_choice: "required" });
 		expect(body.tools).toHaveLength(1);
 		expect(body.tools[0].function.name).toBe("book_restaurant");
 		expect(body.parallel_tool_calls).toBeUndefined();

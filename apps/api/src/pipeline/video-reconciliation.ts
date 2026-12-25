@@ -75,6 +75,16 @@ function terminalVideoPricingOptions(job: VideoJobRecord) {
 	});
 }
 
+function checkVideoPricing(result: Awaited<ReturnType<typeof finalizeVideoJob>>) {
+	// The provider can finish while pricing still leaves the billing marker open.
+	if (result.status === "completed" && !result.charged && result.reason && [
+		"pricing_error", "unexpected_zero_cost", "native_cost_missing", "price_card_missing",
+		"invalid_billing_inputs", "missing_model", "missing_seconds",
+	].includes(result.reason)) {
+		throw new Error(result.reason);
+	}
+}
+
 export async function runVideoReconciliationJob(args?: {
 	limit?: number;
 	concurrency?: number;
@@ -126,8 +136,9 @@ export async function runVideoReconciliationJob(args?: {
 						reconciledFromStatus: currentStatus,
 					},
 				});
+				checkVideoPricing(finalized);
 				const eventType = terminalVideoEvent(finalized.status);
-				if (eventType) {
+				if (eventType && !(finalized.status === currentStatus && finalized.reason === "already_billed")) {
 					dispatchVideoWebhookEventInBackground({
 						workspaceId: job.workspaceId,
 						videoId: job.videoId,
@@ -135,6 +146,7 @@ export async function runVideoReconciliationJob(args?: {
 					});
 				}
 				await updateVideoJobReconciliation({
+					claim: job,
 					workspaceId: job.workspaceId,
 					videoId: job.videoId,
 					nextReconcileAt: null,
@@ -152,6 +164,7 @@ export async function runVideoReconciliationJob(args?: {
 			const polled = await fetchVideoProviderStatus(job);
 			if (!polled) {
 				await updateVideoJobReconciliation({
+					claim: job,
 					workspaceId: job.workspaceId,
 					videoId: job.videoId,
 					nextReconcileAt: nextVideoReconcileAt(job.status),
@@ -192,6 +205,8 @@ export async function runVideoReconciliationJob(args?: {
 					deliveryKey: `video.status_changed:${currentStatus || "unknown"}:${nextStatus || "unknown"}`,
 				});
 			}
+			// The transition is already persisted. A billing retry won't see it again.
+			checkVideoPricing(finalized);
 			if (finalized.status === "in_progress" && typeof polled.progress === "number") {
 				dispatchVideoWebhookEventInBackground({
 					workspaceId: job.workspaceId,
@@ -209,6 +224,7 @@ export async function runVideoReconciliationJob(args?: {
 				});
 			}
 			await updateVideoJobReconciliation({
+				claim: job,
 				workspaceId: job.workspaceId,
 				videoId: job.videoId,
 				nextReconcileAt: nextVideoReconcileAt(finalized.status, polled.progress),
@@ -224,6 +240,7 @@ export async function runVideoReconciliationJob(args?: {
 		} catch (error) {
 			counts.jobsErrored += 1;
 			await updateVideoJobReconciliation({
+				claim: job,
 				workspaceId: job.workspaceId,
 				videoId: job.videoId,
 				nextReconcileAt: nextVideoErrorRetryAt(job),

@@ -117,7 +117,7 @@ export function TopModelsRankings({
                             const rank = Number(row.rank ?? 0);
                             const prevRank = Number(row.prev_rank ?? row.rank ?? 0);
                             const rankChange = prevRank - rank;
-                            const latency = Number(row.median_latency_ms);
+                            const latency = Number(row.median_latency_ms ?? NaN);
                             const successRate = Number(row.success_rate);
                             return (
                                 <TableRow key={`${row.model_id}-${row.provider}`}>

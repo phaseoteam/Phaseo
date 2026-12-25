@@ -71,3 +71,24 @@ describe("createChatStreamTerminal", () => {
 		expect(reverse.choices[0].delta).toEqual({ reasoning_content: "more", reasoning: "more" });
 	});
 });
+
+it("recovers missing fields and only the unstreamed text suffix per choice", () => {
+	const terminal = createChatStreamTerminal();
+	const chunk = { object: "chat.completion.chunk", choices: [
+		{ index: 0, delta: { reasoning: "think" } },
+		{ index: 1, delta: { content: "Hi" } },
+	] };
+	terminal.expand(chunk);
+	terminal.expand({ ...chunk, choices: [{ index: 1, delta: { content: " th" } }] });
+	const images = [{ image_url: { url: "https://example.org/image" } }];
+	const final = snapshot({ choices: [
+		{ index: 0, message: { reasoning_content: "think", content: "Hi there", images, tool_calls: [{ id: "a" }] } },
+		{ index: 1, message: { content: "Hi there" } },
+	] });
+	const out = terminal.expand(final);
+	expect(out[0].choices[0].delta).toEqual({
+		role: "assistant", content: "Hi there", images, tool_calls: [{ index: 0, id: "a" }],
+	});
+	expect(out[1].choices[0].delta).toEqual({ role: "assistant", content: "ere" });
+	expect(terminal.expand(final)).toEqual([]);
+});

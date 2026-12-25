@@ -446,6 +446,17 @@ describe("Phaseo MCP server metadata", () => {
 			outputCostUSD: 10,
 			totalCostUSD: 15,
 		} });
+
+		// The cheapest model is the only entry on page two.
+		const firstPage = Array.from({ length: 250 }, (_, index) => model(`lab/model-${index}`, "5", false, null));
+		fetchMock.mockImplementation(async (input) => {
+			const url = new URL(input instanceof Request ? input.url : input);
+			return Response.json({ ok: true, total: 251, models: url.searchParams.get("offset") === "250" ? [models[0]] : firstPage });
+		});
+		for (const options of [{ sortBy: "input_price" }, { maximumInputPricePerMillion: 2 }]) {
+			const page = await client.callTool({ name: "models_list", arguments: { ...options, limit: 1 } });
+			expect(page.structuredContent).toMatchObject({ models: [{ id: "lab/cheap" }] });
+		}
 	});
 
 	it("filters by output type, required parameters, release date and lifecycle without borrowing prices", async () => {

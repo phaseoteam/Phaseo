@@ -9,7 +9,7 @@
 //      text goes out as both `reasoning_content` and `reasoning`, the two names Chat
 //      clients read it under.
 
-type ChoiceState = { sawDelta: boolean; sawFinish: boolean };
+type ChoiceState = { delivered: Map<string, string | null>; sawFinish: boolean };
 
 const DELTA_FIELDS = [
 	"content",
@@ -36,11 +36,19 @@ function hasValue(value: unknown): boolean {
 }
 
 /** The delta a choice would have streamed, built from its snapshot message. */
-function messageToDelta(message: any): Record<string, unknown> | null {
+function messageToDelta(message: any, state: ChoiceState): Record<string, unknown> | null {
 	if (!message || typeof message !== "object") return null;
 	const delta: Record<string, unknown> = {};
 	for (const field of DELTA_FIELDS) {
 		if (!hasValue(message[field])) continue;
+		const prefix = state.delivered.get(field === "reasoning" ? "reasoning_content" : field);
+		if (prefix !== undefined) {
+			const value = message[field];
+			if (prefix && typeof value === "string" && value.startsWith(prefix) && value.length > prefix.length) {
+				delta[field] = value.slice(prefix.length);
+			}
+			continue;
+		}
 		if (field === "tool_calls") {
 			delta.tool_calls = (message.tool_calls as any[]).map((call, index) => ({
 				index: typeof call?.index === "number" ? call.index : index,
@@ -93,7 +101,7 @@ export function createChatStreamTerminal(): ChatStreamTerminal {
 	const stateFor = (index: number): ChoiceState => {
 		let state = choices.get(index);
 		if (!state) {
-			state = { sawDelta: false, sawFinish: false };
+			state = { delivered: new Map(), sawFinish: false };
 			choices.set(index, state);
 		}
 		return state;
@@ -104,7 +112,16 @@ export function createChatStreamTerminal(): ChatStreamTerminal {
 		for (const choice of Array.isArray(frame.choices) ? frame.choices : []) {
 			const state = stateFor(typeof choice?.index === "number" ? choice.index : 0);
 			const delta = choice?.delta;
-			if (delta && DELTA_FIELDS.some((field) => hasValue(delta[field]))) state.sawDelta = true;
+			for (const field of DELTA_FIELDS) {
+				const value = delta?.[field];
+				if (!hasValue(value) || (field === "reasoning" && hasValue(delta.reasoning_content))) continue;
+				const key = field === "reasoning" ? "reasoning_content" : field;
+				const prefix = state.delivered.get(key);
+				// Bound retained text. Non-text and oversized fields only need a delivered marker.
+				const canAppend = typeof value === "string" && prefix !== null &&
+					(prefix?.length ?? 0) + value.length <= 64 * 1024;
+				state.delivered.set(key, canAppend ? (prefix ?? "") + value : null);
+			}
 			if (choice?.finish_reason != null) state.sawFinish = true;
 		}
 		if (frame.usage) sawUsage = true;
@@ -127,8 +144,7 @@ export function createChatStreamTerminal(): ChatStreamTerminal {
 		const out: any[] = [];
 		for (const choice of snapshotChoices) {
 			const index = indexOf(choice);
-			if (stateFor(index).sawDelta) continue;
-			const delta = messageToDelta(choice?.message);
+			const delta = messageToDelta(choice?.message, stateFor(index));
 			if (delta) out.push({ ...base, choices: [{ index, delta, finish_reason: null }] });
 		}
 		const finishes = snapshotChoices

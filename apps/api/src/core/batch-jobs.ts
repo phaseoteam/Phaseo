@@ -3,6 +3,7 @@
 // How: Persist/read batch metadata from shared async-operations storage.
 
 import {
+	type ReconciliationClaim,
 	claimAsyncOperationsForReconciliation,
 	findAsyncOperationByNativeId,
 	getAsyncOperation,
@@ -391,7 +392,6 @@ export async function saveBatchJobMeta(
 			internalId: batchId,
 			status: payload.status ?? existing.status ?? "queued",
 			metaPatch: safeMetaPatch,
-			nextReconcileAt: initialBatchReconcileAt(payload.status ?? existing.status),
 		});
 		await patchAsyncOperationIdentity({
 			workspaceId,
@@ -490,7 +490,7 @@ export async function listPendingBatchJobs(
 		shardCount?: number;
 		shardIndex?: number;
 	},
-): Promise<BatchJobRecord[]> {
+): Promise<Array<BatchJobRecord & ReconciliationClaim>> {
 	const records = await claimAsyncOperationsForReconciliation({
 		kind: "batch",
 		limit,
@@ -501,8 +501,10 @@ export async function listPendingBatchJobs(
 		shardIndex: options?.shardIndex,
 	});
 	return records
-		.map((record) => toBatchJobRecord(record))
-		.filter((record): record is BatchJobRecord => Boolean(record))
+		.flatMap((record) => {
+			const job = toBatchJobRecord(record);
+			return job ? [{ ...job, reconcileLockedBy: record.reconcileLockedBy }] : [];
+		})
 		.filter((record) => {
 			const status = String(record.status ?? "").toLowerCase();
 			return (
@@ -558,7 +560,6 @@ export async function setBatchJobStatus(
 		internalId: batchId,
 		status,
 		metaPatch,
-		nextReconcileAt: initialBatchReconcileAt(status),
 	});
 }
 
@@ -578,6 +579,7 @@ export async function patchBatchJobMeta(
 }
 
 export async function updateBatchJobReconciliation(args: {
+	claim: ReconciliationClaim;
 	workspaceId: string;
 	batchId: string;
 	nextReconcileAt?: string | null;
@@ -585,6 +587,7 @@ export async function updateBatchJobReconciliation(args: {
 }): Promise<void> {
 	if (!args.workspaceId || !args.batchId) return;
 	await updateAsyncOperationReconciliation({
+		claim: args.claim,
 		workspaceId: args.workspaceId,
 		kind: "batch",
 		internalId: args.batchId,

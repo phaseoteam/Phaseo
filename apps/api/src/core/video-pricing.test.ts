@@ -35,11 +35,18 @@ describe("video primary pricing coverage", () => {
 			requestOptions: { bfl_credits: 1 }, providerUsageMeters: { bfl_credits: 12.5 } });
 		expect(priced.pricing).toMatchObject({ total_nanos: 125000000 });
 	});
-	it.each([[0, "eq", "4.70", 470000000], [4, "gt", "2.80", 280000000]])("prices Flash with %i reference seconds", (input_video_seconds, op, price_per_unit, total_nanos) => {
+	it.each([
+		["bytedance/seedance-2.6-flash", "720p", 0, "4.70", 470000000],
+		["bytedance/seedance-2.6-flash", "720p", 4, "2.80", 280000000],
+		["bytedance/seedance-2.6", "720p", 0, "11.70", 1170000000],
+		["bytedance/seedance-2.6", "720p", 4, "7.00", 700000000],
+		["bytedance/seedance-2.6", "1080p", 0, "12.80", 1280000000],
+		["bytedance/seedance-2.6", "1080p", 4, "7.70", 770000000],
+	] as const)("prices %s at %s with %i reference seconds", (model, resolution, input_video_seconds, price_per_unit, total_nanos) => {
 		const card = makeCard([{ meter: "total_tokens", unit: "token", unit_size: 1000000, price_per_unit, currency: "USD", pricing_plan: "standard",
-			match: [{ path: "resolution", op: "eq", value: "720p" }, { path: "input_video_seconds", op, value: 0 }] }]);
-		const priced = computeVideoPricedUsage({ card, model: "bytedance/seedance-2.6-flash", seconds: 5,
-			requestOptions: { resolution: "720p", input_video_seconds, total_tokens: 100000 } });
+			match: [{ path: "resolution", op: "eq", value: resolution }, { path: "input_video_seconds", op: input_video_seconds ? "gt" : "eq", value: 0 }] }]);
+		const priced = computeVideoPricedUsage({ card, model, seconds: 5,
+			requestOptions: { resolution, input_video_seconds, total_tokens: 100000 } });
 		expect(priced.pricing).toMatchObject({ total_nanos });
 	});
 	const imageRule = { meter: "input_image", unit: "image", unit_size: 1, price_per_unit: "0.01", currency: "USD", pricing_plan: "standard", match: [] };

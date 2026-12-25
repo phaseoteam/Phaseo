@@ -304,7 +304,8 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
         // Messages message_stop. A transport error after it is teardown; before it, a failure.
         let protocolCompleted = false;
         let messageStopSeen = false;
-        const openChoices = new Set<number>();
+        let sawChatSnapshot = false;
+        const observedChoices = new Set<number>();
         const finishedChoices = new Set<number>();
         let lastSeenUsage: any = null;
         // After a Chat Completions terminal, usage settles at the stream's end: its
@@ -458,18 +459,24 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
                         }
                     }
 
-                    for (const event of events) {
-                        if ((event.type === "delta_text" || event.type === "delta_tool" || event.type === "delta_content_part") &&
-                            typeof event.choiceIndex === "number") openChoices.add(event.choiceIndex);
-                        if (event.type === "stop" && typeof event.choiceIndex === "number") {
-                            openChoices.add(event.choiceIndex);
-                            finishedChoices.add(event.choiceIndex);
-                        }
-                    }
                     const frameProtocol = detectedProtocol ?? ctx.protocol;
-                    if (frameProtocol === "openai.chat.completions") {
-                        const allChoicesFinished = finishedChoices.size > 0 &&
-                            [...openChoices].every((index) => finishedChoices.has(index));
+                    const isChat = frameProtocol === "openai.chat.completions";
+                    let allChoicesFinished = false;
+                    if (isChat) {
+                        sawChatSnapshot ||= json?.object === "chat.completion" || json?.response?.object === "chat.completion";
+                        // Role-only and empty deltas also open a choice.
+                        for (const choice of Array.isArray(json?.choices) ? json.choices : []) {
+                            const index = typeof choice?.index === "number" ? choice.index : 0;
+                            observedChoices.add(index);
+                            if (choice?.finish_reason != null) finishedChoices.add(index);
+                        }
+                        allChoicesFinished = finishedChoices.size > 0 && finishedChoices.size === observedChoices.size;
+                        // A later chunk may introduce another choice after an earlier stop.
+                        if (sawTerminalSnapshot && !sawChatSnapshot && !allChoicesFinished) {
+                            sawTerminalSnapshot = false;
+                            settleUsageAtStreamEnd = false;
+                            protocolCompleted = false;
+                        }
                         if (json?.object === "chat.completion" || (allChoicesFinished && (json?.usage || events.some((event) => event.type === "usage")))) {
                             protocolCompleted = true;
                         }
@@ -502,7 +509,7 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
                             ?.payload ?? null;
                     const terminalByEvents = events.some(
                         (event) =>
-                            event.type === "stop" ||
+                            (event.type === "stop" && (!isChat || allChoicesFinished)) ||
                             (event.type === "snapshot" && event.isFinal),
                     );
                     // A usage event settles with the stream's accumulated usage, not only its own:

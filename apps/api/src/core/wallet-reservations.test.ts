@@ -163,6 +163,14 @@ describe("wallet reservation RPC compatibility", () => {
 		});
 	});
 
+	it("distinguishes an absent reservation from a missing wallet", async () => {
+		for (const reason of ["reservation_not_found", "wallet_not_found"]) {
+			rpcMock.mockResolvedValueOnce({ data: [{ ok: false, applied: false, reason }], error: null });
+			const result = await releaseWalletReservation({ workspaceId: "ws_1", reservationId: "hold" });
+			expect(result.status).toBe(reason === "reservation_not_found" ? "not_found" : "unknown");
+		}
+	});
+
 	it("retries capture and release calls against legacy p_team_id signatures", async () => {
 		rpcMock
 			.mockResolvedValueOnce({

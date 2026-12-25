@@ -30,7 +30,7 @@ function scaledownTask(model: string): "summarize" | "extract" | "toolcall" | "c
 	const name = model.trim().toLowerCase().split("/").pop() ?? "";
 	if (/^summarize(?:-\d+)?$/.test(name)) return "summarize";
 	if (/^extract(?:-\d+)?$/.test(name)) return "extract";
-	if (/^toolcall(?:-\d+)?$/.test(name)) return "toolcall";
+	if (/^toolcall(?:-fast)?(?:-\d+)?$/.test(name)) return "toolcall";
 	if (/^compress(?:-\d+)?$/.test(name)) return "compress";
 	return null;
 }
