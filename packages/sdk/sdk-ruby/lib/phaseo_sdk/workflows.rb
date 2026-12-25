@@ -35,15 +35,20 @@ module PhaseoSdk
     def refresh = @fetch.call(@id)
 
     def wait(interval: 1.0, timeout: nil)
-      deadline = timeout && Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+      deadline = timeout && monotonic_time + timeout
       loop do
+        raise "Timed out waiting for Phaseo job" if deadline && monotonic_time >= deadline
         value = refresh
         current = @status.call(value).to_s.downcase
+        remaining = deadline && deadline - monotonic_time
+        raise "Timed out waiting for Phaseo job" if remaining && remaining <= 0
         return value if current == "completed"
         raise "#{kind} job #{id} ended with status #{current}" if TERMINAL_FAILURES.include?(current)
-        raise "Timed out waiting for Phaseo job" if deadline && Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
-        sleep([interval, 0.001].max)
+        delay = [interval, 0.001].max
+        sleep(remaining ? [delay, remaining].min : delay)
       end
     end
+
+    private def monotonic_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
   end
 end

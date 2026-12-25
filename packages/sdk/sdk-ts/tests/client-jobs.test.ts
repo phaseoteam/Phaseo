@@ -118,3 +118,78 @@ describe("generation lifecycle conveniences", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("job events", () => {
+  test("detaches the caller signal at the deadline without waiting for another next()", async () => {
+    vi.useFakeTimers();
+    const { client, fetchImpl } = setup([{ status: "queued" }]);
+    const controller = new AbortController();
+    const removed = vi.spyOn(controller.signal, "removeEventListener");
+    const events = client.batches.resume("batch_1").events({ signal: controller.signal, timeoutMs: 40 });
+    const first = await events.next();
+    await vi.advanceTimersByTimeAsync(40);
+    expect(removed).toHaveBeenCalledExactlyOnceWith("abort", expect.any(Function));
+    controller.abort();
+    await expect(events.next()).rejects.toMatchObject({ name: "JobTimeoutError", lastResponse: first.value });
+    expect(removed).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  test("only releases the deadline timer while paused at a yield", async () => {
+    vi.useFakeTimers();
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    try {
+      const { client } = setup([{ status: "queued" }, { status: "completed" }]);
+      const events = client.batches.resume("batch_1").events({ timeoutMs: 12345, intervalMs: 250 });
+      await events.next();
+      const deadline = timers.mock.results[timers.mock.calls.findIndex(([, ms]) => ms === 12345)].value;
+      expect(deadline.hasRef()).toBe(false);
+      const next = events.next();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(deadline.hasRef()).toBe(true);
+      await vi.advanceTimersByTimeAsync(249);
+      await next;
+    } finally {
+      timers.mockRestore();
+    }
+  });
+
+  test("awaits onPoll before yielding each snapshot including completion", async () => {
+    vi.useFakeTimers();
+    const { client } = setup([{ status: "queued" }, { status: "completed" }]);
+    const order: string[] = [];
+    const events = client.batches.resume("batch_1").events({
+      intervalMs: 250,
+      async onPoll(job) {
+        await Promise.resolve();
+        order.push(`poll ${job.status}`);
+      },
+    });
+    for (const status of ["queued", "completed"]) {
+      const next = events.next();
+      await vi.advanceTimersByTimeAsync(status === "queued" ? 0 : 250);
+      order.push(`yield ${(await next).value.status}`);
+    }
+    expect(order).toEqual(["poll queued", "yield queued", "poll completed", "yield completed"]);
+    expect((await events.next()).done).toBe(true);
+  });
+
+  test.each(["abort", "timeout"])("preserves the last yield on %s during sleep", async (stop) => {
+    vi.useFakeTimers();
+    const { client, fetchImpl } = setup([{ status: "queued" }]);
+    const controller = new AbortController();
+    const events = client.batches.resume("batch_1").events({ signal: controller.signal, timeoutMs: 40 });
+    const first = await events.next();
+    const pending = events.next();
+    const assertion = expect(pending).rejects.toMatchObject({
+      name: stop === "abort" ? "JobCancelledError" : "JobTimeoutError",
+      lastResponse: first.value,
+      ...(stop === "abort" ? { cause: "stop" } : {}),
+    });
+    await vi.advanceTimersByTimeAsync(1);
+    if (stop === "abort") controller.abort("stop");
+    else await vi.advanceTimersByTimeAsync(39);
+    await assertion;
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});

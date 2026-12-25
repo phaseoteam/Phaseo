@@ -292,6 +292,7 @@ vi.mock("@core/video-jobs", () => ({
 		Array.from(state.jobs.values()).map((entry, index) => ({
 			...entry.record,
 			reconcileAttempts: index + 1,
+			reconcileLockedBy: "video-veo-reconcile-test",
 			nextReconcileAt: "2026-06-17T10:00:00.000Z",
 		})),
 	),
@@ -721,6 +722,7 @@ describe("video Veo 3.1 Lite lifecycle end-to-end", () => {
 		]);
 		expect(state.reconciliationUpdates).toEqual([
 			{
+				claim: expect.objectContaining({ reconcileLockedBy: "video-veo-reconcile-test", reconcileAttempts: 1 }),
 				workspaceId: "ws_video_e2e",
 				videoId: requestId,
 				nextReconcileAt: null,
