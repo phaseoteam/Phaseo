@@ -1337,6 +1337,8 @@
 				"year": "1年"
 			},
 			"units": {
+				"view": "个视角",
+				"generation": "次生成",
 				"token": "Token",
 				"image": "张图像",
 				"video": "个视频",
@@ -1350,6 +1352,8 @@
 				"minute": "分钟"
 			},
 			"unitsSingular": {
+				"view": "个视角",
+				"generation": "次生成",
 				"token": "Token",
 				"image": "张图像",
 				"video": "个视频",

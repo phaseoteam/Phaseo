@@ -48,6 +48,7 @@ import {
 import { buildParameterSupportSummary } from "@/components/(data)/model/pricing/ProviderModelParameters";
 import {
 	buildProviderSections,
+	formatRequestMeterUnit,
 	buildProviderTablePriceSummaryForColumn,
 	type ProviderTablePriceColumn,
 	type ProviderTablePriceSummary,
@@ -420,18 +421,6 @@ function formatRuleUnitLabel(rule: ProviderPricing["pricing_rules"][number], loc
 
 function formatRequestMeterTitle(meter: string | null | undefined, requests: string): string {
 	return meter || requests;
-}
-
-function formatRequestMeterUnit(
-	unitLabel: string | null | undefined,
-	requestLabels: { singular: string; plural: string },
-	locale: string,
-): string {
-	if (!unitLabel) return `/ ${requestLabels.singular}`;
-	if (/^per request$/i.test(unitLabel)) return `/ ${requestLabels.singular}`;
-	const match = unitLabel.match(/^per\s+([\d,]+)\s+requests?$/i);
-	if (!match) return unitLabel.replace(/^per\s+/i, "/ ");
-	return `/ ${Number(match[1].replace(/,/g, "")).toLocaleString(locale, { notation: "compact", maximumFractionDigits: 1 })} ${requestLabels.plural}`;
 }
 
 function formatLeavingDate(
@@ -1823,10 +1812,7 @@ export default function ProviderCard({
 												{isThreeDAddon(tier.meter) ? "+" : null}{formatUsdExact(tier.price) ?? "—"}
 											</span>
 											<span className="text-[10px] text-muted-foreground">
-												{formatRequestMeterUnit(tier.unitLabel, {
-													singular: tPricing("unitsSingular.request"),
-													plural: tPricing("units.request"),
-												}, locale)}
+												{formatRequestMeterUnit(tier.unitLabel, (key) => tPricing(key), locale)}
 											</span>
 										</div>
 									</div>

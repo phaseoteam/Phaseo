@@ -2,6 +2,7 @@ import { describe, test, expect } from "vitest";
 import type { ProviderPricing } from "@/lib/fetchers/models/getModelPricing";
 import {
 	buildProviderSections,
+	formatRequestMeterUnit,
 	buildProviderTablePriceColumns,
 	buildProviderTablePriceSummary,
 	buildProviderTablePriceSummaryForColumn,
@@ -12,6 +13,15 @@ import {
 	getUtcPricingScheduleTimes,
 	withoutRegionSurchargeRules,
 } from "./pricingHelpers";
+
+test("localizes 3D billing units and keeps custom labels", () => {
+	const render = (label: string) => formatRequestMeterUnit(label, key => key, "de-DE");
+	expect(render("Per view")).toBe("/ unitsSingular.view");
+	expect(render("Per generation")).toBe("/ unitsSingular.generation");
+	expect(render("Per 2 views")).toBe("/ 2 units.view");
+	expect(render("Per 2 requests")).toBe("/ 2 units.request");
+	expect(render("Per camera angle")).toBe("/ camera angle");
+});
 
 function makeProviderPricing(): ProviderPricing {
 	return {
@@ -1765,4 +1775,19 @@ test("3D columns show generation prices and exclude optional fees from the headl
 	const columns = buildProviderTablePriceColumns([sections]);
 	expect(columns).toEqual([expect.objectContaining({ usage: true, headerUnitLabel: "$/generation" })]);
 	expect(buildProviderTablePriceSummaryForColumn(sections, columns[0]!).primary?.price).toBe(1.3);
+});
+
+test.each([
+	["view", null, "Per view"],
+	["generation", null, "Per generation"],
+	["view", "1 camera angle", "Per camera angle"],
+	["generation", "1 request", "Per request"],
+] as const)("labels 3D %s rates with display unit %s", (unit, display_unit, unitLabel) => {
+	const provider = makeProviderPricing();
+	provider.pricing_rules = [{
+		...provider.pricing_rules[0], model_key: "fal:tencent/hy-3d-3.6:3d.generate",
+		meter: "additional_views", unit, display_unit, unit_size: 1,
+		price_per_unit: 0.4, match: [], modality: "3d", direction: "output",
+	}];
+	expect(buildProviderSections(provider, "standard").requests?.[0]).toMatchObject({ price: 0.4, unitLabel });
 });

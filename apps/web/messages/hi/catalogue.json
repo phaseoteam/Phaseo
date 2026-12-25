@@ -1337,6 +1337,8 @@
 				"year": "1 वर्ष"
 			},
 			"units": {
+				"view": "दृश्य",
+				"generation": "जनरेशन",
 				"token": "टोकन",
 				"image": "चित्र",
 				"video": "वीडियो",
@@ -1350,6 +1352,8 @@
 				"minute": "मिनट"
 			},
 			"unitsSingular": {
+				"view": "दृश्य",
+				"generation": "जनरेशन",
 				"token": "टोकन",
 				"image": "चित्र",
 				"video": "वीडियो",

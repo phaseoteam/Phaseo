@@ -1337,6 +1337,8 @@
 				"year": "سنة"
 			},
 			"units": {
+				"view": "زوايا",
+				"generation": "عمليات توليد",
 				"token": "رموز",
 				"image": "صور",
 				"video": "مقاطع فيديو",
@@ -1350,6 +1352,8 @@
 				"minute": "دقائق"
 			},
 			"unitsSingular": {
+				"view": "زاوية",
+				"generation": "عملية توليد",
 				"token": "رمز",
 				"image": "صورة",
 				"video": "فيديو",

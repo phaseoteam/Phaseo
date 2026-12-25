@@ -1337,6 +1337,8 @@
 				"year": "1A"
 			},
 			"units": {
+				"view": "vistas",
+				"generation": "gerações",
 				"token": "tokens",
 				"image": "imagens",
 				"video": "vídeos",
@@ -1350,6 +1352,8 @@
 				"minute": "minutos"
 			},
 			"unitsSingular": {
+				"view": "vista",
+				"generation": "geração",
 				"token": "token",
 				"image": "imagem",
 				"video": "vídeo",
