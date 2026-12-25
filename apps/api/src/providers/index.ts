@@ -124,6 +124,7 @@ const ADAPTERS: Record<string, ProviderAdapter> = {
     novitaai: createOpenAICompatibleAdapter("novitaai"),
     novita: createOpenAICompatibleAdapter("novita"),
     parasail: createOpenAICompatibleAdapter("parasail"),
+    "confidential-ai": createUnsupportedAdapter("confidential-ai", "requires attested text executor"),
     phala: createOpenAICompatibleAdapter("phala"),
     poolside: createOpenAICompatibleAdapter("poolside"),
     qwen: createOpenAICompatibleAdapter("qwen"),

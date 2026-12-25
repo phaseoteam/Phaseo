@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, expect, it } from "vitest";
+import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 import type { Endpoint } from "@core/types";
 import type { IRChatRequest } from "@core/ir";
 import { decodeProtocol, encodeProtocol } from "@protocols/index";
@@ -8,6 +8,11 @@ import { setupTestRuntime, teardownTestRuntime } from "../helpers/runtime";
 import { installFetchMock, jsonResponse } from "../helpers/mock-fetch";
 import { sseResponse, parseSseJson, readSseFrames } from "../helpers/sse";
 import { isOpenAICompatProvider, resolveOpenAICompatRoute } from "@providers/openai-compatible/config";
+
+// These matrices exercise the OpenAI wire contract. The provider tests cover the attested transport.
+vi.mock("@providers/confidential-ai/transport", () => ({
+    confidentialFetch: (_input: unknown, init: RequestInit) => fetch("http://127.0.0.1/v1/chat/completions", init),
+}));
 
 const CHAT_PROTOCOL = "openai.chat.completions" as const;
 const RESPONSES_PROTOCOL = "openai.responses" as const;
@@ -412,6 +417,7 @@ function expectedNativeResponseId(kind: UpstreamKind): string {
 
 function usesBufferedOpenAICompat(providerId: string): boolean {
     return !new Set([
+        "confidential-ai",
         "openai",
         "x-ai",
         "xai",

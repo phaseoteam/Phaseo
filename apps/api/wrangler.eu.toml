@@ -114,3 +114,8 @@ namespace_id = "41004"
 [ratelimits.simple]
 limit = 200
 period = 60
+
+[[durable_objects.bindings]]
+name = "CONFIDENTIAL_AI_SESSIONS"
+class_name = "ConfidentialSession"
+script_name = "phaseo-gateway"
