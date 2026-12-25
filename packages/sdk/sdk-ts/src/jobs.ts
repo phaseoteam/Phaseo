@@ -85,14 +85,21 @@ export async function* pollJob<T extends JobSnapshot>(
   const deadline = performance.now() + timeoutMs;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let abort: (() => void) | undefined;
+  const detachAbort = () => {
+    if (abort) options.signal?.removeEventListener("abort", abort);
+    abort = undefined;
+  };
   const controller = new AbortController();
   const stopped = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
+      // A paused generator may never resume to run its finally block.
+      detachAbort();
       const error = new JobTimeoutError(kind, jobId, last);
       controller.abort(error);
       reject(error);
     }, timeoutMs);
     abort = () => {
+      clearTimeout(timer);
       const error = new JobCancelledError(kind, jobId, last, options.signal?.reason);
       controller.abort(error);
       reject(error);
@@ -127,7 +134,7 @@ export async function* pollJob<T extends JobSnapshot>(
   } finally {
     clearTimeout(timer);
     clearTimeout(sleepTimer);
-    if (abort) options.signal?.removeEventListener("abort", abort);
+    detachAbort();
   }
 }
 

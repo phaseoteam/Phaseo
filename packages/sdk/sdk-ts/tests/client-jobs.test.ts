@@ -120,6 +120,21 @@ describe("generation lifecycle conveniences", () => {
 });
 
 describe("job events", () => {
+  test("detaches the caller signal at the deadline without waiting for another next()", async () => {
+    vi.useFakeTimers();
+    const { client, fetchImpl } = setup([{ status: "queued" }]);
+    const controller = new AbortController();
+    const removed = vi.spyOn(controller.signal, "removeEventListener");
+    const events = client.batches.resume("batch_1").events({ signal: controller.signal, timeoutMs: 40 });
+    const first = await events.next();
+    await vi.advanceTimersByTimeAsync(40);
+    expect(removed).toHaveBeenCalledExactlyOnceWith("abort", expect.any(Function));
+    controller.abort();
+    await expect(events.next()).rejects.toMatchObject({ name: "JobTimeoutError", lastResponse: first.value });
+    expect(removed).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   test("only releases the deadline timer while paused at a yield", async () => {
     vi.useFakeTimers();
     const timers = vi.spyOn(globalThis, "setTimeout");
