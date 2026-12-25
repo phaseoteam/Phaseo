@@ -272,6 +272,7 @@ vi.mock("@core/batch-jobs", () => ({
 				meta,
 				nextReconcileAt: "2026-06-17T10:00:00.000Z",
 				reconcileAttempts: index + 1,
+				reconcileLockedBy: "route-test-worker",
 				updatedAt: "2026-06-17T10:00:00.000Z",
 				createdAt: "2026-06-17T09:59:00.000Z",
 			};
@@ -2338,7 +2339,7 @@ describe("batchRoutes", () => {
 		]);
 		expect(state.reconciliationUpdates).toEqual([
 			{
-				claim: expect.objectContaining({ batchId: publicBatchId }),
+				claim: expect.objectContaining({ batchId: publicBatchId, reconcileLockedBy: "route-test-worker", reconcileAttempts: 1 }),
 				workspaceId: "ws_batch_test",
 				batchId: publicBatchId,
 				nextReconcileAt: null,

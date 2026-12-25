@@ -1,4 +1,4 @@
-import { JobFailedError, JobTimeoutError, jobStatus, type JobKind, type JobSnapshot, type JobWaitOptions, validateWaitOptions, waitForJob } from "./jobs.js";
+import { JobFailedError, jobStatus, type JobKind, type JobSnapshot, type JobWaitOptions, pollJob, waitForJob } from "./jobs.js";
 
 /** Keep kind/id in durable storage and recreate a handle with the resource's resume method. */
 export class JobHandle<T extends JobSnapshot> {
@@ -24,24 +24,9 @@ export class JobHandle<T extends JobSnapshot> {
     return this.cancelRemote();
   }
   async *events(options: JobWaitOptions<T> = {}): AsyncGenerator<T> {
-    validateWaitOptions(options);
-    const deadline = performance.now() + (options.timeoutMs ?? 1_800_000);
-    let snapshot = this.initial;
-    while (true) {
-      options.signal?.throwIfAborted();
-      const remaining = deadline - performance.now();
-      if (remaining <= 0) throw new JobTimeoutError(this.kind, this.id, snapshot);
-      snapshot = snapshot ?? await this.retrieve(options.signal, remaining);
-      yield snapshot;
-      if (["completed", "failed", "cancelled", "expired"].includes(jobStatus(snapshot))) return;
-      const pause = Math.min(Math.max(250, options.intervalMs ?? 5000), deadline - performance.now());
-      await new Promise<void>((resolve, reject) => {
-        const abort = () => { clearTimeout(timer); options.signal?.removeEventListener("abort", abort); reject(options.signal?.reason); };
-        const timer = setTimeout(() => { options.signal?.removeEventListener("abort", abort); resolve(); }, Math.max(0, pause));
-        options.signal?.addEventListener("abort", abort, { once: true });
-        if (options.signal?.aborted) abort();
-      });
-      snapshot = undefined;
-    }
+    const terminal = yield* pollJob(
+      this.kind, this.id, (_id, signal, remaining) => this.retrieve(signal, remaining), options, this.initial,
+    );
+    yield terminal;
   }
 }
