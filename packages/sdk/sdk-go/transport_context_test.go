@@ -14,6 +14,32 @@ import (
 	"github.com/phaseoteam/Phaseo/packages/sdk/sdk-go/v3/src/gen"
 )
 
+func TestGeneratedFileDownloadPreservesJSONBytes(t *testing.T) {
+	for _, body := range []string{"{\"id\":9007199254740993}\n", "", "\x00\xff"} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Path == "/files/missing/content" {
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"error":{"code":"missing"}}`))
+				return
+			}
+			_, _ = w.Write([]byte(body))
+		}))
+		client := New("test", server.URL, WithDeprecationWarnings(false))
+		value, err := gen.RetrieveFileContent(client.raw, map[string]string{"file_id": "file"}, nil, nil, nil)
+		_, missing := gen.RetrieveFileContent(client.raw, map[string]string{"file_id": "missing"}, nil, nil, nil)
+		server.Close()
+		data, ok := value.([]byte)
+		if err != nil || !ok || string(data) != body {
+			t.Fatalf("download = %#v, %v, want bytes %q", value, err, body)
+		}
+		var apiErr *gen.HTTPError
+		if !errors.As(missing, &apiErr) || apiErr.StatusCode != 404 || apiErr.Code != "missing" {
+			t.Fatalf("download error = %#v", missing)
+		}
+	}
+}
+
 func TestSpeechBytesAndError(t *testing.T) {
 	fixture := []byte{'I', 'D', '3', 0, 255, 128}
 	const problem = `{"error":{"code":"invalid_voice"}}`

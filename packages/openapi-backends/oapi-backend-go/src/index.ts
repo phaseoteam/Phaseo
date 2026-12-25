@@ -406,6 +406,9 @@ function renderOperations(operations: IROperation[]): string {
 
 function renderOperation(operation: IROperation): string {
 	const successResponse = selectSuccessResponse(operation);
+	// A downloaded file may itself be JSON. Only decode JSON for mixed responses.
+	const rawDownload = successResponse.contentType === "application/octet-stream" &&
+		!operation.responses.some(r => /^2\d\d$/.test(r.status) && r.kind === "json");
 	const responseSchema = successResponse.schema ?? { kind: "unknown" };
 	const returnType = operation.method === "get" && responseSchema.kind === "union" &&
 		responseSchema.variants.length > 0 && responseSchema.variants.every((variant) => variant.kind === "object")
@@ -420,18 +423,18 @@ function renderOperation(operation: IROperation): string {
 		`func ${exportName(operation.operationId)}WithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (${returnType}, error) {`,
 		...pathParams.map(param => `\tif path[${JSON.stringify(param.name)}] == "." || path[${JSON.stringify(param.name)}] == ".." { var zero ${returnType}; return zero, errors.New("Dot segments are not valid path parameters") }`),
 		`\tresolvedPath := ${pathTemplate}`,
-		successResponse.kind === "binary"
+		successResponse.kind === "binary" && !rawDownload
 			? `\tresponse, err := client.RequestWithOptions("${operation.method.toUpperCase()}", resolvedPath, query, body, &RequestOptions{Context: ctx, Headers: headers})`
 			: `\tdata, err := client.RequestWithContext(ctx, "${operation.method.toUpperCase()}", resolvedPath, query, headers, body)`,
 		"\tif err != nil {",
 		`\t\tvar zero ${returnType}`,
 		"\t\treturn zero, err",
 		"\t}",
-		...(successResponse.kind === "binary" ? [
+		...(successResponse.kind === "binary" && !rawDownload ? [
 			"\tdata := response.Body",
 			"\tif !response.isJSON() { return data, nil }",
 		] : []),
-		...(successResponse.kind === "text"
+		...(rawDownload ? ["\treturn data, nil"] : successResponse.kind === "text"
 			? ["\treturn string(data), nil"]
 			: [
 				`\tvar out ${returnType}`,
