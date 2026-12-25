@@ -40,7 +40,7 @@ export const FOLLOW_UP_MIGRATION_FILES = [
 ];
 // Background response holds count like video holds (applied last, after the warning sweep bound).
 export const RESPONSE_HOLD_MIGRATION_FILE = '20261211111100_response_holds_count_against_key_limits.sql';
-const THREE_D_MIGRATION = '20261225153000_settle_three_d_usage.sql';
+const THREE_D_MIGRATION = '20261225141036_settle_three_d_usage.sql';
 export const FOLLOW_UP_MIGRATIONS = {
   'private/functions/unbilled_spend.sql': '20261111145919_bound_spend_warning_sweep_work.sql',
   'private/functions/key_spend_items.sql': '20261110182228_realtime_spend_counts_at_debit_time.sql',
