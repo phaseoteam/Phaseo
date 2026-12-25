@@ -601,6 +601,17 @@ export function transformResponsesStreamToChat(
 				if (finalResponse) {
 					const ir = openAIResponsesToIR(finalResponse, args.requestId, args.ir.model, args.providerId);
 					const finalChunk = encodeOpenAIChatResponse(ir, args.requestId);
+					// Chat indices follow first observation, while Responses output follows
+					// final output order. Assign snapshot-only calls after streamed calls.
+					for (const choice of finalChunk.choices) {
+						const calls = choice.message.tool_calls ?? [];
+						for (const [position, call] of calls.entries()) {
+							const id = canonicalToolId(call.id);
+							if (!id) continue;
+							const index = ensureToolIndex(id);
+							if (index !== position) Object.assign(call, { index });
+						}
+					}
 					await emit(finalChunk, controller);
 				}
 			} catch (err) {
