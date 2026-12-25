@@ -2,6 +2,7 @@ import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { formatUsdExact } from "@phaseo/app-kit/format";
 import { currentCatalogDataPolicy, resolveRouteContract } from "@/lib/providers/catalogDataPolicy";
 import { localizedWorkspacePolicyReason } from "@/i18n/workspace-policy-messages";
+import { isThreeDAddon } from "@/lib/pricing/meters";
 import { localizedPricingDisplayLabel } from "@/i18n/pricing-display";
 
 import { ProviderRouteName } from "./ProviderRouteName";
@@ -1819,7 +1820,7 @@ export default function ProviderCard({
 													selectedPlanPriceClass,
 												)}
 											>
-												{formatUsdExact(tier.price) ?? "—"}
+												{isThreeDAddon(tier.meter) ? "+" : null}{formatUsdExact(tier.price) ?? "—"}
 											</span>
 											<span className="text-[10px] text-muted-foreground">
 												{formatRequestMeterUnit(tier.unitLabel, {

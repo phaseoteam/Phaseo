@@ -37,10 +37,33 @@ test("validates inputs and additional views", () => {
 	expect(ThreeDGenerationSchema.parse({ model, image_url, images: [view] }).images).toEqual([view]);
 });
 
-test("prices every view and refuses partial coverage", () => {
-	const request = { model, image_url, images: [view, { ...view, role: "back_view" as const }], enable_pbr: true };
-	expect(quoteThreeD(request, card("image_to_3d", "additional_views"))).toBeNull();
-	expect(quoteThreeD(request, card("image_to_3d", "additional_views", "pbr_materials"))?.amount).toBe(1e9);
+test("reserves each published text option once and rejects missing prices", () => {
+	const prices = card("text_to_3d", "pbr_materials", "custom_face_count");
+	for (const rule of prices.rules) {
+		rule.unit = "generation";
+		rule.price_per_unit = rule.meter === "text_to_3d" ? "1.40" : "0.70";
+	}
+	expect(quoteThreeD(ir, prices)?.amount).toBe(1_400_000_000);
+	expect(quoteThreeD({ ...ir, enable_pbr: true }, prices)?.amount).toBe(2_100_000_000);
+	expect(quoteThreeD({ ...ir, face_count: 3000 }, prices)?.amount).toBe(2_100_000_000);
+	expect(quoteThreeD({ ...ir, face_count: 1500000, enable_pbr: true }, prices)?.amount).toBe(2_800_000_000);
+	expect(quoteThreeD({ ...ir, face_count: 3000 }, card("text_to_3d"))).toBeNull();
+	expect(quoteThreeD({ ...ir, enable_pbr: true }, card("text_to_3d"))).toBeNull();
+	expect(quoteThreeD({ model, image_url }, prices)).toBeNull();
+	expect(quoteThreeD({ model, image_url, images: [view] }, card("image_to_3d", "additional_views"))).toBeNull();
+});
+
+test("distinguishes a flat multi-view fee from a per-view rate", () => {
+	const request = { model, image_url, images: [view, { ...view, role: "back_view" as const }] };
+	const prices = card("image_to_3d", "additional_views");
+	prices.rules[0].price_per_unit = "1.30";
+	prices.rules[1].price_per_unit = "0.40";
+	prices.rules[1].unit = "generation";
+	expect(quoteThreeD(request, prices)?.amount).toBe(1_700_000_000);
+	prices.rules[1].unit = "view";
+	expect(quoteThreeD(request, prices)?.amount).toBe(2_100_000_000);
+	prices.rules[1].unit = "request";
+	expect(quoteThreeD(request, prices)).toBeNull();
 });
 
 test("never follows redirects or accepts a different job", async () => {

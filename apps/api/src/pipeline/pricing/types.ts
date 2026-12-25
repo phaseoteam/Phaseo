@@ -91,6 +91,7 @@ export type PricingDimensionKey =
     | "image_to_3d"
     | "additional_views"
     | "pbr_materials"
+    | "custom_face_count"
     | "requests";
 
 export type ConditionOp =

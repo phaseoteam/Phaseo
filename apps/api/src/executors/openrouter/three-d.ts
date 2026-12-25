@@ -16,9 +16,15 @@ function reject(status: number, message: string): ExecutorCompletedResult {
 // Use separate meters so an image or extra view cannot fall back to the text price.
 export function quoteThreeD(body: ThreeDRequest, card: PriceCard) {
 	const meters: Record<string, number> = body.image_url ? { image_to_3d: 1 } : { text_to_3d: 1 };
-	if (body.images?.length) meters.additional_views = body.images.length;
+	// Only charge for views when the route explicitly prices a view or a whole set.
+	if (body.images?.length) {
+		const units = new Set(card.rules.filter(rule => rule.meter === "additional_views").map(rule => rule.unit));
+		if (units.size !== 1 || (!units.has("view") && !units.has("generation"))) return null;
+		meters.additional_views = units.has("view") ? body.images.length : 1;
+	}
+	if (body.face_count !== undefined) meters.custom_face_count = 1;
 	if (body.enable_pbr) meters.pbr_materials = 1;
-	const { lines } = computeBillSummary(meters, card, { face_count: body.face_count });
+	const { lines } = computeBillSummary(meters, card, { face_count: body.face_count, input_type: body.image_url ? "image" : "text" });
 	const covered = Object.keys(meters).every(key =>
 		lines.some(line => line.dimension === key));
 	const amount = lines.reduce((sum, line) => sum + (line.line_nanos ?? NaN), 0);

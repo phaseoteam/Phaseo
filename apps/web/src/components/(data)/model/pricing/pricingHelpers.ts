@@ -1,3 +1,4 @@
+import { isThreeDAddon, isThreeDBaseMeter } from "@/lib/pricing/meters";
 import { formatUsdExact } from "@phaseo/app-kit/format";
 import type { ProviderPricing } from "@/lib/fetchers/models/getModelPricing";
 import { audienceLabel, withoutAudienceConditions } from "@/lib/pricing/promotionAudience";
@@ -363,6 +364,7 @@ function parseUnitClass(explicitUnit: string, meter: string): UnitClass {
 export function parseMeter(meter?: string, explicitUnit?: string | null): { dir: Direction; mod: Modality; unit: UnitClass; raw: string } {
     const m = (meter || "").toLowerCase();
     const u = (explicitUnit || "").toLowerCase();
+    if (isThreeDBaseMeter(m) || isThreeDAddon(m)) return { dir: "other", mod: "other", unit: "call", raw: m };
     let dir: Direction = "other";
     if (m.startsWith("input")) dir = "input";
     else if (m.startsWith("output")) dir = "output";
@@ -749,6 +751,10 @@ function buildUpcomingChangeLabels(
         if (audioLabel) parts.push(audioLabel);
         if (parts.length) subtitle = parts.join(" - ");
         return { sectionKey: "videoGen", title: "Video Generation", subtitle };
+    }
+
+    if (isThreeDBaseMeter(rule.meter) || isThreeDAddon(rule.meter)) {
+        return { sectionKey: "requests", title: rule.display_label ?? formatMeterName(rule.meter ?? ""), subtitle: null };
     }
 
     if (unit === "call" && String(rule.meter || "").toLowerCase().includes("request")) {
@@ -1530,7 +1536,7 @@ export function buildProviderSections(
         }
 
         // 5) requests (per call/request)
-        if (unit === "call" && (r.meter || "").toLowerCase().includes("request")) {
+        if (isThreeDBaseMeter(r.meter) || isThreeDAddon(r.meter) || (unit === "call" && (r.meter || "").toLowerCase().includes("request"))) {
             const label = conciseConditionLabel(conds);
             const tier: TokenTier = {
                 per1M: 0, // Not applicable for requests
@@ -1606,7 +1612,7 @@ export function buildProviderSections(
     });
     out.videoGen?.sort((a, b) => a.resolution.localeCompare(b.resolution));
     out.mediaInputs?.sort((a, b) => a.price - b.price);
-    out.requests?.sort((a, b) => a.price - b.price);
+    out.requests?.sort((a, b) => Number(isThreeDAddon(a.meter)) - Number(isThreeDAddon(b.meter)) || a.price - b.price);
 
     return out;
 }
@@ -1976,7 +1982,7 @@ export function getProviderTablePriceCandidates(
     candidates.push(...fallbackRules);
 
     if (direction === "input") {
-        const currentRequests = (sections.requests ?? []).filter((tier) => tier.isCurrent);
+        const currentRequests = (sections.requests ?? []).filter((tier) => tier.isCurrent && !isThreeDAddon(tier.meter));
         // A per-request price is the headline price only when the route has no other price to show
         // (rerankers, music clips, Decisions): it then fills the "Usage" column instead of nothing.
         const requestOnly =
