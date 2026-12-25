@@ -50,6 +50,7 @@ const protectedRpcs = ['approve_workspace_join_request', 'get_workspace_key_usag
   'redeem_credit_code', 'reject_workspace_join_request'];
 const unprotectedRpcs = new Set([
   'catalog_model_is_public', 'is_public_api_app', // public catalogue / public app checks, anon can call them
+  'get_public_model_performance', // anonymous rankings aggregate over visible, publicly reportable requests
   'is_active_invite_for_workspace', 'is_team_owner', 'is_workspace_admin', 'is_workspace_member', // RLS policy helpers
   'mfa_satisfied', // the check itself
   'reserve_provider_onboarding_submission_slot', // rate-limit counter for the caller's own submissions, no workspace data
