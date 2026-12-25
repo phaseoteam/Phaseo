@@ -5,8 +5,7 @@
 #include "client.hpp"
 
 namespace phaseo::gen {
-inline std::string path_segment(const std::string& value) {
-	if (value == "." || value == "..") throw std::invalid_argument("Dot segments are not valid path parameters");
+inline std::string encode_component(const std::string& value) {
 	const char* hex = "0123456789ABCDEF";
 	std::string encoded;
 	for (unsigned char c : value) {
@@ -14,6 +13,22 @@ inline std::string path_segment(const std::string& value) {
 		else { encoded += '%'; encoded += hex[c >> 4]; encoded += hex[c & 15]; }
 	}
 	return encoded;
+}
+
+inline std::string path_segment(const std::string& value) {
+	if (value == "." || value == "..") throw std::invalid_argument("Dot segments are not valid path parameters");
+	return encode_component(value);
+}
+
+inline void append_query(std::string& url, const std::map<std::string, std::string>& params, const std::string& name, bool required) {
+	const auto it = params.find(name);
+	if (required && (it == params.end() || it->second.empty())) {
+		throw std::invalid_argument("Missing required query parameter: " + name);
+	}
+	if (it != params.end()) {
+		url += url.find('?') == std::string::npos ? '?' : '&';
+		url += encode_component(name) + "=" + encode_component(it->second);
+	}
 }
 inline Response AcceptWorkspaceInvite(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
 	const std::string resolved_path = "/invites/accept";
@@ -356,7 +371,8 @@ inline Response DeleteDepartmentBudget(Client& client, const std::map<std::strin
 }
 
 inline Response DeleteDynamicRoute(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/routing/dynamic-routes/" + path_segment(path.count("id") ? path.at("id") : std::string{});
+	std::string resolved_path = "/routing/dynamic-routes/" + path_segment(path.count("id") ? path.at("id") : std::string{});
+	append_query(resolved_path, path, "confirm_name", false);
 	return client.request("DELETE", resolved_path, body);
 }
 
@@ -381,7 +397,8 @@ inline Response DeleteObservabilityDestination(Client& client, const std::map<st
 }
 
 inline Response DeletePreset(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/presets/" + path_segment(path.count("id") ? path.at("id") : std::string{});
+	std::string resolved_path = "/presets/" + path_segment(path.count("id") ? path.at("id") : std::string{});
+	append_query(resolved_path, path, "confirm_name", false);
 	return client.request("DELETE", resolved_path, body);
 }
 
@@ -481,7 +498,17 @@ inline Response DeployDynamicRouteVersion(Client& client, const std::map<std::st
 }
 
 inline Response ExportAnalyticsCsv(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/analytics/export";
+	std::string resolved_path = "/analytics/export";
+	append_query(resolved_path, path, "byok", false);
+	append_query(resolved_path, path, "date", false);
+	append_query(resolved_path, path, "end_user_id", false);
+	append_query(resolved_path, path, "endpoint", false);
+	append_query(resolved_path, path, "key_id", false);
+	append_query(resolved_path, path, "label_key", false);
+	append_query(resolved_path, path, "label_value", false);
+	append_query(resolved_path, path, "model", false);
+	append_query(resolved_path, path, "provider", false);
+	append_query(resolved_path, path, "success", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -506,12 +533,28 @@ inline Response GenerateMusicAlias(Client& client, const std::map<std::string, s
 }
 
 inline Response GetActivity(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/activity";
+	std::string resolved_path = "/activity";
+	append_query(resolved_path, path, "days", false);
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "workspace_id", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response GetActivityAlias(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/analytics";
+	std::string resolved_path = "/analytics";
+	append_query(resolved_path, path, "byok", false);
+	append_query(resolved_path, path, "date", false);
+	append_query(resolved_path, path, "end_user_id", false);
+	append_query(resolved_path, path, "endpoint", false);
+	append_query(resolved_path, path, "key_id", false);
+	append_query(resolved_path, path, "label_key", false);
+	append_query(resolved_path, path, "label_value", false);
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "model", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "provider", false);
+	append_query(resolved_path, path, "success", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -531,7 +574,8 @@ inline Response GetClassifier(Client& client, const std::map<std::string, std::s
 }
 
 inline Response GetCredits(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/credits";
+	std::string resolved_path = "/credits";
+	append_query(resolved_path, path, "workspace_id", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -566,7 +610,8 @@ inline Response GetGatewayRequestLog(Client& client, const std::map<std::string,
 }
 
 inline Response GetGeneration(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/generations";
+	std::string resolved_path = "/generations";
+	append_query(resolved_path, path, "id", true);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -651,7 +696,10 @@ inline Response GetProviderCredential(Client& client, const std::map<std::string
 }
 
 inline Response GetProviderDerankStatus(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/health/providers/" + path_segment(path.count("provider_id") ? path.at("provider_id") : std::string{}) + "/derank";
+	std::string resolved_path = "/health/providers/" + path_segment(path.count("provider_id") ? path.at("provider_id") : std::string{}) + "/derank";
+	append_query(resolved_path, path, "fetch_limit", false);
+	append_query(resolved_path, path, "max_pairs", false);
+	append_query(resolved_path, path, "window_hours", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -771,7 +819,11 @@ inline Response LiftSpendBlock(Client& client, const std::map<std::string, std::
 }
 
 inline Response ListApiKeys(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/keys";
+	std::string resolved_path = "/keys";
+	append_query(resolved_path, path, "include_disabled", false);
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "workspace_id", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -791,12 +843,19 @@ inline Response ListBatchCapabilitiesAlias(Client& client, const std::map<std::s
 }
 
 inline Response ListBatches(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/batches";
+	std::string resolved_path = "/batches";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "status", false);
+	append_query(resolved_path, path, "statuses", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListBatchesAlias(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/batch";
+	std::string resolved_path = "/batch";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "status", false);
+	append_query(resolved_path, path, "statuses", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -811,7 +870,8 @@ inline Response ListBatchFilesAlias(Client& client, const std::map<std::string, 
 }
 
 inline Response ListBatchModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/batches/models";
+	std::string resolved_path = "/batches/models";
+	append_query(resolved_path, path, "params", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -821,12 +881,18 @@ inline Response ListBatchModelsAlias(Client& client, const std::map<std::string,
 }
 
 inline Response ListBatchRequests(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/batches/" + path_segment(path.count("batch_id") ? path.at("batch_id") : std::string{}) + "/requests";
+	std::string resolved_path = "/batches/" + path_segment(path.count("batch_id") ? path.at("batch_id") : std::string{}) + "/requests";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "status", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListBatchRequestsAlias(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/batch/" + path_segment(path.count("id") ? path.at("id") : std::string{}) + "/requests";
+	std::string resolved_path = "/batch/" + path_segment(path.count("id") ? path.at("id") : std::string{}) + "/requests";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "status", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -836,22 +902,35 @@ inline Response ListClassifiers(Client& client, const std::map<std::string, std:
 }
 
 inline Response ListDataModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/data/models";
+	std::string resolved_path = "/data/models";
+	append_query(resolved_path, path, "feed", false);
+	append_query(resolved_path, path, "format", false);
+	append_query(resolved_path, path, "id", false);
+	append_query(resolved_path, path, "include_hidden", false);
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "model_id", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "organisation", false);
+	append_query(resolved_path, path, "status", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListDepartmentBudgets(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/department-budgets";
+	std::string resolved_path = "/department-budgets";
+	append_query(resolved_path, path, "department_id", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListDynamicRoutes(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/routing/dynamic-routes";
+	std::string resolved_path = "/routing/dynamic-routes";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListEmbeddingModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/embeddings/models";
+	std::string resolved_path = "/embeddings/models";
+	append_query(resolved_path, path, "params", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -866,17 +945,47 @@ inline Response ListFiles(Client& client, const std::map<std::string, std::strin
 }
 
 inline Response ListGatewayFeedback(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/feedback";
+	std::string resolved_path = "/feedback";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "preset_id", false);
+	append_query(resolved_path, path, "rating", false);
+	append_query(resolved_path, path, "request_id", false);
+	append_query(resolved_path, path, "session_id", false);
+	append_query(resolved_path, path, "since", false);
+	append_query(resolved_path, path, "test_run_id", false);
+	append_query(resolved_path, path, "until", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListGatewayObservabilityEvents(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/events";
+	std::string resolved_path = "/events";
+	append_query(resolved_path, path, "category", false);
+	append_query(resolved_path, path, "event", false);
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "preset_id", false);
+	append_query(resolved_path, path, "request_id", false);
+	append_query(resolved_path, path, "session_id", false);
+	append_query(resolved_path, path, "test_run_id", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListGatewayRequestLogs(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/logs";
+	std::string resolved_path = "/logs";
+	append_query(resolved_path, path, "endpoint", false);
+	append_query(resolved_path, path, "error_code", false);
+	append_query(resolved_path, path, "from", false);
+	append_query(resolved_path, path, "key_id", false);
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "model", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "provider", false);
+	append_query(resolved_path, path, "request_id", false);
+	append_query(resolved_path, path, "session_id", false);
+	append_query(resolved_path, path, "since", false);
+	append_query(resolved_path, path, "status", false);
+	append_query(resolved_path, path, "to", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -891,32 +1000,78 @@ inline Response ListGuardrailMembers(Client& client, const std::map<std::string,
 }
 
 inline Response ListGuardrails(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/guardrails";
+	std::string resolved_path = "/guardrails";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListImageModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/images/models";
+	std::string resolved_path = "/images/models";
+	append_query(resolved_path, path, "params", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListManagementKeys(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/management-keys";
+	std::string resolved_path = "/management-keys";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListModelEndpoints(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/models/" + path_segment(path.count("author") ? path.at("author") : std::string{}) + "/" + path_segment(path.count("slug") ? path.at("slug") : std::string{}) + "/endpoints";
+	std::string resolved_path = "/models/" + path_segment(path.count("author") ? path.at("author") : std::string{}) + "/" + path_segment(path.count("slug") ? path.at("slug") : std::string{}) + "/endpoints";
+	append_query(resolved_path, path, "availability", false);
+	append_query(resolved_path, path, "capability_status", false);
+	append_query(resolved_path, path, "model_routing_status", false);
+	append_query(resolved_path, path, "provider", false);
+	append_query(resolved_path, path, "provider_availability_reason", false);
+	append_query(resolved_path, path, "provider_availability_status", false);
+	append_query(resolved_path, path, "provider_routing_status", false);
+	append_query(resolved_path, path, "provider_status", false);
+	append_query(resolved_path, path, "status", false);
+	append_query(resolved_path, path, "supported_parameters", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/models";
+	std::string resolved_path = "/models";
+	append_query(resolved_path, path, "availability", false);
+	append_query(resolved_path, path, "capability_status", false);
+	append_query(resolved_path, path, "endpoints", false);
+	append_query(resolved_path, path, "feed", false);
+	append_query(resolved_path, path, "format", false);
+	append_query(resolved_path, path, "gateway_available_only", false);
+	append_query(resolved_path, path, "include", false);
+	append_query(resolved_path, path, "input_modalities", false);
+	append_query(resolved_path, path, "input_modality", false);
+	append_query(resolved_path, path, "input_types", false);
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "maximum_input_price_per_million", false);
+	append_query(resolved_path, path, "minimum_context_tokens", false);
+	append_query(resolved_path, path, "model_routing_status", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "organisation", false);
+	append_query(resolved_path, path, "output_modalities", false);
+	append_query(resolved_path, path, "output_types", false);
+	append_query(resolved_path, path, "params", false);
+	append_query(resolved_path, path, "provider", false);
+	append_query(resolved_path, path, "provider_availability_reason", false);
+	append_query(resolved_path, path, "provider_availability_status", false);
+	append_query(resolved_path, path, "provider_routing_status", false);
+	append_query(resolved_path, path, "provider_search", false);
+	append_query(resolved_path, path, "provider_status", false);
+	append_query(resolved_path, path, "search", false);
+	append_query(resolved_path, path, "sort_by", false);
+	append_query(resolved_path, path, "sort_order", false);
+	append_query(resolved_path, path, "status", false);
+	append_query(resolved_path, path, "supported_parameters", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListMyJoinRequests(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/invites/requests";
+	std::string resolved_path = "/invites/requests";
+	append_query(resolved_path, path, "status", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -926,12 +1081,16 @@ inline Response ListOAuthClients(Client& client, const std::map<std::string, std
 }
 
 inline Response ListObservabilityDestinations(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/observability/destinations";
+	std::string resolved_path = "/observability/destinations";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListOrganisations(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/organisations";
+	std::string resolved_path = "/organisations";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -941,12 +1100,18 @@ inline Response ListPresetLabels(Client& client, const std::map<std::string, std
 }
 
 inline Response ListPresets(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/presets";
+	std::string resolved_path = "/presets";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "visibility", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListPresetTestRuns(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/preset-test-runs";
+	std::string resolved_path = "/preset-test-runs";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "preset_id", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -966,42 +1131,59 @@ inline Response ListPrivateModels(Client& client, const std::map<std::string, st
 }
 
 inline Response ListProviderCredentials(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/byok";
+	std::string resolved_path = "/byok";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "provider", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListProviders(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/providers";
+	std::string resolved_path = "/providers";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListRateLimitAssignments(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/rate-limits/assignments";
+	std::string resolved_path = "/rate-limits/assignments";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "policy_id", false);
+	append_query(resolved_path, path, "target_type", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListRateLimitPolicies(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/rate-limits/policies";
+	std::string resolved_path = "/rate-limits/policies";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListRerankModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/rerank/models";
+	std::string resolved_path = "/rerank/models";
+	append_query(resolved_path, path, "params", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListSpeechModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/audio/speech/models";
+	std::string resolved_path = "/audio/speech/models";
+	append_query(resolved_path, path, "params", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListSpendBlocks(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/spend-blocks";
+	std::string resolved_path = "/spend-blocks";
+	append_query(resolved_path, path, "include_lifted", false);
+	append_query(resolved_path, path, "limit", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListSpendRuleHistory(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/spend-rules/" + path_segment(path.count("id") ? path.at("id") : std::string{}) + "/history";
+	std::string resolved_path = "/spend-rules/" + path_segment(path.count("id") ? path.at("id") : std::string{}) + "/history";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -1016,17 +1198,37 @@ inline Response ListSuccessorReplacements(Client& client, const std::map<std::st
 }
 
 inline Response ListTeamModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/models/me";
+	std::string resolved_path = "/models/me";
+	append_query(resolved_path, path, "availability", false);
+	append_query(resolved_path, path, "capability_status", false);
+	append_query(resolved_path, path, "endpoints", false);
+	append_query(resolved_path, path, "feed", false);
+	append_query(resolved_path, path, "format", false);
+	append_query(resolved_path, path, "input_types", false);
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "model_routing_status", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "organisation", false);
+	append_query(resolved_path, path, "output_types", false);
+	append_query(resolved_path, path, "params", false);
+	append_query(resolved_path, path, "provider", false);
+	append_query(resolved_path, path, "provider_availability_reason", false);
+	append_query(resolved_path, path, "provider_availability_status", false);
+	append_query(resolved_path, path, "provider_routing_status", false);
+	append_query(resolved_path, path, "provider_status", false);
+	append_query(resolved_path, path, "status", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListTranscriptionModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/audio/transcriptions/models";
+	std::string resolved_path = "/audio/transcriptions/models";
+	append_query(resolved_path, path, "params", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListVideoModels(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/videos/models";
+	std::string resolved_path = "/videos/models";
+	append_query(resolved_path, path, "params", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -1036,17 +1238,27 @@ inline Response ListVideoModelsAlias(Client& client, const std::map<std::string,
 }
 
 inline Response ListVideos(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/videos";
+	std::string resolved_path = "/videos";
+	append_query(resolved_path, path, "after", false);
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "order", false);
+	append_query(resolved_path, path, "status", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListVideosAlias(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/video/generations";
+	std::string resolved_path = "/video/generations";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "status", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListWebhookEndpoints(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/webhook-endpoints";
+	std::string resolved_path = "/webhook-endpoints";
+	append_query(resolved_path, path, "include_deleted", false);
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -1056,12 +1268,18 @@ inline Response ListWorkloadIdentityPolicies(Client& client, const std::map<std:
 }
 
 inline Response ListWorkspaceApps(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/apps";
+	std::string resolved_path = "/apps";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListWorkspaceAuditEvents(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/audit-events";
+	std::string resolved_path = "/audit-events";
+	append_query(resolved_path, path, "action", false);
+	append_query(resolved_path, path, "cursor", false);
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "target_type", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -1081,17 +1299,24 @@ inline Response ListWorkspaceGroupMappings(Client& client, const std::map<std::s
 }
 
 inline Response ListWorkspaceInvites(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/workspaces/" + path_segment(path.count("id") ? path.at("id") : std::string{}) + "/invites";
+	std::string resolved_path = "/workspaces/" + path_segment(path.count("id") ? path.at("id") : std::string{}) + "/invites";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListWorkspaceJoinRequests(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/workspaces/" + path_segment(path.count("id") ? path.at("id") : std::string{}) + "/join-requests";
+	std::string resolved_path = "/workspaces/" + path_segment(path.count("id") ? path.at("id") : std::string{}) + "/join-requests";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
+	append_query(resolved_path, path, "status", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListWorkspaceMembers(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/workspaces/" + path_segment(path.count("id") ? path.at("id") : std::string{}) + "/members";
+	std::string resolved_path = "/workspaces/" + path_segment(path.count("id") ? path.at("id") : std::string{}) + "/members";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -1106,12 +1331,16 @@ inline Response ListWorkspaceNotificationRoutes(Client& client, const std::map<s
 }
 
 inline Response ListWorkspaces(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/workspaces";
+	std::string resolved_path = "/workspaces";
+	append_query(resolved_path, path, "limit", false);
+	append_query(resolved_path, path, "offset", false);
 	return client.request("GET", resolved_path, body);
 }
 
 inline Response ListWorkspaceScimAuditEvents(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/identity/scim/audit";
+	std::string resolved_path = "/identity/scim/audit";
+	append_query(resolved_path, path, "before", false);
+	append_query(resolved_path, path, "limit", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -1166,7 +1395,8 @@ inline Response RemoveGuardrailMembers(Client& client, const std::map<std::strin
 }
 
 inline Response RemoveSuccessorReplacement(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/routing/successor/replacements";
+	std::string resolved_path = "/routing/successor/replacements";
+	append_query(resolved_path, path, "model", true);
 	return client.request("DELETE", resolved_path, body);
 }
 
@@ -1296,7 +1526,13 @@ inline Response SetWorkspaceDepartmentMember(Client& client, const std::map<std:
 }
 
 inline Response SummarizeGatewayFeedback(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/feedback/summary";
+	std::string resolved_path = "/feedback/summary";
+	append_query(resolved_path, path, "group_by", false);
+	append_query(resolved_path, path, "metadata_key", false);
+	append_query(resolved_path, path, "preset_id", false);
+	append_query(resolved_path, path, "since", false);
+	append_query(resolved_path, path, "test_run_id", false);
+	append_query(resolved_path, path, "until", false);
 	return client.request("GET", resolved_path, body);
 }
 
@@ -1511,17 +1747,23 @@ inline Response UpdateWorkspaceSso(Client& client, const std::map<std::string, s
 }
 
 inline Response UploadBatchFile(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/batches/files";
+	std::string resolved_path = "/batches/files";
+	append_query(resolved_path, path, "model", false);
+	append_query(resolved_path, path, "provider", false);
 	return client.request("POST", resolved_path, body);
 }
 
 inline Response UploadBatchFileAlias(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/batch/files";
+	std::string resolved_path = "/batch/files";
+	append_query(resolved_path, path, "model", false);
+	append_query(resolved_path, path, "provider", false);
 	return client.request("POST", resolved_path, body);
 }
 
 inline Response UploadFile(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
-	const std::string resolved_path = "/files";
+	std::string resolved_path = "/files";
+	append_query(resolved_path, path, "model", false);
+	append_query(resolved_path, path, "provider", false);
 	return client.request("POST", resolved_path, body);
 }
 

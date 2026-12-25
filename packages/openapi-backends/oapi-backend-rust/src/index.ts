@@ -168,14 +168,32 @@ function renderOperations(operations: IROperation[]): string {
 		"use std::collections::HashMap;",
 		"use crate::client::{Client, Response, Transport};",
 		"",
-		"fn path_segment(value: &str) -> Result<String, String> {",
-		"\tif value == \".\" || value == \"..\" { return Err(\"Dot segments are not valid path parameters\".into()); }",
+		"fn encode_component(value: &str) -> String {",
 		"\tlet mut encoded = String::new();",
 		"\tfor byte in value.bytes() {",
 		"\t\tif byte.is_ascii_alphanumeric() || b\"-_.~\".contains(&byte) { encoded.push(byte as char); }",
 		"\t\telse { encoded.push_str(&format!(\"%{:02X}\", byte)); }",
 		"\t}",
-		"\tOk(encoded)",
+		"\tencoded",
+		"}",
+		"",
+		"fn path_segment(value: &str) -> Result<String, String> {",
+		"\tif value == \".\" || value == \"..\" { return Err(\"Dot segments are not valid path parameters\".into()); }",
+		"\tOk(encode_component(value))",
+		"}",
+		"",
+		"fn append_query(url: &mut String, params: &HashMap<String, String>, name: &str, required: bool) -> Result<(), String> {",
+		"\tlet value = params.get(name);",
+		"\tif required && value.is_none_or(|v| v.is_empty()) {",
+		"\t\treturn Err(format!(\"Missing required query parameter: {}\", name));",
+		"\t}",
+		"\tif let Some(value) = value {",
+		"\t\turl.push(if url.contains('?') { '&' } else { '?' });",
+		"\t\turl.push_str(&encode_component(name));",
+		"\t\turl.push('=');",
+		"\t\turl.push_str(&encode_component(value));",
+		"\t}",
+		"\tOk(())",
 		"}",
 		"",
 		"pub fn no_query() -> HashMap<String, String> {",
@@ -192,10 +210,14 @@ function renderOperations(operations: IROperation[]): string {
 
 function renderOperation(operation: IROperation): string {
 	const pathParams = operation.params.filter((param) => param.in === "path");
+	const queryParams = operation.params.filter((param) => param.in === "query");
 	const pathTemplate = renderPathTemplate(operation.path, pathParams);
 	return [
 		`pub fn ${sanitizeIdentifier(operation.operationId)}<T: Transport>(client: &Client<T>, path: &HashMap<String, String>, body: Option<&str>) -> Result<Response, String> {`,
-		`\tlet resolved_path = ${pathTemplate};`,
+		`\tlet ${queryParams.length ? "mut " : ""}resolved_path = ${pathTemplate};`,
+		...queryParams.map(({ name, required }) =>
+			`\tappend_query(&mut resolved_path, path, ${JSON.stringify(name)}, ${required})?;`
+		),
 		`\tclient.request("${operation.method.toUpperCase()}", &resolved_path, body)`,
 		"}"
 	].join("\n");
