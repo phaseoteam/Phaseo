@@ -45,7 +45,7 @@ jobs:
   release:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository_owner == 'phaseoteam' && vars.PAUSE_NIGHTLY != 'true'
-    # The called workflow limits release writes to its publish job.
+    # Only publish inherits this token. Plan and build explicitly request read access.
     permissions:
       contents: write
       pull-requests: read

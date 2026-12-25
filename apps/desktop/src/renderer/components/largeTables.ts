@@ -5,10 +5,6 @@ type MarkdownNode = { type: string; value?: string; children?: MarkdownNode[]; p
 type Root = { type: "root"; children: MarkdownNode[] };
 
 /**
- * GitHub tables parse in time that grows with the square of the document's table rows (micromark with the table
- * extension): 900 rows take about 330 ms and 1,800 about 1.4 s, on every render of the message. Cutting a table into
- * smaller tables in the same document does not help; parsing them as separate documents does.
- *
  * `extractLargeTables` lifts each long top-level table out of the message, leaving a marker comment in its place;
  * `remarkLargeTables` parses each lifted table in pieces of `pieceRows` rows (each its own small document) and puts the
  * joined table where the marker was, before any other plugin runs. The result is the tree the whole message would
