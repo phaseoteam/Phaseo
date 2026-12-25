@@ -721,6 +721,9 @@ export class Phaseo {
       timeoutMs: opts.timeoutMs,
       signal: opts.signal,
       maxRetries: opts.maxRetries,
+      onRequest: opts.onRequest,
+      onResponse: opts.onResponse,
+      onRetry: opts.onRetry,
       fetchImpl
     });
     this.fetchImpl = createTransport(fetchImpl ?? fetch, opts);
