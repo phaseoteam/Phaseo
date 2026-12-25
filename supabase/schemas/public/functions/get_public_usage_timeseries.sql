@@ -12,33 +12,44 @@ CREATE OR REPLACE FUNCTION public.get_public_usage_timeseries (
   )
   LANGUAGE plpgsql
   STABLE
-  SET search_path TO 'public', 'pg_temp'
+  SET search_path TO ''
+  SET timezone TO 'UTC'
   AS $function$
 #variable_conflict use_column
 declare
-  v_since date;
+  v_today date := current_date;
+  v_end timestamptz := date_trunc('hour', now()) + interval '1 hour';
+  v_days integer := case p_time_range
+    when 'today' then 1 when '24h' then 1 when 'week' then 7
+    when '4w' then 28 when 'month' then 30 when 'year' then 365 end;
+  v_hourly boolean := p_bucket_size = 'hour' or p_time_range = '24h';
 begin
-  case p_time_range
-    when '24h' then v_since := (now() at time zone 'utc')::date - 1;
-    when 'today' then v_since := (now() at time zone 'utc')::date;
-    when 'week' then v_since := (now() at time zone 'utc')::date - 7;
-    when 'month' then v_since := (now() at time zone 'utc')::date - 30;
-    when 'year' then v_since := (now() at time zone 'utc')::date - 365;
-    else v_since := (now() at time zone 'utc')::date - 7;
-  end case;
+  if v_days is null or p_bucket_size is null
+     or p_bucket_size not in ('hour', 'day', 'week', 'month')
+     or (v_hourly and v_days > 7) then
+    raise exception 'Unsupported usage period or bucket' using errcode = '22023';
+  end if;
+
+  -- Include the current partial bucket. Rolling 24h needs hourly data
+  -- even when grouped by UTC date. bucket_15m is the hourly view's legacy alias.
   return query
-  with base as (
-    select
-      case
-        when p_bucket_size = 'month' then date_trunc('month', d.day_bucket::timestamp)::timestamptz
-        when p_bucket_size = 'week' then date_trunc('week', d.day_bucket::timestamp)::timestamptz
-        else d.day_bucket::timestamptz
-      end as time_bucket,
-      d.model_id,
-      sum(d.requests)::bigint as req_count,
-      sum(d.total_tokens)::bigint as tok_count
+  with source as (
+    select h.bucket_15m as ts, h.canonical_model_id as model_id, h.requests, h.total_tokens
+    from public.v2_web_public_usage_hourly h
+    where v_hourly
+      and h.bucket_15m >= case when p_time_range = 'today' then v_today::timestamptz
+                               else v_end - v_days * interval '24 hours' end
+      and h.bucket_15m < v_end
+    union all
+    select d.day_bucket::timestamptz, d.model_id, d.requests, d.total_tokens
     from public.v2_rpc_gateway_model_usage_daily d
-    where d.day_bucket >= v_since
+    where not v_hourly and d.day_bucket >= v_today + 1 - v_days
+      and d.day_bucket < v_today + 1
+  ),
+  base as (
+    select date_trunc(p_bucket_size, s.ts) as time_bucket, s.model_id,
+      sum(s.requests)::bigint as req_count, sum(s.total_tokens)::bigint as tok_count
+    from source s
     group by 1, 2
   ),
   ranked_base as (
@@ -56,7 +67,7 @@ begin
     select
       b.time_bucket,
       case
-        when rb.bucket_rank <= greatest(p_top_n, 1) then b.model_id
+        when rb.bucket_rank <= least(greatest(p_top_n, 1), 100) then b.model_id
         else 'Other'
       end as model_group,
       sum(b.req_count)::bigint as req_count,
@@ -82,7 +93,7 @@ begin
   left join private.v2_rpc_models_compat dm on dm.model_id = b.model_group
   left join private.v2_rpc_labs_compat org on dm.organisation_id = org.organisation_id
   where b.tok_count > 0
-  order by b.time_bucket, b.tok_count desc;
+  order by b.time_bucket, b.tok_count desc, b.model_group;
 end;
 $function$;
 

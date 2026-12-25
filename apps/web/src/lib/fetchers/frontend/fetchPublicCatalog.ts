@@ -1012,8 +1012,8 @@ export async function fetchFrontendMarketShareTimeseries(
 }
 
 export async function fetchFrontendRankingTimeseries(
-	timeRange = "week",
-	bucketSize = "hour",
+	timeRange: "today" | "24h" | "week" | "4w" | "month" | "year" = "week",
+	bucketSize: "hour" | "day" | "week" | "month" = ["today", "24h", "week"].includes(timeRange) ? "hour" : "day",
 	topN = 10,
 ): Promise<{ data: TimeseriesData[] }> {
 	return fetchPublicWebApi<{ data: TimeseriesData[] }>(`/api/_web/rankings/timeseries?time_range=${encodeURIComponent(timeRange)}&bucket_size=${encodeURIComponent(bucketSize)}&top_n=${encodeURIComponent(String(topN))}`);

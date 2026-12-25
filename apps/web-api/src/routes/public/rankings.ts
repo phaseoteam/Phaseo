@@ -115,7 +115,22 @@ publicRankingsRouter.get("/rankings/market-share-timeseries", async (c) => {
 });
 
 publicRankingsRouter.get("/rankings/timeseries", async (c) => {
-	try { const { data, error } = await getDataClient(c.env).rpc("get_public_usage_timeseries", { p_time_range: c.req.query("time_range") || "week", p_bucket_size: c.req.query("bucket_size") || "hour", p_top_n: bounded(c.req.query("top_n"), 10, 100) }); if (error) throw error; return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE); }
+	const period = c.req.query("time_range") || "week";
+	const shortPeriod = ["today", "24h", "week"].includes(period);
+	const bucket = c.req.query("bucket_size") || (shortPeriod ? "hour" : "day");
+	if (period === "all") return c.json({ error: "invalid_ranking_period" }, 400);
+	if (bucket === "15m" || (bucket === "hour" && !shortPeriod)) {
+		return c.json({ error: "invalid_ranking_bucket" }, 400);
+	}
+	try {
+		const { data, error } = await getDataClient(c.env).rpc("get_public_usage_timeseries_json", {
+			p_time_range: period,
+			p_bucket_size: bucket,
+			p_top_n: bounded(c.req.query("top_n"), 10, 100),
+		});
+		if (error) throw error;
+		return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE);
+	}
 	catch (error) { console.error("[web-api/rankings] timeseries failed", error); return c.json({ error: "ranking_timeseries_unavailable" }, 503); }
 });
 
