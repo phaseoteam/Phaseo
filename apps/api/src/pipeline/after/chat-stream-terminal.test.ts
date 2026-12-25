@@ -92,3 +92,53 @@ it("recovers missing fields and only the unstreamed text suffix per choice", () 
 	expect(out[1].choices[0].delta).toEqual({ role: "assistant", content: "ere" });
 	expect(terminal.expand(final)).toEqual([]);
 });
+
+it("recovers only missing arguments and unseen calls by choice and call index", () => {
+	const terminal = createChatStreamTerminal();
+	const call = (args: string) => ({ function: { arguments: args } });
+	terminal.expand({ object: "chat.completion.chunk", choices: [
+		{ index: 2, delta: { tool_calls: [call('{"key":'), { index: 5, ...call("{}") }] } },
+		{ index: 0, delta: { tool_calls: [{ index: 0, id: "b" }] } },
+	] });
+	terminal.expand({ object: "chat.completion.chunk", choices: [
+		{ index: 2, delta: { tool_calls: [{ index: 0, ...call("1") }] } },
+	] });
+	const second = { id: "new", type: "function", function: { name: "g", arguments: "{}" } };
+	const final = snapshot({ choices: [
+		{ index: 0, message: { tool_calls: [{ id: "b", ...call("{}") }] } },
+		{ index: 2, message: { tool_calls: [
+			{ id: "a", ...call('{"key":123}') }, second, { index: 5, ...call("{}") },
+		] } },
+	] });
+	const out = terminal.expand(final);
+	expect(out.slice(0, 2).map(chunk => chunk.choices[0])).toEqual([
+		{ index: 0, delta: { role: "assistant", tool_calls: [{ index: 0, ...call("{}") }] }, finish_reason: null },
+		{ index: 2, delta: { role: "assistant", tool_calls: [
+			{ index: 0, ...call("23}") }, { index: 1, ...second },
+		] }, finish_reason: null },
+	]);
+	expect(terminal.expand(final)).toEqual([]);
+});
+
+it("skips divergent and oversized argument prefixes without suppressing unrelated calls", () => {
+	const terminal = createChatStreamTerminal();
+	const large = "x".repeat(65537);
+	const call = (index: number, args: string) => ({ index, function: { arguments: args } });
+	terminal.expand({ object: "chat.completion.chunk", choices: [
+		{ index: 0, delta: { tool_calls: [call(3, large), call(1, "ab")] } },
+	] });
+	const final = snapshot({ choices: [{ index: 0, message: {
+		tool_calls: [call(1, "ac"), call(3, large + "!"), call(7, "{}")],
+	} }] });
+	expect(terminal.expand(final)[0].choices[0].delta.tool_calls).toEqual([call(7, "{}")]);
+	expect(terminal.expand(final)).toEqual([]);
+});
+
+it("does not replay untracked calls when a choice exceeds the tracking limit", () => {
+	const terminal = createChatStreamTerminal();
+	const calls = Array.from({ length: 1025 }, (_, index) => ({ index, function: { arguments: "{}" } }));
+	terminal.expand({ object: "chat.completion.chunk", choices: [{ index: 0, delta: { tool_calls: calls } }] });
+	const final = snapshot({ choices: [{ index: 0, message: { tool_calls: calls } }] });
+	expect(terminal.expand(final)[0].choices[0].delta).toEqual({});
+	expect(terminal.expand(final)).toEqual([]);
+});

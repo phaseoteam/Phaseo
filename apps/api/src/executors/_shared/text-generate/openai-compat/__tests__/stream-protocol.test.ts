@@ -1,3 +1,4 @@
+import { createChatStreamTerminal } from "@pipeline/after/chat-stream-terminal";
 import { describe, expect, it } from "vitest";
 import { resolveStreamForProtocol } from "../index";
 import { openReasoningState } from "@core/reasoning-state";
@@ -770,6 +771,23 @@ describe("resolveStreamForProtocol", () => {
 		for (const chunk of chunks) expect(chunk.choices?.[0]?.index).toBe(0);
 		expect(accumulateChatToolCalls(chunks)).toEqual([
 			{ index: 0, id: "call_weather_1", type: "function", name: "get_weather", arguments: "{\"city\":\"SF\"}" },
+		]);
+	});
+
+	it.each(["{}", "{"])("keeps streamed indices when a snapshot inserts an earlier tool call (prefix %s)", async (prefix) => {
+		const a = { type: "function_call", id: "fc_a", call_id: "call_a", name: "first", arguments: "{}" };
+		const b = { type: "function_call", id: "fc_b", call_id: "call_b", name: "second", arguments: "{}" };
+		const upstream = makeSseResponse([
+			{ event: "response.output_item.added", data: { output_index: 1, item: { ...b, arguments: prefix } } },
+			{ event: "response.completed", data: { response: { id: "resp_ab", status: "completed", output: [a, b] } } },
+			"[DONE]",
+		]);
+		const stream = resolveStreamForProtocol(upstream, baseArgs(), "responses");
+		const terminal = createChatStreamTerminal();
+		const chunks = parseSseJsonFrames(await readStreamText(stream)).flatMap(frame => terminal.expand(frame));
+		expect(accumulateChatToolCalls(chunks)).toEqual([
+			{ index: 0, id: "call_b", type: "function", name: "second", arguments: "{}" },
+			{ index: 1, id: "call_a", type: "function", name: "first", arguments: "{}" },
 		]);
 	});
 
