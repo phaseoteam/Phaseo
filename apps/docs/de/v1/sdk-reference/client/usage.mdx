@@ -463,7 +463,7 @@ transcription = client.generate_transcription(
 
 </CodeGroup>
 
-Zu `generateTranslation()` siehe [Übersetzungen](./audio-translations). **Java:** `createSpeech` erwartet JSON und kann kein binäres Audio dekodieren, daher verwendest du für Sprachausgabe `rawClient().requestBytes`; Uploads für Transkription und Übersetzung sendest du mit dem Standard-HTTP-Client von Java, wie die Seiten [STT](./audio-transcriptions) und [Übersetzungen](./audio-translations) zeigen.
+Zu `generateTranslation()` siehe [Übersetzungen](./audio-translations). **Java:** `createSpeech` gibt `byte[]` zurück. Uploads für Transkription und Übersetzung sendest du mit dem Standard-HTTP-Client von Java, wie die Seiten [STT](./audio-transcriptions) und [Übersetzungen](./audio-translations) zeigen.
 
 ## Video
 
