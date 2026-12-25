@@ -85,7 +85,13 @@ export function createTransport(fetchImpl: typeof fetch, controls: RequestContro
           await delay(wait, controller.signal);
           continue;
         }
-        controls.onResponse?.({ method, attempt, status: response.status, headers: response.headers });
+        try {
+          controls.onResponse?.({ method, attempt, status: response.status, headers: response.headers });
+        } catch (error) {
+          cleanup();
+          try { await response.body?.cancel(); } catch { /* Preserve the hook error. */ }
+          return Promise.reject(error);
+        }
         if (!response.body) { cleanup(); return response; }
         const reader = response.body.getReader();
         let streamController: ReadableStreamDefaultController<Uint8Array>;
