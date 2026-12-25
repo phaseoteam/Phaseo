@@ -341,7 +341,7 @@ function createSpeech(Client $client, ?array $path = null, ?array $query = null,
 {
 	$path = $path ?? [];
 	$resolvedPath = "/audio/speech";
-	return $client->request("POST", $resolvedPath, $query, $headers, $body);
+	return $client->requestRaw("POST", $resolvedPath, $query, $headers, $body);
 }
 
 function createSpendRule(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
@@ -1052,7 +1052,7 @@ function getVideoContent(Client $client, ?array $path = null, ?array $query = nu
 	$path = $path ?? [];
 	if (in_array((string)($path["video_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
 	$resolvedPath = "/videos/" . rawurlencode((string)($path["video_id"] ?? "")) . "/content";
-	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+	return $client->requestRaw("GET", $resolvedPath, $query, $headers, $body);
 }
 
 function getVideoContentAlias(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
@@ -1060,7 +1060,7 @@ function getVideoContentAlias(Client $client, ?array $path = null, ?array $query
 	$path = $path ?? [];
 	if (in_array((string)($path["video_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
 	$resolvedPath = "/video/generations/" . rawurlencode((string)($path["video_id"] ?? "")) . "/content";
-	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+	return $client->requestRaw("GET", $resolvedPath, $query, $headers, $body);
 }
 
 function getWebhookEndpoint(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
@@ -1802,7 +1802,7 @@ function retrieveBatchFileContent(Client $client, ?array $path = null, ?array $q
 	$path = $path ?? [];
 	if (in_array((string)($path["file_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
 	$resolvedPath = "/batches/files/" . rawurlencode((string)($path["file_id"] ?? "")) . "/content";
-	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+	return $client->requestRaw("GET", $resolvedPath, $query, $headers, $body);
 }
 
 function retrieveBatchFileContentAlias(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
@@ -1810,7 +1810,7 @@ function retrieveBatchFileContentAlias(Client $client, ?array $path = null, ?arr
 	$path = $path ?? [];
 	if (in_array((string)($path["file_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
 	$resolvedPath = "/batch/files/" . rawurlencode((string)($path["file_id"] ?? "")) . "/content";
-	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+	return $client->requestRaw("GET", $resolvedPath, $query, $headers, $body);
 }
 
 function retrieveBatchResults(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
@@ -1842,7 +1842,7 @@ function retrieveFileContent(Client $client, ?array $path = null, ?array $query 
 	$path = $path ?? [];
 	if (in_array((string)($path["file_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
 	$resolvedPath = "/files/" . rawurlencode((string)($path["file_id"] ?? "")) . "/content";
-	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+	return $client->requestRaw("GET", $resolvedPath, $query, $headers, $body);
 }
 
 function revokeAuthorizedApp(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)

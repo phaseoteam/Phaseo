@@ -63,6 +63,7 @@ Any function works as a provider, for example `Phaseo.FromApiKeyProvider(async c
 
 - `CreateResponse(...)`
 - `CreateChatCompletion(...)`
+- `CreateSpeech(...)` returns `Task<byte[]>`
 - `ListModels(...)`
 - `ListOrganisations(...)` for paginated `/organisations` discovery
 - `ListPricingModels(...)` for `/pricing/models` catalogue pricing discovery

@@ -292,12 +292,14 @@ function renderOperations(operations: IROperation[]): string {
 }
 
 function renderOperation(operation: IROperation): string {
+	const success = operation.responses.find(({ status }) => Number(status) >= 200 && Number(status) < 300);
+	const binary = success?.kind === "binary";
 	const pathParams = operation.params.filter((param) => param.in === "path");
 	const pathTemplate = renderPathTemplate(operation.path, pathParams);
 	return [
-		`\tpublic static Object ${operation.operationId}(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {`,
+		`\tpublic static ${binary ? "byte[]" : "Object"} ${operation.operationId}(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {`,
 		`\t\tString resolvedPath = ${pathTemplate};`,
-		`\t\treturn client.request("${operation.method.toUpperCase()}", resolvedPath, query, headers, body);`,
+		`\t\treturn client.${binary ? "requestBytes" : "request"}("${operation.method.toUpperCase()}", resolvedPath, query, headers, body);`,
 		"\t}"
 	].join("\n");
 }

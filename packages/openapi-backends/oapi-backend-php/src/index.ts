@@ -297,7 +297,8 @@ function renderOperations(operations: IROperation[]): string {
 }
 
 function renderOperation(operation: IROperation): string {
-	const isJsonl = operation.responses.some((response) => Number(response.status) >= 200 && Number(response.status) < 300 && response.contentType === "application/x-ndjson");
+	const success = operation.responses.find(({ status }) => Number(status) >= 200 && Number(status) < 300);
+	const raw = success?.kind === "binary" || success?.contentType === "application/x-ndjson";
 	const pathParams = operation.params.filter((param) => param.in === "path");
 	const pathTemplate = renderPathTemplate(operation.path, pathParams);
 	return [
@@ -306,7 +307,7 @@ function renderOperation(operation: IROperation): string {
 		"\t$path = $path ?? [];",
 		...pathParams.map(param => `\tif (in_array((string)($path[${JSON.stringify(sanitizeIdentifier(param.name))}] ?? ""), [".", ".."], true)) throw new \\InvalidArgumentException("Dot segments are not valid path parameters");`),
 		`\t$resolvedPath = ${pathTemplate};`,
-		`\treturn $client->${isJsonl ? "requestRaw" : "request"}("${operation.method.toUpperCase()}", $resolvedPath, $query, $headers, $body);`,
+		`\treturn $client->${raw ? "requestRaw" : "request"}("${operation.method.toUpperCase()}", $resolvedPath, $query, $headers, $body);`,
 		"}"
 	].join("\n");
 }

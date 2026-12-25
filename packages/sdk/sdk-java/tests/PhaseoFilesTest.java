@@ -16,6 +16,36 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class PhaseoFilesTest {
 	@Test
+	void speechPreservesBytesAndErrors() throws Exception {
+		byte[] fixture = {0, (byte) 0xff, (byte) 0x80, 10};
+		String json = "{\"error\":{\"code\":\"invalid_input\"}}";
+		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		server.createContext("/audio/speech", exchange -> {
+			boolean fail = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8).contains("fail");
+			byte[] body = fail ? json.getBytes(StandardCharsets.UTF_8) : fixture;
+			exchange.getResponseHeaders().add("Content-Type", fail ? "application/json" : "audio/mpeg");
+			exchange.getResponseHeaders().add("x-request-id", "req_test");
+			exchange.sendResponseHeaders(fail ? 400 : 200, body.length);
+			try (OutputStream out = exchange.getResponseBody()) {
+				out.write(body);
+			}
+		});
+		server.start();
+		try {
+			Phaseo client = new Phaseo("test", "http://127.0.0.1:" + server.getAddress().getPort(), false, false, null);
+			assertArrayEquals(fixture, app.phaseo.gen.Operations.createSpeech(client.rawClient(), null, null, null, "{}"));
+			assertArrayEquals(fixture, client.createSpeech(Map.of("input", "ok")));
+			ApiException error = assertThrows(ApiException.class, () -> client.createSpeech(Map.of("input", "fail")));
+			assertEquals(400, error.getStatusCode());
+			assertEquals(json, error.getResponseBody());
+			assertEquals("invalid_input", error.getCode());
+			assertEquals("req_test", error.getRequestId());
+		} finally {
+			server.stop(0);
+		}
+	}
+
+	@Test
 	void uploadFileReturnsPayload() throws Exception {
 		HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
 		final String[] requestBody = new String[1];

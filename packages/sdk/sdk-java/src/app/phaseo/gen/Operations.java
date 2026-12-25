@@ -240,9 +240,9 @@ public final class Operations {
 		return client.request("POST", resolvedPath, query, headers, body);
 	}
 
-	public static Object createSpeech(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+	public static byte[] createSpeech(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/audio/speech";
-		return client.request("POST", resolvedPath, query, headers, body);
+		return client.requestBytes("POST", resolvedPath, query, headers, body);
 	}
 
 	public static Object createSpendRule(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
@@ -700,14 +700,14 @@ public final class Operations {
 		return client.request("GET", resolvedPath, query, headers, body);
 	}
 
-	public static Object getVideoContent(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+	public static byte[] getVideoContent(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/videos/" + pathSegment(path != null && path.containsKey("video_id") ? path.get("video_id") : "") + "/content";
-		return client.request("GET", resolvedPath, query, headers, body);
+		return client.requestBytes("GET", resolvedPath, query, headers, body);
 	}
 
-	public static Object getVideoContentAlias(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+	public static byte[] getVideoContentAlias(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/video/generations/" + pathSegment(path != null && path.containsKey("video_id") ? path.get("video_id") : "") + "/content";
-		return client.request("GET", resolvedPath, query, headers, body);
+		return client.requestBytes("GET", resolvedPath, query, headers, body);
 	}
 
 	public static Object getWebhookEndpoint(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
@@ -1210,14 +1210,14 @@ public final class Operations {
 		return client.request("GET", resolvedPath, query, headers, body);
 	}
 
-	public static Object retrieveBatchFileContent(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+	public static byte[] retrieveBatchFileContent(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/batches/files/" + pathSegment(path != null && path.containsKey("file_id") ? path.get("file_id") : "") + "/content";
-		return client.request("GET", resolvedPath, query, headers, body);
+		return client.requestBytes("GET", resolvedPath, query, headers, body);
 	}
 
-	public static Object retrieveBatchFileContentAlias(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+	public static byte[] retrieveBatchFileContentAlias(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/batch/files/" + pathSegment(path != null && path.containsKey("file_id") ? path.get("file_id") : "") + "/content";
-		return client.request("GET", resolvedPath, query, headers, body);
+		return client.requestBytes("GET", resolvedPath, query, headers, body);
 	}
 
 	public static Object retrieveBatchResults(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
@@ -1235,9 +1235,9 @@ public final class Operations {
 		return client.request("GET", resolvedPath, query, headers, body);
 	}
 
-	public static Object retrieveFileContent(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+	public static byte[] retrieveFileContent(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/files/" + pathSegment(path != null && path.containsKey("file_id") ? path.get("file_id") : "") + "/content";
-		return client.request("GET", resolvedPath, query, headers, body);
+		return client.requestBytes("GET", resolvedPath, query, headers, body);
 	}
 
 	public static Object revokeAuthorizedApp(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
