@@ -12,7 +12,7 @@ import { SseParser } from "@core/sse-parser";
 import { isBareChatErrorFrame, readUpstreamStreamError } from "@core/stream-errors";
 import { chatStreamErrorFrame } from "@core/error-object";
 import type { GatewayReasoningDetail } from "@core/types";
-import { toChatAnnotations, toResponsesAnnotations } from "@protocols/shared/citations";
+import { annotationKey, missingAnnotations, offsetAnnotation, toChatAnnotations, toResponsesAnnotations } from "@protocols/shared/citations";
 import { keepsReasoningPosition } from "@protocols/shared/reasoning";
 import {
 	ANTHROPIC_REASONING_FORMAT,
@@ -367,6 +367,7 @@ export function transformResponsesStreamToChat(
 	// Where each reasoning item sat among the text and calls already streamed, so
 	// a Chat client sending it back lets the gateway put it back in place.
 	let streamedTextChars = 0;
+	const partOffsets = new Map<string, number>();
 	let lastStreamedCallId: string | undefined;
 
 	const ensureToolIndex = (id: string): number => {
@@ -473,6 +474,7 @@ export function transformResponsesStreamToChat(
 							continue;
 						}
 
+						const partKey = [payload?.output_index ?? 0, payload?.content_index ?? 0].join(":");
 						switch (normalizeResponsesEvent(event)) {
 							case "response.created":
 								nativeResponseId = payload?.response?.id ?? payload?.id ?? nativeResponseId;
@@ -480,6 +482,7 @@ export function transformResponsesStreamToChat(
 								break;
 							case "response.output_text.delta":
 								if (typeof payload?.delta === "string") {
+									if (!partOffsets.has(partKey)) partOffsets.set(partKey, streamedTextChars);
 									streamedTextChars += payload.delta.length;
 									await emitDelta({ role: "assistant", content: payload.delta }, controller, 0, payload?.logprobs ? { logprobs: payload.logprobs } : undefined);
 								}
@@ -495,7 +498,7 @@ export function transformResponsesStreamToChat(
 								}
 								break;
 							case "response.output_text.annotation.added": {
-								const annotations = toChatAnnotations([payload?.annotation]);
+								const annotations = toChatAnnotations([offsetAnnotation(payload?.annotation, partOffsets.get(partKey) ?? streamedTextChars)]);
 								if (annotations.length > 0) {
 									await emitDelta({ role: "assistant", annotations }, controller, 0);
 								}
@@ -1255,8 +1258,10 @@ export function transformChatStreamToResponses(
 									if (typeof message.refusal === "string" && message.refusal.length > 0 && entry.refusal.length === 0) {
 										await emitRefusal(choiceIndex, entry, message.refusal, controller);
 									}
-									if (Array.isArray(message.annotations) && entry.annotations.length === 0) {
-										await emitAnnotations(choiceIndex, entry, message.annotations, controller);
+									if (Array.isArray(message.annotations)) {
+										const seen = new Set(entry.annotations.map(annotationKey));
+										const missing = missingAnnotations(toResponsesAnnotations(message.annotations), seen);
+										if (missing.length) await emitAnnotations(choiceIndex, entry, missing, controller);
 									}
 									if (Array.isArray(message.tool_calls)) {
 										for (const [position, toolCall] of message.tool_calls.entries()) {

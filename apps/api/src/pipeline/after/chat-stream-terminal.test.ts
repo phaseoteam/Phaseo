@@ -142,3 +142,18 @@ it("does not replay untracked calls when a choice exceeds the tracking limit", (
 	expect(terminal.expand(final)[0].choices[0].delta).toEqual({});
 	expect(terminal.expand(final)).toEqual([]);
 });
+
+it("recovers only unseen annotations per choice across repeated and divergent snapshots", () => {
+	const { expand } = createChatStreamTerminal();
+	const a = { type: "url_citation", url_citation: { url: "https://a", start_index: 0 } };
+	const b = { type: "url_citation", url_citation: { url: "https://a", start_index: 4 } };
+	const c = { type: "url_citation", url_citation: { url: "https://c" } };
+	expand({ object: "chat.completion.chunk", choices: [{ index: 0, delta: { annotations: [a] } }] });
+	const recover = (annotations: unknown[], index = 0) =>
+		expand({ object: "chat.completion", choices: [{ index, message: { annotations } }] })
+			.flatMap((frame) => frame.choices[0].delta.annotations ?? []);
+	expect(recover([b, a, b])).toEqual([b]);
+	expect(recover([a, b])).toEqual([]);
+	expect(recover([c])).toEqual([c]);
+	expect(recover([a], 1)).toEqual([a]);
+});
