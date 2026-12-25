@@ -31,6 +31,7 @@ module.exports = {
 		packageAfterCopy: async (_config, buildPath, _version, platform, arch) => {
 			const copied = new Set();
 			await copyRuntimePackage("node-pty", __dirname, buildPath, copied);
+			await copyRuntimePackage("zod", __dirname, buildPath, copied);
 			await copyRuntimePackage("@cursor/sdk", __dirname, buildPath, copied);
 			const mcp = ["@modelcontextprotocol/client", "@modelcontextprotocol/server", "@modelcontextprotocol/core"];
 			for (const name of mcp) await copyRuntimePackage(name, __dirname, buildPath, copied);
@@ -38,7 +39,7 @@ module.exports = {
 			await fs.access(path.join(buildPath, "node_modules/node-pty/prebuilds", `${platform}-${arch}`));
 			const manifestPath = path.join(buildPath, "package.json");
 			const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
-			manifest.dependencies = { "node-pty": manifest.dependencies["node-pty"], "@cursor/sdk": manifest.dependencies["@cursor/sdk"], ...Object.fromEntries(mcp.map(name => [name, manifest.dependencies[name]])) };
+			manifest.dependencies = { zod: manifest.dependencies.zod, "node-pty": manifest.dependencies["node-pty"], "@cursor/sdk": manifest.dependencies["@cursor/sdk"], ...Object.fromEntries(mcp.map(name => [name, manifest.dependencies[name]])) };
 			delete manifest.devDependencies;
 			await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2));
 		},

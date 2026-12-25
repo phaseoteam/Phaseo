@@ -91,16 +91,24 @@ overrides:
   uuid: ^11.1.1
   ws: ^8.23.1
   yaml: ^2.9.0
-  zod@^3: ^3.22.3
-  zod@^4: ^4.6.7
+  zod: 4.6.7
+  '@mintlify/validation>zod': file:patches/zod-v3
+  '@mintlify/scraping>zod': file:patches/zod-v3
+  zod-to-json-schema@^3: 3.25.2
 
 patchedDependencies:
   '@mintlify/previewing@4.0.1609':
     hash: 1b40d417fcfee69273e5fadb451d1a530a27ea6f92524b2745fe90d894b8bb86
     path: patches/mintlify-previewing@4.0.1609.patch
+  domutils@4.1.0:
+    hash: f876ce75dc485fd6fa7fb0df0ee089399631bb39637d33324b68492012952df0
+    path: patches/domutils@4.1.0.patch
   statsig-node-lite@0.5.2:
     hash: 4b22479fa440a62c2ffe3ec4dbd760714912cabba77efa9fdf5fb25fea58c6cd
     path: patches/statsig-node-lite@0.5.2.patch
+  zod@4.6.7:
+    hash: 999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d
+    path: patches/zod@4.6.7.patch
 
 importers:
 
@@ -194,12 +202,12 @@ importers:
         specifier: ^23.2.0
         version: 23.2.0(@types/node@26.6.11)
       zod:
-        specifier: ^4.6.7
-        version: 4.6.7
+        specifier: 4.6.7
+        version: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     devDependencies:
       '@anthropic-ai/sdk':
         specifier: ^0.135.0
-        version: 0.135.0(zod@4.6.7)
+        version: 0.135.0(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@cloudflare/workers-types':
         specifier: ^5.20261106.1
         version: 5.20261106.1
@@ -217,7 +225,7 @@ importers:
         version: 11.16.1
       openai:
         specifier: ^6.39.0
-        version: 6.46.0(ws@8.23.1)(zod@4.6.7)
+        version: 6.46.0(ws@8.23.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       tsx:
         specifier: ^4.23.13
         version: 4.23.13
@@ -235,16 +243,16 @@ importers:
     dependencies:
       '@agentclientprotocol/sdk':
         specifier: 1.5.0
-        version: 1.5.0(zod@3.25.76)
+        version: 1.5.0(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@anthropic-ai/claude-agent-sdk':
         specifier: 0.3.312
-        version: 0.3.312(@anthropic-ai/sdk@0.135.0(zod@3.25.76))(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@3.25.76))(zod@3.25.76)
+        version: 0.3.312(@anthropic-ai/sdk@0.135.0(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@base-ui/react':
         specifier: 1.6.0
         version: 1.6.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@cursor/sdk':
-        specifier: 1.0.31
-        version: 1.0.31
+        specifier: 1.1.0
+        version: 1.1.0(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@modelcontextprotocol/client':
         specifier: 2.4.0
         version: 2.4.0
@@ -359,6 +367,9 @@ importers:
       yaml:
         specifier: ^2.9.0
         version: 2.9.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     devDependencies:
       '@electron-forge/cli':
         specifier: 8.1.2
@@ -377,7 +388,7 @@ importers:
         version: 8.1.2(@types/react@19.3.0)(react-devtools-core@6.1.5)
       '@modelcontextprotocol/sdk':
         specifier: 1.32.1
-        version: 1.32.1(@cfworker/json-schema@4.1.1)(zod@3.25.76)
+        version: 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.7(@types/node@26.2.0)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))
@@ -453,7 +464,7 @@ importers:
         version: 2.4.0
       '@modelcontextprotocol/ext-apps':
         specifier: 2.0.3
-        version: 2.0.3(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7)
+        version: 2.0.3(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -462,7 +473,7 @@ importers:
         version: link:../../packages/shared/app-kit
       agents:
         specifier: 0.20.1
-        version: 0.20.1(@babel/core@7.29.17)(@babel/plugin-transform-runtime@7.29.17(@babel/core@7.29.17))(@babel/runtime@7.29.17)(@cloudflare/workers-types@5.20260713.1)(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.4.0)(ai@7.0.42(zod@4.6.7))(react@19.3.0)(rolldown@1.2.19)(vite@8.3.7(@types/node@26.6.11)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))(zod@4.6.7)
+        version: 0.20.1(@babel/core@7.29.17)(@babel/plugin-transform-runtime@7.29.17(@babel/core@7.29.17))(@babel/runtime@7.29.17)(@cloudflare/workers-types@5.20260713.1)(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(@modelcontextprotocol/server@2.4.0)(ai@7.0.42(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(react@19.3.0)(rolldown@1.2.19)(vite@8.3.7(@types/node@26.6.11)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       lucide-react:
         specifier: ^1.87.0
         version: 1.87.0(@types/react@19.3.0)(react@19.3.0)
@@ -473,15 +484,15 @@ importers:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
       zod:
-        specifier: ^4.6.7
-        version: 4.6.7
+        specifier: 4.6.7
+        version: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^5.20260710.1
         version: 5.20260713.1
       '@modelcontextprotocol/sdk':
         specifier: 1.32.1
-        version: 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7)
+        version: 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@types/react':
         specifier: ^19.3.0
         version: 19.3.0
@@ -672,8 +683,8 @@ importers:
         specifier: 1.12.2
         version: 1.12.2(@expo/metro-config@58.0.26(@typescript/typescript6@6.0.2)(expo@58.1.2))(metro-cache@0.88.1)(metro-transform-worker@0.88.1)(metro@0.88.1)(react-native@0.88.2(@babel/core@7.29.17)(@react-native/metro-config@0.88.2(@babel/core@7.29.17))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0)(tailwindcss@4.3.3)
       zod:
-        specifier: ^4.6.7
-        version: 4.6.7
+        specifier: 4.6.7
+        version: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     devDependencies:
       '@types/jest':
         specifier: 29.5.14
@@ -801,7 +812,7 @@ importers:
         version: 2.14.0
       '@hookform/resolvers':
         specifier: ^5.7.1
-        version: 5.7.1(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(ajv-errors@3.0.0(ajv@8.20.0))(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(arktype@2.2.3)(react-hook-form@7.81.0(react@19.3.0))(valibot@1.5.0(@typescript/typescript6@6.0.2))(zod@4.6.7)
+        version: 5.7.1(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(ajv-errors@3.0.0(ajv@8.20.0))(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(arktype@2.2.3)(react-hook-form@7.81.0(react@19.3.0))(valibot@1.5.0(@typescript/typescript6@6.0.2))(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@number-flow/react':
         specifier: ^0.6.2
         version: 0.6.2(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -810,7 +821,7 @@ importers:
         version: 22.0.1
       '@openuidev/react-lang':
         specifier: 0.3.2
-        version: 0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7)
+        version: 0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@phaseo/app-kit':
         specifier: workspace:*
         version: link:../../packages/shared/app-kit
@@ -918,7 +929,7 @@ importers:
         version: 12.11.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(immer@11.1.18)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       ai:
         specifier: ^6.0.168
-        version: 6.0.224(zod@4.6.7)
+        version: 6.0.224(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -1100,8 +1111,8 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
       zod:
-        specifier: ^4.6.7
-        version: 4.6.7
+        specifier: 4.6.7
+        version: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     devDependencies:
       '@cloudflare/vite-plugin':
         specifier: ^1.65.0
@@ -1206,8 +1217,8 @@ importers:
         specifier: ^6.12.4
         version: 6.17.2
       zod:
-        specifier: ^4.6.7
-        version: 4.6.7
+        specifier: 4.6.7
+        version: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^4.20260523.1
@@ -1235,7 +1246,7 @@ importers:
         version: link:../../packages/integrations/ai-sdk-phaseo
       ai:
         specifier: ^7.0.41
-        version: 7.0.42(zod@4.6.7)
+        version: 7.0.42(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1291,8 +1302,8 @@ importers:
   packages/devtools/devtools-core:
     dependencies:
       zod:
-        specifier: ^4.6.7
-        version: 4.6.7
+        specifier: 4.6.7
+        version: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1424,7 +1435,7 @@ importers:
         version: 4.0.7
       '@ai-sdk/provider-utils':
         specifier: ^5.0.70
-        version: 5.0.70(zod@4.6.7)
+        version: 5.0.70(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
@@ -1437,7 +1448,7 @@ importers:
         version: 4.1.12(vitest@4.1.12)
       ai:
         specifier: ^7.0.41
-        version: 7.0.42(zod@4.6.7)
+        version: 7.0.42(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       rimraf:
         specifier: ^6.0.1
         version: 6.1.3
@@ -1448,8 +1459,8 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.2.0)(@vitest/coverage-v8@4.1.12)(jsdom@26.1.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))
       zod:
-        specifier: ^4.6.7
-        version: 4.6.7
+        specifier: 4.6.7
+        version: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
   packages/openapi-backends/oapi-backend-cpp:
     dependencies:
@@ -1891,37 +1902,37 @@ packages:
   '@agentclientprotocol/sdk@1.5.0':
     resolution: {integrity: sha512-524jwbB2iYWA+kWWyv9fhKbhU89dH/lu9u5EXwVNmfYzopV8BujCDxByBDZhxRUkB7RWIJzISCnwivdDk+bdVg==}
     peerDependencies:
-      zod: ^3.22.3
+      zod: 4.6.7
 
   '@ai-sdk/gateway@3.0.148':
     resolution: {integrity: sha512-C/mTeSdmhu8dAnH3vZaRXffD8Oewo1r4QEGxvCdR8eC9b4PKPs2CLsbg3DVJH/X3Bea5fAu87Ob7P3fSS+oq/g==}
     engines: {node: '>=18'}
     peerDependencies:
-      zod: ^3.22.3
+      zod: 4.6.7
 
   '@ai-sdk/gateway@4.0.32':
     resolution: {integrity: sha512-U82ZbFEQY80YTyzOEI0jrCjV4Q52uN7/ln/KyI1AvSNR/IX3XwePOfsQWOfDhvmqXkb3TcYbVzWr4p85msKgOw==}
     engines: {node: '>=22'}
     peerDependencies:
-      zod: ^3.22.3
+      zod: 4.6.7
 
   '@ai-sdk/provider-utils@4.0.38':
     resolution: {integrity: sha512-/HHGmtKllqjg1OLc023v9w9kK3laW7Z6TzfZukYQWCsGBbzB9p60zTvvpXFVcs44NZBVXL3viOa1HRKUbeee8g==}
     engines: {node: '>=18'}
     peerDependencies:
-      zod: ^3.22.3
+      zod: 4.6.7
 
   '@ai-sdk/provider-utils@5.0.15':
     resolution: {integrity: sha512-dnDM4/fS17qO+D7LxVU4003V1+8ZDEWgG7rPhvcDNNFs269qLx+Jnm2mTf72ejyjdzu+f0J+rKNSLXWjZWzxwA==}
     engines: {node: '>=22'}
     peerDependencies:
-      zod: ^3.22.3
+      zod: 4.6.7
 
   '@ai-sdk/provider-utils@5.0.70':
     resolution: {integrity: sha512-nU213UNVHWDoEKIZ5Hm3uGPmfW7EBHC2GkIJJEDKh4HLQWgh/eizrW2jmY4efxWf7Tf/yTzKD0t6sd4kVUKlyQ==}
     engines: {node: '>=22'}
     peerDependencies:
-      zod: ^3.22.3
+      zod: 4.6.7
 
   '@ai-sdk/provider@3.0.14':
     resolution: {integrity: sha512-5X1k57JBJ4H7H1QjX7CnJYAB1I19r/trVZTMcSms7/kLNZ8RaU4Nt2agcwZzv82Hfx6Q7/TOLU7agAKeFfc8cA==}
@@ -2004,13 +2015,13 @@ packages:
     peerDependencies:
       '@anthropic-ai/sdk': '>=0.93.0'
       '@modelcontextprotocol/sdk': ^1.29.0
-      zod: ^4.6.7
+      zod: 4.6.7
 
   '@anthropic-ai/sdk@0.135.0':
     resolution: {integrity: sha512-WWrdL57JhU5KoynpTjt9GXK6k7ud9nPw2uw/Trn+oBXh6s0KpjhAccWZm2Qxw08ARYG1UDQj5iC+JO42j1rt/g==}
     hasBin: true
     peerDependencies:
-      zod: ^3.22.3
+      zod: 4.6.7
     peerDependenciesMeta:
       zod:
         optional: true
@@ -2947,13 +2958,6 @@ packages:
   '@cloudflare/workers-types@5.20261106.1':
     resolution: {integrity: sha512-uQtZyYehF0hwImaFi0/z/BWeTC/DMKpEo+nCySs5WZwoMhnIqLnN3sVjS7GCBc222EWf+F6khsHPWIvPEaP6JA==}
 
-  '@connectrpc/connect-node@1.7.0':
-    resolution: {integrity: sha512-6vaPIkG/NyhxlYgytLoR9KYbPhczEboFB2OYWkA9qvUz1K7efXfeGrlRxoLtpa+r8VxyIOw73w5ktNe743nD+A==}
-    engines: {node: '>=16.0.0'}
-    peerDependencies:
-      '@bufbuild/protobuf': ^1.10.0
-      '@connectrpc/connect': 1.7.0
-
   '@connectrpc/connect-web@1.7.0':
     resolution: {integrity: sha512-qyP0YOnUPRWwCc/VfsoydMJvkb7EyUPr2q9sHgBuJzbADjiqck1gKH5V5ZPzPhTLBvmz5UvG+wiZ5sMRQHU1MQ==}
     peerDependencies:
@@ -3010,39 +3014,41 @@ packages:
     resolution: {integrity: sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==}
     engines: {node: '>=18'}
 
-  '@cursor/sdk-darwin-arm64@1.0.31':
-    resolution: {integrity: sha512-i6INDIQhV7xDeFKfND0yr/SOwv4uJthPMfXXvNpZapO+IbJTx30aPzJVMBqdksvDHyn/cekJB/92Jkz+a5K8Ow==}
+  '@cursor/sdk-darwin-arm64@1.1.0':
+    resolution: {integrity: sha512-3ii4Yc4KtiHklMUGN6erAfJfDk6qYDi2lWdcj2NPFwidnGcRVrM5a2C28aG5wuqQPZrezdhD7zVYK/BmgwD3VQ==}
     cpu: [arm64]
     os: [darwin]
     hasBin: true
 
-  '@cursor/sdk-darwin-x64@1.0.31':
-    resolution: {integrity: sha512-vCmrGykwflJNAAr4RVY4UlZ+F0fmUF+WCR8zFzP4Jl1Da2b8Oh1rxrVLbIbleS1/LKsX/OPbTQNRL0SEER95Sg==}
+  '@cursor/sdk-darwin-x64@1.1.0':
+    resolution: {integrity: sha512-hjRjNrnjqdom8/wUP00DAXttTSYxnKr8ZAbFZ0vf+Mo4zo6YtjTU0sewoadtuT9T0WGH2fI5SfZsSXyWMWOmqg==}
     cpu: [x64]
     os: [darwin]
     hasBin: true
 
-  '@cursor/sdk-linux-arm64@1.0.31':
-    resolution: {integrity: sha512-BHTwumfhWjTy0k41+KaaXfTm3MGu6WEYU76FmXqc/r1+ynuQroqfBKWyfH4XBcx3uzyaZJQLxNB9BBbs8yHUig==}
+  '@cursor/sdk-linux-arm64@1.1.0':
+    resolution: {integrity: sha512-olTKTyselLXGc06ehPtvoCFbSvZ3nZYh0J08b3e49YxdiOrXAIyE9IFD8tsOVaGkjHZISOL2PRWFBsOA03QmDQ==}
     cpu: [arm64]
     os: [linux]
     hasBin: true
 
-  '@cursor/sdk-linux-x64@1.0.31':
-    resolution: {integrity: sha512-y+ahiKQvEISUn9y6z75jwKjLQkrJ/nY7ehL1Vi9X8zdbjz14fiEtMTICAHccTiTq5cf6dZjXC5QfPdJRat6dhg==}
+  '@cursor/sdk-linux-x64@1.1.0':
+    resolution: {integrity: sha512-/gd/LRroo7qFDCFLnJOHc8HIEYQt020tFUZtdt6WB+SNGIeyUtflTqO97c1axU6IvH75QaNksMBdT0OEz4kNZg==}
     cpu: [x64]
     os: [linux]
     hasBin: true
 
-  '@cursor/sdk-win32-x64@1.0.31':
-    resolution: {integrity: sha512-5ti4AwUz8kh5ovM86K/fTiHmVGL6jk1faQkTCX08lcCxFSlUDwpeyhn90pWsbNFQ4Vy2PttqEjanV6895p13eA==}
+  '@cursor/sdk-win32-x64@1.1.0':
+    resolution: {integrity: sha512-pL1hQVaUPWEe7ReH6tqRY76BPASd58M0k1hJbXL00EFRtlnSoeDRCvVvOApvOQN/FBdP9DNbgqdWmETODc4jDQ==}
     cpu: [x64]
     os: [win32]
     hasBin: true
 
-  '@cursor/sdk@1.0.31':
-    resolution: {integrity: sha512-0SdJQqp5oXn81oJqIVkLpgHih+CL6CAudK83pCsdJyA23AvInSWlMaGpLi+JlrK3efHoswiEhhASs9WpeEz3QQ==}
+  '@cursor/sdk@1.1.0':
+    resolution: {integrity: sha512-QrqxwfgbT7e1oOsXzs0O86eGdPKA4VPOGU+v4vesZqRsPUIH/QKStWiE8/kV7eNQm1hEi9y2ijbeniZeXozgNA==}
     engines: {node: '>=22.13'}
+    peerDependencies:
+      zod: 4.6.7
 
   '@date-fns/tz@1.5.0':
     resolution: {integrity: sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg==}
@@ -3773,7 +3779,7 @@ packages:
       valibot: '>=0.31.0 || ^1.0.0-beta.4 || ^1.0.0-rc'
       vest: '>=3.0.0'
       yup: ^1.0.0
-      zod: ^3.22.3
+      zod: 4.6.7
     peerDependenciesMeta:
       '@sinclair/typebox':
         optional: true
@@ -4684,7 +4690,7 @@ packages:
       '@modelcontextprotocol/server': ^2.0.0
       react: ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
-      zod: ^4.6.7
+      zod: 4.6.7
     peerDependenciesMeta:
       '@modelcontextprotocol/server':
         optional: true
@@ -4698,7 +4704,7 @@ packages:
     engines: {node: '>=18'}
     peerDependencies:
       '@cfworker/json-schema': ^4.1.1
-      zod: ^3.22.3
+      zod: 4.6.7
     peerDependenciesMeta:
       '@cfworker/json-schema':
         optional: true
@@ -5096,7 +5102,7 @@ packages:
     resolution: {integrity: sha512-HSOWwPLQAFA/MgVBDDnKOrGFT5Ubcf1QNCmYm2nG18cug+mo3p4U9+gqU8j8nkF2A9V5+i41mb0CTZHF+C1mSg==}
     peerDependencies:
       '@modelcontextprotocol/sdk': '>=1.0.0'
-      zod: ^3.22.3
+      zod: 4.6.7
     peerDependenciesMeta:
       '@modelcontextprotocol/sdk':
         optional: true
@@ -5110,7 +5116,7 @@ packages:
       '@modelcontextprotocol/sdk': '>=1.0.0'
       react: '*'
       react-dom: '*'
-      zod: ^3.22.3
+      zod: 4.6.7
     peerDependenciesMeta:
       '@modelcontextprotocol/sdk':
         optional: true
@@ -5477,6 +5483,9 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [win32]
+
+  '@phaseo/zod-v3@file:patches/zod-v3':
+    resolution: {directory: patches/zod-v3, type: directory}
 
   '@pierre/diffs@1.5.1':
     resolution: {integrity: sha512-+EXNfz4ZXI6FHr7P6ToWEORwyYiPVfAmzhA70xF+0y/oNvj7gbNTLJJ6jNzkBjuMbRlu564TAmgYZLc5OyHURA==}
@@ -8493,7 +8502,7 @@ packages:
       just-bash: ^3.0.0
       react: ^19.0.0
       vite: 8.3.7
-      zod: ^4.6.7
+      zod: 4.6.7
     peerDependenciesMeta:
       '@ai-sdk/react':
         optional: true
@@ -8518,13 +8527,13 @@ packages:
     resolution: {integrity: sha512-plo+hHwMANM+P6FjX8RN6W8c8so5NVZGwvDGCWGWwIbvI5tc0ZV1zhr9v/Kq78zyxKZWE50YCSYbqGiPFEhGww==}
     engines: {node: '>=18'}
     peerDependencies:
-      zod: ^3.22.3
+      zod: 4.6.7
 
   ai@7.0.42:
     resolution: {integrity: sha512-61AEmo8DynuQmfxt1yOJHLJRonCnzK5baFvN6bsDiuOTt/qYk9ZexpbG4aRv3F6rx418BV6Eyblj6fA7UcH5vQ==}
     engines: {node: '>=22'}
     peerDependencies:
-      zod: ^3.22.3
+      zod: 4.6.7
 
   ajv-draft-04@1.0.0:
     resolution: {integrity: sha512-mv00Te6nmYbRp5DCwclxtt7yV/joXJPGS7nM+97GdxvuttCOfgI3K4U25zboyeX0O+myI8ERluxQe5wljMmVIw==}
@@ -13794,7 +13803,7 @@ packages:
       '@smithy/hash-node': '>=4.3.0 <5'
       '@smithy/signature-v4': '>=5.4.0 <6'
       ws: ^8.23.1
-      zod: ^3.22.3
+      zod: 4.6.7
     peerDependenciesMeta:
       '@aws-sdk/credential-provider-node':
         optional: true
@@ -16059,10 +16068,6 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
-  undici@6.29.1:
-    resolution: {integrity: sha512-EvRlUt/QqAEvXdQeRMYUfwOQsfzpDztykrG2owGEE/rBOBoYv9uF39ZzsNDh4lTFHhTr2XOZjKkYgueD12ZmGA==}
-    engines: {node: '>=18.17'}
-
   undici@7.30.1:
     resolution: {integrity: sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==}
     engines: {node: '>=20.18.1'}
@@ -16855,24 +16860,16 @@ packages:
   youch@4.1.0-beta.10:
     resolution: {integrity: sha512-rLfVLB4FgQneDr0dv1oddCVZmKjcJ6yX6mS4pU82Mq/Dt9a3cLZQ62pDBL4AUO+uVrCvtWz3ZFUL2HFAFJ/BXQ==}
 
-  zod-to-json-schema@3.20.4:
-    resolution: {integrity: sha512-Un9+kInJ2Zt63n6Z7mLqBifzzPcOyX+b+Exuzf7L1+xqck9Q2EPByyTRduV3kmSPaXaRer1JCsucubpgL1fipg==}
-    peerDependencies:
-      zod: ^3.22.3
-
   zod-to-json-schema@3.25.2:
     resolution: {integrity: sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA==}
     peerDependencies:
-      zod: ^3.22.3
+      zod: 4.6.7
 
   zod-validation-error@4.0.2:
     resolution: {integrity: sha512-Q6/nZLe6jxuU80qb/4uJ4t5v2VEZ44lzQjPDhYJNztRQ4wyWc6VF3D3Kb/fAuPetZQnhS3hnajCf9CsWesghLQ==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
-      zod: ^3.22.3
-
-  zod@3.25.76:
-    resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
+      zod: 4.6.7
 
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
@@ -16947,48 +16944,48 @@ snapshots:
 
   '@1password/save-button@1.3.0': {}
 
-  '@agentclientprotocol/sdk@1.5.0(zod@3.25.76)':
+  '@agentclientprotocol/sdk@1.5.0(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
-      zod: 3.25.76
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
-  '@ai-sdk/gateway@3.0.148(zod@4.6.7)':
+  '@ai-sdk/gateway@3.0.148(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
       '@ai-sdk/provider': 3.0.14
-      '@ai-sdk/provider-utils': 4.0.38(zod@4.6.7)
+      '@ai-sdk/provider-utils': 4.0.38(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@vercel/oidc': 3.2.0
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
-  '@ai-sdk/gateway@4.0.32(zod@4.6.7)':
+  '@ai-sdk/gateway@4.0.32(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
       '@ai-sdk/provider': 4.0.4
-      '@ai-sdk/provider-utils': 5.0.15(zod@4.6.7)
+      '@ai-sdk/provider-utils': 5.0.15(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@vercel/oidc': 3.2.0
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
-  '@ai-sdk/provider-utils@4.0.38(zod@4.6.7)':
+  '@ai-sdk/provider-utils@4.0.38(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
       '@ai-sdk/provider': 3.0.14
       '@standard-schema/spec': 1.1.0
       eventsource-parser: 3.1.1
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
-  '@ai-sdk/provider-utils@5.0.15(zod@4.6.7)':
+  '@ai-sdk/provider-utils@5.0.15(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
       '@ai-sdk/provider': 4.0.4
       '@standard-schema/spec': 1.1.0
       '@workflow/serde': 4.1.0
       eventsource-parser: 3.1.1
       undici: 7.30.1
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
-  '@ai-sdk/provider-utils@5.0.70(zod@4.6.7)':
+  '@ai-sdk/provider-utils@5.0.70(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
       '@ai-sdk/provider': 4.0.34
       '@standard-schema/spec': 1.1.0
       '@workflow/serde': 4.1.0
       eventsource-parser: 3.1.1
       undici: 7.30.1
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
   '@ai-sdk/provider@3.0.14':
     dependencies:
@@ -17047,11 +17044,11 @@ snapshots:
   '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.312':
     optional: true
 
-  '@anthropic-ai/claude-agent-sdk@0.3.312(@anthropic-ai/sdk@0.135.0(zod@3.25.76))(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@3.25.76))(zod@3.25.76)':
+  '@anthropic-ai/claude-agent-sdk@0.3.312(@anthropic-ai/sdk@0.135.0(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
-      '@anthropic-ai/sdk': 0.135.0(zod@3.25.76)
-      '@modelcontextprotocol/sdk': 1.32.1(@cfworker/json-schema@4.1.1)(zod@3.25.76)
-      zod: 3.25.76
+      '@anthropic-ai/sdk': 0.135.0(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
+      '@modelcontextprotocol/sdk': 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     optionalDependencies:
       '@anthropic-ai/claude-agent-sdk-darwin-arm64': 0.3.312
       '@anthropic-ai/claude-agent-sdk-darwin-x64': 0.3.312
@@ -17062,21 +17059,13 @@ snapshots:
       '@anthropic-ai/claude-agent-sdk-win32-arm64': 0.3.312
       '@anthropic-ai/claude-agent-sdk-win32-x64': 0.3.312
 
-  '@anthropic-ai/sdk@0.135.0(zod@3.25.76)':
+  '@anthropic-ai/sdk@0.135.0(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
       '@opentelemetry/api': 1.9.1
       json-schema-to-ts: 3.1.1
       standardwebhooks: 1.1.1
     optionalDependencies:
-      zod: 3.25.76
-
-  '@anthropic-ai/sdk@0.135.0(zod@4.6.7)':
-    dependencies:
-      '@opentelemetry/api': 1.9.1
-      json-schema-to-ts: 3.1.1
-      standardwebhooks: 1.1.1
-    optionalDependencies:
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
   '@apidevtools/json-schema-ref-parser@16.0.5(@types/json-schema@7.0.15)':
     dependencies:
@@ -18281,12 +18270,6 @@ snapshots:
 
   '@cloudflare/workers-types@5.20261106.1': {}
 
-  '@connectrpc/connect-node@1.7.0(@bufbuild/protobuf@1.10.0)(@connectrpc/connect@1.7.0(@bufbuild/protobuf@1.10.0))':
-    dependencies:
-      '@bufbuild/protobuf': 1.10.0
-      '@connectrpc/connect': 1.7.0(@bufbuild/protobuf@1.10.0)
-      undici: 6.29.1
-
   '@connectrpc/connect-web@1.7.0(@bufbuild/protobuf@1.10.0)(@connectrpc/connect@1.7.0(@bufbuild/protobuf@1.10.0))':
     dependencies:
       '@bufbuild/protobuf': 1.10.0
@@ -18325,35 +18308,34 @@ snapshots:
 
   '@csstools/css-tokenizer@3.0.4': {}
 
-  '@cursor/sdk-darwin-arm64@1.0.31':
+  '@cursor/sdk-darwin-arm64@1.1.0':
     optional: true
 
-  '@cursor/sdk-darwin-x64@1.0.31':
+  '@cursor/sdk-darwin-x64@1.1.0':
     optional: true
 
-  '@cursor/sdk-linux-arm64@1.0.31':
+  '@cursor/sdk-linux-arm64@1.1.0':
     optional: true
 
-  '@cursor/sdk-linux-x64@1.0.31':
+  '@cursor/sdk-linux-x64@1.1.0':
     optional: true
 
-  '@cursor/sdk-win32-x64@1.0.31':
+  '@cursor/sdk-win32-x64@1.1.0':
     optional: true
 
-  '@cursor/sdk@1.0.31':
+  '@cursor/sdk@1.1.0(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
       '@bufbuild/protobuf': 1.10.0
       '@connectrpc/connect': 1.7.0(@bufbuild/protobuf@1.10.0)
-      '@connectrpc/connect-node': 1.7.0(@bufbuild/protobuf@1.10.0)(@connectrpc/connect@1.7.0(@bufbuild/protobuf@1.10.0))
       '@connectrpc/connect-web': 1.7.0(@bufbuild/protobuf@1.10.0)(@connectrpc/connect@1.7.0(@bufbuild/protobuf@1.10.0))
       '@statsig/js-client': 3.31.0
-      zod: 3.25.76
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     optionalDependencies:
-      '@cursor/sdk-darwin-arm64': 1.0.31
-      '@cursor/sdk-darwin-x64': 1.0.31
-      '@cursor/sdk-linux-arm64': 1.0.31
-      '@cursor/sdk-linux-x64': 1.0.31
-      '@cursor/sdk-win32-x64': 1.0.31
+      '@cursor/sdk-darwin-arm64': 1.1.0
+      '@cursor/sdk-darwin-x64': 1.1.0
+      '@cursor/sdk-linux-arm64': 1.1.0
+      '@cursor/sdk-linux-x64': 1.1.0
+      '@cursor/sdk-win32-x64': 1.1.0
 
   '@date-fns/tz@1.5.0': {}
 
@@ -19540,7 +19522,7 @@ snapshots:
     dependencies:
       hono: 4.13.19
 
-  '@hookform/resolvers@5.7.1(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(ajv-errors@3.0.0(ajv@8.20.0))(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(arktype@2.2.3)(react-hook-form@7.81.0(react@19.3.0))(valibot@1.5.0(@typescript/typescript6@6.0.2))(zod@4.6.7)':
+  '@hookform/resolvers@5.7.1(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(ajv-errors@3.0.0(ajv@8.20.0))(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(arktype@2.2.3)(react-hook-form@7.81.0(react@19.3.0))(valibot@1.5.0(@typescript/typescript6@6.0.2))(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
       '@standard-schema/utils': 0.3.0
       react-hook-form: 7.81.0(react@19.3.0)
@@ -19552,7 +19534,7 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.20.0)
       arktype: 2.2.3
       valibot: 1.5.0(@typescript/typescript6@6.0.2)
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -20627,7 +20609,7 @@ snapshots:
       unist-util-visit: 5.0.0
       yaml: 2.9.1
       yargs: 17.7.1
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     optionalDependencies:
       keytar: 7.9.0
     transitivePeerDependencies:
@@ -20905,7 +20887,7 @@ snapshots:
       unified: 11.0.5
       unist-util-visit: 5.0.0
       yargs: 17.7.1
-      zod: 3.25.76
+      zod: '@phaseo/zod-v3@file:patches/zod-v3'
     transitivePeerDependencies:
       - '@base-ui/react'
       - '@types/react'
@@ -20929,8 +20911,8 @@ snapshots:
       object-hash: 3.0.0
       openapi-types: 12.1.3
       uuid: 11.1.1
-      zod: 3.25.76
-      zod-to-json-schema: 3.20.4(zod@3.25.76)
+      zod: '@phaseo/zod-v3@file:patches/zod-v3'
+      zod-to-json-schema: 3.25.2(@phaseo/zod-v3@file:patches/zod-v3)
     transitivePeerDependencies:
       - '@base-ui/react'
       - '@types/react'
@@ -20948,24 +20930,24 @@ snapshots:
       eventsource-parser: 3.1.1
       jose: 6.2.12
       pkce-challenge: 5.0.1
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
   '@modelcontextprotocol/core@2.4.0':
     dependencies:
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
-  '@modelcontextprotocol/ext-apps@2.0.3(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7)':
+  '@modelcontextprotocol/ext-apps@2.0.3(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
       '@modelcontextprotocol/client': 2.4.0
       '@modelcontextprotocol/core': 2.4.0
       '@standard-schema/spec': 1.1.0
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     optionalDependencies:
       '@modelcontextprotocol/server': 2.4.0
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
 
-  '@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@3.25.76)':
+  '@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
       '@hono/node-server': 2.1.9(hono@4.13.19)
       ajv: 8.20.0
@@ -20982,32 +20964,8 @@ snapshots:
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.1
       raw-body: 3.0.2
-      zod: 3.25.76
-      zod-to-json-schema: 3.25.2(zod@3.25.76)
-    optionalDependencies:
-      '@cfworker/json-schema': 4.1.1
-    transitivePeerDependencies:
-      - supports-color
-
-  '@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7)':
-    dependencies:
-      '@hono/node-server': 2.1.9(hono@4.13.19)
-      ajv: 8.20.0
-      ajv-formats: 3.0.1(ajv@8.20.0)
-      content-type: 1.0.5
-      cors: 2.8.6
-      cross-spawn: 7.1.2
-      eventsource: 3.0.7
-      eventsource-parser: 3.1.1
-      express: 4.22.2
-      express-rate-limit: 8.5.2(express@4.22.2)
-      hono: 4.13.19
-      jose: 6.2.12
-      json-schema-typed: 8.0.2
-      pkce-challenge: 5.0.1
-      raw-body: 3.0.2
-      zod: 4.6.7
-      zod-to-json-schema: 3.25.2(zod@4.6.7)
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
+      zod-to-json-schema: 3.25.2(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
     optionalDependencies:
       '@cfworker/json-schema': 4.1.1
     transitivePeerDependencies:
@@ -21016,7 +20974,7 @@ snapshots:
   '@modelcontextprotocol/server@2.4.0':
     dependencies:
       '@modelcontextprotocol/core': 2.4.0
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
   '@monogrid/gainmap-js@3.6.0(three@0.184.0)':
     dependencies:
@@ -21458,33 +21416,33 @@ snapshots:
       '@opentelemetry/core': 2.12.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/semantic-conventions': 1.44.0
 
-  '@openuidev/devtools@0.2.2(@openuidev/observability@0.0.4)(@openuidev/react-lang@0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@openuidev/devtools@0.2.2(@openuidev/observability@0.0.4)(@openuidev/react-lang@0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@openuidev/observability': 0.0.4
       lucide-react: 0.575.0(react@19.3.0)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
     optionalDependencies:
-      '@openuidev/react-lang': 0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7)
+      '@openuidev/react-lang': 0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
 
-  '@openuidev/lang-core@0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(zod@4.6.7)':
+  '@openuidev/lang-core@0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
       ci-info: 4.5.0
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     optionalDependencies:
-      '@modelcontextprotocol/sdk': 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7)
+      '@modelcontextprotocol/sdk': 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
 
   '@openuidev/observability@0.0.4': {}
 
-  '@openuidev/react-lang@0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7)':
+  '@openuidev/react-lang@0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))':
     dependencies:
-      '@openuidev/devtools': 0.2.2(@openuidev/observability@0.0.4)(@openuidev/react-lang@0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@openuidev/lang-core': 0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(zod@4.6.7)
+      '@openuidev/devtools': 0.2.2(@openuidev/observability@0.0.4)(@openuidev/react-lang@0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@openuidev/lang-core': 0.3.2(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@openuidev/observability': 0.0.4
       react: 19.3.0
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     optionalDependencies:
-      '@modelcontextprotocol/sdk': 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7)
+      '@modelcontextprotocol/sdk': 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       react-dom: 19.3.0(react@19.3.0)
 
   '@oxc-parser/binding-android-arm-eabi@0.137.0':
@@ -21674,6 +21632,10 @@ snapshots:
 
   '@oxlint/binding-win32-x64-msvc@1.94.0':
     optional: true
+
+  '@phaseo/zod-v3@file:patches/zod-v3':
+    dependencies:
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
   '@pierre/diffs@1.5.1(@shikijs/themes@4.5.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
@@ -23685,7 +23647,7 @@ snapshots:
       jiti: 2.7.0
       magic-string: 0.30.21
       prettier: 3.10.1
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     transitivePeerDependencies:
       - supports-color
 
@@ -23699,7 +23661,7 @@ snapshots:
       '@tanstack/router-utils': 1.162.4
       chokidar: 5.0.0
       unplugin: 3.4.0(esbuild@0.25.12)(rolldown@1.2.19)(rollup@2.80.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))(webpack@5.109.2(esbuild@0.25.12)(postcss@8.5.26))
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     optionalDependencies:
       '@tanstack/react-router': 1.170.46(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       vite: 8.3.7(@types/node@26.2.0)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1)
@@ -23763,7 +23725,7 @@ snapshots:
       ufo: 1.6.4
       vitefu: 1.1.3(vite@8.3.7(@types/node@26.2.0)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))
       xmlbuilder2: 4.0.3
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     optionalDependencies:
       vite: 8.3.7(@types/node@26.2.0)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1)
     transitivePeerDependencies:
@@ -25004,12 +24966,12 @@ snapshots:
 
   agent-cli-detector@0.1.8: {}
 
-  agents@0.20.1(@babel/core@7.29.17)(@babel/plugin-transform-runtime@7.29.17(@babel/core@7.29.17))(@babel/runtime@7.29.17)(@cloudflare/workers-types@5.20260713.1)(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7))(@modelcontextprotocol/server@2.4.0)(ai@7.0.42(zod@4.6.7))(react@19.3.0)(rolldown@1.2.19)(vite@8.3.7(@types/node@26.6.11)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))(zod@4.6.7):
+  agents@0.20.1(@babel/core@7.29.17)(@babel/plugin-transform-runtime@7.29.17(@babel/core@7.29.17))(@babel/runtime@7.29.17)(@cloudflare/workers-types@5.20260713.1)(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(@modelcontextprotocol/server@2.4.0)(ai@7.0.42(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)))(react@19.3.0)(rolldown@1.2.19)(vite@8.3.7(@types/node@26.6.11)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)):
     dependencies:
       '@babel/plugin-proposal-decorators': 8.0.2(@babel/core@7.29.17)
       '@cfworker/json-schema': 4.1.1
       '@modelcontextprotocol/client': 2.4.0
-      '@modelcontextprotocol/sdk': 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7)
+      '@modelcontextprotocol/sdk': 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@modelcontextprotocol/server': 2.4.0
       '@rolldown/plugin-babel': 0.2.3(@babel/core@7.29.17)(@babel/plugin-transform-runtime@7.29.17(@babel/core@7.29.17))(@babel/runtime@7.29.17)(rolldown@1.2.19)(vite@8.3.7(@types/node@26.6.11)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))
       cron-schedule: 6.0.0
@@ -25021,9 +24983,9 @@ snapshots:
       react: 19.3.0
       yaml: 2.9.1
       yargs: 18.0.0
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
     optionalDependencies:
-      ai: 7.0.42(zod@4.6.7)
+      ai: 7.0.42(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       vite: 8.3.7(@types/node@26.6.11)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@babel/core'
@@ -25032,20 +24994,20 @@ snapshots:
       - '@cloudflare/workers-types'
       - rolldown
 
-  ai@6.0.224(zod@4.6.7):
+  ai@6.0.224(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)):
     dependencies:
-      '@ai-sdk/gateway': 3.0.148(zod@4.6.7)
+      '@ai-sdk/gateway': 3.0.148(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@ai-sdk/provider': 3.0.14
-      '@ai-sdk/provider-utils': 4.0.38(zod@4.6.7)
+      '@ai-sdk/provider-utils': 4.0.38(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@opentelemetry/api': 1.9.1
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
-  ai@7.0.42(zod@4.6.7):
+  ai@7.0.42(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)):
     dependencies:
-      '@ai-sdk/gateway': 4.0.32(zod@4.6.7)
+      '@ai-sdk/gateway': 4.0.32(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@ai-sdk/provider': 4.0.4
-      '@ai-sdk/provider-utils': 5.0.15(zod@4.6.7)
-      zod: 4.6.7
+      '@ai-sdk/provider-utils': 5.0.15(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
   ajv-draft-04@1.0.0(ajv@8.20.0):
     optionalDependencies:
@@ -25785,14 +25747,14 @@ snapshots:
       css-what: 6.2.2
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 4.1.0
+      domutils: 4.1.0(patch_hash=f876ce75dc485fd6fa7fb0df0ee089399631bb39637d33324b68492012952df0)
 
   cheerio@1.2.0:
     dependencies:
       cheerio-select: 2.1.0
       dom-serializer: 2.0.0
       domhandler: 5.0.3
-      domutils: 4.1.0
+      domutils: 4.1.0(patch_hash=f876ce75dc485fd6fa7fb0df0ee089399631bb39637d33324b68492012952df0)
       encoding-sniffer: 0.2.1
       htmlparser2: 10.1.0
       parse5: 8.1.1
@@ -26161,7 +26123,7 @@ snapshots:
       boolbase: 1.0.0
       css-what: 6.2.2
       domhandler: 5.0.3
-      domutils: 4.1.0
+      domutils: 4.1.0(patch_hash=f876ce75dc485fd6fa7fb0df0ee089399631bb39637d33324b68492012952df0)
       nth-check: 2.1.1
 
   css-to-react-native@3.2.0:
@@ -26576,7 +26538,7 @@ snapshots:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
-  domutils@4.1.0:
+  domutils@4.1.0(patch_hash=f876ce75dc485fd6fa7fb0df0ee089399631bb39637d33324b68492012952df0):
     dependencies:
       dom-serializer: 3.1.1
       domelementtype: 3.0.0
@@ -27121,8 +27083,8 @@ snapshots:
       '@babel/parser': 7.29.17
       eslint: 9.39.5(jiti@2.7.0)
       hermes-parser: 0.25.1
-      zod: 3.25.76
-      zod-validation-error: 4.0.2(zod@3.25.76)
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
+      zod-validation-error: 4.0.2(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
     transitivePeerDependencies:
       - supports-color
 
@@ -28858,7 +28820,7 @@ snapshots:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 4.1.0
+      domutils: 4.1.0(patch_hash=f876ce75dc485fd6fa7fb0df0ee089399631bb39637d33324b68492012952df0)
       entities: 7.0.1
 
   http-cache-semantics@4.3.0: {}
@@ -30404,7 +30366,7 @@ snapshots:
       tinyglobby: 0.2.17
       unbash: 4.0.2
       yaml: 2.9.0
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
   lan-network@0.2.1: {}
 
@@ -32220,10 +32182,10 @@ snapshots:
       is-docker: 2.2.1
       is-wsl: 2.2.0
 
-  openai@6.46.0(ws@8.23.1)(zod@4.6.7):
+  openai@6.46.0(ws@8.23.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)):
     optionalDependencies:
       ws: 8.23.1
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
   openapi-types@12.1.3: {}
 
@@ -34023,7 +33985,7 @@ snapshots:
       '@babel/plugin-transform-typescript': 7.29.9(@babel/core@7.29.7)
       '@babel/preset-typescript': 7.29.7(@babel/core@7.29.7)
       '@dotenvx/dotenvx': 1.75.1
-      '@modelcontextprotocol/sdk': 1.32.1(@cfworker/json-schema@4.1.1)(zod@3.25.76)
+      '@modelcontextprotocol/sdk': 1.32.1(@cfworker/json-schema@4.1.1)(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
       '@types/validate-npm-package-name': 4.0.2
       browserslist: 4.29.1
       commander: 14.0.3
@@ -34048,8 +34010,8 @@ snapshots:
       tsconfig-paths: 4.2.0
       undici: 7.30.1
       validate-npm-package-name: 7.0.2
-      zod: 3.25.76
-      zod-to-json-schema: 3.25.2(zod@3.25.76)
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
+      zod-to-json-schema: 3.25.2(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d))
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - babel-plugin-macros
@@ -35240,8 +35202,6 @@ snapshots:
 
   undici-types@8.9.0: {}
 
-  undici@6.29.1: {}
-
   undici@7.30.1: {}
 
   undici@8.12.4: {}
@@ -36256,25 +36216,19 @@ snapshots:
       cookie: 0.7.2
       youch-core: 0.3.3
 
-  zod-to-json-schema@3.20.4(zod@3.25.76):
+  zod-to-json-schema@3.25.2(@phaseo/zod-v3@file:patches/zod-v3):
     dependencies:
-      zod: 3.25.76
+      zod: '@phaseo/zod-v3@file:patches/zod-v3'
 
-  zod-to-json-schema@3.25.2(zod@3.25.76):
+  zod-to-json-schema@3.25.2(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)):
     dependencies:
-      zod: 3.25.76
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
-  zod-to-json-schema@3.25.2(zod@4.6.7):
+  zod-validation-error@4.0.2(zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)):
     dependencies:
-      zod: 4.6.7
+      zod: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
 
-  zod-validation-error@4.0.2(zod@3.25.76):
-    dependencies:
-      zod: 3.25.76
-
-  zod@3.25.76: {}
-
-  zod@4.6.7: {}
+  zod@4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d): {}
 
   zrender@6.1.0:
     dependencies:

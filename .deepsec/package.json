@@ -26,7 +26,11 @@
       "undici@^7": "^7.30.1",
       "undici@^8": "^8.12.2",
       "ws@^8": "^8.23.1",
-      "zod@^4": "^4.6.7"
+      "zod": "4.6.7",
+      "@vercel/sandbox>zod": "file:../patches/zod-v3"
+    },
+    "patchedDependencies": {
+      "zod@4.6.7": "../patches/zod@4.6.7.patch"
     }
   }
 }
