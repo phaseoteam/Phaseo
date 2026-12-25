@@ -16,6 +16,7 @@ export type AuthenticatedUser = {
   userMetadata: Record<string, unknown>;
   /** The Supabase Auth session the token belongs to (verified token claim). */
   sessionId?: string | null;
+  assuranceLevel?: string | null;
   /** When this session last verified an authenticator-app code, in epoch seconds (amr claim). */
   latestTotpAt?: number | null;
 };
@@ -135,6 +136,7 @@ export async function requireUser(request: Request, env: Env): Promise<Authentic
         : {},
     // getUser has verified the token, so its claims can be read.
     sessionId: tokenSessionId(token),
+    assuranceLevel: tokenAssuranceLevel(token),
     latestTotpAt: tokenLatestTotpAt(token),
   };
 }

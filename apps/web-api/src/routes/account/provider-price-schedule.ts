@@ -67,7 +67,7 @@ export class ProviderPriceSchedule {
 	private async publish(job: Job, actor = job.actor) {
 		const { slug } = job;
 		const client = getDataClient(this.env);
-		const access = await providerAccess(client, actor, slug);
+		const access = await providerAccess(client, this.env, { scheduledActor: actor }, slug);
 		if (
 			!access ||
 			(!access.isAdmin && access.linkStatus !== "active") ||

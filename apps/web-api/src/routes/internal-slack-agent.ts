@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { slackAgentMonthlyCharge } from "@/billing/slackAgentPricing";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
@@ -43,7 +44,7 @@ internalSlackAgentRouter.use("/slack-agent/*", async (c, next) => {
 	if (c.req.header("sec-fetch-site") === "cross-site") return c.json({ error: "cross_site_request_blocked" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const user = await requireUser(c.req.raw, c.env);
 	const role = user ? await getDataClient(c.env).from("users").select("role").eq("user_id", user.id).maybeSingle() : null;
-	if (!user || role?.error || String(role?.data?.role).toLowerCase() !== "admin") {
+	if (!user || role?.error || !(await platformAdminAccess(c.env, user, role?.data?.role))) {
 		console.warn("slack_agent_installations_access_denied", { actorId: user?.id ?? null });
 		return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	}

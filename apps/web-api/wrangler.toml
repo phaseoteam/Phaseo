@@ -71,6 +71,14 @@ entrypoint = "SlackAgentAdmin"
 tag = "provider-schedules-v1"
 new_sqlite_classes = ["ProviderPriceSchedule"]
 
+[[migrations]]
+tag = "security-alert-v1"
+new_sqlite_classes = ["SecurityAlert"]
+
+[[durable_objects.bindings]]
+name = "SECURITY_ALERTS"
+class_name = "SecurityAlert"
+
 [[durable_objects.bindings]]
 name = "PROVIDER_SCHEDULES"
 class_name = "ProviderPriceSchedule"
@@ -158,6 +166,10 @@ zone_name = "phaseo.app"
 # traces through its own OTLP export (src/observability.ts).
 [observability]
 enabled = false
+
+[[env.staging.durable_objects.bindings]]
+name = "SECURITY_ALERTS"
+class_name = "SecurityAlert"
 
 [[env.staging.durable_objects.bindings]]
 name = "PROVIDER_SCHEDULES"
