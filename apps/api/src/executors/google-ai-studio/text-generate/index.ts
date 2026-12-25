@@ -89,6 +89,7 @@ export function supportsGoogleInteractions(value: string): boolean {
 function hasUsableIRResponse(response: IRChatResponse | undefined): boolean {
 	if (!response?.choices?.length) return false;
 	return response.choices.some((choice) => {
+		if (choice.finishReason === "content_filter") return true;
 		if ((choice.message?.toolCalls?.length ?? 0) > 0) return true;
 		return (choice.message?.content ?? []).some((part: any) => {
 			if (!part || typeof part !== "object") return false;
@@ -681,6 +682,12 @@ function resolvePreviousInteractionId(ir: IRChatRequest): string | undefined {
 	return candidates.find((value): value is string => typeof value === "string" && value.length > 0);
 }
 
+function isBlockedPrompt(payload: any): boolean {
+	const reason = payload?.promptFeedback?.blockReason;
+	return !payload?.candidates?.length && typeof reason === "string" &&
+		reason.trim() !== "" && reason.trim() !== "BLOCK_REASON_UNSPECIFIED";
+}
+
 /**
  * Transform Google Gemini response to IR format
  */
@@ -691,6 +698,10 @@ function geminiToIR(
 	provider: string,
 ): IRChatResponse {
 	const choices: IRChoice[] = [];
+
+	if (isBlockedPrompt(json)) {
+		choices.push({ index: 0, message: { role: "assistant", content: [] }, finishReason: "content_filter" });
+	}
 
 	// Process candidates
 	for (const candidate of json.candidates || []) {
@@ -1059,6 +1070,7 @@ function interactionUsageToIRUsage(usage: any): IRUsage | undefined {
 }
 
 function mergeGeminiChunkArray(chunks: any[]): any {
+	let promptFeedback;
 	const byIndex = new Map<number, any>();
 	let usageMetadata: any = undefined;
 	let responseId: string | undefined;
@@ -1066,6 +1078,7 @@ function mergeGeminiChunkArray(chunks: any[]): any {
 
 	for (const chunk of chunks) {
 		if (!chunk || typeof chunk !== "object") continue;
+		if (isBlockedPrompt(chunk)) promptFeedback = chunk.promptFeedback;
 		if (chunk.usageMetadata !== undefined) {
 			usageMetadata = chunk.usageMetadata;
 		}
@@ -1104,6 +1117,7 @@ function mergeGeminiChunkArray(chunks: any[]): any {
 	}
 
 	return {
+		promptFeedback,
 		candidates: [...byIndex.values()].sort((a, b) => a.index - b.index),
 		usageMetadata,
 		responseId,
@@ -2263,8 +2277,7 @@ export function transformStream(
 				}
 			}
 			// A blocked prompt arrives as promptFeedback.blockReason with no candidates.
-			const blockReason = payloadEntry?.promptFeedback?.blockReason;
-			if (!payloadEntry?.candidates?.length && blockReason && blockReason !== "BLOCK_REASON_UNSPECIFIED") {
+			if (isBlockedPrompt(payloadEntry)) {
 				irChunk.choices.push({ index: 0, delta: { role: "assistant" }, finishReason: "content_filter" } as any);
 			}
 

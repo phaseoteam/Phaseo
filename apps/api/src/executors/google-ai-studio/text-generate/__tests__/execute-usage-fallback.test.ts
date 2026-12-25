@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { IRChatRequest } from "@core/ir";
 import type { ExecutorExecuteArgs } from "@executors/types";
+import { encodeOpenAIChatResponse } from "@protocols/openai-chat/encode";
 import { executor } from "../index";
 import { installFetchMock } from "../../../../../tests/helpers/mock-fetch";
 import { interactionSseEvents, interactionSseResponse } from "../../../../../tests/helpers/google-interactions-sse";
@@ -46,6 +47,37 @@ beforeAll(() => {
 
 afterAll(() => {
 	teardownTestRuntime();
+});
+
+describe.each(["object", "array", "stream"])("Gemini prompt feedback (%s)", (mode) => {
+	it.each(["SAFETY", "BLOCK_REASON_UNSPECIFIED", " ", undefined])("maps reason %s", async (blockReason) => {
+		const feedback = blockReason ? { promptFeedback: { blockReason } } : {};
+		const usage = { usageMetadata: { promptTokenCount: 5, totalTokenCount: 5 } };
+		const stream = mode === "stream";
+		const chunks = [feedback, usage];
+		const mock = installFetchMock([{
+			match: (url) => url.includes("/models/gemma-3-27b-it:"),
+			response: stream
+				? new Response(chunks.map(chunk => "data: " + JSON.stringify(chunk) + "\n\n").join(""), { headers: { "Content-Type": "text/event-stream" } })
+				: Response.json(mode === "array" ? chunks : { ...feedback, ...usage }),
+		}]);
+		try {
+			const result = await executor(buildArgs({ stream }, { endpoint: "chat.completions", protocol: "openai.chat.completions" }));
+			if (stream && blockReason === "SAFETY") {
+				if (result.kind !== "stream") throw new Error("Expected a filtered stream");
+				expect(await new Response(result.stream).text()).toContain('"finish_reason":"content_filter"');
+				return;
+			}
+			if (result.kind !== "completed") throw new Error("Expected a buffered result or empty stream fallback");
+			if (blockReason === "SAFETY") {
+				expect(result.ir?.choices).toEqual([{ index: 0, message: { role: "assistant", content: [] }, finishReason: "content_filter" }]);
+				expect(result.ir?.usage?.inputTokens).toBe(5);
+				expect(encodeOpenAIChatResponse(result.ir!).choices).toMatchObject([{ finish_reason: "content_filter" }]);
+			} else {
+				expect(result.ir?.choices).toEqual(stream ? [{ index: 0, message: { role: "assistant", content: [] }, finishReason: "stop" }] : []);
+			}
+		} finally { mock.restore(); }
+	});
 });
 
 describe("google-ai-studio execute usage fallback", () => {
