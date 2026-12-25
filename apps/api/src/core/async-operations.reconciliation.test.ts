@@ -20,6 +20,7 @@ import {
 	listPendingAsyncWebhookDeliveries,
 	listTeamAsyncOperations,
 	recordAsyncWebhookDeliveryResult,
+	setAsyncOperationStatus,
 	updateAsyncOperationReconciliation,
 } from "./async-operations";
 
@@ -127,12 +128,59 @@ describe("async operation reconciliation storage", () => {
 		]);
 	});
 
+	it("keeps the status RPC from resetting terminal retry backoff", async () => {
+		rpcMock.mockResolvedValueOnce({ error: null });
+		await setAsyncOperationStatus({ workspaceId: "ws", kind: "video", internalId: "vid", status: "completed" });
+		expect(rpcMock).toHaveBeenCalledWith("gateway_set_async_operation_status", expect.objectContaining({
+			p_update_next_reconcile: false,
+		}));
+	});
+
+	it.each([
+		["another worker", "worker-2", 2],
+		["the same worker reclaiming", "worker-1", 3],
+		["billing clearing the lease", null, 2],
+	] as const)("ignores a stale retry after %s", async (_, owner, attempts) => {
+		const row: Record<string, unknown> = {
+			workspace_id: "ws", kind: "video", internal_id: "vid",
+			reconcile_locked_by: owner, reconcile_attempts: attempts,
+			next_reconcile_at: owner ? "2026-06-17T11:00:00Z" : null,
+			last_reconcile_error: owner ? "pricing_error" : null,
+		};
+		const before = { ...row };
+		let affected = 0;
+		const filters = new Map<string, unknown>();
+		fromMock.mockReturnValue({
+			update: (patch: Record<string, unknown>) => ({
+				eq(column: string, value: unknown) {
+					filters.set(column, value);
+					return this;
+				},
+				then(resolve: (result: { error: null }) => void) {
+					if ([...filters].every(([key, value]) => row[key] === value)) {
+						Object.assign(row, patch);
+						affected++;
+					}
+					resolve({ error: null });
+				},
+			}),
+		});
+		await updateAsyncOperationReconciliation({
+			workspaceId: "ws", kind: "video", internalId: "vid",
+			claim: { reconcileLockedBy: "worker-1", reconcileAttempts: 2 },
+			nextReconcileAt: null, lastError: "stale",
+		});
+		expect(affected).toBe(0);
+		expect(row).toEqual(before);
+	});
+
 	it("releases a reconciliation lease and schedules the next attempt", async () => {
 		eqMock.mockReturnThis();
 		updateMock.mockReturnValue({ eq: eqMock });
 		fromMock.mockReturnValue({ update: updateMock });
 
 		await updateAsyncOperationReconciliation({
+			claim: { reconcileLockedBy: "worker-1", reconcileAttempts: 2 },
 			workspaceId: "team_1",
 			kind: "batch",
 			internalId: "batch_1",
@@ -149,6 +197,8 @@ describe("async operation reconciliation storage", () => {
 		}));
 		expect(eqMock).toHaveBeenCalledWith("workspace_id", "team_1");
 		expect(eqMock).toHaveBeenCalledWith("kind", "batch");
+		expect(eqMock).toHaveBeenCalledWith("reconcile_locked_by", "worker-1");
+		expect(eqMock).toHaveBeenCalledWith("reconcile_attempts", 2);
 		expect(eqMock).toHaveBeenCalledWith("internal_id", "batch_1");
 	});
 });

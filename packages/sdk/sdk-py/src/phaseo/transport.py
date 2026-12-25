@@ -1,7 +1,7 @@
 """Shared handwritten HTTP transport. Generated operations accept this client unchanged."""
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import suppress, contextmanager
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 import math
@@ -149,7 +149,12 @@ class HttpClient(Client):
                 time.sleep(wait)
                 continue
             if self.on_response:
-                self.on_response({"method": method.upper(), "attempt": attempt, "status_code": response.status_code, "headers": response.headers})
+                try:
+                    self.on_response({"method": method.upper(), "attempt": attempt, "status_code": response.status_code, "headers": response.headers})
+                except BaseException:
+                    with suppress(Exception):
+                        context.__exit__(None, None, None)
+                    raise
             try:
                 if not response.is_success:
                     response.read()

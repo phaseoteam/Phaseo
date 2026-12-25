@@ -444,3 +444,45 @@ def test_async_image_edits_use_multipart_and_preserve_file_ownership(tmp_path):
         asyncio.run(run())
     finally:
         mask.close()
+
+@pytest.mark.parametrize("streaming", [False, True])
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_response_hook_failure_closes_body_once(streaming, asynchronous):
+    error = RuntimeError("hook failed")
+    closed = []
+
+    class Body(httpx.SyncByteStream, httpx.AsyncByteStream):
+        def close(self):
+            closed.append(True)
+            raise RuntimeError("cleanup failed")
+
+        async def aclose(self):
+            self.close()
+
+    def fail(event):
+        raise error
+
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, stream=Body()))
+    # Omit the model to avoid a separate lifecycle lookup.
+    params = {"input": "hi"}
+
+    async def run_async():
+        async with httpx.AsyncClient(transport=transport) as http:
+            client = AsyncPhaseo(api_key="test", http_client=http, on_response=fail)
+            if streaming:
+                await anext(client.responses.stream(params))
+            else:
+                await client.request("GET", "/health")
+
+    with pytest.raises(RuntimeError) as caught:
+        if asynchronous:
+            asyncio.run(run_async())
+        else:
+            with httpx.Client(transport=transport) as http:
+                client = Phaseo(api_key="test", http_client=http, on_response=fail)
+                if streaming:
+                    next(iter(client.stream_responses(params)))
+                else:
+                    client.request("GET", "/health")
+    assert caught.value is error
+    assert closed == [True]

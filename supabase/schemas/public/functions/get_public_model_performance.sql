@@ -12,74 +12,37 @@ CREATE OR REPLACE FUNCTION public.get_public_model_performance (
     median_throughput  numeric,
     success_rate       numeric
   )
-  LANGUAGE plpgsql
+  LANGUAGE sql
   STABLE
-  SET search_path TO 'public', 'pg_temp'
+  -- Only the aggregate is public. Request facts remain restricted.
+  SECURITY DEFINER
+  SET search_path TO ''
   AS $function$
-declare
-  v_since date := ((now() at time zone 'utc')::date - greatest(ceil(greatest(p_hours, 1)::numeric / 24.0)::int, 1));
-begin
-  return query
-  with grouped as (
+  with samples as (
     select
-      d.model_id,
-      d.provider_id as provider,
-      sum(d.requests)::bigint as req_count,
-      sum(d.total_tokens)::bigint as total_tok,
-      sum(d.total_cost_nanos)::bigint as total_cost_nano,
-      sum(d.success_requests)::bigint as success_req_count,
-      sum(d.latency_sum_ms)::numeric as latency_sum,
-      sum(d.latency_samples)::bigint as latency_samples,
-      sum(d.throughput_sum)::numeric as throughput_sum,
-      sum(d.throughput_samples)::bigint as throughput_samples
-    from public.v2_rpc_gateway_model_usage_daily d
-    where d.day_bucket >= v_since
-      and lower(d.model_id) not in ('unknown', 'other')
-      and d.provider_id is not null
-      and d.provider_id <> ''
-    group by d.model_id, d.provider_id
+      coalesce(f.routed_model_slug, f.requested_model_slug) as model_id,
+      r.provider_slug as provider,
+      f.success, f.latency_ms, f.throughput
+    from public.reporting_request_facts f
+    join public.v2_model_provider_routes r on r.provider_model_id = f.provider_model_id
+    -- Rolling elapsed hours, including the lower bound and excluding future events.
+    where f.occurred_at >= now() - make_interval(hours => greatest(p_hours, 1))
+      and f.occurred_at < now()
+      and lower(coalesce(f.routed_model_slug, f.requested_model_slug)) not in ('unknown', 'other')
+      and r.provider_slug <> ''
   )
   select
-    g.model_id,
-    g.provider,
-    g.req_count as requests,
-    case
-      when g.total_tok > 0 then
-        round((g.total_cost_nano::numeric / 1000000000.0) / (g.total_tok::numeric / 1000000.0), 2)
-      else 0
-    end as cost_per_1m_tokens,
-    round(
-      case when g.latency_samples > 0
-        then g.latency_sum / g.latency_samples::numeric
-        else null
-      end,
-      0
-    ) as median_latency_ms,
-    round(
-      case when g.latency_samples > 0
-        then g.latency_sum / g.latency_samples::numeric
-        else null
-      end,
-      0
-    ) as p95_latency_ms,
-    round(
-      case when g.throughput_samples > 0
-        then g.throughput_sum / g.throughput_samples::numeric
-        else null
-      end,
-      2
-    ) as median_throughput,
-    round(
-      case when g.req_count > 0
-        then g.success_req_count::numeric / g.req_count::numeric
-        else null
-      end,
-      4
-    ) as success_rate
-  from grouped g
-  where g.req_count >= p_min_requests
-  order by g.req_count desc;
-end;
+    s.model_id, s.provider, count(*) as requests,
+    -- Keep cost redacted as in the public usage view.
+    0::numeric as cost_per_1m_tokens,
+    percentile_cont(0.5) within group (order by s.latency_ms)::numeric as median_latency_ms,
+    percentile_cont(0.95) within group (order by s.latency_ms)::numeric as p95_latency_ms,
+    percentile_cont(0.5) within group (order by s.throughput)::numeric as median_throughput,
+    round(avg(s.success::int), 4) as success_rate
+  from samples s
+  group by s.model_id, s.provider
+  having count(*) >= p_min_requests
+  order by requests desc, s.model_id, s.provider;
 $function$;
 
 GRANT EXECUTE ON FUNCTION "public"."get_public_model_performance"(integer, integer) TO PUBLIC, "anon", "authenticated";

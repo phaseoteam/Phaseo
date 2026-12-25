@@ -59,8 +59,8 @@ export function PerformanceScatter({
     const chartData = data
         .map((row) => {
             const cost = Number(row.cost_per_1m_tokens);
-            const latency = Number(row.median_latency_ms);
-            const throughput = Number(row.median_throughput);
+            const latency = Number(row.median_latency_ms ?? NaN);
+            const throughput = Number(row.median_throughput ?? NaN);
             const requests = Number(row.requests);
             const modelName = row.model_name?.trim() || row.model_id || t("unknownModelLabel");
             const providerName =

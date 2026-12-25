@@ -14,8 +14,8 @@ documented body, question and Max option counts locally. Image token counts are
 already included in input tokens and must not be added again. Output tokens are
 preserved for reporting; Nace lists their billing rate as zero.
 
-The dedicated decisions executor supports the pinned `drex-max-v2` model through
-`/v1/systemone` with a Nace BYOK credential. It accepts text and up to eight
+The dedicated decisions executor supports pinned `drex-max-v2.5` with managed `NACE_API_KEY` or BYOK
+and `drex-max-v2` with BYOK only through `/v1/systemone`. It accepts text and up to eight
 inline images, validates the 512-question and 4 MiB serialized input limits,
 and accounts for aggregate input usage without charging image tokens twice.
 The production route must stay disabled until deployment and live verification.

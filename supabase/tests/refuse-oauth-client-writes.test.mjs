@@ -109,6 +109,7 @@ const oauthCheck = `  -- A token issued to an OAuth client (the CLI and desktop 
 const refusingRpcs = ['approve_workspace_join_request', 'reject_workspace_join_request'];
 const ordinaryRpcs = new Map([
   ['catalog_model_is_public', 'public catalogue check, read-only'],
+  ['get_public_model_performance', 'read-only aggregates over publicly reportable requests on visible routes'],
   ['is_public_api_app', 'public app check, read-only'],
   ['is_active_invite_for_workspace', 'RLS policy helper, read-only'],
   ['is_team_owner', 'RLS policy helper, read-only'],

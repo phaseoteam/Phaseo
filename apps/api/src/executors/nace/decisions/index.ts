@@ -1,3 +1,4 @@
+import { getBindings } from "@/runtime/env";
 import type { IRDecisionsRequest } from "@core/ir";
 import { DecisionImageSchema } from "@core/schemas";
 import type { ExecutorExecuteArgs, ExecutorResult, ProviderExecutor } from "@executors/types";
@@ -21,29 +22,30 @@ function invalid(args: ExecutorExecuteArgs, message: string): ExecutorResult {
 
 export const executor: ProviderExecutor = async args => {
 	const ir = args.ir as IRDecisionsRequest;
-	if (args.providerModelSlug?.trim() !== "drex-max-v2") return invalid(args, "Nace requires the pinned Drex Max v2 model.");
+	const model = args.providerModelSlug?.trim();
+	if (model !== "drex-max-v2" && model !== "drex-max-v2.5") return invalid(args, "Nace requires a pinned Drex Max model.");
 	if (ir.audio?.length || ir.videos?.length || (ir.providerOptions && Object.keys(ir.providerOptions).length) ||
 		ir.decisionContext?.safety_identifier != null || UNSUPPORTED_FIELDS.some(field => ir.rawRequest?.[field] != null)) {
-		return invalid(args, "Drex Max v2 supports text and inline images, without generation controls or provider options.");
+		return invalid(args, "Drex Max supports text and inline images, without generation controls or provider options.");
 	}
 	const entries = Object.entries(ir.questions);
-	if (!entries.length || entries.length > 512 || entries.some(([id]) => !id.trim())) return invalid(args, "Drex Max v2 requires 1–512 named questions.");
+	if (!entries.length || entries.length > 512 || entries.some(([id]) => !id.trim())) return invalid(args, "Drex Max requires 1–512 named questions.");
 	for (const [, question] of entries) {
 		if (!["noul", "choice", "score"].includes(question.type) || question.multiple === true) {
-			return invalid(args, "Drex Max v2 supports predicate, choice and score questions.");
+			return invalid(args, "Drex Max supports predicate, choice and score questions.");
 		}
 		if (question.type === "choice" || question.type === "score") {
 			const count = Object.keys(question.criteria ?? {}).length;
-			if (count < 1 || count > 255) return invalid(args, "Drex Max v2 accepts 1–255 choices or score levels.");
+			if (count < 1 || count > 255) return invalid(args, "Drex Max accepts 1–255 choices or score levels.");
 		}
 	}
 	const images = ir.images ?? [];
 	if (images.length > 8 || images.some(image => !DecisionImageSchema.safeParse(image).success)) {
-		return invalid(args, "Drex Max v2 accepts up to eight inline PNG, JPEG or WebP images.");
+		return invalid(args, "Drex Max accepts up to eight inline PNG, JPEG or WebP images.");
 	}
 	for (const image of images) {
 		const data = typeof image === "string" ? image.slice(image.indexOf(",") + 1) : image.base64;
-		if (data.length > 4 * 1024 * 1024) return invalid(args, "Drex Max v2 accepts at most 4 MiB of serialized state, questions and images.");
+		if (data.length > 4 * 1024 * 1024) return invalid(args, "Drex Max accepts at most 4 MiB of serialized state, questions and images.");
 		try { atob(data); } catch { return invalid(args, "Image data must be valid base64."); }
 	}
 	const nativeInput = ir.decisionContext?.input;
@@ -60,7 +62,7 @@ export const executor: ProviderExecutor = async args => {
 		}));
 		if (nativeInput.some(message => typeof message.content !== "string" &&
 			message.content.some(part => part.type === "input_image" && part.detail != null))) {
-			return invalid(args, "Drex Max v2 does not support image detail settings.");
+			return invalid(args, "Drex Max does not support image detail settings.");
 		}
 	}
 	const payload = {
@@ -68,15 +70,15 @@ export const executor: ProviderExecutor = async args => {
 		...(images.length ? { images: images.map(image => typeof image === "string" ? image : `data:${image.content_type};base64,${image.base64}`) } : {}),
 	};
 	if (new TextEncoder().encode(JSON.stringify(payload)).byteLength > 4 * 1024 * 1024) {
-		return invalid(args, "Drex Max v2 accepts at most 4 MiB of serialized state, questions and images.");
+		return invalid(args, "Drex Max accepts at most 4 MiB of serialized state, questions and images.");
 	}
-	const body = JSON.stringify({ model: "drex-max-v2", ...payload });
-	const key = resolveProviderKey({ providerId: args.providerId, byokMeta: args.byokMeta, forceGatewayKey: args.meta.forceGatewayKey }, () => undefined);
+	const body = JSON.stringify({ model, ...payload });
+	const key = resolveProviderKey({ providerId: args.providerId, byokMeta: args.byokMeta, forceGatewayKey: args.meta.forceGatewayKey }, () => model === "drex-max-v2.5" ? getBindings().NACE_API_KEY : undefined);
 	const response = await fetchUpstream(args, "https://console.nace.ai/v1/systemone", {
 		method: "POST",
 		headers: { Authorization: `Bearer ${key.key}`, "Content-Type": "application/json", ...upstreamTestHeaders(args.meta) },
 		body,
 	});
 	return completeSystemOne(args, response, key, args.meta.returnUpstreamRequest || args.meta.echoUpstreamRequest ? body : undefined,
-		payload => payload && typeof payload === "object" && "model" in payload && payload.model === "drex-max-v2" ? payload : null);
+		payload => payload && typeof payload === "object" && "model" in payload && payload.model === model ? payload : null);
 };

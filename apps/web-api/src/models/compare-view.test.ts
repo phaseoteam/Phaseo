@@ -145,6 +145,20 @@ describe("composeCompareView current routes and prices", () => {
 		plans: [],
 	}, NOW).models[0];
 
+	it("preserves exact bands and never emits partial predicates", () => {
+		const bound = { path: "input_tokens", op: "gt", value: 272_000 };
+		const result = compose([route("live")], [
+			price("live", 5, { match: [bound], priority: 100 }),
+			price("live", 4, { match: [bound], priority: 200 }),
+			price("live", 4, { match: [{ ...bound, value: 272_001 }] }),
+			price("live", 6, { match: [bound, { path: "region", op: "unknown", value: "us" }] }),
+			price("live", 8, { match: [bound, { ...bound, or_group: 2 }] }),
+		]);
+		const rows = result.pricing!.tiers.standard;
+		expect(rows.filter((row) => row.price === 4).map((row) => row.conditions[0]?.value)).toEqual([272_000, 272_001]);
+		expect(rows.filter((row) => row.price > 4).map((row) => row.conditions)).toEqual([[], []]);
+	});
+
 	it("keeps regional routes apart, named by region, with the parent provider's logo", () => {
 		const regional = (providerId: string, offerLabel: string | null, offerScope: string | null) => route(providerId, {
 			data_api_providers: { api_provider_name: "Anthropic", provider_family_id: "anthropic", offer_label: offerLabel, offer_scope: offerScope, status: "active", routing_status: "active" },

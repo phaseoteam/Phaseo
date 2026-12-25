@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
 	bestBenchmarkIndices,
+	cheapestCosts,
 	bestIndices,
 	distinctDigits,
 	buildVerdicts,
@@ -62,7 +63,7 @@ const sonnet = model("anthropic/claude-sonnet-4.5", {
 	knowledgeCutoff: "2025-01-01",
 	pricing: {
 		provider: { id: "anthropic", name: "Anthropic", routed: true },
-		tiers: { standard: [tokens("input", 3), tokens("output", 15), tokens("cacheRead", 0.3), tokens("input", 6, true)] },
+		tiers: { standard: [tokens("input", 3), tokens("output", 15), tokens("cacheRead", 0.3), { ...tokens("input", 6, true), conditions: [{ field: "input_tokens", op: "gt", value: 200_000 }] }] },
 	},
 });
 const speech = model("eleven-labs/eleven-v3", {
@@ -110,6 +111,47 @@ describe("pricing", () => {
 		expect(requestCost(gpt5, { inputTokens: 1_000_000, outputTokens: 0, cachedShare: 0.5 })).toBeCloseTo(0.6875);
 		// Batch has no cache-read row, so cached input falls back to the batch input price.
 		expect(requestCost(gpt5, TYPICAL_REQUEST, "batch")).toBeCloseTo(0.00375);
+	});
+
+	describe("workload bands", () => {
+		const band = (kind: CompareViewPriceRow["kind"], price: number, op: "lte" | "gt"): CompareViewPriceRow => ({
+			...tokens(kind, price, true), conditions: [{ field: "input_tokens", op, value: 272_000 }],
+		});
+		const priced = (...standard: CompareViewPriceRow[]) => model("lab/bands", {
+			pricing: { provider: gpt5.pricing!.provider, tiers: { standard } },
+		});
+		// Gateway GPT-5.6 Sol standard card. Order deliberately differs by meter.
+		const sol = priced(
+			band("input", 4, "lte"), band("input", 8, "gt"),
+			band("output", 30, "gt"), band("output", 20, "lte"),
+			band("cacheRead", 0.4, "lte"), band("cacheRead", 0.8, "gt"),
+		);
+		it.each([
+			[272_000, 0, 1.108], [272_001, 0, 2.206008], [300_000, 0, 2.43], [300_000, 0.5, 1.35],
+		])("matches gateway quotes for %i input at cached share %f", (inputTokens, cachedShare, expected) => {
+			expect(requestCost(sol, { inputTokens, outputTokens: 1000, cachedShare })).toBeCloseTo(expected, 9);
+		});
+
+		it("prefers a matching band over a base and requires cache coverage only for cache reads", () => {
+			const route = priced(tokens("input", 4), band("input", 8, "gt"), tokens("output", 20), band("cacheRead", 0.4, "lte"));
+			const long = { inputTokens: 300_000, outputTokens: 1000, cachedShare: 0 };
+			expect(requestCost(route, long)).toBeCloseTo(2.42);
+			expect(requestCost(route, { ...long, cachedShare: 0.5 })).toBeNull();
+		});
+
+		it("withholds estimates and winners for missing, ambiguous or unsupported conditions", () => {
+			const input = tokens("input", 4);
+			const output = tokens("output", 20);
+			const unknown = priced(input, output, { ...tokens("output", 30, true), condition: "input tokens > 272K" });
+			expect(requestCost(unknown, TYPICAL_REQUEST)).toBeNull();
+			expect(requestCost(priced(input, band("output", 30, "gt")), TYPICAL_REQUEST)).toBeNull();
+			expect(requestCost(priced(input, output, tokens("input", 8)), TYPICAL_REQUEST)).toBeNull();
+			expect(requestCost(priced(input, { ...output, conditional: true, conditions: [{ field: "region", op: "eq", value: "us" }] }), TYPICAL_REQUEST)).toBeNull();
+			expect(cheapestCosts([1, 2, null]).size).toBe(0);
+			expect(cheapestCosts([1, 2])).toEqual(new Set([0]));
+			const { byModel } = buildVerdicts([gpt5, sonnet, unknown], {}, []);
+			expect(Object.values(byModel).flat().some((reason) => reason.type === "cheapest")).toBe(false);
+		});
 	});
 
 	it("prices the route and tier a reader picks", () => {

@@ -269,7 +269,7 @@ describe("R5: documented cache_control on Chat and Responses", () => {
 		expect(body.input[0].content[0]).toEqual({ type: "input_text", text: "Stable policy" });
 		expect(body.prompt_cache_options).toBeUndefined();
 		expect(body.prompt_cache_retention).toBe("24h");
-		expect(body.prompt_cache_key).toBe("tenant-a:session-1");
+		expect(body.prompt_cache_key).toMatch(/^ph_[a-f0-9]{60}$/);
 	});
 
 	it("gates Azure on the model, not the deployment name", async () => {

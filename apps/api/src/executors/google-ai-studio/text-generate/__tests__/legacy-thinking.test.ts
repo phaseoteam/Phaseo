@@ -51,6 +51,15 @@ async function generationConfigFor(model: string, overrides: Partial<IRChatReque
 	}
 }
 
+it("preserves Helium's explicit reasoning token limit when effort is also set", async () => {
+	const config = await generationConfigFor("gemini-helium", {
+		model: "google/gemini-4-helium",
+		reasoning: { enabled: true, effort: "low", maxTokens: 1024 },
+	});
+	expect(config.thinkingConfig).toMatchObject({ thinkingBudget: 1024 });
+	expect(config.thinkingConfig).not.toHaveProperty("thinkingLevel");
+});
+
 // https://ai.google.dev/gemini-api/docs/generate-content/latest-model: Argon takes low, medium
 // and high; minimal is an error and thinking_budget is deprecated.
 describe("google-ai-studio Gemini 4 Argon thinking", () => {

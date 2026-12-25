@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import asynccontextmanager, aclosing, ExitStack
+from contextlib import suppress, asynccontextmanager, aclosing, ExitStack
 import inspect
 import json
 import os
@@ -388,7 +388,12 @@ class AsyncPhaseo:
                 await asyncio.sleep(wait)
                 continue
             if self.on_response:
-                self.on_response({"method": method.upper(), "attempt": attempt, "status_code": response.status_code, "headers": response.headers})
+                try:
+                    self.on_response({"method": method.upper(), "attempt": attempt, "status_code": response.status_code, "headers": response.headers})
+                except BaseException:
+                    with suppress(Exception):
+                        await context.__aexit__(None, None, None)
+                    raise
             try:
                 if not response.is_success:
                     await response.aread()

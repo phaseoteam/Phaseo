@@ -1,8 +1,8 @@
-export type RankingModel = { model_id: string; provider: string; requests: number; total_tokens: number; input_tokens: number; output_tokens: number; total_cost_usd: number; median_latency_ms: number; median_throughput: number; success_rate: number; rank: number; prev_rank: number; trend: "up" | "down" | "new" | "same" };
+export type RankingModel = { model_id: string; provider: string; requests: number; total_tokens: number; input_tokens: number; output_tokens: number; total_cost_usd: number; median_latency_ms: number | null; median_throughput: number | null; success_rate: number; rank: number; prev_rank: number; trend: "up" | "down" | "new" | "same" };
 export type TrendingModel = { model_id: string; provider: string; current_week_requests: number; previous_week_requests: number; two_weeks_ago_requests: number; velocity: number; momentum_score: number };
 export type SummaryStats = { total_requests_24h: number; total_tokens_24h: number; total_models: number; total_providers: number; avg_latency_ms: number; success_rate_24h: number };
 export type RankingsResponse = { ok: boolean; rankings: RankingModel[]; trending: TrendingModel[]; summary: SummaryStats };
-export type PerformanceData = { model_id: string; provider: string; requests: number; cost_per_1m_tokens: number; median_latency_ms: number; p95_latency_ms: number; median_throughput: number; success_rate: number };
+export type PerformanceData = { model_id: string; provider: string; requests: number; cost_per_1m_tokens: number; median_latency_ms: number | null; p95_latency_ms: number | null; median_throughput: number | null; success_rate: number };
 export type MarketShareData = { name: string; requests: number; tokens: number; share_pct: number };
 export type MarketShareTimeseriesData = { bucket: string; name: string; requests: number; tokens: number; colour?: string | null };
 export type TimeseriesData = { bucket: string; model_id: string; requests: number; tokens: number; users?: number; colour?: string | null };

@@ -19,7 +19,6 @@ import {
 	listBenchmarkRankings,
 	listModels,
 	listProviders,
-	searchModels,
 	searchAllModels,
 	PhaseoApiError,
 	isCliBridgeClient,
@@ -822,11 +821,7 @@ export function createServer(
 				gatewayAvailableOnly,
 			};
 			const credentials = { accessToken: authenticatedUser.accessToken };
-			// Filters applied here, not by the API, must see every API match, not only the first page.
-			const filtersLocally = Boolean(requiredParameters?.length || releasedAfter || hideDeprecated);
-			const searched = filtersLocally
-				? await searchAllModels(env, searchOptions, credentials)
-				: await searchModels(env, { ...searchOptions, limit: 250 }, credentials);
+			const searched = await searchAllModels(env, searchOptions, credentials);
 			const models = filterModels(searched, { parameters: requiredParameters, releasedAfter, hideDeprecated });
 			const priceFiltered = maximumInputPricePerMillion === undefined
 				? models

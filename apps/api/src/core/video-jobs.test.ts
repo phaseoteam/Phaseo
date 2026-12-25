@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const setAsyncOperationStatusMock = vi.fn();
 const getAsyncOperationMock = vi.fn();
 const isAsyncOperationBilledMock = vi.fn();
 const markAsyncOperationBilledMock = vi.fn();
@@ -9,6 +10,7 @@ const upsertAsyncOperationMock = vi.fn();
 
 vi.mock("@core/async-operations", () => ({
 	claimAsyncOperationsForReconciliation: (...args: unknown[]) => claimAsyncOperationsForReconciliationMock(...args),
+	setAsyncOperationStatus: (...args: unknown[]) => setAsyncOperationStatusMock(...args),
 	getAsyncOperation: (...args: unknown[]) => getAsyncOperationMock(...args),
 	isAsyncOperationBilled: (...args: unknown[]) => isAsyncOperationBilledMock(...args),
 	markAsyncOperationBilled: (...args: unknown[]) => markAsyncOperationBilledMock(...args),
@@ -16,7 +18,7 @@ vi.mock("@core/async-operations", () => ({
 	upsertAsyncOperation: (...args: unknown[]) => upsertAsyncOperationMock(...args),
 }));
 
-import { getVideoJobMeta, isVideoJobBilled, listPendingVideoJobs, markVideoJobBilled, saveVideoJobMeta } from "./video-jobs";
+import { setVideoJobStatus, getVideoJobMeta, isVideoJobBilled, listPendingVideoJobs, markVideoJobBilled, saveVideoJobMeta } from "./video-jobs";
 
 describe("video-jobs", () => {
 	beforeEach(() => {
@@ -28,11 +30,28 @@ describe("video-jobs", () => {
 		upsertAsyncOperationMock.mockReset();
 	});
 
+	it("preserves scheduled retries across completion and pricing metadata writes", async () => {
+		await setVideoJobStatus("ws", "video", "completed", { finalizedAt: "2026-12-24T00:00:00Z" });
+		await setVideoJobStatus("ws", "video", "completed", { billingReason: "pricing_error" });
+		expect(setAsyncOperationStatusMock).toHaveBeenCalledTimes(2);
+		for (const [patch] of setAsyncOperationStatusMock.mock.calls) {
+			expect(patch).not.toHaveProperty("nextReconcileAt");
+		}
+	});
+
 	it("keeps pre-submission journals available to the reconciler", async () => {
 		claimAsyncOperationsForReconciliationMock.mockResolvedValue([{ workspaceId: "ws", kind: "video", internalId: "video", provider: "minimax", status: "pending", meta: { submissionState: "submitting", reservationId: "hold" } }]);
 		const jobs = await listPendingVideoJobs();
 		expect(jobs).toHaveLength(1);
 		expect(jobs[0].meta).toMatchObject({ submissionState: "submitting", reservationId: "hold" });
+	});
+
+	it("preserves a newer retry schedule when a stale poll reports completion", async () => {
+		await setVideoJobStatus("ws", "vid", "completed", { charged: false });
+		expect(setAsyncOperationStatusMock).toHaveBeenCalledWith({
+			workspaceId: "ws", kind: "video", internalId: "vid", status: "completed",
+			metaPatch: { charged: false },
+		});
 	});
 
 	it("reads metadata from DB", async () => {
@@ -151,6 +170,7 @@ describe("video-jobs", () => {
 			status: "completed",
 			nextReconcileAt: "2026-06-17T10:00:00.000Z",
 			reconcileAttempts: 3,
+			reconcileLockedBy: "worker-1",
 		});
 	});
 });
