@@ -19,6 +19,7 @@ import type {
 	IRParseResponse,
 	IRUsage,
 } from "@core/ir";
+import type { ThreeDJob, ThreeDRequest } from "@core/three-d-schema";
 import type { Endpoint } from "@core/types";
 import { handleError } from "@core/error-handler";
 import { saveMusicJobMeta } from "@core/music-jobs";
@@ -39,6 +40,7 @@ type NonTextEndpoint =
 	| "audio.translations"
 	| "ocr"
 	| "parse"
+	| "3d.generate"
 	| "music.generate";
 
 type NonTextIRRequest =
@@ -48,6 +50,7 @@ type NonTextIRRequest =
 	| IRAudioTranslationRequest
 	| IROcrRequest
 	| IRParseRequest
+	| ThreeDRequest
 	| IRMusicGenerateRequest;
 
 type NonTextIRResponse =
@@ -57,6 +60,7 @@ type NonTextIRResponse =
 	| IRAudioTranslationResponse
 	| IROcrResponse
 	| IRParseResponse
+	| ThreeDJob
 	| IRMusicGenerateResponse;
 
 function isNonTextEndpoint(endpoint: Endpoint): endpoint is NonTextEndpoint {
@@ -67,6 +71,7 @@ function isNonTextEndpoint(endpoint: Endpoint): endpoint is NonTextEndpoint {
 		endpoint === "audio.translations" ||
 		endpoint === "ocr" ||
 		endpoint === "parse" ||
+		endpoint === "3d.generate" ||
 		endpoint === "music.generate";
 }
 
@@ -332,6 +337,8 @@ export function decodeNonTextRequest(endpoint: NonTextEndpoint, body: any): NonT
 				outputFormat: body?.output_format,
 				rawRequest: body,
 			};
+		case "3d.generate":
+			return { ...body };
 		case "music.generate":
 			return {
 				model: body?.model,
@@ -457,6 +464,8 @@ export function encodeNonTextResponse(
 			};
 		}
 
+		case "3d.generate":
+			return { ...ir };
 		case "music.generate": {
 			const music = ir as IRMusicGenerateResponse;
 			return {

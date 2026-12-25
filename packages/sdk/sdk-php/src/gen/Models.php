@@ -7147,6 +7147,54 @@ class TextModerationInput
 
 class TextToolChoice { }
 
+class ThreeDContent
+{
+	/** @var string */
+	public $format;
+	/** @var string */
+	public $url;
+}
+
+class ThreeDGenerationRequest
+{
+	/** @var bool|null */
+	public $enable_pbr;
+	/** @var int|null */
+	public $face_count;
+	/** @var string|null */
+	public $image_url;
+	/** @var array|null */
+	public $images;
+	/** @var string */
+	public $model;
+	/** @var string|null */
+	public $output_format;
+	/** @var string|null */
+	public $prompt;
+}
+
+class ThreeDJob
+{
+	/** @var string|null */
+	public $error;
+	/** @var string|null */
+	public $expires_at;
+	/** @var string */
+	public $id;
+	/** @var string */
+	public $model;
+	/** @var string */
+	public $status;
+}
+
+class ThreeDView
+{
+	/** @var string */
+	public $role;
+	/** @var string */
+	public $url;
+}
+
 class ToolCall
 {
 	/** @var array<string, mixed> */

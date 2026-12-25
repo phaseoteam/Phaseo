@@ -119,6 +119,17 @@ describe("generation lifecycle conveniences", () => {
   });
 });
 
+test("3D jobs submit once and fetch a signed link separately", async () => {
+  const job = { id: "3d_test", model: "tencent/hy-3d-3.6" };
+  const link = { format: "glb", url: "https://files.example.com/a.glb" };
+  const { client, fetchImpl } = setup([{ ...job, status: "queued" }, { ...job, status: "completed" }, link]);
+  const result = await client.threeD.generateAndWait({ model: job.model, prompt: "A teapot" }, { intervalMs: 250 });
+  expect(result.status).toBe("completed");
+  expect(await client.threeD.content(result.id)).toEqual(link);
+  expect(fetchImpl.mock.calls.map(call => String((call as unknown[])[0]))).toEqual(
+    ["/3d", "/3d/3d_test", "/3d/3d_test/content"].map(path => "https://example.test/v1" + path));
+});
+
 describe("job events", () => {
   test("detaches the caller signal at the deadline without waiting for another next()", async () => {
     vi.useFakeTimers();

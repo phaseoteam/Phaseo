@@ -1,0 +1,13 @@
+---
+title: "Consulter une tâche 3D"
+sidebarTitle: "Consulter une tâche 3D"
+description: "Interrogez toutes les 5 à 10 secondes jusqu’à completed, failed ou expired."
+openapi: "/fr/openapi/v1/openapi.localized.yaml GET /3d/{job_id}"
+---
+
+queued → in_progress → completed | failed | expired
+
+```bash
+curl "https://api.phaseo.app/v1/3d/$JOB_ID" \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```

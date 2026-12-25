@@ -9,7 +9,7 @@ type Simulation = {
 	scenario: string;
 	prompt: string;
 };
-type Job = { id: string; model: string; object: "video" | "music" | "batch"; start: number; duration: number; fail: boolean };
+type Job = { id: string; model: string; object: "3d" | "video" | "music" | "batch"; start: number; duration: number; fail: boolean };
 type FileInfo = { id: string; object: "file"; filename: string; bytes: number; created_at: number };
 const ttl = 600;
 
@@ -38,7 +38,7 @@ export async function createSample(c: Context<Env>, scope: string, input: Simula
 		return c.json({ ...file.metadata, content: file.value });
 	}
 	const job: Job = {
-		id: crypto.randomUUID(), model, object: operation === "video.generation" ? "video" : operation === "music.generate" ? "music" : "batch",
+		id: crypto.randomUUID(), model, object: operation === "3d.generate" ? "3d" : operation === "video.generation" ? "video" : operation === "music.generate" ? "music" : "batch",
 		start: Date.now(), duration: scenario === "slow" ? 9000 : 2200, fail: scenario === "fail",
 	};
 	await store.put(scope + "job:" + job.id, JSON.stringify(job), { expirationTtl: ttl });
@@ -70,6 +70,7 @@ export async function sampleStatus(c: Context<Env>, scope: string, id: string, a
 			body: { model: job.model, choices: [{ message: { role: "assistant", content: "Sample reply " + i } }] } }, error: null }));
 		return c.body(results.map(row => JSON.stringify(row)).join("\n") + "\n", 200, { "Content-Type": "application/x-ndjson" });
 	}
+	if (job.object === "3d") return c.json({ format: "glb", url: "https://example.invalid/sample.glb" });
 	return sampleMedia(c, job.object === "video");
 }
 

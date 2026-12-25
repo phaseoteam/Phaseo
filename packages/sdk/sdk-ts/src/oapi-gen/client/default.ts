@@ -8158,6 +8158,54 @@ export async function createSpendRule(
   });
 }
 
+export type CreateThreeDParams = {
+  path?: Record<string, never>;
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: {
+    enable_pbr?: boolean;
+    face_count?: number;
+    image_url?: string;
+    images?: {
+      role: "back_view" | "left_view" | "right_view";
+      url: string;
+    }[];
+    model: string;
+    output_format?: "glb";
+    prompt?: string;
+  };
+};
+
+/**
+ * Submit a prompt or reference image. Poll the job until it completes, then request a download link.
+ */
+export async function createThreeD(
+  client: Client,
+  args: CreateThreeDParams = {},
+): Promise<{
+  error?: string;
+  expires_at?: string;
+  id: string;
+  model: string;
+  status: "queued" | "in_progress" | "completed" | "failed" | "expired";
+}> {
+  const { path, query, headers, body } = args;
+  const resolvedPath = "/3d";
+  return client.request<{
+    error?: string;
+    expires_at?: string;
+    id: string;
+    model: string;
+    status: "queued" | "in_progress" | "completed" | "failed" | "expired";
+  }>({
+    method: "POST",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type CreateTranscriptionParams = {
   path?: Record<string, never>;
   query?: Record<string, never>;
@@ -14522,6 +14570,82 @@ export async function getSpendRule(
       window_hours: number | null;
       workspace_id: string;
     };
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
+export type GetThreeDContentParams = {
+  path: {
+    job_id: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Get a signed GLB download link
+ */
+export async function getThreeDContent(
+  client: Client,
+  args: GetThreeDContentParams,
+): Promise<{
+  format: "glb";
+  url: string;
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["job_id"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/3d/${encodeURIComponent(String(path["job_id"]))}/content`;
+  return client.request<{
+    format: "glb";
+    url: string;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
+export type GetThreeDJobParams = {
+  path: {
+    job_id: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Get a 3D job
+ */
+export async function getThreeDJob(
+  client: Client,
+  args: GetThreeDJobParams,
+): Promise<{
+  error?: string;
+  expires_at?: string;
+  id: string;
+  model: string;
+  status: "queued" | "in_progress" | "completed" | "failed" | "expired";
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["job_id"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/3d/${encodeURIComponent(String(path["job_id"]))}`;
+  return client.request<{
+    error?: string;
+    expires_at?: string;
+    id: string;
+    model: string;
+    status: "queued" | "in_progress" | "completed" | "failed" | "expired";
   }>({
     method: "GET",
     path: resolvedPath,

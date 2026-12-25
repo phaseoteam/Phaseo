@@ -2067,6 +2067,77 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EndpointModelsResponse'
+  /3d:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: createThreeD
+      summary: إنشاء مجسم ثلاثي الأبعاد
+      description: أرسل وصفًا أو صورة مرجعية. تابع حالة المهمة حتى تكتمل ثم اطلب رابط التنزيل.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreeDGenerationRequest'
+      responses:
+        '202':
+          description: تم قبول طلب التوليد
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDJob'
+  /3d/{job_id}:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getThreeDJob
+      summary: عرض مهمة ثلاثية الأبعاد
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: حالة المهمة الحالية
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDJob'
+        '404':
+          description: المهمة غير متاحة في مساحة العمل هذه
+      description: تحقق كل 5 إلى 10 ثوانٍ حتى تظهر completed أو failed أو expired.
+  /3d/{job_id}/content:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getThreeDContent
+      summary: الحصول على رابط موقّع لتنزيل GLB
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: رابط قصير الصلاحية. نزّل الملف دون إرسال مفتاح Phaseo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDContent'
+        '404':
+          description: المهمة غير متاحة في مساحة العمل هذه
+        '409':
+          description: المجسم غير جاهز بعد
+        '410':
+          description: انتهت صلاحية المجسم
+      description: رابط قصير الصلاحية. نزّل الملف دون إرسال مفتاح Phaseo.
   /videos:
     get:
       x-beta: true
@@ -16772,6 +16843,91 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Image'
+    ThreeDView:
+      type: object
+      required:
+        - role
+        - url
+      properties:
+        role:
+          type: string
+          enum:
+            - back_view
+            - left_view
+            - right_view
+        url:
+          type: string
+          description: رابط HTTPS عام أو رابط بيانات PNG أو JPEG بترميز base64.
+    ThreeDGenerationRequest:
+      type: object
+      description: استخدم إما prompt أو image_url فقط. تتطلب الزوايا الإضافية image_url.
+      required:
+        - model
+      properties:
+        model:
+          type: string
+          example: tencent/hy-3d-3.6
+        prompt:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        image_url:
+          type: string
+          description: رابط HTTPS عام أو رابط بيانات PNG أو JPEG بترميز base64. حتى 4 MiB لكل صورة.
+        images:
+          type: array
+          minItems: 1
+          maxItems: 3
+          description: استخدم كل زاوية مرة واحدة فقط.
+          items:
+            $ref: '#/components/schemas/ThreeDView'
+        face_count:
+          type: integer
+          minimum: 3000
+          maximum: 1500000
+        enable_pbr:
+          type: boolean
+        output_format:
+          type: string
+          enum:
+            - glb
+    ThreeDJob:
+      type: object
+      required:
+        - id
+        - model
+        - status
+      properties:
+        id:
+          type: string
+        model:
+          type: string
+        status:
+          type: string
+          enum:
+            - queued
+            - in_progress
+            - completed
+            - failed
+            - expired
+        expires_at:
+          type: string
+          description: وقت انتهاء الصلاحية بتوقيت UTC إن عُرف.
+        error:
+          type: string
+    ThreeDContent:
+      type: object
+      required:
+        - url
+        - format
+      properties:
+        url:
+          type: string
+          description: رابط قصير الصلاحية. نزّل الملف دون إرسال مفتاح Phaseo.
+        format:
+          type: string
+          enum:
+            - glb
     VideoGenerationRequest:
       type: object
       required:

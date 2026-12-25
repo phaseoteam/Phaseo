@@ -255,6 +255,11 @@ inline Response CreateSpendRule(Client& client, const std::map<std::string, std:
 	return client.request("POST", resolved_path, body);
 }
 
+inline Response CreateThreeD(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
+	const std::string resolved_path = "/3d";
+	return client.request("POST", resolved_path, body);
+}
+
 inline Response CreateTranscription(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
 	const std::string resolved_path = "/audio/transcriptions";
 	return client.request("POST", resolved_path, body);
@@ -672,6 +677,16 @@ inline Response GetResponse(Client& client, const std::map<std::string, std::str
 
 inline Response GetSpendRule(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
 	const std::string resolved_path = "/spend-rules/" + path_segment(path.count("id") ? path.at("id") : std::string{});
+	return client.request("GET", resolved_path, body);
+}
+
+inline Response GetThreeDContent(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
+	const std::string resolved_path = "/3d/" + path_segment(path.count("job_id") ? path.at("job_id") : std::string{}) + "/content";
+	return client.request("GET", resolved_path, body);
+}
+
+inline Response GetThreeDJob(Client& client, const std::map<std::string, std::string>& path = {}, const std::string& body = "") {
+	const std::string resolved_path = "/3d/" + path_segment(path.count("job_id") ? path.at("job_id") : std::string{});
 	return client.request("GET", resolved_path, body);
 }
 

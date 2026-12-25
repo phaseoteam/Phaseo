@@ -13,6 +13,7 @@ export type EndpointCollection =
     | "moderation"
     | "ocr"
     | "parse"
+    | "3d"
     | "music"
     | "batch"
     | "files";
@@ -126,6 +127,12 @@ const ENDPOINT_METADATA: EndpointMetadata[] = [
         public_path: "/v1/parse",
         collection: "parse",
         aliases: ["document.parse"],
+    },
+    {
+        id: "3d.generate",
+        public_path: "/v1/3d",
+        collection: "3d",
+        aliases: ["3d"],
     },
     {
         id: "music.generate",

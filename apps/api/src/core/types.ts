@@ -21,6 +21,7 @@ export type Endpoint =
     | "batch"
     | "ocr"
     | "parse"
+    | "3d.generate"
     | "music.generate"
     | "files.upload"
     | "files.list"

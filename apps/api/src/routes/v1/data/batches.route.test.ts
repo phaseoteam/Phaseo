@@ -2339,7 +2339,7 @@ describe("batchRoutes", () => {
 		]);
 		expect(state.reconciliationUpdates).toEqual([
 			{
-				claim: expect.objectContaining({ reconcileLockedBy: "route-test-worker", reconcileAttempts: 1 }),
+				claim: expect.objectContaining({ batchId: publicBatchId, reconcileLockedBy: "route-test-worker", reconcileAttempts: 1 }),
 				workspaceId: "ws_batch_test",
 				batchId: publicBatchId,
 				nextReconcileAt: null,

@@ -383,6 +383,74 @@
 					"ar": "إدخال PDF لمسارات Google AI Studio Decisions. قدّم خيارًا واحدًا فقط: file_data كرابط بيانات base64 من نوع application/pdf، أو file_url كرابط HTTPS عام. الحد الأقصى لبيانات PDF المضمنة هو 50 MiB لكل طلب. معرّفات الملفات المرفوعة غير مدعومة."
 				}
 			},
+			"ThreeDView": {
+				"/properties/url/description": {
+					"es": "URL HTTPS pública o URL de datos PNG o JPEG en base64.",
+					"fr": "URL HTTPS publique ou URL de données PNG ou JPEG en base64.",
+					"de": "Öffentliche HTTPS-URL oder Base64-Daten-URL für PNG oder JPEG.",
+					"pt-BR": "URL HTTPS pública ou URL de dados PNG ou JPEG em base64.",
+					"ja": "公開 HTTPS URL または PNG・JPEG の base64 データ URL。",
+					"zh-Hans": "公开 HTTPS 地址或 PNG、JPEG 的 base64 数据 URL。",
+					"hi": "सार्वजनिक HTTPS URL या PNG या JPEG का base64 डेटा URL।",
+					"ar": "رابط HTTPS عام أو رابط بيانات PNG أو JPEG بترميز base64."
+				}
+			},
+			"ThreeDGenerationRequest": {
+				"/description": {
+					"es": "Usa solo prompt o image_url. Las vistas adicionales requieren image_url.",
+					"fr": "Utilisez soit prompt soit image_url. Les vues supplémentaires exigent image_url.",
+					"de": "Verwende entweder prompt oder image_url. Weitere Ansichten erfordern image_url.",
+					"pt-BR": "Use apenas prompt ou image_url. Vistas extras exigem image_url.",
+					"ja": "prompt と image_url のどちらか一方を指定します。追加の視点には image_url が必要です。",
+					"zh-Hans": "prompt 和 image_url 必须二选一。添加其他视角时必须提供 image_url。",
+					"hi": "केवल prompt या image_url दें। अतिरिक्त दृश्यों के लिए image_url ज़रूरी है।",
+					"ar": "استخدم إما prompt أو image_url فقط. تتطلب الزوايا الإضافية image_url."
+				},
+				"/properties/image_url/description": {
+					"es": "URL HTTPS pública o URL de datos PNG o JPEG en base64. Hasta 4 MiB por imagen.",
+					"fr": "URL HTTPS publique ou URL de données PNG ou JPEG en base64. 4 Mio par image maximum.",
+					"de": "Öffentliche HTTPS-URL oder Base64-Daten-URL für PNG oder JPEG. Maximal 4 MiB pro Bild.",
+					"pt-BR": "URL HTTPS pública ou URL de dados PNG ou JPEG em base64. Até 4 MiB por imagem.",
+					"ja": "公開 HTTPS URL または PNG・JPEG の base64 データ URL。 画像ごとに最大 4 MiB。",
+					"zh-Hans": "公开 HTTPS 地址或 PNG、JPEG 的 base64 数据 URL。 每张图片最多 4 MiB。",
+					"hi": "सार्वजनिक HTTPS URL या PNG या JPEG का base64 डेटा URL। प्रति चित्र अधिकतम 4 MiB।",
+					"ar": "رابط HTTPS عام أو رابط بيانات PNG أو JPEG بترميز base64. حتى 4 MiB لكل صورة."
+				},
+				"/properties/images/description": {
+					"es": "Usa cada vista una sola vez.",
+					"fr": "Chaque vue est utilisable une seule fois.",
+					"de": "Jede Ansicht nur einmal verwenden.",
+					"pt-BR": "Use cada vista apenas uma vez.",
+					"ja": "各視点は一度だけ指定できます。",
+					"zh-Hans": "每个视角最多使用一次。",
+					"hi": "हर दृश्य का उपयोग केवल एक बार करें।",
+					"ar": "استخدم كل زاوية مرة واحدة فقط."
+				}
+			},
+			"ThreeDJob": {
+				"/properties/expires_at/description": {
+					"es": "Caducidad en UTC, si se conoce.",
+					"fr": "Expiration en UTC, si connue.",
+					"de": "Ablaufzeit in UTC, falls bekannt.",
+					"pt-BR": "Expiração em UTC, se conhecida.",
+					"ja": "判明している場合の有効期限（UTC）。",
+					"zh-Hans": "资产到期时间（UTC，如已知）。",
+					"hi": "ज्ञात होने पर समाप्ति समय UTC में।",
+					"ar": "وقت انتهاء الصلاحية بتوقيت UTC إن عُرف."
+				}
+			},
+			"ThreeDContent": {
+				"/properties/url/description": {
+					"es": "Enlace temporal. Descarga sin enviar tu clave de Phaseo.",
+					"fr": "Lien temporaire. Téléchargez sans envoyer votre clé Phaseo.",
+					"de": "Kurz gültiger Link. Lade die Datei ohne Phaseo-Schlüssel herunter.",
+					"pt-BR": "Link temporário. Baixe sem enviar sua chave da Phaseo.",
+					"ja": "短時間有効なリンクです。Phaseo キーを送信せずにダウンロードしてください。",
+					"zh-Hans": "链接短期有效。下载时请勿发送 Phaseo 密钥。",
+					"hi": "लिंक थोड़ी देर के लिए मान्य है। डाउनलोड करते समय Phaseo कुंजी न भेजें।",
+					"ar": "رابط قصير الصلاحية. نزّل الملف دون إرسال مفتاح Phaseo."
+				}
+			},
 			"CreditsResponse": {
 				"/properties/credits/properties/thirty_day_usage/description": {
 					"es": "Variación neta con signo del saldo en nanodólares, incluidas las recargas y los reembolsos.",
@@ -15431,6 +15499,148 @@
 			"ja": "新しい呼び出しには OpenAI 互換形式を使います。input はテキストまたはインラインの input_image を含むユーザーメッセージ、questions は predicate、choice、score 質問の順序付き配列です。回答は同じ順序と任意の名前を保持します。真偽値の選択肢は真偽値のままです。外部画像の HTTPS URL は Base Labs のモデル（Elephant-1、Mammoth-1、Joey-1）でのみ使用でき、Amazon S3、Google Cloud Storage、Azure Blob Storage 上にある必要があります。Luna は最大128枚のインライン画像に対応し、他のプロバイダーには独自の制限があります。明示的な画像詳細と safety_identifier は OpenAI ルートが必要です。従来の state、名前付き質問マップ、noul、criteria 形式も使用でき、回答マップを返します。Together Tev は確率なしのラベルを返すため従来形式が必要です。従来の例も有効です。",
 			"zh-Hans": "新调用请使用兼容 OpenAI 的格式：input 包含文本或带有内联 input_image 的用户消息，questions 是按顺序排列的 predicate、choice 或 score 问题数组。回答保持相同顺序及可选名称。布尔选项仍为布尔值。托管图片的 HTTPS URL 仅适用于 Base Labs 模型（Elephant-1、Mammoth-1 和 Joey-1），且必须位于 Amazon S3、Google Cloud Storage 或 Azure Blob Storage；Luna 支持最多128张内联图片，其他提供商有各自的限制。显式图片细节和 safety_identifier 需要 OpenAI 路由。原有的 state、命名问题映射、noul 和 criteria 格式仍受支持，并返回回答映射。Together Tev 返回不含概率的标签，因此需要原有格式。原有示例仍然有效。",
 			"ar": "استخدم التنسيق المتوافق مع OpenAI للمكالمات الجديدة: يحتوي input على نص أو رسائل مستخدم تتضمن أجزاء input_image مضمنة، وquestions مصفوفة مرتبة من أسئلة predicate أو choice أو score. تحافظ الإجابات على الترتيب والأسماء الاختيارية، وتبقى قيم الخيارات المنطقية منطقية. تعمل روابط HTTPS للصور المستضافة مع نماذج Base Labs فقط (Elephant-1 وMammoth-1 وJoey-1)، ويجب أن تكون على Amazon S3 أو Google Cloud Storage أو Azure Blob Storage؛ يدعم Luna حتى 128 صورة مضمنة وللمزودين الآخرين حدودهم الخاصة. تتطلب تفاصيل الصور الصريحة وsafety_identifier مسار OpenAI. يظل التنسيق القديم باستخدام state وخرائط الأسئلة المسماة وnoul وcriteria مدعومًا ويعيد خريطة إجابات. يتطلب Together Tev هذا التنسيق لأنه يعيد تسميات دون احتمالات. تظل الأمثلة القديمة صالحة."
+		}
+	},
+	"POST /3d": {
+		"summary": {
+			"es": "Generar un objeto 3D",
+			"fr": "Générer un objet 3D",
+			"de": "3D-Objekt erstellen",
+			"pt-BR": "Gerar um objeto 3D",
+			"ja": "3D アセットを生成",
+			"zh-Hans": "生成 3D 资产",
+			"hi": "3D ऑब्जेक्ट बनाएँ",
+			"ar": "إنشاء مجسم ثلاثي الأبعاد"
+		},
+		"description": {
+			"es": "Envía un texto o una imagen de referencia. Consulta la tarea hasta que termine y solicita el enlace de descarga.",
+			"fr": "Envoyez une consigne ou une image de référence. Suivez la tâche puis demandez le lien de téléchargement.",
+			"de": "Sende einen Prompt oder ein Referenzbild. Prüfe den Auftrag bis zum Abschluss und fordere den Downloadlink an.",
+			"pt-BR": "Envie um prompt ou imagem de referência. Acompanhe a tarefa até a conclusão e solicite o link de download.",
+			"ja": "プロンプトまたは参照画像を送信し、完了まで状態を確認してからダウンロードリンクを取得します。",
+			"zh-Hans": "提交提示词或参考图。轮询任务直至完成，再请求下载链接。",
+			"hi": "प्रॉम्प्ट या संदर्भ चित्र भेजें। जॉब पूरी होने तक स्थिति जाँचें और फिर डाउनलोड लिंक माँगें।",
+			"ar": "أرسل وصفًا أو صورة مرجعية. تابع حالة المهمة حتى تكتمل ثم اطلب رابط التنزيل."
+		},
+		"responses": {
+			"202": {
+				"es": "Generación aceptada",
+				"fr": "Génération acceptée",
+				"de": "Generierung angenommen",
+				"pt-BR": "Geração aceita",
+				"ja": "生成を受け付けました",
+				"zh-Hans": "已接受生成请求",
+				"hi": "अनुरोध स्वीकार हुआ",
+				"ar": "تم قبول طلب التوليد"
+			}
+		}
+	},
+	"GET /3d/{job_id}": {
+		"summary": {
+			"es": "Consultar una tarea 3D",
+			"fr": "Consulter une tâche 3D",
+			"de": "3D-Auftrag abrufen",
+			"pt-BR": "Consultar uma tarefa 3D",
+			"ja": "3D ジョブを取得",
+			"zh-Hans": "查询 3D 任务",
+			"hi": "3D जॉब देखें",
+			"ar": "عرض مهمة ثلاثية الأبعاد"
+		},
+		"description": {
+			"es": "Consulta cada 5–10 segundos hasta obtener completed, failed o expired.",
+			"fr": "Interrogez toutes les 5 à 10 secondes jusqu’à completed, failed ou expired.",
+			"de": "Frage alle 5–10 Sekunden ab, bis completed, failed oder expired erreicht ist.",
+			"pt-BR": "Consulte a cada 5 a 10 segundos até obter completed, failed ou expired.",
+			"ja": "completed、failed、expired のいずれかになるまで 5～10 秒ごとに確認します。",
+			"zh-Hans": "每隔 5 至 10 秒查询一次，直到状态为 completed、failed 或 expired。",
+			"hi": "completed, failed या expired मिलने तक हर 5–10 सेकंड में जाँचें।",
+			"ar": "تحقق كل 5 إلى 10 ثوانٍ حتى تظهر completed أو failed أو expired."
+		},
+		"responses": {
+			"200": {
+				"es": "Estado actual de la tarea",
+				"fr": "État actuel de la tâche",
+				"de": "Aktueller Auftragsstatus",
+				"pt-BR": "Status atual da tarefa",
+				"ja": "現在のジョブ状態",
+				"zh-Hans": "当前任务状态",
+				"hi": "जॉब की वर्तमान स्थिति",
+				"ar": "حالة المهمة الحالية"
+			},
+			"404": {
+				"es": "Tarea no disponible en este espacio de trabajo",
+				"fr": "Tâche indisponible dans cet espace de travail",
+				"de": "Auftrag in diesem Arbeitsbereich nicht verfügbar",
+				"pt-BR": "Tarefa indisponível neste espaço de trabalho",
+				"ja": "このワークスペースでは利用できません",
+				"zh-Hans": "此工作区无法访问该任务",
+				"hi": "इस कार्यक्षेत्र में जॉब उपलब्ध नहीं है",
+				"ar": "المهمة غير متاحة في مساحة العمل هذه"
+			}
+		}
+	},
+	"GET /3d/{job_id}/content": {
+		"summary": {
+			"es": "Obtener un enlace firmado de descarga GLB",
+			"fr": "Obtenir un lien signé de téléchargement GLB",
+			"de": "Signierten GLB-Downloadlink abrufen",
+			"pt-BR": "Obter um link assinado para baixar o GLB",
+			"ja": "署名付き GLB ダウンロードリンクを取得",
+			"zh-Hans": "获取带签名的 GLB 下载链接",
+			"hi": "हस्ताक्षरित GLB डाउनलोड लिंक पाएँ",
+			"ar": "الحصول على رابط موقّع لتنزيل GLB"
+		},
+		"description": {
+			"es": "Enlace temporal. Descarga sin enviar tu clave de Phaseo.",
+			"fr": "Lien temporaire. Téléchargez sans envoyer votre clé Phaseo.",
+			"de": "Kurz gültiger Link. Lade die Datei ohne Phaseo-Schlüssel herunter.",
+			"pt-BR": "Link temporário. Baixe sem enviar sua chave da Phaseo.",
+			"ja": "短時間有効なリンクです。Phaseo キーを送信せずにダウンロードしてください。",
+			"zh-Hans": "链接短期有效。下载时请勿发送 Phaseo 密钥。",
+			"hi": "लिंक थोड़ी देर के लिए मान्य है। डाउनलोड करते समय Phaseo कुंजी न भेजें।",
+			"ar": "رابط قصير الصلاحية. نزّل الملف دون إرسال مفتاح Phaseo."
+		},
+		"responses": {
+			"200": {
+				"es": "Enlace temporal. Descarga sin enviar tu clave de Phaseo.",
+				"fr": "Lien temporaire. Téléchargez sans envoyer votre clé Phaseo.",
+				"de": "Kurz gültiger Link. Lade die Datei ohne Phaseo-Schlüssel herunter.",
+				"pt-BR": "Link temporário. Baixe sem enviar sua chave da Phaseo.",
+				"ja": "短時間有効なリンクです。Phaseo キーを送信せずにダウンロードしてください。",
+				"zh-Hans": "链接短期有效。下载时请勿发送 Phaseo 密钥。",
+				"hi": "लिंक थोड़ी देर के लिए मान्य है। डाउनलोड करते समय Phaseo कुंजी न भेजें।",
+				"ar": "رابط قصير الصلاحية. نزّل الملف دون إرسال مفتاح Phaseo."
+			},
+			"404": {
+				"es": "Tarea no disponible en este espacio de trabajo",
+				"fr": "Tâche indisponible dans cet espace de travail",
+				"de": "Auftrag in diesem Arbeitsbereich nicht verfügbar",
+				"pt-BR": "Tarefa indisponível neste espaço de trabalho",
+				"ja": "このワークスペースでは利用できません",
+				"zh-Hans": "此工作区无法访问该任务",
+				"hi": "इस कार्यक्षेत्र में जॉब उपलब्ध नहीं है",
+				"ar": "المهمة غير متاحة في مساحة العمل هذه"
+			},
+			"409": {
+				"es": "El objeto aún no está listo",
+				"fr": "Objet en préparation",
+				"de": "Objekt noch nicht bereit",
+				"pt-BR": "Objeto ainda não disponível",
+				"ja": "アセットの準備中です",
+				"zh-Hans": "资产尚未就绪",
+				"hi": "ऑब्जेक्ट अभी तैयार नहीं है",
+				"ar": "المجسم غير جاهز بعد"
+			},
+			"410": {
+				"es": "El objeto ha caducado",
+				"fr": "Objet expiré",
+				"de": "Objekt abgelaufen",
+				"pt-BR": "Objeto expirado",
+				"ja": "アセットの期限が切れました",
+				"zh-Hans": "资产已过期",
+				"hi": "ऑब्जेक्ट की अवधि समाप्त हो गई है",
+				"ar": "انتهت صلاحية المجسم"
+			}
 		}
 	}
 }

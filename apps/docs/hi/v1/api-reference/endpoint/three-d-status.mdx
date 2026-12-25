@@ -1,0 +1,13 @@
+---
+title: "3D जॉब देखें"
+sidebarTitle: "3D जॉब देखें"
+description: "completed, failed या expired मिलने तक हर 5–10 सेकंड में जाँचें।"
+openapi: "/hi/openapi/v1/openapi.localized.yaml GET /3d/{job_id}"
+---
+
+queued → in_progress → completed | failed | expired
+
+```bash
+curl "https://api.phaseo.app/v1/3d/$JOB_ID" \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```

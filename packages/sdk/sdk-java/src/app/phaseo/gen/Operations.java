@@ -250,6 +250,11 @@ public final class Operations {
 		return client.request("POST", resolvedPath, query, headers, body);
 	}
 
+	public static Object createThreeD(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+		String resolvedPath = "/3d";
+		return client.request("POST", resolvedPath, query, headers, body);
+	}
+
 	public static Object createTranscription(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/audio/transcriptions";
 		return client.request("POST", resolvedPath, query, headers, body);
@@ -667,6 +672,16 @@ public final class Operations {
 
 	public static Object getSpendRule(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
 		String resolvedPath = "/spend-rules/" + pathSegment(path != null && path.containsKey("id") ? path.get("id") : "");
+		return client.request("GET", resolvedPath, query, headers, body);
+	}
+
+	public static Object getThreeDContent(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+		String resolvedPath = "/3d/" + pathSegment(path != null && path.containsKey("job_id") ? path.get("job_id") : "") + "/content";
+		return client.request("GET", resolvedPath, query, headers, body);
+	}
+
+	public static Object getThreeDJob(Client client, Map<String, String> path, Map<String, String> query, Map<String, String> headers, String body) throws IOException, InterruptedException {
+		String resolvedPath = "/3d/" + pathSegment(path != null && path.containsKey("job_id") ? path.get("job_id") : "");
 		return client.request("GET", resolvedPath, query, headers, body);
 	}
 

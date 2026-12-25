@@ -552,6 +552,8 @@ export function supportsEndpointViaModalities(args: {
 		case "video.generation":
 		case "video.generate":
 			return hasInput("text", "image", "video") && hasOutput("video");
+		case "3d.generate":
+			return hasInput("text", "image") && hasOutput("3d");
 		case "music.generate":
 			return hasInput("text") && hasOutput("audio");
 		case "ocr":

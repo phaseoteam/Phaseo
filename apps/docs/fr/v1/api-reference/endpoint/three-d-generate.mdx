@@ -1,0 +1,40 @@
+---
+title: "Générer un objet 3D"
+sidebarTitle: "Générer un objet 3D"
+description: "Envoyez une consigne ou une image de référence. Suivez la tâche puis demandez le lien de téléchargement."
+openapi: "/fr/openapi/v1/openapi.localized.yaml POST /3d"
+---
+
+La disponibilité bêta dépend du modèle et du tarif. Les crédits sont réservés à l’envoi et débités en cas de réussite.
+
+Utilisez soit prompt soit image_url. Les vues supplémentaires exigent image_url. URL HTTPS publique ou URL de données PNG ou JPEG en base64. 4 Mio par image maximum. Chaque vue est utilisable une seule fois.
+
+```bash
+curl https://api.phaseo.app/v1/3d \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"tencent/hy-3d-3.6","prompt":"A ceramic teapot shaped like a pear"}'
+```
+
+```json
+{
+  "model": "tencent/hy-3d-3.6",
+  "image_url": "https://example.com/front.png",
+  "images": [{"role": "left_view", "url": "https://example.com/left.png"}],
+  "output_format": "glb"
+}
+```
+
+```typescript
+const job = await client.threeD.generateAndWait({
+  model: "tencent/hy-3d-3.6", prompt: "A ceramic teapot"
+});
+const { url } = await client.threeD.content(job.id);
+```
+
+```python
+job = client.three_d.generate_and_wait({
+    "model": "tencent/hy-3d-3.6", "prompt": "A ceramic teapot"
+})
+url = client.three_d.content(job["id"])["url"]
+```

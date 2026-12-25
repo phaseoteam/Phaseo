@@ -126,3 +126,19 @@ def test_music_retrieval_uses_generated_operation_and_escapes_id(client, monkeyp
     monkeypatch.setattr(client._client, "request", request)
     client.music.retrieve("a/b")
     assert request.call_args.args[:2] == ("GET", "/music/generate/a%2Fb")
+
+
+def test_three_d_job(client, monkeypatch, clock):
+    create = Mock(return_value={"id": "3d_test", "status": "queued"})
+    retrieve = Mock(return_value={"id": "3d_test", "status": "completed"})
+    content = Mock(return_value={"url": "https://files.example.com/a.glb", "format": "glb"})
+    monkeypatch.setattr(ops, "createThreeD", create)
+    monkeypatch.setattr(ops, "getThreeDJob", retrieve)
+    monkeypatch.setattr(ops, "getThreeDContent", content)
+    params = {"model": "tencent/hy-3d-3.6", "prompt": "A teapot"}
+    job = client.three_d.generate_and_wait(params)
+    assert job["status"] == "completed"
+    assert client.three_d.content(job["id"])["format"] == "glb"
+    create.assert_called_once_with(client._client, body=params)
+    retrieve.assert_called_once_with(client._client, path={"job_id": "3d_test"})
+    content.assert_called_once_with(client._client, path={"job_id": "3d_test"})

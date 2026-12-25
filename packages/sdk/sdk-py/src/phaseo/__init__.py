@@ -464,6 +464,33 @@ class VideoCreateRequest(TypedDict, total=False):
     beta: dict[str, Any]
 
 
+class _ThreeDResource:
+    def __init__(self, parent: "Phaseo"):
+        self._parent = parent
+
+    def create(self, params: models.ThreeDGenerationRequest | dict[str, Any]) -> models.ThreeDJob:
+        return self._parent.generate_three_d(params)
+
+    def retrieve(self, job_id: str) -> models.ThreeDJob:
+        return self._parent.get_three_d_job(job_id)
+
+    def content(self, job_id: str) -> models.ThreeDContent:
+        return self._parent.get_three_d_content(job_id)
+
+    def start(self, params: dict[str, Any]) -> JobHandle:
+        job = self.create(params)
+        return JobHandle("3d", job["id"], self.retrieve, job)
+
+    def resume(self, job_id: str) -> JobHandle:
+        return JobHandle("3d", job_id, self.retrieve)
+
+    def wait(self, job_id: str, **options: Unpack[JobWaitOptions]) -> dict[str, Any]:
+        return wait_for_job("3d", job_id, self.retrieve, **options)
+
+    def generate_and_wait(self, params: dict[str, Any], **options: Unpack[JobWaitOptions]) -> dict[str, Any]:
+        return create_and_wait_for_job("3d", lambda: self.create(params), self.retrieve, **options)
+
+
 class _MusicResource:
     def start(self, params: dict[str, Any]) -> JobHandle:
         job = self.create(params)
@@ -560,6 +587,7 @@ class Phaseo:
         self.files = _FilesResource(self)
         self.models = _ModelsResource(self)
         self.videos = _VideosResource(self)
+        self.three_d = _ThreeDResource(self)
         self.music = _MusicResource(self)
         self.ocr = _JsonResource(self, "/ocr")
         self.rerank = _JsonResource(self, "/rerank")
@@ -982,6 +1010,17 @@ class Phaseo:
         except Exception as exc:
             self._capture_error(endpoint="extraction.extract", request=payload, error=exc, started_at=started)
             raise
+
+    def generate_three_d(self, request: models.ThreeDGenerationRequest | dict[str, Any]) -> models.ThreeDJob:
+        payload = dict(request)
+        self._maybe_warn_for_payload(payload)
+        return ops.createThreeD(self._client, body=payload)
+
+    def get_three_d_job(self, job_id: str) -> models.ThreeDJob:
+        return ops.getThreeDJob(self._client, path={"job_id": job_id})
+
+    def get_three_d_content(self, job_id: str) -> models.ThreeDContent:
+        return ops.getThreeDContent(self._client, path={"job_id": job_id})
 
     def generate_video(self, request: VideoCreateRequest | dict[str, Any]) -> dict[str, Any]:
         payload = dict(request)

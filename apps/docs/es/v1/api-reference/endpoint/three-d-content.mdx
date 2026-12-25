@@ -1,0 +1,14 @@
+---
+title: "Obtener un enlace firmado de descarga GLB"
+sidebarTitle: "Obtener un enlace firmado de descarga GLB"
+description: "Enlace temporal. Descarga sin enviar tu clave de Phaseo."
+openapi: "/es/openapi/v1/openapi.localized.yaml GET /3d/{job_id}/content"
+---
+
+409 → El objeto aún no está listo. 410 → El objeto ha caducado.
+
+```bash
+url=$(curl -fsS "https://api.phaseo.app/v1/3d/$JOB_ID/content" \
+  -H "Authorization: Bearer $PHASEO_API_KEY" | jq -er '.url')
+curl -f "$url" -o asset.glb
+```
