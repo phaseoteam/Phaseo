@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/phaseoteam/Phaseo/packages/sdk/sdk-go/v3/src/gen"
+	"github.com/phaseoteam/Phaseo/packages/sdk/sdk-go/v4/src/gen"
 )
 
 func TestGeneratedFileDownloadPreservesJSONBytes(t *testing.T) {
