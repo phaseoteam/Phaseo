@@ -33,10 +33,12 @@ export function groupChecks(checks: readonly PullRequestCheck[]) {
 		completed: checks.filter(check => ["success", "skipped", "neutral"].includes(check.status)),
 	};
 }
-const workflowApproval = (check: PullRequestCheck) => check.status === "action-required" && !!check.url && /\/actions\/runs\/\d+(?:\/|$)/.test(check.url);
+export function isWorkflowApproval(check: PullRequestCheck) {
+	return check.status === "action-required" && !!check.url && /\/actions\/runs\/\d+(?:\/|$)/.test(check.url);
+}
 export function summarizeChecks(checks: readonly PullRequestCheck[]): string {
 	if (!checks.length) return "No checks reported";
-	const action = checks.filter(check => check.status === "action-required"), approvals = action.filter(workflowApproval).length, other = action.length - approvals;
+	const action = checks.filter(check => check.status === "action-required"), approvals = action.filter(isWorkflowApproval).length, other = action.length - approvals;
 	const failed = checks.filter(check => check.status === "failure" || check.status === "cancelled").length;
 	const pending = checks.filter(check => check.status === "pending").length, passed = checks.filter(check => check.status === "success").length;
 	const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
@@ -47,7 +49,6 @@ export function summarizeChecks(checks: readonly PullRequestCheck[]): string {
 	if (pending) return `${pending} of ${checks.length} running`;
 	return passed === checks.length ? "All checks passed" : `${passed} of ${checks.length} passing`;
 }
-export function isWorkflowApproval(check: PullRequestCheck) { return workflowApproval(check); }
 
 export function reviewOutcome(state: string | undefined | null): ReviewOutcome | null {
 	switch (state?.trim().toLowerCase().replaceAll("_", "-")) {
