@@ -57,6 +57,7 @@ try {
   await assert.rejects(db.exec(migration), /already installed|already exists/);
   await db.exec(errorTypeMigration);
   await assert.rejects(db.exec(errorTypeMigration), /already installed|already exists/);
+  await db.exec(await read('../migrations/20261226203100_sync_background_response_facts.sql'));
   const installed = (await db.query(
     `select pg_get_functiondef('public.ingest_v2_gateway_request(jsonb)'::regprocedure) as definition`)).rows[0].definition;
   assert.equal(body(installed), body(desiredIngest), 'patched ingest body must match the declarative function byte for byte');

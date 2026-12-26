@@ -45,6 +45,7 @@ try {
   await db.exec(await read(attemptReasonMigrationPath));
   await db.exec(await read(attemptDetailMigrationPath));
   await db.exec(await read(attemptErrorTypeMigrationPath));
+  await db.exec(await read('../migrations/20261226203100_sync_background_response_facts.sql'));
   const installed = (await db.query(
     "select pg_get_functiondef('public.ingest_v2_gateway_request(jsonb)'::regprocedure) def")).rows[0].def;
   assert.equal(functionBody(installed), functionBody(desired), 'installed ingest body must match the declarative schema');
@@ -141,6 +142,45 @@ try {
   assert.deepEqual(await recordedMeters('other-meter-key'), [
     { meter_key: 'input_tokens', sku_id: null, sku_meter_id: null }]);
 
+  // Exercise the real attachment trigger and both ingest entry points.
+  await db.exec(await read('../schemas/public/functions/attach_v2_request_fact_to_gateway_request.sql'));
+  await db.exec(`
+    create trigger attach_fact before insert on v2_request_facts
+      for each row execute function attach_v2_request_fact_to_gateway_request();
+    insert into gateway_requests(id, workspace_id, request_id, created_at, endpoint, usage, cost_nanos,
+      usage_input_tokens, usage_cached_read_tokens, usage_output_tokens, usage_reasoning_tokens, pricing_lines)
+    values (gen_random_uuid(), '${workspace}', 'bg', now(), 'responses',
+      '{"background_response":true,"background_status":"completed"}', 700, 100, 20, 10, 4,
+      '[{"dimension":"output_tokens","quantity":10,"line_nanos":700,"rule_id":"${standardMeter}"}]');
+  `);
+  const sync = async () => (await db.query(`
+    select upsert_gateway_request_into_workspace_usage_rollup(id, created_at, workspace_id) ok
+    from gateway_requests where request_id='bg'`)).rows[0].ok;
+  assert.equal(await sync(), false);
+  const queued = event('bg', { endpoint: 'responses', cost_nanos: 0, usage_meters: [
+    { meter_key: 'output_tokens', modality: 'text', unit: 'tokens', quantity: 1, sequence: 9 },
+  ] });
+  const bg = await ingest('ingest_v2_gateway_request_with_routing', queued);
+  const checkFinal = async () => {
+    const { rows } = await db.query(`
+      select f.cost_nanos, o.status, (select sum(charged_nanos)::int from v2_request_pricing_lines
+        where request_event_id=f.request_event_id) charged
+      from v2_request_facts f join v2_analytics_outbox o using(request_event_id)
+      where f.request_event_id=$1`, [bg]);
+    assert.deepEqual(rows, [{ cost_nanos: 700, status: 'pending', charged: 700 }]);
+    assert.deepEqual((await db.query(`
+      select meter_key, quantity::int from v2_request_usage where request_event_id=$1 order by meter_key`,
+      [bg])).rows.map(row => Object.values(row)), [
+      ['cached_input_tokens', 20], ['input_tokens', 100], ['output_tokens', 10], ['reasoning_tokens', 4],
+    ]);
+  };
+  await checkFinal();
+  await db.query('update v2_request_facts set cost_nanos=0 where request_event_id=$1', [bg]);
+  assert.equal(await sync(), true);
+  assert.equal(await sync(), true);
+  await checkFinal();
+  assert.equal(await ingest('ingest_v2_gateway_request', queued), bg);
+  await checkFinal();
   console.log('SDK name, SDK version and client version are stored on v2_request_facts');
   console.log('Pricing lines record the charged SKU meter, falling back to the newest SKU with the meter');
 } finally { await db.close(); }

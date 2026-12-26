@@ -134,6 +134,20 @@ describe("finalizeBackgroundResponse", () => {
 	});
 
 
+	it("defers billed_at until the fact exists and retries the same capture", async () => {
+		getAsyncOperationMock.mockResolvedValue(record());
+		syncRollupMock.mockRejectedValueOnce(new Error("request fact pending"));
+		const args = { workspaceId: "ws_1", responseId: "req_bg", upstream: completed() };
+		const first = await finalizeBackgroundResponse(args);
+		expect(syncRollupMock).toHaveBeenCalledWith(expect.objectContaining({ requireFact: true }));
+		expect(markAsyncOperationBilledMock).not.toHaveBeenCalled();
+		getAsyncOperationMock.mockResolvedValue(record({ charged: true, costNanos: first.costNanos, finalizedAt: "2026-11-19T01:00:00Z" }));
+		settleWalletReservationMock.mockResolvedValueOnce({ status: "captured", alreadyApplied: true });
+		await finalizeBackgroundResponse(args);
+		expect(settleWalletReservationMock.mock.calls[1]).toEqual(settleWalletReservationMock.mock.calls[0]);
+		expect(markAsyncOperationBilledMock).toHaveBeenCalledTimes(1);
+	});
+
 	it("bills an 8h job at 0.6x Standard when the provider ran it on Standard processing, once", async () => {
 		getAsyncOperationMock.mockResolvedValue(record());
 		const result = await finalizeBackgroundResponse({ workspaceId: "ws_1", responseId: "req_bg", upstream: completed("default") });
