@@ -1,0 +1,7 @@
+{
+  "id": "api-contract",
+  "title": "Public API contract",
+  "extractor": "openapi-spec",
+  "inputs": { "document": "apps/docs/openapi/v1/openapi.yaml" },
+  "renderer": "api"
+}

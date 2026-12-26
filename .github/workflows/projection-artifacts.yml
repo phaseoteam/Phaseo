@@ -1,0 +1,163 @@
+name: PR projections
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: pr-projections-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    if: github.event.action != 'edited' || github.event.changes.base != null
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    continue-on-error: true
+    permissions:
+      contents: read
+    outputs:
+      states: ${{ steps.report.outputs.states }}
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      PROJECTIONS_REV: 184be8e954129d22844447e62f2a5be1f02f203b
+    steps:
+      - name: Find projection inputs against the merge base
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/compare/$BASE_SHA...$HEAD_SHA?per_page=1" > "$RUNNER_TEMP/compare.json"
+          # GitHub caps the file list at 300. Fall back to a full comparison at that limit.
+          jq -er '
+            "base=" + .merge_base_commit.sha,
+            ([.files[] | .filename, (.previous_filename // "")]) as $paths |
+            (.files | length >= 300) as $all |
+            "ids=" + ([
+              if $all or any($paths[]; test("^supabase/schemas/[^/]+/tables/[^/]+[.]sql$")) then "supabase-schema" else empty end,
+              if $all or any($paths[]; . == "apps/docs/openapi/v1/openapi.yaml") then "api-contract" else empty end,
+              if $all or any($paths[]; . == "apps/api/src/executors/index.ts" or . == "apps/api/src/lib/config/providerAliases.ts")
+                then "gateway-executors" else empty end
+            ] | tojson)
+          ' "$RUNNER_TEMP/compare.json" >> "$GITHUB_OUTPUT"
+
+      # Only trusted base code runs. Fetch PR objects as data, never check them out.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: .github/projections
+          sparse-checkout-cone-mode: false
+
+      - name: Fetch PR objects without checking out code
+        if: steps.scope.outputs.ids != '[]'
+        env:
+          MERGE_BASE: ${{ steps.scope.outputs.base }}
+        run: |
+          git config remote.origin.promisor true
+          git fetch --no-tags --depth=1 --filter=blob:none origin "$MERGE_BASE" "$HEAD_SHA"
+
+      - name: Install the pinned TypeScript parser
+        if: contains(steps.scope.outputs.ids, 'gateway-executors')
+        continue-on-error: true
+        working-directory: .github/projections/gateway-executors
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Check projection extractors
+        if: steps.scope.outputs.ids != '[]'
+        run: |
+          node --test .github/projections/api-contract/snapshot.test.mjs .github/projections/supabase-schema/schema.test.mjs
+          if [[ -d .github/projections/gateway-executors/node_modules/typescript ]]; then
+            node --test .github/projections/gateway-executors/registry.test.mjs
+          fi
+
+      # The released v0.7 CLI predates --pr-artifact. Cache the standalone binary only.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: steps.scope.outputs.ids != '[]'
+        id: binary
+        with:
+          path: ${{ runner.temp }}/projections
+          key: projections-ubuntu24-x64-${{ env.PROJECTIONS_REV }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.scope.outputs.ids != '[]' && steps.binary.outputs.cache-hit != 'true'
+        with:
+          repository: githubnext/projections
+          ref: ${{ env.PROJECTIONS_REV }}
+          persist-credentials: false
+          path: upstream
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: steps.scope.outputs.ids != '[]' && steps.binary.outputs.cache-hit != 'true'
+        with:
+          node-version-file: upstream/.node-version
+          package-manager-cache: false
+
+      - name: Build pinned viewer
+        if: steps.scope.outputs.ids != '[]' && steps.binary.outputs.cache-hit != 'true'
+        working-directory: upstream
+        run: |
+          npm ci --no-audit --no-fund
+          npm run tools -- build packages/host/inspector
+          cargo build --locked --release -p projections-cli
+          install target/release/projections "$RUNNER_TEMP/projections"
+
+      - name: Render changed projections
+        id: report
+        env:
+          MERGE_BASE: ${{ steps.scope.outputs.base }}
+          PROJECTIONS: ${{ steps.scope.outputs.ids }}
+        run: node .github/projections/render.mjs
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: contains(steps.report.outputs.states, 'publish')
+        with:
+          name: projections-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/reports/*.html
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: render
+    if: needs.render.outputs.states != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: contains(needs.render.outputs.states, 'publish')
+        with:
+          name: projections-${{ github.run_attempt }}
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        env:
+          STATES: ${{ needs.render.outputs.states }}
+        with:
+          script: |
+            const pr = context.payload.pull_request
+            const { data: current } = await github.rest.pulls.get({ ...context.repo, pull_number: pr.number })
+            if (current.state !== 'open' || current.head.sha !== pr.head.sha || current.base.ref !== pr.base.ref) return
+            const route = '/repos/{owner}/{repo}/pulls/{number}/artifacts'
+            const options = { ...context.repo, number: pr.number, headers: { 'X-GitHub-Api-Version': '2026-03-10' } }
+            const states = JSON.parse(process.env.STATES)
+            const { data: existing } = await github.request('GET ' + route, { ...options, commit_oid: 'all' })
+            for (const id of ['supabase-schema', 'api-contract', 'gateway-executors']) {
+              const name = 'projections.' + id
+              try {
+                if (states[id] === 'unchanged') {
+                  const old = existing.find(a => a.name === name && a.creator?.login === 'github-actions[bot]')
+                  if (old) await github.request('DELETE ' + route + '/{id}', { ...options, id: old.number })
+                } else if (states[id] === 'publish') {
+                  const body = require('node:fs').readFileSync(id + '.html', 'utf8')
+                  await github.request('PUT ' + route + '/{name}', {
+                    ...options, name, type: 'embedded_html', body, commit_oid: pr.head.sha
+                  })
+                  core.info('Published ' + name + ' for ' + pr.head.sha)
+                }
+              } catch (error) {
+                core.warning(name + ': ' + error.message)
+              }
+            }

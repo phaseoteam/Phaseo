@@ -1,0 +1,10 @@
+{
+  "id": "gateway-executors",
+  "title": "Gateway executors",
+  "extractor": {
+    "sources": [".github/projections/gateway-executors/extract.mjs", ".github/projections/gateway-executors/registry.mjs"],
+    "access": "files",
+    "command": ["node", ".github/projections/gateway-executors/extract.mjs"]
+  },
+  "renderer": "api"
+}

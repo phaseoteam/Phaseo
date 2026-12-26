@@ -1,0 +1,24 @@
+{
+  "id": "supabase-schema",
+  "title": "Supabase schema",
+  "description": "The declarative schema in supabase/schemas: tables, columns, keys, indexes, row level security, policies and triggers.",
+  "extractor": {
+    "sources": [
+      ".github/projections/supabase-schema/extract.mjs",
+      ".github/projections/supabase-schema/schema.mjs"
+    ],
+    "access": "files",
+    "command": [
+      "node",
+      ".github/projections/supabase-schema/extract.mjs"
+    ]
+  },
+  "execution": {
+    "determinism": "pure",
+    "scope": [
+      "supabase/schemas"
+    ],
+    "timeoutMs": 120000
+  },
+  "renderer": "database"
+}
