@@ -1,7 +1,3 @@
-// Purpose: Pipeline module for the gateway request lifecycle.
-// Why: Keeps stage-specific logic isolated and testable.
-// How: Exposes helpers used by before/execute/after orchestration.
-
 import { getSupabaseAdmin } from "@/runtime/env";
 import { awaitShared } from "@core/shared-wait";
 import type { PriceCard } from "./types";

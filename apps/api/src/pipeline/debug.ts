@@ -1,7 +1,3 @@
-// Purpose: Pipeline module for the gateway request lifecycle.
-// Why: Keeps stage-specific logic isolated and testable.
-// How: Exposes helpers used by before/execute/after orchestration.
-
 const DEFAULT_PREVIEW_LIMIT = 8000;
 
 function truncate(text: string, limit: number): string {
