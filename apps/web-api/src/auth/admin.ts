@@ -1,5 +1,6 @@
 import type { Env } from "@/env";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { getDataClient } from "@/data/supabase";
 
 export async function getAdminUser(request: Request, env: Env) {
@@ -10,7 +11,7 @@ export async function getAdminUser(request: Request, env: Env) {
 		.select("role")
 		.eq("user_id", user.id)
 		.maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") return null;
+	if (role.error || !(await platformAdminAccess(env, user, role.data?.role))) return null;
 	return user;
 }
 

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { notifyAccountDeleted } from "@/auth/accountLifecycleDiscord";
 import { deleteResendContact } from "@/auth/resendContacts";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { getAuthenticatedDataClient, getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -202,7 +203,8 @@ accountSettingsRouter.get("/layout", async (c) => {
 	const accessibleWorkspaceIds = [...new Set([...(membershipsResult.data ?? []).map((row) => String(row.workspace_id)), ...(ownedWorkspacesResult.data ?? []).map((row) => String(row.id))])];
 	const providerLinksResult = await dataClient.from("provider_account_links").select("provider_slug,workspace_id,role,status,linked_by").in("workspace_id", accessibleWorkspaceIds.length ? accessibleWorkspaceIds : ["00000000-0000-0000-0000-000000000000"]).in("status", ["pending", "active"]);
 	if (providerLinksResult.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
-	const platformRole = String(platformUserResult.data?.role ?? "user").toLowerCase();
+	const role = String(platformUserResult.data?.role ?? "user").toLowerCase();
+	const platformRole = role === "admin" && !(await platformAdminAccess(c.env, user, role, "layout")) ? "user" : role;
 	const providerSlugs = (providerLinksResult.data ?? []).map((link) => String(link.provider_slug));
 	const baseAccountContext = {
 		providerMode: isProviderAccount(user.id, platformRole, providerLinksResult.data ?? []),

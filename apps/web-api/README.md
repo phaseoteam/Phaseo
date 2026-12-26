@@ -10,6 +10,8 @@ This Worker owns the server-side API used by the Phaseo web application. It is s
 - keep user, workspace, billing, and credential data private and uncached;
 - apply route-specific validation, authorization, and cache policy.
 
+For staff MFA enforcement, signed GitHub events and private Discord, Slack and email delivery, see [Admin access and private alerts](../../docs/operations/access-alerts.md).
+
 The route implementation is under `src/routes`. Runtime bindings are declared in `src/env.ts` and `wrangler.toml`.
 
 ## Local development

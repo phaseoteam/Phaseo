@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { invalidateWorkspaceGatewayContext } from "./gateway-invalidation";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -216,7 +217,7 @@ accountPrivateModelsRouter.get("/catalog", async (c) => {
 		if (role.error) {
 			return c.json({ error: "private_model_catalogue_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
 		}
-		if (String(role.data?.role ?? "").toLowerCase() !== "admin") {
+		if (!(await platformAdminAccess(c.env, user, role.data?.role))) {
 			return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 		}
 		const result = await client.from("workspace_private_models").select(ADMIN_CATALOG_COLUMNS).eq("enabled", true).order("name", { ascending: true });
