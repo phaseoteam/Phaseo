@@ -69,6 +69,21 @@ function executeProviderWire(args: ExecutorExecuteArgs) {
 }
 
 describe("executeOpenAIWire", () => {
+
+	it("returns the provider rejection without retrying a nameless function", async () => {
+		const mock = installFetchMock([{
+			match: (url) => url.endsWith("/chat/completions"),
+			response: jsonResponse({ error: { message: "Unsupported parameter tools[0].function.name" } }, { status: 400 }),
+		}]);
+		try {
+			const result = await executeOpenAIWire(buildArgs(), { forceChat: true });
+			expect(result.upstream?.status).toBe(400);
+			expect(mock.calls).toHaveLength(1);
+			expect(mock.calls[0].bodyJson.tools[0].function.name).toBe("lookup_weather");
+		} finally {
+			mock.restore();
+		}
+	});
 	it("sends a workspace-scoped default cache key to Mistral", async () => {
 		const args = buildArgs();
 		args.providerId = "mistral";
