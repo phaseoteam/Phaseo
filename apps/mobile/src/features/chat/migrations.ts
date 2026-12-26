@@ -8,7 +8,7 @@ export type MigrationDatabase = {
  * Chats live only on this device, so a schema change bumps `user_version` and migrates the database
  * in place. Each step runs in a transaction; a failed step leaves the previous version intact.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const STEPS: Record<number, string> = {
   1: `
@@ -73,6 +73,10 @@ const STEPS: Record<number, string> = {
       created_at INTEGER NOT NULL,
       PRIMARY KEY (chat_id, model, through_position)
     );
+  `,
+  // Launch recovery checks for interrupted answers even when every chat finished normally.
+  4: `
+    CREATE INDEX messages_streaming ON messages (status) WHERE status = 'streaming';
   `,
 };
 
