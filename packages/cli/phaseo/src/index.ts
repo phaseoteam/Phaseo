@@ -33,8 +33,6 @@ import { runCurie } from "./curie.js";
 import { appendQuery, compact, flagBool, flagNumber, flagString, parseCsvFlag, parseJsonFlag, resolveWorkspaceFlag } from "./flags.js";
 import { managementHelpEntries, runManagementCommand } from "./management.js";
 import { parityHelpEntries, parseIpAllowlist, runParityCommand } from "./parity.js";
-import { isIntegrationSetupName, runIntegrationCommand } from "./integrations/index.js";
-import { isRunnerName, runRunnerCommand } from "./integrations/runners.js";
 import { integrationCredentialsForNewLogin, revokeIntegrationGatewayCredential } from "./integrations/credential.js";
 import { findPackageManagerExecutable, packageManagerChildEnv, packageManagerChildInvocation, windowsCommandInterpreter } from "./integrations/installer.js";
 
@@ -2474,17 +2472,6 @@ async function main() {
 		else if (first === "analytics" && second === "get") action = analyticsGet(parsed.flags);
 		else if (first === "generation" && second === "get") action = generationGet(parsed.flags);
 		else if (first === "curie" && second === "run") action = runCurie(third, parsed.flags);
-		else if (first === "run") {
-			if (!second || parsed.command.length > 2) throw new Error("Usage: phaseo run <cline|kilo|omp|muse|minimax> [flags] -- [harness args]");
-			action = runRunnerCommand(second, parsed.flags, parsed.passthrough);
-		}
-		else if (isRunnerName(first)) {
-			if (parsed.command.length > 1) throw new Error("Usage: phaseo <cline|kilo|omp|muse|minimax> [flags] -- [harness args]");
-			action = runRunnerCommand(first, parsed.flags, parsed.passthrough);
-		}
-		else if (first === "setup") action = runIntegrationCommand(["setup", ...parsed.command.slice(1)], parsed.flags, { installMissing: true });
-		else if (isIntegrationSetupName(first)) action = runIntegrationCommand(["setup", ...parsed.command], parsed.flags, { installMissing: true });
-		else if (first === "integrations") action = runIntegrationCommand(parsed.command.slice(1), parsed.flags);
 		else if (first === "webhooks" && second === "list") action = listWebhooks(parsed.flags);
 		else if (first === "webhooks" && second === "create") action = createWebhook(parsed.flags);
 		else if (first === "webhooks" && second === "get") action = getWebhook(third, parsed.flags);
@@ -2505,6 +2492,23 @@ async function main() {
 		}
 		if (!action && await runParityCommand(parsed.command, parsed.flags, managementDeps())) {
 			action = Promise.resolve();
+		}
+		// Keep the harness adapters and their YAML and JSONC parsers off the common startup path.
+		if (!action) {
+			const { isRunnerName, runRunnerCommand } = await import("./integrations/runners.js");
+			if (first === "run") {
+				if (!second || parsed.command.length > 2) throw new Error("Usage: phaseo run <cline|kilo|omp|muse|minimax> [flags] -- [harness args]");
+				action = runRunnerCommand(second, parsed.flags, parsed.passthrough);
+			} else if (isRunnerName(first)) {
+				if (parsed.command.length > 1) throw new Error("Usage: phaseo <cline|kilo|omp|muse|minimax> [flags] -- [harness args]");
+				action = runRunnerCommand(first, parsed.flags, parsed.passthrough);
+			}
+		}
+		if (!action) {
+			const { isIntegrationSetupName, runIntegrationCommand } = await import("./integrations/index.js");
+			if (first === "setup") action = runIntegrationCommand(parsed.command, parsed.flags, { installMissing: true });
+			else if (isIntegrationSetupName(first)) action = runIntegrationCommand(["setup", ...parsed.command], parsed.flags, { installMissing: true });
+			else if (first === "integrations") action = runIntegrationCommand(parsed.command.slice(1), parsed.flags);
 		}
 		if (action) {
 			await action;
