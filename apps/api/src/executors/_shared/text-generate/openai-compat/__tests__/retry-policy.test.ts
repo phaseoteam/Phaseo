@@ -6,6 +6,35 @@ import {
 
 describe("adaptRequestFromUpstreamError", () => {
 
+	it.each([
+		"tools", "tools[0].type", "tools[0].function", "tools[0].function.strict",
+		"tools[0].function.parameters.required", "tools[0].parameters.properties.city",
+		"tool_choice", "tool_choice.type", "tool_choice.function", "parallel_tool_calls",
+		"functions", "functions[0].parameters", "function_call",
+	])("preserves the tool contract when the provider rejects %s", (param) => {
+		const parameters = { properties: { city: { type: "string" } }, required: ["city"] };
+		const fn = { name: "weather", parameters, strict: true };
+		const request = {
+			tools: [{ type: "function", function: fn, parameters }],
+			tool_choice: { type: "function", function: { name: "weather" } },
+			parallel_tool_calls: false, functions: [fn], function_call: "none",
+		};
+		expect(adaptRequestFromUpstreamError({
+			providerId: "example", route: "chat", request,
+			errorText: "Unsupported parameter", errorPayload: { error: { param } },
+		})).toEqual({ request, changed: false, dropped: [] });
+	});
+
+	it("still removes an optional tool description without changing its schema", () => {
+		const fn = { name: "weather", parameters: { type: "object" } };
+		const result = adaptRequestFromUpstreamError({
+			providerId: "example", route: "chat",
+			request: { tools: [{ type: "function", function: { ...fn, description: "weather" } }] },
+			errorText: "Unsupported parameter tools[0].function.description", errorPayload: null,
+		});
+		expect(result.request.tools).toEqual([{ type: "function", function: fn }]);
+	});
+
 	it.each(["input", "input_items"])("keeps required call names under %s", (root) => {
 		for (const type of ["function_call", "custom_tool_call"]) {
 			const request = { [root]: [{ type, name: "lookup", call_id: "a", arguments: "{}" }] };
