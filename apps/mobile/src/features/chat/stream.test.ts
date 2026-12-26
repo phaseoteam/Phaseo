@@ -13,6 +13,25 @@ function body(chunks: string[]) {
 const packet = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`;
 
 describe("readChatCompletion", () => {
+  it("keeps fragmented events across split CRLF separators and flushes the final event at EOF", async () => {
+    const first = packet({ choices: [{ delta: { content: "Hello" } }] }).trimEnd();
+    const last = packet({ choices: [{ delta: { content: " there" }, finish_reason: "stop" }] }).trimEnd();
+    const chunks = [first.slice(0, 8), first.slice(8), "\r", "\n", "\r", "\n" + last.slice(0, 7), last.slice(7)];
+    const deltas: string[] = [];
+    const result = await readChatCompletion(body(chunks), { onText: (text) => deltas.push(text) });
+    expect(deltas).toEqual(["Hello", " there"]);
+    expect(result.text).toBe("Hello there");
+  });
+
+  it("reports a dropped connection during an incomplete event", async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(new TextEncoder().encode("data: {")); },
+      pull(controller) { controller.error(new TypeError("disconnected")); },
+    });
+    await expect(readChatCompletion(stream, { onText: () => undefined }))
+      .rejects.toMatchObject({ code: "stream_dropped", retryable: true });
+  });
+
   it("joins text and reasoning deltas split across reads", async () => {
     const text: string[] = [];
     const thoughts: string[] = [];
