@@ -83,6 +83,18 @@ describe("staff access", () => {
 });
 
 describe("delivery", () => {
+	it.each([["  alert-key  ", "alert-key"], [undefined, "test-only"]])("isolates the alert sender when configured (%s)", async (key, expected) => {
+		const { env, send, deliver } = setup();
+		env.SECURITY_RESEND_API_KEY = key;
+		await queueAlert(env, "email", "test", 900);
+		await deliver();
+		for (const [url, options] of send.mock.calls) {
+			const authorization = new Headers(options.headers).get("authorization");
+			expect(authorization).toBe(url.hostname === "api.resend.com" ? "Bearer " + expected : null);
+		}
+		expect(send).toHaveBeenCalledTimes(3);
+	});
+
 	it("retries only a failed channel and expires the deduplication marker", async () => {
 		const { env, send, deliver, alarms } = setup();
 		const now = vi.spyOn(Date, "now").mockReturnValue(1000);

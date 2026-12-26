@@ -14,7 +14,8 @@ The Web API can enforce MFA on staff tools and send alerts to private Discord an
 | --- | --- |
 | `SECURITY_DISCORD_WEBHOOK` | Private discord.com channel webhook |
 | `SECURITY_SLACK_WEBHOOK` | Private hooks.slack.com incoming webhook |
-| `SECURITY_ALERT_EMAIL` | Single monitored recipient. Requires `RESEND_API_KEY` and a verified sender for security@phaseo.app |
+| `SECURITY_ALERT_EMAIL` | Single monitored recipient. Requires a verified sender for security@phaseo.app |
+| `SECURITY_RESEND_API_KEY` | Sending-only key restricted to phaseo.app. Falls back to `RESEND_API_KEY` if unset. |
 | `SECURITY_GITHUB_WEBHOOK_SECRET` | Unique high-entropy signing secret for the GitHub organisation webhook |
 
 Omit a destination to disable it. Allow for outstanding retries when changing destinations. Removing a destination prevents new sends to it. Treat webhook URLs as credentials and rotate them if exposed.

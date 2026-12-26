@@ -45,9 +45,10 @@ async function send(env: Env, channel: Channel, alert: Alert) {
 	const headers: Record<string, string> = { "content-type": "application/json" };
 	let body: object;
 	if (channel === "email") {
-		if (!env.RESEND_API_KEY || !env.SECURITY_ALERT_EMAIL) throw new Error("Missing email configuration");
+		const apiKey = env.SECURITY_RESEND_API_KEY?.trim() || env.RESEND_API_KEY?.trim();
+		if (!apiKey || !env.SECURITY_ALERT_EMAIL) throw new Error("Missing email configuration");
 		url = new URL("https://api.resend.com/emails");
-		headers.authorization = "Bearer " + env.RESEND_API_KEY;
+		headers.authorization = "Bearer " + apiKey;
 		headers["Idempotency-Key"] = alert.id;
 		body = { from: "Phaseo Security <security@phaseo.app>", to: [env.SECURITY_ALERT_EMAIL], subject: "Phaseo security alert", text: alert.message };
 	} else {
