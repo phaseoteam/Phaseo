@@ -170,6 +170,18 @@ describe("resolvePromptVariables", () => {
 		},
 	});
 
+	it("limits serialized variables by UTF-8 bytes, including JSON escaping", () => {
+		const prompt = compile({ messages: [{ role: "user", content: "{{x}}" }] });
+		const prefix = '界😀"';
+		const overhead = Buffer.byteLength(JSON.stringify({ x: prefix }));
+		const x = prefix + "a".repeat(PROMPT_TEMPLATE_LIMITS.maxVariablesBytes - overhead);
+		expect(resolvePromptVariables(prompt, { x }).ok).toBe(true);
+		expect(resolvePromptVariables(prompt, { x: x + "a" })).toMatchObject({
+			ok: false,
+			issues: [{ keyword: "template_limit_exceeded", params: { limit: "maxVariablesBytes" } }],
+		});
+	});
+
 	it("reports every missing, mistyped and unknown variable together", () => {
 		const result = resolvePromptVariables(template, { count: "3", nmae: "Ada" }, { templateName: "@support" });
 		expect(result.ok).toBe(false);
