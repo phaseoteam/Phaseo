@@ -748,11 +748,13 @@ describe("gateway client in agent runs", () => {
 
 	function countingFetch() {
 		const requests: string[] = [];
+		const payloads: unknown[] = [];
 		const fetchImpl: typeof fetch = async (input, init) => {
 			const url = String(input instanceof Request ? input.url : input);
 			requests.push(`${(input instanceof Request ? input.method : init?.method) ?? "GET"} ${new URL(url).pathname}`);
 			if (!url.endsWith("/responses")) return Response.json({ models: [{ model_id: "openai/gpt-5.4-nano", status: "active" }] });
 			const body = JSON.parse(String(init?.body ?? (input instanceof Request ? await input.text() : "{}")));
+			payloads.push(body);
 			// A stream that ends without its completion counts as cut off, so this one completes.
 			if (body.stream) return new Response("data: {\"type\":\"response.output_text.delta\",\"delta\":\"Done\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_stream\",\"status\":\"completed\"}}\n\ndata: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
 			const calledTool = body.input.some((item: any) => item.type === "function_call_output");
@@ -760,8 +762,30 @@ describe("gateway client in agent runs", () => {
 				? [{ type: "message", content: [{ type: "output_text", text: "Done" }] }]
 				: [{ type: "function_call", call_id: "call_1", name: "lookup", arguments: "{}" }] });
 		};
-		return { requests, fetchImpl };
+		return { requests, fetchImpl, payloads };
 	}
+
+	it("keeps requestOptions metadata and temperature on generated and streamed requests", async () => {
+		const { fetchImpl, payloads } = countingFetch();
+		const clientOptions = { apiKey: "test-key", baseUrl: "https://gateway.test/v1", fetchImpl };
+		const requestOptions = { metadata: { source: "fallback" }, temperature: 0.7 };
+		const request = { agentId: "options", messages: [], tools: [], context: undefined };
+		const client = createGatewayAgentClient({ clientOptions, requestOptions });
+		await client.generate(request);
+		await Array.fromAsync(client.stream!(request));
+
+		const overrides = { metadata: { source: "client" }, temperature: 0.4 };
+		const configured = createGatewayAgentClient({ clientOptions, requestOptions, ...overrides });
+		await configured.generate(request);
+		await Array.fromAsync(configured.stream!({ ...request, temperature: 0 }));
+
+		expect(payloads).toMatchObject([
+			{ ...requestOptions, stream: false },
+			{ ...requestOptions, stream: true },
+			{ ...overrides, stream: false },
+			{ ...overrides, temperature: 0, stream: true },
+		]);
+	});
 
 	it("makes no GET /models lookup before model requests", async () => {
 		const { requests, fetchImpl } = countingFetch();
