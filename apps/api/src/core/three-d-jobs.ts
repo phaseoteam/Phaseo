@@ -46,7 +46,7 @@ async function settle(record: AsyncOperationRecord) {
 	await markAsyncOperationBilled(workspaceId, "3d", internalId);
 }
 
-export async function refreshThreeD(record: AsyncOperationRecord): Promise<AsyncOperationRecord> {
+export async function refreshThreeD(record: AsyncOperationRecord, pollingEnabled = true): Promise<AsyncOperationRecord> {
 	if (record.kind !== "3d" || record.provider !== "openrouter") throw new Error("invalid_3d_record");
 	if (record.billedAt) return record;
 	const { workspaceId, internalId, status } = record;
@@ -55,8 +55,10 @@ export async function refreshThreeD(record: AsyncOperationRecord): Promise<Async
 		if (!record.nativeId && age < 180000) return record;
 		// A provider outage must not strand the customer's credits indefinitely.
 		// Allow a full day for finalization beyond the normal generation window.
-		const next = record.nativeId && age < 24 * 60 * 60 * 1000
-			? await pollThreeD(record.nativeId)
+		const pollId = age < 24 * 60 * 60 * 1000 ? record.nativeId : null;
+		if (pollId && !pollingEnabled) return record;
+		const next = pollId
+			? await pollThreeD(pollId)
 			: { status: "failed" as const, expires_at: null };
 		if (next.status === status || (status === "in_progress" && next.status === "queued")) return record;
 		const { error } = await getSupabaseAdmin().from("gateway_async_operations")
@@ -75,13 +77,13 @@ export async function refreshThreeD(record: AsyncOperationRecord): Promise<Async
 	return record;
 }
 
-export async function reconcileThreeD() {
+export async function reconcileThreeD(pollingEnabled: boolean) {
 	const records = await claimAsyncOperationsForReconciliation({ kind: "3d", limit: 24, workerId: "scheduled:3d" });
 	for (let start = 0; start < records.length; start += 6) {
 		await Promise.all(records.slice(start, start + 6).map(async record => {
 			let lastError: string | null = null;
 			try {
-				const current = await refreshThreeD(record);
+				const current = await refreshThreeD(record, pollingEnabled);
 				if (["completed", "failed", "expired"].includes(current.status ?? "")) return;
 			} catch {
 				lastError = "3d_reconciliation_pending";
