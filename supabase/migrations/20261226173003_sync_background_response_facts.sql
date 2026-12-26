@@ -1,3 +1,4 @@
+-- phaseo:allow-destructive-migration reason: Replace stale usage meters and pricing lines for the single finalized request on retry. Installing these functions deletes no rows.
 CREATE OR REPLACE FUNCTION public.upsert_gateway_request_into_workspace_usage_rollup (
   p_request_row_id     uuid,
   p_request_created_at timestamp with time zone,
