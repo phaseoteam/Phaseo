@@ -32,6 +32,7 @@ describe("adaptRequestFromUpstreamError", () => {
 			model: "provider/model",
 			messages: [
 				{ role: "user", name: "alice", content: "hello" },
+				{ role: "assistant", name: "bob", content: "hi" },
 			],
 		};
 
@@ -51,7 +52,49 @@ describe("adaptRequestFromUpstreamError", () => {
 		});
 
 		expect(adapted.changed).toBe(true);
-		expect((adapted.request.messages?.[0] as any)?.name).toBeUndefined();
+		expect(adapted.request.messages).toEqual([
+			{ role: "user", content: "hello" },
+			{ role: "assistant", name: "bob", content: "hi" },
+		]);
+		expect(adapted.dropped).toEqual(["messages.0.name"]);
+		expect(baseRequest.messages[0]?.name).toBe("alice");
+	});
+
+	it.each(["messages", "messages[0]", "messages[0].role", "/messages/0/content", "messages.0.content.0.text"])(
+		"declines unsafe removal of %s", (param) => {
+			const request = { messages: [{ role: "user", content: [{ type: "text", text: "hello" }] }] };
+			expect(adaptRequestFromUpstreamError({
+				providerId: "example", route: "chat", request,
+				errorText: "Unsupported parameter", errorPayload: { error: { param } },
+			})).toEqual({ request, changed: false, dropped: [] });
+		},
+	);
+
+	it.each([
+		["max_tokens", "max_completion_tokens", 512],
+		["max_completion_tokens", "max_tokens", 512],
+		["input", "input_items", [{ role: "user", content: "hello" }]],
+		["input_items", "input", [{ role: "user", content: "hello" }]],
+	] as const)("preserves %s when the provider recommends %s", (param, replacement, value) => {
+		const errorPayload = { error: {
+			param, message: `Unsupported parameter: '${param}'. Use '${replacement}' instead.`,
+		} };
+		expect(adaptRequestFromUpstreamError({
+			providerId: "example", route: param.startsWith("input") ? "responses" : "chat",
+			request: { [param]: value }, errorText: JSON.stringify(errorPayload), errorPayload,
+		})).toEqual({ request: { [replacement]: value }, changed: true, dropped: [param] });
+	});
+
+	it("keeps sibling options and Responses input when rejecting a nested option", () => {
+		const adapted = adaptRequestFromUpstreamError({
+			providerId: "example",
+			route: "responses",
+			request: { input: "hello", options: { keep: true, extra: false } },
+			errorText: "Unsupported parameter: options.extra. Extra input not permitted",
+			errorPayload: null,
+		});
+		expect(adapted.request).toEqual({ input: "hello", options: { keep: true } });
+		expect(adapted.dropped).toEqual(["options.extra"]);
 	});
 
 	it("maps max_completion_tokens -> max_tokens when unsupported", () => {
