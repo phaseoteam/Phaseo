@@ -45,7 +45,7 @@ try {
   await db.exec(await read(attemptReasonMigrationPath));
   await db.exec(await read(attemptDetailMigrationPath));
   await db.exec(await read(attemptErrorTypeMigrationPath));
-  await db.exec(await read('../migrations/20261226173003_sync_background_response_facts.sql'));
+  await db.exec(await read('../migrations/20261226203100_sync_background_response_facts.sql'));
   const installed = (await db.query(
     "select pg_get_functiondef('public.ingest_v2_gateway_request(jsonb)'::regprocedure) def")).rows[0].def;
   assert.equal(functionBody(installed), functionBody(desired), 'installed ingest body must match the declarative schema');
