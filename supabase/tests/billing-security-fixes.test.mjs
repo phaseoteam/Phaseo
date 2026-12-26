@@ -357,6 +357,43 @@ try {
   assert.equal((await one("select count(*)::int as n from pg_proc where proname = 'stripe_apply_refund_once'")).n, 1);
   const settle = (pi, id, amount, status, ref) => asService(() =>
     one('select * from public.stripe_apply_refund_once($1,$2,$3,$4,$5,$6)', [ws, pi, id, amount, status, ref]));
+  // During rollout an old worker omits the claim argument even for self-service.
+  // It cannot distinguish a second debit from the already held amount.
+  for (const first of ['legacy', 'current']) {
+    const pi = 'pi_rollout_' + first;
+    const id = 're_rollout_' + first;
+    await setWallet({ balance: usd(10) });
+    await purchase(pi, { amount: usd(10), before: 0 });
+    const hold = await claim(pi);
+    assert.equal(hold.ok, true);
+    const legacy = () => applyRefund(pi, id, usd(10), 'succeeded');
+    if (first === 'legacy') {
+      await assert.rejects(legacy(), /refund_claim_identity_required/);
+      assert.equal(await balance(), 0);
+      assert.deepEqual(await claimRow(hold.claim_ref_id), { status: 'Applying', wallet_debited: true });
+    }
+    await settle(pi, id, usd(10), 'succeeded', hold.claim_ref_id);
+    await legacy();
+    assert.equal(await balance(), 0);
+    assert.deepEqual(await claimRow(id), { status: 'Succeeded', wallet_debited: true });
+  }
+  // A pre-upgrade worker cannot release an unidentified hold. The next
+  // attempt recovers it after the stale window, without a second debit.
+  {
+    const pi = 'pi_rollout_release';
+    await setWallet({ balance: usd(10) });
+    await purchase(pi, { amount: usd(10), before: 0 });
+    const held = await claim(pi);
+    assert.equal(held.ok, true);
+    await assert.rejects(applyRefund(pi, null, null, 'failed'), /refund_claim_identity_required/);
+    await ageClaim(pi, 16);
+    const retry = await claim(pi);
+    assert.equal(retry.ok, true);
+    assert.deepEqual(await claimRow(held.claim_ref_id), { status: 'Canceled', wallet_debited: false });
+    assert.equal(await balance(), 0);
+    await settle(pi, null, null, 'failed', retry.claim_ref_id);
+    assert.equal(await balance(), usd(10));
+  }
   for (const first of ['release', 'refund']) {
     const pi = 'pi_partial_' + first;
     await setWallet({ balance: usd(10) });
@@ -365,7 +402,7 @@ try {
     assert.equal(hold.ok, true);
     assert.equal((await settle(pi, null, null, 'failed', 'self_serve_claim:' + pi + ':wrong')).status, 'claim_not_found');
     const release = () => settle(pi, null, null, 'failed', hold.claim_ref_id);
-    const partial = () => applyRefund(pi, 're_' + first, usd(2), 'succeeded');
+    const partial = () => settle(pi, 're_' + first, usd(2), 'succeeded', null);
     if (first === 'release') await release();
     await partial();
     if (first === 'refund') {

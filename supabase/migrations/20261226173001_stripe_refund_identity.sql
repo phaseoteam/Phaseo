@@ -7,7 +7,7 @@ CREATE OR REPLACE FUNCTION public.stripe_apply_refund_once (
   p_refund_id         text,
   p_refund_net_nanos  bigint,
   p_status            text,
-  p_claim_ref_id      text DEFAULT NULL
+  p_claim_ref_id      text DEFAULT ''::text
 )
   RETURNS TABLE (
     applied              boolean,
@@ -22,7 +22,8 @@ CREATE OR REPLACE FUNCTION public.stripe_apply_refund_once (
   AS $function$
 -- Applies a Stripe refund to the wallet exactly once, keyed on the refund id.
 -- Only the exact open claim may fund a refund or be released without a refund.
--- Calls without claim metadata settle independently by Stripe refund id.
+-- Explicit NULL means a refund without claim metadata. Older workers omit
+-- the argument entirely, even when settling a self-service claim.
 declare
     v_status text;
     v_purchase public.credit_ledger%rowtype;
@@ -82,6 +83,12 @@ begin
     end if;
 
     if not v_found then
+        -- During a rolling deploy, retry an unidentified event after the new
+        -- webhook handler can supply the claim ID. Never debit a second time.
+        if p_claim_ref_id = '' and v_purchase.refund_claim_state = 'Applying' then
+            raise exception 'refund_claim_identity_required';
+        end if;
+
         select cl.*
         into v_row
         from public.credit_ledger cl
