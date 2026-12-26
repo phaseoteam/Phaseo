@@ -76,8 +76,11 @@ export async function readChatCompletion(body: ReadableStream<Uint8Array>, handl
       });
       arm();
       if (stalled) throw new StreamError(`The model sent nothing for ${Math.round(idleMs / 1000)} seconds.`, "stream_idle", true);
-      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      const chunk = done ? decoder.decode() : decoder.decode(value, { stream: true });
+      buffer += chunk;
       if (buffer.length > 8 * 1024 * 1024) throw new StreamError("The answer stream was too large.", "stream_too_large", false);
+      // Every event separator ends in LF. Only EOF can flush an unterminated event.
+      if (!done && !chunk.includes("\n")) continue;
       let match: RegExpExecArray | null;
       while ((match = /\r?\n\r?\n/.exec(buffer))) {
         consume(buffer.slice(0, match.index));
