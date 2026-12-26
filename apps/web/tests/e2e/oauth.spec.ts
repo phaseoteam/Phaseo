@@ -219,24 +219,6 @@ test.describe('OAuth Authorization Flow', () => {
     // Should show error about PKCE
     await expect(page.getByText(/PKCE/i)).toBeVisible({ timeout: 3000 });
   });
-
-  test('should show team selector for multi-team users', async () => {
-    // This test requires a user with multiple teams
-    // Skip if not applicable
-    test.skip();
-  });
-
-  test('should approve authorization and redirect', async () => {
-    // This test requires a real OAuth app to be created
-    // Skip for now - requires integration test setup
-    test.skip();
-  });
-
-  test('should deny authorization and redirect with error', async () => {
-    // This test requires a real OAuth app to be created
-    // Skip for now
-    test.skip();
-  });
 });
 
 test.describe('User Authorization Management', () => {
