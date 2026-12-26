@@ -189,7 +189,6 @@ function readValueList(list: unknown): { values: ParameterValue[]; options?: Par
 				const label = text(entry.label) ?? (entry.name !== value ? text(entry.name) : undefined);
 				option = { ...rest, value, ...(label ? { label } : {}) };
 				delete option.name;
-				if (label) option.label = label;
 				rich = true;
 			}
 		}
