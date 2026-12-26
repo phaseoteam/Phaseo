@@ -1,4 +1,5 @@
 import { performance } from "node:perf_hooks";
+import { createParser } from "eventsource-parser";
 
 function parseArgs(argv) {
 	const values = new Map();
@@ -52,20 +53,31 @@ function parseServerTiming(header) {
 }
 
 async function consumeStream(response, startedAt) {
-	if (!response.body) return { firstFrameMs: null, totalMs: performance.now() - startedAt };
-	const reader = response.body.getReader();
-	const decoder = new TextDecoder();
-	let buffered = "";
 	let firstFrameMs = null;
-	while (true) {
-		const { value, done } = await reader.read();
-		if (done) break;
-		if (firstFrameMs === null && value?.byteLength) {
-			buffered += decoder.decode(value, { stream: true });
-			if (buffered.includes("\n\n")) firstFrameMs = performance.now() - startedAt;
+	let completed = false;
+	const contentType = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+	let failed = contentType !== "text/event-stream";
+	const parser = createParser({
+		onEvent({ event, data }) {
+			firstFrameMs ??= performance.now() - startedAt;
+			if (event === "error" || completed) failed = true;
+			if (data.trim() === "[DONE]") {
+				completed = true;
+				return;
+			}
+			try {
+				if (JSON.parse(data)?.error) failed = true;
+			} catch {
+				failed = true;
+			}
+		},
+	});
+	if (response.body) {
+		for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+			parser.feed(chunk);
 		}
 	}
-	return { firstFrameMs, totalMs: performance.now() - startedAt };
+	return { completed: completed && !failed, firstFrameMs, totalMs: performance.now() - startedAt };
 }
 
 const args = parseArgs(process.argv.slice(2));
@@ -88,6 +100,7 @@ async function runOne(index) {
 	const startedAt = performance.now();
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), timeoutMs);
+	let status = 0;
 	try {
 		const headers = {
 			Authorization: `Bearer ${apiKey}`,
@@ -112,11 +125,12 @@ async function runOne(index) {
 			}),
 			signal: controller.signal,
 		});
+		status = response.status;
 		const headersMs = performance.now() - startedAt;
 		const stream = await consumeStream(response, startedAt);
 		return {
-			ok: response.ok,
-			status: response.status,
+			ok: response.ok && stream.completed,
+			status,
 			headersMs,
 			firstFrameMs: stream.firstFrameMs,
 			totalMs: stream.totalMs,
@@ -125,7 +139,7 @@ async function runOne(index) {
 	} catch (error) {
 		return {
 			ok: false,
-			status: 0,
+			status,
 			headersMs: null,
 			firstFrameMs: null,
 			totalMs: performance.now() - startedAt,
