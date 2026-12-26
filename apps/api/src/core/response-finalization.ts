@@ -159,6 +159,7 @@ export async function syncBackgroundResponseRequest(args: {
 			requestCreatedAt: row.created_at,
 			workspaceId: args.workspaceId,
 			context: "background_response_finalization",
+			requireFact: true,
 		});
 		return "updated";
 	} catch (error) {
@@ -321,7 +322,7 @@ async function billTerminalBackgroundResponse(args: {
 		status,
 	});
 	await save({ charged, billingReason, chargeRequestId });
-	// The money moved once above (once-only RPCs); billed_at waits for the request row so a later
+	// The money moved once above (once-only RPCs); billed_at waits for the request and fact so a later
 	// read can retry the row update.
 	if (syncResult === "updated" || syncResult === "skipped_no_request_id") {
 		await markAsyncOperationBilled(args.workspaceId, "response", args.responseId);
