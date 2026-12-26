@@ -1575,9 +1575,6 @@ describe("public model routes", () => {
 		expect(payload.metrics.providerHourly7d).toEqual([
 			expect.objectContaining({ provider: "poolside", requests: 20, cachedInputPct: 80, cacheTelemetryRequests: 19 }),
 		]);
-		expect(payload.metrics.providerHourly7d).toEqual([
-			expect.objectContaining({ provider: "poolside", requests: 20 }),
-		]);
 		expect(payload.metrics.providerPercentileDaily7d).toHaveLength(5);
 		expect(payload.metrics.providerPercentileDaily7d).toContainEqual(
 			expect.objectContaining({
