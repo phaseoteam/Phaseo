@@ -118,6 +118,16 @@ test("formatUsdPrice: the website's /models list prices", () => {
 	assert.equal(formatUsdPrice(0, { allowZero: true }), "$0");
 });
 
+test("count labels and axis ticks retain their precision across locale switches", () => {
+	for (const locale of ["de-DE", "ja-JP", "de-DE"]) {
+		const compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2, roundingMode: "floor" });
+		const tick = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 20 });
+		assert.equal(formatRoundedCount(1_234_567, locale), compact.format(1_234_567));
+		assert.equal(formatCompactAxisTick(1_234_567, locale), tick.format(1_234_567));
+		assert.equal(formatCompactAxisTick(0.0006, locale), (0.0006).toLocaleString(locale, { maximumFractionDigits: 20 }));
+	}
+});
+
 test("formatRoundedCount rounds down with English suffixes", () => {
 	const cases = [
 		[0, "0"],
