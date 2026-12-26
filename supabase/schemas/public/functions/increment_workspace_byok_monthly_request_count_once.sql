@@ -25,7 +25,7 @@ begin
   if v_inserted is not null then
     insert into public.workspace_byok_monthly_usage as usage(workspace_id,month_start,request_count,created_at,updated_at)
     values(p_workspace_id,v_month_start,v_inserted,now(),now())
-    on conflict(workspace_id,month_start) do update
+    on conflict on constraint workspace_byok_monthly_usage_pkey do update
       set request_count=usage.request_count+excluded.request_count,updated_at=now();
   end if;
   return query select u.month_start,u.request_count from public.workspace_byok_monthly_usage u
