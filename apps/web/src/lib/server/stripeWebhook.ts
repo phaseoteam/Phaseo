@@ -1,3 +1,4 @@
+import type { StripeRefundArgs } from "@/lib/server/stripeRefund";
 import Stripe from "stripe";
 import { isSupportedTopUpSettlement } from "@/lib/server/topUpValidation";
 import { createClient } from "@supabase/supabase-js";
@@ -902,7 +903,8 @@ export async function handleStripeWebhook(req: Request, mode: StripeWebhookMode 
             }
 
             case "refund.created":
-            case "refund.updated": {
+            case "refund.updated":
+            case "refund.failed": {
                 const refund = event.data.object as Stripe.Refund;
                 const piId = stripeResourceId(refund.payment_intent);
                 if (!piId) break;
@@ -931,15 +933,16 @@ export async function handleStripeWebhook(req: Request, mode: StripeWebhookMode 
                     grossCents: Number(refund.amount ?? 0) || 0,
                 });
 
-                // Keyed on the refund id and locked in SQL: the self-serve route and both refund
+                // Keyed on the refund id and locked in SQL: the self-serve route and refund
                 // events apply the wallet debit exactly once (a failed refund gives it back).
                 const { error: refundErr } = await supabase.rpc("stripe_apply_refund_once", {
                     p_workspace_id: purchase.workspaceId,
                     p_payment_intent_id: piId,
                     p_refund_id: refund.id,
+                    p_claim_ref_id: refund.metadata?.refund_claim_id ?? null,
                     p_refund_net_nanos: refundNetNanos > 0 ? refundNetNanos : null,
-                    p_status: String(refund.status ?? "pending"),
-                });
+                    p_status: event.type === "refund.failed" ? "failed" : String(refund.status ?? "pending"),
+                } satisfies StripeRefundArgs);
                 if (refundErr) {
                     console.error("[stripe-webhook] stripe_apply_refund_once failed", {
                         eventType: event.type,

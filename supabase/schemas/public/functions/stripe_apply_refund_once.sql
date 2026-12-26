@@ -3,7 +3,8 @@ CREATE OR REPLACE FUNCTION public.stripe_apply_refund_once (
   p_payment_intent_id text,
   p_refund_id         text,
   p_refund_net_nanos  bigint,
-  p_status            text
+  p_status            text,
+  p_claim_ref_id      text DEFAULT NULL
 )
   RETURNS TABLE (
     applied              boolean,
@@ -17,12 +18,8 @@ CREATE OR REPLACE FUNCTION public.stripe_apply_refund_once (
   SET search_path TO 'public'
   AS $function$
 -- Applies a Stripe refund to the wallet exactly once, keyed on the refund id.
--- The self-serve route and the refund.created / refund.updated webhooks all
--- call this. A succeeded refund debits the wallet once (it may go negative:
--- the money has already been returned); a failed or canceled one gives a
--- debit back. An open self-serve claim for the payment already holds the
--- debit, so it is linked to the refund id instead of debiting again. With
--- p_refund_id null it ends the open claim (Stripe refund not created).
+-- Only the exact open claim may fund a refund or be released without a refund.
+-- Calls without claim metadata settle independently by Stripe refund id.
 declare
     v_status text;
     v_purchase public.credit_ledger%rowtype;
@@ -30,6 +27,7 @@ declare
     v_found boolean := false;
     v_debited boolean;
     v_amount bigint;
+    v_delta bigint;
     v_before bigint;
     v_after bigint;
     v_applied boolean := false;
@@ -62,6 +60,9 @@ begin
     end if;
 
     if p_refund_id is not null then
+        if trim(p_refund_id) = '' or starts_with(p_refund_id, 'self_serve_claim:') then
+            raise exception 'invalid_refund_id';
+        end if;
         select *
         into v_row
         from public.credit_ledger
@@ -71,6 +72,9 @@ begin
         v_found := found;
         if v_found and v_row.workspace_id <> p_workspace_id then
             raise exception 'refund_workspace_mismatch';
+        end if;
+        if v_found and v_row.source_ref_id is not null and v_row.source_ref_id <> p_payment_intent_id then
+            raise exception 'refund_payment_mismatch';
         end if;
     end if;
 
@@ -82,10 +86,9 @@ begin
           and cl.workspace_id = p_workspace_id
           and cl.source_ref_type = 'Stripe_Payment_Intent'
           and cl.source_ref_id = p_payment_intent_id
-          and cl.ref_id like 'self_serve_claim:%'
+          and cl.ref_id = p_claim_ref_id
+          and starts_with(cl.ref_id, 'self_serve_claim:' || p_payment_intent_id || ':')
           and cl.status = 'Applying'
-        order by cl.created_at desc
-        limit 1
         for update;
         v_found := found;
 
@@ -96,7 +99,7 @@ begin
             v_row.ref_id := p_refund_id;
         elsif v_found then
             -- No Stripe refund was created for this claim.
-            if v_status = 'Pending' then
+            if v_status not in ('Failed', 'Canceled') then
                 v_status := 'Canceled';
             end if;
         elsif p_refund_id is null then
@@ -135,33 +138,38 @@ begin
         lower(coalesce(v_row.status, '')) = 'succeeded' and v_row.before_balance_nanos <> v_row.after_balance_nanos
     );
 
-    if not v_debited and p_refund_net_nanos is not null and p_refund_net_nanos > 0 then
-        v_row.amount_nanos := -p_refund_net_nanos;
+    -- Reconcile the held amount with Stripe's actual credit share. Failure
+    -- releases the entire outstanding debit, including on the first event.
+    v_amount := abs(v_row.amount_nanos);
+    v_delta := case when v_debited then v_amount else 0 end;
+    if v_row.status = 'Applying' and p_refund_id is not null
+       and v_status not in ('Failed', 'Canceled') and coalesce(p_refund_net_nanos, 0) <= 0 then
+        raise exception 'invalid_refund_amount';
     end if;
-    v_amount := abs(coalesce(v_row.amount_nanos, 0));
+    if (v_row.status = 'Applying' or not v_debited) and p_refund_net_nanos > 0 then
+        v_amount := p_refund_net_nanos;
+    end if;
+    v_debited := v_status = 'Succeeded' or (v_status = 'Pending' and v_debited);
+    v_delta := v_delta - case when v_debited then v_amount else 0 end;
     v_before := v_row.before_balance_nanos;
     v_after := v_row.after_balance_nanos;
 
-    if v_amount > 0 and (
-        (v_status = 'Succeeded' and not v_debited)
-        or (v_status in ('Failed', 'Canceled') and v_debited)
-    ) then
+    if v_delta <> 0 then
         update public.wallets w
-        set balance_nanos = w.balance_nanos + case when v_debited then v_amount else -v_amount end,
+        set balance_nanos = w.balance_nanos + v_delta,
             updated_at = now()
         where w.workspace_id = p_workspace_id
-        returning w.balance_nanos - case when v_debited then v_amount else -v_amount end, w.balance_nanos
+        returning w.balance_nanos - v_delta, w.balance_nanos
         into v_before, v_after;
         if not found then
             raise exception 'wallet_not_found';
         end if;
-        v_debited := not v_debited;
         v_applied := true;
     end if;
 
     update public.credit_ledger
     set status = v_status,
-        amount_nanos = v_row.amount_nanos,
+        amount_nanos = -v_amount,
         before_balance_nanos = v_before,
         after_balance_nanos = v_after,
         wallet_debited = v_debited,
@@ -171,8 +179,12 @@ begin
     -- An event for an older refund doesn't change the state of a newer open
     -- claim on the same payment (its own events and the 15-minute recovery
     -- rely on that state).
-    if v_purchase.id is not null and coalesce(v_purchase.refund_claim_state, '') in ('Applying', 'Requested')
-       and not exists (
+    if v_purchase.id is not null and (
+           v_purchase.refund_claim_state in ('Applying', 'Requested')
+           or (v_purchase.refund_claim_state = 'Succeeded' and v_row.status = 'Succeeded'
+               and v_status in ('Failed', 'Canceled'))
+       )
+       and (v_row.status = 'Applying' or not exists (
            select 1
            from public.credit_ledger other
            where other.ref_type = 'Stripe_Refund'
@@ -181,7 +193,7 @@ begin
              and other.source_ref_id = p_payment_intent_id
              and other.status in ('Applying', 'Pending')
              and other.id <> v_row.id
-       ) then
+       )) then
         update public.credit_ledger
         set refund_claim_state = case v_status when 'Pending' then 'Requested' else v_status end
         where id = v_purchase.id;
@@ -191,10 +203,10 @@ begin
 end;
 $function$;
 
-GRANT EXECUTE ON FUNCTION "public"."stripe_apply_refund_once"(uuid, text, text, bigint, text) TO "service_role";
+GRANT EXECUTE ON FUNCTION "public"."stripe_apply_refund_once"(uuid, text, text, bigint, text, text) TO "service_role";
 
-REVOKE ALL ON FUNCTION "public"."stripe_apply_refund_once"(uuid, text, text, bigint, text) FROM "postgres";
+REVOKE ALL ON FUNCTION "public"."stripe_apply_refund_once"(uuid, text, text, bigint, text, text) FROM "postgres";
 
-GRANT EXECUTE ON FUNCTION "public"."stripe_apply_refund_once"(uuid, text, text, bigint, text) TO "postgres";
+GRANT EXECUTE ON FUNCTION "public"."stripe_apply_refund_once"(uuid, text, text, bigint, text, text) TO "postgres";
 
-REVOKE ALL ON FUNCTION "public"."stripe_apply_refund_once"(uuid, text, text, bigint, text) FROM PUBLIC, "anon", "authenticated";
+REVOKE ALL ON FUNCTION "public"."stripe_apply_refund_once"(uuid, text, text, bigint, text, text) FROM PUBLIC, "anon", "authenticated";

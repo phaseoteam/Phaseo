@@ -26,12 +26,13 @@ const migration = normalize(await read(`../migrations/${migrationName}`));
 
 // The declarative files describe the same end state. Changed again later: gateway_wallet_settle_once
 // by async_settlement_always_charges (see async-settlement-overdraft.test.mjs),
+// stripe_apply_refund_once by stripe_refund_identity (tested below),
 // stripe_claim_self_serve_refund by refund_claim_counts_charged_failures and refund_claim_counts_under_recorded_charges
 // (see refund-claim-charged-failures.test.mjs), gateway_deduct_and_check_top_up_once by gateway_charge_request_total and
 // deduct_and_check_top_up by budget_enforcement_money_hygiene (see budget-enforcement-money-hygiene.test.mjs).
 for (const fn of [
   'stripe_apply_payment_intent_credit', 'redeem_credit_code',
-  'stripe_apply_refund_once', 'stripe_apply_dispute_once']) {
+  'stripe_apply_dispute_once']) {
   const sql = normalize(await read(`../schemas/public/functions/${fn}.sql`));
   const body = sql.slice(sql.indexOf('$function$'), sql.lastIndexOf('$function$') + 10);
   assert(body.length > 20 && migration.includes(body), `the migration ships the schema body of ${fn}`);
@@ -347,6 +348,57 @@ try {
   const disputeRow = await one(`select kind, amount_nanos, status, wallet_debited from public.credit_ledger where ref_type = 'Stripe_Dispute' and ref_id = 'dp_2'`);
   assert.deepEqual({ ...disputeRow, amount_nanos: Number(disputeRow.amount_nanos) },
     { kind: 'chargeback', amount_nanos: -usd(10), status: 'lost', wallet_debited: true });
+
+  // Upgrade an existing installation and ensure the old arity cannot shadow the default.
+  const upgrade = normalize(await read('../migrations/20261226173001_stripe_refund_identity.sql'));
+  assert(upgrade.endsWith(normalize(await read('../schemas/public/functions/stripe_apply_refund_once.sql'))));
+  await db.exec(upgrade);
+  await db.exec(upgrade);
+  assert.equal((await one("select count(*)::int as n from pg_proc where proname = 'stripe_apply_refund_once'")).n, 1);
+  const settle = (pi, id, amount, status, ref) => asService(() =>
+    one('select * from public.stripe_apply_refund_once($1,$2,$3,$4,$5,$6)', [ws, pi, id, amount, status, ref]));
+  for (const first of ['release', 'refund']) {
+    const pi = 'pi_partial_' + first;
+    await setWallet({ balance: usd(10) });
+    await purchase(pi, { amount: usd(10), before: 0 });
+    const hold = await claim(pi);
+    assert.equal(hold.ok, true);
+    assert.equal((await settle(pi, null, null, 'failed', 'self_serve_claim:' + pi + ':wrong')).status, 'claim_not_found');
+    const release = () => settle(pi, null, null, 'failed', hold.claim_ref_id);
+    const partial = () => applyRefund(pi, 're_' + first, usd(2), 'succeeded');
+    if (first === 'release') await release();
+    await partial();
+    if (first === 'refund') {
+      assert.equal(await balance(), -usd(2));
+      assert.deepEqual(await claimRow(hold.claim_ref_id), { status: 'Applying', wallet_debited: true });
+    }
+    await release();
+    await partial();
+    assert.equal(await balance(), usd(8));
+  }
+  for (const initial of ['pending', 'succeeded', 'failed']) {
+    const pi = 'pi_link_' + initial;
+    const id = 're_link_' + initial;
+    await setWallet({ balance: usd(10) });
+    await purchase(pi, { amount: usd(10), before: 0 });
+    const hold = await claim(pi);
+    assert.equal(hold.ok, true);
+    const send = (status) => settle(pi, id, usd(2), status, hold.claim_ref_id);
+    await send(initial);
+    await send('succeeded');
+    await send('pending');
+    assert.equal(await balance(), usd(initial === 'failed' ? 10 : 8));
+    await send('failed');
+    await send('failed');
+    assert.equal(await balance(), usd(10));
+    const retry = await claim(pi);
+    assert.equal(retry.ok, true);
+    await send('failed');
+    await settle(pi, null, null, 'failed', hold.claim_ref_id);
+    assert.equal(await balance(), 0);
+    await settle(pi, id + '_retry', usd(10), 'succeeded', retry.claim_ref_id);
+    assert.equal(await balance(), 0);
+  }
 
   // Only the service role can call the new functions.
   for (const role of ['anon', 'authenticated']) {

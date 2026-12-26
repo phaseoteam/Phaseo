@@ -1,3 +1,4 @@
+import type { StripeRefundArgs } from "@/lib/server/stripeRefund";
 import { createFileRoute } from "@tanstack/react-router";
 import { getStripe } from "@/lib/stripe";
 import { requireActiveTeamStripeCustomer } from "@/lib/server/activeTeamStripe";
@@ -97,7 +98,8 @@ async function handlePost(req: Request) {
         }
         const refundNetNanos = Number(claim.amount_nanos ?? 0);
         // One Stripe refund per claim: a retry after a failed refund must not get the old refund back.
-        const claimRefId = String(claim.claim_ref_id ?? "").trim() || `self_serve_claim:${paymentIntentId}:${crypto.randomUUID()}`;
+        const claimRefId = String(claim.claim_ref_id ?? "").trim();
+        if (!claimRefId) return Response.json({ error: CLAIM_UNCERTAIN_ERROR }, { status: 503 });
 
         // Gives the claimed credits back when no Stripe refund was created.
         const releaseClaim = async () => {
@@ -105,9 +107,10 @@ async function handlePost(req: Request) {
                 p_workspace_id: workspaceId,
                 p_payment_intent_id: paymentIntentId,
                 p_refund_id: null,
+                p_claim_ref_id: claimRefId,
                 p_refund_net_nanos: null,
                 p_status: "failed",
-            });
+            } satisfies StripeRefundArgs);
             if (error) {
                 console.error("[refund.request] failed to release refund claim", {
                     workspaceId,
@@ -118,13 +121,14 @@ async function handlePost(req: Request) {
         };
 
         const stripe = getStripe();
+        let originalGrossCents: number;
         let refund: Awaited<ReturnType<typeof stripe.refunds.create>>;
         try {
             const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
                 expand: ["latest_charge"],
             });
 
-            let originalGrossCents = Number(paymentIntent.amount ?? 0) || 0;
+            originalGrossCents = Number(paymentIntent.amount ?? 0) || 0;
             let refundedGrossCents = 0;
             const latestCharge = paymentIntent.latest_charge;
             if (latestCharge && typeof latestCharge === "object") {
@@ -179,9 +183,10 @@ async function handlePost(req: Request) {
             p_workspace_id: workspaceId,
             p_payment_intent_id: paymentIntentId,
             p_refund_id: refund.id,
-            p_refund_net_nanos: refundNetNanos,
+            p_claim_ref_id: claimRefId,
+            p_refund_net_nanos: Math.round(refundNetNanos * Math.min(1, refund.amount / originalGrossCents)),
             p_status: status,
-        });
+        } satisfies StripeRefundArgs);
         if (applyErr) {
             console.warn("[refund.request] stripe_apply_refund_once failed; waiting for webhook reconciliation", {
                 workspaceId,
