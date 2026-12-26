@@ -691,7 +691,7 @@ export async function handleStripeWebhook(req: Request, mode: StripeWebhookMode 
 
                 const beforeBalanceNanos = Number(wallet.balance_nanos ?? 0);
 
-                await supabase
+                const { error: createError } = await supabase
                     .from("credit_ledger")
                     .upsert(
                         [
@@ -709,6 +709,7 @@ export async function handleStripeWebhook(req: Request, mode: StripeWebhookMode 
                         ],
                         { onConflict: "ref_type,ref_id", ignoreDuplicates: true as any }
                     );
+                if (createError) throw createError;
 
                 break;
             }
@@ -802,7 +803,7 @@ export async function handleStripeWebhook(req: Request, mode: StripeWebhookMode 
                 const { data: appliedRows, error: applyErr } = await supabase.rpc("stripe_apply_payment_intent_credit", {
                     p_workspace_id: wallet.workspace_id,
                     p_payment_intent_id: pi.id,
-                    p_kind: kind,
+                    p_kind: event.livemode === false ? "sandbox_" + kind : kind,
                     p_amount_nanos: netNanos,
                     p_event_time: new Date().toISOString(),
                 });
@@ -878,6 +879,26 @@ export async function handleStripeWebhook(req: Request, mode: StripeWebhookMode 
                     });
                 }
 
+                break;
+            }
+
+            case "payment_intent.canceled": {
+                const pi = event.data.object as Stripe.PaymentIntent;
+                const purpose = readPaymentIntentPurpose(pi);
+                if (!purpose || !TOP_UP_PURPOSES.has(purpose)) break;
+
+                // Retry if created has not arrived. Never overwrite a credited intent.
+                const purchase = await findCreditPurchase(supabase, pi.id);
+                if (!purchase) throw new Error("Canceled top-up arrived before its ledger entry");
+                if (purchase.amountNanos !== 0) break;
+                const { error } = await supabase.from("credit_ledger")
+                    .update({ status: "Canceled" })
+                    .eq("ref_type", "Stripe_Payment_Intent")
+                    .eq("ref_id", pi.id)
+                    .eq("amount_nanos", 0)
+                    .in("status", ["Processing", "Failed"]);
+                if (error) throw error;
+                await recordCreditTopupPaymentFromWebhook({ db: supabase, paymentIntent: pi, outcome: "failed" });
                 break;
             }
 
@@ -1037,7 +1058,7 @@ export async function handleStripeWebhook(req: Request, mode: StripeWebhookMode 
     }
 }
 
-const SANDBOX_EVENT_TYPES = new Set(["payment_intent.created", "payment_intent.succeeded", "payment_intent.payment_failed"]);
+const SANDBOX_EVENT_TYPES = new Set(["payment_intent.created", "payment_intent.succeeded", "payment_intent.payment_failed", "payment_intent.canceled"]);
 
 /** Sandbox events: test mode only, payment intents only, and only for the configured sandbox workspace. */
 export function sandboxEventIsAllowed(event: Stripe.Event, sandboxWorkspaceId: string | null): boolean {

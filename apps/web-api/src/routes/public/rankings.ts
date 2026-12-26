@@ -29,11 +29,6 @@ function bounded(value: string | undefined, fallback: number, max: number) {
 	return Number.isFinite(parsed) ? Math.max(1, Math.min(max, parsed)) : fallback;
 }
 
-function boundedAtLeast(value: string | undefined, fallback: number, min: number, max: number) {
-	const parsed = Math.round(Number(value));
-	return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : fallback;
-}
-
 function csv(value: string | undefined, max = 500) {
 	return [...new Set((value ?? "").split(",").map((item) => item.trim()).filter(Boolean))].slice(0, max);
 }
@@ -336,7 +331,6 @@ export async function loadBenchmarkRankings(env: Env) {
 			for (const row of benchmarkScores) {
 				// Preserve historical records, but never rank different index versions together.
 				if (latestVersion && versionOf(row.other_info) !== latestVersion) continue;
-				if (row.benchmark_id !== benchmark.benchmark_id || !models.has(row.model_slug)) continue;
 				const score = Number(row.score_numeric);
 				if (!Number.isFinite(score)) continue;
 				const configurations = configurationsByModel.get(row.model_slug) ?? [];

@@ -1,4 +1,4 @@
-import { formatCalendarDate, formatRelativeUnit } from "@/lib/format";
+import { formatRelativeUnit } from "@/lib/format";
 import { ALargeSmall, BadgeAlert, Braces, Captions, Headphones, ImageIcon, Music4, Scale, Speech, Video, type LucideIcon } from "lucide-react-native";
 import type { ModelDetail, ModelTimelineEvent } from "@/lib/api/models";
 
@@ -204,9 +204,4 @@ export function relativeDateLabel(value: string, now = new Date()) {
   const abs = Math.abs(days);
   const [amount, unit] = abs < 14 ? [abs, "day" as const] : abs < 28 ? [Math.round(abs / 7), "week" as const] : abs < 730 ? [Math.round(abs / 30.4375), "month" as const] : [Math.round(abs / 365.25), "year" as const];
   return formatRelativeUnit(Math.sign(days) * amount, unit);
-}
-
-/** The calendar date in UTC ("7 Oct 2026"), in the app's date style. */
-export function formatKeyDate(value: string) {
-  return formatCalendarDate(value);
 }

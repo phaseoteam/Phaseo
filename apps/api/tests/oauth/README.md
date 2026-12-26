@@ -36,7 +36,7 @@ Tests JWT validation utilities in isolation:
 - JWT format detection
 - JWT decoding
 - Claims validation
-- Signature verification (mocked)
+- Public key import
 
 **Run:**
 ```bash

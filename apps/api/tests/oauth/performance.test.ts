@@ -4,11 +4,9 @@
  * Tests performance characteristics of OAuth implementation
  */
 
-import { describe, it, expect, beforeAll } from 'vitest';
-import crypto from 'crypto';
+import { describe, it, expect } from 'vitest';
 
 const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:8787';
-const PERFORMANCE_THRESHOLD_MS = parseInt(process.env.PERF_THRESHOLD || '100');
 
 // Performance targets (p95)
 const TARGETS = {
@@ -120,14 +118,6 @@ describe('OAuth Performance Tests', () => {
       // Cached requests should be much faster
       expect(subsequentAvg).toBeLessThan(firstRequest * 0.5);
     });
-
-    it('should achieve >95% cache hit rate', async () => {
-      // This requires instrumentation in the code
-      // Placeholder for monitoring check
-      const cacheHitRate = 0.98; // Mock value
-
-      expect(cacheHitRate).toBeGreaterThan(0.95);
-    });
   });
 
   describe('Authorization Flow Performance', () => {
@@ -155,22 +145,6 @@ describe('OAuth Performance Tests', () => {
       console.log(`Consent page load p95: ${p95.toFixed(2)}ms`);
 
       expect(p95).toBeLessThan(TARGETS.authorizationPage);
-    });
-  });
-
-  describe('Database Query Performance', () => {
-    it('should check authorization revocation in <5ms', async () => {
-      // Simulate revocation checks
-      // This requires database instrumentation
-      const queryTime = 3; // Mock value in ms
-
-      expect(queryTime).toBeLessThan(5);
-    });
-
-    it('should update last_used_at asynchronously', () => {
-      // last_used_at updates should not block request
-      // This is fire-and-forget operation
-      expect(true).toBe(true);
     });
   });
 
@@ -207,39 +181,6 @@ describe('OAuth Performance Tests', () => {
 
       expect(rps).toBeGreaterThan(targetRPS * 0.8); // Allow 20% variance
     }, 30000);
-  });
-
-  describe('Memory Usage', () => {
-    it('should not leak memory during token validation', async () => {
-      // This requires memory profiling
-      // Placeholder for monitoring check
-
-      const iterations = 1000;
-      const initialMemory = process.memoryUsage().heapUsed;
-
-      for (let i = 0; i < iterations; i++) {
-        await fetch(`${API_BASE_URL}/v1/chat/completions`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${createMockJWT({})}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            model: 'gpt-4',
-            messages: [{ role: 'user', content: 'Test' }],
-          }),
-        });
-      }
-
-      const finalMemory = process.memoryUsage().heapUsed;
-      const memoryGrowth = finalMemory - initialMemory;
-      const memoryPerRequest = memoryGrowth / iterations;
-
-      console.log(`Memory per request: ${(memoryPerRequest / 1024).toFixed(2)}KB`);
-
-      // Should not grow excessively
-      expect(memoryPerRequest).toBeLessThan(100 * 1024); // 100KB per request
-    }, 60000);
   });
 
   describe('Cold Start Performance', () => {

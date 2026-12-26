@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -36,7 +37,7 @@ for (const path of ["/workspace-restrictions", "/workspace-restrictions/*", "/si
 		if (c.req.header("sec-fetch-site") === "cross-site") return c.json({ error: "cross_site_request_blocked" }, 403, PRIVATE_NO_STORE_HEADERS);
 		const user = await requireUser(c.req.raw, c.env);
 		const role = user ? await getDataClient(c.env).from("users").select("role").eq("user_id", user.id).maybeSingle() : null;
-		if (!user || role?.error || String(role?.data?.role).toLowerCase() !== "admin") {
+		if (!user || role?.error || !(await platformAdminAccess(c.env, user, role?.data?.role))) {
 			console.warn("workspace_restriction_access_denied", { actorId: user?.id ?? null });
 			return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 		}

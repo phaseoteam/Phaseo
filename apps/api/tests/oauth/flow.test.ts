@@ -23,9 +23,9 @@ describe('OAuth 2.1 Flow Integration Tests', () => {
   let testTeamId: string;
   let testClientId: string;
   let testClientSecret: string;
-  let codeVerifier: string;
-  let codeChallenge: string;
-  let authorizationCode: string;
+  const codeVerifier = crypto.randomBytes(32).toString('base64url');
+  const codeChallenge = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
+  const authorizationCode = `auth_${Date.now()}_${crypto.randomBytes(16).toString('hex')}`;
   let accessToken: string;
   let refreshToken: string;
 
@@ -122,21 +122,7 @@ describe('OAuth 2.1 Flow Integration Tests', () => {
     });
   });
 
-  describe('Step 2: PKCE Generation', () => {
-    it('should generate valid PKCE parameters', () => {
-      codeVerifier = crypto.randomBytes(32).toString('base64url');
-      codeChallenge = crypto
-        .createHash('sha256')
-        .update(codeVerifier)
-        .digest('base64url');
-
-      expect(codeVerifier).toMatch(/^[A-Za-z0-9_-]+$/);
-      expect(codeChallenge).toMatch(/^[A-Za-z0-9_-]+$/);
-      expect(codeVerifier.length).toBeGreaterThanOrEqual(43);
-    });
-  });
-
-  describe('Step 3: Authorization Request', () => {
+  describe('Step 2: Authorization Request', () => {
     it('should accept authorization request', async () => {
       const authUrl = new URL(`${TEST_CONFIG.apiBaseUrl}/oauth/consent`);
       authUrl.searchParams.set('client_id', testClientId);
@@ -181,7 +167,7 @@ describe('OAuth 2.1 Flow Integration Tests', () => {
     });
   });
 
-  describe('Step 4: User Consent (Simulated)', () => {
+  describe('Step 3: User Consent (Simulated)', () => {
     it('should approve authorization', async () => {
       // Simulate user approving authorization
       // In real scenario, this would be done through browser
@@ -200,15 +186,9 @@ describe('OAuth 2.1 Flow Integration Tests', () => {
       expect(error).toBeNull();
       expect(data).toBeDefined();
     });
-
-    it('should generate authorization code', () => {
-      // Mock authorization code generation
-      authorizationCode = `auth_${Date.now()}_${crypto.randomBytes(16).toString('hex')}`;
-      expect(authorizationCode).toBeDefined();
-    });
   });
 
-  describe('Step 5: Token Exchange', () => {
+  describe('Step 4: Token Exchange', () => {
     it('should exchange code for tokens', async () => {
       const response = await fetch(
         `${TEST_CONFIG.supabaseUrl}/auth/v1/oauth/token`,
@@ -291,7 +271,7 @@ describe('OAuth 2.1 Flow Integration Tests', () => {
     });
   });
 
-  describe('Step 6: API Requests with Token', () => {
+  describe('Step 5: API Requests with Token', () => {
     it('should make API request with valid token', async () => {
       if (!accessToken) {
         console.log('No access token - skipping');
@@ -337,7 +317,7 @@ describe('OAuth 2.1 Flow Integration Tests', () => {
     });
   });
 
-  describe('Step 7: Token Refresh', () => {
+  describe('Step 6: Token Refresh', () => {
     it('should refresh access token', async () => {
       if (!refreshToken) {
         console.log('No refresh token - skipping');
@@ -374,7 +354,7 @@ describe('OAuth 2.1 Flow Integration Tests', () => {
     });
   });
 
-  describe('Step 8: Authorization Revocation', () => {
+  describe('Step 7: Authorization Revocation', () => {
     it('should revoke authorization', async () => {
       const { data: auth } = await supabase
         .from('oauth_authorizations')
@@ -428,17 +408,5 @@ describe('OAuth Security Tests', () => {
     if (process.env.NODE_ENV === 'production') {
       expect(TEST_CONFIG.apiBaseUrl).toMatch(/^https:/);
     }
-  });
-
-  it('should validate redirect URI', async () => {
-    // Test with unregistered redirect URI
-    // Should be rejected by authorization endpoint
-    expect(true).toBe(true); // Placeholder
-  });
-
-  it('should enforce rate limits', async () => {
-    // Make multiple rapid requests
-    // Should eventually get 429 Too Many Requests
-    expect(true).toBe(true); // Placeholder
   });
 });

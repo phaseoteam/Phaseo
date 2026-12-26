@@ -172,61 +172,6 @@ export function applyConditionToContext(
     }
 }
 
-export function pickQuantityForMeter(conditions: Condition[], opts: CLIOptions, random: RandomSource): number {
-    const baseMin = Math.max(1, opts.min);
-    const baseMax = Math.max(baseMin, opts.max);
-
-    const eqCondition = conditions.find((cond) => cond.op === "eq" && cond.value !== undefined);
-    if (eqCondition) {
-        const numeric = toNumber(eqCondition.value);
-        if (numeric !== null) {
-            return Math.max(1, numeric);
-        }
-    }
-
-    const inCondition = conditions.find((cond) => cond.op === "in" && cond.value !== undefined);
-    if (inCondition) {
-        const normalized = normalizeConditionValue(inCondition.value);
-        const numericOptions = (Array.isArray(normalized) ? normalized : [])
-            .map((val) => toNumber(val))
-            .filter((val): val is number => val !== null);
-        if (numericOptions.length) {
-            const index = numericOptions.length === 1 ? 0 : random.int(0, numericOptions.length - 1);
-            return Math.max(1, numericOptions[index]);
-        }
-    }
-
-    let min = baseMin;
-    let max = baseMax;
-
-    for (const condition of conditions) {
-        const numeric = toNumber(condition.value);
-        if (numeric === null) continue;
-        switch (condition.op) {
-            case "gt":
-                min = Math.max(min, numeric + 1);
-                break;
-            case "gte":
-                min = Math.max(min, numeric);
-                break;
-            case "lt":
-                max = Math.min(max, numeric - 1);
-                break;
-            case "lte":
-                max = Math.min(max, numeric);
-                break;
-            default:
-                break;
-        }
-    }
-
-    if (min > max) {
-        return baseMin;
-    }
-
-    return Math.max(1, random.int(min, max));
-}
-
 // helper: does this single condition accept this quantity?
 function conditionAcceptsQuantity(cond: Condition, qty: number): boolean {
     const v = Number(cond.value);

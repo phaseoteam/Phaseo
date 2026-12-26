@@ -1,0 +1,6 @@
+﻿{
+	"system": "Give only a single-line command for the project's Windows terminal. Use no markdown or explanation.",
+	"agents": "Use PowerShell and full cmdlet names.",
+	"claude": "",
+	"skill": ""
+}
