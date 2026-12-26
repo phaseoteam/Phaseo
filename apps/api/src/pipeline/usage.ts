@@ -237,7 +237,7 @@ export function countRequestMediaInputs(endpoint: Endpoint | undefined, body: an
 
         for (const item of items) {
             inspectContent(item);
-            if (item && Array.isArray((item as any).content)) inspectContent((item as any).content);
+            if (item?.type !== "message" && Array.isArray(item?.content)) inspectContent(item.content);
         }
         return { images: img, audio, video };
     }
