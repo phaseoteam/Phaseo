@@ -121,7 +121,7 @@
 		"openapi:lint": "pnpm run openapi:normalize && spectral lint apps/docs/openapi/v1/openapi.yaml",
 		"sdk:generate": "pnpm run openapi:normalize && pnpm run oapi:build && node scripts/sdk/generate-clients.mjs",
 		"openapi:gen:ts": "pnpm run sdk:generate ts",
-		"oapi:build": "pnpm -r --filter @phaseo/oapi-core --filter @phaseo/oapi-backend-ts --filter @phaseo/oapi-backend-python --filter @phaseo/oapi-backend-go --filter @phaseo/oapi-backend-csharp --filter @phaseo/oapi-backend-php --filter @phaseo/oapi-backend-ruby --filter @phaseo/oapi-backend-java --filter @phaseo/oapi-backend-cpp --filter @phaseo/oapi-backend-rust --filter @phaseo/oapi-cli run build",
+		"oapi:build": "pnpm -r --filter @phaseo/oapi-core --filter @phaseo/oapi-backend-ts --filter @phaseo/oapi-backend-python --filter @phaseo/oapi-backend-go --filter @phaseo/oapi-backend-csharp --filter @phaseo/oapi-backend-php --filter @phaseo/oapi-backend-ruby --filter @phaseo/oapi-backend-java --filter @phaseo/oapi-backend-cpp --filter @phaseo/oapi-backend-rust --filter @phaseo/oapi-cli run build --incremental --tsBuildInfoFile dist/tsconfig.tsbuildinfo",
 		"oapi": "pnpm run oapi:build && node packages/openapi/oapi-cli/dist/cli.js",
 		"oapi:gen": "pnpm run openapi:normalize && pnpm run oapi:build && node packages/openapi/oapi-cli/dist/cli.js gen --spec apps/docs/openapi/v1/openapi.yaml",
 		"oapi:gen:ts": "pnpm run openapi:normalize && pnpm run oapi:build && node packages/openapi/oapi-cli/dist/cli.js gen:ts --spec apps/docs/openapi/v1/openapi.yaml",
