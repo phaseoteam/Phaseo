@@ -48,7 +48,7 @@
 		"@hookform/resolvers": "^5.7.1",
 		"@number-flow/react": "^0.6.2",
 		"@octokit/rest": "^22.0.1",
-		"@openuidev/react-lang": "0.3.2",
+		"@openuidev/react-lang": "1.4.0",
 		"@phaseo/app-kit": "workspace:*",
 		"@phaseo/ui": "workspace:*",
 		"@react-three/drei": "^10.7.9",
