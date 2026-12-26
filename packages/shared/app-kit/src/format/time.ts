@@ -14,6 +14,13 @@ export function relativeUnit(milliseconds: number): { unit: Intl.RelativeTimeFor
 
 type Instant = Date | number | string;
 
+/** Signed difference between local calendar dates, independent of the length of each day. */
+export function differenceInLocalDays(date: Date, reference: Date): number {
+	// Use UTC only for arithmetic on the reader's local year, month and day.
+	const day = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
+	return (day(date) - day(reference)) / 86_400_000;
+}
+
 function timeOf(value: Instant): number {
 	return value instanceof Date ? value.getTime() : typeof value === "number" ? value : Date.parse(value);
 }

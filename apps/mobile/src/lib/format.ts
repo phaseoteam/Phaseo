@@ -1,4 +1,4 @@
-import { formatLatency, formatRoundedCount, formatTokenCountShort, formatTps, formatUsdPrice } from "@phaseo/app-kit/format";
+import { differenceInLocalDays, formatLatency, formatRoundedCount, formatTokenCountShort, formatTps, formatUsdPrice } from "@phaseo/app-kit/format";
 
 // Money, counts and unit prices are the website's styles, shared through @phaseo/app-kit/format.
 // So are calendar dates, timestamps and "how long ago", in the website's wording, and token limits in full.
@@ -70,18 +70,12 @@ export function formatMonth(value: string | number | Date | null | undefined) {
 export function formatRelativeDay(value: string | number | Date | null | undefined, now = new Date()) {
   const date = toDate(value);
   if (!date) return "—";
-  const days = Math.floor((startOfDay(now).getTime() - startOfDay(date).getTime()) / 86_400_000);
+  const days = differenceInLocalDays(now, date);
   if (days === 0) return "Today";
   if (days === 1) return "Yesterday";
   if (days > 1 && days < 7) return `${days} days ago`;
   if (days < 0 && days > -7) return days === -1 ? "Tomorrow" : `In ${-days} days`;
   return formatDate(date);
-}
-
-function startOfDay(date: Date) {
-  const copy = new Date(date);
-  copy.setHours(0, 0, 0, 0);
-  return copy;
 }
 
 const MODALITY_LABELS: Record<string, string> = {
