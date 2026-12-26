@@ -732,6 +732,9 @@ importers:
       '@typescript/native':
         specifier: 'catalog:'
         version: typescript@7.0.2
+      eventsource-parser:
+        specifier: 3.1.1
+        version: 3.1.1
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
