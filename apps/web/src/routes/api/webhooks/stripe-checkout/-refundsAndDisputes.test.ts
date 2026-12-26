@@ -77,6 +77,16 @@ beforeEach(() => {
 });
 
 describe("Stripe refund webhooks", () => {
+	it("forwards claim identity on failed events and retries", async () => {
+		for (const type of ["refund.failed", "refund.failed", "refund.updated"]) {
+			expect((await deliver(type, { ...refund("failed"), metadata: { refund_claim_id: "claim" } })).status).toBe(200);
+		}
+		expect(state.rpcCalls).toHaveLength(3);
+		for (const call of state.rpcCalls) {
+			expect(call.args).toMatchObject({ p_claim_ref_id: "claim", p_status: "failed", p_refund_id: "re_1" });
+		}
+	});
+
 	it("applies refund.created and refund.updated through the refund-id keyed function, never a raw wallet delta", async () => {
 		expect((await deliver("refund.created", refund("pending"))).status).toBe(200);
 		expect((await deliver("refund.updated", refund("succeeded"))).status).toBe(200);
@@ -92,6 +102,7 @@ describe("Stripe refund webhooks", () => {
 			p_workspace_id: WORKSPACE,
 			p_payment_intent_id: "pi_1",
 			p_refund_id: "re_1",
+			p_claim_ref_id: null,
 			p_refund_net_nanos: 9_500_000_000,
 			p_status: "pending",
 		});
