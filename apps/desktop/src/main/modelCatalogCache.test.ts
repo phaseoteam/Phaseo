@@ -55,9 +55,22 @@ describe("model catalog disk cache", () => {
 	it("shares one in-flight refresh per account and keeps separate accounts apart", async () => {
 		const cache = new ModelCatalogCache(root);
 		const { fetchModels, started, resolve } = deferredFetch();
+		const otherFetch = deferredFetch();
+		// A completed catalog can stand in for another account. Let both get() calls
+		// join the first refresh before either account publishes its result.
+		const refresh = cache.refresh.bind(cache);
+		let joined!: () => void;
+		const lookups = new Promise<void>(done => { joined = done; });
+		let requestsForKey = 0;
+		vi.spyOn(cache, "refresh").mockImplementation((account, fetch) => {
+			const pending = refresh(account, fetch);
+			if (account.accountId === key.accountId && ++requestsForKey === 3) joined();
+			return pending;
+		});
 		const requests = [cache.get(key, fetchModels), cache.refresh(key, fetchModels), cache.get(key, fetchModels)];
-		const other = cache.get({ ...key, accountId: "other" }, async () => second);
-		await started; resolve(first);
+		const other = cache.get({ ...key, accountId: "other" }, otherFetch.fetchModels);
+		await Promise.all([lookups, started, otherFetch.started]);
+		resolve(first); otherFetch.resolve(second);
 		expect(await Promise.all(requests)).toEqual([first, first, first]); expect(await other).toEqual(second); expect(fetchModels).toHaveBeenCalledOnce();
 		expect(cache.filename(key)).not.toBe(cache.filename({ ...key, accountId: "other" })); expect(cache.filename(key)).not.toBe(cache.filename({ ...key, endpoint: "https://example.test/v1" }));
 	});
