@@ -433,8 +433,8 @@ importers:
         specifier: ^6.0.0
         version: 6.1.3
       tailwindcss:
-        specifier: ^4.3.3
-        version: 4.3.3
+        specifier: ^4.3.5
+        version: 4.3.5
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0
@@ -685,7 +685,7 @@ importers:
         version: 3.6.0
       uniwind:
         specifier: 1.12.2
-        version: 1.12.2(@expo/metro-config@58.0.26(@typescript/typescript6@6.0.2)(expo@58.1.2))(metro-cache@0.88.1)(metro-transform-worker@0.88.1)(metro@0.88.1)(react-native@0.88.2(@babel/core@7.29.17)(@react-native/metro-config@0.88.2(@babel/core@7.29.17))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0)(tailwindcss@4.3.3)
+        version: 1.12.2(@expo/metro-config@58.0.26(@typescript/typescript6@6.0.2)(expo@58.1.2))(metro-cache@0.88.1)(metro-transform-worker@0.88.1)(metro@0.88.1)(react-native@0.88.2(@babel/core@7.29.17)(@react-native/metro-config@0.88.2(@babel/core@7.29.17))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0)(tailwindcss@4.3.5)
       zod:
         specifier: 4.6.7
         version: 4.6.7(patch_hash=999fccb4cc2b6e6ddabdac99fc3a20ef37f1781771e4d2aab54f8b5c600cb96d)
@@ -715,8 +715,8 @@ importers:
         specifier: ~58.0.16
         version: 58.0.16(@babel/core@7.29.17)(@react-native/jest-preset@0.86.3(@babel/core@7.29.17)(react@19.3.0))(@types/react@19.2.18)(expo@58.1.2)(jest@29.7.0(@types/node@26.2.0)(ts-node@10.9.2(@swc/core@1.15.47(@swc/helpers@0.5.23))(@types/node@26.2.0)(@typescript/typescript6@6.0.2)))(react-native@0.88.2(@babel/core@7.29.17)(@react-native/metro-config@0.88.2(@babel/core@7.29.17))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0)
       tailwindcss:
-        specifier: ^4.3.2
-        version: 4.3.3
+        specifier: ^4.3.5
+        version: 4.3.5
       test-renderer:
         specifier: 1.3.0
         version: 1.3.0(@types/react@19.2.18)(react@19.3.0)
@@ -1092,7 +1092,7 @@ importers:
         version: 23.2.0(@types/node@26.2.0)
       tailwindcss-animate:
         specifier: ^1.0.7
-        version: 1.0.7(tailwindcss@4.3.2)
+        version: 1.0.7(tailwindcss@4.3.5)
       thinking-orbs:
         specifier: 0.3.2
         version: 0.3.2(react@19.3.0)
@@ -1171,7 +1171,7 @@ importers:
         version: 8.5.26
       tailwindcss:
         specifier: ^4
-        version: 4.3.2
+        version: 4.3.5
       tsx:
         specifier: ^4.23.13
         version: 4.23.13
@@ -1386,8 +1386,8 @@ importers:
         specifier: ^6.0.0
         version: 6.1.3
       tailwindcss:
-        specifier: ^4.3.2
-        version: 4.3.2
+        specifier: ^4.3.5
+        version: 4.3.5
       tsx:
         specifier: ^4.23.13
         version: 4.23.13
@@ -15677,11 +15677,11 @@ packages:
     engines: {node: '>=14.0.0'}
     hasBin: true
 
-  tailwindcss@4.3.2:
-    resolution: {integrity: sha512-WtctNNSH8A9jlMIqxzuYumOHU5uGZyRv0Q5svQl+oEPy5w84YpBxdb7MdqyiSPQge5jTJ6zFQLq0PFygdccSBA==}
-
   tailwindcss@4.3.3:
     resolution: {integrity: sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ==}
+
+  tailwindcss@4.3.5:
+    resolution: {integrity: sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==}
 
   tapable@2.3.3:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
@@ -34708,9 +34708,9 @@ snapshots:
 
   tailwind-merge@3.6.0: {}
 
-  tailwindcss-animate@1.0.7(tailwindcss@4.3.2):
+  tailwindcss-animate@1.0.7(tailwindcss@4.3.5):
     dependencies:
-      tailwindcss: 4.3.2
+      tailwindcss: 4.3.5
 
   tailwindcss@3.4.17(ts-node@10.9.2(@swc/core@1.15.47(@swc/helpers@0.5.23))(@types/node@26.6.11)(typescript@6.0.3)):
     dependencies:
@@ -34739,9 +34739,9 @@ snapshots:
     transitivePeerDependencies:
       - ts-node
 
-  tailwindcss@4.3.2: {}
-
   tailwindcss@4.3.3: {}
+
+  tailwindcss@4.3.5: {}
 
   tapable@2.3.3: {}
 
@@ -35360,7 +35360,7 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  uniwind@1.12.2(@expo/metro-config@58.0.26(@typescript/typescript6@6.0.2)(expo@58.1.2))(metro-cache@0.88.1)(metro-transform-worker@0.88.1)(metro@0.88.1)(react-native@0.88.2(@babel/core@7.29.17)(@react-native/metro-config@0.88.2(@babel/core@7.29.17))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0)(tailwindcss@4.3.3):
+  uniwind@1.12.2(@expo/metro-config@58.0.26(@typescript/typescript6@6.0.2)(expo@58.1.2))(metro-cache@0.88.1)(metro-transform-worker@0.88.1)(metro@0.88.1)(react-native@0.88.2(@babel/core@7.29.17)(@react-native/metro-config@0.88.2(@babel/core@7.29.17))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0)(tailwindcss@4.3.5):
     dependencies:
       '@tailwindcss/node': 4.3.3
       '@tailwindcss/oxide': 4.3.3
@@ -35370,7 +35370,7 @@ snapshots:
       metro-cache: 0.88.1
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.17)(@react-native/metro-config@0.88.2(@babel/core@7.29.17))(@types/react@19.2.18)(react@19.3.0)
-      tailwindcss: 4.3.3
+      tailwindcss: 4.3.5
     optionalDependencies:
       '@expo/metro-config': 58.0.26(@typescript/typescript6@6.0.2)(expo@58.1.2)
       metro-transform-worker: 0.88.1
