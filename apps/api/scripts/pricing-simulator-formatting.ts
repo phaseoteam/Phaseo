@@ -19,10 +19,6 @@ export function formatUsdValue(value: number | string, dp = 9): string {
     return ensureNumber(value).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
 }
 
-export function formatEstimated(value: number | string): string {
-    return formatUsdValue(value, 9);
-}
-
 export function formatBilled(value: number | string, flagged: boolean): string {
     const suffix = flagged ? " (!!)" : "";
     return `${formatUsdValue(value, 9)}${suffix}`;
@@ -55,7 +51,7 @@ export function renderSummaryTable(runs: SimulationRun[]): string {
             run.combo.model,
             run.combo.endpoint,
             run.plan,
-            formatEstimated(run.estimation.totalUsdStr),
+            formatUsdValue(run.estimation.totalUsdStr),
             formatBilled(run.engineTotalUsdStr, flagged),
             formatDiff(run.diffUsd),
             formatUsageSnapshot(run.usage),
