@@ -3,6 +3,45 @@ import assert from "node:assert/strict";
 import type { OpenAPIV3 } from "openapi-types";
 import { buildIR } from "../src/builder.js";
 
+test("operation parameters replace the whole inherited definition only for that operation", () => {
+	const { ir, diagnostics } = buildIR({
+		openapi: "3.0.3",
+		info: { title: "Items", version: "1" },
+		components: { parameters: {
+			Shared: { name: "id", in: "query", required: true, description: "Shared", schema: { type: "string" } },
+			Alias: { $ref: "#/components/parameters/Shared" }
+		} },
+		paths: { "/items": {
+			parameters: [{ $ref: "#/components/parameters/Alias" }],
+			get: {
+				operationId: "getItems",
+				parameters: [{ name: "id", in: "query", schema: { type: "boolean" } }],
+				responses: {}
+			},
+			post: { operationId: "postItems", responses: {} }
+		} }
+	});
+	assert.deepEqual(diagnostics, []);
+	assert.deepEqual(ir.operations.map(op => op.params), [
+		[{ name: "id", in: "query", required: false, doc: undefined, schema: { kind: "primitive", type: "boolean" } }],
+		[{ name: "id", in: "query", required: true, doc: "Shared", schema: { kind: "primitive", type: "string" } }]
+	]);
+});
+
+test("missing and cyclic parameter references produce errors", () => {
+	const { diagnostics } = buildIR({
+		openapi: "3.0.3",
+		info: { title: "Items", version: "1" },
+		components: { parameters: { Loop: { $ref: "#/components/parameters/Loop" } } },
+		paths: { "/items": { get: {
+			parameters: [{ $ref: "#/components/parameters/Missing" }, { $ref: "#/components/parameters/Loop" }],
+			responses: {}
+		} } }
+	});
+	assert.equal(diagnostics.length, 2);
+	assert.ok(diagnostics.every(d => d.level === "error" && d.code === "parameter.ref.unresolved"));
+});
+
 test("classifies JSONL downloads as text rather than a single JSON value", () => {
 	const { ir } = buildIR({
 		openapi: "3.0.3",
