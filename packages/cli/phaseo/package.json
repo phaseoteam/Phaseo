@@ -27,6 +27,7 @@
 		"prepublishOnly": "pnpm run build"
 	},
 	"dependencies": {
+		"@fontsource-variable/montserrat": "5.3.0",
 		"jsonc-parser": "^3.3.1",
 		"yaml": "^2.9.0"
 	},
