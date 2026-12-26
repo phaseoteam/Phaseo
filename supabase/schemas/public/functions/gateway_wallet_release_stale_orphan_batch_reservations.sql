@@ -35,6 +35,20 @@ begin
                 or operation.meta ->> 'reservation_id' = reservation.reservation_id
               )
           ))
+        -- The reconciler owns every recorded 3D job, including pending settlement.
+        or (starts_with(reservation.reservation_id, '3d_hold:')
+          and reservation.created_at < now() - make_interval(secs => greatest(86400, p_older_than_seconds))
+          and not exists (
+            select 1
+            from public.gateway_async_operations operation
+            where operation.workspace_id = reservation.workspace_id
+              and operation.kind = '3d'
+              and (
+                operation.request_id = reservation.hold_ref_id
+                or operation.meta ->> 'reservationId' = reservation.reservation_id
+                or operation.meta ->> 'reservation_id' = reservation.reservation_id
+              )
+          ))
         or (reservation.reservation_id like 'video_hold:%'
           and reservation.created_at < now() - make_interval(secs => greatest(86400, p_older_than_seconds))
           and not exists (
@@ -80,6 +94,7 @@ begin
       update public.gateway_wallet_reservations
       set status = 'released',
           release_ref_id = case
+            when starts_with(v_reservation.reservation_id, '3d_hold:') then 'stale_orphan_3d_reaper'
             when v_reservation.reservation_id like 'video_hold:%' then 'stale_orphan_video_reaper'
             when v_reservation.reservation_id like 'response_hold:%' then 'stale_orphan_response_reaper'
             else 'stale_orphan_batch_reaper' end,
