@@ -156,6 +156,7 @@ export default function AccountMFAClient({
 			</section>
 
 			<MFAEnrollmentFlow
+				hasPassword={hasPassword}
 				open={mfaDialogOpen}
 				onOpenChange={handleMFADialogClose}
 				onSuccess={handleMFASuccess}
