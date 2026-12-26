@@ -1,12 +1,11 @@
+import { differenceInLocalDays } from "@phaseo/app-kit/format";
 import { formatMonth } from "@/lib/format";
 import type { Chat, ChatMessage } from "./types";
 
 /** Chat list sections, like web and desktop chat: pinned, then by last activity. */
 export function chatGroup(chat: Chat, now = new Date()): string {
   if (chat.pinned) return "Pinned";
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  const days = Math.floor((today.getTime() - new Date(chat.updatedAt).setHours(0, 0, 0, 0)) / 86_400_000);
+  const days = differenceInLocalDays(now, new Date(chat.updatedAt));
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
   if (days < 7) return "Previous 7 days";

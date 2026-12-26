@@ -9,6 +9,7 @@ import { formatUsd, formatUsdCost, formatUsdExact, formatUsdFixed, formatUsdHead
 import { formatLatency, formatTokenCount, formatTokenCountShort, formatTps } from "../src/format/units.ts";
 import { formatUsageDeltaPercent, formatUsageNumber, formatUsagePercent, formatUsageUsd, formatUsageUsdAxis, usageDeltaPercent } from "../src/format/usage.ts";
 import {
+	differenceInLocalDays,
 	formatAgoShort,
 	formatCalendarDate,
 	formatDate,
@@ -19,6 +20,24 @@ import {
 	formatTime,
 	formatTimestamp,
 } from "../src/format/time.ts";
+
+test("local calendar days span both 23-hour and 25-hour days", (t) => {
+	const original = process.env.TZ;
+	t.after(() => {
+		if (original === undefined) delete process.env.TZ;
+		else process.env.TZ = original;
+	});
+	process.env.TZ = "America/New_York";
+	for (const [month, day, hours] of [[2, 8, 23], [10, 1, 25]]) {
+		const start = new Date(2026, month, day);
+		const late = new Date(2026, month, day, 23, 55);
+		const next = new Date(2026, month, day + 1);
+		assert.equal((next - start) / 3_600_000, hours);
+		assert.equal(differenceInLocalDays(late, start), 0);
+		assert.equal(differenceInLocalDays(next, late), 1);
+		assert.equal(differenceInLocalDays(start, next), -1);
+	}
+});
 
 test("formatUsd: the website's budgets style, $ whatever the language", () => {
 	const cases = [

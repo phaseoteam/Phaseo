@@ -9,6 +9,7 @@ export { formatUsageDeltaPercent, formatUsageNumber, formatUsagePercent, formatU
 export { formatUsd, formatUsdCost, formatUsdExact, formatUsdFixed, formatUsdHeadlinePrice, formatUsdPrice, MONEY_LOCALE } from "./money";
 export {
 	DATE_LOCALE,
+	differenceInLocalDays,
 	formatAgoShort,
 	formatCalendarDate,
 	formatDate,
