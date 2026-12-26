@@ -1,12 +1,19 @@
 // The website's usage dashboard formats (moved from components/(gateway)/usage/observability/ObservabilityHub.tsx and
 // apps/web/src/features/settings/usage/ObservabilityClient.tsx), so the mobile app's usage screen reads the same.
 
+// Create each formatter only when a dashboard first needs that precision.
+let standardCount: Intl.NumberFormat | undefined;
+let compactCount: Intl.NumberFormat | undefined;
+const usdByPrecision: Partial<Record<0 | 2 | 5, Intl.NumberFormat>> = {};
+
 /** Requests and tokens on the usage dashboard: "12,345", then compact from 100,000 ("1.2M"). */
 export function formatUsageNumber(value: number): string {
-	return new Intl.NumberFormat("en", {
-		notation: value >= 100000 ? "compact" : "standard",
-		maximumFractionDigits: value >= 100000 ? 1 : 0,
-	}).format(value);
+	if (value >= 100_000) {
+		compactCount ??= new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+		return compactCount.format(value);
+	}
+	standardCount ??= new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
+	return standardCount.format(value);
 }
 
 /** Spend on the usage dashboard: "$0.00412", "$12.50", "$1,234" (no cents from $100). */
@@ -14,11 +21,12 @@ export function formatUsageUsd(value: number): string {
 	const absoluteValue = Math.abs(value);
 	const maximumFractionDigits =
 		absoluteValue > 0 && absoluteValue < 0.01 ? 5 : absoluteValue >= 100 ? 0 : 2;
-	return new Intl.NumberFormat("en", {
+	const formatter = usdByPrecision[maximumFractionDigits] ??= new Intl.NumberFormat("en", {
 		style: "currency",
 		currency: "USD",
 		maximumFractionDigits,
-	}).format(value);
+	});
+	return formatter.format(value);
 }
 
 /** A share or success rate, from a fraction: "12.3%". */
