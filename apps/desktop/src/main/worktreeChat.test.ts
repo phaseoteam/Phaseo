@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { ProjectScript } from "../shared/projectSettings";
 import type { WorktreeSetup } from "../shared/worktreeChat";
 import { runWorktreeSetup, type WorktreeSetupHost } from "./worktreeChat";
@@ -58,9 +58,16 @@ describe("worktree chat setup", () => {
 		git(["init", "-b", "main"]); git(["config", "user.name", "Fixture"]); git(["config", "user.email", "fixture@example.invalid"]); git(["config", "commit.gpgsign", "false"]);
 		writeFileSync(path.join(root, "file.txt"), "Committed\n"); git(["add", "file.txt"]); git(["commit", "-m", "Fixture"]);
 		const runs: string[] = [];
-		const runtime = new WorkspaceRuntime(path.join(directory, "workspace"), () => ({ run: async () => { runs.push("turn"); }, cancel: async () => {} }));
+		let startTurn!: () => void;
+		const turnStarted = new Promise<void>(resolve => { startTurn = resolve; });
+		const runtime = new WorkspaceRuntime(path.join(directory, "workspace"), () => ({ run: async () => { runs.push("turn"); startTurn(); }, cancel: async () => {} }));
+		let startSetup!: () => void;
+		const setupStarted = new Promise<void>(resolve => { startSetup = resolve; });
 		let finishSetup!: (code: number) => void;
-		runtime.runSetupScript = () => ({ terminalId: "terminal", exited: new Promise(resolve => { finishSetup = resolve; }) });
+		runtime.runSetupScript = () => {
+			startSetup();
+			return { terminalId: "terminal", exited: new Promise(resolve => { finishSetup = resolve; }) };
+		};
 		let checkout: string | undefined;
 		try {
 			const source = runtime.store.addProject(root); source.settings = { scripts: [script("install")] }; runtime.store.saveProject(source);
@@ -68,13 +75,15 @@ describe("worktree chat setup", () => {
 			const project = () => runtime.store.getProjects().find(value => value.id === runtime.store.getTask(taskId).projectId)!;
 			checkout = project().directory;
 			await runtime.command({ type: "send", id: taskId, text: "Add dark mode" });
-			await vi.waitFor(() => expect(runtime.store.getTask(taskId).worktreeSetup?.stages[2].status).toBe("running"));
+			await setupStarted;
+			expect(runtime.store.getTask(taskId).worktreeSetup?.stages[2].status).toBe("running");
 			expect(runs).toEqual([]);
 			expect(project().worktree?.branch).toBe("phaseo/add-dark-mode");
 			expect(git(["branch", "--show-current"], checkout)).toBe("phaseo/add-dark-mode");
 			expect(project().name).toBe("repository · phaseo/add-dark-mode");
 			finishSetup(0);
-			await vi.waitFor(() => expect(runs).toEqual(["turn"]));
+			await turnStarted;
+			expect(runs).toEqual(["turn"]);
 			expect(runtime.store.getTask(taskId).worktreeSetup?.finishedAt).toBeTruthy();
 		} finally {
 			await runtime.close();
