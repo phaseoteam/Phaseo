@@ -114,7 +114,7 @@
 		"nanoid": "^6.0.1",
 		"nuqs": "^2.10.2",
 		"obscenity": "^0.4.6",
-		"octokit": "^5.0.5",
+		"octokit": "^5.0.7",
 		"postgres": "^3.4.9",
 		"posthog-js": "^1.372.10",
 		"posthog-node": "^5.28.0",
