@@ -43,9 +43,13 @@ try {
     set timezone to 'America/Los_Angeles';
   `);
   const sql = name => readFile(new URL("../" + name, import.meta.url), "utf8");
+  // CREATE OR REPLACE preserves the existing service-only grants.
+  await db.exec(await sql("migrations/20261224154756_posthog_growth_weekly.sql"));
   const migration = await sql("migrations/20261226190000_stripe_test_reporting.sql");
   for (const fn of ["posthog_growth_weekly", "stripe_apply_payment_intent_credit"]) {
-    assert(migration.includes(await sql("schemas/public/functions/" + fn + ".sql")));
+    const definition = await sql("schemas/public/functions/" + fn + ".sql");
+    const body = definition.split("$function$")[1].trim();
+    assert(migration.includes(body), fn + " body differs from the desired definition");
   }
   await db.exec(migration);
   await db.query("insert into wallets values ($1,0,null,null)", [customer]);
