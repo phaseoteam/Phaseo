@@ -4,11 +4,11 @@ class ReplayChannel<T> {
 	private readonly history: T[] = [];
 	private readonly waiters = new Set<() => void>();
 	private done = false;
-	private failure: unknown;
+	private failure?: { reason: unknown };
 
 	push(value: T) { this.history.push(value); this.wake(); }
 	close() { this.done = true; this.wake(); }
-	fail(error: unknown) { this.failure = error; this.done = true; this.wake(); }
+	fail(reason: unknown) { this.failure = { reason }; this.done = true; this.wake(); }
 	private wake() { for (const waiter of this.waiters) waiter(); this.waiters.clear(); }
 
 	async *iterate(filter: (value: T) => boolean = () => true): AsyncGenerator<T> {
@@ -19,7 +19,7 @@ class ReplayChannel<T> {
 				if (filter(value)) yield value;
 			}
 			if (this.done) {
-				if (this.failure) throw this.failure;
+				if (this.failure) throw this.failure.reason;
 				return;
 			}
 			await new Promise<void>((resolve) => this.waiters.add(resolve));

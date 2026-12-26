@@ -9,7 +9,7 @@ afterEach(() => { process.off("unhandledRejection", unhandled); unhandled.mockRe
 // Node reports an unhandled rejection once the microtask queue drains, so give it a few macrotasks.
 async function settle() { for (let index = 0; index < 5; index++) await new Promise((resolve) => setTimeout(resolve, 0)); }
 
-function failingStreamClient(error: Error) {
+function failingStreamClient(error: unknown) {
 	return {
 		generate: vi.fn(async () => { throw error; }),
 		async *stream() {
@@ -20,6 +20,15 @@ function failingStreamClient(error: Error) {
 }
 
 describe("failed agent streams", () => {
+	it.each([0, false, "", null, undefined])("propagate %j after partial output and on replay", async (reason) => {
+		const stream = createAgent({ id: "falsy" }).stream({ input: "Hi", client: failingStreamClient(reason) });
+		const live = stream.getTextStream()[Symbol.asyncIterator]();
+		await expect(live.next()).resolves.toEqual({ value: "Partial", done: false });
+		await expect(stream.getResult()).rejects.toBe(reason);
+		await expect(live.next()).rejects.toBe(reason);
+		await expect(stream.getToolStream()[Symbol.asyncIterator]().next()).rejects.toBe(reason);
+	});
+
 	it("fail the text stream and leave no unhandled rejection when only the text is read", async () => {
 		const failure = new Error("upstream failed");
 		const stream = createAgent({ id: "text-only" }).stream({ input: "Hi", client: failingStreamClient(failure) });
