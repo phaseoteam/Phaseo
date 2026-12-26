@@ -43,7 +43,7 @@ Each of these has already caused damage here.
 3. **Summing rows in application code.** PostgREST returns at most 1,000 rows by default, so totals computed in TypeScript are silently wrong once data grows. Aggregate in SQL or an RPC.
 4. **Killing processes by name.** The development machine runs several agents and servers at once. Never `taskkill /IM`, `pkill -f`, or kill a PID you found by matching a name or path. Stop only the PIDs you started.
 5. **Leaving processes running.** Stop every long-running process you start before you finish: dev servers (`pnpm dev`, `wrangler dev`, `vite dev`), watch-mode test runners, and their child `workerd`/`esbuild` processes. Leftover servers pile up and exhaust memory on the shared machine. Prefer one-shot commands such as `vitest run`.
-6. **Trusting a stale checkout.** A local checkout or worktree can be hundreds of commits behind. Before saying what `main` does, `git fetch` and read `origin/main`.
+6. **Trusting a stale checkout.** Before saying what `main` does, run `node scripts/refresh-main.mjs` and read the commit it prints. It checks the live remote and fetches when needed. If it fails, verify with `git fetch origin main` before reading `origin/main`.
 7. **Mass edits.** Avoid bulk repo-wide search/replace or scripted mass edits; use targeted, file-scoped changes only. Generated files are the exception: regenerate them with their script, never hand-edit them.
 8. **Mismatched names across a boundary.** A database function took `p_team_id` while its callers passed `p_workspace_id`, and deprecation alerts silently never sent. When you rename or add a parameter, check every caller, and use `workspace` naming for new code.
 
