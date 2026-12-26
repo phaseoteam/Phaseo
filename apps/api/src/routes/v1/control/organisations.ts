@@ -54,19 +54,20 @@ async function handleOrganisations(req: Request) {
     try {
         const supabase = getSupabaseAdmin();
 
-        // Get total count
-        const { count, error: countError } = await supabase
-            .from("v2_labs")
-            .select("*", { count: "exact", head: true });
-
-        if (countError) {
-            throw new Error(countError.message || "Failed to count organisations");
+        // PostgREST can return 416 instead of an empty page when a counted offset exceeds the total.
+        const separateCount = offset > 0
+            ? await supabase.from("v2_labs").select("*", { count: "exact", head: true })
+            : null;
+        if (separateCount?.error) {
+            throw new Error(separateCount.error.message || "Failed to count organisations");
         }
 
-        // Get paginated data
-        const { data: organisations, error: dataError } = await supabase
+        const { data: organisations, count, error: dataError } = await supabase
             .from("v2_labs")
-            .select("organisation_id:lab_slug, name, country_code, subdivision_code, description, metadata")
+            .select(
+                "organisation_id:lab_slug, name, country_code, subdivision_code, description, metadata",
+                offset === 0 ? { count: "exact" } : undefined,
+            )
             .order("name", { ascending: true })
             .range(offset, offset + limit - 1);
 
@@ -93,7 +94,7 @@ async function handleOrganisations(req: Request) {
                 ok: true,
                 limit,
                 offset,
-                total: count ?? 0,
+                total: separateCount?.count ?? count ?? 0,
                 organisations: mapped,
             },
             200,

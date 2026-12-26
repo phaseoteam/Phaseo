@@ -54,19 +54,20 @@ async function handleProviders(req: Request) {
     try {
         const supabase = getSupabaseAdmin();
 
-        // Get total count
-        const { count, error: countError } = await supabase
-            .from("v2_providers")
-            .select("*", { count: "exact", head: true });
-
-        if (countError) {
-            throw new Error(countError.message || "Failed to count providers");
+        // PostgREST can return 416 instead of an empty page when a counted offset exceeds the total.
+        const separateCount = offset > 0
+            ? await supabase.from("v2_providers").select("*", { count: "exact", head: true })
+            : null;
+        if (separateCount?.error) {
+            throw new Error(separateCount.error.message || "Failed to count providers");
         }
 
-        // Get paginated data
-        const { data: providers, error: dataError } = await supabase
+        const { data: providers, count, error: dataError } = await supabase
             .from("v2_providers")
-            .select("api_provider_id:provider_slug, api_provider_name:name, metadata, country_code, subdivision_code")
+            .select(
+                "api_provider_id:provider_slug, api_provider_name:name, metadata, country_code, subdivision_code",
+                offset === 0 ? { count: "exact" } : undefined,
+            )
             .order("name", { ascending: true })
             .range(offset, offset + limit - 1);
 
@@ -93,7 +94,7 @@ async function handleProviders(req: Request) {
                 ok: true,
                 limit,
                 offset,
-                total: count ?? 0,
+                total: separateCount?.count ?? count ?? 0,
                 providers: mapped,
             },
             200,
