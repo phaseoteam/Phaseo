@@ -15,6 +15,10 @@ async function fixture(current) {
   }
   // The fixture predates the usage overview's 15-minute rollups; workspaces have no identity table here.
   if (current) {
+    const migration = await read('../migrations/20261226173004_analytics_outbox_claim_order.sql');
+    const claimIndex = migration.slice(migration.indexOf('CREATE INDEX')).replace('CONCURRENTLY ', '').trim();
+    assert.ok((await read('../schemas/public/tables/v2_analytics_outbox.sql')).includes(claimIndex));
+    await db.exec(claimIndex);
     for (const table of ['v2_private_usage_15m', 'v2_private_usage_labels_15m']) {
       await db.exec((await read(`../schemas/public/tables/${table}.sql`)).replace(new RegExp(`,\\r?\\n  CONSTRAINT "${table}_workspace_id_fkey"[^\\r\\n]*`), ''));
     }

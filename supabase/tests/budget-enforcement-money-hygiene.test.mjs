@@ -1032,6 +1032,27 @@ try {
     assert.equal(third.reason, 'daily_request_limit_reached', JSON.stringify(third));
   });
 
+  await check('3D cleanup respects workspace, age and pending settlements across sweeps', async () => {
+    const balance = async () => Number((await one('select reserved_nanos from public.wallets where workspace_id = $1', [WS_REAP])).reserved_nanos);
+    const before = await balance();
+    await db.exec(`
+      insert into public.gateway_wallet_reservations (reservation_id, workspace_id, amount_nanos, status, hold_ref_id, created_at) values
+        ('3d_hold:missing', '${WS_REAP}', 10, 'held', 'missing', now() - interval '7 days'),
+        ('3d_hold:young', '${WS_REAP}', 10, 'reserved', 'young', now() - interval '12 hours'),
+        ('3d_hold:active', '${WS_REAP}', 10, 'held', 'active', now() - interval '7 days'),
+        ('3d_hold:pending', '${WS_REAP}', 10, 'reserved', 'pending', now() - interval '7 days');
+      insert into public.gateway_async_operations (workspace_id, kind, status, request_id, meta) values
+        ('${WS_RESP}', '3d', 'queued', 'missing', '{"reservationId":"3d_hold:missing"}'),
+        ('${WS_REAP}', '3d', 'in_progress', 'active', '{}'),
+        ('${WS_REAP}', '3d', 'completed', null, '{"reservationId":"3d_hold:pending"}');
+    `);
+    const sweep = () => asService(() => one('select public.gateway_wallet_release_stale_orphan_batch_reservations() as n'));
+    assert.equal((await sweep()).n, 1);
+    assert.equal((await sweep()).n, 0);
+    assert.equal(await balance(), before - 10);
+    assert.equal((await one("select release_ref_id from public.gateway_wallet_reservations where reservation_id = '3d_hold:missing'")).release_ref_id, 'stale_orphan_3d_reaper');
+  });
+
   await check('the reaper releases stale response holds with nothing left to bill', async () => {
     await db.exec(`
       update public.wallets set reserved_nanos = reserved_nanos + ${30 * DOLLAR} where workspace_id = '${WS_RESP}';
