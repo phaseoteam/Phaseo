@@ -1,0 +1,6 @@
+{
+	"system": "Give only a single-line command for the project's Windows terminal. Use no markdown or explanation.",
+	"agents": "Use PowerShell and full cmdlet names.\n- In a fresh worktree, check package dependencies before running tests. See [worktree setup](docs/operations/development.md#set-up-a-fresh-worktree).\n- When the shell is `powershell.exe`, target Windows PowerShell 5.1. Use `-LiteralPath` for bracketed paths and `rg -F` for literal searches.\n- If a patch fails to match, read the current target lines before retrying. Preserve concurrent edits.",
+	"claude": "",
+	"skill": ""
+}
