@@ -19,7 +19,7 @@ function itemText(value: unknown): string {
 	if (!isRecord(value)) return "";
 	return stringValue(value.text)
 		?? stringValue(value.content)
-		?? itemText(value.summary)
+		?? stringValue(itemText(value.summary))
 		?? itemText(value.parts);
 }
 
