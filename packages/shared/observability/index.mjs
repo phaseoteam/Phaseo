@@ -98,12 +98,21 @@ export function logPayload(config, events, now = Date.now()) {
   return { resourceLogs: [{ resource: { attributes }, scopeLogs: [{ scope: { name: 'phaseo.platform', version: '1.0.0' }, logRecords }] }] };
 }
 
+const MAX_PAYLOAD_BYTES = 128 * 1024;
+
+function exceedsPayloadLimit(body) {
+  // UTF-8 uses one to three bytes per UTF-16 code unit (four per surrogate pair).
+  if (!body || body.length * 3 <= MAX_PAYLOAD_BYTES) return false;
+  if (body.length > MAX_PAYLOAD_BYTES) return true;
+  return new TextEncoder().encode(body).byteLength > MAX_PAYLOAD_BYTES;
+}
+
 export async function sendOtlp(config, signal, payload, fetcher = fetch) {
   const endpoint = telemetryEndpoint(config, signal);
   if (!endpoint) return { state: 'disabled' };
   try {
     const body = JSON.stringify(payload);
-    if (new TextEncoder().encode(body).byteLength > 128 * 1024) return { state: 'failed', reason: 'payload_limit' };
+    if (exceedsPayloadLimit(body)) return { state: 'failed', reason: 'payload_limit' };
     const response = await fetcher(endpoint, {
       method: 'POST', headers: { Authorization: config.authorization, 'Content-Type': 'application/json' },
       // Workers supports manual redirects; never forward ingest credentials.
