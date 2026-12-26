@@ -1502,6 +1502,12 @@ describe("AgentTurnWorkflow", () => {
 	});
 });
 
+function callTool(request: AgentTurnRequest, id: string, input: unknown) {
+	const tool = request.tools.find((entry) => entry.id === id);
+	if (!tool || typeof tool.execute !== "function") throw new Error(`no ${id} tool`);
+	return tool.execute(input, { runId: "run", agentId: "agent", stepIndex: 0, context: undefined, toolCall: { id: "call", name: id, input }, emitProgress: () => undefined, setContext: () => undefined } as never);
+}
+
 describe("Files in the thread", () => {
 	const ALL_SCOPES = [...ORIGINAL_BOT_SCOPES, "files:read", "files:write"];
 	/** A PNG's signature and IHDR start: enough for the type checks. */
@@ -1525,12 +1531,6 @@ describe("Files in the thread", () => {
 			if (!this.image) throw new AgentGatewayError({ status: 402, statusText: "Payment Required", body: { error: "insufficient_credits" }, message: "No credits" });
 			return this.image;
 		}
-	}
-
-	function callTool(request: AgentTurnRequest, id: string, input: unknown) {
-		const tool = request.tools.find((entry) => entry.id === id);
-		if (!tool || typeof tool.execute !== "function") throw new Error(`no ${id} tool`);
-		return tool.execute(input, { runId: "run", agentId: "agent", stepIndex: 0, context: undefined, toolCall: { id: "call", name: id, input }, emitProgress: () => undefined, setContext: () => undefined } as never);
 	}
 
 	it("offers charts and images only once Slack granted files:write, and otherwise says what an admin can do", async () => {
@@ -1880,12 +1880,6 @@ describe("Slack search", () => {
 		world.db.tables.v2_providers = [];
 		catalogueRoute(ZDR_MODEL, "zdr-cloud");
 	});
-
-	function callTool(request: AgentTurnRequest, id: string, input: unknown) {
-		const tool = request.tools.find((entry) => entry.id === id);
-		if (!tool || typeof tool.execute !== "function") throw new Error(`no ${id} tool`);
-		return tool.execute(input, { runId: "run", agentId: "agent", stepIndex: 0, context: undefined, toolCall: { id: "call", name: id, input }, emitProgress: () => undefined, setContext: () => undefined } as never);
-	}
 
 	/** Every value the thread's coordinator holds, as text. */
 	function stored(turn: TurnRef): string {

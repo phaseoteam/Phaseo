@@ -138,10 +138,6 @@ export class SlackReplyStream {
 		}
 	}
 
-	/** Ends this attempt's live writing. What is left (a retry, or a failed write) is the reply step's. */
-	async close(): Promise<void> {
-		await this.flush();
-	}
 }
 
 /** A model in the footer: its display name, and its Phaseo model page when it is a catalogue model. */

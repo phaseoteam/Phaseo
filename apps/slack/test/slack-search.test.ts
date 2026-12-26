@@ -188,7 +188,6 @@ describe("Slack search: models that keep no data", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 		await expect(zeroRetentionModels(failing(db, "v2_effective_route_capabilities"), all, NOW, WORKSPACE)).resolves.toEqual(new Set(["acme/withdrawn", "acme/catalogue-expired", "acme/inherits"]));
 		expect(warn).toHaveBeenCalledWith("[slack-agent] route data policies not read");
-		warn.mockRestore();
 	});
 
 	it("count a route that takes only the workspace's own provider key when the workspace has one", async () => {
@@ -214,7 +213,6 @@ describe("Slack search: models that keep no data", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 		await expect(zeroRetentionModels(failing(db, "byok_keys"), all, NOW, WORKSPACE)).resolves.toEqual(new Set(["acme/managed"]));
 		expect(warn).toHaveBeenCalledWith("[slack-agent] provider keys not read");
-		warn.mockRestore();
 	});
 
 	it("always include Auto, whose router picks only models that keep no data, and no other model when the routes or providers can't be read", async () => {
@@ -225,7 +223,6 @@ describe("Slack search: models that keep no data", () => {
 		await expect(zeroRetentionModels(failing(catalogue([{ model: "openai/gpt-zdr", provider: "zdr-cloud" }]), "v2_providers"), ["openai/gpt-zdr", "phaseo/auto"], NOW, WORKSPACE)).resolves.toEqual(new Set(["phaseo/auto"]));
 		db.select = async () => { throw new DbError(503, null); };
 		await expect(zeroRetentionModels(db, ["openai/gpt-zdr"], NOW, WORKSPACE)).resolves.toEqual(new Set());
-		vi.restoreAllMocks();
 	});
 
 	it("are explained to the model when its own can't search, with the models that could", () => {
