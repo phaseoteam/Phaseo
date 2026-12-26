@@ -10,6 +10,11 @@
 		"packages/*/*"
 	],
 	"scripts": {
+		"eval:mine": "node scripts/agent-evals/mine.mts",
+		"eval:test": "node --test scripts/agent-evals/test.mts",
+		"eval:baseline": "node scripts/agent-evals/run.mts baseline",
+		"eval:run": "node scripts/agent-evals/run.mts candidate",
+		"eval:compare": "node scripts/agent-evals/compare.mts",
 		"db:schema:export": "npx --yes supabase@2.119.0 db schema declarative generate --linked",
 		"db:schema:sync": "node scripts/declarative-schema.mjs sync",
 		"db:schema:check": "node scripts/declarative-schema.mjs check",

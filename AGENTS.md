@@ -28,6 +28,9 @@ I care more about knowing why a change was made and what it actually achieved th
 - Shared tooling lives in `scripts/`, release metadata in `.changeset/`; the production database owns catalog data; there is no committed catalog JSON.
 
 ## Build, Test, and Development Commands
+- In a fresh worktree, check package dependencies before running tests. See [worktree setup](docs/operations/development.md#set-up-a-fresh-worktree).
+- When the shell is `powershell.exe`, target Windows PowerShell 5.1. Use `-LiteralPath` for bracketed paths and `rg -F` for literal searches.
+- If a patch fails to match, read the current target lines before retrying. Preserve concurrent edits.
 - Install: `pnpm install` (Node ^22.19.0 or >=24).
 - Dev servers: `pnpm dev` to run everything, or scope with `pnpm --filter @phaseo/web dev`, `pnpm --filter @phaseo/gateway-api dev`, `pnpm --filter @phaseo/docs dev`.
 - Quality gates: `pnpm lint`, `pnpm typecheck`, `pnpm build`. Run the scoped equivalents for the packages you changed, not the whole monorepo (see Verifying).
