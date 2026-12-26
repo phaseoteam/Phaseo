@@ -27,6 +27,7 @@ const authErrorCodeKeys: Record<AuthErrorCode, AuthErrorMessageKey> = {
 	"sso-managed": "ssoManaged",
 	cancelled: "cancelled",
 	"workspace-setup": "workspaceSetup",
+	"email-not-allowed": "emailNotAllowed",
 };
 
 function resolveMessageKey(message: string | null | undefined): AuthErrorMessageKey {

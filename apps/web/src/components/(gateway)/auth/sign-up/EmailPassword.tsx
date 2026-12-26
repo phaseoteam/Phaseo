@@ -50,6 +50,7 @@ export default function EmailPassword({
 }: EmailPasswordProps) {
 	const shared = useTranslations("Auth.shared");
 	const t = useTranslations("Auth.signUp");
+	const authErrors = useTranslations("Auth.error");
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
 	const [showPassword, setShowPassword] = useState(false);
@@ -155,6 +156,10 @@ export default function EmailPassword({
 			<form
 				action={async (formData) => {
 					const result = await handleEmailSignup({ data: formData });
+					if (result?.error === "email-not-allowed") {
+						setFormError(authErrors("emailNotAllowed"));
+						return;
+					}
 					if (result?.step === "verify-email") {
 						openAuthDialog({
 							step: "verify-email",
