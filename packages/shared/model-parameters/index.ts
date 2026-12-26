@@ -536,12 +536,17 @@ export function parameterOptions(spec: ParameterSpec | undefined): ParameterOpti
 			.filter((value) => withinBounds(spec, value))
 			.map((value) => byValue.get(`${typeof value}:${String(value)}`) ?? { value });
 	}
-	if (spec.min === undefined || spec.max === undefined || spec.max < spec.min) return [];
+	const { min, max } = spec;
+	if (min === undefined || max === undefined || !Number.isFinite(min) || !Number.isFinite(max) || max < min) return [];
 	const step = spec.step ?? spec.multiple_of ?? 1;
-	if ((spec.max - spec.min) / step + 1 > MAX_RANGE_OPTIONS) return [];
+	if (!Number.isFinite(step) || step <= 0 || (max - min) / step + 1 > MAX_RANGE_OPTIONS) return [];
 	const options: ParameterOption[] = [];
-	for (let value = spec.min; value <= spec.max + 1e-9; value += step) {
-		options.push({ value: Math.round(value * 1000) / 1000 });
+	for (let value = min; value <= max + 1e-9; value += step) {
+		// Floating-point addition can stall, and the endpoint tolerance can admit extra steps.
+		if (options.length >= MAX_RANGE_OPTIONS) return [];
+		options.push({ value: Number.isInteger(value) ? value : Math.round(value * 1000) / 1000 });
+		if (value === max) break;
+		if (value + step === value) return [];
 	}
 	return options;
 }

@@ -213,6 +213,28 @@ describe("resolveParameterSpec and parameterOptions", () => {
 		expect(parameterOptions(normalizeParameterSpec({ support_level: "unsupported", values: ["a"] }))).toEqual([]);
 	});
 
+	it("rejects malformed range increments without discarding explicit choices", () => {
+		const rule = { if: { size: "4k" }, step: -1 };
+		const duration = normalizeParameterSpec({ min: 1, max: 2, when: [rule] });
+		expect(parameterOptions(resolveParameterSpec(duration, { size: "4k" }))).toEqual([]);
+		expect(parameterOptions(normalizeParameterSpec({ min: 1, max: 2, multiple_of: -1 }))).toEqual([]);
+		expect(parameterOptions({ supported: true, min: 1, max: 1, step: 0 })).toEqual([]);
+		expect(parameterOptions({ supported: true, min: 1, max: 2, step: Infinity })).toEqual([]);
+		expect(parameterOptions({ supported: true, min: -Infinity, max: -Infinity })).toEqual([]);
+		expect(parameterOptions({ supported: true, values: ["auto"], step: -1 })).toEqual([{ value: "auto" }]);
+	});
+
+	it("does not offer a partial range when adding the step stops advancing", () => {
+		expect(parameterOptions({ supported: true, min: 2 ** 53 - 1, max: 2 ** 53 + 2, step: 1 })).toEqual([]);
+		expect(parameterOptions({ supported: true, min: 0, max: 1.5e-15, step: 1e-15 })).toEqual([]);
+	});
+
+	it("keeps fractional, negative and large finite range values", () => {
+		expect(parameterOptions({ supported: true, min: -0.1, max: 0.2, multiple_of: 0.1 }).map(option => option.value))
+			.toEqual([-0.1, 0, 0.1, 0.2]);
+		expect(parameterOptions({ supported: true, min: 1e308, max: 1e308 })).toEqual([{ value: 1e308 }]);
+	});
+
 	it("is a no-op on rules that name no selected parameter", () => {
 		expect(resolveParameterSpec(specs.duration!, {}, specs)).toEqual(specs.duration);
 		expect(parameterOptions(resolveParameterSpec(specs.duration!, {}, specs))).toHaveLength(3);

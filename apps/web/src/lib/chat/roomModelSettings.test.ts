@@ -558,6 +558,16 @@ describe("Video options stored in the catalogue", () => {
 		expect(getVideoDurationOptions("google/veo-3.1", "4k", params)).toEqual([8]);
 	});
 
+	test("keeps the base durations when a size rule has an invalid step", () => {
+		const params = {
+			"video.generate": {
+				size: { enum: ["720p", "4k"] },
+				duration: { min: 4, max: 8, step: 2, when: [{ if: { size: "4k" }, step: -1 }] },
+			},
+		};
+		expect(getVideoDurationOptions("google/veo-3.1", "4k", params)).toEqual([4, 6, 8]);
+	});
+
 	test("offers a size listed in two cases once, and keeps the stored default", () => {
 		// As stored for alibaba-cloud:qwen/wan3.0-video.
 		const params = {
