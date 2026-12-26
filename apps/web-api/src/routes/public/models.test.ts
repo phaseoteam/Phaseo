@@ -2235,23 +2235,31 @@ describe("public model routes", () => {
 		]);
 	});
 
-	it("resolves aliases to a validated public model notice", async () => {
+	it.each(["visible", "hidden", "disabled"])("prefers the alias target when its model is %s for notices", async (visibility) => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-			const url = String(input);
-			if (url.includes("v2_model_aliases")) {
-				return new Response(JSON.stringify([{
-					model_slug: "openai/gpt-test",
-				}]), { status: 200 });
+			const { pathname, searchParams } = new URL(String(input));
+			const target = "openai/gpt-test";
+			if (pathname.endsWith("/v2_model_aliases")) {
+				return Response.json([{ model_slug: target }]);
 			}
-			if (url.includes("v2_model_page_notices")) {
-				return new Response(JSON.stringify([{
-					api_model_id: "openai/gpt-test",
+			if (pathname.endsWith("/v2_model_provider_routes")) {
+				return Response.json([{ model_slug: "provider-match" }]);
+			}
+			const isTarget = searchParams.get("model_slug") === `eq.${target}`;
+			const excluded = (prefix: string) =>
+				(visibility === "hidden" && searchParams.get(`${prefix}hidden`) === "eq.false")
+				|| (visibility === "disabled" && searchParams.get(`${prefix}status`) === "neq.disabled");
+			if (pathname.endsWith("/v2_model_page_notices")) {
+				if (!isTarget) return Response.json([]);
+				if (searchParams.get("select")?.includes("model:v2_models!inner(") && excluded("model.")) return Response.json([]);
+				return Response.json([{
 					tone: "warning",
 					markdown: "This model is changing.",
-				}]), { status: 200 });
+				}]);
 			}
-			if (url.includes("v2_models")) {
-				return new Response(JSON.stringify([{ model_slug: "openai/gpt-test" }]), { status: 200 });
+			if (pathname.endsWith("/v2_models")) {
+				if (isTarget && excluded("")) return Response.json([]);
+				return Response.json([{ model_slug: isTarget ? target : "gpt-test-alias" }]);
 			}
 			return new Response(JSON.stringify([]), { status: 200 });
 		}));
@@ -2268,12 +2276,13 @@ describe("public model routes", () => {
 		);
 		expect(response.headers.get("cache-tag")).toContain("web-api-model-notices");
 		await expect(response.json()).resolves.toEqual({
-			notice: {
+			notice: visibility === "visible" ? {
 				apiModelId: "openai/gpt-test",
 				tone: "warning",
 				markdown: "This model is changing.",
-			},
+			} : null,
 		});
+		expect(fetch).toHaveBeenCalledTimes(5);
 	});
 
 	it("computes realtime model medians across aliases with a short cache", async () => {

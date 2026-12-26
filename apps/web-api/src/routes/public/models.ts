@@ -419,15 +419,10 @@ async function resolveNoticeApiModelId(env: Env, modelId: string): Promise<strin
 	for (const result of [aliasResult, modelResult, routeIdResult, routeSlugResult]) {
 		if (result.error) throw result.error;
 	}
-	const resolved = normalisedId(aliasResult.data?.model_slug)
+	return normalisedId(aliasResult.data?.model_slug)
 		?? normalisedId(modelResult.data?.model_slug)
 		?? normalisedId(routeIdResult.data?.[0]?.model_slug)
-		?? normalisedId(routeSlugResult.data?.[0]?.model_slug)
-		?? null;
-	if (!resolved) return null;
-	const visible = await client.from("v2_models").select("model_slug").eq("model_slug", resolved).eq("hidden", false).neq("status", "disabled").maybeSingle();
-	if (visible.error) throw visible.error;
-	return normalisedId(visible.data?.model_slug);
+		?? normalisedId(routeSlugResult.data?.[0]?.model_slug);
 }
 
 type ModelsCatalogueVersion = "v1" | "v2";
@@ -1666,8 +1661,10 @@ publicModelsRouter.get("/:modelId/notice", async (c) => {
 		}
 		const { data, error } = await getDataClient(c.env)
 			.from("v2_model_page_notices")
-			.select("api_model_id:model_slug,tone,markdown")
+			.select("tone,markdown,model:v2_models!inner(model_slug)")
 			.eq("model_slug", apiModelId)
+			.eq("model.hidden", false)
+			.neq("model.status", "disabled")
 			.maybeSingle();
 		if (error) throw error;
 		const tone = String(data?.tone ?? "").trim();
