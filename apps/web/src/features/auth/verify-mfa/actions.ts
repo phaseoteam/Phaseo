@@ -1,3 +1,4 @@
+import { reportSignInSignal } from "@/lib/server/signInSignal";
 import { createServerFn } from "@tanstack/react-start";
 import { serverAction } from "@/lib/serverFn/actionMiddleware";
 import { createClient } from '@/utils/supabase/server'
@@ -48,6 +49,7 @@ export const verifyMFALoginAction = createServerFn({ method: "POST" })
         })
 
         if (verifyError) {
+            if (verifyError.code === "mfa_verification_failed") await reportSignInSignal("mfa", user.id);
             if (verifyError.message?.includes('invalid')) {
                 throw new Error('Invalid code. Please try again.')
             }

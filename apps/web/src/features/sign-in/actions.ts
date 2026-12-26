@@ -1,4 +1,5 @@
 // app/(auth)/sign-in/actions.ts
+import { reportSignInSignal } from "@/lib/server/signInSignal";
 import { createServerFn } from "@tanstack/react-start";
 import { serverAction, serverAuthRedirectAction } from "@/lib/serverFn/actionMiddleware";
 import { currentRequestHeaders } from "@/lib/server/currentRequest";
@@ -129,6 +130,7 @@ export const handlePasswordSignIn = createServerFn({ method: "POST" })
 		const inDialog = formData.get("surface") === "dialog";
 		const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 		if (error) {
+			if (error.code === "invalid_credentials") await reportSignInSignal("password", email);
 			// Right password, unconfirmed email: send a fresh code and ask for it in place. Supabase
 			// only reports this once the password matches, so it reveals nothing to a guesser.
 			if (inDialog && (error as { code?: string }).code === "email_not_confirmed") {
