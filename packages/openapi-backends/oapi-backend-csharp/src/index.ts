@@ -379,16 +379,6 @@ function renderPathTemplate(path: string, params: IROperation["params"]): string
 	return parts.join(" + ");
 }
 
-function selectSuccessSchema(operation: IROperation): IRSchema {
-	for (const response of operation.responses) {
-		const status = Number(response.status);
-		if (!Number.isNaN(status) && status >= 200 && status < 300) {
-			return response.schema ?? { kind: "unknown" };
-		}
-	}
-	return { kind: "unknown" };
-}
-
 function renderFieldType(schema: IRSchema, required: boolean): string {
 	const base = csType(schema);
 	if (required) {
@@ -396,9 +386,6 @@ function renderFieldType(schema: IRSchema, required: boolean): string {
 	}
 	if (base.endsWith("?")) {
 		return base;
-	}
-	if (base == "string" || base == "object") {
-		return `${base}?`;
 	}
 	return `${base}?`;
 }
