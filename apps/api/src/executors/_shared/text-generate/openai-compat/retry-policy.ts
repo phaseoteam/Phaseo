@@ -61,16 +61,18 @@ function deletePath(target: any, path: string): boolean {
 	let node: any = target;
 	for (let i = 0; i < tokens.length - 1; i += 1) {
 		const key = tokens[i]!;
-		if (node == null || typeof node !== "object" || !(key in node)) {
+		if (node == null || typeof node !== "object" || !Object.hasOwn(node, key)) {
 			return false;
 		}
 		node = node[key as any];
 	}
 
 	const last = tokens[tokens.length - 1]!;
-	if (node == null || typeof node !== "object" || !(last in node)) {
+	if (node == null || typeof node !== "object" || !Object.hasOwn(node, last)) {
 		return false;
 	}
+	// Deleting an array slot serializes a null entry. Preserve the array intact.
+	if (Array.isArray(node)) return false;
 	delete node[last as any];
 	return true;
 }
@@ -91,22 +93,8 @@ function candidatePathsForKey(rawKey: string): string[] {
 	const key = normalizeKeyPath(rawKey);
 	if (!key) return [];
 
-	const firstSegment = key.split(".")[0] ?? key;
 	const snake = toSnakeCase(key);
-	const camel = toCamelCase(snake);
-	const firstSnake = toSnakeCase(firstSegment);
-	const firstCamel = toCamelCase(firstSnake);
-
-	return Array.from(
-		new Set([
-			key,
-			firstSegment,
-			snake,
-			camel,
-			firstSnake,
-			firstCamel,
-		]),
-	);
+	return Array.from(new Set([key, snake, toCamelCase(snake)]));
 }
 
 function collectErrorMessages(errorPayload: ErrorPayloadLike): string[] {
@@ -172,7 +160,7 @@ function extractParamCandidates(errorText: string, errorPayload: ErrorPayloadLik
 		if (typeof value !== "string") return;
 		const key = normalizeKeyPath(value);
 		if (!key) return;
-		out.add(key);
+		out.add(key.replace(/^(?:body|request|request_body)\./, ""));
 	};
 
 	if (errorPayload && typeof errorPayload === "object") {
@@ -204,6 +192,8 @@ function extractParamCandidates(errorText: string, errorPayload: ErrorPayloadLik
 
 	const combined = [errorText, ...collectErrorMessages(errorPayload)].join("\n");
 	const patterns: RegExp[] = [
+		/(?:unsupported|unknown)\s*[:=]?\s*["'`]?(max_completion_tokens|max_tokens|input_items|input)\b(?!\[|\.\w)/gi,
+		/(?<![\w.])(max_completion_tokens|max_tokens|input_items|input)["']?\s+is\s+(?:unsupported|not supported)\b/gi,
 		/(?:unsupported|unknown|invalid)\s+(?:parameter|field|argument|key)\s*[:=]?\s*["'`]?([a-zA-Z0-9_.\[\]-]+)["'`]?/gi,
 		/additional property\s*["'`]?([a-zA-Z0-9_.\[\]-]+)["'`]?/gi,
 		/extra(?:\s+inputs?|\s+fields?)?.*?["'`]{1}([a-zA-Z0-9_.\[\]-]+)["'`]{1}/gi,
@@ -221,62 +211,12 @@ function extractParamCandidates(errorText: string, errorPayload: ErrorPayloadLik
 	return Array.from(out).filter((value) => value.length > 0);
 }
 
-function mapAliasForKnownError(next: Record<string, any>, errorLower: string, dropped: string[]): boolean {
-	let changed = false;
-
-	if (
-		errorLower.includes("max_completion_tokens") &&
-		(errorLower.includes("unsupported") || errorLower.includes("unknown")) &&
-		typeof next.max_completion_tokens === "number"
-	) {
-		if (next.max_tokens == null) {
-			next.max_tokens = next.max_completion_tokens;
-		}
-		delete next.max_completion_tokens;
-		dropped.push("max_completion_tokens");
-		changed = true;
-	}
-
-	if (
-		errorLower.includes("max_tokens") &&
-		(errorLower.includes("unsupported") || errorLower.includes("unknown")) &&
-		typeof next.max_tokens === "number"
-	) {
-		if (next.max_completion_tokens == null) {
-			next.max_completion_tokens = next.max_tokens;
-		}
-		delete next.max_tokens;
-		dropped.push("max_tokens");
-		changed = true;
-	}
-
-	if (
-		errorLower.includes("input_items") &&
-		(errorLower.includes("unsupported") || errorLower.includes("unknown")) &&
-		next.input_items != null &&
-		next.input == null
-	) {
-		next.input = next.input_items;
-		delete next.input_items;
-		dropped.push("input_items");
-		changed = true;
-	}
-
-	if (
-		!errorLower.includes("input_items") &&
-		errorLower.includes("input") &&
-		(errorLower.includes("unsupported") || errorLower.includes("unknown")) &&
-		next.input != null &&
-		next.input_items == null
-	) {
-		next.input_items = next.input;
-		delete next.input;
-		dropped.push("input");
-		changed = true;
-	}
-
-	return changed;
-}
+const aliases = new Map([
+	["max_completion_tokens", "max_tokens"],
+	["max_tokens", "max_completion_tokens"],
+	["input_items", "input"],
+	["input", "input_items"],
+]);
 
 export function adaptRequestFromUpstreamError(args: AdaptRequestArgs): AdaptRequestResult {
 	const next: Record<string, any> = JSON.parse(JSON.stringify(args.request));
@@ -287,11 +227,6 @@ export function adaptRequestFromUpstreamError(args: AdaptRequestArgs): AdaptRequ
 		.map((message) => message.toLowerCase())
 		.join("\n");
 	const validationSignalText = [errorLower, payloadSignals].filter(Boolean).join("\n");
-
-	// Apply known token/input alias rewrites before generic key dropping.
-	if (mapAliasForKnownError(next, validationSignalText, dropped)) {
-		changed = true;
-	}
 
 	const shouldDropByValidationSignal =
 		validationSignalText.includes("unsupported") ||
@@ -313,11 +248,31 @@ export function adaptRequestFromUpstreamError(args: AdaptRequestArgs): AdaptRequ
 
 	const candidates = extractParamCandidates(args.errorText, args.errorPayload);
 	for (const rawKey of candidates) {
+		const replacement = aliases.get(rawKey);
+		if (replacement) {
+			// Only rewrite an original rejected field, never a newly created alias.
+			const value = args.request[rawKey];
+			if (value == null || candidates.includes(replacement)) continue;
+			if (rawKey.startsWith("max_") && typeof value !== "number") continue;
+			if (next[replacement] == null) next[replacement] = next[rawKey];
+			else if (rawKey.startsWith("input")) continue;
+			delete next[rawKey];
+			dropped.push(rawKey);
+			changed = true;
+			continue;
+		}
+
 		for (const path of candidatePathsForKey(rawKey)) {
-			if (!path) continue;
+			const normalized = toSnakeCase(path);
+			const root = normalized.split(".")[0]!;
+			// Only the optional name may be dropped from a conversation item.
+			if (root === "messages" || root === "input" || root === "input_items") {
+				if (!/^(messages|input|input_items)\.\d+\.name$/.test(normalized)) continue;
+			} else if (aliases.has(root) || root === "max_output_tokens") continue;
 			if (deletePath(next, path)) {
 				dropped.push(path);
 				changed = true;
+				break;
 			}
 		}
 	}
