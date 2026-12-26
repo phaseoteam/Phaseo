@@ -2,6 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeChatMarkdown } from "../src/markdownMath.ts";
 
+test("streamed prose and code stay literal until a price arrives", () => {
+  const prefix = "Progress: 80%\n\n```js\nconst n = 5 % 2;\n```\n\n";
+  for (let end = 0; end <= prefix.length; end++) {
+    assert.equal(normalizeChatMarkdown(prefix.slice(0, end)), prefix.slice(0, end));
+  }
+  assert.equal(normalizeChatMarkdown(prefix + "Total: $5"), prefix + "Total: \\$5");
+});
+
 test("math shares the web currency and percentage rules on native", () => {
   assert.equal(normalizeChatMarkdown("Prices $5 and $10; $2 + 2$ = $4$; $80%$."), "Prices \\$5 and \\$10; $2 + 2$ = $4$; $80\\%$.");
   assert.equal(normalizeChatMarkdown("Prices $5 and 80% off $10"), "Prices \\$5 and 80% off \\$10");
