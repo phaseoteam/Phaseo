@@ -24,7 +24,6 @@ declare
   offer_id text;
   document jsonb := '[{"id":"catalog-contract-test/model-a","name":"Contract model A","providerModelSlug":"upstream-a","inputModalities":["text"],"outputModalities":["text"],"availability":"ready","availableFrom":"2026-01-01T00:00:00Z","capabilities":[{"id":"responses","parameters":["temperature","max_output_tokens"]}],"pricing":[{"meterKey":"input_tokens","modality":"text","direction":"input","unit":"token","unitQuantity":1000000,"priceNanos":250000000,"displayLabel":"Input","displayUnit":"1M tokens","conditions":[]}]},{"id":"catalog-contract-test/model-b","name":"Contract model B","providerModelSlug":"upstream-b","availability":"not_ready","capabilities":[{"id":"responses","parameters":[]}],"pricing":[]}]';
   bad_document jsonb;
-  failure text;
   owner_id uuid := gen_random_uuid();
   sku_count_before_clear integer;
   revision_before bigint;
