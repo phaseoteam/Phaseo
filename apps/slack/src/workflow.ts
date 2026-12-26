@@ -441,7 +441,7 @@ async function runAgent(deps: TurnDeps, turn: TurnRef, coordinator: DurableObjec
 		// After a question, what came before it is already in the thread.
 		await reply.push(input.stagedReply ?? "");
 		await reply.push(`${reply.text ? "\n\n" : ""}${stopNote(`max_cost:${TURN_MAX_COST_USD}`)}`);
-		await reply.close();
+		await reply.flush();
 		await stage();
 		return {
 			status: input.stagedReply || leg ? "answered" : "failed", ts: reply.ts, streamed: reply.streaming, explained: true, costNanos: earlierNanos,
@@ -487,7 +487,7 @@ async function runAgent(deps: TurnDeps, turn: TurnRef, coordinator: DurableObjec
 		const failures = answers.flatMap((answer) => answer.error && answer.error !== "skipped" ? [answer.error === "empty" ? "failed" as const : answer.error] : []);
 		const answered = answers.some((answer) => answer.error === null);
 		await reply.push(cancelled ? "_Stopped._" : comparisonText(answers, await linkedModels(deps.db, deps.env, compared)));
-		await reply.close();
+		await reply.flush();
 		await stage();
 		console.log("[slack-agent] comparison finished", { turnId: turn.turnId, models: compared.length, answered: answers.filter((answer) => answer.error === null).length, errors: failures });
 		return {
@@ -723,7 +723,7 @@ async function runAgent(deps: TurnDeps, turn: TurnRef, coordinator: DurableObjec
 	} else if (output?.stopReason) {
 		await reply.push(`${gap}${stopNote(output.stopReason)}`);
 	}
-	await reply.close();
+	await reply.flush();
 	await stage();
 	if (reply.failure) console.warn("[slack-agent] live reply stopped, the reply step will deliver it", { turnId: turn.turnId, failure: reply.failure });
 	return {

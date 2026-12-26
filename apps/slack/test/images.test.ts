@@ -12,13 +12,12 @@ function setup(remaining = 0.5, options: { madeBefore?: number; generate?: () =>
 	const posts: Array<{ filename: string; title: string; altText: string }> = [];
 	const made: Array<{ title: string; shown: boolean }> = [];
 	const notes: string[] = [];
-	const state = { remaining };
 	const tool = generateImageTool({
 		generate: async (prompt, size): Promise<GeneratedImage> => {
 			generated.push({ prompt, size });
 			return options.generate ? options.generate() : { bytes: PNG, mimeType: "image/png", costUsd: 0.04, model: "openai/gpt-image-2" };
 		},
-		remainingUsd: () => state.remaining,
+		remainingUsd: () => remaining,
 		made: () => (options.madeBefore ?? 0) + made.length,
 		onCost: (usd) => { costs.push(usd); },
 		post: async ({ filename, title, altText }) => {
@@ -29,7 +28,7 @@ function setup(remaining = 0.5, options: { madeBefore?: number; generate?: () =>
 		notes,
 		...(options.searched ? { searched: options.searched } : {}),
 	});
-	return { execute: tool.execute as (input: unknown) => Promise<unknown>, generated, costs, posts, made, notes, state };
+	return { execute: tool.execute as (input: unknown) => Promise<unknown>, generated, costs, posts, made, notes };
 }
 
 describe("the generate_image tool", () => {
