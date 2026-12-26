@@ -70,12 +70,6 @@ export function preferredSessionBackend(
 ): SessionBackend {
 	const override = env.PHASEO_SESSION_BACKEND?.trim().toLowerCase();
 	if (override === "file") return "file";
-	if (override === "os") {
-		if (platform === "win32") return "dpapi-file";
-		if (platform === "darwin") return "keychain";
-		if (platform === "linux") return "secret-service";
-		return "unavailable";
-	}
 	if (platform === "win32") return "dpapi-file";
 	if (platform === "darwin") return "keychain";
 	if (platform === "linux") return "secret-service";
