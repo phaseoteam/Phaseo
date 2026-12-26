@@ -524,6 +524,7 @@ async function computeVideoCompletionPricing(args: {
 	});
 	const byokAdjusted = await applyByokServiceFee({
 		workspaceId,
+		idempotencyKey: `${VIDEO_CAPTURE_REQUEST_ID_PREFIX}:${videoId}`,
 		isByok,
 		baseCostNanos: Number((pricedBase as any)?.pricing?.total_nanos ?? 0) || 0,
 		pricedUsage: pricedBase,
