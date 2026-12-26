@@ -66,7 +66,7 @@ describe("staff access", () => {
 		for (const [, options] of send.mock.calls) {
 			expect(options.body).toContain("without MFA");
 			expect(options.body).not.toMatch(/private-user|session-secret|private@|test-only/);
-			expect(options.redirect).toBe("error");
+			expect(options.redirect).toBe("manual");
 		}
 		await platformAdminAccess(env, { ...user, sessionId: "second" }, "admin");
 		expect(objects.size).toBe(2);
@@ -105,12 +105,12 @@ describe("delivery", () => {
 		expect(send).toHaveBeenCalledTimes(7);
 	});
 
-	it("stops retrying persistent HTTP errors after four attempts", async () => {
+	it.each([307, 429])("stops retrying HTTP %i after four attempts", async status => {
 		const { env, send, deliver, alarms } = setup();
 		vi.spyOn(Date, "now").mockReturnValue(1000);
 		const log = vi.spyOn(console, "error").mockImplementation(() => {});
 		env.SECURITY_DISCORD_WEBHOOK = env.SECURITY_ALERT_EMAIL = undefined;
-		send.mockImplementation(async () => new Response(null, { status: 429 }));
+		send.mockImplementation(async () => new Response(null, { status, headers: { Location: "https://example.invalid/redirect" } }));
 		await queueAlert(env, "rate-limited", "test", 900);
 		for (let i = 0; i < 4; i++) await deliver();
 		expect(send).toHaveBeenCalledTimes(4);
