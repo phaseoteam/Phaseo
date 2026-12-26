@@ -41,10 +41,6 @@ export function normalizeGatewayStatusValue(value: unknown): string {
 	return normalized;
 }
 
-function isDeranked(value: unknown): boolean {
-	return normalizeGatewayStatusValue(value) === "deranked";
-}
-
 export function resolveGatewayStatus({
 	isActiveGateway,
 	providerAvailabilityStatus,
@@ -149,7 +145,7 @@ export function resolveGatewayStatus({
 
 	// `degraded` is also stored on routes whose routing is off: those are inactive, not a fallback.
 	if (normalizedCapabilityStatus === "inactive" || !isActiveGateway) return "inactive";
-	return [providerRoutingStatus, modelRoutingStatus, capabilityStatus].some(isDeranked)
+	return [normalizedProviderRoutingStatus, normalizedModelRoutingStatus, normalizedCapabilityStatus].includes("deranked")
 		? "deranked"
 		: "active";
 }

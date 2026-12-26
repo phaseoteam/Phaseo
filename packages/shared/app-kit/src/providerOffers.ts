@@ -175,7 +175,6 @@ export function formatProviderOfferVariantLabel(args: {
     if (REGIONAL_SUFFIXES.some((suffix) => providerId.endsWith(suffix))) {
         return "Regional";
     }
-    if (isGlobalProviderOffer(args)) return "Standard";
     if (offerScope === "regional") return "Regional";
     if (offerScope === "specialized") return "Specialized";
     return "Standard";
