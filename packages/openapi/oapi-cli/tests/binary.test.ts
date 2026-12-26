@@ -4,6 +4,31 @@ import { buildIR } from "@phaseo/oapi-core";
 import { backendJava } from "@phaseo/oapi-backend-java";
 import { backendCsharp } from "@phaseo/oapi-backend-csharp";
 import { backendPhp } from "@phaseo/oapi-backend-php";
+import { backendGo } from "@phaseo/oapi-backend-go";
+
+for (const status of ["201", "2XX", "4XX"]) {
+	test(`Go octet-stream downloads with a JSON ${status} response`, async () => {
+		const { ir } = buildIR({
+			openapi: "3.0.3",
+			info: { title: "Download", version: "1" },
+			paths: {
+				"/download": {
+					get: {
+						operationId: "download",
+						responses: {
+							"200": { description: "File", content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } } },
+							[status]: { description: "Metadata", content: { "application/json": { schema: { type: "object" } } } }
+						}
+					}
+				}
+			}
+		});
+		const files = await backendGo.generate(ir, { outDir: "." });
+		const operations = files.find(file => file.path === "operations.go");
+		assert.ok(operations);
+		assert.equal(operations.contents.includes("response.isJSON()"), status !== "4XX");
+	});
+}
 
 test("PHP preserves NDJSON on a later successful response", async () => {
 	const { ir } = buildIR({

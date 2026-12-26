@@ -408,7 +408,7 @@ function renderOperation(operation: IROperation): string {
 	const successResponse = selectSuccessResponse(operation);
 	// A downloaded file may itself be JSON. Only decode JSON for mixed responses.
 	const rawDownload = successResponse.contentType === "application/octet-stream" &&
-		!operation.responses.some(r => /^2\d\d$/.test(r.status) && r.kind === "json");
+		!operation.responses.some(r => /^2(?:\d\d|XX)$/.test(r.status) && r.kind === "json");
 	const responseSchema = successResponse.schema ?? { kind: "unknown" };
 	const returnType = operation.method === "get" && responseSchema.kind === "union" &&
 		responseSchema.variants.length > 0 && responseSchema.variants.every((variant) => variant.kind === "object")
