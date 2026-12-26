@@ -234,6 +234,7 @@ test("manual release jobs require main, explicit opt-in, and successful migratio
 				"check-paths": { result: "success", outputs: { "migrations-changed": "false", "data-changed": "false" } },
 				"migration-validation": { result: "success" },
 				"migrate-production": { result: "success" },
+				"openapi-lint": { result: "success" },
 				apps: { result: "success" }, data: { result: "success" },
 			},
 		};
@@ -258,6 +259,7 @@ test("manual release jobs require main, explicit opt-in, and successful migratio
 	assert.equal(enabled("migrate-production", { needs: { "migration-validation": { result: "failure" } } }), false);
 	for (const job of ["deploy"]) {
 		for (const result of ["failure", "cancelled", "skipped"]) {
+			assert.equal(enabled(job, { needs: { "openapi-lint": { result } } }), false, `${job}: ${result} validation blocks release`);
 			assert.equal(enabled(job, { needs: { "migrate-production": { result } } }), false, `${job}: ${result} migration blocks release`);
 		}
 	}

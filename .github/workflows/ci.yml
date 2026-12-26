@@ -420,7 +420,20 @@ jobs:
     openapi-lint:
         name: OpenAPI lint
         runs-on: ubuntu-latest
-        needs: repository-checks
+        # This required check also covers jobs without individual branch rules.
+        needs: [repository-checks, gateway-source, sdk-gen, validate-openapi]
+        if: ${{ !cancelled() }}
+        steps:
+            - name: Require repository, gateway, SDK generation and OpenAPI checks
+              run: |
+                  test "${{ needs.repository-checks.result }}" = success
+                  test "${{ needs.gateway-source.result }}" = success
+                  test "${{ needs.sdk-gen.result }}" = success
+                  test "${{ needs.validate-openapi.result }}" = success
+
+    validate-openapi:
+        name: Validate OpenAPI spec and SDK versions
+        runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -485,9 +498,6 @@ jobs:
     apps:
         name: Apps ${{ matrix.app }}
         runs-on: ubuntu-latest
-        needs: [openapi-lint, gateway-source]
-        # Keep Apps api reporting failures even when a source shard fails.
-        if: ${{ !cancelled() && needs.openapi-lint.result == 'success' }}
         strategy:
             fail-fast: false
             matrix:
@@ -518,10 +528,6 @@ jobs:
                   pnpm run validate:api
                   pnpm --filter @phaseo/gateway-api simulate:providers:test
                   cd apps/api && pnpm exec tsx scripts/pricing-simulator-cli.ts
-
-            - name: Require all gateway source shards
-              if: matrix.app == 'api' && needs.gateway-source.result != 'success'
-              run: exit 1
 
             - name: Docs validation
               if: matrix.app == 'docs'
@@ -566,7 +572,6 @@ jobs:
     api-aimock:
         name: API AIMock matrix
         runs-on: ubuntu-latest
-        needs: openapi-lint
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -594,7 +599,6 @@ jobs:
     devtools:
         name: Devtools build
         runs-on: ubuntu-latest
-        needs: openapi-lint
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -623,7 +627,6 @@ jobs:
     sdk-gen:
         name: Generate SDKs
         runs-on: ubuntu-latest
-        needs: openapi-lint
         strategy:
             fail-fast: false
             matrix:
@@ -711,7 +714,6 @@ jobs:
     packages:
         name: Build & test SDK packages
         runs-on: ubuntu-latest
-        needs: sdk-gen
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -755,7 +757,6 @@ jobs:
     cli:
         name: CLI package
         runs-on: ubuntu-latest
-        needs: sdk-gen
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
               with:
@@ -785,7 +786,6 @@ jobs:
     sdk-lifecycle-tests:
         name: SDK lifecycle tests (${{ matrix.sdk }})
         runs-on: ubuntu-latest
-        needs: sdk-gen
         strategy:
             fail-fast: false
             matrix:
@@ -862,12 +862,14 @@ jobs:
         runs-on: ubuntu-latest
         needs:
             - apps
+            - openapi-lint
             - check-paths
             - migrate-production
         if: >-
             always() &&
             github.ref == 'refs/heads/main' &&
             needs.apps.result == 'success' &&
+            needs.openapi-lint.result == 'success' &&
             needs.check-paths.result == 'success' &&
             (github.event_name == 'push' ||
             (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true)) &&
@@ -1430,7 +1432,6 @@ jobs:
     agent-sdk-tests:
         name: Agent SDK tests (${{ matrix.sdk }})
         runs-on: ubuntu-latest
-        needs: sdk-gen
         strategy:
             fail-fast: false
             matrix:
@@ -1500,6 +1501,7 @@ jobs:
             group: sdk-release-publish
             cancel-in-progress: false
         needs:
+            - openapi-lint
             - sdk-gen
             - packages
             - sdk-lifecycle-tests
