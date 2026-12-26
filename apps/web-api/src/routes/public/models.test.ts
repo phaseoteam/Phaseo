@@ -354,12 +354,13 @@ describe("stealth provider filters", () => {
 		let pendingRouteLookups = 0;
 		let maxConcurrentRouteLookups = 0;
 		const routeChunkSizes: number[] = [];
+		const routeFields = new Set<string>();
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
 			if (url.includes("get_public_monitor_rows_payload")) {
 				return new Response(JSON.stringify(Array.from({ length: routeCount }, (_, index) => ({
 					model_id: `test/model-${index}`, api_model_id: `test/model-${index}`,
-					provider_api_model_id: `route-${index}`, provider_id: index === 449 ? "external-provider" : "test",
+					provider_api_model_id: `route-${index}`, provider_id: index >= 447 ? "external-provider" : "test",
 					capability_id: "text.generate", capability_status: "active",
 				}))));
 			}
@@ -370,11 +371,17 @@ describe("stealth provider filters", () => {
 				maxConcurrentRouteLookups = Math.max(maxConcurrentRouteLookups, pendingRouteLookups);
 				await new Promise((resolve) => setTimeout(resolve, 5));
 				pendingRouteLookups -= 1;
-				return new Response(JSON.stringify(routeIds.flatMap((routeId) => {
-					if (routeId === "route-420") return [{ provider_model_id: routeId, is_stealth: true }];
-					if (routeId === "route-449") return [{ provider_model_id: routeId, metadata: { external_routing_override: true } }];
-					return [];
-				})));
+				const fields = new URL(url).searchParams.get("select")?.split(",") ?? [];
+				for (const field of fields) routeFields.add(field);
+				const projected = fields.includes("external_routing_override:metadata->external_routing_override");
+				return Response.json(routeIds.map((routeId) => {
+					const override = routeId === "route-449" ? true : routeId === "route-448" ? "true" : null;
+					return {
+						provider_model_id: routeId,
+						is_stealth: routeId === "route-420",
+						...(projected ? { external_routing_override: override } : { metadata: { external_routing_override: override } }),
+					};
+				}));
 			}
 			if (url.includes("v2_providers?")) {
 				return new Response(JSON.stringify([{ provider_slug: "external-provider", status: "external" }]));
@@ -391,7 +398,10 @@ describe("stealth provider filters", () => {
 		// external-provider override.
 		expect(result.get("test/model-420")?.[0]).toMatchObject({ provider: { id: "stealth" } });
 		expect(result.get("test/model-449")?.[0]).toMatchObject({ provider: { id: "external-provider" } });
-		expect(result.size).toBe(routeCount);
+		expect(result.has("test/model-447")).toBe(false);
+		expect(result.has("test/model-448")).toBe(false);
+		expect(result.size).toBe(routeCount - 2);
+		expect(routeFields.has("metadata")).toBe(false);
 	});
 
 	it("rebuilds on Worker invocation instead of renewing an inner stale response", async () => {
