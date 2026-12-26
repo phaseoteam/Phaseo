@@ -118,6 +118,16 @@ test("formatUsdPrice: the website's /models list prices", () => {
 	assert.equal(formatUsdPrice(0, { allowZero: true }), "$0");
 });
 
+test("count labels and axis ticks retain their precision across locale switches", () => {
+	for (const locale of ["de-DE", "ja-JP", "de-DE"]) {
+		const compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2, roundingMode: "floor" });
+		const tick = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 20 });
+		assert.equal(formatRoundedCount(1_234_567, locale), compact.format(1_234_567));
+		assert.equal(formatCompactAxisTick(1_234_567, locale), tick.format(1_234_567));
+		assert.equal(formatCompactAxisTick(0.0006, locale), (0.0006).toLocaleString(locale, { maximumFractionDigits: 20 }));
+	}
+});
+
 test("formatRoundedCount rounds down with English suffixes", () => {
 	const cases = [
 		[0, "0"],
@@ -300,6 +310,14 @@ test("token limits: in full, or short where space is tight", () => {
 	assert.equal(formatTokenCount(1_048_576, "de-DE"), "1.048.576 tokens");
 	const cases = [[512, "512"], [8_192, "8K"], [131_072, "131K"], [200_000, "200K"], [1_048_576, "1M"], [2_000_000, "2M"]];
 	for (const [value, expected] of cases) assert.equal(formatTokenCountShort(value), expected, `formatTokenCountShort(${value})`);
+});
+
+test("interleaved usage rows keep their own count and spend precision", () => {
+	assert.deepEqual([100_000, 999, 123_456, 99_999].map(formatUsageNumber), ["100K", "999", "123.5K", "99,999"]);
+	assert.deepEqual(
+		[-0.00412, 100, 0.01, -100, 0.00001, 0].map(formatUsageUsd),
+		["-$0.00412", "$100", "$0.01", "-$100", "$0.00001", "$0.00"],
+	);
 });
 
 test("usage dashboard formats: the website's usage page", () => {

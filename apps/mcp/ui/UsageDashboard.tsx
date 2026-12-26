@@ -6,6 +6,7 @@ const creditsSchema = z.object({
   availableNanos: z.number().finite(),
   reservedNanos: z.number().finite(),
   thirtyDayUsageNanos: z.number().finite().nullable(),
+  thirtyDaySpendNanos: z.number().finite().nullable().optional(),
   thirtyDayRequests: z.number().finite(),
 });
 const analyticsSchema = z.array(
@@ -41,6 +42,7 @@ type Credits = {
   availableNanos: number;
   reservedNanos: number;
   thirtyDayUsageNanos: number | null;
+  thirtyDaySpendNanos?: number | null;
   thirtyDayRequests: number;
 };
 const usd = (value: number) =>
@@ -151,9 +153,9 @@ export function UsageDashboard({ callTool }: { callTool: CallTool }) {
           <div>
             <dt>30-day spend</dt>
             <dd>
-              {credits.thirtyDayUsageNanos === null
+              {credits.thirtyDaySpendNanos == null
                 ? "Not listed"
-                : usd(credits.thirtyDayUsageNanos / 1e9)}
+                : usd(credits.thirtyDaySpendNanos / 1e9)}
             </dd>
           </div>
           <div>

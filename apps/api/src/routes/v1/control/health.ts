@@ -43,6 +43,7 @@ const ENDPOINT_SET = new Set<Endpoint>([
 	"batch",
 	"ocr",
 	"parse",
+	"3d.generate",
 	"music.generate",
 	"files.upload",
 	"files.list",

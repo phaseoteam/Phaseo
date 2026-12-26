@@ -85,7 +85,7 @@ async function requirePasskeyStepUp(
     options: { alwaysVerifyPassword?: boolean } = {}
 ): Promise<
     | { ok: true; user: NonNullable<Awaited<ReturnType<typeof supabase.auth.getUser>>['data']['user']> }
-    | { ok: false; result: PasskeyMutationFailure }
+    | { ok: false; result: PasskeyMutationFailure; reauthProvider?: string }
 > {
     const { data: userData, error: userError } = await supabase.auth.getUser()
     const user = userData.user
@@ -179,6 +179,7 @@ async function requirePasskeyStepUp(
 
     if (!(await hasRecentServerAuthentication(supabase, user.last_sign_in_at))) {
         return {
+            reauthProvider: String(user.app_metadata.provider).toLowerCase(),
             ok: false,
             result: {
                 code: 'fresh_sign_in_required',
@@ -530,6 +531,13 @@ export const changeEmailAction = createServerFn({ method: "POST" })
 // MFA (MULTI-FACTOR AUTHENTICATION) MANAGEMENT
 // ============================================================================
 
+async function checkEnrollment(supabase: Awaited<ReturnType<typeof createClient>>, password?: string) {
+    const check = await requirePasskeyStepUp(supabase, password)
+    if (check.ok) return check
+    if (check.reauthProvider) return { ok: false as const, reauthProvider: check.reauthProvider }
+    throw new Error(check.result.message)
+}
+
 /**
  * Initiates MFA enrollment by generating a TOTP factor.
  * Returns QR code URI and secret for authenticator app setup.
@@ -541,7 +549,8 @@ export const enrollMFAAction = createServerFn({ method: "POST" })
     .validator((currentPassword?: string) => currentPassword)
     .handler(async ({ data: currentPassword }) => {
         const supabase = await createClient()
-        await requireSensitiveAccountStepUp(supabase, currentPassword)
+        const check = await checkEnrollment(supabase, currentPassword)
+        if (!check.ok) return check
 
         // Generate truly unique friendly name using timestamp
         // This ensures no conflicts even for multiple attempts in the same day
@@ -581,10 +590,13 @@ export const verifyMFAEnrollmentAction = createServerFn({ method: "POST" })
             throw new Error('Invalid MFA enrollment response')
         }
         const supabase = await createClient()
-        const user = await requireSensitiveAccountStepUp(supabase, currentPassword)
-    	const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors()
-    	const pendingFactor = factors?.totp?.find((factor) => factor.id === factorId && (factor as any).status === 'unverified')
-    	if (factorsError || !pendingFactor) throw new Error('MFA enrollment is not bound to this account')
+        const check = await checkEnrollment(supabase, currentPassword)
+        if (!check.ok) return check
+        const user = check.user
+        // Supabase only includes verified factors in the totp list.
+        const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors()
+        const pendingFactor = factors?.all.find((factor) => factor.id === factorId && factor.factor_type === 'totp' && factor.status === 'unverified')
+        if (factorsError || !pendingFactor) throw new Error('MFA enrollment is not bound to this account')
 
         // Create challenge
         const { data: challengeData, error: challengeError } =
@@ -616,9 +628,9 @@ export const verifyMFAEnrollmentAction = createServerFn({ method: "POST" })
         // This keeps the user's factor list clean
         try {
             const { data: allFactors } = await supabase.auth.mfa.listFactors()
-            if (allFactors?.totp) {
-                const cleanupPromises = allFactors.totp
-                    .filter(f => f.id !== factorId && (f as any).status === 'unverified')
+            if (allFactors?.all) {
+                const cleanupPromises = allFactors.all
+                    .filter(f => f.id !== factorId && f.factor_type === 'totp' && f.status === 'unverified')
                     .map(f => supabase.auth.mfa.unenroll({ factorId: f.id }))
                 await Promise.all(cleanupPromises)
             }
@@ -693,9 +705,9 @@ export const cleanupUnverifiedMFAAction = createServerFn({ method: "POST" })
         try {
             // Remove all unverified TOTP factors
             const { data: existingFactors } = await supabase.auth.mfa.listFactors()
-            if (existingFactors?.totp) {
-                const cleanupPromises = existingFactors.totp
-                    .filter(factor => (factor as any).status === 'unverified')
+            if (existingFactors?.all) {
+                const cleanupPromises = existingFactors.all
+                    .filter(factor => factor.factor_type === 'totp' && factor.status === 'unverified')
                     .map(factor => supabase.auth.mfa.unenroll({ factorId: factor.id }))
 
                 await Promise.all(cleanupPromises)

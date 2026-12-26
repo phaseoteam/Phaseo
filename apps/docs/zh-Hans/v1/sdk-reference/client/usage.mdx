@@ -463,7 +463,7 @@ transcription = client.generate_transcription(
 
 </CodeGroup>
 
-`generateTranslation()` 请参阅[翻译](./audio-translations)。**Java：** `createSpeech` 期望 JSON，无法解码二进制音频，因此语音请使用 `rawClient().requestBytes`；转写和翻译的上传请用 Java 的标准 HTTP 客户端发送，如 [STT](./audio-transcriptions) 和[翻译](./audio-translations)页面所示。
+`generateTranslation()` 请参阅[翻译](./audio-translations)。**Java：** `createSpeech` 返回 `byte[]`。转写和翻译的上传请用 Java 的标准 HTTP 客户端发送，如 [STT](./audio-transcriptions) 和[翻译](./audio-translations)页面所示。
 
 ## 视频
 

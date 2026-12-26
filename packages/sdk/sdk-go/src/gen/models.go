@@ -5724,6 +5724,34 @@ type TextModerationInput struct {
 
 type TextToolChoice = interface{}
 
+type ThreeDContent struct {
+	Format string `json:"format"`
+	Url string `json:"url"`
+}
+
+type ThreeDGenerationRequest struct {
+	EnablePbr *bool `json:"enable_pbr,omitempty"`
+	FaceCount *int `json:"face_count,omitempty"`
+	ImageUrl *string `json:"image_url,omitempty"`
+	Images *[]map[string]interface{} `json:"images,omitempty"`
+	Model string `json:"model"`
+	OutputFormat *string `json:"output_format,omitempty"`
+	Prompt *string `json:"prompt,omitempty"`
+}
+
+type ThreeDJob struct {
+	Error *string `json:"error,omitempty"`
+	ExpiresAt *string `json:"expires_at,omitempty"`
+	Id string `json:"id"`
+	Model string `json:"model"`
+	Status string `json:"status"`
+}
+
+type ThreeDView struct {
+	Role string `json:"role"`
+	Url string `json:"url"`
+}
+
 type ToolCall struct {
 	Function map[string]interface{} `json:"function"`
 	Id string `json:"id"`

@@ -2,6 +2,7 @@ export type ProviderOfferScope = "global" | "regional" | "specialized";
 
 const PRIORITY_SUFFIXES = ["-lightning", "-turbo", "-fast"] as const;
 const REGIONAL_SUFFIXES = ["-eu", "-us"] as const;
+const FAMILY_SUFFIXES = [...PRIORITY_SUFFIXES, ...REGIONAL_SUFFIXES];
 const KNOWN_PROVIDER_DISPLAY_NAME_OVERRIDES = new Map<string, string>([
     ["openai", "OpenAI"],
     ["openai-eu", "OpenAI"],
@@ -217,19 +218,18 @@ export function inferProviderFamilyIdFromSiblings(args: {
     const providerId = String(args.providerId ?? "").trim();
     if (!providerId) return null;
 
-    const knownProviderIds = new Set(
-        Array.from(args.knownProviderIds, (value) => String(value ?? "").trim()).filter(
-            Boolean,
-        ),
-    );
-    if (!knownProviderIds.size) return null;
+    const suffix = FAMILY_SUFFIXES.find((candidate) => providerId.endsWith(candidate));
+    if (!suffix) return null;
+    const baseProviderId = providerId.slice(0, -suffix.length).trim();
+    if (!baseProviderId) return null;
 
-    for (const suffix of [...PRIORITY_SUFFIXES, ...REGIONAL_SUFFIXES]) {
-        if (!providerId.endsWith(suffix)) continue;
-        const baseProviderId = providerId.slice(0, -suffix.length).trim();
-        if (baseProviderId && knownProviderIds.has(baseProviderId)) {
-            return baseProviderId;
-        }
+    const { knownProviderIds } = args;
+    if (knownProviderIds instanceof Set && knownProviderIds.has(baseProviderId)) {
+        return baseProviderId;
+    }
+    // Callers can also pass untrimmed IDs or a one-shot iterator of map keys.
+    for (const id of knownProviderIds) {
+        if (String(id ?? "").trim() === baseProviderId) return baseProviderId;
     }
 
     return null;

@@ -370,5 +370,11 @@
     "format",
     "input_audio",
     "suno"
+  ],
+  "3d.generate": [
+    "enable_pbr",
+    "face_count",
+    "image_url",
+    "output_format"
   ]
 }

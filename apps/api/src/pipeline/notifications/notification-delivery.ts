@@ -31,6 +31,7 @@ export function shouldNotifyModelDeprecation(model: { status?: unknown; deprecat
 }
 
 type EventRow = { id: string; kind: string; subject: string | null; workspace_id: string; payload: Record<string, unknown> | null; created_at: string };
+type RoutingEvent = Pick<EventRow, "id" | "kind" | "workspace_id"> & { destination_id: unknown };
 type DestinationRow = { id: string; workspace_id: string; name: string; type: string; target_ciphertext: string; target_iv: string; target_key_version: string; status: string; is_ephemeral?: boolean; signing_secret_ciphertext?: string | null; signing_secret_iv?: string | null; signing_secret_key_version?: string | null };
 const DESTINATION_COLUMNS = "id,workspace_id,name,type,target_ciphertext,target_iv,target_key_version,status,is_ephemeral,signing_secret_ciphertext,signing_secret_iv,signing_secret_key_version";
 type ClaimedAttemptRow = { id: string; event_id: string; destination_id: string; attempts: number; claim_token: string };
@@ -265,11 +266,13 @@ export async function runNotificationDeliveryJob(limit = 25): Promise<{ queued: 
 	// Only events without a routing snapshot are read. Routing an event removes it from that set,
 	// so each pass reads from the start rather than paging by offset.
 	for (let pass = 0; pass < MAX_ROUTING_PASSES; pass += 1) {
-		const eventsResult = await supabase.from("email_outbox").select("id,kind,subject,workspace_id,payload,created_at,notification_routed_events(event_id)").in("kind", DELIVERABLE_KINDS).not("workspace_id", "is", null).gte("created_at", since).is("notification_routed_events", null).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(EVENT_PAGE_SIZE);
+		const eventsResult = await supabase.from("email_outbox")
+			.select("id,kind,workspace_id,destination_id:payload->destination_id,notification_routed_events(event_id)")
+			.in("kind", DELIVERABLE_KINDS).not("workspace_id", "is", null).gte("created_at", since).is("notification_routed_events", null).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(EVENT_PAGE_SIZE);
 		if (eventsResult.error) throw new Error(`notification_events_fetch_failed:${eventsResult.error.message}`);
-		const events = (eventsResult.data ?? []) as unknown as EventRow[];
+		const events = (eventsResult.data ?? []) as unknown as RoutingEvent[];
 		for (const event of events) {
-			const requestedDestinationId = event.kind === "notification_test" && typeof event.payload?.destination_id === "string" ? event.payload.destination_id : null;
+			const requestedDestinationId = event.kind === "notification_test" && typeof event.destination_id === "string" ? event.destination_id : null;
 			const snapshot = await supabase.rpc("enqueue_notification_event_deliveries", { p_event_id: event.id, p_workspace_id: event.workspace_id, p_event_kind: event.kind, p_requested_destination_id: requestedDestinationId });
 			if (snapshot.error) throw new Error(`notification_attempts_enqueue_failed:${snapshot.error.message}`);
 			queued += Number(snapshot.data ?? 0);

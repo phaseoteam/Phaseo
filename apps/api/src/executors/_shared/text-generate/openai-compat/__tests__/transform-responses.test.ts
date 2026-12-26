@@ -1374,3 +1374,17 @@ describe("provider Responses quirks", () => {
 		expect(withoutText.input[0].content[0].type).toBe("input_text");
 	});
 });
+
+it.each([["cat ", 4], ["\u{1F408} ", 3], ["", 0]] as const)("rebases citations after %j and empty parts", (prefix, offset) => {
+	const citation = { type: "url_citation", url: "https://example.org", start_index: 0, end_index: 3 };
+	const file = { type: "file_citation", file_id: "file_1", filename: "dog.pdf", index: 0 };
+	const content = [prefix, "", "dog"].map((text) => ({
+		type: "output_text", text, annotations: text === "dog" ? [citation, file] : text ? [citation] : [],
+	}));
+	const ir = openAIResponsesToIR({ id: "resp_test", output: [{ type: "message", role: "assistant", content }] }, "req", "model", "openai");
+	expect(ir.choices[0].message.content[0]).toMatchObject({
+		text: prefix + "dog",
+		annotations: [...(prefix ? [citation] : []), { ...citation, start_index: offset, end_index: offset + 3 }, { ...file, index: 0 }],
+	});
+	expect(citation.start_index).toBe(0);
+});

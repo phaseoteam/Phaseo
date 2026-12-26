@@ -1,3 +1,4 @@
+import { isThreeDAddon, isThreeDBaseMeter } from "@/lib/pricing/meters";
 import { formatUsdPrice } from "@phaseo/app-kit/format";
 import { fetchPublicWebApi } from "@/lib/web-api/client";
 
@@ -112,6 +113,9 @@ function getStandardSideAndLabel(
     meter: string | null | undefined,
 ): { side: "input" | "output" | null; label: string | null } {
     const normalized = String(meter ?? "").trim().toLowerCase();
+    if (isThreeDBaseMeter(normalized)) {
+        return { side: "output", label: normalized === "text_to_3d" ? "Text to 3D" : "Image to 3D" };
+    }
     if (["input_text_tokens", "input_tokens"].includes(normalized)) {
         return { side: "input", label: "Text Input" };
     }
@@ -253,7 +257,11 @@ export async function getCatalogPricingSummariesCached(
         if (isRuleExpired(row, nowMs)) continue;
         const plan = String(row.pricing_plan ?? "standard").trim().toLowerCase();
         if (plan !== "standard") continue;
-        const parsed = parseModelKey(String(row.model_key ?? ""));
+        // Generation add-ons cannot be purchased independently.
+        if (isThreeDAddon(row.meter)) continue;
+        const key = row.model_key ?? "";
+        const parsed = parseModelKey(isThreeDBaseMeter(row.meter) && key.indexOf(":") === key.lastIndexOf(":")
+            ? key + ":3d.generate" : key);
         if (!parsed?.apiModelId) continue;
 
         const allRows = rowsByApiModelId.get(parsed.apiModelId) ?? [];

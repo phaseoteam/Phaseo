@@ -60,7 +60,7 @@ const endpoints = {
 	"images.edits": "/images/edits", "audio.speech": "/audio/speech",
 	"audio.transcription": "/audio/transcriptions", "audio.translations": "/audio/translations",
 	"video.generation": "/videos", moderation: "/moderations", batch: "/batches",
-	ocr: "/ocr", parse: "/parse", "music.generate": "/music/generations",
+	ocr: "/ocr", parse: "/parse", "music.generate": "/music/generations", "3d.generate": "/3d",
 };
 const gatewayFields = new Set(["model", "models", "input", "messages", "prompt", "text", "file", "image", "images", "provider", "provider_options", "providerOptions", "preset", "presets", "plugins", "debug", "meta", "metadata", "user", "user_id", "session_id", "webhook", "webhook_url", "custom_id"]);
 for (const [id, route] of Object.entries(endpoints)) {

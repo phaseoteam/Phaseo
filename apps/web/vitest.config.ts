@@ -1,4 +1,5 @@
 import path from "node:path";
+import { availableParallelism } from "node:os";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
@@ -19,6 +20,8 @@ export default defineConfig({
 	plugins: [viteReact()],
 	test: {
 		environment: "node",
+		// Limit simultaneous file workers when several local suites share a machine.
+		maxWorkers: !process.env.CI && availableParallelism() > 4 ? 2 : undefined,
 		include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
 		// enumSnapshot.test.ts is a plain node:assert script that CI runs with tsx.
 		exclude: ["**/node_modules/**", "tests/e2e/**", "scripts/catalogue/enumSnapshot.test.ts"],

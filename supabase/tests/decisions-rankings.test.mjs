@@ -13,9 +13,6 @@ const schema = async (path) => (await readFile(new URL(`../schemas/public/${path
 for (const [path, end] of [
   ['functions/public_decision_only_models.sql', null],
   ['functions/public_ranking_metric_value.sql', '$$;'],
-  ['functions/get_public_modality_usage_timeseries.sql', '$function$;'],
-  ['functions/get_public_unique_user_timeseries.sql', '$function$;'],
-  ['functions/get_public_market_share_timeseries.sql', '$function$;'],
 ]) {
   const text = await schema(path);
   const body = end ? text.slice(0, text.indexOf(end) + end.length) : text;

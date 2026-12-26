@@ -419,6 +419,18 @@ export async function finalizeRequest(args: {
     const statusGuard = await guardUpstreamStatus(ctx, result, args.timingHeader);
     if (!statusGuard.ok) return (statusGuard as { ok: false; response: Response }).response;
 
+    // A 3D submission has a hold. Only terminal reconciliation captures it.
+    if (ctx.endpoint === "3d.generate" && result.normalized) {
+        ctx.meta.completedAtMs = Date.now();
+        await recordManagedProviderTokensOnce({
+            ctx, providerId: result.provider, keySource: result.keySource,
+            usage: {}, reservation: result.providerRateLimitReservation,
+        }).catch(() => console.warn("3d_provider_tokens_failed", { requestId: ctx.requestId }));
+        await handleSuccessAudit(ctx, result, false, { job_status: "queued" }, 0, 0, "USD", null,
+            202, result.bill.upstream_id, result.normalized);
+        return createResponse(result.normalized, 202, makeHeaders(args.timingHeader));
+    }
+
     // 2) Handle streaming response
     if (ctx.stream) {
         ctx.gatewayTimingTrace?.mark("stream_pricing_start");

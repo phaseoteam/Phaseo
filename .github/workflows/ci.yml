@@ -24,7 +24,7 @@ permissions:
 
 concurrency:
     group: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true)) && 'production-release' || format('ci-{0}-{1}', github.workflow, github.ref) }}
-    cancel-in-progress: false
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
     NODE_VERSION: 22
@@ -273,7 +273,9 @@ jobs:
         outputs:
             migrations-changed: ${{ steps.filter.outputs.migrations }}
         steps:
+            # paths-filter reads PR files through the API and uses Git for other events.
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              if: github.event_name != 'pull_request'
 
             - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
               id: filter
@@ -420,7 +422,20 @@ jobs:
     openapi-lint:
         name: OpenAPI lint
         runs-on: ubuntu-latest
-        needs: repository-checks
+        # This required check also covers jobs without individual branch rules.
+        needs: [repository-checks, gateway-source, sdk-gen, validate-openapi]
+        if: ${{ !cancelled() }}
+        steps:
+            - name: Require repository, gateway, SDK generation and OpenAPI checks
+              run: |
+                  test "${{ needs.repository-checks.result }}" = success
+                  test "${{ needs.gateway-source.result }}" = success
+                  test "${{ needs.sdk-gen.result }}" = success
+                  test "${{ needs.validate-openapi.result }}" = success
+
+    validate-openapi:
+        name: Validate OpenAPI spec and SDK versions
+        runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -440,7 +455,7 @@ jobs:
               run: git checkout -- pnpm-lock.yaml
 
             - name: Install dependencies
-              run: corepack pnpm install --frozen-lockfile
+              run: corepack pnpm --filter phaseo-monorepo install --frozen-lockfile
 
             - name: Validate SDK version literals
               run: pnpm run sdk:check-version-literals
@@ -474,7 +489,8 @@ jobs:
               run: git checkout -- pnpm-lock.yaml
 
             - name: Install dependencies
-              run: corepack pnpm install --frozen-lockfile
+              # Connect tests load the desktop client and its ws dependency.
+              run: corepack pnpm --filter phaseo-monorepo --filter "@phaseo/gateway-api..." --filter "@phaseo/desktop..." install --frozen-lockfile
 
             - name: Run offline gateway tests
               env:
@@ -485,9 +501,6 @@ jobs:
     apps:
         name: Apps ${{ matrix.app }}
         runs-on: ubuntu-latest
-        needs: [openapi-lint, gateway-source]
-        # Keep Apps api reporting failures even when a source shard fails.
-        if: ${{ !cancelled() && needs.openapi-lint.result == 'success' }}
         strategy:
             fail-fast: false
             matrix:
@@ -518,10 +531,6 @@ jobs:
                   pnpm run validate:api
                   pnpm --filter @phaseo/gateway-api simulate:providers:test
                   cd apps/api && pnpm exec tsx scripts/pricing-simulator-cli.ts
-
-            - name: Require all gateway source shards
-              if: matrix.app == 'api' && needs.gateway-source.result != 'success'
-              run: exit 1
 
             - name: Docs validation
               if: matrix.app == 'docs'
@@ -566,7 +575,6 @@ jobs:
     api-aimock:
         name: API AIMock matrix
         runs-on: ubuntu-latest
-        needs: openapi-lint
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -586,7 +594,7 @@ jobs:
               run: git checkout -- pnpm-lock.yaml
 
             - name: Install dependencies
-              run: corepack pnpm install --frozen-lockfile
+              run: corepack pnpm --filter phaseo-monorepo --filter "@phaseo/gateway-api..." install --frozen-lockfile
 
             - name: Run AIMock gateway matrix
               run: pnpm --filter @phaseo/gateway-api test:aimock
@@ -594,7 +602,6 @@ jobs:
     devtools:
         name: Devtools build
         runs-on: ubuntu-latest
-        needs: openapi-lint
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -613,7 +620,7 @@ jobs:
               run: git checkout -- pnpm-lock.yaml
 
             - name: Install dependencies
-              run: corepack pnpm install --frozen-lockfile
+              run: corepack pnpm --filter phaseo-monorepo --filter "@phaseo/devtools-core..." --filter "@phaseo/devtools-viewer..." install --frozen-lockfile
 
             - name: Build devtools packages
               run: |
@@ -623,7 +630,6 @@ jobs:
     sdk-gen:
         name: Generate SDKs
         runs-on: ubuntu-latest
-        needs: openapi-lint
         strategy:
             fail-fast: false
             matrix:
@@ -648,8 +654,6 @@ jobs:
                       name: Generate Rust SDK
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-              with:
-                  fetch-depth: 0
 
             - name: Setup pnpm
               uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
@@ -666,7 +670,7 @@ jobs:
               run: git checkout -- pnpm-lock.yaml
 
             - name: Install dependencies
-              run: corepack pnpm install --frozen-lockfile
+              run: corepack pnpm --filter phaseo-monorepo --filter "@phaseo/oapi-cli..." install --frozen-lockfile
 
             # --- ACTUAL GENERATION ---
             - name: Generate ${{ matrix.sdk }} SDK
@@ -711,7 +715,6 @@ jobs:
     packages:
         name: Build & test SDK packages
         runs-on: ubuntu-latest
-        needs: sdk-gen
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -755,7 +758,6 @@ jobs:
     cli:
         name: CLI package
         runs-on: ubuntu-latest
-        needs: sdk-gen
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
               with:
@@ -785,7 +787,6 @@ jobs:
     sdk-lifecycle-tests:
         name: SDK lifecycle tests (${{ matrix.sdk }})
         runs-on: ubuntu-latest
-        needs: sdk-gen
         strategy:
             fail-fast: false
             matrix:
@@ -808,9 +809,6 @@ jobs:
             - name: Restore lockfile (guard setup-node cache mutation)
               run: git checkout -- pnpm-lock.yaml
 
-            - name: Install dependencies
-              run: corepack pnpm install --frozen-lockfile
-
             - name: Setup Go
               if: matrix.sdk == 'go'
               uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
@@ -830,6 +828,7 @@ jobs:
                   distribution: "temurin"
                   java-version: "17"
                   cache: "maven"
+                  cache-dependency-path: packages/sdk/sdk-java/pom.xml
 
             - name: Setup PHP
               if: matrix.sdk == 'php'
@@ -862,12 +861,14 @@ jobs:
         runs-on: ubuntu-latest
         needs:
             - apps
+            - openapi-lint
             - check-paths
             - migrate-production
         if: >-
             always() &&
             github.ref == 'refs/heads/main' &&
             needs.apps.result == 'success' &&
+            needs.openapi-lint.result == 'success' &&
             needs.check-paths.result == 'success' &&
             (github.event_name == 'push' ||
             (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true)) &&
@@ -1430,7 +1431,6 @@ jobs:
     agent-sdk-tests:
         name: Agent SDK tests (${{ matrix.sdk }})
         runs-on: ubuntu-latest
-        needs: sdk-gen
         strategy:
             fail-fast: false
             matrix:
@@ -1450,6 +1450,7 @@ jobs:
             - name: Restore lockfile (guard setup-node cache mutation)
               run: git checkout -- pnpm-lock.yaml
             - name: Install dependencies
+              if: matrix.sdk == 'ts'
               run: corepack pnpm install --frozen-lockfile
             - name: Setup Python
               if: matrix.sdk == 'py'
@@ -1500,6 +1501,7 @@ jobs:
             group: sdk-release-publish
             cancel-in-progress: false
         needs:
+            - openapi-lint
             - sdk-gen
             - packages
             - sdk-lifecycle-tests

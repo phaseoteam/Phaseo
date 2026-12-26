@@ -48,7 +48,7 @@ fmt.Printf("%T\n", audio) // check the concrete type before writing it to a file
 ```
 
 ```csharp C#
-var audio = await client.CreateSpeech(new Dictionary<string, object>
+byte[] audio = await client.CreateSpeech(new Dictionary<string, object>
 {
     ["model"] = "openai/gpt-4o-mini-tts",
     ["input"] = "Hello world",
@@ -76,16 +76,12 @@ audio = client.generate_speech(
 ```
 
 ```java Java
-String body = """
-{
-  "model": "openai/gpt-4o-mini-tts",
-  "input": "Hello world",
-  "voice": "alloy",
-  "format": "mp3"
-}
-""";
-
-byte[] audio = client.rawClient().requestBytes("POST", "/audio/speech", null, null, body);
+byte[] audio = client.createSpeech(java.util.Map.of(
+    "model", "openai/gpt-4o-mini-tts",
+    "input", "Hello world",
+    "voice", "alloy",
+    "format", "mp3"
+));
 java.nio.file.Files.write(java.nio.file.Path.of("hello.mp3"), audio);
 ```
 
@@ -98,10 +94,10 @@ java.nio.file.Files.write(java.nio.file.Path.of("hello.mp3"), audio);
 | TypeScript | `client.generateSpeech(request)` | A `Blob` |
 | Python | `client.generate_speech(request)` or `client.audio.speech.create(request)` | `bytes` |
 | Go | `client.CreateSpeech(ctx, req)` | `interface{}`; check the concrete type before writing it to a file |
-| C# | `client.CreateSpeech(request)` | `object?`; check the concrete type before writing it to a file |
-| PHP | `$client->createSpeech($request)` | The audio; check the value's type before writing it to a file |
+| C# | `client.CreateSpeech(request)` | `byte[]` after awaiting |
+| PHP | `$client->createSpeech($request)` | A binary string |
 | Ruby | `client.generate_speech(...)`, alias `create_speech` | The audio; check the value's class before writing it to a file |
-| Java | No speech method. `client.rawClient().requestBytes("POST", "/audio/speech", ...)` posts the JSON body | `byte[]` |
+| Java | `client.createSpeech(request)` | `byte[]` |
 
 Rust has no speech method, and its `post()` helper parses responses as JSON, so it can't return audio.
 

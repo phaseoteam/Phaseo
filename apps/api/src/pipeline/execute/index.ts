@@ -529,6 +529,7 @@ export type IRRequestResult = {
 		| IRVideoGenerationResponse
 		| IROcrResponse
 		| IRParseResponse
+		| import("@core/three-d-schema").ThreeDJob
 		| IRMusicGenerateResponse; // IR response (for completed requests)
 	normalized?: GatewayResponsePayload;
 	upstream: Response;
@@ -1764,6 +1765,6 @@ async function attemptProviderWithIR(
 				message,
 			});
 		}
-		return { ok: false, stopFallback: ctx.capability === "video.generate" || chargedMediaFailure };
+		return { ok: false, stopFallback: ctx.capability === "3d.generate" || ctx.capability === "video.generate" || chargedMediaFailure };
 	}
 }

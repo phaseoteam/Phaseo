@@ -108,6 +108,8 @@ function findIndentedCodeEnd(value: string, start: number) {
 }
 
 export function normalizeChatMarkdown(value: string) {
+	if (!value.includes("$")) return value;
+
 	let normalized = "";
 	let textStart = 0;
 	let index = 0;

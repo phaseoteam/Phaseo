@@ -87,12 +87,14 @@ export default function OAuthButtons({
 	returnUrl,
 	locale = defaultLocale,
 	flow = "signin",
+	onlyProvider,
 	onStart,
 	onRedirectingChange,
 }: {
 	returnUrl?: string;
 	locale?: PublicLocale;
 	flow?: "signin" | "signup";
+	onlyProvider?: SocialProviderId;
 	/** Called when a provider is chosen (sign-up records an analytics event). */
 	onStart?: (provider: SocialProviderId) => void;
 	/** True from the click until the attempt is cancelled or the page comes back. */
@@ -179,8 +181,8 @@ export default function OAuthButtons({
 
 	return (
 		<div className="flex flex-col">
-			<div className="grid grid-cols-3 gap-2.5">
-				{SOCIAL_PROVIDER_IDS.map((id) => {
+			<div className={onlyProvider ? "grid" : "grid grid-cols-3 gap-2.5"}>
+				{(onlyProvider ? [onlyProvider] : SOCIAL_PROVIDER_IDS).map((id) => {
 					const meta = META[id];
 					const active = redirect?.provider === id && !redirect.returning;
 					return (
@@ -198,7 +200,7 @@ export default function OAuthButtons({
 								disabled={redirecting && !active}
 								aria-disabled={active || undefined}
 							>
-								{flow === "signin" && lastUsedProvider === id && !redirecting ? (
+								{!onlyProvider && flow === "signin" && lastUsedProvider === id && !redirecting ? (
 									<span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-[4px] border border-border bg-background px-2 py-0.5 text-[10px] font-medium leading-none text-muted-foreground shadow-sm">
 										{t("lastUsed")}
 									</span>
@@ -206,7 +208,7 @@ export default function OAuthButtons({
 								<span className="flex items-center justify-center">
 									{active ? <Spinner aria-hidden className="h-[18px] w-[18px]" /> : <ProviderLogo meta={meta} />}
 								</span>
-								<span className="hidden text-sm min-[360px]:inline">{meta.label}</span>
+								{onlyProvider ? t("providerContinue", { provider: meta.label }) : <span className="hidden text-sm min-[360px]:inline">{meta.label}</span>}
 							</Button>
 						</form>
 					);

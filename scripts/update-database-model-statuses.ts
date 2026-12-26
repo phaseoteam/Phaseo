@@ -7,10 +7,13 @@ for (const file of ["apps/web/.env.local", ".env.local", ".env"]) if (existsSync
 async function main() {
   const db = createAdminClient();
   const tables = new Map<string, Record<string, any>[]>();
-  for (const [table, key] of [["v2_models", "model_slug"], ["v2_model_provider_routes", "provider_model_id"]]) {
+  for (const [table, key, columns] of [
+    ["v2_models", "model_slug", "model_slug,hidden,catalogue_status,announced_at,released_at,deprecated_at,retired_at,status,updated_at"],
+    ["v2_model_provider_routes", "provider_model_id", "model_slug,is_stealth,routing_enabled,phaseo_status,access_scope,provider_availability_status,effective_from,effective_to"],
+  ]) {
     const rows: Record<string, any>[] = [];
     for (let from = 0; ; from += 500) {
-      const result = await db.from(table).select("*").order(key).range(from, from + 499);
+      const result = await db.from(table).select(columns).order(key).range(from, from + 499);
       if (result.error) throw result.error;
       rows.push(...result.data ?? []);
       if ((result.data ?? []).length < 500) break;

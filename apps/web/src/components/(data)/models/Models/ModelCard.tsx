@@ -878,6 +878,8 @@ function ModelCardImpl({
 			webSearch: tPriceCard("rows.webSearch"),
 			webFetch: tPriceCard("rows.webFetch"),
 			tokens: tPriceCard("rows.tokens"),
+			text_to_3d: tDetail("pricing.meters.text_to_3d"),
+			image_to_3d: tDetail("pricing.meters.image_to_3d"),
 		},
 		modalities: {
 			image: tPriceCard("modalities.image"),

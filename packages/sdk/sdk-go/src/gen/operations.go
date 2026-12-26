@@ -930,6 +930,25 @@ func CreateSpendRuleWithContext(ctx context.Context, client *Client, path map[st
 	return out, nil
 }
 
+func CreateThreeD(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
+	return CreateThreeDWithContext(context.Background(), client, path, query, headers, body)
+}
+
+func CreateThreeDWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
+	resolvedPath := "/3d"
+	data, err := client.RequestWithContext(ctx, "POST", resolvedPath, query, headers, body)
+	if err != nil {
+		var zero map[string]interface{}
+		return zero, err
+	}
+	var out map[string]interface{}
+	if err := DecodeJSON(data, &out); err != nil {
+		var zero map[string]interface{}
+		return zero, err
+	}
+	return out, nil
+}
+
 func CreateTranscription(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
 	return CreateTranscriptionWithContext(context.Background(), client, path, query, headers, body)
 }
@@ -2581,6 +2600,46 @@ func GetSpendRuleWithContext(ctx context.Context, client *Client, path map[strin
 	return out, nil
 }
 
+func GetThreeDContent(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
+	return GetThreeDContentWithContext(context.Background(), client, path, query, headers, body)
+}
+
+func GetThreeDContentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
+	if path["job_id"] == "." || path["job_id"] == ".." { var zero map[string]interface{}; return zero, errors.New("Dot segments are not valid path parameters") }
+	resolvedPath := "/3d/" + url.PathEscape(path["job_id"]) + "/content"
+	data, err := client.RequestWithContext(ctx, "GET", resolvedPath, query, headers, body)
+	if err != nil {
+		var zero map[string]interface{}
+		return zero, err
+	}
+	var out map[string]interface{}
+	if err := DecodeJSON(data, &out); err != nil {
+		var zero map[string]interface{}
+		return zero, err
+	}
+	return out, nil
+}
+
+func GetThreeDJob(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
+	return GetThreeDJobWithContext(context.Background(), client, path, query, headers, body)
+}
+
+func GetThreeDJobWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
+	if path["job_id"] == "." || path["job_id"] == ".." { var zero map[string]interface{}; return zero, errors.New("Dot segments are not valid path parameters") }
+	resolvedPath := "/3d/" + url.PathEscape(path["job_id"])
+	data, err := client.RequestWithContext(ctx, "GET", resolvedPath, query, headers, body)
+	if err != nil {
+		var zero map[string]interface{}
+		return zero, err
+	}
+	var out map[string]interface{}
+	if err := DecodeJSON(data, &out); err != nil {
+		var zero map[string]interface{}
+		return zero, err
+	}
+	return out, nil
+}
+
 func GetTranscriptionModel(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
 	return GetTranscriptionModelWithContext(context.Background(), client, path, query, headers, body)
 }
@@ -2649,19 +2708,12 @@ func GetVideoContent(client *Client, path map[string]string, query map[string]st
 func GetVideoContentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
 	if path["video_id"] == "." || path["video_id"] == ".." { var zero interface{}; return zero, errors.New("Dot segments are not valid path parameters") }
 	resolvedPath := "/videos/" + url.PathEscape(path["video_id"]) + "/content"
-	response, err := client.RequestWithOptions("GET", resolvedPath, query, body, &RequestOptions{Context: ctx, Headers: headers})
+	data, err := client.RequestWithContext(ctx, "GET", resolvedPath, query, headers, body)
 	if err != nil {
 		var zero interface{}
 		return zero, err
 	}
-	data := response.Body
-	if !response.isJSON() { return data, nil }
-	var out interface{}
-	if err := DecodeJSON(data, &out); err != nil {
-		var zero interface{}
-		return zero, err
-	}
-	return out, nil
+	return data, nil
 }
 
 func GetVideoContentAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -2671,19 +2723,12 @@ func GetVideoContentAlias(client *Client, path map[string]string, query map[stri
 func GetVideoContentAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
 	if path["video_id"] == "." || path["video_id"] == ".." { var zero interface{}; return zero, errors.New("Dot segments are not valid path parameters") }
 	resolvedPath := "/video/generations/" + url.PathEscape(path["video_id"]) + "/content"
-	response, err := client.RequestWithOptions("GET", resolvedPath, query, body, &RequestOptions{Context: ctx, Headers: headers})
+	data, err := client.RequestWithContext(ctx, "GET", resolvedPath, query, headers, body)
 	if err != nil {
 		var zero interface{}
 		return zero, err
 	}
-	data := response.Body
-	if !response.isJSON() { return data, nil }
-	var out interface{}
-	if err := DecodeJSON(data, &out); err != nil {
-		var zero interface{}
-		return zero, err
-	}
-	return out, nil
+	return data, nil
 }
 
 func GetWebhookEndpoint(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4627,19 +4672,12 @@ func RetrieveBatchFileContent(client *Client, path map[string]string, query map[
 func RetrieveBatchFileContentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
 	if path["file_id"] == "." || path["file_id"] == ".." { var zero interface{}; return zero, errors.New("Dot segments are not valid path parameters") }
 	resolvedPath := "/batches/files/" + url.PathEscape(path["file_id"]) + "/content"
-	response, err := client.RequestWithOptions("GET", resolvedPath, query, body, &RequestOptions{Context: ctx, Headers: headers})
+	data, err := client.RequestWithContext(ctx, "GET", resolvedPath, query, headers, body)
 	if err != nil {
 		var zero interface{}
 		return zero, err
 	}
-	data := response.Body
-	if !response.isJSON() { return data, nil }
-	var out interface{}
-	if err := DecodeJSON(data, &out); err != nil {
-		var zero interface{}
-		return zero, err
-	}
-	return out, nil
+	return data, nil
 }
 
 func RetrieveBatchFileContentAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -4649,19 +4687,12 @@ func RetrieveBatchFileContentAlias(client *Client, path map[string]string, query
 func RetrieveBatchFileContentAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
 	if path["file_id"] == "." || path["file_id"] == ".." { var zero interface{}; return zero, errors.New("Dot segments are not valid path parameters") }
 	resolvedPath := "/batch/files/" + url.PathEscape(path["file_id"]) + "/content"
-	response, err := client.RequestWithOptions("GET", resolvedPath, query, body, &RequestOptions{Context: ctx, Headers: headers})
+	data, err := client.RequestWithContext(ctx, "GET", resolvedPath, query, headers, body)
 	if err != nil {
 		var zero interface{}
 		return zero, err
 	}
-	data := response.Body
-	if !response.isJSON() { return data, nil }
-	var out interface{}
-	if err := DecodeJSON(data, &out); err != nil {
-		var zero interface{}
-		return zero, err
-	}
-	return out, nil
+	return data, nil
 }
 
 func RetrieveBatchResults(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (string, error) {
@@ -4721,19 +4752,12 @@ func RetrieveFileContent(client *Client, path map[string]string, query map[strin
 func RetrieveFileContentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
 	if path["file_id"] == "." || path["file_id"] == ".." { var zero interface{}; return zero, errors.New("Dot segments are not valid path parameters") }
 	resolvedPath := "/files/" + url.PathEscape(path["file_id"]) + "/content"
-	response, err := client.RequestWithOptions("GET", resolvedPath, query, body, &RequestOptions{Context: ctx, Headers: headers})
+	data, err := client.RequestWithContext(ctx, "GET", resolvedPath, query, headers, body)
 	if err != nil {
 		var zero interface{}
 		return zero, err
 	}
-	data := response.Body
-	if !response.isJSON() { return data, nil }
-	var out interface{}
-	if err := DecodeJSON(data, &out); err != nil {
-		var zero interface{}
-		return zero, err
-	}
-	return out, nil
+	return data, nil
 }
 
 func RevokeAuthorizedApp(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {

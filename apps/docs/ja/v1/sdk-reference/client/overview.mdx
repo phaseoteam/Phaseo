@@ -156,7 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | C# | `Dictionary<string, object>` | `Dictionary<string, object>?` |
 | PHP | 配列 | 配列 |
 | Ruby | ハッシュ（キーワード引数） | ハッシュ |
-| Java | `Map` または Jackson の `JsonNode`。JSON 文字列は先に解析します | `JsonNode` |
+| Java | `Map` または Jackson の `JsonNode`。JSON 文字列は先に解析します | `JsonNode` (JSON), `byte[]` (`createSpeech`) |
 | Rust | `&serde_json::Value` | `status`、`body`、`request_id` を持つ `PhaseoResponse` |
 
 キーがない場合は、クライアントの作成時に失敗します。Python は `ValueError` を送出し、Go の `NewFromEnv()` はエラーを返し、C# と PHP は `Missing API key. Pass apiKey or set PHASEO_API_KEY.` をスローし、Ruby は `ArgumentError: Missing API key. Pass api_key or set PHASEO_API_KEY.` を送出し、Rust の `Phaseo::from_env()` は `PhaseoError` を返します。
@@ -175,7 +175,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Anthropic Messages | `generateMessage`、`streamMessages` | `generate_message`、`stream_message` | `CreateAnthropicMessage` | `CreateAnthropicMessage` | `createAnthropicMessage` | `create_anthropic_message` | `createAnthropicMessage` | `post` |
 | [画像生成](./images-generations) | `generateImage`、`streamImage` | `generate_image` | `CreateImage` | `GenerateImage` | `generateImage` | `generate_image` | `createImage` | `post` |
 | [画像編集](./images-edits) | `generateImageEdit`、`streamImageEdit` | `generate_image_edit` | `CreateImageEdit` | `CreateImageEdit` | `generateImageEdit` | `generate_image_edit` | `createImageEdit`（JSON のみ） | `post` |
-| [音声合成](./audio-speech) | `generateSpeech` | `generate_speech` | `CreateSpeech` | `CreateSpeech` | `createSpeech` | `generate_speech` | `rawClient().requestBytes` | — |
+| [音声合成](./audio-speech) | `generateSpeech` | `generate_speech` | `CreateSpeech` | `CreateSpeech` | `createSpeech` | `generate_speech` | `createSpeech` | — |
 | [文字起こし](./audio-transcriptions) | `generateTranscription` | `generate_transcription` | `CreateTranscription` | `CreateTranscription` | `generateTranscription` | `generate_transcription` | —（`java.net.http` でマルチパート） | — |
 | [翻訳](./audio-translations) | `generateTranslation` | `generate_translation` | `CreateTranslation` | `CreateTranslation` | `generateTranslation` | `generate_translation` | —（`java.net.http` でマルチパート） | — |
 | [リアルタイム音声](./audio-realtime) | `realtime.connect` | `realtime.connect`（`AsyncPhaseo` のみ） | `realtime.Connect` | `Realtime.ConnectAsync` | `realtime()->connect` | `realtime.connect` | `realtime.connect` | `realtime().connect` |

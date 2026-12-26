@@ -354,12 +354,13 @@ describe("stealth provider filters", () => {
 		let pendingRouteLookups = 0;
 		let maxConcurrentRouteLookups = 0;
 		const routeChunkSizes: number[] = [];
+		const routeFields = new Set<string>();
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
 			if (url.includes("get_public_monitor_rows_payload")) {
 				return new Response(JSON.stringify(Array.from({ length: routeCount }, (_, index) => ({
 					model_id: `test/model-${index}`, api_model_id: `test/model-${index}`,
-					provider_api_model_id: `route-${index}`, provider_id: index === 449 ? "external-provider" : "test",
+					provider_api_model_id: `route-${index}`, provider_id: index >= 447 ? "external-provider" : "test",
 					capability_id: "text.generate", capability_status: "active",
 				}))));
 			}
@@ -370,11 +371,17 @@ describe("stealth provider filters", () => {
 				maxConcurrentRouteLookups = Math.max(maxConcurrentRouteLookups, pendingRouteLookups);
 				await new Promise((resolve) => setTimeout(resolve, 5));
 				pendingRouteLookups -= 1;
-				return new Response(JSON.stringify(routeIds.flatMap((routeId) => {
-					if (routeId === "route-420") return [{ provider_model_id: routeId, is_stealth: true }];
-					if (routeId === "route-449") return [{ provider_model_id: routeId, metadata: { external_routing_override: true } }];
-					return [];
-				})));
+				const fields = new URL(url).searchParams.get("select")?.split(",") ?? [];
+				for (const field of fields) routeFields.add(field);
+				const projected = fields.includes("external_routing_override:metadata->external_routing_override");
+				return Response.json(routeIds.map((routeId) => {
+					const override = routeId === "route-449" ? true : routeId === "route-448" ? "true" : null;
+					return {
+						provider_model_id: routeId,
+						is_stealth: routeId === "route-420",
+						...(projected ? { external_routing_override: override } : { metadata: { external_routing_override: override } }),
+					};
+				}));
 			}
 			if (url.includes("v2_providers?")) {
 				return new Response(JSON.stringify([{ provider_slug: "external-provider", status: "external" }]));
@@ -391,7 +398,10 @@ describe("stealth provider filters", () => {
 		// external-provider override.
 		expect(result.get("test/model-420")?.[0]).toMatchObject({ provider: { id: "stealth" } });
 		expect(result.get("test/model-449")?.[0]).toMatchObject({ provider: { id: "external-provider" } });
-		expect(result.size).toBe(routeCount);
+		expect(result.has("test/model-447")).toBe(false);
+		expect(result.has("test/model-448")).toBe(false);
+		expect(result.size).toBe(routeCount - 2);
+		expect(routeFields.has("metadata")).toBe(false);
 	});
 
 	it("rebuilds on Worker invocation instead of renewing an inner stale response", async () => {
@@ -2235,23 +2245,31 @@ describe("public model routes", () => {
 		]);
 	});
 
-	it("resolves aliases to a validated public model notice", async () => {
+	it.each(["visible", "hidden", "disabled"])("prefers the alias target when its model is %s for notices", async (visibility) => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-			const url = String(input);
-			if (url.includes("v2_model_aliases")) {
-				return new Response(JSON.stringify([{
-					model_slug: "openai/gpt-test",
-				}]), { status: 200 });
+			const { pathname, searchParams } = new URL(String(input));
+			const target = "openai/gpt-test";
+			if (pathname.endsWith("/v2_model_aliases")) {
+				return Response.json([{ model_slug: target }]);
 			}
-			if (url.includes("v2_model_page_notices")) {
-				return new Response(JSON.stringify([{
-					api_model_id: "openai/gpt-test",
+			if (pathname.endsWith("/v2_model_provider_routes")) {
+				return Response.json([{ model_slug: "provider-match" }]);
+			}
+			const isTarget = searchParams.get("model_slug") === `eq.${target}`;
+			const excluded = (prefix: string) =>
+				(visibility === "hidden" && searchParams.get(`${prefix}hidden`) === "eq.false")
+				|| (visibility === "disabled" && searchParams.get(`${prefix}status`) === "neq.disabled");
+			if (pathname.endsWith("/v2_model_page_notices")) {
+				if (!isTarget) return Response.json([]);
+				if (searchParams.get("select")?.includes("model:v2_models!inner(") && excluded("model.")) return Response.json([]);
+				return Response.json([{
 					tone: "warning",
 					markdown: "This model is changing.",
-				}]), { status: 200 });
+				}]);
 			}
-			if (url.includes("v2_models")) {
-				return new Response(JSON.stringify([{ model_slug: "openai/gpt-test" }]), { status: 200 });
+			if (pathname.endsWith("/v2_models")) {
+				if (isTarget && excluded("")) return Response.json([]);
+				return Response.json([{ model_slug: isTarget ? target : "gpt-test-alias" }]);
 			}
 			return new Response(JSON.stringify([]), { status: 200 });
 		}));
@@ -2268,12 +2286,13 @@ describe("public model routes", () => {
 		);
 		expect(response.headers.get("cache-tag")).toContain("web-api-model-notices");
 		await expect(response.json()).resolves.toEqual({
-			notice: {
+			notice: visibility === "visible" ? {
 				apiModelId: "openai/gpt-test",
 				tone: "warning",
 				markdown: "This model is changing.",
-			},
+			} : null,
 		});
+		expect(fetch).toHaveBeenCalledTimes(5);
 	});
 
 	it("computes realtime model medians across aliases with a short cache", async () => {

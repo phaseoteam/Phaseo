@@ -6,7 +6,7 @@ The `phaseo` MCP server (`https://mcp.phaseo.app/mcp`) connects through the host
 
 | Tool | Scope | Inputs | Returns |
 | --- | --- | --- | --- |
-| `phaseo:credits_get` | `credits:read` | none | `balanceNanos`, `reservedNanos`, `availableNanos`, `thirtyDayUsageNanos`, `thirtyDayRequests` |
+| `phaseo:credits_get` | `credits:read` | none | `balanceNanos`, `reservedNanos`, `availableNanos`, `thirtyDayUsageNanos` (net wallet movement), `thirtyDaySpendNanos` (credits charged before refunds), `thirtyDayRequests` |
 | `phaseo:activity_list` | `activity:read` | `days` (1–90), `limit` (1–250), `offset` | `periodDays`, `total`, `totalCostUsd`, `activity[]` |
 | `phaseo:analytics_get` | `analytics:read` | `date` (`YYYY-MM-DD`, optional) | `analytics[]`: `date`, `model`, `modelId`, `endpoint`, `provider`, `costUsd`, `byokCostUsd`, `requests`, `inputTokens`, `outputTokens`, `reasoningTokens` |
 | `phaseo:logs_list` | `activity:read` | `since`, `from`, `to`, `status`, `provider`, `model`, `endpoint`, `requestId`, `errorCode`, `limit`, `offset` | `logs[]`, `total`, `from`, `to` |

@@ -49,6 +49,7 @@ mount("/videos", () => import("./videos").then(m => m.videosRoutes));
 mount("/video/generations", () => import("./videos").then(m => m.videosRoutes));
 mount("/ocr", () => import("./ocr").then(m => m.ocrRoutes));
 mount("/parse", () => import("./parse").then(m => m.parseRoutes));
+mount("/3d", () => import("./three-d").then(m => m.threeDRoutes));
 mount("/music/generate", () => import("./music-generate").then(m => m.musicGenerateRoutes));
 mount("/music/generations", () => import("./music-generate").then(m => m.musicGenerateRoutes));
 mount("/batch", () => import("./batches").then(m => m.batchRoutes));

@@ -156,7 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | C# | `Dictionary<string, object>` | `Dictionary<string, object>?` |
 | PHP | Array | Array |
 | Ruby | Hash (keyword arguments) | Hash |
-| Java | एक `Map` या Jackson `JsonNode`; JSON स्ट्रिंग को पहले पार्स करें | `JsonNode` |
+| Java | एक `Map` या Jackson `JsonNode`; JSON स्ट्रिंग को पहले पार्स करें | `JsonNode` (JSON), `byte[]` (`createSpeech`) |
 | Rust | `&serde_json::Value` | `status`, `body` और `request_id` वाला `PhaseoResponse` |
 
 कुंजी न होने पर क्लाइंट बनाते समय ही विफलता होती है। Python `ValueError` देता है, Go का `NewFromEnv()` त्रुटि लौटाता है, C# और PHP `Missing API key. Pass apiKey or set PHASEO_API_KEY.` throw करते हैं, Ruby `ArgumentError: Missing API key. Pass api_key or set PHASEO_API_KEY.` देता है, और Rust का `Phaseo::from_env()` एक `PhaseoError` लौटाता है।
@@ -175,7 +175,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Anthropic Messages | `generateMessage`, `streamMessages` | `generate_message`, `stream_message` | `CreateAnthropicMessage` | `CreateAnthropicMessage` | `createAnthropicMessage` | `create_anthropic_message` | `createAnthropicMessage` | `post` |
 | [इमेज जनरेशन](./images-generations) | `generateImage`, `streamImage` | `generate_image` | `CreateImage` | `GenerateImage` | `generateImage` | `generate_image` | `createImage` | `post` |
 | [इमेज एडिट](./images-edits) | `generateImageEdit`, `streamImageEdit` | `generate_image_edit` | `CreateImageEdit` | `CreateImageEdit` | `generateImageEdit` | `generate_image_edit` | `createImageEdit` (सिर्फ़ JSON) | `post` |
-| [स्पीच](./audio-speech) | `generateSpeech` | `generate_speech` | `CreateSpeech` | `CreateSpeech` | `createSpeech` | `generate_speech` | `rawClient().requestBytes` | — |
+| [स्पीच](./audio-speech) | `generateSpeech` | `generate_speech` | `CreateSpeech` | `CreateSpeech` | `createSpeech` | `generate_speech` | `createSpeech` | — |
 | [ट्रांसक्रिप्शन](./audio-transcriptions) | `generateTranscription` | `generate_transcription` | `CreateTranscription` | `CreateTranscription` | `generateTranscription` | `generate_transcription` | — (`java.net.http` से multipart) | — |
 | [अनुवाद](./audio-translations) | `generateTranslation` | `generate_translation` | `CreateTranslation` | `CreateTranslation` | `generateTranslation` | `generate_translation` | — (`java.net.http` से multipart) | — |
 | [रियलटाइम वॉइस](./audio-realtime) | `realtime.connect` | `realtime.connect` (`AsyncPhaseo` पर) | `realtime.Connect` | `Realtime.ConnectAsync` | `realtime()->connect` | `realtime.connect` | `realtime.connect` | `realtime().connect` |

@@ -463,7 +463,7 @@ transcription = client.generate_transcription(
 
 </CodeGroup>
 
-`generateTranslation()` については[音声翻訳](./audio-translations)を参照してください。**Java：** `createSpeech` は JSON を想定しておりバイナリの音声をデコードできないため、音声合成には `rawClient().requestBytes` を使ってください。文字起こしと翻訳のアップロードは、[STT](./audio-transcriptions) と[音声翻訳](./audio-translations)のページにあるとおり、Java の標準 HTTP クライアントで送信します。
+`generateTranslation()` については[音声翻訳](./audio-translations)を参照してください。**Java：** `createSpeech` は `byte[]` を返します。文字起こしと翻訳のアップロードは、[STT](./audio-transcriptions) と[音声翻訳](./audio-translations)のページにあるとおり、Java の標準 HTTP クライアントで送信します。
 
 ## 動画
 

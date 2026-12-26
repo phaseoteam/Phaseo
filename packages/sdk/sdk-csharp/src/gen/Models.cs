@@ -9794,6 +9794,70 @@ public sealed class TextModerationInput
 
 public sealed class TextToolChoice { }
 
+public sealed class ThreeDContent
+{
+	[JsonPropertyName("format")]
+	public string Format { get; set; }
+
+	[JsonPropertyName("url")]
+	public string Url { get; set; }
+
+}
+
+public sealed class ThreeDGenerationRequest
+{
+	[JsonPropertyName("enable_pbr")]
+	public bool? EnablePbr { get; set; }
+
+	[JsonPropertyName("face_count")]
+	public long? FaceCount { get; set; }
+
+	[JsonPropertyName("image_url")]
+	public string? ImageUrl { get; set; }
+
+	[JsonPropertyName("images")]
+	public List<Dictionary<string, object>>? Images { get; set; }
+
+	[JsonPropertyName("model")]
+	public string Model { get; set; }
+
+	[JsonPropertyName("output_format")]
+	public string? OutputFormat { get; set; }
+
+	[JsonPropertyName("prompt")]
+	public string? Prompt { get; set; }
+
+}
+
+public sealed class ThreeDJob
+{
+	[JsonPropertyName("error")]
+	public string? Error { get; set; }
+
+	[JsonPropertyName("expires_at")]
+	public string? ExpiresAt { get; set; }
+
+	[JsonPropertyName("id")]
+	public string Id { get; set; }
+
+	[JsonPropertyName("model")]
+	public string Model { get; set; }
+
+	[JsonPropertyName("status")]
+	public string Status { get; set; }
+
+}
+
+public sealed class ThreeDView
+{
+	[JsonPropertyName("role")]
+	public string Role { get; set; }
+
+	[JsonPropertyName("url")]
+	public string Url { get; set; }
+
+}
+
 public sealed class ToolCall
 {
 	[JsonPropertyName("function")]

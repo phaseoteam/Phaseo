@@ -327,7 +327,9 @@ module PhaseoSdk
     end
 
     def escape_path_segment(value)
-      CGI.escape(value).gsub("+", "%20")
+      raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(value.to_s)
+
+      CGI.escape(value.to_s).gsub("+", "%20")
     end
 
     private :escape_path_segment
@@ -346,13 +348,13 @@ module PhaseoSdk
 
     def retrieve_file_content(file_id)
       with_lifecycle_and_telemetry(endpoint: "files.content", payload: { "file_id" => file_id }, check_lifecycle: false) do
-        @raw_client.request_bytes(method: "get", path: "/files/#{file_id}/content")
+        @raw_client.request_bytes(method: "get", path: "/files/#{escape_path_segment(file_id)}/content")
       end
     end
 
     def retrieve_video_content(video_id)
       with_lifecycle_and_telemetry(endpoint: "video.content", payload: { "video_id" => video_id }, check_lifecycle: false) do
-        @raw_client.request_bytes(method: "get", path: "/videos/#{video_id}/content")
+        @raw_client.request_bytes(method: "get", path: "/videos/#{escape_path_segment(video_id)}/content")
       end
     end
 
@@ -362,7 +364,7 @@ module PhaseoSdk
         payload: { "video_id" => video_id, "body" => params },
         check_lifecycle: false
       ) do
-        @raw_client.request(method: "POST", path: "/videos/#{video_id}/download_url", body: params)
+        @raw_client.request(method: "POST", path: "/videos/#{escape_path_segment(video_id)}/download_url", body: params)
       end
     end
 

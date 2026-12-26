@@ -1,3 +1,4 @@
+import { isThreeDAddon, isThreeDBaseMeter } from "@/lib/pricing/meters";
 import { formatUsdExact } from "@phaseo/app-kit/format";
 import type { ProviderPricing } from "@/lib/fetchers/models/getModelPricing";
 import { audienceLabel, withoutAudienceConditions } from "@/lib/pricing/promotionAudience";
@@ -306,6 +307,21 @@ export function formatPricingHistoryUnitLabel(
  * Label for a request meter whose display unit names another unit ("1 search unit", "search units").
  * A billing quantity above one stays in the label, so a bulk price is never read as a single-unit rate.
  */
+export function formatRequestMeterUnit(
+    label: string | null | undefined,
+    translate: (key: `${"unitsSingular" | "units"}.${"request" | "view" | "generation"}`) => string,
+    locale: string,
+): string {
+    if (!label) return "/ " + translate("unitsSingular.request");
+    const match = label.match(/^per\s+(?:([\d,]+)\s+)?(request|view|generation)s?$/i);
+    if (!match) return label.replace(/^per\s+/i, "/ ");
+    const unit = match[2]!.toLowerCase() as "request" | "view" | "generation";
+    if (!match[1]) return "/ " + translate(`unitsSingular.${unit}`);
+    const count = Number(match[1].replace(/,/g, ""));
+    const quantity = count.toLocaleString(locale, { notation: "compact", maximumFractionDigits: 1 });
+    return `/ ${quantity} ${translate(count === 1 ? `unitsSingular.${unit}` : `units.${unit}`)}`;
+}
+
 function namedRequestUnitLabel(displayUnit: string, unitSize?: number | null): string {
     const text = displayUnit.trim();
     if (/^per\s/i.test(text)) return text;
@@ -363,6 +379,7 @@ function parseUnitClass(explicitUnit: string, meter: string): UnitClass {
 export function parseMeter(meter?: string, explicitUnit?: string | null): { dir: Direction; mod: Modality; unit: UnitClass; raw: string } {
     const m = (meter || "").toLowerCase();
     const u = (explicitUnit || "").toLowerCase();
+    if (isThreeDBaseMeter(m) || isThreeDAddon(m)) return { dir: "other", mod: "other", unit: "call", raw: m };
     let dir: Direction = "other";
     if (m.startsWith("input")) dir = "input";
     else if (m.startsWith("output")) dir = "output";
@@ -749,6 +766,10 @@ function buildUpcomingChangeLabels(
         if (audioLabel) parts.push(audioLabel);
         if (parts.length) subtitle = parts.join(" - ");
         return { sectionKey: "videoGen", title: "Video Generation", subtitle };
+    }
+
+    if (isThreeDBaseMeter(rule.meter) || isThreeDAddon(rule.meter)) {
+        return { sectionKey: "requests", title: rule.display_label ?? formatMeterName(rule.meter ?? ""), subtitle: null };
     }
 
     if (unit === "call" && String(rule.meter || "").toLowerCase().includes("request")) {
@@ -1530,8 +1551,11 @@ export function buildProviderSections(
         }
 
         // 5) requests (per call/request)
-        if (unit === "call" && (r.meter || "").toLowerCase().includes("request")) {
+        if (isThreeDBaseMeter(r.meter) || isThreeDAddon(r.meter) || (unit === "call" && (r.meter || "").toLowerCase().includes("request"))) {
             const label = conciseConditionLabel(conds);
+            const billingUnit = r.unit?.trim().toLowerCase();
+            const displayUnit = r.display_unit?.trim() ||
+                (billingUnit === "view" || billingUnit === "generation" ? billingUnit : null);
             const tier: TokenTier = {
                 per1M: 0, // Not applicable for requests
                 price,
@@ -1539,8 +1563,8 @@ export function buildProviderSections(
                 meter: r.meter ?? null,
                 // Some request meters count another unit (Cohere rerank bills search units of up to
                 // 100 documents); a display unit that names it wins over "per request".
-                unitLabel: r.display_unit && !/request/i.test(r.display_unit)
-                    ? namedRequestUnitLabel(r.display_unit, unitSize)
+                unitLabel: displayUnit && !/request/i.test(displayUnit)
+                    ? namedRequestUnitLabel(displayUnit, unitSize)
                     : requestUnitLabel(unitSize),
                 unitSize,
                 basePer1M: null,
@@ -1606,7 +1630,7 @@ export function buildProviderSections(
     });
     out.videoGen?.sort((a, b) => a.resolution.localeCompare(b.resolution));
     out.mediaInputs?.sort((a, b) => a.price - b.price);
-    out.requests?.sort((a, b) => a.price - b.price);
+    out.requests?.sort((a, b) => Number(isThreeDAddon(a.meter)) - Number(isThreeDAddon(b.meter)) || a.price - b.price);
 
     return out;
 }
@@ -1976,7 +2000,7 @@ export function getProviderTablePriceCandidates(
     candidates.push(...fallbackRules);
 
     if (direction === "input") {
-        const currentRequests = (sections.requests ?? []).filter((tier) => tier.isCurrent);
+        const currentRequests = (sections.requests ?? []).filter((tier) => tier.isCurrent && !isThreeDAddon(tier.meter));
         // A per-request price is the headline price only when the route has no other price to show
         // (rerankers, music clips, Decisions): it then fills the "Usage" column instead of nothing.
         const requestOnly =

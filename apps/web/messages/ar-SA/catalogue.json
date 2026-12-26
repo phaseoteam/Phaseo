@@ -1337,6 +1337,8 @@
 				"year": "سنة"
 			},
 			"units": {
+				"view": "زوايا",
+				"generation": "عمليات توليد",
 				"token": "رموز",
 				"image": "صور",
 				"video": "مقاطع فيديو",
@@ -1350,6 +1352,8 @@
 				"minute": "دقائق"
 			},
 			"unitsSingular": {
+				"view": "زاوية",
+				"generation": "عملية توليد",
 				"token": "رمز",
 				"image": "صورة",
 				"video": "فيديو",
@@ -1402,6 +1406,11 @@
 				"cached_write_text_tokens_1h": "رموز كتابة النص في الذاكرة المؤقتة (مدة ساعة)",
 				"cached_write_text_tokens_30m": "رموز كتابة النص في الذاكرة المؤقتة (مدة 30 دقيقة)",
 				"cached_write_text_tokens_12h": "رموز كتابة النص في الذاكرة المؤقتة (مدة 12 ساعة)",
+				"text_to_3d": "تحويل النص إلى مجسم",
+				"image_to_3d": "تحويل الصورة إلى مجسم",
+				"additional_views": "زوايا إضافية",
+				"pbr_materials": "مواد PBR",
+				"custom_face_count": "عدد أوجه مخصص",
 				"output_video_seconds": "ثواني الفيديو للإخراج",
 				"output_video_frames": "إطارات الفيديو للإخراج",
 				"bfl_credits": "أرصدة BFL",

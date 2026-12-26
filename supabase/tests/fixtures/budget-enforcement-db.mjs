@@ -40,14 +40,15 @@ export const FOLLOW_UP_MIGRATION_FILES = [
 ];
 // Background response holds count like video holds (applied last, after the warning sweep bound).
 export const RESPONSE_HOLD_MIGRATION_FILE = '20261211111100_response_holds_count_against_key_limits.sql';
+const THREE_D_MIGRATION = '20261225141036_settle_three_d_usage.sql';
 export const FOLLOW_UP_MIGRATIONS = {
   'private/functions/unbilled_spend.sql': '20261111145919_bound_spend_warning_sweep_work.sql',
   'private/functions/key_spend_items.sql': '20261110182228_realtime_spend_counts_at_debit_time.sql',
   // Restricted workspaces are refused by the request context (workspace restricted mode).
   'private/functions/gateway_context_access.sql': '20261201115800_workspace_restricted_mode.sql',
   'public/functions/gateway_fetch_request_context_without_workspace_budget.sql': '20261201115800_workspace_restricted_mode.sql',
-  'private/functions/budget_spend_items.sql': RESPONSE_HOLD_MIGRATION_FILE,
-  'public/functions/gateway_wallet_reserve_once_without_workspace_budget.sql': RESPONSE_HOLD_MIGRATION_FILE,
+  'private/functions/budget_spend_items.sql': THREE_D_MIGRATION,
+  'public/functions/gateway_wallet_reserve_once_without_workspace_budget.sql': THREE_D_MIGRATION,
   'public/functions/gateway_wallet_release_stale_orphan_batch_reservations.sql': RESPONSE_HOLD_MIGRATION_FILE,
 };
 export const readFollowUpMigration = (name) => readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8');
@@ -194,6 +195,7 @@ export async function applyMigration(db, migration) {
   for (const name of FOLLOW_UP_MIGRATION_FILES) await db.exec(await readFollowUpMigration(name));
   await db.exec(await readFollowUpMigration('20261111145919_bound_spend_warning_sweep_work.sql'));
   await db.exec(await readFollowUpMigration(RESPONSE_HOLD_MIGRATION_FILE));
+  await db.exec(await readFollowUpMigration(THREE_D_MIGRATION));
   await db.exec(CONTEXT_STUBS);
 }
 

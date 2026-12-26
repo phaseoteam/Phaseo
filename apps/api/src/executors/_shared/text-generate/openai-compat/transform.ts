@@ -4,6 +4,7 @@
 
 // Transformation functions between IR and OpenAI Responses API format
 
+import { joinedTextAnnotations } from "@protocols/shared/citations";
 import type { IRChatRequest, IRChatResponse, IRMessage, IRContentPart, IRChoice, IRUsage, IRTool, IRToolResult } from "@core/ir";
 import { readAsyncResponseStatus } from "@core/ir";
 import { isIRNativeToolDefinition, isOpenAIAstraOutputItem } from "@core/nativeTools";
@@ -991,9 +992,10 @@ export function openAIResponsesToIR(
 			} else {
 				// Regular assistant message
 				const contentItems = Array.isArray(item.content) ? item.content : [];
-				const content = extractTextFromContent(contentItems);
-				const annotations = contentItems.flatMap((part: any) =>
-					Array.isArray(part?.annotations) ? part.annotations : []);
+				const textParts = contentItems.filter((part: any) =>
+					part?.type === "text" || part?.type === "input_text" || part?.type === "output_text");
+				const content = textParts.map((part: any) => part.text ?? "").join("");
+				const annotations = joinedTextAnnotations(textParts);
 				const refusal = contentItems.find((part: any) =>
 					part?.type === "refusal" && typeof part?.refusal === "string")?.refusal;
 				if (typeof refusal === "string") choice.message.refusal = refusal;
@@ -1156,16 +1158,6 @@ export function openAIResponsesToIR(
 		systemFingerprint: json.system_fingerprint,
 		...(asyncStatus ? { asyncStatus } : {}),
 	};
-}
-
-/**
- * Extract text content from Responses API content array
- */
-function extractTextFromContent(content: any[]): string {
-	return content
-		.filter((item) => item.type === "text" || item.type === "input_text" || item.type === "output_text")
-		.map((item) => item.text || "")
-		.join("");
 }
 
 /**

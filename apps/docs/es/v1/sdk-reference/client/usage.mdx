@@ -463,7 +463,7 @@ transcription = client.generate_transcription(
 
 </CodeGroup>
 
-Consulta [Traducciones](./audio-translations) para `generateTranslation()`. **Java:** `createSpeech` espera JSON y no puede decodificar audio binario, así que usa `rawClient().requestBytes` para la voz; envía las subidas de transcripción y traducción con el cliente HTTP estándar de Java, como muestran las páginas de [STT](./audio-transcriptions) y [Traducciones](./audio-translations).
+Consulta [Traducciones](./audio-translations) para `generateTranslation()`. **Java:** `createSpeech` devuelve `byte[]`. Envía las subidas de transcripción y traducción con el cliente HTTP estándar de Java, como muestran las páginas de [STT](./audio-transcriptions) y [Traducciones](./audio-translations).
 
 ## Vídeo
 

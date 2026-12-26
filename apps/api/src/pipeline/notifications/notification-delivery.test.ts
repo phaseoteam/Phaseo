@@ -19,7 +19,12 @@ beforeEach(() => {
 
 describe("notification routing job", () => {
 	it("reads only unrouted events and re-reads from the start until a short batch", async () => {
-		const unrouted = Array.from({ length: 130 }, (_, index) => ({ id: `event-${index}`, kind: "rate_limit_throttled", subject: null, workspace_id: "workspace-1", payload: {}, created_at: "2026-10-17T00:00:00.000Z" }));
+		const unrouted = Array.from({ length: 130 }, (_, index) => ({
+			id: `event-${index}`,
+			kind: index < 2 ? "notification_test" : "rate_limit_throttled",
+			workspace_id: "workspace-1",
+			destination_id: index === 1 ? 42 : "destination-1",
+		}));
 		const routed = new Set<string>();
 		const filters: unknown[][] = [];
 		const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
@@ -34,6 +39,12 @@ describe("notification routing job", () => {
 
 		await expect(runNotificationDeliveryJob()).resolves.toEqual({ queued: 130, sent: 0, failed: 0 });
 		expect(routed.size).toBe(130);
+		const destinations = rpc.mock.calls
+			.filter(([name]) => name === "enqueue_notification_event_deliveries")
+			.map(([, args]) => args.p_requested_destination_id);
+		expect(destinations[0]).toBe("destination-1");
+		expect(destinations.slice(1).every((id) => id === null)).toBe(true);
+		expect(filters).toContainEqual(["select", "id,kind,workspace_id,destination_id:payload->destination_id,notification_routed_events(event_id)"]);
 		expect(filters).toContainEqual(["is", "notification_routed_events", null]);
 		expect(filters).toContainEqual(["in", "kind", expect.arrayContaining(["rate_limit_throttled", "spend_alert", "spend_blocked", "spend_report"])]);
 		expect(filters.filter(([method]) => method === "select")).toHaveLength(2);

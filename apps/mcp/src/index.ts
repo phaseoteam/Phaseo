@@ -550,7 +550,8 @@ const submissionControlOutputSchemas: Record<string, McpZodRawShape> = {
 			balanceNanos: z.number(),
 			reservedNanos: z.number(),
 			availableNanos: z.number(),
-			thirtyDayUsageNanos: z.number().nullable(),
+			thirtyDayUsageNanos: z.number().nullable().describe("Signed net wallet movement including top-ups and refunds"),
+			thirtyDaySpendNanos: z.number().nullable().describe("Credits charged in the last 30 days in USD nanos, excluding top-ups and refunds"),
 			thirtyDayRequests: z.number(),
 		}),
 	},
@@ -680,6 +681,7 @@ export function normaliseControlPlaneResult(name: string, value: unknown): Recor
 				reservedNanos: firstNumber(credits, "reserved_nanos") ?? 0,
 				availableNanos: firstNumber(credits, "available_nanos", "remaining") ?? 0,
 				thirtyDayUsageNanos: firstNumber(credits, "thirty_day_usage"),
+				thirtyDaySpendNanos: firstNumber(credits, "thirty_day_spend_nanos"),
 				thirtyDayRequests: firstNumber(credits, "thirty_day_requests") ?? 0,
 			} };
 		}

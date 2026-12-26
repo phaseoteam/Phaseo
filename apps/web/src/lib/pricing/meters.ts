@@ -41,6 +41,11 @@ const CORE_PRICING_METER_VALUES = [
   "bfl_credits",
   "deepinfra_cost_usd",
   "total_tokens",
+  "text_to_3d",
+  "image_to_3d",
+  "additional_views",
+  "pbr_materials",
+  "custom_face_count",
   "requests",
   "server_tool_web_search_requests",
   "server_tool_web_search_extra_results",
@@ -55,6 +60,11 @@ const CORE_PRICING_METER_VALUES = [
 ] as const
 
 const PRICING_METER_LABELS: Partial<Record<(typeof CORE_PRICING_METER_VALUES)[number], string>> = {
+  text_to_3d: "Text to 3D",
+  image_to_3d: "Image to 3D",
+  additional_views: "Additional views",
+  pbr_materials: "PBR materials",
+  custom_face_count: "Custom face count",
   implicit_cached_input_text_tokens: "Implicit Cached Input Text Tokens",
   cached_read_text_tokens: "Cache Read Tokens",
   cached_write_text_tokens: "Cache Write Tokens",
@@ -84,3 +94,11 @@ export const PRICING_METER_OPTIONS = PRICING_METER_VALUES.map((value) => ({
   value,
   label: PRICING_METER_LABELS[value] ?? toTitleCase(value),
 }))
+
+export function isThreeDBaseMeter(meter?: string | null) {
+  return meter === "text_to_3d" || meter === "image_to_3d"
+}
+
+export function isThreeDAddon(meter?: string | null) {
+  return meter === "additional_views" || meter === "pbr_materials" || meter === "custom_face_count"
+}

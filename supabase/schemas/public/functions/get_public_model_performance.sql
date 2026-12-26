@@ -18,18 +18,23 @@ CREATE OR REPLACE FUNCTION public.get_public_model_performance (
   SECURITY DEFINER
   SET search_path TO ''
   AS $function$
-  with samples as (
-    select
-      coalesce(f.routed_model_slug, f.requested_model_slug) as model_id,
-      r.provider_slug as provider,
+  -- Check current visibility once per route. Each provider_model_id is unique.
+  with visible_routes as materialized (
+    select r.model_slug, r.provider_model_id, r.provider_slug
+    from public.v2_model_provider_routes r
+    where r.provider_slug <> ''
+      and lower(r.model_slug) not in ('unknown', 'other')
+      and public.public_reporting_route_is_visible(r.model_slug, r.provider_model_id)
+  ), samples as (
+    select r.model_slug as model_id, r.provider_slug as provider,
       f.success, f.latency_ms, f.throughput
-    from public.reporting_request_facts f
-    join public.v2_model_provider_routes r on r.provider_model_id = f.provider_model_id
-    -- Rolling elapsed hours, including the lower bound and excluding future events.
-    where f.occurred_at >= now() - make_interval(hours => greatest(p_hours, 1))
+    from public.v2_request_facts f
+    join visible_routes r on r.provider_model_id = f.provider_model_id
+      and r.model_slug = coalesce(f.routed_model_slug, f.requested_model_slug)
+    where f.public_reporting_allowed
+      -- The fastest-models board supports up to 365 rolling days.
+      and f.occurred_at >= now() - make_interval(hours => least(greatest(p_hours, 1), 365 * 24))
       and f.occurred_at < now()
-      and lower(coalesce(f.routed_model_slug, f.requested_model_slug)) not in ('unknown', 'other')
-      and r.provider_slug <> ''
   )
   select
     s.model_id, s.provider, count(*) as requests,

@@ -4107,6 +4107,34 @@ public final class Models {
 	public static class TextToolChoice {
 	}
 
+	public static class ThreeDContent {
+		public Object format;
+		public String url;
+	}
+
+	public static class ThreeDGenerationRequest {
+		public Boolean enable_pbr;
+		public Integer face_count;
+		public String image_url;
+		public java.util.List<Object> images;
+		public String model;
+		public Object output_format;
+		public String prompt;
+	}
+
+	public static class ThreeDJob {
+		public String error;
+		public String expires_at;
+		public String id;
+		public String model;
+		public Object status;
+	}
+
+	public static class ThreeDView {
+		public Object role;
+		public String url;
+	}
+
 	public static class ToolCall {
 		public Object function;
 		public String id;

@@ -1337,6 +1337,8 @@
 				"year": "1J"
 			},
 			"units": {
+				"view": "Ansichten",
+				"generation": "Generierungen",
 				"token": "Tokens",
 				"image": "Bilder",
 				"video": "Videos",
@@ -1350,6 +1352,8 @@
 				"minute": "Minuten"
 			},
 			"unitsSingular": {
+				"view": "Ansicht",
+				"generation": "Generierung",
 				"token": "Token",
 				"image": "Bild",
 				"video": "Video",
@@ -1402,6 +1406,11 @@
 				"cached_write_text_tokens_1h": "In den Textcache geschriebene Tokens (1 Std. TTL)",
 				"cached_write_text_tokens_30m": "In den Textcache geschriebene Tokens (30 Min. TTL)",
 				"cached_write_text_tokens_12h": "In den Textcache geschriebene Tokens (12 Std. TTL)",
+				"text_to_3d": "Text zu 3D",
+				"image_to_3d": "Bild zu 3D",
+				"additional_views": "Weitere Ansichten",
+				"pbr_materials": "PBR-Materialien",
+				"custom_face_count": "Eigene Flächenanzahl",
 				"output_video_seconds": "Ausgabe-Videosekunden",
 				"output_video_frames": "Ausgabe-Videoframes",
 				"bfl_credits": "BFL-Credits",

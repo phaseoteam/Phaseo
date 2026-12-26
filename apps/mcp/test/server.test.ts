@@ -20,6 +20,15 @@ beforeAll(async () => {
 	({ default: worker, createServer, normaliseControlPlaneResult } = await import("../src/index"));
 });
 
+it("keeps spend separate from wallet movement even with an older credits API", () => {
+	const credits = { thirty_day_usage: 100 };
+	for (const spend of [undefined, null, 0, 25]) {
+		expect(normaliseControlPlaneResult("credits_get", {
+			credits: { ...credits, thirty_day_spend_nanos: spend },
+		})).toMatchObject({ credits: { thirtyDayUsageNanos: 100, thirtyDaySpendNanos: spend ?? null } });
+	}
+});
+
 afterEach(async () => {
 	await Promise.all(connectedClients.splice(0).map((client) => client.close()));
 	vi.unstubAllGlobals();

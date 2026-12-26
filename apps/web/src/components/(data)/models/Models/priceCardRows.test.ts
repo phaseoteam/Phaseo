@@ -19,6 +19,8 @@ const labels: PriceCardLabels = {
 		webSearch: "Web search",
 		webFetch: "Web fetch",
 		tokens: "Tokens",
+		text_to_3d: "Text to 3D",
+		image_to_3d: "Image to 3D",
 	},
 	modalities: { image: "image", video: "video", audio: "audio" },
 	list: (items) => new Intl.ListFormat("en-GB", { style: "long", type: "conjunction" }).format(items),
@@ -30,6 +32,16 @@ const labels: PriceCardLabels = {
 const describeAll = (rows: Array<[label: string, value: string]>) =>
 	buildPriceCardRows(rows.map(([label, value], index) => ({ id: `row-${index}`, label, value })))
 		.map((row) => describePriceCardRow(row, labels));
+
+it("localises 3D rows without appending a second image label", () => {
+	const rows = buildPriceCardRows([
+		{ id: "text", label: "Text to 3D", value: "$1.40 / generation" },
+		{ id: "image", label: "Image to 3D", value: "$1.40 / generation" },
+	]);
+	const kinds = { ...labels.kinds, text_to_3d: "Text zu 3D", image_to_3d: "Bild zu 3D" };
+	expect(rows.map(row => describePriceCardRow(row, { ...labels, kinds }).label))
+		.toEqual(["Text zu 3D", "Bild zu 3D"]);
+});
 
 describe("parsePriceMeterLabel", () => {
 	it.each([

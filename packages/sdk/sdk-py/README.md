@@ -180,6 +180,20 @@ Regional endpoints currently accept text-only requests. This is regional
 provider routing, not an end-to-end data residency guarantee. `region` cannot be
 combined with a custom `base_url`.
 
+## Generating a 3D asset (beta)
+
+On an enabled route, submit either a prompt or a front image. Save the job ID so you can resume polling after a local timeout. Stopping the wait leaves the remote job running.
+
+```python
+job = client.three_d.create({"model": "tencent/hy-3d-3.6", "prompt": "A ceramic teapot"})
+result = client.three_d.wait(job["id"])
+link = client.three_d.content(result["id"])
+```
+
+With `AsyncPhaseo`, await each of these calls.
+
+Download the GLB from `link["url"]` without sending the Phaseo API key. Request a fresh link if the signature expires while the asset is still available.
+
 ## Waiting for music, video, and batches
 
 Submit once and wait for completion using the synchronous Python client:

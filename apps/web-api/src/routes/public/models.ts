@@ -419,15 +419,10 @@ async function resolveNoticeApiModelId(env: Env, modelId: string): Promise<strin
 	for (const result of [aliasResult, modelResult, routeIdResult, routeSlugResult]) {
 		if (result.error) throw result.error;
 	}
-	const resolved = normalisedId(aliasResult.data?.model_slug)
+	return normalisedId(aliasResult.data?.model_slug)
 		?? normalisedId(modelResult.data?.model_slug)
 		?? normalisedId(routeIdResult.data?.[0]?.model_slug)
-		?? normalisedId(routeSlugResult.data?.[0]?.model_slug)
-		?? null;
-	if (!resolved) return null;
-	const visible = await client.from("v2_models").select("model_slug").eq("model_slug", resolved).eq("hidden", false).neq("status", "disabled").maybeSingle();
-	if (visible.error) throw visible.error;
-	return normalisedId(visible.data?.model_slug);
+		?? normalisedId(routeSlugResult.data?.[0]?.model_slug);
 }
 
 type ModelsCatalogueVersion = "v1" | "v2";
@@ -500,7 +495,7 @@ export async function fetchGatewayMonitorRows(
 	const routeResults = await Promise.all(routeChunks.map((routeIds) => {
 		const routeRequest = client
 			.from("v2_model_provider_routes")
-			.select("provider_model_id,is_stealth,metadata")
+			.select("provider_model_id,is_stealth,external_routing_override:metadata->external_routing_override")
 			.in("provider_model_id", routeIds);
 		return signal ? routeRequest.abortSignal(signal) : routeRequest;
 	}));
@@ -509,7 +504,7 @@ export async function fetchGatewayMonitorRows(
 		for (const route of result.data ?? []) {
 			const routeId = String(route.provider_model_id);
 			if (route.is_stealth === true) stealthRouteIds.add(routeId);
-			if (route.metadata?.external_routing_override === true) externalOverrideRouteIds.add(routeId);
+			if (route.external_routing_override === true) externalOverrideRouteIds.add(routeId);
 		}
 	}
 	for (const row of rows) {
@@ -1666,8 +1661,10 @@ publicModelsRouter.get("/:modelId/notice", async (c) => {
 		}
 		const { data, error } = await getDataClient(c.env)
 			.from("v2_model_page_notices")
-			.select("api_model_id:model_slug,tone,markdown")
+			.select("tone,markdown,model:v2_models!inner(model_slug)")
 			.eq("model_slug", apiModelId)
+			.eq("model.hidden", false)
+			.neq("model.status", "disabled")
 			.maybeSingle();
 		if (error) throw error;
 		const tone = String(data?.tone ?? "").trim();

@@ -1669,6 +1669,7 @@ async function runBeforeRequest(
         "audio.translations",
         "video.generate",
         "ocr",
+        "3d.generate",
         "music.generate",
     ]);
     const providerEnablementDropped: ProviderEnablementDiagnostics["dropped"] = [];

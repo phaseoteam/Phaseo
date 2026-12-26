@@ -963,6 +963,31 @@ try {
   // Background responses (20261211111100): a response_hold counts like a video hold. It counts against
   // its key's limits and budgets until settled, creates no batch placeholder rows, and is then counted
   // through its request row (its async_job_charge debit is not in private.unbilled_spend).
+  await check('3D holds count once against API key and workspace limits through settlement', async () => {
+    const ws = id('1', 81), key = id('3', 81);
+    await db.exec(`
+      insert into public.workspaces (id) values ('${ws}');
+      insert into public.wallets (workspace_id, balance_nanos, reserved_nanos) values ('${ws}', ${100 * DOLLAR}, 0);
+      insert into public.keys (id, workspace_id, daily_limit_cost_nanos, daily_limit_requests)
+        values ('${key}', '${ws}', ${DOLLAR}, 2);`);
+    const amount = 0.75 * DOLLAR;
+    const first = await asService(() => one(
+      "select * from public.gateway_wallet_reserve_once($1, '3d_hold:job1', $2, 'job1', $3, 1)", [ws, amount, key]));
+    assert.equal(first.ok, true);
+    await request(ws, 'job1', key, 0);
+    const spend = async () => Number((await one('select sum(nanos) as n from private.budget_spend_items($1, null)', [ws])).n);
+    assert.equal(await spend(), amount);
+    assert.equal((await reserve(ws, '3d_hold:job2', amount, key, 1)).reason, 'daily_cost_limit_reached');
+    await db.query("update public.gateway_wallet_reservations set status = 'captured', captured_nanos = $2 where workspace_id = $1", [ws, amount]);
+    await db.query(`insert into public.credit_ledger (workspace_id, kind, amount_nanos, ref_type, ref_id, source_ref_type, source_ref_id, status)
+      values ($1::uuid, 'charge', $2, 'async_job_charge', $1::text || ':3d_hold:job1', 'async_job', 'job1', 'captured')`, [ws, -amount]);
+    assert.equal(await spend(), amount);
+    assert.equal((await reserve(ws, '3d_hold:job2', amount, key, 1)).reason, 'daily_cost_limit_reached');
+    await db.query("update public.gateway_requests set cost_nanos = $2 where workspace_id = $1 and request_id = 'job1'", [ws, amount]);
+    assert.equal(await spend(), amount);
+    assert.equal((await reserve(ws, '3d_hold:job2', DOLLAR - amount, key, 1)).ok, true);
+  });
+
   const WS_RESP = id('1', 17);
   const RESP_KEY = id('3', 18);
   const RESP_DAY = `(date_trunc('day', now() at time zone 'utc') at time zone 'utc')`;

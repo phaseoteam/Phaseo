@@ -34,6 +34,7 @@ const PIPELINES: Record<Endpoint, PipelineRunner> = {
 	"video.generation": runVideoGeneratePipeline,
 	ocr: runNonTextPipeline,
 	parse: runNonTextPipeline,
+	"3d.generate": runNonTextPipeline,
 	"music.generate": runNonTextPipeline,
 	batch: runNotImplementedPipeline,
 	"files.upload": runNotImplementedPipeline,

@@ -11,6 +11,7 @@ export const fakeOperations = {
 	"audio.realtime": "events",
 	"video.generation": "job",
 	"music.generate": "job",
+	"3d.generate": "job",
 	responses: "events",
 	messages: "events",
 	embeddings: "json",

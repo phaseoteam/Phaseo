@@ -32,6 +32,7 @@ import { hasSpendReportActivity, runSpendReportsQueue } from "@/pipeline/notific
 import { reconcileSpendBlockEntries } from "@core/spend-blocks";
 import { enqueueModelDeprecationNotifications, runNotificationDeliveryJob } from "@/pipeline/notifications/notification-delivery";
 import { runVideoReconciliationJob } from "@/pipeline/video-reconciliation";
+import { reconcileThreeD } from "@core/three-d-jobs";
 import { runResponseReconciliationJob } from "@/pipeline/response-reconciliation";
 import { runGatewayIoRetentionBillingJob } from "@/pipeline/audit/io-retention-billing";
 import { runBatchProviderWebhookReplayJob } from "@/routes/internal/batch-webhooks.helpers";
@@ -1003,6 +1004,14 @@ export async function handleScheduledEvent(event: ScheduledController, env: Gate
 				await jobs.run("batch_reconciliation", () => handleBatchReconciliationScheduledEvent(event, env), toBool(env.BATCH_RECONCILIATION_ENABLED, true));
 			} catch (error) {
 				console.error("batch_reconciliation_scheduled_failed", serializeError(error));
+			}
+			try {
+				await jobs.run("three_d_reconciliation", async () => {
+					configureRuntime(env);
+					try { await reconcileThreeD(); } finally { clearRuntime(); }
+				}, Boolean(env.OPENROUTER_API_KEY));
+			} catch (error) {
+				console.error("three_d_reconciliation_failed", serializeError(error));
 			}
 			try {
 				await jobs.run("response_reconciliation", () => handleResponseReconciliationScheduledEvent(event, env), toBool(env.RESPONSE_RECONCILIATION_ENABLED, true));

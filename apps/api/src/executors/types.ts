@@ -140,6 +140,7 @@ export type ExecutorCompletedResult = {
 		| IRVideoGenerationResponse
 		| IROcrResponse
 		| IRParseResponse
+		| import("@core/three-d-schema").ThreeDJob
 		| IRMusicGenerateResponse;
 	bill: Bill;
 	upstream: Response;

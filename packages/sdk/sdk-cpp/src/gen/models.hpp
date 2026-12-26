@@ -4064,6 +4064,34 @@ struct TextModerationInput {
 
 using TextToolChoice = std::any;
 
+struct ThreeDContent {
+	std::any format;
+	std::string url;
+};
+
+struct ThreeDGenerationRequest {
+	std::optional<bool> enable_pbr;
+	std::optional<int> face_count;
+	std::string image_url;
+	std::vector<std::map<std::string, std::any>> images;
+	std::string model;
+	std::any output_format;
+	std::string prompt;
+};
+
+struct ThreeDJob {
+	std::string error;
+	std::string expires_at;
+	std::string id;
+	std::string model;
+	std::any status;
+};
+
+struct ThreeDView {
+	std::any role;
+	std::string url;
+};
+
 struct ToolCall {
 	std::map<std::string, std::any> function;
 	std::string id;

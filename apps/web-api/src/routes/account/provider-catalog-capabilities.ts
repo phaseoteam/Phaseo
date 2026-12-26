@@ -12,7 +12,7 @@ const aliases: Record<string, string> = {
 };
 const canonical = new Set([
 	"text.generate", "text.embed", "text.rerank", "text.moderate", "image.generate", "image.edit", "image.vary", "video.generate", "video.edit",
-	"audio.speech", "audio.transcription", "audio.translations", "audio.realtime", "music.generate", "decisions.make", "extraction.extract", "ocr", "parse", "batch",
+	"audio.speech", "audio.transcription", "audio.translations", "audio.realtime", "music.generate", "3d.generate", "decisions.make", "extraction.extract", "ocr", "parse", "batch",
 	"tool.call", "structured.output", "voice.design",
 ]);
 export function canonicalCatalogCapability(id: string): string | null {

@@ -570,7 +570,7 @@ public static class Operations
 		return client.SendAsync<Dictionary<string, object>>("POST", resolvedPath, query, headers, body);
 	}
 
-	public static Task<object?> CreateSpeechAsync(
+	public static Task<byte[]> CreateSpeechAsync(
 		Client client,
 		Dictionary<string, string>? path = null,
 		Dictionary<string, string>? query = null,
@@ -579,7 +579,7 @@ public static class Operations
 	)
 	{
 		var resolvedPath = "/audio/speech";
-		return client.SendAsync<object>("POST", resolvedPath, query, headers, body);
+		return client.SendBytesAsync("POST", resolvedPath, query, headers, body);
 	}
 
 	public static Task<Dictionary<string, object>?> CreateSpendRuleAsync(
@@ -591,6 +591,18 @@ public static class Operations
 	)
 	{
 		var resolvedPath = "/spend-rules";
+		return client.SendAsync<Dictionary<string, object>>("POST", resolvedPath, query, headers, body);
+	}
+
+	public static Task<Dictionary<string, object>?> CreateThreeDAsync(
+		Client client,
+		Dictionary<string, string>? path = null,
+		Dictionary<string, string>? query = null,
+		Dictionary<string, string>? headers = null,
+		object? body = null
+	)
+	{
+		var resolvedPath = "/3d";
 		return client.SendAsync<Dictionary<string, object>>("POST", resolvedPath, query, headers, body);
 	}
 
@@ -1662,6 +1674,32 @@ public static class Operations
 		return client.SendAsync<Dictionary<string, object>>("GET", resolvedPath, query, headers, body);
 	}
 
+	public static Task<Dictionary<string, object>?> GetThreeDContentAsync(
+		Client client,
+		Dictionary<string, string>? path = null,
+		Dictionary<string, string>? query = null,
+		Dictionary<string, string>? headers = null,
+		object? body = null
+	)
+	{
+		if (path != null && path.TryGetValue("job_id", out var segment0) && (segment0 == "." || segment0 == "..")) throw new ArgumentException("Dot segments are not valid path parameters");
+		var resolvedPath = "/3d/" + Uri.EscapeDataString(path != null && path.ContainsKey("job_id") ? path["job_id"] : "") + "/content";
+		return client.SendAsync<Dictionary<string, object>>("GET", resolvedPath, query, headers, body);
+	}
+
+	public static Task<Dictionary<string, object>?> GetThreeDJobAsync(
+		Client client,
+		Dictionary<string, string>? path = null,
+		Dictionary<string, string>? query = null,
+		Dictionary<string, string>? headers = null,
+		object? body = null
+	)
+	{
+		if (path != null && path.TryGetValue("job_id", out var segment0) && (segment0 == "." || segment0 == "..")) throw new ArgumentException("Dot segments are not valid path parameters");
+		var resolvedPath = "/3d/" + Uri.EscapeDataString(path != null && path.ContainsKey("job_id") ? path["job_id"] : "");
+		return client.SendAsync<Dictionary<string, object>>("GET", resolvedPath, query, headers, body);
+	}
+
 	public static Task<Dictionary<string, object>?> GetTranscriptionModelAsync(
 		Client client,
 		Dictionary<string, string>? path = null,
@@ -1702,7 +1740,7 @@ public static class Operations
 		return client.SendAsync<Dictionary<string, object>>("GET", resolvedPath, query, headers, body);
 	}
 
-	public static Task<object?> GetVideoContentAsync(
+	public static Task<byte[]> GetVideoContentAsync(
 		Client client,
 		Dictionary<string, string>? path = null,
 		Dictionary<string, string>? query = null,
@@ -1712,10 +1750,10 @@ public static class Operations
 	{
 		if (path != null && path.TryGetValue("video_id", out var segment0) && (segment0 == "." || segment0 == "..")) throw new ArgumentException("Dot segments are not valid path parameters");
 		var resolvedPath = "/videos/" + Uri.EscapeDataString(path != null && path.ContainsKey("video_id") ? path["video_id"] : "") + "/content";
-		return client.SendAsync<object>("GET", resolvedPath, query, headers, body);
+		return client.SendBytesAsync("GET", resolvedPath, query, headers, body);
 	}
 
-	public static Task<object?> GetVideoContentAliasAsync(
+	public static Task<byte[]> GetVideoContentAliasAsync(
 		Client client,
 		Dictionary<string, string>? path = null,
 		Dictionary<string, string>? query = null,
@@ -1725,7 +1763,7 @@ public static class Operations
 	{
 		if (path != null && path.TryGetValue("video_id", out var segment0) && (segment0 == "." || segment0 == "..")) throw new ArgumentException("Dot segments are not valid path parameters");
 		var resolvedPath = "/video/generations/" + Uri.EscapeDataString(path != null && path.ContainsKey("video_id") ? path["video_id"] : "") + "/content";
-		return client.SendAsync<object>("GET", resolvedPath, query, headers, body);
+		return client.SendBytesAsync("GET", resolvedPath, query, headers, body);
 	}
 
 	public static Task<Dictionary<string, object>?> GetWebhookEndpointAsync(
@@ -2962,7 +3000,7 @@ public static class Operations
 		return client.SendAsync<Dictionary<string, object>>("GET", resolvedPath, query, headers, body);
 	}
 
-	public static Task<object?> RetrieveBatchFileContentAsync(
+	public static Task<byte[]> RetrieveBatchFileContentAsync(
 		Client client,
 		Dictionary<string, string>? path = null,
 		Dictionary<string, string>? query = null,
@@ -2972,10 +3010,10 @@ public static class Operations
 	{
 		if (path != null && path.TryGetValue("file_id", out var segment0) && (segment0 == "." || segment0 == "..")) throw new ArgumentException("Dot segments are not valid path parameters");
 		var resolvedPath = "/batches/files/" + Uri.EscapeDataString(path != null && path.ContainsKey("file_id") ? path["file_id"] : "") + "/content";
-		return client.SendAsync<object>("GET", resolvedPath, query, headers, body);
+		return client.SendBytesAsync("GET", resolvedPath, query, headers, body);
 	}
 
-	public static Task<object?> RetrieveBatchFileContentAliasAsync(
+	public static Task<byte[]> RetrieveBatchFileContentAliasAsync(
 		Client client,
 		Dictionary<string, string>? path = null,
 		Dictionary<string, string>? query = null,
@@ -2985,7 +3023,7 @@ public static class Operations
 	{
 		if (path != null && path.TryGetValue("file_id", out var segment0) && (segment0 == "." || segment0 == "..")) throw new ArgumentException("Dot segments are not valid path parameters");
 		var resolvedPath = "/batch/files/" + Uri.EscapeDataString(path != null && path.ContainsKey("file_id") ? path["file_id"] : "") + "/content";
-		return client.SendAsync<object>("GET", resolvedPath, query, headers, body);
+		return client.SendBytesAsync("GET", resolvedPath, query, headers, body);
 	}
 
 	public static Task<string?> RetrieveBatchResultsAsync(
@@ -3027,7 +3065,7 @@ public static class Operations
 		return client.SendAsync<Dictionary<string, object>>("GET", resolvedPath, query, headers, body);
 	}
 
-	public static Task<object?> RetrieveFileContentAsync(
+	public static Task<byte[]> RetrieveFileContentAsync(
 		Client client,
 		Dictionary<string, string>? path = null,
 		Dictionary<string, string>? query = null,
@@ -3037,7 +3075,7 @@ public static class Operations
 	{
 		if (path != null && path.TryGetValue("file_id", out var segment0) && (segment0 == "." || segment0 == "..")) throw new ArgumentException("Dot segments are not valid path parameters");
 		var resolvedPath = "/files/" + Uri.EscapeDataString(path != null && path.ContainsKey("file_id") ? path["file_id"] : "") + "/content";
-		return client.SendAsync<object>("GET", resolvedPath, query, headers, body);
+		return client.SendBytesAsync("GET", resolvedPath, query, headers, body);
 	}
 
 	public static Task<Dictionary<string, object>?> RevokeAuthorizedAppAsync(

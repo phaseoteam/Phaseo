@@ -43,7 +43,7 @@ Each of these has already caused damage here.
 3. **Summing rows in application code.** PostgREST returns at most 1,000 rows by default, so totals computed in TypeScript are silently wrong once data grows. Aggregate in SQL or an RPC.
 4. **Killing processes by name.** The development machine runs several agents and servers at once. Never `taskkill /IM`, `pkill -f`, or kill a PID you found by matching a name or path. Stop only the PIDs you started.
 5. **Leaving processes running.** Stop every long-running process you start before you finish: dev servers (`pnpm dev`, `wrangler dev`, `vite dev`), watch-mode test runners, and their child `workerd`/`esbuild` processes. Leftover servers pile up and exhaust memory on the shared machine. Prefer one-shot commands such as `vitest run`.
-6. **Trusting a stale checkout.** A local checkout or worktree can be hundreds of commits behind. Before saying what `main` does, `git fetch` and read `origin/main`.
+6. **Trusting a stale checkout.** Before saying what `main` does, run `node scripts/refresh-main.mjs` and read the commit it prints. It checks the live remote and fetches when needed. If it fails, verify with `git fetch origin main` before reading `origin/main`.
 7. **Mass edits.** Avoid bulk repo-wide search/replace or scripted mass edits; use targeted, file-scoped changes only. Generated files are the exception: regenerate them with their script, never hand-edit them.
 8. **Mismatched names across a boundary.** A database function took `p_team_id` while its callers passed `p_workspace_id`, and deprecation alerts silently never sent. When you rename or add a parameter, check every caller, and use `workspace` naming for new code.
 
@@ -83,9 +83,10 @@ The most common defect here is a change that works on the path you tested and is
 ## Verifying
 - Use the smallest proof that the change works: the tests for the area you touched, plus lint and typecheck for the package you changed. The verification skill in `.agents/skills/verify-phaseo-change` lists the commands and evidence for each surface.
 - Do not run monorepo-wide checks (`pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test:all`) unless asked; they exhaust the shared machine.
-- Do not rely on CI to run your tests. It runs only a small part of the suites:
-  - `apps/api`: CI runs lint, typecheck, a Wrangler dry-run build, the AIMock matrix, the provider simulator tests, and one of about 800 unit-test files. Run the unit tests for the directories you touched yourself: `pnpm --filter @phaseo/gateway-api exec vitest run src/<area>`.
-  - `apps/web`: CI runs the i18n checks, a full production build, typecheck, oxlint and the whole Vitest suite. Run the tests for the area you touched before pushing anyway; a CI failure costs a round trip.
+- When several agents share a machine, run memory-heavy builds, typechecks and generation one at a time. Reuse a passing check only when its inputs, dependencies and environment are unchanged. For shared code, expand verification to the affected consumers.
+- Run focused tests locally before pushing. CI coverage varies by package.
+  - `apps/api`: Run `pnpm --filter @phaseo/gateway-api exec vitest run src/<area> --maxWorkers=2`. The bare test script also collects live specs. A successful `pnpm --filter @phaseo/gateway-api lint` already includes typecheck. CI splits the source tests across four shards.
+  - `apps/web`: Run `pnpm --filter @phaseo/web test src/<area> --maxWorkers=2`. CI also runs the i18n checks, a full production build, typecheck, oxlint and the whole Vitest suite.
   - TypeScript and Python SDKs: CI builds and packs them but does not run their tests. Run `pnpm test:sdk-ts` or `pnpm test:sdk-py`.
   - `apps/web-api`, `apps/mcp`, `apps/slack`, the other seven SDKs' lifecycle tests, all agent SDK tests, and the docs checks do run in full.
 - Some unit tests already fail on `main`, especially on Windows. Before blaming your change for a failure, run the same test against `origin/main`.

@@ -143,6 +143,10 @@ public class Client {
 	}
 
 	public RawResponse<String> requestWithResponse(String method, String path, Map<String, String> query, Map<String, String> extraHeaders, String body, RequestOptions options) throws IOException, InterruptedException {
+		return send(method, path, query, extraHeaders, body, options, HttpResponse.BodyHandlers.ofString(), value -> value);
+	}
+
+	private <T> RawResponse<T> send(String method, String path, Map<String, String> query, Map<String, String> extraHeaders, String body, RequestOptions options, HttpResponse.BodyHandler<T> handler, java.util.function.Function<T, String> decodeError) throws IOException, InterruptedException {
 		String normalizedMethod = method.toUpperCase();
 		int retries = options != null && options.maxRetries != null ? options.maxRetries : maxRetries;
 		if (retries < 0 || retries > 10) throw new IllegalArgumentException("max retries must be between 0 and 10");
@@ -152,8 +156,8 @@ public class Client {
 			HttpRequest request = buildRequest(normalizedMethod, path, query, extraHeaders, body, options);
 			RequestEvent event = new RequestEvent(normalizedMethod, request.uri().toString(), attempt, options == null ? null : options.idempotencyKey);
 			if (onRequest != null) onRequest.accept(event);
-			HttpResponse<String> response;
-			try { response = http.send(request, HttpResponse.BodyHandlers.ofString()); }
+			HttpResponse<T> response;
+			try { response = http.send(request, handler); }
 			catch (IOException error) {
 				if (attempt >= retries) throw error;
 				long delay = backoffMillis(attempt);
@@ -167,9 +171,12 @@ public class Client {
 				Thread.sleep(delay);
 				continue;
 			}
-			RawResponse<String> raw = new RawResponse<>(response.statusCode(), response.headers().map(), response.body());
+			RawResponse<T> raw = new RawResponse<>(response.statusCode(), response.headers().map(), response.body());
 			if (onResponse != null) onResponse.accept(new ResponseEvent(event, response.statusCode(), raw.requestId(), (System.nanoTime() - started) / 1_000_000));
-			if (response.statusCode() >= 400) throw new ApiException(response.statusCode(), response.body(), response.headers().map(), buildErrorMessage(response.statusCode(), response.body()));
+			if (response.statusCode() >= 400) {
+				String error = decodeError.apply(response.body());
+				throw new ApiException(response.statusCode(), error, response.headers().map(), buildErrorMessage(response.statusCode(), error));
+			}
 			return raw;
 		}
 	}
@@ -189,13 +196,7 @@ public class Client {
 	}
 
 	public byte[] requestBytes(String method, String path, Map<String, String> query, Map<String, String> extraHeaders, String body) throws IOException, InterruptedException {
-		HttpRequest request = buildRequest(method, path, query, extraHeaders, body, null);
-		HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
-		if (response.statusCode() >= 400) {
-			String raw = new String(response.body(), StandardCharsets.UTF_8);
-			throw new ApiException(response.statusCode(), raw, response.headers().map(), buildErrorMessage(response.statusCode(), raw));
-		}
-		return response.body();
+		return send(method, path, query, extraHeaders, body, null, HttpResponse.BodyHandlers.ofByteArray(), bytes -> new String(bytes, StandardCharsets.UTF_8)).data;
 	}
 
 	private static String firstHeader(Map<String, List<String>> headers, String... names) {

@@ -23,6 +23,9 @@ import type {
   ModelId as OapiModelId,
   ModerationsRequest,
   ModerationsResponse,
+  ThreeDGenerationRequest,
+  ThreeDJob,
+  ThreeDContent,
   MusicGenerateRequest,
   MusicGenerateResponse,
   OcrRequest,
@@ -438,6 +441,9 @@ export type {
   ImagesGenerationResponse,
   ModerationsRequest,
   ModerationsResponse,
+  ThreeDGenerationRequest,
+  ThreeDJob,
+  ThreeDContent,
   MusicGenerateRequest,
   MusicGenerateResponse,
   ModelEndpointsResponse,
@@ -616,6 +622,20 @@ export class Phaseo {
       this.getAsyncJobWebSocketUrl("video", videoId, options),
   };
 
+  readonly threeD = {
+    create: (req: ThreeDGenerationRequest) => this.generateThreeD(req),
+    get: (id: string) => this.getThreeDJob(id),
+    content: (id: string) => this.getThreeDContent(id),
+    wait: (id: string, options?: JobWaitOptions<ThreeDJob>) => this.waitForThreeD(id, options),
+    generateAndWait: (req: ThreeDGenerationRequest, options?: JobWaitOptions<ThreeDJob>) =>
+      this.generateThreeDAndWait(req, options),
+    start: async (req: ThreeDGenerationRequest) => {
+      const job = await this.generateThreeD(req);
+      return this.threeDHandle(job.id, job);
+    },
+    resume: (id: string) => this.threeDHandle(id),
+  };
+
   readonly music = {
     start: async (req: MusicGenerateRequest) => { const job = await this.generateMusic(req); return this.musicHandle(job.id, job); },
     resume: (id: string) => this.musicHandle(id),
@@ -701,6 +721,9 @@ export class Phaseo {
       timeoutMs: opts.timeoutMs,
       signal: opts.signal,
       maxRetries: opts.maxRetries,
+      onRequest: opts.onRequest,
+      onResponse: opts.onResponse,
+      onRetry: opts.onRetry,
       fetchImpl
     });
     this.fetchImpl = createTransport(fetchImpl ?? fetch, opts);
@@ -1128,6 +1151,34 @@ export class Phaseo {
         extractVideoMetadata
       )
     );
+  }
+
+  private threeDHandle(id: string, initial?: ThreeDJob): JobHandle<ThreeDJob> {
+    return new JobHandle("3d", id, (signal, timeoutMs) =>
+      this.withOptions({ signal, timeoutMs: Math.min(timeoutMs ?? Infinity, this.opts.timeoutMs ?? 60_000) }).getThreeDJob(id),
+      options => this.waitForThreeD(id, options), initial);
+  }
+
+  generateThreeD(req: ThreeDGenerationRequest): Promise<ThreeDJob> {
+    return this.withLifecycleGuard(req, () => this.telemetry.wrap("3d.generate",
+      () => ops.createThreeD(this.client, { body: req }), () => ({ model: req.model }), extractGatewayMetadata));
+  }
+
+  getThreeDJob(id: string): Promise<ThreeDJob> {
+    return ops.getThreeDJob(this.client, { path: { job_id: id } });
+  }
+
+  getThreeDContent(id: string): Promise<ThreeDContent> {
+    return ops.getThreeDContent(this.client, { path: { job_id: id } });
+  }
+
+  waitForThreeD(id: string, options: JobWaitOptions<ThreeDJob> = {}) {
+    return waitForJob("3d", id, (jobId, signal) => this.withOptions({ signal }).getThreeDJob(jobId), options);
+  }
+
+  generateThreeDAndWait(req: ThreeDGenerationRequest, options: JobWaitOptions<ThreeDJob> = {}) {
+    return createAndWaitForJob("3d", () => this.generateThreeD(req),
+      (id, signal) => this.withOptions({ signal }).getThreeDJob(id), options);
   }
 
   generateMusic(req: MusicGenerateRequest): Promise<MusicGenerateResponse> {

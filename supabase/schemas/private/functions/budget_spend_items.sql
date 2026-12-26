@@ -139,7 +139,7 @@ CREATE OR REPLACE FUNCTION private.budget_spend_items (
     reservation.status in ('held', 'reserved'),
     case
       when reservation.reservation_id like 'video_hold:%' or reservation.reservation_id like 'free_model_hold:%'
-        or reservation.reservation_id like 'response_hold:%' then
+        or reservation.reservation_id like 'response_hold:%' or reservation.reservation_id like '3d_hold:%' then
         greatest(0, (case when reservation.status = 'captured'
           then coalesce(reservation.settled_amount_nanos, reservation.amount_nanos)
           else reservation.amount_nanos end) - coalesce(audit.cost, 0))
@@ -154,7 +154,7 @@ CREATE OR REPLACE FUNCTION private.budget_spend_items (
     select sum(request.cost_nanos) as cost
     from public.gateway_requests request
     where (reservation.reservation_id like 'video_hold:%' or reservation.reservation_id like 'free_model_hold:%'
-        or reservation.reservation_id like 'response_hold:%')
+        or reservation.reservation_id like 'response_hold:%' or reservation.reservation_id like '3d_hold:%')
       and request.workspace_id = reservation.workspace_id
       and request.key_id is not distinct from reservation.key_id
       and request.request_id = reservation.hold_ref_id
@@ -167,12 +167,12 @@ CREATE OR REPLACE FUNCTION private.budget_spend_items (
     and (reservation.status in ('held', 'reserved')
       or (reservation.status = 'captured'
         and (reservation.reservation_id like 'video_hold:%' or reservation.reservation_id like 'free_model_hold:%'
-          or reservation.reservation_id like 'response_hold:%')
+          or reservation.reservation_id like 'response_hold:%' or reservation.reservation_id like '3d_hold:%')
         and reservation.created_at >= coalesce(p_since, '-infinity'::timestamptz)
         -- A video hold whose debit is recorded counts through the debit (private.unbilled_spend).
-        -- A response hold's debit is not a money movement there, so a captured response hold keeps
+        -- A response or 3D hold's debit is not a money movement there, so a captured response hold keeps
         -- counting its settled amount less its audited cost until the request row carries the cost.
-        and (reservation.reservation_id like 'response_hold:%' or not exists (
+        and (reservation.reservation_id like 'response_hold:%' or reservation.reservation_id like '3d_hold:%' or not exists (
           select 1 from public.credit_ledger debit
           where debit.ref_type = 'async_job_charge'
             and debit.ref_id = reservation.workspace_id::text || ':' || reservation.reservation_id))))
@@ -181,7 +181,7 @@ CREATE OR REPLACE FUNCTION private.budget_spend_items (
   from private.unbilled_spend(p_workspace_id, p_since, p_key_ids, p_exclude_request_ids, p_exclude_charge_ids) unbilled;
 $function$;
 
-COMMENT ON FUNCTION "private"."budget_spend_items"(uuid, timestamp with time zone, uuid[], text[], text[]) IS 'Spend items counted toward workspace and department budgets: positive-cost requests except those whose money movements replace them, active holds in every period, captured video, free-model and background response holds less their audited cost (each hold''s batch_hold_usage rows counted once), and private.unbilled_spend (money movements, each at its time).';
+COMMENT ON FUNCTION "private"."budget_spend_items"(uuid, timestamp with time zone, uuid[], text[], text[]) IS 'Spend items counted toward workspace and department budgets: positive-cost requests except those whose money movements replace them, active holds in every period, captured video, 3D, free-model and background response holds less their audited cost (each hold''s batch_hold_usage rows counted once), and private.unbilled_spend (money movements, each at its time).';
 
 REVOKE ALL ON FUNCTION "private"."budget_spend_items"(uuid, timestamp with time zone, uuid[], text[], text[]) FROM PUBLIC;
 
