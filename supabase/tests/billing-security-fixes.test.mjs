@@ -350,7 +350,7 @@ try {
     { kind: 'chargeback', amount_nanos: -usd(10), status: 'lost', wallet_debited: true });
 
   // Upgrade an existing installation and ensure the old arity cannot shadow the default.
-  const upgrade = normalize(await read('../migrations/20261226173001_stripe_refund_identity.sql'));
+  const upgrade = normalize(await read('../migrations/20261226203000_stripe_refund_identity.sql'));
   assert(upgrade.endsWith(normalize(await read('../schemas/public/functions/stripe_apply_refund_once.sql'))));
   await db.exec(upgrade);
   await db.exec(upgrade);
