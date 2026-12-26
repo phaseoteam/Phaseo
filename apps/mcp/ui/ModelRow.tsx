@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { displayName } from "./ModelListItem";
 import {
   cheapestProviderName,
@@ -35,13 +35,9 @@ export function OrganisationLogo({
 export function ModelRow({
   model,
   theme,
-  leading,
-  onOpen,
 }: {
   model: CardModel;
   theme: "light" | "dark";
-  leading?: ReactNode;
-  onOpen?: () => void;
 }) {
   const input = perMillion(model, "input");
   const output = perMillion(model, "output");
@@ -60,17 +56,10 @@ export function ModelRow({
     </>
   );
   return (
-    <div className={`row${leading ? " with-leading" : ""}`}>
-      {leading}
+    <div className="row">
       <OrganisationLogo model={model} theme={theme} />
       <div className="row-main">
-        {onOpen ? (
-          <button type="button" className="row-title" onClick={onOpen}>
-            {title}
-          </button>
-        ) : (
-          <div className="row-title">{title}</div>
-        )}
+        <div className="row-title">{title}</div>
         {details.length > 0 && (
           <div className="row-meta">
             {details.map((item, index) => (
