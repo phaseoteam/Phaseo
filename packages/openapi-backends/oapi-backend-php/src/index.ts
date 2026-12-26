@@ -385,7 +385,3 @@ function isModelLifecycleObject(schema: IRSchema): boolean {
 	if (keys.length !== expected.length) return false;
 	return expected.every((value, index) => keys[index] === value);
 }
-
-function _unusedType(_schema: IRSchema): string {
-	return "mixed";
-}
