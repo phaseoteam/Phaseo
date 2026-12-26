@@ -302,6 +302,14 @@ test("token limits: in full, or short where space is tight", () => {
 	for (const [value, expected] of cases) assert.equal(formatTokenCountShort(value), expected, `formatTokenCountShort(${value})`);
 });
 
+test("interleaved usage rows keep their own count and spend precision", () => {
+	assert.deepEqual([100_000, 999, 123_456, 99_999].map(formatUsageNumber), ["100K", "999", "123.5K", "99,999"]);
+	assert.deepEqual(
+		[-0.00412, 100, 0.01, -100, 0.00001, 0].map(formatUsageUsd),
+		["-$0.00412", "$100", "$0.01", "-$100", "$0.00001", "$0.00"],
+	);
+});
+
 test("usage dashboard formats: the website's usage page", () => {
 	assert.deepEqual([999, 12_345, 99_999, 100_000, 1_234_567].map(formatUsageNumber), ["999", "12,345", "99,999", "100K", "1.2M"]);
 	assert.deepEqual([0, 0.00412, 0.5, 12.5, 99.99, 1_234.5].map(formatUsageUsd), ["$0.00", "$0.00412", "$0.50", "$12.50", "$99.99", "$1,235"]);
