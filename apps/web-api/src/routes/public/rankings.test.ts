@@ -392,6 +392,36 @@ it("lists the AA Progress Index after the four index metrics with every configur
 });
 
 describe("ranking query validation", () => {
+	it("rejects cost ranking before querying the redacted public rollup", async () => {
+		const fetchMock = vi.fn(async () => Response.json([]));
+		vi.stubGlobal("fetch", fetchMock);
+		const response = await app.request("/api/_web/rankings/models?metric=cost&limit=2", {}, env);
+		expect(response.status).toBe(400);
+		await expect(response.json()).resolves.toEqual({ error: "invalid_ranking_metric" });
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["", "tokens", 50],
+		["?metric=tokens&limit=2", "tokens", 2],
+		["?metric=requests&limit=999", "requests", 250],
+	] as const)("preserves ranked rows and limits for models%s", async (query, metric, limit) => {
+		const rows = [
+			{ model_id: "z", rank: 1, total_cost_usd: null, prev_rank: null },
+			{ model_id: "a", rank: 2, total_cost_usd: 0, prev_rank: 1 },
+			{ model_id: "b", rank: 3, total_cost_usd: 2.75, prev_rank: 2 },
+		];
+		vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (!String(input).endsWith("/get_public_model_rankings")) return Response.json([]);
+			const body = JSON.parse(String(init?.body));
+			expect(body).toEqual({ p_metric: metric, p_time_range: "week", p_limit: limit });
+			return Response.json(rows.slice(0, body.p_limit));
+		});
+		const response = await app.request(`/api/_web/rankings/models${query}`, {}, env);
+		expect(response.status).toBe(200);
+		await expect(response.json()).resolves.toMatchObject({ rankings: rows.slice(0, limit) });
+	});
+
 	// Every distinct URL misses the edge cache, so free-text values must never reach the database.
 	it.each([
 		"/rankings/timeseries?time_range=buster-1",
