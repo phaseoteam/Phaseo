@@ -97,7 +97,6 @@ describe('Gateway Integration - Embeddings', () => {
       value: 'Hello, world!',
     });
 
-    expect(result.embedding).toBeDefined();
     expect(result.embedding.length).toBeGreaterThan(0);
     expect(result.usage?.tokens).toBeGreaterThan(0);
     expect(result.providerMetadata?.['phaseo']?.requestId).toBeTruthy();
@@ -130,7 +129,6 @@ describe('Gateway Integration - Image Generation', () => {
       n: 1,
     });
 
-    expect(result.images).toBeDefined();
     expect(result.images.length).toBe(1);
     expect(result.images[0].mediaType).toMatch(/^image\//);
     expect(result.images[0].uint8Array.length).toBeGreaterThan(0);
@@ -148,7 +146,6 @@ describe('Gateway Integration - Audio Models', () => {
       outputFormat: 'mp3',
     });
 
-    expect(result.audio).toBeDefined();
     expect(result.audio.uint8Array.length).toBeGreaterThan(0);
     expect(result.audio.format).toBe('mp3');
     expect(result.providerMetadata?.['phaseo']?.requestId).toBeTruthy();

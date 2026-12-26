@@ -26,6 +26,19 @@ function hangingFetch() {
 const streaming = { applyHeadersDeadline: true };
 const STREAM_URL = "https://provider.test/v1beta/models/m:streamGenerateContent?alt=sse";
 
+async function expectNoHeadersDeadline(call: () => Promise<Response>) {
+	bindingsState.value = { GATEWAY_UPSTREAM_HEADERS_TIMEOUT_MS: "5" };
+	let respond!: (response: Response) => void;
+	const headers = new Promise<Response>((resolve) => { respond = resolve; });
+	const fetchSpy = vi.spyOn(globalThis, "fetch").mockReturnValue(headers);
+	const pending = call();
+	vi.advanceTimersByTime(30);
+	respond(new Response("late but complete"));
+	const response = await pending;
+	expect(await response.text()).toBe("late but complete");
+	expect(fetchSpy.mock.calls[0][1]?.signal).toBeUndefined();
+}
+
 describe("upstream headers deadline", () => {
 	beforeEach(() => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -77,31 +90,19 @@ describe("upstream headers deadline", () => {
 		["a non-streaming tracker", () => createUpstreamTimingTracker().timing.fetch("https://provider.test")],
 		["fetchUpstream without a tracker", () => fetchUpstream({} as any, "https://provider.test")],
 	])("does not apply to %s, whose headers can wait for the whole generation", async (_label, call) => {
-		bindingsState.value = { GATEWAY_UPSTREAM_HEADERS_TIMEOUT_MS: "5" };
-		const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("complete non-streaming body"));
-		const response = await call();
-		expect(await response.text()).toBe("complete non-streaming body");
-		expect(fetchSpy.mock.calls[0][1]).toBeUndefined();
+		await expectNoHeadersDeadline(call);
 	});
 
 	it.each(["auth", "poll", "media", "preflight"] as const)("does not apply to %s requests", async (phase) => {
-		bindingsState.value = { GATEWAY_UPSTREAM_HEADERS_TIMEOUT_MS: "5" };
-		const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("late but fine"));
-		const response = await createUpstreamTimingTracker(undefined, streaming).timing.fetch(STREAM_URL, undefined, phase);
-		expect(await response.text()).toBe("late but fine");
-		expect(fetchSpy.mock.calls[0][1]).toBeUndefined();
+		await expectNoHeadersDeadline(() => createUpstreamTimingTracker(undefined, streaming).timing.fetch(STREAM_URL, undefined, phase));
 	});
 
 	it("does not apply to a non-streaming provider call made for a streaming client", async () => {
 		// e.g. Google Interactions or synthetic image streams: a completed upstream call, re-streamed locally.
-		bindingsState.value = { GATEWAY_UPSTREAM_HEADERS_TIMEOUT_MS: "5" };
-		const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("completed generation"));
-		const response = await createUpstreamTimingTracker(undefined, streaming).timing.fetch(
+		await expectNoHeadersDeadline(() => createUpstreamTimingTracker(undefined, streaming).timing.fetch(
 			"https://provider.test/v1beta/models/m:generateContent",
 			{ method: "POST", body: JSON.stringify({ contents: [] }) },
-		);
-		expect(await response.text()).toBe("completed generation");
-		expect(fetchSpy.mock.calls[0][1]?.signal).toBeUndefined();
+		));
 	});
 
 	it.each([
