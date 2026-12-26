@@ -5,6 +5,35 @@ import {
 } from "../retry-policy";
 
 describe("adaptRequestFromUpstreamError", () => {
+
+	it.each(["input", "input_items"])("keeps required call names under %s", (root) => {
+		for (const type of ["function_call", "custom_tool_call"]) {
+			const request = { [root]: [{ type, name: "lookup", call_id: "a", arguments: "{}" }] };
+			expect(adaptRequestFromUpstreamError({
+				providerId: "example", route: "responses", request,
+				errorText: "Unsupported parameter " + root + "[0].name", errorPayload: null,
+			})).toEqual({ request, changed: false, dropped: [] });
+		}
+	});
+
+	it.each(["tools[0].name", "tools[0].function.name", "tool_choice.function.name", "tool_choice.name"])(
+		"keeps tool identity at %s", (param) => {
+			const tool = { type: "function", name: "lookup", function: { name: "lookup" } };
+			const request = { tools: [tool], tool_choice: tool };
+			expect(adaptRequestFromUpstreamError({
+				providerId: "example", route: "chat", request,
+				errorText: "Unsupported parameter " + param, errorPayload: null,
+			})).toEqual({ request, changed: false, dropped: [] });
+		},
+	);
+
+	it.each(["max_tokens", "max_completion_tokens"])("declines conflicting limits for %s", (param) => {
+		const request = { max_tokens: 32, max_completion_tokens: 512 };
+		expect(adaptRequestFromUpstreamError({
+			providerId: "example", route: "chat", request,
+			errorText: "Unsupported parameter " + param, errorPayload: null,
+		})).toEqual({ request, changed: false, dropped: [] });
+	});
 	it.each([
 		["max_tokens is unsupported", "max_tokens", "max_completion_tokens", 512],
 		["Unsupported input_items", "input_items", "input", "hello"],

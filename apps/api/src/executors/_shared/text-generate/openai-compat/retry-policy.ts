@@ -255,7 +255,7 @@ export function adaptRequestFromUpstreamError(args: AdaptRequestArgs): AdaptRequ
 			if (value == null || candidates.includes(replacement)) continue;
 			if (rawKey.startsWith("max_") && typeof value !== "number") continue;
 			if (next[replacement] == null) next[replacement] = next[rawKey];
-			else if (rawKey.startsWith("input")) continue;
+			else if (rawKey.startsWith("input") || next[replacement] !== value) continue;
 			delete next[rawKey];
 			dropped.push(rawKey);
 			changed = true;
@@ -267,8 +267,13 @@ export function adaptRequestFromUpstreamError(args: AdaptRequestArgs): AdaptRequ
 			const root = normalized.split(".")[0]!;
 			// Only the optional name may be dropped from a conversation item.
 			if (root === "messages" || root === "input" || root === "input_items") {
-				if (!/^(messages|input|input_items)\.\d+\.name$/.test(normalized)) continue;
+				const match = /^(?:messages|input|input_items)\.(\d+)\.name$/.exec(normalized);
+				if (!match) continue;
+				const item = next[root]?.[Number(match[1])];
+				if (typeof item?.role !== "string" || (item.type != null && item.type !== "message")) continue;
 			} else if (aliases.has(root) || root === "max_output_tokens") continue;
+			// A tool definition or explicit selection cannot work without its name.
+			if (/^(?:tools\.\d+|tool_choice|functions\.\d+|function_call)(?:\.function)?\.name$/.test(normalized)) continue;
 			if (deletePath(next, path)) {
 				dropped.push(path);
 				changed = true;
