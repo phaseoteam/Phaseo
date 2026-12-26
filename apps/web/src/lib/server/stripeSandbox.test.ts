@@ -61,6 +61,7 @@ describe("Stripe sandbox keys", () => {
 describe("sandboxEventIsAllowed", () => {
 	it("allows test-mode payment events for the sandbox workspace", () => {
 		expect(sandboxEventIsAllowed(event({ workspaceId: SANDBOX }), SANDBOX)).toBe(true);
+		expect(sandboxEventIsAllowed(event({ workspaceId: SANDBOX, type: "payment_intent.canceled" }), SANDBOX)).toBe(true);
 	});
 
 	it.each([

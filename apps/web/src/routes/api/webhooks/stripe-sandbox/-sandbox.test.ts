@@ -91,7 +91,7 @@ describe("Stripe sandbox webhook", () => {
 	it("credits the sandbox workspace with the sandbox client, and sends no email or Discord post", async () => {
 		expect((await deliver(SANDBOX)).status).toBe(200);
 		expect(credits()).toHaveLength(1);
-		expect(credits()[0].args).toMatchObject({ p_payment_intent_id: "pi_sandbox_1" });
+		expect(credits()[0].args).toMatchObject({ p_payment_intent_id: "pi_sandbox_1", p_kind: "sandbox_top_up" });
 		expect(state.purchasedEvents).toBe(0);
 		expect(state.discordPosts).toBe(0);
 		expect(state.liveKeyUsed).toBe(false);

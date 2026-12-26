@@ -26,7 +26,7 @@ AS $function$
   ), payments AS (
     SELECT l.workspace_id, coalesce(l.event_time, l.created_at) AS paid_at, l.amount_nanos
     FROM public.credit_ledger l JOIN eligible w ON w.id = l.workspace_id
-    WHERE l.ref_type = 'Stripe_Payment_Intent' AND l.amount_nanos > 0
+    WHERE l.ref_type = 'Stripe_Payment_Intent' AND l.amount_nanos > 0 AND NOT l.is_test
       AND l.kind IN ('top_up', 'top_up_one_off', 'auto_top_up')
       AND lower(l.status) IN ('paid', 'succeeded')
   ), milestones AS MATERIALIZED (

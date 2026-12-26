@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -17,7 +18,9 @@ try {
     create table keys(workspace_id uuid, key_kind text, name text, created_at timestamptz);
     create table gateway_requests(workspace_id uuid, success boolean, provider text, created_at timestamptz);
     create table credit_ledger(workspace_id uuid, ref_type text, kind text, status text,
-      amount_nanos bigint, event_time timestamptz, created_at timestamptz);
+      amount_nanos bigint, event_time timestamptz, created_at timestamptz, ref_id text,
+      before_balance_nanos bigint, after_balance_nanos bigint);
+    create table wallets(workspace_id uuid, balance_nanos bigint, auto_top_up_in_flight_until timestamptz, updated_at timestamptz);
     create table v2_private_usage_daily(workspace_id uuid, usage_date date, successful_requests int, provider_model_id text);
     create table workspace_addon_subscriptions(workspace_id uuid, quote_id int, status text, provider_subscription_id text, metadata jsonb);
     create table workspace_enterprise_quotes(workspace_id uuid, id int, monthly_price_cents int);
@@ -39,7 +42,37 @@ try {
       ('${customer}',null,'active','other','{}'),('${customer}',1,'active','demo','{"demo":true}');
     set timezone to 'America/Los_Angeles';
   `);
-  await db.exec(await readFile(new URL("../schemas/public/functions/posthog_growth_weekly.sql", import.meta.url), "utf8"));
+  const sql = name => readFile(new URL("../" + name, import.meta.url), "utf8");
+  const migration = await sql("migrations/20261226190000_stripe_test_reporting.sql");
+  for (const fn of ["posthog_growth_weekly", "stripe_apply_payment_intent_credit"]) {
+    assert(migration.includes(await sql("schemas/public/functions/" + fn + ".sql")));
+  }
+  await db.exec(migration);
+  await db.query("insert into wallets values ($1,0,null,null)", [customer]);
+  const credit = "select * from stripe_apply_payment_intent_credit($1,$2,$3,25000000000,'2026-12-20')";
+  for (const kind of ["sandbox_top_up", "sandbox_top_up", "top_up"]) {
+    await db.query(credit, [customer, "pi_sandbox", kind]);
+  }
+  assert.deepEqual((await db.query("select is_test,kind from credit_ledger where ref_id='pi_sandbox'")).rows,
+    [{ is_test: true, kind: "top_up" }]);
+  assert.equal(Number((await db.query("select balance_nanos from wallets")).rows[0].balance_nanos), 25000000000);
+
+  // Substitute fixture digests without storing any real Stripe identifiers.
+  let repair = await sql("migrations/20261226190001_classify_verified_stripe_entries.sql");
+  const hashes = repair.match(/[a-f0-9]{64}/g);
+  assert.equal(new Set(hashes).size, 47);
+  const hash = id => createHash("sha256").update(id).digest("hex");
+  repair = repair.replace(hashes[0], hash("pi_old")).replace(hashes.at(-1), hash("pi_cancel"));
+  await db.exec(`
+    insert into credit_ledger(ref_type,ref_id,status,amount_nanos,before_balance_nanos,after_balance_nanos)
+    values ('Stripe_Payment_Intent','pi_old','Paid',25,0,25),
+           ('Stripe_Payment_Intent','pi_cancel','Processing',0,25,25),
+           ('Stripe_Payment_Intent','pi_other','Processing',0,25,25);
+  `);
+  await db.exec(repair);
+  await db.exec(repair);
+  assert.deepEqual((await db.query("select status,is_test from credit_ledger where ref_id in ('pi_old','pi_cancel','pi_other') order by ref_id")).rows,
+    [{ status: "Canceled", is_test: false }, { status: "Paid", is_test: true }, { status: "Processing", is_test: false }]);
   const query = `select week_start::text as monday, * from posthog_growth_weekly('2026-12-24T03:37Z',array['${excluded}']::uuid[])`;
   for (const role of ["anon", "authenticated"]) {
     await db.exec("set role " + role);
@@ -60,6 +93,8 @@ try {
   assert.equal(Number(current.mrr_usd), 17.5);
   assert.equal(Number(current.topups_usd), 2.25);
   assert.equal(Number(current.topups_30d_usd), 2.25);
+  assert.equal(Number(previous.first_topups), 0);
+  assert.equal(Number(previous.topups_usd), 0);
   assert.equal(previous.mrr_usd, null);
   assert.equal(Number(previous.first_requests), 0);
   assert.equal(Number(empty.active_workspaces), 0);
