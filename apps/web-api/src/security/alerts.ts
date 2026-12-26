@@ -61,8 +61,9 @@ async function send(env: Env, channel: Channel, alert: Alert) {
 			? { content: alert.message, allowed_mentions: { parse: [] } }
 			: { text: alert.message, mrkdwn: false, unfurl_links: false, unfurl_media: false };
 	}
+	// Workers supports manual and follow only. Reject redirects below without forwarding credentials.
 	const response = await fetch(url, {
-		method: "POST", headers, body: JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(5000),
+		method: "POST", headers, body: JSON.stringify(body), redirect: "manual", signal: AbortSignal.timeout(5000),
 	});
 	await response.body?.cancel();
 	if (!response.ok) throw new Error("Delivery failed");
