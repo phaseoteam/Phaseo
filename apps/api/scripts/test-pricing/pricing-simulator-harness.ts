@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import process from "node:process";
 import { createTable } from "@visulima/tabular";
-import { parseArgv } from "./pricing-simulator-cli";
+import { parseArgv } from "../pricing-simulator-cli";
 import { simulateEach } from "./pricing-simulator-simulation";
 import type { SimulationRun, TabularTable } from "./pricing-simulator-types";
 
