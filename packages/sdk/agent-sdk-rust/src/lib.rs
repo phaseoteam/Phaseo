@@ -657,11 +657,10 @@ impl Agent {
             attempts += 1;
             match client.generate(request) {
                 Ok(response) => return Ok((response, attempts)),
-                Err(error) if attempts <= self.definition.max_retries => {
+                Err(_) if attempts <= self.definition.max_retries => {
                     if !self.definition.retry_backoff.is_zero() {
                         thread::sleep(self.definition.retry_backoff);
                     }
-                    let _ = error;
                 }
                 Err(error) => return Err(error),
             }

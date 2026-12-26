@@ -822,8 +822,6 @@ func (g *GatewayAgentClient) Stream(ctx context.Context, request ModelRequest) <
 			events <- ModelStreamEvent{Err: errors.New("streaming with a custom Phaseo client requires APIKey, APIKeyProvider or PHASEO_API_KEY")}
 			return
 		}
-		request.Stream = true
-		// Reuse request construction and force streaming by capturing the configured request through a shallow clone.
 		model := firstNonEmpty(request.Model, g.options.Model, toPresetAlias(g.options.Preset), "phaseo/free")
 		tools := make([]interface{}, 0, len(request.Tools)+len(g.options.GatewayTools))
 		for _, tool := range request.Tools {
