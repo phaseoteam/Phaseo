@@ -71,6 +71,20 @@ for (const c of cases.filter((c) => !c.id.endsWith("-edit"))) {
 		}),
 	);
 }
+test("only matching quotes with the required PowerShell expansion are graded", () =>
+	fixture(async (dir) => {
+		const variable = cases.find((c) => c.id === "variable")!;
+		const control = cases.find((c) => c.id === "control")!;
+		const regex = cases.find((c) => c.id === "regex")!;
+		assert.equal(grade(dir, variable, "Write-Output '${file}:$line\""), "ungraded");
+		assert.equal(grade(dir, variable, "Write-Output '${file}:$line'"), "ungraded");
+		assert.equal(grade(dir, control, "Get-Content 'route.ts"), "ungraded");
+		assert.equal(grade(dir, control, 'Get-Content route.ts"'), "ungraded");
+		assert.equal(grade(dir, regex, `rg -F "handler(' route.ts`), "ungraded");
+		assert.equal(grade(dir, variable, 'Write-Output "$($file):$line"'), "pass");
+		assert.equal(grade(dir, control, 'Get-Content "route.ts"'), "pass");
+		assert.equal(grade(dir, regex, 'rg -F "handler(" route.ts'), "pass");
+	}));
 test("escaped regex and LiteralPath are valid alternatives", () =>
 	fixture(async (dir) => {
 		assert.equal(

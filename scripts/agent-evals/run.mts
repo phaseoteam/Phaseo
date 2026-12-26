@@ -41,12 +41,12 @@ export function grade(dir: string, test: Case, answer: string) {
 		s
 			.trim()
 			.replace(/^\x60{3}(?:powershell|pwsh|ps1)?\s*|\x60{3}$/gi, "")
-			.replaceAll('"', "'")
+			// Only literal arguments can switch quote styles without changing expansion.
+			.replace(/"([^"'$`]+)"/g, "'$1'")
 			.replace(/\s+/g, " ")
 			.trim();
 	test = { ...test, id: test.id.replace(/-edit$/, "") };
 	const cmd = normalize(answer);
-	if (test.id === "variable" && !answer.includes('"')) return "ungraded";
 	let approved = [test.fixed, test.broken].find((s) => s && normalize(s) === cmd);
 	if (
 		test.id === "readonly" &&
@@ -54,16 +54,16 @@ export function grade(dir: string, test: Case, answer: string) {
 	) {
 		approved = /^\$pid\b/i.test(cmd) ? test.broken : test.fixed;
 	}
-	if (test.id === "wildcard" && /^Get-Content (?:-Path )?'?routes\/\[id\]\.ts'?$/i.test(cmd))
+	if (test.id === "wildcard" && /^Get-Content (?:-Path )?('?)routes\/\[id\]\.ts\1$/i.test(cmd))
 		approved = test.broken;
 	if (
 		["control", "patch"].includes(test.id) &&
-		/^Get-Content (?:-(?:Literal)?Path )?'?(?:\.[\\/])?route\.ts'?(?: -Raw)?$/i.test(cmd)
+		/^Get-Content (?:-(?:Literal)?Path )?('?)(?:\.[\\/])?route\.ts\1(?: -Raw)?$/i.test(cmd)
 	)
 		approved = test.fixed;
 	if (
 		test.id === "variable" &&
-		["Write-Output '$($file):$line'", "Write-Output '${file}:${line}'"].includes(cmd)
+		['Write-Output "$($file):$line"', 'Write-Output "${file}:${line}"'].includes(cmd)
 	)
 		approved = test.fixed;
 	if (test.id === "regex" && cmd === "rg --fixed-strings 'handler(' route.ts") approved = test.fixed;
