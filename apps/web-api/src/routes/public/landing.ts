@@ -121,7 +121,7 @@ publicLandingRouter.get("/landing/models/stats", async (c) => {
 			fetchAllRows(
 				c.env,
 				"v2_model_provider_routes",
-				"model_id:model_slug,internal_model_id:model_slug,api_model_id:model_slug,effective_from,effective_to",
+				"model_id:model_slug,effective_from,effective_to",
 				(query) => query.eq("routing_enabled", true).in("status", ["active", "degraded"]),
 			),
 		]);
@@ -141,7 +141,7 @@ publicLandingRouter.get("/landing/models/stats", async (c) => {
 						: Number.POSITIVE_INFINITY;
 					return now >= effectiveFrom && now < effectiveTo;
 				})
-				.map((model) => String(model.model_id ?? model.internal_model_id ?? model.api_model_id ?? ""))
+				.map((model) => String(model.model_id ?? ""))
 				.filter((modelId) => modelIds.has(modelId)),
 		);
 		const cutoff = now - 90 * 24 * 60 * 60 * 1_000;

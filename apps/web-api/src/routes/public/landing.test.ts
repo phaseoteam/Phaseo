@@ -59,13 +59,21 @@ describe("public landing routes", () => {
 	it("returns model statistics and selected visible models", async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date("2026-07-15T12:00:00Z"));
+		let routeBytes = 0;
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
 			if (url.includes("v2_model_provider_routes")) {
-				return new Response(JSON.stringify([
-					{ model_id: "openai/gpt-test", internal_model_id: "openai/gpt-test", api_model_id: "openai/gpt-test", effective_from: null, effective_to: null },
-					{ model_id: "anthropic/claude-test", internal_model_id: "anthropic/claude-test", api_model_id: "anthropic/claude-test", effective_from: "2999-01-01T00:00:00Z", effective_to: null },
-				]), { status: 200 });
+				const routes: Record<string, string | null>[] = [
+					{ model_slug: "openai/gpt-test", effective_from: null, effective_to: null },
+					{ model_slug: "anthropic/claude-test", effective_from: "2999-01-01T00:00:00Z", effective_to: null },
+				];
+				const fields = new URL(url).searchParams.get("select")?.split(",") ?? [];
+				const body = JSON.stringify(routes.map((row) => Object.fromEntries(fields.map((field) => {
+					const [alias, column = alias] = field.split(":");
+					return [alias, row[column]];
+				}))));
+				routeBytes += new TextEncoder().encode(body).length;
+				return new Response(body, { status: 200 });
 			}
 			if (url.includes("v2_models") && url.includes("model_slug=in.")) {
 				return new Response(JSON.stringify([{
@@ -109,6 +117,8 @@ describe("public landing routes", () => {
 			apiCount: 1,
 			recentCount: 1,
 		});
+		// Two routes with one slug and both effective dates per row.
+		expect(routeBytes).toBe(171);
 		expect(main.status).toBe(200);
 		expect(main.headers.get("cloudflare-cdn-cache-control")).toBe(
 			"public, max-age=86400, stale-while-revalidate=604800",
