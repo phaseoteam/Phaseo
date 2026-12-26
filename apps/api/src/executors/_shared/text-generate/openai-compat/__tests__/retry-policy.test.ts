@@ -5,6 +5,49 @@ import {
 } from "../retry-policy";
 
 describe("adaptRequestFromUpstreamError", () => {
+	it.each([
+		["max_tokens is unsupported", "max_tokens", "max_completion_tokens", 512],
+		["Unsupported input_items", "input_items", "input", "hello"],
+		["input is not supported", "input", "input_items", "hello"],
+		["Unsupported max_completion_tokens", "max_completion_tokens", "max_tokens", 512],
+	] as const)("handles message-only rejection: %s", (errorText, key, alias, value) => {
+		expect(adaptRequestFromUpstreamError({
+			providerId: "example", route: "responses", request: { [key]: value }, errorText, errorPayload: null,
+		}).request).toEqual({ [alias]: value });
+	});
+
+	it.each([
+		{ error: { param: "body.max_tokens" } },
+		{ details: [{ loc: ["body", "max_tokens"], msg: "unsupported" }] },
+		{ details: [{ path: ["request", "max_tokens"], message: "unsupported" }] },
+	])("normalizes structured request prefixes", (errorPayload) => {
+		expect(adaptRequestFromUpstreamError({
+			providerId: "example", route: "chat", request: { max_tokens: 512 },
+			errorText: "Unsupported parameter", errorPayload,
+		}).request).toEqual({ max_completion_tokens: 512 });
+	});
+
+	it.each(["input", "input_items"])("protects %s except optional names", (root) => {
+		const item = { role: "user", content: "hi" };
+		const request = { [root]: [{ ...item, name: "alice" }] };
+		const adapt = (field: string) => adaptRequestFromUpstreamError({
+			providerId: "example", route: "responses", request,
+			errorText: "Unsupported parameter " + root + "[0]." + field, errorPayload: null,
+		});
+		expect(adapt("name").request).toEqual({ [root]: [item] });
+		expect(adapt("content").changed).toBe(false);
+		expect(adapt("role").changed).toBe(false);
+	});
+
+	it("declines array deletion and unrelated nested alias rewrites", () => {
+		const request = { tools: [{ type: "function" }], max_tokens: 512 };
+		const result = adaptRequestFromUpstreamError({
+			providerId: "example", route: "chat", request, errorText: "options.max_tokens is unsupported",
+			errorPayload: { details: [{ path: ["tools", 0], message: "unsupported" }] },
+		});
+		expect(result).toEqual({ request, changed: false, dropped: [] });
+	});
+
 	it("drops unsupported top-level parameters reported by provider", () => {
 		const baseRequest = {
 			model: "provider/model",

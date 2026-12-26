@@ -71,6 +71,8 @@ function deletePath(target: any, path: string): boolean {
 	if (node == null || typeof node !== "object" || !Object.hasOwn(node, last)) {
 		return false;
 	}
+	// Deleting an array slot serializes a null entry. Preserve the array intact.
+	if (Array.isArray(node)) return false;
 	delete node[last as any];
 	return true;
 }
@@ -158,7 +160,7 @@ function extractParamCandidates(errorText: string, errorPayload: ErrorPayloadLik
 		if (typeof value !== "string") return;
 		const key = normalizeKeyPath(value);
 		if (!key) return;
-		out.add(key);
+		out.add(key.replace(/^(?:body|request|request_body)\./, ""));
 	};
 
 	if (errorPayload && typeof errorPayload === "object") {
@@ -190,7 +192,8 @@ function extractParamCandidates(errorText: string, errorPayload: ErrorPayloadLik
 
 	const combined = [errorText, ...collectErrorMessages(errorPayload)].join("\n");
 	const patterns: RegExp[] = [
-		/(?:unsupported|unknown)\s*[:=]?\s*["'`]?(max_completion_tokens|max_tokens)\b/gi,
+		/(?:unsupported|unknown)\s*[:=]?\s*["'`]?(max_completion_tokens|max_tokens|input_items|input)\b(?!\[|\.\w)/gi,
+		/(?<![\w.])(max_completion_tokens|max_tokens|input_items|input)["']?\s+is\s+(?:unsupported|not supported)\b/gi,
 		/(?:unsupported|unknown|invalid)\s+(?:parameter|field|argument|key)\s*[:=]?\s*["'`]?([a-zA-Z0-9_.\[\]-]+)["'`]?/gi,
 		/additional property\s*["'`]?([a-zA-Z0-9_.\[\]-]+)["'`]?/gi,
 		/extra(?:\s+inputs?|\s+fields?)?.*?["'`]{1}([a-zA-Z0-9_.\[\]-]+)["'`]{1}/gi,
@@ -262,9 +265,10 @@ export function adaptRequestFromUpstreamError(args: AdaptRequestArgs): AdaptRequ
 		for (const path of candidatePathsForKey(rawKey)) {
 			const normalized = toSnakeCase(path);
 			const root = normalized.split(".")[0]!;
-			if (aliases.has(root) || root === "max_output_tokens") continue;
-			// A message name is optional. Never remove a turn or its contents.
-			if (root === "messages" && !/^messages\.\d+\.name$/.test(normalized)) continue;
+			// Only the optional name may be dropped from a conversation item.
+			if (root === "messages" || root === "input" || root === "input_items") {
+				if (!/^(messages|input|input_items)\.\d+\.name$/.test(normalized)) continue;
+			} else if (aliases.has(root) || root === "max_output_tokens") continue;
 			if (deletePath(next, path)) {
 				dropped.push(path);
 				changed = true;
