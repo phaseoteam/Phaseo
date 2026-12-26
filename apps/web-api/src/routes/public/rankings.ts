@@ -519,7 +519,8 @@ publicRankingsRouter.get("/rankings/top-apps", async (c) => {
 
 publicRankingsRouter.get("/rankings/models", async (c) => {
 	const metric = c.req.query("metric") || "tokens";
-	if (!["tokens", "requests", "cost"].includes(metric)) return c.json({ error: "invalid_ranking_metric" }, 400);
+	// The public ranking RPC redacts cost to zero, leaving only alphabetical tie-breakers.
+	if (metric !== "tokens" && metric !== "requests") return c.json({ error: "invalid_ranking_metric" }, 400);
 	try {
 		const client = getDataClient(c.env);
 		const [rankings, trending, summary] = await Promise.all([
