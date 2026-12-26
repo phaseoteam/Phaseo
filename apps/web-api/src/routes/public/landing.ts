@@ -27,15 +27,6 @@ async function fetchAllRows(
 
 export const publicLandingRouter = new Hono<{ Bindings: Env }>();
 
-function percentile(values: number[], p: number): number | null {
-	if (!values.length) return null;
-	const sorted = [...values].sort((a, b) => a - b);
-	const rank = (sorted.length - 1) * p;
-	const lower = Math.floor(rank);
-	const upper = Math.ceil(rank);
-	return lower === upper ? sorted[lower] : sorted[lower] * (upper - rank) + sorted[upper] * (rank - lower);
-}
-
 function isoHour(date: Date) { const value = new Date(date); value.setUTCMinutes(0, 0, 0); return value.toISOString(); }
 
 publicLandingRouter.get("/landing/stats", async (c) => {
@@ -92,16 +83,17 @@ publicLandingRouter.get("/landing/gateway-showcase", async (c) => {
 		const now = new Date(); const nowMs = now.getTime();
 		const activeSupported = (supported.data ?? []).filter((row) => { const from = row.effective_from ? Date.parse(row.effective_from) : Number.NEGATIVE_INFINITY; const to = row.effective_to ? Date.parse(row.effective_to) : Number.POSITIVE_INFINITY; return nowMs >= from && nowMs < to; });
 		const byHour = new Map<string, Record<string, unknown>>((rollup.data ?? []).map((row) => [isoHour(new Date(row.bucket_hour)), row as Record<string, unknown>]));
-		const points: Array<Record<string, number | string | null>> = []; const latencyAverages: number[] = [];
+		// The rollup has sums and counts only. Hourly means cannot recover request percentiles.
+		const points: Array<Record<string, number | string | null>> = [];
 		let requests = 0; let successful = 0; let tokens = 0; let latencySum = 0; let latencySamples = 0;
 		for (let offset = hours - 1; offset >= 0; offset--) {
 			const timestamp = isoHour(new Date(nowMs - offset * 60 * 60 * 1_000)); const row = byHour.get(timestamp);
 			const rowRequests = Number(row?.requests ?? 0) || 0; const rowSuccessful = Number(row?.success_requests ?? 0) || 0; const rowTokens = Number(row?.total_tokens ?? 0) || 0; const rowLatencySum = Number(row?.latency_sum_ms ?? 0) || 0; const rowLatencySamples = Number(row?.latency_samples ?? 0) || 0; const averageLatency = rowLatencySamples > 0 ? rowLatencySum / rowLatencySamples : null;
-			requests += rowRequests; successful += rowSuccessful; tokens += rowTokens; latencySum += rowLatencySum; latencySamples += rowLatencySamples; if (averageLatency != null) latencyAverages.push(averageLatency);
-			points.push({ timestamp, requests: rowRequests, uptimePct: rowRequests > 0 ? rowSuccessful / rowRequests * 100 : null, p50Ms: averageLatency, p95Ms: averageLatency, avgMs: averageLatency, requestsPerMin: rowRequests / 60, tokensPerMin: rowTokens / 60, hoursAgo: offset });
+			requests += rowRequests; successful += rowSuccessful; tokens += rowTokens; latencySum += rowLatencySum; latencySamples += rowLatencySamples;
+			points.push({ timestamp, requests: rowRequests, uptimePct: rowRequests > 0 ? rowSuccessful / rowRequests * 100 : null, p50Ms: null, p95Ms: null, avgMs: averageLatency, requestsPerMin: rowRequests / 60, tokensPerMin: rowTokens / 60, hoursAgo: offset });
 		}
 		const modelIds = [...new Set(activeSupported.map((row) => row.model_slug).filter(Boolean))]; const providerIds = [...new Set(activeSupported.map((row) => row.provider_slug).filter(Boolean))];
-		const metrics = { summary: { windowHours: hours, uptimePct: requests > 0 ? successful / requests * 100 : null, latencyP95Ms: percentile(latencyAverages, 0.95), latencyP50Ms: percentile(latencyAverages, 0.5), latencyAvgMs: latencySamples > 0 ? latencySum / latencySamples : null, requestsInWindow: requests, successfulInWindow: successful, tokensInWindow: tokens, requests24h: requests, successful24h: successful, tokens24h: tokens, requestsPerMinAvg: requests / (hours * 60), supportedModels: modelIds.length || null, supportedProviders: providerIds.length || null }, timeseries: { uptime: points, latency: points, throughput: points }, supported: { modelIds, providerIds }, fallback: requests <= 0 };
+		const metrics = { summary: { windowHours: hours, uptimePct: requests > 0 ? successful / requests * 100 : null, latencyP95Ms: null, latencyP50Ms: null, latencyAvgMs: latencySamples > 0 ? latencySum / latencySamples : null, requestsInWindow: requests, successfulInWindow: successful, tokensInWindow: tokens, requests24h: requests, successful24h: successful, tokens24h: tokens, requestsPerMinAvg: requests / (hours * 60), supportedModels: modelIds.length || null, supportedProviders: providerIds.length || null }, timeseries: { uptime: points, latency: points, throughput: points }, supported: { modelIds, providerIds }, fallback: requests <= 0 };
 		const topAppRows = (topApps.data ?? []).filter((row) => Number(row.tokens ?? 0) > 0 && row.app_id).sort((a, b) => Number(b.tokens ?? 0) - Number(a.tokens ?? 0)).slice(0, 6);
 		const appIds = [...new Set(topAppRows.map((row) => row.app_id))]; const appImageUrls: Record<string, string | null> = {};
 		if (appIds.length) { const images = await client.from("api_apps").select("id,image_url").in("id", appIds).eq("is_public", true); if (images.error) throw images.error; for (const row of images.data ?? []) appImageUrls[row.id] = row.image_url ?? null; }

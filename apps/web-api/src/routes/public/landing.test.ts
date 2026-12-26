@@ -13,6 +13,36 @@ afterEach(() => {
 });
 
 describe("public landing routes", () => {
+	it("reports weighted latency averages without inferring request percentiles from hourly totals", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-07-15T12:30:00Z"));
+		// Both hours have the same total but very different latency distributions.
+		const hours = [[10, 10, 10, 970], [100, 900]];
+		const rollup = hours.map((samples, index) => ({
+			bucket_hour: `2026-07-15T${11 + index}:00:00Z`,
+			requests: samples.length,
+			latency_samples: samples.length,
+			latency_sum_ms: samples.reduce((sum, sample) => sum + sample, 0),
+		}));
+		vi.stubGlobal("fetch", async (input: RequestInfo | URL) =>
+			Response.json(String(input).includes("get_gateway_marketing_rollup") ? rollup : []));
+
+		const response = await app.request("/api/_web/landing/gateway-showcase?hours=3", {}, env);
+		expect(response.status).toBe(200);
+		await expect(response.json()).resolves.toMatchObject({
+			metrics: {
+				summary: { latencyAvgMs: 2000 / 6, latencyP50Ms: null, latencyP95Ms: null },
+				timeseries: {
+					latency: [
+						{ avgMs: null, p50Ms: null, p95Ms: null },
+						{ avgMs: 250, p50Ms: null, p95Ms: null },
+						{ avgMs: 500, p50Ms: null, p95Ms: null },
+					],
+				},
+			},
+		});
+	});
+
 	it("labels gateway rollups with their actual measurement window", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
